@@ -23,6 +23,23 @@ The Harbor Loop Projects cover is the accepted generated concept, not a runtime 
 
 The installed world selector chooses the source `map_id`; a named local project's ID owns its browser save slot. Multiple projects can use the same installed map without sharing edits. The project name labels that local draft and does not rename a server world. Coastal District has its own registered source map. Its generator switches to that installed map and preserves the previous project or legacy map draft.
 
+## Find a world prop
+
+Open **Build → All Pieces** or **Connect → Bridges / Tunnel Pieces**. Search by placement ID, source name, role or use, such as `viaduct`, `pond footbridge`, `tunnel opening` or `evacuation opening`. Select a result to see the collision evidence and any measured road widths. **Compare versions** switches the placement preview, so you can try another model before placing it.
+
+From the repository root, Node 24 can return the same catalog as JSON for an authoring tool.
+
+```sh
+node scripts/world-prop-catalog.mjs "tunnel opening"
+node scripts/world-prop-catalog.mjs --family bridge-span
+node scripts/world-prop-catalog.mjs --id prefab-wb-highway-entrancec
+node scripts/world-prop-catalog.mjs > world-props.json
+```
+
+Each record has its saved placement `id`, readable label, source collection, role, family, dimensions in metres and delivery method. Measured transport decks also include centerline length, width, elevation range and straight or curved alignment before placement scaling. `sameArtIds` identifies the same detailed source by its LOD0 SHA-256 or its asset path and mesh node. Shared art can serve different gameplay roles, such as a fuel station and a repair shop. `alternativeIds` lists other art in the same prop family. Source names, similar dimensions and matching proxy boxes alone never establish shared art.
+
+Search ranks matches using authored examples in playable layouts, a registered model, measured collision, road paths or sockets, and available LOD definitions. The editor also considers locally installed detailed transport models and the active staging release. A local-pack entry can be placed with its structural preview. The `usedIn` field identifies an example of placement or scaling, such as the stone module fitted to the pond. These are engineering and authoring signals. Visual approval is a separate human choice.
+
 ## Lakeside circuit
 
 **Generate → Lake Aster** previews a seeded route and creates a separate editable project with a lake, graded two-way circuit, vaulted tunnel, hills, pines and outcrops. See the [landscape pipeline](../../../docs/LAKE_ASTER.md) for the current limits and the route to river tools, city districts and full-map generation.

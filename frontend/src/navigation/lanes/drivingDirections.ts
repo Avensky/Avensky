@@ -2,7 +2,7 @@ import type { NavigationDestination } from "../../store/world/navigationStore";
 import type { LayoutObject } from "../../worldBuilder/document/layoutDocument";
 import { distance, interpolate, type DrivingMap } from "./drivingLanes.ts";
 import { lanePath, locateLane, projectLane, routePoints, type LanePosition } from "./laneRoute.ts";
-import { besideServiceStop, eastbankTruckTurn, selectedServiceStop } from "./cityServiceRoutes.ts";
+import { besideServiceStop, serviceTurnFilter, selectedServiceStop } from "./cityServiceRoutes.ts";
 import { districtPlaces } from "./districtPlaces.ts";
 import { parkingBays, trailStops } from "./liveDrivingMap.ts";
 
@@ -11,13 +11,13 @@ const routes = new WeakMap<DrivingMap, Map<string, number[] | null>>();
 
 // The HUD and dashboard sample frequently. Only recompute shortest paths
 // when the legal graph or endpoint lanes change, including a passed turn.
-function pathBetween(map: DrivingMap, start: LanePosition, end: LanePosition, articulated = false) {
+function pathBetween(map: DrivingMap, start: LanePosition, end: LanePosition, service?: ReturnType<typeof selectedServiceStop>, stopIndex = 0) {
   let paths = routes.get(map);
   if (!paths) routes.set(map, paths = new Map());
-  const key = [articulated, start.lane, end.lane, start.lane === end.lane && start.t > end.t].join("/");
+  const key = [service?.route.id, stopIndex, start.lane, end.lane, start.lane === end.lane && start.t > end.t].join("/");
   if (!paths.has(key)) {
     if (paths.size >= 16) paths.clear();
-    paths.set(key, lanePath(map, start, end, articulated ? eastbankTruckTurn : undefined));
+    paths.set(key, lanePath(map, start, end, service ? serviceTurnFilter(service.route, stopIndex) : undefined));
   }
   return paths.get(key);
 }
@@ -98,7 +98,7 @@ export function drivingDirections(map: DrivingMap, pose: Pose, heading: number |
     if (!start || start.distance > 80) continue;
     for (const goal of goals) {
       if (!goal || goal.distance > 80) continue;
-      const path = pathBetween(map, start, goal, !!service?.route.articulated && (destination.stopIndex ?? 0) > 0);
+      const path = pathBetween(map, start, goal, service, destination.stopIndex);
       if (path) {
         const points = routePoints(map, path, start.point, goal.point);
         if (to && place) points.push(place);

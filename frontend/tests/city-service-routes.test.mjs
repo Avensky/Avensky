@@ -10,7 +10,7 @@ const map = liveDrivingMap(world, '', 0, 0);
 const services = cityServiceRoutes(map);
 
 test('both deployed teams can drive to the four Eastbank service routes', () => {
-  assert.deepEqual(services.map(r => r.id), ['eastbank-deliveries', 'eastbank-fuel', 'eastbank-freight', 'eastbank-bus']);
+  assert.deepEqual(services.filter(r => r.id.startsWith('eastbank-')).map(r => r.id), ['eastbank-deliveries', 'eastbank-fuel', 'eastbank-freight', 'eastbank-bus']);
   for (const route of services) {
     const start = serviceDestination(route, 0);
     assert.deepEqual(route.points[0], route.stops[0].position.point);

@@ -463,6 +463,23 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       await click(named("Connect")); await click(tile("Tunnel Pieces"));
       assert.ok(tile("Highway · Entrance A"));
       assert.ok(tile("Tunnel System · Entrance A"));
+      await type(document.querySelector('[aria-label="Search world pieces"]'), "tunnel opening");
+      await click(tile("Highway · Entrance C"));
+      await click(document.querySelector(".ww-placement-controls summary"));
+      const versionPicker = label => [...document.querySelectorAll(".ww-placement-controls label")]
+        .find(element => element.querySelector("span")?.textContent === label).querySelector("select");
+      const same = versionPicker("Same source art");
+      assert.ok([...same.options].some(option => option.value === "prefab-wb-highway-entrancec3"));
+      const alternative = versionPicker("Similar pieces with different art");
+      await act(async () => {
+        alternative.value = "prefab-wb-tunnelsystem-entrancea";
+        alternative.dispatchEvent(new dom.window.Event("change", {bubbles: true}));
+      });
+      assert.equal(layout.getState().placing, "prefab-wb-tunnelsystem-entrancea");
+      assert.deepEqual(layout.getState().doc, before);
+      await click(named("Cancel placement"));
+      await type(document.querySelector('[aria-label="Search world pieces"]'), "");
+
       await click(named("Tunnel model packs"));
       assert.match(document.body.textContent,/Avensky-Structures\.zip/);
       await click(named("Hide model packs"));

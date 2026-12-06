@@ -1,3 +1,4 @@
+import { deckBreak, laneDeck, onDeck } from "./viaductLaneSurface.ts";
 import { distance, interpolate, laneTurn, type DrivingLane, type DrivingMap, type LanePoint, type Transport } from "./drivingLanes.ts";
 
 export type LanePosition = {
@@ -10,7 +11,7 @@ export type LanePosition = {
 export function projectLane(l: DrivingLane, lane: number, p: { x: number; z: number; y?: number }): LanePosition {
   const dx = l.end.x - l.start.x, dz = l.end.z - l.start.z, squared = dx * dx + dz * dz;
   const t = Math.max(0, Math.min(1, ((p.x - l.start.x) * dx + (p.z - l.start.z) * dz) / (squared || 1)));
-  const point = interpolate(l.start, l.end, t);
+  const point = onDeck(interpolate(l.start, l.end, t),laneDeck(l));
   const gap = Math.hypot(p.x - point.x, p.z - point.z, p.y === undefined ? 0 : p.y - point.y);
   return { lane, t, point, distance: gap };
 }
@@ -80,8 +81,12 @@ export function routePoints(map: DrivingMap, path: number[], start: LanePoint, e
   const points = [start];
   for (let i = 0; i < path.length - 1; i++) {
     const a = map.lanes[path[i]], b = map.lanes[path[i + 1]];
+    const seam = deckBreak(a,points[points.length-1],a.end);
+    if (seam) points.push(seam);
     points.push(a.end, ...laneTurn(a, b));
   }
+  const seam = deckBreak(map.lanes[path[path.length-1]],points[points.length-1],end);
+  if (seam) points.push(seam);
   points.push(end);
   return points.filter((p, i) => !i || distance(p, points[i - 1]) > .005);
 }

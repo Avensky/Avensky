@@ -56,13 +56,15 @@ export function terrainGeometry(item: LayoutObject, mode: "asphalt" | "concrete"
   mesh.setAttribute("position", positions);
   mesh.setIndex(terrainIndices(grid));
   mesh.computeVertexNormals();
-  if (mode === "asphalt" && grid.columns === 2) {
+  if (mode === "asphalt" && (grid.columns === 2 || grid.columns === 4)) {
     // Distances to both banks interpolate across each pair on a curved road.
     const banks = [];
-    for (let left = 0; left < positions.count; left += 2) {
-      const right = left + 1;
-      const width = Math.hypot(positions.getX(right)-positions.getX(left), positions.getZ(right)-positions.getZ(left));
-      banks.push(0,width,width,0);
+    for (let left = 0; left < positions.count; left += grid.columns) {
+      const right = left + grid.columns - 1;
+      for(let point=left;point<=right;point++) {
+        const distance = (other:number) => Math.hypot(positions.getX(other)-positions.getX(point),positions.getZ(other)-positions.getZ(point));
+        banks.push(distance(left),distance(right));
+      }
     }
     mesh.setAttribute("streetBanks", new Float32BufferAttribute(banks,2));
   } else if (mode === "concrete") {

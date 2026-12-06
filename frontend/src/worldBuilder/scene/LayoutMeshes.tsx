@@ -1,5 +1,5 @@
 import { CityRoadMarkings } from "./CityRoadMarkings";
-import { districtAsphalt, downtownAsphalt } from "../roads/threeCityStreet";
+import { cityAsphaltTerrain, downtownAsphalt } from "../roads/threeCityStreet";
 import { glazedShell, structureParts } from "./structureTrim";
 import { DeckFinish, streetFinish, surfaceShader, useStreetTile, type Finish } from "./streetSurface";
 import { TransitMeshes } from "./TransitMeshes";
@@ -285,8 +285,8 @@ export const LayoutInstances = memo(function LayoutInstances({
   const roadObjects = useVisibleObjects(useMemo(() => objects.filter(o => o.road), [objects]), hiddenIds);
   const vehicleObjects = useVisibleObjects(useMemo(() => objects.filter(o => o.vehicle), [objects]), hiddenIds);
   const modelObjects = useVisibleObjects(useMemo(() => objects.filter(o => o.model), [objects]), hiddenIds);
-  const tile=useStreetTile(detailed && !lowDetail && objects.some(o=>streetFinish(o)!==undefined || districtAsphalt(o) || o.parts.some(p=>downtownAsphalt(o,p))));
-  const roadRain=usePavementWeather(live && detailed && terrain.some(districtAsphalt));
+  const tile=useStreetTile(detailed && !lowDetail && objects.some(o=>streetFinish(o)!==undefined || cityAsphaltTerrain(o) || o.parts.some(p=>downtownAsphalt(o,p))));
+  const roadRain=usePavementWeather(live && detailed && terrain.some(cityAsphaltTerrain));
   const deckFinish=useMemo(()=>tile && transit.photo?surfaceShader(tile,"asphalt",transit.photo):undefined,
     [tile,transit.photo]);
   const items = useMemo(
@@ -388,7 +388,7 @@ export const LayoutInstances = memo(function LayoutInstances({
         rotation={[0,item.yaw*Math.PI/180,0]} onClick={onSelect ? e => {
           if (e.button === 0 && e.delta < 5) { e.stopPropagation(); onSelect(item.id); }
         } : undefined}>
-        <TerrainSurface item={item} field={field} wireframe={wireframe} asphalt={districtAsphalt(item)?tile:null} rain={districtAsphalt(item)?roadRain:undefined} photo={transit.photo} neighbours={item.terrain?.trail && field ? terrain : undefined}
+        <TerrainSurface item={item} field={field} wireframe={wireframe} asphalt={cityAsphaltTerrain(item)?tile:null} rain={cityAsphaltTerrain(item)?roadRain:undefined} photo={transit.photo} neighbours={item.terrain?.trail && field ? terrain : undefined}
           concrete={item.terrain?.points.length===4 && streetFinish(item)==="concrete"?tile:null}/>
       </group>)}
       {detailed && visibleObjects.some(isGrass) && <GrassCover objects={visibleObjects} onSelect={onSelect}/>}

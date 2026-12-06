@@ -1,4 +1,6 @@
 import type { NavigationDestination } from "../../store/world/navigationStore";
+import type { DistrictPlace } from "./districtPlaces.ts";
+import { industryFrontages, type IndustryFrontage } from "./threeCityIndustry.ts";
 import type { DrivingLane, DrivingMap, LanePoint } from "./drivingLanes.ts";
 import { lanePath, projectLane, routePoints, type LanePosition } from "./laneRoute.ts";
 
@@ -6,14 +8,11 @@ import { lanePath, projectLane, routePoints, type LanePosition } from "./laneRou
 // Bind them to an open piece of the surveyed asphalt each time the graph changes.
 type Frontage = { name: string; road: string; x: number; z: number; heading: readonly [number, number] };
 const frontages = {
-  quay: {name: "Container quay · north gate", road: "avenue-3", x: 1210, z: 32.5, heading: [1, 0]},
-  warehouse: {name: "Freight Street warehouse", road: "street-2", x: 1312.4, z: -130, heading: [0, -1]},
-  refinery: {name: "Foundry refinery", road: "avenue-1", x: 1510, z: -206.4, heading: [-1, 0]},
-  fuel: {name: "Railway Avenue fuel depot", road: "avenue-2", x: 1360, z: -81.4, heading: [-1, 0]},
-  plaza: {name: "Works Plaza deliveries", road: "avenue-3", x: 1505, z: 27.5, heading: [-1, 0]},
-  dockStop: {name: "Dock Street stop", road: "avenue-3", x: 1245, z: 32.5, heading: [1, 0]},
-  worksStop: {name: "Works Plaza stop", road: "avenue-3", x: 1505, z: 32.5, heading: [1, 0]},
-  harborStop: {name: "Harbor Street stop", road: "avenue-3", x: 1635, z: 32.5, heading: [1, 0]},
+  ...industryFrontages,
+  plaza: {name: "Works Plaza deliveries", road: "drivable-city-3-avenue-3-0", x: 1505, z: 27.5, heading: [-1, 0]},
+  dockStop: {name: "Dock Street stop", road: "drivable-city-3-avenue-3-0", x: 1245, z: 32.5, heading: [1, 0]},
+  worksStop: {name: "Works Plaza stop", road: "drivable-city-3-avenue-3-0", x: 1505, z: 32.5, heading: [1, 0]},
+  harborStop: {name: "Harbor Street stop", road: "drivable-city-3-avenue-3-1", x: 1635, z: 32.5, heading: [1, 0]},
 } as const satisfies Record<string, Frontage>;
 
 type Plan = {id: string; name: string; vehicle: string; stops: readonly (keyof typeof frontages)[]; articulated?: boolean; minutes?: readonly number[]};
@@ -22,6 +21,9 @@ const plans: Plan[] = [
   {id: "eastbank-fuel", name: "Refinery fuel run", vehicle: "Oil tanker", articulated: true, stops: ["refinery", "fuel"]},
   {id: "eastbank-freight", name: "Port container haul", vehicle: "Volvo tractor + container trailer", articulated: true, stops: ["quay", "warehouse"]},
   {id: "eastbank-bus", name: "Eastbank Crosstown", vehicle: "Bus", stops: ["dockStop", "worksStop", "harborStop"], minutes: [0, 2, 4]},
+  {id:"three-cities-industry", name:"Cross-city industry deliveries", vehicle:"Delivery truck",
+    stops:["downtownYard","quay","yellowBrick","freightRow","dockside","eastCanal","freightServices","performance",
+      "foundryRow","autoRepair","freightCourt","fuel","canalBrick","publicWorks","warehouse","storage","refinery"]},
 ];
 
 export type CityServiceRoute = {
@@ -37,10 +39,10 @@ export const cityServiceRoutes = (map: DrivingMap | null) => (map && bindings.ge
 
 function bindStop(map: DrivingMap, site: Frontage, originX: number, originZ: number) {
   const target = { x: site.x + originX, y: .06, z: site.z + originZ };
-  const prefix = "drivable-city-3-" + site.road + "-";
+
   let best: LanePosition | undefined;
   for (const [i, lane] of map.lanes.entries()) {
-    if (!lane.road.startsWith(prefix)) continue;
+    if (lane.road !== site.road) continue;
     const dx = lane.end.x - lane.start.x, dz = lane.end.z - lane.start.z;
     if (dx * site.heading[0] + dz * site.heading[1] < .85 * Math.hypot(dx, dz)) continue;
     const projected = projectLane(lane, i, target);
@@ -61,23 +63,53 @@ export function eastbankTruckTurn(from: DrivingLane, to: DrivingLane) {
   return !turningRight || straightAhead;
 }
 
-export function bindCityServiceRoutes(map: DrivingMap, originX: number, originZ: number) {
+// This job dispatches the Downtown-to-quay leg over the new viaduct. Drivers
+// who are already on the original estuary bridge can still finish crossing it.
+function viaductDeliveryTurn(from: DrivingLane, to: DrivingLane) {
+  return !to.road.startsWith("city-estuary-") || from.road.startsWith("city-estuary-");
+}
+
+export function serviceTurnFilter(route: Pick<CityServiceRoute,"id"|"articulated">, stopIndex: number) {
+  if (route.id === "three-cities-industry" && stopIndex === 1) return viaductDeliveryTurn;
+  if (route.articulated && stopIndex > 0) return eastbankTruckTurn;
+}
+
+export function bindCityServiceRoutes(map: DrivingMap, originX: number, originZ: number, availableSites: ReadonlySet<string>) {
+  const available = (site: IndustryFrontage) => availableSites.has(site.siteId) &&
+    (!site.facilityId || availableSites.has(site.facilityId));
   const stops = Object.fromEntries(Object.entries(frontages).map(([id, site]) => [id, bindStop(map, site, originX, originZ)]));
   const routes: CityServiceRoute[] = [];
+  const hasGardensApproach = map.lanes.some(lane => lane.road === "inner-viaduct-gardens-approach");
   for (const plan of plans) {
+    if (plan.id === "three-cities-industry" && (!hasGardensApproach ||
+        !Object.values(industryFrontages).every(available))) continue;
     const bound = plan.stops.map(id => stops[id]);
     if (!bound.every(stop => stop !== undefined)) continue;
     const points: LanePoint[] = [];
     for (let i = 1; i < bound.length; i++) {
       const start = bound[i - 1].position, end = bound[i].position;
-      const path = lanePath(map, start, end, plan.articulated ? eastbankTruckTurn : undefined);
+      const path = lanePath(map, start, end, serviceTurnFilter(plan, i));
       if (!path) break;
+      if (plan.id === "three-cities-industry" && i === 1 &&
+          (!path.some(lane => map.lanes[lane].road === "inner-viaduct-gardens-approach") ||
+           !path.some(lane => map.lanes[lane].road.startsWith("inner-viaduct-east-approach-")))) break;
       const leg = routePoints(map, path, start.point, end.point);
       points.push(...(i === 1 ? leg : leg.slice(1)));
       if (i === bound.length - 1) routes.push({...plan, stops: bound, points});
     }
   }
   bindings.set(map, routes);
+  // These four sites already have individual Places entries at their gates.
+  // Other industry curbs can be selected directly, even if a different stop
+  // or a viaduct section has closed the through itinerary.
+  const alreadyListed = new Set(["warehouse", "refinery", "performance", "autoRepair"]);
+  const places: DistrictPlace[] = [];
+  for (const [id, site] of Object.entries(industryFrontages)) {
+    const stop = stops[id];
+    if (!hasGardensApproach || !stop || !available(site) || alreadyListed.has(id)) continue;
+    places.push({...stop.position.point, name:site.name, placeId:site.siteId, roadId:site.road, category:"Industry"});
+  }
+  return places;
 }
 
 export function serviceDestination(route: CityServiceRoute, index: number): NavigationDestination {
