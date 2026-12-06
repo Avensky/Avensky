@@ -49,6 +49,15 @@ export function layoutCircuit(layout: Pick<WorldLayout, "map_id" | "objects">) {
     const count=layout.objects.filter(o=>numbered.test(o.id)).length;
     return {name,start,roads:[...Array.from({length:count},(_,i)=>prefix+"-road-"+i),junction,prefix+"-road-0"]};
   }
+  // The original Summit Crossing is open-ended. Only offer a lap when
+  // the ridge return was installed, and keep every trail leg mandatory.
+  if (layout.objects.some(o => o.id === "summit-start" || o.id === "summit-ridge")) {
+    return {
+      name: "Summit Ridge Loop", start: "summit-start",
+      roads: ["viaduct", "descent", "bore", "evacuation", "ascent", "city-crossing",
+        "summit-bend", "summit-ridge", "summit-runout", "garage-0-turn-E", "viaduct"],
+    };
+  }
   if (!layout.objects.some(o => o.id === "alpine-start" || o.id === "alpine-junction"))
     return layout.map_id === "harbor_gate" ? quayCircuit : null;
   const bends = layout.objects.filter(o => /^alpine-road-\d+$/.test(o.id)).length;

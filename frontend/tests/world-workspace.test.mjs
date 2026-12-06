@@ -172,6 +172,55 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.equal((await readWorldProject(north)).project.mapId, (await readWorldProject(south)).project.mapId);
     });
 
+    await t.test("Summit Crossing previews the ridge trail and saves the chosen surface and seed", async () => {
+      const original = await createAPI();
+      await click(named("Generate"));
+      await click(tile("Summit Crossing"));
+      assert.equal(named("Ridge loop").getAttribute("aria-pressed"), "true");
+      assert.equal(named("Rebuild this crossing"), undefined);
+      assert.equal(document.querySelectorAll(".ww-road-plan circle").length, 3);
+      await click(named("Desert ridges"));
+      assert.match(document.querySelector(".ww-road-plan").textContent, /sand return/);
+      await click(named("Next seed"));
+      await click(named("32 spaces"));
+      await click(named("Create separate project"));
+      const id = projects.getState().activeProjectId;
+      assert.notEqual(id, original);
+      const saved = await readWorldProject(id);
+      assert.equal(saved.project.template, "summit-desert-42-1-0-ridge");
+      assert.equal(saved.document.authored_layout.objects.filter(o => o.terrain?.trail && o.terrain.surface === "sand").length, 3);
+      await click(named("Generate"));
+      await click(tile("Summit Crossing"));
+      assert.equal(named("Rebuild this crossing"), undefined);
+    });
+
+    await t.test("Summit Crossing can rebuild a point-to-point project in one undoable edit", async () => {
+      await createAPI();
+      await click(named("Generate"));
+      await click(tile("Summit Crossing"));
+      await click(named("Point to point"));
+      assert.equal(document.querySelector(".ww-road-plan"), null);
+      await click(named("Create separate project"));
+      const id = projects.getState().activeProjectId, before = layout.getState().doc;
+      assert.equal((await readWorldProject(id)).project.template, "summit-forest-41-2-0");
+      assert.ok(!before.objects.some(o => o.terrain?.trail));
+      await click(named("Generate"));
+      await click(tile("Summit Crossing"));
+      await act(async () => named("Rebuild this crossing").focus());
+      await route("activate");
+      assert.equal(heading(), "World Overview");
+      assert.equal(projects.getState().activeProjectId, id);
+      const upgraded = layout.getState().doc;
+      assert.equal(upgraded.objects.filter(o => o.terrain?.trail).length, 3);
+      assert.equal(layout.getState().past.length, 1);
+      await click(named("Undo"));
+      assert.equal(layout.getState().doc, before);
+      await click(named("Redo"));
+      assert.equal(layout.getState().doc, upgraded);
+      await back();
+      assert.deepEqual((await readWorldProject(id)).document.authored_layout, upgraded);
+    });
+
     await t.test("Alpine Circuit previews a seeded loop and saves a separate garage project", async () => {
       const original = await createAPI();
       const before = layout.getState().doc;

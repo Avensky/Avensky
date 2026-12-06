@@ -5,6 +5,8 @@ import type { LayoutObject,WorldLayout } from "../document/layoutDocument";
 import { alpineAlignment,north,radius,south } from "../generation/alpineAlignment";
 import { alpineLandscape } from "../generation/alpineCircuit";
 import type { AlpineRecipe } from "../generation/alpineTerrain";
+import { rebuildSummit } from "../generation/rebuildSummit";
+import { summitPath,summitSplit } from "../generation/summitTrail";
 import { appendTransport,roadSocket } from "../generation/transport";
 import { modelAsset,modelSolid,transportAssets } from "../models/modelCatalog";
 import { installTransport,useTransportKit } from "../models/transportArt";
@@ -109,22 +111,82 @@ function AlpinePlan({seed,biome,switchbacks}:Pick<AlpineRecipe,"seed"|"biome"|"s
   </div>;
 }
 
-export function PassGenerator({circuit,create}:{circuit:boolean;create:(recipe:AlpineRecipe)=>void}) {
+function SummitPlan({seed,biome}:Pick<AlpineRecipe,"seed"|"biome">) {
+  const {bend,ridge,runout}=useMemo(()=>summitPath(seed,biome),[seed,biome]);
+  const trails=[bend,ridge.slice(0,summitSplit+1),ridge.slice(summitSplit).concat(runout.slice(1))];
+  const path=[...bend,...ridge.slice(1),...runout.slice(1)];
+  const length=path.slice(1).reduce((sum,[x,y,z],i)=>{
+    const [a,b,c]=path[i];
+    return sum+Math.hypot(x-a,y-b,z-c);
+  },0);
+  const crest=Math.round(Math.max(...path.map(p=>p[1])));
+  const top=Math.min(...path.map(p=>p[0]))-28, end=Math.max(...path.map(p=>p[2]))+28;
+  const surface=biome==="desert"?"sand":"dirt";
+  return <div className="ww-road-plan">
+    <svg role="img" aria-label={"Summit Crossing with a viaduct, tunnel, city underpass and "+surface+" trail back to parking"}
+      viewBox={[-300,top,end+300,80-top].join(" ")}>
+      <polygon points={path.map(([x,,z])=>z+","+x).join(" ")+" -220,0"} strokeLinejoin="round"
+        fill={biome==="desert"?"#81513a":biome==="hills"?"#516237":"#234039"} stroke="#edf2e8" strokeWidth="10"/>
+      <path d="M-215 0H25" stroke="#62d5ff" strokeWidth="14"/>
+      <path d="M25 0H280" stroke="#fdbe57" strokeWidth="14" strokeDasharray="20 6"/>
+      <path d="M336 -56V56" stroke="#83939d" strokeWidth="14"/>
+      <rect x="-285" y="-30" width="60" height="60" rx="9" fill="#edf2e8"/>
+      <text x="-255" y="17" textAnchor="middle" fill="#16332b" fontWeight="bold" fontSize="48">P</text>
+      {trails.map((points,i)=>{
+        // Match the midpoint segment used by the dashboard and HUD.
+        const k=Math.floor((points.length-1)/2), [x,,z]=points[k], [u,,v]=points[k+1];
+        return <circle key={i} cx={(z+v)/2} cy={(x+u)/2} r="12" fill="#16332b" stroke="#edf2e8" strokeWidth="6"/>;
+      })}
+    </svg>
+    <strong>{(length/1000).toFixed(2)} km {surface} return · {crest} m crest</strong>
+    <p className="ww-note">Blue viaduct · Gold tunnel · Circles mark GPS stops</p>
+  </div>;
+}
+
+function SummitRebuild({done}:{done:()=>void}) {
+  const doc=useLayoutStore(s=>s.doc);
+  const [error,setError]=useState("");
+  if(!doc || !/^Summit Crossing · \d{1,10}$/.test(doc.title) ||
+    !doc.objects.some(o=>o.id==="city-crossing") || doc.objects.some(o=>o.id==="summit-ridge")) return null;
+  return <>
+    <h3>Current project</h3>
+    <p className="ww-note">Add the ridge loop and refresh the slopes using this map’s seed. Keep the garage and bays. Undo restores the crossing.</p>
+    <WorldButton onPress={()=>{
+      const store=useLayoutStore.getState();
+      if(store.doc!==doc) return;
+      if(layoutAction(()=>store.commit(rebuildSummit(doc),"Summit Crossing rebuilt. Undo restores the previous landscape."))) done();
+      else setError(useLayoutStore.getState().status);
+    }}>Rebuild this crossing</WorldButton>
+    {error && <p className="ww-note" role="alert">{error}</p>}
+    <h3>Separate project</h3>
+  </>;
+}
+
+export function PassGenerator({circuit,create,done}:{circuit:boolean;create:(recipe:AlpineRecipe)=>void;done:()=>void}) {
   const [biome,setBiome]=useState<AlpineRecipe["biome"]>("forest"),[levels,setLevels]=useState<1|2>(2);
   const [outerRidges,setOuterRidges]=useState(false);
   const [switchbacks,setSwitchbacks]=useState(false);
+  const [ridgeLoop,setRidgeLoop]=useState(true);
   const [openForest,setOpenForest]=useState(false);
   const forest=circuit && biome==="forest";
   const [flicker,setFlicker]=useState(false),[value,setSeed]=useState("41");
   const seed=Number(value), valid=/^\d{1,10}$/.test(value) && seed<=0xffffffff;
   return <>
-    {circuit ? <>
-      {valid ? <AlpinePlan seed={seed} biome={biome} switchbacks={switchbacks}/> : <p role="alert">Enter a whole number from 0 to 4294967295.</p>}
-      <label className="ww-field"><span>Map seed</span><input type="number" inputMode="numeric" min={0} max={0xffffffff} step={1} aria-invalid={!valid}
-        value={value} onChange={e=>setSeed(e.target.value)}/></label>
-    </> : <p className="ww-note">Garage → 240 m bridge → 255 m tunnel → city crossing</p>}
+    {!circuit && <>
+      <SummitRebuild done={done}/>
+      <div className="ww-card-grid">
+        <WorldButton selected={ridgeLoop} onPress={()=>setRidgeLoop(true)}>Ridge loop</WorldButton>
+        <WorldButton selected={!ridgeLoop} onPress={()=>setRidgeLoop(false)}>Point to point</WorldButton>
+      </div>
+    </>}
+    {!valid ? <p role="alert">Enter a whole number from 0 to 4294967295.</p>
+      : circuit ? <AlpinePlan seed={seed} biome={biome} switchbacks={switchbacks}/>
+      : ridgeLoop ? <SummitPlan seed={seed} biome={biome}/>
+      : <p className="ww-note">Garage → 240 m bridge → 255 m tunnel → city crossing</p>}
+    <label className="ww-field"><span>Map seed</span><input type="number" inputMode="numeric" min={0} max={0xffffffff} step={1} aria-invalid={!valid}
+      value={value} onChange={e=>setSeed(e.target.value)}/></label>
     <div className="ww-card-grid">
-      <WorldButton onPress={()=>setSeed(String(valid ? (seed+1)>>>0 : 41))}>{circuit?"Next seed":"Seed "+seed+" · Next"}</WorldButton>
+      <WorldButton onPress={()=>setSeed(String(valid ? (seed+1)>>>0 : 41))}>Next seed</WorldButton>
       {(["forest","hills","desert"] as const).map((b,i)=><WorldButton key={b} selected={b===biome}
         onPress={()=>setBiome(b)}>{["Forested peaks","Rolling hills","Desert ridges"][i]}</WorldButton>)}
     </div>
@@ -141,7 +203,7 @@ export function PassGenerator({circuit,create}:{circuit:boolean;create:(recipe:A
       <WorldButton selected={levels===2} onPress={()=>setLevels(2)}>64 · Two decks</WorldButton>
     </div>
     <WorldButton selected={flicker} onPress={()=>setFlicker(!flicker)}>{flicker?"Gentle flicker":"Steady lights"}</WorldButton>
-    <WorldButton className="ww-primary" disabled={!valid} onPress={()=>create({seed,biome,levels,flicker,outerRidges:circuit && outerRidges,openForest:forest && (openForest || switchbacks),switchbacks:circuit && switchbacks})}>Create separate project</WorldButton>
+    <WorldButton className="ww-primary" disabled={!valid} onPress={()=>create({seed,biome,levels,flicker,ridgeLoop:!circuit && ridgeLoop,outerRidges:circuit && outerRidges,openForest:forest && (openForest || switchbacks),switchbacks:circuit && switchbacks})}>Create separate project</WorldButton>
     <TransportInstaller/>
   </>;
 }

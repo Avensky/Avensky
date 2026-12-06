@@ -203,3 +203,73 @@ test("a rotated street accepts a scoped garage while occupied land and buried en
   assert.throws(()=>parkingSites({...original,objects:[road,wall]},recipe,0),/No clear/);
   assert.throws(()=>parkingSites({...original,repeat:true},recipe,0),/standalone/);
 });
+
+import { liveDrivingMap, trailStops } from "../src/navigation/lanes/liveDrivingMap.ts";
+import { drivingDirections } from "../src/navigation/lanes/drivingDirections.ts";
+import { terrainIndices } from "../src/worldBuilder/document/terrainGrid.ts";
+import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
+import { railObjects } from "../src/worldBuilder/fences/railRuns.ts";
+
+test("Summit GPS connects each ridge stop to the reserved deck after saving and reopening",()=>{
+  for(const [seed,biome,levels] of [[0,"desert",1],[41,"forest",2],[0xffffffff,"hills",2]]) {
+    const doc=mountainPass({seed,biome,levels,flicker:true,ridgeLoop:true});
+    const world=parseMapText(mapExport(lakeMap(doc)));
+    assert.ok(doc.objects.length<=1900);
+    assert.ok(Buffer.byteLength(JSON.stringify({action:"editor_apply",document:world}))<1024*1024);
+    const graph=liveDrivingMap(world,"",0,0),stops=trailStops(graph);
+    assert.deepEqual(stops.map(t=>t.name),biome==="desert"?["Mesa Bend","Sandstone Ridge","Dune Run"]:
+      ["Pine Bend","Summit Overlook","River Descent"]);
+    const bays=parkingReturns(doc.objects).filter(b=>b.id.endsWith("-W-8"));
+    assert.equal(bays.length,levels);
+    for(const stop of stops){
+      assert.equal(stop.surface,biome==="desert"?"sand":"dirt");
+      for(const {id,position:[x,y,z]} of bays){
+        const bay={x,y,z,parkingBayId:id};
+        const out=drivingDirections(graph,bay,undefined,stop);
+        assert.ok(out && Math.hypot(out.at(-1).x-stop.x,out.at(-1).z-stop.z)<2.6);
+        const back=drivingDirections(graph,out.at(-1),undefined,bay);
+        assert.ok(back && Math.abs(back.at(-1).y-y)<.01,id);
+      }
+    }
+    const closed=liveDrivingMap(world,"summit-ridge",0,0);
+    assert.equal(drivingDirections(closed,stops[0],undefined,stops[1]),null);
+  }
+});
+
+test("Ridge shoulders share collision edges and individual breakaway panels follow the grade",()=>{
+  for(const seed of [0,41,1011,0xffffffff]){
+    const {objects}=mountainPass({...recipe,seed,ridgeLoop:true});
+    const trails=objects.filter(o=>o.terrain?.trail);
+    const drive=landSurvey(trails), banks=landSurvey(objects.filter(o=>!o.terrain?.trail));
+    for(const {id,terrain:grid,position,size} of objects.filter(o=>o.terrain && o.id.startsWith("summit-"))){
+      const idx=terrainIndices(grid);
+      for(let i=0;i<idx.length;i+=3){
+        const [[x,,z],[u,,v],[a,,b]]=idx.slice(i,i+3).map(j=>grid.points[j]);
+        assert.ok((v-z)*(a-x)-(u-x)*(b-z)>0,id);
+      }
+      if(!grid.trail)continue;
+      for(const [i,p] of grid.points.entries()){
+        if(i%3===1)continue;
+        const [x,y,z]=p.map((v,k)=>position[k]+v*size[k]);
+        // Sample one centimetre out onto the bank to avoid rounding an
+        // exact shared vertex onto the wrong side of a triangle.
+        const center=grid.points[i+(i%3===0?1:-1)];
+        const dx=(p[0]-center[0])*size[0],dz=(p[2]-center[2])*size[2];
+        if(z>392.01 || (z<392 && x< -19.01 && z> -224.99)) {
+          const bank=banks(x+dx*.002,z+dz*.002);
+          assert.ok(Math.abs(bank-y)<.01,[id,x,y,z,bank].join(" "));
+        }
+      }
+    }
+    for(let x=20;x<250;x+=.5)assert.ok(Math.abs(banks(x,-215.001)-banks(x,-214.999))<.01);
+    const runs=objects.filter(o=>o.id.startsWith("summit-edge-"));
+    const panels=railObjects(runs);
+    assert.ok(panels.length>300 && new Set(panels.map(p=>p.id)).size===panels.length);
+    for(const {position:[x,y,z],solid,destruction,size} of panels) {
+      assert.ok(solid && destruction.enabled && size[0]<=3.601);
+      assert.ok(Math.abs(drive(x,z)-y)<.02,[x,y,z,drive(x,z)].join(" "));
+    }
+    for(const {position:[x,,z]} of objects.filter(o=>o.id.startsWith("pass-prop-")))
+      assert.equal(drive(x,z),undefined);
+  }
+});

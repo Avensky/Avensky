@@ -7,7 +7,11 @@ import {coastalDistrict} from "../src/worldBuilder/generation/coastalDistrict.ts
 import {colliderBox} from "../src/worldBuilder/generation/excavation.ts";
 import {addHarborOverlook} from "../src/worldBuilder/generation/harborOverlook.ts";
 import {harborLoop} from "../src/worldBuilder/generation/harborLoop.ts";
+import {landSurvey} from "../src/worldBuilder/generation/landSurvey.ts";
+import {mountainPass} from "../src/worldBuilder/generation/mountainPass.ts";
 import {parkingStructure} from "../src/worldBuilder/generation/parkingStructure.ts";
+import {parkingReturns} from "../src/worldBuilder/generation/passParking.ts";
+import {legacySummit,rebuildSummit} from "../src/worldBuilder/generation/rebuildSummit.ts";
 import {regionalDrive} from "../src/worldBuilder/generation/regionalDrive.ts";
 
 const group = objects => ({...emptyLayout("sandbox"), objects, groups:[{
@@ -119,4 +123,81 @@ test("an over-budget rail rebuild fails atomically",()=>{
   assert.equal(railCount(source.objects),4096);
   assert.throws(()=>rebuildRails(source),/4096 fitted/);
   assert.equal(source.objects[0].piece,"coastal-wall");
+});
+
+test("Summit plants both banks against exported ground while keeping the grade separation clear",()=>{
+  for(const biome of ["forest","hills","desert"]) {
+    const doc=mountainPass({seed:41,biome,levels:2,flicker:false});
+    const floor=landSurvey(doc.objects), crossing=at(doc,"cross-street-0").position[2];
+    const props=doc.objects.filter(o=>o.id.startsWith("pass-prop-"));
+    const trees=props.filter(o=>o.piece==="scenic-pine");
+    assert.ok(props.length<=1400 && props.length>trees.length);
+    assert.ok(biome==="forest"?trees.length>1000:biome==="hills"?trees.length>300 && trees.length<600:!trees.length);
+    for(const side of [-1,1]) assert.ok(props.filter(o=>o.position[0]*side>0).length>props.length*.35);
+    let steep=0;
+    for(const {piece,position:[x,y,z],size:[w,h,d],solid} of props) {
+      const ground=floor(x,z), rock=piece==="scenic-rock";
+      assert.ok(!solid && ground>=-3 && Math.abs(y+(rock?h*.35:.28)-ground)<1e-6);
+      const radius=Math.hypot(w,d)/2;
+      assert.ok(Math.abs(x)-radius>19);
+      assert.ok(Math.abs(x)-radius>56 || Math.abs(z-crossing)-radius>6);
+      if(Math.hypot(floor(x+1,z)-ground,floor(x,z+1)-ground)>1) {
+        assert.ok(rock);
+        steep++;
+      }
+    }
+    assert.ok(steep>0);
+  }
+});
+
+test("both Summit generations rebuild with the original bays, biome, light circuit and seed",()=>{
+  // Last retained IDs and roots from the original generator at a90a645.
+  for(const [recipe,last,root] of [
+    [{seed:41,biome:"forest",levels:2,flicker:false},1622,[160.228159,73.073798,387.683555]],
+    [{seed:0,biome:"desert",levels:1,flicker:true},274,[41.597058,-2.950524,384.710425]],
+    [{seed:0xffffffff,biome:"hills",levels:2,flicker:true},538,[51.790337,.715762,391.163065]],
+  ]) {
+    const expected=mountainPass({...recipe,ridgeLoop:true});
+    const legacy=legacySummit(recipe);
+    assert.equal(legacy.objects.at(-1).id,"pass-prop-"+last);
+    assert.deepEqual(legacy.objects.at(-1).position.map(n=>Number(n.toFixed(6))),root);
+    for(const source of [legacy,mountainPass(recipe)]) {
+      const saved=JSON.parse(JSON.stringify(source));
+      const loop=rebuildSummit(saved);
+      assert.deepEqual(loop,expected);
+      assert.deepEqual(saved,source);
+      assert.deepEqual(parkingReturns(loop.objects),parkingReturns(saved.objects));
+      assert.throws(()=>rebuildSummit(loop),/already has a ridge loop/);
+    }
+  }
+});
+
+test("Summit rebuild refuses touched scenery, ownership and road edits without changing the draft",()=>{
+  const recipe={seed:0,biome:"desert",levels:1,flicker:false};
+  for(const [generate,edits] of [
+    [legacySummit,[
+      doc=>at(doc,"pass-prop-0").position[1]+=.000001,
+      doc=>at(doc,"slope-2-3").locked=true,
+      doc=>doc.objects.pop(),
+      doc=>doc.groups[0].objectIds.reverse(),
+    ]],
+    [mountainPass,[
+      doc=>at(doc,"pass-prop-0").locked=true,
+      doc=>at(doc,"slope-0-0").terrain.points[3][1]+=.001,
+      doc=>doc.objects.splice(doc.objects.findIndex(o=>o.id==="slope-2-2"),1),
+      doc=>at(doc,"viaduct").model.visible.floor=false,
+      doc=>doc.objects.push(colliderBox("new-wall","coastal-wall",[12,0,5],[1,3,2])),
+      doc=>doc.spawns[0].position[0]++,
+      doc=>doc.title="My custom mountain",
+    ]],
+  ]) {
+    const stock=generate(recipe);
+    for(const edit of edits) {
+      const draft=structuredClone(stock);
+      edit(draft);
+      const before=structuredClone(draft);
+      assert.throws(()=>rebuildSummit(draft),/edited|original Summit Crossing/);
+      assert.deepEqual(draft,before);
+    }
+  }
 });

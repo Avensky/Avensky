@@ -450,7 +450,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
           <WorldTile title="Water Crossings" detail="Lift, overpass + tunnel" onPress={()=>setPanel("crossings")}><CrossingPicture/></WorldTile>
           <WorldTile title="Airfield Circuit" detail="Waterfront lap + rooftop" onPress={()=>setPanel("airfield")}><AirfieldPicture/></WorldTile>
           <WorldTile title="Parking Structure" detail="Spiral ramps · 2–7 levels" onPress={()=>setPanel("parking")}><ParkingPicture above={3} below={2}/></WorldTile>
-          <WorldTile title="Summit Crossing" detail="Garage to mountains" onPress={()=>setPanel("pass")}><LandscapePicture scene="bridge"/></WorldTile>
+          <WorldTile title="Summit Crossing" detail="Underpass + ridge trail" onPress={()=>setPanel("pass")}><LandscapePicture scene="bridge"/></WorldTile>
           <WorldTile title="Lake Aster" detail="Lake circuit" onPress={() => setPanel("lake")}><LandscapePicture scene="lake"/></WorldTile>
           <WorldTile title="River Valley" detail={doc?.valley ? "Edit bends and peaks" : "Shape a river road"} onPress={() => setPanel("valley")}><LandscapePicture scene="river"/></WorldTile>
           <WorldTile title="Import chunk plan" detail="JSON" onPress={()=>setPanel("plan")}><Icon name="duplicate"/></WorldTile>
@@ -566,14 +566,16 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
             return true;
           });
         }}/>}
-        {(panel==="pass" || panel==="alpine") && doc && <PassGenerator circuit={panel==="alpine"} create={recipe=>{
+        {(panel==="pass" || panel==="alpine") && doc && <PassGenerator circuit={panel==="alpine"} done={()=>enter(null)} create={recipe=>{
           void navigate(async()=>{
             const circuit=panel==="alpine";
             const layout=circuit ? alpineCircuit(recipe) : mountainPass(recipe);
-            const description=circuit ? "Mountain loop with a viaduct, tunnel and garage" : "Parking decks, viaduct and a mountain underpass";
+            const description=circuit ? "Mountain loop with a viaduct, tunnel and garage"
+              : recipe.ridgeLoop ? "Viaduct, tunnel and underpass with a ridge trail back to the garage"
+              : "Parking decks, viaduct and a mountain underpass";
             await createWorldProject({name:layout.title,source:lakeMap(layout,description),layout,
               template:[circuit?"alpine":"summit",recipe.biome,recipe.seed,recipe.levels,Number(recipe.flicker)].join("-")
-                +(recipe.outerRidges?"-outer":"")+(recipe.openForest?"-open":"")+(recipe.switchbacks?"-switchbacks":"")});
+                +(recipe.outerRidges?"-outer":"")+(recipe.openForest?"-open":"")+(recipe.switchbacks?"-switchbacks":"")+(recipe.ridgeLoop?"-ridge":"")});
             return true;
           });
         }}/>}
