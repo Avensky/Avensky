@@ -1,11 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { HARBOR_WORKSHOP_LAYOUT } from "../../game/preview/harborWorkshopLayout";
+import { HARBOR_WORKSHOP_LAYOUT, HARBOR_WORKSHOP_LIFTS_LAYOUT } from "../../game/preview/harborWorkshopLayout";
+import { garageFixture } from "../../game/preview/garageFixtureModels";
+import { GarageShopArtwork } from "./GarageShopArtwork";
 import {
   DEFAULT_GARAGE_LAYOUT, GARAGE_FLOOR_BOUNDS, GARAGE_PROP_IDS, garageObjectIds, garagePose, garagePropFootprint, type GaragePropId,
 } from "../../game/preview/garageServiceLayout";
 
 export type GarageArtworkKind = GaragePropId | "add" | "edit" | "layout" | "utilities" |
-  "floor" | "lighting" | "neon" | "reflections" | "theme" | "harbor-workshop";
+  "floor" | "lighting" | "neon" | "reflections" | "theme" | "harbor-workshop" | "harbor-workshop-lifts";
 
 function portraitSubject(kind: GarageArtworkKind): GaragePropId | null {
   if (kind === "add") return "toolbox";
@@ -18,10 +20,11 @@ function portraitSubject(kind: GarageArtworkKind): GaragePropId | null {
 export function GarageTileArtwork({ kind }: { kind: GarageArtworkKind }) {
   const host = useRef<HTMLSpanElement>(null);
   const prop = portraitSubject(kind);
+  const fixture = prop ? garageFixture(prop) : undefined;
   const [portrait, setPortrait] = useState<{ prop: GaragePropId; image: string } | null>(null);
   useEffect(() => {
     const element = host.current;
-    if (!prop || !element || (!window.WebGLRenderingContext && !window.WebGL2RenderingContext)) return;
+    if (!prop || fixture || !element || (!window.WebGLRenderingContext && !window.WebGL2RenderingContext)) return;
     let active = true;
     const render = () => {
       void import("./garagePropPortraits").then(module => module.garagePropPortrait(prop)).then(image => {
@@ -36,7 +39,8 @@ export function GarageTileArtwork({ kind }: { kind: GarageArtworkKind }) {
     if (observer) observer.observe(element);
     else render();
     return () => { active = false; observer?.disconnect(); };
-  }, [prop]);
+  }, [prop, fixture]);
+  if (fixture) return <GarageShopArtwork model={fixture.model}/>;
   const image = portrait?.prop === prop ? portrait?.image : undefined;
   return <span ref={host} className="garage-tile-artwork" aria-hidden="true">
     {image ? <img src={image} alt="" draggable={false} /> : <GarageIllustration kind={kind} />}
@@ -47,7 +51,8 @@ export function GarageTileArtwork({ kind }: { kind: GarageArtworkKind }) {
 function GarageIllustration({ kind }: { kind: GarageArtworkKind }) {
   const id = useId();
   const subject = portraitSubject(kind);
-  const plan = kind === "harbor-workshop" ? HARBOR_WORKSHOP_LAYOUT : DEFAULT_GARAGE_LAYOUT;
+  const plan = kind === "harbor-workshop" ? HARBOR_WORKSHOP_LAYOUT :
+    kind === "harbor-workshop-lifts" ? HARBOR_WORKSHOP_LIFTS_LAYOUT : DEFAULT_GARAGE_LAYOUT;
   const accent = "var(--garage-menu-accent, #e9b461)";
   return <svg viewBox="0 0 240 144" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
     <defs>
@@ -101,7 +106,7 @@ function GarageIllustration({ kind }: { kind: GarageArtworkKind }) {
       <path d="m189 41v25q-12 15-16 0" fill="none" stroke="#bcaf8e" strokeWidth="3"/>
       {[72, 164].map(x => <circle key={x} cx={x} cy="125" r="6" fill="#171b19" stroke="#727669"/>)}
     </g>}
-    {(kind === "layout" || kind === "harbor-workshop") && <g transform="translate(59 12)">
+    {(kind === "layout" || kind === "harbor-workshop" || kind === "harbor-workshop-lifts") && <g transform="translate(59 12)">
       <rect width="122" height="120" fill="#242521" stroke="#d0c4a6" strokeWidth="2"/>
       <g transform={`scale(${122 / (GARAGE_FLOOR_BOUNDS.maxX - GARAGE_FLOOR_BOUNDS.minX)} ${120 / (GARAGE_FLOOR_BOUNDS.maxZ - GARAGE_FLOOR_BOUNDS.minZ)}) translate(${-GARAGE_FLOOR_BOUNDS.minX} ${-GARAGE_FLOOR_BOUNDS.minZ})`}>
         {garageObjectIds(plan).map(prop => {

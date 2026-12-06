@@ -1,10 +1,11 @@
-import { GarageShopObjects } from "./GarageShopObjects";
+import { GarageCatalogObject, GarageShopObjects } from "./GarageShopObjects";
 import { GaragePropSelection } from "../../worldBuilder/garage/GaragePropSelection";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
 import { Suspense, useMemo, useLayoutEffect, useRef } from "react";
 import { useThree } from "@react-three/fiber";
 import { Group, Mesh, MeshStandardMaterial } from "three";
-import { CRANE_SCALE, floorPlacement } from "./garageServiceLayout";
+import { CRANE_SCALE, GARAGE_PROP_IDS, floorPlacement } from "./garageServiceLayout";
+import { garageFixture } from "./garageFixtureModels";
 import { usePersonalGarage, useGarageAccountLayout } from "../../store/social/personalGarage";
 import { buildFurnishings } from "./garageFurnishings";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
@@ -66,6 +67,8 @@ function EvaluationWorkshopProp({ name, ...placement }: PropPlacement & { name: 
   return <WorkshopPropModel name={name} url={url} {...placement} />;
 }
 
+const replaced = new Set(GARAGE_PROP_IDS.filter(garageFixture));
+
 export function GarageMenuFurnishings() {
   const editing = useGarageEditor(s => s.page === "room");
   useGarageAccountLayout();
@@ -84,7 +87,7 @@ export function GarageMenuFurnishings() {
     return { cabinet: track("cabinet"), jack: track("car-jack"), crane: track("engine-crane") };
   }, [invalidate]);
   useLayoutEffect(() => {
-    const furnishings = buildFurnishings();
+    const furnishings = buildFurnishings(undefined, replaced);
     current.current = furnishings;
     furnishings.apply(usePersonalGarage.getState().layout);
     for (const name of mountedModels.current) furnishings.showFallback(name, false);
@@ -105,14 +108,22 @@ export function GarageMenuFurnishings() {
   return <>
     {editing && <GaragePropSelection layout={layout}/>}
     <GarageShopObjects extras={layout.extras}/>
-    <group position={[toolbox.x, 0, toolbox.z]} rotation-y={toolbox.yaw}>
+    {GARAGE_PROP_IDS.map(id => {
+      const fixture = garageFixture(id);
+      if (!fixture) return null;
+      const { position, yaw } = floorPlacement(layout[id]);
+      return <group key={id} name={`garage-fixture-${id}`} position={position} rotation-y={yaw}>
+        <group position={[fixture.x, 0, fixture.z]}><GarageCatalogObject model={fixture.model}/></group>
+      </group>;
+    })}
+    {!replaced.has("toolbox") && <group position={[toolbox.x, 0, toolbox.z]} rotation-y={toolbox.yaw}>
       <OpenWorkshopProp name="metal-tool-chest" position={[0, .255, -.06]} scale={1.12} />
-    </group>
-    <EvaluationWorkshopProp name="car-jack" {...floorPlacement(jack)} onReady={onReady.jack} />
-    <EvaluationWorkshopProp name="engine-crane" {...floorPlacement(crane)} scale={CRANE_SCALE} onReady={onReady.crane} />
-    <group position={[lockers.x, 0, lockers.z]} rotation-y={lockers.yaw}>
+    </group>}
+    {!replaced.has("jack") && <EvaluationWorkshopProp name="car-jack" {...floorPlacement(jack)} onReady={onReady.jack} />}
+    {!replaced.has("crane") && <EvaluationWorkshopProp name="engine-crane" {...floorPlacement(crane)} scale={CRANE_SCALE} onReady={onReady.crane} />}
+    {!replaced.has("lockers") && <group position={[lockers.x, 0, lockers.z]} rotation-y={lockers.yaw}>
       <EvaluationWorkshopProp name="cabinet" position={[.32, 0, -.16]} onReady={onReady.cabinet} />
-    </group>
-    <OpenWorkshopProp name="metal-shelf" {...floorPlacement(shelf)} />
+    </group>}
+    {!replaced.has("shelf") && <OpenWorkshopProp name="metal-shelf" {...floorPlacement(shelf)} />}
   </>;
 }
