@@ -89,6 +89,39 @@ function linkGraphics(index, from, nextStep) {
   return unique(hits, nextStep);
 }
 
+// Other swaps on the same Viz and GPU threads provide a within-capture
+// reference. Multiple surfaces can use these threads. Only the selected
+// swap has the original cockpit's independently verified game-frame identity.
+function comparePeerSwaps(index, selectedSend, selectedPost, selectedFinish) {
+  const sends = index.spans(graphics).filter(e => step(e) === 'STEP_SEND_BUFFER_SWAP' &&
+    thread(e, selectedSend) && e !== selectedSend);
+  const pairs = [];
+  const uses = new Map();
+  for (const send of [selectedSend, ...sends]) {
+    try {
+      const post = linkGraphics(index, send, 'BUFFER_SWAP_POST_SUBMIT');
+      const finish = linkGraphics(index, post, 'FINISH_BUFFER_SWAP');
+      const ack = linkGraphics(index, finish, 'SWAP_BUFFERS_ACK');
+      if (!thread(post, selectedPost) || !thread(post, finish) || !thread(ack, selectedSend) ||
+          send.ts > post.ts || post.ts > finish.ts || finish.ts > ack.ts) continue;
+      pairs.push({ send, post, finish, ack });
+      for (const event of [post, finish, ack]) uses.set(event, (uses.get(event) ?? 0) + 1);
+    } catch {
+      // Missing or ambiguous links are counted outside the qualified sample.
+    }
+  }
+  const qualified = pairs.filter(({ send, post, finish, ack }) => send !== selectedSend &&
+    uses.get(post) === 1 && uses.get(finish) === 1 && uses.get(ack) === 1);
+  const gaps = qualified.map(({ post, finish }) => finish.ts - post.ts).sort((a,b) => a-b);
+  const n = gaps.length, selectedUs = selectedFinish.ts - selectedPost.ts;
+  const middle = Math.floor(n / 2);
+  return { otherSends: sends.length, matched: n, excluded: sends.length - n,
+    earlierSends: qualified.filter(({send}) => send.ts < selectedSend.ts).length,
+    atLeastSelected: gaps.filter(us => us >= selectedUs).length,
+    medianMs: n ? (n % 2 ? gaps[middle] : (gaps[middle - 1] + gaps[middle]) / 2) / 1000 : null,
+    p90Ms: n ? gaps[Math.ceil(.9 * n) - 1] / 1000 : null, maxMs: n ? gaps[n - 1] / 1000 : null };
+}
+
 function reporterProof(index, frame) {
   const point = unique(index.named(presentation).filter(e => e.ph === 'n' && e.args?.id === frame.frameId &&
     e.ts === frame.feedbackUs), 'animation frame presentation');
@@ -194,7 +227,7 @@ export function resolveHarborSwapDependency(events, frame) {
     catch (error) { dependency = { status: 'unresolved-release', reason: error.message }; }
     return { status: 'matched-swap', gpu: { pid: post.pid, tid: post.tid }, nativeReceiveUs: receipt.ts, nativeDrawUs: display.ts,
       aggregationUs: aggregation.ts, sendUs: send.ts, taskStartUs, swapCallUs: call.ts, postUs: post.ts,
-      finishUs: finish.ts, ackUs: ack.ts, dependency };
+      finishUs: finish.ts, ackUs: ack.ts, dependency, peerPostToFinish: comparePeerSwaps(index, send, post, finish) };
   } catch (error) {
     return { status: 'unresolved-swap', reason: error.message };
   }

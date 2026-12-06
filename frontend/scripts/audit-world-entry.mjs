@@ -31,6 +31,8 @@ const frameDelivery = args.includes('--frame-delivery');
 const framePipelineOnly = args.includes('--frame-pipeline-only');
 const originalHudRespawn = args.includes('--original-hud-respawn');
 const respawnSwapTrace = args.includes('--respawn-swap-trace');
+const respawnGlCalls = args.includes('--respawn-gl-calls');
+if (respawnGlCalls && !respawnSwapTrace) throw Error('--respawn-gl-calls requires --respawn-swap-trace.');
 if (respawnSwapTrace && !originalHudRespawn) throw Error('--respawn-swap-trace requires --original-hud-respawn.');
 if (originalHudRespawn && (!framePipelineOnly || args.includes('--frame-limit')))
   throw Error('--original-hud-respawn requires the standard --frame-pipeline-only replay.');
@@ -113,7 +115,7 @@ if (hudRespawn) {
   source.originalHudRespawnAnalysis = { path, sha256: sha256(await readFile(join(checkout, path))) };
 }
 if (respawnSwapTrace) {
-  for (const name of ['harbor-respawn-swap-capture', 'harbor-respawn-swap', 'harbor-swap-dependency']) {
+  for (const name of ['harbor-respawn-swap-capture', 'harbor-respawn-swap', 'harbor-swap-dependency', 'harbor-present-gl']) {
     const path = 'frontend/scripts/' + name + '.mjs';
     source[name] = { path, sha256: sha256(await readFile(join(checkout, path))) };
   }
@@ -339,7 +341,8 @@ const gpuLaunch = gpuLaunchOptions(gpuBackend);
 const launchOptions = { executablePath: option('--chromium', process.env.CHROME_BIN), headless: true,
   ...(gpuLaunch.ignoreDefaultArgs ? { ignoreDefaultArgs: gpuLaunch.ignoreDefaultArgs } : {}),
   args: ['--no-sandbox', '--disable-dev-shm-usage', ...(inputLatency ? ['--enable-automation'] : []),
-    ...(multiprocess ? [] : ['--single-process', '--no-zygote']), ...gpuLaunch.args] };
+    ...(multiprocess ? [] : ['--single-process', '--no-zygote']), ...gpuLaunch.args,
+    ...(respawnGlCalls ? ['--enable-gpu-service-tracing'] : [])] };
 // BrowserServer exposes the actual child process without private Playwright
 // properties, so native process loss is distinguishable from an app exception.
 const browserServer = deathDiagnostics ? await chromium.launchServer(launchOptions) : null;
@@ -359,7 +362,7 @@ if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviation
     ...(drawSchedulerAudit ? { drawSchedulerAudit: true } : {}),
     ...(frameLimit ? { frameLimit } : {}),
     ...(originalHudRespawn ? { originalHudRespawn: true } : {}),
-    ...(respawnSwapTrace ? { respawnSwapTrace: true } : {}),
+    ...(respawnSwapTrace ? { respawnSwapTrace: true, respawnGlCalls } : {}),
     ...(traceFramePipeline ? { frameDelivery, drainFrameBacklog, framePipelineOnly } : {}), frameCadence, nativeCadence, glAttribution, rainBeforeImpact, weatherFirstUse, verifyPreparedWeather },
   environment: 'Controlled transport and motion in headless Chromium. Graphics details are in environment.gpu. Timing measures this host.' };
 let activePage, nativeTrace, touchAudit, orbitPresentation, respawnSwapCapture, inputEnvironment, preSwipeClock;

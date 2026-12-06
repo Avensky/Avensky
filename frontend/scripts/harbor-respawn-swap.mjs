@@ -5,6 +5,8 @@ import { retainChangedFrameEvent, summarizeChangedFramePipeline } from './change
 import { summarizeOrbitPresentation } from './orbit-presentation.mjs';
 import { isHarborSwapDependencyEvent, resolveHarborSwapDependency } from './harbor-swap-dependency.mjs';
 
+import { retainHarborPresentEvent, summarizeHarborPresentGl } from './harbor-present-gl.mjs';
+
 const contextName = 'GLContextEGL::MakeCurrent';
 const us = ms => Math.round(ms * 1000);
 const toMs = microseconds => microseconds / 1000;
@@ -50,7 +52,8 @@ export async function analyzeRespawnSwapTrace(tracePath, recovery) {
 
   const anchor = 'orbit:confirmed-respawn:snapshot';
   const trial = { label: 'confirmed-respawn', firstMoveMark: anchor, firstChangedFrameMark: frame.marker };
-  const events = [], pipelineEvents = [], animation = [], contexts = [];
+  const events = [], pipelineEvents = [], animation = [], contexts = [], presentEvents = [];
+  const driverCallsByThread = new Map();
   const raw = createReadStream(tracePath);
   const input = tracePath.endsWith('.gz') ? raw.compose(createGunzip()) : raw;
   const lines = createInterface({ input, crlfDelay: Infinity });
@@ -58,6 +61,13 @@ export async function analyzeRespawnSwapTrace(tracePath, recovery) {
     for await (const line of lines) {
       const event = JSON.parse(line);
       if (isHarborSwapDependencyEvent(event)) events.push(event);
+      if (retainHarborPresentEvent(event)) presentEvents.push(event);
+      // Count service tracing coverage without retaining every graphics call.
+      if (event.ph === 'X' && event.cat?.split(',').includes('gpu') &&
+          (event.name.startsWith('TraceGLAPI::') || event.name.startsWith('TraceEGLAPI::'))) {
+        const key = event.pid + '/' + event.tid;
+        driverCallsByThread.set(key, (driverCallsByThread.get(key) ?? 0) + 1);
+      }
       if (event.name === contextName && event.ph === 'X') contexts.push(event);
       const retained = retainChangedFrameEvent(event);
       if (retained) pipelineEvents.push(retained);
@@ -97,6 +107,8 @@ export async function analyzeRespawnSwapTrace(tracePath, recovery) {
   const result = { ...swap, render: frame.render, ...identity, snapshotToFeedbackMs: presentation.moveToBrowserPresentationMs,
     drawToFeedbackMs: i.startDrawToFeedback };
   if (swap.status === 'matched-swap') {
+    result.postSubmit = summarizeHarborPresentGl(presentEvents, swap, feedbackUs);
+    result.postSubmit.observedDriverCallsOnGpuThread = driverCallsByThread.get(swap.gpu.pid + '/' + swap.gpu.tid) ?? 0;
     result.swapQueueMs = toMs(swap.taskStartUs - swap.sendUs);
     result.queuedContextActivation = summarizeContextActivation(contexts, swap.gpu, swap.sendUs, swap.taskStartUs);
     if (Number.isFinite(swap.swapCallUs))

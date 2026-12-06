@@ -120,3 +120,22 @@ test('offset reuse, ambiguous service commands and a different layer source cann
     assert.equal(result.dependency.command.status, 'unresolved-producer-command');
   }
 });
+
+test('peer distribution excludes the selected swap, shared finishes and other display threads', () => {
+  const run = fixture();
+  function addSwap(shift, gapUs, displayTid = 3) {
+    const original = fixture().events;
+    const keepSteps = ['STEP_SEND_BUFFER_SWAP','STEP_BUFFER_SWAP_POST_SUBMIT','STEP_FINISH_BUFFER_SWAP','STEP_SWAP_BUFFERS_ACK'];
+    const shifted = e => e.ts + shift + (e.ts >= 224 ? gapUs - 4 : 0);
+    for (const e of original.filter(e => e.name === 'Graphics.Pipeline' &&
+         (keepSteps.includes(e.args?.chrome_graphics_pipeline?.step) || [2,3,4].includes(e.id)))) {
+      run.events.push({ ...e, ts: shifted(e), tid: e.tid === 3 ? displayTid : e.tid,
+        ...(e.id == null ? {} : { id: e.id + shift }) });
+    }
+  }
+  addSwap(400, 2); addSwap(800, 10); addSwap(1200, 18); addSwap(1600, 42, 15);
+  const broken = run.events.find(e => e.id === 1203 && e.ph === 'f');
+  run.events.push({ ...broken });
+  assert.deepEqual(run.score().peerPostToFinish, { otherSends: 3, matched: 2, excluded: 1,
+    earlierSends: 0, atLeastSelected: 1, medianMs: .006, p90Ms: .01, maxMs: .01 });
+});

@@ -144,3 +144,13 @@ The analysis selects the earliest seated game render with the warmed mirror redr
 | `dependency` | The synchronization release that made the task runnable, plus the original command and issuing frame when their identities can be followed. |
 
 Context activation wall time includes waits. CPU time covers only the calling thread and only complete events with thread-clock timestamps. Compare `wholeThreadCpuMs` with its `wholeTimedWallMs` coverage. A backend can omit EGL events or use a different graphics API. In that case, the corresponding times are null. A matched queue can still have an unresolved producer. A release identifies the last dependency proven by the trace. Work queued before it can account for elapsed time.
+
+### Locate time after Chromium posts the restored frame
+
+Run the same original-HUD swap replay twice in fresh browser processes. Use `--respawn-swap-trace` for the first run and add `--respawn-gl-calls` for the second. Give each run its own output directory and use the same production inputs, Chromium binary, GPU backend and viewport. The second run enables Chromium's GPU service tracing. Recording individual driver calls adds overhead. Evaluate the frame identity, cockpit, mirror, and eight HUD observations in each run.
+
+`analysis.postSubmit` joins the selected GPU thread's post-submit and finish events with the exact native swap call and the independently matched browser feedback timestamp. It reports when the swap call returned, time within the call, time from its return to completion, and any observed native pixel readback during the measured interval. A synchronous read can wait for previously submitted rendering work. Its wall duration alone cannot identify time spent copying pixels. Thread CPU covers the calling thread.
+
+`analysis.peerPostToFinish` compares the selected swap with other uniquely linked swaps on the same Viz and GPU threads during the capture. The counts distinguish qualifying swaps from excluded sends. Multiple surfaces can share those threads. The selected cockpit has a separate game-frame identity. The median, 90th percentile and maximum describe the qualifying comparison swaps.
+
+Keep the hardware-verification receipt with each result. The endpoint is Chromium's presentation feedback timestamp. Headless software rendering and physical display timing need separate observations.

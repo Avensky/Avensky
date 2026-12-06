@@ -2,6 +2,11 @@ name: Harbor activated frame draw audit
 
 on:
   workflow_dispatch:
+    inputs:
+      compare_respawn_driver_calls:
+        description: Repeat the respawn with and without native GL call tracing
+        type: boolean
+        default: false
   pull_request:
     paths:
       - '.github/workflows/harbor-draw-scheduler.yml'
@@ -13,6 +18,8 @@ on:
       - 'frontend/scripts/harbor-original-hud-respawn.mjs'
       - 'frontend/scripts/harbor-respawn-swap*.mjs'
       - 'frontend/scripts/harbor-swap-dependency.mjs'
+      - 'frontend/scripts/harbor-present-*.mjs'
+      - 'frontend/scripts/input-latency-controls.mjs'
       - 'frontend/previews/world-entry-audit.tsx'
       - 'frontend/scripts/changed-frame-pipeline.mjs'
       - 'frontend/tests/world-entry-harbor-*.test.mjs'
@@ -101,39 +108,61 @@ jobs:
             | tee "$root/comparison.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Trace presentation of the restored cockpit and original needles
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          COMPARE_DRIVER_CALLS: ${{ inputs.compare_respawn_driver_calls || false }}
         run: |
           root="$RUNNER_TEMP/harbor-draw-scheduler"
-          output="$RUNNER_TEMP/harbor-respawn-swap"
-          mkdir -p "$output"
-          cp -al "$root/build"/{web,build-sources.json,build-output.json,build-provenance.json} "$output/"
           playwright="$RUNNER_TEMP/visual-tools/node_modules/playwright"
           binary="$(node -e 'console.log(require(process.argv[1]).chromium.executablePath())' "$playwright")"
+          arms=(ordinary-1)
+          if [[ -n "$PR_BASE" ]]; then
+            if ! git cat-file -e "$PR_BASE^{commit}" 2>/dev/null; then
+              git fetch --no-tags --depth=1 origin "$PR_BASE"
+            fi
+            if git diff --quiet "$PR_BASE" "$AUDIT_HEAD" -- 'frontend/scripts/harbor-present-*.mjs' \
+              'frontend/tests/world-entry-harbor-present-*.test.mjs'; then
+              :
+            else
+              status=$?
+              if [[ "$status" != 1 ]]; then exit "$status"; fi
+              COMPARE_DRIVER_CALLS=true
+            fi
+          fi
+          if [[ "$COMPARE_DRIVER_CALLS" == true ]]; then arms+=(driver-1 driver-2 ordinary-2); fi
           result=0
-          node frontend/scripts/audit-world-entry.mjs --reuse-build --verify-production-ref "$AUDIT_HEAD" --output "$output" \
-            --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
-            --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
-            --playwright-module "$playwright/index.mjs" --chromium "$binary" --gpu-backend swiftshader \
-            --road-models --death-audit --cold-recovery-only --touch-orbit --input-latency --touch-multiprocess \
-            --frame-pipeline-only --original-hud-respawn --respawn-swap-trace --dpr 0.5 --asset-delay 1800 --no-screenshots || result=$?
-          # Publish only the scored endpoint and capture receipt. The private raw trace stays in runner temp.
-          jq '{head: .environment.checkoutHead, chromium: .environment.chromium, backend: .environment.gpu.rendererKind,
-            complete: .auditComplete, crashed, capture: (.deathAudit.respawnSwapTrace.capture | if . then
-              {complete, eventCount, bytes, sha256, dataLossOccurred} else null end),
-            recoveryStatus: .deathAudit.originalHudRespawn.status,
-            cockpit: .deathAudit.originalHudRespawn.seatMirrorAndNeedleDom,
-            needleVisibility: [.deathAudit.originalHudRespawn.frames[]? | .originalNeedles],
-            analysis: .deathAudit.respawnSwapTrace.analysis}' "$output/report.json" > "$root/respawn-swap-summary.json"
-          cat "$root/respawn-swap-summary.json"
-          if [[ "$result" -ne 0 ]]; then exit "$result"; fi
-          jq -e --arg head "$AUDIT_HEAD" '.head == $head and .complete == true and .crashed == false and
-            .backend == "software" and .capture.complete == true and .capture.eventCount > 0 and
-            .capture.dataLossOccurred == false and .recoveryStatus == "captured" and (.needleVisibility | length) == 8 and
-            (.analysis.status == "matched-swap" or .analysis.status == "unresolved-swap")' "$root/respawn-swap-summary.json"
-          jq -r '"### Original needle HUD respawn", "",
-            ("Browser endpoint: " + (.cockpit.status // "unavailable")),
-            ("Confirmed respawn to cockpit feedback (ms): " + (.cockpit.snapshotToPresentationMs | tostring)),
-            ("Swap attribution: " + .analysis.status + " — " + (.analysis.reason // .analysis.dependency.status)),
-            ("GPU task queue (ms): " + (.analysis.swapQueueMs | tostring))' "$root/respawn-swap-summary.json" >> "$GITHUB_STEP_SUMMARY"
+          for arm in "${arms[@]}"; do
+            mode=${arm%-*}
+            output="$RUNNER_TEMP/harbor-respawn-swap-$arm"
+            mkdir -p "$output"
+            cp -al "$root/build"/{web,build-sources.json,build-output.json,build-provenance.json} "$output/"
+            flags=()
+            if [[ "$mode" == driver ]]; then flags+=(--respawn-gl-calls); fi
+            node frontend/scripts/audit-world-entry.mjs --reuse-build --verify-production-ref "$AUDIT_HEAD" --output "$output" \
+              --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+              --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
+              --playwright-module "$playwright/index.mjs" --chromium "$binary" --gpu-backend swiftshader \
+              --road-models --death-audit --cold-recovery-only --touch-orbit --input-latency --touch-multiprocess \
+              --frame-pipeline-only --original-hud-respawn --respawn-swap-trace --dpr 0.5 --asset-delay 1800 --no-screenshots \
+              "${flags[@]}" || result=1
+            baseline="$root/respawn-swap-summary.json"
+            control=()
+            if [[ "$arm" == ordinary-1 ]]; then summary="$baseline"; else
+              summary="$root/respawn-swap-summary-$arm.json"
+              control+=("$baseline")
+            fi
+            node frontend/scripts/harbor-present-summary.mjs "$output" "$summary" "$AUDIT_HEAD" "$mode" "${control[@]}" || result=1
+            if [[ -f "$summary" ]]; then
+              cat "$summary"
+              jq -r --arg arm "$arm" '"### Original needle HUD respawn — " + $arm, "",
+                ("Browser endpoint: " + (.cockpit.status // "unavailable")),
+                ("Confirmed respawn to cockpit feedback (ms): " + (.cockpit.snapshotToPresentationMs | tostring)),
+                ("Swap attribution: " + (.analysis.status // "unavailable")),
+                ("Post-submit to finish (ms): " + (.analysis.postSubmit.postToFinishMs | tostring)),
+                ("Readback: " + (.analysis.postSubmit.readback.status // "unavailable"))' "$summary" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+          exit "$result"
 
       - name: Preserve comparison and sanitized browser measurements
         if: always()
@@ -143,7 +172,7 @@ jobs:
           path: |
             ${{ runner.temp }}/harbor-draw-scheduler/comparison.md
             ${{ runner.temp }}/harbor-draw-scheduler/comparison.json
-            ${{ runner.temp }}/harbor-draw-scheduler/respawn-swap-summary.json
+            ${{ runner.temp }}/harbor-draw-scheduler/respawn-swap-summary*.json
             ${{ runner.temp }}/harbor-draw-scheduler/*/touch-orbit.json
             ${{ runner.temp }}/harbor-draw-scheduler/*/touch-orbit-partial.json
             ${{ runner.temp }}/harbor-draw-scheduler/build/build-provenance.json
