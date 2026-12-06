@@ -87,7 +87,7 @@ impl WorldRuntime {
                 let distance = (n.at-here).norm();
                 let model = self.game.entities.get(owner).and_then(|e| e.vehicle_id.as_deref());
                 calls.push((n.reason.priority(), distance, &n.id, json!({"id":n.id,"name":name(owner),"vehicle":model,
-                    "reason":n.reason,"x":n.at.x,"z":n.at.z,"distance_m":distance})));
+                    "reason":n.reason,"x":n.at.x,"y":n.at.y,"z":n.at.z,"distance_m":distance})));
             }
             calls.sort_by(|a,b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)).then_with(|| a.2.cmp(b.2)));
         }

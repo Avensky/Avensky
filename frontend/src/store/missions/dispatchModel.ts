@@ -88,7 +88,7 @@ function isParkingTow(v: unknown): v is ParkingTow {
   const vehicle = (c: Record<string, unknown>) => text(c.id) && text(c.name) && text(c.vehicle) &&
     reason(c.reason) && Number.isFinite(c.x) && Number.isFinite(c.z);
   const { active, warning } = v;
-  return v.calls.every(c => record(c) && vehicle(c) && amount(c.distance_m)) &&
+  return v.calls.every(c => record(c) && vehicle(c) && amount(c.distance_m) && (c.y === undefined || Number.isFinite(c.y))) &&
     (active === null || (record(active) && vehicle(active) && (active.role === "driver" || active.role === "owner") &&
       typeof active.can_deliver === "boolean" && (active.y === undefined || Number.isFinite(active.y)) &&
       (active.stage === undefined || (active.stage === "awaiting_bay" && active.role === "owner" && !active.can_deliver &&

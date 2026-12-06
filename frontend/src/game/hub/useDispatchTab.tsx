@@ -79,7 +79,7 @@ function rowsFor(board: DispatchBoard, busy: boolean) {
     command("parking_tow_claim", `City tow · ${car}`,
       `${parkingReasons[call.reason]} · Stop within 16 m with clear space for the flatbed.`,
       call.distance_m <= 16, call.id, `${Math.round(call.distance_m)} m`);
-    route([call.x, 0, call.z], car, `parking-gps:${call.id}`);
+    route([call.x, call.y ?? 0, call.z], car, `parking-gps:${call.id}`);
   }
   if (board.calling) {
     command("rescue_cancel", "Cancel roadside call", "Withdraw your request and release the winch.", true);

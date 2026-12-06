@@ -14,7 +14,7 @@ export function parkingReturnInstruction(reason: ParkingReason) {
 
 type ParkingCall = { id: string; vehicle: string; name: string; reason: ParkingReason; x: number; z: number };
 export type ParkingTow = {
-  calls: (ParkingCall & { distance_m: number })[];
+  calls: (ParkingCall & { distance_m: number; y?: number })[];
   active: null | (ParkingCall & (
     { stage?: undefined; role: "driver" | "owner"; can_deliver: boolean } |
     { stage: "awaiting_bay"; role: "owner"; can_deliver: false; overflow: boolean; can_reclaim: boolean; y: number }

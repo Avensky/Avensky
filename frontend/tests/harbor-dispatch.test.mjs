@@ -36,7 +36,7 @@ test("the board rejects invalid dock, call and shared load state", () => {
 const peer = { id:"peer-car", name:"Riley", vehicle:"brz" };
 const offered = { id:"offer-token", other_name:"Riley", vehicle:"brz", role:"owner", stage:"offered" };
 const playerTow = (active, candidates = []) => ({ ...base, transport: {active, candidates, eligible:!active} });
-const cityCall = { id:"city-call", name:"Riley", vehicle:"brz", reason:"hydrant", x:72, z:-208, distance_m:42 };
+const cityCall = { id:"city-call", name:"Riley", vehicle:"brz", reason:"hydrant", x:72, y:12, z:-208, distance_m:42 };
 const cityPickup = { ...cityCall, id:"city-ticket", x:-308, z:-306, role:"driver", can_deliver:false };
 const waitingBay = {...cityPickup,stage:"awaiting_bay",role:"owner",can_deliver:false,can_reclaim:false,overflow:false,x:38,y:12,z:-28};
 const cityTow = (calls, active = null, warning = null) => ({ ...base, parking_tow: {calls, active, warning} });
@@ -295,7 +295,7 @@ test("Mission Log routes controller, walking and freight actions through the cur
       assert.match(row("parking_tow_claim:city-call").textContent,/Blocking a fire hydrant/);
       assert(row("parking_tow_claim:city-call").disabled);
       await click("parking-gps:city-call");
-      assert.deepEqual(nav.getState().destination,{x:cityCall.x,y:0,z:cityCall.z});
+      assert.deepEqual(nav.getState().destination,{x:cityCall.x,y:cityCall.y,z:cityCall.z});
       await refresh(cityTow([{...cityCall,distance_m:12}]));
       await click("parking_tow_claim:city-call");
       assert.equal(sent.at(-1).id,cityCall.id);
