@@ -60,6 +60,7 @@ impl crate::physics::PhysicsWorld {
         }
         car.config.resources.reduction = if next.range == Range::Low { 1.8 } else { 1. };
         car.trail = next;
+        car.windup = Default::default();
         Ok(next)
     }
 }

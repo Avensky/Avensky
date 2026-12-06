@@ -88,6 +88,7 @@ pub struct Vehicle {
     // Retain the career entitlement across in-room chassis changes.
     pub tires: crate::soft_ground::Tires,
     pub trail: crate::trail_drive::TrailDrive,
+    pub(crate) windup: crate::windup::Windup,
     pub delivery_pallet: bool,
     pub freight: Option<crate::server::freight::Job>,
     pub body: RigidBodyHandle,  // the chassis body

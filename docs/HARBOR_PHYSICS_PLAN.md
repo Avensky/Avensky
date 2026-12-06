@@ -275,6 +275,31 @@ The locker approximation redistributes unused drive to the opposite tire on the 
 
 Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- selectable_trail_drive transfer_case_is_bound --nocapture` and the frontend cockpit controls test. Compare three-second mud launches and the diagonal traction fixture with TCS on and off. Check transitions and turning effort on a phone and controller.
 
+### Driveline windup on pavement
+
+In manual 4H and 4L the front tires follow a longer path through a bend than the rear tires. With all four tires gripping firm ground, the simulation accumulates that difference as signed rolling distance. Opposing forces at the tire contacts make the truck run wider. This works with the axle locks off as well as with Rear or Both selected. Auto and 2H retain their existing steering and drive behavior.
+
+**4WD binding** appears in the driving notices when the stored difference reaches about 10 cm. Ease off, stop and select **Cockpit → Drive → Auto** for pavement. The warning clears below about 3.5 cm. The server leaves range and locker choices with the driver. A successful shift, relocation or chassis change clears the stored tension.
+
+This is a bounded tire scrub model. It uses each wheel's remaining grip after cornering, acceleration and locker forces. The smallest remaining allowance limits all four reactions. Tension bleeds away as the tires roll straight and relaxes faster when one tire reaches grass, dirt, sand or mud, loses support or slips. Braking suspends the reaction. Reversing a bend first unwinds the old load without releasing a burst of speed. The model has no shaft damage, repair cost or controller force feedback.
+
+The local 60 Hz driving test starts at 3.5 m/s, uses the same full steering input both ways and regulates speed with the throttle. It divides distance by heading change over two seconds after turn-in. Results below are radii in metres. Smaller values indicate tighter turns.
+
+| Truck | Auto | 2H | 4H | 4L |
+| --- | ---: | ---: | ---: | ---: |
+| Sierra | 5.47 | 5.47 | 5.83 | 5.82 |
+| Fortuner | 4.58 | 4.58 | 4.87 | 4.86 |
+| Land Cruiser | 4.67 | 4.67 | 4.96 | 4.96 |
+
+On a continuous 4H turn through a five-metre dirt strip, the Sierra gave a warning on the first paved section, cleared it on dirt and warned again on the far pavement. This fixture uses authored surface tags on a test course. Live controller and phone drives on Harbor Loop remain open.
+
+```sh
+cargo test --locked --manifest-path avenlab-server/Cargo.toml -- windup selectable_trail_drive transfer_case_is_bound harbor_trail_reads_split --nocapture
+cargo test --locked --manifest-path avenlab-server/Cargo.toml -- windup_motion_capture --ignored --nocapture
+cd frontend
+node --test --test-concurrency=1 tests/{notice-queue,cockpit-controls,combat-notices,compact-snapshot,cockpit-instruments}.test.mjs
+```
+
 ### Sand, mud and recovery
 
 In free roam open Cockpit → Drive → Tires & roadside assistance. Drive onto the loose strips north of South Avenue in Harbor Loop (x −334 to −154, z around −249). Compare a light throttle with wheelspin. Stop and release the throttle to switch between the 35 PSI road preset and the 20 PSI trail preset. These are simulated gameplay values. Low pressure reduces digging and resistance on partly churned ground and increases paved rolling resistance. At full depth both setups bog down.
