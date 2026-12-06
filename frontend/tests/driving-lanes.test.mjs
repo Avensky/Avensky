@@ -156,6 +156,10 @@ test("Summit Ridge Loop drives every trail segment and the garage turn in both d
           assert(z < track.points[0].z);
           assert(Math.abs(track.points[0].x - x) < 1, "garage exit must stay on the GPS side of the divider");
         }
+        const turn = track.points.filter(p => p.x >= -7 && p.z < -210);
+        assert(turn.length >= 4);
+        assert(turn.every((p,i) => p.x <= -1.5 && (!i || p.z >= turn[i-1].z - .001)),
+          "garage return must turn forward on the outbound side of the bridge divider");
       }
       assert.deepEqual(track.points.at(-1), track.points[0]);
       const route = track.lanes.map(i => graph.lanes[i].road);

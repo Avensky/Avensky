@@ -21,6 +21,7 @@ type Corridor = {
   mode?: Transport;
   ramp?: boolean;
   slabWidth?: number;
+  apron?: { center: LanePoint; entry?: LanePoint };
   trailEnd?: "a" | "b";
 };
 
@@ -112,6 +113,10 @@ function corridors(item: LayoutObject): Corridor[] {
     for (const offset of wraps ? [-aisle / 2, w / 2 - aisle / 2] : [0]) {
       lines.push({road: item.id, a: local(offset, h, -d / 2), b: local(offset, h, d / 2), width: aisle, flow: "both"});
     }
+    if (!wraps) {
+      const apron = { center: local(0, h, 0) };
+      for (const axis of lines) axis.apron = apron;
+    }
     return lines;
   }
   if (item.piece === "intersection")
@@ -197,6 +202,16 @@ type Cut = {
 function joinTrailMouths(roads: Corridor[], objects: readonly LayoutObject[]) {
   const ends = roads.filter(r=>r.trailEnd);
   if (!ends.length) return;
+  // A flush trail can also end directly on the side of a garage landing.
+  // Reserve more of that short cross aisle for the turn into the main road.
+  for (const axis of roads) {
+    if (!axis.apron) continue;
+    for (const trail of ends) {
+      const mouth = trail[trail.trailEnd!];
+      if (distance(mouth, axis.a) < seam || distance(mouth, axis.b) < seam)
+        axis.apron.entry = mouth;
+    }
+  }
   const paved = new Set(objects.filter(o=>o.piece==="road").map(o=>o.id));
   const links = roads.filter(r=>paved.has(r.road));
   for (const trail of ends) {
@@ -288,12 +303,20 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
     const a = junctions[from], b = junctions[to], length = Math.hypot(b.x - a.x, b.z - a.z);
     if (length < .2)
       return;
-    const offset = road.flow === "both" && road.mode !== "trolley" ? Math.min(road.width * .24, 2.5) : 0;
+    // Swing wide only on entry from the trail. The opposing lane keeps
+    // its normal offset. Equal trims here can make the GPS curve double
+    // back and aim the returning car at the viaduct's center divider.
+    const apron = road.apron?.entry ? road.apron : undefined;
+    const entering = apron?.entry && distance(a, apron.entry) < seam;
+    const offset = road.flow === "both" && road.mode !== "trolley" ? Math.min(road.width * .24, entering ? .55 : 2.5) : 0;
     const rightX = -(b.z - a.z) * offset / length, rightZ = (b.x - a.x) * offset / length;
     const shift = (p: LanePoint) => ({ ...p, x: p.x + rightX, z: p.z + rightZ });
     // Reserve asphalt on either side of the junction for the steering arc.
     const trim = Math.min(7, length * .30) / length;
-    const start = shift(interpolate(a, b, trim)), end = shift(interpolate(a, b, 1 - trim));
+    const inset = (p: LanePoint) => apron
+      ? Math.min(7 / length, distance(p, apron.center) < seam ? .76 : .12)
+      : trim;
+    const start = shift(interpolate(a, b, inset(a))), end = shift(interpolate(a, b, 1 - inset(b)));
     if ((road.mode === "trolley" ? railBlocked : roadBlocked)(start, end, road.road))
       return;
     exits[from].push(lanes.length);
