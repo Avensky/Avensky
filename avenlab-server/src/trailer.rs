@@ -18,9 +18,14 @@ pub(crate) struct Trailer {
     pub(crate) body: RigidBodyHandle,
     contacts: u8,
     #[cfg(test)]
-    pub(crate) tire_vertical_impulse: f32,
+    pub(crate) tire_vertical_impulse: Option<f32>,
     pub(crate) brake_heat: crate::brake_heat::BrakeHeat,
     pub(crate) service_assist: f32,
+}
+
+#[cfg(test)]
+pub(crate) fn shell_in_contact(body: &RigidBody, narrow_phase: &NarrowPhase) -> bool {
+    body.colliders().iter().any(|c| narrow_phase.contact_pairs_with(*c).any(|p| p.has_any_active_contact))
 }
 
 impl Trailer {
@@ -145,7 +150,7 @@ impl PhysicsWorld {
                 body: handle,
                 contacts: 0,
                 #[cfg(test)]
-                tire_vertical_impulse: 0.,
+                tire_vertical_impulse: None,
                 brake_heat: Default::default(),
                 service_assist: 0.,
             },
@@ -267,8 +272,14 @@ impl PhysicsWorld {
             }
             trailer.brake_heat.advance(crate::brake_heat::BrakeSet::Flatbed, service_work, speed, dt);
             #[cfg(test)]
-            {
-                trailer.tire_vertical_impulse += impulse.y;
+            if let Some(vertical) = &mut trailer.tire_vertical_impulse {
+                // Accumulate both suspension substeps. Shell contact supplies
+                // a separate impulse and invalidates this tire-only balance.
+                if shell_in_contact(deck, &self.narrow_phase) {
+                    trailer.tire_vertical_impulse = None;
+                } else {
+                    *vertical += impulse.y;
+                }
             }
             self.bodies[trailer.body].apply_impulse(impulse, true);
             self.bodies[trailer.body].apply_torque_impulse(torque + yaw_impulse, true);

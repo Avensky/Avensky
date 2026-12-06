@@ -3,6 +3,13 @@ on:
   pull_request:
     paths:
       - '.github/workflows/towing-replay.yml'
+      - 'frontend/scripts/audit-towing-controls.mjs'
+      - 'frontend/tests/fixtures/towing-controls.*'
+      - 'frontend/src/controls/GameController.ts'
+      - 'frontend/src/ui/Steering.tsx'
+      - 'frontend/src/ui/Pedals.tsx'
+      - 'frontend/src/ui/Cockpit/panels/VehicleStatusPage.tsx'
+      - 'frontend/src/combat/CombatNotices.tsx'
       - 'avenlab-server/src/server/tests/dispatch/**'
       - 'avenlab-server/src/server/tests/dispatch.rs'
       - 'avenlab-server/src/server/dispatch.rs'
@@ -38,3 +45,15 @@ jobs:
       - name: Drive the complete Harbor flatbed delivery with a reconnect
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml harbor_flatbed_full_trip -- --ignored --nocapture
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install the browser and game UI dependencies
+        run: |
+          npm --prefix frontend ci
+          npm install --prefix "$RUNNER_TEMP/towing-tools" --no-save --package-lock=false --no-audit --no-fund --ignore-scripts playwright@1.62.1
+          node "$RUNNER_TEMP/towing-tools/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Replay mixed-surface warnings with touch and gamepad controls
+        run: |
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml windup_motion_capture -- --ignored --nocapture > "$RUNNER_TEMP/windup-motion.log"
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/towing-tools/node_modules/playwright/index.mjs" node frontend/scripts/audit-towing-controls.mjs "$RUNNER_TEMP/windup-motion.log"

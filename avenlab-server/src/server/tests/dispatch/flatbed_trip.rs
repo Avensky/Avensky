@@ -215,10 +215,9 @@ async fn harbor_flatbed_full_trip() {
             assert!(passed_gate);
             assert!(visible(&frames, &owner, &peer)["trailer"].is_array());
             let observed = s.handle(&peer, status.clone()).await.unwrap();
-            assert_eq!(
-                observed["loads"],
-                json!([{"player":owner,"offer":"flatbed"}])
-            );
+            // Bed cargo uses dispatch's loads list. Articulated trailers use
+            // the tractor's joint pose in the physics snapshot.
+            assert_eq!(observed["loads"], json!([]));
             assert!(observed["freight"]["active"].is_null());
             assert!(s.handle(&peer, deliver.clone()).await.is_err());
             s.disconnect(&owner).await;
@@ -229,6 +228,8 @@ async fn harbor_flatbed_full_trip() {
             }
             assert!(visible(&frames, &owner, &peer)["trailer"].is_array());
             let (next, _, _) = test_socket(&s).await;
+            let (tx, restored_frames) = watch::channel(None);
+            s.connections.lock().await.get_mut(&next).unwrap().frame = tx.into();
             s.handle(
                 &next,
                 json!({"action":"identify","token":identity["token"]}),
@@ -237,10 +238,19 @@ async fn harbor_flatbed_full_trip() {
             .unwrap();
             owner = next;
             sender = s.connections.lock().await[&owner].input_tx.clone();
-            let room = runtime.lock().await;
+            let mut room = runtime.lock().await;
             assert_eq!(room.physics.vehicles[&owner].body, tractor);
             assert_eq!(room.physics.trailers[&tractor].body, deck);
+            let prior_tick = frames.borrow().as_ref().unwrap().tick;
+            room.tick(0.);
             drop(room);
+            let peer_tick = frames.borrow().as_ref().unwrap().tick;
+            assert!(peer_tick > prior_tick);
+            assert_eq!(restored_frames.borrow().as_ref().unwrap().tick, peer_tick);
+            let owner_rig = visible(&restored_frames, &owner, &peer);
+            let observer_rig = visible(&frames, &owner, &peer);
+            assert_eq!(owner_rig["trailer"].as_array().unwrap().len(), 3);
+            assert_eq!(owner_rig["trailer"], observer_rig["trailer"]);
             let board = s.handle(&owner, status.clone()).await.unwrap();
             assert_eq!(board["freight"]["active"]["id"], ticket);
             resumed = true;

@@ -47,18 +47,19 @@ fn loaded_rig(lifted: bool) -> (PhysicsWorld, RigidBodyHandle, f32) {
 fn tick(w: &mut PhysicsWorld, h: RigidBodyHandle) -> f32 {
     let deck = w.trailers[&h].body;
     let vy = w.bodies[deck].linvel().y;
-    w.trailers.get_mut(&h).unwrap().tire_vertical_impulse = 0.;
+    w.trailers.get_mut(&h).unwrap().tire_vertical_impulse = Some(0.);
     w.step(SIMULATION_DT);
     let body = &w.bodies[deck];
-    assert!(
-        body.colliders().iter().all(|c| w
-            .narrow_phase
-            .contact_pairs_with(*c)
-            .all(|pair| !pair.has_any_active_contact)),
-        "flatbed shell contacted the road"
-    );
+    assert!(!crate::trailer::shell_in_contact(body, &w.narrow_phase));
+    let tire_impulse = w
+        .trailers
+        .get_mut(&h)
+        .unwrap()
+        .tire_vertical_impulse
+        .take()
+        .expect("flatbed shell contacted the road during the sample");
     body.mass() * ((body.linvel().y - vy) / SIMULATION_DT - w.gravity.y)
-        - w.trailers[&h].tire_vertical_impulse / SIMULATION_DT
+        - tire_impulse / SIMULATION_DT
 }
 
 fn slab(w: &mut PhysicsWorld, center: Vector<f32>, rotation: Rotation<f32>, half_length: f32) {
@@ -127,6 +128,7 @@ impl Run {
         surface: Rotation<f32>,
         tongue: f32,
     ) -> bool {
+        assert_eq!(w.trailers[&h].service_assist, 0.);
         let deck = w.trailers[&h].body;
         for id in [h, deck] {
             let up = surface.inverse() * (w.bodies[id].rotation() * Vector::y());
@@ -305,11 +307,8 @@ fn moving_bank_steep_sweep() {
                 w.step(SIMULATION_DT);
                 if let Some(deck) = deck {
                     let body = &w.bodies[deck];
-                    shell_contact_ticks += usize::from(body.colliders().iter().any(|c| {
-                        w.narrow_phase
-                            .contact_pairs_with(*c)
-                            .any(|p| p.has_any_active_contact)
-                    }));
+                    shell_contact_ticks +=
+                        usize::from(crate::trailer::shell_in_contact(body, &w.narrow_phase));
                 }
                 light_ticks += usize::from(
                     w.wheels[&h]
@@ -332,7 +331,12 @@ fn moving_bank_steep_sweep() {
                 "TOW STEEP bank={degrees} load={name} z={:.2}m slide={:.2}m roll={peak:.2}deg light={light_ticks} shell_ticks={shell_contact_ticks} first_over={first_over:?}",
                 travel.z, -travel.x
             );
-            assert!(travel.z > 5. && -travel.x > 0. && -travel.x < 45. && peak.is_finite());
+            assert!(travel.z > 15. && -travel.x > 0.25 && -travel.x < 8. && peak.is_finite());
+            if !tow {
+                assert!(first_over.is_none() && peak < 15.);
+            } else if degrees >= 40. {
+                assert!(light_ticks > 0 && shell_contact_ticks > 0);
+            }
         }
     }
 }

@@ -303,6 +303,15 @@ The local 60 Hz driving test starts at 3.5 m/s, uses the same full steering inpu
 
 On a continuous 4H turn through a five-metre dirt strip, the Sierra gave a warning on the first paved section, cleared it on dirt and warned again on the far pavement. This fixture uses authored surface tags on a test course. Live controller and phone drives on Harbor Loop remain open.
 
+With the same 0.82 steering command, the Sierra crossed both surface boundaries in all four ranges. The normalized binding level stayed at zero in 2H and Auto. In 4H and 4L it reached 1.00 on the first paved section, fell to zero on dirt and crossed the warning threshold again on the second paved section.
+
+The Chromium audit replays those 4H warning transitions from the Rust motion capture through the game's driver notices. It exercises simultaneous steering and pedal touch at 390 × 844 and 844 × 390, and an emulated standard gamepad at 1280 × 720. Releasing either input method returns all four packed driving inputs to zero. Separate controlled owner snapshots exercise the hot-brake notice, persistent CAR status and rearming after cooldown. To reproduce with frontend dependencies, Playwright and Chromium installed, run these commands from the repository root.
+
+```sh
+cargo test --locked --release --manifest-path avenlab-server/Cargo.toml windup_motion_capture -- --ignored --nocapture > /tmp/sierra-windup.log
+node frontend/scripts/audit-towing-controls.mjs /tmp/sierra-windup.log
+```
+
 ```sh
 cargo test --locked --manifest-path avenlab-server/Cargo.toml -- windup selectable_trail_drive transfer_case_is_bound harbor_trail_reads_split --nocapture
 cargo test --locked --manifest-path avenlab-server/Cargo.toml -- windup_motion_capture --ignored --nocapture
@@ -382,6 +391,38 @@ Reproduce the extended replay with the command below. The normal server suite al
 
 ```sh
 cargo test --locked --manifest-path avenlab-server/Cargo.toml flatbed_descends_and_recovers_service_braking -- --ignored --nocapture
+```
+
+### Moving Sierra on banks and oblique crests
+
+The server placed a settled Sierra and its 1,770 kg recovery flatbed on the entry pavement, gave both the same forward speed once, and released the service and parking brakes. Both bodies then moved freely. The lifted runs used the garage's +20 mm setting.
+
+At 11 m/s on a 12° paved cross-slope in either direction, the coupled rig traveled 26.85 m forward and slid 0.13 m downhill in 2.5 s at both ride heights. All eight tires carried load. Even the lightest truck tire carried 4.83 kN stock and 4.76 kN lifted. At 20° both traveled 26.75 m and slid 0.17 m. The lightest truck tire carried 3.53 kN stock and 3.43 kN lifted.
+
+| Bank at 11 m/s | Stock tow, downhill slide | Lifted tow, downhill slide | Outcome within 2.5 s |
+| --- | ---: | ---: | --- |
+| 32° | 0.66 m | 0.67 m | The flatbed shell touched the pavement in both runs. Both stayed upright. |
+| 34° | 1.20 m | 1.29 m | Each deck shell touched for 42 of 150 ticks. Peak body lean relative to the road was 59.5° stock and 60.8° lifted. |
+| 40° | 2.27 m | 2.18 m | Both decks rolled past 90° before their trucks. Distances end at rollover. |
+| 44° | 3.58 m | 3.26 m | Both decks rolled first. |
+
+The unhitched empty, 600 kg pallet and lifted-pallet Sierras all stayed upright at 40° and 44°. At 44°, the empty truck slid 3.62 m with four tires supporting throughout. The stock and lifted pallet trucks slid 3.95 m and 4.02 m, with at least one truck tire unloaded for 127 and 136 of the 150 ticks, respectively. These bank angles and approach speeds describe the sampled pavement.
+
+The crest joined an 8% climb to an 8% descent. Each setup approached from both 25° left and 25° right of the direction straight up the grade. The table rounds the paired runs. A truck tire counted as unloaded below 100 N or with no contact. A deck tire counted as unloaded when it supplied zero suspension force.
+
+| Sierra | Entry speed | Ticks with any truck tire unloaded | Ticks with all truck tires unloaded | Ticks with any deck tire unloaded | Vertical hitch load on truck, min to max | Mean hitch load during recovery |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stock | 11 m/s | 30 | 0 | 15 | −0.54 to +3.02 kN | +2.25 kN |
+| Lifted | 11 m/s | 30 | 0 | 15 | −0.52 to +3.03 kN | +2.27 kN |
+| Stock | 18 m/s | 40 | 15 | 30 | −1.92 to +4.48 kN | +2.27 kN |
+| Lifted | 18 m/s | 40 | 15 | 30 | −1.90 to +4.26 kN | +2.30 kN |
+
+Positive hitch force pushes down on the truck. The fixture derives the force from the change in the flatbed's vertical momentum over each 60 Hz tick, subtracting gravity and the four tire impulses across both 120 Hz suspension substeps. A shell contact invalidates this calculation, so the steep-bank runs report contact and rollover separately. On level pavement the force was +2.155 kN stock and +2.174 kN lifted. The test independently checks it against the increase in total truck tire support after coupling.
+
+Recovery required 18 consecutive ticks with all eight tires supporting and both angular speeds below 0.18 rad/s. At 11 m/s the deck completed that hold 6.63 m beyond the summit. At 18 m/s both trucks lost all four supporting tires for 0.25 s and their decks completed the hold 12.72–12.73 m beyond the summit.
+
+```sh
+cargo test --locked --manifest-path avenlab-server/Cargo.toml rough_tow_tests -- --include-ignored --nocapture --test-threads=1
 ```
 
 ### Next truck milestones

@@ -1,0 +1,162 @@
+// Run from the repository root. The optional log comes from
+// cargo test windup_motion_capture -- --ignored --nocapture.
+// CHROME_BIN can select a Chromium executable; PLAYWRIGHT_MODULE can select
+// an installed Playwright index.mjs. The controller and phone are emulated.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+if (process.argv[2] === '--build') {
+  const { build, loadConfigFromFile } = await import('vite');
+  const { config } = await loadConfigFromFile(
+    { command: 'serve', mode: 'development' }, resolve(root, 'vite.config.ts'));
+  await build({
+    configFile: false, root, define: config.define, logLevel: 'error', publicDir: false,
+    // The driving controls do not mount any of the lazy-loaded worlds or menu
+    // editors. An attempt to open one fails against the isolated fixture.
+    plugins: [{ name: 'omit-unmounted-scenes',
+      resolveDynamicImport() { return { id: './unmounted-scene.js', external: true }; }
+    }],
+    build: { outDir: process.argv[3], copyPublicDir: false,
+      rollupOptions: { input: resolve(root, 'tests/fixtures/towing-controls.html') } },
+  });
+  process.exit(0);
+}
+
+const log = process.argv[2];
+const strip = log ? (await readFile(log, 'utf8')).split(/\r?\n/)
+  .filter(line => line.startsWith('TRACE ')).map(line => JSON.parse(line.slice(6)))
+  .filter(row => row[0] === 'strip') : [];
+const surfaceFrames = log ? [
+  strip.find(row => row[11] && row[12].every(x => x > -5)),
+  strip.find(row => !row[11] && row[12].every(x => x >= -10 && x <= -5)),
+  strip.find(row => row[11] && row[12].every(x => x < -10)),
+] : [null, null, null];
+if (log) assert.ok(surfaceFrames.every(Boolean),
+  'expected paved binding, dirt release and paved binding in the Rust replay');
+
+const existingBuild = process.env.TOWING_AUDIT_BUILD;
+const outDir = existingBuild ? resolve(existingBuild) : await mkdtemp(resolve(tmpdir(), 'towing-controls-'));
+let browser;
+try {
+  if (!existingBuild) execFileSync(process.execPath,
+    [fileURLToPath(import.meta.url), '--build', outDir], { stdio: 'inherit' });
+  const installedModule = process.env.PLAYWRIGHT_MODULE ||
+    (process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES &&
+      resolve(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES, 'playwright/index.mjs'));
+  const { chromium } = await import(installedModule ?
+    pathToFileURL(resolve(installedModule)).href : 'playwright');
+  const url = 'http://127.0.0.1/tests/fixtures/towing-controls.html';
+  browser = await chromium.launch({ executablePath: process.env.CHROME_BIN, args: [
+    '--disable-dev-shm-usage', '--disable-background-networking', '--no-proxy-server',
+    '--renderer-process-limit=1', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+  ] });
+  for (const [width, height, controller] of [[390, 844, false], [844, 390, false], [1280, 720, true]]) {
+    const page = await browser.newPage({
+      viewport: { width, height }, hasTouch: !controller, serviceWorkers: 'block',
+    });
+    const origin = new URL(url).origin;
+    await page.context().route('**/*', async route => {
+      const target = new URL(route.request().url());
+      if (target.origin !== origin) return route.abort();
+      if (target.pathname !== '/tests/fixtures/towing-controls.html' &&
+          !/^\/assets\/[a-zA-Z0-9_.-]+$/.test(target.pathname))
+        return route.fulfill({ status: 404, body: '' });
+      return route.fulfill({ path: resolve(outDir, '.' + target.pathname) });
+    });
+    const pageErrors = [];
+    page.on('pageerror', err => pageErrors.push(err.message));
+    if (controller) await page.addInitScript(() => {
+      const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
+      const pad = { index: 0, id: 'audit standard gamepad', connected: true,
+        mapping: 'standard', axes: [0, 0, 0, 0], buttons };
+      Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
+      window.drivePad = (steer, throttle, brake) => {
+        pad.axes[0] = steer;
+        for (const [index, value] of [[7, throttle], [6, brake]])
+          buttons[index] = { pressed: value > 0, touched: value > 0, value };
+      };
+    });
+
+    await page.goto(url);
+    await page.waitForFunction(() => window.towingAudit);
+    if (controller) await page.evaluate(() => new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const capture = async (stage, expected) => {
+      await page.waitForFunction(([throttle, steer, brake]) => {
+        const [t, s, b, handbrake] = window.towingAudit.packet();
+        return Math.abs(t - throttle) < 0.01 && (steer === 0 ? s === 0 : s * steer > 0.3) &&
+          Math.abs(b - brake) < 0.01 && handbrake === 0;
+      }, expected, { timeout: 5000 }).catch(async err => {
+        const packet = await page.evaluate(() => window.towingAudit.packet());
+        throw Error(stage + ' received ' + JSON.stringify(packet), { cause: err });
+      });
+      const packet = await page.evaluate(() => window.towingAudit.packet());
+      console.log(JSON.stringify({ width, height, controller, stage, packet }));
+    };
+    const snapshot = flags => page.evaluate(f => window.towingAudit.snapshot(f), flags);
+    const warning = text => page.locator('.combat-notice-line', { hasText: text });
+    const clear = () => page.getByRole('button', { name: 'Clear hit and status popups' }).click({ force: true });
+    const wheel = page.getByRole('slider', { name: 'Steering wheel' });
+    const cdp = await page.context().newCDPSession(page);
+    const point = async (element, offset, id) => {
+      const { x, y, width, height } = await element.boundingBox();
+      return { x: x + width * offset, y: y + height / 2, id };
+    };
+    const press = async (positiveSteer, gas) => {
+      if (controller) {
+        await page.evaluate(([steer, gas]) => window.drivePad(steer, gas ? 0.55 : 0, gas ? 0 : 0.65),
+          [positiveSteer ? 0.82 : -0.82, gas]);
+      } else {
+        const pedal = page.getByRole('button', { name: gas ? 'Accelerate' : 'Brake', exact: true });
+        const foot = await point(pedal, 0.5, 2);
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchStart', touchPoints: [await point(wheel, 0.5, 1), foot] });
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove', touchPoints: [await point(wheel, positiveSteer ? 0.8 : 0.2, 1), foot] });
+      }
+    };
+    const release = () => controller ? page.evaluate(() => window.drivePad(0, 0, 0)) :
+      cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+    await press(true, true);
+    await capture('accelerate and steer', [controller ? 0.55 : 1, 1, 0]);
+    await snapshot({ binding: true, frame: surfaceFrames[0] });
+    await warning('4WD binding').waitFor();
+    await clear();
+    await snapshot({ frame: surfaceFrames[1] });
+    await snapshot({ binding: true, frame: surfaceFrames[2] });
+    await warning('4WD binding').waitFor();
+    await clear();
+    await release();
+    await capture('release', [0, 0, 0]);
+
+    await press(false, false);
+    await capture('brake into opposite turn', [0, -1, controller ? 0.65 : 1]);
+    await snapshot({ hot: true });
+    const line = warning('Brakes hot');
+    await line.waitFor();
+    assert.equal(await line.getAttribute('data-channel'), 'system');
+    const status = page.getByText('Service brakes', { exact: true });
+    await status.waitFor();
+    await release();
+    await capture('parked', [0, 0, 0]);
+    await clear();
+    await snapshot({ hot: true });
+    assert.equal(await line.count(), 0, 'continuous heat should not repeat a dismissed notice');
+    await status.waitFor();
+    await snapshot({});
+    await status.waitFor({ state: 'detached' });
+    await snapshot({ hot: true });
+    await line.waitFor();
+    assert.deepEqual(pageErrors, []);
+    await page.close();
+  }
+} finally {
+  await browser?.close();
+  if (!existingBuild) await rm(outDir, { recursive: true, force: true });
+}
