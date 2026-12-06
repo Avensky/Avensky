@@ -34,7 +34,7 @@ export function HubCamera({ player }: { player: string }) {
   const { gl, camera, scene } = useThree();
   const aim = useRef(new Vector3()), eye = useRef(new Vector3()), targetPosition = useRef(new Vector3());
   const lookOffset = useRef(new Vector3());
-  const passengerFocus = useMemo(createPassengerCameraFocus, []);
+  const passengerFocus = useMemo(() => createPassengerCameraFocus(), []);
   const readPose = useFleetPoseReader();
   const obstruction = useRef<HubCameraObstruction | null>(null);
   if (obstruction.current === null) obstruction.current = new HubCameraObstruction();

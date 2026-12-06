@@ -42,8 +42,8 @@ export function GameplayDrivers({ cars }: { cars: readonly RosterEntity[] }) {
   const group = useRef<Group>(null);
   const fleet = useRef<ReturnType<typeof createDriverFleet> | null>(null);
   const riders = useRef<ReturnType<typeof createPassengerFleet> | null>(null);
-  const parties = useDispatchStore(useMemo(createPassengerSelector, []));
-  const players = useHubStore(useMemo(createPlayerPassengerSelector, []));
+  const parties = useDispatchStore(useMemo(() => createPassengerSelector(), []));
+  const players = useHubStore(useMemo(() => createPlayerPassengerSelector(), []));
   const read = useFleetPoseReader();
   const lowDetail = useRenderSettingsStore(state => state.lowDetail);
   const playerId = useNetworkStore(state => state.playerId);
