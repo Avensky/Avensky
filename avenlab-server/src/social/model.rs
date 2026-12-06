@@ -21,6 +21,23 @@ pub fn available_maps() -> Vec<String> {
     maps
 }
 pub fn map_available(id: &str) -> bool { available_maps().iter().any(|map| map == id) }
+pub const CLASSIC_FLEET: &str = "harbor_canal_fleet_classic";
+const FLEET: &str = "harbor_canal_fleet";
+
+pub fn installed_map_id(id: &str) -> &str {
+    if id == CLASSIC_FLEET { FLEET } else { id }
+}
+
+/// Only environment IDs change. User object IDs, names, vehicles and anchors
+/// may contain the same text and must survive the move exactly as authored.
+pub fn migrate_fleet_document(doc: &mut serde_json::Value) {
+    if doc["map_id"].as_str() == Some(CLASSIC_FLEET) {
+        doc["map_id"] = FLEET.into();
+        if doc["authored_layout"]["map_id"].as_str() == Some(CLASSIC_FLEET) {
+            doc["authored_layout"]["map_id"] = FLEET.into();
+        }
+    }
+}
 pub const MAX_WORLD_PLAYERS: usize = 10;
 pub const MAX_PROFILES: usize = 1024;
 pub const MAX_FRIENDS: usize = 100;
@@ -334,6 +351,19 @@ impl SocialData {
                 && data.groups.len() <= 256,
             "Unsupported or oversized social data"
         );
+        if let Some(classic) = data.saved_maps.get_mut(CLASSIC_FLEET) {
+            migrate_fleet_document(classic);
+        }
+        for world in data.worlds.values_mut().filter(|w| w.map == CLASSIC_FLEET) {
+            world.map = FLEET.into();
+            if let Some(doc) = data.authored.documents.get_mut(&world.id) {
+                migrate_fleet_document(doc);
+            } else if data.saved_maps.contains_key(CLASSIC_FLEET) {
+                // Keep the old shared draft available only to its original rooms.
+                // Sharing one copy avoids multiplying a large map on disk.
+                data.authored.classic_fleet_rooms.insert(world.id);
+            }
+        }
         for (world, owners) in &data.parking {
             let mut bays = BTreeSet::new();
             anyhow::ensure!(

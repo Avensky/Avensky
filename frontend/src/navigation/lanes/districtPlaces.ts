@@ -9,19 +9,29 @@ const bound = new WeakMap<DrivingMap, DistrictPlace[]>();
 const empty: DistrictPlace[] = [];
 export const districtPlaces = (map: DrivingMap | null) => (map && bound.get(map)) ?? empty;
 
-// Buildings face local +Z. The carrier's visitor stop is a separate object on
-// the promenade, so drivers reach the quay even if the ship sits far offshore.
-function entrance(object: LayoutObject, quay?: LayoutObject): LanePoint {
-  if (quay) return {x:quay.position[0], y:quay.position[1], z:quay.position[2]};
+type PlaceDefinition = { category: string; entranceId?: string; doorstep?: boolean };
+const definitions: Readonly<Record<string, PlaceDefinition>> = {
+  ...waterfrontPlaces,
+  "waterfront-big-e": { ...waterfrontPlaces["waterfront-big-e"], entranceId: "waterfront-big-e-entrance" },
+  "west-ridge-library": { category: "Civic", entranceId: "west-ridge-library-entrance", doorstep: true },
+};
+
+// A separately authored entrance locates the public arrival point on a quay
+// or plaza. Other buildings face local +Z.
+function entrance(object: LayoutObject, marker?: LayoutObject): LanePoint {
+  if (marker) {
+    const [x, y, z] = marker.position;
+    return { x, y, z };
+  }
   const yaw = object.yaw * Math.PI / 180;
   const [x,y,z] = object.position;
   return {x:x+Math.sin(yaw)*object.size[2]/2, y, z:z+Math.cos(yaw)*object.size[2]/2};
 }
 
 export function bindDistrictPlaces(map: DrivingMap, objects: LayoutObject[]) {
-  const sites = objects.filter(o => Object.hasOwn(waterfrontPlaces, o.id));
+  const sites = objects.filter(o => Object.hasOwn(definitions, o.id));
   if (!sites.length) return;
-  const quay = objects.find(o => o.id === "waterfront-big-e-entrance");
+  const byId = new Map(objects.map(object => [object.id, object]));
   const roads = objects.flatMap(o => {
     if (o.piece !== "excavated-road" || !o.solid) return [];
     const run = excavationRun(o);
@@ -29,8 +39,14 @@ export function bindDistrictPlaces(map: DrivingMap, objects: LayoutObject[]) {
   });
   const stops: DistrictPlace[] = [];
   for (const site of sites) {
-    if (site.id === "waterfront-big-e" && !quay) continue;
-    const door = entrance(site, site.id === "waterfront-big-e" ? quay : undefined);
+    const { category, entranceId, doorstep } = definitions[site.id];
+    const marker = entranceId ? byId.get(entranceId) : undefined;
+    if (entranceId && !marker) continue;
+    const door = entrance(site, marker);
+    if (doorstep) {
+      const facade = entrance(site);
+      if (Math.hypot(facade.x - door.x, facade.z - door.z) > 4 || Math.abs(facade.y - door.y) > 1) continue;
+    }
     // Identify the physical street first. A barricade on its last segment
     // must not silently move the destination to a parallel or elevated road.
     let bestDistance = 22, roadId = "";
@@ -45,7 +61,6 @@ export function bindDistrictPlaces(map: DrivingMap, objects: LayoutObject[]) {
     if (!roadId) continue;
     const curb = locateLane(map,door,undefined,"road",roadId);
     if (curb && Math.abs(curb.point.y-door.y)<=3 && curb.distance<=22) {
-      const {category} = waterfrontPlaces[site.id as keyof typeof waterfrontPlaces];
       stops.push({...curb.point, roadId, placeId:site.id, name:site.name, category});
     }
   }

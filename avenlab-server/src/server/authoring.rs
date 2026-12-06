@@ -68,11 +68,7 @@ impl Server {
                     }
                 } else if enabled {
                     if !compatible.contains(&world.map)
-                        || data
-                            .authored
-                            .documents
-                            .get(&id)
-                            .or_else(|| data.saved_maps.get(&world.map))
+                        || data.world_document(id, &world.map)
                             .is_some_and(|doc| doc["quickplay"]["objective"] != "ctf")
                     {
                         return Err("Choose a world with an installed CTF objective.".into());

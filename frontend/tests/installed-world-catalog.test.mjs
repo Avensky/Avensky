@@ -18,10 +18,10 @@ test('same server inventory reuses list identity rather than notifying React',()
   assert.notStrictEqual(reuseMapDefinitions(current,[]),current);
 });
 
-test('manifest exposes only installed worlds, including original fleet and widened harbor',async()=>{
+test('manifest exposes the widened fleet and retires the classic template',async()=>{
  const source=JSON.parse(await readFile(new URL('../public/world-builder/catalog.json',import.meta.url)));
  const maps=installedMapDefinitions(source);
- assert(maps.some(map=>map.id==='harbor_canal_fleet_classic'));
+ assert(!maps.some(map=>map.id==='harbor_canal_fleet_classic'));
  assert(maps.some(map=>map.id==='harbor_canal_fleet'));
  assert.equal(maps.length,source.maps.length);
  assert.equal(new Set(maps.map(map=>map.id)).size,maps.length);
@@ -42,11 +42,10 @@ test('map picker ignores malformed rows, unexpected files and duplicates',()=>{
  assert.throws(()=>installedMapDefinitions({missing:'maps'}));
 });
 
-test('Quickplay only opts in CTF environments; classic map remains editor-only',async()=>{
- const names=['harbor_canal_red','harbor_canal_blue','harbor_canal_fleet','streaming_endless_city','harbor_canal_fleet_classic'];
+test('installed canal and city Quickplay maps opt into CTF',async()=>{
+ const names=['harbor_canal_red','harbor_canal_blue','harbor_canal_fleet','streaming_endless_city'];
  for(const name of names){
    const file=JSON.parse(await readFile(new URL(`../../avenlab-server/src/assets/blocks/${name}_colliders.json`,import.meta.url)));
-   if(name.endsWith('_classic'))assert.equal(file.quickplay,undefined);
-   else assert.equal(file.quickplay?.objective,'ctf',`${name} must opt into CTF`);
+   assert.equal(file.quickplay?.objective,'ctf',`${name} must opt into CTF`);
  }
 });

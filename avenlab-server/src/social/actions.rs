@@ -325,6 +325,7 @@ impl SocialData {
                 self.worlds.remove(&world_id);
                 self.parking.remove(&world_id);
                 self.authored.documents.remove(&world_id);
+                self.authored.classic_fleet_rooms.remove(&world_id);
                 self.authored.approved.remove(&world_id);
                 self.authored.match_sources.retain(|_, (source, _)| *source != world_id);
                 self.world_invites

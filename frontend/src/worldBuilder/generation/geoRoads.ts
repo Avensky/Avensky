@@ -6,7 +6,7 @@ import type { districtTerrain } from "./geoTerrain.ts";
 
 // Sidewalks follow the same grade as the street slab, keeping a clear
 // opening at either end. They never add lanes to the driving graph.
-function sidewalk(id:string,a:V3,b:V3,side:number,lo:number,hi:number){
+export function sidewalk(id:string,a:V3,b:V3,side:number,lo:number,hi:number){
   const dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz),t=(lo+hi)/2/len;
   const rise=(b[1]-a[1])*(hi-lo)/len,h=Math.max(.62,Math.abs(rise)/3.98);
   const walk=colliderBox(id,"sidewalk",

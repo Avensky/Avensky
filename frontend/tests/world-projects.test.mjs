@@ -5,8 +5,8 @@ import { createServer } from "vite";
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { createProjectIndexedDB } from "./helpers/projectIndexedDB.mjs";
-import { addPiece, emptyLayout, layoutJSON } from "../src/worldBuilder/document/layoutDocument.ts";
-import { parseMapDocument } from "../src/worldBuilder/document/mapDocument.ts";
+import { addPiece, emptyLayout, layoutJSON, parseLayoutText } from "../src/worldBuilder/document/layoutDocument.ts";
+import { parseMapDocument, parseMapText } from "../src/worldBuilder/document/mapDocument.ts";
 import {
   listStoredWorldProjects, makeWorldProject, readStoredWorldProject,
   removeStoredWorldProject, updateWorldProjectDocument, worldProjectStorageKey,
@@ -425,5 +425,42 @@ test("placement joins the active block in the same undo step", async () => {
     assert.equal(layout.getState().past.length, 1);
     layout.getState().undo();
     assert.equal(layout.getState().doc, before, "one undo removes placement and its membership together");
+  });
+});
+
+test("retired Fleet projects preserve hosted identity, old layout-only slots and independent Fleet work", async () => {
+  const classic = "harbor_canal_fleet_classic", fleet = "harbor_canal_fleet";
+  await withEditor(async ({ actions, projects, builder, layout, layoutStorageKey }) => {
+    const base = source(classic);
+    assert.deepEqual(parseMapText(JSON.stringify(base), fleet).authored_layout.objects, base.authored_layout.objects);
+    assert.equal(parseLayoutText(layoutJSON(base.authored_layout), fleet).map_id, fleet);
+    const record = {
+      format: "avensky-world-project", version: 1,
+      project: { id: "saved-world-42", savedWorldId: 42, kind: "saved-world-draft", name: "Private docks",
+        mapId: classic, createdAt: 1, updatedAt: 2 },
+      document: { ...base, metadata: { original_note: classic, vehicle: "brz" } },
+    };
+    localStorage.setItem(worldProjectStorageKey(record.project.id), JSON.stringify(record));
+    const current = await actions.createWorldProject({ name: "Independent Fleet", source: source(fleet) });
+    await actions.openWorldProject(record.project.id);
+    assert.equal(projects.useWorldProjectStore.getState().activeSavedWorldId, 42);
+    assert.equal(builder.getState().doc.map_id, fleet);
+    assert.deepEqual(builder.getState().doc.metadata, record.document.metadata);
+    assert.deepEqual(layout.getState().doc.objects, base.authored_layout.objects);
+    assert.equal(layout.getState().doc.map_id, fleet);
+
+    actions.configureBuilderMapSources([source(fleet)]);
+    const bytes = layoutJSON({ ...base.authored_layout, title: "Original narrow quay" });
+    localStorage.setItem(layoutStorageKey(classic), bytes);
+    const migrated = await actions.importLegacyWorldProject(classic);
+    assert.equal(migrated.mapId, fleet);
+    assert.equal(migrated.legacyMapId, classic);
+    assert.equal((await actions.importLegacyWorldProject(classic)).id, migrated.id);
+    assert.deepEqual((await projects.readWorldProject(migrated.id)).document.authored_layout.objects, base.authored_layout.objects);
+    assert.equal((await projects.readWorldProject(current.id)).project.name, "Independent Fleet");
+    await actions.removeWorldProject(migrated.id);
+    await actions.migrateLegacyWorldProjects();
+    assert.equal(localStorage.getItem(layoutStorageKey(classic)), bytes);
+    assert.equal((await projects.listWorldProjects()).length, 2);
   });
 });

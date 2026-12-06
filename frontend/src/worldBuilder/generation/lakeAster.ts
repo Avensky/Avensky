@@ -232,7 +232,7 @@ export function lakeAster(recipe: LakeRecipe = lakeDefault): WorldLayout {
 }
 
 export function lakeMap(layout: WorldLayout, description = "Lakeside circuit with a covered mountain pass"): MapDocument {
-  return withLayoutMap({ schema_version:2, map_id:COASTAL_MAP_ID, sky:"foggy_day",
+  return withLayoutMap({ schema_version:2, map_id:layout.map_id, sky:"foggy_day",
     coordinate_system:{units:"meters",up_axis:"y",forward_axis:"+z"}, cell:[1000,1000],
     surface:{road_y:0}, layout:{kind:"fixed_grid",origin:[0,0],size:[1,1]},
     visuals:[], roads:[], buildings:[], metadata:{name:layout.title,description} }, layout);

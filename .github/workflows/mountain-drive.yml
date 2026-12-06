@@ -6,12 +6,19 @@ on:
       - 'deploy/staging-access/driver-fixture.mjs'
       - 'deploy/staging-access/summit-drive.test.mjs'
       - 'deploy/staging-access/waterfront-drive.test.mjs'
+      - 'deploy/staging-access/installed-driving-worlds.test.mjs'
+      - 'avenlab-server/src/assets/blocks/summit_crossing_colliders.json'
+      - 'avenlab-server/src/assets/blocks/alpine_circuit_colliders.json'
+      - 'avenlab-server/src/assets/blocks/regional_drive_colliders.json'
       - 'frontend/src/worldBuilder/generation/geo*.ts'
       - 'frontend/src/worldBuilder/generation/depotWaterfront.ts'
       - 'frontend/src/worldBuilder/generation/waterfront*.ts'
+      - 'frontend/src/worldBuilder/generation/westRidge*.ts'
+      - 'avenlab-server/src/assets/blocks/west_ridge_waterfront_colliders.json'
       - 'frontend/src/worldBuilder/generation/alpine*.ts'
       - 'frontend/src/worldBuilder/generation/mountainPass.ts'
       - 'frontend/src/worldBuilder/document/mapDocument.ts'
+      - 'frontend/src/worldBuilder/document/terrainGrid.ts'
       - 'frontend/src/worldBuilder/generation/passParking.ts'
       - 'frontend/src/worldBuilder/generation/repairAlpine.ts'
       - 'frontend/src/worldBuilder/generation/rebuildRegional.ts'
@@ -20,6 +27,9 @@ on:
       - 'frontend/src/worldBuilder/generation/regionalDrive.ts'
       - 'frontend/src/worldBuilder/generation/summitTrail.ts'
       - 'frontend/src/navigation/lanes/**'
+      - 'avenlab-server/src/social/model.rs'
+      - 'avenlab-server/src/social/authoring.rs'
+      - 'avenlab-server/src/server/authoring.rs'
       - 'avenlab-server/src/world/authored_layout.rs'
       - 'avenlab-server/src/physics.rs'
       - 'avenlab-server/src/vehicle_forces.rs'
@@ -31,7 +41,7 @@ permissions:
 jobs:
   drive:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,12 +49,18 @@ jobs:
           node-version: '24'
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
+      - name: Reopen a saved Harbor Fleet Classic room across a server restart
+        run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml retired_fleet_preserves_saved_rooms_and_account_on_restart
+      - name: Join the installed mountain and regional worlds at both original spawn pads
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
+        run: node --test deploy/staging-access/installed-driving-worlds.test.mjs
       - name: Drive the ridge, garage ramp and full forest lap with two clients
         env:
           AVENSKY_FULL_LAP: '1'
           AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
         run: node --test --test-concurrency=1 deploy/staging-access/summit-drive.test.mjs
-      - name: Drive both GPS legs between Depot Quarter and the waterfront with two clients
+      - name: Drive Depot, the waterfront and West Ridge with two clients, including the closed crossing
         env:
           AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
         run: node --test deploy/staging-access/waterfront-drive.test.mjs

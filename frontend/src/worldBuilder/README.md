@@ -64,6 +64,8 @@ If a new draft cannot be stored, creation keeps its name/form and leaves earlier
 
 ## Installed map catalog
 
+Harbor Canal Fleet replaces the retired Harbor Fleet Classic template. Existing hosted rooms keep their world ID, permissions and saved edits. Browser projects retain their project IDs, authored objects and source metadata. Layout-only Classic drafts use the current Fleet source beneath their own saved layout.
+
 World catalogs are generated from installed Rust assets by scripts/sync-world-builder-map.mjs. Do not hand-edit the generated maps.json. Add a matching schema-2 <map_id>_colliders.json, then dev auto-refreshes or build/redeploy production. metadata.name and metadata.description label the entry. Rust validates/discovers installed files on demand. A browser project does not add an installed source map. It can be tested or saved to an authorized world based on an installed environment through the existing editor workflow; publishing a new installed environment remains a separate source/build/deployment operation.
 
 ## City Parcels
