@@ -60,21 +60,45 @@ function quay(items:LayoutObject[],side:number,a:number,b:number,guard:boolean) 
 }
 
 function shoreSlope(items:LayoutObject[],side:number,a:number,b:number) {
-  const n=Math.ceil((b-a)/9);
-  const rows=Array.from({length:n+1},(_,i)=>{
-    const z=a+(b-a)*i/n;
-    const row:V3[]=[[32*side,-9,z],[side*(33+.45*Math.sin(z*.091)),-6.74,z],
-      [side*(35.6+.6*Math.cos(z*.14)),-2.6+.56*Math.sin(z*.12),z],[38*side,-.16,z]];
-    return side<0?row.reverse():row;
-  });
-  const slope=terrainPatch("quay-bluff-"+items.length,"Tidal rocks",rows,"#958168","terrain-grid","dirt");
-  items.push(slope);
-  const floor=landSurvey([slope]);
-  for(let j=0;j<n;j+=2){
-    const z=a+(b-a)*(j+.38)/n, x=side*(34.3+Math.sin(z)*.7), y=floor(x,z)!;
-    const rock=colliderBox("quay-rock-"+items.length,"scenic-rock",[x,y-1.35,z],[3.1,3.64,4.15],"#777369",j*29,false);
-    rock.name="Sea rock";
-    items.push(rock);
+  const n=Math.ceil((b-a)/9), cliff:V3[][]=[], verge:V3[][]=[];
+  // Share the crest between stone and turf. Its profile depends on world Z
+  // so adjacent patches agree, including when their row spacing differs.
+  const row=(points:V3[])=>side<0?points.reverse():points;
+  for(let i=0;i<=n;i++){
+    const z=a+(b-a)*i/n, wave=Math.sin(z*.071+side*4)+.57*Math.cos(z*.133+side);
+    const fade=Math.min(1,(Math.abs(z)-60)/24,(560-Math.abs(z))/22);
+    const top:V3=[side*(36.5+wave*.82),-.16+fade*(1.08+.68*wave),z];
+    cliff.push(row([[32*side,-9,z],[32*side,-7.83,z],
+      [side*(33.2+.68*wave),-5.4+.88*Math.sin(z*.17),z],top]));
+    verge.push(row([top,[side*40,top[1]+fade*(.95+.8*Math.cos(z*.09+side)),z],[side*43,-.16,z]]));
+  }
+  const slope=terrainPatch("quay-bluff-"+items.length,"Tidal rocks",cliff,"#726b60","terrain-grid","dirt");
+  const lip=terrainPatch("quay-verge-"+items.length,"Grassy headland",verge,"#638345","terrain-grid","grass");
+  items.push(slope,lip);
+  // Close the exposed end of the shell where the basin widens.
+  if(a===-560 || b===560){
+    const cap=colliderBox("quay-end-"+items.length,"quay-footing",[side*35,-9,a===-560?a+.1:b-.1],
+      [6,8.84,.2],"#666355");
+    cap.name="Breakwater end";
+    items.push(cap);
+  }
+  const floor=landSurvey([slope,lip]);
+  let seed=65429+side*219+a;
+  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  for(let z=a+9;z<b-9;z+=22+random()*40){
+    const count=2+Math.floor(random()*4);
+    for(let j=0;j<count;j++){
+      const v=Math.min(b-2,z+j*3.6-6+random()*2),x=side*(35+random()*1.6),scale=1.6+random()*3.2;
+      const rock=colliderBox("quay-rock-"+items.length,"scenic-rock",[x,floor(x,v)!-scale*.48,v],
+        [scale,scale*(.7+random()*.55),scale*1.56],["#706d66","#65625c","#868271"][j%3],random()*30-15,false);
+      rock.name="Sea rock";
+      items.push(rock);
+    }
+    const x=side*(39+random()*2);
+    const tree=colliderBox("quay-pine-"+items.length,"scenic-pine",[x,floor(x,z)!-.25,z],
+      [5,8+random()*7,5],"#395d43",random()*360,false);
+    tree.name="Shore pine";
+    items.push(tree);
   }
 }
 
