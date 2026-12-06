@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
-import { Vector3, type Group, type Object3D } from "three";
+import { useFrame, useThree } from "@react-three/fiber";
+import { Vector3, type Group, type Object3D, type WebGLRenderer } from "three";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { useGameStore } from "../../store/presentation/gameStore";
 import { useUIStore } from "../../store/menus/uiStore";
@@ -40,18 +40,23 @@ import { prepareBrzCenterStack, BRZ_RADIO_KNOBS } from "./brzCenterStack";
 import { prepareBrzRadioControls } from "./brzRadioControls";
 import { bindBrzWheelLift, resolveBrzWheelLift } from "./brzWheelPosition";
 import { readDriverEye, withDriverHeadVisible } from "../drivers/driverEye";
+import { swiftShaderContext } from "../../world/forwardBoxDraw";
 import { combatHealth } from "../../ui/FuturisticHUD/resourceModel";
 
 const cluster = new Vector3(.36, .76, .44);
 
-function prepareCockpit(model: Object3D, player: string) {
+function prepareCockpit(model: Object3D, player: string, renderer: WebGLRenderer) {
+  let capability = swiftShaderContext(renderer);
+  const displayCapability = () => capability;
+  const restoreCapability = () => { capability = swiftShaderContext(renderer); };
+  renderer.domElement.addEventListener("webglcontextrestored", restoreCapability);
   const steering = prepareBrzSteering(model);
   const instruments = prepareBrzInstruments(model);
   const column = prepareBrzColumnTargets(model);
   // Keep both lever assemblies in the tunnel mesh animated by the local driver.
   const hardware = prepareBrzHardware(model as Group, { splitLevers: false });
   const gauges = prepareRacingGauges(model);
-  const console = prepareNativeConsole(model);
+  const console = prepareNativeConsole(model, displayCapability);
   const detail = prepareBrzInstrumentDetail(instruments?.face, gauges.faces, console?.face);
   const navigation = createNativeConsoleNavigation();
   const mirror = prepareBrzRearViewMirror(model);
@@ -79,18 +84,20 @@ function prepareCockpit(model: Object3D, player: string) {
     stalks: Boolean(column), console: Boolean(console) });
   return { detail, lift, doors, actions, stack, clusterButtons, steering, instruments, column, hardware, gauges, console, navigation, mirror, sides, lever, forward, keepout,
     gaugeKeepout, consoleKeepout, gaugePerimeter, consolePerimeter, mirrorEye, eye, projection,
-    dispose() { detail.dispose(); keepout.dispose(); gaugeKeepout.dispose(); consoleKeepout.dispose(); projection.dispose(); glass();
+    dispose() { renderer.domElement.removeEventListener("webglcontextrestored", restoreCapability);
+      detail.dispose(); keepout.dispose(); gaugeKeepout.dispose(); consoleKeepout.dispose(); projection.dispose(); glass();
       actions.dispose(); radio?.dispose(); doors?.dispose(); stack?.dispose(); clusterButtons?.dispose(); lift.dispose();
       releasePedals(); forward.dispose(); lever?.dispose(); sides.dispose(); mirror?.dispose(); console?.dispose(); gauges.dispose();
       hardware.dispose(); instruments?.dispose(); steering?.dispose(); } };
 }
 
 function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
+  const renderer = useThree(state => state.gl);
   const rig = useRef<ReturnType<typeof prepareCockpit> | null>(null);
   useLayoutEffect(() => {
-    const current = prepareCockpit(model, player); rig.current = current;
+    const current = prepareCockpit(model, player, renderer); rig.current = current;
     return () => { rig.current = null; current.dispose(); };
-  }, [model, player]);
+  }, [model, player, renderer]);
   useEffect(startVehicleTelemetry, []);
 
   // Body/actor transforms run at -20, seated pose at -10 and the camera at -1.
@@ -161,13 +168,16 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
       const navigation = useNavigationStore.getState();
       const map = useWorldStore.getState().map;
       const compactRadio = !detailedConsole(console);
+      const pose = useMapTelemetryStore.getState();
+      // The waiting screen consumes no map geometry. Keep the last valid
+      // routing sample through the outage and resample current inputs on return.
+      const navigationView = presentation.consoleTab === "nav" && map && Number.isFinite(pose.x) && Number.isFinite(pose.z)
+        ? current.navigation.sample(map, pose, navigation.destination, navigation.mission,
+          roadClosures(map.authored_layout, network.snapshot)) : undefined;
       current.console.update(data, { tab: presentation.consoleTab, brightness: preferences.dashboardBrightness,
         highContrast: preferences.highContrast, units: preferences.speedUnit, combatAllowed: armed, health,
         radio, compactRadio, rating: !compactRadio && presentation.consoleTab === "radio" && radio.powered && radio.credits
-          ? currentRating(radio.credits.id)?.mine ?? 0 : undefined, navigation: presentation.consoleTab === "nav"
-          ? current.navigation.sample(map,
-          useMapTelemetryStore.getState(), navigation.destination, navigation.mission,
-          roadClosures(map?.authored_layout,network.snapshot)) : undefined });
+          ? currentRating(radio.credits.id)?.mine ?? 0 : undefined, navigation: navigationView });
     }
     current.detail.showRadio(refineRadio && console?.visible ? gl.domElement.parentElement : null);
     const racingGauges = active && preferences.hudGroups.gauges

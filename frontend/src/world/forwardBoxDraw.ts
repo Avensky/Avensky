@@ -9,7 +9,7 @@ import { boxOutsideFrustum, copyBoxSlots } from "./rearBoxDraw.ts";
 // retain the original draw without allocating a proxy or installing render hooks.
 type ContextCapability = { enabled: boolean; release: Set<() => void> };
 const capabilities = new WeakMap<WebGLRenderingContext, ContextCapability>();
-function swiftShaderContext(renderer: WebGLRenderer) {
+export function swiftShaderContext(renderer: WebGLRenderer) {
   const gl = renderer.getContext?.();
   if (!gl || gl.isContextLost()) return;
   const cached = capabilities.get(gl);

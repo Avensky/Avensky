@@ -738,6 +738,181 @@ test("native console keeps current data/pages stable and restores owned resource
   fixture.geometry.dispose(); fixture.material.dispose();
 });
 
+function navScene(revision = 1) {
+  return {
+    revision, available: true, x: 12, z: -8, yaw: 25, title: "Port crossing", metres: 120,
+    roads: [{x: 0, z: 5, hx: 20, hz: 3, horizontal: true}, {x: 3, z: 1, hx: 1, hz: 18, horizontal: false}],
+    blocks: [{x: 14, z: 4, hx: 2, hz: 4}],
+    lanes: [{start: {x: 0, z: 1}, end: {x: 8, z: 2}, mode: "road"}],
+    route: [{x: 11, z: -8}, {x: 17, z: 15}], destination: {x: 17, z: 15}, objective: {x: 18, z: 11},
+  };
+}
+
+test("the physical NAV reuses the authored live and waiting canvases across a GPS gap and graph rebuild", t => {
+  const canvases = canvasDocument(t), fixture = nativeScreen();
+  const device = {enabled: true, release: new Set()};
+  const rig = prepareNativeConsole(fixture.root, () => device), material = fixture.mesh.material[1];
+  const show = (view, units = "mph") => rig.update(live(), {...consoleOptions, tab: "nav", units, navigation: view});
+  show(navScene());
+  const chart = material.map, chartVersion = chart.version, chartPaints = chart.image.context.clears;
+  assert.equal(canvases.length, 1);
+  show();
+  const waiting = material.map, waitingVersion = waiting.version, waitingPaints = waiting.image.context.clears;
+  assert.notEqual(waiting, chart);
+  assert.equal(canvases.length, 2);
+  assert.ok(words(rig.face.canvas).includes("WAITING FOR GPS"));
+  for (const broken of [{available: false}, {available: true, x: null, z: 4}, {available: true, z: 7},
+    {available: true, x: 1, z: NaN}]) {
+    show(broken, "kmh");
+    assert.equal(material.map, waiting);
+    assert.equal(rig.face.canvas, waiting.image);
+    assert.equal(waiting.version, waitingVersion);
+  }
+  show(navScene(200));
+  assert.equal(material.map, chart);
+  assert.equal(rig.face.canvas, chart.image);
+  assert.equal(chart.version, chartVersion);
+  assert.equal(chart.image.context.clears, chartPaints);
+  assert.ok(words(rig.face.canvas).includes("PORT CROSSING"));
+  show(undefined, "kmh");
+  assert.equal(material.map, waiting);
+  assert.equal(waiting.image.context.clears, waitingPaints);
+  assert.equal(canvases.length, 2);
+  rig.dispose();
+});
+
+test("each changed NAV drawing input repaints a retained view, including changed graph contents and units", t => {
+  canvasDocument(t);
+  const fixture = nativeScreen(), device = {enabled: true, release: new Set()};
+  const rig = prepareNativeConsole(fixture.root, () => device), material = fixture.mesh.material[1];
+  const show = (view, units = "mph") => rig.update(live(), {...consoleOptions, tab: "nav", units, navigation: view});
+  for (const change of [
+    n => n.x++, n => n.z++, n => n.yaw++, n => n.title = "New mission", n => n.metres++,
+    n => n.destination.x++, n => n.objective.z++, n => n.route[1].x++, n => n.route = null,
+    n => n.roads[0].hx++, n => n.roads.reverse(), n => n.blocks[0].hz++, n => n.blocks.push({...n.blocks[0]}),
+    n => n.lanes[0].mode = "trolley", n => n.lanes[0].start.x++, n => n.lanes[0].end.z++,
+  ]) {
+    show(navScene());
+    const map = material.map, version = map.version;
+    show(undefined);
+    const changed = navScene(4); change(changed); show(changed);
+    assert.equal(material.map, map);
+    assert.equal(map.version, version + 1, change.toString());
+  }
+  show(navScene());
+  const map = material.map, version = map.version;
+  show(undefined); show(navScene(4), "kmh");
+  assert.equal(material.map, map); assert.equal(map.version, version + 1);
+  assert.ok(words(map.image).includes("120 M"));
+  const reused = navScene(60);
+  show(reused);
+  const resident = material.map, before = resident.version;
+  reused.title = "Changed on the existing sample"; reused.revision++;
+  show(reused);
+  assert.equal(resident.version, before + 1, "a revised in-place sample invalidates its previously painted key");
+  assert.ok(words(resident.image).includes("CHANGED ON THE EXISTING SAMPLE"));
+  show(undefined);
+  reused.title = "Revised outside the active page"; reused.revision++;
+  show({...reused});
+  assert.equal(resident.version, before + 2, "an older source may change while the waiting image is active");
+  assert.ok(words(resident.image).includes("REVISED OUTSIDE THE ACTIVE PAGE"));
+  rig.dispose();
+});
+
+test("resubmitted GPS and mission markers are compared with their previously painted coordinates", t => {
+  canvasDocument(t);
+  const fixture = nativeScreen(), device = {enabled: true, release: new Set()};
+  const rig = prepareNativeConsole(fixture.root, () => device), sampler = createNativeConsoleNavigation();
+  const map = {map_id: "city", collider_chunks: []}, pose = {x: 0, y: 0, z: 0, yaw: 0};
+  const destination = {x: 11, z: 12}, mission = {title: "Pickup", objective: "Drive", target: {x: 6, z: 7}};
+  const sample = () => sampler.sample(map, pose, destination, mission);
+  const show = navigation => rig.update(live(), {...consoleOptions, tab: "nav", navigation});
+  const first = sample();
+  assert.equal(first.route, null);
+  show(first);
+  const resident = rig.face.material.map;
+  for (const marker of [destination, mission.target]) {
+    const version = resident.version;
+    show(undefined);
+    marker.x += 10;
+    const next = sample();
+    assert.equal(next.route, null);
+    assert.equal(next.destination, destination);
+    assert.equal(next.objective, mission.target);
+    show(next);
+    assert.equal(rig.face.material.map, resident);
+    assert.equal(resident.version, version + 1);
+  }
+  rig.dispose();
+});
+
+test("radio and car writes invalidate the retained live NAV page and loss releases only the inactive face", t => {
+  const canvases = canvasDocument(t), fixture = nativeScreen(), device = {enabled: true, release: new Set()};
+  const rig = prepareNativeConsole(fixture.root, () => device), material = fixture.mesh.material[1];
+  const nav = view => rig.update(live(), {...consoleOptions, tab: "nav", navigation: view});
+  nav(navScene()); const chart = material.map;
+  nav(); const waiting = material.map;
+  for (const tab of ["radio", "car"]) {
+    rig.update(live(), {...consoleOptions, tab});
+    assert.equal(material.map, chart);
+    assert.equal(rig.face.canvas, chart.image);
+    assert.ok(words(rig.face.canvas).includes(tab === "radio" ? "RADIO OFF" : "CONDITION"));
+    const pageVersion = chart.version;
+    nav(); assert.equal(material.map, waiting);
+    nav(navScene(11)); assert.equal(material.map, chart); assert.equal(chart.version, pageVersion + 1);
+    assert.ok(words(chart.image).includes("PORT CROSSING"));
+  }
+  nav();
+  const released = [0, 0];
+  chart.addEventListener("dispose", () => released[0]++);
+  waiting.addEventListener("dispose", () => released[1]++);
+  device.enabled = false;
+  for (const release of device.release) release();
+  assert.deepEqual(released, [1, 0]);
+  assert.equal(rig.face.canvas, waiting.image);
+  assert.equal(waiting.image.width, 1024);
+  nav(navScene(50));
+  assert.equal(material.map, waiting);
+  assert.equal(canvases.length, 2);
+  assert.ok(words(rig.face.canvas).includes("PORT CROSSING"));
+  rig.dispose(); rig.dispose();
+  assert.deepEqual(released, [1, 1]);
+  assert.ok(canvases.every(c => c.width === 1 && c.height === 1));
+  assert.equal(fixture.mesh.material, fixture.material);
+});
+
+test("native glass swaps the active texture canvas in place and preserves its current CSS and draw order", async t => {
+  const { JSDOM } = await import("jsdom");
+  const dom = new JSDOM("<main></main>");
+  t.after(() => dom.window.close());
+  const doc = dom.window.document, parent = doc.querySelector("main");
+  const root = new Group(), camera = new PerspectiveCamera(60, 2, .01, 10);
+  const eye = [.36, .988, -.105], size = { width: 844, height: 390 };
+  camera.position.set(...eye); camera.lookAt(.36, .76, .44); camera.updateMatrixWorld();
+  const dial = {
+    corners: [[.49, .82], [.23, .82], [.49, .70], [.23, .70]].map(([x, y]) => new Vector3(x, y, .44)),
+    canvas: doc.createElement("canvas"), material: { color: { r: .5 } },
+  };
+  const first = dial.canvas, pod = { ...dial, canvas: doc.createElement("canvas") };
+  const detail = prepareBrzInstrumentDetail(dial, [pod]);
+  detail.project(root, camera, size, true, true);
+  detail.show(parent, eye, 0, .051);
+  const css = first.style.cssText;
+  assert.match(css, /matrix3d/); assert.match(css, /brightness/);
+  dial.canvas = doc.createElement("canvas");
+  detail.show(parent, eye, 0, .051);
+  assert.deepEqual([...parent.children], [dial.canvas, pod.canvas]);
+  assert.equal(dial.canvas.style.cssText, css);
+  assert.equal(dial.canvas.getAttribute("aria-hidden"), "true");
+  detail.show(parent, eye, .5, .051);
+  dial.canvas = first;
+  detail.show(parent, eye, 0, .051);
+  assert.deepEqual([...parent.children], [first, pod.canvas]);
+  assert.equal(first.style.display, "block");
+  detail.dispose();
+  assert.equal(parent.childElementCount, 0);
+});
+
 test("native NAV ignores unrelated car and radio changes while illumination and its own revision stay current", (t) => {
   canvasDocument(t);
   const fixture=nativeScreen(),rig=prepareNativeConsole(fixture.root),material=fixture.mesh.material[1],texture=material.map;
