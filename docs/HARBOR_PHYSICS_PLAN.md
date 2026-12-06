@@ -347,16 +347,16 @@ Snapshots carry three relative angles for each hitched truck. The compact format
 
 ### Active sway braking on the recovery flatbed
 
-The server samples the forward and sideways velocity of the loaded trailer tires relative to the road. When sideways slip and relative yaw indicate that the tail is swinging, it applies more electric braking on one side of the deck. It accounts for the hitch angle expected in the current turn and releases as the deck settles. The assist requires at least one loaded tire on each side of the deck. It ramps in between 9 and 12 m/s of forward travel. Driver braking, tire grip and brake fade limit the correction. Only service-brake work at tire contacts heats the trailer brakes. CAR shows **Trailer sway control · Braking** when the assist adds braking beyond the driver's command.
+The server samples the forward and sideways velocity of the loaded trailer tires relative to the road. When sideways slip and relative yaw indicate that the tail is swinging, it applies the electric brakes on the side of the deck that opposes the swing. It accounts for the hitch angle expected in the current turn and releases as the deck settles. The assist requires at least two loaded tires and contact on the side that must brake to oppose the swing. It ramps in between 9 and 12 m/s of forward travel. Driver braking, tire grip and brake fade limit the correction. Only service-brake work at tire contacts heats the trailer brakes. CAR shows **Trailer sway control · Braking** when the assist adds braking beyond the driver's command.
 
 The [paired server replay](../avenlab-server/src/sway_tests.rs) coasts a coupled Sierra on level, dry pavement at an initial 19 m/s (68 km/h) and applies a 3,500 N·s sideways impulse at the tail. It repeats the same hit from the left and right with passive hitch damping alone and with the electric assist enabled. Rounded results for both hit directions agree.
 
 | Load | First swing, passive → assisted | Swing back past center, passive → assisted | Sierra speed after 2.5 s, passive → assisted |
 | --- | ---: | ---: | ---: |
-| Covered contract car | 10.23° → 9.93° | 2.22° → 1.44° | 18.15 → 17.07 m/s |
-| Player-owned FR-S on the deck | 9.77° → 9.39° | 2.15° → 1.33° | 18.07 → 17.05 m/s |
+| Covered contract car | 10.23° → 9.88° | 2.22° → 1.43° | 18.15 → 17.10 m/s |
+| Player-owned FR-S on the deck | 9.77° → 9.35° | 2.15° → 1.32° | 18.07 → 17.07 m/s |
 
-The assist reduced the rebound by 35–38% in this fixture. The deck brakes warmed from 25°C to about 35°C. The same server checks include an ordinary forward bend, reverse docking, airborne release and driver brake override. The physical-device check remains open.
+The assist reduced the rebound by 36% with the contract car and 39% with the player’s FR-S. At 15 m/s, a separate 2,450 N·s hit on the contract rig produced a rebound of 0.69° with passive damping and 0.44° with the assist. The deck brakes warmed from 25°C to about 35°C. The same server checks include an ordinary forward bend, reverse docking, airborne release and driver brake override. The physical-device check remains open.
 
 ### Sierra bank and crest measurements
 

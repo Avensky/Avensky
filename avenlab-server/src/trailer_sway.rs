@@ -53,9 +53,14 @@ impl SwayControl {
     }
 
     pub(super) fn wheel_demand(&self, x: f32) -> f32 {
-        // The opposite side adds a smaller symmetric drag component, putting
-        // tension through the hitch while the side-to-side difference counters yaw.
-        self.demand.abs() * if x * self.demand < 0. { 1. } else { 0.06 }
+        // Brake the correcting side only. The loaded wheels there both tension
+        // the hitch and oppose yaw. If that side lifts or loses grip, the
+        // opposite wheels cannot generate a wrong-way automatic moment.
+        if x * self.demand < 0. {
+            self.demand.abs()
+        } else {
+            0.
+        }
     }
 }
 
@@ -71,7 +76,8 @@ mod tests {
                 control.update(16., -2.8 * direction, 0.8 * direction, 0., 1. / 120.);
             }
             assert!((control.demand - direction).abs() < 1e-5);
-            assert!(control.wheel_demand(-direction) > control.wheel_demand(direction));
+            assert_eq!(control.wheel_demand(-direction), 1.);
+            assert_eq!(control.wheel_demand(direction), 0.);
             control.update(16., -0.05, 0., 0.1 * direction, 1. / 120.);
             assert!(control.demand * direction > 0.7);
             control.update(16., -0.05, -0.8 * direction, 0.01 * direction, 1. / 120.);

@@ -319,11 +319,7 @@ impl PhysicsWorld {
                 trailer.contacts += 1;
                 Some(WheelContact { collider, point, normal, velocity, right, along, load })
             });
-            // A lifted side cannot provide the requested differential moment.
-            // Suspend assist until the tandem has support on both sides.
-            let left_supported = contacts[0].is_some() || contacts[2].is_some();
-            let right_supported = contacts[1].is_some() || contacts[3].is_some();
-            if left_supported && right_supported {
+            if trailer.contacts >= 2 {
                 let travel_speed = forward_sum / load_sum;
                 let dir = tractor.rotation().inverse() * forward;
                 // The trailer normally points inside the cab's previous path

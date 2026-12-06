@@ -28,7 +28,7 @@ Stop the rig before choosing **Unhitch and cancel**. This returns the contract e
 
 ### When the trailer starts to swing
 
-Above about 32 km/h (20 mph) going forward, the Sierra recovery flatbed can apply its own brakes when the rear tires slide sideways and the deck swings relative to the truck. It brakes the two sides by different amounts to reduce the swing back across the truck’s path. This works with the contract car and with another driver’s car secured to the deck. Open **CAR** to see **Trailer sway control · Braking** during a correction. At docking speeds and in reverse, the driver controls the maneuver.
+Above about 32 km/h (20 mph) going forward, the Sierra recovery flatbed can apply its own brakes when the rear tires slide sideways and the deck swings relative to the truck. It brakes the wheels on one side to reduce the swing back across the truck’s path. This works with the contract car and with another driver’s car secured to the deck. Open **CAR** to see **Trailer sway control · Braking** during a correction. At docking speeds and in reverse, the driver controls the maneuver.
 
 ### How weight changes the drive
 
