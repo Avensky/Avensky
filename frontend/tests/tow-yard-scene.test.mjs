@@ -49,7 +49,7 @@ test("yard paint faces arrivals and marks the surveyed bay centers and release o
 });
 
 test("both reverse boxes have an open +Z approach, chevrons, and the server footprint", () => {
-  for (const [width,length] of [[5.4,10],[4.2,8.6]]) {
+  for (const [width,length] of [[5.4,10],[4.2,8.6],[3.8,8]]) {
     const mesh = new Mesh(dockMarkings(width,length,true));
     mesh.geometry.computeBoundingBox();
     const {min,max} = mesh.geometry.boundingBox;

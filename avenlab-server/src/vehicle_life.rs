@@ -67,6 +67,7 @@ impl PhysicsWorld {
     }
 
     fn disable_vehicle_controls(&mut self,player:&str){
+        self.return_flatbed(player);
         self.barrages.remove(player);
         self.suspend_shields(player);
         if let Some(vehicle)=self.vehicles.get_mut(player){

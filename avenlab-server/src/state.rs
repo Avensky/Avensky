@@ -61,6 +61,9 @@ pub struct VehicleColliderShape {
 pub struct PhysicsEntitySnapshot<'a> {
     #[serde(skip)]
     pub owner_fields_separate: bool,
+    /// Relative ball joint rotation, YXZ degrees. Only a coupled rig sends it.
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub trailer: Option<[f32;3]>,
     #[serde(skip_serializing_if="Option::is_none")]
     pub barrage:Option<&'a crate::tank_barrage::Barrage>,
     pub guard:crate::guard_boost::GuardView,
@@ -664,6 +667,14 @@ impl SharedGameState {
 
             entities_out.push(PhysicsEntitySnapshot {
                 owner_fields_separate:false,
+                trailer: physics.trailer_body(ent.body_handle).map(|deck| {
+                    let relative = rot.inverse() * deck.rotation();
+                    let m = relative.to_rotation_matrix();
+                    let yaw = m[(0,2)].atan2(m[(2,2)]);
+                    let pitch = (-m[(1,2)]).clamp(-1., 1.).asin();
+                    let roll = m[(1,0)].atan2(m[(1,1)]);
+                    [yaw,pitch,roll].map(|v| (v.to_degrees()*100.).round()/100.)
+                }),
                 barrage:physics.barrages.get(&ent.id),
                 guard:physics.guard_view(&ent.id), support:physics.support.view(&ent.id),
                 health:physics.vehicle_health.get(&ent.id).map(std::borrow::Cow::Borrowed)
@@ -734,6 +745,37 @@ impl SharedGameState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn flatbed_pose_is_private_to_visible_rows_and_follows_the_same_body() {
+        use rapier3d::prelude::*;
+        let mut room = crate::world_sessions::WorldRuntime::new(9, "road_precision").unwrap();
+        let (tx, _rx) = crate::outbox::channel();
+        let (frames, _fr) = watch::channel(None);
+        let (_, input) = watch::channel(None);
+        room.join("driver", tx, frames, input, None, 10);
+        room.spawn("driver", "sierra").unwrap();
+        let h = room.physics.vehicles["driver"].body;
+        room.physics.attach_trailer(h).unwrap();
+        let deck = room.physics.trailers[&h].body;
+        let rotation = room.physics.bodies[h].rotation()
+            * Rotation::from_axis_angle(&Vector::y_axis(), 22_f32.to_radians())
+            * Rotation::from_axis_angle(&Vector::x_axis(), -5_f32.to_radians())
+            * Rotation::from_axis_angle(&Vector::z_axis(), 4_f32.to_radians());
+        room.physics.bodies[deck].set_rotation(rotation, true);
+        let packet = |s: &PhysicsSnapshot<'_>| {
+            serde_json::from_str::<serde_json::Value>(&crate::snapshot_wire::encode(9,s)).unwrap()
+        };
+        let mut snap = room.game.build_snapshot(&room.physics);
+        assert_eq!(snap.entities[0].trailer, Some([22.,-5.,4.]));
+        assert_eq!(packet(&snap)["data"][6]["trailers"], serde_json::json!([[0,[22.0,-5.0,4.0]]]));
+        snap.entities.clear();
+        assert!(packet(&snap)["data"][6].get("trailers").is_none());
+        drop(snap);
+        room.physics.despawn_vehicle_for_player("driver");
+        assert!(!room.physics.bodies.contains(deck));
+        assert!(room.physics.trailers.is_empty());
+    }
 
     #[test]
     fn compact_snapshot_fixture_covers_full_state_without_quantization() {

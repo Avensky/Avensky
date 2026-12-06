@@ -20,6 +20,9 @@ use crate::powertrain::Demand;
 #[cfg(test)]
 use crate::powertrain::Powertrain;
 
+#[path = "pickup_suspension.rs"]
+mod pickup_suspension;
+
 static CONTACT_TRACE_ENABLED: OnceLock<bool> = OnceLock::new();
 static CONTACT_TRACE_TICK: AtomicU32 = AtomicU32::new(0);
 
@@ -269,15 +272,23 @@ impl PhysicsWorld {
             vehicle.tires.sink = [0.; 4];
             let mut radii = [0.; 4];
             let mut pavement_grade = [None; 4];
+            let footprint = vehicle.config.pickup.map(|_| pickup_suspension::Footprint {
+                body: body_ro, query: &self.query_pipeline, bodies: &self.bodies, colliders: &self.colliders,
+            });
             for wheel in wheels.iter_mut() {
                 let id = WheelId::from_debug(&wheel.debug_id);
                 if !disabled { radii[id.index()] = wheel.radius; }
                 wheel.normal_force = 0.0;
-                let Some((support, mut contact)) = build_suspension_contact_with_collider(
+                let ray = build_suspension_contact_with_collider(
                     wheel, &vehicle.steering, body_ro, &self.query_pipeline,
                     &self.bodies, &self.colliders, handle, fz_ref,
                     crate::physics::vehicle_collision_groups(false),
-                ) else {
+                );
+                let measured = match &footprint {
+                    Some(probe) => probe.contact(wheel, &vehicle.steering, fz_ref, ray),
+                    None => ray,
+                };
+                let Some((support, mut contact)) = measured else {
                     if thermal && thermal_dt>0.0 {wheel.thermal.step(thermal_dt,vehicle.config.resources.ambient_c,longitudinal_speed,0.0,0.0,0.0);}
                     wheel.grounded = false;
                     wheel.compression = 0.0;
@@ -390,7 +401,9 @@ impl PhysicsWorld {
                 vehicle.config.arb_front, fz_ref,
             );
             let rear_scale = if vehicle.config.pickup.is_some() {
-                articulation_scale(compression, body_ro.linvel().norm())
+                let scale = articulation_scale(compression, body_ro.linvel().norm());
+                pickup_suspension::link_loads(&mut loads, (1. - scale) / 0.8);
+                scale
             } else { 1. };
             apply_arb_load_transfer(
                 WheelId::RL, WheelId::RR, &mut loads, &compression,
@@ -751,6 +764,9 @@ impl PhysicsWorld {
             let mut driven_contacts = 0;
             let mut support = 0.0;
             let mut trace_wheels = String::new();
+            let footprint = vehicle.config.pickup.map(|_| pickup_suspension::Footprint {
+                body, query: &self.query_pipeline, bodies: &self.bodies, colliders: &self.colliders,
+            });
             for wheel in wheels.iter_mut() {
                 let origin = pos * wheel.offset;
                 let reach = wheel.ground_ray_length();
@@ -758,6 +774,9 @@ impl PhysicsWorld {
                     wheel, body, &self.query_pipeline, &self.bodies, &self.colliders, handle,
                     crate::physics::vehicle_collision_groups(false),
                 );
+                let ground = footprint.as_ref()
+                    .and_then(|probe| probe.edge(wheel, ground.as_ref().map(|h| h.compression)))
+                    .map(|(_, hit)| hit).or(ground);
                 let hit_point = ground.as_ref().map(|hit| hit.hit_point);
                 let strut = pos.rotation * -Vector::y();
                 let center = if let Some(hit) = &ground {
@@ -863,6 +882,14 @@ impl PhysicsWorld {
                         wheel.normal_force, wheel.compression, center.y - wheel.radius,
                         hit_point.map(|p| p.y).unwrap_or(f32::NAN),
                         hit_point.map(|p| center.y - wheel.radius - p.y).unwrap_or(f32::NAN), v_long);
+                }
+            }
+            if vehicle.config.pickup.is_some() && wheels.len() == 4 {
+                pickup_suspension::orient_rear(wheels, pos.rotation, vehicle.config.rear_track_width);
+                if wheel_debug {
+                    for (debug, wheel) in self.debug_overlay.wheels.iter_mut().rev().zip(wheels.iter().rev()).take(2) {
+                        debug.rotation = wheel.world_rotation;
+                    }
                 }
             }
             if trace_now {

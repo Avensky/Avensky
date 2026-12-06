@@ -33,6 +33,20 @@ export function decodeCompactSnapshot(message: unknown) {
     const version = wire.version;
     if (wire?.type !== 'snapshot_compact' || !isSnapshotVersion(version) || !Number.isSafeInteger(wire.world_id)) return null;
     const data = unpack(['tick','simulation_time_s','tick_dt_s','entities','match_state','asset_health','server_timing'], wire.data);
+    // Indices refer to the already visibility-filtered entity rows. This
+    // optional side table keeps old v3 clients and all non-towing tuples intact.
+    let attachments: [number,number[]][] | undefined;
+    if (isWireObject(data.server_timing) && data.server_timing.trailers !== undefined) {
+      const { trailers, ...timing } = data.server_timing;
+      if (!Array.isArray(trailers) || !Array.isArray(data.entities) || trailers.length > data.entities.length) return null;
+      for (const entry of trailers) {
+        if (!Array.isArray(entry) || entry.length !== 2 || !Number.isSafeInteger(entry[0]) ||
+            entry[0]<0 || entry[0]>=data.entities.length || !Array.isArray(entry[1]) || entry[1].length !== 3 ||
+            !entry[1].every((v:unknown) => typeof v==="number" && Number.isFinite(v) && Math.abs(v)<=180)) return null;
+      }
+      attachments=trailers;
+      data.server_timing=timing;
+    }
     if(isWireObject(data.server_timing) && (data.server_timing.drawbridge || data.server_timing.storm_works)) {
       const {drawbridge,storm_works,...timing}=data.server_timing;
       if (drawbridge) data.drawbridge=drawbridge;
@@ -70,6 +84,10 @@ export function decodeCompactSnapshot(message: unknown) {
       }
       return entity;
     });
+    if (attachments) for (const [i,angles] of attachments) {
+      if (entities[i].vehicle_id!=="sierra" || entities[i].trailer) return null;
+      entities[i].trailer=angles;
+    }
     return {type:'snapshot',world_id:wire.world_id,data:{...data,entities}};
   } catch { return null; }
 }
