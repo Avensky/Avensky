@@ -40,13 +40,17 @@ export const rideShareSeatNames = {
   third_row_right: "third row right", third_row_left: "third row left", front_passenger: "front passenger",
 } as const;
 export type RideShareSeat = keyof typeof rideShareSeatNames;
+export type RideShareParty = {
+  id: string; phase: "waiting" | "reserved" | "boarding" | "alighting"; positions: Point[];
+  driver?: string; yaw?: number; seats?: RideShareSeat[]; doors?: Point[]; via?: Point[]; progress?: number; duration_s?: number;
+};
 type RideShareStop = { label: string; position: Point };
-export type RideShareOffer = { id: string; live: boolean; party_size: number; pickup: RideShareStop; dropoff: RideShareStop; fare: number };
+export type RideShareOffer = { id: string; party?: string; live: boolean; party_size: number; pickup: RideShareStop; dropoff: RideShareStop; fare: number };
 type RideShare = {
   eligible: boolean; capacity: number; on_shift: boolean; shift_id: string | null; offers: RideShareOffer[];
   active: null | {
     id: string; offer: RideShareOffer; phase: "pickup" | "onboard"; boarded: number; seats: RideShareSeat[];
-    at_pickup: boolean; can_depart: boolean; can_pickup: boolean; can_dropoff: boolean; can_cancel: boolean;
+    at_pickup: boolean; can_depart: boolean; can_pickup: boolean; can_dropoff: boolean; can_cancel: boolean; boarding?: boolean;
   };
   receipt: null | { id: string; fare: number };
 };
@@ -60,7 +64,9 @@ export type DispatchBoard = {
     held: boolean; bay: number | null; x: number; z: number; can_reclaim: boolean;
     can_tow: boolean; abandon_in: number | null;
   };
-  rideshare_cars?: { player: string; seats: RideShareSeat[] }[];
+  curbside_revision?: number;
+  rideshare_parties?: RideShareParty[];
+  rideshare_cars?: { player: string; seats: RideShareSeat[]; party?: string }[];
   freight: Freight; taxi?: Taxi; rideshare?: RideShare; transport?: Transport; parking_tow?: ParkingTow; message?: string;
 };
 export type DispatchTarget = { kind: "rescue" | "freight" | "yard" | "vehicle" | "rideshare"; label: string; position: Point };
@@ -136,13 +142,28 @@ function isTaxi(v: unknown): v is Taxi {
 
 function isRideShareOffer(v: unknown): v is RideShareOffer {
   const stop = (value: unknown) => record(value) && text(value.label) && point(value.position);
-  return record(v) && text(v.id) && typeof v.live === "boolean" && amount(v.party_size) && Number.isSafeInteger(v.party_size) && v.party_size > 0 &&
+  return record(v) && text(v.id) && (v.party === undefined || text(v.party)) && typeof v.live === "boolean" && amount(v.party_size) && Number.isSafeInteger(v.party_size) && v.party_size > 0 &&
     stop(v.pickup) && stop(v.dropoff) && amount(v.fare) && Number.isSafeInteger(v.fare);
 }
 
 function isSeatList(v: unknown): v is RideShareSeat[] {
   return Array.isArray(v) && v.every(seat => typeof seat === "string" && Object.hasOwn(rideShareSeatNames, seat)) &&
     new Set(v).size === v.length;
+}
+
+function isCurbParty(v: unknown): v is RideShareParty {
+  if (!record(v) || !text(v.id) || !Array.isArray(v.positions) || v.positions.length < 1 ||
+      v.positions.length > 6 || !v.positions.every(point) ||
+      (v.yaw !== undefined && !Number.isFinite(v.yaw)) || (v.driver !== undefined && !text(v.driver))) return false;
+  if (v.seats !== undefined && (!isSeatList(v.seats) || v.seats.length !== v.positions.length)) return false;
+  for (const points of [v.doors, v.via]) {
+    if (points !== undefined && (!Array.isArray(points) || points.length !== v.positions.length || !points.every(point))) return false;
+  }
+  if (v.progress !== undefined && (!amount(v.progress) || v.progress > 1)) return false;
+  if (v.duration_s !== undefined && (!amount(v.duration_s) || v.duration_s === 0)) return false;
+  if (v.phase === "waiting" || v.phase === "reserved") return true;
+  return (v.phase === "boarding" || v.phase === "alighting") && v.seats !== undefined &&
+    v.doors !== undefined && v.progress !== undefined && v.duration_s !== undefined;
 }
 
 function isRideShare(v: unknown): v is RideShare {
@@ -156,6 +177,8 @@ function isRideShare(v: unknown): v is RideShare {
       typeof active.at_pickup !== "boolean" || typeof active.can_depart !== "boolean" || typeof active.can_pickup !== "boolean" ||
       typeof active.can_dropoff !== "boolean" || typeof active.can_cancel !== "boolean" ||
       active.boarded !== active.seats.length || active.boarded > active.offer.party_size) return false;
+  if (active.boarding !== undefined && (typeof active.boarding !== "boolean" ||
+      (active.boarding && (active.offer.live || active.phase !== "pickup" || active.can_pickup)))) return false;
   if (active.phase === "pickup") {
     if (active.can_dropoff) return false;
     return active.offer.live ? !active.can_pickup && (!active.can_depart || active.boarded > 0)
@@ -169,8 +192,11 @@ export function decodeDispatch(v: unknown): DispatchBoard | null {
       (v.parking_tow !== undefined && !isParkingTow(v.parking_tow)) ||
       (v.taxi !== undefined && !isTaxi(v.taxi)) ||
       (v.rideshare !== undefined && !isRideShare(v.rideshare)) ||
+      (v.curbside_revision !== undefined && (!amount(v.curbside_revision) || !Number.isSafeInteger(v.curbside_revision))) ||
+      (v.rideshare_parties !== undefined && !(Array.isArray(v.rideshare_parties) && v.rideshare_parties.length <= 32 &&
+        v.rideshare_parties.every(isCurbParty) && new Set(v.rideshare_parties.map(p => p.id)).size === v.rideshare_parties.length)) ||
       (v.rideshare_cars !== undefined && !(Array.isArray(v.rideshare_cars) &&
-        v.rideshare_cars.every(car => record(car) && text(car.player) && isSeatList(car.seats)))) ||
+        v.rideshare_cars.every(car => record(car) && text(car.player) && isSeatList(car.seats) && (car.party === undefined || text(car.party))))) ||
       (v.transport !== undefined && !isTransport(v.transport)) ||
       !(v.dispatch === null || isPatrol(v.dispatch)) || typeof v.can_rescue !== "boolean" ||
       !(v.helper === null || text(v.helper)) || !(v.message == null || text(v.message))) return null;
@@ -315,6 +341,7 @@ export function dispatchGuide(board: DispatchBoard): DispatchGuide | null {
   if (ride) {
     const pickup = ride.phase === "pickup";
     const stop = pickup ? ride.offer.pickup : ride.offer.dropoff;
+    if (ride.boarding) return { title: `Boarding · ${stop.label}`, instruction: "Keep the car stopped until the group is seated." };
     return { title: `${pickup ? "Pickup" : "Drop-off"} · ${stop.label}`,
       instruction: pickup ? (ride.offer.live ? "Pull up and wait for your rider to board." : "Stop and board the group in Ride Share.")
         : "Stop and complete the trip in Ride Share." };

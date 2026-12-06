@@ -85,9 +85,9 @@ Nearby players see the waiting city cab. A city ride uses a timer. With a player
 
 ## Take a Ride Share shift
 
-In a listed, passwordless **Harbor Loop** free-drive room, take the wheel of a passenger vehicle and open **Phone → Ride Share → Start driver shift**. Choose an offer to see the party size, stops and fare. NPC groups are available when driving solo. Live calls from the same room appear when other players request a taxi. Players waiting together for the same stop can share one fare up to the car’s seat limit.
+In a listed, passwordless **Harbor Loop** free-drive room, take the wheel of a passenger vehicle and open **Phone → Ride Share → Start driver shift**. Choose an offer to see the party size, stops and fare. NPC groups wait at six curbside stops, including West South Avenue, the Harbor Workshop forecourt and the tow yard east apron. Everyone in the room sees the same people. Two drivers whose cars can fit a group see the same fare until one accepts it. Live calls from the same room appear when other players request a taxi. Players waiting together for the same stop can share one fare up to the car’s seat limit.
 
-Choose **Route to pickup** for GPS, park on level ground and release the accelerator. Choose **Pick up riders** for an NPC party. Each human passenger chooses **Board ride** from their own phone. Once everyone boards, follow the drop-off marker. To leave with part of a live group, use **Depart with …** while parked. The city cab serves the missing riders. Stop at the destination and choose **Drop off riders** for the fare. The program pays the driver in AvenBits, and the passenger rides for free. Stay on shift for another trip or choose **End shift**.
+Choose **Route to pickup** for GPS, park on level ground and release the accelerator. For an NPC party, pull up beside the waiting group, choose **Pick up riders** and hold the brake while they walk to the doors. If you pull away too soon, stop beside them and retry. Each human passenger chooses **Board ride** from their own phone. Once everyone boards, follow the drop-off marker. To leave with part of a live group, use **Depart with …** while parked. The city cab serves the missing riders. Stop at the destination and choose **Drop off riders** for the fare. The program pays the driver in AvenBits, and the passenger rides for free. NPC passengers get out and walk to the curb. Their pickup stop gets a new group 30 seconds after a completed drop-off. Stay on shift for another trip or choose **End shift**.
 
 | Example vehicle | Passenger seats | Boarding order |
 | --- | ---: | --- |
@@ -96,7 +96,11 @@ Choose **Route to pickup** for GPS, park on level ground and release the acceler
 | CX-30 or Sierra | 4 | Rear right, rear left, rear center, front passenger |
 | Fortuner or Land Cruiser | 6 | Three in the second row, two in the third, then front passenger |
 
-The driver’s seat is reserved. The program quotes the fare before acceptance and pays for a completed trip once. Ending a trip early pays no fare. A stranded passenger can choose **Finish trip with Harbor Taxi**. If the driver disconnects, the city service takes over the existing booking.
+A curbside reservation lasts three minutes. If you cancel or disconnect before boarding, the group becomes available to other drivers again. The driver’s seat is reserved. The program quotes the fare before acceptance and pays for a completed trip once. Ending a trip early pays no fare. A stranded passenger can choose **Finish trip with Harbor Taxi**. If the driver disconnects, the city service takes over the existing booking.
+
+### Try a shared pickup with two drivers
+
+Open **Worlds & social → Worlds** on two devices with separate accounts. Join the same listed, passwordless room that uses the **Harbor Loop** map. The room owner can use **Invite link** to bring the second driver to that room. Take two BRZs, start both shifts, and find the same two-person fare by its pickup and destination. Have one driver accept it. The offer should disappear from the other phone while the group stays visible at the curb. Have the second driver close their phone and watch from beside the stop. Both drivers should see the group board the first car. At the destination, both can watch the passengers leave, and the driver who completed the trip should receive one fare.
 
 ## Checks
 

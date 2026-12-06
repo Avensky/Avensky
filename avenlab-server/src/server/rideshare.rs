@@ -5,6 +5,9 @@ use crate::vehicle_state::Vehicle;
 use rapier3d::prelude::{RigidBody, Vector};
 use serde::{Deserialize, Serialize};
 
+mod curb;
+pub(crate) mod curb_stops;
+pub(crate) use curb::Curbside;
 mod live;
 mod seats;
 pub(crate) use seats::occupant_xz;
@@ -23,6 +26,8 @@ pub(crate) struct Offer {
     pub(crate) dropoff: Stop,
     pub(crate) fare: u64,
     pub(crate) live: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) party: Option<String>,
     #[serde(skip)]
     members: Vec<live::Passenger>,
 }
@@ -45,43 +50,14 @@ struct Trip {
 pub(crate) struct Shift {
     id: String,
     career: String,
-    round: u64,
     active: Option<Trip>,
 }
 
-// Stopping areas on the installed map, with elevations in metres. The two
-// South Avenue stops sit on different blocks of the same drivable street.
-const STOPS: [(&str, [f32; 3]); 4] = [
-    ("West South Avenue", [-330., 0., -270.]),
-    ("High Bridge approach", [108., 0., -270.]),
-    ("Tow yard loading bay", crate::tow_yard::PICKUP),
-    ("Helipad access", [-455., 0.084375, 225.]),
-];
 const REACH: f32 = 6.;
 
 impl Shift {
     fn new(career: &str) -> Self {
-        Self { id: id(), career: career.into(), round: 0, active: None }
-    }
-
-    fn npc_offers(&self, capacity: usize) -> impl Iterator<Item = Offer> + '_ {
-        (1..=capacity).map(move |party_size| {
-            let rotation = (self.round % STOPS.len() as u64) as usize;
-            let pickup = (rotation + party_size - 1) % STOPS.len();
-            let dropoff = (pickup + 1 + (party_size - 1) % (STOPS.len() - 1)) % STOPS.len();
-            let stop = |idx: usize| Stop { label: STOPS[idx].0.into(), position: STOPS[idx].1 };
-            let [x, _, z] = STOPS[pickup].1;
-            let [dx, _, dz] = STOPS[dropoff].1;
-            Offer {
-                id: format!("{}-{}-{party_size}", self.id, self.round),
-                party_size,
-                pickup: stop(pickup),
-                dropoff: stop(dropoff),
-                live: false,
-                members: Vec::new(),
-                fare: 12 + ((dx - x).hypot(dz - z) / 25.).ceil() as u64 + 5 * party_size as u64,
-            }
-        })
+        Self { id: id(), career: career.into(), active: None }
     }
 
     pub(crate) fn track(&mut self, body: &RigidBody, grounded: bool, dt: f32) {
@@ -98,7 +74,6 @@ impl Shift {
 
     fn finish(&mut self) {
         self.active = None;
-        self.round = self.round.saturating_add(1);
     }
 }
 
@@ -154,7 +129,12 @@ fn visible_shift<'a>(room: &'a WorldRuntime, player: &str, career: &str) -> Opti
 }
 
 fn held(room: &WorldRuntime, player: &str, trip: &Trip) -> bool {
-    !trip.offer.live || room.live_held(player, &trip.offer)
+    if trip.offer.live { room.live_held(player, &trip.offer) } else { room.curbside.held(player, &trip.offer) }
+}
+
+enum Landings {
+    Live(Vec<[f32; 3]>),
+    Curb(curb::Path),
 }
 
 fn dropoff_landings(
@@ -162,17 +142,21 @@ fn dropoff_landings(
     player: &str,
     trip: &Trip,
     vehicle: &Vehicle,
-) -> Option<Vec<[f32; 3]>> {
+) -> Option<Landings> {
     if !trip.departed || trip.remaining > 0. || !at(room, vehicle, trip.offer.dropoff.position) {
         return None;
     }
-    if trip.offer.live { room.live_landings(player, &trip.offer) } else { Some(Vec::new()) }
+    if trip.offer.live {
+        room.live_landings(player, &trip.offer).map(Landings::Live)
+    } else {
+        room.curb_exit_path(player, &trip.offer).map(Landings::Curb)
+    }
 }
 
-fn offers(room: &WorldRuntime, player: &str, shift: &Shift, capacity: usize) -> Vec<Offer> {
+fn offers(room: &WorldRuntime, player: &str, capacity: usize) -> Vec<Offer> {
     let mut available = room.live_offers(player);
     available.retain(|offer| seats::assign(model(room, player), offer.party_size).is_some());
-    available.extend(shift.npc_offers(capacity));
+    available.extend(room.curbside.offers(capacity));
     available
 }
 
@@ -183,14 +167,16 @@ pub(super) fn view(room: &WorldRuntime, player: &str, profile: Option<&Profile>,
     let active = shift.and_then(|s| s.active.as_ref()).filter(|t| held(room, player, t));
     let choices = shift
         .filter(|_| ready && active.is_none())
-        .map(|s| offers(room, player, s, capacity))
+        .map(|_| offers(room, player, capacity))
         .unwrap_or_default();
     let current = active.map(|trip| {
         let vehicle = &room.physics.vehicles[player];
         let aboard = trip.departed;
         let at_pickup = !aboard && at(room, vehicle, trip.offer.pickup.position);
+        let boarding = room.curbside.boarding_progress(&trip.offer, room.curbside_clock());
         json!({"id":trip.id,"offer":trip.offer,"phase":if aboard {"onboard"} else {"pickup"},
-            "seats":trip.seats,"boarded":trip.seats.len(),"can_depart":trip.offer.live && !trip.departed && !trip.seats.is_empty() && stopped(room,vehicle),"at_pickup":at_pickup,"can_pickup":ready && at_pickup && !trip.offer.live,
+            "seats":trip.seats,"boarded":trip.seats.len(),"can_depart":trip.offer.live && !trip.departed && !trip.seats.is_empty() && stopped(room,vehicle),"at_pickup":at_pickup,"can_pickup":ready && at_pickup && !trip.offer.live && boarding.is_none() && room.curb_pickup_path(player, &trip.offer).is_some(),
+            "boarding":boarding.is_some(), "boarding_progress":boarding,
             "can_cancel":trip.seats.is_empty() || stopped(room,vehicle),
             "can_dropoff":ready && dropoff_landings(room,player,trip,vehicle).is_some()})
     });
@@ -206,7 +192,7 @@ pub(super) fn occupied_cars(room: &WorldRuntime) -> Value {
             .filter_map(|(player, car)| {
                 let trip = car.rideshare.as_ref()?.active.as_ref()?;
                 (!trip.offer.live && !trip.seats.is_empty())
-                    .then(|| json!({"player":player, "seats":trip.seats}))
+                    .then(|| json!({"player":player, "seats":trip.seats, "party":trip.offer.party}))
             })
             .collect(),
     )
@@ -302,6 +288,7 @@ pub(super) fn reconcile(room: &mut WorldRuntime, player: &str, career: &str) {
             room.live_cancel(player, &offer);
         }
         room.physics.vehicles.get_mut(player).unwrap().rideshare = None;
+        room.service_curbside();
     } else {
         room.refresh_live_party(player);
     }
@@ -339,6 +326,8 @@ impl Server {
         {
             return Ok(());
         }
+        room.curbside.open();
+        room.service_curbside();
         reconcile(&mut room, player, career);
         if !eligible(&room, player) && !matches!(command, "rideshare_end" | "rideshare_cancel") {
             return Err("Drive an available Harbor road car to take a Ride Share fare.".into());
@@ -364,12 +353,15 @@ impl Server {
                         Err("Finish or cancel the current fare first.".into())
                     };
                 }
-                let offer = offers(&room, player, shift, seats::layout(model(&room, player)).len())
+                let offer = offers(&room, player, seats::layout(model(&room, player)).len())
                     .into_iter()
                     .find(|o| o.id == ticket)
                     .ok_or("This pickup is no longer available for your car.")?;
                 if offer.live {
                     room.live_claim(player, &offer)?;
+                } else {
+                    let now = room.curbside_clock();
+                    room.curbside.claim(player, &offer, now)?;
                 }
                 room.physics.vehicles.get_mut(player).unwrap().rideshare.as_mut().unwrap().active =
                     Some(Trip {
@@ -393,7 +385,7 @@ impl Server {
                         if offer.live {
                             return Err("Wait for the passenger to board from their phone.".into());
                         }
-                        board(&mut room, player, &offer.id, false)?;
+                        room.start_curb_boarding(player, &offer)?;
                     }
                     "rideshare_depart" => {
                         room.depart_live_party(player)?;
@@ -404,6 +396,9 @@ impl Server {
                         }
                         if offer.live {
                             room.live_cancel(player, &offer);
+                        } else {
+                            let now = room.curbside_clock();
+                            room.curbside.release(&offer, now);
                         }
                         room.physics.vehicles.get_mut(player).unwrap().rideshare.as_mut().unwrap().finish();
                     }
@@ -426,7 +421,10 @@ impl Server {
                         // Vehicle, walker and landing must stay on the same tick
                         // through the wallet transaction. commit only locks social data.
                         self.commit(previous).await?;
-                        room.live_dropoff(player, &offer, &landings);
+                        match landings {
+                            Landings::Live(points) => room.live_dropoff(player, &offer, &points),
+                            Landings::Curb(path) => room.finish_curb_dropoff(player, &offer, path),
+                        }
                         room.physics.vehicles.get_mut(player).unwrap().rideshare.as_mut().unwrap().finish();
                         drop(room);
                         self.publish().await;

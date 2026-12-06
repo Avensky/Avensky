@@ -15,6 +15,7 @@ import { DebugSpringVisualizer } from "../components/debugger/DebugSpringVisuali
 import { DebugFlags, hasDebugFlag } from "../store/world/debugMasks";
 import {useWorldStore} from "../store";
 import { useDebugViewStore } from "../store/presentation/debugViewStore";
+import { CurbsidePassengers } from "./drivers/CurbsidePassengers";
 import { VehicleRoster } from "./VehicleRoster";
 import {VehicleAudioScene} from '../audio/VehicleAudioScene';
 
@@ -23,6 +24,7 @@ export function VehicleScene() {
   return (
     <>
       <VehicleRoster />
+      <CurbsidePassengers />
       <TireEffects />
       <VehicleAudioScene />
       <NetworkWeapons />

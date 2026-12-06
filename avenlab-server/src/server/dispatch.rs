@@ -24,6 +24,7 @@ impl Server {
             .as_str()
             .ok_or("Choose a dispatch action.")?;
         room.service_transports();
+        room.service_curbside();
         let mut message = None;
         match command {
             "status" => {}
@@ -65,6 +66,7 @@ impl Server {
             let c = clients.get(who).filter(|c| c.world_id == Some(world))?;
             data.profiles.get(c.profile_id.as_deref()?)
         };
+        if friend_transport::free_drive(&room, &data) { room.curbside.open(); }
         let profile = profile_for(player);
         if let Some(profile) = profile { rideshare::reconcile(&mut room, player, profile.career_id()); }
         let mut board = room.rescue_board(player, |who| {
@@ -88,6 +90,8 @@ impl Server {
         board["freight"] = freight::view(&room, player, profile);
         board["rideshare"] = rideshare::view(&room, player, profile, &data);
         board["rideshare_cars"] = rideshare::occupied_cars(&room);
+        board["rideshare_parties"] = room.curbside.scene(room.curbside_clock());
+        board["curbside_revision"] = json!(room.curbside_revision());
         // Replicate the prop via the low-rate board, keeping private tickets,
         // receipt history and career IDs out of other drivers' responses.
         board["loads"] = Value::Array(

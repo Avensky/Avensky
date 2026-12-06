@@ -36,6 +36,7 @@ pub struct WorldRuntime {
     pub(crate) hub: Option<crate::hub::Hub>,
     pub(crate) transport: crate::server::friend_transport::Service,
     pub(crate) yard: crate::server::yard::Service,
+    pub(crate) curbside: crate::server::rideshare::Curbside,
 }
 impl WorldRuntime {
     pub fn new(id: usize, map: &str) -> Result<Self, String> {
@@ -52,7 +53,7 @@ impl WorldRuntime {
     }
     pub fn from_parts(game: SharedGameState, physics: PhysicsWorld) -> Self {
         Self { game, physics, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
-            harbor_intel: Default::default(), hub: None, yard: Default::default(), transport: Default::default() }
+            harbor_intel: Default::default(), hub: None, curbside: Default::default(), yard: Default::default(), transport: Default::default() }
     }
     pub fn enable_hub(&mut self) { self.hub = Some(crate::hub::Hub::default()); }
     pub fn hub_walking(&self, id: &str) -> bool { self.hub.as_ref().is_some_and(|hub| hub.walking(id)) }
@@ -124,6 +125,7 @@ impl WorldRuntime {
         if self.transport_loaded(id) { return Err("Unload the transported car before changing seats."); }
         if self.rideshare_busy(id) { return Err("Finish or cancel your fare before leaving the driver seat."); }
         if self.yard_held(id) { return Err("Reclaim your vehicle through Dispatch at the yard first."); }
+        let curbside_revision = self.curbside_revision();
         let hub = self.hub.as_mut().ok_or("Walking is available in the staging Open World.")?;
         let entity = self.game.entities.get_mut(id).ok_or("Spawn your road car first.")?;
         if !entity.vehicle_id.as_deref().is_some_and(crate::hub::supports_vehicle) {
@@ -132,7 +134,7 @@ impl WorldRuntime {
         hub.interact(id, target, entity.vehicle_id.as_deref().unwrap(), self.game.tick, &mut self.physics)?;
         entity.last_packet = None;
         if hub.walking(id) && let Some(vehicle) = self.physics.vehicles.get_mut(id) { vehicle.rideshare = None; }
-        if let Some(frame) = hub.frame(self.game.room_id, self.game.tick, |id| self.game.clients.contains_key(id)) {
+        if let Some(frame) = hub.frame(self.game.room_id, self.game.tick, curbside_revision, |id| self.game.clients.contains_key(id)) {
             self.game.hub_frame = Some(frame.into());
         }
         Ok(hub.walking(id))
@@ -236,6 +238,7 @@ impl WorldRuntime {
         if let Some(hub) = &mut self.hub { hub.suspend(id); }
         self.harbor_intel.forget_connection(id);
         self.game.unregister_client(id);
+        self.service_curbside();
         self.physics.suspend_shields(id);
         if let Some(e)=self.game.entities.get_mut(id){e.last_packet=None;}
         if let Some(v)=self.physics.vehicles.get_mut(id){v.throttle=0.0;v.steer=0.0;v.brake=1.0;v.handbrake=0.0;v.ram.cancel();}
@@ -247,6 +250,7 @@ impl WorldRuntime {
         if !self.physics.reassign_player(old,new){return false;}
         self.transport.resume(old, new);
         self.yard.resume(old, new);
+        self.curbside.resume(old, new);
         if let Some(hub) = &mut self.hub { hub.resume(old, new); }
         self.round_players.remove(old); // the resumed driver now has the replacement connection ID
         let mut entity=self.game.entities.remove(old).unwrap();entity.id=new.into();entity.last_packet=None;
@@ -267,6 +271,7 @@ impl WorldRuntime {
         }
         self.game.unregister_client(id);
         self.game.remove_entity(id);
+        self.service_curbside();
     }
     pub fn spawn(&mut self, id: &str, vehicle: &str) -> Result<(), String> {
         let entity = self
@@ -322,10 +327,12 @@ impl WorldRuntime {
         if self.physics.vehicles.is_empty() || self.game.clients.is_empty() {
             self.physics.barrages.clear();
             self.advance_round();
+            self.tick_idle_curbside();
             // The last walker can leave while a connected observer has no car.
             // Publish that removal once even though there is no physics to step.
+            let curbside_revision = self.curbside_revision();
             let motion = self.hub.as_mut().and_then(|hub|
-                hub.frame(self.game.room_id, self.game.tick, |id| self.game.clients.contains_key(id)));
+                hub.frame(self.game.room_id, self.game.tick, curbside_revision, |id| self.game.clients.contains_key(id)));
             let motion_changed = motion.is_some();
             if let Some(frame) = motion { self.game.hub_frame = Some(frame.into()); }
             return if characters_changed || motion_changed { self.game.publish_physics_frame(&self.physics) } else { 0 };
@@ -365,15 +372,17 @@ impl WorldRuntime {
         self.service_yard();
         self.physics.step(SIMULATION_DT);
         self.service_roadside();
+        self.service_curbside();
         if self.game.tick % 4 == 0 && let Some(hub) = &mut self.hub {
             hub.refresh_shared_destinations(|id| self.yard.at_overflow(id));
         }
         self.service_player_rides();
+        let curbside_revision = self.curbside_revision();
         if let Some(hub) = &mut self.hub {
             hub.service_taxis(&self.physics, self.game.tick, |id| self.yard.at_overflow(id));
             hub.step(&self.physics, self.game.tick);
             if (self.game.tick % 4 == 0 || self.game.hub_frame.is_none())
-                && let Some(frame) = hub.frame(self.game.room_id, self.game.tick, |id| self.game.clients.contains_key(id))
+                && let Some(frame) = hub.frame(self.game.room_id, self.game.tick, curbside_revision, |id| self.game.clients.contains_key(id))
             {
                 self.game.hub_frame = Some(frame.into());
             }

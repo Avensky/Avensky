@@ -88,6 +88,7 @@ struct Actor<'a> {
 pub struct Hub {
     walkers: HashMap<String, Walker>,
     sent_empty_frame: bool,
+    last_curbside_revision: u64,
     characters: Vec<(String, Arc<PublicCharacterChoice>)>,
     characters_world: Option<usize>,
     characters_revision: u64,
@@ -349,14 +350,17 @@ impl Hub {
         for id in entered { self.walkers.remove(&id); }
     }
 
-    pub fn frame(&mut self, world: usize, tick: u64, connected: impl Fn(&str) -> bool) -> Option<String> {
+    pub fn frame(&mut self, world: usize, tick: u64, curbside_revision: u64, connected: impl Fn(&str) -> bool) -> Option<String> {
         let actors: Vec<_> = self.walkers.iter().filter(|(id, _)| connected(id)).map(|(id, actor)| Actor {
             id, feet: [actor.feet.x, actor.feet.y, actor.feet.z], yaw: actor.yaw, speed: actor.speed, grounded: actor.grounded,
             transition: actor.transition.as_ref(), taxi: actor.taxi.as_ref().and_then(taxi::Ride::cab_view),
         }).collect();
-        if actors.is_empty() && self.sent_empty_frame { return None; }
+        if actors.is_empty() && self.sent_empty_frame && curbside_revision == self.last_curbside_revision { return None; }
+        self.last_curbside_revision = curbside_revision;
         self.sent_empty_frame = actors.is_empty();
-        Some(serde_json::json!({"type":"hub_actors","world_id":world,"tick":tick,"actors":actors}).to_string())
+        let mut frame = serde_json::json!({"type":"hub_actors","world_id":world,"tick":tick,"actors":actors});
+        if curbside_revision != 0 { frame["curbside_revision"] = serde_json::json!(curbside_revision); }
+        Some(frame.to_string())
     }
 
     /// One cached identity snapshot accompanies the motion lane. Changes to
@@ -493,6 +497,17 @@ mod tests {
     }
 
     #[test]
+    fn curbside_change_reaches_seated_observers_once() {
+        let mut hub = Hub::default();
+        assert!(hub.frame(3, 0, 0, |_| true).is_some());
+        assert!(hub.frame(3, 4, 0, |_| true).is_none());
+        let frame: serde_json::Value = serde_json::from_str(&hub.frame(3, 8, 1, |_| true).unwrap()).unwrap();
+        assert_eq!(frame["curbside_revision"], 1);
+        assert_eq!(frame["actors"], serde_json::json!([]));
+        assert!(hub.frame(3, 12, 1, |_| true).is_none());
+    }
+
+    #[test]
     fn animated_transition_locks_motion_and_reach_until_the_server_completes_it() {
         for model in ANIMATED_VEHICLES {
             let mut physics = parked(model); let mut hub = Hub::default();
@@ -505,7 +520,7 @@ mod tests {
             assert_eq!(hub.walkers["owner"].last_input, None);
             assert!(hub.validate_reach("owner", feet.into(), &physics, 3.0).unwrap_err().contains("Finish"));
             assert!(hub.interact("owner", Some("owner"), model, 9, &mut physics).is_err());
-            let frame: serde_json::Value = serde_json::from_str(&hub.frame(3, 8, |_| true).unwrap()).unwrap();
+            let frame: serde_json::Value = serde_json::from_str(&hub.frame(3, 8, 0, |_| true).unwrap()).unwrap();
             let published = &frame["actors"][0]["transition"];
             assert_eq!(published["vehicle"], model); assert_eq!(published["kind"], "exit");
             assert_eq!(published["start_tick"], 7); assert_eq!(published["duration_ticks"], EXIT_TICKS);
@@ -567,7 +582,7 @@ mod tests {
         assert!((hub.walkers["owner"].feet - expected).norm() < 0.05);
         hub.remove("owner");
         assert!(!hub.walking("owner"));
-        let frame: serde_json::Value = serde_json::from_str(&hub.frame(1, 402, |_| true).unwrap()).unwrap();
+        let frame: serde_json::Value = serde_json::from_str(&hub.frame(1, 402, 0, |_| true).unwrap()).unwrap();
         assert!(frame["actors"].as_array().unwrap().is_empty());
     }
 }

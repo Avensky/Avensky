@@ -58,8 +58,21 @@ function torso(shoulder: number, waist: number, chest: number, pose: "driver" | 
   return merge(parts);
 }
 
+function faceAndNeck() {
+  return [ellipsoid([0, .65, -.025], [.103, .14, .10]), limb([0, .46, -.03], [0, .56, -.03], .046),
+    ellipsoid([0, .65, .073], [.025, .027, .026], 5, 3)];
+}
+
 export function createWalkingDriverGeometries() {
   return {
+    skin: merge(faceAndNeck()),
+    bottom: merge([ellipsoid([0, -.005, 0], [.16, .135, .095])]),
+    arm: merge([limb([0, 0, 0], [0, -.245, -.016], .060, .044),
+      limb([0, -.245, -.016], [0, -.47, .038], .044, .033)]),
+    hand: merge([ellipsoid([0, -.497, .040], [.037, .054, .043], 6, 3)]),
+    leg: merge([limb([0, -.03, 0], [0, -.44, .02], .084, .063),
+      limb([0, -.44, .02], [0, -.83, -.013], .064, .041),
+      ellipsoid([0, -.849, .035], [.057, .045, .115], 7, 4)]),
     female: torso(.16, .115, .167, "walking"),
     male: torso(.205, .16, .20, "walking"),
     neutral: torso(.182, .138, .184, "walking"),
@@ -82,8 +95,7 @@ function hair(long: boolean) {
 /** One tiny texture-free geometry set for the entire occupied fleet. A driver
  * uses five of these at most; no per-character scenes or GLB preparation. */
 export function createDriverGeometries(pose: "driver" | "passenger" = "driver"): Record<DriverPart, BufferGeometry> {
-  const skin: BufferGeometry[] = [ellipsoid([0, .65, -.025], [.103, .14, .10]), limb([0, .46, -.03], [0, .56, -.03], .046)];
-  skin.push(ellipsoid([0, .65, .073], [.025, .027, .026], 5, 3));
+  const skin = faceAndNeck();
   for (const side of [-1, 1]) {
     const hand: Point = pose === "passenger" ? [side * .095, .115, .222] : [side * .17, .30, .415];
     skin.push(ellipsoid(hand, [.039, .035, .049], 6, 3));

@@ -1,3 +1,4 @@
+import { useHubStore } from "../../game/hub/hubStore";
 import { parkingReasons, parkingReturnInstruction } from "./parkingTow";
 import { create } from "zustand";
 import { requestSocial, socialConnectionGeneration } from "../../net/socialClient";
@@ -215,5 +216,9 @@ export function pollDispatch(force = false) {
     (board?.taxi?.active && board.taxi.active.stage !== "arrived") || board?.parking_tow?.active || board?.parking_tow?.warning || board?.transport?.active || board?.calling || board?.yard.abandon_in != null;
   const dock = board?.freight.active?.dock;
   const maneuvering = dock && Math.hypot(dock.lateral_m, dock.longitudinal_m) < 45;
-  if (force || Date.now() - lastPoll >= (maneuvering ? 800 : monitoring ? 1800 : 7800)) void requestDispatch("status");
+  const hub = useHubStore.getState();
+  const curbChanged = board != null && hub.world === useNetworkStore.getState().room_id &&
+    hub.curbsideRevision > (board.curbside_revision ?? 0);
+  const interval = curbChanged ? 250 : maneuvering ? 800 : monitoring ? 1800 : 7800;
+  if (force || Date.now() - lastPoll >= interval) void requestDispatch("status");
 }

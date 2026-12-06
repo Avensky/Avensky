@@ -5,8 +5,9 @@ import { GARAGE_STATIONS } from '../src/game/preview/garageStations.ts';
 import { createDriverGeometries, DRIVER_CROWN, DRIVER_HAT_CROWN, DRIVER_PARTS } from '../src/vehicles/drivers/driverGeometry.ts';
 import { createDriverBatch, createDriverPalette, updateDriverPalette } from '../src/vehicles/drivers/driverBatch.ts';
 import { driverCabin } from '../src/vehicles/drivers/driverCabin.ts';
+import { createCurbsideFleet } from '../src/vehicles/drivers/curbsideFleet.ts';
 import { createDriverFleet, createPassengerFleet } from '../src/vehicles/drivers/driverFleet.ts';
-import { createPassengerSelector, createPlayerPassengerSelector, passengerCabin } from '../src/vehicles/drivers/rideSharePassengers.ts';
+import { createPassengerSelector, createPlayerPassengerSelector, passengerAppearance, passengerCabin } from '../src/vehicles/drivers/rideSharePassengers.ts';
 import seatCatalog from '../../avenlab-server/src/assets/rideshare-seats.json' with { type: 'json' };
 import { driverVisible } from '../src/vehicles/drivers/driverVisibility.ts';
 import { createPassengerCameraFocus } from '../src/game/hub/hubPassengerCamera.ts';
@@ -303,4 +304,88 @@ test('each committed fleet owns and releases its geometry, instance buffers and 
     assert.deepEqual(disposed, { mesh: 8, geometry: 8, material: 1 });
     assert.equal(batch.root.parent, null); assert.equal(batch.root.children.length, 0); assert.equal(parent.children.length, 0);
   }
+});
+
+test('NPCs follow the surveyed curb and door path, keep their clothes in each assigned seat, and walk away', () => {
+  const crowd = createCurbsideFleet(), view = camera(), matrix = new Matrix4(), color = new Color();
+  const id = 'curb:3:15', seats = ['rear_right','rear_left'];
+  const waiting = { id, phase: 'waiting', yaw: Math.PI / 2, positions: [[-2,.12,-1],[-2,.12,0]] };
+  const boarding = { ...waiting, phase: 'boarding', driver: 'driver', seats, progress: 0, duration_s: 4,
+    doors: [[0,.12,-3],[0,.12,-2]], via: [[-2,.12,-3],[-2,.12,-2]] };
+  const position = i => {
+    crowd.batches.skin.getMatrixAt(i, matrix);
+    return new Vector3().setFromMatrixPosition(matrix);
+  };
+  let cab;
+  try {
+    crowd.update([waiting], view, 800, 0, false);
+    assert.equal(crowd.batches.skin.count, 2); assert.equal(crowd.batches.leg.count, 4);
+    near(position(0).x, -2); near(position(0).y, .12 + .894); near(position(1).z, 0);
+    near(matrix.elements[8], 1);
+    const tops = [];
+    for (let i = 0; i < 2; i++) {
+      const appearance = passengerAppearance(id, i);
+      const sameBodyBefore = Array.from({ length: i }, (_, j) => passengerAppearance(id, j).body).filter(body => body === appearance.body).length;
+      crowd.batches[appearance.body].getColorAt(sameBodyBefore, color); tops.push(color.getHexString());
+      assert.equal(tops[i], appearance.top.slice(1).toLowerCase());
+    }
+    const frames = [boarding];
+    crowd.update(frames, view, 800, 1, false);
+    crowd.update(frames, view, 800, 1.35, false);
+    near(position(0).x,-2); assert(position(0).z < -1); near(position(1).z, 0);
+    crowd.update(frames, view, 800, 2.52, false);
+    near(position(0).x, -2); near(position(0).z, -3); // 50% of the first member's walk: round the bumper.
+    const before = position(0).clone();
+    crowd.update([{ ...boarding, progress: .2 }], view, 800, 2.52, false);
+    near(position(0).distanceTo(before), 0); // delayed poll never pulls a walker backward
+    const newDoors = boarding.doors.map(([x,y,z]) => [x+.4,y,z]);
+    crowd.update([{ ...boarding, doors: newDoors, progress: 0 }], view, 800, 3, false);
+    near(position(0).x, -2); near(position(0).z, -1); // a second stop after interrupted boarding
+    crowd.update([{ ...boarding, progress: 1 }], view, 800, 5, false);
+    assert.equal(crowd.batches.skin.count, 1);
+    near(position(0).x, 0); near(position(0).z, -2); // the last rider at the door
+    crowd.update([], view, 800, 5.1, false);
+    assert.equal(totalInstances(crowd), 0);
+    const select = createPassengerSelector();
+    const car = { player: 'driver', seats, party: id };
+    const cars = select({ board: { rideshare_cars: [car] } });
+    assert.notEqual(cars, select({ board: { rideshare_cars: [{ ...car, party: 'new party' }] } }));
+    cab = createPassengerFleet([{ id: 'driver', vehicle_id: 'brz' }], cars, {
+      pose: () => ({ position:[0,0,0], rotation:[0,0,0,1] }), offset: (_, out) => out.set(0,0,0), appearance: () => null,
+    });
+    cab.update(view, 800, 5.1, false);
+    for (let i = 0; i < 2; i++) {
+      const { body } = passengerAppearance(id, i);
+      const index = i === 1 && body === passengerAppearance(id, 0).body ? 1 : 0;
+      cab.batches[body].getColorAt(index, color); assert.equal(color.getHexString(), tops[i]);
+    }
+    const alighting = { ...boarding, phase: 'alighting' };
+    crowd.update([alighting], view, 800, 7, false);
+    assert.equal(crowd.batches.skin.count, 1);
+    near(position(0).x, 0); near(position(0).z, -3); // the first rider steps out
+    crowd.update([{ ...alighting, progress: .38 }], view, 800, 8.52, false);
+    near(position(0).x, -2); near(position(0).z, -3);
+    crowd.update([{ ...alighting, progress: 1 }], view, 800, 11, false);
+    near(position(0).x, -2); near(position(1).z, 0);
+    crowd.update(undefined, view, 800, 12, false);
+    assert.equal(totalInstances(crowd), 0);
+  } finally { crowd.dispose(); cab?.dispose(); }
+});
+
+test('idle curb groups share bounded draw calls, reuse buffers across polls and cull in low detail', () => {
+  const crowd = createCurbsideFleet(), view = camera();
+  const party = { id: 'test', phase:'waiting', positions: [[0,0,-1]] };
+  const parties = Array.from({ length: 12 }, (_, i) => ({ ...party, id: 'group-' + i,
+    positions: Array.from({ length: 6 }, (_, j) => [(j - 2.5) * .6, 0, -1 - i * 1.4]) }));
+  try {
+    crowd.update(parties, view, 800, 0, true);
+    assert.equal(crowd.batches.skin.count, 72); assert.equal(crowd.batches.arm.count,144);
+    assert(Object.values(crowd.batches).filter(mesh => mesh.visible).length <= 10);
+    const versions = () => Object.values(crowd.batches).map(mesh => [mesh.instanceMatrix.version, mesh.instanceColor.version]);
+    const before = versions();
+    crowd.update(structuredClone(parties), view, 800, .25, true);
+    assert.deepEqual(versions(), before);
+    crowd.update([{ ...party, positions:[[0,0,-1000],[5000,0,0]] }], view, 800, .5, true);
+    assert.equal(totalInstances(crowd), 0);
+  } finally { crowd.dispose(); }
 });
