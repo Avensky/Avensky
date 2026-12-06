@@ -2,9 +2,9 @@ import { BufferGeometry, Float32BufferAttribute, Vector3 } from "three";
 
 // Normalised broadleaf silhouette for a 2.6 m bed tree. Bark, forked limbs,
 // shaded inner leaves and the ground planting share the same instanced draw.
-export function streetTree(distant=false, speciesSeed=71){
+export function streetTree(distant=false, speciesSeed?:number){
   const xyz:number[]=[],colors:number[]=[],indices:number[]=[];
-  let seed=speciesSeed;
+  let seed=speciesSeed ?? 71;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   function vertex(p:Vector3,r:number,g:number,b:number){
     xyz.push(p.x*.92,Math.max(0,p.y),p.z*.92);colors.push(r,g,b);
@@ -29,16 +29,24 @@ export function streetTree(distant=false, speciesSeed=71){
       const p=center.clone().add(new Vector3(Math.cos(t)*span,h*Math.sin(lat),Math.sin(t)*span));
       vertex(p,shade*1.06,shade,shade*.83);
       const k=base+i*n+j,l=base+i*n+(j+1)%n;
-      if(i<rows)indices.push(k,k+n,l,l,k+n,l+n);
+      if(i<rows){
+        // At either pole the ring collapses to a point. Far crowns need one
+        // cap triangle per segment there, versus two on an interior strip.
+        if(!distant || i>0)indices.push(k,k+n,l);
+        if(!distant || i<rows-1)indices.push(l,k+n,l+n);
+      }
     }
   }
   limb(new Vector3(),new Vector3(.02,.68,.01),.046);
-  if(distant){
-    // A forked outline stays recognizable in the portable street view.
+  if(distant && speciesSeed===undefined){
+    crown(new Vector3(0,.706,0),.5,.294);
+  }else if(distant){
+    // Three offset lobes and a top crown keep the species' forked outline
+    // recognizable at distance while the close mesh carries its leaf sprays.
     const phase=random()*Math.PI*2;
-    for(let i=0;i<5;i++){
-      const t=phase+i*2.4, p=new Vector3(Math.cos(t)*.21,.58+i*.046,Math.sin(t)*.21);
-      limb(new Vector3(0,.34+i*.035,0),p,.018);
+    for(let i=0;i<3;i++){
+      const t=phase+i*2.4, p=new Vector3(Math.cos(t)*.21,.58+i*.09,Math.sin(t)*.21);
+      limb(new Vector3(0,.34+i*.07,0),p,.018);
       crown(p,.225+random()*.04,.14);
     }
     crown(new Vector3(.02,.84,0),.27,.16);

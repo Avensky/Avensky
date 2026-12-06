@@ -49,7 +49,7 @@ export function useCityShell(hash?: string, middle = true) {
 
 let renderer: WebGLRenderer | undefined;
 let releaseTimer: ReturnType<typeof setTimeout> | undefined;
-function capture(asset: ModelAsset, source: Group) {
+export function captureCityElevations(asset: Pick<ModelAsset, "size" | "origin" | "source_scale">, source: Group) {
   if (!renderer) {
     renderer = new WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
     renderer.setSize(CITY_ATLAS_FACE, CITY_ATLAS_FACE, false);
@@ -120,7 +120,7 @@ export function rememberCityShell(asset: ModelAsset, source: Group, hash = asset
     });
     const levels = cityShells(source, asset);
     if (levels.some(level => !level.indices.length)) return;
-    const atlases = await capture(asset, source);
+    const atlases = await captureCityElevations(asset, source);
     const packed = levels.map((geometry, i) => ({geometry, atlas: atlases[i]}));
     await artTransaction("readwrite", store => {
       keys.forEach((key, i) => store.put(packed[i], prefix + key));

@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import {
-  Bone, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial,
+  Bone, BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial,
   Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3,
 } from "three";
-import { restTreePrimitives, treeSources, treeTiles } from "../src/worldBuilder/scene/geographicTreeLod.ts";
+import { restTreePrimitives, treeFrame, treeSources, treeTiles } from "../src/worldBuilder/scene/geographicTreeLod.ts";
 
 import { treeWindPlayback } from "../src/worldBuilder/props/sceneryDetail.ts";
 import { frontDelay, weatherAt } from "../src/world/weather.ts";
@@ -112,4 +112,21 @@ test("nearby tree animations follow local weather with bounded playback", () => 
   assert.ok(treeWindPlayback(storm.windMps) > treeWindPlayback(calm.windMps));
   assert.equal(treeWindPlayback(100), 2.2);
   assert.equal(treeWindPlayback(0), .4);
+});
+
+
+test("restored kit trees fit the authored volume using their own transformed, grounded GLB bounds", () => {
+  const scene = new Group(), parent = new Group();
+  parent.scale.set(2,3,4); parent.position.set(-7,12,-2);
+  const tree = new Mesh(new BoxGeometry(3,4,5));
+  tree.position.set(2,3,6);
+  parent.add(tree); scene.add(parent);
+  const frame = treeFrame(scene);
+  assert.deepEqual(frame.origin, [-3,15,22]);
+  assert.deepEqual(frame.rawSize, [6,12,20]);
+  const [{geometry}] = restTreePrimitives(scene, frame);
+  geometry.computeBoundingBox();
+  assert.deepEqual(geometry.boundingBox.min.toArray(), [-.5,0,-.5]);
+  assert.deepEqual(geometry.boundingBox.max.toArray(), [.5,1,.5]);
+  assert.throws(() => treeFrame(new Group()), /bounds/);
 });

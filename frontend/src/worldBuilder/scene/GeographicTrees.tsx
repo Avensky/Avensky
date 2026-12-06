@@ -12,7 +12,10 @@ import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import type { LayoutObject } from "../document/layoutDocument";
 import { geographicTreeDefinition } from "../generation/geographicTrees";
-import { SceneryVisual } from "../props/StagingSceneryMeshes";
+import { useCityTree } from "../models/installedTreeArt";
+import { installedTreeSources, type CityTreeFile, type TreeLevel } from "../models/cityTreeFiles";
+import { useInstalledTreeHashes } from "../models/triCityArt";
+import { SceneryVisual, SceneryVisualFromScene } from "../props/StagingSceneryMeshes";
 import type { StagingScenery } from "../props/stagingScenery";
 import { ScenicProps } from "./LandscapeMeshes";
 import { restTreePrimitives, treeSources, treeTiles } from "./geographicTreeLod";
@@ -31,12 +34,12 @@ function pick(event: ThreeEvent<MouseEvent>, owner: LayoutObject | undefined, on
   }
 }
 
-function withTreeSource(urls: string[], placeholder: ReactNode, draw: (url: string) => ReactNode): ReactNode {
+function withTreeSource(urls: string[], placeholder: ReactNode, draw: (url: string) => ReactNode, unavailable = placeholder): ReactNode {
   // A manifest omits uninstalled levels. A local installation can also be
   // partial: only request the next file after a real load or parse failure.
   return urls.reduceRight<ReactNode>((missing, url) => <AssetBoundary key={url} resetKey={url} fallback={missing}>
     <Suspense fallback={placeholder}>{draw(url)}</Suspense>
-  </AssetBoundary>, placeholder);
+  </AssetBoundary>, unavailable);
 }
 
 function useCoarseTreeOnTouch() {
@@ -130,6 +133,43 @@ function AnimatedTrees({ items, definition, url, onSelect, live, setReady }: {
   </group>)}</>;
 }
 
+type PrivateStandProps = {
+  items: LayoutObject[]; definition: StagingScenery; level: TreeLevel; live: boolean; onSelect?: Select;
+  setReady?: (ready: boolean) => void;
+};
+function ReadyTree({ setReady, children }: { setReady?: (ready: boolean) => void; children: ReactNode }) {
+  useLayoutEffect(() => {
+    setReady?.(true);
+    return () => setReady?.(false);
+  }, [setReady]);
+  return children;
+}
+function InstalledStand({ file, card, fail, pending, items, definition, level, live, onSelect, setReady }: PrivateStandProps & {
+  file: CityTreeFile; card: boolean; fail: ReactNode; pending: ReactNode;
+}) {
+  const result = useCityTree(file, card);
+  const tree = result?.tree;
+  const fitted = useMemo(() => tree ? { ...definition, ...tree.frame } : definition, [tree, definition]);
+  const tiles = useMemo(() => treeTiles(items), [items]);
+  if (!result) return pending;
+  if (!tree) return fail;
+  const rig = tree.animated;
+  return <ReadyTree setReady={setReady}><group name={'Installed tree · ' + file.name + ' · ' + (card ? "card" : level)} dispose={null}>
+    {rig ? items.map(item => <group key={item.id} position={item.position} rotation={[0, item.yaw * Math.PI / 180, 0]} scale={item.size}
+      onClick={onSelect ? event => pick(event, item, onSelect) : undefined}>
+      <SceneryVisualFromScene gltf={rig} definition={fitted} live={live} treeShadows phase={(treeSeed(item.id) % 997) / 997}/>
+    </group>) : [...tiles].map(([key, owners]) =>
+      <TreeTile key={key} items={owners} primitives={tree.primitives} sway={live && level !== "coarse"} onSelect={onSelect}/>)}
+  </group></ReadyTree>;
+}
+function privateStand(props: PrivateStandProps, hashes: ReadonlySet<string>, fallback: ReactNode) {
+  const sources = installedTreeSources(props.definition.id, props.level, hashes);
+  return sources.reduceRight<ReactNode>((fail, { file, card }) =>
+    <AssetBoundary key={file.hash} resetKey={file.hash} fallback={fail}>
+      <InstalledStand {...props} file={file} card={card} fail={fail} pending={fallback}/>
+    </AssetBoundary>, fallback);
+}
+
 function SpeciesStand({ stand, definition, live, onSelect }: {
   stand: Stand; definition: StagingScenery; live: boolean; onSelect?: Select;
 }) {
@@ -139,14 +179,20 @@ function SpeciesStand({ stand, definition, live, onSelect }: {
   const middleItems = useMemo(() => ready ? stand.middle : [...stand.middle, ...stand.near], [ready, stand]);
   const proxy = (items: LayoutObject[]) => items.length > 0 && <ScenicProps items={items} pine broadleaf={broadleaf(definition)}
     live={live} adaptive={false} detailed={false} species={definition.id} onSelect={onSelect}/>;
+  const installed = useInstalledTreeHashes();
   const rest = (items: LayoutObject[]) => withTreeSource(coarse, proxy(items), url =>
-    <RestTrees items={items} definition={definition} url={url} onSelect={onSelect}/>);
+    <RestTrees items={items} definition={definition} url={url} onSelect={onSelect}/>,
+    privateStand({ items, definition, level: "coarse", live, onSelect }, installed, proxy(items)));
+  const middleFallback = privateStand({ items: middleItems, definition, level: "middle", live, onSelect }, installed, rest(middleItems));
+  // An available reduced file still depicts the actual planted species.
+  const stagedMiddle = [...middle, ...coarse];
+  const closeFallback = privateStand({ items: stand.near, definition, level: touch ? "coarse" : "close", live, onSelect, setReady }, installed, null);
   return <>
-    {!!stand.rest.length && rest(stand.rest)}
-    {!!middleItems.length && withTreeSource(middle, rest(middleItems), url =>
-      <RestTrees items={middleItems} definition={definition} sway={live} url={url} onSelect={onSelect}/>)}
-    {!!stand.near.length && withTreeSource(touch ? coarse : close, null, url =>
-      <AnimatedTrees definition={definition} items={stand.near} url={url} onSelect={onSelect} live={live} setReady={setReady}/>)}
+    {!!stand.rest.length && <group name="Distant trees">{rest(stand.rest)}</group>}
+    {!!middleItems.length && <group name="Mid-distance trees">{withTreeSource(stagedMiddle, rest(middleItems), url =>
+      <RestTrees items={middleItems} definition={definition} sway={live} url={url} onSelect={onSelect}/>, middleFallback)}</group>}
+    {!!stand.near.length && <group name="Close trees">{withTreeSource(touch ? coarse : close, null, url =>
+      <AnimatedTrees definition={definition} items={stand.near} url={url} onSelect={onSelect} live={live} setReady={setReady}/>, closeFallback)}</group>}
   </>;
 }
 
@@ -191,7 +237,9 @@ export function GeographicTreePreview({ item, definition, low }: { item: LayoutO
   // The editor's selection group already supplies the placement transform.
   const local = useMemo<LayoutObject[]>(() => [{ ...item, position: [0, 0, 0], size: [1, 1, 1], yaw: 0 }], [item]);
   const fallback = <ScenicProps items={[item]} pine local broadleaf={broadleaf(definition)} adaptive={false} detailed={false} species={definition.id}/>;
+  const installed = useInstalledTreeHashes();
   return withTreeSource(low || touch ? coarse : close, fallback, url => low
     ? <RestTrees items={local} definition={definition} url={url}/>
-    : <SceneryVisual definition={definition} url={url} live={false} treeShadows phase={(treeSeed(item.id) % 997) / 997}/>);
+    : <SceneryVisual definition={definition} url={url} live={false} treeShadows phase={(treeSeed(item.id) % 997) / 997}/>,
+    privateStand({ items: local, definition, live: false, level: low || touch ? "coarse" : "close" }, installed, fallback));
 }

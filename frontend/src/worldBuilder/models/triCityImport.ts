@@ -38,7 +38,8 @@ async function zipMembers(zip: Blob, allowed: Set<string>): Promise<Member[]> {
     if (next > length) throw invalidZip();
     const path = decoder.decode(new Uint8Array(data, pos + 46, nameLength)).split("/");
     const name = path.at(-1)!;
-    const included = (path.length === 1 || path.at(-2) === "assets") && allowed.has(name);
+    const foliage = name === "Neighborhood-Shade-Tree.glb" && path.slice(-3, -1).join("/") === "reusable-props/foliage";
+    const included = (path.length === 1 || path.at(-2) === "assets" || foliage) && allowed.has(name);
     if (included) {
       const method = dir.getUint16(pos + 10, true);
       const compressed = dir.getUint32(pos + 20, true);
@@ -88,7 +89,7 @@ export async function verifyCityFiles(
     if (/\.zip$/i.test(file.name)) members.push(...await zipMembers(file, allowed));
     else if (allowed.has(file.name)) members.push({name: file.name, blob: async () => file});
   }
-  if (!members.length) throw Error("No matching city models found. Choose the American Cities ZIP or GLBs from its assets folder.");
+  if (!members.length) throw Error("No matching city models found. Choose the American Cities ZIP or its extracted building, prop or tree GLBs.");
   const hashes = new Set<string>();
   for (const [i, member] of members.entries()) {
     progress?.(i + 1, members.length);

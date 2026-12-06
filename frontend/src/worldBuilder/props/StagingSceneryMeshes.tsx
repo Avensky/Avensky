@@ -14,8 +14,14 @@ import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import type { LayoutObject } from "../document/layoutDocument";
 import { stagingSceneryFor, type StagingScenery } from "./stagingScenery";
 
-export function SceneryVisual({ definition, url, live, phase=0, treeShadows=false }: { definition: StagingScenery; url: string; live: boolean; phase?:number; treeShadows?:boolean }) {
+type VisualProps = { definition: StagingScenery; live: boolean; phase?: number; treeShadows?: boolean };
+type ParsedScenery = Pick<ReturnType<typeof useAssetGLTF>, "scene" | "animations"> &
+  Partial<Pick<ReturnType<typeof useAssetGLTF>, "parser">>;
+export function SceneryVisual({ url, ...visual }: VisualProps & { url: string }) {
   const gltf = useAssetGLTF(url, false);
+  return <SceneryVisualFromScene {...visual} gltf={gltf}/>;
+}
+export function SceneryVisualFromScene({ definition, gltf, live, phase=0, treeShadows=false }: VisualProps & { gltf: ParsedScenery }) {
   const transform = useRef<Group>(null);
   const view = useMemo(() => {
     if (definition.node === undefined) {
@@ -27,7 +33,7 @@ export function SceneryVisual({ definition, url, live, phase=0, treeShadows=fals
     }
     let source: Object3D | undefined;
     gltf.scene.traverse(node => {
-      if (gltf.parser.associations.get(node)?.nodes === definition.node) source = node;
+      if (gltf.parser?.associations.get(node)?.nodes === definition.node) source = node;
     });
     if (!source) throw new Error("Missing street-prop group " + definition.node);
     source.updateWorldMatrix(true, false);

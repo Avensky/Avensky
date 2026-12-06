@@ -1,4 +1,4 @@
-import { Float32BufferAttribute, Matrix4, Mesh, SkinnedMesh, Vector3, type Object3D } from "three";
+import { Box3, Float32BufferAttribute, Matrix4, Mesh, SkinnedMesh, Vector3, type Object3D } from "three";
 import type { LayoutObject } from "../document/layoutDocument.ts";
 import type { StagingScenery } from "../props/stagingScenery.ts";
 
@@ -23,6 +23,18 @@ export function treeTiles(items: LayoutObject[]) {
     else tiles.set(key, [item]);
   }
   return tiles;
+}
+
+// Kit models and staging species use different axes, scales and root offsets.
+// Precise world bounds include the GLB root and the skinned bind pose.
+export function treeFrame(scene: Object3D): Pick<StagingScenery, "origin" | "rawSize"> {
+  scene.updateMatrixWorld(true);
+  const box = new Box3().setFromObject(scene, true);
+  const center = box.getCenter(new Vector3()), size = box.getSize(new Vector3());
+  if (box.isEmpty() || !size.toArray().every(value => Number.isFinite(value) && value > 0)) {
+    throw Error("Installed tree bounds unavailable");
+  }
+  return { origin: [center.x, box.min.y, center.z], rawSize: size.toArray() };
 }
 
 // Freeze the actual source pose once per GLB. Mesh.getVertexPosition includes

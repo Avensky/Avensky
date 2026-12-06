@@ -2,14 +2,16 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { artTransaction } from "../state/localArt";
 import threeCities from "../../../../avenlab-server/src/assets/models/tricity-buildings.json" with { type: "json" };
+import { cityTreeFiles, neighborhoodShade } from "./cityTreeFiles";
 import { verifyCityFiles } from "./triCityImport";
 
 export const THREE_CITIES_WORLD = "american_three_cities";
 const prefix = "american-cities:model:";
-const catalog = threeCities.assets.map(({lods}) => ({
+const cityFiles = threeCities.assets.map(({lods}) => ({
   name: lods[0].url.split("/").pop()!, hash: lods[0].sha256,
 }));
-export const cityModelCount = catalog.length;
+const catalog = [...cityFiles, ...cityTreeFiles];
+export const cityModelCount = cityFiles.length;
 
 const useCityKit = create<{ hashes: Set<string>; ready: boolean; busy: boolean; message: string }>(() => ({
   hashes: new Set(), ready: false, busy: false, message: "",
@@ -40,6 +42,11 @@ export function readCityModel(hash: string): Promise<Blob | undefined> {
   });
 }
 
+export function useInstalledTreeHashes() {
+  useEffect(() => { void restore(); }, []);
+  return useCityKit(state => state.hashes);
+}
+
 export function useCityKitStatus() {
   useEffect(() => { void restore(); }, []);
   return useCityKit();
@@ -57,6 +64,10 @@ export async function installCityModels(files: File[]) {
         store.put(blob, prefix + hash);
         return () => undefined;
       });
+      if (hash === neighborhoodShade.hash) {
+        const { prepareShadeCard } = await import("./installedTreeArt");
+        await prepareShadeCard(blob);
+      }
       const model = threeCities.assets.find(a => a.lods[0].sha256 === hash);
       if (model?.category === "buildings") {
         // The original bytes are already in hand. Build the two independent

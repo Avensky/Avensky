@@ -2,9 +2,11 @@
 
 From **Explore → Sandbox**, select **Three Cities · Downtown, West Ridge & Eastbank**, choose **Continue**, and select a vehicle. Solo Sandbox starts in the eastbound lane beside West Ridge’s Library Square. The connecting road from West Ridge reaches the outer viaduct, Downtown and Eastbank. In a shared world, the red team starts at Library Square and the blue team starts beside Eastbank’s Works Plaza.
 
-![Eastbank streets and building footprints, with four service routes, three bus stops, the Freight Street signals, the refinery and the entrance to underground parking](images/eastbank-service-map.png)
+![Three Cities regional driving map showing the outer viaduct, bridges and tunnel, the driver spawns, and enlarged plans for both Downtown shopping courts and the Eastbank garage entrance](images/three-cities-playtest-map.webp)
 
 ## Take a service run
+
+![Eastbank streets and building footprints, with four service routes, three bus stops, the Freight Street signals, the refinery and the entrance to underground parking](images/eastbank-service-map.png)
 
 Open **Actions (Shift+C) → Map → Routes**, or **Cockpit → Navigation → Routes**. The route list shows the intended vehicle. Choose a run to see its stops and get directions to the first one. The expanded map displays the whole run. At each marked stop, slow to less than 1 m/s within 3.5 m horizontally and 3 m vertically of the lane marker. The GPS advances to the next stop. At the final stop, the map and cockpit show **Route Complete** and turn guidance ends.
 
@@ -31,20 +33,22 @@ The Eastbank and West Ridge viaduct approaches have lane markings and fitted sho
 
 ![Street-height view of North Market after rain, showing patchy wet asphalt, centre lines, storefronts and a curbside tree](images/north-market-rain-playtest.webp)
 
-This fixed-camera WebGL capture shows North Market with the bundled building and tree exteriors.
+This fixed-camera, street-level WebGL capture uses test lighting on wet pavement. The bookstore, brick Market Row exterior and neighborhood shade tree come from the installed American Cities artwork.
 
 ## Landmarks on the drive
 
 - **Freight Street × Eastbank Boulevard.** Four signal heads control the visual indications for the two approaches. Opposing directions share 22 seconds of green, four seconds of amber and two seconds of all-red before cross traffic moves to green.
 - **West Ridge and Eastbank.** The fountain garden is in West Ridge. A second fountain marks Works Plaza in Eastbank. Three Cities uses the foggy-day sky preset. Look for the outdoor streetlamps to brighten as a dense weather front passes. Nearby fixtures cast light onto the scene, with a two-light budget across the map. Maple, birch, beech, sycamore, oak and pine now line the districts. Nearby trees use the available animated rigs, with a separate middle distance for wind-responsive canopy meshes.
 - **Works Plaza underground garage.** Follow Eastbank Boulevard east from Works Plaza, turn north onto Assembly Street, then turn east into P1. The 42 m ramp descends to a floor at −5.94 m with 48 marked spaces. In the editor, find the garage under **C3-D2 → Works Plaza · underground parking P1**.
-- **Regional connections.** The ridge tunnel, Bay Bridge and North Gate underpass connect to the outer viaduct. The regional inset shows Eastbank’s connection to the center of the map and West Ridge.
+- **Regional connections.** The ridge tunnel, Bay Bridge and North Gate underpass connect to the outer viaduct. The regional driving map shows both district connections. Its insets locate the Downtown shopping courts and the Eastbank garage ramp.
 
 ## Buildings, scene kits and detail
 
-The American Cities catalog supplies 768 individual building placements across 33 designs. North Market Galleria and West Arcade Hall are separately authored, closed buildings with their own damage IDs. Each placement has its own damage ID and a collision envelope for its floor, exterior walls and roof. The Three Cities catalog contains 37 building designs and nine equipment and fixture designs. To move a building, open **Explore → World Editor**, select Three Cities, enter its district and block, and select the placement. Check an exposed rear or side elevation when moving a detailed imported mesh away from its original neighbors. The collision envelope covers all sides, while visible detail comes from that model’s geometry.
+The American Cities catalog supplies 768 individual building placements across 33 designs. North Market Galleria and West Arcade Hall are separately authored, closed buildings with their own damage IDs. Each placement has its own damage ID and a collision envelope for its floor, exterior walls and roof. The Three Cities catalog contains 37 building designs and nine equipment and fixture designs. To move a building, open **Explore → World Editor**, select Three Cities, enter its district and block, and select the placement. The detailed models for all 37 designs matched the catalog’s SHA-256 hashes. Four exterior views of each model revealed no entire side lost to backface culling. The pack’s separate wall survey hit geometry along 45,050 of 45,076 sampled directions. The Arcade, Comedy Club and Flatiron had localized misses, including a few at street level on Flatiron’s negative-X side. Inspect that frontage when opening a new alley beside it.
 
-To use the original textured Three Cities models on this device, choose **Load detailed city models** at map selection. Pick the prepared American Cities ZIP or its extracted, registered GLBs using the regular file picker. You can load subsets in multiple passes. The bundled exterior models support driving and editing before that import. Detailed refinery, ship and exterior prop models use the staging scenery catalog. Distant placements and builds without those staged models use simplified geometry and preserve the detailed asset IDs.
+All 16 detached Suburbs and Industrial designs also have a measured four-side survey. Seven of them include repairs to original openings, such as the 179 m² party wall at Industrial Freight Court. The survey reported zero residual openings above its 0.04 m² reporting threshold across the 64 elevations. Fracture behavior and exposed interiors need a separate destruction test.
+
+To use the original textured Three Cities models on this device, choose **Load detailed city models** at map selection. Pick the prepared American Cities ZIP or its extracted, registered GLBs using the regular file picker. You can load subsets in multiple passes. If the ZIP was installed before tree support arrived, select it again or select its four tree GLBs. When a staged species is unavailable, local birch slots can use the pack’s wind-animated birch, and other broadleaf slots can use the Suburbs neighborhood shade tree with weather-driven sway. The bundled exterior models support driving and editing before that import. Detailed refinery, ship and exterior prop models use the staging scenery catalog. Distant placements and builds without those staged models use simplified geometry and preserve the detailed asset IDs.
 
 With **View distance → Auto**, skyline buildings extend to 4 km on desktop and 1.6 km on coarse-pointer devices. A lighter exterior represents each design at long range. The middle level can load independently, and nearby buildings can request the original geometry. Imported originals supply cached facade images for later drives on the same device. Without those files, the renderer uses the bundled exteriors. Street equipment and foliage keep separate distance budgets.
 
