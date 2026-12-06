@@ -1,0 +1,156 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ControlGlyph } from "../../components/controller";
+import { MenuIcon, type MenuIconName } from "../../components/menus/MenuIcon";
+import { trapMenuFocus } from "../../components/menus/menuFocus";
+import type { MenuTab } from "../../components/menus/TabbedMenu";
+import { useMenuPressOwner } from "../../components/menus/useMenuPressOwner";
+import type { MenuAction } from "../../controls/inputRouting";
+import { useUIStore } from "../../store/menus/uiStore";
+import { useMotionView } from "../../store/session/networkViews";
+import { useNetworkStore } from "../../store/session/networkStore";
+import { useWorldStore } from "../../store/world/worldStore";
+import { useFamilyMessageTab } from "../dialogue/useFamilyMessageTab";
+import { createGarageStationNavigation } from "../menus/garageStationNavigation";
+import { useDispatchTab } from "./useDispatchTab";
+import { useHubStore } from "./hubStore";
+import { useTaxiTab } from "./useTaxiTab";
+import "./harborPhone.css";
+
+const apps = {
+  taxi: { label: "Taxi", icon: "taxi" },
+  dispatch: { label: "Dispatch", icon: "headset" },
+  missions: { label: "Mission Log", icon: "missions" },
+  messages: { label: "Messages", icon: "email" },
+} as const satisfies Record<string, { label: string; icon: MenuIconName }>;
+type App = keyof typeof apps;
+
+function PhoneClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <time dateTime={now.toISOString()}>{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>;
+}
+
+function AppActions({ tab }: { tab: MenuTab }) {
+  const panel = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const shell = panel.current?.closest<HTMLElement>("[data-phone-shell]");
+    if (!panel.current || !shell) return;
+    const previous = document.activeElement;
+    // A live pickup can replace its own row while the rider is reading.
+    if (previous && (previous as HTMLElement).isConnected && shell.contains(previous) &&
+        previous !== panel.current && !previous.hasAttribute("disabled")) return;
+    const next = panel.current.querySelector<HTMLElement>("button:not(:disabled)");
+    (next ?? panel.current).focus({ preventScroll: true });
+  }, [tab.rows]);
+  return <section className="phone-app-page" ref={panel} aria-label={tab.label} tabIndex={-1}>
+    {tab.description && <p className="phone-app-status" role="status">{tab.description}</p>}
+    {tab.rows.map(row => <button type="button" key={row.id} data-menu-row={row.id} className="phone-app-row"
+      disabled={row.disabled || !row.action} onClick={() => row.action?.(1)}>
+      <span><strong>{row.label}</strong>{row.description && <small>{row.description}</small>}</span>
+      {row.value && <span className="phone-row-value">{row.value}</span>}
+    </button>)}
+    {tab.content}
+  </section>;
+}
+function TaxiApp() { return <AppActions tab={useTaxiTab()} />; }
+function DispatchApp() { return <AppActions tab={useDispatchTab()} />; }
+function MessagesApp() {
+  const [tab] = useFamilyMessageTab();
+  return <AppActions tab={tab ?? { id: "messages", label: "Messages", description: "No messages yet.", rows: [] }} />;
+}
+
+/** One foreground input owner for the handset. Full Mission Log keeps its own reader. */
+export function HarborPhone() {
+  const initial = useUIStore(s => s.phoneApp);
+  const [page, setPage] = useState<Exclude<App, "missions"> | "home">(() => initial === "taxi" ? "taxi" : "home");
+  const selectedApp = useRef<App>(initial === "missions" ? "missions" : "taxi");
+  const root = useRef<HTMLDivElement>(null);
+  const pressOwner = useMenuPressOwner(".phone-screen");
+  const map = useWorldStore(s => s.map);
+  const player = useNetworkStore(s => s.playerId);
+  const connected = useNetworkStore(s => s.connected);
+  const match = useMotionView(s => !!s.snapshot?.match_state);
+  const walking = useHubStore(s => !!s.actors[player]);
+  const harbor = map?.map_id === "harbor_loop" && !!map.land_tornado && !match;
+  const taxi = harbor && walking;
+  const back = useCallback(() => {
+    if (page !== "home") {
+      setPage("home");
+      return;
+    }
+    useUIStore.getState().backToParentMenu();
+    window.requestAnimationFrame(() => {
+      if (useUIStore.getState().overlay === null) document.querySelector<HTMLElement>("[data-phone-launcher]")?.focus({ preventScroll: true });
+    });
+  }, [page]);
+
+  useLayoutEffect(() => {
+    if (page !== "home") return;
+    const tile = root.current?.querySelector<HTMLElement>(`[data-phone-app="${selectedApp.current}"]:not(:disabled)`) ??
+      root.current?.querySelector<HTMLElement>("[data-phone-app]:not(:disabled)");
+    tile?.focus({ preventScroll: true });
+  }, [page]);
+  useEffect(() => {
+    const grid = createGarageStationNavigation();
+    const route = (event: Event) => {
+      if (useUIStore.getState().overlay !== "phone" || !root.current) return;
+      const action = (event as CustomEvent<MenuAction>).detail;
+      const buttons = Array.from(root.current.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+      const active = document.activeElement as HTMLElement;
+      if (action === "back") back();
+      else if (action === "activate" && buttons.includes(active as HTMLButtonElement)) active.click();
+      else if (action === "left" || action === "right" || action === "down" || action === "up") {
+        if (!buttons.length) return;
+        const next = grid.next(buttons, active, action);
+        next.focus({ preventScroll: true });
+        next.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+    };
+    window.addEventListener("avenlab:panel-action", route);
+    return () => window.removeEventListener("avenlab:panel-action", route);
+  }, [page, back]);
+
+  function open(app: App) {
+    selectedApp.current = app;
+    if (app === "missions") {
+      useUIStore.setState({ phoneApp: "missions" });
+      useUIStore.getState().setOverlay("missions");
+    } else {
+      setPage(app);
+    }
+  }
+  const title = page === "home" ? "Phone" : apps[page].label;
+  return <div className="phone-overlay" {...pressOwner}>
+    <div ref={root} className="phone-shell" data-phone-shell role="dialog" aria-modal="true" aria-label="Avensky phone"
+      onKeyDown={trapMenuFocus}>
+      <header className="phone-header">
+        <button type="button" className="phone-back" aria-label={page === "home" ? "Close phone" : "Back to phone home"} onClick={back}>
+          <MenuIcon name="back" /><ControlGlyph controller="B" keyboard="Esc" />
+        </button>
+        <h1>{title}</h1>
+        <span className="phone-network" data-connected={connected}>{connected ? "Online" : "Offline"}</span>
+        <PhoneClock />
+      </header>
+      <div className="phone-screen" key={page}>
+        {page === "home" && <div className="phone-app-grid">
+          {(Object.keys(apps) as App[]).map(id => {
+            const disabled = id === "taxi" ? !taxi : id === "dispatch" && !harbor;
+            const why = disabled ? (harbor ? "Available on foot" : "Harbor Loop only") : undefined;
+            return <button key={id} type="button" aria-label={apps[id].label} data-phone-app={id}
+              disabled={disabled} title={why} onClick={() => open(id)}>
+              <span className="phone-app-icon"><MenuIcon name={apps[id].icon} /></span>
+              <strong>{apps[id].label}</strong>
+              {why && <small>{why}</small>}
+            </button>;
+          })}
+        </div>}
+        {page === "taxi" && (taxi ? <TaxiApp /> : <p className="phone-app-status">Step out on foot in Harbor Loop to call a taxi.</p>)}
+        {page === "dispatch" && (harbor ? <DispatchApp /> : <p className="phone-app-status">Dispatch is available in Harbor Loop.</p>)}
+        {page === "messages" && <MessagesApp />}
+      </div>
+    </div>
+  </div>;
+}

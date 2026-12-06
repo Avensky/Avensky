@@ -25,6 +25,7 @@
 .mission-detail-note{color:var(--app-muted);font-size:calc(.78rem * var(--menu-text-scale,1))}.mission-detail-message{color:var(--app-accent)}
 .mission-apps.mission-summary{display:grid;gap:3px;margin:0;padding:3px;list-style:none;min-width:0;color:var(--app-text);font:600 11px/1.25 system-ui,sans-serif}
 .mission-apps.mission-summary[data-update=true]{grid-template-columns:minmax(0,1fr) 44px}
+.mission-summary .mission-taxi-entry{grid-column:1/-1}
 .mission-summary>li{min-width:0}
 .mission-summary .mission-open{display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:44px;min-width:44px;width:100%;padding:5px 6px!important;box-sizing:border-box;color:var(--app-text);background:var(--app-panel);border:1px solid var(--app-line);text-align:left;touch-action:pan-y}
 .mission-summary .mission-open>span{display:grid;min-width:0;gap:3px}.mission-summary .mission-open strong{font:inherit;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mission-summary .mission-open small{font-size:10px;line-height:1.2;color:var(--app-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -44,33 +45,33 @@
 @media(max-height:480px) and (orientation:landscape){.mission-reader-panel{width:82vw;height:90dvh}.mission-reader-panel .menu-frame-header{padding-block:2px}.mission-reader-panel .mission-log-content{font-size:calc(.82rem * var(--menu-text-scale,1))}.mission-reader-panel .menu-frame-footer{padding-block:2px}}
 
 /* Ticket names and line-up instructions stay readable in the compact reader. */
-.mission-reader-panel [id$="-dispatch-panel"] .mission-log-content {
+.mission-reader-panel :is([id$="-dispatch-panel"],[id$="-taxi-panel"]) .mission-log-content {
   /* Some fallback fonts report a zero-width digit during font loading. */
   max-width: 42rem;
 }
-.mission-reader-panel [id$="-dispatch-panel"] .menu-description {
+.mission-reader-panel :is([id$="-dispatch-panel"],[id$="-taxi-panel"]) .menu-description {
   font-size: calc(.86rem * var(--menu-text-scale, 1));
   line-height: 1.4;
   color: var(--app-text);
   padding-block: 5px 10px;
   overflow-wrap: anywhere;
 }
-html[data-ui-theme] .mission-reader-panel .menu-frame [id$="-dispatch-panel"] .menu-row {
+html[data-ui-theme] .mission-reader-panel .menu-frame :is([id$="-dispatch-panel"],[id$="-taxi-panel"]) .menu-row {
   gap: 10px;
   padding: 10px 12px;
   min-height: 48px;
   height: auto;
   white-space: normal;
 }
-html[data-ui-theme] .mission-reader-panel .menu-frame [id$="-dispatch-panel"] .menu-row-description {
+html[data-ui-theme] .mission-reader-panel .menu-frame :is([id$="-dispatch-panel"],[id$="-taxi-panel"]) .menu-row-description {
   font-size: calc(.77rem * var(--menu-text-scale, 1));
   margin-top: 4px;
   line-height: 1.35;
 }
-.mission-reader-panel [id$="-dispatch-panel"] .menu-row-value {
+.mission-reader-panel :is([id$="-dispatch-panel"],[id$="-taxi-panel"]) .menu-row-value {
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
-.mission-reader-panel .menu-frame [id$="-dispatch-panel"] .menu-row:disabled {
+.mission-reader-panel .menu-frame :is([id$="-dispatch-panel"],[id$="-taxi-panel"]) .menu-row:disabled {
   opacity: .82;
 }

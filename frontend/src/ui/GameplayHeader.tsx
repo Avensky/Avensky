@@ -45,6 +45,13 @@ export function GameplayHeader({ walking }: { walking: boolean }) {
         <MenuIcon name="display" /><span className="gameplay-camera-label">{recovering ? "Orbit" : drivingCameraLabel(camera)}</span>
         {device !== "touch" && <span className="gameplay-camera-key"><ControlGlyph controller="VIEW" keyboard="C" /></span>}
       </button>}
+      <button type="button" className="garage-entry-action joined-header-action gameplay-phone-action" data-phone-launcher
+        aria-label="Open phone" aria-haspopup="dialog" aria-keyshortcuts="Shift+P"
+        title={walking ? "Phone · Shift+P or D-pad Up" : "Phone · Shift+P"}
+        disabled={!ready || editor || !connected || !available || recovering || scoped}
+        onClick={() => useUIStore.getState().setOverlay("phone")}>
+        <MenuIcon name="phone" /><span>Phone</span>
+      </button>
       <button type="button" className="garage-entry-action joined-header-action touch-pause-button" disabled={!ready}
         aria-label="Pause menu" aria-keyshortcuts="Escape" title="Settings · Pause menu"
         onClick={() => useUIStore.getState().openPause()}><MenuIcon name="settings" /></button>

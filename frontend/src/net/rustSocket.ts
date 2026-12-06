@@ -66,9 +66,13 @@ let recoveryTimer:ReturnType<typeof setTimeout>|null=null;
 let foregroundTimer:ReturnType<typeof setTimeout>|null=null;
 let lastPacketMs=0,foregroundGraceUntil=0,hadLocalBody=false,missingBodySince:number|null=null;
 function forgetRecovery(){resumeIntent=null;loginRecovery=null;if(recoveryTimer!==null)clearTimeout(recoveryTimer);recoveryTimer=null;}
+function inDeployedSession() {
+ const screen = useUIStore.getState().screen;
+ return screen === "sandbox" || screen === "taxi_home";
+}
 function failRecovery(message:string){
  const intent=resumeIntent;forgetRecovery();hadLocalBody=false;missingBodySince=null;
- if(useUIStore.getState().screen!=='sandbox')return;
+ if(!inDeployedSession())return;
  if(intent){useAlphaStore.getState().restoreMode(intent.mode,intent.teamSize);const mapIndex=useWorldCatalog.getState().maps.findIndex(m=>m.id===intent.map);if(mapIndex>=0)useSelectionStore.setState({mapIndex});}
  useChatStore.getState().notify(message);useSocialStore.setState({message,recoveryMessage:message});useUIStore.getState().setScreen('mode_select');
 }
@@ -79,7 +83,7 @@ function armRecoveryTimeout(seconds:number){
 function rememberDeployment(){
  if(resumeIntent)return;
  const net=useNetworkStore.getState(),view=useSocialStore.getState().view,me=net.getMe();
- if(useUIStore.getState().screen!=='sandbox'||!me?.vehicle_id||!view||net.room_id===null||!net.worldMap)return;
+ if(!inDeployedSession()||!me?.vehicle_id||!view||net.room_id===null||!net.worldMap)return;
  const active=view.alpha?.active;
  const mode=active?.mode??useAlphaStore.getState().mode;
  resumeIntent={profile:view.profile.id,world:net.room_id,vehicle:me.vehicle_id,map:net.worldMap,mode,
@@ -119,7 +123,7 @@ function resumeDeployment(){
  }
  const intent=resumeIntent,view=useSocialStore.getState().view,net=useNetworkStore.getState();
  if(!intent)return;
- if(useUIStore.getState().screen!=='sandbox'){forgetRecovery();return;}
+ if(!inDeployedSession()){forgetRecovery();return;}
  if(!view)return;
  if(view.profile.id!==intent.profile){failRecovery('Your player profile changed. Choose a world to continue.');return;}
  if(net.room_id!==intent.world||net.worldMap!==intent.map||!useWorldStore.getState().map)return;
@@ -708,7 +712,7 @@ export function connectRustServer(): WebSocket {
         resetUri();
         resetSnapshotDelivery();
         decoder.reset();
-        if(!message.world&&hadLocalBody&&!resumeIntent&&useUIStore.getState().screen==='sandbox'&&!['leave_game','match_results'].includes(useUIStore.getState().overlay??''))failRecovery('The server closed your physics world. Your previous game mode is selected; deploy when ready.');
+        if(!message.world&&hadLocalBody&&!resumeIntent&&inDeployedSession()&&!['leave_game','match_results'].includes(useUIStore.getState().overlay??''))failRecovery('The server closed your physics world. Your previous game mode is selected; deploy when ready.');
         hadLocalBody=false;missingBodySince=null;
         state.resetWorld();
         useVehicleConfigStore.getState().reset();
@@ -774,7 +778,7 @@ export function connectRustServer(): WebSocket {
             );
           }
           if(me){hadLocalBody=true;missingBodySince=null;}
-          else if(hadLocalBody&&!resumeIntent&&useUIStore.getState().screen==='sandbox'&&useUIStore.getState().overlay!=='match_results'&&!useUIStore.getState().isModeLoading){
+          else if(hadLocalBody&&!resumeIntent&&inDeployedSession()&&useUIStore.getState().overlay!=='match_results'&&!useUIStore.getState().isModeLoading){
             missingBodySince??=receivedMs;
             if(receivedMs-missingBodySince>1500)failRecovery('Your physics body is no longer available. Returned to your previous game mode; choose deploy to start again.');
           }

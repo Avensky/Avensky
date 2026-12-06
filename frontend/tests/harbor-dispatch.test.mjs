@@ -114,6 +114,23 @@ test("the deck guides parking even when the truck is clear of the bay", () => {
   assert.match(reverseGuide(recovery({...job,can_deliver:true}),truck).title,/Deliver/);
 });
 
+const taxiRide = {
+  id: "ride-1", destination: "yard", stop: "yard", stage: "waiting", can_board: false, remaining_s: 5,
+  pickup: [-90, 0, -64], dropoff: [-284, 0, -304],
+};
+const taxiBoard = (active, extra = {}) => ({ ...base, taxi: { available: true, can_enter_home: false, active }, ...extra });
+
+test("taxi updates preserve older boards and require valid rider stops and positions", () => {
+  assert.equal(decodeDispatch(base), base);
+  for (const change of [{ stop: "home" }, { pickup: [0, 0] }, { remaining_s: -1 }, { stage: "booked" }, { can_board: 1 }]) {
+    assert.equal(decodeDispatch(taxiBoard({ ...taxiRide, ...change })), null);
+  }
+  for (const ride of [null, taxiRide, { ...taxiRide, stop: "overflow" }, { ...taxiRide, destination: "home", stop: "home" }]) {
+    const board = taxiBoard(ride);
+    assert.equal(decodeDispatch(board), board);
+  }
+});
+
 test("Mission Log routes controller, walking and freight actions through the current server ticket", async t => {
   const dom=new JSDOM('<main id="root"></main>',{url:"http://localhost/",pretendToBeVisual:true});
   const old=new Map(),sent=[];
@@ -133,6 +150,9 @@ test("Mission Log routes controller, walking and freight actions through the cur
     const { MissionsMenu }=await load("game/menus/MissionsMenu.tsx");
     const { DispatchLifecycle }=await load("game/hub/DispatchLifecycle.tsx");
     const { MissionApps }=await load("ui/Cockpit/MissionApps.tsx");
+    const { HubHud }=await load("game/hub/HubHud.tsx");
+    const { HarborPhone }=await load("game/hub/HarborPhone.tsx");
+    const { sendHubMotion }=await load("game/hub/hubControls.ts");
     const { djReaction }=await load("store/radio/djProgram.ts");
     const { useUIStore:ui }=await load("store/menus/uiStore.ts");
     const { useWorldStore:world }=await load("store/world/worldStore.ts");
@@ -156,8 +176,8 @@ test("Mission Log routes controller, walking and freight actions through the cur
       await reply(data);
     };
     function Fixture() {
-      const open=ui(s=>s.overlay==="missions");
-      return h(Fragment,null,h(DispatchLifecycle),open?h(MissionsMenu):h(MissionApps));
+      const overlay=ui(s=>s.overlay);
+      return h(Fragment,null,h(DispatchLifecycle),overlay==="missions"?h(MissionsMenu):overlay==="phone"?h(HarborPhone):h(MissionApps));
     }
     root=createRoot(document.querySelector("main"));
     await act(async()=>root.render(h(Fixture)));
@@ -372,6 +392,96 @@ test("Mission Log routes controller, walking and freight actions through the cur
       await reply(base);
       assert.equal(radio.getState().current,null);
       assert(radio.getState().history.some(event=>event.id.startsWith("yard:")));
+    });
+    await t.test("a player on foot can call, board, reclaim and ride home from the phone",async()=>{
+      const heldCar = {...base.yard, held:true, bay:2};
+      const taxi = ride => taxiBoard(ride, {yard:heldCar});
+      await refresh(taxi(null));
+      await panel("back");
+      const opener = () => document.querySelector('[aria-label="Open Harbor Taxi"]');
+      assert(opener());
+      await act(async()=>opener().click());
+      await reply(taxi(null));
+      const shell = () => document.querySelector('[aria-label="Avensky phone"]');
+      const tile = id => shell().querySelector(`[data-phone-app="${id}"]`);
+      assert.equal(shell().querySelector("h1").textContent,"Taxi");
+      await panel("back");
+      assert.equal(document.activeElement,tile("taxi"));
+      await act(async()=>tile("messages").click());
+      assert.match(shell().textContent,/No messages yet/);
+      await panel("back");
+      assert.equal(document.activeElement,tile("messages"));
+      await act(async()=>tile("missions").click());
+      await reply(taxi(null));
+      assert(document.querySelector("[data-mission-reader]"));
+      await panel("back");
+      await reply(taxi(null));
+      assert.equal(document.activeElement,tile("missions"));
+      await act(async()=>tile("dispatch").click());
+      assert(row("yard_reclaim").disabled);
+      await panel("back");
+      await act(async()=>tile("taxi").click());
+      await panel("activate");
+      assert.deepEqual([sent.at(-1).command,sent.at(-1).id],["taxi_request","yard"]);
+      await reply(taxi(taxiRide));
+      assert.match(shell().textContent,/Pickup in 5s/);
+      await click("taxi_cancel:ride-1");
+      assert.equal(sent.at(-1).command,"taxi_cancel");
+      await reply(taxi(null));
+      await click("taxi_request:yard");
+      await reply(taxi({...taxiRide,stage:"ready",remaining_s:60}));
+      assert(row("taxi_board:ride-1").disabled);
+      await click("taxi-pickup-route");
+      assert.deepEqual(nav.getState().destination,{x:-90,y:0,z:-64});
+      await refresh(taxi({...taxiRide,stage:"ready",remaining_s:59,can_board:true}));
+      await panel("back");
+      assert.equal(document.activeElement,tile("taxi"));
+      await panel("back");
+      await act(async()=>opener().click());
+      await reply(taxi({...taxiRide,stage:"ready",remaining_s:52,can_board:true}));
+      await panel("activate");
+      assert.deepEqual([sent.at(-1).command,sent.at(-1).id],["taxi_board","ride-1"]);
+      await reply(taxi({...taxiRide,stage:"riding",remaining_s:12}));
+      assert.match(shell().textContent,/Riding to Harbor Tow Yard/);
+      assert.equal(row("taxi_cancel:ride-1"),null);
+      const passengerHost = document.createElement("section");
+      document.body.append(passengerHost);
+      const passengerRoot = createRoot(passengerHost);
+      const walker = hub.getState().actors.me;
+      try {
+        await panel("back");
+        await panel("back");
+        await act(async()=>{
+          hub.setState({actors:{me:{...walker,taxi:{stage:"riding",cab:taxiRide.pickup,yaw:0}}}});
+          passengerRoot.render(h(HubHud,{walking:true,drivingVehicle:false}));
+        });
+        assert.match(passengerHost.querySelector('[role="status"]').textContent,/Taxi to Harbor Tow Yard.*12s to arrival/);
+        assert.equal(passengerHost.querySelector(".hub-jump-action"),null);
+        assert.equal(sendHubMotion({send(){assert.fail("passenger sent movement")}},1000,false),true);
+        await act(async()=>passengerHost.querySelector(".taxi-passenger button").click());
+        await reply(taxi({...taxiRide,stage:"riding",remaining_s:0}));
+        assert.match(row("taxi_cancel:ride-1").textContent,/End ride/);
+      } finally {
+        await act(async()=>passengerRoot.unmount());
+        passengerHost.remove();
+        await act(async()=>hub.setState({actors:{me:walker}}));
+      }
+      await refresh(taxiBoard({...taxiRide,stage:"arrived",remaining_s:0},{yard:{...heldCar,can_reclaim:true}}));
+      assert.match(row("yard_reclaim").textContent,/Bay 2/);
+      await click("yard_reclaim");
+      assert.equal(sent.at(-1).command,"yard_reclaim");
+      await reply(taxiBoard(null));
+      await click("taxi_request:home");
+      assert.deepEqual([sent.at(-1).command,sent.at(-1).id],["taxi_request","home"]);
+      const home = {...taxiRide,id:"ride-2",destination:"home",stop:"home",stage:"arrived",remaining_s:0};
+      await reply(taxiBoard(home));
+      assert.equal(row("taxi-enter-home"),null);
+      await refresh({...base,taxi:{available:true,can_enter_home:true,active:home}});
+      await click("taxi-enter-home");
+      assert.equal(ui.getState().screen,"taxi_home");
+      await act(async()=>ui.setState({screen:"sandbox",overlay:"missions",missionLogTab:"log"}));
+      await reply(base);
+      await panel("next_tab");
     });
     await t.test("a room change retires pending commands, markers and alerts",async()=>{
       await refresh({...base,can_call:true});

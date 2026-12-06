@@ -106,6 +106,25 @@ test("hub cosmetics validate atomically and survive the real transport lifecycle
       receive(identities(3));
       assert.deepEqual(Object.keys(hub.getState().characters), []);
     });
+    await t.test("taxi pickup follows the walker in the current room and clears on arrival", () => {
+      const frame = (tick, taxi, world = 7) => {
+        const packet = motion(tick, world);
+        packet.actors[0].taxi = taxi;
+        return packet;
+      };
+      const ride = { stage: "ready", cab: [2.6, .12, -3.7], yaw: 0 };
+      receive(frame(201, ride));
+      assert.deepEqual(hub.getState().actors.owner.taxi, ride);
+      receive(frame(202, { ...ride, stage: "riding" }, 8));
+      assert.equal(hub.getState().actors.owner.taxi.stage, "ready");
+      receive(frame(202, { ...ride, stage: "riding" }));
+      assert.equal(hub.getState().actors.owner.taxi.stage, "riding");
+      receive(frame(203, undefined));
+      assert.equal(hub.getState().actors.owner.taxi, undefined);
+      receive(frame(204, { ...ride, cab: [null, 0, 0] }));
+      assert.equal(hub.getState().actors.owner.taxi, undefined);
+      assert.ok(hub.getState().actors.owner.grounded);
+    });
     await t.test("world changes and disconnects clear cosmetics; a restored connection accepts its new baseline", () => {
       receive(identities(5));
       receive({ type: "world_changed", world: { id: 8, name: "Another world", map: "road_precision", team: "blue" } });

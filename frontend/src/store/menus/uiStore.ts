@@ -14,6 +14,9 @@ export { isDrivingScreen } from "./types";
 export const useUIStore = create<UIState>()((set, get, api) => ({
   ...createMenuActions(set, get, api),
   missionLogParent: null,
+  missionLogTab: "log",
+  phoneApp: "home",
+  phoneParent: null,
   settingsTab: "display",
   settingsParent: null,
   openSettings: (settingsTab = "display") =>
@@ -44,6 +47,7 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
       workshopEntry: screen === "heroes" && (section === "wardrobe" || section === "vehicle" || section === "character") ? section : null,
       heroSelectionParent: screen === "hero_select" && get().screen === "main" ? "main" : "mode_select",
       mainWorldJoining: false,
+      phoneParent: null,
       mainWorldError: "",
       mainWorldReloadRequired: false,
       overlay: null,
@@ -77,10 +81,15 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
       return;
     set({ overlay: marina ? "staging_fleet" : "vehicle_select", vehicleSelectionParent: state.overlay });
   },
-  setOverlay: (overlay) => {
+  setOverlay: (overlay, tab: "log" | "taxi" = "log") => {
+    if (overlay === "phone") {
+      if (!isDrivingScreen(get().screen) || get().isModeLoading) return;
+      set({ overlay, phoneApp: tab === "taxi" ? "taxi" : "home", phoneParent: get().overlay === "pause" ? "pause" : null });
+      return;
+    }
     if(overlay==="missions"){
       const parent=get().overlay;
-      set({overlay,missionLogParent:parent==="cockpit"||parent==="pause"||parent==="tactical"?parent:null});
+      set({overlay,missionLogTab:tab,missionLogParent:parent==="cockpit"||parent==="pause"||parent==="tactical"||parent==="phone"?parent:null});
       return;
     }
     if (overlay === "debug_menu") {
@@ -161,6 +170,10 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
   },
   backToParentMenu: () => {
     if(get().overlay === "match_results") return;
+    if (get().overlay === "phone") {
+      set({ overlay: get().phoneParent, phoneParent: null });
+      return;
+    }
     if(get().overlay==="missions"){
       set({overlay:get().missionLogParent,missionLogParent:null});
       return;

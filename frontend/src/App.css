@@ -26,6 +26,15 @@
 }
 .mobile-rotate-screen p { margin: 0; color: var(--app-muted); }
 
+.portrait-phone-entry {
+  min-height: 44px;
+  padding: .6rem 1.2rem;
+  color: var(--app-text);
+  border: 1px solid var(--app-accent);
+  border-radius: .4rem;
+  background: var(--app-panel);
+  font: inherit;
+}
 .game-canvas {
   touch-action: none;
 }

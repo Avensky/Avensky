@@ -4,6 +4,9 @@ import { ControlGlyph } from "../../components/controller/ControlGlyph";
 import { CommsLauncher } from "../../ui/Tactical/TacticalWheel";
 import { UtilityDock } from "../../ui/hud/UtilityDock";
 import { observeHudLayout, setHudStyle } from "../../ui/hud/observeHudLayout";
+import { useUIStore } from "../../store/menus/uiStore";
+import { useDispatchStore } from "../../store/missions/dispatchStore";
+import { taxiStopName } from "../../store/missions/dispatchModel";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { interactInHub, jumpInHub, releaseHubMove, setHubMove, toggleHubRun, useHubPaceStore } from "./hubControls";
 import { useHubStore } from "./hubStore";
@@ -56,9 +59,23 @@ function MoveStick() {
   </div>;
 }
 
+function TaxiPassengerHud() {
+  const ride = useDispatchStore(s => s.board?.taxi?.active);
+  const confirmed = ride?.stage === "riding" ? ride : null;
+  return <div className="hub-controls" data-walking="true">
+    <div className="hub-actions taxi-passenger">
+      <p role="status">{confirmed ? `Taxi to ${taxiStopName[confirmed.stop]}` : "Taxi in transit"}
+        {confirmed && <small>{confirmed.remaining_s > 0 ? `${Math.ceil(confirmed.remaining_s)}s to arrival` : "Waiting for a clear drop-off"}</small>}</p>
+      <button type="button" onClick={() => useUIStore.getState().setOverlay("phone", "taxi")}>Ride details</button>
+      <CommsLauncher />
+    </div>
+  </div>;
+}
+
 export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivingVehicle: boolean; walking: boolean; showMissions?: boolean }) {
   const actions = useRef<HTMLDivElement>(null);
   const player = useNetworkStore(s => s.playerId);
+  const riding = useHubStore(s => s.actors[player]?.taxi?.stage === "riding");
   const grounded = useHubStore(s => s.actors[player]?.grounded ?? false);
   const target = useHubStore(s => s.selected ?? s.nearby);
   const pending = useHubStore(s => s.pending !== null);
@@ -85,7 +102,8 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
     };
     measure();
     return observeHudLayout(root, () => [rail, comms], measure);
-  }, [walking]);
+  }, [walking, riding]);
+  if (walking && riding) return <TaxiPassengerHud />;
   if (!walking) return <div className="hub-controls" data-walking="false">
     <div className="hub-driving-stack">
       {preparing && <div className="hub-transition-preparation"><span>Preparing character…</span>

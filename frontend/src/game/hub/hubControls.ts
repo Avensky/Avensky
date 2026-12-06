@@ -35,8 +35,13 @@ export function hubMode(): "foot" | "vehicle" | null {
   return supportsHubWalking(connection.getMe()?.vehicle_id) ? "vehicle" : null;
 }
 
+function ridingTaxi() {
+  const { playerId } = useNetworkStore.getState();
+  return useHubStore.getState().actors[playerId]?.taxi?.stage === "riding";
+}
+
 export function setHubMove(device: Device, x: number, z: number, run = false) {
-  if (hubMode() !== "foot" || !canDrive() || hubTransitionLocked()) { releaseHubMove(device); return; }
+  if (hubMode() !== "foot" || !canDrive() || hubTransitionLocked() || ridingTaxi()) { releaseHubMove(device); return; }
   if (run) heldRun.add(device); else heldRun.delete(device);
   updateHeldRun();
   if (x || z) intent.set(device, { x, z, run });
@@ -58,9 +63,9 @@ export function resetHubControls() {
   heading = undefined;
   useHubPaceStore.setState({ runMode: false, held: false });
 }
-export function jumpInHub() { if (hubMode() === "foot" && canDrive() && !hubTransitionLocked()) jump = (jump + 1) >>> 0; }
+export function jumpInHub() { if (hubMode() === "foot" && canDrive() && !hubTransitionLocked() && !ridingTaxi()) jump = (jump + 1) >>> 0; }
 export function toggleHubRun() {
-  if (hubMode() === "foot" && canDrive() && !hubTransitionLocked()) useHubPaceStore.setState(state => ({ runMode: !state.runMode }));
+  if (hubMode() === "foot" && canDrive() && !hubTransitionLocked() && !ridingTaxi()) useHubPaceStore.setState(state => ({ runMode: !state.runMode }));
 }
 export function setHubCameraYaw(yaw: number) { cameraYaw = wrapHubYaw(yaw); cameraOrbit = 0; }
 export function setHubCameraLooking(value: boolean) { cameraLooking = value; }
@@ -94,6 +99,12 @@ export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: 
     }
     return false;
   }
+  if (ridingTaxi()) {
+    releaseHubMove();
+    jump = 0;
+    heading = undefined;
+    return true;
+  }
   if (!forceNeutral && now - lastMotion < 49) return true;
   const hub = useHubStore.getState(), player = useNetworkStore.getState().playerId;
   const world = hub.world!, actor = hub.actors[player];
@@ -112,7 +123,7 @@ export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: 
 export function interactInHub() {
   const mode = hubMode();
   const hub = useHubStore.getState();
-  if (!mode || !canDrive() || hub.pending !== null || hubTransitionLocked() || !socket || socket.readyState !== WebSocket.OPEN) return;
+  if (!mode || !canDrive() || ridingTaxi() || hub.pending !== null || hubTransitionLocked() || !socket || socket.readyState !== WebSocket.OPEN) return;
   const target = hub.selected ?? hub.nearby;
   const player = useNetworkStore.getState().playerId;
   if (mode === "foot" && target?.kind === "quest") {
