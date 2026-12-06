@@ -100,7 +100,11 @@ export function terrainShader(field: DataTexture, soil: Soil, tracks: boolean): 
       ${tracks ? "attribute float crossTrack; attribute vec4 bankColor; varying float trackOffset; varying vec4 bank;" : ""}
     ` + shader.vertexShader.replace("#include <begin_vertex>", `
       #include <begin_vertex>
-      landPoint = (modelMatrix * vec4(position, 1.)).xyz;
+      #ifdef USE_INSTANCING
+        landPoint = (modelMatrix * instanceMatrix * vec4(position, 1.)).xyz;
+      #else
+        landPoint = (modelMatrix * vec4(position, 1.)).xyz;
+      #endif
       ${tracks ? "trackOffset = crossTrack; bank = bankColor;" : ""}
     `);
     shader.fragmentShader = `

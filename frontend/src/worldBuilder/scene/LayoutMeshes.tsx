@@ -19,7 +19,7 @@ import { DoubleSide as TunnelSides } from "three";
 import { FenceInstances, FenceModel } from "../fences/FenceMeshes";
 import { useFenceKit } from "../fences/privateKit";
 import { isFence } from "../fences/catalog";
-import { naturalSurface, useTerrainField } from "./terrainSurface";
+import { naturalSurface, terrainShader, useTerrainField } from "./terrainSurface";
 import { TerrainSurface, ScenicProps } from "./LandscapeMeshes";
 import { WetPavement } from "../../world/props/WetPavement";
 import { rainCover } from "../../world/rainCover";
@@ -99,12 +99,13 @@ function ShapeInstances({
   rearBoxes = false,
   glass = false,
   pavement = false,
-  finish, tile, photo,
+  finish, tile, photo, soil,
   hiddenIds,
 }: {
   rearBoxes?: boolean;
   glass?: boolean;
   pavement?: boolean;
+  soil?: DataTexture;
   finish?: Finish; tile?: DataTexture|null; photo?:MeshStandardMaterial;
   items: Instance[];
   shape: LayoutPart["shape"];
@@ -144,7 +145,7 @@ function ShapeInstances({
     if (mesh.current && rearBoxes && shape === "box" && !glass && !pavement && !wireframe)
       return registerRearBoxes(scene, mesh.current);
   }, [scene, rearBoxes, shape, glass, pavement, wireframe, items.length]);
-  const surface=useMemo(()=>tile && finish?surfaceShader(tile,finish,photo):undefined,[tile,finish,photo]);
+  const surface=useMemo(()=>soil?terrainShader(soil,"grass",false):tile && finish?surfaceShader(tile,finish,photo):undefined,[soil,tile,finish,photo]);
   if (!items.length) return null;
   return (
     <instancedMesh
@@ -165,7 +166,7 @@ function ShapeInstances({
       }
     >
       {pavement ? <WetPavement key={photo?.uuid} surface={surface} scanned={!!photo}/> : surface ?
-        <meshStandardMaterial key={photo?.uuid} roughness={.93} onBeforeCompile={surface} customProgramCacheKey={()=>"exchange-"+finish+(photo?"-scan":"")}/> :
+        <meshStandardMaterial key={photo?.uuid} roughness={.93} onBeforeCompile={surface} customProgramCacheKey={()=>soil?"quay-meadow":"exchange-"+finish+(photo?"-scan":"")}/> :
         <meshStandardMaterial
         roughness={glass ? .15 : .9}
         transparent={glass}
@@ -282,8 +283,8 @@ export const LayoutInstances = memo(function LayoutInstances({
     [objects, exclude, collisionOnly, wireframe, live, detailed, lowDetail, fences, tunnels, regional, block, showParcels, parcelFiles, tile, transit.replaced, transit.fittedBore],
   );
   const map = useWorldStore(s => s.map);
-  const [boxes, pavement, asphalt, wetAsphalt, walks] = useMemo(() => {
-    const asphalt:Instance[]=[],wetAsphalt:Instance[]=[],walks:Instance[]=[];
+  const [boxes, pavement, asphalt, wetAsphalt, walks, banks] = useMemo(() => {
+    const asphalt:Instance[]=[],wetAsphalt:Instance[]=[],walks:Instance[]=[],banks:Instance[]=[];
     const ordinary: Instance[] = [], roads: Instance[] = [];
     // One additional batch for exposed pavement. Keep tunnel slabs, rails,
     // lane paint and editor collision views on their existing materials.
@@ -291,6 +292,7 @@ export const LayoutInstances = memo(function LayoutInstances({
     for (const entry of items) {
       const { item, part } = entry;
       if (part.shape !== "box" || (detailed && item.piece === "breakaway-glass")) continue;
+      if(field && item.piece==="crossing-bank" && part===item.parts[0]){banks.push(entry);continue;}
       const finish=tile && part===item.parts[0] && streetFinish(item);
       if(finish==="concrete"){walks.push(entry);continue;}
       if (covered && part === item.parts[0] && pavedSlabs.has(item.piece)) {
@@ -302,8 +304,8 @@ export const LayoutInstances = memo(function LayoutInstances({
       }
       (finish==="asphalt"?asphalt:ordinary).push(entry);
     }
-    return [ordinary, roads, asphalt, wetAsphalt, walks];
-  }, [items, detailed, live, map, tile]);
+    return [ordinary, roads, asphalt, wetAsphalt, walks, banks];
+  }, [items, detailed, live, map, tile, field]);
   const panes = useMemo(()=>detailed ? items.filter(i=>i.item.piece==="breakaway-glass") : [],[items,detailed]);
   const decks = useMemo(() => items.filter(i => i.part.shape === "deck"), [items]);
   const wedges = useMemo(
@@ -368,6 +370,8 @@ export const LayoutInstances = memo(function LayoutInstances({
         onSelect={onSelect} hiddenIds={hiddenIds}/>}
       {wetAsphalt.length>0 && <ShapeInstances items={wetAsphalt} shape="box" wireframe={false} tile={tile} finish="asphalt" photo={transit.photo}
         onSelect={onSelect} hiddenIds={hiddenIds} pavement/>}
+      {field && banks.length>0 && <ShapeInstances items={banks} shape="box" wireframe={false} soil={field}
+        onSelect={onSelect} hiddenIds={hiddenIds} rearBoxes={live}/>}
       {walks.length>0 && <ShapeInstances items={walks} shape="box" wireframe={false} tile={tile} finish="concrete"
         onSelect={onSelect} hiddenIds={hiddenIds} rearBoxes={live}/>}
       {pavement.length > 0 && <ShapeInstances items={pavement} shape="box" wireframe={false}

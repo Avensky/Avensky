@@ -104,6 +104,16 @@ function terminal() {
   return [...items,beam,...parkedAircraft()];
 }
 
+// Keep the marina hull and waterline shared with the private Transit fit.
+export function mooredYacht(id:string,x:number,z:number,water:number,paint:string,yaw=0) {
+  const yacht=colliderBox(id,"moored-boat",[x,water-.45,z],[5,2.4,15],ivory,yaw);
+  detail(yacht,[0,1.25,0],[5.2,.55,15.1],paint);
+  detail(yacht,[0,3,-1],[4,1.6,7],blue);
+  detail(yacht,[0,4,-1],[4.5,.5,8],ivory);
+  detail(yacht,[0,4.75,-1],[.21,5.5,.21],steel);
+  return yacht;
+}
+
 function waterfront() {
   const items:LayoutObject[]=[];
   function sea(id:string,x:number,z:number,width:number,depth:number) {
@@ -120,12 +130,7 @@ function waterfront() {
     for(let j=-3;j<=3;j++) detail(dock,[j*8,1.9,0],[.8,1,.8],steel);
     items.push(dock);
     for(let j=0;j<3;j++) {
-      const yacht=colliderBox("marina-"+i+"-"+j,"moored-boat",[272+17*j,-2,z+11],[5,2.4,15],ivory);
-      detail(yacht,[0,1.25,0],[5.2,.55,15.1],j===1?"#a44039":blue);
-      detail(yacht,[0,3,-1],[4,1.6,7],blue);
-      detail(yacht,[0,4,-1],[4.5,.5,8],ivory);
-      detail(yacht,[0,4.75,-1],[.21,5.5,.21],steel);
-      items.push(yacht);
+      items.push(mooredYacht("marina-"+i+"-"+j,272+17*j,z+11,-1.55,j===1?"#a44039":blue));
     }
   }
   return items;

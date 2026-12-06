@@ -36,6 +36,30 @@ const shells = new Set(["bridge-girder", "garage-column", "garage-apron", "garag
 // Use the actual first part, including shortened miters and graded local X.
 // No additional world objects, collision geometry, rail or roadside barriers.
 export function structureParts(o: LayoutObject, parts: LayoutPart[], fittedBore = false, fittedKit = false) {
+  // The saved guard is a continuous collision strip. Replace its visible
+  // silhouette with open rails, pile caps, seams and timber fenders.
+  if(o.piece==="quay-wall" && o.id.startsWith("quay-face-") && o.solid && parts.length===3 &&
+      o.size[0]>=5 && o.size[1]>=8 && o.size[2]>=10 && parts[1].solid!==false) {
+    const [w,h,d]=o.size, result=[parts[0],parts[2]];
+    const box=(x:number,y:number,z:number,a:number,b:number,c:number,color:string)=>{
+      result.push({shape:"box",solid:false,color,position:[x/w,y/h,z/d],size:[a/w,b/h,c/d]});
+    };
+    const edge=-w/2, posts=Math.ceil(d/4);
+    box(edge,h-.18,0,.42,.56,d,zinc);
+    box(edge,h-6.92,0,.08,3.12,d,"#475957");
+    box(edge,h-1.02,0,.095,.14,d,"#48565a");
+    for(const dy of [.48,.84,1.08])box(edge+.29,h+dy,0,.086,.084,d,dy>1?teal:graphite);
+    for(let i=0;i<posts;i++){
+      const z=d*((i+.5)/posts-.5);
+      box(edge+.29,h+.58,z,.12,1.18,.12,graphite);
+      box(edge+.29,h+1.18,z,.15,.065,.15,ochre);
+      if(i%3===0){
+        box(edge-.16,h-4.1,z,.32,7.64,.6,"#4b4440");
+        for(const dy of [1.3,1.62])box(edge-.32,h-dy,z,.05,.16,.62,ochre);
+      }else box(edge,h-4.3,z,.045,8,.05,"#525c5b");
+    }
+    return result;
+  }
   const kind = o.piece, span = bridgeDeck(o);
   if (!o.solid || !parts.length || !(span || piers.has(kind) || shells.has(kind))) return parts;
   if (fittedBore && o.id==="metro-cover" && kind==="excavated-tunnel-roof") return parts;

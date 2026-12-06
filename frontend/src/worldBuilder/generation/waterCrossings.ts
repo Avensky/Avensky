@@ -1,17 +1,22 @@
-import { emptyLayout, parseLayout, pieceById, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
+import { emptyLayout, parseLayout, pieceById, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { COASTAL_MAP_ID } from "./coastalMap.ts";
 import { coastalTerrain } from "./coastalTerrain.ts";
 import { colliderBox } from "./excavation.ts";
 import { floorOverlap } from "./excavationProfile.ts";
 import { paintHighway } from "./lakeAster.ts";
 
+import { crossingHills } from "./crossingHills.ts";
+import { crossingMarina } from "./crossingMarina.ts";
+import { crossingShore, type Shoreline } from "./crossingShore.ts";
+
 export type CrossingRecipe = {
+  shore?: Shoreline;
   depth: 54 | 72;
   airDraft: 41 | 60;
   grade: 6 | 8 | 10;
   start: "Lift" | "Overpass" | "Tunnel";
 };
-export const crossingDefault:CrossingRecipe = {depth:54, airDraft:41, grade:8, start:"Lift"};
+export const crossingDefault:CrossingRecipe = {depth:54, airDraft:41, grade:8, start:"Lift", shore:"Marina"};
 const waterY=-8, bank=32, portal=60, headroom=5.95, roof=1.2, cover=3, girders=2.5, reserve=4;
 const zFor={Lift:0, Overpass:-420, Tunnel:420};
 const clear=9, outer=2+clear/Math.cos(Math.PI/6);
@@ -88,9 +93,16 @@ function prop(items:Items,id:string,piece:string,position:V3,yaw:number) {
 }
 
 type Profile=ReturnType<typeof crossingProfile>;
-function banks({half,bed,floor}:Profile) {
+function banks({half,bed,floor}:Pick<Profile,"half"|"bed"|"floor">,open:boolean) {
   const items:Items=[];
   function land(side:number,from:number,to:number,near:number,far:number,bottom=bed) {
+    if(from===bank && !open){
+      // Carry the original foundation up to the toe of the new waterfront,
+      // including over the capped bore. Keep the shipping boundary fixed.
+      items.push(colliderBox("crossing-footing-"+items.length,"quay-footing",
+        [side*(bank+3),bottom,(near+far)/2],[6,-9-bottom,far-near],"#605e55"));
+      from+=6;
+    }
     runs(from,to,450,(a,b)=>items.push(colliderBox("crossing-bank-"+items.length,"crossing-bank",
       [side*(a+b)/2,bottom,(near+far)/2],[b-a,-.16-bottom,far-near],"#63765a")));
   }
@@ -105,7 +117,7 @@ function banks({half,bed,floor}:Profile) {
     // Leave the trench open. Only the capped part carries soil up to the quay.
     land(side,bank,portal,412,428,floor+headroom+roof);
     land(side,half-54,edge,412,428);
-    for(const z of [-330,-190,-50,50,190,330,490]){
+    if(open)for(const z of [-330,-190,-50,50,190,330,490]){
       prop(items,"lamp-"+items.length,"harbor-lamp",[side*39,-.16,z],side*90);
       items.push(colliderBox("crossing-pine-"+items.length,"scenic-pine",[side*48,-.16,z],[4,11,4],"#315645",z,false));
     }
@@ -237,7 +249,7 @@ function tunnel(p:Profile) {
   return items;
 }
 
-function links({half}:Profile) {
+function links({half}:Pick<Profile,"half">) {
   const items:Items=[];
   for(const x of [-half,half]){
     for(const z of Object.values(zFor))items.push(colliderBox("crossing-turn-"+items.length,"intersection",[x,-.5,z],[12,.5,12],"#424749"));
@@ -250,10 +262,59 @@ function links({half}:Profile) {
   return items;
 }
 
+// Extend the existing west junction around the tunnel entrance. A return
+// loop lets navigation leave the marina without a U-turn on the promenade.
+function marinaDrive(half:number) {
+  const items:Items=[];
+  function bend(x:number,z:number) {
+    const o=colliderBox("crossing-wharf-turn-"+items.length,"intersection",[x,-.5,z],[12,.5,12],"#424749");
+    o.name="Marina intersection";
+    items.push(o);
+  }
+  function along(x:number,a:number,b:number) {
+    const strip=colliderBox("crossing-wharf-road-"+items.length,"road",[x,-.5,(a+b)/2],[12,.5,b-a-12],"#424749");
+    strip.name="Marina Drive";
+    paintHighway(strip);
+    items.push(strip);
+  }
+  function across(z:number,a:number,b:number) {
+    runs(a+6,b-6,400,(u,v)=>road(items,"wharf-"+items.length,z,u,v));
+  }
+  along(-half,420,462);
+  bend(-half,462);
+  across(462,-half,-314);
+  bend(-314,462);
+  along(-314,462,608);
+  for(const x of [-314,-282]){
+    bend(x,608);bend(x,680);along(x,608,680);
+  }
+  for(const z of [608,680])across(z,-314,-282);
+  for(let i=0;i<5;i++){
+    const tree=colliderBox("quay-plaza-"+i,"street-tree",[-298,-.16,620+12*i],[6,9+i%3,6],"#4e7749",i*31,false);
+    tree.name="Marina green";
+    items.push(tree);
+  }
+  return items;
+}
+
+type District=readonly [string,string,Items];
+function waterfront(profile:Pick<Profile,"half"|"bed"|"floor">,style:Shoreline):District[] {
+  if(!["Marina","Wooded","Open"].includes(style))throw Error("Choose a shoreline.");
+  const groups:District[]=[["shore","Banks and quays",banks(profile,style==="Open")]];
+  if(style==="Open")return groups;
+  const wild=style==="Wooded";
+  groups.push(["waterfront",wild?"Rocky banks":"Harbor walk",crossingShore(wild)],
+    ["headlands","Coastal ridges",crossingHills(profile.half,wild)]);
+  if(!wild)groups.push(["marina","Marina Drive",[...marinaDrive(profile.half),...crossingMarina()]]);
+  return groups;
+}
+
+const districtGroup=([id,name,items]:District)=>({id,name,kind:"district" as const,parentId:null,objectIds:items.map(o=>o.id)});
+
 export function waterCrossings(recipe:CrossingRecipe=crossingDefault) {
   const p=crossingProfile(recipe);
   const districts=[
-    ["channel","Navigation channel",p.water],["shore","Banks and quays",banks(p)],["lift","Drawbridge",drawbridge(p)],
+    ["channel","Navigation channel",p.water],...waterfront(p,recipe.shore??"Marina"),["lift","Drawbridge",drawbridge(p)],
     ["high","High crossing",overpass(p)],["low","Underwater crossing",tunnel(p)],["links","Bank roads",links(p)]
   ] as const;
   const spawns=(["red","blue"] as const).map((team,i)=>{
@@ -262,5 +323,46 @@ export function waterCrossings(recipe:CrossingRecipe=crossingDefault) {
   });
   return parseLayout({...emptyLayout(COASTAL_MAP_ID),title:"Water Crossings · "+recipe.depth+" m",repeat:false,ground:false,spawns,
     objects:districts.flatMap(([, ,items])=>items),
-    groups:districts.map(([id,name,items])=>({id,name,kind:"district",parentId:null,objectIds:items.map(o=>o.id)}))});
+    groups:districts.map(districtGroup)});
+}
+
+// The upgrade only owns the original bank group. Preserve names, start points,
+// all other districts and the exact physical road objects from the draft.
+export function openCrossing(doc:WorldLayout) {
+  const ids=new Set(doc.groups?.map(g=>g.id));
+  return doc.map_id===COASTAL_MAP_ID && !doc.repeat && !doc.ground &&
+    ["channel","shore","lift","high","low","links"].every(id=>ids.has(id)) &&
+    !ids.has("waterfront") && doc.objects.some(o=>o.id==="crossing-cover");
+}
+
+export function landscapeCrossing(doc:WorldLayout,style:Shoreline) {
+  if(!openCrossing(doc) || style==="Open")throw Error("Choose Marina or Wooded on an open Water Crossings project.");
+  const objects=new Map(doc.objects.map(o=>[o.id,o]));
+  const half=objects.get("crossing-turn-5")?.position[0];
+  const floor=objects.get("crossing-bore")?.position[1];
+  const bed=objects.get("bed-crossing-water-0")?.position[1];
+  if(!half || half<500 || half>2000 || floor===undefined || bed===undefined)throw Error("Original crossing anchors are missing.");
+  const profile={half,bed,floor:floor+.5};
+  const group=doc.groups!.find(g=>g.id==="shore")!;
+  const original=banks(profile,true);
+  const same=(a:unknown,b:unknown):boolean=>{
+    if(a===b)return true;
+    if(!a || !b || typeof a!=="object" || typeof b!=="object")return false;
+    const keys=Object.keys(a);
+    return keys.length===Object.keys(b).length && keys.every(k=>same(Reflect.get(a,k),Reflect.get(b,k)));
+  };
+  const owned=new Set(group.objectIds);
+  if(owned.size!==original.length || original.some(o=>!owned.has(o.id)||!same(o,objects.get(o.id))))
+    throw Error("The original banks have edits. Create a separate project to keep them.");
+  const depth=waterY-bed-1;
+  if(![54,72].includes(depth) || ![6,8,10].some(g=>half===portal+slope(profile.floor,g).run+54) ||
+    Math.abs(profile.floor-(bed-cover-roof-headroom))>.001 || channel(depth).some(o=>!same(o,objects.get(o.id))))
+    throw Error("The water or tunnel has changed. Create a separate project.");
+  if(style==="Marina" && links(profile).some(o=>!same(o,objects.get(o.id))))
+    throw Error("The bank roads have edits. Create a separate project to connect Marina Drive.");
+  const areas=waterfront(profile,style);
+  const groups:NonNullable<WorldLayout["groups"]>=areas.map(districtGroup);
+  groups[0]={...group,objectIds:groups[0].objectIds};
+  return parseLayout({...doc,groups:doc.groups!.flatMap(g=>g.id==="shore"?groups:[g]),
+    objects:[...doc.objects.filter(o=>!owned.has(o.id)),...areas.flatMap(([, ,items])=>items)]});
 }
