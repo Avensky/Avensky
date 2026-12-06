@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { assessHardwareReplay, identifiedHardware } from '../scripts/harbor-hosted-gpu.mjs';
+import { assessHardwareReplay, classifyHostedGpu, identifiedHardware } from '../scripts/harbor-hosted-gpu.mjs';
 
 const head = 'a'.repeat(40), sha256 = 'b'.repeat(64);
 const silicon = 'ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)';
@@ -22,10 +22,11 @@ test('preflight requires a named device and rejects virtual or generic Apple ada
 });
 
 function fixture() {
-  const candidate = { head, status: 'hardware-candidate', chromium: '151', displayModels: ['Apple M1'] };
+  const candidate = { head, status: 'hardware-candidate', chromium: '151', displayModels: ['Apple M1'],
+    probeCanvas: { renderer: silicon }, gpuProcess: { glRenderer: silicon } };
   const touch = { inputControls: { driverTracing: false, canvas: { cssWidth: 844, cssHeight: 390,
     viewportWidth: 844, viewportHeight: 390, bufferWidth: 422, bufferHeight: 195 } } };
-  const report = { auditComplete: true, crashed: false, environment: { checkoutHead: head, chromium: '151', gpu: adapter(silicon) },
+  const report = { auditComplete: true, crashed: false, environment: { checkoutHead: head, buildHead: head, chromium: '151', gpu: adapter(silicon) },
     source: { build: { productionParity: { commit: head }, bundleReceiptSha256: sha256, sourceReceiptSha256: sha256 },
       brz: { sha256 }, hero: { sha256 }, roads: Array.from({ length: 6 }, (_, i) => ({ url: String(i), sha256 })) },
     deathAudit: { settings: { dpr: .5, assetDelayMs: 1800 },
@@ -51,4 +52,82 @@ test('only a real game GPU and a complete same-frame restoration qualify; partia
   assert.equal(measured.checks.capture, false);
   assert.equal(measured.run.cockpit.snapshotToPresentationMs, 41);
   assert.equal(assessHardwareReplay(null, null, candidate, head).status, 'unqualified-replay');
+});
+
+const virtualCanvas = 'ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Unspecified Version)';
+const virtualProcess = 'ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Version 15.8.2 (Build 24H232))';
+function virtualFixture() {
+  const { report, candidate, touch } = fixture();
+  const gpu = {
+    requested: 'apple-virtual-metal', hardwareVerified: false, appleVirtualMetalVerified: true,
+    rendererKind: 'apple-virtual-metal', gameplay: { vendor: 'Google Inc. (Apple)', renderer: virtualCanvas },
+    chromium: { glRenderer: virtualProcess, rendererKind: 'apple-virtual-metal', gpuCompositing: 'enabled', webgl: 'enabled', webgl2: null },
+  };
+  report.environment.gpu = gpu;
+  Object.assign(candidate, classifyHostedGpu(gpu, []), { displayModels: [], probeCanvas: { ...gpu.gameplay }, gpuProcess: { ...gpu.chromium } });
+  return { report, candidate, touch, gpu };
+}
+
+test('the accelerated Apple paravirtual canvas and process can qualify only a hosted virtual Metal replay', () => {
+  const { report, candidate, touch, gpu } = virtualFixture();
+  assert.deepEqual(classifyHostedGpu(gpu), { backend: 'apple-virtual-metal', status: 'virtual-metal-candidate' });
+  assert.equal(assessHardwareReplay(report, touch, candidate, head).status, 'qualified-hosted-virtual-metal-replay');
+  assert.equal(identifiedHardware(gpu), false);
+  assert.deepEqual(classifyHostedGpu({ ...gpu, appleVirtualMetalVerified: false }), { backend: null, status: 'unqualified' });
+  assert.equal(classifyHostedGpu({ ...gpu, hardwareVerified: true }).backend, null);
+  assert.equal(classifyHostedGpu({ ...gpu, rendererKind: 'software' }).backend, null);
+  assert.equal(classifyHostedGpu({ ...gpu, chromium: { ...gpu.chromium, rendererKind: 'software' } }).backend, null);
+  assert.equal(assessHardwareReplay(report, touch, { ...candidate, backend: 'hardware', status: 'hardware-candidate' }, head).status, 'unqualified-replay');
+  gpu.requested = 'hardware';
+  assert.equal(assessHardwareReplay(report, touch, candidate, head).checks.gameGpu, false);
+});
+
+test('virtual Metal keeps independent renderer, browser, reference, needle and swap checks', () => {
+  const { report, candidate, touch } = virtualFixture();
+  candidate.gpuProcess.glRenderer = 'Apple M1';
+  candidate.probeCanvas.renderer = 'SwiftShader';
+  candidate.chromium = 'different';
+  report.deathAudit.originalHudRespawn.frames[2].originalNeedles = false;
+  report.deathAudit.respawnSwapTrace.analysis.frameId = 'wrong';
+  const partial = assessHardwareReplay(report, touch, candidate, 'c'.repeat(40));
+  assert.equal(partial.status, 'unqualified-replay');
+  for (const k of ['gameGpu', 'browser', 'candidate', 'source', 'needles', 'swap']) assert.equal(partial.checks[k], false);
+});
+
+test('a paired baseline may differ from the harness head only when build head and source parity match the requested game', () => {
+  const { report, candidate, touch } = virtualFixture();
+  const base = 'c'.repeat(40);
+  report.environment.buildHead = report.source.build.productionParity.commit = base;
+  const measured = assessHardwareReplay(report, touch, candidate, head, base);
+  assert.equal(measured.status, 'qualified-hosted-virtual-metal-replay');
+  assert.equal(measured.gameCommit, base);
+  assert.equal(measured.run.head, head);
+  assert.equal(assessHardwareReplay(report, touch, candidate, head).checks.source, false);
+  report.environment.buildHead = head;
+  assert.equal(assessHardwareReplay(report, touch, candidate, head, base).checks.source, false);
+  report.environment.buildHead = base;
+  report.environment.checkoutHead = base;
+  assert.equal(assessHardwareReplay(report, touch, candidate, head, base).checks.source, false);
+});
+
+test('VM metrics can qualify independent verified presentation with unresolved native pairing', () => {
+  const { report, candidate, touch } = virtualFixture();
+  const trace = report.deathAudit.respawnSwapTrace;
+  report.deathAudit.originalHudRespawn.frames[0] = { originalNeedles: true, render: 10,
+    pipeline: { originatingMainFrame: { sourceFrameNumber: 7 } } };
+  trace.analysis = { ...trace.analysis, status: 'unresolved-swap', reason: 'No native pair.', sourceFrame: 7 };
+  const measured = assessHardwareReplay(report, touch, candidate, head);
+  assert.equal(measured.status, 'qualified-hosted-virtual-metal-presentation');
+  assert.equal(measured.checks.swap, false);
+  assert.equal(measured.run.analysis.reason, 'No native pair.');
+  const matched = { ...trace.analysis };
+  for (const changed of [{ frameId: 'bb' }, { render: 11 }, { sourceFrame: 6 }, { sourceFrame: 7.5 }, { snapshotToFeedbackMs: 42 }]) {
+    trace.analysis = { ...matched, ...changed };
+    assert.equal(assessHardwareReplay(report, touch, candidate, head).status, 'unqualified-replay');
+  }
+  trace.analysis = { status: 'unresolved-swap', reason: 'Unmatched presentation and compositor.' };
+  assert.equal(assessHardwareReplay(report, touch, candidate, head).status, 'unqualified-replay');
+  const physical = fixture();
+  physical.report.deathAudit = { ...report.deathAudit, respawnSwapTrace: { ...trace, analysis: matched } };
+  assert.equal(assessHardwareReplay(physical.report, physical.touch, physical.candidate, head).status, 'unqualified-replay');
 });

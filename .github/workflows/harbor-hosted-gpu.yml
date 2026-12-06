@@ -59,10 +59,13 @@ jobs:
           node frontend/scripts/harbor-hosted-gpu.mjs probe "$json" "$AUDIT_HEAD" "$PLAYWRIGHT_MODULE" "$AUDIT_CHROMIUM"
           status="$(node -p 'require(process.argv[1]).status' "$json")"
           echo "status=$status" >> "$GITHUB_OUTPUT"
+          if [[ "$status" == hardware-candidate || "$status" == virtual-metal-candidate ]]; then
+            echo "backend=$(node -p 'require(process.argv[1]).backend' "$json")" >> "$GITHUB_OUTPUT"
+          fi
           node -e 'const p=require(process.argv[1]); console.log("Hosted GPU preflight: **"+p.status+"**", "\n\nWebGL 2 renderer:", p.probeCanvas?.renderer ?? "unavailable", "\n\nChromium GPU renderer:", p.gpuProcess?.glRenderer || "unavailable")' "$json" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Select only the BRZ fixture assets
-        if: steps.gpu.outputs.status == 'hardware-candidate'
+        if: steps.gpu.outputs.backend != ''
         run: |
           files=(
             frontend/public/models/vehicles/land/sports-cars/brz/{model,lod-near,lod-medium}.glb
@@ -74,16 +77,19 @@ jobs:
           printf '%s\n' "${files[@]}" > "$RUNNER_TEMP/harbor-asset-paths"
 
       - uses: actions/checkout@v4
-        if: steps.gpu.outputs.status == 'hardware-candidate'
+        if: steps.gpu.outputs.backend != ''
         with:
           path: game
           ref: ${{ env.AUDIT_HEAD }}
           lfs: true
           persist-credentials: false
 
-      - name: Verify the fixture and run the original HUD respawn on hardware
-        if: steps.gpu.outputs.status == 'hardware-candidate'
+      - name: Verify the fixture and measure the restored cockpit
+        if: steps.gpu.outputs.backend != ''
         working-directory: game
+        env:
+          GPU_BACKEND: ${{ steps.gpu.outputs.backend }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$AUDIT_HEAD"
           while IFS= read -r asset; do
@@ -93,17 +99,47 @@ jobs:
             test -n "$expected" && test "$expected" = "$actual" || exit 1
           done < "$RUNNER_TEMP/harbor-asset-paths"
           npm --prefix frontend ci --no-audit --no-fund
-          root="$RUNNER_TEMP/harbor-hardware-replay"
+          root="$RUNNER_TEMP/harbor-gpu"
+          assets=(
+            --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb
+            --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb --road-models
+          )
+          runner=frontend/scripts/audit-world-entry.mjs
+          node "$runner" "${assets[@]}" --build-only --verify-production-ref "$AUDIT_HEAD" --output "$root/candidate"
+          arms=(candidate-1)
+          if [[ -n "$PR_BASE" ]]; then
+            git fetch --no-tags --depth=1 origin "$PR_BASE"
+            mirror=(frontend/src/vehicles/cockpit/{BrzDriverCockpit.tsx,rearViewMirror.ts})
+            if ! git diff --quiet "$PR_BASE" "$AUDIT_HEAD" -- "${mirror[@]}"; then
+              baseline="$RUNNER_TEMP/harbor-baseline"
+              git worktree add --detach "$baseline" "$PR_BASE"
+              # Share the installation only when the dependency manifests match.
+              git diff --exit-code "$PR_BASE" "$AUDIT_HEAD" -- frontend/package.json frontend/package-lock.json
+              ln -s "$PWD/frontend/node_modules" "$baseline/frontend/node_modules"
+              while IFS= read -r asset; do
+                test "$(git rev-parse "$PR_BASE:$asset")" = "$(git rev-parse "$AUDIT_HEAD:$asset")"
+                cp -f "$asset" "$baseline/$asset"
+              done < "$RUNNER_TEMP/harbor-asset-paths"
+              (cd "$baseline" && node "$runner" "${assets[@]}" --build-only --verify-production-ref "$PR_BASE" --output "$root/baseline")
+              arms=(baseline-1 candidate-1 candidate-2 baseline-2)
+            fi
+          fi
           result=0
-          node frontend/scripts/audit-world-entry.mjs --verify-production-ref "$AUDIT_HEAD" --output "$root" \
-            --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
-            --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
-            --playwright-module "$PLAYWRIGHT_MODULE" --chromium "$AUDIT_CHROMIUM" --gpu-backend hardware \
-            --road-models --death-audit --cold-recovery-only --touch-orbit --input-latency --touch-multiprocess \
-            --frame-pipeline-only --original-hud-respawn --respawn-swap-trace --dpr 0.5 --asset-delay 1800 --no-screenshots || result=1
-          json="$RUNNER_TEMP/harbor-gpu-replay.json"
-          node frontend/scripts/harbor-hosted-gpu.mjs replay "$json" "$AUDIT_HEAD" "$root" "$RUNNER_TEMP/harbor-gpu-probe.json" || result=1
-          node -e 'const p=require(process.argv[1]); console.log("\n\nHarbor respawn:", p.status, "\n\nCockpit feedback (ms):", p.run?.cockpit?.snapshotToPresentationMs ?? "unresolved")' "$json" >> "$GITHUB_STEP_SUMMARY"
+          for arm in "${arms[@]}"; do
+            version=${arm%-*}
+            game_ref="$AUDIT_HEAD"
+            if [[ "$version" == baseline ]]; then game_ref="$PR_BASE"; fi
+            output="$root/$arm"
+            mkdir -p "$output"
+            cp -R "$root/$version"/{web,build-sources.json,build-output.json,build-provenance.json} "$output"
+            node "$runner" "${assets[@]}" --reuse-build --pinned-build --verify-production-ref "$game_ref" --output "$output" \
+              --playwright-module "$PLAYWRIGHT_MODULE" --chromium "$AUDIT_CHROMIUM" --gpu-backend "$GPU_BACKEND" \
+              --death-audit --cold-recovery-only --touch-orbit --input-latency --touch-multiprocess \
+              --frame-pipeline-only --original-hud-respawn --respawn-swap-trace --dpr 0.5 --asset-delay 1800 --no-screenshots || result=1
+            json="$RUNNER_TEMP/harbor-gpu-replay-$arm.json"
+            node frontend/scripts/harbor-hosted-gpu.mjs replay "$json" "$AUDIT_HEAD" "$output" "$RUNNER_TEMP/harbor-gpu-probe.json" "$game_ref" || result=1
+            node -e 'const p=require(process.argv[1]); console.log("\n###", process.argv[2], "\n", p.status, "\n\nCockpit feedback (ms):", p.run?.cockpit?.snapshotToPresentationMs ?? "unresolved")' "$json" "$arm" >> "$GITHUB_STEP_SUMMARY"
+          done
           exit "$result"
 
       - name: Preserve compact capability and replay receipts
@@ -113,6 +149,6 @@ jobs:
           name: harbor-hosted-gpu-${{ env.AUDIT_HEAD }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/harbor-gpu-probe.json
-            ${{ runner.temp }}/harbor-gpu-replay.json
+            ${{ runner.temp }}/harbor-gpu-replay-*.json
           if-no-files-found: warn
           retention-days: 7
