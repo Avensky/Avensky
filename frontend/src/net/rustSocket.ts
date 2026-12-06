@@ -10,6 +10,7 @@ import { resetUri } from "../game/hub/uriPrologueStore";
 import {SnapshotDecoder} from './snapshotDecoder';
 import {isDriverAppearance} from '../game/characters/driverAppearance';
 import {SnapshotDelivery, type SnapshotReceipt} from './snapshotDelivery';
+import { clearPendingDashboardReceipt, rememberPendingDashboardReceipt } from "../store/telemetry/pendingDashboardReceipt";
 import {useScoreboardStore} from "../store/hud/scoreboardStore";
 import {receiveMatchResult} from "../store/session/matchResultsStore";
 // One socket owner. Direct imports avoid loading models/UI/CAN via the store barrel.
@@ -291,11 +292,13 @@ export const packetDiagnostics = {
 
 function resetSnapshotDelivery() {
   snapshotDelivery.reset();
+  clearPendingDashboardReceipt();
   lastSnapshotReceiptMs = null;
   packetDiagnostics.coalescedSnapshots = 0;
 }
 
 function publishSnapshot({snapshot, receivedMs}: SnapshotReceipt<PhysicsSnapshot>) {
+  clearPendingDashboardReceipt();
   const startedMs = performance.now();
   const state = useNetworkStore.getState();
   if (snapshot.match_state?.match_id && snapshot.match_state.match_id !== state.snapshot?.match_state?.match_id)
@@ -730,6 +733,10 @@ export function connectRustServer(): WebSocket {
         if (isSnapshot(message.data)) {
           if(state.snapshot && message.data.tick<=state.snapshot.tick)return;
           if (!snapshotDelivery.offer(message.data, receivedMs, needsImmediateSnapshot(message.data))) return;
+          // Immediate lifecycle snapshots have already been published. Only
+          // the coalesced packet can be newer than the world's current body.
+          if (state.snapshot === useNetworkStore.getState().snapshot)
+            rememberPendingDashboardReceipt(state, message.data, receivedMs);
           packetDiagnostics.coalescedSnapshots = snapshotDelivery.coalesced;
           packetDiagnostics.snapshotChars =
             typeof event.data === "string" ? event.data.length : 0;
