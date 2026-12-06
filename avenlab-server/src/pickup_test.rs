@@ -534,3 +534,6 @@ fn pickup_crest_recovery() {
         }
     }
 }
+
+#[path = "brake_haul_tests.rs"]
+mod brake_haul_tests;

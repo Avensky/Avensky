@@ -358,9 +358,35 @@ The bank test places a settled rig on paved slopes and holds the brakes for up t
 
 The crest test joins an 8% climb directly to an 8% descent. It sets speed once, 10 m before the summit. At 11 m/s the empty and pallet setups both kept at least one tire loaded. At 18 m/s all four unloaded for 19 ticks empty and 18 ticks with the pallet at 60 Hz. Both completed 18 consecutive ticks of four-wheel support with pitch rate below 0.1 rad/s within 18 m past the crest.
 
+### Sierra and flatbed brake fade
+
+The server tracks one effective service-brake temperature on the Sierra and one on the loaded flatbed. In the ordinary brake-only case, the truck uses the longitudinal impulse from the loaded contact patches. Where driveline torque and braking share a contact, the truck estimates the service-brake share within the remaining grip and actuator limits. The flatbed uses its own applied brake impulse. Both convert work into heat and cool toward 25 °C, with greater cooling in motion. These are game calibration values.
+
+Either set reaching 200 °C triggers the driver's warning. Fade starts at 225 °C. At 465 °C the affected set provides 45% of its cold service-brake authority. Each set that triggers the warning clears it below 165 °C. CAR shows the warning while either set remains flagged. A short reconnect and ordinary relocation retain the Sierra's heat. Unhitching removes the flatbed's contribution. A rebuilt truck after a wreck starts cold.
+
+The long-descent fixture hitches the 1,770 kg flatbed and sets the rig moving at 18 m/s on a straight 16% grade. A driver applies and releases the service pedal to control speed. After the descent, the fixture copies the measured brake states into identical, settled rigs so the level-road stops share the same starting speed, weather time, tire state and hitch alignment.
+
+In sixth gear the rig traveled 2,700.3 m and lost 426.6 m of elevation. Truck and trailer maintained wheel contact over all 9,006 ticks. Brake temperature reached 395.3 °C at the truck and 440.8 °C at the flatbed. In second gear the same rig descended more slowly, covering 2,700.1 m in 176.6 seconds. Engine braking kept the rig below the replay driver's brake-application threshold, so both sets finished at 25 °C.
+
+| Starting brake state | Distance to slow the truck and trailer from 18 m/s to below 0.3 m/s on level ground |
+| --- | ---: |
+| Cold | 29.56 m |
+| After the sixth-gear descent | 51.20 m |
+| After parking until both warnings cleared | 29.56 m |
+
+Parking the hot rig for 337.6 simulated seconds cleared the last warning. The hot stop used 21.64 m more road than the cold stop.
+
+A separate braking turn placed the 760 kg cable load 0.55 m off center and 1.25 m above the chassis origin. The driver applied 28% steering for one second from 18 m/s. With ABS off, the truck traveled 45.36 m, rolled up to 13.79° and lost at least one wheel contact for 48 cumulative ticks. With ABS on, those values were 45.54 m, 13.86° and 49 ticks. Both stopped upright and settled on four loaded tires. This fixture measures chassis stability under braking. Active yaw intervention remains a separate milestone.
+
+Reproduce the extended replay with the command below. The normal server suite also tests service and cable input, independent fade, respawn behavior and the two snapshot formats.
+
+```sh
+cargo test --locked --manifest-path avenlab-server/Cargo.toml flatbed_descends_and_recovers_service_braking -- --ignored --nocapture
+```
+
 ### Next truck milestones
 
 1. Repeat the bank test while moving and with the brakes released. Check oblique crests, lifted towing and hitch loads on uneven ground.
-2. Validate the transfer case on mixed-surface trails and measure driveline windup and steering effort on pavement.
-3. Measure loaded stopping distance, brake heat and fade on long descents. Validate ABS and stability assistance with high and off-center loads.
+2. Review the existing mixed-surface windup replay on controller and phone, including steering effort on pavement.
+3. Drive the loaded Sierra on a mountain route on controller and phone. Check the warning during braking into a bend, pedal feel and recovery after parking. Validate any future active trailer-sway or yaw assist separately.
 4. Test full-course articulated towing and reconnect on two devices. Extend transport to boats and consent-based recovery of another driver's vehicle only after validating ownership and release.

@@ -178,10 +178,10 @@ impl PhysicsWorld {
 
             let local_velocity = body_ro.rotation().inverse() * body_ro.linvel();
             let longitudinal_speed = local_velocity.z;
-            let (mut throttle, mut brake) = if disabled { (0.0,0.0) } else { vehicle.cockpit.advance(dt, longitudinal_speed, vehicle.throttle, vehicle.brake, vehicle.handbrake, vehicle.powertrain.running) };
+            let (mut throttle, mut pedal) = if disabled { (0.0,0.0) } else { vehicle.cockpit.advance(dt, longitudinal_speed, vehicle.throttle, vehicle.brake, vehicle.handbrake, vehicle.powertrain.running) };
             let stunned=vehicle.ram.stun_remaining>0.0;
             let steer_input=if stunned {0.0}else{vehicle.steer};
-            if stunned{throttle=0.0;brake=0.0;}
+            if stunned{throttle=0.0;pedal=0.0;}
             let guarding=self.guard_boosts.get(player_id).is_some_and(|g|g.mobility_active())&&!vehicle.config.tracked;
             let carrier_speed=if self.ctf_carriers.contains(player_id){crate::ctf::CARRIER_SPEED_FACTOR}else{1.0};
             let ram_speed=vehicle.ram.speed_multiplier()*carrier_speed*if guarding {crate::guard_boost::GUARD_SPEED_MULTIPLIER}else{1.0};
@@ -198,9 +198,9 @@ impl PhysicsWorld {
                     && !guarding && !vehicle.ram.active() && vehicle.brake < 0.1
                     && wheels.iter().filter(|w| w.grounded).count() >= 4;
                 vehicle.cockpit.drift.advance(dt, vehicle.handbrake, steer_input.abs() >= 0.14, ready);
-                brake = brake.max(vehicle.cockpit.drift.pitch);
                 vehicle.cockpit.drift.pressure
             };
+            let brake = pedal.max(vehicle.cockpit.drift.pitch);
             vehicle.powertrain.manual_gear = vehicle.cockpit.manual_gear();
             vehicle.vehicle_flags.set(VehicleStateFlags::TCS, vehicle.cockpit.tcs_enabled(vehicle.vehicle_flags.contains(VehicleStateFlags::TCS)));
             // A stationary skid turn loads the engine even with no travel pedal.
@@ -602,11 +602,21 @@ impl PhysicsWorld {
                 let overrun = ((longitudinal_speed - 5.) / 12.).clamp(0., 1.);
                 body_mass * rpm * gear * engine_resources.reduction * (0.65 * overrun + (-power.grade * 4.).clamp(0., 0.8))
             } else { 0. };
+            let service = pedal.max(hold).max(vehicle.powertrain.direction_brake);
+            let pickup = vehicle.config.pickup.is_some();
+            let pressure = if pickup {
+                if let Some(trailer) = self.trailers.get_mut(&handle) {
+                    // The trailer reads the physical pedal directly. Forward only
+                    // stronger cruise, direction-change or hill-hold pressure.
+                    trailer.service_assist = if service > vehicle.brake { service } else { 0. };
+                }
+                service * vehicle.brake_heat.effectiveness()
+            } else { service };
             let control = ControlInput {
                 throttle: if pivot_demand {0.0}else{
                     vehicle.powertrain.drive_throttle * (1.-vehicle.cockpit.drift.pressure)
                 },
-                brake: brake.max(hold).max(vehicle.powertrain.direction_brake), handbrake, steer: steer_input,
+                brake: pressure.max(vehicle.cockpit.drift.pitch), handbrake, steer: steer_input,
             };
             let traction = assess_drive(&ctx, &control, &contacts);
             let mut assisted = control;
@@ -624,6 +634,11 @@ impl PhysicsWorld {
                 solve_axle_with_drag(&ctx, &assisted, &mut contacts, radii, &mut vehicle.rotors,
                     differential, drag).impulses
             };
+            if pickup {
+                let locked = vehicle.trail.lock != crate::trail_drive::Lock::Off;
+                let work = crate::brake_heat::pickup_work(&ctx, &assisted, pressure, locked, &contacts, &tire_impulses);
+                vehicle.brake_heat.advance(crate::brake_heat::BrakeSet::Pickup, work, longitudinal_speed, dt);
+            }
             if matches!(vehicle.trail.range, crate::trail_drive::Range::High | crate::trail_drive::Range::Low)
                 && matches!(differential, Differential::AllWheel { .. }) && !disabled && !stunned {
                 vehicle.windup.couple(&ctx, &assisted, &contacts, &surfaces, &mut tire_impulses);
@@ -728,7 +743,7 @@ impl PhysicsWorld {
                 impulses.linear.push(vector![-velocity.x/planar_speed*impulse,0.0,-velocity.z/planar_speed*impulse]);
             }
             let speed = (velocity.x * velocity.x + velocity.z * velocity.z).sqrt();
-            if control.brake.max(control.handbrake) > 0.8 && control.throttle.abs() < 0.001 && speed < 0.08 {
+            if service.max(vehicle.cockpit.drift.pitch).max(control.handbrake) > 0.8 && control.throttle.abs() < 0.001 && speed < 0.08 {
                 // A near-rest brake hold only removes planar drift/yaw. It does
                 // not freeze suspension motion, pitch or roll, or affect launch.
                 body.set_linvel(vector![0.0, velocity.y, 0.0], true);
@@ -957,6 +972,7 @@ mod tests {
         world.body_to_player.insert(handle, "test".into());
         world.vehicles.insert("test".into(), Vehicle {
             trail: Default::default(),
+            brake_heat: Default::default(),
             windup: Default::default(),
             tires: Default::default(),
             delivery_pallet: false,

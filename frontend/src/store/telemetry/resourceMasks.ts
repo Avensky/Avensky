@@ -10,4 +10,5 @@ export const ResourceFlags = {
   BLINK_STRESS:128,
   CAN_CHANGE_HERO: 1 << 8,
   DRIVELINE_BIND: 1 << 9,
+  BRAKES_HOT: 1 << 10,
 } as const;

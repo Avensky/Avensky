@@ -38,6 +38,19 @@ test('4WD binding warns once in free drive and rearms only after the load clears
   assert.deepEqual(vehicleNoticeTransitions(held,normal),[]);
   assert.deepEqual(vehicleNoticeTransitions(normal,bind),warning);
 });
+test('hot brakes alert once per heat cycle and coexist with engine warnings', () => {
+  assert.equal(ResourceFlags.BRAKES_HOT, 1024);
+  const sample = resource_mask => vehicleNoticeSignals({vehicle_id:'sierra', vehicle_mask:0, resource_mask}, false, false, false);
+  const cool = sample(ResourceFlags.HOT);
+  const hot = sample(ResourceFlags.HOT | ResourceFlags.BRAKES_HOT);
+  const onlyBrakes = sample(ResourceFlags.BRAKES_HOT);
+  const warning = [{text:'Brakes hot · Pull over to cool', tone:'warning'}];
+  assert.deepEqual(vehicleNoticeTransitions(undefined, hot), [], 'reconnect establishes a baseline');
+  assert.deepEqual(vehicleNoticeTransitions(cool, hot), warning);
+  assert.deepEqual(vehicleNoticeTransitions(hot, onlyBrakes), []);
+  assert.deepEqual(vehicleNoticeTransitions(onlyBrakes, sample(0)), []);
+  assert.deepEqual(vehicleNoticeTransitions(sample(0), onlyBrakes), warning);
+});
 test('spawn, death and nitrous are edges, not countdown messages; resumed baselines never replay',()=>{
   const shield=signals({spawn_protection_s:2}),dead=signals({defeated:true,last_damage_kind:'water'});
   assert.deepEqual(vehicleNoticeTransitions(undefined,shield),[]);

@@ -39,6 +39,7 @@ use crate::powertrain::HudCalibration;
 // Server-owned resource_mask bit for the match Change Hero action.
 const CAN_CHANGE_HERO: u16 = 1 << 8;
 const DRIVELINE_BIND: u16 = 1 << 9;
+const BRAKES_HOT: u16 = 1 << 10;
 // ============================================================================
 // Network Payloads (What the Frontend Sees)
 // ============================================================================
@@ -666,9 +667,13 @@ impl SharedGameState {
                 physics.wheel_snapshots_for_body(ent.body_handle, vehicle.steer_angle)
             );
 
+            let trailer = physics.trailers.get(&ent.body_handle);
+            let brakes_hot = vehicle.brake_heat.warning()
+                || trailer.is_some_and(|rig| rig.brake_heat.warning());
+
             entities_out.push(PhysicsEntitySnapshot {
                 owner_fields_separate:false,
-                trailer: physics.trailer_body(ent.body_handle).map(|deck| {
+                trailer: trailer.and_then(|rig| physics.bodies.get(rig.body)).map(|deck| {
                     let relative = rot.inverse() * deck.rotation();
                     let m = relative.to_rotation_matrix();
                     let yaw = m[(0,2)].atan2(m[(2,2)]);
@@ -686,6 +691,7 @@ impl SharedGameState {
                 boost_fraction: vehicle.powertrain.boost_fraction(vehicle.config.resources),
                 resource_mask: vehicle.powertrain.resource_mask(vehicle.config.resources)
                     | if vehicle.windup.warning() { DRIVELINE_BIND } else { 0 }
+                    | if brakes_hot { BRAKES_HOT } else { 0 }
                     | if self.match_state.as_ref().is_some_and(|m| m.phase != crate::ctf::CtfPhase::Ended)
                         && physics.can_change_hero_at_spawn(player_id) { CAN_CHANGE_HERO } else { 0 },
                 cockpit_mask: vehicle.cockpit.snapshot(),
@@ -777,6 +783,49 @@ mod tests {
         room.physics.despawn_vehicle_for_player("driver");
         assert!(!room.physics.bodies.contains(deck));
         assert!(room.physics.trailers.is_empty());
+    }
+
+    #[test]
+    fn hot_brake_warning_follows_the_truck_and_its_current_trailer_in_both_formats() {
+        use crate::brake_heat::BrakeSet;
+        let mut room = crate::world_sessions::WorldRuntime::new(9, "road_precision").unwrap();
+        let (tx, _rx) = crate::outbox::channel();
+        let (frames, _fr) = watch::channel(None);
+        let (_, input) = watch::channel(None);
+        room.join("driver", tx, frames, input, None, 10);
+        room.spawn("driver", "sierra").unwrap();
+        let h = room.physics.vehicles["driver"].body;
+        let check = |world: &PhysicsWorld, hot: bool| {
+            let snap = room.game.build_snapshot(world);
+            let legacy = serde_json::to_value(&snap).unwrap();
+            let compact = serde_json::from_str::<serde_json::Value>(
+                &crate::snapshot_wire::encode(9, &snap)
+            ).unwrap();
+            let mask = legacy["entities"][0]["resource_mask"].as_u64().unwrap();
+            assert_eq!(mask & u64::from(BRAKES_HOT) != 0, hot);
+            assert_eq!(compact["data"][3][0][16], mask);
+        };
+
+        check(&room.physics, false);
+        room.physics.attach_trailer(h).unwrap();
+        let trailer = room.physics.trailers.get_mut(&h).unwrap();
+        for _ in 0..200 {
+            trailer.brake_heat.advance(BrakeSet::Flatbed, 100_000., 15., SIMULATION_DT);
+        }
+        check(&room.physics, true);
+        room.physics.detach_trailer(h);
+        check(&room.physics, false);
+
+        let truck = room.physics.vehicles.get_mut("driver").unwrap();
+        for _ in 0..200 {
+            truck.brake_heat.advance(BrakeSet::Pickup, 100_000., 15., SIMULATION_DT);
+        }
+        check(&room.physics, true);
+        let truck = room.physics.vehicles.get_mut("driver").unwrap();
+        for _ in 0..21_600 {
+            truck.brake_heat.advance(BrakeSet::Pickup, 0., 20., SIMULATION_DT);
+        }
+        check(&room.physics, false);
     }
 
     #[test]
