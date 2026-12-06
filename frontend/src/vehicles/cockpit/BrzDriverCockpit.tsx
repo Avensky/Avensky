@@ -139,9 +139,13 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
     current.gauges.update(data, { placement: presentation.gaugePlacement, combatAllowed: armed, health,
       brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast,
       visible: active && preferences.hudGroups.gauges }, gl.xr.isPresenting ? undefined : current.detail);
+    // Other cameras can temporarily take over the first-person preference. Keep
+    // the physical readout current, but only grow its cache in the driver view
+    // or XR, whose stereo visibility is independent of the desktop frustum.
     if (game.camera === "FIRST_PERSON" && (gl.xr.isPresenting || current.detail.clusterInView)) current.instruments?.update(data, {
       compact, trip: current.clusterButtons?.trip, door: current.doors?.status,
-      units: preferences.speedUnit, brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast });
+      units: preferences.speedUnit, brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast },
+      driverView || gl.xr.isPresenting);
     current.detail.show(refine ? gl.domElement.parentElement : null, current.eye, steer, lift);
     current.forward.update(driverView ? camera : null);
     const view: RearViewFrame = { active: driverView, elapsedSeconds: clock.elapsedTime, compact: size.width < 1000,

@@ -691,6 +691,31 @@ test("native FR-S face reuses printed scales, tracks unit, clock and scale chang
   assert.equal(words(canvas).filter(label => label === "FUEL").length, 2, "low fuel illuminates its own warning");
 });
 
+test("the cluster keeps painting during a camera takeover and only uses faces already allocated", t => {
+  const canvases = canvasDocument(t), fixture = stockFace();
+  const device = { enabled: true, release: new Set() }, dial = prepareBrzInstruments(fixture.root, () => device);
+  t.after(() => dial.dispose());
+  const stale = live({ signal: "stale", instrumentPower: "running" });
+  const paint = (data, allowNewFace) => {
+    dial.update(data, stockOptions, allowNewFace);
+    assert.equal(dial.face.canvas, fixture.mesh.material.map.image);
+    return fixture.mesh.material.map;
+  };
+  const first = paint(live(), false);
+  assert.equal(paint(stale, false), first);
+  assert.ok(words(dial.face.canvas).includes("SIGNAL —"));
+  assert.equal(paint(live(), false), first);
+  assert.equal(at(dial.face.canvas, 84, 66), "60");
+  assert.equal(canvases.length, 2, "one display and one printed plate during the camera takeover");
+  const second = paint(stale, true), readyVersion = first.version, staleVersion = second.version;
+  assert.notEqual(second, first);
+  assert.equal(paint(live(), false), first);
+  assert.equal(paint(stale, false), second);
+  assert.equal(first.version, readyVersion);
+  assert.equal(second.version, staleVersion);
+  assert.equal(canvases.length, 3);
+});
+
 test("SwiftShader cluster checks every display dependency on cache hits and releases only inactive artwork on context loss", t => {
   const canvases = canvasDocument(t), fixture = stockFace();
   let device = { enabled: true, release: new Set() };

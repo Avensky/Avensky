@@ -57,11 +57,11 @@ export function telemetryDisplay(canvas: HTMLCanvasElement, context: CanvasRende
   return {
     material,
     get canvas() { return current.canvas; },
-    paint(available: boolean, key: string) {
+    paint(available: boolean, key: string, allowNewFace = true) {
       const device = capability?.();
       current = first;
       if (device?.enabled && first.available !== undefined && available !== first.available) {
-        if (!second) {
+        if (!second && allowNewFace) {
           const other = document.createElement("canvas");
           other.width = first.canvas.width;
           other.height = first.canvas.height;

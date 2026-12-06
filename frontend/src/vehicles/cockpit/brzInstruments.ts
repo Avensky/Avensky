@@ -252,7 +252,7 @@ export function prepareBrzInstruments(root: Object3D, capability?: DisplayCapabi
       compact?: boolean;
       units: "mph" | "kmh"; brightness: number; highContrast: boolean;
       trip?: string; door?: "open" | "locked" | "unlocked" | "moving";
-    }) {
+    }, allowNewFace = true) {
       if (disposed) return;
       const power = displayPower(data), on = power === "on" || power === "running" || power === "cranking";
       const live = data.signal === "live" && on;
@@ -287,7 +287,7 @@ export function prepareBrzInstruments(root: Object3D, capability?: DisplayCapabi
       // moves between integer readings. All other analog inputs stay precise.
       const key = [scales, on, live, compact ? value : speed, rpm, gear, mode, sport, minute, door,
         door ? undefined : trip, fuel, temp, flags, turn, absOff, tracOff, on ? options.units : undefined].join("/");
-      const ctx = display.paint(live, key);
+      const ctx = display.paint(live, key, allowNewFace);
       if (!ctx) return;
 
       // The printed face is static. Telemetry only repaints the moving parts
