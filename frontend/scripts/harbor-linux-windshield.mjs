@@ -7,6 +7,7 @@ import { isDeepStrictEqual as same } from 'node:util';
 const windshieldFile = 'frontend/src/effects/DriverWindshield.tsx';
 const forwardFile = 'frontend/src/world/forwardBoxDraw.ts';
 const productFiles = new Map([
+  ['building-boxes', [forwardFile, 'frontend/src/worldBuilder/scene/LayoutMeshes.tsx']],
   ['windshield', [windshieldFile]],
   ['forward-boxes', [forwardFile, 'frontend/src/world/rearBoxDraw.ts', 'frontend/src/worldBuilder/scene/LayoutMeshes.tsx']],
 ]);
@@ -58,7 +59,7 @@ export function compareProductBuilds(builds, refs, runs, feature) {
         r.fixture.sources !== build.sources || r.fixture.bundle !== build.bundle) {
       errors.push(arm + ': missing or unqualified replay for this build'); continue;
     }
-    if (feature === 'forward-boxes') {
+    if (feature !== 'windshield') {
       const roads = r.fixture.roads ?? [];
       const swift = value => typeof value === 'string' && /\bSwiftShader\b/i.test(value);
       const correctFrame = r.checks.fullReplay && r.checks.eightNeedles && r.checks.swiftshader && r.checks.compositor &&
@@ -66,6 +67,19 @@ export function compareProductBuilds(builds, refs, runs, feature) {
         r.firstFrame?.frameId && Number.isSafeInteger(r.firstFrame.sourceFrame) &&
         Number.isSafeInteger(r.firstFrame.render) && Number.isFinite(r.firstFrame.receiptToFeedbackMs) &&
         r.firstFrame.receiptToFeedbackMs === r.timings?.receiptToFeedbackMs;
+      if (feature === 'building-boxes' && (r.status !== 'qualified-native-swap' ||
+          r.native?.status !== 'matched-swap' || r.native?.postStatus !== 'matched-present' ||
+          r.native?.readback?.status !== 'observed-in-matched-swap' || r.native.readback.count !== 1 ||
+          !Number.isFinite(r.timings?.readbackWallToFinishMs) || !Number.isFinite(r.timings?.readbackThreadCpuToFinishMs)))
+        errors.push(arm + ': missing uniquely owned native presentation readback');
+      if (feature === 'building-boxes' && (r.recoveryFrames?.length !== 8 ||
+          !r.recoveryFrames.every(f => f.seat === true && f.originalNeedles === true && typeof f.mirror === 'boolean') ||
+          r.recoveryFrames[0].mirror !== true || r.recoveryFrames[0].matched !== true))
+        errors.push(arm + ': missing per-render seat, center mirror, gauge or first-frame evidence');
+      if (feature === 'building-boxes' && (r.wreckCadence?.status !== 'measured-wreck-cadence' ||
+          r.wreckCadence.firstPresented !== true || !Number.isFinite(r.wreckCadence.impactToFirstPresentationMs) ||
+          r.wreckCadence.submissions < 2 || r.wreckCadence.submissionGaps?.intervals !== r.wreckCadence.submissions - 1))
+        errors.push(arm + ': missing first exterior presentation or consecutive wreck submissions');
       if (!correctFrame || !digest(r.display?.executableSha256) || !swift(r.gpu?.gameplay?.renderer) ||
           r.gpu?.chromium?.rendererKind !== 'software' || !swift(r.gpu.chromium.glRenderer))
         errors.push(arm + ': missing gameplay renderer or first displayed cockpit evidence');
@@ -87,12 +101,14 @@ export function compareProductBuilds(builds, refs, runs, feature) {
       changeMs[key] = qualified && Number.isFinite(before) && Number.isFinite(after) ? Number((after - before).toFixed(3)) : null;
     }
     return { baseline: a?.timings ?? null, candidate: b?.timings ?? null, candidateMinusBaselineMs: changeMs,
+      ...(feature === 'building-boxes' ? { wreck: { baseline: a?.wreckCadence ?? null, candidate: b?.wreckCadence ?? null },
+        recoveryFrames: { baseline: a?.recoveryFrames ?? null, candidate: b?.recoveryFrames ?? null } } : {}),
       readback: [a?.native?.readback?.status ?? null, b?.native?.readback?.status ?? null] };
   });
   return { status: qualified ? 'qualified-comparison' : 'incomplete-comparison', feature, refs, errors, changedInputs, pairs,
     compiledInputs: Object.fromEntries(files.map(file => [file, {
       baseline: builds.baseline?.inputs?.[file] ?? null, candidate: builds.candidate?.inputs?.[file] ?? null }])),
-    ...(feature === 'forward-boxes' ? { vehicleLods: control?.vehicleLods ?? null } : {}) };
+    ...(feature !== 'windshield' ? { vehicleLods: control?.vehicleLods ?? null } : {}) };
 }
 
 async function optional(path) {
@@ -104,8 +120,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const runs = {}, builds = {};
   for (const arm of arms) {
     const r = runs[arm] = JSON.parse(await optional(join(root, arm + '.json')));
-    if (r && feature === 'forward-boxes') {
+    if (r && feature !== 'windshield') {
       const report = JSON.parse(await optional(join(root, 'runs', arm, 'report.json')));
+      if (feature === 'building-boxes') {
+        const { wreckCadence } = await import('./harbor-wreck-cadence.mjs');
+        r.recoveryFrames = report?.deathAudit?.originalHudRespawn?.frames?.map(({ render, seat, mirror, originalNeedles, matched }) =>
+          ({ render, seat, mirror, originalNeedles, matched })) ?? null;
+        r.wreckCadence = await wreckCadence(join(root, 'runs', arm), report, r);
+      }
       r.vehicleLods = { near: report?.source?.['brz-near']?.sha256 ?? null, medium: report?.source?.['brz-medium']?.sha256 ?? null };
     }
   }

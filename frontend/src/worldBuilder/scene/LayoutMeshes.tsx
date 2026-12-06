@@ -111,7 +111,7 @@ function ShapeInstances({
   hiddenIds,
 }: {
   rearBoxes?: boolean;
-  forwardBoxes?: boolean;
+  forwardBoxes?: boolean | "buildings";
   glass?: boolean;
   facade?: WaterfrontFinish;
   pavement?: boolean;
@@ -157,7 +157,7 @@ function ShapeInstances({
       return registerRearBoxes(scene, mesh.current);
   }, [scene, rearBoxes, shape, glass, pavement, wireframe, items.length]);
   useLayoutEffect(() => {
-    if (forwardBoxes && mesh.current) return registerForwardBoxes(scene, renderer, mesh.current);
+    if (forwardBoxes && mesh.current) return registerForwardBoxes(scene, renderer, mesh.current, forwardBoxes === "buildings");
   }, [scene, renderer, forwardBoxes, items.length]);
   const surface=useMemo(()=>soil?terrainShader(soil,"grass",false):tile && finish?surfaceShader(tile,finish,photo):undefined,[soil,tile,finish,photo]);
   if (!items.length) return null;
@@ -338,7 +338,7 @@ export const LayoutInstances = memo(function LayoutInstances({
   const buildingParts = useMemo(() => buildings.flatMap(item => item.parts.map(part => ({ item, part }))), [buildings]);
   const buildingMeshes = useMemo(() => buildings.length > 0 &&
     <HarborBuildingLods items={buildings} onSelect={onSelect}
-      renderProxy={hiddenIds => <ShapeInstances items={buildingParts} rearBoxes={live && detailed} hiddenIds={hiddenIds}
+      renderProxy={hiddenIds => <ShapeInstances items={buildingParts} rearBoxes={live && detailed} forwardBoxes={live && detailed && "buildings"} hiddenIds={hiddenIds}
         shape="box" wireframe={false} onSelect={onSelect} />} />,
   [buildings, buildingParts, onSelect, live, detailed]);
   return (

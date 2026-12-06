@@ -54,9 +54,15 @@ function observe(scene: Scene, prepare: Prepare) {
   };
 }
 
-export function registerForwardBoxes(scene: Scene, renderer: WebGLRenderer, source: InstancedMesh) {
+function collapsedBox(matrices: Float32Array, slot: number) {
+  const start = slot * 16;
+  for (let i = start; i < start + 12; i++) if (matrices[i] !== 0) return false;
+  return true;
+}
+
+export function registerForwardBoxes(scene: Scene, renderer: WebGLRenderer, source: InstancedMesh, buildingLod = false) {
   const { geometry, material, instanceMatrix, instanceColor, count: capacity } = source;
-  if (capacity < 2048 || capacity > 16384 || !renderer.renderBufferDirect ||
+  if (capacity < (buildingLod ? 512 : 2048) || capacity > 16384 || !renderer.renderBufferDirect ||
       !(geometry instanceof BoxGeometry) || !(material instanceof MeshStandardMaterial) ||
       material.onBeforeRender !== MeshStandardMaterial.prototype.onBeforeRender ||
       !instanceColor || instanceColor.itemSize !== 3 || !(instanceColor.array instanceof Float32Array) ||
@@ -75,7 +81,7 @@ export function registerForwardBoxes(scene: Scene, renderer: WebGLRenderer, sour
   // color render list. It casts no shadows, and it cannot produce ray hits.
   const placeholder = new MeshBasicMaterial({ visible: false });
   const proxy = new InstancedMesh(geometry, placeholder, capacity);
-  proxy.name = "forward-visible-boxes";
+  proxy.name = buildingLod ? "forward-visible-building-boxes" : "forward-visible-boxes";
   proxy.layers.enableAll();
   proxy.frustumCulled = false;
   proxy.matrixAutoUpdate = false;
@@ -118,6 +124,9 @@ export function registerForwardBoxes(scene: Scene, renderer: WebGLRenderer, sour
     frustum.setFromProjectionMatrix(view, camera.coordinateSystem, camera.reversedDepth);
     let visible = 0, changed = false;
     for (let i = 0; i < source.count; i++) {
+      // The near and far building proxy tiers collapse their complementary LOD
+      // masks in place. With three zero matrix columns, every triangle is a point.
+      if (buildingLod && collapsedBox(matrices, i)) continue;
       if (boxOutsideFrustum(frustum, matrices, i)) continue;
       if (slots[visible] !== i) changed = true;
       slots[visible++] = i;

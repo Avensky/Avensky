@@ -5,12 +5,13 @@ import { BoxGeometry, Color, InstancedMesh, Matrix4, MeshDepthMaterial, MeshStan
 import { WebGLObjects } from 'three/src/renderers/webgl/WebGLObjects.js';
 import { WebGLAttributes } from 'three/src/renderers/webgl/WebGLAttributes.js';
 import { registerForwardBoxes } from '../src/world/forwardBoxDraw.ts';
+import { createInstanceVisibility } from '../src/worldBuilder/scene/instanceVisibility.ts';
 import { registerRearBoxes, withRearSceneView } from '../src/world/rearSceneView.ts';
 
-function fixture(t) {
+function fixture(t, buildingLod = false) {
   const scene = new Scene(), camera = new PerspectiveCamera(60, 1, .1, 100);
   const geometry = new BoxGeometry(), material = new MeshStandardMaterial();
-  const source = new InstancedMesh(geometry, material, 2048);
+  const source = new InstancedMesh(geometry, material, buildingLod ? 609 : 2048);
   source.castShadow = source.receiveShadow = true;
   scene.add(source, camera);
   const m = new Matrix4(), color = new Color();
@@ -35,9 +36,9 @@ function fixture(t) {
   renderer.getContext = () => gl;
   const attrs = WebGLAttributes(gl);
   const objects = WebGLObjects(gl, { get: (_, g) => g, update() {} }, attrs, info);
-  const previous = scene.onBeforeRender, stop = registerForwardBoxes(scene, renderer, source);
+  const previous = scene.onBeforeRender, stop = registerForwardBoxes(scene, renderer, source, buildingLod);
   assert.equal(typeof stop, 'function');
-  const proxy = scene.getObjectByName('forward-visible-boxes');
+  const proxy = scene.getObjectByName(buildingLod ? 'forward-visible-building-boxes' : 'forward-visible-boxes');
   const prepare = (upload = true, cam = camera) => {
     scene.updateMatrixWorld(true);
     scene.onBeforeRender(renderer, scene, cam, target);
@@ -154,4 +155,33 @@ test('only identified SwiftShader installs a proxy, once per context, and contex
   lost = false; name = 'ANGLE (AMD, Radeon)';
   assert.equal(registerForwardBoxes(scene, renderer, mesh), undefined);
   assert.equal(reads, 2); assert.equal(scene.children.length, 1);
+});
+
+test('the 609-slot building tiers omit only collapsed or out-of-frustum slots and follow LOD restoration', t => {
+  const f = fixture(t, true);
+  const ids = Array.from({ length: f.source.count }, (_, i) => String(i));
+  // A flat but nonzero rectangle still covers pixels.
+  const wall = new Matrix4().makeScale(1, 1, 0).setPosition(0, 0, -4);
+  f.source.setMatrixAt(1, wall);
+  const visibility = createInstanceVisibility(f.source, ids);
+  const selected = () => {
+    f.prepare();
+    const draw = f.draw();
+    assert.equal(draw.mesh, f.proxy);
+    const colors = f.attrs.get(f.proxy.instanceColor).buffer.data;
+    return Array.from({ length: draw.count }, (_, i) => Math.round(colors[i * 3] * 2048));
+  };
+  const inView = ids.map(Number).filter(i => i % 2 === 1);
+  const near = new Set(ids.filter(id => Number(id) % 3 === 0));
+  const far = new Set(ids.filter(id => !near.has(id)));
+  visibility.setHidden(near);
+  assert.deepEqual(selected(), inView.filter(i => !near.has(String(i))));
+  visibility.setHidden(far);
+  assert.deepEqual(selected(), inView.filter(i => near.has(String(i))));
+  visibility.setHidden(new Set());
+  assert.deepEqual(selected(), inView);
+  f.target({});
+  f.prepare();
+  assert.equal(f.draw().mesh, f.source);
+  assert.equal(f.draw().count, 609);
 });

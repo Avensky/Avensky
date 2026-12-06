@@ -1,6 +1,8 @@
 name: Harbor Linux respawn display comparison
 
 on:
+  push:
+    branches: ['experiments/harbor-building-*']
   workflow_dispatch:
     inputs:
       include_software_compositor:
@@ -19,6 +21,8 @@ on:
     paths:
       - '.github/workflows/harbor-linux-display.yml'
       - 'frontend/scripts/harbor-linux-*.mjs'
+      - 'frontend/scripts/harbor-wreck-cadence.mjs'
+      - 'frontend/tests/harbor-wreck-cadence.test.mjs'
       - 'frontend/tests/harbor-linux-*.test.mjs'
       - 'frontend/src/effects/DriverWindshield.tsx'
       - 'frontend/src/world/forwardBoxDraw.ts'
@@ -32,7 +36,7 @@ concurrency:
 
 jobs:
   compare:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
@@ -92,11 +96,17 @@ jobs:
       - name: Select the immutable baseline for the changed game feature
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
+          FEATURE_BRANCH: ${{ github.head_ref || github.ref_name }}
           WINDSHIELD_REF: ${{ inputs.windshield_baseline }}
           FORWARD_REF: ${{ inputs.forward_boxes_baseline }}
         run: |
           [[ -z "$WINDSHIELD_REF" || -z "$FORWARD_REF" ]]
           ref=${PR_BASE:-${WINDSHIELD_REF:-$FORWARD_REF}}
+          building=false
+          if [[ "$FEATURE_BRANCH" == experiments/harbor-building-* ]]; then
+            building=true
+            if [[ -z "$ref" ]]; then ref=${FEATURE_BRANCH#experiments/harbor-building-}; fi
+          fi
           if [[ -n "$ref" ]]; then
             [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
             git fetch --no-tags --depth=1 origin "$ref"
@@ -107,14 +117,22 @@ jobs:
               '') test -z "$WINDSHIELD_REF$FORWARD_REF"; exit 0 ;;
               *) echo 'A comparison requires a separately changed game feature.' >&2; exit 1 ;;
             esac
+            if [[ "$building" == true ]]; then
+              test "$feature" = forward-boxes
+              feature=building-boxes
+            fi
             printf 'PRODUCT_BASE=%s\nPRODUCT_FEATURE=%s\n' "$ref" "$feature" >> "$GITHUB_ENV"
           fi
 
       - name: Test display qualification
         run: node --test frontend/tests/harbor-linux-*.test.mjs
 
+      - name: Test wreck cadence on the building comparison
+        if: env.PRODUCT_FEATURE == 'building-boxes'
+        run: node --test frontend/tests/harbor-wreck-cadence.test.mjs
+
       - name: Test forward and rear instance rendering
-        if: env.PRODUCT_FEATURE == 'forward-boxes'
+        if: env.PRODUCT_FEATURE == 'forward-boxes' || env.PRODUCT_FEATURE == 'building-boxes'
         run: node --test frontend/tests/forward-scene-boxes.test.mjs frontend/tests/rear-scene-boxes.test.mjs frontend/tests/harbor-forward-pixels.test.mjs
 
       - name: Check the X server and mapped Chromium window before the replay
