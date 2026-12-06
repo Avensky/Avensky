@@ -3,12 +3,22 @@ import { colliderBox } from "./excavation.ts";
 import { arcadeAngle, arcadeX } from "./exchangeAlignment.ts";
 import { fixtureDamage } from "./fixturePieces.ts";
 
-// The first two metres at the curb are for furniture. Leave the inside of
-// each sidewalk open for doors and keep the ends free for crossing traffic.
+// Downtown's 13 table groups use two or four chairs. Their median horizontal
+// center spacing is 325.6 source units for a table 340 units across.
+const seatRadius = pieceById("harbor-table")!.size[0] * (325.6/340);
+
+// Leave a walking strip between the curb furniture and each shop entrance.
 export function streetFurniture(pad:LayoutObject,buildings:LayoutObject[]) {
   const items:LayoutObject[]=[];
   const [cx,y,cz]=pad.position,[w,h,d]=pad.size;
   const base=pad.terrain?y:y+h;
+  const shops=buildings.filter(b=>b.piece==="parcel-shop").map(shop=>{
+    const sign=shopFascia(shop);
+    return {shop, frontage:shopStyles.find(style=>style.accent===sign?.color)?.frontage};
+  });
+  const vendor=shops.filter(s=>s.frontage==="vendor").map(s=>s.shop.id).sort()[0];
+  const lamp=pieceById("harbor-lamp")!;
+  const poleOffset=lamp.parts[0].position[2]*lamp.size[2];
   for(const side of [-1,1]){
     const edge=cx+side*w/2, x=edge-side*1.35;
     const id=pad.id+(side<0?"-w-":"-e-");
@@ -17,10 +27,10 @@ export function streetFurniture(pad:LayoutObject,buildings:LayoutObject[]) {
       const o=colliderBox(id+key,piece,[at,base,z],[...p.size],p.color,yaw,p.solid!==false);
       o.name=p.label;
       o.parts=structuredClone(p.parts);
-      if(piece==="lamp")o.destruction=fixtureDamage("lamp");
+      if(piece===lamp.id)o.destruction=fixtureDamage(piece);
       items.push(o);
     }
-    const row=buildings.filter(b=>b.piece==="parcel-shop" && b.yaw===90*side);
+    const row=shops.filter(s=>s.shop.yaw===90*side).sort((a,b)=>a.shop.position[2]-b.shop.position[2]);
     const count=row.length || (d>100?6:3);
     const step=(d-8)/count;
     for(let k=0;k<count;k++){
@@ -36,11 +46,25 @@ export function streetFurniture(pad:LayoutObject,buildings:LayoutObject[]) {
         [2.6,5.5+(k%3)*.65,2.6],["#61864a","#527940","#77954b"][(k+(side+1))%3],k*51,false);
       tree.name="Street tree";
       items.push(tree);
-      if(k%2===0)prop("light-"+k,"lamp",z+offset,side<0?180:0,edge-side*1.27);
-      else if(row.length){
-        prop("table-"+k,"harbor-table",z+offset);
-        for(const dir of [-1,1])prop("seat-"+k+"-"+dir,"harbor-chair",z+offset+.82*dir,dir<0?0:180);
-      }else{
+      const at=z+offset;
+      if(k%2===0){
+        // The baked arm extends along -Z. Seat the +Z pole on the curb
+        // strip and point the lens over the adjacent carriageway.
+        prop("light-"+k,lamp.id,at+(row.length ? 2.7 : 0),-side*90,x+side*poleOffset);
+      }
+      const store=row[k];
+      if(store?.frontage==="seating"){
+        prop("table-"+k,"harbor-table",at);
+        // The original chair's back is at local +X.
+        for(const dir of [-1,1])prop("seat-"+k+"-"+dir,"harbor-chair",at+dir*seatRadius,-dir*90);
+        if(step>=30 && k===0){
+          for(const dir of [-1,1])prop("side-seat-"+k+"-"+dir,"harbor-chair",at,dir>0?0:180,x+dir*seatRadius);
+        }
+      }else if(store?.frontage==="papers"){
+        prop("papers-"+k,"harbor-news",at,side*90);
+      }else if(store && store.shop.id===vendor){
+        prop("cart-"+k,"harbor-cart",at,side*90,edge-side*1.48);
+      }else if(!store && k%2===1){
         const b=colliderBox(id+"bench-"+k,"street-bench",[x,base,z+offset],[2.1,.87,.64],"#374246",side*90);
         b.name="Slatted bench";
         b.parts=[{shape:"box",position:[0,.27,0],size:[.9,.54,.83],solid:true,color:"#3f4848"}];
@@ -52,7 +76,6 @@ export function streetFurniture(pad:LayoutObject,buildings:LayoutObject[]) {
       }
     }
     prop("bin","harbor-bin",cz-d/2+1.35,0,edge-side*7);
-    if(row.length)prop("papers","harbor-news",cz+d/2-1.35,side*90,edge-side*7);
   }
   return items;
 }
@@ -75,10 +98,10 @@ export function exchangeCrossings(diagonal=false){
 }
 
 export const shopStyles=[
-  {name:"Bakery",sign:"GOLDEN CRUST",accent:"#ae4936",wall:"#aa785e"},
-  {name:"Records",sign:"SIDE B RECORDS",accent:"#216460",wall:"#a6b5b0"},
-  {name:"Café",sign:"CAFÉ ÁMBAR",accent:"#a26021",wall:"#dbbf95"},
-  {name:"Bookshop",sign:"FOLIO BOOKS",accent:"#3f5374",wall:"#88929e"},
+  {name:"Bakery",sign:"GOLDEN CRUST",accent:"#ae4936",wall:"#aa785e",frontage:"seating"},
+  {name:"Records",sign:"SIDE B RECORDS",accent:"#216460",wall:"#a6b5b0",frontage:"vendor"},
+  {name:"Café",sign:"CAFÉ ÁMBAR",accent:"#a26021",wall:"#dbbf95",frontage:"seating"},
+  {name:"Bookshop",sign:"FOLIO BOOKS",accent:"#3f5374",wall:"#88929e",frontage:"papers"},
 ];
 
 // Dimensions here are relative to the authored shop. Resizing a unit also
