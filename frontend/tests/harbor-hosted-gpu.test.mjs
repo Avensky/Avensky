@@ -110,6 +110,24 @@ test('a paired baseline may differ from the harness head only when build head an
   assert.equal(assessHardwareReplay(report, touch, candidate, head, base).checks.source, false);
 });
 
+test('each hosted comparison arm verifies its compiled observer and runner against the replay harness', () => {
+  const { report, touch, candidate } = virtualFixture();
+  const source = report.source;
+  const verify = () => assessHardwareReplay(report, touch, candidate, head, head, true);
+  assert.equal(verify().status, 'unqualified-replay');
+  source.build.productionParity.harnessInputs = [
+    { path: 'frontend/previews/world-entry-audit.tsx', compiledSha256: sha256, currentSha256: sha256 },
+  ];
+  source.build.provenance = { runnerSha256: sha256 };
+  source.runner = { sha256 };
+  assert.equal(verify().checks.harness, true);
+  source.build.productionParity.harnessInputs[0].compiledSha256 = 'e'.repeat(64);
+  assert.equal(verify().checks.harness, false);
+  source.build.productionParity.harnessInputs[0].compiledSha256 = sha256;
+  source.build.provenance.runnerSha256 = 'e'.repeat(64);
+  assert.equal(verify().status, 'unqualified-replay');
+});
+
 test('VM metrics can qualify independent verified presentation with unresolved native pairing', () => {
   const { report, candidate, touch } = virtualFixture();
   const trace = report.deathAudit.respawnSwapTrace;

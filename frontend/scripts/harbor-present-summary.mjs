@@ -3,12 +3,44 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+function distanceMeters(point, reference) {
+  if (![point, reference].every(p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite))) return null;
+  return Math.hypot(...point.map((coordinate, i) => coordinate - reference[i]));
+}
+
+function sameIdentity(a, b) {
+  return typeof a === 'string' && a.length && typeof b === 'string' && b.length ? a === b : null;
+}
+
+function cockpitFrame(frame, recovery) {
+  const { seated, warm, after, receiptTick } = recovery;
+  const centerTargets = Array.isArray(frame.centerTargets) ? frame.centerTargets : null;
+  const flag = value => typeof value === 'boolean' ? value : null;
+  const readiness = frame.readiness && Object.fromEntries([
+    'connected', 'pageVisible', 'loading', 'overlayOpen', 'cockpitActive', 'cockpitInstruments', 'defeatedBanner',
+  ].map(key => [key, flag(frame.readiness[key])]));
+  return {
+    render: frame.render ?? null, seat: flag(frame.seat), mirror: flag(frame.mirror),
+    originalNeedles: flag(frame.originalNeedles), matched: flag(frame.matched), ready: flag(frame.ready),
+    readiness: readiness ?? null, covered: flag(frame.covered), canDrive: flag(frame.canDrive), mode: frame.mode ?? null,
+    atOrAfterReceiptTick: Number.isSafeInteger(frame.tick) && Number.isSafeInteger(receiptTick) ? frame.tick >= receiptTick : null,
+    restoredRespawnCount: Number.isSafeInteger(frame.respawns) && Number.isSafeInteger(after?.respawns) ? frame.respawns === after.respawns : null,
+    sameSeatedScene: sameIdentity(frame.scene, seated?.scene), sameSeatedCamera: sameIdentity(frame.camera, seated?.camera),
+    cameraErrorMeters: distanceMeters(frame.position, seated?.position), bodyErrorMeters: distanceMeters(frame.body, seated?.body),
+    centerTargetCount: centerTargets?.length ?? null, sameWarmScene: sameIdentity(frame.scene, warm?.scene),
+    singleCenterMatchesWarmTarget: centerTargets && typeof warm?.target === 'string' && warm.target ?
+      (centerTargets.length === 1 ? sameIdentity(centerTargets[0], warm.target) : false) : null,
+    faceDraws: frame.faceDraws ?? null,
+  };
+}
+
 // Only scored measurements, fixture identities and observed settings are
 // exported. Native trace data and the complete Chromium command line stay local.
 export function summarizePresentReplay(report, touch) {
   const source = report?.source, environment = report?.environment, audit = report?.deathAudit;
   const capture = audit?.respawnSwapTrace?.capture;
   const canvas = touch?.inputControls?.canvas;
+  const observer = source?.build?.productionParity?.harnessInputs?.find(input => input.path === 'frontend/previews/world-entry-audit.tsx');
   return {
     head: environment?.checkoutHead ?? null, chromium: environment?.chromium ?? null,
     backend: environment?.gpu?.rendererKind ?? null,
@@ -16,6 +48,8 @@ export function summarizePresentReplay(report, touch) {
     viewport: canvas ? { cssWidth: canvas.cssWidth, cssHeight: canvas.cssHeight,
       viewportWidth: canvas.viewportWidth, viewportHeight: canvas.viewportHeight,
       bufferWidth: canvas.bufferWidth, bufferHeight: canvas.bufferHeight } : null,
+    harness: { compiledObserver: observer?.compiledSha256 ?? null, replayObserver: observer?.currentSha256 ?? null,
+      buildRunner: source?.build?.provenance?.runnerSha256 ?? null, replayRunner: source?.runner?.sha256 ?? null },
     fixture: { production: source?.build?.productionParity?.commit ?? null,
       bundle: source?.build?.bundleReceiptSha256 ?? null, sources: source?.build?.sourceReceiptSha256 ?? null,
       vehicle: source?.brz?.sha256 ?? null, driver: source?.hero?.sha256 ?? null,
@@ -27,6 +61,8 @@ export function summarizePresentReplay(report, touch) {
       sha256: capture.sha256, dataLossOccurred: capture.dataLossOccurred } : null,
     recoveryStatus: audit?.originalHudRespawn?.status ?? null,
     cockpit: audit?.originalHudRespawn?.seatMirrorAndNeedleDom ?? null,
+    preRender: audit?.originalHudRespawn?.preRender ?? null,
+    cockpitFrames: audit?.originalHudRespawn?.frames?.map(frame => cockpitFrame(frame, audit.originalHudRespawn)) ?? null,
     needleVisibility: (audit?.originalHudRespawn?.frames ?? []).map(f => f.originalNeedles),
     analysis: audit?.respawnSwapTrace?.analysis ?? null,
   };

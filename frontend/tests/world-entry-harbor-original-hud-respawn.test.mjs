@@ -129,3 +129,70 @@ test('missing native cases preserve incomplete scene evidence', () => {
   r.input.capture.frames = [];
   assert.equal(summarizeOriginalHudRespawn(r.input).status, 'incomplete-render-window');
 });
+
+function preRenderCapture() {
+  const r = capture(), c = r.input.capture;
+  const observation = { player: 'driver-1', tick: 13, defeated: false, respawns: 1, mode: 'FIRST_PERSON' };
+  c.player = observation.player;
+  c.cameraChanges = [{ ...observation, at: 16 }];
+  c.dispatchReturn = { ...observation, at: 19 };
+  for (const [i, frame] of r.frames.entries()) {
+    frame.loop = { index: i + 1, scene: frame.scene, at: 27 + i * 5, renders: [frame.render], returned: true };
+    frame.sceneAt = frame.loop.at + 2;
+    r.trace[i].moveToRenderMarkMs = frame.sceneAt - c.receiptAt;
+  }
+  c.firstLoop = structuredClone(r.frames[0].loop);
+  return { ...r, c };
+}
+
+test('splits the confirmed packet up to the exact cockpit scene and records the camera store observation separately', () => {
+  const r = preRenderCapture();
+  const p = r.score().preRender;
+  assert.equal(p.status, 'matched-pre-render');
+  assert.deepEqual([p.render, p.frameId, p.earlierMainRenders], [51, '0', 0]);
+  assert.deepEqual(p.intervalsMs, { receiptToDispatchReturn: 7, dispatchReturnToFirstLoop: 8, firstLoopToSelectedLoop: 0,
+    selectedLoopToMainScene: 2, receiptToMainScene: 17 });
+  assert.deepEqual([p.cameraStore.status, p.cameraStore.receiptToObservationMs, p.cameraStore.observationToDispatchReturnMs],
+    ['observed-camera-store', 4, 3]);
+});
+
+test('earlier incorrect renders and a first loop without a main render remain in the elapsed time', () => {
+  const r = preRenderCapture();
+  r.frames[0].position = [5, 5, 5];
+  const p = r.score().preRender;
+  assert.deepEqual([p.render, p.frameId, p.earlierMainRenders], [52, '1', 1]);
+  assert.deepEqual(p.intervalsMs, { receiptToDispatchReturn: 7, dispatchReturnToFirstLoop: 8, firstLoopToSelectedLoop: 5,
+    selectedLoopToMainScene: 2, receiptToMainScene: 22 });
+  r.c.firstLoop = { index: 1, at: 25, scene: 'Harbor', renders: [], returned: true };
+  r.frames.forEach(f => f.loop.index++);
+  assert.equal(r.score().preRender.intervalsMs.firstLoopToSelectedLoop, 7);
+});
+
+test('incomplete, ambiguous, mismatched or nonmonotonic pre-render evidence yields no stage durations', () => {
+  for (const mutate of [
+    r => r.c.dispatchReturn.tick++, r => r.c.dispatchReturn.player = 'other', r => r.c.dispatchReturn.at = 9,
+    r => r.c.dispatchReturn.mode = 'DEFAULT', r => r.c.dispatchReturn.defeated = true, r => r.c.dispatchReturn.respawns++,
+    r => r.c.dispatchReturn = null, r => r.frames[0].loop = null, r => r.frames[0].sceneAt = 18,
+    r => r.c.firstLoop = null, r => r.c.firstLoop.at++, r => r.frames[0].loop.scene = 'other',
+    r => r.frames[0].loop.returned = false, r => r.frames[0].loop.renders.push(52),
+    r => r.frames[1].loop.index = 1, r => r.trace[0].moveToRenderMarkMs += 2,
+    r => r.trace[0].status = 'no-matching-presentation-feedback',
+    r => r.frames.forEach(f => f.ready = false), r => r.c.frames.pop(),
+  ]) {
+    const r = preRenderCapture(); mutate(r);
+    const p = r.score().preRender;
+    assert.equal(p.status, 'unresolved-pre-render');
+    assert.equal(p.intervalsMs, null);
+  }
+});
+
+test('an unobserved, repeated or delayed camera notification leaves the independently measured stages intact', () => {
+  for (const mutate of [r => r.c.cameraChanges = [], r => r.c.cameraChanges.push(r.c.cameraChanges[0]),
+    r => r.c.cameraChanges[0].at = 20, r => r.c.cameraChanges[0].player = 'other']) {
+    const r = preRenderCapture(); mutate(r);
+    const p = r.score().preRender;
+    assert.equal(p.status, 'matched-pre-render');
+    assert.equal(p.cameraStore.status, 'unresolved-camera-store');
+    assert.equal(p.cameraStore.observationToDispatchReturnMs, undefined);
+  }
+});

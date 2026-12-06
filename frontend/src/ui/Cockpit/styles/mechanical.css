@@ -7,6 +7,8 @@
 }
 .transmission-console .shift-gate {
   box-sizing: border-box;
+  container-type: size;
+  padding: 0;
   position: relative;
   width: var(--shifter-size, 90px);
   height: var(--shifter-size, 90px);
