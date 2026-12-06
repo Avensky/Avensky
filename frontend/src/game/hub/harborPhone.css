@@ -77,6 +77,7 @@
   background: #50708a; color: white;
 }
 [data-phone-app=taxi] .phone-app-icon { background: #e2ad45; color: #2b2210; }
+[data-phone-app=rideshare] .phone-app-icon { background: #365e8a; }
 [data-phone-app=dispatch] .phone-app-icon { background: #296c62; }
 [data-phone-app=messages] .phone-app-icon { background: #625a85; }
 .phone-app-icon .menu-icon { width: 56%; height: 56%; }
@@ -93,6 +94,6 @@
 @media (orientation: portrait) { .phone-shell { width: 90vw; height: 78dvh; } }
 @media (max-height: 510px) and (orientation: landscape) {
   .phone-shell { width: 80vw; height: 88dvh; }
-  .phone-app-grid { grid-template-columns: repeat(4, minmax(0,1fr)); padding: .5rem; }
+  .phone-app-grid { grid-template-columns: repeat(5, minmax(0,1fr)); padding: .5rem; }
 }
 @media (max-width: 360px) { .phone-header { gap: .35rem; padding-right: .5rem; } }

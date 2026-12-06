@@ -84,7 +84,8 @@ function FleetBatch({model,tier,cars,scene,finish='gloss',metallic=.42}:BatchPro
       if(parts[j].name==='paint'&&s.paintDirty&&batch.instanceColor)batch.instanceColor.needsUpdate=true;});
   });
   return <group name={`fleet-${model}-${tier}`}>{parts.map((p,j)=><instancedMesh key={p.uuid} ref={m=>{meshes.current[j]=m;}}
-    name={`${model}-${tier}-${p.name}`} args={[p.geometry,paintMaterials[j]??p.material,cars.length]} count={0} frustumCulled={false}/>)}</group>;
+    name={`${model}-${tier}-${p.name}`} userData={{ cameraVehicleRoster: cars }}
+    args={[p.geometry,paintMaterials[j]??p.material,cars.length]} count={0} frustumCulled={false}/>)}</group>;
 }
 
 /** Used on cold deployment or if a full local rig fails to load. */

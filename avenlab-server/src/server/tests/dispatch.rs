@@ -9,6 +9,7 @@ mod flatbed_trip;
 mod parking_tow;
 mod friend_transport;
 mod taxi;
+mod rideshare;
 
 async fn fixture() -> (Server, String, String, usize) {
     let mut s = server(2, 6);

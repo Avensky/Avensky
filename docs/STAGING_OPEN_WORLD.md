@@ -89,7 +89,7 @@ active Inez conversation.
 The compact Missions entry remains available. The
 [quest presentation contract](QUEST_PRESENTATION.md) defines the expanded
 reader's 50–80% viewport target and one foreground input owner. Durable text
-threads, close-friend calling and nested map return paths remain planned. Open **Phone** for the existing family voicemail, Mission Log, Harbor Dispatch and [Taxi](HARBOR_DISPATCH.md#call-a-taxi).
+threads, close-friend calling and nested map return paths remain planned. Open **Phone** for the existing family voicemail, Mission Log, Harbor Dispatch, [Taxi](HARBOR_DISPATCH.md#call-a-taxi) and [Ride Share driver shifts](HARBOR_DISPATCH.md#take-a-ride-share-shift).
 
 ### Unarmed starter world
 
