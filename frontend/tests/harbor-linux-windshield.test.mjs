@@ -109,3 +109,33 @@ test('later changes to an existing forward helper can be compared without changi
   builds.candidate.inputs[forward] = builds.baseline.inputs[forward];
   assert.equal(run().status, 'incomplete-comparison');
 });
+
+
+test('road source ownership requires both scoped source changes, a first presented wreck and eight recovery samples', () => {
+  const args = forwardFixture(), [builds, , runs] = args;
+  builds.baseline.inputs[forward] = builds.candidate.inputs[forward];
+  builds.baseline.inputs[layout] = builds.candidate.inputs[layout];
+  builds.baseline.inputs['frontend/src/assets/embeddedTextureImages.ts'] = sha(288);
+  builds.candidate.inputs['frontend/src/assets/embeddedTextureImages.ts'] = sha(289);
+  builds.candidate.inputs['frontend/src/assets/roadTextureSources.ts'] = sha(290);
+  builds.baseline.inputs[rear] = builds.candidate.inputs[rear];
+  for (const r of Object.values(runs)) {
+    r.recoveryFrames = Array.from({ length: 8 }, (_, i) => ({ render: 30 + i, seat: true, originalNeedles: true, mirror: true, matched: true }));
+    r.wreckCadence = { status: 'measured-wreck-cadence', firstPresented: true, impactToFirstPresentationMs: 500,
+      submissions: 7, submissionGaps: { intervals: 6 } };
+    r.native = { status: 'matched-swap', postStatus: 'matched-present', readback: { status: 'observed-in-matched-swap', count: 1 } };
+    Object.assign(r.timings, { readbackWallToFinishMs: 12, readbackThreadCpuToFinishMs: 1 });
+  }
+  const score = args => compareProductBuilds(...args, 'road-sources');
+  assert.equal(score(args).status, 'qualified-comparison');
+  for (const mutate of [
+    b => { delete b.candidate.inputs['frontend/src/assets/roadTextureSources.ts']; },
+    b => { b.candidate.inputs[rear] = sha(444); },
+    (b, ref, r) => { r['candidate-1'].wreckCadence.firstPresented = false; },
+    (b, ref, r) => { r['candidate-2'].recoveryFrames[0].mirror = false; },
+    (b, ref, r) => { r['baseline-2'].native.readback.count = 0; },
+  ]) {
+    const invalid = structuredClone(args); mutate(...invalid);
+    assert.equal(score(invalid).status, 'incomplete-comparison');
+  }
+});

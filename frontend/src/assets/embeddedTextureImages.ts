@@ -1,8 +1,10 @@
 import { TextureLoader } from "three";
 import type { GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 
-type ImageParser = Pick<GLTFParser, "json" | "textureLoader" | "loadImageSource"> & {
-  options: Pick<GLTFParser["options"], "manager">;
+import { shareRoadTextureSources } from "./roadTextureSources.ts";
+
+type ImageParser = Pick<GLTFParser, "json" | "textureLoader" | "loadImageSource" | "associations" | "getDependency"> & {
+  options: Pick<GLTFParser["options"], "manager" | "path">;
 };
 
 /** Keep embedded GLB images in the document's img-src path. ImageBitmapLoader
@@ -10,6 +12,7 @@ type ImageParser = Pick<GLTFParser, "json" | "textureLoader" | "loadImageSource"
 export function embeddedTextureImages(parser: ImageParser) {
   return {
     name: "AvenskyEmbeddedTextureImages",
+    afterRoot: () => shareRoadTextureSources(parser),
     beforeRoot() {
       if (typeof document !== "undefined" && "isImageBitmapLoader" in parser.textureLoader &&
           parser.json.images?.some((image: { bufferView?: number }) => image.bufferView !== undefined)) {
