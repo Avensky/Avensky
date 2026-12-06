@@ -1,3 +1,5 @@
+import { destroyedAssetKey } from "../../world/destroyedAssets";
+import { railGaps, nearbyGaps } from "../../navigation/lanes/railGaps";
 import { liveCircuit, liveDrivingMap, roadClosures, trailStops } from "../../navigation/lanes/liveDrivingMap";
 import { drivingDirections } from "../../navigation/lanes/drivingDirections";
 import { locateLane } from "../../navigation/lanes/laneRoute";
@@ -133,6 +135,8 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   const harbor = gate || isHarbor(map?.map_id)?map?.authored_layout:undefined;
   const layout=map?.authored_layout;
   const closed=useMotionView(s=>roadClosures(layout,s.snapshot));
+  const damage = useMotionView(s => destroyedAssetKey(s.snapshot?.asset_health));
+  const gaps = useMemo(() => railGaps(map, damage), [map, damage]);
   const directed=liveDrivingMap(map,closed,x,z);
   const trails=useMemo(()=>trailStops(directed),[directed]);
   const activeTrail=trails.find(t=>t.trailId===destination?.trailId);
@@ -300,6 +304,14 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
               strokeLinejoin="round"
             />
           )}
+          {nearbyGaps(gaps, x, height, z, range).map(gap => (
+            <g key={gap.id} pointerEvents="none" role="img" aria-label="Broken guardrail"
+              transform={`translate(${gap.x} ${gap.z}) scale(${range / (circular ? 35 : 65)})`}>
+              <title>Broken guardrail</title>
+              <path d="M0 -1.15L1 .8H-1Z" fill="#ffc45c" stroke="#322511" strokeWidth=".16" strokeLinejoin="round"/>
+              <path d="M0 -.55V.14M0 .32V.55" stroke="#322511" strokeWidth=".23"/>
+            </g>
+          ))}
           {destination && (
             <circle
               cx={destination.x}
