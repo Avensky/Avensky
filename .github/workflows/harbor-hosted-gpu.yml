@@ -76,17 +76,32 @@ jobs:
           (IFS=,; git config --global lfs.fetchinclude "${files[*]}")
           printf '%s\n' "${files[@]}" > "$RUNNER_TEMP/harbor-asset-paths"
 
+      - name: Mount a case-sensitive volume for both game revisions
+        id: fixture_volume
+        if: steps.gpu.outputs.backend != ''
+        run: |
+          volume="$GITHUB_WORKSPACE/fixture"
+          image="$RUNNER_TEMP/harbor-fixture.sparseimage"
+          mkdir -p "$volume"
+          hdiutil create -quiet -type SPARSE -size 20g -fs 'Case-sensitive APFS' -volname HarborFixture "$image"
+          hdiutil attach -quiet -nobrowse -mountpoint "$volume" "$image"
+          echo "attached=true" >> "$GITHUB_OUTPUT"
+          # Vite must distinguish WardrobeBody.tsx from the wardrobeBody.ts helper.
+          touch "$volume/HarborCaseCheck"
+          test ! -e "$volume/harborcasecheck"
+          rm "$volume/HarborCaseCheck"
+
       - uses: actions/checkout@v4
         if: steps.gpu.outputs.backend != ''
         with:
-          path: game
+          path: fixture/game
           ref: ${{ env.AUDIT_HEAD }}
           lfs: true
           persist-credentials: false
 
       - name: Verify the fixture and measure the restored cockpit
         if: steps.gpu.outputs.backend != ''
-        working-directory: game
+        working-directory: fixture/game
         env:
           GPU_BACKEND: ${{ steps.gpu.outputs.backend }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
@@ -111,7 +126,7 @@ jobs:
             git fetch --no-tags --depth=1 origin "$PR_BASE"
             mirror=(frontend/src/vehicles/cockpit/{BrzDriverCockpit.tsx,rearViewMirror.ts})
             if ! git diff --quiet "$PR_BASE" "$AUDIT_HEAD" -- "${mirror[@]}"; then
-              baseline="$RUNNER_TEMP/harbor-baseline"
+              baseline="$GITHUB_WORKSPACE/fixture/baseline"
               git worktree add --detach "$baseline" "$PR_BASE"
               # Share the installation only when the dependency manifests match.
               git diff --exit-code "$PR_BASE" "$AUDIT_HEAD" -- frontend/package.json frontend/package-lock.json
@@ -152,3 +167,7 @@ jobs:
             ${{ runner.temp }}/harbor-gpu-replay-*.json
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Detach the fixture volume
+        if: always() && steps.fixture_volume.outputs.attached == 'true'
+        run: hdiutil detach "$GITHUB_WORKSPACE/fixture"
