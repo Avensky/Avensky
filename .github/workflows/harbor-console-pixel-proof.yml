@@ -92,7 +92,7 @@ jobs:
             --hero "$PWD/frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb" \
             --output "$out" --playwright-module "$PLAYWRIGHT/index.mjs" --chromium "$CHROME" --linux-display headless \
             --death-audit --cold-recovery-only --touch-orbit --input-latency --touch-multiprocess \
-            --frame-pipeline-only --original-hud-respawn --gpu-backend swiftshader --dpr 0.5 --asset-delay 1800 --no-screenshots
+            --frame-pipeline-only --original-hud-respawn --respawn-swap-trace --respawn-gl-calls --gpu-backend swiftshader --dpr 0.5 --asset-delay 1800 --no-screenshots
           python "$proof/verify.py" "$out" "$MODE" "$ARM"
       - uses: actions/upload-artifact@v4
         if: always()
