@@ -125,3 +125,22 @@ With `--original-hud-respawn`, open `deathAudit.originalHudRespawn` in `report.j
 The clock begins at controlled socket delivery. Eight consecutive main-scene submissions are recorded. Each measured display endpoint requires the render mark, unique Chromium animation-frame feedback and its originating compositor frame. If the earliest qualifying submission has missing or shared feedback, its time stays empty. A later verified observation has its own render number and time. Browser feedback timestamps the scene frame. The separate DOM readings describe needle styles and visibility at submission. Physical pixel appearance requires an optical measurement.
 
 The `previousWreck` record follows the last completed exterior submission before the respawn packet. Its signed return, submission and presentation offsets use the same socket-receipt zero as the seated frames. A positive presentation offset means Chromium reported the old wreck frame after the new spawn arrived. An absent marker, intervening render or ambiguous compositor identity leaves these offsets empty.
+
+### Follow the restored frame into the display swap
+
+Add `--respawn-swap-trace` to the original-HUD command above for a detailed recording. The same flag works with either GPU backend. Choose a fresh output directory with space for the native event stream. Chromium collects additional GPU and compositor events, so compare timings from runs that use the same capture mode.
+
+Read `deathAudit.respawnSwapTrace` in `report.json`. The capture receipt includes a relative NDJSON path, byte count, event count, and SHA-256 digest. Keep the raw trace with the report for offline review. A partial capture can help diagnose an interrupted run. A complete trace and a resolved frame are separate outcomes.
+
+The analysis selects the earliest seated game render with the warmed mirror redrawn and the four original needles visible in the DOM. It reconstructs that render's browser presentation and compositor frame from the trace. The receipt, surface aggregation, swap send, GPU post, finish, and acknowledgment must form a linked sequence before it reports a queue duration.
+
+| Report field | Measurement |
+|---|---|
+| `snapshotToFeedbackMs` | Confirmed spawn packet to Chromium presentation feedback for that frame. |
+| `drawToFeedbackMs` | Browser display draw to presentation feedback. |
+| `swapQueueMs` | Display's swap request to the start of the GPU thread task that performed it. |
+| `queuedContextActivation` | Overlap of recorded EGL context activation calls with that queue interval on the target GPU thread. |
+| `preSwapContextActivation` | Recorded context activation between the task starting and calling the underlying swap API. |
+| `dependency` | The synchronization release that made the task runnable, plus the original command and issuing frame when their identities can be followed. |
+
+Context activation wall time includes waits. CPU time covers only the calling thread and only complete events with thread-clock timestamps. Compare `wholeThreadCpuMs` with its `wholeTimedWallMs` coverage. A backend can omit EGL events or use a different graphics API. In that case, the corresponding times are null. A matched queue can still have an unresolved producer. A release identifies the last dependency proven by the trace. Work queued before it can account for elapsed time.

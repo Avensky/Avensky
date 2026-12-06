@@ -30,6 +30,8 @@ const routeChallenge = args.includes('--input-route-challenge');
 const frameDelivery = args.includes('--frame-delivery');
 const framePipelineOnly = args.includes('--frame-pipeline-only');
 const originalHudRespawn = args.includes('--original-hud-respawn');
+const respawnSwapTrace = args.includes('--respawn-swap-trace');
+if (respawnSwapTrace && !originalHudRespawn) throw Error('--respawn-swap-trace requires --original-hud-respawn.');
 if (originalHudRespawn && (!framePipelineOnly || args.includes('--frame-limit')))
   throw Error('--original-hud-respawn requires the standard --frame-pipeline-only replay.');
 const visualStateAudit = args.includes('--visual-state-audit');
@@ -109,6 +111,12 @@ const hudRespawn = originalHudRespawn ? await import('./harbor-original-hud-resp
 if (hudRespawn) {
   const path = 'frontend/scripts/harbor-original-hud-respawn.mjs';
   source.originalHudRespawnAnalysis = { path, sha256: sha256(await readFile(join(checkout, path))) };
+}
+if (respawnSwapTrace) {
+  for (const name of ['harbor-respawn-swap-capture', 'harbor-respawn-swap', 'harbor-swap-dependency']) {
+    const path = 'frontend/scripts/' + name + '.mjs';
+    source[name] = { path, sha256: sha256(await readFile(join(checkout, path))) };
+  }
 }
 const frameGpuPath = 'frontend/previews/world-entry-frame-gpu.js';
 const frameGpuScript = frameDelivery ? await readFile(join(checkout, frameGpuPath), 'utf8') : null;
@@ -351,9 +359,10 @@ if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviation
     ...(drawSchedulerAudit ? { drawSchedulerAudit: true } : {}),
     ...(frameLimit ? { frameLimit } : {}),
     ...(originalHudRespawn ? { originalHudRespawn: true } : {}),
+    ...(respawnSwapTrace ? { respawnSwapTrace: true } : {}),
     ...(traceFramePipeline ? { frameDelivery, drainFrameBacklog, framePipelineOnly } : {}), frameCadence, nativeCadence, glAttribution, rainBeforeImpact, weatherFirstUse, verifyPreparedWeather },
   environment: 'Controlled transport and motion in headless Chromium. Graphics details are in environment.gpu. Timing measures this host.' };
-let activePage, nativeTrace, touchAudit, orbitPresentation, inputEnvironment, preSwipeClock;
+let activePage, nativeTrace, touchAudit, orbitPresentation, respawnSwapCapture, inputEnvironment, preSwipeClock;
 const hostClock = visualStateAudit ? await import('./harbor-host-clock.mjs') : null;
 const motionCaptures = [];
 const limitCheckpoints = [];
@@ -829,7 +838,11 @@ try {
     const { openTouchOrbit } = await import('./touch-orbit.mjs');
     const { startOrbitPresentation } = await import('./orbit-presentation.mjs');
     touchAudit = await openTouchOrbit(context, page, firstExterior, inputLatency, visualStateAudit);
-    orbitPresentation = await startOrbitPresentation(page, { inputLatency, frameDelivery: traceFramePipeline, frameGpuObserved: frameDelivery, visualStateAudit, drawSchedulerAudit });
+    if (respawnSwapTrace) {
+      const { openRespawnSwapCapture } = await import('./harbor-respawn-swap-capture.mjs');
+      respawnSwapCapture = openRespawnSwapCapture(output);
+    }
+    orbitPresentation = await startOrbitPresentation(page, { inputLatency, frameDelivery: traceFramePipeline, frameGpuObserved: frameDelivery, visualStateAudit, drawSchedulerAudit, respawnSwapCapture });
     if (hostClock) preSwipeClock = await hostClock.sampleHarborHostClock(page);
   }
   async function captureMotion(view) {
@@ -872,6 +885,12 @@ try {
     if (measuredRespawn) {
       const native = presentation.originalHudRespawn;
       report.deathAudit.originalHudRespawn = hudRespawn.summarizeOriginalHudRespawn(measuredRespawn, native?.cases, native?.pipelines, native?.previousWreck);
+      if (respawnSwapCapture) {
+        const { analyzeRespawnSwapTrace } = await import('./harbor-respawn-swap.mjs');
+        const capture = respawnSwapCapture.receipt();
+        const analysis = await analyzeRespawnSwapTrace(join(output, capture.path), report.deathAudit.originalHudRespawn);
+        report.deathAudit.respawnSwapTrace = { capture, analysis };
+      }
     }
     if (hostClock) presentation.hostClock = hostClock.summarizeHarborHostClock(
       preSwipeClock, postSwipeClock, data.trials, data.captures, presentation.cases);
@@ -1143,6 +1162,9 @@ try {
   // commands there can hang or obscure the original audit failure.
   const pageAvailable = () => !report.crashed && browser.isConnected() && !activePage?.isClosed();
   if (pageAvailable() && orbitPresentation) await clean('end-orbit-trace', () => orbitPresentation.close());
+  if (respawnSwapCapture && !report.deathAudit.respawnSwapTrace) {
+    report.deathAudit.respawnSwapTrace = { capture: respawnSwapCapture.receipt(), analysis: null };
+  }
   if (pageAvailable() && touchAudit) await clean('close-touch-session', () => touchAudit.close());
   if (pageAvailable() && nativeTrace) await clean('end-cadence-trace', () => nativeTrace.close());
   if (pageAvailable()) await checkpointDiagnostics();
