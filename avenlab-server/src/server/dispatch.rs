@@ -27,13 +27,19 @@ impl Server {
         let mut message = None;
         match command {
             "status" => {}
-            "taxi_request" | "taxi_board" | "taxi_cancel" => {
+            "taxi_request" | "taxi_board" | "taxi_cancel" | "taxi_fallback" => {
                 message = Some(room.taxi_command(player, command, value["id"].as_str().unwrap_or(""))?);
             }
             "yard_tow" | "yard_reclaim" => message = Some(room.yard_command(player, command)?),
             "rescue_call" | "rescue_cancel" | "rescue_accept" | "rescue_release"
             | "rescue_assist" => {
                 room.rescue_command(player, command, value["id"].as_str().unwrap_or_default())?;
+            }
+            "rideshare_start" | "rideshare_end" | "rideshare_accept" | "rideshare_pickup"
+            | "rideshare_depart" | "rideshare_dropoff" | "rideshare_cancel" => {
+                drop(room);
+                self.handle_rideshare(player, value).await?;
+                room = runtime.lock().await;
             }
             "freight_accept" | "freight_load" | "freight_deliver" | "freight_cancel" => {
                 drop(room);
@@ -60,6 +66,7 @@ impl Server {
             data.profiles.get(c.profile_id.as_deref()?)
         };
         let profile = profile_for(player);
+        if let Some(profile) = profile { rideshare::reconcile(&mut room, player, profile.career_id()); }
         let mut board = room.rescue_board(player, |who| {
             let Some(other) = profile_for(who) else {
                 return ("Driver".into(), false);
@@ -72,8 +79,15 @@ impl Server {
         board["transport"] = room.transport_board(player, &clients, &data);
         board["parking_tow"] = room.city_board(player, &clients, &data);
         board["yard"] = room.yard_view(player);
-        board["taxi"] = room.taxi_view(player);
+        let mut taxi = room.taxi_view(player);
+        if let Some(driver) = taxi["active"]["id"].as_str().and_then(|id| room.player_ride_driver(player, id)) {
+            taxi["active"]["driver_name"] = json!(profile_for(driver).map(|p| p.display_name()).unwrap_or("Harbor driver"));
+            taxi["active"]["vehicle"] = json!(room.game.entities.get(driver).and_then(|e| e.vehicle_id.as_deref()));
+        }
+        board["taxi"] = taxi;
         board["freight"] = freight::view(&room, player, profile);
+        board["rideshare"] = rideshare::view(&room, player, profile, &data);
+        board["rideshare_cars"] = rideshare::occupied_cars(&room);
         // Replicate the prop via the low-rate board, keeping private tickets,
         // receipt history and career IDs out of other drivers' responses.
         board["loads"] = Value::Array(

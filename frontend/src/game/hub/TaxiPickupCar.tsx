@@ -56,7 +56,7 @@ function CabExterior() {
 function ParkedCab({ id }: { id: string }) {
   const pose = useHubStore(useShallow(s => {
     const taxi = s.actors[id]?.taxi;
-    return taxi?.stage === "ready" ? [...taxi.cab, taxi.yaw] as const : null;
+    return taxi?.stage === "ready" && !taxi.live ? [...taxi.cab, taxi.yaw] as const : null;
   }));
   if (!pose) return null;
   return <group name="harbor-taxi" position={[pose[0], pose[1], pose[2]]} rotation-y={pose[3]}>
@@ -65,6 +65,6 @@ function ParkedCab({ id }: { id: string }) {
 }
 
 export function TaxiPickupCars() {
-  const ids = useHubStore(useShallow(s => Object.keys(s.actors).filter(id => s.actors[id].taxi?.stage === "ready")));
+  const ids = useHubStore(useShallow(s => Object.keys(s.actors).filter(id => s.actors[id].taxi?.stage === "ready" && !s.actors[id].taxi?.live)));
   return ids.map(id => <ParkedCab key={id} id={id} />);
 }

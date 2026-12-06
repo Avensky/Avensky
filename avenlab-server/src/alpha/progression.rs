@@ -20,6 +20,8 @@ pub struct Progression {
     /// Only the last committed freight receipt survives a world exit.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub freight_receipt: Option<crate::server::freight::Receipt>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rideshare_receipt: Option<crate::server::rideshare::Receipt>,
     pub uri_loan: Option<crate::uri::Loan>,
     pub owned: BTreeSet<String>,
     pub equipped: String,
@@ -47,6 +49,7 @@ impl Default for Progression {
             cash: 0,
             harbor_delivery: Default::default(),
             freight_receipt: None,
+            rideshare_receipt: None,
             uri_loan: None,
             owned: BTreeSet::from(["factory".into()]),
             equipped: "factory".into(),

@@ -1,8 +1,8 @@
 import { Mesh, Raycaster, Vector3, type Intersection, type Object3D } from "three";
 
-function blocksView(object: Object3D) {
+function blocksView(object: Object3D, excludedVehicle?: string) {
   for (let node: Object3D | null = object; node; node = node.parent) {
-    if (!node.visible || node.name.startsWith("hub-avatar-") || node.name === "hub-selected-vehicle"
+    if (!node.visible || node.name === excludedVehicle || node.name.startsWith("hub-avatar-") || node.name === "hub-selected-vehicle"
       || /^(world-builder|layout-authoring|installed-world-reference|chunk-authoring|vehicle-spawn-markers)/.test(node.name)
       || node.type.endsWith("Helper") || node.userData.cameraIgnore === true) return false;
   }
@@ -26,8 +26,9 @@ export class HubCameraObstruction {
   private lastProbe = -Infinity;
   private objects: Object3D[] | undefined;
   private blocker: Object3D | undefined;
+  private carrier: string | undefined;
 
-  constrain(target: Vector3, eye: Vector3, objects: Object3D[], now = performance.now()) {
+  constrain(target: Vector3, eye: Vector3, objects: Object3D[], now = performance.now(), carrier?: string) {
     const distance = this.direction.copy(eye).sub(target).length();
     if (distance < .15) return eye;
     this.direction.divideScalar(distance);
@@ -36,20 +37,26 @@ export class HubCameraObstruction {
     this.ray.far = distance + .3;
     this.hits.length = 0;
     const moved = target.distanceToSquared(this.previousTarget) > .0004 || eye.distanceToSquared(this.previousEye) > .0004;
-    if (this.objects !== objects || now - this.lastProbe >= (moved ? 1000 / 15 : 125)) {
+    const excluded = carrier ? "vehicle-presentation-" + carrier : undefined;
+    if (this.objects !== objects || this.carrier !== carrier || now - this.lastProbe >= (moved ? 1000 / 15 : 125)) {
       this.objects = objects;
+      this.carrier = carrier;
       this.lastProbe = now;
       this.previousTarget.copy(target);
       this.previousEye.copy(eye);
       this.candidates.length = 0;
-      for (const object of objects) object.traverseVisible(child => { if (blocksView(child)) this.candidates.push(child); });
+      for (const object of objects) object.traverseVisible(child => { if (blocksView(child, excluded)) this.candidates.push(child); });
       this.ray.intersectObjects(this.candidates, false, this.hits);
-      this.blocker = this.hits.find(value => blocksView(value.object))?.object;
-    } else if (this.blocker && blocksView(this.blocker)) {
+      this.blocker = undefined;
+    } else if (this.blocker && blocksView(this.blocker, excluded)) {
       this.ray.intersectObject(this.blocker, false, this.hits);
     }
-    const hit = this.hits.find(value => blocksView(value.object));
-    if (hit) eye.copy(target).addScaledVector(this.direction, Math.max(.12, Math.min(distance, hit.distance - .3)));
+    const hit = this.hits.find(value => blocksView(value.object, excluded) && (!carrier || value.instanceId === undefined
+      || value.object.userData.cameraVehicleRoster?.[value.instanceId]?.id !== carrier));
+    if (hit) {
+      this.blocker = hit.object;
+      eye.copy(target).addScaledVector(this.direction, Math.max(.12, Math.min(distance, hit.distance - .3)));
+    }
     this.hits.length = 0;
     return eye;
   }

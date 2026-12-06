@@ -76,6 +76,7 @@ impl PhysicsWorld {
             vehicle.throttle=0.0;vehicle.steer=0.0;vehicle.brake=0.0;vehicle.handbrake=0.0;
             vehicle.pitch=0.0;vehicle.yaw=0.0;vehicle.roll=0.0;vehicle.ascend=0.0;vehicle.player_flags=0;
             vehicle.windup = Default::default();
+            vehicle.rideshare = None;
             vehicle.ram.cancel();vehicle.ram.requested=false;
             vehicle.powertrain.boost_requested=false;vehicle.powertrain.boost_active=false;vehicle.powertrain.running=false;
             vehicle.powertrain.engine_requested=false;vehicle.powertrain.drive_throttle=0.0;vehicle.powertrain.direction_brake=0.0;

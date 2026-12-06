@@ -1,5 +1,6 @@
 //! A Harbor taxi moves a grounded pedestrian between surveyed stops. The trip
 //! belongs to the walker, so a reconnect follows the same lease as their car.
+mod shared;
 use super::*;
 use crate::physics::SIMULATION_HZ;
 use crate::tow_yard::{COUNTER, OVERFLOW};
@@ -19,6 +20,10 @@ impl Stop {
         match self { Self::Yard => COUNTER, Self::Overflow => OVERFLOW, Self::Home => HOME }
     }
 
+    fn label(self) -> &'static str {
+        match self { Self::Yard => "Harbor Tow Yard", Self::Overflow => "Workshop overflow", Self::Home => "Harbor Workshop" }
+    }
+
     fn for_destination(self, overflow: bool) -> Self {
         if self == Self::Yard && overflow { Self::Overflow } else { self }
     }
@@ -31,6 +36,7 @@ enum Stage { Waiting, Ready, Riding, Arrived }
 #[derive(Clone, Copy, Serialize)]
 pub(super) struct CabView {
     stage: Stage,
+    live: bool,
     pickup: [f32; 3],
     dropoff: [f32; 3],
     cab: [f32; 3],
@@ -39,9 +45,18 @@ pub(super) struct CabView {
     end_tick: u64,
 }
 
+#[derive(Serialize)]
+pub(super) struct PassengerFrame<'a> {
+    #[serde(flatten)] cab: CabView,
+    #[serde(skip_serializing_if = "Option::is_none")] driver: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")] seat: Option<&'static str>,
+}
+
 pub(super) struct Ride {
     id: uuid::Uuid,
+    provider: shared::Provider,
     retry_after: u64,
+    needs_cab: bool,
     destination: Stop,
     stop: Stop,
     cab: CabView,
@@ -49,8 +64,12 @@ pub(super) struct Ride {
 
 impl Ride {
     pub(super) fn riding(&self) -> bool { self.cab.stage == Stage::Riding }
-    pub(super) fn cab_view(&self) -> Option<CabView> {
-        (self.cab.stage != Stage::Arrived).then_some(self.cab)
+    pub(super) fn cab_view(&self) -> Option<PassengerFrame<'_>> {
+        let driver = match &self.provider {
+            shared::Provider::Player { driver, seat: Some(_) } => Some(driver.as_str()),
+            _ => None,
+        };
+        (self.cab.stage != Stage::Arrived).then_some(PassengerFrame { cab: self.cab, driver, seat: self.provider.seat() })
     }
     fn change_stage(&mut self, stage: Stage, tick: u64, duration: u64) {
         self.cab.stage = stage;
@@ -87,7 +106,7 @@ impl Hub {
             if other == id { return false; }
             let delta = rotation.inverse() * (walker.feet - Vector::from(cab));
             let overlaps_walker = delta.x.abs() < 1.35 && delta.y.abs() < 2.0 && delta.z.abs() < 2.65;
-            let other_cab = walker.taxi.as_ref().filter(|job| matches!(job.cab.stage, Stage::Waiting | Stage::Ready));
+            let other_cab = walker.taxi.as_ref().filter(|job| !job.cab.live && !job.needs_cab && matches!(job.cab.stage, Stage::Waiting | Stage::Ready));
             overlaps_walker || other_cab.is_some_and(|job| {
                 let delta = Vector::from(job.cab.cab) - Vector::from(cab);
                 delta.y.abs() < 1.8 && delta.x.hypot(delta.z) < 5.2
@@ -118,7 +137,8 @@ impl Hub {
             let cab = &ride.cab;
             json!({"id":ride.id.to_string(), "stage":cab.stage,"destination":ride.destination,"stop":ride.stop,
                 "remaining_s":cab.end_tick.saturating_sub(tick).div_ceil(SECOND),
-                "can_board":self.can_board(id,physics,cab),"pickup":cab.pickup,"dropoff":cab.dropoff})
+                "can_board": if ride.cab.live { self.live_boardable(id, physics) } else { self.can_board(id,physics,cab) },
+                "provider":ride.provider.label(),"seat":ride.provider.seat(),"pickup":cab.pickup,"dropoff":cab.dropoff})
         });
         let available = self.taxi_available(id, physics);
         let at_home = available && ride.is_none_or(|r| r.cab.stage == Stage::Arrived)
@@ -127,7 +147,7 @@ impl Hub {
     }
 
     pub(crate) fn taxi_command(&mut self, id: &str, command: &str, choice: &str, physics: &PhysicsWorld,
-        tick: u64, overflow: bool) -> Result<&'static str, &'static str> {
+        tick: u64, overflow: bool, seek_driver: bool) -> Result<&'static str, &'static str> {
         if command == "taxi_request" {
             let destination = match choice { "yard" => Stop::Yard, "home" => Stop::Home, _ => return Err("Choose the tow yard or home.") };
             let stop = destination.for_destination(overflow);
@@ -136,14 +156,20 @@ impl Hub {
                 return Err("You already have a taxi booking.");
             }
             if !self.taxi_available(id, physics) { return Err("Stand on clear ground to call a taxi."); }
-            let pickup = walker.feet.into();
-            let (cab, yaw) = self.pickup_cab(id, physics, pickup).ok_or("Walk to a clear, level pickup spot beside the road and try again.")?;
+            let pickup: [f32; 3] = walker.feet.into();
+            let dropoff = stop.position();
+            let live = seek_driver && (pickup[0] - dropoff[0]).hypot(pickup[2] - dropoff[2]) >= 25.;
+            // Friends can share one curb and one car. Reserve one cab footprint
+            // only when the city is actually dispatching a cab to this rider.
+            let (cab, yaw) = if live { (pickup, 0.) } else { self.pickup_cab(id, physics, pickup)
+                .ok_or("Walk to a clear, level pickup spot beside the road and try again.")? };
             self.walkers.get_mut(id).unwrap().taxi = Some(Ride {
-                id: uuid::Uuid::new_v4(), retry_after: 0, destination, stop,
-                cab: CabView { stage: Stage::Waiting, pickup, dropoff: stop.position(), cab, yaw,
-                    start_tick: tick, end_tick: tick + 5 * SECOND },
+                id: uuid::Uuid::new_v4(), provider: if live { shared::Provider::Seeking } else { shared::Provider::City },
+                retry_after: 0, needs_cab: live, destination, stop,
+                cab: CabView { stage: Stage::Waiting, live, pickup, dropoff, cab, yaw,
+                    start_tick: tick, end_tick: tick + (if live {30} else {5}) * SECOND },
             });
-            return Ok("Taxi requested. Wait at your pickup spot.");
+            return Ok(if live { "Looking for an on-shift driver. You can switch to Harbor Taxi." } else { "Taxi requested. Wait at your pickup spot." });
         }
         let ride = self.walkers.get(id).and_then(|w| w.taxi.as_ref())
             .filter(|r| uuid::Uuid::parse_str(choice).ok() == Some(r.id)).ok_or("This taxi booking is no longer active.")?;
@@ -166,6 +192,7 @@ impl Hub {
                 Ok("Taxi booking cancelled.")
             }
             "taxi_board" => {
+                if ride.cab.live { return Err("Wait for the ride-share driver at your pickup."); }
                 if !self.can_board(id, physics, &ride.cab) || tick >= ride.cab.end_tick {
                     return Err("Stand beside your waiting taxi with the pickup spot clear.");
                 }
@@ -185,9 +212,13 @@ impl Hub {
     }
 
     fn clear_dropoff(&self, id: &str, physics: &PhysicsWorld, stop: [f32;3]) -> Option<Vector<f32>> {
+        self.clear_dropoff_away(id, physics, stop, &[])
+    }
+
+    fn clear_dropoff_away(&self, id: &str, physics: &PhysicsWorld, stop: [f32;3], reserved: &[[f32;3]]) -> Option<Vector<f32>> {
         let [x,y,z] = stop;
         let capsule = Capsule::new_y(HALF_SEGMENT, RADIUS);
-        [(0.,0.), (-1.9,0.), (1.9,0.), (0.,-1.9), (0.,1.9), (-1.5,-1.5), (1.5,-1.5)]
+        [(0.,0.), (-1.9,0.), (1.9,0.), (0.,-1.9), (0.,1.9), (-1.5,-1.5), (1.5,-1.5), (-1.5,1.5), (1.5,1.5), (-2.7,0.), (2.7,0.), (0.,2.7), (0.,-2.7)]
             .into_iter().find_map(|(dx,dz)| {
                 let [x, top, z] = ground(physics, [x+dx,y,z+dz])?;
                 let feet = vector![x,top+0.025,z];
@@ -197,7 +228,7 @@ impl Hub {
                 let occupied = self.walkers.iter().any(|(other,w)| other != id && (w.feet-feet).norm() < 0.85);
                 // Verify the counter, held car or garage door can actually be reached
                 // from this clear spot, even if a parked body divides the two.
-                (free && !occupied && Self::reach_from(feet, id, stop, physics,
+                (free && !occupied && reserved.iter().all(|p| (Vector::from(*p) - feet).norm() >= 0.85) && Self::reach_from(feet, id, stop, physics,
                     crate::harbor_delivery::REACH).is_ok()).then_some(feet)
             })
     }
@@ -205,15 +236,28 @@ impl Hub {
     pub(crate) fn service_taxis(&mut self, physics: &PhysicsWorld, tick: u64, overflow: impl Fn(&str) -> bool) {
         // Deadlines use the caller's exact simulation tick. Retry a blocked landing once a second.
         let due: Vec<_> = self.walkers.iter().filter_map(|(id,w)| w.taxi.as_ref()
-            .filter(|r| r.cab.stage != Stage::Arrived && tick >= r.cab.end_tick && tick >= r.retry_after).map(|_| id.clone())).collect();
+            .filter(|r| !r.cab.live && r.cab.stage != Stage::Arrived && tick >= r.cab.end_tick && tick >= r.retry_after).map(|_| id.clone())).collect();
         for id in due {
             let ride = self.walkers[&id].taxi.as_ref().unwrap();
             match ride.cab.stage {
                 Stage::Waiting => {
                     let deadline = ride.cab.end_tick;
-                    let walker = self.walkers.get_mut(&id).unwrap();
-                    if tick >= deadline + 90*SECOND { walker.taxi = None; }
-                    else { walker.taxi.as_mut().unwrap().change_stage(Stage::Ready, deadline, 90*SECOND); }
+                    if ride.needs_cab {
+                        let pickup = self.walkers[&id].feet.into();
+                        let space = self.pickup_cab(&id, physics, pickup);
+                        let ride = self.walkers.get_mut(&id).unwrap().taxi.as_mut().unwrap();
+                        if let Some((cab,yaw)) = space {
+                            ride.cab.pickup = pickup;
+                            ride.cab.cab = cab;
+                            ride.cab.yaw = yaw;
+                            ride.needs_cab = false;
+                            ride.change_stage(Stage::Ready, tick, 90*SECOND);
+                        } else { ride.retry_after = tick + SECOND; }
+                    } else {
+                        let walker = self.walkers.get_mut(&id).unwrap();
+                        if tick >= deadline + 90*SECOND { walker.taxi = None; }
+                        else { walker.taxi.as_mut().unwrap().change_stage(Stage::Ready, deadline, 90*SECOND); }
+                    }
                 }
                 Stage::Ready => self.walkers.get_mut(&id).unwrap().taxi = None,
                 Stage::Riding => {

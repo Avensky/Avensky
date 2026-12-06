@@ -81,7 +81,7 @@ struct Actor<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     transition: Option<&'a VehicleTransition>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    taxi: Option<taxi::CabView>,
+    taxi: Option<taxi::PassengerFrame<'a>>,
 }
 
 #[derive(Default)]

@@ -53,7 +53,7 @@ impl WorldRuntime {
             && self.game.entities.get(id).and_then(|e| e.vehicle_id.as_deref()) == Some("sierra")
             && self.physics.vehicles.get(id).is_some_and(|v| v.freight.is_none() && !v.delivery_pallet
                 && v.tires.request.is_none() && self.physics.trailer_body(v.body).is_none())
-            && !self.transport_busy(id) && !self.yard_held(id) && self.driver_job(id).is_none()
+            && !self.rideshare_busy(id) && !self.transport_busy(id) && !self.yard_held(id) && self.driver_job(id).is_none()
     }
 
     fn at_city_handoff(&self, job: &Job) -> bool {
