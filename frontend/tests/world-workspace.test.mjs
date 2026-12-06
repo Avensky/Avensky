@@ -343,6 +343,20 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
         await click(named("Undo"));
         assert.deepEqual(layout.getState().doc,before);
       }
+      for (const name of ["Duck Pond","Park Pond"]) {
+        await click(named("Generate")); await click(tile("Park Ponds"));
+        await click(named(name)); await click(named("Add to this map"));
+        await click(named("Separate"));
+        const preview = useValleyPreview.getState().preview;
+        assert.equal(preview.base, before);
+        assert.equal(layout.getState().doc, before);
+        assert.equal(JSON.parse(document.querySelector('[aria-label="Reusable chunk plan"]').value).recipe.style, name==="Duck Pond" ? "duck" : "park");
+        await click(named("Add "+name));
+        assert.equal(projects.getState().activeProjectId,id);
+        assert.ok(layout.getState().doc.objects.some(o=>o.piece==="excavated-water"));
+        await click(named("Undo"));
+        assert.deepEqual(layout.getState().doc,before);
+      }
       await click(named("Connect")); await click(tile("Road Rails"));
       assert.ok(named("Install Road Fence Kit"));
       assert.equal(named("Rebuild Rails").getAttribute("aria-disabled"), "true");

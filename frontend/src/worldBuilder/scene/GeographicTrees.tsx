@@ -109,8 +109,14 @@ function SpeciesStand({ stand, definition, live, onSelect }: {
   const touch = useCoarseTreeOnTouch();
   const [ready, setReady] = useState(false);
   const staticItems = useMemo(() => ready ? stand.rest : [...stand.rest, ...stand.near], [ready, stand]);
-  const proxy = (items: LayoutObject[]) => items.length > 0 && <ScenicProps items={items} pine broadleaf={broadleaf(definition)}
-    live={live} adaptive={false} detailed={false} onSelect={onSelect}/>;
+  const proxy = (items: LayoutObject[], near = false) => items.length > 0 &&
+    <ScenicProps items={items} pine broadleaf={broadleaf(definition)} live={live}
+      adaptive={near} detailed={near && !stagingAssetsEnabled} onSelect={onSelect}/>;
+  if (!coarse.length) {
+    // An offline planting still gets a forked canopy and understory close to
+    // the camera. Only the existing bounded near set gets the detailed mesh.
+    return <>{proxy(stand.rest)}{proxy(stand.near, !touch)}</>;
+  }
   return <>
     {!!staticItems.length && withTreeSource(coarse, proxy(staticItems), url =>
       <RestTrees items={staticItems} definition={definition} url={url} onSelect={onSelect}/>)}
@@ -155,7 +161,8 @@ export function GeographicTreePreview({ item, definition, low }: { item: LayoutO
   const touch = useCoarseTreeOnTouch();
   // The editor's selection group already supplies the placement transform.
   const local = useMemo<LayoutObject[]>(() => [{ ...item, position: [0, 0, 0], size: [1, 1, 1], yaw: 0 }], [item]);
-  const fallback = <ScenicProps items={[item]} pine local broadleaf={broadleaf(definition)} adaptive={false} detailed={false}/>;
+  const fallback = <ScenicProps items={[item]} pine local broadleaf={broadleaf(definition)}
+    adaptive={!low && !touch} detailed={!low && !touch && !stagingAssetsEnabled}/>;
   return withTreeSource(low || touch ? coarse : close, fallback, url => low
     ? <RestTrees items={local} definition={definition} url={url}/>
     : <SceneryVisual definition={definition} url={url} live={false} treeShadows phase={(treeSeed(item.id) % 997) / 997}/>);

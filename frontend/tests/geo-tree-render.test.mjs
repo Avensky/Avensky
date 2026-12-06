@@ -10,8 +10,8 @@ import { geographicTreeDefinition } from "../src/worldBuilder/generation/geograp
 import { generatedFrontage } from "../src/worldBuilder/generation/depotFrontages.ts";
 import { civicSignPlate, signNames, waterfrontSign } from "../src/worldBuilder/generation/waterfrontSigns.ts";
 
-test("West Ridge trees share the waterfront batches and respect builder replacements", () => {
-  for (const id of ["west-ridge-tree-west-0", "west-ridge-tree-east-1", "west-ridge-park-tree-35", "waterfront-gardens-tree-4"]) {
+test("West Ridge, pond and Lake Aster trees share the geographic batches and respect builder replacements", () => {
+  for (const id of ["west-ridge-tree-west-0", "west-ridge-tree-east-1", "west-ridge-park-tree-35", "waterfront-gardens-tree-4", "aster-pine-23-4", "land-2-aster-pine-10-1", "duck-pond-tree-0", "land-2-land-1-park-pond-tree-3"]) {
     assert.equal(geographicTreeDefinition({id, piece:"stage-tree-birch-1"}).id, "stage-tree-birch-1");
     assert.equal(geographicTreeDefinition({id, piece:"street-tree"}), undefined);
   }

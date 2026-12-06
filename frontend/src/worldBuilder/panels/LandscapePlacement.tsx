@@ -21,7 +21,7 @@ export function CityChunk({base,enter,importPlan=false}:{base:WorldLayout;enter:
     <WorldButton className="ww-primary" onPress={()=>{try {setInput(readChunkPlan(text));fail("");} catch(e){fail(e instanceof Error?e.message:"Invalid plan.");}}}>Load plan</WorldButton>
     {error && <p role="alert">{error}</p>}
   </>;
-  return <LandscapePlacement base={base} enter={enter} name={input?.recipe.kind==="lake"?"Lake Aster":input?.recipe.kind==="river"?"River Valley":"City grid"}
+  return <LandscapePlacement base={base} enter={enter} name={input?.recipe.kind==="pond" ? (input.recipe.style==="duck" ? "Duck Pond" : "Park Pond") : input?.recipe.kind==="lake"?"Lake Aster":input?.recipe.kind==="river"?"River Valley":"City grid"}
     recipe={input?.recipe??{kind:"city",blocks,seed}} initial={input}>
     {input ? <WorldButton onPress={()=>setInput(null)}>Edit plan</WorldButton> : <>
       <h3>City blocks</h3><div className="ww-card-grid">{([2,3] as const).map(n=><WorldButton key={n} selected={blocks===n} onPress={()=>size(n)}>{n} × {n}</WorldButton>)}</div>

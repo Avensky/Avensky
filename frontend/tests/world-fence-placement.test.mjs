@@ -93,6 +93,20 @@ test("read a nested supplier ZIP locally and normalize the nine named assemblies
   await assert.rejects(extractFenceKit(new Blob([zipSync({"wrong.txt":strToU8("no")})])),/Select road-fence-kit/);
 });
 
+test("pond plans round-trip and clear the ground plane of a flat host map",()=>{
+  for (const style of ["duck","park"]) {
+    const plan={version:1,recipe:{kind:"pond",style},anchor:null,side:"North",connect:false};
+    assert.deepEqual(readChunkPlan(JSON.stringify(plan)),plan);
+    const base={...emptyLayout("coastal_district"),ground:true};
+    const {doc}=previewChunk(base,plan);
+    const bank=doc.objects.find(o=>o.id.endsWith("-pond-bank"));
+    assert.ok(bank.position[1]>0);
+    assert.ok(doc.objects.some(o=>o.id.endsWith("-pond-footbridge")));
+  }
+  assert.throws(()=>readChunkPlan(JSON.stringify({version:1,recipe:{kind:"pond",style:"bog"},
+    anchor:null,side:"North",connect:false})),/duck pond or park pond/);
+});
+
 test("reusable plans grow a chain of uniquely named, linked city districts",()=>{
   let doc=harborLoop();
   const plan={version:1,recipe:{kind:"city",seed:17,blocks:2},anchor:null,side:"North",connect:true};

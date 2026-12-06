@@ -34,7 +34,7 @@ test('the installed and generated pickers keep Three Cities and the regional dri
   ]);
   const installed = installedMapDefinitions(manifest);
   assert.deepEqual(generated, installed);
-  for (const id of ['alpine_circuit', 'american_three_cities', 'regional_drive', 'summit_crossing', 'west_ridge_waterfront']) {
+  for (const id of ['alpine_circuit', 'american_three_cities', 'lake_aster', 'regional_drive', 'summit_crossing', 'west_ridge_waterfront']) {
     assert.equal(installed.filter(map => map.id === id).length, 1, id);
   }
 });

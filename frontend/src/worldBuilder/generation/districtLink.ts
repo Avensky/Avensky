@@ -1,3 +1,4 @@
+import { landscapeDecoration } from "./landscapePlacement.ts";
 import { buildDrivingMap, type DrivingMap, type LanePoint } from "../../navigation/lanes/drivingLanes.ts";
 import { laneObstacles } from "../../navigation/lanes/laneObstacles.ts";
 import { parseLayout, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
@@ -93,7 +94,7 @@ function cutHills(objects:LayoutObject[],path:V3[],incoming:Set<string>) {
   const removed=new Set<string>();
   const result=objects.map(o=>{
     if (!incoming.has(o.id)) return o;
-    if (o.piece==="scenic-pine" || o.piece==="scenic-rock") {
+    if (landscapeDecoration(o)) {
       if (spans.some(({along,across,len})=>along(o.position)>-12 && along(o.position)<len+12 && Math.abs(across(o.position))<12)) removed.add(o.id);
       return o;
     }
@@ -239,7 +240,7 @@ export function linkDistricts(base:WorldLayout,from:string,to:string,incoming=fa
     const additions=[...roads,...extras,...(cut?.shell??[])];
     if(incoming && objects.length+additions.length>2048) {
       // Preserve existing work. Thin only the new generator's decorative pieces.
-      const decor=objects.filter(o=>right.has(o.id) && (o.piece==="scenic-pine" || o.piece==="scenic-rock"));
+      const decor=objects.filter(o=>right.has(o.id) && landscapeDecoration(o));
       const count=objects.length+additions.length-2048;
       if(count<=decor.length) for(let i=0;i<count;i++) removed.add(decor[Math.floor(i*decor.length/count)].id);
     }

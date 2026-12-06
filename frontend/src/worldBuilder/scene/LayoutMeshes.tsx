@@ -33,6 +33,8 @@ import { HarborLiner } from "../../world/props/HarborLiner";
 import { useThree } from "@react-three/fiber";
 import { registerRearBoxes } from "../../world/rearSceneView";
 import { registerForwardBoxes } from "../../world/forwardBoxDraw";
+import { InlandWaterMaterial } from "./InlandWater";
+import { inlandWaterSurface } from "../generation/waterRegions";
 import { CoastalWater } from "../../world/props/CoastalWater";
 import {BridgeLever} from '../../world/props/BridgeLever';
 import { ExcavatedWaterfall } from '../../world/props/ExcavatedWaterfall';
@@ -107,6 +109,7 @@ function ShapeInstances({
   glass = false,
   facade,
   pavement = false,
+  inlandWater = false,
   finish, tile, photo, soil,
   hiddenIds,
 }: {
@@ -115,6 +118,7 @@ function ShapeInstances({
   glass?: boolean;
   facade?: WaterfrontFinish;
   pavement?: boolean;
+  inlandWater?: boolean;
   soil?: DataTexture;
   finish?: Finish; tile?: DataTexture|null; photo?:MeshStandardMaterial;
   items: Instance[];
@@ -163,7 +167,7 @@ function ShapeInstances({
   if (!items.length) return null;
   return (
     <instancedMesh
-      castShadow
+      castShadow={!inlandWater}
       receiveShadow
       key={items.length}
       ref={mesh}
@@ -179,7 +183,7 @@ function ShapeInstances({
           : undefined
       }
     >
-      {facade ? <meshStandardMaterial roughness={facade === "glass" ? .27 : .89} metalness={.025}
+      {inlandWater ? <InlandWaterMaterial/> : facade ? <meshStandardMaterial roughness={facade === "glass" ? .27 : .89} metalness={.025}
         onBeforeCompile={waterfrontShaders[facade]} customProgramCacheKey={() => "waterfront-" + facade}/> : pavement ? <WetPavement key={photo?.uuid} surface={surface} scanned={!!photo}/> : surface ?
         <meshStandardMaterial key={photo?.uuid} roughness={.93} onBeforeCompile={surface} customProgramCacheKey={()=>soil?"quay-meadow":"exchange-"+finish+(photo?"-scan":"")}/> :
         <meshStandardMaterial
@@ -303,16 +307,17 @@ export const LayoutInstances = memo(function LayoutInstances({
     [objects, exclude, collisionOnly, wireframe, live, detailed, lowDetail, fences, tunnels, regional, block, showParcels, parcelFiles, tile, transit.replaced, transit.fittedBore],
   );
   const map = useWorldStore(s => s.map);
-  const [boxes, pavement, asphalt, wetAsphalt, walks, banks, facades] = useMemo(() => {
+  const [boxes, pavement, asphalt, wetAsphalt, walks, banks, facades, inlandWater] = useMemo(() => {
     const asphalt:Instance[]=[],wetAsphalt:Instance[]=[],walks:Instance[]=[],banks:Instance[]=[];
     const facades: Record<WaterfrontFinish, Instance[]> = { glass: [], brick: [], stone: [] };
-    const ordinary: Instance[] = [], roads: Instance[] = [];
+    const ordinary: Instance[] = [], roads: Instance[] = [], ponds: Instance[] = [];
     // One additional batch for exposed pavement. Keep tunnel slabs, rails,
     // lane paint and editor collision views on their existing materials.
     const covered = live && detailed && map ? rainCover(map) : null;
     for (const entry of items) {
       const { item, part } = entry;
       if (part.shape !== "box" || (detailed && item.piece === "breakaway-glass")) continue;
+      if (detailed && inlandWaterSurface(item, part)) { ponds.push(entry); continue; }
       const facade = detailed && waterfrontFinish(item, part);
       if (facade) { facades[facade].push(entry); continue; }
       if(field && item.piece==="crossing-bank" && part===item.parts[0]){banks.push(entry);continue;}
@@ -327,7 +332,7 @@ export const LayoutInstances = memo(function LayoutInstances({
       }
       (finish==="asphalt"?asphalt:ordinary).push(entry);
     }
-    return [ordinary, roads, asphalt, wetAsphalt, walks, banks, facades] as const;
+    return [ordinary, roads, asphalt, wetAsphalt, walks, banks, facades, ponds] as const;
   }, [items, detailed, live, map, tile, field]);
   const panes = useMemo(()=>detailed ? items.filter(i=>i.item.piece==="breakaway-glass") : [],[items,detailed]);
   const decks = useMemo(() => items.filter(i => i.part.shape === "deck"), [items]);
@@ -381,6 +386,8 @@ export const LayoutInstances = memo(function LayoutInstances({
       {!!pines.length && <ScenicProps items={pines} pine detailed={!lowDetail} live={live} onSelect={onSelect}/>}
       {!!rocks.length && <ScenicProps items={rocks} pine={false} onSelect={onSelect}/>}
       {water.length > 0 && <CoastalWater tiles={water} />}
+      {inlandWater.length > 0 && <ShapeInstances items={inlandWater} inlandWater shape="box" wireframe={false}
+        onSelect={onSelect} hiddenIds={hiddenIds}/>}
       {detailed && visibleObjects.filter(o => o.piece === "harbor-liner" && o.id !== exclude).map(o =>
         <HarborLiner key={o.id} item={o} onSelect={onSelect} />)}
       <ShapeInstances
@@ -456,7 +463,7 @@ export const LayoutInstances = memo(function LayoutInstances({
       {buildingMeshes}
       <StreetPropInstances live={live} objects={props} onSelect={onSelect} fallback={<ShapeInstances items={propFallback} rearBoxes={live && detailed} shape="box" wireframe={false} onSelect={onSelect}/>}/>
       {stagedScenery.map(item => <StagingSceneryPlacement key={item.id} item={item} live={live} onSelect={onSelect}
-        fallback={<PieceModel item={item} wireframe/>}/>)}
+        fallback={<PieceModel item={item} partsOnly wireframe={!item.parts.some(part => part.color)}/>}/>)}
       <KitInstances live={live} hiddenIds={hiddenIds} objects={kitObjects} exclude={exclude} collisionOnly={collisionOnly} wireframe={wireframe} onSelect={onSelect}/>
       <RoadInstances
         live={live}
@@ -494,8 +501,10 @@ export function PieceModel({
   wireframe = false,
   collisionOnly = false,
   forceDetail = false,
+  partsOnly = false,
 }: {
   item: LayoutObject;
+  partsOnly?: boolean;
   ghost?: boolean;
   selected?: boolean;
   wireframe?: boolean;
@@ -535,7 +544,8 @@ export function PieceModel({
               0, 0, 0, 1,
             )}
           >
-            <meshStandardMaterial
+            {!ghost && !wireframe && !collisionOnly && inlandWaterSurface(item, part) ?
+              <InlandWaterMaterial color={part.color ?? item.color}/> : <meshStandardMaterial
               color={ghost ? "#60e0bd" : (part.color ?? item.color)}
               {...(facade ? {onBeforeCompile: waterfrontShaders[facade], customProgramCacheKey: () => "waterfront-" + facade} : {})}
               roughness={facade === "glass" ? .27 : .9}
@@ -544,9 +554,10 @@ export function PieceModel({
               opacity={ghost ? .48 : item.piece==="breakaway-glass" && !collisionOnly ? .42 : 1}
               depthWrite={!ghost && item.piece!=="breakaway-glass"}
               wireframe={wireframe}
-            />
+            />}
           </mesh>;
         });
+  if (partsOnly) return <>{parts}</>;
   return (
     <>
       {kit && <KitMesh item={item} asset={kit} ghost={ghost} collisionOnly={collisionOnly} wireframe={wireframe} forceDetail={forceDetail}/>}
