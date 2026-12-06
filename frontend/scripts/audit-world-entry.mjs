@@ -38,6 +38,9 @@ const framePipelineOnly = args.includes('--frame-pipeline-only');
 const originalHudRespawn = args.includes('--original-hud-respawn');
 const respawnSwapTrace = args.includes('--respawn-swap-trace');
 const respawnGlCalls = args.includes('--respawn-gl-calls');
+const verifyForwardBoxes = args.includes('--verify-forward-boxes');
+if (verifyForwardBoxes && (!originalHudRespawn || respawnSwapTrace || gpuBackend !== 'swiftshader'))
+  throw Error('--verify-forward-boxes requires a separate SwiftShader --original-hud-respawn replay without --respawn-swap-trace.');
 if (respawnGlCalls && !respawnSwapTrace) throw Error('--respawn-gl-calls requires --respawn-swap-trace.');
 if (respawnSwapTrace && !originalHudRespawn) throw Error('--respawn-swap-trace requires --original-hud-respawn.');
 if (originalHudRespawn && (!framePipelineOnly || args.includes('--frame-limit')))
@@ -547,6 +550,12 @@ try {
   }
   const page = await context.newPage();
   activePage = page;
+  if (verifyForwardBoxes) {
+    const path = 'frontend/previews/world-entry-forward-boxes.js';
+    const script = await readFile(join(checkout, path), 'utf8');
+    source.forwardBoxProbe = { path, sha256: sha256(script) };
+    await page.addInitScript({ content: script });
+  }
   if (limitScript) await page.addInitScript({ content: limitScript });
   if (touchScript) await page.addInitScript({ content: traceFramePipeline
     ? 'window.auditFramePipeline = true;\n' + touchScript : touchScript });
@@ -987,6 +996,12 @@ try {
     if (deathDiagnostics) orbitState(waiting, 'zero recovery timer ' + cycle);
     if (deathDiagnostics) await page.evaluate(phase => window.audit.mark(phase), 'confirmed-recovery-' + cycle);
     const captured = originalHudRespawn ? await page.evaluate(() => window.audit.captureOriginalHudRespawn()) : null;
+    if (verifyForwardBoxes) {
+      const receipt = await page.evaluate(() => window.auditForwardBoxPixels());
+      await writeFile(join(output, 'forward-box-pixels.json'), JSON.stringify(receipt, null, 2));
+      const { assertForwardBoxPixels } = await import('./harbor-forward-pixels.mjs');
+      assertForwardBoxPixels(receipt);
+    }
     if (!originalHudRespawn) await page.evaluate(() => window.audit.respawn());
     await settle();
     const revived = cycle === 1 ? await capture('impact-recovered-first-person') : await page.evaluate(() => window.audit.state());

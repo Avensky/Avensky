@@ -32,6 +32,7 @@ import { useWorldStore } from "../../store/world/worldStore";
 import { HarborLiner } from "../../world/props/HarborLiner";
 import { useThree } from "@react-three/fiber";
 import { registerRearBoxes } from "../../world/rearSceneView";
+import { registerForwardBoxes } from "../../world/forwardBoxDraw";
 import { CoastalWater } from "../../world/props/CoastalWater";
 import {BridgeLever} from '../../world/props/BridgeLever';
 import { ExcavatedWaterfall } from '../../world/props/ExcavatedWaterfall';
@@ -102,6 +103,7 @@ function ShapeInstances({
   wireframe,
   onSelect,
   rearBoxes = false,
+  forwardBoxes = false,
   glass = false,
   facade,
   pavement = false,
@@ -109,6 +111,7 @@ function ShapeInstances({
   hiddenIds,
 }: {
   rearBoxes?: boolean;
+  forwardBoxes?: boolean;
   glass?: boolean;
   facade?: WaterfrontFinish;
   pavement?: boolean;
@@ -121,6 +124,7 @@ function ShapeInstances({
   hiddenIds?: ReadonlySet<string>;
 }) {
   const scene = useThree(state => state.scene);
+  const renderer = useThree(state => state.gl);
   const mesh = useRef<InstancedMesh>(null),
     geometries = useGeometries();
   const visibility = useRef<ReturnType<typeof commitInstanceTransforms>>(null);
@@ -152,6 +156,9 @@ function ShapeInstances({
     if (mesh.current && rearBoxes && shape === "box" && !glass && !pavement && !wireframe)
       return registerRearBoxes(scene, mesh.current);
   }, [scene, rearBoxes, shape, glass, pavement, wireframe, items.length]);
+  useLayoutEffect(() => {
+    if (forwardBoxes && mesh.current) return registerForwardBoxes(scene, renderer, mesh.current);
+  }, [scene, renderer, forwardBoxes, items.length]);
   const surface=useMemo(()=>soil?terrainShader(soil,"grass",false):tile && finish?surfaceShader(tile,finish,photo):undefined,[soil,tile,finish,photo]);
   if (!items.length) return null;
   return (
@@ -378,6 +385,7 @@ export const LayoutInstances = memo(function LayoutInstances({
         <HarborLiner key={o.id} item={o} onSelect={onSelect} />)}
       <ShapeInstances
         items={boxes}
+        forwardBoxes={live && detailed}
         rearBoxes={live && detailed}
         shape="box"
         wireframe={wireframe}
