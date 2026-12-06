@@ -9,8 +9,7 @@ import {terrainGeometry} from '../src/worldBuilder/scene/terrainSurface.ts';
 import {viaductPaint} from '../src/worldBuilder/scene/threeCityViaductPaint.ts';
 import {makeWorld} from './fixtures/threeCityCollisionWorld.mjs';
 
-const source=JSON.parse(readFileSync(new URL('../../avenlab-server/src/assets/blocks/american_three_cities_colliders.json',import.meta.url))).authored_layout;
-const layout=source;
+const layout=JSON.parse(readFileSync(new URL('../../avenlab-server/src/assets/blocks/american_three_cities_colliders.json',import.meta.url))).authored_layout;
 const decks=layout.objects.filter(o=>viaductRoadForPiece(o.id));
 const roads=threeCityViaductRoads();
 const worldPoint=(o,v)=>v.map((n,i)=>o.position[i]+o.size[i]*n);
@@ -18,7 +17,8 @@ const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 
 test('an inner four-lane loop, Downtown chord and three street approaches survive an editor save',()=>{
   assert.equal(parseLayout(layout).objects.length,layout.objects.length);
-  assert.deepEqual(installThreeCityViaduct(layout),layout);
+  // Compare the saved document; JSON encodes rounded negative zero as zero.
+  assert.deepEqual(JSON.parse(JSON.stringify(installThreeCityViaduct(layout))),layout);
   const ring=roads.filter(o=>o.id.includes('-ring-'));
   for (const [i,r] of ring.entries()) {
     assert.deepEqual(r.points.at(-1),ring[(i+1)%ring.length].points[0]);

@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { PIECES, pieceById } from "../src/worldBuilder/document/layoutDocument.ts";
-import { searchWorldProps, worldProp, worldProps } from "../src/worldBuilder/props/worldPropCatalog.ts";
+import { searchWorldProps, worldProp } from "../src/worldBuilder/props/worldPropCatalog.ts";
 
 test("every palette piece has a unique readable label, stable placement ID and traceable identity", () => {
+  const worldProps = searchWorldProps("");
   assert.deepEqual(worldProps.map(p => p.id).sort(), PIECES.map(p => p.id).sort());
   assert.equal(new Set(worldProps.map(p => p.label)).size, PIECES.length);
   for (const prop of worldProps) {

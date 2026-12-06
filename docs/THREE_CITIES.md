@@ -78,6 +78,8 @@ The authored district streets include curved sidewalk strips that follow the roa
 
 The 4.21 km municipal circuit follows the inside of the existing regional viaduct. Two lanes run in each direction. The 1.34 km Downtown Cross-City Express connects its east and west junctions above Main Street. Including the three approach roads, the network adds about 6.90 km of roadway. The banked bends have concrete edge barriers and road markings. Rain changes the asphalt grip on the driving surface.
 
+For a timed lap, tap the flag on the HUD minimap or choose **Circuit** on the expanded map. Drive forward across the checkered start line on the eastern arc and follow the seven remaining sector lines back to the finish. Timing continues with the map folded. The display shows the next gate, last lap and session best. Taking the Downtown express crossing skips gates and invalidates that attempt.
+
 | Approach | Street entrance |
 | --- | --- |
 | West Ridge | Willow Promenade at Ridge Street. This is the steepest climb, reaching a 21.8% grade. |

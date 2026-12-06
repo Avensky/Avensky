@@ -3,6 +3,7 @@ import { WorldButton, WorldTile } from "../components/WorldEditorChrome";
 import { PrefabPortrait } from "../components/PrefabPortrait";
 import type { Piece } from "../document/layoutDocument";
 import { useTransportKit } from "../models/transportArt";
+import { PieceCatalogPage } from "../panels/PieceCatalogPage";
 import { TransportInstaller } from "../panels/TransportTools";
 import { installTransit, useTransit, type Family } from "../scene/transitPack";
 import { useEditorPreferences } from "../state/editorPreferences";
@@ -50,12 +51,12 @@ export function TunnelCatalog({ pieces, search, onSearch, family, onFamily, driv
       list.length + (list.length === 1 ? " piece · " : " pieces · ") + detailed +
       (detailed === 1 ? " detailed model installed" : " detailed models installed")}
       {!!list.length && !kit && " · Avensky-Structures.zip includes all four kits."}</p>
-    <div className="ww-card-grid">
-      {list.map(piece => <WorldTile key={piece.id} title={piece.label} detail={tunnelDetail(piece)}
+    <PieceCatalogPage key={JSON.stringify([family, drivable, search])} pieces={list}>
+      {piece => <WorldTile key={piece.id} title={piece.label} detail={tunnelDetail(piece)}
         label={family === "all" && piece.model ? piece.collection + " · " + piece.label : piece.label}
         onPress={() => choose(piece)}>
         <PrefabPortrait piece={piece} transportFile={file(piece)}/>
-      </WorldTile>)}
-    </div>
+      </WorldTile>}
+    </PieceCatalogPage>
   </>;
 }

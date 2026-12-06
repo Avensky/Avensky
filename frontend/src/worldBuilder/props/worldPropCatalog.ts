@@ -74,22 +74,28 @@ function describe(piece: Piece) {
 type Definition = ReturnType<typeof describe>;
 export type WorldProp = Definition & { sameArtIds: string[]; alternativeIds: string[] };
 
-const byArt = new Map<string, Definition[]>(), byFamily = new Map<string, Definition[]>();
-const definitions = PIECES.map(describe);
-for (const record of definitions) {
-  for (const [key, index] of [[record.artId, byArt], [record.family, byFamily]] as const) {
-    const group = index.get(key) ?? [];
-    group.push(record);
-    index.set(key, group);
+function buildCatalog() {
+  const byArt = new Map<string, Definition[]>(), byFamily = new Map<string, Definition[]>();
+  const definitions = PIECES.map(describe);
+  for (const record of definitions) {
+    for (const [key, index] of [[record.artId, byArt], [record.family, byFamily]] as const) {
+      const group = index.get(key) ?? [];
+      group.push(record);
+      index.set(key, group);
+    }
   }
+  const worldProps: WorldProp[] = definitions.map(record => ({
+    ...record,
+    sameArtIds: byArt.get(record.artId)!.filter(other => other.id !== record.id).map(other => other.id).sort(),
+    alternativeIds: byFamily.get(record.family)!.filter(other => other.artId !== record.artId).map(other => other.id).sort(),
+  }));
+  const byId = new Map(worldProps.map(record => [record.id, record]));
+  return {byId, searchIndex: worldProps.map(searchTerms)};
 }
-export const worldProps: WorldProp[] = definitions.map(record => ({
-  ...record,
-  sameArtIds: byArt.get(record.artId)!.filter(other => other.id !== record.id).map(other => other.id).sort(),
-  alternativeIds: byFamily.get(record.family)!.filter(other => other.artId !== record.artId).map(other => other.id).sort(),
-}));
-const byId = new Map(worldProps.map(record => [record.id, record]));
-export const worldProp = (id: string) => byId.get(id);
+// The city map and generator previews can run without ever opening the prop palette.
+let cached: ReturnType<typeof buildCatalog> | undefined;
+function catalog() { return cached ??= buildCatalog(); }
+export const worldProp = (id: string) => catalog().byId.get(id);
 
 // Prefer measured, usable assets and authored examples when a request matches equally well.
 // Additional LODs indicate supported viewing distances. This does not rate aesthetic style.
@@ -102,7 +108,7 @@ function quality(prop: WorldProp, installed?: ReadonlySet<string>) {
     + Math.min(2, Math.max(0, prop.lodCount - 1)) + localArt;
 }
 
-const searchIndex = worldProps.map(record => {
+function searchTerms(record: WorldProp) {
   const main = new Set([...words(record.role), ...words(record.sourceLabel), ...record.terms, ...words(record.family)]);
   for (const deck of record.decks ?? []) {
     main.add(deck.alignment);
@@ -115,7 +121,7 @@ const searchIndex = worldProps.map(record => {
   }
   const additional = words([record.id, record.collection, record.description, record.usedIn ?? ""].join(" "));
   return {record, main, all: new Set([...main, ...additional])};
-});
+}
 
 // Match complete words before allowing prefixes. A query for a bridge need not surface all
 // tunnel fittings just because their source collection is called BridgeSet.
@@ -129,7 +135,7 @@ export function searchWorldProps(query: string, options: {
     opening: "tunnel-portal", "tunnel opening": "tunnel-portal", "tunnel entrance": "tunnel-portal",
   };
   const hits: {record: WorldProp; relevance: number; quality: number}[] = [];
-  for (const {record, main, all} of searchIndex) {
+  for (const {record, main, all} of catalog().searchIndex) {
     if (options.include && !options.include(record)) continue;
     let relevance = 0;
     for (const term of terms) {

@@ -37,6 +37,19 @@ export function viaductPaint(objects:LayoutObject[]):Mesh {
         for(let j=1;j<cuts.length;j++)
           quad(out,roadPoint(cuts[j-1],lo),roadPoint(cuts[j],lo),roadPoint(cuts[j-1],hi),roadPoint(cuts[j],hi));
       };
+      // Gates span the two lanes travelling in circuit order. The saved panel
+      // midpoint is also the start/checkpoint plane used by the lap timer.
+      if(item.id.includes("-ring-") && i/4===Math.floor((points.length/4-1)/2)) {
+        if(item.id.endsWith("ring-0")) {
+          for(let row=0;row<2;row++)for(let col=row;col<8;col+=2) {
+            const lo=col/16,hi=(col+1)/16,a=.5+(row-1)*.85/len,b=.5+row*.85/len;
+            quad(mesh.white,roadPoint(a,lo),roadPoint(b,lo),roadPoint(a,hi),roadPoint(b,hi));
+          }
+        } else {
+          for(const offset of [-7.5,-5.35,-3.2,-1.05])
+            stripe(mesh.white,len/2-.14,len/2+.14,offset,1.25);
+        }
+      }
       // Both portals have an open shoulder. Interrupt the longitudinal paint
       // through these spaces so the four-way merge can be read from the wheel.
       const raisedA=(ra[1]-r[1]+la[1]-l[1])/2,raisedB=(rb[1]-br[1]+lb[1]-bl[1])/2;

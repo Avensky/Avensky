@@ -2,7 +2,10 @@ import type { LayoutObject, WorldLayout } from "../../worldBuilder/document/layo
 import { distance, type DrivingMap, type LanePoint } from "./drivingLanes.ts";
 import { locateLane, routePoints } from "./laneRoute.ts";
 
+import { viaductCircuit, viaductTiming, type CircuitTiming } from "./viaductLap.ts";
+
 export type LaneCircuit = {
+  timing?: CircuitTiming;
   name: string;
   lanes: number[];
   points: LanePoint[];
@@ -58,6 +61,7 @@ export function layoutCircuit(layout: Pick<WorldLayout, "map_id" | "objects">) {
         "summit-bend", "summit-ridge", "summit-runout", "garage-0-turn-E", "viaduct"],
     };
   }
+  if (layout.objects.some(o=>/^inner-viaduct-ring-[0-7]$/.test(o.id))) return viaductCircuit;
   if (!layout.objects.some(o => o.id === "alpine-start" || o.id === "alpine-junction"))
     return layout.map_id === "harbor_gate" ? quayCircuit : null;
   const bends = layout.objects.filter(o => /^alpine-road-\d+$/.test(o.id)).length;
@@ -75,8 +79,11 @@ export function bindCircuit(map: DrivingMap, objects: readonly LayoutObject[], c
   const gate = objects.find(o => o.id === course.start);
   if (!gate || course.roads.length < 2)
     return null;
-  const [x, , z] = gate.position;
-  const start = locateLane(map, { x, z }, gate.yaw * Math.PI / 180, "road", course.roads[0]);
+  const timed=course.start===viaductCircuit.start;
+  const timing=timed?viaductTiming(objects):null;
+  if(timed && !timing)return null;
+  const [x,,z]=gate.position, line=timing?.gates[0];
+  const start=locateLane(map,line?.point??{x,z},line?.yaw??gate.yaw*Math.PI/180,"road",course.roads[0]);
   if (!start || start.distance > 6 || map.lanes[start.lane].road !== course.roads[0])
     return null;
   const states = [{ id: start.lane, stage: 0, parent: -1 }];
@@ -89,7 +96,7 @@ export function bindCircuit(map: DrivingMap, objects: readonly LayoutObject[], c
         lanes.push(states[k].id);
       lanes.reverse();
       const points = routePoints(map, lanes, start.point, start.point);
-      return { name: course.name, lanes, points, metres: points.reduce((sum, p, j) => sum + (j ? distance(p, points[j - 1]) : 0), 0) };
+      return { name: course.name, ...(timing && {timing}), lanes, points, metres: points.reduce((sum, p, j) => sum + (j ? distance(p, points[j - 1]) : 0), 0) };
     }
     for (const id of map.lanes[state.id].next) {
       const road = map.lanes[id].road;
