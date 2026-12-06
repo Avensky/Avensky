@@ -120,9 +120,13 @@ class AuditSocket {
   receive(packet: unknown) {
     if (this.readyState !== AuditSocket.OPEN) return;
     const data = JSON.stringify(packet);
-    if (respawnProbe && respawnProbe.receiptAt === null && (packet as { type: string }).type === "snapshot") {
-      respawnProbe.receiptAt = performance.mark("orbit:confirmed-respawn:snapshot").startTime;
-      respawnProbe.tick = tick;
+    const capture = respawnProbe;
+    if (capture && capture.receiptAt === null && (packet as { type: string }).type === "snapshot") {
+      capture.tick = (packet as { data: { tick: number } }).data.tick;
+      capture.receiptAt = performance.mark("orbit:confirmed-respawn:snapshot").startTime;
+      this.onmessage?.({ data });
+      capture.dispatchReturn = respawnObservation(performance.mark("orbit:confirmed-respawn:dispatch-return").startTime);
+      return;
     }
     this.onmessage?.({ data });
   }
@@ -278,12 +282,22 @@ function originalHudState() {
 }
 type RespawnRender = { render: number; marker: string; scene: string; camera: string; position: number[];
   body?: number[]; tick: number; respawns?: number; mode: string; covered: boolean; canDrive: boolean;
-  ready: boolean; hud: ReturnType<typeof originalHudState>; centerTargets: string[]; faceDraws: number; finished: boolean };
+  ready: boolean; hud: ReturnType<typeof originalHudState>; centerTargets: string[]; faceDraws: number; finished: boolean;
+  sceneAt: number; loop: RespawnLoop | null };
 type WreckRender = { render: number; marker: string; scene: string; camera: string; distance: number };
 let drawingWreck: WreckRender | null = null, lastCompletedWreck: WreckRender | null = null;
-type RespawnProbe = { receiptAt: number | null; tick: number | null; frames: RespawnRender[] };
+function respawnObservation(at: number) {
+  const state = network.getState(), me = state.getMe();
+  return { at, tick: state.tick, player: me?.id, respawns: me?.health?.stats?.respawns,
+    defeated: me?.health?.defeated, mode: game.getState().camera };
+}
+type RespawnLoop = { index: number; at: number; scene: string; renders: number[]; returned: boolean };
+type RespawnProbe = { receiptAt: number | null; tick: number | null; player: string; frames: RespawnRender[];
+  firstLoop: RespawnLoop | null; dispatchReturn: ReturnType<typeof respawnObservation> | null;
+  cameraChanges: ReturnType<typeof respawnObservation>[] };
 let respawnProbe: RespawnProbe | null = null;
 let respawnRender: RespawnRender | null = null;
+let respawnLoop: RespawnLoop | null = null;
 let warmCenter: { target: string; render: number; scene: string } | null = null;
 const originalRender = THREE.Scene.prototype.onBeforeRender;
 const originalAfterRender = THREE.Scene.prototype.onAfterRender;
@@ -347,10 +361,11 @@ THREE.Scene.prototype.onBeforeRender = function (...args) {
     }
     if (respawnProbe) {
       const marker = "orbit:confirmed-respawn:frame:" + renderCount;
-      performance.mark(marker);
+      const sceneAt = performance.mark(marker).startTime;
+      respawnLoop?.renders.push(renderCount);
       const state = network.getState(), me = state.getMe();
       const cockpit = useDriverCockpit.getState(), screen = ui.getState();
-      respawnRender = { render: renderCount, marker, scene: scene.uuid, camera: camera.uuid,
+      respawnRender = { render: renderCount, marker, scene: scene.uuid, camera: camera.uuid, sceneAt, loop: respawnLoop,
         position: camera.position.toArray(), body: me?.position, tick: state.tick, respawns: me?.health?.stats?.respawns,
         mode: game.getState().camera, covered, canDrive: canDrive() && !me?.health?.defeated,
         ready: state.connected && document.visibilityState === "visible" && !screen.isModeLoading && !screen.overlay &&
@@ -482,13 +497,31 @@ Object.assign(window, { audit: {
       if (respawnRender && args[0].getRenderTarget() === null && args[2] === latest?.camera) respawnRender.faceDraws++;
       return after.apply(this, args);
     };
-    const capture: RespawnProbe = { receiptAt: null, tick: null, frames: [] };
+    const capture: RespawnProbe = { receiptAt: null, tick: null, player: entity.id, frames: [],
+      firstLoop: null, dispatchReturn: null, cameraChanges: [] };
+    let loopCount = 0;
+    // Global R3F before/after effects bracket the per-root subscribers and automatic renders.
+    // Use callback execution time, not the earlier browser-supplied rAF timestamp.
+    const stopLoop = addEffect(() => {
+      if (capture.receiptAt === null || !latest) return;
+      respawnLoop = { index: ++loopCount, at: performance.now(), scene: latest.scene.uuid, renders: [], returned: false };
+      capture.firstLoop ??= respawnLoop;
+    });
+    const stopLoopEnd = addAfterEffect(() => {
+      if (respawnLoop) respawnLoop.returned = true;
+      respawnLoop = null;
+    });
+    const stopCamera = game.subscribe((next, previous) => {
+      if (capture.receiptAt !== null && previous.camera === "DEFAULT" && next.camera === "FIRST_PERSON")
+        capture.cameraChanges.push(respawnObservation(performance.mark("orbit:confirmed-respawn:camera-store").startTime));
+    });
     respawnProbe = capture;
     try {
       this.respawn();
       await this.waitForRenders(8);
       return { ...capture, before, warm, previousWreck };
     } finally {
+      stopCamera(); stopLoop(); stopLoopEnd(); respawnLoop = null;
       respawnProbe = null;
       respawnRender = null;
       face.onAfterRender = after;

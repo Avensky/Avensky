@@ -20,6 +20,25 @@ function fixture(driverTracing) {
 }
 const run = ({ report, touch }) => summarizePresentReplay(report, touch);
 
+test('preserves same-frame pre-render evidence and both compiled and replay harness identities', () => {
+  const { report, touch } = fixture(false);
+  const preRender = { status: 'matched-pre-render', render: 43, frameId: 'ab', intervalsMs: { receiptToMainScene: 22 } };
+  report.deathAudit.originalHudRespawn.preRender = preRender;
+  const firstDraw = { status: 'matched-first-draw', intervalMs: 22, styleOrLayout: { wallMs: 4 } };
+  report.deathAudit.respawnSwapTrace.analysis.firstDraw = firstDraw;
+  const other = '1'.repeat(64);
+  report.source.build.productionParity.harnessInputs = [
+    { path: 'frontend/previews/world-entry-audit.tsx', compiledSha256: sha, currentSha256: other },
+  ];
+  report.source.build.provenance = { runnerSha256: other };
+  report.source.runner = { sha256: sha };
+  const measured = summarizePresentReplay(report, touch);
+  assert.deepEqual(measured.preRender, preRender);
+  assert.deepEqual(measured.analysis.firstDraw, firstDraw);
+  assert.deepEqual(measured.harness, { compiledObserver: sha, replayObserver: other, buildRunner: other, replayRunner: sha });
+  assert.equal(run(fixture(false)).preRender, null);
+});
+
 test('publishes the complete scored endpoints and the observed driver mode independently of launch intent', () => {
   const control = run(fixture(false)), measured = run(fixture(true));
   verifyPresentReplay(control, head, false);

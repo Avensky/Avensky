@@ -9,6 +9,7 @@ export function summarizePresentReplay(report, touch) {
   const source = report?.source, environment = report?.environment, audit = report?.deathAudit;
   const capture = audit?.respawnSwapTrace?.capture;
   const canvas = touch?.inputControls?.canvas;
+  const observer = source?.build?.productionParity?.harnessInputs?.find(input => input.path === 'frontend/previews/world-entry-audit.tsx');
   return {
     head: environment?.checkoutHead ?? null, chromium: environment?.chromium ?? null,
     backend: environment?.gpu?.rendererKind ?? null,
@@ -16,6 +17,8 @@ export function summarizePresentReplay(report, touch) {
     viewport: canvas ? { cssWidth: canvas.cssWidth, cssHeight: canvas.cssHeight,
       viewportWidth: canvas.viewportWidth, viewportHeight: canvas.viewportHeight,
       bufferWidth: canvas.bufferWidth, bufferHeight: canvas.bufferHeight } : null,
+    harness: { compiledObserver: observer?.compiledSha256 ?? null, replayObserver: observer?.currentSha256 ?? null,
+      buildRunner: source?.build?.provenance?.runnerSha256 ?? null, replayRunner: source?.runner?.sha256 ?? null },
     fixture: { production: source?.build?.productionParity?.commit ?? null,
       bundle: source?.build?.bundleReceiptSha256 ?? null, sources: source?.build?.sourceReceiptSha256 ?? null,
       vehicle: source?.brz?.sha256 ?? null, driver: source?.hero?.sha256 ?? null,
@@ -27,6 +30,7 @@ export function summarizePresentReplay(report, touch) {
       sha256: capture.sha256, dataLossOccurred: capture.dataLossOccurred } : null,
     recoveryStatus: audit?.originalHudRespawn?.status ?? null,
     cockpit: audit?.originalHudRespawn?.seatMirrorAndNeedleDom ?? null,
+    preRender: audit?.originalHudRespawn?.preRender ?? null,
     needleVisibility: (audit?.originalHudRespawn?.frames ?? []).map(f => f.originalNeedles),
     analysis: audit?.respawnSwapTrace?.analysis ?? null,
   };
