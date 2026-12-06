@@ -196,7 +196,7 @@ test("Mission Log routes controller, walking and freight actions through the cur
     const { useNavigationStore:nav }=await load("store/world/navigationStore.ts");
     const { useMissionRadioStore:radio }=await load("store/missions/missionRadioStore.ts");
     const { useHubStore:hub,receiveHubActors }=await load("game/hub/hubStore.ts");
-    const { useDispatchStore:store,requestDispatch,trackRideShareRoute }=await load("store/missions/dispatchStore.ts");
+    const { useDispatchStore:store,requestDispatch,trackRideShareRoute,pollDispatch }=await load("store/missions/dispatchStore.ts");
     const { localTrailerPose }=await load("world/trailerPose.ts");
     const client=await load("net/socialClient.ts");
     client.setSocialConnection(new Socket());
@@ -619,10 +619,15 @@ test("Mission Log routes controller, walking and freight actions through the cur
       await act(async () => ui.setState({ overlay: null }));
       await refresh({ ...base, curbside_revision: 1 });
       const originalNow = Date.now;
-      const before = sent.length;
+      let before = sent.length;
       try {
-        const now = Date.now() + 350;
+        let now = Date.now() + 1900;
         Date.now = () => now;
+        await act(async () => pollDispatch());
+        assert.equal(sent.length, before + 1, "a room without hub events polls within a four-second walk");
+        await reply({ ...base, curbside_revision: 1 });
+        before = sent.length;
+        now += 350;
         const actors = (world_id, tick, curbside_revision) => act(async () =>
           receiveHubActors({ world_id, tick, actors: [], curbside_revision }, 7));
         await actors(8, 100, 2);

@@ -217,8 +217,11 @@ export function pollDispatch(force = false) {
   const dock = board?.freight.active?.dock;
   const maneuvering = dock && Math.hypot(dock.lateral_m, dock.longitudinal_m) < 45;
   const hub = useHubStore.getState();
-  const curbChanged = board != null && hub.world === useNetworkStore.getState().room_id &&
-    hub.curbsideRevision > (board.curbside_revision ?? 0);
-  const interval = curbChanged ? 250 : maneuvering ? 800 : monitoring ? 1800 : 7800;
+  const hasCurbUpdates = hub.world === useNetworkStore.getState().room_id && hub.curbsideRevision > 0;
+  const curbChanged = board != null && hasCurbUpdates && hub.curbsideRevision > (board.curbside_revision ?? 0);
+  // Some Free Drive rooms don't run the walking hub. Their observers still
+  // need a snapshot during a four-second walk, even with their phones closed.
+  const pollingCurbs = !hasCurbUpdates && (board?.curbside_revision ?? 0) > 0;
+  const interval = curbChanged ? 250 : maneuvering ? 800 : monitoring || pollingCurbs ? 1800 : 7800;
   if (force || Date.now() - lastPoll >= interval) void requestDispatch("status");
 }
