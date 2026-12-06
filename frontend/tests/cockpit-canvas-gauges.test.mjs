@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import path from "node:path";
-import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, TorusGeometry, Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, RGBAFormat, TorusGeometry, UnsignedByteType, Vector3 } from "three";
+import { WebGLTextures } from "three/src/renderers/webgl/WebGLTextures.js";
+import { WebGLProperties } from "three/src/renderers/webgl/WebGLProperties.js";
 import { VehicleFlags } from "../src/store/input/protocol/inputMasks.ts";
 import { ClusterFlags } from "../src/store/telemetry/clusterMasks.ts";
 
@@ -987,4 +989,84 @@ test("the installed three-key group sits over its original dashboard recesses", 
       action.id + " is backed by the dashboard and remains nearer the driver");
     assert.ok(cap.point.distanceTo(action.point) < .0005);
   }
+});
+
+function gaugeDevice(identity = "ANGLE (Google, SwiftShader Device (Subzero))") {
+  const uploaded = [], mipmaps = [], native = { memory: { textures: 0 } };
+  let bound;
+  const gl = { canvas: new EventTarget(), isContextLost: () => false,
+    getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 37446 }), getParameter: () => identity,
+    TEXTURE0: 33984, TEXTURE_2D: 3553, RGBA: 6408, UNSIGNED_BYTE: 5121,
+    createTexture: () => ({}), deleteTexture() {}, texParameteri() {}, pixelStorei() {},
+    generateMipmap() { mipmaps.push(bound); } };
+  // Exercise Three's actual Source cache, versioned upload, mipmap and disposal.
+  const state = { activeTexture() {}, bindTexture(_target, handle) { bound = handle; }, texStorage2D() {},
+    texSubImage2D(...args) { uploaded.push(args.at(-1)); } };
+  const textures = new WebGLTextures(gl, { has: () => false, get: () => null }, state, WebGLProperties(),
+    { maxTextureSize: 4096, maxTextures: 8 }, { convert: v => v === RGBAFormat ? gl.RGBA : v === UnsignedByteType ? gl.UNSIGNED_BYTE : v }, native);
+  return { gl, uploaded, mipmaps, native, renderer: { getContext: () => gl, initTexture(t) { textures.setTexture2D(t, 0); } } };
+}
+
+test("confirmed wreck warms two independent immutable pod maps on separate frames, preserving actual canvas readings and pointers", t => {
+  const canvases = canvasDocument(t), rig = prepareRacingGauges(new Group()), device = gaugeDevice();
+  const surface = kind => rig.faces.find(face => face.kind === kind);
+  const maps = Object.fromEntries(rig.faces.map(face => [face.kind, face.material.map]));
+  const full = live({ boostFraction: 1, boostActive: false }), healthy = { ...gaugeOptions, health: { hp: 100, max: 100 } };
+  rig.update(full, healthy);
+  for (let n = 0; n < 10; n++) rig.prepareRecovery(device.renderer, false);
+  assert.equal(canvases.length, 3);
+  for (const expected of [0, 1, 1, 2, 2]) {
+    rig.prepareRecovery(device.renderer, true);
+    assert.equal(device.uploaded.length, expected);
+    assert.equal(device.mipmaps.length, expected);
+  }
+  assert.equal(canvases.length, 5);
+  assert.equal(surface('hp').material.map, maps.hp, "prewarming does not publish readings");
+  rig.prepareRecovery(device.renderer, false);
+  rig.update(full, healthy);
+  for (const kind of ['hp','nos']) {
+    const face = surface(kind), standby = face.material.map;
+    assert.notEqual(standby, maps[kind]);
+    assert.notEqual(standby.source, maps[kind].source);
+    assert.notEqual(standby.image, face.canvas);
+    assert.deepEqual(standby.image.context.text, face.canvas.context.text);
+    assert.deepEqual(standby.image.context.strokes, face.canvas.context.strokes);
+    assert.deepEqual([standby.colorSpace, standby.minFilter, standby.magFilter, standby.anisotropy, standby.generateMipmaps],
+      [maps[kind].colorSpace, maps[kind].minFilter, maps[kind].magFilter, maps[kind].anisotropy, maps[kind].generateMipmaps]);
+    device.renderer.initTexture(standby);
+  }
+  assert.equal(device.uploaded.length,2); assert.equal(device.mipmaps.length,2);
+  assert.equal(surface('ult').material.map, maps.ult);
+  const fullNos=surface('nos').material.map, fullAngle=needle(rig,'nos').rotation.z;
+  rig.update(live({boostFraction:.996,boostActive:false}),healthy);
+  assert.equal(surface('nos').material.map,fullNos);
+  assert.notEqual(needle(rig,'nos').rotation.z,fullAngle,"a rounded 100% face never quantizes the physical needle");
+  const angle = needle(rig,'hp').rotation.z;
+  rig.update(live({boostFraction: 1, boostActive: true}), { ...healthy, health:{hp:99,max:100} });
+  assert.equal(surface('hp').material.map, maps.hp); assert.equal(surface('nos').material.map, maps.nos);
+  assert.notEqual(needle(rig,'hp').rotation.z, angle); assert.ok(words(surface('hp').canvas).includes('99%'));
+  rig.update(full, healthy);
+  device.gl.canvas.dispatchEvent(new Event('webglcontextlost'));
+  assert.equal(device.native.memory.textures, 0); assert.equal(surface('hp').material.map, maps.hp);
+  assert.equal(surface('nos').material.map, maps.nos); assert(canvases.slice(3).every(canvas => canvas.width===1));
+  const recovered=gaugeDevice('ANGLE Metal, Apple M2');
+  rig.prepareRecovery(recovered.renderer,false); rig.update(full,healthy);
+  recovered.renderer.initTexture(surface('hp').material.map);
+  assert.deepEqual(recovered.uploaded,[surface('hp').canvas]);
+  for(let n=0;n<6;n++)rig.prepareRecovery(recovered.renderer,true);
+  assert.equal(canvases.length,5,"no standby for an accelerated replacement context");
+  rig.dispose(); assert.equal(recovered.native.memory.textures,0);
+  for(let n=0;n<6;n++) rig.prepareRecovery(device.renderer,true);
+  assert.equal(canvases.length,5,"a disposed rig never allocates again");
+});
+
+test("a short wreck or unacknowledged upload always draws the current live pod face", t => {
+  const canvases=canvasDocument(t),rig=prepareRacingGauges(new Group()), device=gaugeDevice();
+  const expected=rig.faces.map(face=>face.material.map);
+  rig.prepareRecovery(device.renderer,true); rig.prepareRecovery(device.renderer,false); assert.equal(canvases.length,3);
+  device.renderer.initTexture=()=>{};
+  for(let n=0;n<6;n++)rig.prepareRecovery(device.renderer,true);
+  rig.update(live({boostFraction:1}),{...gaugeOptions,health:{hp:100,max:100}});
+  assert.deepEqual(rig.faces.map(face=>face.material.map),expected); assert(canvases.slice(3).every(canvas=>canvas.width===1));
+  rig.dispose();
 });

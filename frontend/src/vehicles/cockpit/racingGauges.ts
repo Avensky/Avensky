@@ -2,12 +2,13 @@ import {
   BoxGeometry, BufferGeometry, CircleGeometry, CylinderGeometry,
   Float32BufferAttribute, Group, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, TorusGeometry, Vector3,
-  type CanvasTexture, type Frustum, type Material, type Object3D,
+  type CanvasTexture, type Frustum, type Material, type Object3D, type WebGLRenderer,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { VehicleTelemetry } from "../../store/telemetry/vehicleTelemetryStore";
 import { displayPower, instrumentBrightness } from "../../ui/Dashboard/dashboardModel";
-import { brzDisplayMaterial } from "./brzDisplayMaterial";
+import { swiftShaderContext } from "../../world/forwardBoxDraw.ts";
+import { brzDisplayMaterial, brzDisplayTexture } from "./brzDisplayMaterial";
 
 export type RacingGaugePlacement = "console";
 export type RacingGaugeHealth = { hp: number; max: number } | null;
@@ -200,7 +201,7 @@ export function prepareRacingGauges(root: Object3D) {
     needle.name = `racing-gauge-${kind}-needle`;
     needle.visible = false;
     pod.add(face, needle);
-    return { kind, index: i, pod, canvas, context, texture, faceMaterial, face, needleMaterial, needle, drawing: "", fraction: null as number | null };
+    return { kind, index: i, pod, canvas, context, texture, faceMaterial, face, needleMaterial, needle, standby: undefined as CanvasTexture | undefined, drawing: "", fraction: null as number | null };
   });
   const hardware = [hardwareBatch(shells, bodyMaterial), hardwareBatch(rims, rimMaterial)];
   for (const { mesh } of hardware) {
@@ -229,8 +230,52 @@ export function prepareRacingGauges(root: Object3D) {
     pods[2].pod.localToWorld(new Vector3(r, -r, .002)),
   ].map(point => root.worldToLocal(point));
   let illumination = -1, disposed = false;
+  let waitingFrames = 0, attempted = 0, warmRenderer: WebGLRenderer | undefined;
+  let unregister: (() => void) | undefined;
+  function clearStandbys() {
+    unregister?.(); unregister = undefined;
+    for (const pod of pods) {
+      if (!pod.standby) continue;
+      pod.faceMaterial.map = pod.texture;
+      pod.standby.dispose();
+      pod.standby.image.width = pod.standby.image.height = 1;
+      pod.standby = undefined;
+    }
+    warmRenderer = undefined; waitingFrames = attempted = 0;
+  }
+  function prepareRecovery(renderer: WebGLRenderer, defeated: boolean) {
+    if (disposed) return;
+    if (warmRenderer && warmRenderer !== renderer) clearStandbys();
+    if (!defeated) { waitingFrames = 0; return; }
+    // Give the first wreck frame to the crash presentation. Upload at most one
+    // immutable face on alternate subsequent, authoritatively defeated frames.
+    if (attempted >= 2 || ++waitingFrames % 2 !== 0) return;
+    const capability = swiftShaderContext(renderer);
+    if (!capability) return;
+    if (!capability.enabled) { attempted = 2; return; }
+    if (!unregister) {
+      warmRenderer = renderer;
+      capability.release.add(clearStandbys);
+      unregister = () => capability.release.delete(clearStandbys);
+    }
+    const kind = attempted++ === 0 ? "hp" : "nos";
+    const pod = pods.find(pod => pod.kind === kind)!;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 512;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    drawFace(ctx, kind, 100, false);
+    const standby = brzDisplayTexture(canvas);
+    let uploaded = false;
+    standby.onUpdate = () => { uploaded = true; };
+    try { renderer.initTexture(standby); }
+    catch { /* The normal live face remains available when upload fails. */ }
+    standby.onUpdate = null;
+    if (uploaded && capability.enabled) pod.standby = standby;
+    else { standby.dispose(); canvas.width = canvas.height = 1; }
+  }
   return {
-    group, gaugeCorners, faces,
+    group, gaugeCorners, faces, prepareRecovery,
     update(data: VehicleTelemetry, options: RacingGaugeOptions, view?: GaugeView) {
       if (disposed) return;
       group.visible = options.visible !== false;
@@ -264,13 +309,16 @@ export function prepareRacingGauges(root: Object3D) {
         if (drawing !== pod.drawing && pod.context && (!view || view.podInView(pod.index))) {
           pod.drawing = drawing;
           drawFace(pod.context, pod.kind, percent, active);
-          pod.texture.needsUpdate = true;
+          pod.texture.needsUpdate = true; // remains ready for fallback and context recovery
         }
+        pod.faceMaterial.map = pod.standby && percent === 100 && !active && pod.drawing === drawing
+          ? pod.standby : pod.texture;
       }
     },
     dispose() {
       if (disposed) return;
       disposed = true;
+      clearStandbys();
       group.removeFromParent();
       group.clear();
       textures.forEach(texture => texture.dispose());

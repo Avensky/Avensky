@@ -109,3 +109,40 @@ test('later changes to an existing forward helper can be compared without changi
   builds.candidate.inputs[forward] = builds.baseline.inputs[forward];
   assert.equal(run().status, 'incomplete-comparison');
 });
+
+test('dashboard ABBA requires a changed display owner and its map, exact assets and uniquely owned presentation reads', () => {
+  const args = forwardFixture(), [builds, , runs] = args;
+  const prefix = 'frontend/src/vehicles/cockpit/';
+  const files = ['brzDisplayMaterial.ts', 'racingGauges.ts', 'brzInstruments.ts', 'nativeConsole.ts', 'BrzDriverCockpit.tsx'];
+  for (const build of Object.values(builds)) {
+    for (const path of [forward, rear, layout]) build.inputs[path] = sha(300);
+    for (const path of files) build.inputs[prefix + path] = sha(301);
+  }
+  for (const path of [files[0], files[1], files[4]]) builds.candidate.inputs[prefix + path] = sha(302);
+  builds.candidate.inputs[forward] = sha(302);
+  for (const r of Object.values(runs)) {
+    r.recoveryFrames = Array.from({ length: 8 }, (_, i) => ({ render: 30 + i, seat: true, originalNeedles: true, mirror: true, matched: true }));
+    r.wreckCadence = { status: 'measured-wreck-cadence', firstPresented: true, impactToFirstPresentationMs: 500,
+      submissions: 7, submissionGaps: { intervals: 6 } };
+    r.native = { status: 'matched-swap', postStatus: 'matched-present', readback: { status: 'observed-in-matched-swap', count: 1 } };
+    Object.assign(r.timings, { readbackWallToFinishMs: 12, readbackThreadCpuToFinishMs: 1 });
+  }
+  const evalArgs = a => compareProductBuilds(...a, 'dashboard-textures');
+  assert.equal(evalArgs(args).status, 'qualified-comparison');
+  for (const mutate of [
+    b => { b.candidate.inputs[prefix + 'racingGauges.ts'] = sha(301); },
+    b => { b.candidate.inputs[prefix + 'brzDisplayMaterial.ts'] = sha(301); },
+    b => { b.candidate.inputs.other = sha(451); },
+    (b, refs, r) => { r['candidate-1'].wreckCadence.firstPresented = false; },
+    (b, refs, r) => { r['candidate-1'].wreckCadence.submissionGaps.intervals = 2; },
+    (b, refs, r) => { r['candidate-1'].native.readback.count = 2; },
+    (b, refs, r) => { r['candidate-1'].timings.readbackWallToFinishMs = null; },
+    (b, refs, r) => { r['candidate-2'].needleVisibility[4] = false; },
+  ]) {
+    const bad = structuredClone(args);
+    mutate(...bad);
+    const result = evalArgs(bad);
+    assert.equal(result.status, 'incomplete-comparison');
+    assert.ok(result.pairs.every(pair => Object.values(pair.candidateMinusBaselineMs).every(value => value === null)));
+  }
+});

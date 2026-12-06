@@ -11,15 +11,22 @@ on:
         description: Baseline commit SHA for four dry-windshield replays
         required: false
         type: string
+      dashboard_textures_baseline:
+        description: Baseline commit SHA for four dashboard texture replays
+        required: false
+        type: string
       forward_boxes_baseline:
-        description: Baseline commit SHA for four forward-box replays (leave both baselines empty for the six display replays)
+        description: Baseline commit SHA for four forward-box replays (leave all baselines empty for the display replays)
         required: false
         type: string
   pull_request:
     paths:
       - '.github/workflows/harbor-linux-display.yml'
       - 'frontend/scripts/harbor-linux-*.mjs'
+      - 'frontend/scripts/harbor-wreck-cadence.mjs'
+      - 'frontend/tests/harbor-wreck-cadence.test.mjs'
       - 'frontend/tests/harbor-linux-*.test.mjs'
+      - 'frontend/src/vehicles/cockpit/brzDisplayMaterial.ts'
       - 'frontend/src/effects/DriverWindshield.tsx'
       - 'frontend/src/world/forwardBoxDraw.ts'
 
@@ -93,25 +100,40 @@ jobs:
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           WINDSHIELD_REF: ${{ inputs.windshield_baseline }}
+          DASHBOARD_REF: ${{ inputs.dashboard_textures_baseline }}
           FORWARD_REF: ${{ inputs.forward_boxes_baseline }}
         run: |
-          [[ -z "$WINDSHIELD_REF" || -z "$FORWARD_REF" ]]
-          ref=${PR_BASE:-${WINDSHIELD_REF:-$FORWARD_REF}}
+          selected=0
+          for source_ref in "$WINDSHIELD_REF" "$FORWARD_REF" "$DASHBOARD_REF"; do
+            if [[ -n "$source_ref" ]]; then selected=$((selected + 1)); fi
+          done
+          [[ "$selected" -le 1 ]]
+          ref=${PR_BASE:-${WINDSHIELD_REF:-${FORWARD_REF:-$DASHBOARD_REF}}}
           if [[ -n "$ref" ]]; then
             [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
             git fetch --no-tags --depth=1 origin "$ref"
             changed=$(git diff --name-only "$ref" "$AUDIT_HEAD" -- frontend/src/effects/DriverWindshield.tsx frontend/src/world/forwardBoxDraw.ts)
-            case "$changed" in
-              frontend/src/effects/DriverWindshield.tsx) feature=windshield; test -z "$FORWARD_REF" ;;
-              frontend/src/world/forwardBoxDraw.ts) feature=forward-boxes; test -z "$WINDSHIELD_REF" ;;
-              '') test -z "$WINDSHIELD_REF$FORWARD_REF"; exit 0 ;;
-              *) echo 'A comparison requires a separately changed game feature.' >&2; exit 1 ;;
-            esac
+            if ! git diff --quiet "$ref" "$AUDIT_HEAD" -- frontend/src/vehicles/cockpit/brzDisplayMaterial.ts; then
+              [[ "$changed" != *DriverWindshield* && -z "$WINDSHIELD_REF$FORWARD_REF" ]]
+              feature=dashboard-textures
+            else
+              test -z "$DASHBOARD_REF"
+              case "$changed" in
+                frontend/src/effects/DriverWindshield.tsx) feature=windshield; test -z "$FORWARD_REF" ;;
+                frontend/src/world/forwardBoxDraw.ts) feature=forward-boxes; test -z "$WINDSHIELD_REF" ;;
+                '') test -z "$WINDSHIELD_REF$FORWARD_REF"; exit 0 ;;
+                *) echo 'A comparison requires a separately changed game feature.' >&2; exit 1 ;;
+              esac
+            fi
             printf 'PRODUCT_BASE=%s\nPRODUCT_FEATURE=%s\n' "$ref" "$feature" >> "$GITHUB_ENV"
           fi
 
       - name: Test display qualification
         run: node --test frontend/tests/harbor-linux-*.test.mjs
+
+      - name: Test the wreck timing and gauge qualification
+        if: env.PRODUCT_FEATURE == 'dashboard-textures'
+        run: node --test frontend/tests/harbor-wreck-cadence.test.mjs frontend/tests/cockpit-canvas-gauges.test.mjs
 
       - name: Test forward and rear instance rendering
         if: env.PRODUCT_FEATURE == 'forward-boxes'

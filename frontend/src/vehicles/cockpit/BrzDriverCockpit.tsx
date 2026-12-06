@@ -117,7 +117,9 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
     current.stack?.update(driverView, clock.elapsedTime, preferences.reducedMotion, radio);
     current.clusterButtons?.update(data, clock.elapsedTime, driverView, preferences.reducedMotion);
     const armed = combatAllowed();
-    const health = combatHealth(network.connected ? network.getMe() : null);
+    const me = network.connected ? network.getMe() : null;
+    const health = combatHealth(me);
+    current.gauges.prepareRecovery(gl, me?.health?.defeated === true);
     model.updateWorldMatrix(true, false);
     // lookAt/rotateX change the camera quaternion after their internal matrix
     // read. Projection runs before WebGLRenderer refreshes the camera itself.
