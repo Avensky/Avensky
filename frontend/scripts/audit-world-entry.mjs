@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { checkGpuStartup, gpuBackendFromArgs, gpuLaunchOptions, inspectGpuBackend, requireHardwareBackend } from './harbor-gpu-backend.mjs';
+import { checkGpuStartup, gpuBackendFromArgs, gpuLaunchOptions, inspectGpuBackend, requireRequestedGpuBackend } from './harbor-gpu-backend.mjs';
 import { openCadenceSession, measureCadenceWindow, measureRasterControl, measureDrawControl, summarizeCadence, summarizeImpact } from './recovery-frame-cadence.mjs';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
@@ -351,7 +351,7 @@ const browser = browserServer ? await chromium.connect(browserServer.wsEndpoint(
 const context = await browser.newContext({ deviceScaleFactor: 1 });
 const report = { source, release, environment: { node: process.version, playwright: playwrightPackage.version,
   playwrightPackage: playwrightPackage.name, chromium: browser.version(), chromiumArguments: launchOptions.args,
-  gpu: { requested: gpuBackend, gameplay: null, rendererKind: 'unknown', chromium: null, hardwareVerified: false },
+  gpu: { requested: gpuBackend, gameplay: null, rendererKind: 'unknown', chromium: null, hardwareVerified: false, appleVirtualMetalVerified: false },
   threeInstalled: installedDependencies.threeVersion, threeAtBuild: source.build.provenance?.installedDependencies?.threeVersion ?? null,
   checkoutHead, buildHead: source.build.provenance?.buildHead ?? null, productionBase: source.build.productionParity?.commit ?? null }, cases: [], errors: [], injectedFailureErrors: [], unavailableAssets: [], console: [], requests: [], crashed: false };
 if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviations: [], gestures: [],
@@ -498,7 +498,7 @@ function verifyWeatherReplay(profile) {
 try {
   // Keep the browser's graphics status even if the fixture never creates its
   // first gameplay context. Only an observed game context can qualify a run.
-  if (gpuBackend === 'hardware') {
+  if (gpuBackend !== 'swiftshader') {
     report.environment.gpu = await inspectGpuBackend(browser, null, gpuBackend);
     checkGpuStartup(report.environment.gpu);
   }
@@ -592,10 +592,10 @@ try {
   const ready = await capture('entry-ready');
   const observedGpu = await inspectGpuBackend(browser, page, gpuBackend);
   // Preserve the earlier browser evidence if the page or GPU process was lost.
-  if (gpuBackend === 'hardware') observedGpu.atLaunch = report.environment.gpu;
+  if (gpuBackend !== 'swiftshader') observedGpu.atLaunch = report.environment.gpu;
   report.environment.gpu = observedGpu;
   assert(!ready.fatal, 'production world must not enter the application error fallback');
-  if (gpuBackend === 'hardware') requireHardwareBackend(report.environment.gpu);
+  requireRequestedGpuBackend(report.environment.gpu);
   assert.equal(ready.cameraMode, 'FIRST_PERSON');
   assert.equal(ready.map, 'harbor_gate');
   assert.equal(ready.authoredObjects, 1209, 'the actual installed map is rendered');

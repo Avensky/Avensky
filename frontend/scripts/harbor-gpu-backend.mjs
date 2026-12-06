@@ -2,13 +2,14 @@ export function gpuBackendFromArgs(args) {
   const options = args.filter(arg => arg === '--gpu-backend' || arg.startsWith('--gpu-backend='));
   if (!options.length) return 'swiftshader';
   const value = args[args.indexOf('--gpu-backend') + 1];
-  if (options.length !== 1 || options[0] !== '--gpu-backend' || !['swiftshader', 'hardware'].includes(value))
-    throw Error('Supply --gpu-backend swiftshader or --gpu-backend hardware exactly once.');
+  if (options.length !== 1 || options[0] !== '--gpu-backend' || !['swiftshader', 'hardware', 'apple-virtual-metal'].includes(value))
+    throw Error('Supply --gpu-backend exactly once with swiftshader, hardware, or apple-virtual-metal.');
   return value;
 }
 
 export function gpuLaunchOptions(backend) {
-  if (backend === 'hardware') return { args: ['--enable-gpu'], ignoreDefaultArgs: ['--enable-unsafe-swiftshader'] };
+  if (backend === 'hardware' || backend === 'apple-virtual-metal')
+    return { args: ['--enable-gpu'], ignoreDefaultArgs: ['--enable-unsafe-swiftshader'] };
   return { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] };
 }
 
@@ -27,6 +28,9 @@ function rendererKind(name) {
   if (typeof name !== 'string' || !name.trim()) return 'unknown';
   if (/swiftshader|llvmpipe|softpipe|lavapipe|swrast|software (?:rasterizer|renderer|adapter)|basic render driver|\bwarp\b|gdi generic/i.test(name))
     return 'software';
+  // The canvas masks the OS version; the GPU process may include its version and build.
+  if (/^ANGLE \(Apple, ANGLE Metal Renderer: Apple Paravirtual device, (?:Unspecified Version|Version \d+(?:\.\d+)*(?: \(Build [A-Za-z0-9]+\))?)\)$/i.test(name.trim()))
+    return 'apple-virtual-metal';
   if (/virtio|virgl|svga3d|vmware|virtualbox|parallels/i.test(name)) return 'unknown';
   // ANGLE can expose a known vendor while withholding the device name.
   const device = name.replace(/^ANGLE\s*\([^,]+,\s*/i, '');
@@ -36,7 +40,7 @@ function rendererKind(name) {
 }
 
 export async function inspectGpuBackend(browser, page, requested) {
-  const result = { requested, gameplay: null, rendererKind: 'unknown', chromium: null, hardwareVerified: false };
+  const result = { requested, gameplay: null, rendererKind: 'unknown', chromium: null, hardwareVerified: false, appleVirtualMetalVerified: false };
   if (page) {
     try {
       result.gameplay = await page.evaluate(readGameplayRenderer);
@@ -61,8 +65,11 @@ export async function inspectGpuBackend(browser, page, requested) {
   }
   const accelerated = value => /^enabled(?:_force)?(?:_on)?$/.test(value);
   const info = result.chromium;
-  result.hardwareVerified = result.rendererKind === 'hardware' && info?.rendererKind === 'hardware' &&
-    accelerated(info.gpuCompositing) && accelerated(info.webgl) && (info.webgl2 == null || accelerated(info.webgl2));
+  const featuresAccelerated = Boolean(info && accelerated(info.gpuCompositing) &&
+    accelerated(info.webgl) && (info.webgl2 == null || accelerated(info.webgl2)));
+  result.hardwareVerified = result.rendererKind === 'hardware' && info?.rendererKind === 'hardware' && featuresAccelerated;
+  result.appleVirtualMetalVerified = result.rendererKind === 'apple-virtual-metal' &&
+    info?.rendererKind === 'apple-virtual-metal' && featuresAccelerated;
   return result;
 }
 
@@ -72,12 +79,19 @@ export function requireHardwareBackend(evidence) {
       JSON.stringify(evidence));
 }
 
+export function requireRequestedGpuBackend(evidence) {
+  if (evidence.requested === 'hardware') requireHardwareBackend(evidence);
+  if (evidence.requested === 'apple-virtual-metal' && !evidence.appleVirtualMetalVerified)
+    throw Error('Apple virtual Metal replay requires the Apple paravirtual Metal renderer on the gameplay canvas and Chromium, ' +
+      'with accelerated WebGL and compositing. ' + JSON.stringify(evidence));
+}
+
 export function checkGpuStartup(evidence) {
-  if (evidence.requested !== 'hardware') return;
+  if (evidence.requested !== 'hardware' && evidence.requested !== 'apple-virtual-metal') return;
   for (const feature of ['webgl', 'webgl2']) {
     const status = evidence.chromium?.[feature];
     if (/^(?:disabled|unavailable)(?:_|$)/.test(status))
-      throw Error(`Hardware replay cannot start because Chromium reports ${feature}=${status}. ` +
+      throw Error(`${evidence.requested === 'hardware' ? 'Hardware' : 'Apple virtual Metal'} replay cannot start because Chromium reports ${feature}=${status}. ` +
         'Use a Chromium host with GPU-accelerated WebGL 2, or select --gpu-backend swiftshader for a software replay.');
   }
 }

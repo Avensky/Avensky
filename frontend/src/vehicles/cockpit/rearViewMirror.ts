@@ -2,9 +2,10 @@ import {
   Box3, CircleGeometry, CylinderGeometry, Group, HalfFloatType, Matrix4,
   Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, Quaternion, ShaderMaterial,
   Vector3, Vector4, WebGLRenderTarget,
-  type BufferGeometry, type Object3D, type Scene, type WebGLRenderer,
+  type BufferGeometry, type Camera, type Object3D, type Scene, type WebGLRenderer,
 } from "three";
 import { withRearSceneView } from "../../world/rearSceneView";
+import { projectCockpitKeepout, type CockpitRect } from "./cockpitProjection";
 import { createSideCameraMask } from "./sideCameraBatches";
 import { createRearCameraBatchMask } from "./rearCameraBatches";
 import { gatePlanarReflectionCapture } from "../../game/preview/garageFloorEffects";
@@ -34,6 +35,20 @@ const housingPart = {
   ranges: [[1047, 1443], [1447, 1455], [1489, 1493], [1527, 1541], [1586, 1606],
     [1621, 1623], [1665, 1781], [1958, 2056], [2062, 2074], [2080, 2092], [2120, 2134]],
 } as const;
+
+type MainView = { camera: Camera; size: { width: number; height: number }; pixelRatio: number };
+const smallCenterTarget = { width: 256, height: 80 };
+
+function fitsSmallCenterTarget(rect: CockpitRect, view: MainView, alreadySmall: boolean) {
+  const { size, pixelRatio } = view;
+  // A partially clipped face samples a fragment of the original image. Its
+  // remaining on-screen width cannot determine the resolution of the full feed.
+  if (!rect.visible || rect.x < 1 || rect.y < 1 || rect.x + rect.width > size.width - 1 ||
+      rect.y + rect.height > size.height - 1 || !(Number.isFinite(pixelRatio) && pixelRatio > 0)) return false;
+  const oversampling = alreadySmall ? 1.3 : 1.4;
+  return rect.width * pixelRatio * oversampling <= smallCenterTarget.width &&
+    rect.height * pixelRatio * oversampling <= smallCenterTarget.height;
+}
 
 export type RearViewFrame = {
   active: boolean;
@@ -165,7 +180,7 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
   const view = bindSecondaryVehicleView("rear-camera:" + source.uuid);
   const originalVisible = source.visible;
   let frame: RearViewFrame = { active: false, elapsedSeconds: 0, compact: false, eye: [0, 0, 0] };
-  let compact = false, disposed = false;
+  let disposed = false;
   const viewport = new Vector4(), scissor = new Vector4();
   let pixels = normalSize;
   mirror.onBeforeRender = function (renderer: WebGLRenderer, scene: Scene) {
@@ -213,15 +228,16 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
     () => frame.active && !disposed, sideBudget);
   return {
     mirror, source, camera, warmSide: side?.warm,
-    update(next: RearViewFrame) {
+    update(next: RearViewFrame, smallCenter = false) {
       if (disposed) return;
-      if (compact !== next.compact || next.active !== frame.active) mirror.forceUpdate = true;
-      compact = next.compact; frame = next;
-      pixels = compact ? compactSize : normalSize;
+      const detailPixels = next.compact ? compactSize : normalSize;
+      const targetPixels = smallCenter && next.compact && !sideBudget ? smallCenterTarget : detailPixels;
+      if (targetPixels !== pixels || next.active !== frame.active) mirror.forceUpdate = true;
+      frame = next;
+      pixels = targetPixels;
       camera.updateWorldMatrix(true, false);
-      // The actual remote fleet consumes this same view/pixel budget before
-      // capture; rear traffic cannot be culled solely by the forward view.
-      view.update(next.active ? camera : null, pixels);
+      // Keep the authored rear-traffic detail and occupants at both capture sizes.
+      view.update(next.active ? camera : null, detailPixels);
       mirror.visible = next.active; source.visible = next.active ? false : originalVisible;
     },
     dispose() {
@@ -333,10 +349,10 @@ export function prepareBrzRearViewMirror(root: Object3D) {
     new Vector3(localBounds.min.x, localBounds.max.y, 0)];
   const eye = new Vector3(), rear = new Vector3().fromArray(BRZ_REAR_VIEW_TARGET);
   const lastEye = new Vector3(NaN, NaN, NaN);
-  let active = false, disposed = false;
+  let active = false, smallCenter = false, disposed = false;
   return {
     mirror: surface.mirror, source, arm: arm.root, housing: housing.root, frameCorners, camera: sensor.camera, cameraMount: sensor.mount,
-    update(next: RearViewFrame) {
+    update(next: RearViewFrame, main?: MainView) {
       if (disposed) return;
       const enabled = next.active && next.eye.every(Number.isFinite);
       eye.fromArray(next.eye);
@@ -349,7 +365,14 @@ export function prepareBrzRearViewMirror(root: Object3D) {
         arm.root.updateWorldMatrix(true, true);
       }
       active = enabled;
-      surface.update(enabled === next.active ? next : { ...next, active: enabled });
+      let rect;
+      if (enabled && main) {
+        surface.mirror.updateWorldMatrix(true, false);
+        rect = projectCockpitKeepout(surface.mirror, main.camera, frameCorners, main.size);
+      }
+      smallCenter = Boolean(next.compact && main && rect && fitsSmallCenterTarget(rect, main, smallCenter));
+      surface.update(enabled === next.active ? next : { ...next, active: enabled }, smallCenter);
+      return rect;
     },
     dispose() {
       if (disposed) return;

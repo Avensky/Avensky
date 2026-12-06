@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkGpuStartup, gpuBackendFromArgs, gpuLaunchOptions, inspectGpuBackend, readGameplayRenderer, requireHardwareBackend } from '../scripts/harbor-gpu-backend.mjs';
+import { checkGpuStartup, gpuBackendFromArgs, gpuLaunchOptions, inspectGpuBackend, readGameplayRenderer, requireHardwareBackend, requireRequestedGpuBackend } from '../scripts/harbor-gpu-backend.mjs';
 
 test('software keeps the historical arguments and hardware removes the Playwright software opt-in', () => {
   assert.equal(gpuBackendFromArgs(['--touch-orbit']), 'swiftshader');
@@ -8,6 +8,8 @@ test('software keeps the historical arguments and hardware removes the Playwrigh
   assert.deepEqual(gpuLaunchOptions('swiftshader').args, ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']);
   assert.equal(gpuBackendFromArgs(['--gpu-backend', 'hardware']), 'hardware');
   assert.deepEqual(gpuLaunchOptions('hardware'), { args: ['--enable-gpu'], ignoreDefaultArgs: ['--enable-unsafe-swiftshader'] });
+  assert.equal(gpuBackendFromArgs(['--gpu-backend', 'apple-virtual-metal']), 'apple-virtual-metal');
+  assert.deepEqual(gpuLaunchOptions('apple-virtual-metal'), gpuLaunchOptions('hardware'));
   for (const args of [['--gpu-backend'], ['--gpu-backend', 'auto'], ['--gpu-backend=hardware'],
     ['--gpu-backend', 'hardware', '--gpu-backend', 'swiftshader']])
     assert.throws(() => gpuBackendFromArgs(args), /Supply --gpu-backend/);
@@ -30,7 +32,7 @@ test('the fixture reads only the active gameplay context and supports older buil
   assert.deepEqual(readGameplayRenderer(), { vendor: null, renderer: null });
 });
 
-async function inspect(renderer, features = {}, glRenderer = renderer, beforeEntry = false) {
+async function inspect(renderer, features = {}, glRenderer = renderer, beforeEntry = false, requested = 'hardware') {
   const session = { detached: false, async send(method) {
     assert.equal(method, 'SystemInfo.getInfo');
     return { gpu: { devices: [{ vendorString: 'NVIDIA', deviceString: 'GeForce RTX' }], auxAttributes: { glRenderer },
@@ -41,7 +43,7 @@ async function inspect(renderer, features = {}, glRenderer = renderer, beforeEnt
     assert.equal(callback, readGameplayRenderer);
     return { vendor: 'Google', renderer };
   } };
-  const result = await inspectGpuBackend(browser, beforeEntry ? null : page, 'hardware');
+  const result = await inspectGpuBackend(browser, beforeEntry ? null : page, requested);
   assert(session.detached);
   return result;
 }
@@ -131,4 +133,42 @@ test('a lost page and a failed CDP detach preserve completed Chromium observatio
   assert.equal(evidence.chromiumDetachError, 'connection closed');
   assert.equal(evidence.hardwareVerified, false);
   assert.throws(() => requireHardwareBackend(evidence), /Hardware replay/);
+});
+
+const virtualCanvas = 'ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Unspecified Version)';
+const virtualProcess = 'ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Version 15.8.2 (Build 24H232))';
+
+test('the observed Apple virtual Metal pair qualifies its own mode and never qualifies as physical hardware', async () => {
+  for (const requested of ['hardware', 'apple-virtual-metal']) {
+    const evidence = await inspect(virtualCanvas, { webgl2: null }, virtualProcess, false, requested);
+    assert.equal(evidence.rendererKind, 'apple-virtual-metal');
+    assert.equal(evidence.chromium.rendererKind, 'apple-virtual-metal');
+    assert.equal(evidence.appleVirtualMetalVerified, true);
+    assert.equal(evidence.hardwareVerified, false);
+    assert.throws(() => requireHardwareBackend(evidence), /Hardware replay/);
+    if (requested === 'hardware') assert.throws(() => requireRequestedGpuBackend(evidence), /Hardware replay/);
+    else assert.doesNotThrow(() => requireRequestedGpuBackend(evidence));
+  }
+});
+
+test('Apple virtual Metal requires both specific renderer identities and accelerated Chromium features', async () => {
+  const verify = async (canvas, processName, features = {}, beforeEntry = false) => {
+    const evidence = await inspect(canvas, features, processName, beforeEntry, 'apple-virtual-metal');
+    assert.equal(evidence.appleVirtualMetalVerified, false);
+    assert.throws(() => requireRequestedGpuBackend(evidence), /Apple virtual Metal replay/);
+  };
+  const otherNames = ['SwiftShader', 'Apple M3 Pro', 'WebKit WebGL', null,
+    'ANGLE (Apple, Apple Paravirtual device, Unspecified Version)',
+    'ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Vulkan)',
+    'ANGLE (Google, ANGLE Metal Renderer: Apple Paravirtual device, Unspecified Version)'];
+  for (const name of otherNames) {
+    await verify(virtualCanvas, name);
+    await verify(name, virtualProcess);
+  }
+  for (const features of [{ webgl: null }, { webgl: 'disabled_off' }, { webgl2: 'unavailable_software' },
+    { gpu_compositing: 'disabled_software' }]) await verify(virtualCanvas, virtualProcess, features);
+  await verify(virtualCanvas, virtualProcess, {}, true);
+  assert.throws(() => checkGpuStartup({ requested: 'apple-virtual-metal', chromium: { webgl2: 'disabled_off' } }),
+    /Apple virtual Metal replay cannot start/);
+  assert.doesNotThrow(() => requireRequestedGpuBackend({ requested: 'swiftshader' }));
 });
