@@ -1,9 +1,9 @@
-//! Assisted flight for the isolated World Builder prototypes. All three motion
-//! classes share the server's contact world and the existing controls packet.
+//! Assisted flight for the staging fleet and World Builder prototypes.
+//! Aircraft share the server's contact world and the existing controls packet.
 use rapier3d::prelude::*;
 
 use crate::physics::{vehicle_collision_groups, PhysicsWorld};
-use crate::vehicle_state::{MotionClass, VehicleConfig, VehicleStateFlags};
+use crate::vehicle_state::{MotionClass, Vehicle, VehicleConfig, VehicleStateFlags};
 
 impl PhysicsWorld {
     pub(crate) fn flight_spawn_pose(
@@ -22,7 +22,7 @@ impl PhysicsWorld {
         let [gx, gz] = map.authored_anchor();
         let [hx, hy, hz] = config.chassis_half_extents;
         let shape = SharedShape::cuboid(hx, hy, hz);
-        let transport = if config.motion == MotionClass::Helicopter {
+        let transport = if config.motion != MotionClass::Plane {
             ["harbor-helipad", "runway"].as_slice()
         } else {
             ["runway"].as_slice()
@@ -93,6 +93,8 @@ impl PhysicsWorld {
         }
         Err(if config.motion == MotionClass::Plane {
             "This aircraft needs a clear, level runway. Try the Harbor Flight & Marina draft."
+        } else if config.motion == MotionClass::Drone {
+            "This drone needs a clear helipad or runway. Try the Harbor Flight & Marina draft."
         } else {
             "This helicopter needs a clear helipad or runway. Try the Harbor Flight & Marina draft."
         }
@@ -118,18 +120,7 @@ impl PhysicsWorld {
             let Some(body) = self.bodies.get(craft.body) else {
                 continue;
             };
-            let nose = body.rotation() * Vector::z();
-            let forward = vector![nose.x, 0.0, nose.z]
-                .try_normalize(0.01)
-                .unwrap_or_else(Vector::z);
-            let velocity = *body.linvel();
-            let horizontal = vector![velocity.x, 0.0, velocity.z];
-            let speed = horizontal.dot(&forward);
-            let throttle = craft.throttle.max(0.0);
-            let descent = craft.brake.max(-craft.throttle);
-            let lift = craft.handbrake;
-            let steer = craft.steer;
-            let rotor = cfg.motion == MotionClass::Helicopter;
+            let rotor = cfg.motion != MotionClass::Plane;
             let contact = rotor
                 && self
                     .query_pipeline
@@ -145,6 +136,22 @@ impl PhysicsWorld {
                     )
                     .is_some();
 
+            if cfg.motion == MotionClass::Drone {
+                apply_drone_assist(&mut self.bodies[craft.body], craft, contact, ceiling, gravity, dt);
+                continue;
+            }
+
+            let nose = body.rotation() * Vector::z();
+            let forward = vector![nose.x, 0.0, nose.z]
+                .try_normalize(0.01)
+                .unwrap_or_else(Vector::z);
+            let velocity = *body.linvel();
+            let horizontal = vector![velocity.x, 0.0, velocity.z];
+            let speed = horizontal.dot(&forward);
+            let throttle = craft.throttle.max(0.0);
+            let descent = craft.brake.max(-craft.throttle);
+            let lift = craft.handbrake;
+            let steer = craft.steer;
             let lift_speed = cfg.max_speed * 0.43;
             let lift_share = if rotor {
                 if !contact || lift > 0.02 {
@@ -204,6 +211,46 @@ impl PhysicsWorld {
     }
 }
 
+/// Tilt the local lift axis to accelerate or arrest drift. The same rigid body
+/// used for pad and obstacle contact supplies the orientation and velocity.
+fn apply_drone_assist(
+    body: &mut RigidBody,
+    craft: &mut Vehicle,
+    contact: bool,
+    ceiling: Real,
+    gravity: Real,
+    dt: Real,
+) {
+    let motors = !contact || craft.handbrake > 0.02;
+    craft.vehicle_flags.set(VehicleStateFlags::ENGINE_ON, motors);
+    craft.vehicle_flags.remove(VehicleStateFlags::BOOST | VehicleStateFlags::DECK_HOLD);
+    if !motors { return; }
+
+    let nose = body.rotation() * Vector::z();
+    let heading = Rotation::from_axis_angle(&Vector::y_axis(), nose.x.atan2(nose.z));
+    let local_velocity = heading.inverse() * body.linvel();
+    let forward_speed = craft.throttle.max(0.0) * craft.config.max_speed;
+    let error = vector![-local_velocity.x, 0.0, forward_speed - local_velocity.z];
+    let horizontal_accel = (error * 1.6).cap_magnitude(4.0);
+    let target = heading * Rotation::from_euler_angles(
+        (horizontal_accel.z / gravity).atan(),
+        -craft.steer * 0.42,
+        -(horizontal_accel.x / gravity).atan(),
+    );
+    let angular_error = (target * body.rotation().inverse()).scaled_axis();
+    let angular_accel = (angular_error * 34.0 - body.angvel() * 9.0).cap_magnitude(16.0);
+    let torque = body.mass_properties().effective_angular_inertia() * angular_accel;
+
+    let up = body.rotation() * Vector::y();
+    let descent = craft.brake.max(-craft.throttle);
+    let climb = (craft.handbrake * 3.5 - descent * 2.2)
+        .min((ceiling - body.translation().y).clamp(-3.5, 3.5));
+    let vertical_accel = ((climb - body.linvel().y) * 3.5).clamp(-5.0, 5.0);
+    let thrust = ((gravity + vertical_accel) / up.y.max(0.55)).min(gravity * 1.6);
+    body.apply_impulse(up * (thrust * craft.config.mass * dt), true);
+    body.apply_torque_impulse(torque * dt, true);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -256,16 +303,25 @@ mod tests {
         vehicle.handbrake = lift;
         vehicle.brake = brake;
         vehicle.powertrain.engine_requested = true;
+        let packet: Option<crate::state::InputPacket> = (vehicle.config.motion == MotionClass::Drone)
+            .then(|| serde_json::from_value(serde_json::json!({
+                "type":"input", "seq":1, "dt":SIMULATION_DT, "throttle":throttle, "steer":steer,
+                "handbrake":lift, "brake":brake, "vehicleMask":1, "playerMask":0
+            })).unwrap());
         for _ in 0..seconds * 60 {
+            if let Some(packet) = &packet { world.apply_player_input_packet("tester", packet); }
             world.step(SIMULATION_DT);
         }
     }
 
     #[test]
     fn staging_air_water_profiles_launch_and_respond_on_harbor_draft() {
-        let rows: Vec<serde_json::Value> =
+        let mut rows: Vec<serde_json::Value> =
             serde_json::from_str(include_str!("assets/staging-air-water-controls.json")).unwrap();
-        assert_eq!(rows.len(), 13);
+        let drones: Vec<serde_json::Value> =
+            serde_json::from_str(include_str!("assets/staging-drone-controls.json")).unwrap();
+        rows.extend(drones);
+        assert_eq!(rows.len(), 15);
         for row in rows {
             let id = row["id"].as_str().unwrap();
             assert!(
@@ -321,6 +377,25 @@ mod tests {
                         (world.bodies[body].translation().y - start.y).abs() < 0.45,
                         "{id}: failed to return to the pad"
                     );
+                }
+                MotionClass::Drone => {
+                    fly_or_drive(&mut world, 3, 0.0, 0.0, 1.0, 0.0);
+                    let hover = *world.bodies[body].translation();
+                    assert!(hover.y > start.y + 7.0 && (hover.z - start.z).abs() < 0.2, "{id}: {hover:?}");
+                    fly_or_drive(&mut world, 3, 0.8, 0.4, 0.0, 0.0);
+                    let transit = *world.bodies[body].translation();
+                    assert!((transit - hover).xz().norm() > 5.0, "{id}: {transit:?}");
+                    assert!(world.bodies[body].rotation().angle() > 0.35, "{id}: yaw");
+                    fly_or_drive(&mut world, 5, 0.0, 0.0, 0.0, 0.0);
+                    let resting = world.bodies[body].position();
+                    assert!((resting.translation.y - hover.y).abs() < 2.0, "{id}: hover altitude");
+                    assert!(world.bodies[body].linvel().norm() < 0.45, "{id}: hover speed {:?}", world.bodies[body].linvel());
+                    assert!((resting.rotation * Vector::y()).y > 0.99, "{id}: level hover");
+                    world.recover_vehicle_for_player("tester").unwrap();
+                    assert!((world.bodies[body].translation() - start).norm() < 0.001, "{id}: reset");
+                    fly_or_drive(&mut world, 2, 0.0, 0.0, 1.0, 0.0);
+                    fly_or_drive(&mut world, 5, 0.0, 0.0, 0.0, 1.0);
+                    assert!((world.bodies[body].translation().y - start.y).abs() < 0.12, "{id}: pad landing");
                 }
                 MotionClass::Boat => {
                     fly_or_drive(&mut world, 10, 1.0, 0.55, 0.0, 0.0);

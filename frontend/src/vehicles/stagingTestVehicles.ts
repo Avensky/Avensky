@@ -1,12 +1,13 @@
 import definitions from "../../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
 import craft from "../../../avenlab-server/src/assets/staging-air-water-controls.json" with { type: "json" };
-import models from "../../scripts/staging-air-water-models.json" with { type: "json" };
+import droneProfiles from "../../../avenlab-server/src/assets/staging-drone-controls.json" with { type: "json" };
+import { stagingCraftModels } from "./stagingCraftModels.ts";
 
-export type TestMotion = "ground" | "boat" | "plane" | "helicopter";
+export type TestMotion = "ground" | "boat" | "plane" | "helicopter" | "drone";
 type Point = [number, number, number];
 
-const airWaterVehicles = craft.flatMap(profile => {
-  const model = models.find(candidate => candidate.placement.id === profile.id);
+const airWaterVehicles = [...craft, ...droneProfiles].flatMap(profile => {
+  const model = stagingCraftModels.find(candidate => candidate.placement.id === profile.id);
   if (!model) return [];
   const { origin, rawSize, size } = model.placement;
   const motion = profile.motion as Exclude<TestMotion, "ground">;
@@ -24,4 +25,7 @@ export const stagingTestVehicles = [
 export type StagingTestVehicle = (typeof stagingTestVehicles)[number];
 const byId = new Map(stagingTestVehicles.map(vehicle => [vehicle.id, vehicle]));
 export const stagingTestVehicle = (id?: string | null) => id ? byId.get(id) : undefined;
-export const isTestAircraft = (vehicle?: StagingTestVehicle) => vehicle?.motion === "plane" || vehicle?.motion === "helicopter";
+export const isTestAircraft = (vehicle?: StagingTestVehicle) =>
+  vehicle?.motion === "plane" || vehicle?.motion === "helicopter" || vehicle?.motion === "drone";
+export const isFleetTruck = (vehicle: StagingTestVehicle) =>
+  vehicle.motion === "ground" && "fleetGroup" in vehicle && vehicle.fleetGroup === "truck";

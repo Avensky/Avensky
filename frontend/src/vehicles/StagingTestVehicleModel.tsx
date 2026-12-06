@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Group, MathUtils, Matrix4, Quaternion, Vector3 } from "three";
+import { Box3, Group, MathUtils, Matrix4, Quaternion, Vector3 } from "three";
+import { VehicleFlags } from "../store/input/protocol/inputMasks";
 import { useAssetGLTF } from "../assets/useAssetGLTF";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
 import type { StagingTestVehicle } from "./stagingTestVehicles";
@@ -17,9 +18,26 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
     const scale = new Vector3().fromArray(size).divide(new Vector3().fromArray(rawSize));
     return { scale, position: new Vector3().fromArray(origin).negate().multiply(scale), yaw: MathUtils.degToRad(yaw) };
   }, [vehicle.transform]);
-  const { root, steering, rolling } = useMemo(() => {
+  const { root, steering, rolling, rotors } = useMemo(() => {
     const root = scene.clone(true);
     root.updateMatrixWorld(true);
+    // Both source meshes place the blade geometry away from its local origin.
+    // Pivot each blade at its own motor so the hull and motor housings stay still.
+    const rotors: { pivot: Group; direction: number }[] = [];
+    if (vehicle.motion === "drone") {
+      for (const blade of [...root.children]) {
+        const motorName = blade.name.replace(/_(?:Rotor_)?Blades_(\d+)$/, "_Rotor_$1");
+        if (motorName === blade.name) continue;
+        const motor = root.getObjectByName(motorName);
+        if (!motor) continue;
+        const pivot = new Group();
+        root.add(pivot);
+        new Box3().setFromObject(motor).getCenter(pivot.position);
+        root.worldToLocal(pivot.position);
+        pivot.attach(blade);
+        rotors.push({ pivot, direction: Math.sign(pivot.position.x * pivot.position.z) || 1 });
+      }
+    }
     const steering = new Group();
     const rolling = vehicle.wheels.flatMap(definition => {
       const mesh = root.getObjectByName(definition.name);
@@ -35,8 +53,8 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
       mesh.matrix.copy(transform);
       return [{ definition, pivot, spin }];
     });
-    return { root, steering, rolling };
-  }, [scene, vehicle.wheels]);
+    return { root, steering, rolling, rotors };
+  }, [scene, vehicle.wheels, vehicle.motion]);
   useFrame((_, delta) => {
     const pose = getInterpolated(entityId);
     if (!body.current) return;
@@ -44,6 +62,12 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
     if (!pose) return;
     body.current.position.fromArray(pose.position);
     body.current.quaternion.fromArray(pose.rotation);
+    if (pose.vehicle_mask & VehicleFlags.ENGINE_ON) {
+      for (const { pivot, direction } of rotors) {
+        pivot.rotateY(direction * Math.min(delta, .05) * 38);
+      }
+    }
+    if (!rolling.length) return;
     inverseRotation.copy(body.current.quaternion).invert();
 
     // Select by physical side and axle position. The authored wheel names

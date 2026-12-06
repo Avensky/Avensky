@@ -14,12 +14,12 @@ import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets
 import { isTestAircraft, stagingTestVehicle, stagingTestVehicles, type TestMotion } from "../../vehicles/stagingTestVehicles";
 import { useMotionView } from "../../store/session/networkViews";
 import { useGameStore } from "../../store/presentation/gameStore";
-import { usePreferencesStore } from "../../store/preferences/index";
-import { combatKeyLabel } from "../../store/preferences/keyBindings";
+import { StagingFlightHint } from "../../vehicles/StagingFlightHint";
 
 const testGroups: { motion: TestMotion; label: string }[] = [
   { motion: "ground", label: "Road vehicles" }, { motion: "plane", label: "Planes" },
-  { motion: "helicopter", label: "Helicopters" }, { motion: "boat", label: "Boats and ships" },
+  { motion: "helicopter", label: "Helicopters" }, { motion: "drone", label: "Drones" },
+  { motion: "boat", label: "Boats and ships" },
 ];
 
 /** Explicit apply, not pointer-move uploads. Rust validates/builds a complete
@@ -48,7 +48,6 @@ export function EditorTestAction() {
   const selected = stagingTestVehicle(selectedVehicle);
   const flight = isTestAircraft(selected);
   const testLabel = flight ? "TEST FLIGHT" : "TEST DRIVE";
-  const bindings = usePreferencesStore(state => state.bindings);
   const pending = useRef(false);
   const mounted = useRef(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -112,10 +111,7 @@ export function EditorTestAction() {
             <option key={vehicle.id} value={vehicle.id}>{vehicle.label}</option>)}
         </optgroup>)}
       </select></label>}
-      {flight && <p className="ww-note">
-        {combatKeyLabel(bindings.forward)} throttle · {combatKeyLabel(bindings.left)}/{combatKeyLabel(bindings.right)} steer · {combatKeyLabel(bindings.handbrake)} lift · {combatKeyLabel(bindings.brake)} descend.
-        {selected?.motion === "plane" ? " Build speed on the runway before lifting." : " Lift from the pad before moving forward."}
-      </p>}
+      {flight && selected && <StagingFlightHint motion={selected.motion}/>}
       <button
         type="button"
         className="le-button"

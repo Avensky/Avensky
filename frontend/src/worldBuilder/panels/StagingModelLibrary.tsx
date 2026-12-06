@@ -6,7 +6,7 @@ import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { assetAvailable, assetUrl } from "../../assets/runtimeAssets";
 import { disposeVehicleAsset } from "../../game/preview/disposeVehicleAsset";
 import catalog from "../../../scripts/staging-world-models.json";
-import airWaterModels from "../../../scripts/staging-air-water-models.json";
+import { stagingCraftModels } from "../../vehicles/stagingCraftModels";
 import { WorldButton } from "../components/WorldEditorChrome";
 import { useEditorPalette } from "../state/editorPreferences";
 import "./stagingModelLibrary.css";
@@ -106,7 +106,7 @@ function ModelPreview({ model }: { model: Model }) {
 
 export default function StagingModelLibrary({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const available: Model[] = useMemo(() => [...catalog, ...airWaterModels].filter(model => assetAvailable(model.url)), []);
+  const available: Model[] = useMemo(() => [...catalog, ...stagingCraftModels].filter(model => assetAvailable(model.url)), []);
   const families = [...new Set(available.map(model => model.family))];
   const [family, setFamily] = useState(families[0] ?? "");
   const [label, setLabel] = useState("");

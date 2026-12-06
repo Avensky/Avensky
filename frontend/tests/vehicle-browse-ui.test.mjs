@@ -25,7 +25,13 @@ test('vehicle browsing keeps cached references until the matching model is visib
   globalThis.__vehicleBrowseCharacterReady=()=>moduleReady.resolve();
   let characterLoads=0,root,vite;
   try{
+    const paths={
+      '/models/vehicles/flying/drones/hornet-quadcopter/model.glb':true,
+      '/models/staging-air-water/ah-64.glb':true,
+      '/models/staging-evaluation/vehicles/traffic/garbage-truck.glb':true,
+    };
     vite=await createServer({appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-vehicle-browse-ui',
+      define:{__STAGING_ASSET_RELEASE__:JSON.stringify({id:'garage-fleet-fixture',paths})},
       optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false,ws:false,watch:null},plugins:[{
         name:'deferred-character-controls',enforce:'pre',
         transform(source,id){if(id.endsWith('/game/heroes/HeroWorkshop.tsx'))
@@ -99,6 +105,22 @@ test('vehicle browsing keeps cached references until the matching model is visib
     await act(async()=>studio.getState().setAvailable(null));
     assert.equal(reference().dataset.vehicleReference,'hawaii-rescue','releasing its model restores the cached reference');
     assert.equal(loadouts.getState().defaultHero,'brz','previewing and inspecting never sets main');
+
+    await click('#hero-workshop-role-tab-trucks');
+    assert.ok(document.querySelector('[data-hero=sierra]'),'career pickup stays available beside work trucks');
+    assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft),['stage-garbage-truck']);
+    await click('[data-fleet-craft="stage-garbage-truck"]');
+    assert.equal(document.querySelector('[data-fleet-launch]').textContent.includes('Drive at marina'),true);
+    await click('#hero-workshop-role-tab-air');
+    assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft).sort(),
+      ['hornet-quadcopter','stage-ah-64'],'only installed models appear');
+    await click('[data-fleet-craft="hornet-quadcopter"]');
+    assert.equal(browse.getState().fleetUrl,'/models/vehicles/flying/drones/hornet-quadcopter/model.glb');
+    assert.equal(document.querySelector('[data-fleet-launch]').disabled,true,'a missing private world cannot be launched');
+    assert.equal(document.querySelector('.hero-main-hold'),null,'trial vehicles cannot overwrite the career favorite');
+    assert.equal(loadouts.getState().defaultHero,'brz');
+    await click('#hero-workshop-role-tab-all');
+    assert.equal(browse.getState().fleetUrl,null);
 
     await click('[data-open-character]');
     for(let attempt=0;attempt<10&&!characterLoads;attempt++)await act(async()=>new Promise(resolve=>setImmediate(resolve)));

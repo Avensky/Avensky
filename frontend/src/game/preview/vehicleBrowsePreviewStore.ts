@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { VehicleModelId } from "../../vehicles/tools/vehicleModelPaths";
 
 /** A finished exterior frame, separate from the editable model's capabilities. */
-export const useVehicleBrowsePreview = create<{ visibleVehicle: VehicleModelId | null }>(() => ({ visibleVehicle: null }));
+export const useVehicleBrowsePreview = create<{ visibleVehicle: VehicleModelId | null; fleetUrl: string | null }>(() => ({ visibleVehicle: null, fleetUrl: null }));
 
 let owner: object | null = null;
 
