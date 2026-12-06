@@ -1,0 +1,107 @@
+name: Harbor native console source and framebuffer proof
+on:
+  push:
+    branches: ['diagnostics/harbor-console-original-surface-proof']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [native, visual]
+        arm: [stock, product]
+    env:
+      BASE: b73a87616a2556ca7b610601892e0cb88f7d6a75
+      PRODUCT: 428cae7ab6592ba0bdc77a0392f927a3a29f0bc7
+      MODE: ${{ matrix.mode }}
+      ARM: ${{ matrix.arm }}
+      GIT_LFS_SKIP_SMUDGE: '1'
+      RAYON_NUM_THREADS: '2'
+    steps:
+      - name: Select the ten original game assets
+        shell: bash
+        run: |
+          files=(
+            frontend/public/models/vehicles/land/sports-cars/brz/{model,lod-near,lod-medium}.glb
+            frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb
+            frontend/public/models/roads/Road_Narrow_Oneway/Road_Narrow_Oneway_LOD{0,1,2}.glb
+            frontend/public/models/roads/Road_Wide_Twoway/Road_Wide_Twoway_LOD{0,1,2}.glb
+          )
+          (IFS=,; git config --global lfs.fetchinclude "${files[*]}")
+      - uses: actions/checkout@v4
+        with:
+          path: game
+          ref: ${{ matrix.arm == 'stock' && env.BASE || env.PRODUCT }}
+          lfs: true
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: instrument
+          sparse-checkout: frontend/scripts/console-proof
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: matrix.mode == 'visual'
+        with:
+          path: original
+          ref: ${{ env.BASE }}
+          sparse-checkout: frontend/src/vehicles/cockpit
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: game/frontend/package-lock.json
+      - name: Verify fixtures and provision pinned full Chromium
+        working-directory: game
+        run: |
+          IFS=, read -ra files <<< "$(git config --global --get lfs.fetchinclude)"
+          test "${#files[@]}" = 10
+          git lfs checkout "${files[@]}"
+          for a in "${files[@]}"; do
+            oid="$(git show "HEAD:$a" | sed -n 's/^oid sha256://p')"
+            [[ "$oid" =~ ^[a-f0-9]{64}$ ]]
+            printf '%s  %s\n' "$oid" "$a" | sha256sum --check --status
+          done
+          npm --prefix frontend ci --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/visual-tools" --no-save --package-lock=false --no-audit --no-fund --ignore-scripts playwright@1.62.1
+          pw="$RUNNER_TEMP/visual-tools/node_modules/playwright"
+          node "$pw/cli.js" install --with-deps chromium
+          chrome="$(node -e 'console.log(require(process.argv[1]).chromium.executablePath())' "$pw")"
+          "$chrome" --version
+          printf 'CHROME=%s\nPLAYWRIGHT=%s\n' "$chrome" "$pw" >> "$GITHUB_ENV"
+      - name: Compare actual canvas-backed console draws against original artwork
+        run: |
+          proof="$GITHUB_WORKSPACE/instrument/frontend/scripts/console-proof"
+          python "$proof/prepare.py" "$GITHUB_WORKSPACE/game" "$proof" "$GITHUB_WORKSPACE/original" "$MODE"
+          cd game
+          ref="$(git rev-parse HEAD)"
+          out="$RUNNER_TEMP/console"
+          mkdir -p "$out"
+          spec=()
+          if [[ "$MODE" = native ]]; then
+            export HARBOR_AUDIT_JS="$proof/operators.js"
+            spec=(--verify-production-ref "$ref")
+          else
+            export HARBOR_AUDIT_JS="$proof/console-oracle.js"
+          fi
+          timeout -k 20s 12m node frontend/scripts/audit-world-entry.mjs --road-models "${spec[@]}" \
+            --brz "$PWD/frontend/public/models/vehicles/land/sports-cars/brz/model.glb" \
+            --hero "$PWD/frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb" \
+            --output "$out" --playwright-module "$PLAYWRIGHT/index.mjs" --chromium "$CHROME" --linux-display headless \
+            --death-audit --cold-recovery-only --touch-orbit --input-latency --touch-multiprocess \
+            --frame-pipeline-only --original-hud-respawn --gpu-backend swiftshader --dpr 0.5 --asset-delay 1800 --no-screenshots
+          python "$proof/verify.py" "$out" "$MODE" "$ARM"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: console-proof-${{ matrix.arm }}-${{ matrix.mode }}-${{ github.run_attempt }}
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/console/experiment.json
+            ${{ runner.temp }}/console/report.json
+            ${{ runner.temp }}/console/touch-orbit.json
+            ${{ runner.temp }}/console/source-verification.json
