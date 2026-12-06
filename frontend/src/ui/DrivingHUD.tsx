@@ -122,6 +122,8 @@ export function DrivingHUD({ controlsOnly = false }: { controlsOnly?: boolean })
   // first time can defer the hidden instruments until the live drive resumes.
   const showGaugeHud = !integratedInstruments ||
     (gaugeDisplay === "on-screen" && (!recovering || remembered !== null));
+  // The standalone gauge cluster has no interactive or sibling content during recovery.
+  const hiddenInstruments = recovering && showGaugeHud && !(battle && groups.teammates);
   const needsTelemetry =
     groups.ignition || groups.shifter || groups.parking ||
     (!controlsOnly && (groups.wheel || groups.stalks || groups.display ||
@@ -174,7 +176,7 @@ export function DrivingHUD({ controlsOnly = false }: { controlsOnly?: boolean })
       onClick={(event) => event.stopPropagation()}
     >
       {!controlsOnly && (
-        <div className="hud-top-left">
+        <div className="hud-top-left" aria-hidden={hiddenInstruments || undefined}>
           {showGaugeHud && <HudGroup id="gauges" title="INSTRUMENTS" className="instrument-hud">
             <Dashboard />
           </HudGroup>}

@@ -21,6 +21,12 @@
   .wheel-ignition-station, .center-combat-dock, .drive-dock,
   .harbor-bridge-control, .inspection-panel, .editor-drive-bar
 ) { display: none; }
+/* The mounted, passive dashboard stays laid out inside its out-of-flow container.
+   The gauge group is already noninteractive, and its parent hides it from accessibility. */
+.driving-hud[data-recovering="true"][data-driving-layout] .hud-top-left[aria-hidden="true"] > .instrument-hud {
+  display: block;
+  opacity: 0;
+}
 .hud-group {
   min-width: 0;
   pointer-events: auto;

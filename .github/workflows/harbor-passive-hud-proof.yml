@@ -1,0 +1,137 @@
+name: Harbor passive dashboard layout qualification
+
+on:
+  push:
+    branches: [diagnostics/harbor-passive-dashboard-light]
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [visual, style-candidate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      BASE_HEAD: d7c4d5bbef25567af09c964816e8ad58937370a0
+      GAME_HEAD: ${{ matrix.arm == 'style-baseline' && 'd7c4d5bbef25567af09c964816e8ad58937370a0' || github.sha }}
+      ARM: ${{ matrix.arm }}
+      GIT_LFS_SKIP_SMUDGE: '1'
+      RAYON_NUM_THREADS: '2'
+    steps:
+      - name: Select the Harbor BRZ, villager and road LODs
+        run: |
+          files=(
+            frontend/public/models/vehicles/land/sports-cars/brz/{model,lod-near,lod-medium}.glb
+            frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb
+            frontend/public/models/roads/Road_Narrow_Oneway/Road_Narrow_Oneway_LOD{0,1,2}.glb
+            frontend/public/models/roads/Road_Wide_Twoway/Road_Wide_Twoway_LOD{0,1,2}.glb
+          )
+          (IFS=,; git config --global lfs.fetchinclude "${files[*]}")
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.GAME_HEAD }}
+          lfs: true
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Verify all ten assets and install the pinned Chromium
+        run: |
+          test "$(git rev-parse HEAD)" = "$GAME_HEAD"
+          git fetch --depth=1 --no-tags origin "$GITHUB_SHA" "$BASE_HEAD"
+          git diff --exit-code "$BASE_HEAD" "$GITHUB_SHA" -- frontend/public frontend/previews/world-entry-audit.tsx frontend/package.json frontend/package-lock.json
+          changed=$(git diff --name-only "$BASE_HEAD" "$GITHUB_SHA" -- frontend/src)
+          [[ "$changed" == $'frontend/src/ui/DrivingHUD.tsx\nfrontend/src/ui/drivingHud.css' ]]
+          git restore --source="$GITHUB_SHA" --worktree -- \
+            frontend/scripts/{audit-world-entry.mjs,harbor-passive-hud-proof.py} frontend/previews/world-entry-passive-hud.js
+          IFS=, read -ra files <<< "$(git config --global --get lfs.fetchinclude)"
+          test "${#files[@]}" = 10
+          git lfs checkout "${files[@]}"
+          for asset in "${files[@]}"; do
+            oid="$(git show "HEAD:$asset" | sed -n 's/^oid sha256://p')"
+            [[ "$oid" =~ ^[0-9a-f]{64}$ ]]
+            printf '%s  %s\n' "$oid" "$asset" | sha256sum --check --status
+          done
+          npm --prefix frontend ci --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/visual-tools" --no-save --package-lock=false --no-audit --no-fund --ignore-scripts playwright@1.62.1
+          playwright="$RUNNER_TEMP/visual-tools/node_modules/playwright"
+          node "$playwright/cli.js" install --with-deps chromium
+          binary="$(node -e 'console.log(require(process.argv[1]).chromium.executablePath())' "$playwright")"
+          test -x "$binary"
+          "$binary" --version
+          printf 'CHROMIUM=%s\nPLAYWRIGHT=%s\n' "$binary" "$playwright" >> "$GITHUB_ENV"
+
+      - name: Run the original cold Harbor cockpit on the selected game
+        run: |
+          root="$RUNNER_TEMP/harbor-hud"
+          mode=(--linux-display headless --respawn-gl-calls --respawn-swap-trace)
+          if [[ "$ARM" == visual ]]; then mode=(--verify-passive-hud); fi
+          env -u DISPLAY -u WAYLAND_DISPLAY timeout -k 30s 12m node frontend/scripts/audit-world-entry.mjs \
+            --road-models --verify-production-ref "$GAME_HEAD" --output "$root" \
+            --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+            --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
+            --playwright-module "$PLAYWRIGHT/index.mjs" --chromium "$CHROMIUM" --gpu-backend swiftshader \
+            --death-audit --cold-recovery-only --touch-orbit --input-latency --touch-multiprocess --frame-pipeline-only \
+            --original-hud-respawn "${mode[@]}" --dpr 0.5 --asset-delay 1800 --no-screenshots
+
+      - name: Verify image, input and accessibility evidence
+        if: ${{ !cancelled() && matrix.arm == 'visual' }}
+        run: |
+          root="$RUNNER_TEMP/harbor-hud"
+          if ! python3 -c 'import PIL,numpy'; then
+            python3 -m pip install --target "$RUNNER_TEMP/hud-python" Pillow==11.3.0 numpy==2.2.6
+            export PYTHONPATH="$RUNNER_TEMP/hud-python"
+          fi
+          python3 frontend/scripts/harbor-passive-hud-proof.py "$root"
+          jq -e '.auditComplete and (.errors|length==0) and (.deathAudit.deviations|length==0) and
+            (.deathAudit.originalHudRespawn.frames|length==8 and all(.seat and .originalNeedles)) and
+            (.deathAudit.originalHudRespawn.frames[0] | .mirror and .matched)' "$root/report.json" >/dev/null
+
+      - name: Verify first displayed cockpit and native style work
+        if: ${{ !cancelled() && matrix.arm != 'visual' }}
+        run: |
+          root="$RUNNER_TEMP/harbor-hud"
+          node frontend/scripts/harbor-linux-display.mjs receipt "$root" "$root/cockpit.json" "$GAME_HEAD" headless
+          jq '{first:.deathAudit.originalHudRespawn.seatMirrorAndNeedleDom,
+            style:(.deathAudit.respawnSwapTrace.analysis.firstDraw | {status,frameId,styleOrLayout,style,layout,rendererThreadCpuMs,
+              elementCount:.longestStyle.elementCount,addedToLayout:.longestStyle.topStack.addedToLayout,top:.longestStyle.topStack}),
+            gestures:(.deathAudit.gestures|map({kind,orbitDistance,lookDistance,motion})),deviations:.deathAudit.deviations}' "$root/report.json" > "$root/style.json"
+          jq -e '.style.status=="matched-first-draw" and .first.firstFrameId==.style.frameId and (.deviations|length==0)' "$root/style.json" > /dev/null
+
+      - name: Verify both original source files and actual emitted stylesheet
+        if: ${{ !cancelled() }}
+        run: |
+          root="$RUNNER_TEMP/harbor-hud"
+          tsx=frontend/src/ui/DrivingHUD.tsx
+          css=frontend/src/ui/drivingHud.css
+          for file in "$tsx" "$css"; do
+            actual=$(git show "$GAME_HEAD:$file"|sha256sum|cut -d' ' -f1)
+            test "$actual" = "$(jq -r --arg p "$file" '.[$p]' "$root/build-sources.json")"
+          done
+          actual=$(sha256sum "$root/web/runtime.css"|cut -d' ' -f1)
+          test "$actual" = "$(jq -r '.["runtime.css"]' "$root/build-output.json")"
+          selector=false
+          if grep -Fq '.hud-top-left[aria-hidden' "$root/web/runtime.css"; then selector=true; fi
+          if [[ "$ARM" == style-baseline ]]; then test "$selector" = false; else test "$selector" = true; fi
+          jq --arg head "$GAME_HEAD" --arg tsx "$tsx" --arg css "$css" --arg emitted "$actual" --argjson selector "$selector" \
+            '{head:$head,tsx:.[$tsx],css:.[$css],emitted:$emitted,passiveSelector:$selector}' "$root/build-sources.json" > "$root/hud-sources.json"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: harbor-passive-hud-light-${{ matrix.arm }}-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/harbor-hud/cockpit.json
+            ${{ runner.temp }}/harbor-hud/style.json
+            ${{ runner.temp }}/harbor-hud/hud-sources.json
+            ${{ runner.temp }}/harbor-hud/layout-visual-verified.json
+          if-no-files-found: warn
