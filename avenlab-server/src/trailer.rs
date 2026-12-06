@@ -17,6 +17,8 @@ const DAMPER: f32 = 5_800.;
 pub(crate) struct Trailer {
     pub(crate) body: RigidBodyHandle,
     contacts: u8,
+    pub(crate) brake_heat: crate::brake_heat::BrakeHeat,
+    pub(crate) service_demand: f32,
 }
 
 impl Trailer {
@@ -36,17 +38,20 @@ fn support_ray(pose: &Isometry<f32>, x: f32, z: f32) -> Ray {
 
 /// Tangential impulse per trailer wheel. Unpowered road tires keep their
 /// own grip and rolling losses even when the truck has trail tires or lockers.
-fn tire_impulse(surface: Surface, vx: f32, vz: f32, brake: f32, load: f32, dt: f32) -> (f32, f32) {
+fn tire_impulse(surface: Surface, vx: f32, vz: f32, brake: f32, load: f32, dt: f32) -> (f32, f32, f32) {
     let tire = surface.tire_response(false);
     // Tandem wheels scrub in a turn. The service brakes and cornering
     // share a friction ellipse, with passive drag in either direction.
     let lateral = -vx * 6.0 / vz.abs().max(2.);
-    let longitudinal = -(0.014 + brake * 0.72) * (vz / 0.35).clamp(-1., 1.);
+    let direction = (vz / 0.35).clamp(-1., 1.);
+    let brake_demand = -brake * 0.72 * direction;
+    let longitudinal = -0.014 * direction + brake_demand;
     let demand = (lateral * lateral + longitudinal * longitudinal).sqrt();
     let scaled = load * dt / (demand / 0.88).max(1.);
     (
         lateral * scaled * tire.lateral_grip,
         longitudinal * scaled * tire.drive_grip + tire.rolling_impulse(vz, load, dt),
+        -brake_demand * scaled * tire.drive_grip * vz,
     )
 }
 
@@ -137,6 +142,8 @@ impl PhysicsWorld {
             Trailer {
                 body: handle,
                 contacts: 0,
+                brake_heat: Default::default(),
+                service_demand: 0.,
             },
         );
         self.query_pipeline.update(&self.colliders);
@@ -198,11 +205,13 @@ impl PhysicsWorld {
             let deck = &self.bodies[trailer.body];
             let forward = deck.rotation() * Vector::z();
             let up = deck.rotation() * Vector::y();
-            let brake = vehicle
-                .brake
-                .max(vehicle.handbrake)
-                .max(vehicle.cockpit.parking_force())
-                .clamp(0., 1.);
+            let service = trailer.service_demand * trailer.brake_heat.effectiveness();
+            let cable = vehicle.handbrake.max(vehicle.cockpit.parking_force());
+            let brake = service.max(cable).clamp(0., 1.);
+            // Both controls share one actuator. Split simultaneous work in
+            // proportion to demand so their overlap cannot double the energy.
+            let service_share = if brake > 0. { service / (service + cable) } else { 0. };
+            let mut service_work = 0.;
             let speed = deck.linvel().dot(&forward).abs();
             // A viscous coupler dissipates relative yaw at road speed without
             // pulling a slow or reversing trailer artificially straight.
@@ -244,13 +253,15 @@ impl PhysicsWorld {
                 let vz = velocity.dot(&along);
                 let vx = velocity.dot(&right);
                 let surface = Surface::from_collider_tag(self.colliders[collider].user_data);
-                let (side, drive) = tire_impulse(surface, vx, vz, brake, load, dt);
+                let (side, drive, brake_work) = tire_impulse(surface, vx, vz, brake, load, dt);
+                service_work += brake_work * service_share;
                 let j = n * (load * dt) + right * side + along * drive;
                 impulse += j;
                 // Sum moments about the actual COM at the ground contact,
                 // including braking pitch and lateral load transfer.
                 torque += (p - deck.center_of_mass()).cross(&j);
             }
+            trailer.brake_heat.advance(crate::brake_heat::BrakeSet::Flatbed, service_work, speed, dt);
             self.bodies[trailer.body].apply_impulse(impulse, true);
             self.bodies[trailer.body].apply_torque_impulse(torque + yaw_impulse, true);
             self.bodies[truck].apply_torque_impulse(-yaw_impulse, true);
@@ -276,6 +287,10 @@ mod tests {
             assert_eq!(reverse.1, -loose.1);
             assert!(sample(surface, 8., 0.).1 < sample(Surface::Firm, 8., 0.).1);
             assert_eq!(sample(surface, 0., 1.).1, 0.);
+            assert_eq!(loose.2, reverse.2);
+            assert!(loose.2 > 0. && loose.2 < firm.2);
+            assert_eq!(sample(surface, 8., 0.).2, 0.);
+            assert_eq!(sample(surface, 0., 1.).2, 0.);
         }
     }
 
@@ -286,10 +301,14 @@ mod tests {
     }
 
     fn flat_road() -> (PhysicsWorld, RigidBodyHandle) {
+        flat_road_for("sierra")
+    }
+
+    fn flat_road_for(vehicle_id: &str) -> (PhysicsWorld, RigidBodyHandle) {
         let mut w = PhysicsWorld::new();
         w.select_map("road_precision").unwrap();
         let h = w
-            .spawn_vehicle_for_player("driver".into(), [0.; 3], "sierra", "red")
+            .spawn_vehicle_for_player("driver".into(), [0.; 3], vehicle_id, "red")
             .unwrap();
         w.colliders.insert(
             ColliderBuilder::cuboid(50., 0.5, 90.)
@@ -309,6 +328,55 @@ mod tests {
         w.bodies[h].set_angvel(Vector::zeros(), true);
         step(&mut w, 90);
         (w, h)
+    }
+
+    #[test]
+    fn loaded_rig_heats_only_its_service_brakes_in_either_direction() {
+        for (speed, pedal, cable) in [
+            (0., 1., 0.), (12., 0., 0.), (12., 0., 1.),
+            (12., 0.6, 0.), (-12., 0.6, 0.), (12., 0.6, 0.8),
+        ] {
+            let (mut world, tractor) = flat_road();
+            world.attach_trailer(tractor).unwrap();
+            step(&mut world, 60);
+            let deck = world.trailers[&tractor].body;
+            let driver = world.vehicles.get_mut("driver").unwrap();
+            driver.cockpit.enabled = true;
+            driver.cockpit.automatic = false;
+            driver.cockpit.gear = 0;
+            driver.brake = pedal;
+            driver.handbrake = cable;
+            for handle in [tractor, deck] {
+                world.bodies[handle].set_linvel(Vector::z() * speed, true);
+            }
+            step(&mut world, 20);
+            let truck_c = world.vehicles["driver"].brake_heat.temperature_c();
+            let deck_c = world.trailers[&tractor].brake_heat.temperature_c();
+            if speed != 0. && pedal > 0. {
+                assert!(truck_c > 25.5 && deck_c > 25.5, "{speed}: {truck_c}, {deck_c}");
+            } else {
+                assert!((truck_c - 25.).abs() < 0.01 && (deck_c - 25.).abs() < 0.01,
+                    "speed {speed}, pedal {pedal}, cable {cable}: {truck_c}, {deck_c}");
+            }
+        }
+    }
+
+    #[test]
+    fn ordinary_road_car_keeps_its_cold_braking_response() {
+        let stop = |inject_heat| {
+            let (mut world, handle) = flat_road_for("frs");
+            let driver = world.vehicles.get_mut("driver").unwrap();
+            if inject_heat {
+                driver.brake_heat.advance(crate::brake_heat::BrakeSet::Pickup, 10_000_000., 0., 0.01);
+            }
+            let start = driver.brake_heat.temperature_c();
+            world.bodies[handle].set_linvel(Vector::z() * 14., true);
+            step(&mut world, 30);
+            assert_eq!(world.vehicles["driver"].brake_heat.temperature_c(), start);
+            world.bodies[handle].linvel().z
+        };
+        let cold = stop(false);
+        assert!(cold < 13. && (cold - stop(true)).abs() < 0.01);
     }
 
     fn hitch_error(w: &PhysicsWorld, h: RigidBodyHandle) -> f32 {

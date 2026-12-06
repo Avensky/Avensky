@@ -36,6 +36,12 @@ The level-road Sierra test starts braking at 14 m/s (about 31 mph) using the sam
 | Drainage pumps | 13.1 cm | 19.8 m |
 | Power cable | 16.6 cm | 22.6 m |
 
+### Braking on a long descent
+
+The Sierra and the recovery flatbed each track their own service-brake heat. Sustained braking can heat either set enough to trigger **Brakes hot · Pull over to cool**. The warning appears once per heat cycle. Open **CAR** to check whether it is still active, including while parked with the ignition off.
+
+Allow extra stopping distance once the brakes are hot. In manual mode, selecting a lower gear lets the engine help slow the rig when both pedals are released. To cool the brakes while stopped, park the rig and wait for the **Service brakes** warning in CAR to clear.
+
 ## Help a stranded driver
 
 Stop in a rut, near storm damage or with major vehicle damage and call for a tow. A patrol can respond along the available route. The caller can also flag down a nearby truck. In a 4WD, check Dispatch for open calls. Friends sort first. Take the call, follow the marker and stop 8–30 m away with a clear line. Release the accelerator and connect the winch. The helper holds the brake and the caller releases theirs while the winch pulls. Existing rescue rewards and daily limits apply.

@@ -150,6 +150,9 @@ on:
       - "avenlab-server/src/vehicle_tuning.rs"
       - "avenlab-server/src/powertrain.rs"
       - "avenlab-server/src/vehicle_forces.rs"
+      - "avenlab-server/src/brake_heat.rs"
+      - "avenlab-server/src/brake_haul_tests.rs"
+      - "avenlab-server/src/trailer.rs"
       - "avenlab-server/src/vehicle_setup.rs"
       - "avenlab-server/src/loose_surface.rs"
       - "avenlab-server/src/world/authored_layout.rs"
@@ -283,6 +286,8 @@ jobs:
         run: |
           cargo test --locked --manifest-path avenlab-server/Cargo.toml vehicle_forces::skid_effect_tests
           cargo test --locked --manifest-path avenlab-server/Cargo.toml physics::tests:: -- --nocapture
+      - name: Measure loaded flatbed braking after a sustained descent
+        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml flatbed_descends_and_recovers_service_braking -- --ignored --nocapture
       - name: Verify vessel handling, grounding and wheel contact on a moving deck
         run: |
           cargo test --locked --manifest-path avenlab-server/Cargo.toml weather::

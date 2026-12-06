@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { ResourceFlags } from '../src/store/telemetry/resourceMasks.ts';
 import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
 import { act, createElement as h } from 'react';
@@ -684,6 +685,15 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       assert.equal(reading('NOS'),'41%');
       assert.equal(reading('ULT'),'—');
       assert.match(document.body.textContent,/Unavailable in this room/);
+      assert.equal(reading('Service brakes'), undefined);
+      const hotBrakes = {...data, vehicleId:"SIERRA", resourceMask:ResourceFlags.BRAKES_HOT, engineOn:false};
+      await act(async () => telemetry.setState({data:hotBrakes}));
+      assert.equal(reading('Service brakes'),'Hot','a parked driver can monitor cooling with the engine off');
+      assert.match(document.body.textContent,/Pull over to cool/);
+      await act(async () => telemetry.setState({data:{...hotBrakes,signal:'stale'}}));
+      assert.equal(reading('Service brakes'), undefined,'stale readings cannot warn about the current vehicle');
+      await act(async () => telemetry.setState({data}));
+      assert.equal(reading('Service brakes'), undefined);
       await act(async () => world.setState({map:{combat_allowed:true,combat_world_id:0}}));
       assert.equal(reading('ULT'),'55%');
       assert.equal(reading('HP'),'—','missing combat health never substitutes mechanical condition');

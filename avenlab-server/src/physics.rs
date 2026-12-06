@@ -333,6 +333,7 @@ impl PhysicsWorld {
             }
             v.powertrain=Powertrain::new(v.config.resources);v.cockpit=crate::cockpit::Cockpit::default();
             v.windup=Default::default();
+            v.brake_heat=Default::default();
             v.rotors=Default::default();v.water_lift=[0.;4];v.ram=crate::ram::RamState::default();
             v.throttle=0.0;v.steer=0.0;v.brake=0.0;v.handbrake=0.0;v.pitch=0.0;v.yaw=0.0;v.roll=0.0;v.ascend=0.0;
             v.player_flags=0;v.vehicle_flags=VehicleStateFlags::ENGINE_ON;v.steer_angle=0.0;v.steer_rate=0.0;v.steering=SteeringState::default();
@@ -1389,6 +1390,7 @@ impl PhysicsWorld {
             id.clone(),
             Vehicle {
                 trail: crate::trail_drive::TrailDrive::from_reduction(config.resources.reduction),
+                brake_heat: Default::default(),
                 windup: Default::default(),
                 tires: Default::default(),
                 delivery_pallet: false,
@@ -1592,6 +1594,7 @@ impl PhysicsWorld {
         vehicle.trail = crate::trail_drive::TrailDrive::from_reduction(config.resources.reduction);
         vehicle.windup = Default::default();
         vehicle.freight = None; // Replacing a chassis ends its work ticket.
+        if previous.pickup.is_some() != config.pickup.is_some() { vehicle.brake_heat = Default::default(); }
         vehicle.config = config;
         if transfer.is_some() {
             vehicle.water_lift = [0.; 4];

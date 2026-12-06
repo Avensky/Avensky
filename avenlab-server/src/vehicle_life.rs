@@ -222,6 +222,7 @@ impl PhysicsWorld {
             let cooldown=vehicle.ram.cooldown;
             vehicle.ram=crate::ram::RamState::default();vehicle.ram.cooldown=cooldown;
             vehicle.powertrain=crate::powertrain::Powertrain::new(vehicle.config.resources);
+            vehicle.brake_heat = Default::default();
             vehicle.powertrain.refill_gauges(vehicle.config.resources);
             vehicle.cockpit=crate::cockpit::Cockpit::default();
             vehicle.throttle=0.0;vehicle.steer=0.0;vehicle.brake=0.0;vehicle.handbrake=0.0;vehicle.player_flags=0;
