@@ -11,11 +11,13 @@ type Offer = {
 type Dock = {
   lateral_m: number; longitudinal_m: number; angle_deg: number; reverse_m: number;
   aligned: boolean; inside: boolean;
+  hitch_deg?: number; trailer_x?: number; trailer_z?: number;
 };
 type Freight = {
   offers: Offer[]; pickup: Point; eligible: boolean;
   active: null | {
-    id: string; offer: string; loaded: boolean; can_load: boolean; can_deliver: boolean; remaining_m: number; dock: Dock | null;
+    id: string; offer: string; loaded: boolean; can_load: boolean; can_deliver: boolean; can_cancel?: boolean;
+    remaining_m: number; dock: Dock | null;
   };
   receipt: null | { id: string; offer: string; avb: number };
 };
@@ -51,9 +53,12 @@ function isFreight(v: unknown): v is Freight {
     amount(o.dock.width) && amount(o.dock.length) && amount(o.dock.reverse_m) && amount(o.dock.angle_deg)) &&
     (active === null || (record(active) && text(active.id) && offers.some(o => o.id === active.offer) &&
       typeof active.loaded === "boolean" && typeof active.can_load === "boolean" && typeof active.can_deliver === "boolean" &&
+      (active.can_cancel === undefined || typeof active.can_cancel === "boolean") &&
       amount(active.remaining_m) && (!active.loaded ? active.dock === null :
         record(active.dock) && Number.isFinite(active.dock.lateral_m) && Number.isFinite(active.dock.longitudinal_m) &&
         Number.isFinite(active.dock.angle_deg) && amount(active.dock.reverse_m) &&
+        (active.offer !== "flatbed" || (typeof active.dock.hitch_deg === "number" && Math.abs(active.dock.hitch_deg) <= 180 &&
+          Number.isFinite(active.dock.trailer_x) && Number.isFinite(active.dock.trailer_z))) &&
         typeof active.dock.aligned === "boolean" && typeof active.dock.inside === "boolean"))) &&
     (receipt === null || (record(receipt) && text(receipt.id) && text(receipt.offer) && amount(receipt.avb)));
 }
@@ -94,31 +99,57 @@ export function freightDetails(board: DispatchBoard) {
 }
 
 type Pose = { x: number | null; z: number | null; yaw: number | null };
+type TrailerPose = { x: number; z: number; yaw: number; hitch_deg: number };
 export type DispatchGuide = { title: string; instruction: string };
+
+function hitchGuide(freight: Freight, truck?: Pose): DispatchGuide | null {
+  if (truck?.x == null || truck.z == null) return null;
+  const dx = truck.x - freight.pickup[0], dz = truck.z - freight.pickup[2];
+  if (Math.hypot(dx, dz) > 22) return null;
+  if (truck.yaw != null && Math.abs(truck.yaw) > 12)
+    return { title: "Face the office", instruction: "Back into LOAD" };
+  if (Math.abs(dx) > 2 || Math.abs(dz) > 2)
+    return { title: "Center on LOAD", instruction: "Leave 11 m clear behind" };
+  return freight.active?.can_load
+    ? { title: "Hitch in Dispatch", instruction: "Hold still · Open Mission Log" }
+    : { title: "Stop on LOAD", instruction: "Lift off · Keep rear clear" };
+}
 
 /** The HUD uses the existing map sampler for low-latency guidance. Only the
  * confirmed board can enable unloading or advance the reverse distance. */
-export function reverseGuide(board: DispatchBoard, pose?: Pose): DispatchGuide | null {
+export function reverseGuide(board: DispatchBoard, pose?: Pose, trailer?: TrailerPose | null): DispatchGuide | null {
   const details = freightDetails(board);
-  if (!details || !details.job.dock || !board.freight.eligible) return null;
-  const { job, offer } = details, dock = details.job.dock;
-  const dx = pose?.x != null ? pose.x - offer.drop[0] : dock.lateral_m;
-  const dz = pose?.z != null ? pose.z - offer.drop[2] : dock.longitudinal_m;
+  if (!details || !board.freight.eligible) return null;
+  const { job, offer } = details, dock = job.dock;
+  const flatbed = offer.id === "flatbed";
+  if (!dock) return flatbed && !job.loaded ? hitchGuide(board.freight, pose) : null;
+  // Truck and trailer can be a full bay apart. When a motion snapshot is
+  // missing, use the server's last deck alignment, never the cab position.
+  const body = flatbed ? trailer ?? { x: dock.trailer_x, z: dock.trailer_z, yaw: dock.angle_deg } : pose;
+  const dx = body?.x != null ? body.x - offer.drop[0] : dock.lateral_m;
+  const dz = body?.z != null ? body.z - offer.drop[2] : dock.longitudinal_m;
+  const hitch = flatbed ? Math.abs(trailer?.hitch_deg ?? dock.hitch_deg ?? 0) : 0;
+  if (hitch >= 45) return { title: "Jackknife risk", instruction: `Pull forward · Hitch ${Math.round(hitch)}°` };
   if (Math.hypot(dx, dz) > 24) return null;
-  const angle = Math.abs(pose?.yaw ?? dock.angle_deg);
+  const angle = Math.abs(body?.yaw ?? dock.angle_deg);
   const offset = Math.abs(dx);
   // Vehicle +X is driver left when its nose faces out of the bay (+Z).
   const correction = offset < .2 ? "Centered" : `${offset.toFixed(1)} m too far ${dx > 0 ? "left" : "right"}`;
   const progress = `${Math.min(dock.reverse_m, offer.dock.reverse_m).toFixed(1)}/${offer.dock.reverse_m} m`;
-  const instruction = `${correction} · ${Math.round(angle)}° off`;
-  if (job.can_deliver) return { title: "Unload in Dispatch", instruction: "Hold still · Open Mission Log" };
+  const instruction = flatbed ? `${correction} · Hitch ${Math.round(hitch)}°` : `${correction} · ${Math.round(angle)}° off`;
+  if (job.can_deliver) return { title: flatbed ? "Deliver in Dispatch" : "Unload in Dispatch", instruction: "Hold still · Open Mission Log" };
   if (angle > 90) return { title: "Face out of the bay", instruction: "Point the rear toward the bay" };
+  if (hitch > 12) return { title: `Straighten hitch · ${Math.round(hitch)}°`, instruction: "Pull forward to 12° or less" };
+  if (flatbed && angle > offer.dock.angle_deg)
+    return { title: `Align deck · ${Math.round(angle)}° off`, instruction: `Aim within ${offer.dock.angle_deg}° of straight` };
   if (angle > offer.dock.angle_deg) return { title: "Straighten up", instruction };
   if (offset >= offer.dock.width / 2) return { title: "Line up with the bay", instruction };
   if (dz < -1 || (dz <= .5 && dock.reverse_m < offer.dock.reverse_m))
-    return { title: "Pull forward to retry", instruction: `Reverse ${progress}` };
+    return { title: "Pull forward to retry", instruction: flatbed ? `Back up ${offer.dock.reverse_m} m on the next pass` : `Reverse ${progress}` };
+  if (flatbed && dz > 1 && dock.reverse_m >= offer.dock.reverse_m)
+    return { title: `Reverse ${dz.toFixed(1)} m to center`, instruction };
   if (dz > 1 || dock.reverse_m < offer.dock.reverse_m) return { title: `Reverse ${progress}`, instruction };
-  if (!dock.inside || !dock.aligned) return { title: "Center the truck", instruction };
+  if (!dock.inside || !dock.aligned) return { title: flatbed ? "Center the deck" : "Center the truck", instruction };
   if (job.remaining_m > 0) return { title: "More travel needed", instruction: `Drive ${job.remaining_m} m more` };
   return { title: "Stop in the bay", instruction: "Lift off and hold the brake" };
 }
@@ -140,6 +171,10 @@ export function dispatchGuide(board: DispatchBoard): DispatchGuide | null {
   const details = freightDetails(board);
   if (!details) return null;
   const { job, offer } = details;
+  if (offer.id === "flatbed") {
+    if (!job.loaded) return { title: "Flatbed pickup", instruction: job.can_load ? "Hitch in Dispatch" : "Back into LOAD facing the office" };
+    return reverseGuide(board) ?? { title: offer.destination, instruction: "Back the flatbed into the bay" };
+  }
   return { title: `${offer.title} · ${offer.kg} kg`, instruction: job.loaded
     ? `Back into ${offer.destination}` : job.can_load ? "Load in Dispatch" : "Collect at the tow yard" };
 }

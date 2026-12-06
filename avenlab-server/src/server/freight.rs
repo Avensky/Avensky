@@ -46,7 +46,7 @@ pub(crate) struct Offer {
     size: [f32; 3],
 }
 
-pub(crate) const OFFERS: [Offer; 2] = [
+pub(crate) const OFFERS: [Offer; 3] = [
     Offer {
         id: "pumps",
         title: "Drainage pumps",
@@ -79,9 +79,30 @@ pub(crate) const OFFERS: [Offer; 2] = [
         center: [0., 0.57, -1.88],
         size: [1.30, 0.88, 1.18],
     },
+    Offer {
+        id: "flatbed",
+        title: "Flatbed recovery",
+        destination: "High Bridge approach",
+        kg: 1770.,
+        avb: 215,
+        drop: [108., 0., -289.],
+        dock: Dock {
+            width: 3.8,
+            length: 8.,
+            reverse_m: 6.,
+            angle_deg: 8.,
+        },
+        // Separate chassis. No extra bed mass is added to the Sierra.
+        center: [0.; 3],
+        size: [2.36, 0.2, 5.4],
+    },
 ];
 
 impl Offer {
+    pub(crate) fn flatbed(self) -> bool {
+        self.id == "flatbed"
+    }
+
     pub(crate) fn mass(self) -> MassProperties {
         let [x, y, z] = self.size.map(|n| n * n);
         let inertia = Vector::new(y + z, x + z, x + y) * (self.kg / 12.);
@@ -100,6 +121,72 @@ pub(crate) struct Job {
 }
 
 impl Job {
+    #[cfg(test)]
+    pub(crate) fn finish_test_haul(&mut self) {
+        self.remaining = 0.;
+    }
+
+    fn can_load(&self, room: &WorldRuntime, v: &Vehicle) -> bool {
+        if self.loaded || !parked(room, v, PICKUP) {
+            return false;
+        }
+        if !self.offer.flatbed() {
+            return true;
+        }
+        let truck = &room.physics.bodies[v.body];
+        let p = truck.translation();
+        let dir = truck.rotation() * Vector::z();
+        if (p.x - PICKUP[0]).abs() > 2.
+            || (p.z - PICKUP[2]).abs() > 2.
+            || dir.x.atan2(dir.z).abs() > 12_f32.to_radians()
+        {
+            return false;
+        }
+        // Walking drivers have no Rapier collider. Do not materialize a rig over them.
+        let deck = crate::trailer::spawn_pose(truck);
+        !room
+            .game
+            .entities
+            .keys()
+            .filter_map(|p| room.hub_feet(p))
+            .any(|feet| {
+                let q = deck.inverse_transform_point(&Point::from(feet));
+                q.x.abs() < 1.7 && q.y.abs() < 2.5 && (-3.2..4.6).contains(&q.z)
+            })
+            && room.physics.can_attach_trailer(v.body)
+    }
+
+    fn can_cancel(&self, room: &WorldRuntime, v: &Vehicle) -> bool {
+        if !self.loaded || !self.offer.flatbed() {
+            return true;
+        }
+        let b = &room.physics.bodies[v.body];
+        b.linvel().norm() < 0.5
+            && b.angvel().norm() < 0.5
+            && room
+                .physics
+                .trailer_body(v.body)
+                .is_some_and(|t| t.linvel().norm() < 0.5 && t.angvel().norm() < 0.5)
+    }
+
+    fn dock_view(&self, room: &WorldRuntime, v: &Vehicle) -> Option<Value> {
+        if !self.loaded {
+            return None;
+        }
+        if !self.offer.flatbed() {
+            return Some(json!(self.alignment(
+                &room.physics.bodies[v.body],
+                v.config.chassis_half_extents
+            )));
+        }
+        let deck = room.physics.trailer_body(v.body)?;
+        let mut result = json!(self.alignment(deck, self.offer.size.map(|d| d * 0.5)));
+        result["hitch_deg"] = json!(room.physics.trailer_angle(v.body));
+        result["trailer_x"] = json!(deck.translation().x);
+        result["trailer_z"] = json!(deck.translation().z);
+        Some(result)
+    }
+
     /// Both marked docks open toward +Z. Project all four corners of the
     /// truck footprint so a center inside the paint alone cannot pass.
     fn alignment(&self, body: &RigidBody, half: [f32; 3]) -> Alignment {
@@ -155,11 +242,24 @@ impl Job {
     }
 
     fn deliverable(&self, room: &WorldRuntime, v: &Vehicle) -> bool {
-        if !self.loaded
-            || self.remaining > 0.
-            || self.reverse_m < self.offer.dock.reverse_m
-            || !parked(room, v, self.offer.drop)
-        {
+        if !self.loaded || self.remaining > 0. || self.reverse_m < self.offer.dock.reverse_m {
+            return false;
+        }
+        if self.offer.flatbed() {
+            let w = &room.physics;
+            let Some(deck) = w.trailer_body(v.body) else {
+                return false;
+            };
+            let a = self.alignment(deck, self.offer.size.map(|d| d * 0.5));
+            let truck = w.bodies[v.body].translation();
+            return a.inside
+                && a.aligned
+                && w.trailer_angle(v.body).abs() <= 12.
+                && (deck.translation().y - self.offer.drop[1] - 0.65).abs() < 0.35
+                && w.trailer_stopped(v.body)
+                && parked(room, v, [truck.x, self.offer.drop[1], truck.z]);
+        }
+        if !parked(room, v, self.offer.drop) {
             return false;
         }
         let pose = self.alignment(&room.physics.bodies[v.body], v.config.chassis_half_extents);
@@ -209,7 +309,11 @@ fn refresh_mass(room: &mut WorldRuntime, player: &str) {
     let world = &mut room.physics;
     let v = &world.vehicles[player];
     let mut mass = v.config.delivery_mass(v.delivery_pallet);
-    if let Some(job) = v.freight.as_ref().filter(|job| job.loaded) {
+    if let Some(job) = v
+        .freight
+        .as_ref()
+        .filter(|job| job.loaded && !job.offer.flatbed())
+    {
         mass += job.offer.mass();
     }
     let body = &mut world.bodies[v.body];
@@ -221,12 +325,14 @@ pub(super) fn view(room: &WorldRuntime, player: &str, profile: Option<&Profile>)
     let ready = profile.is_some() && eligible(room, player);
     let active = room.physics.vehicles.get(player).and_then(|v| {
         let job = v.freight.as_ref()?;
-        if job.career != profile?.career_id() {return None;}
+        if job.career != profile?.career_id() {
+            return None;
+        }
         Some(json!({
             "id":job.id, "offer":job.offer.id, "loaded":job.loaded,
             "remaining_m":job.remaining.ceil() as u32,
-            "can_load":ready && !job.loaded && parked(room,v,PICKUP),
-            "dock":job.loaded.then(||job.alignment(&room.physics.bodies[v.body], v.config.chassis_half_extents)),
+            "can_load":ready && job.can_load(room,v), "can_cancel":job.can_cancel(room,v),
+            "dock":job.dock_view(room,v),
             "can_deliver":ready && job.deliverable(room,v),
         }))
     });
@@ -255,6 +361,13 @@ impl Server {
             return Err("The active world changed.".into());
         }
         let mut data = self.data.lock().await;
+        if data
+            .worlds
+            .get(&world)
+            .is_none_or(|w| !matches!(w.mode, None | Some(crate::alpha::Mode::Sandbox)))
+        {
+            return Err("Freight requires Harbor Loop free drive.".into());
+        }
         let profile = client
             .profile_id
             .as_ref()
@@ -315,12 +428,25 @@ impl Server {
                 if job.loaded {
                     return Ok(());
                 }
-                if !parked(&room, v, PICKUP) {
+                if !job.can_load(&room, v) {
+                    if job.offer.flatbed() {
+                        return Err("Center on LOAD facing the office. Leave 11 m clear behind you and lift off.".into());
+                    }
                     return Err("Stop in the tow yard loading bay to collect freight.".into());
                 }
-                let p = room.physics.bodies[v.body].translation();
+                let h = v.body;
+                let offer = job.offer;
+                let drop = offer.drop;
+                let p = if offer.flatbed() {
+                    room.physics.attach_trailer(h)?;
+                    room.physics
+                        .trailer_body(h)
+                        .expect("just attached")
+                        .translation()
+                } else {
+                    room.physics.bodies[h].translation()
+                };
                 let last = [p.x, p.z];
-                let drop = job.offer.drop;
                 let job = room
                     .physics
                     .vehicles
@@ -332,14 +458,27 @@ impl Server {
                 job.loaded = true;
                 job.last = last;
                 job.remaining = ((drop[0] - last[0]).hypot(drop[2] - last[1]) - REACH - 2.).max(0.);
-                refresh_mass(&mut room, player);
+                if !offer.flatbed() {
+                    refresh_mass(&mut room, player);
+                }
             }
             "freight_cancel" => {
+                if !job.can_cancel(&room, v) {
+                    return Err("Stop the truck and flatbed before returning it.".into());
+                }
+                let handle = v.body;
+                room.physics.detach_trailer(handle);
                 room.physics.vehicles.get_mut(player).unwrap().freight = None;
                 refresh_mass(&mut room, player);
             }
             "freight_deliver" => {
                 if !job.deliverable(&room, v) {
+                    if job.offer.flatbed() {
+                        return Err(
+                            "Back the flatbed 6 m into the bay, straighten the hitch and stop."
+                                .into(),
+                        );
+                    }
                     return Err("Reverse into the marked bay, straighten up and stop with all four wheels down.".into());
                 }
                 let offer = job.offer;
@@ -366,6 +505,8 @@ impl Server {
                         && v.freight.as_ref().is_some_and(|j| j.id == ticket)
                     {
                         v.freight = None;
+                        let handle = v.body;
+                        room.physics.detach_trailer(handle);
                         refresh_mass(&mut room, player);
                     }
                 }

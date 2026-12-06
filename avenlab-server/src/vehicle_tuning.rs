@@ -193,7 +193,11 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
     let sag = c.suspension_sag / scale(r.spring);
     // k = static load / sag. Compensate the resulting ride-height change
     // so spring rate and perch height remain independently adjustable.
-    c.suspension_rest_length += height + (sag - c.suspension_sag);
+    // On pickups the lift extends usable compression travel at the same
+    // bump-stop height. Do not also add the lift to the minimum strut length.
+    let travel = if c.pickup.is_some() { height.max(0.) } else { 0. };
+    c.suspension_max_length += travel;
+    c.suspension_rest_length += height - travel + (sag - c.suspension_sag);
     c.suspension_sag = sag;
     c.center_of_mass_height += height;
     c.arb_front *= scale(r.front);

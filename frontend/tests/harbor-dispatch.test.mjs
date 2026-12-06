@@ -15,6 +15,11 @@ const base = { calls:[], loads:[], calling:false, attaching:false, pulling:false
 const active = { id:"job-1", offer:offer.id, loaded:false, can_load:false, can_deliver:false, remaining_m:0, dock:null };
 const dock = { lateral_m:0,longitudinal_m:1,angle_deg:0,reverse_m:3,inside:true,aligned:true };
 const mission = job => ({ ...base, freight:{...base.freight,active:job} });
+const flatbed = { ...offer, id:"flatbed", title:"Flatbed recovery", kg:1770, avb:215,
+  dock:{width:3.8,length:8,reverse_m:6,angle_deg:8} };
+const rig = { ...active, id:"rig-1", offer:flatbed.id, can_cancel:true };
+const deck = { ...dock, hitch_deg:0, trailer_x:108, trailer_z:-288, reverse_m:6 };
+const recovery = job => ({ ...base, freight:{...base.freight,offers:[offer,flatbed],active:job} });
 const mine = { id:"call-1", friend:true, mine:true, name:"Riley", vehicle:"brz", x:71,z:-50,meters:18,seconds:105,attached:false };
 const held = { ...base.yard,held:true,bay:2,x:-320,z:-316 };
 
@@ -53,6 +58,39 @@ test("reverse guidance follows vehicle coordinates and cannot grant a handoff", 
   assert.match(reverseGuide(mission({...active,loaded:true,dock,can_deliver:true})).title,/Unload/);
 });
 
+test("flatbed pickup faces the office and waits for server clearance", () => {
+  const pickup = recovery(rig);
+  assert.match(dispatchGuide(pickup).instruction,/facing the office/);
+  assert.equal(reverseGuide(pickup,{x:0,z:0,yaw:0}),null);
+  assert.match(reverseGuide(pickup,{x:-292,z:-316,yaw:-13}).title,/Face the office/);
+  assert.match(reverseGuide(pickup,{x:-292,z:-313,yaw:0}).title,/Center/);
+  const centered = {x:-292,z:-316,yaw:0};
+  assert.match(reverseGuide(pickup,centered).instruction,/Keep rear clear/);
+  assert.match(reverseGuide(recovery({...rig,can_load:true}),centered).title,/Hitch/);
+});
+
+test("the deck guides parking even when the truck is clear of the bay", () => {
+  const job = {...rig,loaded:true,dock:deck};
+  const board = recovery(job);
+  assert.equal(decodeDispatch(board),board);
+  for (const invalid of [{hitch_deg:NaN},{hitch_deg:-185},{trailer_x:Infinity},{trailer_z:null}]) {
+    assert.equal(decodeDispatch(recovery({...job,dock:{...deck,...invalid}})),null);
+  }
+  assert.equal(decodeDispatch(recovery({...job,can_cancel:"yes"})),null);
+  const truck = {x:107,z:-281,yaw:0};
+  assert.match(reverseGuide(board,truck).title,/Stop/);
+  const live = {x:108.5,z:-286,yaw:0,hitch_deg:-5};
+  const guide = reverseGuide(board,truck,live);
+  assert.match(guide.instruction,/0.5 m too far left · Hitch 5°/);
+  assert.match(reverseGuide(board,truck,{...live,hitch_deg:13}).title,/Straighten hitch/);
+  assert.match(reverseGuide(board,truck,{...live,yaw:-9}).title,/Align deck/);
+  const warning = reverseGuide(board,truck,{...live,x:0,z:0,hitch_deg:-49});
+  assert.match(warning.title,/Jackknife/);
+  assert.match(warning.instruction,/Pull forward/);
+  assert.match(reverseGuide(recovery({...job,dock:{...deck,reverse_m:4,longitudinal_m:0,trailer_z:-289}}),truck).title,/retry/);
+  assert.match(reverseGuide(recovery({...job,can_deliver:true}),truck).title,/Deliver/);
+});
+
 test("Mission Log routes controller, walking and freight actions through the current server ticket", async t => {
   const dom=new JSDOM('<main id="root"></main>',{url:"http://localhost/",pretendToBeVisual:true});
   const old=new Map(),sent=[];
@@ -79,6 +117,7 @@ test("Mission Log routes controller, walking and freight actions through the cur
     const { useMissionRadioStore:radio }=await load("store/missions/missionRadioStore.ts");
     const { useHubStore:hub }=await load("game/hub/hubStore.ts");
     const { useDispatchStore:store,requestDispatch }=await load("store/missions/dispatchStore.ts");
+    const { localTrailerPose }=await load("world/trailerPose.ts");
     const client=await load("net/socialClient.ts");
     client.setSocialConnection(new Socket());
     net.setState({connected:true,playerId:"me",room_id:7,snapshot:{tick:1,entities:[{id:"me",vehicle_id:"sierra",position:[0,0,0],rotation:[0,0,0,1]}]}});
@@ -134,6 +173,43 @@ test("Mission Log routes controller, walking and freight actions through the cur
       assert.match(radio.getState().current.message,/65 AVB/);
       await refresh(paid);
       assert.equal(radio.getState().history.length,1);
+    });
+    await t.test("a moving rig cannot unhitch and delivery uses the server ticket",async()=>{
+      await refresh(recovery(null));
+      await click("freight_accept:flatbed");
+      assert.equal(sent.at(-1).id,"flatbed");
+      await reply(recovery(rig));
+      assert(row("freight_load:rig-1").disabled);
+      assert.match(row("freight_load:rig-1").textContent,/Hitch flatbed.*facing the office/);
+      await refresh(recovery({...rig,can_load:true}));
+      await click("freight_load:rig-1");
+      assert.equal(sent.at(-1).id,rig.id);
+      const loaded = {...rig,loaded:true,dock:deck};
+      await reply(recovery({...loaded,can_cancel:false}));
+      assert(row("freight_cancel:rig-1").disabled);
+      assert(row("freight_deliver:rig-1").disabled);
+      const truck = {...net.getState().snapshot.entities[0],position:[108,1.09,-281.66],room_id:7};
+      const frame = async (tick,trailer,room_id=7) => act(async()=>net.setState({
+        snapshot:{tick,entities:[{...truck,trailer,room_id}]},
+      }));
+      await frame(2,[0,0,0]);
+      assert.ok(Math.abs(localTrailerPose().z-flatbed.drop[2])<1e-5);
+      await frame(3,[-49,0,0]);
+      assert.match(reverseGuide(store.getState().board,undefined,localTrailerPose()).title,/Jackknife/);
+      await frame(4,[NaN,0,0]);
+      assert.equal(localTrailerPose(),null);
+      await frame(5,[5,1,0],8);
+      assert.equal(localTrailerPose(),null);
+      await frame(6,[0,0,0]);
+      await refresh(recovery({...loaded,can_deliver:true}));
+      assert.equal(row("freight_cancel:rig-1").disabled,false);
+      await click("freight_deliver:rig-1");
+      assert.equal(sent.at(-1).command,"freight_deliver");
+      assert.equal(sent.at(-1).id,rig.id);
+      const paid = recovery(null);
+      paid.freight.receipt = {id:rig.id,offer:flatbed.id,avb:flatbed.avb};
+      await reply(paid);
+      assert.match(radio.getState().current.message,/215 AVB/);
     });
     await t.test("answer a friend, assist and release by the original call ID",async()=>{
       await refresh({...base,calls:[{...mine,mine:false}]});

@@ -233,6 +233,7 @@ export class PhysicsInterpolationBuffer {
     return {
       ...b.pose,
       position, rotation,
+      ...(a.pose.trailer && b.pose.trailer ? {trailer:lerpVec3(a.pose.trailer,b.pose.trailer,t)} : {}),
       combat: blendCombatAim(a.pose.combat,b.pose.combat,t),
       guard: a.pose.guard?.panel_yaw !== undefined && b.pose.guard?.panel_yaw !== undefined
         ? {...b.pose.guard, panel_yaw:blendYaw(a.pose.guard.panel_yaw,b.pose.guard.panel_yaw,t)}

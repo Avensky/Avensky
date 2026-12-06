@@ -110,14 +110,19 @@ impl Compact for PhysicsEntitySnapshot<'_> {
 // travels with frame metadata; modern decoders lift it onto the normalized snapshot.
 #[derive(Serialize)]
 struct FrameMetadata<'a>{
+    #[serde(skip_serializing_if="Vec::is_empty")] trailers: Vec<(usize,[f32;3])>,
     #[serde(flatten)] timing:&'a crate::state::ServerTiming,
     #[serde(skip_serializing_if="Option::is_none")] drawbridge:Option<&'a crate::harbor::BridgeMotion>,
     #[serde(skip_serializing_if="Option::is_none")] storm_works:Option<&'a crate::physics::storm_works::Site>,
 }
 impl Compact for PhysicsSnapshot<'_> {
     fn write<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        // Use post-visibility row indices. Empty rooms and ordinary driving
+        // keep the exact v3 bytes and require no extra heap allocation.
+        let trailers = self.entities.iter().enumerate()
+            .filter_map(|(i,e)| e.trailer.map(|angles| (i,angles))).collect();
         row!(s; self.tick, self.simulation_time_s, self.tick_dt_s,
-            Rows(&self.entities), self.match_state, self.asset_health, FrameMetadata{timing:self.server_timing,drawbridge:self.drawbridge,storm_works:self.storm_works})
+            Rows(&self.entities), self.match_state, self.asset_health, FrameMetadata{trailers,timing:self.server_timing,drawbridge:self.drawbridge,storm_works:self.storm_works})
     }
 }
 pub fn encode(world_id: usize, data: &PhysicsSnapshot<'_>) -> String {

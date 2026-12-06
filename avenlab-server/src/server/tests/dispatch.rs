@@ -199,6 +199,138 @@ async fn loaded_distance_then_reverse_and_park_are_required_for_one_durable_paym
 }
 
 #[tokio::test]
+async fn flatbed_requires_clear_space_and_a_real_deck_reverse_before_one_payment() {
+    let (s, p, owner, world) = fixture().await;
+    let runtime = s.runtime(&p).await.unwrap();
+    let accept = cmd(world, "freight_accept", "flatbed");
+    let status = cmd(world, "status", "");
+    let first = s.handle(&p, accept.clone()).await.unwrap();
+    let old = first["freight"]["active"]["id"].as_str().unwrap();
+    let hitch = cmd(world, "freight_load", old);
+    park(&s, &p, PICKUP, std::f32::consts::PI).await;
+    assert!(s.handle(&p, hitch.clone()).await.is_err());
+    park(&s, &p, PICKUP, 0.).await;
+    let (peer, _, _) = client(&s, "Parked driver").await;
+    s.spawn(&peer, "harbor_loop", "brz").await.unwrap();
+    park(&s, &peer, [-292., 0., -323.], 0.).await;
+    let blocked = s.handle(&p, status.clone()).await.unwrap();
+    assert_eq!(blocked["freight"]["active"]["can_load"], false);
+    assert!(s.handle(&p, hitch.clone()).await.is_err());
+    assert!(runtime.lock().await.physics.trailers.is_empty());
+    park(&s, &peer, crate::tow_yard::BAYS[0], 0.).await;
+    s.handle(&p, hitch).await.unwrap();
+    let tractor = runtime.lock().await.physics.vehicles[&p].body;
+    let original = runtime.lock().await.physics.trailers[&tractor].body;
+
+    // A recovery cannot drag the old rig through the map or keep its ticket.
+    park(&s, &p, PICKUP, 0.).await;
+    {
+        let room = runtime.lock().await;
+        assert!(!room.physics.bodies.contains(original));
+        assert!(room.physics.trailers.is_empty());
+        assert!(room.physics.vehicles[&p].freight.is_none());
+    }
+    let next = s.handle(&p, accept).await.unwrap();
+    let ticket = next["freight"]["active"]["id"].as_str().unwrap();
+    assert_ne!(old, ticket);
+    let load = cmd(world, "freight_load", ticket);
+    s.handle(&p, load.clone()).await.unwrap();
+    let deck = runtime.lock().await.physics.trailers[&tractor].body;
+    let board = s.handle(&p, load).await.unwrap();
+    assert!(board["freight"]["active"]["remaining_m"].as_u64().unwrap() > 350);
+    check_mass(&s, &p, 0.).await;
+    let deliver = cmd(world, "freight_deliver", ticket);
+    assert!(s.handle(&peer, deliver.clone()).await.is_err());
+    {
+        let mut room = runtime.lock().await;
+        let w = &mut room.physics;
+        assert_eq!(w.trailers.len(), 1);
+        assert_eq!(w.trailers[&tractor].body, deck);
+        assert!((w.bodies[deck].mass() - 1770.).abs() < 0.1);
+        // Skip only the cross-town haul. Move the intact rig to a straight
+        // approach, with the deck seven metres ahead of the bay center.
+        let start = *w.bodies[deck].translation();
+        let shift = vector![108. - start.x, 0., -282. - start.z];
+        for h in [tractor, deck] {
+            let pos = *w.bodies[h].translation() + shift;
+            w.bodies[h].set_translation(pos, true);
+        }
+        w.vehicles
+            .get_mut(&p)
+            .unwrap()
+            .freight
+            .as_mut()
+            .unwrap()
+            .finish_test_haul();
+        for _ in 0..45 {
+            w.step(SIMULATION_DT);
+        }
+    }
+    let approach = s.handle(&p, status.clone()).await.unwrap();
+    assert_eq!(approach["freight"]["active"]["remaining_m"], 0);
+    assert!(s.handle(&p, deliver.clone()).await.is_err());
+    // Even a stopped tractor cannot release a trailer that is still moving.
+    runtime.lock().await.physics.bodies[deck].set_linvel(-Vector::z(), true);
+    assert!(
+        s.handle(&p, cmd(world, "freight_cancel", ticket))
+            .await
+            .is_err()
+    );
+    {
+        let mut room = runtime.lock().await;
+        let w = &mut room.physics;
+        let truck = w.vehicles.get_mut(&p).unwrap();
+        truck.brake = 0.;
+        truck.handbrake = 0.;
+        for _ in 0..180 {
+            if w.bodies[deck].translation().z <= -289. {
+                break;
+            }
+            for h in [tractor, deck] {
+                let vy = w.bodies[h].linvel().y;
+                w.bodies[h].set_linvel(vector![0., vy, -3.], true);
+            }
+            w.step(SIMULATION_DT);
+        }
+        for h in [tractor, deck] {
+            w.bodies[h].set_linvel(Vector::zeros(), true);
+        }
+        w.vehicles.get_mut(&p).unwrap().brake = 1.;
+        for _ in 0..35 {
+            w.step(SIMULATION_DT);
+        }
+        assert!(
+            w.bodies[tractor].translation().z > -285.,
+            "cab must be outside the bay"
+        );
+    }
+    let board = s.handle(&p, status).await.unwrap();
+    let active = &board["freight"]["active"];
+    assert!(
+        active["dock"]["reverse_m"].as_f64().unwrap() >= 6.,
+        "{active}"
+    );
+    assert_eq!(active["can_deliver"], true, "{active}");
+    for _ in 0..2 {
+        let paid = s.handle(&p, deliver.clone()).await.unwrap();
+        assert!(paid["freight"]["active"].is_null());
+        assert_eq!(
+            paid["freight"]["receipt"],
+            json!({"id":ticket,"offer":"flatbed","avb":215})
+        );
+    }
+    {
+        let room = runtime.lock().await;
+        assert!(!room.physics.bodies.contains(deck));
+        assert!(room.physics.trailers.is_empty());
+        assert_eq!(room.physics.vehicles[&p].body, tractor);
+    }
+    let saved = database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
+    assert_eq!(saved.profiles[&owner].progression.cash, 215);
+    cleanup(s).await;
+}
+
+#[tokio::test]
 async fn dispatch_prioritizes_a_confirmed_friend_and_routes_the_selected_call_only() {
     let (s, driver, owner, world) = fixture().await;
     let (friend, identity, _) = client(&s, "Friend in mud").await;
