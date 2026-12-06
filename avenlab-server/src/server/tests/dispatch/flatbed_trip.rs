@@ -84,16 +84,29 @@ fn packet(seq: u32, throttle: f32, brake: f32, steer: f32) -> InputPacket {
 
 fn visible(
     frame: &watch::Receiver<Option<Arc<crate::state::PhysicsFrame>>>,
-    player: &str,
+    driver: &str,
+    peer: &str,
 ) -> Value {
     let message: Value = serde_json::from_str(&frame.borrow().as_ref().unwrap().snapshot).unwrap();
-    message["data"]["entities"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|e| e["id"] == player)
-        .expect("observer sees the tractor")
-        .clone()
+    let entities = message["data"]["entities"].as_array().unwrap();
+    let find = |id: &str| entities.iter().find(|e| e["id"] == id).unwrap();
+    let tractor = find(driver);
+    let observer = find(peer);
+    let separation = (0..3)
+        .map(|axis| {
+            let a = tractor["position"][axis].as_f64().unwrap();
+            let b = observer["position"][axis].as_f64().unwrap();
+            (a - b).powi(2)
+        })
+        .sum::<f64>()
+        .sqrt();
+    // Leave room for the chase camera inside the client's 160 m render range.
+    assert!(
+        separation < 140.,
+        "observer is {separation:.1} m from the rig"
+    );
+    println!("observer distance={separation:.1} m");
+    tractor.clone()
 }
 
 #[tokio::test]
@@ -110,6 +123,9 @@ async fn harbor_flatbed_full_trip() {
     }
     let world = s.connections.lock().await[&owner].world_id.unwrap();
     let runtime = s.runtime(&owner).await.unwrap();
+    // Place the stationary observer clear of the tow lane, in view of both
+    // the roadside reconnect point and the delivery bay.
+    park(&s, &peer, [0., 0., -265.], 0.).await;
     park(&s, &owner, PICKUP, 0.).await;
     let accept = s
         .handle(&owner, cmd(world, "freight_accept", "flatbed"))
@@ -197,7 +213,7 @@ async fn harbor_flatbed_full_trip() {
         drop(room);
         if pause && stopped >= 30 {
             assert!(passed_gate);
-            assert!(visible(&frames, &owner)["trailer"].is_array());
+            assert!(visible(&frames, &owner, &peer)["trailer"].is_array());
             let observed = s.handle(&peer, status.clone()).await.unwrap();
             assert_eq!(
                 observed["loads"],
@@ -211,7 +227,7 @@ async fn harbor_flatbed_full_trip() {
             for _ in 0..60 {
                 runtime.lock().await.tick(0.);
             }
-            assert!(visible(&frames, &owner)["trailer"].is_array());
+            assert!(visible(&frames, &owner, &peer)["trailer"].is_array());
             let (next, _, _) = test_socket(&s).await;
             s.handle(
                 &next,
@@ -246,7 +262,7 @@ async fn harbor_flatbed_full_trip() {
         finished && passed_gate && resumed && reversing,
         "drive incomplete"
     );
-    assert!(visible(&frames, &owner)["trailer"].is_array());
+    assert!(visible(&frames, &owner, &peer)["trailer"].is_array());
     assert_eq!(active["remaining_m"], 0);
     assert_eq!(active["dock"]["inside"], true);
     assert_eq!(active["dock"]["aligned"], true);
@@ -259,8 +275,10 @@ async fn harbor_flatbed_full_trip() {
             json!({"id":ticket,"offer":"flatbed","avb":215})
         );
     }
+    let previous_tick = frames.borrow().as_ref().unwrap().tick;
     runtime.lock().await.tick(0.);
-    assert!(visible(&frames, &owner)["trailer"].is_null());
+    assert!(frames.borrow().as_ref().unwrap().tick > previous_tick);
+    assert!(visible(&frames, &owner, &peer)["trailer"].is_null());
     let saved = database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
     let progress = &saved.profiles[identity["profile_id"].as_str().unwrap()].progression;
     assert_eq!(progress.cash, 215);

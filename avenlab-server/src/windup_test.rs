@@ -116,56 +116,62 @@ fn paved_windup_widens_both_turns_only_in_manual_four_wheel_drive() {
 
 #[test]
 fn windup_releases_across_a_dirt_strip_and_returns_on_pavement() {
-    let (mut w, h) = course("sierra", Range::High, true);
-    let mut before = 0_f32;
-    let mut loose = 1_f32;
-    let mut after = 0_f32;
-    let mut split = 0;
-    let mut warnings = [false; 3];
-    for _ in 0..480 {
-        steer(&mut w, h, 0.82);
-        let wheels = &w.wheels[&h];
-        let driver = &w.vehicles["driver"];
-        let level = driver.windup.level();
-        let warning = driver.windup.warning();
-        if wheels.iter().all(|p| p.world_center[0] > ENTRY) {
-            before = before.max(level);
-            warnings[0] |= warning;
-        } else if wheels.iter().all(|p| p.world_center[0] < EXIT) {
-            after = after.max(level);
-            warnings[2] |= warning;
-            if warnings[2] {
-                break;
+    for range in [Range::Rear, Range::Auto, Range::High, Range::Low] {
+        let manual = matches!(range, Range::High | Range::Low);
+        let (mut w, h) = course("sierra", range, true);
+        let mut before = 0_f32;
+        let mut loose = 1_f32;
+        let mut after = 0_f32;
+        let mut split = 0;
+        let mut samples = [0; 3];
+        let mut warned = [false; 3];
+        let mut cleared_on_dirt = false;
+        for _ in 0..480 {
+            steer(&mut w, h, 0.82);
+            let wheels = &w.wheels[&h];
+            let windup = &w.vehicles["driver"].windup;
+            let level = windup.level();
+            let warning = windup.warning();
+            if wheels.iter().all(|p| p.world_center[0] > ENTRY) {
+                samples[0] += 1;
+                before = before.max(level);
+                warned[0] |= warning;
+            } else if wheels.iter().all(|p| (EXIT..=ENTRY).contains(&p.world_center[0])) {
+                samples[1] += 1;
+                loose = loose.min(level);
+                warned[1] |= warning;
+                cleared_on_dirt |= !warning;
+            } else if wheels.iter().all(|p| p.world_center[0] < EXIT) {
+                samples[2] += 1;
+                after = after.max(level);
+                warned[2] |= warning;
+                if warned[2] || (!manual && samples[2] >= 30) {
+                    break;
+                }
+            } else {
+                split += 1;
+                if !manual {
+                    assert_eq!(level, 0., "{range:?} bound while axles straddled a boundary");
+                    assert!(!warning);
+                }
             }
-        } else if wheels
-            .iter()
-            .all(|p| (EXIT..=ENTRY).contains(&p.world_center[0]))
-        {
-            loose = loose.min(level);
-            warnings[1] |= !warning;
+        }
+        println!("MIXED Sierra {range:?} firm={before:.3} dirt={loose:.3} firm={after:.3} split_ticks={split} surface_ticks={samples:?} warnings={warned:?}");
+        assert!(split > 10 && samples.iter().all(|&n| n > 0), "{range:?} did not traverse both boundaries");
+        if manual {
+            assert!(loose < before * 0.5 && loose < after * 0.5);
+            assert!(warned[0] && cleared_on_dirt && warned[2], "{range:?} did not warn, release and warn again");
         } else {
-            split += 1;
+            assert_eq!((before, loose, after), (0., 0., 0.));
+            assert_eq!(warned, [false; 3]);
+        }
+        if range == Range::High {
+            w.vehicles.get_mut("driver").unwrap().throttle = 0.;
+            w.trail_drive("driver", Some(TrailDrive { range: Range::Rear, lock: Lock::Off })).unwrap();
+            assert_eq!(w.vehicles["driver"].windup.level(), 0.);
+            assert!(!w.vehicles["driver"].windup.warning());
         }
     }
-    println!(
-        "MIXED Sierra 4H firm={before:.3} dirt={loose:.3} firm={after:.3} split_ticks={split} warning_transitions={warnings:?}"
-    );
-    assert!(split > 10 && loose < before * 0.5 && loose < after * 0.5);
-    assert_eq!(
-        warnings, [true; 3],
-        "expect warning, clearance and reappearance"
-    );
-    w.vehicles.get_mut("driver").unwrap().throttle = 0.;
-    w.trail_drive(
-        "driver",
-        Some(TrailDrive {
-            range: Range::Rear,
-            lock: Lock::Off,
-        }),
-    )
-    .unwrap();
-    assert_eq!(w.vehicles["driver"].windup.level(), 0.);
-    assert!(!w.vehicles["driver"].windup.warning());
 }
 
 #[test]

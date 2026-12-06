@@ -20,7 +20,7 @@ fn flatbed() -> (PhysicsWorld, RigidBodyHandle, RigidBodyHandle) {
 
 // Place the already-coupled rig on one continuous plane. Gravity drives the
 // descent, with brake and steering inputs controlling speed and lane position.
-fn descend(world: &mut PhysicsWorld, truck: RigidBodyHandle, deck: RigidBodyHandle, gear: u8) {
+fn descend(world: &mut PhysicsWorld, truck: RigidBodyHandle, deck: RigidBodyHandle, gear: Option<u8>) {
     let rotation = Rotation::from_axis_angle(&Vector::x_axis(), GRADE.atan());
     let forward = rotation * Vector::z();
     let summit = vector![0., 940., 0.];
@@ -39,7 +39,9 @@ fn descend(world: &mut PhysicsWorld, truck: RigidBodyHandle, deck: RigidBodyHand
         body.set_linvel(forward * ENTRY_SPEED, true);
         body.set_angvel(Vector::zeros(), true);
     }
-    world.vehicles.get_mut("driver").unwrap().cockpit.gear = gear;
+    let cockpit = &mut world.vehicles.get_mut("driver").unwrap().cockpit;
+    cockpit.automatic = gear.is_none();
+    cockpit.gear = gear.unwrap_or(1);
     let start = *world.bodies[truck].translation();
     let mut grounded_ticks = 0;
     let mut pressure_sum = 0.;
@@ -72,12 +74,14 @@ fn descend(world: &mut PhysicsWorld, truck: RigidBodyHandle, deck: RigidBodyHand
     let displacement = world.bodies[truck].translation() - start;
     let distance = displacement.dot(&forward);
     println!(
-        "Sierra descent gear={gear}, distance={distance:.1} m, drop={:.1} m, mean pressure={:.3}, ground contact={grounded_ticks}/{ticks}",
+        "Sierra descent manual gear={gear:?}, distance={distance:.1} m, drop={:.1} m, mean pressure={:.3}, ground contact={grounded_ticks}/{ticks}",
         -displacement.y,
         pressure_sum / ticks as f32
     );
     assert!(world.vehicles["driver"].powertrain.running);
-    assert_eq!(world.vehicles["driver"].powertrain.gear, i32::from(gear));
+    if let Some(gear) = gear {
+        assert_eq!(world.vehicles["driver"].powertrain.gear, i32::from(gear));
+    }
     assert!((2700.0..2701.0).contains(&distance));
     assert!(grounded_ticks > ticks * 99 / 100);
     assert!(world.trailer_angle(truck).abs() < 5.);
@@ -144,7 +148,7 @@ fn flatbed_descends_and_recovers_service_braking() {
     let (mut world, truck, deck) = flatbed();
     let cold = measure_stop(&mut world, truck, deck);
     let (mut world, truck, deck) = flatbed();
-    descend(&mut world, truck, deck, 6);
+    descend(&mut world, truck, deck, Some(6));
     let truck_heat = world.vehicles["driver"].brake_heat;
     let deck_heat = world.trailers[&truck].brake_heat;
     println!(
@@ -191,7 +195,7 @@ fn flatbed_descends_and_recovers_service_braking() {
     assert!((cold - recovered).abs() < cold * 0.03);
 
     let (mut geared, truck, deck) = flatbed();
-    descend(&mut geared, truck, deck, 2);
+    descend(&mut geared, truck, deck, Some(2));
     let geared_truck = geared.vehicles["driver"].brake_heat.temperature_c();
     let geared_deck = geared.trailers[&truck].brake_heat.temperature_c();
     println!(
@@ -273,3 +277,85 @@ fn sierra_stops_with_high_offset_freight_and_abs() {
 
 #[path = "downhill_bend_tests.rs"]
 mod downhill_bend_tests;
+
+
+/// Follow a sweeping bend on the same uninterrupted 16% slope used for the
+/// approach. The speed, heat, gear, suspension and hitch state all carry over.
+#[test]
+#[ignore = "two 2.7 km mountain approaches with bend braking and parked cooling"]
+fn loaded_mountain_drive_and_second_gear() {
+    for gear in [None, Some(2)] {
+        let (mut world, truck, deck) = flatbed();
+        descend(&mut world, truck, deck, gear);
+        let entry = *world.bodies[truck].translation();
+        let slope = Rotation::from_axis_angle(&Vector::x_axis(), GRADE.atan());
+        let approach_speed = world.bodies[truck].linvel().norm();
+        let approach_gear = world.vehicles["driver"].powertrain.gear;
+        let temperatures = |w: &PhysicsWorld| [
+            w.vehicles["driver"].brake_heat.temperature_c(),
+            w.trailers[&truck].brake_heat.temperature_c(),
+        ];
+        let warning = |w: &PhysicsWorld| {
+            w.vehicles["driver"].brake_heat.warning() || w.trailers[&truck].brake_heat.warning()
+        };
+        let entry_heat = temperatures(&world);
+        assert_eq!(warning(&world), gear.is_none(), "warning at turn-in for {gear:?}");
+        const RADIUS: f32 = 115.;
+        let mut previous = entry;
+        let mut full_brake_at = None;
+        let mut distance = 0.;
+        let mut steering_with_brake = 0;
+        let mut max_lane_error = 0_f32;
+        let mut turn = 0_f32;
+        let mut stopped = false;
+        for _ in 0..1200 {
+            let body = &world.bodies[truck];
+            let local = slope.inverse() * (body.translation() - entry);
+            let nose = slope.inverse() * (body.rotation() * Vector::z());
+            turn = local.z.atan2(RADIUS - local.x);
+            let target = turn + 10. / RADIUS;
+            let target_yaw = (RADIUS * (1. - target.cos()) - local.x).atan2(RADIUS * target.sin() - local.z);
+            max_lane_error = max_lane_error.max(((RADIUS - local.x).hypot(local.z) - RADIUS).abs());
+            let driver = world.vehicles.get_mut("driver").unwrap();
+            driver.steer = ((nose.x.atan2(nose.z) - target_yaw) * 2.4).clamp(-1., 1.);
+            driver.throttle = 0.;
+            if turn * RADIUS >= 18. {
+                full_brake_at.get_or_insert(distance);
+                driver.brake = 1.;
+            } else {
+                driver.brake = 0.20;
+            }
+            steering_with_brake += usize::from(driver.steer.abs() > 0.05 && driver.brake > 0.);
+            world.step(SIMULATION_DT);
+            let cab = &world.bodies[truck];
+            distance += (cab.translation() - previous).norm();
+            previous = *cab.translation();
+            if full_brake_at.is_some() && cab.linvel().norm() < 0.35
+                && world.bodies[deck].linvel().norm() < 0.35 {
+                stopped = true;
+                break;
+            }
+        }
+        println!("Mountain {gear:?}: entry gear {approach_gear}, {approach_speed:.2} m/s, truck/deck {entry_heat:?} °C; stop after {:.2} m full pedal, turn {:.1}°, maximum lane error {max_lane_error:.2} m",
+            distance - full_brake_at.unwrap_or(distance), turn.to_degrees());
+        assert!(stopped && steering_with_brake > 30 && turn.to_degrees() > 10.);
+        assert!(max_lane_error < 3. && world.trailer_angle(truck).abs() < 20.);
+        assert!(world.trailer_grounded(truck) && world.wheels[&truck].iter().all(|w| w.grounded));
+        assert_eq!(warning(&world), gear.is_none(), "warning at rest for {gear:?}");
+        if gear.is_none() {
+            let park = *world.bodies[truck].translation();
+            let driver = world.vehicles.get_mut("driver").unwrap();
+            driver.powertrain.engine_requested = false;
+            driver.cockpit.gear = 8; // Park on the grade.
+            driver.brake = 0.;
+            let mut parked_ticks = 0;
+            while warning(&world) && parked_ticks < 60 * 600 {
+                world.step(SIMULATION_DT);
+                parked_ticks += 1;
+            }
+            let drift = (world.bodies[truck].translation() - park).norm();
+            println!("Mountain Drive: warning cleared after {:.1} s parked; drift {drift:.2} m", parked_ticks as f32 * SIMULATION_DT);
+            assert!(parked_ticks > 0 && !warning(&world) && drift < 1.);
+        }
+    }
+}

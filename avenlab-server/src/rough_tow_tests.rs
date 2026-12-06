@@ -157,7 +157,7 @@ impl Run {
 #[test]
 fn moving_bank_tow_with_brakes_released() {
     for lifted in [false, true] {
-        for degrees in [-12_f32, 12., 32.] {
+        for degrees in [-12_f32, 12., 20.] {
             let (mut w, h, level) = loaded_rig(lifted);
             let bank = Rotation::from_axis_angle(&Vector::z_axis(), degrees.to_radians());
             let start = vector![0., 80., 0.];
@@ -195,7 +195,7 @@ fn moving_bank_tow_with_brakes_released() {
 #[test]
 fn oblique_crest_tow_recovers_tire_and_hitch_loads() {
     for lifted in [false, true] {
-        for (heading, speed) in [(-25_f32, 11.), (25., 18.)] {
+        for (heading, speed) in [(-25_f32, 11.), (25., 11.), (-25., 18.), (25., 18.)] {
             let (mut w, h, level) = loaded_rig(lifted);
             let summit = vector![0., 80., 0.];
             let angle = 0.08_f32.atan();
@@ -251,8 +251,16 @@ fn oblique_crest_tow_recovers_tire_and_hitch_loads() {
                 run.min_tongue,
                 run.max_tongue
             );
-            assert!(recovery == 18 && truck_z < 55. && run.max_roll < 30. && run.max_yaw < 25.);
-            assert!(run.min_tongue < level * 0.85 && run.max_tongue > level * 1.15);
+            assert!(recovery == 18 && truck_z < 25. && run.max_roll < 30. && run.max_yaw < 25.);
+            assert!(
+                run.min_tongue < 0. && run.max_tongue > level * 1.25 && run.max_tongue < level * 3.
+            );
+            assert!(run.truck_light_ticks > 0 && run.deck_light_ticks > 0);
+            if speed == 11. {
+                assert_eq!(run.truck_airborne_ticks, 0);
+            } else {
+                assert!((1..30).contains(&run.truck_airborne_ticks));
+            }
             assert!((0.65..1.35).contains(&(recovered / level)));
         }
     }
@@ -262,7 +270,7 @@ fn oblique_crest_tow_recovers_tire_and_hitch_loads() {
 /// lift well before the truck overturns. Let the rig slide freely even if
 /// its shell makes contact, and record the first side to cross 90 degrees.
 #[test]
-#[ignore = "extended moving bank sweep across four loadouts and two grades"]
+#[ignore = "extended moving bank sweep across five loadouts"]
 fn moving_bank_steep_sweep() {
     for (name, lifted, pallet, tow) in [
         ("empty", false, 0., false),
@@ -271,7 +279,12 @@ fn moving_bank_steep_sweep() {
         ("flatbed", false, 0., true),
         ("lifted-flatbed", true, 0., true),
     ] {
-        for degrees in [40_f32, 44.] {
+        let grades: &[f32] = if tow {
+            &[32., 34., 40., 44.]
+        } else {
+            &[40., 44.]
+        };
+        for &degrees in grades {
             let (mut w, h) = sierra(lifted, pallet);
             if tow {
                 w.attach_trailer(h).unwrap();
@@ -286,9 +299,18 @@ fn moving_bank_steep_sweep() {
             let deck = w.trailers.get(&h).map(|t| t.body);
             let mut light_ticks = 0;
             let mut peak = 0_f32;
-            let mut tipped = false;
+            let mut first_over = None;
+            let mut shell_contact_ticks = 0;
             for _ in 0..150 {
                 w.step(SIMULATION_DT);
+                if let Some(deck) = deck {
+                    let body = &w.bodies[deck];
+                    shell_contact_ticks += usize::from(body.colliders().iter().any(|c| {
+                        w.narrow_phase
+                            .contact_pairs_with(*c)
+                            .any(|p| p.has_any_active_contact)
+                    }));
+                }
                 light_ticks += usize::from(
                     w.wheels[&h]
                         .iter()
@@ -297,15 +319,17 @@ fn moving_bank_steep_sweep() {
                 for id in std::iter::once(h).chain(deck) {
                     let up = bank.inverse() * (w.bodies[id].rotation() * Vector::y());
                     peak = peak.max(up.x.atan2(up.y).to_degrees().abs());
-                    tipped |= up.y <= 0.;
+                    if up.y <= 0. && first_over.is_none() {
+                        first_over = Some(if id == h { "truck" } else { "deck" });
+                    }
                 }
-                if tipped {
+                if first_over.is_some() {
                     break;
                 }
             }
             let travel = bank.inverse() * (w.bodies[h].translation() - start);
             println!(
-                "TOW STEEP bank={degrees} load={name} z={:.2}m slide={:.2}m roll={peak:.2}deg light={light_ticks} tipped={tipped}",
+                "TOW STEEP bank={degrees} load={name} z={:.2}m slide={:.2}m roll={peak:.2}deg light={light_ticks} shell_ticks={shell_contact_ticks} first_over={first_over:?}",
                 travel.z, -travel.x
             );
             assert!(travel.z > 5. && -travel.x > 0. && -travel.x < 45. && peak.is_finite());

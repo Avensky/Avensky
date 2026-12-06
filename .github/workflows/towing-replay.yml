@@ -10,6 +10,9 @@ on:
       - 'avenlab-server/src/assets/blocks/harbor_loop_colliders.json'
       - 'avenlab-server/src/trailer.rs'
       - 'avenlab-server/src/vehicle_forces.rs'
+      - 'avenlab-server/src/windup.rs'
+      - 'avenlab-server/src/windup_test.rs'
+      - 'avenlab-server/src/trail_drive.rs'
       - 'avenlab-server/src/pickup_test.rs'
       - 'avenlab-server/src/rough_tow_tests.rs'
       - 'avenlab-server/src/brake_heat.rs'
@@ -28,8 +31,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Compile the authoritative game simulation
+        id: compile
         run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml --no-run
-      - name: Drive the loaded bank, oblique crest and downhill bend
-        run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml -- rough_tow_tests downhill_bend_tests --nocapture --include-ignored --test-threads=1
+      - name: Drive loaded banks, diagonal crests, downhill bends and mixed-surface turns
+        run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml -- rough_tow_tests downhill_bend_tests loaded_mountain_drive_and_second_gear windup_releases_across_a_dirt_strip --nocapture --include-ignored --test-threads=1
       - name: Drive the complete Harbor flatbed delivery with a reconnect
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml harbor_flatbed_full_trip -- --ignored --nocapture
