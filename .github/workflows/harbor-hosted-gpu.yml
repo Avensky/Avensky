@@ -16,6 +16,8 @@ on:
       - 'frontend/tests/world-entry-harbor-present-summary.test.mjs'
       - 'frontend/src/ui/Cockpit/mechanical/GearSelector.tsx'
       - 'frontend/src/ui/Cockpit/styles/mechanical.css'
+      - 'frontend/src/hooks/usePhysicsInterpolator.ts'
+      - 'frontend/tests/respawn-pose-interpolation.test.mjs'
       - 'frontend/src/vehicles/cockpit/BrzDriverCockpit.tsx'
       - 'frontend/src/vehicles/cockpit/rearViewMirror.ts'
 
@@ -129,6 +131,7 @@ jobs:
             test -n "$expected" && test "$expected" = "$actual" || exit 1
           done < "$RUNNER_TEMP/harbor-asset-paths"
           npm --prefix frontend ci --no-audit --no-fund
+          node --test frontend/tests/respawn-pose-interpolation.test.mjs
           root="$RUNNER_TEMP/harbor-gpu"
           assets=(
             --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb
@@ -140,6 +143,7 @@ jobs:
           if [[ -n "$PR_BASE" ]]; then
             git fetch --no-tags --depth=1 origin "$PR_BASE"
             game_paths=(
+              frontend/src/hooks/usePhysicsInterpolator.ts
               frontend/src/ui/Cockpit/mechanical/GearSelector.tsx
               frontend/src/ui/Cockpit/styles/mechanical.css
               frontend/src/vehicles/cockpit/{BrzDriverCockpit.tsx,rearViewMirror.ts}

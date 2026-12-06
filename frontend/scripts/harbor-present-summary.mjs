@@ -3,6 +3,37 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+function distanceMeters(point, reference) {
+  if (![point, reference].every(p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite))) return null;
+  return Math.hypot(...point.map((coordinate, i) => coordinate - reference[i]));
+}
+
+function sameIdentity(a, b) {
+  return typeof a === 'string' && a.length && typeof b === 'string' && b.length ? a === b : null;
+}
+
+function cockpitFrame(frame, recovery) {
+  const { seated, warm, after, receiptTick } = recovery;
+  const centerTargets = Array.isArray(frame.centerTargets) ? frame.centerTargets : null;
+  const flag = value => typeof value === 'boolean' ? value : null;
+  const readiness = frame.readiness && Object.fromEntries([
+    'connected', 'pageVisible', 'loading', 'overlayOpen', 'cockpitActive', 'cockpitInstruments', 'defeatedBanner',
+  ].map(key => [key, flag(frame.readiness[key])]));
+  return {
+    render: frame.render ?? null, seat: flag(frame.seat), mirror: flag(frame.mirror),
+    originalNeedles: flag(frame.originalNeedles), matched: flag(frame.matched), ready: flag(frame.ready),
+    readiness: readiness ?? null, covered: flag(frame.covered), canDrive: flag(frame.canDrive), mode: frame.mode ?? null,
+    atOrAfterReceiptTick: Number.isSafeInteger(frame.tick) && Number.isSafeInteger(receiptTick) ? frame.tick >= receiptTick : null,
+    restoredRespawnCount: Number.isSafeInteger(frame.respawns) && Number.isSafeInteger(after?.respawns) ? frame.respawns === after.respawns : null,
+    sameSeatedScene: sameIdentity(frame.scene, seated?.scene), sameSeatedCamera: sameIdentity(frame.camera, seated?.camera),
+    cameraErrorMeters: distanceMeters(frame.position, seated?.position), bodyErrorMeters: distanceMeters(frame.body, seated?.body),
+    centerTargetCount: centerTargets?.length ?? null, sameWarmScene: sameIdentity(frame.scene, warm?.scene),
+    singleCenterMatchesWarmTarget: centerTargets && typeof warm?.target === 'string' && warm.target ?
+      (centerTargets.length === 1 ? sameIdentity(centerTargets[0], warm.target) : false) : null,
+    faceDraws: frame.faceDraws ?? null,
+  };
+}
+
 // Only scored measurements, fixture identities and observed settings are
 // exported. Native trace data and the complete Chromium command line stay local.
 export function summarizePresentReplay(report, touch) {
@@ -31,6 +62,7 @@ export function summarizePresentReplay(report, touch) {
     recoveryStatus: audit?.originalHudRespawn?.status ?? null,
     cockpit: audit?.originalHudRespawn?.seatMirrorAndNeedleDom ?? null,
     preRender: audit?.originalHudRespawn?.preRender ?? null,
+    cockpitFrames: audit?.originalHudRespawn?.frames?.map(frame => cockpitFrame(frame, audit.originalHudRespawn)) ?? null,
     needleVisibility: (audit?.originalHudRespawn?.frames ?? []).map(f => f.originalNeedles),
     analysis: audit?.respawnSwapTrace?.analysis ?? null,
   };

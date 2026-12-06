@@ -20,6 +20,44 @@ function fixture(driverTracing) {
 }
 const run = ({ report, touch }) => summarizePresentReplay(report, touch);
 
+test('retains the reason an earlier restored render missed the seated mirror endpoint without publishing transforms', () => {
+  const evidence = fixture(false), recovery = evidence.report.deathAudit.originalHudRespawn;
+  recovery.seated = { scene: 'scene-id', camera: 'camera-id', position: [0, 1, 0], body: [0, 0, 0] };
+  recovery.warm = { scene: 'scene-id', target: 'private-texture-id' };
+  recovery.receiptTick = 11;
+  recovery.after = { respawns: 2 };
+  const frame = { render: 28, seat: false, mirror: true, originalNeedles: true, matched: false, ready: false,
+    readiness: { connected: true, pageVisible: true, loading: false, overlayOpen: false, cockpitActive: false,
+      cockpitInstruments: false, defeatedBanner: false },
+    covered: false, canDrive: true, mode: 'FIRST_PERSON', tick: 11, respawns: 2, scene: 'scene-id', camera: 'camera-id',
+    position: [3, 5, 0], body: [0, 0, 0], centerTargets: ['private-texture-id'], faceDraws: 1 };
+  recovery.frames = [frame, { ...frame, render: 29, centerTargets: [], faceDraws: 0, mirror: false }];
+  const [first, second] = run(evidence).cockpitFrames;
+  assert.deepEqual(first, { render: 28, seat: false, mirror: true, originalNeedles: true, matched: false, ready: false,
+    readiness: frame.readiness, covered: false, canDrive: true, mode: 'FIRST_PERSON', atOrAfterReceiptTick: true,
+    restoredRespawnCount: true, sameSeatedScene: true, sameSeatedCamera: true, cameraErrorMeters: 5, bodyErrorMeters: 0,
+    centerTargetCount: 1, sameWarmScene: true, singleCenterMatchesWarmTarget: true, faceDraws: 1 });
+  assert.equal(second.centerTargetCount, 0);
+  assert.equal(second.singleCenterMatchesWarmTarget, false);
+  assert.equal(second.faceDraws, 0);
+  assert.ok(!JSON.stringify([first, second]).includes('private-texture-id'));
+});
+
+test('leaves unrecorded readiness, seated reference and mirror observations unavailable', () => {
+  const evidence = fixture(false), recovery = evidence.report.deathAudit.originalHudRespawn;
+  recovery.frames = [{ render: 8, originalNeedles: false, centerTargets: ['x'], position: [1, 2, 3] }];
+  const [first] = run(evidence).cockpitFrames;
+  for (const key of ['seat', 'mirror', 'canDrive', 'ready', 'readiness', 'covered', 'matched', 'faceDraws', 'cameraErrorMeters',
+    'bodyErrorMeters', 'atOrAfterReceiptTick', 'restoredRespawnCount', 'sameSeatedCamera', 'singleCenterMatchesWarmTarget'])
+    assert.equal(first[key], null, key);
+  assert.equal(first.originalNeedles, false);
+  assert.equal(first.centerTargetCount, 1);
+  recovery.frames = [];
+  assert.deepEqual(run(evidence).cockpitFrames, []);
+  delete recovery.frames;
+  assert.equal(run(evidence).cockpitFrames, null);
+});
+
 test('preserves same-frame pre-render evidence and both compiled and replay harness identities', () => {
   const { report, touch } = fixture(false);
   const preRender = { status: 'matched-pre-render', render: 43, frameId: 'ab', intervalsMs: { receiptToMainScene: 22 } };

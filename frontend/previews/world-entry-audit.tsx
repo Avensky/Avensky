@@ -283,6 +283,8 @@ function originalHudState() {
 type RespawnRender = { render: number; marker: string; scene: string; camera: string; position: number[];
   body?: number[]; tick: number; respawns?: number; mode: string; covered: boolean; canDrive: boolean;
   ready: boolean; hud: ReturnType<typeof originalHudState>; centerTargets: string[]; faceDraws: number; finished: boolean;
+  readiness: { connected: boolean; pageVisible: boolean; loading: boolean; overlayOpen: boolean;
+    cockpitActive: boolean; cockpitInstruments: boolean; defeatedBanner: boolean };
   sceneAt: number; loop: RespawnLoop | null };
 type WreckRender = { render: number; marker: string; scene: string; camera: string; distance: number };
 let drawingWreck: WreckRender | null = null, lastCompletedWreck: WreckRender | null = null;
@@ -365,11 +367,14 @@ THREE.Scene.prototype.onBeforeRender = function (...args) {
       respawnLoop?.renders.push(renderCount);
       const state = network.getState(), me = state.getMe();
       const cockpit = useDriverCockpit.getState(), screen = ui.getState();
+      const readiness = { connected: state.connected, pageVisible: document.visibilityState === "visible",
+        loading: screen.isModeLoading, overlayOpen: Boolean(screen.overlay), cockpitActive: cockpit.active,
+        cockpitInstruments: cockpit.instruments, defeatedBanner: Boolean(document.querySelector(".vehicle-defeated-banner")) };
       respawnRender = { render: renderCount, marker, scene: scene.uuid, camera: camera.uuid, sceneAt, loop: respawnLoop,
         position: camera.position.toArray(), body: me?.position, tick: state.tick, respawns: me?.health?.stats?.respawns,
         mode: game.getState().camera, covered, canDrive: canDrive() && !me?.health?.defeated,
-        ready: state.connected && document.visibilityState === "visible" && !screen.isModeLoading && !screen.overlay &&
-          cockpit.active && cockpit.instruments && !document.querySelector(".vehicle-defeated-banner"),
+        readiness, ready: readiness.connected && readiness.pageVisible && !readiness.loading && !readiness.overlayOpen &&
+          readiness.cockpitActive && readiness.cockpitInstruments && !readiness.defeatedBanner,
         hud: originalHudState(), centerTargets: [], faceDraws: 0, finished: false };
       respawnProbe.frames.push(respawnRender);
     }
