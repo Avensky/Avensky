@@ -38,6 +38,9 @@ const framePipelineOnly = args.includes('--frame-pipeline-only');
 const originalHudRespawn = args.includes('--original-hud-respawn');
 const respawnSwapTrace = args.includes('--respawn-swap-trace');
 const respawnGlCalls = args.includes('--respawn-gl-calls');
+const verifyGaugePixels = args.includes('--verify-gauge-pixels');
+if (verifyGaugePixels && (!originalHudRespawn || respawnSwapTrace || gpuBackend !== 'swiftshader'))
+  throw Error('--verify-gauge-pixels requires the separate SwiftShader HUD replay.');
 const verifyForwardBoxes = args.includes('--verify-forward-boxes');
 if (verifyForwardBoxes && (!originalHudRespawn || respawnSwapTrace || gpuBackend !== 'swiftshader'))
   throw Error('--verify-forward-boxes requires a separate SwiftShader --original-hud-respawn replay without --respawn-swap-trace.');
@@ -550,6 +553,12 @@ try {
   }
   const page = await context.newPage();
   activePage = page;
+  if (verifyGaugePixels) {
+    const path = 'frontend/previews/world-entry-gauge-pixels.js';
+    const script = await readFile(join(checkout, path), 'utf8');
+    source.recoveryGaugePixelObserver = { path, sha256: sha256(script) };
+    await page.addInitScript({ content: script });
+  }
   if (verifyForwardBoxes) {
     const path = 'frontend/previews/world-entry-forward-boxes.js';
     const script = await readFile(join(checkout, path), 'utf8');
@@ -996,6 +1005,20 @@ try {
     if (deathDiagnostics) orbitState(waiting, 'zero recovery timer ' + cycle);
     if (deathDiagnostics) await page.evaluate(phase => window.audit.mark(phase), 'confirmed-recovery-' + cycle);
     const captured = originalHudRespawn ? await page.evaluate(() => window.audit.captureOriginalHudRespawn()) : null;
+    if (verifyGaugePixels && captured) {
+      const { assertGaugePixels } = await import('./harbor-gauge-pixels.mjs');
+      const observations = await page.evaluate(() => window.readHarborDrawTimings());
+      const receipt = { game: checkoutHead, firstRender: captured.frames[0]?.render, frames: observations.frames,
+        rendererCount: observations.renderers, observer: source.recoveryGaugePixelObserver };
+      try {
+        receipt.result = assertGaugePixels(observations, { firstRender: receipt.firstRender, includeFirstFull: true });
+      } catch (error) {
+        receipt.error = error.message;
+        throw error;
+      } finally {
+        await writeFile(join(output, 'gauge-pixels.json'), JSON.stringify(receipt, null, 2));
+      }
+    }
     if (verifyForwardBoxes) {
       const receipt = await page.evaluate(() => window.auditForwardBoxPixels());
       await writeFile(join(output, 'forward-box-pixels.json'), JSON.stringify(receipt, null, 2));
