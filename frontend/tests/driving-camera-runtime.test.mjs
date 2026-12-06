@@ -95,6 +95,26 @@ test("production driving camera follows a translated and rotated vehicle across 
       await act(async () => network.setState({ snapshot: { tick: ++snapshotTick, entities: [entity] } }));
       await frames();
     };
+    const firstSceneAfterSpawn = async changes => {
+      const gl = store.getState().gl, originalRender = gl.render;
+      const wreckOrbit = store.getState().controls, sceneDraws = [];
+      gl.render = (scene, camera) => {
+        if (scene === store.getState().scene) sceneDraws.push({ camera, eye: localEye(), controls: store.getState().controls });
+        originalRender.call(gl, scene, camera);
+      };
+      try {
+        // Force the first automatic Three render in the same turn as a real
+        // snapshot. Awaiting act() between the two would hide a stale owner.
+        await act(async () => {
+          entity = { ...entity, ...changes };
+          network.getState().setSnapshot({ tick: ++snapshotTick, entities: [entity] });
+          store.getState().advance(now += 1 / 60, false);
+        });
+      } finally { gl.render = originalRender; }
+      assert.equal(sceneDraws.length, 1, "the first restored scene is automatically submitted exactly once");
+      assert.notEqual(sceneDraws[0].controls, wreckOrbit, "the old recovery orbit relinquishes the first draw");
+      return sceneDraws[0];
+    };
     const pointer = (type, clientX, clientY) => {
       const event = new dom.window.MouseEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === "pointerup" ? 0 : 1, clientX, clientY });
       Object.defineProperties(event, { pointerId: { value: 1 }, pointerType: { value: "touch" } });
@@ -335,7 +355,9 @@ test("production driving camera follows a translated and rotated vehicle across 
       await move({ health: { defeated: true, hp: 0, respawn_remaining_s: 0 } });
       assert.equal(game.getState().camera, "DEFAULT"); assert(recovery.useRecoveryCameraStore.getState().session);
       await act(async () => recovery.recenterRecoveryCamera()); await frames();
-      await move({ position: [810, 6, -790], rotation: rotation(0, 1.2), health: { defeated: false, hp: 100 } });
+      const firstScene = await firstSceneAfterSpawn({ position: [810, 6, -790], rotation: rotation(0, 1.2), health: { defeated: false, hp: 100 } });
+      assert.equal(firstScene.camera.uuid, cameraId);
+      close(firstScene.eye, draftEye, "first automatically submitted post-spawn frame uses the saved seat");
       assert.equal(recovery.useRecoveryCameraStore.getState().session, null);
       assert.equal(game.getState().camera, "FIRST_PERSON");
       assert.equal(store.getState().camera.uuid, cameraId);
@@ -457,7 +479,8 @@ test("production driving camera follows a translated and rotated vehicle across 
 
     // Remembered FIRST_PERSON does not imply that the driver owns this camera:
     // inspection and scope are earlier branches in the production owner tree.
-    await move({ position: [-1160, 2, 1420], rotation: rotation(0, 0), health: { defeated: false } });
+    const firstRestoredAe86 = await firstSceneAfterSpawn({ position: [-1160, 2, 1420], rotation: rotation(0, 0), health: { defeated: false } });
+    close(firstRestoredAe86.eye, ae86Eye, "the first restored draw resolves the unprofiled vehicle's own seat");
     await act(async () => {
       world.setState({ map: {
         layout: { kind: "fixed_grid", origin: [0, 0] }, cell: [512, 512], surface: { road_y: 0 },

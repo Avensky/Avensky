@@ -18,7 +18,7 @@ import { RotatingCamera } from "./RotatingCamera";
 import { HubCamera } from "../game/hub/HubCamera";
 import { useHubStore } from "../game/hub/hubStore";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { flushSync, useFrame } from "@react-three/fiber";
 import { OrbitControls as ThreeOrbitControls } from "three-stdlib";
 import { usePreferencesStore } from "../store/preferences/preferencesStore";
 import { useGameStore } from "../store/presentation/gameStore";
@@ -149,7 +149,7 @@ export default function Cameras() {
   const recoverySession = useRecoveryCameraStore(state => state.session);
   const recoverySinking = useRecoveryCameraStore(state => state.sinking);
   const recovering = Boolean(recoverySession) && hasRecoveryCamera();
-  useLayoutEffect(watchRecoveryCamera, []);
+  useLayoutEffect(() => watchRecoveryCamera(flushSync), []);
   const editor = useGameStore((state) => state.editor);
   const playerId = useConnectionView(state => state.playerId);
   const playerWorld = useConnectionView(state => state.room_id);
