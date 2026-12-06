@@ -33,6 +33,7 @@ on:
       - 'avenlab-server/src/world/authored_layout.rs'
       - 'avenlab-server/src/physics.rs'
       - 'avenlab-server/src/vehicle_forces.rs'
+      - 'avenlab-server/src/pavement_seam.rs'
   workflow_dispatch:
 
 permissions:
@@ -49,6 +50,8 @@ jobs:
           node-version: '24'
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
+      - name: Verify tire contact at the saved Harbor Gardens road seam
+        run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml pavement_seam::tests
       - name: Reopen a saved Harbor Fleet Classic room across a server restart
         run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml retired_fleet_preserves_saved_rooms_and_account_on_restart
       - name: Join the installed mountain and regional worlds at both original spawn pads

@@ -151,6 +151,7 @@ on:
       - "avenlab-server/src/vehicle_tuning.rs"
       - "avenlab-server/src/powertrain.rs"
       - "avenlab-server/src/vehicle_forces.rs"
+      - "avenlab-server/src/pavement_seam.rs"
       - "avenlab-server/src/brake_heat.rs"
       - "avenlab-server/src/brake_haul_tests.rs"
       - "avenlab-server/src/trailer.rs"

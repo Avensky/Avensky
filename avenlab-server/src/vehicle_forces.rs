@@ -20,6 +20,9 @@ use crate::powertrain::Demand;
 #[cfg(test)]
 use crate::powertrain::Powertrain;
 
+#[path = "pavement_seam.rs"]
+mod pavement_seam;
+
 #[path = "pickup_suspension.rs"]
 mod pickup_suspension;
 
@@ -283,11 +286,9 @@ impl PhysicsWorld {
                 let id = WheelId::from_debug(&wheel.debug_id);
                 if !disabled { radii[id.index()] = wheel.radius; }
                 wheel.normal_force = 0.0;
-                let ray = build_suspension_contact_with_collider(
-                    wheel, &vehicle.steering, body_ro, &self.query_pipeline,
-                    &self.bodies, &self.colliders, handle, fz_ref,
-                    crate::physics::vehicle_collision_groups(false),
-                );
+                let ray = pavement_seam::cast(wheel, handle, &self.query_pipeline, &self.bodies, &self.colliders,
+                    |query| build_suspension_contact_with_collider(wheel, &vehicle.steering, body_ro, query,
+                        &self.bodies, &self.colliders, handle, fz_ref, crate::physics::vehicle_collision_groups(false)));
                 let measured = match &footprint {
                     Some(probe) => probe.contact(wheel, &vehicle.steering, fz_ref, ray),
                     None => ray,
@@ -840,10 +841,9 @@ impl PhysicsWorld {
                     continue;
                 }
                 let reach = wheel.ground_ray_length();
-                let ground = cast_wheel_ground(
-                    wheel, body, &self.query_pipeline, &self.bodies, &self.colliders, handle,
-                    crate::physics::vehicle_collision_groups(false),
-                );
+                let ground = pavement_seam::cast(wheel, handle, &self.query_pipeline, &self.bodies, &self.colliders,
+                    |query| cast_wheel_ground(wheel, body, query, &self.bodies, &self.colliders, handle,
+                        crate::physics::vehicle_collision_groups(false)));
                 let ground = footprint.as_ref()
                     .and_then(|probe| probe.edge(wheel, ground.as_ref().map(|h| h.compression)))
                     .map(|(_, hit)| hit).or(ground);
