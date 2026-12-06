@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compareWindshieldBuilds } from '../scripts/harbor-linux-windshield.mjs';
+import { compareProductBuilds, compareWindshieldBuilds } from '../scripts/harbor-linux-windshield.mjs';
 
 const sha = n => n.toString(16).padStart(64, '0');
 const file = 'frontend/src/effects/DriverWindshield.tsx';
@@ -40,4 +40,72 @@ test('withholds comparisons across wrong builds, mixed inputs, repeated captures
     assert.equal(result.status, 'incomplete-comparison');
     assert.ok(result.pairs.every(pair => Object.values(pair.candidateMinusBaselineMs).every(n => n === null)));
   }
+});
+
+const forward = 'frontend/src/world/forwardBoxDraw.ts', rear = 'frontend/src/world/rearBoxDraw.ts';
+const layout = 'frontend/src/worldBuilder/scene/LayoutMeshes.tsx';
+function forwardFixture() {
+  const [builds, refs, runs] = fixture();
+  const swift = 'ANGLE (Google, Vulkan (SwiftShader Device (Subzero)), SwiftShader driver)';
+  for (const [i, version] of ['baseline', 'candidate'].entries()) {
+    builds[version].inputs[file] = sha(66);
+    Object.assign(builds[version].inputs, { [rear]: sha(202 + i), [layout]: sha(204 + i) });
+    for (const k of [1, 2]) {
+      const r = runs[version + '-' + k];
+      Object.assign(r.checks, { fullReplay: true, eightNeedles: true, swiftshader: true, compositor: true });
+      r.gpu = { gameplay: { renderer: swift }, chromium: { rendererKind: 'software', glRenderer: swift } };
+      r.fixture.vehicle = sha(55);
+      r.vehicleLods = { near: sha(56), medium: sha(57) };
+      r.fixture.roads = ['Road_Narrow_Oneway', 'Road_Wide_Twoway'].flatMap((name, n) => [0, 1, 2].map(lod =>
+        ({ url: `/models/roads/${name}/${name}_LOD${lod}.glb`, sha256: sha(60 + n * 3 + lod) })));
+      r.needleVisibility = Array(8).fill(true);
+      r.firstFrame = { frameId: 'pinned-frame', sourceFrame: 200 + k, render: 100 + k, receiptToFeedbackMs: r.timings.receiptToFeedbackMs };
+    }
+  }
+  builds.candidate.inputs[forward] = sha(250);
+  return [builds, refs, runs];
+}
+
+test('separate forward-box ABBA binds exactly three compiled paths, ten assets and real rendering evidence', () => {
+  const run = args => compareProductBuilds(...args, 'forward-boxes');
+  const result = run(forwardFixture());
+  assert.equal(result.status, 'qualified-comparison');
+  assert.deepEqual(result.changedInputs, [forward, rear, layout]);
+  assert.deepEqual(result.compiledInputs[forward], { baseline: null, candidate: sha(250) });
+  assert.deepEqual(result.vehicleLods, { near: sha(56), medium: sha(57) });
+  for (const mutate of [
+    b => { b.baseline.inputs[forward] = 'malformed'; },
+    b => { delete b.candidate.inputs[rear]; },
+    b => { b.candidate.inputs[file] = sha(42); },
+    b => { b.candidate.inputs[layout] = b.baseline.inputs[layout]; },
+    (b, ref, r) => { for (const arm of Object.values(r)) arm.fixture.roads[0].url = '/other.glb'; },
+    (b, ref, r) => { delete r['candidate-2'].vehicleLods.medium; },
+    (b, ref, r) => { r['candidate-2'].vehicleLods.near = sha(40); },
+    (b, ref, r) => { r['candidate-1'].gpu.gameplay.renderer = 'ANGLE (masked)'; },
+    (b, ref, r) => { r['baseline-1'].gpu.chromium.glRenderer = 'Apple M1'; },
+    (b, ref, r) => { r['candidate-2'].firstFrame.receiptToFeedbackMs = 1; },
+    (b, ref, r) => { r['candidate-2'].needleVisibility[3] = false; },
+    (b, ref, r) => { r['candidate-2'].capture.sha256 = r['baseline-2'].capture.sha256; },
+  ]) {
+    const args = forwardFixture(); mutate(...args);
+    const dirty = run(args);
+    assert.equal(dirty.status, 'incomplete-comparison');
+    assert.ok(dirty.pairs.every(pair => Object.values(pair.candidateMinusBaselineMs).every(value => value === null)));
+  }
+  assert.throws(() => compareProductBuilds(...forwardFixture(), 'unexpected'));
+  assert.equal(compareWindshieldBuilds(...forwardFixture()).status, 'incomplete-comparison');
+});
+
+test('later changes to an existing forward helper can be compared without changing its integration', () => {
+  const args = forwardFixture(), [builds] = args;
+  builds.baseline.inputs[forward] = sha(123);
+  for (const path of [rear, layout]) builds.baseline.inputs[path] = builds.candidate.inputs[path];
+  const run = () => compareProductBuilds(...args, 'forward-boxes');
+  assert.deepEqual(run().changedInputs, [forward]);
+  assert.equal(run().status, 'qualified-comparison');
+  builds.candidate.inputs[file] = sha(333);
+  assert.equal(run().status, 'incomplete-comparison');
+  builds.candidate.inputs[file] = builds.baseline.inputs[file];
+  builds.candidate.inputs[forward] = builds.baseline.inputs[forward];
+  assert.equal(run().status, 'incomplete-comparison');
 });

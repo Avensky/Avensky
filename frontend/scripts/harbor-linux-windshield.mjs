@@ -4,7 +4,14 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual as same } from 'node:util';
 
-const gameFile = 'frontend/src/effects/DriverWindshield.tsx';
+const windshieldFile = 'frontend/src/effects/DriverWindshield.tsx';
+const forwardFile = 'frontend/src/world/forwardBoxDraw.ts';
+const productFiles = new Map([
+  ['windshield', [windshieldFile]],
+  ['forward-boxes', [forwardFile, 'frontend/src/world/rearBoxDraw.ts', 'frontend/src/worldBuilder/scene/LayoutMeshes.tsx']],
+]);
+const roadUrls = ['Road_Narrow_Oneway', 'Road_Wide_Twoway'].flatMap(name =>
+  [0, 1, 2].map(lod => `/models/roads/${name}/${name}_LOD${lod}.glb`));
 const arms = ['baseline-1', 'candidate-1', 'candidate-2', 'baseline-2'];
 const digest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -16,18 +23,31 @@ function fixedInputs(r) {
 }
 
 export function compareWindshieldBuilds(builds, refs, runs) {
+  return compareProductBuilds(builds, refs, runs, 'windshield');
+}
+
+export function compareProductBuilds(builds, refs, runs, feature) {
+  const files = productFiles.get(feature);
+  if (!files) throw Error('Unknown comparison feature: ' + feature);
   const errors = [], traces = new Set(), changedInputs = [];
+  const introducingForward = feature === 'forward-boxes' && builds.baseline?.inputs &&
+    !Object.hasOwn(builds.baseline.inputs, forwardFile);
   for (const version of ['baseline', 'candidate']) {
     const build = builds[version];
+    const required = introducingForward && version === 'baseline' ? files.filter(file => file !== forwardFile) : files;
     if (!/^[a-f0-9]{40}$/.test(refs[version]) || !digest(build?.sources) || !digest(build?.bundle) ||
-        !digest(build?.inputs?.[gameFile])) errors.push(version + ': missing source or bundle verification');
+        !required.every(file => digest(build?.inputs?.[file]))) errors.push(version + ': missing source or bundle verification');
   }
   if (refs.baseline === refs.candidate) errors.push('The two revisions are identical');
   if (builds.baseline?.inputs && builds.candidate?.inputs) {
     const a = builds.baseline.inputs, b = builds.candidate.inputs;
     for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) if (a[key] !== b[key]) changedInputs.push(key);
-    if (!same(changedInputs, [gameFile]) || builds.baseline.bundle === builds.candidate.bundle)
-      errors.push('Expected the windshield alone to change the compiled game');
+    changedInputs.sort();
+    const scopedChange = feature === 'forward-boxes' && !introducingForward
+      ? changedInputs.length > 0 && changedInputs.every(file => files.includes(file))
+      : same(changedInputs, files);
+    if (!scopedChange || builds.baseline.bundle === builds.candidate.bundle)
+      errors.push('Compiled input changes must match the selected game feature and produce a different bundle');
   }
   const control = runs['baseline-1'];
   for (const arm of arms) {
@@ -37,6 +57,22 @@ export function compareWindshieldBuilds(builds, refs, runs) {
         r.head !== refs[version] || r.fixture?.production !== refs[version] || !build ||
         r.fixture.sources !== build.sources || r.fixture.bundle !== build.bundle) {
       errors.push(arm + ': missing or unqualified replay for this build'); continue;
+    }
+    if (feature === 'forward-boxes') {
+      const roads = r.fixture.roads ?? [];
+      const swift = value => typeof value === 'string' && /\bSwiftShader\b/i.test(value);
+      const correctFrame = r.checks.fullReplay && r.checks.eightNeedles && r.checks.swiftshader && r.checks.compositor &&
+        r.needleVisibility?.length === 8 && r.needleVisibility.every(value => value === true) &&
+        r.firstFrame?.frameId && Number.isSafeInteger(r.firstFrame.sourceFrame) &&
+        Number.isSafeInteger(r.firstFrame.render) && Number.isFinite(r.firstFrame.receiptToFeedbackMs) &&
+        r.firstFrame.receiptToFeedbackMs === r.timings?.receiptToFeedbackMs;
+      if (!correctFrame || !digest(r.display?.executableSha256) || !swift(r.gpu?.gameplay?.renderer) ||
+          r.gpu?.chromium?.rendererKind !== 'software' || !swift(r.gpu.chromium.glRenderer))
+        errors.push(arm + ': missing gameplay renderer or first displayed cockpit evidence');
+      if (!same(roads.map(road => road.url).sort(), roadUrls) ||
+          ![r.fixture.vehicle, r.fixture.driver, r.vehicleLods?.near, r.vehicleLods?.medium, ...roads.map(road => road.sha256)].every(digest) ||
+          !same(r.vehicleLods, control?.vehicleLods))
+        errors.push(arm + ': missing or different BRZ, LOD, driver or road assets');
     }
     const trace = r.capture?.sha256;
     if (!digest(trace) || traces.has(trace)) errors.push(arm + ': missing or reused trace');
@@ -53,7 +89,10 @@ export function compareWindshieldBuilds(builds, refs, runs) {
     return { baseline: a?.timings ?? null, candidate: b?.timings ?? null, candidateMinusBaselineMs: changeMs,
       readback: [a?.native?.readback?.status ?? null, b?.native?.readback?.status ?? null] };
   });
-  return { status: qualified ? 'qualified-comparison' : 'incomplete-comparison', refs, errors, changedInputs, pairs };
+  return { status: qualified ? 'qualified-comparison' : 'incomplete-comparison', feature, refs, errors, changedInputs, pairs,
+    compiledInputs: Object.fromEntries(files.map(file => [file, {
+      baseline: builds.baseline?.inputs?.[file] ?? null, candidate: builds.candidate?.inputs?.[file] ?? null }])),
+    ...(feature === 'forward-boxes' ? { vehicleLods: control?.vehicleLods ?? null } : {}) };
 }
 
 async function optional(path) {
@@ -61,15 +100,21 @@ async function optional(path) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [root, baseline, candidate] = process.argv.slice(2);
+  const [root, baseline, candidate, feature = 'windshield'] = process.argv.slice(2);
   const runs = {}, builds = {};
-  for (const arm of arms) runs[arm] = JSON.parse(await optional(join(root, arm + '.json')));
+  for (const arm of arms) {
+    const r = runs[arm] = JSON.parse(await optional(join(root, arm + '.json')));
+    if (r && feature === 'forward-boxes') {
+      const report = JSON.parse(await optional(join(root, 'runs', arm, 'report.json')));
+      r.vehicleLods = { near: report?.source?.['brz-near']?.sha256 ?? null, medium: report?.source?.['brz-medium']?.sha256 ?? null };
+    }
+  }
   for (const version of ['baseline', 'candidate']) {
     const directory = join(root, version);
     const [sources, bundle] = await Promise.all(['build-sources.json', 'build-output.json'].map(name => optional(join(directory, name))));
     builds[version] = sources && bundle ? { inputs: JSON.parse(sources), sources: sha256(sources), bundle: sha256(bundle) } : null;
   }
-  const result = compareWindshieldBuilds(builds, { baseline, candidate }, runs);
+  const result = compareProductBuilds(builds, { baseline, candidate }, runs, feature);
   await writeFile(join(root, 'comparison.json'), JSON.stringify(result, null, 2) + '\n');
   console.log(JSON.stringify(result));
   if (result.status !== 'qualified-comparison') process.exitCode = 1;

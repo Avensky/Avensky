@@ -8,7 +8,11 @@ on:
         type: boolean
         default: false
       windshield_baseline:
-        description: Baseline commit SHA for four dry-windshield replays (leave empty for six display replays)
+        description: Baseline commit SHA for four dry-windshield replays
+        required: false
+        type: string
+      forward_boxes_baseline:
+        description: Baseline commit SHA for four forward-box replays (leave both baselines empty for the six display replays)
         required: false
         type: string
   pull_request:
@@ -17,6 +21,7 @@ on:
       - 'frontend/scripts/harbor-linux-*.mjs'
       - 'frontend/tests/harbor-linux-*.test.mjs'
       - 'frontend/src/effects/DriverWindshield.tsx'
+      - 'frontend/src/world/forwardBoxDraw.ts'
 
 permissions:
   contents: read
@@ -84,29 +89,36 @@ jobs:
           "$binary" --version
           printf 'CHROMIUM=%s\nPLAYWRIGHT=%s\n' "$binary" "$playwright" >> "$GITHUB_ENV"
 
-      - name: Select the immutable windshield baseline when the game effect changes
+      - name: Select the immutable baseline for the changed game feature
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
-          MANUAL_BASE: ${{ inputs.windshield_baseline }}
+          WINDSHIELD_REF: ${{ inputs.windshield_baseline }}
+          FORWARD_REF: ${{ inputs.forward_boxes_baseline }}
         run: |
-          ref=${PR_BASE:-$MANUAL_BASE}
+          [[ -z "$WINDSHIELD_REF" || -z "$FORWARD_REF" ]]
+          ref=${PR_BASE:-${WINDSHIELD_REF:-$FORWARD_REF}}
           if [[ -n "$ref" ]]; then
             [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
             git fetch --no-tags --depth=1 origin "$ref"
-            if git diff --quiet "$ref" "$AUDIT_HEAD" -- frontend/src/effects/DriverWindshield.tsx; then
-              test -z "$MANUAL_BASE"
-            else
-              status=$?
-              if [[ "$status" != 1 ]]; then exit "$status"; fi
-              echo "WINDSHIELD_BASE=$ref" >> "$GITHUB_ENV"
-            fi
+            changed=$(git diff --name-only "$ref" "$AUDIT_HEAD" -- frontend/src/effects/DriverWindshield.tsx frontend/src/world/forwardBoxDraw.ts)
+            case "$changed" in
+              frontend/src/effects/DriverWindshield.tsx) feature=windshield; test -z "$FORWARD_REF" ;;
+              frontend/src/world/forwardBoxDraw.ts) feature=forward-boxes; test -z "$WINDSHIELD_REF" ;;
+              '') test -z "$WINDSHIELD_REF$FORWARD_REF"; exit 0 ;;
+              *) echo 'A comparison requires a separately changed game feature.' >&2; exit 1 ;;
+            esac
+            printf 'PRODUCT_BASE=%s\nPRODUCT_FEATURE=%s\n' "$ref" "$feature" >> "$GITHUB_ENV"
           fi
 
       - name: Test display qualification
         run: node --test frontend/tests/harbor-linux-*.test.mjs
 
+      - name: Test forward and rear instance rendering
+        if: env.PRODUCT_FEATURE == 'forward-boxes'
+        run: node --test frontend/tests/forward-scene-boxes.test.mjs frontend/tests/rear-scene-boxes.test.mjs frontend/tests/harbor-forward-pixels.test.mjs
+
       - name: Check the X server and mapped Chromium window before the replay
-        if: env.WINDSHIELD_BASE == ''
+        if: env.PRODUCT_BASE == ''
         continue-on-error: true
         run: |
           xvfb-run -a -s "$XVFB_ARGS" bash -ec '
@@ -141,23 +153,23 @@ jobs:
           )
           "${runner[@]}" --build-only --verify-production-ref "$AUDIT_HEAD" --output "$root/candidate"
           read -ra arms <<< "$DISPLAY_ARMS"
-          baseline="$RUNNER_TEMP/harbor-windshield-baseline"
-          if [[ -n "${WINDSHIELD_BASE:-}" ]]; then
+          baseline="$RUNNER_TEMP/harbor-product-baseline"
+          if [[ -n "${PRODUCT_BASE:-}" ]]; then
             arms=(baseline-1 candidate-1 candidate-2 baseline-2)
-            git diff --exit-code "$WINDSHIELD_BASE" "$AUDIT_HEAD" -- frontend/package.json frontend/package-lock.json
-            git worktree add --detach "$baseline" "$WINDSHIELD_BASE"
+            git diff --exit-code "$PRODUCT_BASE" "$AUDIT_HEAD" -- frontend/package.json frontend/package-lock.json
+            git worktree add --detach "$baseline" "$PRODUCT_BASE"
             # Build and run the same observer on each immutable game revision.
             harness=(frontend/scripts frontend/previews/world-entry-audit.{tsx,html})
             git -C "$baseline" restore --source="$AUDIT_HEAD" --staged --worktree -- "${harness[@]}"
             git -C "$baseline" diff --exit-code "$AUDIT_HEAD" -- "${harness[@]}"
-            git -C "$baseline" diff --exit-code "$WINDSHIELD_BASE" -- frontend/src
+            git -C "$baseline" diff --exit-code "$PRODUCT_BASE" -- frontend/src
             ln -s "$PWD/frontend/node_modules" "$baseline/frontend/node_modules"
             IFS=, read -ra files <<< "$(git config --global --get lfs.fetchinclude)"
             for asset in "${files[@]}"; do
-              test "$(git rev-parse "$WINDSHIELD_BASE:$asset")" = "$(git rev-parse "$AUDIT_HEAD:$asset")"
+              test "$(git rev-parse "$PRODUCT_BASE:$asset")" = "$(git rev-parse "$AUDIT_HEAD:$asset")"
               cp -f "$asset" "$baseline/$asset"
             done
-            (cd "$baseline" && "${runner[@]}" --build-only --verify-production-ref "$WINDSHIELD_BASE" --output "$root/baseline")
+            (cd "$baseline" && "${runner[@]}" --build-only --verify-production-ref "$PRODUCT_BASE" --output "$root/baseline")
           fi
           result=0
           for arm in "${arms[@]}"; do
@@ -165,10 +177,10 @@ jobs:
             version=candidate
             game_ref="$AUDIT_HEAD"
             checkout="$PWD"
-            if [[ -n "${WINDSHIELD_BASE:-}" ]]; then
+            if [[ -n "${PRODUCT_BASE:-}" ]]; then
               version=$mode
               mode=headless
-              if [[ "$version" == baseline ]]; then checkout="$baseline"; game_ref="$WINDSHIELD_BASE"; fi
+              if [[ "$version" == baseline ]]; then checkout="$baseline"; game_ref="$PRODUCT_BASE"; fi
             fi
             output="$root/runs/$arm"
             mkdir -p "$output"
@@ -190,13 +202,13 @@ jobs:
           root="$RUNNER_TEMP/harbor-linux-display"
           mkdir -p "$root"
           result=0
-          if [[ -n "${WINDSHIELD_BASE:-}" ]]; then
+          if [[ -n "${PRODUCT_BASE:-}" ]]; then
             for arm in baseline-1 candidate-1 candidate-2 baseline-2; do
               ref="$AUDIT_HEAD"
-              if [[ "$arm" == baseline-* ]]; then ref="$WINDSHIELD_BASE"; fi
+              if [[ "$arm" == baseline-* ]]; then ref="$PRODUCT_BASE"; fi
               node frontend/scripts/harbor-linux-display.mjs receipt "$root/runs/$arm" "$root/$arm.json" "$ref" headless || result=1
             done
-            node frontend/scripts/harbor-linux-windshield.mjs "$root" "$WINDSHIELD_BASE" "$AUDIT_HEAD" || result=1
+            node frontend/scripts/harbor-linux-windshield.mjs "$root" "$PRODUCT_BASE" "$AUDIT_HEAD" "$PRODUCT_FEATURE" || result=1
           else
             read -ra arms <<< "$DISPLAY_ARMS"
             for arm in "${arms[@]}"; do
@@ -210,8 +222,30 @@ jobs:
           fi
           exit "$result"
 
+      - name: Verify the forward draw and frozen cockpit and mirror pixels on the candidate
+        if: ${{ !cancelled() && env.PRODUCT_FEATURE == 'forward-boxes' }}
+        run: |
+          root="$RUNNER_TEMP/harbor-linux-display"
+          out="$root/forward-proof"
+          mkdir -p "$out"
+          cp -al "$root/candidate"/{web,build-sources.json,build-output.json,build-provenance.json} "$out/"
+          result=0
+          env -u DISPLAY -u WAYLAND_DISPLAY node frontend/scripts/audit-world-entry.mjs \
+            --road-models --reuse-build --verify-production-ref "$AUDIT_HEAD" --output "$out" \
+            --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+            --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
+            --playwright-module "$PLAYWRIGHT/index.mjs" --chromium "$CHROMIUM" --gpu-backend swiftshader \
+            --death-audit --cold-recovery-only --touch-orbit --input-latency --touch-multiprocess --frame-pipeline-only \
+            --original-hud-respawn --verify-forward-boxes --dpr 0.5 --asset-delay 1800 --no-screenshots || result=1
+          if [[ -f "$out/forward-box-pixels.json" ]]; then
+            cp "$out/forward-box-pixels.json" "$root/forward-box-pixels.json"
+          else
+            result=1
+          fi
+          exit "$result"
+
       - name: Verify physical wipers and real windshield pixels on the candidate
-        if: ${{ !cancelled() && env.WINDSHIELD_BASE != '' }}
+        if: ${{ !cancelled() && env.PRODUCT_FEATURE == 'windshield' }}
         run: |
           root="$RUNNER_TEMP/harbor-linux-display"
           result=0
@@ -229,7 +263,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.WINDSHIELD_BASE && 'harbor-linux-windshield' || 'harbor-linux-display' }}-${{ env.AUDIT_HEAD }}-${{ github.run_attempt }}
+          name: ${{ env.PRODUCT_FEATURE && format('harbor-linux-{0}', env.PRODUCT_FEATURE) || 'harbor-linux-display' }}-${{ env.AUDIT_HEAD }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/harbor-linux-display/headless-1.json
             ${{ runner.temp }}/harbor-linux-display/x11-1.json
@@ -241,6 +275,7 @@ jobs:
             ${{ runner.temp }}/harbor-linux-display/candidate-1.json
             ${{ runner.temp }}/harbor-linux-display/candidate-2.json
             ${{ runner.temp }}/harbor-linux-display/baseline-2.json
+            ${{ runner.temp }}/harbor-linux-display/forward-box-pixels.json
             ${{ runner.temp }}/harbor-linux-display/windshield-visual.json
             ${{ runner.temp }}/harbor-linux-display/comparison.json
           if-no-files-found: warn
