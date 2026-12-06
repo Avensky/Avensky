@@ -8,8 +8,9 @@ import { projectMinimapContact } from "./minimapContacts";
 
 type Position = readonly [number, number, number];
 type View = { range: number; centerX: number; centerZ: number; circular: boolean; survey?: boolean };
-const colors = { yard: "#f7bc62", patrol: "#ffde77", rescue: "#ff9365", freight: "#59eed5" };
+const colors = { vehicle: "#80dbfc", yard: "#f7bc62", patrol: "#ffde77", rescue: "#ff9365", freight: "#59eed5" };
 const icons = {
+  vehicle: "M-3 0-2-1.6H1.2L2.4-.3 3 .2V1.6H2V2.2H1V1.6H-1.5V2.2H-2.5V1.6H-3Z",
   yard: "M-3 2.5V-1L0-3L3-1V2.5H1.4V0H-1.4V2.5Z",
   patrol: "M-3-2H.25V-1H2L3 .4V1.5H-3Z M-2 1v1.5 M2 1v1.5",
   rescue: "M-1-3H1V-1H3V1H1V3H-1V1H-3V-1H-1Z",

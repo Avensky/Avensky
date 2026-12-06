@@ -1,9 +1,12 @@
-//! Sierra recovery flatbed. The deck and secured, non-player car form one
-//! rigid body. A trailer is indexed by the tractor body, never a player name,
+//! Sierra recovery flatbed. Freight includes a covered car on the deck body.
+//! Player transport secures the original car body to a bare deck. A trailer is indexed by the tractor body, never a player name,
 //! so resuming the same truck cannot transfer or duplicate the load.
 use crate::loose_surface::Surface;
 use crate::physics::{PhysicsWorld, vehicle_collision_groups};
 use rapier3d::prelude::*;
+
+#[path = "friend_cargo.rs"]
+mod friend_cargo;
 
 const TRUCK_BALL: [f32; 3] = [0., -0.54, -3.14];
 const COUPLER: [f32; 3] = [0., -0.10, 4.20];
@@ -16,6 +19,7 @@ const DAMPER: f32 = 5_800.;
 
 pub(crate) struct Trailer {
     pub(crate) body: RigidBodyHandle,
+    player_cargo: Option<RigidBodyHandle>,
     contacts: u8,
     parking_tires: [Option<crate::parking_tire::Anchor>; 4],
     #[cfg(test)]
@@ -65,6 +69,10 @@ fn tire_impulse(surface: Surface, vx: f32, vz: f32, brake: f32, load: f32, dt: f
 
 impl PhysicsWorld {
     pub(crate) fn can_attach_trailer(&self, truck: RigidBodyHandle) -> bool {
+        self.trailer_space_clear(truck, None)
+    }
+
+    fn trailer_space_clear(&self, truck: RigidBodyHandle, moving_cargo: Option<RigidBodyHandle>) -> bool {
         let Some(body) = self.bodies.get(truck) else {
             return false;
         };
@@ -86,7 +94,8 @@ impl PhysicsWorld {
                 &Cuboid::new(vector![1.24, 0.99, 3.48]),
                 QueryFilter::default()
                     .exclude_sensors()
-                    .exclude_rigid_body(truck),
+                    .exclude_rigid_body(truck)
+                    .predicate(&|_, collider| moving_cargo.is_none() || collider.parent() != moving_cargo),
             )
             .is_none()
             && TIRES.iter().all(|&(x, z)| {
@@ -112,6 +121,11 @@ impl PhysicsWorld {
         if !self.can_attach_trailer(truck) {
             return Err("Stop on level ground with 11 m clear behind the Sierra.".into());
         }
+        self.spawn_trailer(truck, None);
+        Ok(())
+    }
+
+    fn spawn_trailer(&mut self, truck: RigidBodyHandle, player_cargo: Option<RigidBodyHandle>) -> RigidBodyHandle {
         let pose = spawn_pose(&self.bodies[truck]);
         let handle = self.bodies.insert(
             RigidBodyBuilder::dynamic()
@@ -127,7 +141,7 @@ impl PhysicsWorld {
             ([0.10, 0.065, 0.75], [0., -0.10, 3.45], 20.),
             ([0.93, 0.425, 2.225], [0., 0.61, 0.16], 1080.),
             ([0.82, 0.29, 1.225], [0., 1.14, 0.], 170.),
-        ] {
+        ].into_iter().take(if player_cargo.is_some() { 2 } else { 4 }) {
             let shape = ColliderBuilder::cuboid(half[0], half[1], half[2])
                 .translation(Vector::from(local))
                 .mass(mass)
@@ -149,6 +163,7 @@ impl PhysicsWorld {
             truck,
             Trailer {
                 body: handle,
+                player_cargo,
                 contacts: 0,
                 parking_tires: Default::default(),
                 #[cfg(test)]
@@ -158,14 +173,20 @@ impl PhysicsWorld {
             },
         );
         self.query_pipeline.update(&self.colliders);
-        Ok(())
+        handle
     }
 
     pub(crate) fn detach_trailer(&mut self, truck: RigidBodyHandle) {
         let Some(trailer) = self.trailers.remove(&truck) else {
             return;
         };
-        // Rapier removes all attached colliders and the ball joint atomically.
+        if let Some(owner) = trailer.player_cargo.and_then(|cargo| self.body_to_player.get(&cargo))
+            .and_then(|owner| self.vehicles.get_mut(owner))
+        {
+            owner.carried_by = None;
+        }
+        // Removing the deck removes both joints. Its owner's independent car
+        // body retains its pose and momentum even when a tractor is destroyed.
         self.bodies.remove(
             trailer.body,
             &mut self.island_manager,
@@ -362,6 +383,95 @@ mod tests {
         w.bodies[h].set_angvel(Vector::zeros(), true);
         step(&mut w, 90);
         (w, h)
+    }
+
+    fn friend_rig() -> (PhysicsWorld, RigidBodyHandle, RigidBodyHandle) {
+        let (mut world, truck) = flat_road();
+        let cargo = world.spawn_vehicle_for_player("owner".into(), [0.;3], "frs", "blue").unwrap();
+        let car = world.vehicles.get_mut("owner").unwrap();
+        car.brake = 1.;
+        car.powertrain.engine_requested = false;
+        world.bodies[cargo].set_position(Isometry::translation(4., car.config.nominal_chassis_y(25.), -7.4), true);
+        step(&mut world, 90);
+        (world, truck, cargo)
+    }
+
+    #[test]
+    fn friend_flatbed_carries_the_existing_mass_and_releases_the_same_car_on_clear_ground() {
+        let (mut w, truck, cargo) = friend_rig();
+        let counts = (w.bodies.len(), w.colliders.len(), w.joints.len());
+        let fuel = w.vehicles["owner"].powertrain.fuel_liters;
+        let original_mass = w.bodies[cargo].mass();
+        let original = *w.bodies[cargo].position();
+        assert!(w.attach_friend_vehicle(truck, cargo, &[[0.,25.,-7.4]]).is_err());
+        assert_eq!(w.bodies[cargo].position(), &original);
+        assert_eq!((w.bodies.len(), w.colliders.len(), w.joints.len()), counts);
+        w.attach_friend_vehicle(truck, cargo, &[]).unwrap();
+        let deck = w.trailers[&truck].body;
+        assert_eq!(w.bodies.len(), counts.0 + 1);
+        assert_eq!(w.joints.len(), counts.2 + 2);
+        assert!(w.attach_friend_vehicle(truck, cargo, &[]).is_err());
+        assert!(w.recover_vehicle_for_player("owner").is_err());
+        assert!(w.change_vehicle_for_player("driver", "frs").is_err());
+
+        // Reconnect to a new entity id without creating a second cargo body.
+        assert!(w.reassign_player("owner", "returning"));
+        assert_eq!(w.friend_carrier(cargo), Some(truck));
+        step(&mut w, 90);
+        assert!((w.bodies[deck].mass() - 520.).abs() < 0.5);
+        assert_eq!(w.bodies[cargo].mass(), original_mass);
+        let config = w.vehicles["returning"].config;
+        let mount = Isometry::translation(0., config.nominal_chassis_y(0.10), 0.);
+        let from = *w.bodies[cargo].translation();
+        let driver = w.vehicles.get_mut("driver").unwrap();
+        driver.brake = 0.;
+        driver.throttle = 0.5;
+        driver.steer = 0.15;
+        for h in [truck, deck, cargo] { w.bodies[h].set_linvel(Vector::z()*4., true); }
+        assert!(w.release_friend_vehicle(truck, &[]).is_err());
+        for _ in 0..120 {
+            step(&mut w, 1);
+            let relative = w.bodies[deck].position().inverse() * w.bodies[cargo].position();
+            assert!((relative.translation.vector - mount.translation.vector).norm() < 0.04);
+            assert!(relative.rotation.angle() < 0.02);
+            assert!(w.wheels[&cargo].iter().all(|wheel| wheel.wheel_speed == 0. && wheel.tire_contact.is_none()));
+        }
+        assert!((w.bodies[cargo].translation() - from).norm() > 4.);
+        let driver = w.vehicles.get_mut("driver").unwrap();
+        driver.throttle = 0.;
+        driver.steer = 0.;
+        driver.brake = 1.;
+        driver.cockpit.enabled = true;
+        driver.cockpit.gear = 8;
+        for _ in 0..600 { step(&mut w, 1); if w.trailer_stopped(truck) && w.bodies[truck].linvel().norm() < 0.1 { break; } }
+        let target = w.friend_unload_pose(truck, &[]).unwrap();
+        let p = target.translation.vector;
+        assert!(w.place_friend_vehicle_at(truck, target, &[[p.x,25.,p.z]]).is_err());
+        assert_eq!(w.friend_cargo(truck), Some(cargo));
+        w.release_friend_vehicle(truck, &[]).unwrap();
+        assert_eq!((w.bodies.len(), w.colliders.len(), w.joints.len()), counts);
+        assert_eq!(w.vehicles["returning"].body, cargo);
+        assert_eq!(w.vehicles["returning"].powertrain.fuel_liters, fuel);
+        assert_eq!(w.friend_carrier(cargo), None);
+        assert_eq!(*w.bodies[cargo].position(), target);
+        step(&mut w, 40);
+        assert!(w.wheels[&cargo].iter().all(|wheel| wheel.grounded));
+    }
+
+    #[test]
+    fn friend_flatbed_forced_departure_only_removes_the_departing_vehicle() {
+        for cargo_leaves in [true, false] {
+            let (mut w, truck, cargo) = friend_rig();
+            w.attach_friend_vehicle(truck, cargo, &[]).unwrap();
+            let deck = w.trailers[&truck].body;
+            let surviving = if cargo_leaves { truck } else { cargo };
+            let original = *w.bodies[surviving].position();
+            w.despawn_vehicle_for_player(if cargo_leaves { "owner" } else { "driver" });
+            assert!(!w.bodies.contains(deck));
+            assert!(w.trailers.is_empty());
+            assert_eq!(*w.bodies[surviving].position(), original);
+            assert_eq!(w.friend_carrier(surviving), None);
+        }
     }
 
     #[test]

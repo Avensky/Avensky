@@ -271,6 +271,7 @@ fn eligible(room: &WorldRuntime, player: &str) -> bool {
     room.round.is_none()
         && room.physics.land_tornado
         && room.physics.active_map_id() == Some("harbor_loop")
+        && !room.transport_loaded(player)
         && !room.hub_walking(player)
         && !room.physics.is_defeated(player)
         && room

@@ -67,6 +67,8 @@ pub struct PhysicsEntitySnapshot<'a> {
     #[serde(skip_serializing_if="Option::is_none")]
     pub trailer: Option<[f32;3]>,
     #[serde(skip_serializing_if="Option::is_none")]
+    pub trailer_owner: Option<&'a str>,
+    #[serde(skip_serializing_if="Option::is_none")]
     pub barrage:Option<&'a crate::tank_barrage::Barrage>,
     pub guard:crate::guard_boost::GuardView,
     pub support:crate::support::SupportView,
@@ -673,6 +675,7 @@ impl SharedGameState {
 
             entities_out.push(PhysicsEntitySnapshot {
                 owner_fields_separate:false,
+                trailer_owner: physics.friend_cargo(ent.body_handle).and_then(|cargo| physics.body_to_player.get(&cargo)).map(String::as_str),
                 trailer: trailer.and_then(|rig| physics.bodies.get(rig.body)).map(|deck| {
                     let relative = rot.inverse() * deck.rotation();
                     let m = relative.to_rotation_matrix();

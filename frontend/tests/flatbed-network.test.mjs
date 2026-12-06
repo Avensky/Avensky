@@ -27,6 +27,30 @@ test("only an attached Sierra gets a relative pose and release clears it on the 
   }
 });
 
+test("a player flatbed decodes the owner ID without creating a second car; unloading clears it", () => {
+  const frame = structuredClone(fixture.keyframe);
+  const [car, truck] = frame.data[3];
+  truck[2] = "sierra";
+  const timing = frame.data[6];
+  const attached = { ...timing, trailers: [[1, [2, -1, 3]]] };
+  frame.data[6] = { ...attached, trailer_owners: [[1, car[0]]] };
+  const decoder = new SnapshotDecoder();
+  const snapshot = decoder.decode(frame).data;
+  assert.equal(snapshot.entities.length, frame.data[3].length);
+  assert.equal(snapshot.entities[1].trailer_owner, snapshot.entities[0].id);
+  assert.equal(snapshot.entities[0].vehicle_id, car[2]);
+  assert.deepEqual(snapshot.server_timing, timing);
+  const empty = decoder.decode({ ...fixture.delta, patch: [1, 64, 0, [0, timing]] }).data;
+  assert.equal(empty.entities[1].trailer_owner, undefined);
+  assert.equal(empty.entities[1].trailer, undefined);
+  const malformed = structuredClone(fixture.compact);
+  malformed.data[3] = frame.data[3];
+  for (const entries of [[[1,""]], [[1,truck[0]]], [[0,truck[0]]], [[1,car[0]],[1,car[0]]], [[45,car[0]]]]) {
+    malformed.data[6] = { ...attached, trailer_owners: entries };
+    assert.equal(decodeCompactSnapshot(malformed), null);
+  }
+});
+
 test("the reverse guide uses the actual deck center and interpolated angles follow truck time",async()=>{
   const vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:"custom",logLevel:"error",optimizeDeps:{noDiscovery:true,include:[]}});
   try {

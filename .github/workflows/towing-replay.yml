@@ -15,6 +15,15 @@ on:
       - 'avenlab-server/src/server/dispatch.rs'
       - 'avenlab-server/src/server/freight.rs'
       - 'avenlab-server/src/assets/blocks/harbor_loop_colliders.json'
+      - 'avenlab-server/src/friend_cargo.rs'
+      - 'avenlab-server/src/server/friend_transport.rs'
+      - 'avenlab-server/src/server/parking_tow.rs'
+      - 'avenlab-server/src/server/parking_rules.rs'
+      - 'avenlab-server/src/server/yard.rs'
+      - 'avenlab-server/src/assets/harbor-parking-signs.json'
+      - 'frontend/src/game/hub/*Dispatch*'
+      - 'frontend/src/store/missions/dispatch*.ts'
+      - 'frontend/src/world/RecoveryTrailer.tsx'
       - 'avenlab-server/src/trailer.rs'
       - 'avenlab-server/src/parking_tire.rs'
       - 'avenlab-server/src/cockpit.rs'
@@ -36,12 +45,16 @@ jobs:
   towing:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      AVENSKY_TOW_MAP_FIXTURE: /tmp/avensky-towing-installed-map.json
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Compile the authoritative game simulation
         id: compile
         run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml --no-run
+      - name: Check player recovery, municipal assignments, and parking enforcement
+        run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml -- friend_flatbed friend_transport parking_tow parking_rules server::yard --include-ignored --nocapture --test-threads=1
       - name: Drive loaded banks, diagonal crests, downhill bends and mixed-surface turns
         shell: bash
         run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml -- rough_tow_tests downhill_bend_tests loaded_mountain_drive_and_second_gear windup_releases_across_a_dirt_strip --nocapture --include-ignored --test-threads=1 | tee "$RUNNER_TEMP/towing-terrain.log"
@@ -56,6 +69,9 @@ jobs:
           npm --prefix frontend ci
           npm install --prefix "$RUNNER_TEMP/towing-tools" --no-save --package-lock=false --no-audit --no-fund --ignore-scripts playwright@1.62.1
           node "$RUNNER_TEMP/towing-tools/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Check Dispatch actions, cargo appearance, and network snapshots
+        working-directory: frontend
+        run: node --test --test-concurrency=1 tests/harbor-dispatch.test.mjs tests/flatbed-network.test.mjs tests/recovery-trailer.test.mjs tests/authored-world-destruction.test.mjs
       - name: Replay mixed-surface warnings with touch and gamepad controls
         run: |
           cargo test --release --locked --manifest-path avenlab-server/Cargo.toml windup_motion_capture -- --ignored --nocapture > "$RUNNER_TEMP/windup-motion.log"

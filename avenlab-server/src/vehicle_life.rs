@@ -21,12 +21,14 @@ impl PhysicsWorld {
     /// Impact batches validate all attackers before resolving reciprocal lethal
     /// hits. This path preserves that simultaneous policy and credits one event.
     pub(crate) fn apply_validated_vehicle_damage(&mut self,victim:&str,attacker:Option<&str>,amount:f32,kind:&str)->bool {
+        if self.vehicles.get(victim).is_some_and(|v| v.yard_custody) { return false; }
         if self.dive_protected(victim) || self.garage_protected(victim) || attacker.is_some_and(|id| self.garage_protected(id)) {return false;}
         let amount=amount*if self.ctf_carriers.contains(victim){crate::ctf::CARRIER_DAMAGE_FACTOR}else{1.0};
         let amount=self.absorb_guard_damage(victim,attacker,amount,kind);
         self.record_vehicle_damage(victim,attacker,amount,kind)
     }
     pub(crate) fn defeat_from_environment(&mut self, victim: &str, reason: &str) {
+        if self.vehicles.get(victim).is_some_and(|v| v.yard_custody) { return; }
         let Some(health) = self.vehicle_health.get_mut(victim) else { return };
         if health.lost_to_environment() { return; }
         if health.defeated && health.disabled_reason != "fuel" {
@@ -199,10 +201,11 @@ impl PhysicsWorld {
 
     pub(crate) fn advance_vehicle_lives(&mut self,dt:f32){
         if !dt.is_finite()||dt<=0.0{return;}
-        let empty:Vec<_>=self.vehicles.iter().filter(|(id,v)|!self.is_defeated(id)&&v.config.resources.fuel_capacity_liters.is_finite()&&v.config.resources.fuel_capacity_liters>0.0&&v.powertrain.fuel_liters.is_finite()&&v.powertrain.fuel_liters<=0.0).map(|(id,_)|id.clone()).collect();
+        let empty:Vec<_>=self.vehicles.iter().filter(|(id,v)|!v.yard_custody&&!self.is_defeated(id)&&v.config.resources.fuel_capacity_liters.is_finite()&&v.config.resources.fuel_capacity_liters>0.0&&v.powertrain.fuel_liters.is_finite()&&v.powertrain.fuel_liters<=0.0).map(|(id,_)|id.clone()).collect();
         for id in empty {if self.vehicle_health.get_mut(&id).is_some_and(|health|health.disable_for_fuel()){self.disable_vehicle_controls(&id);}}
         let mut ready=Vec::new();
         for (id,health) in &mut self.vehicle_health {
+            if self.vehicles.get(id).is_some_and(|v| v.yard_custody) { continue; }
             if health.defeated {
                 if let Some(vehicle)=self.vehicles.get_mut(id) {
                     vehicle.ram.cooldown=(vehicle.ram.cooldown-dt).max(0.0);

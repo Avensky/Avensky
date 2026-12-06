@@ -55,7 +55,7 @@ test("authored destruction updates existing slots without rebuilding the world",
   // batches under test. Keep AuthoredWorld, LayoutInstances and real Three/R3F.
   const omitted = { RoadMeshes: ["RoadInstances", "RoadModel"],
     ModelMeshes: ["ModelInstances", "ModelMesh"], VehicleProps: ["VehicleInstances", "VehicleMesh"],
-    KitMesh: ["KitInstances", "KitMesh"] };
+    KitMesh: ["KitInstances", "KitMesh"], WorldAtmosphere: ["WorldAtmosphere"], TireSpray: ["TireSpray"] };
   let vite, renderer;
   const originalSetMatrix = THREE.InstancedMesh.prototype.setMatrixAt;
   const originalSetColor = THREE.InstancedMesh.prototype.setColorAt;
@@ -271,6 +271,87 @@ test("authored destruction updates existing slots without rebuilding the world",
         texture.dispose(); geometry.dispose();
       }
     });
+    await t.test("installed Harbor parking landmarks reach CityScene once in every visible driving mode", async () => {
+      const { CityScene } = await vite.ssrLoadModule("/src/world/CityScene.tsx");
+      const { fittedLayout } = await vite.ssrLoadModule("/src/world/fittedLayout.ts");
+      const { useRenderSettingsStore: graphics } = await vite.ssrLoadModule("/src/store/presentation/renderSettingsStore.ts");
+      const { stagingSceneryFor } = await vite.ssrLoadModule("/src/worldBuilder/props/stagingScenery.ts");
+      const { assetUrl } = await vite.ssrLoadModule("/src/assets/runtimeAssets.ts");
+      const signs = JSON.parse(await readFile(new URL("../../avenlab-server/src/assets/harbor-parking-signs.json", import.meta.url), "utf8"));
+      const source = process.env.AVENSKY_TOW_MAP_FIXTURE;
+      const district = JSON.parse(await readFile(source || new URL("../../avenlab-server/src/assets/blocks/harbor_loop_colliders.json", import.meta.url), "utf8"));
+      if (!source) district.authored_layout.objects.push(...signs);
+      const allObjects = fittedLayout(district.authored_layout).objects;
+      const objects = allObjects.filter(o => signs.some(sign => sign.id === o.id));
+      assert.deepEqual(objects.map(o => o.id).sort(), signs.map(o => o.id).sort());
+      // Render this surveyed layer through the normal map store, single-tile city and
+      // authored renderer. Other scenery and private model bytes are unrelated to this check.
+      const hydrated = { ...district, visuals:[], chunks:[{x:0,z:0,origin:[0,0,0]}], collider_chunks:[],
+        authored_layout:{...district.authored_layout,objects} };
+      const definition = stagingSceneryFor("stage-prop-152");
+      assert.equal(definition.label, "Fire hydrant"); assert.equal(definition.node, 152);
+      const url = definition.urls[0];
+      fixtureRelease.paths[url] = true;
+      // A decoded GLTF with a decoy mesh exercises node selection, geometry
+      // cloning and authored transforms without copying private art into tests.
+      const { GLTFLoader } = require("three-stdlib");
+      const { preload, clear } = require("suspend-react");
+      const art = new THREE.Group(), associations = new Map();
+      for (const index of [0,152]) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(.1,.1,.1), new THREE.MeshBasicMaterial());
+        mesh.name = "Parking fixture " + index; mesh.position.fromArray(definition.origin);
+        art.add(mesh); associations.set(mesh,{nodes:index});
+      }
+      // Vite SSR imports the same ESM vectors used by the game component.
+      // Pair its Group with them for this render (the outer CPU fixture uses CJS Three).
+      extend({ Group: (await import("three")).Group });
+      const key = [GLTFLoader, assetUrl(url)];
+      preload(async () => [{scene:art, animations:[], parser:{associations}}], key);
+      await Promise.resolve();
+      try {
+        for (const mode of ["collider","geometry","glb","hybrid","hidden"]) {
+          await act(async () => {
+            world.getState().setMap(hydrated);
+            graphics.setState({environmentMode:mode,cityQuality:"original",chunkOverrides:{}});
+            renderer.render(h(CityScene));
+          });
+          const scene = store.getState().scene;
+          scene.updateMatrixWorld(true);
+          const curbHits = [], hydrantHits = [], boxHydrants = [], decoys = [];
+          scene.traverse(node => {
+            if (node.name === "Parking fixture 0") decoys.push(node);
+            if (node.name === "Parking fixture 152") {
+              const p = node.getWorldPosition(new THREE.Vector3());
+              hydrantHits.push(objects.find(o => o.piece === "stage-prop-152" && p.distanceTo(new THREE.Vector3(...o.position)) < .01)?.id);
+            }
+            if (!node.isInstancedMesh) return;
+            for (let i = 0; i < node.count; i++) {
+              const matrix = new THREE.Matrix4(); node.getMatrixAt(i,matrix);
+              const p = new THREE.Vector3().setFromMatrixPosition(matrix.premultiply(node.matrixWorld));
+              const item = objects.find(o => Math.hypot(p.x-o.position[0],p.z-o.position[2]) < .01);
+              if (!item) continue;
+              if (item.piece === "stage-prop-152") boxHydrants.push(item.id);
+              else {
+                const color = new THREE.Color(); node.getColorAt(i,color);
+                assert.equal(color.getHexString(), item.color.slice(1));
+                assert.equal(node.material.wireframe, false, "a red curb is visible as solid paint");
+                curbHits.push(item.id);
+              }
+            }
+          });
+          assert.deepEqual(boxHydrants,[],mode + " duplicate hydrant boxes");
+          assert.deepEqual(decoys,[],mode + " wrong private model node");
+          for (const [kind,hits] of [["road-marking",curbHits],["stage-prop-152",hydrantHits]]) {
+            assert.deepEqual(hits.sort(), mode === "hidden" ? [] : signs.filter(o => o.piece === kind).map(o => o.id).sort(), mode+" "+kind);
+          }
+        }
+      } finally {
+        extend({ Group: THREE.Group }); clear(key); delete fixtureRelease.paths[url];
+        art.traverse(n => { if (n.isMesh) { n.geometry.dispose(); n.material.dispose(); } });
+        await act(async () => world.getState().setMap(null));
+      }
+    });
+
     await t.test("fitted tunnels survive unrelated rail destruction and restore portable wall fallbacks when a span breaks", async () => {
       const { readTunnel, fitTunnel } = await vite.ssrLoadModule("/src/worldBuilder/tunnels/tunnelGeometry.ts");
       const { useStatus: tunnelStatus } = await vite.ssrLoadModule("/src/worldBuilder/tunnels/privateTunnel.ts");

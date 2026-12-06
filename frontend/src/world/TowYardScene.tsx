@@ -96,6 +96,6 @@ export function TowYardScene() {
       width={job.loaded ? offer.dock.width : 8} length={job.loaded ? offer.dock.length : 10}
       reverse={job.loaded} ready={job.loaded ? job.can_deliver : job.can_load}/>}
     {target?.kind === "yard" && <ParkingGuide position={target.position} width={5.34} length={10}
-      reverse={false} ready={!!board?.yard.can_reclaim}/>}
+      reverse={false} ready={!!(board?.yard.can_reclaim || board?.parking_tow?.active?.can_deliver)}/>}
   </>;
 }

@@ -9,7 +9,7 @@ const identity = [0,0,0,1];
 const origin = [0,1.09,0];
 
 test("the actual deck, load, axles and receiver fit the physics rig and use three indexed batches", () => {
-  const {body,wheel,receiver} = recoveryTrailerModel();
+  const {body,bareDeck,wheel,receiver} = recoveryTrailerModel();
   let triangles = 0;
   for (const geometry of [body,wheel,receiver]) {
     assert.equal(geometry.groups.length,0);
@@ -35,7 +35,12 @@ test("the actual deck, load, axles and receiver fit the physics rig and use thre
     close(tire.min.y,0);
     assert.ok(tire.max.x<=1.18 && tire.min.x>=-1.18);
   }
-  body.dispose(); wheel.dispose(); receiver.dispose();
+  bareDeck.computeBoundingBox();
+  close(bareDeck.boundingBox.min.z, min.z);
+  close(bareDeck.boundingBox.max.z, max.z);
+  assert.ok(bareDeck.boundingBox.max.y < 1, "player cargo deck contains no covered contract car");
+  assert.ok(bareDeck.index.count < body.index.count);
+  body.dispose(); bareDeck.dispose(); wheel.dispose(); receiver.dispose();
 });
 
 test("the ball stays in its socket on a bank, grade and both limits of articulation", () => {

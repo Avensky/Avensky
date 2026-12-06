@@ -1,3 +1,5 @@
+import { parkingReasons, parkingReturnInstruction, type ParkingTow } from "./parkingTow.ts";
+
 type Point = [number, number, number];
 export type Patrol = { id: number; x: number; z: number; eta: number };
 export type RescueCall = {
@@ -21,6 +23,13 @@ type Freight = {
   };
   receipt: null | { id: string; offer: string; avb: number };
 };
+type Transport = {
+  eligible: boolean;
+  candidates: { id: string; name: string; vehicle: string }[];
+  active: null | {
+    id: string; role: "driver" | "owner"; stage: "offered" | "loaded"; other_name: string; vehicle: string;
+  };
+};
 export type DispatchBoard = {
   loads: { player: string; offer: string }[]; can_call: boolean; calling: boolean;
   attaching: boolean; pulling: boolean;
@@ -29,12 +38,14 @@ export type DispatchBoard = {
     held: boolean; bay: number | null; x: number; z: number; can_reclaim: boolean;
     can_tow: boolean; abandon_in: number | null;
   };
-  freight: Freight; message?: string;
+  freight: Freight; transport?: Transport; parking_tow?: ParkingTow; message?: string;
 };
-export type DispatchTarget = { kind: "rescue" | "freight" | "yard"; label: string; position: Point };
+export type DispatchTarget = { kind: "rescue" | "freight" | "yard" | "vehicle"; label: string; position: Point };
 export type PatrolMarker = { position: Point; eta: number };
 export type DispatchCommand = "status" | "rescue_call" | "rescue_cancel" | "rescue_accept" | "rescue_release" | "rescue_assist"
-  | "freight_accept" | "freight_load" | "freight_deliver" | "freight_cancel" | "yard_tow" | "yard_reclaim";
+  | "freight_accept" | "freight_load" | "freight_deliver" | "freight_cancel" | "yard_tow" | "yard_reclaim"
+  | "transport_offer" | "transport_accept" | "transport_decline" | "transport_cancel" | "transport_release"
+  | "parking_tow_claim" | "parking_tow_deliver" | "parking_tow_release";
 
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const text = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0 && v.length <= 256;
@@ -63,8 +74,33 @@ function isFreight(v: unknown): v is Freight {
     (receipt === null || (record(receipt) && text(receipt.id) && text(receipt.offer) && amount(receipt.avb)));
 }
 
+function isTransport(v: unknown): v is Transport {
+  if (!record(v) || typeof v.eligible !== "boolean" || !Array.isArray(v.candidates)) return false;
+  if (!v.candidates.every(c => record(c) && text(c.id) && text(c.name) && text(c.vehicle))) return false;
+  const active = v.active;
+  return active === null || (record(active) && text(active.id) && text(active.other_name) && text(active.vehicle) &&
+    (active.role === "owner" || active.role === "driver") && (active.stage === "offered" || active.stage === "loaded"));
+}
+
+function isParkingTow(v: unknown): v is ParkingTow {
+  if (!record(v) || !Array.isArray(v.calls)) return false;
+  const reason = (r: unknown) => typeof r === "string" && Object.hasOwn(parkingReasons, r);
+  const vehicle = (c: Record<string, unknown>) => text(c.id) && text(c.name) && text(c.vehicle) &&
+    reason(c.reason) && Number.isFinite(c.x) && Number.isFinite(c.z);
+  const { active, warning } = v;
+  return v.calls.every(c => record(c) && vehicle(c) && amount(c.distance_m) && (c.y === undefined || Number.isFinite(c.y))) &&
+    (active === null || (record(active) && vehicle(active) && (active.role === "driver" || active.role === "owner") &&
+      typeof active.can_deliver === "boolean" && (active.y === undefined || Number.isFinite(active.y)) &&
+      (active.stage === undefined || (active.stage === "awaiting_bay" && active.role === "owner" && !active.can_deliver &&
+        Number.isFinite(active.y) && typeof active.overflow === "boolean" && typeof active.can_reclaim === "boolean" &&
+        (active.overflow || !active.can_reclaim))))) &&
+    (warning === null || (record(warning) && reason(warning.reason) && amount(warning.remaining_s)));
+}
+
 export function decodeDispatch(v: unknown): DispatchBoard | null {
   if (!record(v) || !Array.isArray(v.calls) || !record(v.yard) || !isFreight(v.freight) ||
+      (v.parking_tow !== undefined && !isParkingTow(v.parking_tow)) ||
+      (v.transport !== undefined && !isTransport(v.transport)) ||
       !(v.dispatch === null || isPatrol(v.dispatch)) || typeof v.can_rescue !== "boolean" ||
       !(v.helper === null || text(v.helper)) || !(v.message == null || text(v.message))) return null;
   const { calls, yard, loads, freight } = v;
@@ -83,6 +119,10 @@ export function decodeDispatch(v: unknown): DispatchBoard | null {
 export function dispatchTarget(board: DispatchBoard): DispatchTarget | null {
   const { yard, freight, calls } = board;
   if (yard.held) return { kind: "yard", label: `Recovery bay ${yard.bay}`, position: [yard.x, 0, yard.z] };
+  const impound = board.parking_tow?.active;
+  if (impound?.stage === "awaiting_bay") return { kind: "vehicle", label: impound.overflow ? "Workshop parking overflow" : `Your ${impound.vehicle.toUpperCase()}`,
+    position: [impound.x, impound.y, impound.z] };
+  if (impound) return { kind: "yard", label: "City tow · Harbor Tow Yard", position: [impound.x, 0, impound.z] };
   const call = calls.find(c => c.mine);
   if (call) return { kind: "rescue", label: call.name, position: [call.x, 0, call.z] };
   const job = freight.active;
@@ -158,7 +198,33 @@ export function dispatchGuide(board: DispatchBoard): DispatchGuide | null {
   const { yard, helper, dispatch, calls } = board;
   if (yard.held) return { title: `Recovery bay ${yard.bay}`, instruction: yard.can_reclaim
     ? "Reclaim for free in Dispatch" : "Walk to the office or your car" };
-  if (yard.abandon_in !== null) return { title: yard.abandon_in ? `Tow in ${Math.ceil(yard.abandon_in)}s` : "Waiting for an open bay",
+  const tow = board.transport?.active;
+  if (tow) {
+    const vehicle = tow.vehicle.toUpperCase();
+    if (tow.stage === "loaded") return { title: tow.role === "owner"
+      ? `Your ${vehicle} is on ${tow.other_name}’s flatbed` : `Carrying ${tow.other_name}’s ${vehicle}`,
+      instruction: "Stop with room to unload. Either player can release the car in Dispatch." };
+    return tow.role === "owner"
+      ? { title: `${tow.other_name} offered to tow your ${vehicle}`, instruction: "Open Dispatch to allow loading or decline." }
+      : { title: `Tow offered to ${tow.other_name}`, instruction: "Stay stopped while the owner decides." };
+  }
+  const parking = board.parking_tow;
+  if (parking?.active?.stage === "awaiting_bay") {
+    const car = parking.active.vehicle.toUpperCase();
+    return parking.active.overflow
+      ? { title: `Your ${car} is at workshop overflow`, instruction: "Reclaim it for free beside the car or at the yard counter." }
+      : { title: `Your ${car} is awaiting a bay`, instruction: "The marker shows your car. Dispatch will notify you when space opens." };
+  }
+  if (parking?.active) return parking.active.role === "owner"
+    ? { title: "Your vehicle is being towed", instruction: "Reclaim it for free at the yard after delivery." }
+    : { title: `City tow · ${parking.active.vehicle.toUpperCase()}`, instruction: parking.active.can_deliver
+      ? "Hand over the car in Dispatch" : "Stop the flatbed at the marked yard intake." };
+  if (parking?.warning) {
+    const seconds = Math.ceil(parking.warning.remaining_s);
+    return { title: seconds ? `City tow in ${seconds}s` : "Your vehicle is listed for towing",
+      instruction: `${parkingReasons[parking.warning.reason]} · ${parkingReturnInstruction(parking.warning.reason)}` };
+  }
+  if (!parking && yard.abandon_in !== null) return { title: yard.abandon_in ? `Tow in ${Math.ceil(yard.abandon_in)}s` : "Waiting for an open bay",
     instruction: "Return within 60 m of your car" };
   if (board.pulling) return { title: "Winch pulling", instruction: "Release your brakes" };
   if (board.attaching) return { title: "Connecting the winch", instruction: "Stay stopped" };

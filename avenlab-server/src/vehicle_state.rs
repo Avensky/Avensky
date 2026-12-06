@@ -106,6 +106,8 @@ pub struct Vehicle {
     pub(crate) brake_heat: crate::brake_heat::BrakeHeat,
     pub(crate) parking_tires: [Option<crate::parking_tire::Anchor>; 4],
     pub(crate) windup: crate::windup::Windup,
+    pub(crate) carried_by: Option<RigidBodyHandle>,
+    pub(crate) yard_custody: bool,
     pub delivery_pallet: bool,
     pub freight: Option<crate::server::freight::Job>,
     pub body: RigidBodyHandle,  // the chassis body
