@@ -1,3 +1,4 @@
+import { waterfrontPlaces } from "../generation/waterfrontPlaces";
 import { useMemo, useRef, useState } from "react";
 import { WorldButton } from "../components/WorldEditorChrome";
 import { depotStreets, geoDefault, geographicDistrict, travelPlan, type GeoRecipe } from "../generation/geoDistrict";
@@ -10,18 +11,24 @@ const point=(coords:number[])=>coords.join(",");
 
 export function DistrictPicture({district}:{district?:Result}){
   const {nodes,edges,blocks}=district?.graph??sample;
-  const width=2*Math.max(...nodes.map(p=>Math.abs(p[0])))+50;
-  const depth=2*Math.max(...nodes.map(p=>Math.abs(p[1])))+38;
-  const buildings=district?.layout.objects.filter(o=>o.id.endsWith("-landmark") || o.id.includes("-lot-"));
-  const bay=!district || district.layout.objects.some(o=>o.id==="geo-water");
-  return <svg viewBox={[-width/2,-depth/2,width,depth].join(" ")} width="100%" height="100%" role="img"
+  const places = district?.layout.objects.filter(o => Object.hasOwn(waterfrontPlaces,o.id)) ?? [];
+  const buildings = district?.layout.objects.filter(o => o.id.endsWith("-landmark") || o.id.includes("-lot-") || Object.hasOwn(waterfrontPlaces,o.id));
+  const ship = places.find(o => o.id === "waterfront-big-e");
+  const west = Math.min(...nodes.map(p=>p[0]), ship ? ship.position[0]-ship.size[0]/2 : Infinity)-25;
+  const east = Math.max(...nodes.map(p=>p[0]))+25;
+  const north = Math.min(...nodes.map(p=>p[1]), ship ? ship.position[2]-ship.size[2]/2 : Infinity)-19;
+  const south = Math.max(...nodes.map(p=>p[1]), ship ? ship.position[2]+ship.size[2]/2 : -Infinity)+19;
+  const width=east-west, depth=south-north;
+  const water = district?.layout.objects.find(o=>o.id==="geo-water");
+  const coast = water ? water.position[0]+water.size[0]/2 : west+12;
+  return <svg viewBox={[west,north,width,depth].join(" ")} width="100%" height="100%" role="img"
     aria-label="District plan with streets and building footprints">
-    <rect x={-width/2} y={-depth/2} width={width} height={depth} fill="#162e37"/>
-    {bay && <path d={`M${-width/2} ${-depth/2}l30 0 -18 ${depth}h-12Z`} fill="#197697"/>}
+    <rect x={west} y={north} width={width} height={depth} fill="#162e37"/>
+    {(!district || water) && <rect x={west} y={north} width={Math.max(0,coast-west)} height={depth} fill="#197697"/>}
     {blocks.map((ring,i)=><polygon key={i} points={ring.map(j=>point(nodes[j])).join(" ")} fill={i%2?"#365651":"#35504a"}/>)}
     {buildings?.map(o=><rect key={o.id} transform={`translate(${o.position[0]} ${o.position[2]}) rotate(${-o.yaw})`}
       x={-o.size[0]/2} y={-o.size[2]/2} width={o.size[0]} height={o.size[2]}
-      fill={o.id.endsWith("-landmark")?"#ffbc62":"#6bb5a8"}/>)}
+      fill={Object.hasOwn(waterfrontPlaces,o.id) || o.id.endsWith("-landmark")?"#ffbc62":"#6bb5a8"}><title>{o.name}</title></rect>)}
     {edges.map(({a,b,name},i)=><line key={i} x1={nodes[a][0]} y1={nodes[a][1]} x2={nodes[b][0]} y2={nodes[b][1]}
       stroke="#d7e8de" strokeWidth="6" strokeLinecap="round"><title>{name}</title></line>)}
     {nodes.map(([x,z],i)=><circle key={i} cx={x} cy={z} r="4.3" fill="#f5b855"/>)}
@@ -43,8 +50,8 @@ export function GeographicGenerator({create}:{create:(result:Result)=>void}){
   const district=current && typeof result!=="string"?result:null;
   const plan=district && travelPlan(district,pace);
   const change=(patch:Partial<GeoRecipe>)=>set(r=>({...r,...patch}));
-  const switchSource=(local:boolean)=>{
-    request.current++;choose(local);fail("");change({source:local?text:undefined});
+  const switchSource=(local:boolean,waterfront=false)=>{
+    request.current++;choose(local);fail("");change({source:local?text:undefined,waterfront});
   };
   const load=async(data:File)=>{
     const revision=++request.current;
@@ -57,7 +64,8 @@ export function GeographicGenerator({create}:{create:(result:Result)=>void}){
   };
   return <div className="ww-route">
     <div className="ww-route-actions">
-      <WorldButton selected={!custom} onPress={()=>switchSource(false)}>San Diego</WorldButton>
+      <WorldButton selected={!custom && !recipe.waterfront} onPress={()=>switchSource(false)}>San Diego</WorldButton>
+      <WorldButton selected={!custom && recipe.waterfront} onPress={()=>switchSource(false,true)}>Waterfront drive</WorldButton>
       <WorldButton selected={custom} onPress={()=>switchSource(true)}>Import GeoJSON</WorldButton>
     </div>
     {custom?<div className="ww-route-field">
@@ -69,7 +77,7 @@ export function GeographicGenerator({create}:{create:(result:Result)=>void}){
         placeholder="Paste a GeoJSON FeatureCollection" onChange={e=>{request.current++;edit(e.target.value);fail("");}}/>
       <WorldButton disabled={!text.trim()} onPress={()=>{fail("");change({source:text});}}>Preview streets</WorldButton>
       <p className="ww-route-note">Use connected 2D surface streets in WGS84, up to 256 KiB. All roads become two-way. Heights are generated.</p>
-    </div>:<p className="ww-route-note">Depot Quarter · An original take on Kettner and Broadway. Gold sites mark the depot, tower, gallery and plaza.</p>}
+    </div>:recipe.waterfront?<p className="ww-route-note">Depot Quarter to Harbor Drive via three crossings. Fill blocks to add the library, police and fire stations, hospital, doctors’ office, gas station, gardens and Big E waterfront stop.</p>:<p className="ww-route-note">Depot Quarter · An original take on Kettner and Broadway. Gold sites mark the depot, tower, gallery and plaza.</p>}
     {district && !error && <>
       <div style={{height:"clamp(138px,27vh,238px)"}}><DistrictPicture district={district}/></div>
       <div role="status" className="ww-route-summary"><strong>{district.graph.blocks.length} blocks · {district.lots} sites</strong>

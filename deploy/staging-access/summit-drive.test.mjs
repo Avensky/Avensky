@@ -4,7 +4,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import { buildDrivingMap } from "../../frontend/src/navigation/lanes/drivingLanes.ts";
 import { bindCircuit, layoutCircuit } from "../../frontend/src/navigation/lanes/quayCircuit.ts";
 import { driveLane, pilotCourse } from "../../frontend/src/navigation/lanes/lanePilot.ts";
-import { binary, withDrivers } from "./driver-fixture.mjs";
+import { binary, spawnGroundedPair, observedVehicle, withDrivers } from "./driver-fixture.mjs";
 import { repairAlpine } from "../../frontend/src/worldBuilder/generation/repairAlpine.ts";
 import { alpineCircuit, legacyAlpineCircuit } from "../../frontend/src/worldBuilder/generation/alpineCircuit.ts";
 import { regionalDrive } from "../../frontend/src/worldBuilder/generation/regionalDrive.ts";
@@ -21,36 +21,7 @@ async function joinPair(connect,layout) {
   await a.ok("mode_join",{mode:"editor",hero:"brz",map});
   await a.ok("editor_apply",{world_id,document});
   await a.ok("mode_leave");
-  for(const driver of [a,b]){
-    await driver.ok("world_join",{world_id});
-    const result=driver.wait(p=>["spawn_ready","spawn_error"].includes(p.type));
-    driver.send({type:"spawn_request",map,vehicle:"brz",mode:"sandbox"});
-    const ready=await result;
-    assert.equal(ready.type,"spawn_ready",ready.message);
-    await driver.wait(p=>p.type==="snapshot" && driver.vehicle());
-  }
-  const drivers = [a,b];
-  await Promise.all(drivers.map(observer => {
-    let firstGroundedTick;
-    // Wait in simulation ticks: a slow server can still be settling the second
-    // car long after a fixed delay has expired on the socket client.
-    return observer.wait(packet => {
-      if (packet.type !== "snapshot") return false;
-      const {entities, tick} = packet.data;
-      const grounded = drivers.every(driver => entities.find(entity => entity.id === driver.self())
-        ?.wheels.filter(wheel => wheel.grounded).length === 4);
-      if (!grounded) { firstGroundedTick = undefined; return false; }
-      firstGroundedTick ??= tick;
-      return tick - firstGroundedTick >= 15;
-    }, 15000);
-  }));
-  return drivers;
-}
-
-function observedVehicle(observer, driver) {
-  const car = observer.latest.get("snapshot").data.entities.find(entity => entity.id === driver.self());
-  assert.ok(car, "Both vehicles must remain present on both sockets");
-  return car;
+  return spawnGroundedPair([a,b], world_id, map);
 }
 
 for (const biome of ["forest","desert"]) test("Two BRZ drivers stay grounded at the Summit crest and descent joint in "+biome, {
@@ -229,4 +200,60 @@ for (const [name,generate] of [
       assert.equal(car.wheels.filter(w=>w.grounded).length,4);
     }
   }
+}));
+
+// Opt-in engineering probe for the unresolved Summit crest between the tunnel
+// ascent and the city underpass. Ordinary forest laps slow down at this joint.
+test("Measure high-speed Summit city underpass wheel contact on both clients", {
+  skip: (!binary || process.env.AVENSKY_UNDERPASS_PROBE !== "1") && "Set AVENSKY_TEST_GAME_BIN and AVENSKY_UNDERPASS_PROBE=1",
+  timeout: 90000,
+}, async t => withDrivers(async connect => {
+  const layout = mountainPass({seed:41, biome:"forest", levels:2, flicker:true, ridgeLoop:true});
+  const {lanes} = buildDrivingMap(layout.objects);
+  const flat = lanes.filter(lane => lane.road === "evacuation" && lane.end.z > lane.start.z).at(-1);
+  // Preserve every collider. The two stock pads move to the straight, level
+  // bore so a BRZ can reach the target speed before the incline and crest.
+  layout.spawns = layout.spawns.map((pad,i) => ({
+    ...pad, position:[flat.start.x,flat.start.y,flat.start.z - 14*i], yaw:0,
+  }));
+  const drivers = await joinPair(connect, layout);
+  const readings = drivers.map(() => drivers.map(() => ({
+    tick:-1, count:0, lost:[], speedMin:Infinity, speedMax:0, endZ:-Infinity,
+  })));
+  let seq = 0;
+  const deadline = Date.now() + 65000;
+  while (Date.now() < deadline) {
+    seq++;
+    for (const [j,observer] of drivers.entries()) {
+      const tick = observer.latest.get("snapshot").data.tick;
+      for (const [i,driver] of drivers.entries()) {
+        const read = readings[j][i], car = observedVehicle(observer,driver), z = car.position[2];
+        read.endZ = Math.max(read.endZ,z);
+        if (tick === read.tick || z < 271 || z > 400) continue;
+        read.tick = tick;
+        read.count++;
+        read.speedMin = Math.min(read.speedMin,car.speed);
+        read.speedMax = Math.max(read.speedMax,car.speed);
+        const grounded = car.wheels.filter(w => w.grounded).length;
+        if (grounded < 4) read.lost.push({z,grounded});
+      }
+    }
+    if (readings.every(row => row.every(read => read.endZ >= 399))) break;
+    for (const driver of drivers) {
+      const car = driver.vehicle(), end = car.position[2] > 399;
+      driver.send({type:"input",seq,dt:1/30,throttle:!end && car.speed < 18 ? .85 : 0,
+        brake:end ? 1 : car.speed > 18.5 ? .4 : 0, steer:0,handbrake:0,vehicleMask:1,playerMask:0});
+    }
+    await pause(25);
+  }
+  for (const [j,row] of readings.entries()) for (const [i,r] of row.entries()) {
+    assert.ok(r.endZ >= 399 && r.count > 60 && r.speedMin >= 17 && r.speedMax <= 20,
+      "Drive the complete measured underpass at the intended speed");
+    const span = r.lost.length ? r.lost[0].z.toFixed(1) + "–" + r.lost.at(-1).z.toFixed(1) + " m" : "none";
+    t.diagnostic("Observer " + (j+1) + ", BRZ " + (i+1) + ": " + r.count + " snapshots; "
+      + r.speedMin.toFixed(1) + "–" + r.speedMax.toFixed(1) + " m/s; contact loss at z=" + span
+      + "; minimum grounded wheels " + Math.min(4,...r.lost.map(s => s.grounded)));
+  }
+  assert.ok(readings.every(row => row.every(r => r.lost.length === 0)),
+    "At least one wheel left the surface; see the observed crest positions above");
 }));

@@ -5,6 +5,10 @@ on:
       - '.github/workflows/mountain-drive.yml'
       - 'deploy/staging-access/driver-fixture.mjs'
       - 'deploy/staging-access/summit-drive.test.mjs'
+      - 'deploy/staging-access/waterfront-drive.test.mjs'
+      - 'frontend/src/worldBuilder/generation/geo*.ts'
+      - 'frontend/src/worldBuilder/generation/depotWaterfront.ts'
+      - 'frontend/src/worldBuilder/generation/waterfront*.ts'
       - 'frontend/src/worldBuilder/generation/alpine*.ts'
       - 'frontend/src/worldBuilder/generation/mountainPass.ts'
       - 'frontend/src/worldBuilder/document/mapDocument.ts'
@@ -40,3 +44,7 @@ jobs:
           AVENSKY_FULL_LAP: '1'
           AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
         run: node --test --test-concurrency=1 deploy/staging-access/summit-drive.test.mjs
+      - name: Drive both GPS legs between Depot Quarter and the waterfront with two clients
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
+        run: node --test deploy/staging-access/waterfront-drive.test.mjs

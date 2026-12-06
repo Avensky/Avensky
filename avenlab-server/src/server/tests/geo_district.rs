@@ -13,8 +13,8 @@ fn geo_district_supports_both_directions_and_team_starts_across_grades() {
         import {buildDrivingMap,laneTurn} from './src/navigation/lanes/drivingLanes.ts';
         import {lakeMap} from './src/worldBuilder/generation/lakeAster.ts';
         import {mapExport} from './src/worldBuilder/document/mapDocument.ts';
-        const fixtures = ["Hills","Valley"].map(relief=>{
-          const {layout}=geographicDistrict({...geoDefault,relief});
+        const fixtures = [false,true].flatMap(waterfront=>["Hills","Valley"].map(relief=>{
+          const {layout}=geographicDistrict({...geoDefault,relief,waterfront});
           const map=JSON.parse(mapExport(lakeMap(layout)));
           const {objects,spawns}=map.authored_layout;
           const {lanes,junctions}=buildDrivingMap(objects);
@@ -40,8 +40,8 @@ fn geo_district_supports_both_directions_and_team_starts_across_grades() {
             samples.push(a,b);
           }
           const starts=["red","blue"].map(team=>spawns.find(s=>s.team===team).position);
-          return {relief,map,samples,starts,lanes:lanes.length,roads:roads.length};
-        });
+          return {area:waterfront?"Waterfront":"Depot",relief,map,samples,starts,lanes:lanes.length,roads:roads.length};
+        }));
         process.stdout.write(JSON.stringify(fixtures));
     "#,
     );
@@ -55,6 +55,7 @@ fn geo_district_supports_both_directions_and_team_starts_across_grades() {
         let samples: Vec<[f32; 3]> = serde_json::from_value(fixture["samples"].take()).unwrap();
         let starts: [[f32; 3]; 2] = serde_json::from_value(fixture["starts"].take()).unwrap();
         let relief = fixture["relief"].as_str().unwrap();
+        let district = fixture["area"].as_str().unwrap();
         let sign = if relief == "Hills" { 1. } else { -1. };
         assert!(samples.iter().any(|p| sign * p[1] > 1.), "{relief}");
         world.query_pipeline.update(&world.colliders);
@@ -75,7 +76,7 @@ fn geo_district_supports_both_directions_and_team_starts_across_grades() {
             // Allow that lip, but never accept the buried terrain as pavement.
             assert!(
                 support.is_some_and(|h| (h - y).abs() < 0.08),
-                "{relief} support at [{x}, {y}, {z}]: {support:?}"
+                "{district} {relief} support at [{x}, {y}, {z}]: {support:?}"
             );
         }
         for (team, [x, y, z]) in ["red", "blue"].into_iter().zip(starts) {
@@ -85,7 +86,7 @@ fn geo_district_supports_both_directions_and_team_starts_across_grades() {
             let expected = vector![x, world.vehicles[team].config.spawn_height(y), z];
             assert!(
                 (world.bodies[car].translation() - expected).norm() < 0.01,
-                "{relief} {team} spawn"
+                "{district} {relief} {team} spawn"
             );
         }
     }

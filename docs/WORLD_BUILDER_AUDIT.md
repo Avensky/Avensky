@@ -10,6 +10,22 @@ The [Kettner and Broadway transit stops](https://www.san.org/before-you-go-trave
 - **Fill blocks** finds enclosed street polygons, reserves access around all roads and places landmarks before shops, other buildings, trees and lights. A short or narrow block may stay empty. Switch mixes to vary the ordinary frontage. **Streets only** leaves room for hand placement. Rebuilding generates a new project and never replays changes over manual edits.
 - **Average km/h including stops** changes the planning estimate only. The preview reports total road length separately from shortest street distance between opposite extremes on the longer axis. At 30 km/h including stops a 40-minute city journey takes 20 km of connected route. This is a target for linking future districts. It does not add traffic, simulate delays or stretch these four blocks.
 
+### Depot Quarter to the waterfront
+
+Choose **Waterfront drive → Fill blocks → Create separate project**. The six-block preset joins Depot Quarter to Harbor Drive at Harbor Gardens Way, Pier C Street and Broadway Pier Approach. Both drivers start on West Broadway. In Free Drive, open the full GPS map, choose **Places → Big E · docked carrier**, then select **Twin Dome Depot** for the return. The carrier stop is on Harbor Drive beside the quay viewer. The cockpit and full map use the same streets and curbside arrival points.
+
+| District use | Places to find |
+| --- | --- |
+| Public services | Central Library, Harbor Police Station, Harbor Fire Station |
+| Health care | Bayfront Hospital, Bayview Doctors’ Office |
+| Business | Quay Gas Station with two pump islands |
+| Transit | Twin Dome Depot |
+| Waterfront and skyline | Waterfront Gardens, the docked Big E and Harbor Exchange Tower, with Pacific Crown across downtown |
+
+The default 80% Hills preset generates 1.92 km of streets. A two-client release-server replay saved the project, reopened it in the editor and drove both cars from their original West Broadway spawns to Big E and back to the depot. Each client checked both cars for wheel contact, chassis height and arrival. Run `AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/release/avenlab-server" node --test deploy/staging-access/waterfront-drive.test.mjs` from the repository root.
+
+The buildings supply editable exterior landmarks and GPS destinations. Fuel sales, appointments and emergency response remain future interactions. **Streets only** preserves the district roads for hand building. Imported GeoJSON uses its own streets and parcels.
+
 ### Import a neighborhood
 
 In **Import GeoJSON**, choose a local file or paste a FeatureCollection and choose **Preview streets**. Use connected LineString or MultiLineString features with 2D WGS84 longitude and latitude. Include a street name in the name or ROADNAME property. Crop, simplify and remove private, unbuilt or non-driving segments before importing. The [San Diego roads catalog](https://data.sandiego.gov/datasets/gis-roads-all/) includes those classes. Check the source license before sharing a derived project.
