@@ -45,7 +45,8 @@ async fn garage_layout_is_private_revisioned_and_survives_sqlite_restart() {
     assert!(s.handle(&a, save(1, shop.clone())).await.is_err());
     shop["extras"] = json!({
         "shop-217-1": { "x": 2.0, "z": 3.0, "yaw": 0.0 },
-        "shop-217-2": { "x": 6.0, "z": 3.0, "yaw": 0.0 }
+        "shop-217-2": { "x": 6.0, "z": 3.0, "yaw": 0.0 },
+        "shop-1106-1": { "x": 8.18, "z": -1.45, "yaw": -std::f64::consts::FRAC_PI_2 }
     });
     let second = s.handle(&a, save(1, shop.clone())).await.unwrap();
     assert_eq!(second["layout"], shop);

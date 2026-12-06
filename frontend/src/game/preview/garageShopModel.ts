@@ -9,7 +9,10 @@ const libraries = new WeakMap<GLTF, Map<number, Object3D>>();
 // loader owns the geometry, textures and materials shared by the room and tiles.
 export function garageShopModel(gltf: GLTF, model: ShopModel) {
   let source: Object3D | undefined = gltf.scene;
-  if (model.node !== undefined) {
+  if (typeof model.node === "string") {
+    // Workshop bundles have stable named roots so re-exporting can reorder nodes.
+    source = gltf.scene.children.find(child => child.name === model.node);
+  } else if (model.node !== undefined) {
     let nodes = libraries.get(gltf);
     if (!nodes) {
       const index = new Map<number, Object3D>();
@@ -21,8 +24,8 @@ export function garageShopModel(gltf: GLTF, model: ShopModel) {
       nodes = index;
     }
     source = nodes.get(model.node);
-    if (!source) throw Error("Missing workshop model " + model.node);
   }
+  if (!source) throw Error("Missing workshop model " + model.node);
   source.updateWorldMatrix(true, false);
   const copy = source.clone(true);
   copy.matrix.copy(source.matrixWorld);

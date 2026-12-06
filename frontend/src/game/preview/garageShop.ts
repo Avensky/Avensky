@@ -1,8 +1,10 @@
+import { workshopPropCategories } from "./garageWorkshopProps.ts";
+
 // Floor sizes in metres. The parity test checks these against the World Builder measurements
 // without pulling the entire city scenery manifest into the login scene. IDs are saved on accounts.
 export const SHOP_LIBRARY = "/models/staging-evaluation/world/street-props/exterior-props-library.glb";
 export const GARAGE_WORK_LIGHT_CODE = 186;
-export type ShopModel = { code: number; label: string; size: [number, number, number]; url: string; node?: number };
+export type ShopModel = { code: number; label: string; size: [number, number, number]; url: string; node?: number | string };
 function part(code: number, label: string, size: ShopModel["size"], file?: string): ShopModel {
   if (!file) return { code, label, size, url: SHOP_LIBRARY, node: code };
   const url = code <= 1003 ? `/open-art/garage/${file}/${file}.gltf` : `/models/world/garage-evaluation/${file}.glb`;
@@ -113,6 +115,7 @@ export const garageCategories = [
     part(181, "Potted plant", [0.5141, 0.7272, 0.522]),
     part(219, "Bike Rack", [2.6517, 0.7086, 0.8323]),
   ] },
+  ...workshopPropCategories,
 ];
 
 export const shopModels = new Map(garageCategories.flatMap(group => group.models.map(model => [model.code, model] as const)));

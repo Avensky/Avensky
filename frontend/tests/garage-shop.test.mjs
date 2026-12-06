@@ -17,11 +17,14 @@ test("every shop item matches the measured scene and server allowlist, and fits 
   assert.equal(Number(rust.match(/MAX_EXTRAS: usize = (\d+)/)[1]), MAX_GARAGE_EXTRAS);
   assert.deepEqual([...shopModels.keys()].sort((a, b) => a - b), codes);
   assert.equal(garageCategories.flatMap(g => g.models).length, codes.length);
+  const workshopCatalog = JSON.parse(readFileSync(new URL("../scripts/staging-garage-workshop-models.json", import.meta.url), "utf8"));
   for (const model of shopModels.values()) {
-    if (model.node !== undefined) {
+    if (typeof model.node === "number") {
       const source = stagingSceneryFor("stage-prop-" + model.node);
       assert.deepEqual(model.size, source.size);
       assert.equal(model.url, source.urls[0]);
+    } else if (typeof model.node === "string") {
+      assert.ok(workshopCatalog[model.url], model.label);
     }
     const { id, layout } = findGarageSpace(initial, model.code, free);
     assert.ok(isShopId(id));
@@ -65,4 +68,22 @@ test("model copies preserve nested transforms, center on the floor and share imm
   const bounds = new Box3().setFromObject(a, true);
   assert.ok(bounds.getSize(new Vector3()).distanceTo(new Vector3(...model.size)) < 1e-6);
   assert.ok(bounds.getCenter(new Vector3()).distanceTo(new Vector3(0, model.size[1] / 2, 0)) < 1e-6);
+});
+
+test("workshop bundles select the stable named prop and leave adjacent pieces out", () => {
+  const scene = new Group();
+  const model = shopModels.get(1106);
+  const shelf = new Group();
+  shelf.name = model.node;
+  shelf.position.set(20, -5, 9);
+  shelf.add(new Mesh(new BoxGeometry(1, 2, 3)));
+  const neighbor = new Mesh(new BoxGeometry(25, 25, 25));
+  scene.add(neighbor, shelf);
+  const gltf = { scene };
+  const copy = garageShopModel(gltf, model);
+  const bounds = new Box3().setFromObject(copy, true);
+  assert.ok(bounds.getSize(new Vector3()).distanceTo(new Vector3(...model.size)) < 1e-6);
+  assert.ok(Math.abs(bounds.min.y) < 1e-6);
+  assert.equal(copy.children[0].name, model.node);
+  assert.equal(neighbor.parent, scene);
 });

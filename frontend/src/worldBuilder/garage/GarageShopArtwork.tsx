@@ -47,6 +47,9 @@ const categoryIcons = [
   "M15 14h34v38H15z M12 14h40v-4H12z M12 27h40 M12 40h40 M12 52h40v4H12z M30 20h4",
   "M27 10h10l12 38H15z M21 30h22 M24 21h16 M18 39h28 M8 48h48v7H8z",
   "M10 22h36v14a14 14 0 0 1-14 14h-8a14 14 0 0 1-14-14z M46 25h4a8 8 0 0 1 0 16h-5 M6 55h50 M20 16q-4-5 0-10 M31 16q-4-5 0-10",
+  "M10 9h37v40H10z M13 20h31 M13 31h31 M13 42h31 M23 15h12 M23 25h12 M23 36h12 M48 17h8v8 M14 49v5h7v-5 M36 49v5h7v-5",
+  "M9 41h43l4 9H6z M14 41l17-16h14 M32 25l14-16 M12 50v5h8v-5 M44 50v5h8v-5 M24 34h14",
+  "M49 11a13 13 0 0 0-16 15L12 47a4 4 0 0 0 6 6l21-21a13 13 0 0 0 15-16l-7 7-6-6z M12 27l13-13 M12 17l5 5",
 ];
 export function GarageCategoryArtwork({ index }: { index: number }) {
   return <span className="garage-tile-artwork" aria-hidden="true">
