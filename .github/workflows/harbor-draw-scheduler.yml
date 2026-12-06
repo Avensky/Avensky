@@ -11,6 +11,8 @@ on:
       - 'frontend/scripts/harbor-host-clock.mjs'
       - 'frontend/scripts/harbor-gpu-backend.mjs'
       - 'frontend/scripts/harbor-original-hud-respawn.mjs'
+      - 'frontend/scripts/harbor-respawn-swap*.mjs'
+      - 'frontend/scripts/harbor-swap-dependency.mjs'
       - 'frontend/previews/world-entry-audit.tsx'
       - 'frontend/scripts/changed-frame-pipeline.mjs'
       - 'frontend/tests/world-entry-harbor-*.test.mjs'
@@ -98,6 +100,41 @@ jobs:
           node frontend/scripts/compare-draw-scheduler.mjs --json-output "$root/comparison.json" "${reports[@]}" \
             | tee "$root/comparison.md" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Trace presentation of the restored cockpit and original needles
+        run: |
+          root="$RUNNER_TEMP/harbor-draw-scheduler"
+          output="$RUNNER_TEMP/harbor-respawn-swap"
+          mkdir -p "$output"
+          cp -al "$root/build"/{web,build-sources.json,build-output.json,build-provenance.json} "$output/"
+          playwright="$RUNNER_TEMP/visual-tools/node_modules/playwright"
+          binary="$(node -e 'console.log(require(process.argv[1]).chromium.executablePath())' "$playwright")"
+          result=0
+          node frontend/scripts/audit-world-entry.mjs --reuse-build --verify-production-ref "$AUDIT_HEAD" --output "$output" \
+            --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+            --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
+            --playwright-module "$playwright/index.mjs" --chromium "$binary" --gpu-backend swiftshader \
+            --road-models --death-audit --cold-recovery-only --touch-orbit --input-latency --touch-multiprocess \
+            --frame-pipeline-only --original-hud-respawn --respawn-swap-trace --dpr 0.5 --asset-delay 1800 --no-screenshots || result=$?
+          # Publish only the scored endpoint and capture receipt. The private raw trace stays in runner temp.
+          jq '{head: .environment.checkoutHead, chromium: .environment.chromium, backend: .environment.gpu.rendererKind,
+            complete: .auditComplete, crashed, capture: (.deathAudit.respawnSwapTrace.capture | if . then
+              {complete, eventCount, bytes, sha256, dataLossOccurred} else null end),
+            recoveryStatus: .deathAudit.originalHudRespawn.status,
+            cockpit: .deathAudit.originalHudRespawn.seatMirrorAndNeedleDom,
+            needleVisibility: [.deathAudit.originalHudRespawn.frames[]? | .originalNeedles],
+            analysis: .deathAudit.respawnSwapTrace.analysis}' "$output/report.json" > "$root/respawn-swap-summary.json"
+          cat "$root/respawn-swap-summary.json"
+          if [[ "$result" -ne 0 ]]; then exit "$result"; fi
+          jq -e --arg head "$AUDIT_HEAD" '.head == $head and .complete == true and .crashed == false and
+            .backend == "software" and .capture.complete == true and .capture.eventCount > 0 and
+            .capture.dataLossOccurred == false and .recoveryStatus == "captured" and (.needleVisibility | length) == 8 and
+            (.analysis.status == "matched-swap" or .analysis.status == "unresolved-swap")' "$root/respawn-swap-summary.json"
+          jq -r '"### Original needle HUD respawn", "",
+            ("Browser endpoint: " + (.cockpit.status // "unavailable")),
+            ("Confirmed respawn to cockpit feedback (ms): " + (.cockpit.snapshotToPresentationMs | tostring)),
+            ("Swap attribution: " + .analysis.status + " — " + (.analysis.reason // .analysis.dependency.status)),
+            ("GPU task queue (ms): " + (.analysis.swapQueueMs | tostring))' "$root/respawn-swap-summary.json" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Preserve comparison and sanitized browser measurements
         if: always()
         uses: actions/upload-artifact@v4
@@ -106,6 +143,7 @@ jobs:
           path: |
             ${{ runner.temp }}/harbor-draw-scheduler/comparison.md
             ${{ runner.temp }}/harbor-draw-scheduler/comparison.json
+            ${{ runner.temp }}/harbor-draw-scheduler/respawn-swap-summary.json
             ${{ runner.temp }}/harbor-draw-scheduler/*/touch-orbit.json
             ${{ runner.temp }}/harbor-draw-scheduler/*/touch-orbit-partial.json
             ${{ runner.temp }}/harbor-draw-scheduler/build/build-provenance.json

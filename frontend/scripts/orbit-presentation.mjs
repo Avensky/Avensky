@@ -51,7 +51,7 @@ export function summarizeOrbitPresentation(events, trials) {
     animationFrames: intervals.length, presentationEvents: byName.get('AnimationFrame::Presentation')?.length ?? 0, cases };
 }
 
-export async function startOrbitPresentation(page, { inputLatency = false, frameDelivery = false, frameGpuObserved = false, visualStateAudit = false, drawSchedulerAudit = false } = {}) {
+export async function startOrbitPresentation(page, { inputLatency = false, frameDelivery = false, frameGpuObserved = false, visualStateAudit = false, drawSchedulerAudit = false, respawnSwapCapture = null } = {}) {
   const input = inputLatency ? await import('./input-latency-trace.mjs') : null;
   const workload = inputLatency ? await import('./input-workload.mjs') : null;
   const visual = visualStateAudit ? await import('./harbor-visual-state.mjs') : null;
@@ -72,6 +72,7 @@ export async function startOrbitPresentation(page, { inputLatency = false, frame
   if (pipeline) categories.push(pipeline.CHANGED_FRAME_TRACE_CATEGORIES);
   let ended = false;
   const collect = ({ value }) => {
+    respawnSwapCapture?.collect(value);
     for (const e of value) {
       if (scheduler) {
         const row = scheduler.retainDrawSchedulerEvent(e);
@@ -110,6 +111,7 @@ export async function startOrbitPresentation(page, { inputLatency = false, frame
     try {
       const completion = once(cdp, 'Tracing.tracingComplete', { signal: AbortSignal.timeout(60000) });
       const [[result]] = await Promise.all([completion, cdp.send('Tracing.end')]);
+      respawnSwapCapture?.finish(result);
       if (result?.dataLossOccurred) throw Error('Chromium dropped orbit trace events');
     } finally {
       cdp.off('Tracing.dataCollected', collect);
@@ -117,7 +119,9 @@ export async function startOrbitPresentation(page, { inputLatency = false, frame
     }
   };
   try {
-    await cdp.send('Tracing.start', { categories: [...new Set(categories.join(',').split(','))].join(','), transferMode: 'ReportEvents' });
+    const included = [...new Set(categories.join(',').split(','))];
+    const options = respawnSwapCapture?.startOptions(included) ?? { categories: included.join(','), transferMode: 'ReportEvents' };
+    await cdp.send('Tracing.start', options);
   } catch (error) {
     cdp.off('Tracing.dataCollected', collect);
     await cdp.detach();
