@@ -38,6 +38,9 @@ const framePipelineOnly = args.includes('--frame-pipeline-only');
 const originalHudRespawn = args.includes('--original-hud-respawn');
 const respawnSwapTrace = args.includes('--respawn-swap-trace');
 const respawnGlCalls = args.includes('--respawn-gl-calls');
+const roadStorage = args.includes('--verify-road-storage');
+if (roadStorage && (!originalHudRespawn || respawnSwapTrace || gpuBackend !== 'swiftshader'))
+  throw Error('--verify-road-storage requires the separate original SwiftShader HUD replay.');
 const verifyForwardBoxes = args.includes('--verify-forward-boxes');
 if (verifyForwardBoxes && (!originalHudRespawn || respawnSwapTrace || gpuBackend !== 'swiftshader'))
   throw Error('--verify-forward-boxes requires a separate SwiftShader --original-hud-respawn replay without --respawn-swap-trace.');
@@ -550,6 +553,12 @@ try {
   }
   const page = await context.newPage();
   activePage = page;
+  if (roadStorage) {
+    const path = 'frontend/previews/world-entry-road-storage.js';
+    const script = await readFile(join(checkout, path), 'utf8');
+    source.roadStorageObserver = { path, sha256: sha256(script) };
+    await page.addInitScript({ content: script });
+  }
   if (verifyForwardBoxes) {
     const path = 'frontend/previews/world-entry-forward-boxes.js';
     const script = await readFile(join(checkout, path), 'utf8');
@@ -996,6 +1005,10 @@ try {
     if (deathDiagnostics) orbitState(waiting, 'zero recovery timer ' + cycle);
     if (deathDiagnostics) await page.evaluate(phase => window.audit.mark(phase), 'confirmed-recovery-' + cycle);
     const captured = originalHudRespawn ? await page.evaluate(() => window.audit.captureOriginalHudRespawn()) : null;
+    if (roadStorage && captured) {
+      const observed = await page.evaluate(() => window.readHarborDrawTimings());
+      await writeFile(join(output, 'road-textures.json'), JSON.stringify(observed, null, 2));
+    }
     if (verifyForwardBoxes) {
       const receipt = await page.evaluate(() => window.auditForwardBoxPixels());
       await writeFile(join(output, 'forward-box-pixels.json'), JSON.stringify(receipt, null, 2));
