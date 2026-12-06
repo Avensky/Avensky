@@ -259,9 +259,11 @@ Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- pickup_ tr
 
 Take Uri’s Sierra loan in Harbor Gate. Collect the quay shipment on foot and check for 600 kg in the delivery objective. The parts pallet is a fixed gameplay load, not a real truck rating. The server applies it only after the pickup transaction commits, using the saved career, loan, world and route revision. Spawn restores the load. Switching away leaves other cars at their own mass. Returning to the pickup restores one load. Delivery removes it after successful handoff. The original save format and reward stay unchanged.
 
-At a crawl, opposite front and rear axle tilt progressively softens rear anti-roll load transfer by up to 80% at 60 mm of opposing wheel travel. The existing solver conserves combined axle support. Full roll control returns by 9 m/s. This approximates articulation with four suspension contacts. A rigid live axle, tire enveloping and visible cargo remain future work.
+At a crawl, the Sierra's two rear wheels tilt together along the line between the two hubs. When a diagonal rut tilts the front and rear axles in opposite directions, the rear spring model moves support toward the lightly loaded tire. The model treats the spring seats as 70% of the distance from axle center to wheel. The effect increases through 60 mm of opposing wheel travel. Rear anti-roll transfer falls by up to 80% and returns to normal by 9 m/s. The axle keeps its total support, and an airborne tire gains no grip. This is a linked suspension approximation. The axle has no separate rigid body or unsprung inertia.
 
-Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- pickup_ server::tests::quests` and `node --test tests/harbor-quest.test.mjs` from frontend for the objective. Verify diagonal 50 mm steps, launches on a 12% grade, braking from 14 m/s, repeated pickup, failed saves and restart. Follow up on a physical phone and controller.
+On fixed terrain, a rounded tread probe lets the tire roll over a small ledge before the wheel center crosses it. The probe uses the full wheel radius through 4 m/s and tapers to the ordinary center ray by 8 m/s. The suspension force, tire grip and wheel pose use the same surface measurement. A Sierra lift in **Garage → Upgrades → Chassis** adds 10 mm of compression travel per positive height step, up to 20 mm. Each step also raises the truck and its center of mass by the same amount.
+
+Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- pickup_test ride_adjustments server::tests::quests --nocapture` and `node --test tests/harbor-quest.test.mjs` from frontend for the objective. The pickup fixtures measure both approach directions on a 65 mm step, wheel load on a diagonal sand and mud seam, and tire contact on a 12° cross-slope empty and with a 600 kg pallet. Follow up on a physical phone and controller.
 
 ### Transfer case and axle locks
 
@@ -272,6 +274,31 @@ Lift off and slow below 28 km/h to switch high ranges. Stop to enter or exit 4L 
 The locker approximation redistributes unused drive to the opposite tire on the same axle, including with one wheel airborne. It retains the existing grip ellipse, transfer loss, braking and traction control. Opposing forces resist unequal rolling speeds in turns. This models tire scrub and torque redistribution without a rigid mechanical shaft constraint. Use unlocked axles on tight paved corners.
 
 Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- selectable_trail_drive transfer_case_is_bound --nocapture` and the frontend cockpit controls test. Compare three-second mud launches and the diagonal traction fixture with TCS on and off. Check transitions and turning effort on a phone and controller.
+
+### Driveline windup on pavement
+
+In manual 4H and 4L the front tires follow a longer path through a bend than the rear tires. With all four tires gripping firm ground, the simulation accumulates that difference as signed rolling distance. Opposing forces at the tire contacts make the truck run wider. This works with the axle locks off as well as with Rear or Both selected. Auto and 2H retain their existing steering and drive behavior.
+
+**4WD binding** appears in the driving notices when the stored difference reaches about 10 cm. Ease off, stop and select **Cockpit → Drive → Auto** for pavement. The warning clears below about 3.5 cm. The server leaves range and locker choices with the driver. A successful shift, relocation or chassis change clears the stored tension.
+
+This is a bounded tire scrub model. It uses each wheel's remaining grip after cornering, acceleration and locker forces. The smallest remaining allowance limits all four reactions. Tension bleeds away as the tires roll straight and relaxes faster when one tire reaches grass, dirt, sand or mud, loses support or slips. Braking suspends the reaction. Reversing a bend first unwinds the old load without releasing a burst of speed. The model has no shaft damage, repair cost or controller force feedback.
+
+The local 60 Hz driving test starts at 3.5 m/s, uses the same full steering input both ways and regulates speed with the throttle. It divides distance by heading change over two seconds after turn-in. Results below are radii in metres. Smaller values indicate tighter turns.
+
+| Truck | Auto | 2H | 4H | 4L |
+| --- | ---: | ---: | ---: | ---: |
+| Sierra | 5.47 | 5.47 | 5.83 | 5.82 |
+| Fortuner | 4.58 | 4.58 | 4.87 | 4.86 |
+| Land Cruiser | 4.67 | 4.67 | 4.96 | 4.96 |
+
+On a continuous 4H turn through a five-metre dirt strip, the Sierra gave a warning on the first paved section, cleared it on dirt and warned again on the far pavement. This fixture uses authored surface tags on a test course. Live controller and phone drives on Harbor Loop remain open.
+
+```sh
+cargo test --locked --manifest-path avenlab-server/Cargo.toml -- windup selectable_trail_drive transfer_case_is_bound harbor_trail_reads_split --nocapture
+cargo test --locked --manifest-path avenlab-server/Cargo.toml -- windup_motion_capture --ignored --nocapture
+cd frontend
+node --test --test-concurrency=1 tests/{notice-queue,cockpit-controls,combat-notices,compact-snapshot,cockpit-instruments}.test.mjs
+```
 
 ### Sand, mud and recovery
 
@@ -285,17 +312,45 @@ In free roam, stop in a rut, near an active storm cleanup site or with less than
 
 - **Call tow** opens a request to other drivers. A passing patrol can answer after six seconds. **Yell for tow** immediately reserves a free patrol with a clear line 7–42 m away. This is a button action.
 - **Assist driver** connects a stopped 4WD-capable vehicle 8–30 m from an open request. The helper should hold the brakes. Either driver can disconnect. If a helper releases the line the original request stays open.
-- During the four-second hookup stay stopped. Release the brakes when the pull begins. A tension-only motor targets 2.25 m/s and caps force at 24 kN. Player rigs receive the opposite impulse. A blocked cable releases. If help fails, the existing checked-spawn service retries occupied destinations at two-second intervals. It preserves fuel, damage and cargo.
+- During the four-second hookup stay stopped. Release the brakes when the pull begins. A tension-only motor targets 2.25 m/s and caps force at 24 kN. Player rigs receive the opposite impulse. A blocked cable releases. If help fails, the existing checked-spawn service retries occupied destinations at two-second intervals. It preserves fuel, damage and bed cargo. A forced relocation returns a coupled recovery flatbed.
 - An eligible rescue awards 50 AVB after the target has moved at least 2.5 m toward the anchor, cleared the rut for 0.6 s and received sustained pull. Both registered or staging-authenticated drivers must remain in the same free-roam world through settlement. Storm proximity alone earns nothing. Each helper account earns for up to five distinct rescued profiles per UTC day. Changing characters does not reset receipts.
 
 Five independent, non-colliding patrols cover Harbor Loop’s north and south shores, the workshop approach and the West Headland tunnel. Trucks pause near wrecks and tornado roadworks. Crews deploy cones, amber lights and a directional board. These are visual diversions for drivers. No AI traffic routing or physical roadblocks are added by the patrols. The existing tornado closure retains its collider. Player-to-player rescues also work off the patrol routes.
 
 Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- rescue soft_ground --nocapture`. Under frontend, run `node --test tests/soft-ground.test.mjs tests/recovery-fleet.test.mjs tests/cockpit-controls.test.mjs`. Validate the approach, hookup and cancellation on two devices. Future work includes route dispatch through intersections and spoken calls.
 
-### Next truck milestones in priority order
+### Articulated recovery flatbed
 
-1. Expand the Sierra loan to repeatable freight jobs with different positions and masses, visible secured cargo and loading zones.
-2. Extend the low-speed articulation model to linked live axles and tire contact over steps. Test diagonal ruts, crests and cross-slopes with wheel lift and rollover measurements. Validate the soft-ground wheel travel on uneven trail seams.
-3. Validate the transfer case on mixed-surface trails and measure driveline windup and steering effort on pavement.
-4. Measure loaded stopping distance, brake heat and fade on long descents. Validate ABS and stability assistance with high and off-center loads.
-5. Add trailers with hitch forces, tongue load, trailer braking, sway and reverse maneuvers. Test detachment and multiplayer recovery.
+[Harbor Dispatch](HARBOR_DISPATCH.md) now offers two bed loads and a separate tandem-axle tow. A Rapier spherical joint connects the Sierra to the trailer. The deck and covered contract car share one rigid body with a combined mass of 1,770 kg. Their mass distribution loads the hitch. Four wheel contacts apply spring, damping, lateral grip, rolling resistance and brake forces. The coupler damps relative yaw at speed. Ordinary truck controls operate the rig.
+
+Snapshots carry three relative angles for each hitched truck. The compact format keeps its existing tuple length and sends only visible row indices. The browser interpolates the hitch on the truck timeline and batches the deck, tires and receiver. Trailer tire spin follows distance. Visual trailer hubs currently stay at nominal ride height. The trailer reads loose-surface grip but does not cut additional ruts.
+
+### Sierra bank and crest measurements
+
+Use the extended fixtures to reproduce the branch measurements based on `8f2a848`.
+
+```sh
+cargo test --locked --manifest-path avenlab-server/Cargo.toml -- pickup_free_bank_sweep pickup_crest_recovery --ignored --nocapture --test-threads=1
+```
+
+The bank test places a settled rig on paved slopes and holds the brakes for up to 2.5 seconds, allowing free lateral movement. It tracks the Sierra's four tires. A wheel counts as unloaded below 100 N or without contact. The run ends at 90° of body tilt relative to the pavement. The brake hold suppresses very slow horizontal drift. These are in-game measurements for this fixture, with slopes sampled at intervals.
+
+| Setup | Cross-slope | Lateral travel | Ticks with an unloaded wheel | Peak tilt relative to pavement |
+| --- | ---: | ---: | ---: | ---: |
+| Empty | 40° | 0.22 m | 0 | 0.40° |
+| 600 kg pallet | 40° | 0.22 m | 0 | 0.55° |
+| 600 kg pallet and 20 mm lift | 40° | 0.22 m | 0 | 0.58° |
+| Hitched flatbed | 32° | 0.16 m | 0 | 0.22° |
+| Hitched flatbed | 34° | 0.36 m | 14 | 3.76° |
+| Hitched flatbed | 40° | 3.01 m | 76 | 73.33° |
+| Hitched flatbed | 42° | 3.73 m | 82 | 88.88° |
+| Hitched flatbed | 44° | 3.96 m | 82 | 91.23° |
+
+The crest test joins an 8% climb directly to an 8% descent. It sets speed once, 10 m before the summit. At 11 m/s the empty and pallet setups both kept at least one tire loaded. At 18 m/s all four unloaded for 19 ticks empty and 18 ticks with the pallet at 60 Hz. Both completed 18 consecutive ticks of four-wheel support with pitch rate below 0.1 rad/s within 18 m past the crest.
+
+### Next truck milestones
+
+1. Repeat the bank test while moving and with the brakes released. Check oblique crests, lifted towing and hitch loads on uneven ground.
+2. Validate the transfer case on mixed-surface trails and measure driveline windup and steering effort on pavement.
+3. Measure loaded stopping distance, brake heat and fade on long descents. Validate ABS and stability assistance with high and off-center loads.
+4. Test full-course articulated towing and reconnect on two devices. Extend transport to boats and consent-based recovery of another driver's vehicle only after validating ownership and release.

@@ -117,6 +117,7 @@ pub struct PhysicsWorld {
     pub ccd: CCDSolver, // continuous collision detection
     pub query_pipeline: QueryPipeline, // for raycasting
     pub wheels: HashMap<RigidBodyHandle, Vec<Wheel>>, // body handle → wheels
+    pub(crate) trailers: HashMap<RigidBodyHandle, crate::trailer::Trailer>,
     pub vehicles: HashMap<String, Vehicle>, // playerId → vehicle
     pub body_to_player: HashMap<RigidBodyHandle, String>, // body handle → playerId
     pub debug_overlay: DebugOverlay,// for debug visualization
@@ -317,6 +318,7 @@ impl PhysicsWorld {
         if self.vehicles.is_empty(){return Err("Spawn both teams before starting.".into());}
         let formation = self.kickoff_formation()?;
         for (id,pose,road) in formation {
+            self.return_flatbed(&id);
             let v = self.vehicles.get_mut(&id).unwrap();
             self.spawn_poses.insert(id.clone(), (pose,road));
             let body = self.bodies.get_mut(v.body).unwrap();
@@ -330,6 +332,7 @@ impl PhysicsWorld {
                 if let Some(collider) = self.colliders.get_mut(*handle) { collider.set_collision_groups(vehicle_collision_groups(false)); collider.set_enabled(true); }
             }
             v.powertrain=Powertrain::new(v.config.resources);v.cockpit=crate::cockpit::Cockpit::default();
+            v.windup=Default::default();
             v.rotors=Default::default();v.water_lift=[0.;4];v.ram=crate::ram::RamState::default();
             v.throttle=0.0;v.steer=0.0;v.brake=0.0;v.handbrake=0.0;v.pitch=0.0;v.yaw=0.0;v.roll=0.0;v.ascend=0.0;
             v.player_flags=0;v.vehicle_flags=VehicleStateFlags::ENGINE_ON;v.steer_angle=0.0;v.steer_rate=0.0;v.steering=SteeringState::default();
@@ -699,6 +702,7 @@ impl PhysicsWorld {
 
         let body_handle = vehicle.body;
 
+        self.detach_trailer(body_handle);
         self.wheels.remove(&body_handle);
         self.body_to_player.remove(&body_handle);
 
@@ -763,6 +767,7 @@ impl PhysicsWorld {
             ccd: CCDSolver::new(),
             query_pipeline: QueryPipeline::new(),
             wheels:  HashMap::new(),
+            trailers: HashMap::new(),
             vehicles: HashMap::new(),
             body_to_player: HashMap::new(),
             vehicle_health:HashMap::new(),
@@ -1100,12 +1105,13 @@ impl PhysicsWorld {
             QueryFilter::default().groups(vehicle_collision_groups(false)).exclude_rigid_body(handle)).is_some() {
             return Err("Spawn is occupied. Wait for the area to clear and reset again.".into());
         }
+        self.return_flatbed(player_id);
         let body = self.bodies.get_mut(handle).unwrap();
         body.set_position(pose, true); body.set_linvel(Vector::zeros(), true);
         body.set_angvel(Vector::zeros(), true); body.reset_forces(true); body.reset_torques(true);
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
         self.query_pipeline.update(&self.colliders);
-        if let Some(v)=self.vehicles.get_mut(player_id){v.ram.cancel();}
+        if let Some(v)=self.vehicles.get_mut(player_id){v.ram.cancel();v.windup=Default::default();}
         if self.assigned_hero(player_id)!=Some("tank"){self.cancel_guard(player_id);}
         self.falling_seconds.remove(player_id);
         Ok(())
@@ -1156,9 +1162,22 @@ impl PhysicsWorld {
         Err("Waiting for a safe central or home-base recovery zone.".into())
     }
 
+    /// A recovery moves only the truck. Return the temporary contract rig
+    /// before teleporting either end of a loaded joint. Bed cargo is unaffected.
+    pub(crate) fn return_flatbed(&mut self, player: &str) {
+        let Some(v) = self.vehicles.get_mut(player) else { return };
+        let handle = v.body;
+        if !self.trailers.contains_key(&handle) { return; }
+        if v.freight.as_ref().is_some_and(|j| j.offer.flatbed()) {
+            v.freight = None;
+        }
+        self.detach_trailer(handle);
+    }
+
     /// The caller validates support and occupancy under the same room lock.
     /// Keep the current vehicle, gauges and ordinary reset point intact.
     pub(crate) fn relocate_vehicle(&mut self, player_id: &str, pose: Isometry<Real>) {
+        self.return_flatbed(player_id);
         let body = &mut self.bodies[self.vehicles[player_id].body];
         body.set_position(pose, true);
         body.set_linvel(Vector::zeros(), true);
@@ -1166,6 +1185,7 @@ impl PhysicsWorld {
         body.reset_forces(true);
         body.reset_torques(true);
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
+        self.vehicles.get_mut(player_id).unwrap().windup = Default::default();
         self.synchronize_queries();
         self.falling_seconds.remove(player_id);
     }
@@ -1365,6 +1385,7 @@ impl PhysicsWorld {
             id.clone(),
             Vehicle {
                 trail: crate::trail_drive::TrailDrive::from_reduction(config.resources.reduction),
+                windup: Default::default(),
                 tires: Default::default(),
                 delivery_pallet: false,
                 freight: None,
@@ -1529,6 +1550,8 @@ impl PhysicsWorld {
         }
 
         self.ctf_reset_players.insert(player_id.into());
+        let pallet = current.delivery_pallet;
+        self.detach_trailer(handle);
         // All fallible validation is above: a rejected request leaves the old
         // vehicle intact. Reusing the handle also keeps ownership/team stable.
         if !config.tracked {
@@ -1549,7 +1572,7 @@ impl PhysicsWorld {
         body.set_position(pose, true);
         body.set_linear_damping(config.linear_damping);
         body.set_angular_damping(config.angular_damping);
-        body.set_additional_mass_properties(config.delivery_mass(current.delivery_pallet), true);
+        body.set_additional_mass_properties(config.delivery_mass(pallet), true);
         body.recompute_mass_properties_from_colliders(&self.colliders);
         body.set_linvel(Vector::zeros(), true);
         body.set_angvel(Vector::zeros(), true);
@@ -1563,6 +1586,7 @@ impl PhysicsWorld {
         vehicle.ram.cancel();
         vehicle.tires = Default::default();
         vehicle.trail = crate::trail_drive::TrailDrive::from_reduction(config.resources.reduction);
+        vehicle.windup = Default::default();
         vehicle.freight = None; // Replacing a chassis ends its work ticket.
         vehicle.config = config;
         if transfer.is_some() {
@@ -1702,7 +1726,14 @@ impl PhysicsWorld {
             vehicle.ram.stun_remaining=(vehicle.ram.stun_remaining-dt.min(0.066667)).max(0.0);
             let grounded=self.wheels.get(&vehicle.body).is_some_and(|ws|ws.iter().filter(|w|w.grounded).count()>=2);
             if let Some(job) = vehicle.freight.as_mut().filter(|job| job.loaded) {
-                job.track(&self.bodies[vehicle.body], grounded && vehicle.tires.request.is_none(), dt);
+                let rolling = grounded && vehicle.tires.request.is_none();
+                if job.offer.flatbed() {
+                    if let Some(rig) = self.trailers.get(&vehicle.body) {
+                        job.track(&self.bodies[rig.body], rolling && rig.grounded(), dt);
+                    }
+                } else {
+                    job.track(&self.bodies[vehicle.body], rolling, dt);
+                }
             }
             let forward_speed=self.bodies.get(vehicle.body).map(|b|(b.rotation().inverse()*b.linvel()).z).unwrap_or(-1.0);
             vehicle.ram.blocked=if !vehicle.config.tracked {"TANK ONLY"}
@@ -1929,6 +1960,7 @@ impl PhysicsWorld {
         // rack integrator or a second control pass here.
         // Apply suspension + traction + tire forces exactly once per substep.
         self.apply_vehicle_forces(dt);
+        if !self.trailers.is_empty() { self.apply_trailer_forces(dt); }
         // Ships have no wheels. Buoyancy, propeller thrust and rudder yaw have
         // one independent force owner, before the same Rapier integration.
         self.apply_watercraft_forces(dt);

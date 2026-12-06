@@ -1,4 +1,4 @@
-// powertrain.rs resource_mask. Separate from input flags and telemetry availability.
+// Server resource_mask from powertrain.rs and state.rs. Separate from input flags.
 export const ResourceFlags = {
   STARTING: 1,
   HOT: 2,
@@ -9,4 +9,5 @@ export const ResourceFlags = {
   THERMAL_RECOVERY:64,
   BLINK_STRESS:128,
   CAN_CHANGE_HERO: 1 << 8,
+  DRIVELINE_BIND: 1 << 9,
 } as const;

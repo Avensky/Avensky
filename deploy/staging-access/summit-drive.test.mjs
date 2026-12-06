@@ -5,6 +5,9 @@ import { buildDrivingMap } from "../../frontend/src/navigation/lanes/drivingLane
 import { bindCircuit, layoutCircuit } from "../../frontend/src/navigation/lanes/quayCircuit.ts";
 import { driveLane, pilotCourse } from "../../frontend/src/navigation/lanes/lanePilot.ts";
 import { binary, withDrivers } from "./driver-fixture.mjs";
+import { repairAlpine } from "../../frontend/src/worldBuilder/generation/repairAlpine.ts";
+import { alpineCircuit, legacyAlpineCircuit } from "../../frontend/src/worldBuilder/generation/alpineCircuit.ts";
+import { regionalDrive } from "../../frontend/src/worldBuilder/generation/regionalDrive.ts";
 import { lakeMap } from "../../frontend/src/worldBuilder/generation/lakeAster.ts";
 import { mountainPass } from "../../frontend/src/worldBuilder/generation/mountainPass.ts";
 import { landSurvey } from "../../frontend/src/worldBuilder/generation/landSurvey.ts";
@@ -26,8 +29,28 @@ async function joinPair(connect,layout) {
     assert.equal(ready.type,"spawn_ready",ready.message);
     await driver.wait(p=>p.type==="snapshot" && driver.vehicle());
   }
-  await pause(700);
-  return [a,b];
+  const drivers = [a,b];
+  await Promise.all(drivers.map(observer => {
+    let firstGroundedTick;
+    // Wait in simulation ticks: a slow server can still be settling the second
+    // car long after a fixed delay has expired on the socket client.
+    return observer.wait(packet => {
+      if (packet.type !== "snapshot") return false;
+      const {entities, tick} = packet.data;
+      const grounded = drivers.every(driver => entities.find(entity => entity.id === driver.self())
+        ?.wheels.filter(wheel => wheel.grounded).length === 4);
+      if (!grounded) { firstGroundedTick = undefined; return false; }
+      firstGroundedTick ??= tick;
+      return tick - firstGroundedTick >= 15;
+    }, 15000);
+  }));
+  return drivers;
+}
+
+function observedVehicle(observer, driver) {
+  const car = observer.latest.get("snapshot").data.entities.find(entity => entity.id === driver.self());
+  assert.ok(car, "Both vehicles must remain present on both sockets");
+  return car;
 }
 
 for (const biome of ["forest","desert"]) test("Two BRZ drivers stay grounded at the Summit crest and descent joint in "+biome, {
@@ -45,7 +68,7 @@ for (const biome of ["forest","desert"]) test("Two BRZ drivers stay grounded at 
     return {...pad,position:[x,y,z],yaw:Math.atan2(u-x,v-z)*180/Math.PI};
   });
   const [a,b]=await joinPair(connect,layout);
-  async function drive(driver,k){
+  async function drive(driver,peer,k){
     let seq=0;
     const input=throttle=>driver.send({type:"input",seq:++seq,dt:1/30,throttle,steer:0,
       brake:0,handbrake:0,vehicleMask:1,playerMask:0});
@@ -53,12 +76,15 @@ for (const biome of ["forest","desert"]) test("Two BRZ drivers stay grounded at 
     const until=Date.now()+12000;
     try {
       while(Date.now()<until){
-        const car=driver.vehicle(),[x,y,z]=car.position;
-        const lift=y-ground(x,z);
-        assert.ok(lift>.65 && lift<1.1,"Chassis clearance "+lift);
-        assert.equal(car.wheels.filter(w=>w.grounded).length,4);
-        if(z<ridge[k+1][2]-3) return;
-        input(car.speed<6?.68:0);
+        const cars = [driver.vehicle(), observedVehicle(peer, driver)];
+        for (const car of cars) {
+          const [x,y,z]=car.position;
+          const lift=y-ground(x,z);
+          assert.ok(lift>.65 && lift<1.1,"Chassis clearance "+lift);
+          assert.equal(car.wheels.filter(w=>w.grounded).length,4);
+        }
+        if(cars.every(car => car.position[2] < ridge[k+1][2]-3)) return;
+        input(cars[0].speed<6?.68:0);
         await pause(35);
       }
       assert.fail("BRZ failed to cross the next terrain row");
@@ -66,7 +92,79 @@ for (const biome of ["forest","desert"]) test("Two BRZ drivers stay grounded at 
       input(0);
     }
   }
-  await Promise.all([drive(a,starts[0]),drive(b,starts[1])]);
+  await Promise.all([drive(a,b,starts[0]),drive(b,a,starts[1])]);
+}));
+
+test("Two BRZs pass on the Summit garage ramp and see each other reach the opposite deck", {
+  skip: !binary && "Set AVENSKY_TEST_GAME_BIN to the built staging-capable server",
+  timeout: 45000,
+}, () => withDrivers(async connect => {
+  const layout = mountainPass({seed:41, biome:"forest", levels:2, flicker:true, ridgeLoop:true});
+  const ramps = buildDrivingMap(layout.objects).lanes.filter(lane => lane.road === "garage-ramp");
+  assert.equal(ramps.length, 2);
+  const landings = layout.objects.filter(item => item.piece === "garage-ramp-turn")
+    .sort((a, b) => a.position[1] - b.position[1]);
+  assert.equal(landings.length, 2);
+  const floors = landings.map(item => item.position[1] + item.size[1]);
+  const [up, down] = [ramps.find(lane => lane.start.y < lane.end.y), ramps.find(lane => lane.start.y > lane.end.y)];
+  assert.ok(up && down);
+  const lanes = [up, down];
+  // Only move the two start pads. Line up with the two GPS lanes at the centers
+  // of the stock landings, so both cars must cross both physical ramp seams.
+  layout.spawns = layout.spawns.map((pad, i) => ({
+    ...pad, position:[lanes[i].start.x, floors[i], landings[i].position[2]], yaw:i === 0 ? 0 : 180,
+  }));
+  const drivers = await joinPair(connect, layout);
+  const sawPass = new Set();
+  // Each socket must report both cars' wheel contact and chassis height,
+  // including while the two vehicles pass each other on the slope.
+  function observe(observerIndex, carIndex) {
+    const car = observedVehicle(drivers[observerIndex], drivers[carIndex]);
+    const [x, y, z] = car.position;
+    const lane = lanes[carIndex];
+    const grade = (lane.end.y - lane.start.y) / (lane.end.z - lane.start.z);
+    const surface = Math.max(floors[0], Math.min(floors[1], lane.start.y + grade * (z - lane.start.z)));
+    assert.ok(Math.abs(x - lane.start.x) < .55, "BRZ left its ramp lane at " + car.position);
+    assert.ok(y - surface > .72 && y - surface < 1.1, "Incorrect ramp clearance at " + car.position);
+    assert.equal(car.wheels.filter(wheel => wheel.grounded).length, 4, "Lost wheel contact at " + car.position);
+    return car;
+  }
+  const distanceToLanding = (i, car) => (landings[1-i].position[2] - car.position[2]) * (i === 0 ? 1 : -1);
+  for (let observer = 0; observer < 2; observer++) {
+    for (let i = 0; i < 2; i++) {
+      const car = observe(observer, i);
+      assert.ok(Math.abs(car.position[2] - landings[i].position[2]) < 1, "Wrong departure floor");
+    }
+  }
+  let seq = 0;
+  const deadline = Date.now() + 25000;
+  while (Date.now() < deadline) {
+    seq++;
+    const observations = drivers.map((_, observer) => drivers.map((__, i) => observe(observer, i)));
+    for (const [observer, [ascending, descending]] of observations.entries()) {
+      // The uphill car started behind the downhill car. Both must be on the
+      // middle section of the incline when their longitudinal order reverses.
+      if (ascending.position[2] >= descending.position[2] &&
+          ascending.position[2] < up.end.z && descending.position[2] > up.start.z) {
+        sawPass.add(observer);
+      }
+    }
+    const settled = observations.every(cars => cars.every((car, i) =>
+      Math.abs(distanceToLanding(i, car)) < 1.3 && Math.abs(car.speed) < .18));
+    if (settled) {
+      assert.equal(sawPass.size, 2, "Both drivers must see each other pass on the incline");
+      return;
+    }
+    for (const [i, driver] of drivers.entries()) {
+      const car = observations[i][i];
+      const remaining = distanceToLanding(i, car);
+      const stop = remaining < .3 + car.speed * car.speed / 13;
+      driver.send({type:"input", seq, dt:1/30, throttle:!stop && car.speed < 4 ? .6 : 0,
+        steer:0, brake:stop ? 1 : 0, handbrake:0, vehicleMask:1, playerMask:0});
+    }
+    await pause(33);
+  }
+  assert.fail("Garage traversal timed out at " + JSON.stringify(drivers.map(driver => driver.vehicle().position)));
 }));
 
 // This replay takes about three minutes at real-time physics speed.
@@ -110,4 +208,25 @@ test("Both BRZs complete the seed 41 forest loop from the original garage pads",
   }
   try {await Promise.all([follow(a,0),follow(b,2500)]);}
   finally {stopped=true;}
+}));
+
+const alpineRecipe={seed:41,biome:"forest",levels:2,flicker:true,outerRidges:true,switchbacks:true};
+for (const [name,generate] of [
+  ["Generated Alpine switchbacks",()=>alpineCircuit(alpineRecipe)],
+  ["Repaired Alpine switchbacks",()=>repairAlpine(legacyAlpineCircuit(alpineRecipe))],
+  ["Regional Alpine",()=>regionalDrive("alpine")],
+]) test(name+" admits both BRZs at the original starts while the first car is parked", {
+  skip: !binary && "Set AVENSKY_TEST_GAME_BIN to the built staging-capable server",
+  timeout: 45000,
+}, () => withDrivers(async connect => {
+  const layout=generate();
+  const [red,blue]=await joinPair(connect,layout);
+  for (const observer of [red,blue]) {
+    for (const [index,driver] of [red,blue].entries()) {
+      const car=observedVehicle(observer,driver);
+      const [x,,z]=layout.spawns[index].position;
+      assert.ok(Math.hypot(car.position[0]-x,car.position[2]-z)<.25);
+      assert.equal(car.wheels.filter(w=>w.grounded).length,4);
+    }
+  }
 }));

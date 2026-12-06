@@ -1,0 +1,42 @@
+name: Mountain district multiplayer drive
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/mountain-drive.yml'
+      - 'deploy/staging-access/driver-fixture.mjs'
+      - 'deploy/staging-access/summit-drive.test.mjs'
+      - 'frontend/src/worldBuilder/generation/alpine*.ts'
+      - 'frontend/src/worldBuilder/generation/mountainPass.ts'
+      - 'frontend/src/worldBuilder/document/mapDocument.ts'
+      - 'frontend/src/worldBuilder/generation/passParking.ts'
+      - 'frontend/src/worldBuilder/generation/repairAlpine.ts'
+      - 'frontend/src/worldBuilder/generation/rebuildRegional.ts'
+      - 'frontend/src/worldBuilder/generation/rebuildSummit.ts'
+      - 'frontend/src/worldBuilder/generation/roadEdges.ts'
+      - 'frontend/src/worldBuilder/generation/regionalDrive.ts'
+      - 'frontend/src/worldBuilder/generation/summitTrail.ts'
+      - 'frontend/src/navigation/lanes/**'
+      - 'avenlab-server/src/world/authored_layout.rs'
+      - 'avenlab-server/src/physics.rs'
+      - 'avenlab-server/src/vehicle_forces.rs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
+      - name: Drive the ridge, garage ramp and full forest lap with two clients
+        env:
+          AVENSKY_FULL_LAP: '1'
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
+        run: node --test --test-concurrency=1 deploy/staging-access/summit-drive.test.mjs

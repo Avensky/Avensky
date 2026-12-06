@@ -20,7 +20,7 @@ If you received the transfer bundle, follow its **START-HERE.md** before install
 
 ### Harbor dispatch
 
-In **Harbor Loop** free drive, open **Mission Log → Dispatch**. Answer a friend's call with a 4WD, request roadside help, or take a Sierra freight job. The tow yard is on South Avenue. [See the driving and recovery guide](docs/HARBOR_DISPATCH.md) for bay limits, owner release and multiplayer checks.
+In **Harbor Loop** free drive, open **Mission Log → Dispatch**. Answer a friend's call with a 4WD, request roadside help, or haul bed cargo or a loaded recovery flatbed with the Sierra. The tow yard is on South Avenue. [See the driving and recovery guide](docs/HARBOR_DISPATCH.md) for bay limits, owner release and multiplayer checks.
 
 ### Essential controls
 

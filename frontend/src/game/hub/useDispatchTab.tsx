@@ -43,16 +43,27 @@ function rowsFor(board: DispatchBoard, busy: boolean) {
   }
   if (details) {
     const { job, offer } = details;
+    const flatbed = offer.id === "flatbed";
     if (job.loaded) {
-      const guide = reverseGuide(board);
-      command("freight_deliver", `Unload · ${offer.title}`, guide && !job.can_deliver ? `${guide.title} · ${guide.instruction}` : job.can_deliver ? "Ready for handoff. Hold the brake." :
-        `Reverse ${offer.dock.reverse_m} m into the marked bay at ${offer.destination}. Stop with all wheels down.`,
+      // Flatbed steering is already in the tab header. Keep the row focused on the handoff.
+      const guide = flatbed ? null : reverseGuide(board);
+      const directions = flatbed
+        ? `Back the deck ${offer.dock.reverse_m} m into the bay at ${offer.destination}. Stop the whole rig.`
+        : `Reverse ${offer.dock.reverse_m} m into the marked bay at ${offer.destination}. Stop with all wheels down.`;
+      command("freight_deliver", flatbed ? "Deliver flatbed" : `Unload · ${offer.title}`,
+        job.can_deliver ? "Ready for handoff. Hold the brake." : guide ? `${guide.title} · ${guide.instruction}` : directions,
         job.can_deliver, job.id, formatAvenBits(offer.avb));
     } else {
-      command("freight_load", `Load · ${offer.title}`, "Stop your Sierra inside the tow yard loading zone and lift off.", job.can_load, job.id, `${offer.kg} kg`);
+      command("freight_load", flatbed ? "Hitch flatbed" : `Load · ${offer.title}`, flatbed
+        ? "Back into LOAD facing the office. Stop in the center with 11 m clear behind you."
+        : "Stop your Sierra inside the tow yard loading zone and lift off.", job.can_load, job.id, `${offer.kg} kg`);
     }
     if (!mine) route(job.loaded ? offer.drop : freight.pickup, offer.destination);
-    command("freight_cancel", "Cancel freight", "Give up the shipment and its reward.", true, job.id);
+    if (flatbed && job.loaded) {
+      command("freight_cancel", "Unhitch and cancel", "Stop the rig first. Cancelling forfeits the reward.", job.can_cancel === true, job.id);
+    } else {
+      command("freight_cancel", "Cancel freight", "Give up the shipment and its reward.", true, job.id);
+    }
   }
   if (!mine && !board.calling) {
     for (const call of calls) {

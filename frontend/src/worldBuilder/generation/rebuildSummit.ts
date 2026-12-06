@@ -1,3 +1,4 @@
+import { sameLayout } from "../document/sameLayout.ts";
 import type { LayoutObject, V3, WorldLayout } from "../document/layoutDocument.ts";
 import { colliderBox } from "./excavation.ts";
 import { mountainPass, type PassRecipe } from "./mountainPass.ts";
@@ -28,16 +29,6 @@ export function legacySummit(recipe:PassRecipe):WorldLayout {
   return original;
 }
 
-// An export can reorder JSON keys. Object, group and membership arrays must
-// still match exactly, as must every authored transform and terrain vertex.
-function same(a:unknown,b:unknown):boolean {
-  if(a===b) return true;
-  if(!a || !b || typeof a!=="object" || typeof b!=="object" || Array.isArray(a)!==Array.isArray(b)) return false;
-  const keys=Object.keys(a);
-  return keys.length===Object.keys(b).length &&
-    keys.every(key=>Object.hasOwn(b,key) && same(Reflect.get(a,key),Reflect.get(b,key)));
-}
-
 export function rebuildSummit(doc:WorldLayout):WorldLayout {
   const match=/^Summit Crossing · (\d{1,10})$/.exec(doc.title);
   if(!match || Number(match[1])>0xffffffff) {
@@ -53,7 +44,7 @@ export function rebuildSummit(doc:WorldLayout):WorldLayout {
     flicker:byId.get("bore-light-0-1")?.piece==="pass-flicker",
   };
   const original=byId.get("pass-prop-0")?.name==="pass-prop-0"?legacySummit(recipe):mountainPass(recipe);
-  if(!same(doc,original))
+  if(!sameLayout(doc,original))
     throw Error("Summit pieces, groups or settings were edited, locked, added or removed. Create a separate ridge loop to keep this draft.");
   return mountainPass({...recipe,ridgeLoop:true});
 }

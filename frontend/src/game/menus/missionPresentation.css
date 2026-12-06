@@ -44,6 +44,10 @@
 @media(max-height:480px) and (orientation:landscape){.mission-reader-panel{width:82vw;height:90dvh}.mission-reader-panel .menu-frame-header{padding-block:2px}.mission-reader-panel .mission-log-content{font-size:calc(.82rem * var(--menu-text-scale,1))}.mission-reader-panel .menu-frame-footer{padding-block:2px}}
 
 /* Ticket names and line-up instructions stay readable in the compact reader. */
+.mission-reader-panel [id$="-dispatch-panel"] .mission-log-content {
+  /* Some fallback fonts report a zero-width digit during font loading. */
+  max-width: 42rem;
+}
 .mission-reader-panel [id$="-dispatch-panel"] .menu-description {
   font-size: calc(.86rem * var(--menu-text-scale, 1));
   line-height: 1.4;

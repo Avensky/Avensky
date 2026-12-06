@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { Ray, Vector3 } from "three";
+import { linedTunnel, tunnelProxyColliders } from "../src/worldBuilder/models/tunnelProxy.ts";
 import { transportAssets } from "../src/worldBuilder/models/modelCatalog.ts";
 import { appendTransport, fitPiece, measuredPiece, roadSocket } from "../src/worldBuilder/generation/transport.ts";
 import { mountainPass } from "../src/worldBuilder/generation/mountainPass.ts";
@@ -271,5 +273,45 @@ test("Ridge shoulders share collision edges and individual breakaway panels foll
     }
     for(const {position:[x,,z]} of objects.filter(o=>o.id.startsWith("pass-prop-")))
       assert.equal(drive(x,z),undefined);
+  }
+});
+
+test("Mixed-detail tunnel sockets cover both sidewalks and keep the driving aperture open", () => {
+  const assets = transportAssets.filter(a=>linedTunnel(a.id));
+  assert.equal(assets.length,4);
+  function firstHit(surface, origin, direction) {
+    const ray=new Ray(new Vector3(...origin),new Vector3(...direction));
+    let nearest=Infinity;
+    for (const ids of surface.indices) {
+      const [a,b,c]=ids.map(i=>new Vector3(...surface.vertices[i]));
+      const hit=ray.intersectTriangle(a,b,c,false,new Vector3());
+      if(hit) nearest=Math.min(nearest,hit.distanceTo(ray.origin));
+    }
+    return nearest;
+  }
+  for (const asset of assets) {
+    const unchanged=structuredClone(asset.colliders);
+    const surfaces=tunnelProxyColliders(asset);
+    const role=name=>surfaces.find(s=>s.role===name);
+    const {points,width}=asset.paths[0], [x,y,z]=points.at(-1);
+    // Look forward from detailed concrete across a low-detail seam in both
+    // shoulders. The old 12 m collider mesh returned Infinity on these rays.
+    for (const side of [-1,1]) {
+      assert.ok(firstHit(role("walls"),[x,y+2,z-2],[side,0,0])>width/2+3);
+      assert.ok(firstHit(role("walls"),[x,y+2,z-2],[side,0,0])<10);
+      assert.ok(firstHit(role("floor"),[x+side*9.3,y+2,z-2],[0,-1,0])<2.1);
+      assert.ok(firstHit(role("roof"),[x+side*9.3,y+2,z-2],[0,1,0])<2.5);
+      assert.ok(firstHit(role("walls"),[x+side*10,y+2,z+1],[0,0,-1])<1.01);
+      assert.ok(firstHit(role("walls"),[x+side*3,y+2,z+1],[0,0,-1])>1);
+    }
+    if (asset.id.endsWith("-tunnelexit")) {
+      const distance=firstHit(role("walls"),[x-3,y+2,0],[-1,0,0]);
+      assert.ok(Math.abs(distance-(x-3-asset.bounds.min[0]))<.001);
+    }
+    if (asset.id.endsWith("entrance")) {
+      const [u,h,v]=points[0];
+      assert.equal(firstHit(role("roof"),[u,h+1,v+1],[0,1,0]),Infinity);
+    }
+    assert.deepEqual(asset.colliders,unchanged);
   }
 });

@@ -133,6 +133,8 @@ export interface GuardSnapshot {
 
 export type TankBarrage = { ticks_left:number; pulse:number; traces:{from:[number,number,number];to:[number,number,number];cannon:boolean}[] };
 export interface PhysicsEntitySnapshot {
+  /** Relative hitch yaw, pitch and roll in degrees, YXZ. Only on towing trucks. */
+  trailer?: [number,number,number];
   barrage?: TankBarrage;
   support?: SupportSnapshot;
   guard?: GuardSnapshot;

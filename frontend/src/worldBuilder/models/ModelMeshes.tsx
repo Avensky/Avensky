@@ -1,4 +1,5 @@
 import { DeckFinish } from "../scene/streetSurface";
+import { linedTunnel, tunnelProxyColliders } from "./tunnelProxy";
 import { structureDistance } from "../scene/transitFit";
 import { useTransportScene } from "./transportArt";
 import { assetUrl } from "../../assets/runtimeAssets";
@@ -147,10 +148,11 @@ function modelDraws(scene: Object3D, a: ModelAsset): Draw[] {
   visualCache.set(scene, out);
   return out;
 }
-function collisionDraws(a: ModelAsset) {
-  let cached = collisionCache.get(a.id);
+function collisionDraws(a: ModelAsset, lining = false) {
+  const key = lining ? a.id + "-visual-lining" : a.id;
+  let cached = collisionCache.get(key);
   if (cached) return cached;
-  cached = a.colliders.map((c) => {
+  cached = (lining ? tunnelProxyColliders(a) : a.colliders).map((c) => {
     const geometry = new BufferGeometry();
     geometry.setAttribute(
       "position",
@@ -163,7 +165,7 @@ function collisionDraws(a: ModelAsset) {
     geometry.computeVertexNormals();
     return { role: c.role, geometry };
   });
-  collisionCache.set(a.id, cached);
+  collisionCache.set(key, cached);
   return cached;
 }
 function GarageVisual({ item, ghost }: { item: LayoutObject; ghost: boolean }) {
@@ -238,14 +240,15 @@ function ModelProxy({
   ghost?: boolean;
 }) {
   const a = modelAsset(item.model!.asset)!;
+  const lining = linedTunnel(a.id);
   return (
     <group name="garage-structural-lod" dispose={null}>
-      {collisionDraws(a)
+      {collisionDraws(a, lining)
         .filter((d) => item.model!.visible[d.role])
         .map((d) => (
           <mesh key={d.role} geometry={d.geometry}>
             <meshStandardMaterial
-              color={d.role === "floor" ? "#42546a" : "#8396a7"}
+              color={lining ? (d.role === "floor" ? "#484945" : "#85857e") : (d.role === "floor" ? "#42546a" : "#8396a7")}
               side={DoubleSide}
               transparent={ghost}
               opacity={ghost ? 0.4 : 1}

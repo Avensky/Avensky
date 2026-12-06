@@ -5,7 +5,9 @@ import { useFleetPoseReader } from "../hooks/usePhysicsInterpolator";
 import { useUIStore } from "../store/menus/uiStore";
 import { useDispatchStore } from "../store/missions/dispatchStore";
 import { useRenderSettingsStore } from "../store/presentation/renderSettingsStore";
-import { useConnectionView } from "../store/session/networkViews";
+import { RecoveryTrailer } from "./RecoveryTrailer";
+import { useShallow } from "zustand/react/shallow";
+import { useConnectionView, useMotionView } from "../store/session/networkViews";
 import { useWorldStore } from "../store/world/worldStore";
 import { writeInstanceMatrix } from "../vehicles/writeInstanceMatrix";
 import { bedManifest, freightModel, sharedLoadLimit, type LoadKind } from "./freightModel";
@@ -65,6 +67,19 @@ function BedLoads({ kind, players }: { kind: LoadKind; players: string[] }) {
   </instancedMesh>;
 }
 
+const noTrucks: string[] = [];
+function AttachedTrailers() {
+  const players = useMotionView(useShallow(s => {
+    if (!s.connected || !s.snapshot) return noTrucks;
+    let ids: string[] | undefined;
+    for (const e of s.snapshot.entities) {
+      if (e.vehicle_id === "sierra" && e.trailer) (ids ??= []).push(e.id);
+    }
+    return ids ?? noTrucks;
+  }));
+  return players.length ? <RecoveryTrailer players={players}/> : null;
+}
+
 export function TowYardScene() {
   const local = useConnectionView(s => s.playerId);
   const board = useDispatchStore(s => s.board);
@@ -74,6 +89,7 @@ export function TowYardScene() {
   const loads = bedManifest(board,local);
   return <>
     <YardPaint/>
+    <AttachedTrailers/>
     {loads.pumps.length > 0 && <BedLoads kind="pumps" players={loads.pumps}/>}
     {loads.cable.length > 0 && <BedLoads kind="cable" players={loads.cable}/>}
     {job && offer && target?.kind === "freight" && <ParkingGuide position={target.position}

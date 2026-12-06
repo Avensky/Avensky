@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { requestSocial } from "../../net/socialClient";
 import { useNetworkStore } from "../../store/session/networkStore";
+import { ResourceFlags } from "../../store/telemetry/resourceMasks";
 import { useVehicleTelemetryStore } from "../../store/telemetry/vehicleTelemetryStore";
 
 const ranges = ["2H", "Auto", "4H", "4L"] as const;
@@ -49,6 +50,8 @@ function TransferCase({ vehicle }: { vehicle: string }) {
     }
   }
   const four = setting?.range === "4H" || setting?.range === "4L";
+  const binding = useVehicleTelemetryStore(({ data }) =>
+    four && data.signal === "live" && Boolean(data.resourceMask & ResourceFlags.DRIVELINE_BIND));
   return <fieldset className="transmission-mode" aria-busy={pending}>
     <legend>Transfer case</legend>
     <div className="cockpit-segments">
@@ -65,8 +68,10 @@ function TransferCase({ vehicle }: { vehicle: string }) {
         {lock}
       </button>)}
     </div>
-    <small role="status">{pending ? "Checking transfer case…" : error || (setting && tips[setting.range])}</small>
-    {!error && <small>{four ? "Stop to change locks or 4L. Unlock for tight turns." : "Choose 4H or 4L to use axle locks."}</small>}
+    <small role="status">{pending ? "Checking transfer case…" : error ||
+      (binding ? "4WD binding · Stop and release the throttle." : setting && tips[setting.range])}</small>
+    {!error && <small>{binding ? "Select Auto for paved roads." :
+      four ? "Stop to change locks or 4L. Unlock for tight turns." : "Choose 4H or 4L to use axle locks."}</small>}
     {error && <button type="button" onClick={() => choose()}>Refresh</button>}
   </fieldset>;
 }

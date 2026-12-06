@@ -1,11 +1,14 @@
+import { createHash } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { alpineAlignment, capSteps, north, south, portalScale } from "../src/worldBuilder/generation/alpineAlignment.ts";
 import { buildDrivingMap } from "../src/navigation/lanes/drivingLanes.ts";
 import { layoutCircuit, bindCircuit } from "../src/navigation/lanes/quayCircuit.ts";
-import { alpineCircuit, alpineLandscape } from "../src/worldBuilder/generation/alpineCircuit.ts";
+import { repairAlpine } from "../src/worldBuilder/generation/repairAlpine.ts";
+import { alpineCircuit, alpineLandscape, legacyAlpineCircuit } from "../src/worldBuilder/generation/alpineCircuit.ts";
 import { excavationRun } from "../src/worldBuilder/generation/excavationProfile.ts";
 import { railObjects } from "../src/worldBuilder/fences/railRuns.ts";
+import { checkLiveDistrict } from "../src/worldBuilder/generation/liveDistrict.ts";
 import { lakeMap } from "../src/worldBuilder/generation/lakeAster.ts";
 import { mapExport, parseMapText } from "../src/worldBuilder/document/mapDocument.ts";
 import { cutRoadTerrain } from "../src/worldBuilder/generation/terrainCuts.ts";
@@ -148,7 +151,10 @@ test("the project is reproducible, fits live editor admission and keeps stable r
   const map=parseMapText(mapExport(lakeMap(doc)));
   assert.deepEqual(map.authored_layout,JSON.parse(JSON.stringify(doc)));
   assert(!doc.ground && !doc.repeat && doc.base==="replace");
-  assert(doc.objects.length<2048 && Buffer.byteLength(JSON.stringify(map))<2*1024*1024);
+  assert.ok(checkLiveDistrict(doc).bytes<=1024*1024);
+  const [red,blue]=doc.spawns;
+  assert.equal(red.position[0],blue.position[0]);
+  assert.ok(red.position[2]-blue.position[2]>6);
   assert.deepEqual(map.layout.size,[1,1]);
   for(const team of ["red","blue"]) assert.equal(map.team_spawns[team][0].surface_y,0);
   const bays=parkingReturns(doc.objects);
@@ -179,7 +185,7 @@ test("outer ridges attach to every existing bank and bend without moving the for
   const outer=layout.objects.slice(doc.objects.length);
   assert.equal(outer.length,8);
   assert.deepEqual(layout.groups.at(-1).objectIds,outer.map(o=>o.id));
-  assert(layout.objects.length<=2048 && Buffer.byteLength(JSON.stringify(map))<2*1024*1024);
+  assert.ok(checkLiveDistrict(layout).bytes<=1024*1024);
   function rows(o) {
     const {points,columns}=o.terrain;
     const vertices=points.map(p=>p.map((v,i)=>v*o.size[i]+o.position[i]));
@@ -270,7 +276,7 @@ test("switchback roads export the preview in both directions and a closed bend b
     const layout = alpineCircuit(options);
     const map = parseMapText(mapExport(lakeMap(layout)));
     const {objects,spawns} = map.authored_layout;
-    assert(objects.length<=2048 && Buffer.byteLength(JSON.stringify(map))<2*1024*1024);
+    assert.ok(checkLiveDistrict(layout).bytes<=1024*1024);
     assert.deepEqual(spawns,doc.spawns);
     assert.deepEqual(parkingReturns(objects),parkingReturns(doc.objects));
     const roads=objects.filter(o=>/^alpine-road-\d+$/.test(o.id));
@@ -293,5 +299,32 @@ test("switchback roads export the preview in both directions and a closed bend b
     assert(forward.metres>2700 && reverse.metres>2700);
     const closed=roads[Math.floor(roads.length/2)].id;
     assert.equal(bindCircuit(buildDrivingMap(objects,new Set([closed])),objects,course),null);
+  }
+});
+
+test("original Alpine saves repair stock starts and preserve hand-edited or locked layouts", () => {
+  // Independently captured from the pre-repair generator at e727fbd.
+  for(const [options,digest] of [
+    [{seed:14,levels:1,biome:"desert",flicker:false},"613f49ad606c07f6c8041851a655c8e4bf26dbaa45f530b5480ee69d3f5a5a5a"],
+    [{...recipe,flicker:true,switchbacks:true,outerRidges:true},"dcdcaf5838bae994766ac22c7ee3a514a107079cc3199fbb5d447bff5a1dd402"],
+  ]) {
+    const raw=legacyAlpineCircuit(options);
+    assert.equal(createHash("sha256").update(JSON.stringify(raw)).digest("hex"),digest);
+    const before=parseMapText(mapExport(lakeMap(raw))).authored_layout;
+    const after=repairAlpine(before);
+    assert.ok(checkLiveDistrict(after).bytes<=1024*1024);
+    assert.deepEqual(after.spawns,alpineCircuit(options).spawns);
+    assert.deepEqual(after.groups,before.groups);
+    assert.deepEqual(parkingReturns(after.objects),parkingReturns(before.objects));
+    if(options.biome==="desert") assert.equal(after.objects,before.objects);
+    else assert.throws(()=>checkLiveDistrict(before),/1 MiB/);
+    assert.throws(()=>repairAlpine(after),/original start pads/);
+    for(const edit of [
+      o=>{o.locked=true;},o=>{o.position[0]+=.00001;},
+    ]) {
+      const changed=structuredClone(before);
+      edit(changed.objects[5]);
+      assert.throws(()=>repairAlpine(changed),/custom edits/);
+    }
   }
 });

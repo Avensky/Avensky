@@ -64,7 +64,7 @@ impl Server {
                 .vehicles
                 .iter()
                 .filter_map(|(id, v)| {
-                    let job = v.freight.as_ref().filter(|j| j.loaded)?;
+                    let job = v.freight.as_ref().filter(|j| j.loaded && !j.offer.flatbed())?;
                     Some(json!({"player":id, "offer":job.offer.id}))
                 })
                 .take(32)

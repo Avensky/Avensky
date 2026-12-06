@@ -3,6 +3,7 @@ import test from 'node:test';
 import {enqueueNotice,pruneNotices,NOTICE_CAPACITY,NOTICE_LIFETIME_MS} from '../src/combat/noticeQueue.ts';
 import {vehicleNoticeSignals,vehicleNoticeTransitions} from '../src/combat/vehicleNoticeSignals.ts';
 import {VehicleFlags} from '../src/store/input/protocol/inputMasks.ts';
+import {ResourceFlags} from '../src/store/telemetry/resourceMasks.ts';
 
 const notice=(id,text=String(id),created=100,session='one')=>({id,text,created,session,tone:'system',channel:'system'});
 test('bounded queue deduplicates without store churn, preserving the slots of surviving lines',()=>{
@@ -26,6 +27,17 @@ test('new worlds discard old notices and stalled or future events cannot enter t
   assert.deepEqual(enqueueNotice([],notice(4,'   ',1200),1200),[]);
 });
 const signals=(health={},extra={})=>vehicleNoticeSignals({vehicle_id:'camaro',vehicle_mask:0,health:{defeated:false,spawn_protection_s:0,...health},...extra},false,false);
+test('4WD binding warns once in free drive and rearms only after the load clears',()=>{
+  assert.equal(ResourceFlags.DRIVELINE_BIND,512);
+  const truck=resource_mask=>vehicleNoticeSignals({vehicle_id:'sierra',vehicle_mask:0,resource_mask},false,false,false);
+  const normal=truck(0), bind=truck(512), held=truck(512|ResourceFlags.CAN_CHANGE_HERO);
+  const warning=[{text:'4WD binding · Stop and select Auto',tone:'warning'}];
+  assert.deepEqual(vehicleNoticeTransitions(undefined,bind),[],'rejoining an active bind stays quiet');
+  assert.deepEqual(vehicleNoticeTransitions(normal,bind),warning);
+  assert.deepEqual(vehicleNoticeTransitions(bind,held),[],'other flag changes do not repeat the warning');
+  assert.deepEqual(vehicleNoticeTransitions(held,normal),[]);
+  assert.deepEqual(vehicleNoticeTransitions(normal,bind),warning);
+});
 test('spawn, death and nitrous are edges, not countdown messages; resumed baselines never replay',()=>{
   const shield=signals({spawn_protection_s:2}),dead=signals({defeated:true,last_damage_kind:'water'});
   assert.deepEqual(vehicleNoticeTransitions(undefined,shield),[]);

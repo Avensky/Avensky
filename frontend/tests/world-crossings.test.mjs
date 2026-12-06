@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { crossingDefault, crossingProfile, landscapeCrossing, openCrossing, waterCrossings } from "../src/worldBuilder/generation/waterCrossings.ts";
+import { checkLiveDistrict } from "../src/worldBuilder/generation/liveDistrict.ts";
+import { crossingHills } from "../src/worldBuilder/generation/crossingHills.ts";
 import { structureParts } from "../src/worldBuilder/scene/structureTrim.ts";
 import { grassPatches } from "../src/worldBuilder/generation/grass.ts";
 import { excavationRun } from "../src/worldBuilder/generation/excavationProfile.ts";
@@ -21,6 +23,7 @@ test("every grade fits the saved bed, girder, bank and lane geometry in one edit
     const map=world(recipe), {objects,repeat,ground}=map.authored_layout;
     assert.ok(!repeat && !ground);
     assert.ok(Buffer.byteLength(JSON.stringify({action:"editor_apply",document:map}))<1024*1024);
+    assert.ok(objects.length<=2048);
     const p=crossingProfile(recipe), at=id=>objects.find(o=>o.id===id);
     const lid=at("crossing-cover"), bed=objects.filter(o=>o.piece==="harbor-seabed");
     const sea=waterSurfaceAt(objects,0,420);
@@ -79,6 +82,7 @@ test("shorelines keep the shipping lane open and fit even the largest live edito
     const map=world({...crossingDefault,depth:72,grade:6,airDraft:60,shore});
     assert.ok(Buffer.byteLength(JSON.stringify({action:"editor_apply",document:map}))<1024*1024);
     const {groups,objects}=map.authored_layout;
+    assert.ok(objects.length<=2048);
     assert.equal(openCrossing(map.authored_layout),shore==="Open");
     assert.equal(groups.some(g=>g.id==="marina"),shore==="Marina");
     if(shore==="Open")continue;
@@ -126,4 +130,47 @@ test("upgrading an open crossing preserves unrelated edits and refuses to overwr
     assert.throws(()=>landscapeCrossing(edited,"Marina"),reason);
   }
   assert.throws(()=>waterCrossings({...crossingDefault,shore:"unknown"}));
+});
+
+test("Wooded only trims surplus distant generated pines, including on an existing draft",()=>{
+  for(const depth of [54,72])for(const airDraft of [41,60])for(const grade of [6,8,10]){
+    const recipe={...crossingDefault,depth,airDraft,grade,shore:"Wooded"};
+    const {half}=crossingProfile(recipe);
+    const original=crossingHills(half,true);
+    const doc=waterCrossings(recipe);
+    assert.ok(doc.objects.length<=2048);
+    const ridge=new Set(doc.groups.find(g=>g.id==="headlands").objectIds);
+    const missing=original.filter(o=>!ridge.has(o.id));
+    assert.ok(missing.every(o=>o.piece==="scenic-pine" && !o.solid));
+    if(depth!==72 || airDraft!==60 || grade!==6){
+      assert.equal(missing.length,0);
+      continue;
+    }
+    assert.equal(missing.length,34);
+    assert.equal(doc.objects.length,2048);
+    const draft=waterCrossings({...recipe,shore:"Open"});
+    const tree={...original.find(o=>o.piece==="scenic-pine"),id:"my-pine",locked:true};
+    draft.objects.push(tree);
+    const upgraded=landscapeCrossing(draft,"Wooded");
+    assert.deepEqual(upgraded.objects.find(o=>o.id===tree.id),tree);
+    assert.equal(upgraded.objects.length,2048);
+    assert.deepEqual(upgraded.objects.filter(o=>o.solid).sort(byId),doc.objects.filter(o=>o.solid).sort(byId));
+    assert.throws(()=>checkLiveDistrict({...doc,objects:[...doc.objects,tree]}),/2,048/);
+  }
+  function byId(a,b){return a.id.localeCompare(b.id);}
+});
+
+test("live district guard counts UTF-8, the request envelope and live cell limits",()=>{
+  const doc=waterCrossings({...crossingDefault,shore:"Open"});
+  const description="Port · embarcadère";
+  const report=checkLiveDistrict(doc,description);
+  const payload={action:"editor_apply",type:"social_request",request_id:"social-1",world_id:1,
+    test_vehicle:"brz",document:JSON.parse(mapExport(lakeMap(doc,description)))};
+  assert.equal(report.pieces,doc.objects.length);
+  assert.ok(report.bytes>=Buffer.byteLength(JSON.stringify(payload)) && report.bytes<=1024*1024);
+  const excess=Math.ceil((1024*1024-report.bytes+1)/3);
+  assert.throws(()=>checkLiveDistrict(doc,description+"湾".repeat(excess)),/1 MiB/);
+  const far=structuredClone(doc);
+  far.objects[0].position[0]=2600;
+  assert.throws(()=>checkLiveDistrict(far),/5 km/);
 });

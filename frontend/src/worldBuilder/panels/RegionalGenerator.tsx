@@ -1,10 +1,12 @@
 import { useRef, useState } from "react";
 import { WorldButton } from "../components/WorldEditorChrome";
-import type { V3 } from "../document/layoutDocument";
+import type { V3, WorldLayout } from "../document/layoutDocument";
 import { airfieldAlignment } from "../generation/airfieldCircuit";
 import { alpineAlignment } from "../generation/alpineAlignment";
 import { downtownPlan } from "../generation/downtownRoads";
 import { airportZ, ridgeX, ridgeZ, type RegionalStart } from "../generation/regionalDrive";
+import { rebuildRegional, regionalRebuildCandidate } from "../generation/rebuildRegional";
+import { useLayoutStore } from "../state/layoutStore";
 import { exchangeFile, useExchangeBlock } from "../scene/exchangeFile";
 import { useEditorPreferences } from "../state/editorPreferences";
 import "./excavationTools.css";
@@ -38,6 +40,11 @@ export function RegionalGenerator({create}:{create:(start:RegionalStart)=>void})
   const [start,set]=useState<RegionalStart>("downtown");
   const [status,message]=useState(""),[busy,checking]=useState(false);
   const input=useRef<HTMLInputElement>(null);
+  const root=useRef<HTMLDivElement>(null);
+  const base=useLayoutStore(state=>state.doc);
+  const eligible = base && regionalRebuildCandidate(base);
+  const [rebuilding,setRebuilding]=useState(false);
+  const [rebuildStatus,showRebuildStatus]=useState<{doc:WorldLayout;text:string}|null>(null);
   const {model,walls}=useExchangeBlock();
   const low=useEditorPreferences(s=>s.detail==="low");
   async function choose(file:File) {
@@ -46,10 +53,32 @@ export function RegionalGenerator({create}:{create:(start:RegionalStart)=>void})
     catch(e){message(e instanceof Error?e.message:"Could not open this block.");}
     finally{checking(false);}
   }
-  return <div className="ww-route">
+  async function rebuild() {
+    if (!base) return;
+    setRebuilding(true);
+    showRebuildStatus(null);
+    try {
+      const next = await rebuildRegional(base);
+      if (!root.current) return;
+      const state = useLayoutStore.getState();
+      if (state.doc !== base) throw Error("The project changed. Open its rebuild again.");
+      state.commit(next, "Rebuilt the region with Sound Viaduct, three garages and the coastal trails.");
+      showRebuildStatus({doc:useLayoutStore.getState().doc!,text:"Region rebuilt. Undo restores the previous layout."});
+    } catch (error) {
+      showRebuildStatus({doc:base,text:error instanceof Error ? error.message : "Unable to rebuild the region."});
+    } finally {
+      setRebuilding(false);
+    }
+  }
+  return <div className="ww-route" ref={root}>
     <div style={{height:"clamp(148px,29vh,254px)"}}><RegionalPicture start={start}/></div>
     <div className="ww-route-summary"><strong>7.14 km tour</strong><span>3 garages · 192 bays</span></div>
-    <div className="ww-route-field">Start
+    {eligible && <div className="ww-route-field">
+      <WorldButton disabled={rebuilding} onPress={()=>void rebuild()}>Rebuild this region</WorldButton>
+      <span>Keep this starting district and add Sound Viaduct, the Alpine and Airfield garages, and the coastal trails.</span>
+    </div>}
+    {rebuildStatus?.doc === base && <span role="status">{rebuildStatus.text}</span>}
+    <div className="ww-route-field">{eligible ? "New project start" : "Start"}
       <div className="ww-route-actions">{starts.map(([key,label])=>
         <WorldButton key={key} selected={key===start} onPress={()=>set(key)}>{label}</WorldButton>)}</div>
     </div>
@@ -65,7 +94,7 @@ export function RegionalGenerator({create}:{create:(start:RegionalStart)=>void})
       <span role="status">{status || (model?model.edition+" · This tab only":"Use the prepared Exchange Drive or Studio GLB. Files stay in this tab.")}</span>
       {model && low && <WorldButton onPress={()=>useEditorPreferences.getState().setDetail("auto")}>Enable model detail</WorldButton>}
     </div>
-    <WorldButton className="ww-primary" disabled={busy} onPress={()=>create(start)}>Create separate project</WorldButton>
+    <WorldButton className="ww-primary" disabled={busy || rebuilding} onPress={()=>create(start)}>Create separate project</WorldButton>
     <p className="ww-route-note">Gold roads link the districts. The dotted coastal loop includes dirt and sand trails. The teal block is on the Airfield approach. After a refresh, load your file again here to restore local detail.</p>
   </div>;
 }

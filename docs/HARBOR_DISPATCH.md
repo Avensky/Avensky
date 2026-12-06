@@ -4,7 +4,7 @@ Open **Mission Log → Dispatch** in the installed Harbor Loop free drive. Use t
 
 ## Deliver freight
 
-Choose a **Sierra** and accept a ticket. Route to the tow yard, enter from South Avenue and stop at **LOAD**. Lift off the accelerator and select **Load** in Dispatch. Other drivers can see the secured cargo. The server adds the load's mass, inertia and center of gravity to the existing truck.
+Choose a **Sierra** and accept a ticket. For **Flatbed recovery**, follow the hitch instructions below. For either truck-bed job, enter the tow yard from South Avenue and stop at **LOAD**. Lift off the accelerator and select **Load** in Dispatch. Other drivers can see the secured cargo. The server adds the load's mass, inertia and center of gravity to the existing truck.
 
 | Cargo | Destination | Load | Bay width × length | Minimum reverse | Maximum heading error | Reward |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -14,6 +14,17 @@ Choose a **Sierra** and accept a ticket. Route to the tow yard, enter from South
 Approach the open end of the yellow box. Point the cab out, back the tailgate along the chevrons and bring the whole truck inside the paint. Pull forward to straighten up as needed. Stop with all four wheels down and release the accelerator. When the guide turns green, select **Unload** in Dispatch.
 
 The server measures grounded travel and net reverse distance in the approach. Crossing the side boundary, turning away, losing contact or relocating clears reverse progress. A tow or respawn cannot supply the missing mileage. The ticket stays on the truck until delivery, cancellation or removal. A short reconnect that retains the same truck retains the ticket. Changing chassis or leaving the room ends the job. A failed save leaves the shipment aboard for retry. A successful save records the payment and receipt together for the selected career.
+
+### Flatbed recovery
+
+The tow yard supplies a 520 kg tandem-axle flatbed carrying a secured 1,250 kg car. The car belongs to the contract. Other players keep their vehicles and ownership records.
+
+1. Back the Sierra onto **LOAD** with its nose toward the release office. Center it within 2 m on both axes and point within 12° of straight. Leave 11 m clear behind it. Stop and release the throttle, then choose **Hitch flatbed**. The server checks the ground, nearby vehicles, obstacles and people on foot.
+2. Turn toward the gate before reaching the office. Allow extra room on the inside of the turn. The trailer has its own suspension and brakes. Watch its rear corners when changing direction.
+3. At the High Bridge approach, point the truck out of the yellow box. Pull forward to line up both axles, then back the **deck** at least 6 m into the 3.8 × 8 m bay. A 45° hitch angle triggers a jackknife warning. Pull forward to straighten the rig if necessary.
+4. Keep the whole deck inside the box, within 8° of straight and with no more than 12° between truck and trailer. Stop both vehicles on the ground, release the throttle and select **Deliver flatbed** for **215 AVB**. The cab can stay outside the lines.
+
+Stop the rig before choosing **Unhitch and cancel**. This returns the contract equipment without payment. A reset, yard relocation, defeat, chassis swap or truck removal also returns the coupled rig. A short reconnect that preserves the same truck keeps its joint. Bed cargo retains the earlier recovery rules.
 
 ### How weight changes the drive
 
@@ -33,19 +44,26 @@ Stop in a rut, near storm damage or with major vehicle damage and call for a tow
 
 In public rooms with walking enabled, step out of a stopped road car to send it to the yard. Staying over 60 m away on foot for 90 seconds also requests a tow. Return within range to clear the countdown. If all three bays are occupied, the tow waits. Follow the marker on foot to the counter or your assigned bay, select **Reclaim** and return to your car.
 
-The yard holds the existing vehicle in the room. Reclaim is free, ownership stays with the driver, and there is no permanent impound or real-money charge. Roadside calls use a short winch pull. Yard transfers relocate the vehicle directly. Articulated trailers and flatbed transport are outside this version.
+The yard holds the existing vehicle in the room. Reclaim is free, ownership stays with the driver, and there is no permanent impound or real-money charge. Roadside calls use a short winch pull. Yard transfers relocate the vehicle directly. Player-to-player towing uses the existing roadside service. The flatbed job carries only the covered contract car.
 
 ## Checks
 
 From the repository root, run the following checks with the locked dependencies installed.
 
 ```sh
-cargo test --locked --manifest-path avenlab-server/Cargo.toml -- rescue server::tests::dispatch server::freight server::yard tow_yard freight_weights
+cargo test --locked --manifest-path avenlab-server/Cargo.toml -- rescue server::tests::dispatch server::freight server::yard tow_yard pickup_test trailer:: flatbed_pose
+cargo test --locked --manifest-path avenlab-server/Cargo.toml -- flatbed_drives_from_load --ignored --nocapture
 npm --prefix frontend run typecheck
 cd frontend
-node --test --test-concurrency=1 tests/harbor-dispatch.test.mjs tests/tow-yard-scene.test.mjs tests/recovery-fleet.test.mjs tests/soft-ground.test.mjs tests/cockpit-controls.test.mjs tests/minimap-visibility.test.mjs
+node --test --test-concurrency=1 tests/harbor-dispatch.test.mjs tests/tow-yard-scene.test.mjs tests/recovery-trailer.test.mjs tests/flatbed-network.test.mjs tests/compact-snapshot.test.mjs tests/recovery-fleet.test.mjs tests/soft-ground.test.mjs tests/cockpit-controls.test.mjs tests/minimap-visibility.test.mjs
 ```
 
-The targeted Rust runs on the local branch based on `bffe1e4` passed 22 checks across rescue, route clearance, yard access, freight handling and dispatch. The multi-client tests use in-process clients and prescribed speeds with physics contacts. They cover a selected friend's call, both jobs, an interrupted database write and a duplicate payout request. The UI inspection used example dispatch data in Chromium at 844 × 390 and 1280 × 720. The 3D inspection used simplified preview lighting.
+The original two truck-bed jobs were tested on a branch based on `bffe1e4`. The multi-client tests use in-process clients and prescribed speeds with physics contacts. They cover a selected friend's call, both jobs, an interrupted database write and a duplicate payout request. The UI inspection used example dispatch data in Chromium at 844 × 390 and 1280 × 720. The 3D inspection used simplified preview lighting.
 
-For live review, use two clients in one public Harbor Loop. Check call priority, joining and releasing a rescue, a missed approach and retry on each job, visibility of the other truck's cargo, and owner release after leaving a parked car. Confirm phone landscape controls and controller focus during the same drive.
+The flatbed integration fixture uses the installed Harbor pickup and delivery surfaces. It advances past the cross-town distance requirement in test code and moves the coupled rig to the approach. It prescribes reverse speed while the actual simulated contacts, hitch, reverse progress and final stop determine delivery. The trailer handling tests separately exercise steering, braking, sway and tongue load.
+
+The recovery branch based on `8f2a848` also drove the coupled rig out of LOAD on the installed map at 60 Hz. After pickup the test controls only throttle, brakes and steering. Peak articulation was 17.77° and the smallest sampled lateral gap between a rig corner and a gate post was 6.53 m. The independent brake test started at 14 m/s with a lateral disturbance and stopped in 17.98 m. The hitch reached 3.23° during that stop.
+
+The local staging build, frontend type check, lint on the changed client files and 100 targeted frontend checks passed. Run the Vite build and browser tests sequentially because the build regenerates the map catalog. The flatbed controls were inspected in Chromium at 844 × 390 and 390 × 844. The replay uses recorded physics poses, the Sierra and trailer geometry, and simplified materials and lighting.
+
+For live review, use two clients in one public Harbor Loop. Check call priority, joining and releasing a rescue, a missed approach and retry on each job, a full drive from LOAD through the gate to the High Bridge approach, visibility of the other truck's cargo, and owner release after leaving a parked car. Confirm phone landscape controls and controller focus during the same drive.

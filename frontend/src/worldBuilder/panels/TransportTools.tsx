@@ -5,6 +5,8 @@ import type { LayoutObject,WorldLayout } from "../document/layoutDocument";
 import { alpineAlignment,north,radius,south } from "../generation/alpineAlignment";
 import { alpineLandscape } from "../generation/alpineCircuit";
 import type { AlpineRecipe } from "../generation/alpineTerrain";
+import { hasLegacyAlpineStarts, repairAlpine } from "../generation/repairAlpine";
+import { useWorldProjectStore } from "../state/worldProjectStore";
 import { rebuildSummit } from "../generation/rebuildSummit";
 import { summitPath,summitSplit } from "../generation/summitTrail";
 import { appendTransport,roadSocket } from "../generation/transport";
@@ -143,20 +145,29 @@ function SummitPlan({seed,biome}:Pick<AlpineRecipe,"seed"|"biome">) {
   </div>;
 }
 
-function SummitRebuild({done}:{done:()=>void}) {
+function MountainRebuild({circuit,done}:{circuit:boolean;done:()=>void}) {
   const doc=useLayoutStore(s=>s.doc);
   const [error,setError]=useState("");
-  if(!doc || !/^Summit Crossing · \d{1,10}$/.test(doc.title) ||
+  if(!doc) return null;
+  if(circuit ? !hasLegacyAlpineStarts(doc) : !/^Summit Crossing · \d{1,10}$/.test(doc.title) ||
     !doc.objects.some(o=>o.id==="city-crossing") || doc.objects.some(o=>o.id==="summit-ridge")) return null;
   return <>
     <h3>Current project</h3>
-    <p className="ww-note">Add the ridge loop and refresh the slopes using this map’s seed. Keep the garage and bays. Undo restores the crossing.</p>
+    <p className="ww-note">{circuit
+      ? "Space the two starts for a shared drive. Large original projects also get a smaller save that fits a live test."
+      : "Add the ridge loop and refresh the slopes using this map’s seed. Keep the garage and bays. Undo restores the crossing."}</p>
     <WorldButton onPress={()=>{
       const store=useLayoutStore.getState();
       if(store.doc!==doc) return;
-      if(layoutAction(()=>store.commit(rebuildSummit(doc),"Summit Crossing rebuilt. Undo restores the previous landscape."))) done();
+      if(layoutAction(()=>{
+        if(circuit) {
+          const projects=useWorldProjectStore.getState();
+          const project=projects.projects.find(row=>row.id===projects.activeProjectId);
+          store.commit(repairAlpine(doc,project?.template),"Alpine starts repaired. Undo restores the previous circuit.");
+        } else store.commit(rebuildSummit(doc),"Summit Crossing rebuilt. Undo restores the previous landscape.");
+      })) done();
       else setError(useLayoutStore.getState().status);
-    }}>Rebuild this crossing</WorldButton>
+    }}>{circuit?"Repair Alpine starts":"Rebuild this crossing"}</WorldButton>
     {error && <p className="ww-note" role="alert">{error}</p>}
     <h3>Separate project</h3>
   </>;
@@ -172,8 +183,8 @@ export function PassGenerator({circuit,create,done}:{circuit:boolean;create:(rec
   const [flicker,setFlicker]=useState(false),[value,setSeed]=useState("41");
   const seed=Number(value), valid=/^\d{1,10}$/.test(value) && seed<=0xffffffff;
   return <>
+    <MountainRebuild circuit={circuit} done={done}/>
     {!circuit && <>
-      <SummitRebuild done={done}/>
       <div className="ww-card-grid">
         <WorldButton selected={ridgeLoop} onPress={()=>setRidgeLoop(true)}>Ridge loop</WorldButton>
         <WorldButton selected={!ridgeLoop} onPress={()=>setRidgeLoop(false)}>Point to point</WorldButton>

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { legacyRegional } from "./fixtures/legacyRegional.mjs";
 import { JSDOM } from "jsdom";
 import { act, createElement as h } from "react";
 import { createServer } from "vite";
@@ -219,6 +220,28 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.equal(layout.getState().doc, upgraded);
       await back();
       assert.deepEqual((await readWorldProject(id)).document.authored_layout, upgraded);
+    });
+
+    await t.test("a renamed original Alpine project repairs its two starts in a single undoable edit", async () => {
+      await reset();
+      const {legacyAlpineCircuit}=await load("worldBuilder/generation/alpineCircuit.ts");
+      const {lakeMap}=await load("worldBuilder/generation/lakeAster.ts");
+      const old=legacyAlpineCircuit({seed:14,biome:"desert",levels:1,flicker:false});
+      await act(async()=>actions.createWorldProject({name:"Alpine test hill",template:"alpine-desert-14-1-0",layout:old,source:lakeMap(old)}));
+      const id=projects.getState().activeProjectId, before=layout.getState().doc;
+      await click(named("Generate"));
+      await click(tile("Alpine Circuit"));
+      await act(async()=>named("Repair Alpine starts").focus());
+      await route("activate");
+      assert.equal(heading(),"World Overview");
+      assert.equal(projects.getState().activeProjectId,id);
+      assert.deepEqual(layout.getState().doc.spawns.map(pad=>pad.position),[[-2.5,0,-209],[-2.5,0,-221]]);
+      assert.deepEqual(layout.getState().doc.objects,before.objects);
+      await click(named("Undo"));
+      assert.equal(layout.getState().doc,before);
+      await click(named("Redo"));
+      await back();
+      assert.deepEqual((await readWorldProject(id)).document.authored_layout.spawns[1].position,[-2.5,0,-221]);
     });
 
     await t.test("Alpine Circuit previews a seeded loop and saves a separate garage project", async () => {
@@ -461,6 +484,46 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.deepEqual((await readWorldProject(original)).document.authored_layout,previous);
     });
 
+    await t.test("A saved Regional Drive rebuilds in one edit and keeps the project and reserved bays",async()=>{
+      await reset();
+      const {regionalMap} = await load("worldBuilder/generation/regionalDrive.ts");
+      const original = legacyRegional("airfield");
+      const source = regionalMap(original);
+      await act(async () => actions.createWorldProject({name:"Aster region", source, template:"regional-airfield"}));
+      const id = projects.getState().activeProjectId, before = layout.getState().doc;
+      await click(named("Generate"));
+      await click(tile("Regional Drive"));
+      await act(async () => {
+        named("Rebuild this region").focus();
+        routeMenuAction("activate");
+        for (let attempt=0; layout.getState().doc === before && attempt<60; attempt++)
+          await new Promise(resolve => setTimeout(resolve,50));
+      });
+      assert.notEqual(layout.getState().doc,before,"Regional rebuild committed");
+      assert.equal(projects.getState().activeProjectId,id);
+      assert.equal(layout.getState().past.length,1);
+      const after = layout.getState().doc;
+      const bayPoses = doc => doc.objects.filter(o => o.piece === "parking-bay").map(o => [o.id, o.position, o.yaw]);
+      const oldBays = bayPoses(before), bays = new Map(bayPoses(after).map(pose => [pose[0], pose]));
+      assert.equal(oldBays.length,64);
+      assert.equal(bays.size,192);
+      for (const [id,position,yaw] of oldBays) {
+        const [,newPosition,newYaw] = bays.get(id);
+        assert.ok(position.every((v,i) => Math.abs(v-newPosition[i]) < .00001));
+        assert.equal(yaw,newYaw);
+      }
+      assert.equal(named("Rebuild this region"),undefined);
+      await click(named("Undo"));
+      assert.equal(layout.getState().doc,before);
+      await click(named("Redo"));
+      assert.equal(layout.getState().doc,after);
+      await back();
+      await act(async () => { assert.ok(await layout.getState().save()); });
+      const saved=await readWorldProject(id);
+      assert.equal(saved.project.template,"regional-airfield");
+      assert.deepEqual(saved.document.authored_layout,after);
+    });
+
     await t.test("Regional Drive keeps local model data out of the saved project",async()=>{
       const original=await createAPI(),previous=layout.getState().doc;
       await click(named("Generate"));
@@ -478,6 +541,67 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.ok(fresh.document.authored_layout.objects.some(o=>o.id==="regional-block"));
       assert.ok(fresh.document.authored_layout.spawns[0].position[2]<-600);
       assert.deepEqual((await readWorldProject(original)).document.authored_layout,previous);
+    });
+
+    await t.test("Geographic District creates a separate compressed map and rejects stale or invalid street previews",async()=>{
+      const original=await createAPI(),previous=layout.getState().doc;
+      const {depotStreets}=await load("worldBuilder/generation/geoDistrict.ts");
+      await click(named("Generate"));
+      await act(async()=>tile("Geographic District").focus());
+      await route("activate");
+      assert.equal(heading(),"Geographic District");
+      const summary=()=>document.querySelector(".ww-route-summary").textContent;
+      assert.match(summary(),/4 blocks/);
+      assert.match(document.querySelector(".ww-route").textContent,/20 km/);
+      await click(named("45 km/h"));
+      assert.match(document.querySelector(".ww-route").textContent,/30 km/);
+      await click(named("65%"));await click(named("Valley"));
+      await click(named("Streets only"));assert.match(summary(),/0 sites/);
+      await click(named("Fill blocks"));await click(named("Next mix"));
+      await click(named("Import GeoJSON"));
+      const paste=async value=>act(async()=>{
+        const input=document.querySelector('textarea[aria-label="Street GeoJSON"]');
+        Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype,"value").set.call(input,value);
+        input.dispatchEvent(new dom.window.Event("input",{bubbles:true}));
+      });
+      await paste("{}");await click(named("Preview streets"));
+      assert.match(document.querySelector(".ww-route-error").textContent,/FeatureCollection/);
+      assert.ok(!named("Create separate project"));
+      await paste(depotStreets);await click(named("Preview streets"));
+      assert.match(summary(),/4 blocks/);
+      await paste("replacing the draft");
+      assert.ok(!named("Create separate project"));
+      await click(named("San Diego"));
+      assert.equal(layout.getState().doc,previous);
+      await click(named("Create separate project"));
+      const saved=await readWorldProject(projects.getState().activeProjectId);
+      assert.match(saved.project.template,/65%.*Valley.*Mix 18/);
+      assert.ok(saved.document.authored_layout.objects.some(o=>o.piece==="geo-depot"));
+      assert.deepEqual((await readWorldProject(original)).document.authored_layout,previous);
+    });
+
+    await t.test("a local street file builds its own district without shipping its private properties",async()=>{
+      await createAPI();await click(named("Generate"));await click(tile("Geographic District"));
+      await click(named("Import GeoJSON"));
+      const {depotStreets}=await load("worldBuilder/generation/geoDistrict.ts");
+      const source=JSON.parse(depotStreets);
+      source.features[0].properties={name:"Field Avenue",notes:"local metadata"};
+      const picker=document.querySelector('.ww-route input[type="file"]');
+      const chooseFile=async file=>act(async()=>{
+        Object.defineProperty(picker,"files",{configurable:true,value:[file]});
+        picker.dispatchEvent(new dom.window.Event("change",{bubbles:true}));
+      });
+      await chooseFile(new Blob([JSON.stringify(source)]));
+      assert.ok(document.querySelector(".ww-route-summary"));
+      await chooseFile({size:270000});
+      assert.equal(document.querySelector(".ww-route textarea").value,"");
+      assert.equal(document.querySelector(".ww-route-summary"),null);
+      assert.match(document.querySelector(".ww-route-error").textContent,/256 KiB/);
+      await chooseFile(new Blob([JSON.stringify(source)]));
+      await click(named("Create separate project"));
+      const saved=await readWorldProject(projects.getState().activeProjectId);
+      assert.ok(saved.document.authored_layout.objects.some(o=>o.name==="Field Avenue"));
+      assert.doesNotMatch(JSON.stringify(saved),/local metadata|geo-depot/);
     });
 
     await t.test("Water Crossings previews the profile and creates a separate deep lake project",async()=>{
