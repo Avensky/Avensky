@@ -122,6 +122,8 @@ pub struct PhysicsWorld {
     pub body_to_player: HashMap<RigidBodyHandle, String>, // body handle → playerId
     pub debug_overlay: DebugOverlay,// for debug visualization
     pub debug_flags: DebugFlags,
+    /// Drone bodies with an accepted command for the upcoming outer tick.
+    drone_commands: HashSet<RigidBodyHandle>,
     spawn_poses: HashMap<String, (Isometry<Real>, Real)>,
     falling_seconds: HashMap<String, Real>,
 }
@@ -785,6 +787,7 @@ impl PhysicsWorld {
                 block_boxes: Vec::new(),
             },
             debug_flags: DebugFlags::NONE,
+            drone_commands: HashSet::new(),
             spawn_poses: HashMap::new(), falling_seconds: HashMap::new(),
         }
     }
@@ -1045,6 +1048,7 @@ impl PhysicsWorld {
         let mut recover = false;
         if let Some(v) = self.vehicles.get_mut(player_id) {
 
+            if v.config.motion == MotionClass::Drone { self.drone_commands.insert(v.body); }
             // analog
             v.throttle = packet.throttle.clamp(-1.0, 1.0);
             v.steer    = packet.steer.clamp(-1.0, 1.0);
@@ -1458,10 +1462,16 @@ impl PhysicsWorld {
             return self.district_berth_pose(config, &team, handle).map(Some);
         }
 
+        self.road_transfer_pose(config, &team, handle).map(Some)
+    }
+
+    fn road_transfer_pose(&mut self, config: VehicleConfig, team: &str, handle: RigidBodyHandle)
+        -> Result<(Isometry<Real>, Real), String>
+    {
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
         self.query_pipeline.update(&self.colliders);
         let map = self.active_map_definition().ok_or("No map selected")?;
-        let spawns = match team.as_str() {
+        let spawns = match team {
             "red" => &map.team_spawns.red,
             "blue" => &map.team_spawns.blue,
             _ => return Err("Unknown team".into()),
@@ -1476,7 +1486,7 @@ impl PhysicsWorld {
                 continue;
             }
             if self.vehicle_pose_clear(handle, config, pose) && self.vehicle_recovery_support(config, pose, road) {
-                return Ok(Some((pose, road)));
+                return Ok((pose, road));
             }
         }
         Err("No supported, unoccupied road spawn for this team.".into())
@@ -1536,9 +1546,11 @@ impl PhysicsWorld {
         self.query_pipeline.update(&self.colliders);
         let transfer = if config.is_vessel() {
             self.district_berth_pose(config, team, handle)?
-        } else {
+        } else if config.is_aircraft() {
             let (x,z,yaw,top) = self.flight_spawn_pose(config, Some(handle))?;
             (Isometry::new(vector![x,config.spawn_height(top),z], vector![0.0,yaw,0.0]), top)
+        } else {
+            self.road_transfer_pose(config,team,handle)?
         };
         self.configure_vehicle_at(player, config, Some(transfer))?;
         self.vehicle_health.insert(player.into(),crate::vehicle_health::VehicleHealth::new(config.hull_hp));
@@ -1640,6 +1652,7 @@ impl PhysicsWorld {
             vehicle.vehicle_flags.remove(VehicleStateFlags::DECK_HOLD);
         }
         if let Some(health)=self.vehicle_health.get_mut(player_id){health.set_chassis(config.hull_hp);}
+        self.drone_commands.remove(&handle);
         vehicle.throttle = 0.0;
         vehicle.steer = 0.0;
         vehicle.brake = 0.0;
@@ -1772,6 +1785,12 @@ impl PhysicsWorld {
         for (player,vehicle) in self.vehicles.iter_mut(){
             if vehicle.yard_custody || vehicle.carried_by.is_some() { continue; }
             if self.vehicle_health.get(player).is_some_and(|h|h.defeated){continue;}
+            if vehicle.config.motion == MotionClass::Drone && !self.drone_commands.contains(&vehicle.body) {
+                vehicle.throttle = 0.0;
+                vehicle.steer = 0.0;
+                vehicle.handbrake = 0.0;
+                vehicle.brake = 0.0;
+            }
             vehicle.ram.stun_remaining=(vehicle.ram.stun_remaining-dt.min(0.066667)).max(0.0);
             let grounded=self.wheels.get(&vehicle.body).is_some_and(|ws|ws.iter().filter(|w|w.grounded).count()>=2);
             if let Some(shift) = &mut vehicle.rideshare {
@@ -1820,6 +1839,7 @@ impl PhysicsWorld {
                 vehicle.powertrain.temperature_c=heat.max((heat+crate::ram::HEAT_DEBT).min(vehicle.config.resources.critical_c-5.0));
             }
         }
+        self.drone_commands.clear();
         // Map maintenance and debug allocation belong to the outer tick.
         // Rapier keeps this query pipeline current between substeps.
         self.debug_overlay.clear();

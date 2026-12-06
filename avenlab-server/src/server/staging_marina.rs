@@ -76,9 +76,8 @@ impl Server {
             return Err("The fleet is available in Harbor Flight & Marina.".into());
         }
         let requested = request["vehicle"].as_str().ok_or("Choose a fleet craft.")?;
-        let config = crate::vehicle_setup::staging_test_config(requested)
-            .filter(|config| config.is_aircraft() || config.is_vessel())
-            .ok_or("Choose an installed aircraft, boat, or ship.")?;
+        let config = crate::vehicle_setup::staging_fleet_config(requested)
+            .ok_or("Choose a truck, aircraft, or vessel from the marina fleet.")?;
         let runtime = self.runtime(player).await?;
         let driver = self.saved_driver(player).await;
         let mut room = runtime.lock().await;
@@ -145,3 +144,7 @@ fn marina_document() -> Result<Value, String> {
         .map_err(invalid)?;
     Ok(map)
 }
+
+#[cfg(test)]
+#[path = "staging_fleet_tests.rs"]
+mod fleet_tests;

@@ -18,12 +18,15 @@ import {SceneTabHeader} from "../../components/menus/SceneTabHeader";
 import {HEROES,useAlphaStore,type HeroFilter} from "../../store/alpha/alphaStore";
 import {useUIStore} from "../../store/menus/uiStore";
 import {selectCharacterSlot,useSocialStore} from "../../store/social/socialStore";
-import {requestSocial} from "../../net/socialClient";
+import {requestSocial,socialConnectionGeneration} from "../../net/socialClient";
 import {FACTORY_APPEARANCE,useHeroLoadouts,type HeroAppearance} from "../../vehicles/cosmetics/heroLoadouts";
 import {useSelectionNavigation} from "../alpha/useSelectionNavigation";
 import {navigateFormRows} from "../social/formRows";
 import {UI_THEMES} from "../../theme/catalog";
 import {usePreferencesStore} from "../../store/preferences/preferencesStore";
+import {availableFleet} from "../social/stagingFleet";
+import {launchGarageFleet} from "../social/launchGarageFleet";
+import {isFleetTruck, type StagingTestVehicle} from "../../vehicles/stagingTestVehicles";
 import {HeroRoster} from "../alpha/HeroRoster";
 import {heroRoleHeaderTabs,HERO_CONCEPT_TAB} from "../alpha/heroRoleFilters";
 import {HoldMainButton} from "./HoldMainButton";
@@ -64,7 +67,11 @@ const NO_VEHICLE_PARTS:VehicleStudioPart[]=[];
 const NO_VEHICLE_MOD_STAGES:Record<string,number>={};
 type WorkshopFilter=HeroFilter|"concepts";
 type WorkshopPage="heroes"|"garage"|"character";
-const WORKSHOP_TABS=[...heroRoleHeaderTabs(true),HERO_CONCEPT_TAB];
+const WORKSHOP_TABS=[...heroRoleHeaderTabs(true), {id:"trucks",label:"TRUCKS",icon:<MenuIcon name="trucks"/>}, HERO_CONCEPT_TAB];
+const garageFleet=availableFleet().filter(craft=>isFleetTruck(craft)||craft.motion==="helicopter"||craft.motion==="drone");
+function fleetType(craft: StagingTestVehicle) {
+ return craft.motion==="helicopter"?"Helicopter":craft.motion==="drone"?"Drone":"Truck";
+}
 const MARINE_LAMPS = [
  {id:"navigation", label:"Running lights"},
  {id:"searchlights", label:"Searchlights"},
@@ -155,7 +162,26 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  };
  const editing=page==="garage";
  const characterOpen=page==="character";
- const [role,setRole]=useState<WorkshopFilter>("all");
+ const [role,setRoleState]=useState<WorkshopFilter>("all");
+ const [fleetChoice,setFleetChoice]=useState<StagingTestVehicle>();
+ const [launching,setLaunching]=useState(false);
+ const [launchError,setLaunchError]=useState("");
+ const launchPending=useRef(false);
+ const marinaAvailable=useSocialStore(s=>Boolean(s.view?.worlds?.some(world=>world.staging_marina)));
+ const fleetVisible=garageFleet.filter(craft=>role==="all"||(isFleetTruck(craft)?role==="trucks":role==="air"));
+ const trial=page==="heroes"&&fleetChoice&&fleetVisible.includes(fleetChoice)?fleetChoice:undefined;
+ const setRole=(next:WorkshopFilter)=>{
+  if(next===role)return;
+  setLaunchError("");
+  setRoleState(next);
+  setFleetChoice(next==="air"?garageFleet.find(craft=>craft.motion==="helicopter"||craft.motion==="drone"):undefined);
+  if(next==="trucks")preview("sierra");
+ };
+ useLayoutEffect(()=>{
+  useVehicleBrowsePreview.setState({fleetUrl:trial?.url??null});
+  return ()=>useVehicleBrowsePreview.setState({fleetUrl:null});
+ },[trial]);
+
  const [focusRoster,setFocusRoster]=useState(false);
  const definition=HEROES.find(item=>item.id===hero)??null;
  const vehicle=definition?.vehicle;
@@ -221,7 +247,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  useEffect(()=>{if(connected)queue.resume();},[connected,queue]);
  useEffect(()=>{root.current?.focus();},[]);
  const garageSession=editing||(characterOpen&&previousCharacterPage.current==="garage");
- const headerVehicle=definition;
+ const headerVehicle=trial?null:definition;
  useEffect(()=>{if(!garageSession)useVehicleStudioStore.getState().closeParts();},[garageSession]);
  useLayoutEffect(()=>{useVehicleStudioStore.getState().setActiveTab(garageSession?studioTab:null);},[garageSession,studioTab]);
  useLayoutEffect(()=>()=>useVehicleStudioStore.getState().setActiveTab(null),[]);
@@ -253,6 +279,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  useLayoutEffect(()=>{useHeroLoadouts.setState({draft:vehicle?{vehicle,appearance}:null});},[vehicle,appearance]);
  useLayoutEffect(()=>()=>{useHeroLoadouts.setState({draft:null});},[]);
  const preview=(id:string)=>{
+  setFleetChoice(undefined);setLaunchError("");
   const item=HEROES.find(value=>value.id===id)!;setHero(id);
   setAppearance(drafts.current[item.vehicle]??useHeroLoadouts.getState().loadouts[item.vehicle]??{...FACTORY_APPEARANCE});
  };
@@ -260,8 +287,25 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   if(!id){root.current?.querySelector<HTMLElement>("[data-hero]:not(:disabled)")?.focus({preventScroll:true});return;}
   preview(id);setStudioTab(stationEntry?"paint":"performance");setPage("garage");
  };
+ const launchTrial=async(craft:StagingTestVehicle)=>{
+  if(launchPending.current)return;
+  launchPending.current=true;setLaunching(true);setLaunchError("");
+  const profile=useSocialStore.getState().view?.profile;
+  const generation=socialConnectionGeneration();
+  const mounted=()=>Boolean(root.current?.isConnected)&&useUIStore.getState().screen==="heroes";
+  const current=()=>{
+   const active=useSocialStore.getState().view?.profile;
+   return mounted()&&generation===socialConnectionGeneration()&&Boolean(profile&&active&&
+    active.id===profile.id&&active.active_character_id===profile.active_character_id);
+  };
+  try{
+   if(!await queue.flush()||!current())return;
+   await launchGarageFleet(craft.id,current);
+  }catch(error){if(mounted())setLaunchError(error instanceof Error?error.message:"Could not launch this vehicle.");}
+  finally{launchPending.current=false;if(mounted())setLaunching(false);}
+ };
  const mainChoice=(id=hero)=>{
-  if(viewingReference||characterOpen||!id)return;
+  if(trial||viewingReference||characterOpen||!id)return;
   const item=HEROES.find(value=>value.id===id)!;
   const style=id===hero?appearance:drafts.current[item.vehicle]??useHeroLoadouts.getState().loadouts[item.vehicle]??{...FACTORY_APPEARANCE};
   queue.enqueue({hero:id,vehicle:item.vehicle,appearance:style,makeDefault:true});
@@ -310,7 +354,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  useSelectionNavigation(root,{navigateOptionFields:Boolean(entry)||characterOpen,confirm:()=>{
   if(useGarageDrive.getState().panelsHidden){useGarageDrive.setState({panelsHidden:false});return;}
   const active=document.activeElement as HTMLElement;
-  if(active===root.current&&page==="heroes"&&!viewingReference)openHero();else if(root.current?.contains(active))active.click();
+  if(active===root.current&&page==="heroes"&&!viewingReference){if(trial)void launchTrial(trial);else openHero();}else if(root.current?.contains(active))active.click();
  },back:()=>void back(),direction:action=>{
   if(useGarageDrive.getState().panelsHidden)return;
   const active=document.activeElement;
@@ -407,9 +451,9 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   onPointerUpCapture={event=>{
     pressOwner.onPointerUpCapture(event);
     if(characterOpen&&!event.defaultPrevented)wardrobeToolbars.remember(event.target,true);
-  }} className={`game-ui menu-surface alpha-selection hero-selection hero-workshop${panelsHidden?" hero-workshop--hidden":""}${viewingConcepts?" hero-ability-guide":""}`} data-character-page={characterOpen||undefined} inert={overlay!==null||(characterOpen&&panelsHidden)} tabIndex={-1} aria-label={characterOpen?(wardrobeEntry?"Wardrobe":"Character"):"Heroes garage"} data-controller-form data-controller-rows>
-  <ScreenNotice message={status==="error" ? message : status==="saved" ? "Vehicle style saved to your profile." :
-    status==="pending" || status==="saving" ? "Saving vehicle style…" : ""}/>
+  }} className={`game-ui menu-surface alpha-selection hero-selection hero-workshop${panelsHidden?" hero-workshop--hidden":""}${viewingConcepts?" hero-ability-guide":""}`} data-character-page={characterOpen||undefined} inert={launching||overlay!==null||(characterOpen&&panelsHidden)} tabIndex={-1} aria-label={characterOpen?(wardrobeEntry?"Wardrobe":"Character"):"Heroes garage"} data-controller-form data-controller-rows>
+  <ScreenNotice message={launchError || (launching ? "Launching at Harbor Flight & Marina…" : status==="error" ? message : status==="saved" ? "Vehicle style saved to your profile." :
+    status==="pending" || status==="saving" ? "Saving vehicle style…" : "")} role={launchError?"alert":undefined}/>
   {characterOpen?<SceneTabHeader station={Boolean(entry)} title={wardrobeEntry?"Wardrobe":"Character"} tablistLabel={wardrobeEntry?"Wardrobe sections":"Character sections"} compact tabs={characterReady?visibleCharacterTabs:[]} activeTab={characterTab}
     character={null} backAction={{onClick:back}}
     tablistClassName={wardrobeEntry?undefined:"character-workshop-tabs"} onTabChange={id=>changeCharacterTab(id as CharacterTab)} idPrefix="character-editor" panelId="character-editor-panel"/>
@@ -440,18 +484,30 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
    {viewingConcepts&&<div className="hero-guide-scroll" id="hero-workshop-role-panel" role="tabpanel" aria-labelledby="hero-workshop-role-tab-concepts" tabIndex={0}><HeroConceptGallery/></div>}
    {page==="heroes"&&role!=="concepts"&&<div className="hero-picker-stage hero-workshop-picker" data-vehicle-picker={stationEntry||undefined} data-hero-filter={role} id="hero-workshop-role-panel" role="tabpanel" aria-labelledby={"hero-workshop-role-tab-"+role}>
     <div className="hero-picker-scene hero-picker-preview" ref={observeWorkshopViewport} data-workshop-viewport>
-      {!stationEntry&&<section className="hero-workshop-intro" aria-label="Selected vehicle">
+      {!trial&&!stationEntry&&<section className="hero-workshop-intro" aria-label="Selected vehicle">
         <h2 className="hero-workshop-vehicle-name">{definition?.name??"CHOOSE YOUR HERO"}</h2>
         <div className="hero-workshop-instructions">
          <p>Choose a vehicle portrait to open its garage.</p>
          <p>Hold {inputDevice==="touch"?"Set Main":"X"} to set your favorite.</p>
         </div>
       </section>}
-      {vehicleReference}
+      {trial?<section className="hero-workshop-intro" aria-label="Selected fleet vehicle">
+        <h2 className="hero-workshop-vehicle-name">{trial.label}</h2>
+        <p>{fleetType(trial)} · Harbor Flight &amp; Marina</p>
+        {!marinaAvailable&&<p role="status">Marina unavailable for this profile.</p>}
+      </section>:vehicleReference}
         {status==="error"&&<button className="menu-control" onClick={()=>void queue.flush()}>RETRY SAVE</button>}
-        {definition&&(referencePreview?<div className="hero-preview-zoom" data-controller-row><PreviewVisibilityToggle/></div>:<PreviewZoom visibilityToggle/>)}
+        {trial?<PreviewZoom/>:definition&&(referencePreview?<div className="hero-preview-zoom" data-controller-row><PreviewVisibilityToggle/></div>:<PreviewZoom visibilityToggle/>)}
     </div>
-    <HeroRoster showFilters={false} allowBoats selected={hero} main={main} filter={role} busy={!owner} onConfirmPreview={stationEntry?openHero:undefined} onChoose={stationEntry?preview:openHero} onFilter={setRole}/>
+    <HeroRoster showFilters={false} allowBoats selected={trial?null:hero} main={main} filter={role} busy={!owner} onConfirmPreview={stationEntry?openHero:undefined} onChoose={stationEntry?preview:openHero} onFilter={setRole}>
+     {fleetVisible.length>0&&fleetVisible.map(craft=><GameButton variant="custom" key={craft.id} className="hero-portrait-card menu-panel-frame vehicle-choice garage-fleet-choice"
+       data-grid-item data-fleet-craft={craft.id} aria-pressed={trial?.id===craft.id} aria-label={craft.label+" · "+fleetType(craft)}
+       disabled={!owner} onFocusCapture={event=>{event.currentTarget.scrollIntoView?.({block:"nearest"});setFleetChoice(craft);setLaunchError("");}}
+       onPress={()=>{if(trial?.id===craft.id&&marinaAvailable)void launchTrial(craft);else{setFleetChoice(craft);setLaunchError("");}}}>
+       <span className="garage-fleet-class"><MenuIcon name={craft.motion==="helicopter"?"helicopter":craft.motion==="drone"?"drone":"trucks"}/>{fleetType(craft)}</span>
+       <span className="vehicle-choice-name">{craft.label}</span>
+     </GameButton>)}
+    </HeroRoster>
    </div>}
    {editing&&definition&&<VehicleStudio name={definition.name} role={definition.role} note={definition.note} vehicleId={definition.vehicle} speedUnit={speedUnit} stages={vehicleModStages[definition.vehicle]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} summary={studioSummary} tab={studioTab} changeTab={setStudioTab} footer={currentFooter} preview={vehicleReference}>
     {studioTab==="abilities"&&<HeroAbilityDetails heroId={definition.id}/>}
@@ -541,8 +597,11 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
     </SelectionFooter>
   ) : <SelectionFooter selectLabel={editing&&studioTab==="abilities"?"Toggle":undefined} hasPrimaryAction={!editing||studioTab!=="abilities"}>
   <div className="hero-workshop-actions" data-controller-row={stationEntry||undefined}>
-   {!viewingReference&&<ControllerAction button="A" type="button" className="menu-control" disabled={!owner} tabIndex={stationEntry?0:-1} onClick={()=>editing?void back():openHero()}>{stationEntry?(editing?"Done":"Customize"):(editing?"APPLY":"OPEN GARAGE")}</ControllerAction>}
-   <HoldMainButton key={`${owner}:${hero}:${editing}:${viewingReference}:${main===hero}:${status==="error"}`} disabled={overlay!==null||viewingReference||!owner||!hero||main===hero||status==="error"} selected={hero!==null&&main===hero} onComplete={()=>mainChoice()}/>
+   {trial?<ControllerAction button="A" type="button" className="menu-control" data-fleet-launch={trial.id}
+     disabled={!owner||!marinaAvailable||launching} onClick={()=>void launchTrial(trial)}>
+     {isFleetTruck(trial)?"Drive at marina":"Fly at marina"}
+   </ControllerAction>:!viewingReference&&<ControllerAction button="A" type="button" className="menu-control" disabled={!owner} tabIndex={stationEntry?0:-1} onClick={()=>editing?void back():openHero()}>{stationEntry?(editing?"Done":"Customize"):(editing?"APPLY":"OPEN GARAGE")}</ControllerAction>}
+   {!trial&&<HoldMainButton key={`${owner}:${hero}:${editing}:${viewingReference}:${main===hero}:${status==="error"}`} disabled={overlay!==null||viewingReference||!owner||!hero||main===hero||status==="error"} selected={hero!==null&&main===hero} onComplete={()=>mainChoice()}/>}
   </div></SelectionFooter>}
  </section>
  {characterOpen&&!overlay&&<WardrobeImmersion root={root} hiddenUI={panelsHidden}/>}

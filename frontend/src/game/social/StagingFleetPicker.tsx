@@ -8,12 +8,16 @@ import { useSocialStore } from "../../store/social/socialStore";
 import { WorldButton } from "../../worldBuilder/components/WorldEditorChrome";
 import { moveWorldFocus, useWorldMenuActions } from "../../worldBuilder/state/worldMenuActions";
 import { availableFleet, currentStagingMarina } from "./stagingFleet";
+import { isTestAircraft } from "../../vehicles/stagingTestVehicles";
+import { StagingFlightHint } from "../../vehicles/StagingFlightHint";
 import "./stagingFleet.css";
 
 const groups = [
   { motion: "plane", name: "Planes" },
   { motion: "helicopter", name: "Helicopters" },
+  { motion: "drone", name: "Drones" },
   { motion: "boat", name: "Boats and ships" },
+  { motion: "ground", name: "Trucks" },
 ] as const;
 
 export function StagingFleetPicker() {
@@ -23,6 +27,7 @@ export function StagingFleetPicker() {
   const fleet = availableFleet();
   const [choice, setChoice] = useState<string>();
   const selected = choice ?? fleet.find(craft => craft.id === current)?.id ?? fleet[0]?.id ?? "";
+  const vehicle = fleet.find(craft => craft.id === selected);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const pending = useRef(false);
@@ -67,7 +72,7 @@ export function StagingFleetPicker() {
     <section ref={root} role="dialog" aria-modal="true" aria-labelledby={title} onKeyDown={route}
       className="staging-fleet-panel pause-menu-glass menu-panel-frame" aria-busy={busy}>
       <header><h2 id={title}>Fleet</h2><WorldButton onPress={back} disabled={busy}>Back</WorldButton></header>
-      <label>Craft
+      <label>Vehicle
         <select ref={selector} value={selected} disabled={busy || !fleet.length}
           onChange={event => { setChoice(event.target.value); setStatus(""); }}>
           {groups.map(group => <optgroup key={group.motion} label={group.name}>
@@ -76,9 +81,10 @@ export function StagingFleetPicker() {
           </optgroup>)}
         </select>
       </label>
-      <p>Switching moves you to the runway, helipad, or launch berth.</p>
+      {vehicle && (isTestAircraft(vehicle) ? <StagingFlightHint motion={vehicle.motion}/>
+        : <p>{vehicle.motion === "boat" ? "Launch from a marina berth." : "Start in the marina truck parking area."}</p>)}
       <WorldButton onPress={() => void launch()} disabled={busy || !selected || selected === current}>
-        {busy ? "Launching…" : "Switch craft"}
+        {busy ? "Launching…" : "Switch vehicle"}
       </WorldButton>
       {status && <p role="status">{status}</p>}
     </section>

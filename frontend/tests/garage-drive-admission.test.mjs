@@ -46,6 +46,7 @@ class GameSocket extends EventTarget {
 test("driving out of the garage uses the admitted Harbor and the parked car", async t => {
   const cache = await mkdtemp(join(tmpdir(), "avensky-drive-admission-"));
   const vite = await createServer({ appType: "custom", logLevel: "error", plugins: [transportPlugin],
+    define: { __STAGING_ASSET_RELEASE__: JSON.stringify({id:"fixture",paths:{"/models/vehicles/flying/drones/hornet-quadcopter/model.glb":true}}) },
     cacheDir: cache, optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, hmr: false, ws: false } });
   t.after(async () => { await vite.close(); await rm(cache, { recursive: true, force: true }); });
@@ -108,6 +109,57 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     const drive = (current = () => true) => driveIntoOpenWorld(garageParkingVehicle(loadouts.getState().defaultHero).heroId, current);
     return { socket, drive, nextRequest, transitions, entryCameras };
   }
+
+  await t.test("a declined fleet launch releases only a new marina seat and a retry uses a fresh ticket", async t => {
+    const {nextRequest, socket} = start(t);
+    const {launchGarageFleet} = await load("game/social/launchGarageFleet");
+    const marina = {id:29, map:"harbor_loop", staging_marina:true};
+    const view = social.getState().view;
+    // Include a stale membership hint: only the server decides whether this attempt owns the slot.
+    social.setState({view:{...view, worlds:[marina], current_world_id:marina.id}});
+    ui.getState().setScreen("heroes", "vehicle");
+    const craft = "hornet-quadcopter";
+    const reply = (request, data) => receiveSocialResult({request_id:request.request_id, ok:true, data});
+    const joinReply = (request, provisioned) => reply(request, {world_id:marina.id, map:marina.map,
+      staging_marina:true, garage_departure:provisioned ? request.garage_departure : null});
+    const first = launchGarageFleet(craft, () => true);
+    const join = await nextRequest();
+    assert.equal(join.action, "world_join");
+    joinReply(join, true);
+    const select = await nextRequest();
+    assert.deepEqual([select.action, select.vehicle], ["staging_fleet_select", craft]);
+    receiveSocialResult({request_id:select.request_id, ok:false, message:"Launch area occupied"});
+    await assert.rejects(first, /Launch area occupied/);
+    const release = await nextRequest();
+    assert.deepEqual([release.action, release.world_id, release.garage_departure, release.entered],
+      ["garage_departure_finish", marina.id, join.garage_departure, false]);
+    assert.equal(ui.getState().screen, "heroes");
+
+    const retry = launchGarageFleet(craft, () => true);
+    const fresh = await nextRequest();
+    assert.notEqual(fresh.garage_departure, join.garage_departure);
+    // Delayed cleanup may fail after the next attempt starts; the launch keeps its own result.
+    receiveSocialResult({request_id:release.request_id, ok:false, message:"Stale departure"});
+    joinReply(fresh, true);
+    reply(await nextRequest(), {world_id:marina.id, vehicle:craft});
+    await retry;
+    const commit = await nextRequest();
+    assert.deepEqual([commit.action, commit.garage_departure, commit.entered],
+      ["garage_departure_finish", fresh.garage_departure, true]);
+    reply(commit, {released:false});
+    assert.equal(ui.getState().screen, "sandbox");
+
+    // No ticket for an already-permanent slot, even when the client thinks it is outside.
+    social.setState({view:{...view, worlds:[marina], current_world_id:null}});
+    const permanent = launchGarageFleet(craft, () => true);
+    joinReply(await nextRequest(), false);
+    const denied = await nextRequest();
+    receiveSocialResult({request_id:denied.request_id, ok:false, message:"Launch area occupied"});
+    await assert.rejects(permanent, /Launch area occupied/);
+    await nextTurn();
+    assert.equal(socket.sent.at(-1).request_id, denied.request_id);
+    assert.ok(socket.sent.every(request => request.action !== "world_leave"));
+  });
 
   await t.test("a verified spawn switches from garage to game in one transition and preserves the loaner's owner preference", async t => {
     const { drive, nextRequest, socket, transitions, entryCameras } = start(t, { favorite: "louisiana" });

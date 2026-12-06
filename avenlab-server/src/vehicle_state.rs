@@ -21,6 +21,7 @@ pub enum MotionClass {
     Boat,
     Plane,
     Helicopter,
+    Drone,
 }
 
 #[derive(Serialize, Clone, Copy, Debug)]
@@ -181,7 +182,7 @@ pub struct PhysicsWheelSnapshot {
 impl VehicleConfig {
     pub fn is_vessel(&self) -> bool { self.motion == MotionClass::Boat }
 
-    pub fn is_aircraft(&self) -> bool { matches!(self.motion, MotionClass::Plane | MotionClass::Helicopter) }
+    pub fn is_aircraft(&self) -> bool { matches!(self.motion, MotionClass::Plane | MotionClass::Helicopter | MotionClass::Drone) }
 
     fn geometry(&self) -> ChassisGeometry {
         ChassisGeometry {

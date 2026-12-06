@@ -1,5 +1,5 @@
 import definitions from "./stagingScenery.json" with { type: "json" };
-import airWaterModels from "../../../scripts/staging-air-water-models.json" with { type: "json" };
+import { stagingCraftModels } from "../../vehicles/stagingCraftModels.ts";
 import type { LayoutPart, Piece, V3 } from "../document/layoutDocument.ts";
 
 export type StagingScenery = {
@@ -25,7 +25,7 @@ const collections: Record<StagingScenery["kind"], string> = {
 
 export const stagingScenery: StagingScenery[] = [
   ...definitions as StagingScenery[],
-  ...airWaterModels.map(({ label, url, placement }) => ({
+  ...stagingCraftModels.map(({ label, url, placement }) => ({
     id: placement.id,
     kind: placement.kind as StagingScenery["kind"],
     origin: placement.origin as V3,
