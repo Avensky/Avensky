@@ -151,6 +151,7 @@ test("Mission Log routes controller, walking and freight actions through the cur
     const { DispatchLifecycle }=await load("game/hub/DispatchLifecycle.tsx");
     const { MissionApps }=await load("ui/Cockpit/MissionApps.tsx");
     const { HubHud }=await load("game/hub/HubHud.tsx");
+    const { HarborPhone }=await load("game/hub/HarborPhone.tsx");
     const { sendHubMotion }=await load("game/hub/hubControls.ts");
     const { djReaction }=await load("store/radio/djProgram.ts");
     const { useUIStore:ui }=await load("store/menus/uiStore.ts");
@@ -175,8 +176,8 @@ test("Mission Log routes controller, walking and freight actions through the cur
       await reply(data);
     };
     function Fixture() {
-      const open=ui(s=>s.overlay==="missions");
-      return h(Fragment,null,h(DispatchLifecycle),open?h(MissionsMenu):h(MissionApps));
+      const overlay=ui(s=>s.overlay);
+      return h(Fragment,null,h(DispatchLifecycle),overlay==="missions"?h(MissionsMenu):overlay==="phone"?h(HarborPhone):h(MissionApps));
     }
     root=createRoot(document.querySelector("main"));
     await act(async()=>root.render(h(Fixture)));
@@ -401,11 +402,29 @@ test("Mission Log routes controller, walking and freight actions through the cur
       assert(opener());
       await act(async()=>opener().click());
       await reply(taxi(null));
-      assert.equal(document.querySelector('[role="tab"][aria-selected="true"]').textContent,"Taxi");
+      const shell = () => document.querySelector('[aria-label="Avensky phone"]');
+      const tile = id => shell().querySelector(`[data-phone-app="${id}"]`);
+      assert.equal(shell().querySelector("h1").textContent,"Taxi");
+      await panel("back");
+      assert.equal(document.activeElement,tile("taxi"));
+      await act(async()=>tile("messages").click());
+      assert.match(shell().textContent,/No messages yet/);
+      await panel("back");
+      assert.equal(document.activeElement,tile("messages"));
+      await act(async()=>tile("missions").click());
+      await reply(taxi(null));
+      assert(document.querySelector("[data-mission-reader]"));
+      await panel("back");
+      await reply(taxi(null));
+      assert.equal(document.activeElement,tile("missions"));
+      await act(async()=>tile("dispatch").click());
+      assert(row("yard_reclaim").disabled);
+      await panel("back");
+      await act(async()=>tile("taxi").click());
       await panel("activate");
       assert.deepEqual([sent.at(-1).command,sent.at(-1).id],["taxi_request","yard"]);
       await reply(taxi(taxiRide));
-      assert.match(document.querySelector('[role="tabpanel"]').textContent,/Pickup in 5s/);
+      assert.match(shell().textContent,/Pickup in 5s/);
       await click("taxi_cancel:ride-1");
       assert.equal(sent.at(-1).command,"taxi_cancel");
       await reply(taxi(null));
@@ -416,19 +435,21 @@ test("Mission Log routes controller, walking and freight actions through the cur
       assert.deepEqual(nav.getState().destination,{x:-90,y:0,z:-64});
       await refresh(taxi({...taxiRide,stage:"ready",remaining_s:59,can_board:true}));
       await panel("back");
-      assert.equal(document.activeElement,opener());
+      assert.equal(document.activeElement,tile("taxi"));
+      await panel("back");
       await act(async()=>opener().click());
       await reply(taxi({...taxiRide,stage:"ready",remaining_s:52,can_board:true}));
       await panel("activate");
       assert.deepEqual([sent.at(-1).command,sent.at(-1).id],["taxi_board","ride-1"]);
       await reply(taxi({...taxiRide,stage:"riding",remaining_s:12}));
-      assert.match(document.querySelector('[role="tabpanel"]').textContent,/Riding to Harbor Tow Yard/);
+      assert.match(shell().textContent,/Riding to Harbor Tow Yard/);
       assert.equal(row("taxi_cancel:ride-1"),null);
       const passengerHost = document.createElement("section");
       document.body.append(passengerHost);
       const passengerRoot = createRoot(passengerHost);
       const walker = hub.getState().actors.me;
       try {
+        await panel("back");
         await panel("back");
         await act(async()=>{
           hub.setState({actors:{me:{...walker,taxi:{stage:"riding",cab:taxiRide.pickup,yaw:0}}}});

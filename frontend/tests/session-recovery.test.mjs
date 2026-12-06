@@ -9,7 +9,7 @@ test('authenticated reconnect retains deployment without a replacement spawn, re
  class FakeSocket{static OPEN=1;static CONNECTING=0;readyState=0;bufferedAmount=0;sent=[];send(s){this.sent.push(JSON.parse(s));}close(){this.readyState=3;this.onclose?.();}receive(p){this.onmessage?.({data:JSON.stringify(p)});}open(){this.readyState=1;this.onopen?.();}}
  globalThis.WebSocket=FakeSocket;
  try{
- server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error'});const load=p=>server.ssrLoadModule('/src/'+p);
+ server=await createServer({optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error'});const load=p=>server.ssrLoadModule('/src/'+p);
  transport=await load('net/rustSocket.ts');const{useUIStore:ui}=await load('store/menus/uiStore.ts'),{useNetworkStore:net}=await load('store/session/networkStore.ts'),{useSocialStore:social}=await load('store/social/socialStore.ts');
  const {useGameStore:game}=await load('store/presentation/gameStore.ts');
  const view={profile:{id:'profile',name:'Driver'},players:[],teammates:[],requests:[],groups:[],worlds:[],world_invites:[],maps:['range'],limits:{max_active_worlds:10},current_world_id:4};

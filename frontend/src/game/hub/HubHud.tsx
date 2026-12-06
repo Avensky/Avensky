@@ -66,7 +66,7 @@ function TaxiPassengerHud() {
     <div className="hub-actions taxi-passenger">
       <p role="status">{confirmed ? `Taxi to ${taxiStopName[confirmed.stop]}` : "Taxi in transit"}
         {confirmed && <small>{confirmed.remaining_s > 0 ? `${Math.ceil(confirmed.remaining_s)}s to arrival` : "Waiting for a clear drop-off"}</small>}</p>
-      <button type="button" onClick={() => useUIStore.getState().setOverlay("missions", "taxi")}>Ride details</button>
+      <button type="button" onClick={() => useUIStore.getState().setOverlay("phone", "taxi")}>Ride details</button>
       <CommsLauncher />
     </div>
   </div>;

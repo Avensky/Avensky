@@ -38,3 +38,12 @@
 @media (orientation: landscape) {
   .gameplay-header { top: 0; }
 }
+
+.gameplay-header .gameplay-phone-action {
+  --action-width: calc(55px + var(--angled-tab-cut));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: calc(.68rem * var(--menu-text-scale, 1));
+}

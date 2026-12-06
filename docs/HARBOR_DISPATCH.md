@@ -76,7 +76,7 @@ The room retains the player's existing vehicle through a short reconnect. Perman
 
 ## Call a taxi
 
-On foot in Harbor Loop, choose **Call a taxi** on the in-game phone, or open **Mission Log → Taxi**. Pick **Taxi to tow yard** or **Taxi home**. Rides are free. Stand on clear ground with room for the cab beside you. When the cab arrives after five seconds, choose **Board taxi**. It waits up to 90 seconds. You can cancel before boarding.
+On foot in Harbor Loop, open **Phone → Taxi**. The Phone button is in the upper-right corner of the screen. Press **Shift+P** on a keyboard or **D-pad Up** while on foot on a controller. **Mission Log → Taxi** also opens the service. Pick **Taxi to tow yard** or **Taxi home**. Rides are free. Stand on clear ground with room for the cab beside you. When the cab arrives after five seconds, choose **Board taxi**. It waits up to 90 seconds. You can cancel before boarding.
 
 - **Get your car back.** The yard trip takes you to the release counter. If the city holds your car in workshop overflow, the app shows **Taxi to workshop overflow** and checks the car's location again before dropping you off. Choose **Reclaim vehicle** in the Taxi tab or Dispatch, then walk to your car and get in.
 - **Go home.** The cab drops you at the Harbor Workshop garage entrance. Choose **Enter home garage** in the Taxi tab to visit your furnished private garage. Choose **Walk outside** to resume on foot in the same Harbor room. Your car stays where it was parked or impounded.

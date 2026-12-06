@@ -17,6 +17,7 @@ export type MenuScreen =
   | "social";
 
 export type UIOverlay =
+  | "phone"
   | "staging_fleet"
   | "survey_map"
   | "tactical"
@@ -68,8 +69,10 @@ export type SignalMission = {
 };
 
 export type UIState = {
+  phoneParent: "pause" | null;
+  phoneApp: "home" | "missions" | "taxi";
   missionLogTab: "log" | "taxi";
-  missionLogParent: "cockpit" | "pause" | "tactical" | null;
+  missionLogParent: "cockpit" | "pause" | "tactical" | "phone" | null;
   settingsTab: string;
   settingsParent: "cockpit" | "debug_menu" | "tactical" | null;
   openSettings: (tab?: string) => void;
@@ -86,7 +89,7 @@ export type UIState = {
   setScreen: { (screen: MenuScreen): void; (screen: "welcome", section: "account"): void; (screen: "heroes", section: "wardrobe" | "vehicle" | "character"): void };
 
   overlay: UIOverlay;
-  setOverlay: { (overlay: UIOverlay): void; (overlay: "missions", tab: "taxi"): void };
+  setOverlay: { (overlay: UIOverlay): void; (overlay: "missions" | "phone", tab: "taxi"): void };
   vehicleSelectionParent: "pause" | "team_lineup" | null;
   openVehicleSelection: () => void;
   debugMenuParent: "pause" | null;

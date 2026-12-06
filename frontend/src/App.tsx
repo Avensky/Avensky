@@ -26,6 +26,8 @@ export default function App() {
   const worldEditorOpen = useUIStore(state => state.screen === "world_builder" || state.overlay === "world_builder");
   const welcome = screen === "welcome";
   const homeVisit = screen === "taxi_home";
+  const phoneOpen = useUIStore(s => s.overlay === "phone" || (s.overlay === "missions" && s.missionLogParent === "phone"));
+  const portraitPhoneEntry = useUIStore(s => s.screen === "sandbox" && s.overlay === null && !s.isModeLoading);
   const holdingGarage = useGarageParking(state => state.committingDeparture) && screen === "sandbox";
   const [welcomeCharacter, setWelcomeCharacter] = useState<GarageCharacterSelection | null>();
   const equipped = useSocialStore(state => screen === "main" || homeVisit || holdingGarage ||
@@ -39,7 +41,7 @@ export default function App() {
     ? welcomeCharacter : garageChoice ? { choice: garageChoice, mode: welcome ? "roster" : "main" } : null;
   const showGarageBackdrop = useUIStore(state =>
     state.isModeLoading || state.overlay === "team_lineup" || (state.screen !== "sandbox" && state.screen !== "world_builder"));
-  const rotate = mobilePortrait && !welcome && screen !== "main" && !homeVisit && screen !== "heroes" && !worldEditorOpen && !holdingGarage;
+  const rotate = mobilePortrait && !phoneOpen && !welcome && screen !== "main" && !homeVisit && screen !== "heroes" && !worldEditorOpen && !holdingGarage;
   useAppTheme();
 
   useEffect(() => {
@@ -94,6 +96,8 @@ export default function App() {
           </svg>
           <h1>Rotate to play</h1>
           <p>Turn your device sideways for the widescreen view.</p>
+          {portraitPhoneEntry && <button type="button" className="portrait-phone-entry" data-phone-launcher
+            onClick={() => useUIStore.getState().setOverlay("phone")}>Open phone</button>}
         </div>
       ) : !holdingGarage && <><Keyboard /><GameController /></>}
     </div>

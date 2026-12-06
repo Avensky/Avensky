@@ -215,7 +215,7 @@ export function reverseGuide(board: DispatchBoard, pose?: Pose, trailer?: Traile
 export function dispatchGuide(board: DispatchBoard): DispatchGuide | null {
   const { yard, helper, dispatch, calls } = board;
   if (yard.held) return { title: `Recovery bay ${yard.bay}`, instruction: yard.can_reclaim
-    ? "Reclaim for free in Dispatch" : "Walk to the office or your car" };
+    ? "Reclaim for free in Dispatch" : board.taxi?.available ? "Take a taxi to the yard or walk to your car" : "Walk to the office or your car" };
   const tow = board.transport?.active;
   if (tow) {
     const vehicle = tow.vehicle.toUpperCase();

@@ -55,6 +55,7 @@ import { useHubQuestStore } from "./hub/hubQuestStore";
 import { RadioDjCaptions } from "./dialogue/RadioDjCaptions";
 import { GarageDialogueLayer } from "./dialogue/GarageDialogueLayer";
 
+const HarborPhone = lazy(() => import("./hub/HarborPhone").then(module => ({ default: module.HarborPhone })));
 const LazyWorkshop = lazy(loadGarageWorkshop);
 const HeroSelection = lazy(() => import("./alpha/HeroSelection").then(module => ({ default: module.HeroSelection })));
 
@@ -205,6 +206,7 @@ export function GameUI() {
       {screen === "sandbox" && overlay === "pause" && <PauseMenu />}
       {screen === "sandbox" && overlay === "staging_fleet" && <StagingFleetPicker />}
       {screen === "sandbox" && overlay === "parking" && <ParkingMenu />}
+      {screen === "sandbox" && overlay === "phone" && <HarborPhone />}
       {overlay === "debug_menu" && (
         <Suspense fallback={null}><DebugMenu /></Suspense>
       )}

@@ -112,13 +112,14 @@ export function Keyboard() {
       )
         return;
       const ui = useUIStore.getState();
-      if(ui.overlay==="tactical") {
+      if(ui.overlay==="tactical" || ui.overlay==="phone") {
         if(event.ctrlKey||event.metaKey||event.altKey)return;
         // The dialog traps Tab only at its boundaries. Interior Tab presses
         // still need the browser's native focus movement.
         if(event.code==="Tab"||event.key==="Tab")return;
         event.preventDefault();release();
-        if(event.code==="KeyC"&&event.shiftKey){ui.closeOverlay();return;}
+        if (event.shiftKey && ((ui.overlay === "tactical" && event.code === "KeyC") ||
+            (ui.overlay === "phone" && event.code === "KeyP"))) { ui.closeOverlay(); return; }
         const action=menuActionForKey(event);if(action)routeMenuAction(action);
         return;
       }
@@ -134,6 +135,12 @@ export function Keyboard() {
           !performanceOverlayHasFocus() && !event.altKey && !event.metaKey && !event.ctrlKey) {
         const drive = document.querySelector<HTMLElement>('[data-garage-drive-start]:not([aria-disabled="true"])');
         if (drive) { event.preventDefault(); drive.click(); return; }
+      }
+      if (event.code === "KeyP" && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey &&
+          ui.screen === "sandbox" && !ui.isModeLoading && !performanceOverlayHasFocus() && !useTextKeyboardStore.getState().session &&
+          ui.overlay === null && canDrive()) {
+        event.preventDefault(); release(); ui.setOverlay("phone");
+        return;
       }
       if(event.code==="KeyM" && !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey &&
           ui.screen==="sandbox" && !ui.isModeLoading && !useGameStore.getState().editor &&
@@ -491,7 +498,7 @@ export function Keyboard() {
         const ui=useUIStore.getState(),network=useNetworkStore.getState();
         // Tactical's foreground dialog owns native Tab and its focus trap;
         // its keys must not be captured by the passive world scoreboard.
-        if(ui.overlay==="tactical")return;
+        if(ui.overlay==="tactical" || ui.overlay==="phone")return;
         const age=performance.now()-(network.snapshot?.received_at_ms??-Infinity);
         const active=useSocialStore.getState().view?.alpha?.active;
         const choosing=!!active && isMatchMode(active.mode) && (ui.screen==='hero_select' && ui.overlay===null || ui.screen==='sandbox' && ui.overlay==='vehicle_select');

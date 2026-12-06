@@ -172,7 +172,8 @@ export function pollDispatch(force = false) {
   }
   if (!key || document.hidden) return;
   const { board, target } = useDispatchStore.getState();
-  const monitoring = useUIStore.getState().overlay === "missions" || target || board?.helper ||
+  const overlay = useUIStore.getState().overlay;
+  const monitoring = overlay === "missions" || overlay === "phone" || target || board?.helper ||
     (board?.taxi?.active && board.taxi.active.stage !== "arrived") || board?.parking_tow?.active || board?.parking_tow?.warning || board?.transport?.active || board?.calling || board?.yard.abandon_in != null;
   const dock = board?.freight.active?.dock;
   const maneuvering = dock && Math.hypot(dock.lateral_m, dock.longitudinal_m) < 45;

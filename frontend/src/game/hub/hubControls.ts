@@ -101,6 +101,7 @@ export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: 
   }
   if (ridingTaxi()) {
     releaseHubMove();
+    jump = 0;
     heading = undefined;
     return true;
   }

@@ -69,7 +69,7 @@ export function MissionApps() {
     </li>}
     {walking && installed && <li className="mission-taxi-entry">
       <GameButton ref={taxiOpener} variant="custom" className="mission-open" aria-label="Open Harbor Taxi"
-        onPress={() => { returnFocus = { entry: compactEntryKey(), tab: "taxi" }; useUIStore.getState().setOverlay("missions", "taxi"); }}>
+        onPress={() => { returnFocus = { entry: compactEntryKey(), tab: "taxi" }; useUIStore.getState().setOverlay("phone", "taxi"); }}>
         {board?.taxi?.active && board.taxi.active.stage !== "arrived" ? "My taxi ride" : "Call a taxi"}
       </GameButton>
     </li>}

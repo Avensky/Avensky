@@ -17,7 +17,7 @@ export function DispatchLifecycle() {
     if (installed === null || !ready || !player || room == null || loading) return;
     const refresh = () => pollDispatch(true);
     const off = useUIStore.subscribe((next, last) => {
-      if (next.overlay === "missions" && last.overlay !== next.overlay) refresh();
+      if ((next.overlay === "missions" || next.overlay === "phone") && last.overlay !== next.overlay) refresh();
     });
     refresh();
     const timer = window.setInterval(() => pollDispatch(), 1000);
