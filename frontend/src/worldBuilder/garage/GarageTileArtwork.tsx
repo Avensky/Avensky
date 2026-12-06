@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { HARBOR_WORKSHOP_LAYOUT } from "../../game/preview/harborWorkshopLayout";
 import {
-  DEFAULT_GARAGE_LAYOUT, GARAGE_FLOOR_BOUNDS, GARAGE_PROP_IDS, garagePropFootprint, type GaragePropId,
+  DEFAULT_GARAGE_LAYOUT, GARAGE_FLOOR_BOUNDS, GARAGE_PROP_IDS, garageObjectIds, garagePose, garagePropFootprint, type GaragePropId,
 } from "../../game/preview/garageServiceLayout";
 
 export type GarageArtworkKind = GaragePropId | "add" | "edit" | "layout" | "utilities" |
-  "floor" | "lighting" | "neon" | "reflections" | "theme";
+  "floor" | "lighting" | "neon" | "reflections" | "theme" | "harbor-workshop";
 
 function portraitSubject(kind: GarageArtworkKind): GaragePropId | null {
   if (kind === "add") return "toolbox";
@@ -46,6 +47,7 @@ export function GarageTileArtwork({ kind }: { kind: GarageArtworkKind }) {
 function GarageIllustration({ kind }: { kind: GarageArtworkKind }) {
   const id = useId();
   const subject = portraitSubject(kind);
+  const plan = kind === "harbor-workshop" ? HARBOR_WORKSHOP_LAYOUT : DEFAULT_GARAGE_LAYOUT;
   const accent = "var(--garage-menu-accent, #e9b461)";
   return <svg viewBox="0 0 240 144" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
     <defs>
@@ -99,12 +101,14 @@ function GarageIllustration({ kind }: { kind: GarageArtworkKind }) {
       <path d="m189 41v25q-12 15-16 0" fill="none" stroke="#bcaf8e" strokeWidth="3"/>
       {[72, 164].map(x => <circle key={x} cx={x} cy="125" r="6" fill="#171b19" stroke="#727669"/>)}
     </g>}
-    {kind === "layout" && <g transform="translate(59 12)">
+    {(kind === "layout" || kind === "harbor-workshop") && <g transform="translate(59 12)">
       <rect width="122" height="120" fill="#242521" stroke="#d0c4a6" strokeWidth="2"/>
       <g transform={`scale(${122 / (GARAGE_FLOOR_BOUNDS.maxX - GARAGE_FLOOR_BOUNDS.minX)} ${120 / (GARAGE_FLOOR_BOUNDS.maxZ - GARAGE_FLOOR_BOUNDS.minZ)}) translate(${-GARAGE_FLOOR_BOUNDS.minX} ${-GARAGE_FLOOR_BOUNDS.minZ})`}>
-        {GARAGE_PROP_IDS.map(prop => { const box = garagePropFootprint(prop, DEFAULT_GARAGE_LAYOUT[prop]); return <rect key={prop}
+        {garageObjectIds(plan).map(prop => {
+          const box = garagePropFootprint(prop, garagePose(plan, prop)!);
+          return <rect key={prop}
           transform={`translate(${box.x} ${box.z}) rotate(${-box.yaw * 180 / Math.PI})`} x={-box.halfWidth} y={-box.halfLength}
-          width={box.halfWidth * 2} height={box.halfLength * 2} fill={prop === "toolbox" ? accent : "#979081"}/>; })}
+          width={box.halfWidth * 2} height={box.halfLength * 2} fill={prop === "toolbox" || prop.startsWith("shop-") ? accent : "#979081"}/>; })}
       </g>
       <path d="M22 120h31m25 0h24" stroke="#e6b76b" strokeWidth="4"/>
     </g>}

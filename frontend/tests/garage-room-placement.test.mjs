@@ -5,6 +5,7 @@ import {
   garageParkingObstacles, garagePlacementError, validateGarageRoomLayout,
 } from "../src/game/preview/garageServiceLayout.ts";
 import { garageMenuLandmarks } from "../src/game/preview/garageMenuLandmarks.ts";
+import { HARBOR_WORKSHOP_LAYOUT } from "../src/game/preview/harborWorkshopLayout.ts";
 import { fitsGarage } from "../src/game/preview/garageParkingPhysics.ts";
 
 test("the six editable stations leave the departure aisle and the workshop center free", () => {
@@ -35,4 +36,15 @@ test("moving and rotating a station moves its real collider and its projected la
   assert.deepEqual(garageMenuLandmarks(moved, { x: 1, z: 6 }).vehicle, [1, 1.22, 6]);
   const [markerX, , markerZ] = garageMenuLandmarks(moved).wardrobe;
   assert.ok(Math.abs(markerX - 7.38) < 1e-6 && Math.abs(markerZ - 4.94) < 1e-6);
+});
+
+test("Harbor Workshop keeps the default station sightlines, open center and departure route", () => {
+  const layout = HARBOR_WORKSHOP_LAYOUT;
+  assert.ok(validateGarageRoomLayout(layout), garagePlacementError(layout));
+  assert.deepEqual(garageMenuLandmarks(layout), garageMenuLandmarks(initial));
+  const obstacles = garageParkingObstacles(layout);
+  const pickup = { width: 2.41, length: 5.81, height: 1.95 };
+  for (let z = GARAGE_PARKING.position[2]; z < 13; z += .14)
+    assert.ok(fitsGarage(GARAGE_PARKING.position[0], z, 0, pickup, () => 1, obstacles), "clear shutter route");
+  assert.ok(fitsGarage(1, .5, 0, { width: 4.5, length: 5, height: 2 }, () => 0, obstacles), "open center");
 });
