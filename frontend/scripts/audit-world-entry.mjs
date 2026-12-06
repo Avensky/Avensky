@@ -38,6 +38,9 @@ const framePipelineOnly = args.includes('--frame-pipeline-only');
 const originalHudRespawn = args.includes('--original-hud-respawn');
 const respawnSwapTrace = args.includes('--respawn-swap-trace');
 const respawnGlCalls = args.includes('--respawn-gl-calls');
+const verifyPassiveHud = args.includes('--verify-passive-hud');
+if (verifyPassiveHud && (!originalHudRespawn || respawnSwapTrace))
+  throw Error('--verify-passive-hud requires the separate original HUD recovery replay.');
 const verifyForwardBoxes = args.includes('--verify-forward-boxes');
 if (verifyForwardBoxes && (!originalHudRespawn || respawnSwapTrace || gpuBackend !== 'swiftshader'))
   throw Error('--verify-forward-boxes requires a separate SwiftShader --original-hud-respawn replay without --respawn-swap-trace.');
@@ -250,8 +253,8 @@ await build({ configFile: false, root: frontend, mode: 'staging', define, logLev
     }
     // Vite inlines this nested CSS import without giving it a Rollup module ID.
     // The shifter comparison needs the gate's sizing rules alongside its component.
-    const gateStyle = 'frontend/src/ui/Cockpit/styles/mechanical.css';
-    inputs[gateStyle] = sha256(await readFile(join(checkout, gateStyle)));
+    for (const path of ['frontend/src/ui/Cockpit/styles/mechanical.css', 'frontend/src/ui/drivingHud.css'])
+      inputs[path] = sha256(await readFile(join(checkout, path)));
     await writeFile(join(output, 'build-sources.json'), JSON.stringify(inputs, null, 2));
   } }],
   build: { lib: { entry: join(frontend, 'previews/world-entry-audit.tsx'), formats: ['es'],
@@ -550,6 +553,12 @@ try {
   }
   const page = await context.newPage();
   activePage = page;
+  if (verifyPassiveHud) {
+    const path = 'frontend/previews/world-entry-passive-hud.js';
+    const script = await readFile(join(checkout, path), 'utf8');
+    source.passiveHudObserver = { path, sha256: sha256(script) };
+    await page.addInitScript({ content: script });
+  }
   if (verifyForwardBoxes) {
     const path = 'frontend/previews/world-entry-forward-boxes.js';
     const script = await readFile(join(checkout, path), 'utf8');
@@ -943,6 +952,22 @@ try {
       presentation }, null, 2));
     if (routeChallenge) assert(routeVerified, 'Route challenge requires an explicitly enabled and traced synthetic gesture path');
   };
+  const compareHudLayout=async(label)=>{
+    const c=await context.newCDPSession(page),rows=[];
+    try{
+      await page.evaluate(()=>window.hudLayoutProof.freeze());
+      for(const [i,mode] of ['active','old','old','active'].entries()){
+        const state=await page.evaluate(mode=>window.hudLayoutProof.choose(mode),mode);
+        await new Promise(resolve=>setTimeout(resolve,180));
+        const {root}=await c.send('DOM.getDocument'),node=await c.send('DOM.querySelector',{nodeId:root.nodeId,selector:'.hud-top-left .instrument-hud'});
+        const ax=await c.send('Accessibility.getPartialAXTree',{nodeId:node.nodeId,fetchRelatives:false});
+        const screen=await c.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
+        await writeFile(join(output,label+'-'+i+'-'+mode+'.png'),Buffer.from(screen.data,'base64'));
+        rows.push({mode,state,ax:ax.nodes.map(n=>({ignored:n.ignored,role:n.role?.value,name:n.name?.value,reasons:n.ignoredReasons?.map(x=>x.name)}))});
+      }
+      await writeFile(join(output,label+'.json'),JSON.stringify(rows));
+    }finally{await page.evaluate(()=>window.hudLayoutProof.resume());await c.detach();}
+  };
   const cycles = coldRecovery ? 1 : 3;
   let restored;
   for (let cycle = 1; cycle <= cycles; cycle++) {
@@ -957,6 +982,7 @@ try {
     if (rainBeforeImpact) assert(defeated.weather.rain > .5 && defeated.weather.visible,
       'the fatal-impact state is actually raining');
     assertLiveCockpit(defeated, 'defeat ' + cycle);
+    if (verifyPassiveHud && cycle === 1) await compareHudLayout('hud-wreck');
     assert(defeated.health.defeated && defeated.health.hp === 0 && !defeated.canDrive);
     assert.equal(defeated.health.deaths, cycle, 'one confirmed defeat per replay');
     assert.equal(defeated.health.last_damage_kind, 'impact');
@@ -1006,6 +1032,7 @@ try {
     await settle();
     const revived = cycle === 1 ? await capture('impact-recovered-first-person') : await page.evaluate(() => window.audit.state());
     assertLiveCockpit(revived, 'recovery ' + cycle);
+    if (verifyPassiveHud && cycle === 1) await compareHudLayout('hud-restored');
     assert(!revived.health.defeated && revived.canDrive && revived.recovery === null);
     assert.equal(revived.health.stats.respawns, cycle);
     assert.deepEqual(revived.body, [-57.2, .43, -270], 'recovery uses the confirmed safe pose');
