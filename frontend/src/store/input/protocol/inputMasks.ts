@@ -24,11 +24,13 @@ export const PlayerFlags = {
   BUCKET_CURL: 1 << 10,
   BUCKET_DUMP: 1 << 11,
   CARGO_GRIP: 1 << 12,
+  SWING_LEFT: 1 << 13,
+  SWING_RIGHT: 1 << 14,
 } as const;
 
 export const EQUIPMENT_MASK = PlayerFlags.EQUIPMENT_RAISE | PlayerFlags.EQUIPMENT_LOWER |
   PlayerFlags.STICK_IN | PlayerFlags.STICK_OUT | PlayerFlags.BUCKET_CURL |
-  PlayerFlags.BUCKET_DUMP | PlayerFlags.CARGO_GRIP;
+  PlayerFlags.BUCKET_DUMP | PlayerFlags.CARGO_GRIP | PlayerFlags.SWING_LEFT | PlayerFlags.SWING_RIGHT;
 
 export function setFlag(mask: number, flag: number, enabled: boolean) {
   return enabled ? mask | flag : mask & ~flag;

@@ -36,6 +36,10 @@ export function ConstructionControls() {
   const tool = useMotionView(s => s.snapshot?.construction?.equipment?.vehicle);
   const loaded = useMotionView(s => s.snapshot?.construction?.equipment?.loaded ?? false);
   const status = useMotionView(s => s.snapshot?.construction?.equipment?.status ?? "");
+  const bucket = useMotionView(s => Math.round((s.snapshot?.construction?.equipment?.bucketSoil ?? 0) * 1000));
+  const truck = useMotionView(s => Math.round((s.snapshot?.construction?.earthworks?.truckLoad ?? 0) * 1000));
+  const dropping = useMotionView(s => Boolean(s.snapshot?.construction?.earthworks?.falling));
+  const aligned = useMotionView(s => s.snapshot?.construction?.equipment?.dumpAligned ?? false);
   useEffect(() => () => {
     for (const action of equipmentBindings) {
       useInputStore.getState().setHeldPlayerFlag("touch-actions", action.flag, false);
@@ -49,6 +53,13 @@ export function ConstructionControls() {
         label={action.flag === PlayerFlags.CARGO_GRIP && loaded ? "Release pallet" : action.label} keyHint={action.key}/>)}
     </div>
     {forklift && <p role="status">{status || (loaded ? "Pallet secured. Lower the forks where you want to set it down." : "Stop with the lowered forks under a pallet, then grip.")}</p>}
+    {!forklift && <>
+      <p className="construction-controls__loads">Bucket <strong>{bucket} L</strong><span>Truck <strong>{truck} L</strong></span></p>
+      <p role="status">{dropping ? "Dumping dirt…" : bucket > 0
+        ? (aligned ? "Aligned over the truck. Open the bucket to dump."
+          : "Raise the boom and swing left until the bucket is over the truck.")
+        : status || "Open the bucket, lower it into the pile, then curl to scoop."}</p>
+    </>}
   </section>;
 }
 

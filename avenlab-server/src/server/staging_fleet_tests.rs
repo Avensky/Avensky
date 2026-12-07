@@ -219,3 +219,35 @@ fn marina_excavator_controls_separate_joints_and_stops_when_input_expires() {
     assert_eq!(construction(&room)["equipment"]["boom"], 0.);
     assert_eq!(room.physics.vehicles["pilot"].body, body);
 }
+
+#[test]
+fn marina_excavator_digs_and_loads_the_parked_truck() {
+    let (mut room, _input) = marina();
+    room.physics.install_construction_yard();
+    let body = launch(&mut room, "stage-zbl-excavator");
+    work_sample(&mut room, 0, 90);
+    let initial = construction(&room);
+    assert_eq!(initial["earthworks"]["truckLoad"], 0.);
+
+    work_sample(&mut room, 1 << 11, 58); // Open the bucket.
+    work_sample(&mut room, 1 << 7, 8); // Lower the teeth into the loose pile.
+    work_sample(&mut room, 1 << 10, 54); // Curl through the pile.
+    let scooped = construction(&room);
+    let load = scooped["equipment"]["bucketSoil"].as_f64().unwrap();
+    assert!(load > 0.1 && load <= 0.551, "body={:?}, {scooped}", room.physics.bodies[body].translation());
+    assert_ne!(scooped["earthworks"]["heights"], initial["earthworks"]["heights"]);
+    assert_eq!(scooped["earthworks"]["truckLoad"], 0.);
+
+    work_sample(&mut room, 1 << 6, 68); // Raise high enough to clear the rails.
+    work_sample(&mut room, 1 << 13, 83); // Swing toward the truck.
+    assert_eq!(construction(&room)["equipment"]["dumpAligned"], true);
+    work_sample(&mut room, 1 << 11, 70); // Tip the load into the bed.
+    work_sample(&mut room, 0, 80);
+    let dumped = construction(&room);
+    assert_eq!(dumped["equipment"]["bucketSoil"], 0., "{dumped}");
+    assert!((dumped["earthworks"]["truckLoad"].as_f64().unwrap() - load).abs() < 0.0001, "{dumped}");
+    assert_eq!(dumped["earthworks"]["spills"], json!([]));
+    assert_eq!(dumped["earthworks"]["heights"], scooped["earthworks"]["heights"]);
+    launch(&mut room, "stage-forklift");
+    assert_eq!(construction(&room)["earthworks"], dumped["earthworks"]);
+}
