@@ -19,7 +19,7 @@
     select,input,button{margin:0;min-width:0;width:100%;min-height:2.45rem;font:inherit;color:inherit;background:#263a48;border:1px solid #849dac;border-radius:.25rem;padding:.35rem .45rem}
     button{cursor:pointer;font-weight:650}
     :focus-visible{outline:3px solid #f3cd86;outline-offset:2px}
-    #preset,form,#kit{margin-bottom:.6rem}
+    #preset,#weather,#ride,form,#kit{margin-bottom:.6rem}
     #status{display:block;font-size:.83rem;color:#ffe4ae;overflow-wrap:anywhere}
     [hidden]{display:none!important}
   </style>
@@ -32,10 +32,25 @@
       <label id="preset">View
         <select id="view">
           <option value="market">Market Street</option><option value="bay">Downtown from the bay</option>
+          <option value="descent">La Jolla summit drive</option><option value="curb">Market Street café</option>
           <option value="sunset">Pacific from the hills</option><option value="east">Eastern mountains</option>
           <option value="custom" hidden>Custom position</option>
         </select>
       </label>
+      <label id="weather">Light and weather
+        <select id="conditions">
+          <option value="0">Start of cycle</option><option value="270">Clear daylight</option>
+          <option value="1115">Evening rain</option><option value="1140">After the rain</option><option value="1170">Pacific sunset</option>
+          <option value="custom" hidden>Custom time</option>
+        </select>
+      </label>
+      <label style="display:flex;align-items:center;margin:.4rem 0 .65rem">
+        <input id="shadows" type="checkbox" style="width:1.2rem;min-height:1.2rem"> Sun shadows
+      </label>
+      <div id="ride">
+        <label>Scenic drive<select id="road"></select></label>
+        <button id="cruise" type="button">Drive this road</button>
+      </div>
       <form id="compass">
         <label>Longitude °<input name="lon" type="number" step="any" required></label>
         <label>Latitude °<input name="lat" type="number" step="any" required></label>

@@ -3,7 +3,7 @@ import { lapPace } from "./lapPace.ts";
 import type { LaneCircuit } from "./quayCircuit.ts";
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
-export function pilotCourse(circuit: LaneCircuit, paced = false) {
+export function pilotCourse(circuit: Pick<LaneCircuit, "points">, paced = false) {
   let at = 0;
   const spans = circuit.points.slice(1).map((b, i) => {
     const a = circuit.points[i], length = distance(a, b), start = at;

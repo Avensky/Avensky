@@ -1,10 +1,12 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useFrame, type ThreeEvent } from "@react-three/fiber";
-import { InstancedMesh, Object3D, Vector3, type Group } from "three";
+import { useFrame, useLoader, type ThreeEvent } from "@react-three/fiber";
+import { DoubleSide, InstancedMesh, MeshDepthMaterial, MeshStandardMaterial, Object3D, RGBADepthPacking, SRGBColorSpace, TextureLoader, Vector3, type Group } from "three";
 import { vehiclePresentationSeconds } from "../../hooks/usePhysicsInterpolator";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
-import { gust } from "../../world/landscapeWeather";
+import { leafMotion } from "./leafMotion";
+import { applyTreeWind } from "./treeWind";
+import { geographicTreeCanopy, type CanopyLevel } from "./geographicTreeCanopy";
 import { weatherAt } from "../../world/weather";
 import { uploadInstances } from "./pineLod";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
@@ -22,10 +24,21 @@ import { restTreePrimitives, treeSources, treeTiles } from "./geographicTreeLod"
 import { nearestTrees, treeSeed } from "./treeDetail";
 import { useEditorPreferences } from "../state/editorPreferences";
 
+const foliageImage = new URL("../../assets/terrain/city-foliage.webp", import.meta.url).href;
+
+class FoliageTextureLoader extends TextureLoader {
+  override load(...args: Parameters<TextureLoader["load"]>) {
+    const texture = super.load(...args);
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = 4;
+    return texture;
+  }
+}
+
 type Select = (id: string) => void;
 type Stand = { near: LayoutObject[]; middle: LayoutObject[]; rest: LayoutObject[] };
 const empty: number[] = [];
-const broadleaf = (def: StagingScenery) => !/^stage-tree-(pine|spruce|fir)-/.test(def.id);
+const broadleaf = (def: StagingScenery) => !/^stage-tree-(pine|spruce|fir|juniper)-/.test(def.id);
 
 function pick(event: ThreeEvent<MouseEvent>, owner: LayoutObject | undefined, onSelect?: Select) {
   if (owner && onSelect && event.button === 0 && event.delta < 5) {
@@ -51,7 +64,7 @@ function useCoarseTreeOnTouch() {
 const treeAvailable = (url: string) => stagingAssetsEnabled && assetAvailable(url);
 
 type Primitives = ReturnType<typeof restTreePrimitives>;
-function TreeTile({ items, primitives, sway, onSelect }: { items: LayoutObject[]; primitives: Primitives; sway: boolean; onSelect?: Select }) {
+function TreeTile({ items, primitives, sway, depth, onSelect }: { items: LayoutObject[]; primitives: Primitives; sway: boolean; depth?: MeshDepthMaterial; onSelect?: Select }) {
   const root = useRef<Group>(null);
   const capacity = 2 ** Math.ceil(Math.log2(items.length));
   useLayoutEffect(() => {
@@ -91,16 +104,48 @@ function TreeTile({ items, primitives, sway, onSelect }: { items: LayoutObject[]
       if (!(mesh instanceof InstancedMesh)) continue;
       const m = mesh.instanceMatrix.array;
       items.forEach((item, i) => {
-        const flex = still ? 0 : .0055 * item.size[1] * gust(seconds, item.position[0], item.position[2]);
-        m[16*i+4] = flex * wind.windX;
-        m[16*i+6] = flex * wind.windZ;
+        if (still) {
+          m[16*i+4] = m[16*i+6] = 0;
+          m[16*i+5] = item.size[1];
+        } else applyTreeWind(m, i*16, item.size[1], wind, clock.elapsedTime, item.position[0], item.position[2]);
       });
       uploadInstances(mesh.instanceMatrix, items.length);
     }
   });
   return <group ref={root} dispose={null}>
     {primitives.map((p, i) => <instancedMesh key={i} args={[p.geometry, p.material, capacity]}
-      castShadow receiveShadow onClick={onSelect ? e => pick(e, items[e.instanceId ?? -1], onSelect) : undefined}/>)}
+      customDepthMaterial={depth} castShadow receiveShadow onClick={onSelect ? e => pick(e, items[e.instanceId ?? -1], onSelect) : undefined}/>)}
+  </group>;
+}
+
+// One shared atlas serves every fallback branch, including public/offline builds.
+function PortableStand({ items, definition, level, live, onSelect }: {
+  items: LayoutObject[]; definition: StagingScenery; level: CanopyLevel; live: boolean; onSelect?: Select;
+}) {
+  const texture = useLoader(FoliageTextureLoader, foliageImage);
+  const time = useRef({ value: 0 });
+  const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);
+  useFrame(({ clock }) => { time.current.value = live && !reduced?.matches && !usePreferencesStore.getState().reducedMotion ? clock.elapsedTime : 0; });
+  const geometry = useMemo(() => geographicTreeCanopy(definition.id, level), [definition, level]);
+  const material = useMemo(() => {
+    const mat = new MeshStandardMaterial({ map: texture, alphaTest: .30, alphaToCoverage: true,
+      side: DoubleSide, roughness: .87, vertexColors: true });
+    mat.customProgramCacheKey = () => "city-leaf-sprays-v1";
+    mat.onBeforeCompile = (...args) => leafMotion(time.current)(...args);
+    return mat;
+  }, [texture]);
+  const depth = useMemo(() => {
+    const mat = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, map: texture, alphaTest: .3, side: DoubleSide });
+    mat.onBeforeCompile = (...args) => leafMotion(time.current)(...args);
+    mat.customProgramCacheKey = () => "city-leaf-depth-v1";
+    return mat;
+  }, [texture]);
+  useEffect(() => () => depth.dispose(), [depth]);
+  const primitives = useMemo(() => [{ geometry, material }], [geometry, material]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  useEffect(() => () => material.dispose(), [material]);
+  return <group name={"Scanned foliage · " + definition.id + " · " + level}>
+    <TreeTile items={items} primitives={primitives} depth={depth} sway={live && level !== "coarse"} onSelect={onSelect}/>
   </group>;
 }
 
@@ -170,26 +215,30 @@ function privateStand(props: PrivateStandProps, hashes: ReadonlySet<string>, fal
     </AssetBoundary>, fallback);
 }
 
-function SpeciesStand({ stand, definition, live, onSelect }: {
-  stand: Stand; definition: StagingScenery; live: boolean; onSelect?: Select;
+function SpeciesStand({ stand, definition, live, low, onSelect }: {
+  stand: Stand; definition: StagingScenery; live: boolean; low: boolean; onSelect?: Select;
 }) {
   const {close, middle, coarse} = treeSources(definition, treeAvailable);
   const touch = useCoarseTreeOnTouch();
   const [ready, setReady] = useState(false);
   const middleItems = useMemo(() => ready ? stand.middle : [...stand.middle, ...stand.near], [ready, stand]);
   const installed = useInstalledTreeHashes();
-  const proxy = (items: LayoutObject[], near = false) => items.length > 0 && <ScenicProps items={items} pine broadleaf={broadleaf(definition)}
-    live={live} adaptive={near} detailed={near && !stagingAssetsEnabled} species={definition.id} onSelect={onSelect}/>;
-  // Only nearby offline trees need the forked canopy and understory. The middle
-  // stand also holds those nearby owners until their close art has mounted.
-  const middleProxy = <>{proxy(stand.middle)}{!ready && proxy(stand.near, !touch)}</>;
+  const proxy = (items: LayoutObject[], level: CanopyLevel = "coarse") => {
+    if (!items.length) return null;
+    const placeholder = <ScenicProps items={items} pine broadleaf={broadleaf(definition)}
+      live={live} adaptive={level === "close"} detailed={level === "close"} species={definition.id} onSelect={onSelect}/>;
+    return <AssetBoundary resetKey={foliageImage} fallback={placeholder}><Suspense fallback={placeholder}>
+      <PortableStand items={items} definition={definition} level={level} live={live} onSelect={onSelect}/>
+    </Suspense></AssetBoundary>;
+  };
+  const middleProxy = <>{proxy(stand.middle, "middle")}{!ready && proxy(stand.near, touch ? "middle" : "close")}</>;
   const rest = (items: LayoutObject[], fallback: ReactNode = proxy(items)) => withTreeSource(coarse, fallback, url =>
     <RestTrees items={items} definition={definition} url={url} onSelect={onSelect}/>,
     privateStand({ items, definition, level: "coarse", live, onSelect }, installed, fallback));
   const middleRest = rest(middleItems, middleProxy);
-  const middleFallback = privateStand({ items: middleItems, definition, level: "middle", live, onSelect }, installed, middleRest);
+  const middleFallback = privateStand({ items: middleItems, definition, level: low ? "coarse" : "middle", live, onSelect }, installed, middleRest);
   // An available reduced file still depicts the actual planted species.
-  const stagedMiddle = [...middle, ...coarse];
+  const stagedMiddle = low ? coarse : [...middle, ...coarse];
   const closeFallback = privateStand({ items: stand.near, definition, level: touch ? "coarse" : "close", live, onSelect, setReady }, installed, null);
   return <>
     {!!stand.rest.length && <group name="Distant trees">{rest(stand.rest)}</group>}
@@ -209,14 +258,14 @@ export function GeographicTrees({ items, low, live, onSelect }: {
   const last = useRef({ eye: new Vector3(Infinity, 0, 0), items, low, touch });
   const [selection, setSelection] = useState({ items, near: empty, middle: empty });
   const current = !low && selection.items === items ? selection.near : empty;
-  const mid = !low && selection.items === items ? selection.middle : empty;
+  const mid = selection.items === items ? selection.middle : empty;
   useFrame(({camera}) => {
-    if (low || !root.current) return;
+    if (!root.current) return;
     root.current.worldToLocal(camera.getWorldPosition(eye));
     if (last.current.items === items && last.current.low === low && last.current.touch === touch && last.current.eye.distanceToSquared(eye) < 4) return;
     last.current.eye.copy(eye); last.current.items = items; last.current.low = low; last.current.touch = touch;
-    const next = nearestTrees(items, eye, current);
-    const middle = nearestTrees(items, eye, mid, touch ? 95 : 175, 18, touch ? 16 : 40);
+    const next = low ? empty : nearestTrees(items, eye, current);
+    const middle = nearestTrees(items, eye, mid, low ? 60 : touch ? 95 : 175, 18, low ? 8 : touch ? 16 : 40);
     if (current.length !== next.length || next.some((i,j) => i !== current[j]) ||
         mid.length !== middle.length || middle.some((i,j) => i !== mid[j])) setSelection({ items, near: next, middle });
   });
@@ -232,7 +281,7 @@ export function GeographicTrees({ items, low, live, onSelect }: {
     return grouped;
   }, [items, current, mid]);
   return <group ref={root}>{[...stands].map(([definition, stand]) =>
-    <SpeciesStand key={definition.id} definition={definition} stand={stand} live={live} onSelect={onSelect}/>)}</group>;
+    <SpeciesStand key={definition.id} definition={definition} stand={stand} live={live} low={low} onSelect={onSelect}/>)}</group>;
 }
 
 export function GeographicTreePreview({ item, definition, low }: { item: LayoutObject; definition: StagingScenery; low: boolean }) {
@@ -240,8 +289,11 @@ export function GeographicTreePreview({ item, definition, low }: { item: LayoutO
   const touch = useCoarseTreeOnTouch();
   // The editor's selection group already supplies the placement transform.
   const local = useMemo<LayoutObject[]>(() => [{ ...item, position: [0, 0, 0], size: [1, 1, 1], yaw: 0 }], [item]);
-  const fallback = <ScenicProps items={[item]} pine local broadleaf={broadleaf(definition)} species={definition.id}
+  const placeholder = <ScenicProps items={[item]} pine local broadleaf={broadleaf(definition)} species={definition.id}
     adaptive={!low && !touch} detailed={!low && !touch && !stagingAssetsEnabled}/>;
+  const fallback = <AssetBoundary resetKey={foliageImage} fallback={placeholder}><Suspense fallback={placeholder}>
+    <PortableStand items={local} definition={definition} level={low || touch ? "middle" : "close"} live={false}/>
+  </Suspense></AssetBoundary>;
   const installed = useInstalledTreeHashes();
   return withTreeSource(low || touch ? coarse : close, fallback, url => low
     ? <RestTrees items={local} definition={definition} url={url}/>

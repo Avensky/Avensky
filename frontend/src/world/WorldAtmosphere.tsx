@@ -7,7 +7,7 @@ import { SoftGroundScene } from "./SoftGroundScene";
 import { StormWorks } from "./StormWorksScene";
 import { useContext, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Color, Fog, type Points, type BufferGeometry, type PointsMaterial, type Group, type DirectionalLight, type HemisphereLight } from "three";
+import { Color, Fog, Vector3, type Points, type BufferGeometry, type PointsMaterial, type Group, type DirectionalLight, type HemisphereLight } from "three";
 import { daylight, skyReflectionMap, worldSkyLighting } from "./worldSkyLighting";
 import type { WorldSkyPreset } from "../store/world/worldStore";
 import {useWorldStore} from "../store/world/worldStore";
@@ -79,6 +79,13 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   const quality = useRenderSettingsStore(s => s.cityQuality);
   const viewDistance = useRenderSettingsStore(s => s.cityViewDistance);
   const touch = useMemo(() => window.matchMedia?.("(pointer: coarse)")?.matches ?? false, []);
+  const geographicShadows = shadows && map?.map_id === "mini_san_diego";
+  const economicalShadows = touch || quality === "fast";
+  const shadowSize = geographicShadows ? (economicalShadows ? 512 : 1024) : 0;
+  const shadowExtent = economicalShadows ? 42 : 68;
+  const shadowFollow = useMemo(() => ({
+    side: new Vector3(), up: new Vector3(), ahead: new Vector3(), lastEye: new Vector3(), next: -Infinity,
+  }), []);
   const skyline = usesCityDetail(map?.map_id)
     ? threeCityRanges(resolveCityViewDistance(quality, viewDistance), viewDistance === "auto", touch,map?.map_id).skyline : undefined;
   const layoutObjects = map?.authored_layout?.objects;
@@ -90,6 +97,19 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   const precipitation = useRef<RainMesh>(null);
   const key = useRef<DirectionalLight>(null);
   const ambient = useRef<HemisphereLight>(null);
+  useLayoutEffect(() => {
+    if (!shadowSize || !key.current) return;
+    const shadow = key.current.shadow;
+    shadow.mapSize.set(shadowSize, shadowSize);
+    Object.assign(shadow.camera, {
+      left: -shadowExtent, right: shadowExtent, top: shadowExtent, bottom: -shadowExtent, near: 1, far: 490,
+    });
+    shadow.camera.updateProjectionMatrix();
+    shadow.bias = -.00012;
+    shadow.normalBias = .045;
+    shadow.autoUpdate = false;
+    shadowFollow.next = -Infinity;
+  }, [shadowSize, shadowExtent, shadowFollow]);
   const waters = useMemo(() => layoutObjects?.filter(isWaterRegion) ?? [], [layoutObjects]);
   const { submergedAt } = useMemo(() => cameraWater(map), [map]);
   const fall = useMemo(() => runoffFor(map), [map]);
@@ -117,7 +137,7 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
     const { x, y, z } = camera.position;
     submergedRef.current = submergedAt(x, y, z, vehiclePresentationSeconds(useNetworkStore.getState().snapshot));
   }, -.3);
-  useFrame(({ camera, scene }) => {
+  useFrame(({ camera, scene, gl, clock }) => {
     const time = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
     const { x, z } = camera.position;
     const weather = surfaceWeatherAt(tornadoSite(map), time, x, z, camera.position.y, map);
@@ -137,7 +157,31 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
       }
     }
     if (key.current) {
-      key.current.position.set(-120,180-171*sunset,-80+95*sunset);
+      const light = key.current;
+      const sun = light.position.set(-120,180-171*sunset,-80+95*sunset);
+      if (shadowSize) {
+        sun.normalize();
+        const focus = light.target.position;
+        if (gl.shadowMap.enabled && (clock.elapsedTime >= shadowFollow.next || shadowFollow.lastEye.distanceToSquared(camera.position) > 324)) {
+          const {side, up, ahead} = shadowFollow;
+          camera.getWorldDirection(ahead);
+          ahead.y = 0;
+          focus.copy(camera.position).addScaledVector(ahead, 15);
+          // Round only along the shadow texture axes so stationary façades keep their texels as the driver moves.
+          side.set(sun.z, 0, -sun.x).normalize();
+          up.crossVectors(sun, side);
+          const texel = shadowExtent * 2 / shadowSize;
+          const sx = side.dot(focus), sy = up.dot(focus);
+          focus.addScaledVector(side, Math.round(sx / texel) * texel - sx);
+          focus.addScaledVector(up, Math.round(sy / texel) * texel - sy);
+          light.target.updateMatrixWorld();
+          light.shadow.needsUpdate = true;
+          shadowFollow.next = clock.elapsedTime + (economicalShadows ? .18 : .09);
+          shadowFollow.lastEye.copy(camera.position);
+        }
+        sun.multiplyScalar(230).add(focus);
+        light.shadow.intensity = .88 - .55 * weather.cloud;
+      }
       key.current.color.set(sky.keyColor).lerp(amber,sunset*(1-weather.cloud)).lerp(moon.key, dim);
       key.current.intensity = blend(sky.keyIntensity, afterDark.keyIntensity) * (1 - weather.cloud * .78) + pulse * 1.45;
     }
@@ -194,7 +238,7 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
     <WeatherAmbience submerged={submergedRef} thunderGain={thunderGain} />
     <StormLightning submerged={submergedRef} flash={flash} thunderGain={thunderGain} />
     <hemisphereLight ref={ambient} args={[sky.skyLight, sky.groundLight, sky.ambient]} />
-    <directionalLight ref={key} color={sky.keyColor} intensity={sky.keyIntensity}
+    <directionalLight key={shadowSize} name={shadowSize ? "geographic-sun" : "world-sun"} ref={key} color={sky.keyColor} intensity={sky.keyIntensity}
       position={[-120, 180, -80]} castShadow={shadows} />
   </>;
 }

@@ -4,10 +4,11 @@ type Point = [number, number, number];
 
 /** Both levels share the trunk bend, crown height, phyllotaxis and drooping frond tips. */
 export function coastalPalm(coarse: boolean) {
-  const positions: number[] = [], colors: number[] = [], indices: number[] = [];
+  const positions: number[] = [], colors: number[] = [], indices: number[] = [], flex: number[] = [];
   const paint = new Color();
-  function vertex(p: Point, tint: string) {
+  function vertex(p: Point, tint: string, bend = 0) {
     paint.set(tint);
+    flex.push(bend);
     colors.push(paint.r, paint.g, paint.b);
     positions.push(...p);
     return positions.length / 3 - 1;
@@ -39,13 +40,13 @@ export function coastalPalm(coarse: boolean) {
     for (let j = 0; j <= steps; j++) {
       const t = j / steps, span = (.012 + .067 * Math.sin(Math.PI * t) ** .65) * (1 - .2 * tier);
       const axis = coarse ? span : .0048;
-      const lo = vertex(leaf(t, -axis), color), hi = vertex(leaf(t, axis), color);
+      const lo = vertex(leaf(t, -axis), color, t*t), hi = vertex(leaf(t, axis), color, t*t);
       if (j) indices.push(left, right, lo, right, hi, lo);
       left = lo; right = hi;
       if (!coarse && j > 0 && j < steps) {
         for (const side of [-1,1]) {
-          const outer = vertex(leaf(Math.min(1, t + .139), side * span, span * .36), color);
-          const heel = vertex(leaf(t - .042, 0), greens[(f + 1) % greens.length]);
+          const outer = vertex(leaf(Math.min(1, t + .139), side * span, span * .36), color, t*t+.13);
+          const heel = vertex(leaf(t - .042, 0), greens[(f + 1) % greens.length], t*t);
           indices.push(side < 0 ? lo : hi, outer, heel);
         }
       }
@@ -54,6 +55,7 @@ export function coastalPalm(coarse: boolean) {
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
   geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  geometry.setAttribute("leafFlex", new Float32BufferAttribute(flex, 1));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;

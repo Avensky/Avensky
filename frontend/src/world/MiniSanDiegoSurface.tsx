@@ -1,32 +1,58 @@
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useState } from "react";
-import { SRGBColorSpace, TextureLoader, type Texture } from "three";
+import { MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture } from "three";
+import { useRenderSettingsStore } from "../store/presentation/renderSettingsStore";
 import type { LayoutObject } from "../worldBuilder/document/layoutDocument";
 import { CoastalWater } from "./props/CoastalWater";
 import { isRegionalLand, isRegionalWater, oceanHorizon, regionalLandGeometry } from "./regionalSurfaceGeometry";
+import { addRegionalGroundDetail, type GroundDetail } from "./regionalTerrainMaterial";
 
 const satelliteImage = new URL("../assets/worlds/mini-san-diego-satellite.webp", import.meta.url).href;
+const coverImage = new URL("../assets/worlds/mini-san-diego-cover.webp", import.meta.url).href;
+const grassImage = new URL("../assets/terrain/grass.webp", import.meta.url).href;
+const soilImage = new URL("../assets/terrain/soil.webp", import.meta.url).href;
+const rockImage = new URL("../assets/terrain/rock.webp", import.meta.url).href;
+const detailRanges = { fast: 130, balanced: 235, original: 320 };
 
 export function MiniSanDiegoSurface({ objects }: { objects: LayoutObject[] }) {
   const gl = useThree(state => state.gl);
+  const quality = useRenderSettingsStore(state => state.cityQuality);
   const land = useMemo(() => regionalLandGeometry(objects.filter(isRegionalLand)), [objects]);
   const water = useMemo(() => oceanHorizon(objects.filter(isRegionalWater)), [objects]);
   const [imagery, setImagery] = useState<Texture | null>(null);
+  const [detail, setDetail] = useState<GroundDetail | null>(null);
   useEffect(() => () => land.dispose(), [land]);
   useEffect(() => {
     let mounted = true;
-    const tile = new TextureLoader().load(satelliteImage, texture => {
-      if (!mounted) return;
-      texture.colorSpace = SRGBColorSpace;
-      texture.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
-      setImagery(texture);
-    });
-    return () => { mounted = false; tile.dispose(); };
+    const textures: Texture[] = [];
+    const loader = new TextureLoader();
+    const anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
+    function load(url: string, repeated: boolean, color: boolean) {
+      return new Promise<Texture>((resolve, reject) => {
+        const texture = loader.load(url, resolve, undefined, reject);
+        if (repeated) texture.wrapS = texture.wrapT = RepeatWrapping;
+        if (color) texture.colorSpace = SRGBColorSpace;
+        texture.anisotropy = anisotropy;
+        textures.push(texture);
+      });
+    }
+    void load(satelliteImage, false, true).then(map => {
+      if (mounted) setImagery(map);
+    }).catch(() => { /* A missing mosaic leaves the soil base and local detail available. */ });
+    void Promise.all([load(coverImage, false, false), load(grassImage, true, true),
+      load(soilImage, true, true), load(rockImage, true, true)]).then(([cover, grass, soil, rock]) => {
+      if (mounted) setDetail({cover, grass, soil, rock});
+    }).catch(() => { /* A missing detail map leaves the geographic mosaic visible. */ });
+    return () => { mounted = false; textures.forEach(texture => texture.dispose()); };
   }, [gl]);
+  const material = useMemo(() => {
+    const surface = new MeshStandardMaterial({ color: imagery ? "white" : "#838466", map: imagery, roughness: 1 });
+    if (detail) addRegionalGroundDetail(surface, detail, detailRanges[quality]);
+    return surface;
+  }, [imagery, detail, quality]);
+  useEffect(() => () => material.dispose(), [material]);
   return <>
-    <mesh name="mini-san-diego-survey" geometry={land} receiveShadow>
-      <meshStandardMaterial key={imagery ? "satellite" : "soil"} color={imagery ? "white" : "#838466"} map={imagery} roughness={1} />
-    </mesh>
+    <mesh name="mini-san-diego-survey" geometry={land} material={material} receiveShadow />
     {water.length > 0 && <CoastalWater tiles={water} />}
   </>;
 }

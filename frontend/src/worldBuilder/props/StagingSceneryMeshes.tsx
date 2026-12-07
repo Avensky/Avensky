@@ -1,9 +1,10 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
-import { AnimationMixer, Mesh, Vector3, type Group, type Object3D } from "three";
+import { AnimationMixer, Matrix3, Matrix4, Mesh, Vector3, type Group, type Object3D } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { vehiclePresentationSeconds } from "../../hooks/usePhysicsInterpolator";
 import { useNetworkStore } from "../../store/session/networkStore";
+import { applyTreeWind } from "../scene/treeWind";
 import { weatherAt } from "../../world/weather";
 import { TIMES_SQUARE_PIECE } from "./timesSquareSource";
 import { isCityScenery, nearScenery, treeWindPlayback } from "./sceneryDetail";
@@ -24,7 +25,7 @@ export function SceneryVisual({ url, ...visual }: VisualProps & { url: string })
   return <SceneryVisualFromScene {...visual} gltf={gltf}/>;
 }
 export function SceneryVisualFromScene({ definition, gltf, live, phase=0, treeShadows=false }: VisualProps & { gltf: ParsedScenery }) {
-  const transform = useRef<Group>(null);
+  const crown = useRef<Group>(null);
   const view = useMemo(() => {
     if (definition.id === "stage-harbor-rib") return prepareHarborRib(gltf.scene);
     if (definition.node === undefined) {
@@ -48,7 +49,10 @@ export function SceneryVisualFromScene({ definition, gltf, live, phase=0, treeSh
   const mixer = useMemo(() => gltf.animations[0] ? new AnimationMixer(view) : null, [gltf, view]);
   const reduced = useMemo(()=>window.matchMedia?.("(prefers-reduced-motion: reduce)"),[]);
   const modelPosition = useMemo(() => new Vector3(), []);
-  const wind = useRef({ next: -Infinity, speed: 1 });
+  const wind = useRef({ next: -Infinity, speed: 1, sample: { rain: 0, windMps: 0, windX: 0, windZ: 0 } });
+  const inverse = useMemo(() => new Matrix3(), []);
+  const axis = useMemo(() => new Vector3(), []);
+  const pose = useMemo(() => new Matrix4(), []);
   const scale = useMemo(() => new Vector3(1, 1, 1).divide(new Vector3().fromArray(definition.rawSize)), [definition]);
   const offset = useMemo(() => new Vector3().fromArray(definition.origin).negate().multiply(scale), [definition, scale]);
   useEffect(() => {
@@ -68,19 +72,36 @@ export function SceneryVisualFromScene({ definition, gltf, live, phase=0, treeSh
     };
   }, [gltf.animations, mixer, view, phase, definition.kind]);
   useFrame(({ camera, clock }, delta) => {
-    if (!mixer || !transform.current) return;
-    if (definition.kind==="tree" && (reduced?.matches || usePreferencesStore.getState().reducedMotion)) return;
-    const root = transform.current.parent ?? transform.current;
-    root.getWorldPosition(modelPosition);
-    if (live && modelPosition.distanceToSquared(camera.position) > 90 ** 2) return;
-    if (live && definition.kind === "tree" && clock.elapsedTime >= wind.current.next) {
-      const seconds = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
-      wind.current.speed = treeWindPlayback(weatherAt(seconds, modelPosition.x, modelPosition.z).windMps);
-      wind.current.next = clock.elapsedTime + .5;
+    const anchor = crown.current, owner = anchor?.parent;
+    if (!anchor || !owner || (!mixer && !treeShadows)) return;
+    if (definition.kind === "tree" && (reduced?.matches || usePreferencesStore.getState().reducedMotion)) {
+      anchor.matrix.identity(); anchor.matrixWorldNeedsUpdate = true;
+      return;
     }
-    mixer.update(Math.min(delta, .06) * (live ? wind.current.speed : 1));
+    owner.getWorldPosition(modelPosition);
+    if (live && modelPosition.distanceToSquared(camera.position) > 90 ** 2) return;
+    if (live && definition.kind === "tree") {
+      const state = wind.current;
+      if (clock.elapsedTime >= state.next) {
+        const seconds = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
+        state.sample = weatherAt(seconds, modelPosition.x, modelPosition.z);
+        state.speed = treeWindPlayback(state.sample.windMps);
+        state.next = clock.elapsedTime + .25;
+      }
+      if (treeShadows) {
+        // Apply downwind shear above the normalized root. Transform a world
+        // displacement through the authored yaw and nonuniform planting scale.
+        const height = axis.setFromMatrixColumn(owner.matrixWorld, 1).length();
+        applyTreeWind(pose.elements, 0, height, state.sample, clock.elapsedTime, modelPosition.x, modelPosition.z);
+        inverse.setFromMatrix4(owner.matrixWorld).invert();
+        axis.set(pose.elements[4], pose.elements[5]-height, pose.elements[6]).applyMatrix3(inverse);
+        anchor.matrix.elements[4] = axis.x; anchor.matrix.elements[5] = 1+axis.y; anchor.matrix.elements[6] = axis.z;
+        anchor.matrixWorldNeedsUpdate = true;
+      }
+    }
+    mixer?.update(Math.min(delta, .06) * (live ? wind.current.speed : 1));
   });
-  return <group ref={transform} position={offset} scale={scale} dispose={null}><primitive object={view}/></group>;
+  return <group ref={crown} matrixAutoUpdate={false}><group position={offset} scale={scale} dispose={null}><primitive object={view}/></group></group>;
 }
 
 export function StagingSceneryMesh({ piece, live = false, fallback }: { piece: string; live?: boolean; fallback: ReactNode }) {

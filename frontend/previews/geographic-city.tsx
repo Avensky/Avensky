@@ -9,11 +9,15 @@ import { useRenderSettingsStore } from "../src/store/presentation/renderSettings
 import { installCityModels } from "../src/worldBuilder/models/triCityArt";
 import frame from "../src/worldBuilder/generation/miniSanDiegoFrame.json";
 import { compassKeys, compassStation, describeStation, readCompass, type CameraStation } from "../src/worldBuilder/generation/geographicCamera";
+import { scenicRoutes, scenicCourse } from "./scenicDrive";
 import type { V3 } from "../src/worldBuilder/document/layoutDocument";
 
 useGLTF.setDecoderPath("/draco/");
 
+const lenses: Record<string, number> = { descent: 64, curb: 51 };
 const stations: Record<string, CameraStation> = {
+  descent: { eye: [-1005.6, 59.44, -1682.7], target: [-1085, 53, -1742] },
+  curb: { eye: [-50, 4.7, 43.5], target: [-16, 6.8, 63] },
   market: { eye: [-48, 4.9, 44.5], target: [-185, 5.5, 20] },
   sunset: { eye: [-933, 91, -1660], target: [-1600, 81, -1550] },
   east: { eye: [-200, 102, 110], target: [2600, 154, -650] },
@@ -32,6 +36,7 @@ const controls = document.querySelector<HTMLDetailsElement>("#camera")!;
 const info = document.querySelector<HTMLOutputElement>("#status")!;
 const form = document.querySelector<HTMLFormElement>("#compass")!;
 const preset = document.querySelector<HTMLSelectElement>("#view")!;
+const conditions = document.querySelector<HTMLSelectElement>("#conditions")!;
 const picker = document.querySelector<HTMLInputElement>("#art")!;
 const field = (key: string) => form.elements.namedItem(key) as HTMLInputElement;
 controls.hidden = params.has("clean");
@@ -99,14 +104,27 @@ async function start() {
 
   useWorldStore.setState({ map });
   useEditorPreferences.setState({ detail: "high" });
-  useRenderSettingsStore.setState({ cityQuality: "balanced", cityViewDistance: "auto" });
+  useRenderSettingsStore.setState({ cityQuality: "balanced", cityViewDistance: "auto", reflections: params.get("reflections") !== "off" });
   const seconds = Number(params.get("time") || 0);
   if (!Number.isFinite(seconds)) throw Error("Choose a finite simulation time.");
-  useNetworkStore.setState({ snapshot: { tick: Math.round(seconds * 60), simulation_time_s: seconds, entities: [] } });
-  const fov = Number(params.get("fov") || 55);
-  const camera = { position: station.eye, near: .15, far: 6500, fov: Number.isFinite(fov) && fov > 0 && fov < 179 ? fov : 55 };
+  function setTime(value: number) {
+    useNetworkStore.setState({ snapshot: { tick: Math.round(value * 60), simulation_time_s: value, entities: [] } });
+    conditions.value = ["0", "270", "1115", "1140", "1170"].includes(String(value)) ? String(value) : "custom";
+  }
+  setTime(seconds);
+  const requestedLens = Number(params.get("fov"));
+  function lens(selected: string) {
+    return Number.isFinite(requestedLens) && requestedLens > 0 && requestedLens < 179 ? requestedLens : (lenses[selected] ?? 55);
+  }
+  const camera = { position: station.eye, near: .15, far: 6500, fov: lens(name) };
   const root = createRoot(document.querySelector("main")!);
+  const shadows = document.querySelector<HTMLInputElement>("#shadows")!;
+  shadows.checked = params.get("shadows") === "on";
+  let activeStation = station;
+  let activeView = name;
   function show(next: CameraStation, selected: string) {
+    activeStation = next;
+    activeView = selected;
     preset.value = selected;
     if (surveyed) {
       const values = describeStation(frame, layout!.objects, next);
@@ -115,8 +133,8 @@ async function start() {
         field(key).value = Number.isFinite(values[key]) ? String(+values[key].toFixed(precision)) : "";
       }
     }
-    root.render(<Canvas dpr={1} gl={{ antialias: true, preserveDrawingBuffer: true }} camera={camera}>
-      <GeographicCityView map={map} eye={next.eye} target={next.target} />
+    root.render(<Canvas shadows={shadows.checked} dpr={1} gl={{ antialias: true, preserveDrawingBuffer: true }} camera={camera}>
+      <GeographicCityView map={map} eye={next.eye} target={next.target} fov={lens(selected)} shadows={shadows.checked} />
     </Canvas>);
   }
   function updateUrl(next: URLSearchParams) {
@@ -127,15 +145,105 @@ async function start() {
   }
   function clearCameraParams() {
     const next = cameraParams();
-    for (const key of [...compassKeys, "eye", "target", "view"]) next.delete(key);
+    for (const key of [...compassKeys, "eye", "target", "view", "drive", "metres"]) next.delete(key);
     return next;
   }
-  preset.onchange = () => {
-    if (!Object.hasOwn(stations, preset.value)) return;
+  const road = document.querySelector<HTMLSelectElement>("#road")!;
+  const cruise = document.querySelector<HTMLButtonElement>("#cruise")!;
+  const routes = scenicRoutes(layout.objects);
+  const courses = new Map<string, NonNullable<ReturnType<typeof scenicCourse>>>();
+  for (const [id, route] of routes) {
+    const path = scenicCourse(route.pieces);
+    if (!path) continue;
+    courses.set(id, path);
+    road.add(new Option(route.name, id));
+  }
+  const linkedRoad = params.get("drive");
+  road.value = linkedRoad && courses.has(linkedRoad) ? linkedRoad : courses.has("sd-summit") ? "sd-summit" : road.options[0]?.value ?? "";
+  document.getElementById("ride")!.hidden = !courses.size;
+  let course = courses.get(road.value);
+  let metres = Math.min(course?.length ?? 0, Math.max(0, Number(params.get("metres")) || 0));
+  let animation = 0;
+  let driving = false;
+  const setStation = (position: CameraStation) => {
+    (window as Window & {renderStation?: (eye: V3, target: V3) => void}).renderStation?.(position.eye, position.target);
+  };
+  function rememberDrive() {
     const next = clearCameraParams();
-    next.set("view", preset.value);
+    next.set("drive", road.value);
+    next.set("metres", metres.toFixed(2));
     updateUrl(next);
-    show(stations[preset.value], preset.value);
+  }
+  function stopDrive(save = true) {
+    cancelAnimationFrame(animation);
+    if (save && driving && course) {
+      rememberDrive();
+      show(course.station(metres), "custom");
+    }
+    driving = false;
+    cruise.textContent = course && metres >= course.length ? "Drive again" : metres > 0 ? "Resume drive" : "Drive this road";
+  }
+  road.onchange = () => {
+    stopDrive(false);
+    course = courses.get(road.value);
+    metres = 0;
+    cruise.disabled = !course;
+    cruise.textContent = "Drive this road";
+    if (course) {
+      rememberDrive();
+      show(course.station(0), "custom");
+    }
+  };
+  cruise.onclick = () => {
+    if (!course) return;
+    if (driving) { stopDrive(); return; }
+    if (metres >= course.length) metres = 0;
+    driving = true;
+    cruise.textContent = "Pause drive";
+    rememberDrive();
+    show(course.station(metres), "custom");
+    let last = performance.now();
+    const frame = (now: number) => {
+      if (!course || !driving) return;
+      metres = Math.min(course.length, metres + Math.min(.25, (now-last)/1000)*7);
+      last = now;
+      setStation(course.station(metres));
+      if (metres >= course.length) { stopDrive(); return; }
+      animation = requestAnimationFrame(frame);
+    };
+    animation = requestAnimationFrame(frame);
+  };
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stopDrive(); });
+  document.querySelector<HTMLButtonElement>("#copy")!.addEventListener("click", () => { if (driving) rememberDrive(); }, { capture: true });
+  cruise.disabled = !course;
+  if (course && linkedRoad === road.value && !params.has("eye") && !params.has("lon")) {
+    station = course.station(metres);
+    name = "custom";
+    stopDrive();
+  }
+  shadows.onchange = () => {
+    const next = cameraParams();
+    if (shadows.checked) next.set("shadows", "on");
+    else next.delete("shadows");
+    updateUrl(next);
+    show(driving && course ? course.station(metres) : activeStation, activeView);
+  };
+  conditions.onchange = () => {
+    const next = cameraParams();
+    next.set("time", conditions.value);
+    updateUrl(next);
+    setTime(Number(conditions.value));
+  };
+  preset.onchange = () => {
+    const selected = preset.value;
+    if (!Object.hasOwn(stations, selected)) return;
+    stopDrive(false);
+    metres = 0;
+    cruise.textContent = "Drive this road";
+    const next = clearCameraParams();
+    next.set("view", selected);
+    updateUrl(next);
+    show(stations[selected], selected);
   };
   form.onsubmit = event => {
     event.preventDefault();
@@ -144,6 +252,9 @@ async function start() {
     try {
       const position = readCompass(next)!;
       const custom = compassStation(frame, layout.objects, position);
+      stopDrive(false);
+      metres = 0;
+      cruise.textContent = "Drive this road";
       updateUrl(next);
       show(custom, "custom");
     } catch (error) {

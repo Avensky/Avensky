@@ -5,7 +5,7 @@ import { ground, geo, geoGrid, waterAt, landCoverAt, geoBounds, unpackWorldCover
 import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { reliefFor, shoreMask } from "../src/world/terrainWeather.ts";
 import { breakers } from "../src/world/landscapeWeather.ts";
-import { regionalLandGeometry, oceanHorizon, isRegionalWater } from "../src/world/regionalSurfaceGeometry.ts";
+import { regionalLandGeometry, oceanHorizon, isRegionalWater, isRegionalLand } from "../src/world/regionalSurfaceGeometry.ts";
 
 test("survey class bytes distinguish mangroves, herbaceous wetlands, moss and open water", () => {
   for (const high of [0, 0x60, 0xf0]) {
@@ -97,4 +97,22 @@ test("the installed region keeps mountain wind exposure, nearshore foam and coas
   assert(pixels.some(p => p === 255) && pixels.some(p => p === 0));
   const spray = breakers(relief,0,map.authored_layout.objects);
   assert(spray.length > 100 && spray.length <= 2048);
+});
+
+test("regional banks share the native terrain batch, keeping shoulder material at coincident seams", () => {
+  const rows = [[[0, 3, 0], [8, 6, 0]], [[0, 3, 8], [8, 6, 8]]];
+  const land = terrainPatch("sd-land-1", "Ground", rows, "#887766");
+  const bank = terrainPatch("sd-foothills-bank--1-3", "Graded road shoulder", rows.slice().reverse(), "#887766");
+  assert.ok(isRegionalLand(land));
+  assert.ok(isRegionalLand(bank));
+  assert.equal(isRegionalLand({...bank, id:"sd-airport-bank-lobby"}), false);
+  const geometry = regionalLandGeometry([land, bank]);
+  const position = geometry.getAttribute("position"), mask = geometry.getAttribute("earthwork");
+  assert.equal(position.count, 8);
+  assert.deepEqual(Array.from(mask.array), [0, 0, 0, 0, 1, 1, 1, 1]);
+  for (let i = 0; i < 4; i++) {
+    assert.equal(position.getY(i), position.getY(i + 4));
+    assert.ok(geometry.getAttribute("normal").getY(i + 4) > 0);
+  }
+  geometry.dispose();
 });

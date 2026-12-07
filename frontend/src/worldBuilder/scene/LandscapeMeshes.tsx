@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { Color, DoubleSide, IcosahedronGeometry,
+import { Color, DoubleSide, IcosahedronGeometry, MeshDepthMaterial, RGBADepthPacking,
   InstancedMesh, Object3D, Vector3 } from "three";
 import type { LayoutObject } from "../document/layoutDocument";
 import { useFrame } from "@react-three/fiber";
@@ -8,7 +8,8 @@ import { useNetworkStore } from "../../store/session/networkStore";
 import { useWorldStore } from "../../store/world/worldStore";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { surfaceWeatherAt, tornadoSite } from "../../world/tornadoTrack";
-import { gust } from "../../world/landscapeWeather";
+import { leafMotion } from "./leafMotion";
+import { applyTreeWind } from "./treeWind";
 import { pineBatches, uploadInstances } from "./pineLod";
 import { stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { NearbyTrees } from "./NearbyTrees";
@@ -72,16 +73,27 @@ export function ScenicProps({ items, pine, onSelect, live = false, local = false
   useEffect(()=>()=>spray?.dispose(),[spray]);
   const modelsEnabled = !palm && stagingAssetsEnabled && live && pine && adaptive && detailed && !local && !onSelect;
   const models = useMemo(()=>modelsEnabled ? treeModels() : null,[modelsEnabled]);
+  const palmClock = useRef({ value: 0 });
+  const palmWind = useMemo<MeshStandardMaterial["onBeforeCompile"] | undefined>(() => palm
+    ? (...args) => leafMotion(palmClock.current)(...args) : undefined, [palm]);
+  const palmDepth = useMemo(() => {
+    if (!palmWind) return;
+    const mat = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, side: DoubleSide });
+    mat.onBeforeCompile = palmWind;
+    return mat;
+  }, [palmWind]);
+  useEffect(() => () => palmDepth?.dispose(), [palmDepth]);
   const last = useRef(-Infinity);
   const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);
-  useFrame(({camera}) => {
+  useFrame(({camera, clock}) => {
     if (!live || !pine || !ref.current) return;
     const lod = batches.current;
     lod?.update(camera);
     models?.sync(ref.current,lod);
     const still = reduced?.matches || usePreferencesStore.getState().reducedMotion;
     const t = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
-    const tick = still ? -1 : Math.floor(t*15);
+    palmClock.current.value = still ? 0 : clock.elapsedTime;
+    const tick = still ? -1 : Math.floor(clock.elapsedTime*15);
     if (tick === last.current) return;
     last.current = tick;
     const map = useWorldStore.getState().map, site = tornadoSite(map);
@@ -94,11 +106,9 @@ export function ScenicProps({ items, pine, onSelect, live = false, local = false
       const offset = model ? 0 : (lod ? lod.slot[i] : i)*16;
       const matrix = model ? model.matrix.elements : mesh.instanceMatrix.array;
       if (model) model.matrixWorldNeedsUpdate=true;
-      if (still) { matrix[offset+4]=matrix[offset+6]=0; return; }
+      if (still) { matrix[offset+4]=matrix[offset+6]=0; matrix[offset+5]=h; return; }
       const wind = surfaceWeatherAt(site,t,x,z,y+1,map);
-      const flex = h * .0055 * gust(t,x,z);
-      matrix[offset+4] = flex * wind.windX;
-      matrix[offset+6] = flex * wind.windZ;
+      applyTreeWind(matrix, offset, h, wind, clock.elapsedTime, x, z, palm ? 1.32 : 1);
     });
     uploadInstances(primary.instanceMatrix,primary.count);
     if (far.current) uploadInstances(far.current.instanceMatrix,far.current.count);
@@ -126,16 +136,16 @@ export function ScenicProps({ items, pine, onSelect, live = false, local = false
     if (!batches.current) mesh.computeBoundingSphere();
     last.current = -Infinity;
   }, [items,local,distant,geometry,models]);
-  return <><instancedMesh ref={ref} args={[geometry,undefined,items.length]} castShadow receiveShadow
+  return <><instancedMesh ref={ref} args={[geometry,undefined,items.length]} customDepthMaterial={palmDepth} castShadow receiveShadow
     onClick={onSelect ? e => {
       if (e.button === 0 && e.delta < 5 && e.instanceId !== undefined) {
         e.stopPropagation(); onSelect(items[e.instanceId].id);
       }
     } : undefined}>
-    <meshStandardMaterial roughness={.97} map={spray} alphaTest={spray ? .52 : 0} vertexColors={pine} side={DoubleSide}/>
+    <meshStandardMaterial onBeforeCompile={palmWind} roughness={.97} map={spray} alphaTest={spray ? .52 : 0} vertexColors={pine} side={DoubleSide}/>
   </instancedMesh>
-  {distant && <instancedMesh ref={far} args={[distant,undefined,items.length]} castShadow receiveShadow>
-    <meshStandardMaterial roughness={.97} vertexColors side={DoubleSide}/>
+  {distant && <instancedMesh ref={far} args={[distant,undefined,items.length]} customDepthMaterial={palmDepth} castShadow receiveShadow>
+    <meshStandardMaterial onBeforeCompile={palmWind} roughness={.97} vertexColors side={DoubleSide}/>
   </instancedMesh>}
   {models && <NearbyTrees items={items} broadleaf={broadleaf} ready={models.ready}/>}</>;
 }

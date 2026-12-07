@@ -3,6 +3,7 @@
   "survey": {
     "output": "../../frontend/src/worldBuilder/generation/miniSanDiegoSurvey.json",
     "size": [480, 300],
+    "materialCoverage": "../../frontend/src/assets/worlds/mini-san-diego-cover.webp",
     "marineEdges": ["west"],
     "elevation": {
       "credit": "U.S. Geological Survey, 3D Elevation Program, 1 arc-second elevation, 15 September 2026.",

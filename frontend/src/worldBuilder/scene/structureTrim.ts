@@ -1,3 +1,4 @@
+import { hillsideDetails } from "../generation/laJollaHomes.ts";
 import type { LayoutObject, LayoutPart, V3 } from "../document/layoutDocument.ts";
 
 // The kit pier is a normalized, centred unit box. Only substitute complete
@@ -36,6 +37,7 @@ const shells = new Set(["bridge-girder", "garage-column", "garage-apron", "garag
 // Use the actual first part, including shortened miters and graded local X.
 // No additional world objects, collision geometry, rail or roadside barriers.
 export function structureParts(o: LayoutObject, parts: LayoutPart[], fittedBore = false, fittedKit = false) {
+  if (o.piece === "hillside-villa") return hillsideDetails(o, parts);
   // The saved guard is a continuous collision strip. Replace its visible
   // silhouette with open rails, pile caps, seams and timber fenders.
   if(o.piece==="quay-wall" && o.id.startsWith("quay-face-") && o.solid && parts.length===3 &&

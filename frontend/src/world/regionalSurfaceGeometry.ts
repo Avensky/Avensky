@@ -3,15 +3,18 @@ import type { LayoutObject } from "../worldBuilder/document/layoutDocument.ts";
 import { terrainIndices } from "../worldBuilder/document/terrainGrid.ts";
 import { geoBounds } from "../worldBuilder/generation/miniSanDiegoProjection.ts";
 
-export const isRegionalLand = (item: LayoutObject) => item.id.startsWith("sd-land-") && !!item.terrain;
+const roadBank = /^sd-.+-bank--?1-\d+$/;
+export const isRegionalLand = (item: LayoutObject) => item.piece === "terrain-grid" && !!item.terrain &&
+  (item.id.startsWith("sd-land-") || roadBank.test(item.id));
 export const isRegionalWater = (item: LayoutObject) => item.id.startsWith("sd-water-") && item.piece === "coastal-water-visual";
 
 export function regionalLandGeometry(tiles: LayoutObject[]) {
   const geometry = new BufferGeometry();
-  const xyz: number[] = [], uv: number[] = [], indices: number[] = [];
+  const xyz: number[] = [], uv: number[] = [], bank: number[] = [], indices: number[] = [];
   const vertices = new Map<string, number>();
   const { west, east, south, north } = geoBounds;
-  for (const { terrain, position, size, yaw } of tiles) {
+  for (const { id, terrain, position, size, yaw } of tiles) {
+    const isBank = roadBank.test(id);
     if (!terrain) continue;
     const angle = yaw * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
     const corners = terrain.points.map(([px, py, pz]) => {
@@ -20,20 +23,31 @@ export function regionalLandGeometry(tiles: LayoutObject[]) {
       const z = position[2] - px * size[0] * s + pz * size[2] * c;
       // Neighbouring tiles quantise their normalised vertices independently.
       // Weld shared edges to a millimetre for continuous lighting across tiles.
-      const key = [x, y, z].map(v => Math.round(v * 1000)).join(",");
+      const key = (isBank ? "bank," : "") + [x, y, z].map(v => Math.round(v * 1000)).join(",");
       let i = vertices.get(key);
       if (i === undefined) {
         i = xyz.length / 3;
         vertices.set(key, i);
         xyz.push(x, y, z);
+        bank.push(isBank ? 1 : 0);
         uv.push((x - west) / (east - west), (south - z) / (south - north));
       }
       return i;
     });
-    for (const i of terrainIndices(terrain)) indices.push(corners[i]);
+    const faces = terrainIndices(terrain);
+    for (let i = 0; i < faces.length; i += 3) {
+      const a = corners[faces[i]], b = corners[faces[i + 1]], c = corners[faces[i + 2]];
+      // A road-following section can run in either direction. Keep its physical
+      // diagonal and face its land triangles toward the sky for lighting/culling.
+      const x = xyz[a * 3], z = xyz[a * 3 + 2];
+      const up = (xyz[b * 3 + 2] - z) * (xyz[c * 3] - x) - (xyz[b * 3] - x) * (xyz[c * 3 + 2] - z);
+      if (up < 0) indices.push(a, c, b);
+      else indices.push(a, b, c);
+    }
   }
   geometry.setAttribute("position", new Float32BufferAttribute(xyz, 3));
   geometry.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  geometry.setAttribute("earthwork", new Float32BufferAttribute(bank, 1));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();

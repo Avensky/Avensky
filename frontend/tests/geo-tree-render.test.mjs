@@ -134,3 +134,48 @@ test("restored kit trees fit the authored volume using their own transformed, gr
   assert.deepEqual(geometry.boundingBox.max.toArray(), [.5,1,.5]);
   assert.throws(() => treeFrame(new Group()), /bounds/);
 });
+
+test("portable conifers, compound leaves and broadleaf stands have grounded trunks and separate cutout crowns", async () => {
+  const { geographicTreeCanopy } = await import("../src/worldBuilder/scene/geographicTreeCanopy.ts");
+  for (const species of ["stage-tree-oak-1", "stage-tree-juniper-1", "stage-tree-pine-3", "stage-tree-acacia-2"]) {
+    let triangles = 2000;
+    for (const level of ["close", "middle", "coarse"]) {
+      const geometry = geographicTreeCanopy(species, level);
+      const { position, uv, leafFlex } = geometry.attributes;
+      geometry.computeBoundingBox();
+      assert.equal(uv.count, position.count);
+      assert.ok(geometry.index.count / 3 < triangles);
+      triangles = geometry.index.count / 3;
+      for (let i = 0; i < position.count; i++) {
+        assert.ok(Math.abs(position.getX(i)) < .5 && Math.abs(position.getZ(i)) < .5);
+        if (position.getY(i) < .15) assert.equal(leafFlex.getX(i), 0);
+        if (!leafFlex.getX(i)) continue;
+        assert.equal(uv.getX(i) < .5, /pine|juniper/.test(species));
+        assert.equal(uv.getY(i) < .5, species.includes("acacia"));
+      }
+      assert.ok(leafFlex.array.some(flex => flex === 1));
+      assert.ok(geometry.boundingBox.min.y <= .001 && geometry.boundingBox.max.y >= .91);
+      geometry.dispose();
+    }
+    assert.ok(triangles < 300);
+  }
+});
+
+test("portably animated crowns follow local gusts and rain loads while their base and collision stay fixed", async () => {
+  const { applyTreeWind } = await import("../src/worldBuilder/scene/treeWind.ts");
+  const tree = new Group();
+  tree.position.set(180, 3, -8); tree.rotation.y = 1.3; tree.scale.set(3, 9, 4);
+  tree.updateMatrix();
+  const pose = (x, z, rain, t = 8) => {
+    const m = tree.matrix.clone();
+    applyTreeWind(m.elements, 0, 9, { windMps: Math.hypot(x,z), windX: x, windZ: z, rain }, t, 180, -8);
+    assert.deepEqual(m.elements.slice(12), tree.matrix.elements.slice(12));
+    return new Vector3().fromArray(m.elements,4);
+  };
+  assert.deepEqual(pose(0,0,0).toArray(), [0,9,0]);
+  assert.ok(pose(0,0,1).y < 9);
+  assert.ok(pose(9,-10,1).x > pose(9,-10,0).x);
+  assert.ok(pose(9,-10,1).z < 0);
+  assert.notEqual(pose(9,-10,1,8).x, pose(9,-10,1,8.5).x);
+  assert.ok(pose(0,98,1).z <= 9 * .18);
+});

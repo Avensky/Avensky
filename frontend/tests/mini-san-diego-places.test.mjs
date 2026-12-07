@@ -104,3 +104,44 @@ test("a rotated parcel captures a ridge inside its perimeter", () => {
   assert.ok(range.low > 2 && range.low < 4.5);
   assert.equal(terrain.footprint(30, 30, 4, 3, 37), undefined);
 });
+
+test("La Jolla homes meet the graded lots around separate bends and leave open road and planting space", () => {
+  const terrain = landSurvey(world.objects);
+  const homes = world.objects.filter(o => o.piece === "hillside-villa");
+  assert.equal(new Set(homes.map(o => o.name)).size, 3);
+  for (const home of homes) {
+    const [x,y,z] = home.position;
+    const levels = terrain.footprint(x,z,home.size[0],home.size[2],home.yaw);
+    const footing = lookup.get(home.id + "-foundation");
+    near(y, levels.high - .025);
+    near(footing.position[1] + footing.size[1], y);
+    assert.ok(footing.position[1] <= levels.low);
+    assert.equal(nearestSanDiegoRoad(network.paths,x,z).path.id, "sd-summit");
+    assert.ok(homes.every(other => other === home || Math.hypot(x-other.position[0],z-other.position[2]) >= 115));
+  }
+  const trees = world.objects.filter(o => o.id.startsWith("scene-sd-tree-"));
+  const hillsideTrees = new Set();
+  for (const tree of trees) {
+    const r = nearestSanDiegoRoad(network.paths,tree.position[0],tree.position[2]);
+    const highPalm = tree.piece === "coastal-feather-palm" && tree.size[1]*.60 > 4.5;
+    const crown = highPalm ? .55 : Math.max(tree.size[0],tree.size[2])/2;
+    assert.ok(r.distance >= r.width/2 + crown + .449, tree.id);
+    if (r.path.id === "sd-summit") hillsideTrees.add(tree.piece);
+  }
+  for (const species of ["stage-tree-oak-1", "stage-tree-sycamore", "stage-tree-birch-1"]) assert.ok(hillsideTrees.has(species));
+});
+
+test("downtown tables have a pair of seats and leave room beside the carriageway", () => {
+  const props = world.objects.filter(o => o.id.includes("-front-"));
+  const tables = props.filter(o => o.piece === "harbor-table");
+  assert.ok(tables.length >= 2 && props.some(o => o.piece === "harbor-news"));
+  for (const table of tables) {
+    const chairs = props.filter(o => o.piece === "harbor-chair" && o.id.startsWith(table.id.replace(/0$/, "")));
+    assert.equal(chairs.length,2);
+    for (const chair of chairs) near(Math.hypot(chair.position[0]-table.position[0],chair.position[2]-table.position[2]),table.size[0]*325.6/340);
+  }
+  for (const item of props) {
+    const r = nearestSanDiegoRoad(network.paths,item.position[0],item.position[2]);
+    assert.ok(r.distance - r.width/2 - Math.hypot(item.size[0],item.size[2])/2 >= 1.35);
+  }
+});
