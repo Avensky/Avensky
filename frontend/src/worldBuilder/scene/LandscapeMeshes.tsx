@@ -77,11 +77,11 @@ export function ScenicProps({ items, pine, onSelect, live = false, local = false
   const palmWind = useMemo<MeshStandardMaterial["onBeforeCompile"] | undefined>(() => palm
     ? (...args) => leafMotion(palmClock.current)(...args) : undefined, [palm]);
   const palmDepth = useMemo(() => {
-    if (!palmWind) return;
+    if (!palm) return;
     const mat = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, side: DoubleSide });
-    mat.onBeforeCompile = palmWind;
+    mat.onBeforeCompile = (...args) => leafMotion(palmClock.current)(...args);
     return mat;
-  }, [palmWind]);
+  }, [palm]);
   useEffect(() => () => palmDepth?.dispose(), [palmDepth]);
   const last = useRef(-Infinity);
   const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);
