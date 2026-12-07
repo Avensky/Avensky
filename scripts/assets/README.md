@@ -51,6 +51,37 @@ python3 scripts/assets/marina_delivery.py send ~/Avensky-yacht-marina-trials.zip
 
 For a recipient in a custom directory, pass `--recipient-directory /private/receiver` to the sender. After it reports 24 verified files, run [Verify private staging marina](https://github.com/Avensky/Avensky/actions/workflows/verify-marina-storage.yml) for an independent full readback before activating the Fleet catalog.
 
+### Resume when an older sender reports `Unknown JSON field: "attempt"`
+
+Use the run ID at the end of the authorization link printed by the sender. On the export host, the commands below wait for that run and send with its fresh tickets. If the original `publish` used `--recipient-directory`, pass the same directory to `send`.
+
+```bash
+(
+  set -e
+  repo=Avensky/Avensky
+  read -rp 'Run ID from the sender: ' run
+  [[ $run =~ ^[1-9][0-9]*$ ]]
+  gh run watch "$run" --repo "$repo" --exit-status
+  attempt=$(gh api "repos/$repo/actions/runs/$run" --hostname github.com --jq 'select(.status == "completed" and .conclusion == "success") | .run_attempt')
+  [[ $attempt =~ ^[1-9][0-9]*$ ]]
+  tickets=$(mktemp -d)
+  trap 'rm -r "$tickets"' EXIT
+  for lod in helm dock distance; do
+    gh run download "$run" --repo "$repo" --name "marina-ticket-$lod-$run-$attempt" --dir "$tickets"
+  done
+  python3 ~/marina-upload/sender-tools/scripts/assets/marina_delivery.py send ~/Avensky-yacht-marina-trials.zip "$tickets"
+)
+```
+
+After staging fetches the corrected publisher, update the extracted server copy for future `publish` calls.
+
+```sh
+sender="$HOME/marina-upload/sender-tools/scripts/assets/marina_delivery.py"
+temp_sender=$(mktemp "${sender}.XXXXXX") &&
+  git --git-dir=/var/lib/avensky-staging-deploy/source.git show FETCH_HEAD:scripts/assets/marina_delivery.py > "$temp_sender" &&
+  mv "$temp_sender" "$sender"
+```
+
 ## Verify the Rook object from GitHub
 
 The **Verify private staging Rook** workflow, [verify-rook-storage.yml](../../.github/workflows/verify-rook-storage.yml), checks storage using the existing role. It needs neither SSH nor the private model in GitHub. Main-branch changes to the focused workflow, verifier, tests, request metadata or Rook catalog start the check automatically. It also supports **Run workflow** on main. To request a fresh current-main check through a GitHub connector that cannot dispatch workflows, change only `requestId` in [rook-storage-verification-request.json](rook-storage-verification-request.json) in a focused PR. This metadata cannot select a source, bucket, key or different character. Rerunning an old run still checks its old checkout; confirm the run's source commit.
