@@ -1,6 +1,7 @@
 import { useNavigationStore } from "../../store/world/navigationStore";
 import { liveDrivingMap, roadClosures } from "../../navigation/lanes/liveDrivingMap";
 import { atServiceStop, nextServiceDestination } from "../../navigation/lanes/cityServiceRoutes";
+import {updateSummitTrial} from "./summitTrialSession";
 import {updateViaductLap} from "./viaductLapSession";
 import {surveyPosition} from "./surveyedCells";
 import {useWorldStore} from "../../store/world/worldStore";
@@ -20,6 +21,7 @@ export function MinimapSessionLifecycle(){
    const key=deployed&&match?.phase!=='ended'?`${network.playerId}:${me.room_id}:${match?.match_id??'practice'}:${match?.phase==='running'?'round':'world'}`:null;
    const map=useWorldStore.getState().map;
    updateViaductLap(key,map,network.snapshot,me);
+   updateSummitTrial(key,map,network.snapshot,me);
    surveyPosition(deployed&&map?network.playerId+":"+me.room_id+":"+network.team+":"+map.map_id:null,map,me?.position);
    const gps = useNavigationStore.getState(), target = gps.destination;
    if (deployed && key && map && target?.serviceRouteId && !target.serviceComplete &&

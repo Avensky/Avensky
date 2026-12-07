@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import RAPIER from "@dimforge/rapier3d-compat";
+import { makeWorld } from "./fixtures/threeCityCollisionWorld.mjs";
+import { scenicRoutes, scenicCourse } from "../previews/scenicDrive.ts";
 import { buildDrivingMap } from "../src/navigation/lanes/drivingLanes.ts";
 import { lanePath } from "../src/navigation/lanes/laneRoute.ts";
 import { bindCircuit, layoutCircuit } from "../src/navigation/lanes/quayCircuit.ts";
@@ -70,4 +73,25 @@ test("the full installed city admits the coast–valley circuit, both bridge app
   assert.ok(lanePath(graph, {lane:outbound, t:.1}, waterfront), "return from B1 to the waterfront");
   const changed = buildDrivingMap(installed.objects, new Set(["sd-valley-road-7"]));
   assert.equal(bindCircuit(changed, installed.objects, course), null);
+});
+
+test("tires stay continuously on the graded La Jolla summit hairpin in both directions", async () => {
+  await RAPIER.init();
+  const world=makeWorld(installed);
+  const route=scenicRoutes(installed.objects).get("sd-summit");
+  try {
+    for (const lateral of [-2.45,-.85,.85,2.45]) {
+      const course=scenicCourse(route.pieces,undefined,lateral);
+      let previous;
+      for (let step=0;step<=320;step++) {
+        const [x,y,z]=course.station(148+step*.05).eye;
+        const ray=new RAPIER.Ray({x,y,z},{x:0,y:-1,z:0});
+        const hit=world.castRay(ray,2,true);
+        assert.ok(hit?.collider.parent().userData?.id.startsWith("sd-summit-road-"),"wheel lost pavement");
+        const top=y-hit.toi;
+        if (previous!==undefined) assert.ok(Math.abs(top-previous)<.012,"wheel struck a transverse lip");
+        previous=top;
+      }
+    }
+  } finally { world.free(); }
 });

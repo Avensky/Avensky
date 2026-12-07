@@ -1,12 +1,14 @@
 import type { LayoutObject, LayoutPart, Piece, V3 } from "../document/layoutDocument.ts";
 import type { Socket } from "../mapKit/catalog.ts";
 
+export type TrafficSocket = Socket & {traffic?:{inbound:number;outbound:number}};
+
 type Family = "street" | "freeway" | "viaduct";
 type Control = "through" | "stop" | "signal" | "minor-stop";
 type Axis = readonly [number,number];
 export type RoadProfile = {
   piece: Piece; family: Family; lanes: number; width: number; laneWidth: number;
-  median: number; shoulder: number; pavement: number; arms: Axis[]; sockets: Socket[]; control: Control;
+  median: number; shoulder: number; pavement: number; arms: Axis[]; sockets: TrafficSocket[]; control: Control;
 };
 const north: Axis=[0,-1], east: Axis=[1,0], south: Axis=[0,1], west: Axis=[-1,0];
 const specs=new Map<string,RoadProfile>();
@@ -99,7 +101,7 @@ function profile(family: Family, lanes: number, arms: Axis[], control: Control, 
     for(const side of [north,east,south,west]) if(!arms.includes(side))
       box(side[0]*(span/2-.4),pavement+.095,side[1]*(span/2-.4),side[0] ? .8 : width,.19,side[1] ? .8 : width,"#bfb9a9");
   }
-  const sockets=arms.map(([x,z]):Socket=>{
+  const sockets=arms.map(([x,z]):TrafficSocket=>{
     const inbound = z===-1 ? Math.ceil(lanes/2) : Math.floor(lanes/2);
     return { position:[x*span/2,pavement,z*span/2], forwardXZ:[x,z], widthM:width,
       traffic:{inbound,outbound:lanes-inbound} };

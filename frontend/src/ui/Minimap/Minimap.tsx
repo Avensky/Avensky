@@ -1,9 +1,10 @@
+import { armSummitTrial, leaveSummitTrial, summitReadout, useSummitTrial } from "./summitTrialSession";
 import { useViaductLap, lapReadout } from "./viaductLapSession";
 import { cityServiceRoutes, selectedServiceStop, serviceDestination } from "../../navigation/lanes/cityServiceRoutes";
 import { districtPlaces } from "../../navigation/lanes/districtPlaces";
 import { destroyedAssetKey } from "../../world/destroyedAssets";
 import { railGaps, nearbyGaps } from "../../navigation/lanes/railGaps";
-import { liveCircuit, liveDrivingMap, roadClosures, trailStops } from "../../navigation/lanes/liveDrivingMap";
+import { liveCircuit, liveDrivingMap, liveSummitTrial, roadClosures, trailStops } from "../../navigation/lanes/liveDrivingMap";
 import { drivingDirections } from "../../navigation/lanes/drivingDirections";
 import { locateLane } from "../../navigation/lanes/laneRoute";
 import { linePoints } from "../../navigation/lanes/lanePilot";
@@ -147,6 +148,11 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   const damage = useMotionView(s => destroyedAssetKey(s.snapshot?.asset_health));
   const gaps = useMemo(() => railGaps(map, damage), [map, damage]);
   const directed=liveDrivingMap(map,closed,x,z);
+  const summit=liveSummitTrial(directed);
+  const selectedTrial=useSummitTrial(s=>s.active);
+  const trial=map && selectedTrial?.world===map ? selectedTrial : null;
+  const trialCourse=trial?.course;
+  const summitLine=useMemo(()=>summit ? linePoints(summit.frames.map(f=>f.point)) : "",[summit]);
   const places = districtPlaces(directed);
   const services = cityServiceRoutes(directed);
   const {route: activeService, stop: serviceStop} = selectedServiceStop(directed, destination) ?? {};
@@ -229,7 +235,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   const overview = useMemo(() => {
     if (circular || harbor) return null;
     const lap = showCircuit && circuit;
-    const points = lap ? lap.points : activeService ? activeService.points : (activeTrail || activePlace) && x !== null && z !== null
+    const points = trialCourse ? trialCourse.frames.map(f=>f.point) : lap ? lap.points : activeService ? activeService.points : (activeTrail || activePlace) && x !== null && z !== null
       ? [...(directions ?? []), ...(activePlace ? [activePlace] : trails), {x,z}] : null;
     if (!points?.length) return null;
     let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
@@ -238,7 +244,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
       top = Math.min(top,point.z); bottom = Math.max(bottom,point.z);
     }
     return {x: (left+right)/2, z: (top+bottom)/2, range: Math.max(150,Math.max(right-left,bottom-top)*1.15)};
-  }, [showCircuit,circuit,circular,harbor,activeService,activeTrail,activePlace,directions,trails,x,z]);
+  }, [showCircuit,circuit,circular,harbor,trialCourse,activeService,activeTrail,activePlace,directions,trails,x,z]);
   const range = overview ? lapRange ?? overview.range : driverRange,
     setRange = overview ? setLapRange : setDriverRange,
     px = overview?.x ?? (harbor && !circular ? 0 : x ?? 0),
@@ -278,7 +284,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
     else if(!key)setNotice("SELECT A ROAD");
   }
   const nearby = !destination && x!==null && z!==null ? trails.find(t=>Math.hypot(t.x-x,t.z-z)<130) : undefined;
-  const idlePrompt = !timing && modern && circular && map && hasRoads && x !== null && !destination && !notice && !nearby;
+  const idlePrompt = !trial && !timing && modern && circular && map && hasRoads && x !== null && !destination && !notice && !nearby;
   return (
     <>
       <div className="map-viewport" data-circular={circular}>
@@ -318,6 +324,12 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
           </g>}
           {!circular && places.map(p=><circle key={p.placeId} cx={p.x} cy={p.z} r={range/140}
             fill="#c1edcc" stroke="#1e4636" strokeWidth={range/360} pointerEvents="none"><title>{p.name}</title></circle>)}
+          {trial && <g pointerEvents="none" aria-label="La Jolla Summit time trial">
+            <polyline points={summitLine} fill="none" stroke="#f6c65d" strokeWidth={Math.max(2,range/155)}/>
+            {trial.course.gates.map((g,i)=><circle key={i} cx={g.point.x} cy={g.point.z} r={range/105}
+              fill={i===trial.course.gates.length-1?"white":i===0?"#58d3aa":"#ffcd68"} stroke="#32453d" strokeWidth={range/400}>
+              <title>{i===0?"Mount Soledad start":i===trial.course.gates.length-1?"La Jolla Shores finish":"Checkpoint "+i}</title></circle>)}
+          </g>}
           {showCircuit && circuit && <g pointerEvents="none"><polyline points={courseLine} fill="none" stroke="#efb568" strokeWidth={range/140}/>
             {timing?.gates.slice(1).map((g,i)=><circle key={i} cx={g.point.x} cy={g.point.z} r={range/170}
               fill={lapReading.next===i+1?"#ffdf78":"#edb568"}><title>Gate {i+2}</title></circle>)}
@@ -409,6 +421,11 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
         {!circular && hasDirectory && <button type="button" ref={placesButton} data-map-places aria-expanded={placesOpen}
           onClick={()=>{if (!tacticalMap || tacticalInputAllowed()) setPlacesOpen(!placesOpen);}}>{services.length ? (places.length ? "Places & routes" : "Routes") : "Places"}</button>}
         {dispatch && !circular && <YardNavigation />}
+        {!circular && summit && <button type="button" aria-pressed={!!trial} onClick={()=>{
+          if(tacticalMap && !tacticalInputAllowed())return;
+          if(trial)leaveSummitTrial();
+          else if(map){setShowCircuit(false);setLapRange(undefined);setNotice("");armSummitTrial(summit,map);}
+        }}>{trial?"Leave Summit trial":"Summit time trial"}</button>}
         {itinerary && <button type="button" aria-label={"Show "+itinerary.name} title={circuit?itinerary.name:"Circuit closed"} aria-pressed={showCircuit && !!circuit} disabled={!circuit} onClick={()=>{setLapRange(undefined);setShowCircuit(!showCircuit);}}>{circular?"⚑":"Circuit"}</button>}
         {!circular && nextTrail && <button type="button" ref={trailButton} data-map-trails
           aria-label={"Route to "+nextTrail.name}
@@ -448,7 +465,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
         </button>
       </div>
       {!idlePrompt && <output className="gps-status" data-trails={trails.length ? "true" : undefined}>
-        {notice || (timing && lapReadout(lapReading,timing.gates.length)) ||
+        {notice || (trial && summitReadout(trial)) || (timing && lapReadout(lapReading,timing.gates.length)) ||
           (!map
             ? "MAP UNAVAILABLE"
             : !hasRoads

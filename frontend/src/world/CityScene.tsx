@@ -1,4 +1,5 @@
 import { useDiagnosticsView } from "../store/session/networkViews";
+import { SummitTrialGates } from "./SummitTrialGates";
 import { StormFlash, StormFlashContext } from "./stormFlash";
 import { Suspense, useRef } from "react";
 import { useWorldStore } from "../store/world/worldStore";
@@ -89,6 +90,7 @@ export function CityScene() {
           </group>
         );
       })}
+      {map?.map_id==="mini_san_diego" && <SummitTrialGates map={map}/>}
       {streamed && map && (
         <CityStreaming
           key={`${map.map_id}/${settings.cityQuality}`}

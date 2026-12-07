@@ -31,7 +31,7 @@ const pins = {
 type Pin = keyof typeof pins;
 type Control = Pin | LonLat;
 type Kind = "street" | "arterial" | "hill" | "bridge" | "freeway";
-type Alignment = {id:string;name:string;kind:Kind;line:Control[]};
+type Alignment = {id:string;name:string;kind:Kind;downhill?:boolean;line:Control[]};
 const alignments: Alignment[] = [
   {id:"city-embarcadero",name:"Embarcadero · museum quay",kind:"street",line:["quay",[-117.1689,32.7085],"midway","broadway",[-117.1726,32.7200],"littleItaly"]},
   {id:"city-market",name:"Market Street",kind:"street",line:["midway","plaza","market"]},
@@ -49,7 +49,7 @@ const alignments: Alignment[] = [
   {id:"mission",name:"Point Loma Parkway",kind:"arterial",line:["loma",[-117.2239,32.7383],[-117.2272,32.7449],[-117.2315,32.7482],[-117.2317,32.7514],"missionSouth"]},
   {id:"river",name:"San Diego River Crossing",kind:"bridge",line:["missionSouth",[-117.2273,32.7614],"missionNorth"]},
   {id:"foothills",name:"Mission Bay · Soledad Mountain Road",kind:"hill",line:["missionNorth",[-117.2234,32.7638],[-117.2168,32.7628],[-117.2108,32.7658],[-117.2057,32.7735],[-117.2038,32.7856],[-117.2066,32.7952],[-117.2182,32.8005],[-117.2306,32.8023],[-117.2399,32.8019],[-117.2406,32.8092],[-117.2348,32.8145],[-117.2356,32.8225],[-117.2449,32.8298],[-117.2455,32.8350],"soledad"]},
-  {id:"summit",name:"La Jolla Summit Descent",kind:"hill",line:["soledad",[-117.2567,32.8406],[-117.2606,32.8420],[-117.2614,32.8435],[-117.2590,32.8440],[-117.2524,32.8443],[-117.2461,32.8441],[-117.2412,32.8450],[-117.2406,32.8465],[-117.2428,32.8472],[-117.2488,32.8473],[-117.2554,32.8477],[-117.2591,32.8486],[-117.2597,32.8500],[-117.2578,32.8509],[-117.2527,32.8510],[-117.2517,32.8525],"shores"]},
+  {id:"summit",downhill:true,name:"La Jolla Summit Descent",kind:"hill",line:["soledad",[-117.2567,32.8406],[-117.2606,32.8420],[-117.2614,32.8435],[-117.2590,32.8440],[-117.2524,32.8443],[-117.2461,32.8441],[-117.2412,32.8450],[-117.2406,32.8465],[-117.2428,32.8472],[-117.2488,32.8473],[-117.2554,32.8477],[-117.2591,32.8486],[-117.2597,32.8500],[-117.2578,32.8509],[-117.2527,32.8510],[-117.2517,32.8525],"shores"]},
   {id:"torrey",name:"Shores · Torrey Pines",kind:"arterial",line:["shores",[-117.2520,32.8591],[-117.2492,32.8642],[-117.2422,32.8675],[-117.2397,32.8732],[-117.2411,32.8839],"scenicFork",[-117.2370,32.8919],[-117.2267,32.9000],[-117.2203,32.9022],"sorrento"]},
   {id:"torrey-scenic",name:"Torrey Pines Scenic Drive · Gliderport",kind:"street",line:["scenicFork",[-117.2440,32.88905],[-117.2475,32.88933],"gliderport"]},
   {id:"valley",name:"Los Peñasquitos Valley Run",kind:"hill",line:["sorrento",[-117.2055,32.9040],[-117.1979,32.9045],[-117.1887,32.9079],[-117.1798,32.9074],[-117.1715,32.9114],[-117.1651,32.9131],[-117.1582,32.9158],[-117.1512,32.9155],[-117.1435,32.9210],[-117.1370,32.9226],[-117.1324,32.9291],"penasquitos"]},
@@ -110,7 +110,7 @@ function survey(route:Alignment) {
       p[1]=mix(a,b,smooth(t))+rise*Math.sin(Math.PI*t)**2;
     }
   }
-  return {id:"sd-"+route.id,name:route.name,kind:route.kind,points,named,stations,
+  return {id:"sd-"+route.id,name:route.name,kind:route.kind,downhill:route.downhill,points,named,stations,
     width:roadWidth[route.kind]/Math.cos(Math.PI/6)+2,elevated:route.kind==="bridge"};
 }
 
@@ -181,6 +181,25 @@ function levelApproaches(route:Survey,landings:Map<Pin,number>,junctions:Record<
   route.named=route.named.map(([name,i])=>[name,stations.indexOf(oldStations[i])]);
   route.points=points;route.stations=stations;
 }
+// A shallow depression in the surveyed hillside can make a downhill hairpin
+// pitch up and down through a near-reversal. Grade that short platform to the
+// exit crest; the adjacent straights absorb the descent. Keep real climbs and
+// every shared junction elevation intact.
+function fitHairpinLandings({points,named}:Survey) {
+  for (let crest=1;crest<points.length-1;crest++) {
+    const top=points[crest][1];
+    if (points[crest-1][1]>=top || points[crest+1][1]>top) continue;
+    let low=crest-1;
+    while (low>0 && points[low-1][1]<=points[low][1]) low--;
+    if (top-points[low][1]>2) continue;
+    let entry=low;
+    while (entry>0 && points[entry-1][1]<top) entry--;
+    if (!entry || named.some(([,i])=>i>=entry && i<crest)) continue;
+    const a=points[entry-1], b=points[entry], c=points[crest], d=points[crest+1];
+    if ((b[0]-a[0])*(d[0]-c[0])+(b[2]-a[2])*(d[2]-c[2])>=0) continue;
+    for (let i=entry;i<crest;i++) points[i][1]=top;
+  }
+}
 function finishedGrades(routes:Survey[],flatDistances:Map<Pin,number>) {
   // Treat all roads incident on a junction as one height when limiting grade.
   // Lower a problematic crest to find a cut, and leave river decks suspended.
@@ -215,6 +234,7 @@ function finishedGrades(routes:Survey[],flatDistances:Map<Pin,number>) {
     }
     if (!changed) break;
   }
+  for (const route of routes) if (route.downhill) fitHairpinLandings(route);
   return junctions;
 }
 

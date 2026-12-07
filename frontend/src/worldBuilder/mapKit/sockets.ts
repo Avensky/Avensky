@@ -1,4 +1,4 @@
-import { roadProfile } from "../roads/roadProfiles.ts";
+import { roadProfile, type TrafficSocket } from "../roads/roadProfiles.ts";
 import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
 import { kitAsset, type KitAsset, type Socket } from "./catalog.ts";
 
@@ -8,8 +8,8 @@ function rotate(p: V3, yaw: number): V3 {
     s = Math.sin(a);
   return [c * p[0] + s * p[2], p[1], -s * p[0] + c * p[2]];
 }
-type SocketAsset = Pick<KitAsset,"size"|"sockets">;
-function socketAsset(item: LayoutObject) {
+type SocketAsset = {size:V3; sockets:TrafficSocket[]; outward?:boolean};
+function socketAsset(item: LayoutObject): SocketAsset | null | undefined {
   if (item.terrain?.traffic === "street-approach") {
     // The first cross section is the exposed mouth of the complete kit. The
     // second cross section is the fork inside the kit, behind its splitter.
@@ -18,7 +18,7 @@ function socketAsset(item: LayoutObject) {
     const length = Math.hypot(x,z);
     if (!length) return null;
     const position = a.map((v,k) => (v+b[k])*item.size[k]/2) as V3;
-    const socket: Socket = {position, forwardXZ:[x/length,z/length], traffic:{inbound:1,outbound:1},
+    const socket: TrafficSocket = {position, forwardXZ:[x/length,z/length], traffic:{inbound:1,outbound:1},
       widthM:Math.hypot((a[0]-b[0])*item.size[0],(a[2]-b[2])*item.size[2])};
     return {size:item.size,sockets:[socket],outward:true};
   }

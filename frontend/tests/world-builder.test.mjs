@@ -185,8 +185,9 @@ test("world builder edits drafts without changing live physics or stealing drivi
     await t.test(
       "opening and closing isolate controls, cancel stale loads, and guard analysis modes",
       async () => {
-        let resolve;
-        globalThis.fetch = () => new Promise((r) => (resolve = r));
+        const fetchStarted = Promise.withResolvers();
+        const response = Promise.withResolvers();
+        globalThis.fetch = () => { fetchStarted.resolve(); return response.promise; };
         input
           .getState()
           .setAnalogFromSource("keyboard", { throttle: 0.7, steer: 0.5 });
@@ -195,8 +196,9 @@ test("world builder edits drafts without changing live physics or stealing drivi
         assert.equal(input.getState().input.throttle, 0);
         assert.equal(canDrive(), false);
         assert.equal(canNavigateMenu(), true);
-        actions.closeWorldBuilder();
-        resolve({ ok: true, text: async () => JSON.stringify(source) });
+        await fetchStarted.promise;
+        await actions.closeWorldBuilder();
+        response.resolve({ ok: true, text: async () => JSON.stringify(source) });
         await pending;
         assert.equal(builder.getState().doc, null);
         assert.equal(ui.getState().overlay, "pause");
@@ -255,7 +257,7 @@ test("world builder edits drafts without changing live physics or stealing drivi
         });
         assert.equal(builder.getState().doc, savedDoc);
         assert.equal(Number(field.value), before.half[1] * 2);
-        assert.match(by("World builder").textContent, /positive/);
+        assert.match(document.querySelector(".screen-notices").textContent, /positive/);
         await click(button("+ BUILDING BOX"));
         assert.equal(editableBoxes(builder.getState().doc).length, 36);
         await click(button("DELETE SELECTED"));

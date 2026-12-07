@@ -7,7 +7,6 @@ export type Socket = {
   position: V3;
   forwardXZ: [number, number];
   widthM: number;
-  traffic?: { inbound: number; outbound: number };
 };
 type Bounds = { min: V3; max: V3 };
 export type KitAsset = {
