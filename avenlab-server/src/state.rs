@@ -70,6 +70,10 @@ pub struct PhysicsEntitySnapshot<'a> {
     #[serde(skip_serializing_if="Option::is_none")]
     pub trailer_owner: Option<&'a str>,
     #[serde(skip_serializing_if="Option::is_none")]
+    pub paddle_stroke: Option<[f32;3]>,
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub sail_trim: Option<(f32, Option<f32>)>,
+    #[serde(skip_serializing_if="Option::is_none")]
     pub barrage:Option<&'a crate::tank_barrage::Barrage>,
     pub guard:crate::guard_boost::GuardView,
     pub support:crate::support::SupportView,
@@ -84,6 +88,8 @@ pub struct PhysicsEntitySnapshot<'a> {
     pub appearance: &'a crate::alpha::appearance::HeroAppearance,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub driver: Option<&'a crate::alpha::character::DriverAppearance>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub paddle_crew: Option<(&'a str, f32, f32, f32)>,
     pub room_id: usize,
     pub team: &'a str,
 
@@ -243,6 +249,7 @@ pub struct EntityState {
     pub body_handle: RigidBodyHandle,
     pub last_packet: Option<InputPacket>,
     pub last_input_tick: u64,
+    pub(crate) awaiting_kayak_release: bool,
 }
 // ============================================================================
 // Player Input
@@ -338,6 +345,8 @@ pub struct SharedGameState {
 
     /// All connected entities keyed by player_id
     pub entities: HashMap<String, EntityState>,
+    /// Tandem helm player ID to the real passenger currently in its bow seat.
+    pub(crate) kayak_bows: HashMap<String, String>,
 
     /// Spawn manager (rooms / teams / positions)
     pub spawns: SpawnManager,
@@ -368,6 +377,7 @@ impl SharedGameState {
             hub_frame: None,
             hub_characters_frame: None,
             entities: HashMap::new(),
+            kayak_bows: HashMap::new(),
             spawns: SpawnManager::new(10),
             clients: HashMap::new(),
             frame_clients: HashMap::new(),
@@ -447,6 +457,7 @@ impl SharedGameState {
             body_handle: RigidBodyHandle::invalid(),
             last_packet: None,
             last_input_tick: self.tick,
+            awaiting_kayak_release: false,
         };
         self.entities.insert(id.to_string(), ent);
     }
@@ -689,6 +700,10 @@ impl SharedGameState {
 
             entities_out.push(PhysicsEntitySnapshot {
                 owner_fields_separate:false,
+                sail_trim: (vehicle.config.propulsion == crate::vehicle_state::BoatPropulsion::Sail)
+                    .then(|| vehicle.small_craft.sail_trim()),
+                paddle_stroke: (vehicle.config.propulsion == crate::vehicle_state::BoatPropulsion::Paddle)
+                    .then(|| vehicle.small_craft.stroke(vehicle.steer)),
                 trailer_owner: physics.friend_cargo(ent.body_handle).and_then(|cargo| physics.body_to_player.get(&cargo)).map(String::as_str),
                 trailer: trailer.and_then(|rig| physics.bodies.get(rig.body)).map(|deck| {
                     let relative = rot.inverse() * deck.rotation();
@@ -730,6 +745,10 @@ impl SharedGameState {
                 vehicle_id: ent.vehicle_id.as_deref(),
                 appearance: &ent.appearance,
                 driver: ent.driver.as_ref(),
+                paddle_crew: self.kayak_bows.get(&ent.id).and_then(|guest| {
+                    let [phase, effort, steer] = vehicle.small_craft.front.as_ref()?.stroke();
+                    Some((guest.as_str(), phase, effort, steer))
+                }),
                 room_id: ent.room_id,
                 team: ent.team.as_str(),
 

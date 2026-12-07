@@ -121,6 +121,7 @@ impl WorldRuntime {
     }
     pub fn hub_interact(&mut self, id: &str, world: usize, target: Option<&str>) -> Result<bool, &'static str> {
         if world != self.game.room_id || !self.game.clients.contains_key(id) { return Err("Join the staging hub first."); }
+        if self.game.kayak_bows.values().any(|bow| bow == id) { return Err("Leave the kayak bow seat first."); }
         if self.transport_loaded(id) { return Err("Unload the transported car before changing seats."); }
         if self.rideshare_busy(id) { return Err("Finish or cancel your fare before leaving the driver seat."); }
         if self.yard_held(id) { return Err("Reclaim your vehicle through Dispatch at the yard first."); }
@@ -233,6 +234,7 @@ impl WorldRuntime {
     pub fn detach(&mut self,id:&str){
         self.transport.disconnect(id);
         self.yard.cancel_countdown(id);
+        self.clear_kayak_seat(id);
         if let Some(hub) = &mut self.hub { hub.suspend(id); }
         self.harbor_intel.forget_connection(id);
         self.game.unregister_client(id);
@@ -254,6 +256,7 @@ impl WorldRuntime {
         self.game.register_client(new.into(),connection.tx.clone(),connection.frame.clone(),connection.input.clone());true
     }
     pub fn leave(&mut self, id: &str) {
+        self.clear_kayak_seat(id);
         self.leave_parking_tow(id);
         self.leave_transport(id);
         self.yard.remove(id);
@@ -332,8 +335,21 @@ impl WorldRuntime {
         }
         let started = std::time::Instant::now();
         self.game.collect_input_packets();
+        self.service_kayak_bows();
         let mut debug = DebugFlags::NONE;
         for entity in self.game.entities.values_mut() {
+            if self.game.kayak_bows.values().any(|bow| bow == &entity.id) { continue; }
+            if entity.awaiting_kayak_release {
+                // A dropped helm may return the guest while their paddle trigger is held.
+                // Require a fresh neutral sample before any of it reaches the parked craft.
+                let neutral = entity.last_packet.take().is_some_and(|packet| {
+                    packet.throttle.abs() < 0.02 && packet.steer.abs() < 0.05 &&
+                        packet.playerMask & (1 << 5) == 0 && packet.combat.as_ref().is_none_or(|p| !p.fire && !p.ram)
+                });
+                entity.awaiting_kayak_release = !neutral;
+                crate::hub::park(&mut self.physics, &entity.id);
+                continue;
+            }
             if self.physics.vehicles.get(&entity.id).is_some_and(|v| v.yard_custody || v.carried_by.is_some()) {
                 entity.last_packet = None;
                 continue;

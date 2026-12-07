@@ -14,6 +14,8 @@ import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets
 import { isTestAircraft, stagingTestVehicle, stagingTestVehicles, type TestMotion } from "../../vehicles/stagingTestVehicles";
 import { useMotionView } from "../../store/session/networkViews";
 import { useGameStore } from "../../store/presentation/gameStore";
+import { BoatControlHint } from "../../vehicles/BoatControlHint";
+import { unpoweredBoatPropulsion } from "../../vehicles/boatPropulsion";
 import { StagingFlightHint } from "../../vehicles/StagingFlightHint";
 
 const testGroups: { motion: TestMotion; label: string }[] = [
@@ -47,7 +49,8 @@ export function EditorTestAction() {
   const selectedVehicle = testVehicle ?? stagingTestVehicle(currentVehicle)?.id ?? "";
   const selected = stagingTestVehicle(selectedVehicle);
   const flight = isTestAircraft(selected);
-  const testLabel = flight ? "TEST FLIGHT" : "TEST DRIVE";
+  const propulsion = unpoweredBoatPropulsion(selected?.id);
+  const testLabel = flight ? "TEST FLIGHT" : propulsion === "sail" ? "TEST SAIL" : propulsion === "paddle" ? "TEST PADDLE" : "TEST DRIVE";
   const pending = useRef(false);
   const mounted = useRef(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -111,6 +114,7 @@ export function EditorTestAction() {
             <option key={vehicle.id} value={vehicle.id}>{vehicle.label}</option>)}
         </optgroup>)}
       </select></label>}
+      {propulsion && <BoatControlHint propulsion={propulsion}/>}
       {flight && selected && <StagingFlightHint motion={selected.motion}/>}
       <button
         type="button"

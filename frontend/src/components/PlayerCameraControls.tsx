@@ -1,3 +1,4 @@
+import { crewedKayak } from "../game/social/kayakSeat";
 import {cameraGround} from '../utils/cameraGround';
 import {useWorldStore} from '../store/world/worldStore';
 import {useCombatStore} from "../combat/combatStore";
@@ -83,7 +84,9 @@ export function PlayerCameraControls({
       canDrag:()=> {
         const ui = useUIStore.getState(), scope = useCombatStore.getState().scope;
         const network = useNetworkStore.getState();
-        return enabled && network.connected && network.playerId === playerId && Boolean(network.getMe()) &&
+        const ownsView = network.playerId === playerId ||
+          crewedKayak(network.snapshot?.entities ?? [], network.playerId)?.id === playerId;
+        return enabled && network.connected && ownsView && Boolean(network.getMe()) &&
           (canUseDrivingCamera(ui, scope) || Boolean(onAdjustLook && !scope &&
           ui.screen === "sandbox" && !ui.isModeLoading && ui.overlay === "cockpit" && ui.cockpitTab === "camera"));
       },

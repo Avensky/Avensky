@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use tokio::sync::watch;
 
 fn marina() -> (WorldRuntime, watch::Sender<Option<InputPacket>>) {
-    let map = serde_json::from_value(super::marina_document().unwrap()).unwrap();
+    let map = serde_json::from_value(super::marina_document(true).unwrap()).unwrap();
     let mut physics = PhysicsWorld::from_editor_document(map).unwrap();
     physics.set_combat_allowed(false);
     let mut room = WorldRuntime::from_parts(SharedGameState::new(), physics);

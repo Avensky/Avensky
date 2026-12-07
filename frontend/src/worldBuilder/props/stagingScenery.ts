@@ -29,15 +29,15 @@ const collections: Record<StagingScenery["kind"], string> = {
 export const stagingScenery: StagingScenery[] = [
   ...definitions as StagingScenery[],
   timesSquareScenery,
-  ...stagingCraftModels.map(({ label, url, placement }) => ({
-    id: placement.id,
-    kind: placement.kind as StagingScenery["kind"],
-    origin: placement.origin as V3,
-    rawSize: placement.rawSize as V3,
-    size: placement.size as V3,
-    label,
-    urls: [url],
-    parts: [],
+  ...stagingCraftModels.map(model => ({
+    id: model.placement.id,
+    kind: model.placement.kind as StagingScenery["kind"],
+    origin: model.placement.origin as V3,
+    rawSize: model.placement.rawSize as V3,
+    size: model.placement.size as V3,
+    label: model.label,
+    urls: model.urls ?? [model.url],
+    parts: (model.parts ?? []) as LayoutPart[],
   })),
 ];
 const sceneryPieces = [...stagingScenery, ...torreyPinePieces];

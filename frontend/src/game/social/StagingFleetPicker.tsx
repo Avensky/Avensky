@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { requestSocial } from "../../net/socialClient";
 import { useInputStore } from "../../store/input/inputStore";
 import { useUIStore } from "../../store/menus/uiStore";
@@ -7,10 +7,15 @@ import { useMotionView } from "../../store/session/networkViews";
 import { useSocialStore } from "../../store/social/socialStore";
 import { WorldButton } from "../../worldBuilder/components/WorldEditorChrome";
 import { moveWorldFocus, useWorldMenuActions } from "../../worldBuilder/state/worldMenuActions";
-import { availableFleet, currentStagingMarina } from "./stagingFleet";
+import { availableFleet, availableMarinaPreviews, currentStagingMarina } from "./stagingFleet";
+import { KayakBoarding } from "./KayakBoarding";
 import { isTestAircraft } from "../../vehicles/stagingTestVehicles";
+import { BoatControlHint } from "../../vehicles/BoatControlHint";
+import { unpoweredBoatPropulsion } from "../../vehicles/boatPropulsion";
 import { StagingFlightHint } from "../../vehicles/StagingFlightHint";
 import "./stagingFleet.css";
+
+const MarinaBoatPreview = lazy(() => import("./MarinaBoatPreview"));
 
 const groups = [
   { motion: "plane", name: "Planes" },
@@ -25,9 +30,12 @@ export function StagingFleetPicker() {
   const worldId = world?.id;
   const current = useMotionView(state => state.getMe()?.vehicle_id);
   const fleet = availableFleet();
+  const previews = availableMarinaPreviews();
   const [choice, setChoice] = useState<string>();
   const selected = choice ?? fleet.find(craft => craft.id === current)?.id ?? fleet[0]?.id ?? "";
   const vehicle = fleet.find(craft => craft.id === selected);
+  const propulsion = unpoweredBoatPropulsion(selected);
+  const preview = previews.find(boat => boat.id === selected);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const pending = useRef(false);
@@ -82,10 +90,14 @@ export function StagingFleetPicker() {
         </select>
       </label>
       {vehicle && (isTestAircraft(vehicle) ? <StagingFlightHint motion={vehicle.motion}/>
-        : <p>{vehicle.motion === "boat" ? "Launch from a marina berth." : "Start in the marina vehicle parking area."}</p>)}
-      <WorldButton onPress={() => void launch()} disabled={busy || !selected || selected === current}>
+        : propulsion ? <BoatControlHint propulsion={propulsion}/> : <p>{vehicle.motion === "boat" ? "Launch from a marina berth." : "Start in the marina vehicle parking area."}</p>)}
+      {preview && <Suspense fallback={<p role="status">Loading boat preview…</p>}>
+        <MarinaBoatPreview key={preview.id} boat={preview} />
+      </Suspense>}
+      <WorldButton onPress={() => void launch()} disabled={busy || !vehicle || selected === current}>
         {busy ? "Launching…" : "Switch vehicle"}
       </WorldButton>
+      <KayakBoarding menu />
       {status && <p role="status">{status}</p>}
     </section>
   </div>;

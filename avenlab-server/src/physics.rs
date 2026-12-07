@@ -341,9 +341,9 @@ impl PhysicsWorld {
             v.windup=Default::default();
             v.brake_heat=Default::default();
             v.parking_tires=Default::default();
-            v.rotors=Default::default();v.water_lift=[0.;4];v.ram=crate::ram::RamState::default();
+            v.rotors=Default::default();v.water_lift=[0.;4];v.small_craft=Default::default();v.ram=crate::ram::RamState::default();
             v.throttle=0.0;v.steer=0.0;v.brake=0.0;v.handbrake=0.0;v.pitch=0.0;v.yaw=0.0;v.roll=0.0;v.ascend=0.0;
-            v.player_flags=0;v.vehicle_flags=VehicleStateFlags::ENGINE_ON;v.steer_angle=0.0;v.steer_rate=0.0;v.steering=SteeringState::default();
+            v.player_flags=0;v.vehicle_flags=if v.powertrain.running { VehicleStateFlags::ENGINE_ON } else { VehicleStateFlags::empty() };v.steer_angle=0.0;v.steer_rate=0.0;v.steering=SteeringState::default();
             self.vehicle_health.insert(id,crate::vehicle_health::VehicleHealth::new(v.config.hull_hp));
             let (handle,config) = (v.body,v.config);
             self.register_vehicle(handle,config);
@@ -1077,7 +1077,9 @@ impl PhysicsWorld {
             let deck_hold = v.vehicle_flags.contains(VehicleStateFlags::DECK_HOLD);
             v.vehicle_flags = VehicleStateFlags::from_bits_truncate(packet.vehicleMask);
             v.vehicle_flags.set(VehicleStateFlags::DECK_HOLD, deck_hold);
-            v.powertrain.engine_requested = v.cockpit.engine_request(v.vehicle_flags.contains(VehicleStateFlags::ENGINE_ON),v.powertrain.running);
+            let has_motor = v.config.propulsion == crate::vehicle_state::BoatPropulsion::Motor;
+            if !has_motor { v.vehicle_flags.remove(VehicleStateFlags::ENGINE_ON | VehicleStateFlags::BOOST); }
+            v.powertrain.engine_requested = has_motor && v.cockpit.engine_request(v.vehicle_flags.contains(VehicleStateFlags::ENGINE_ON),v.powertrain.running);
             v.powertrain.boost_requested = v.vehicle_flags.contains(VehicleStateFlags::BOOST);
             recover = packet.playerMask & (1 << 5) != 0 && v.player_flags & (1 << 5) == 0;
             v.player_flags  = packet.playerMask;
@@ -1094,6 +1096,7 @@ impl PhysicsWorld {
         self.barrages.remove(player_id);
         self.ctf_reset_players.insert(player_id.into());
         if let Some(vehicle) = self.vehicles.get_mut(player_id) {
+            vehicle.small_craft = Default::default();
             vehicle.powertrain.refill_gauges(vehicle.config.resources);
         }
         if let Some(health) = self.vehicle_health.get_mut(player_id) { health.hp = health.max_hp; }
@@ -1106,7 +1109,9 @@ impl PhysicsWorld {
         let handle = vehicle.body;
         let config = vehicle.config;
         let body = self.bodies.get(handle).ok_or("Vehicle body unavailable")?;
-        let pose = if config.is_vessel() && self.active_map_id() == Some("coastal_district") {
+        let recheck_berth = config.propulsion == crate::vehicle_state::BoatPropulsion::Paddle
+            || self.active_map_id() == Some("coastal_district");
+        let pose = if config.is_vessel() && recheck_berth {
             let team = vehicle.team.clone();
             self.district_berth_pose(config, &team, handle)?.0
         } else {
@@ -1454,13 +1459,13 @@ impl PhysicsWorld {
                 steering: SteeringState::default(),
                 rack_torque: 0.0,
                 rack_torque_filtered: 0.0,
-                vehicle_flags: VehicleStateFlags::ENGINE_ON
-                                | VehicleStateFlags::ABS
-                                | VehicleStateFlags::TCS,
+                vehicle_flags: if config.propulsion == crate::vehicle_state::BoatPropulsion::Motor {
+                    VehicleStateFlags::ENGINE_ON | VehicleStateFlags::ABS | VehicleStateFlags::TCS
+                } else { VehicleStateFlags::empty() },
                 player_flags: 0,
                 powertrain: Powertrain::new(config.resources),
                 cockpit: crate::cockpit::Cockpit::default(),
-                rotors: Default::default(), water_lift: [0.; 4],
+                rotors: Default::default(), water_lift: [0.; 4], small_craft: Default::default(),
             },
         );
 
@@ -1674,6 +1679,11 @@ impl PhysicsWorld {
         vehicle.rideshare = None;
         if previous.pickup.is_some() != config.pickup.is_some() { vehicle.brake_heat = Default::default(); }
         vehicle.config = config;
+        vehicle.small_craft = Default::default();
+        if previous.propulsion != config.propulsion {
+            vehicle.vehicle_flags.set(VehicleStateFlags::ENGINE_ON, vehicle.powertrain.running);
+            vehicle.vehicle_flags.remove(VehicleStateFlags::BOOST);
+        }
         if transfer.is_some() {
             vehicle.water_lift = [0.; 4];
             vehicle.handbrake = 0.;

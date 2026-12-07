@@ -1,3 +1,4 @@
+import { crewedKayak } from "../social/kayakSeat";
 import { canDrive } from "../../controls/inputRouting";
 import { socket } from "../../net/rustSocket";
 import { useInputStore } from "../../store/input/inputStore";
@@ -31,6 +32,7 @@ export function hubMode(): "foot" | "vehicle" | null {
   if (!hubEnabled) return null;
   const connection = useNetworkStore.getState(), hub = useHubStore.getState();
   if (!connection.connected || hub.world === null || hub.world !== connection.room_id) return null;
+  if (crewedKayak(connection.snapshot?.entities ?? [], connection.playerId)) return null;
   if (connection.playerId && hub.actors[connection.playerId]) return "foot";
   return supportsHubWalking(connection.getMe()?.vehicle_id) ? "vehicle" : null;
 }

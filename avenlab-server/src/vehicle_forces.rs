@@ -1037,7 +1037,7 @@ mod tests {
             vehicle_flags: VehicleStateFlags::ENGINE_ON, player_flags: 0,
             powertrain: Powertrain::new(BRZ.resources),
             cockpit: crate::cockpit::Cockpit::default(),
-            rotors: Default::default(), water_lift: [0.; 4],
+            rotors: Default::default(), water_lift: [0.; 4], small_craft: Default::default(),
         });
         world.query_pipeline.update(&world.colliders);
         world.refresh_vehicle_wheel_snapshots();

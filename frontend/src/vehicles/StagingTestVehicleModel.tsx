@@ -1,3 +1,5 @@
+import { KayakOccupants } from "./KayakOccupants";
+import { unpoweredBoatPropulsion } from "./boatPropulsion";
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Box3, Group, MathUtils, Mesh, MeshStandardMaterial, SphereGeometry, type Object3D, Matrix4, Quaternion, Vector3 } from "three";
@@ -156,6 +158,7 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
       {fit ? <group rotation={[0, fit.yaw, 0]}>
         <group position={fit.position} scale={fit.scale}><primitive object={root}/></group>
       </group> : <primitive object={root}/>}
+      {unpoweredBoatPropulsion(vehicle.id) === "paddle" && <KayakOccupants hull={entityId} vehicle={vehicle.id} model={root}/>}
       <primitive object={steering}/>
     </group>
   </group>;

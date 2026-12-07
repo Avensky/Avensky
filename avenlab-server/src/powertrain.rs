@@ -105,6 +105,16 @@ pub const TANK_RESOURCES: ResourceConfig = ResourceConfig {
     impact_damage_multiplier: 0.3,
 };
 
+/// A sail or human supplies propulsion. Zero capacity also excludes these hulls
+/// from fuel-starvation recovery and the engine telemetry contract.
+pub const UNPOWERED_RESOURCES: ResourceConfig = ResourceConfig {
+    model: DrivetrainConfig {
+        fuel_capacity_liters: 0.0, idle_liters_per_hour: 0.0, idle_rpm: 0.0,
+        ..ROAD_RESOURCES.model
+    },
+    nos_seconds: 0.0, ..ROAD_RESOURCES
+};
+
 /// Gameplay fuel and cooling budgets for sustained Harbor runs. The tank's
 /// accelerated consumption would exhaust the larger vessel during launch.
 pub const fn vessel_resources(capacity_liters: f32, idle_liters_per_hour: f32) -> ResourceConfig {
@@ -141,18 +151,19 @@ pub struct HudCalibration {
 }
 impl ResourceConfig {
     pub fn hud(self) -> HudCalibration {
+        let has_motor = self.fuel_capacity_liters > 0.0;
         HudCalibration {
-            forward_gears:self.gear_ratios.len() as u8,
-            cockpit_controls: true,
+            forward_gears:if has_motor { self.gear_ratios.len() as u8 } else { 0 },
+            cockpit_controls: has_motor,
             cockpit_version: 8,
             cluster_fields: (1 << 2) | (1 << 3) | (1 << 9) | (1 << 10) | (1 << 13),
-            telemetry_mask: RPM
+            telemetry_mask: if !has_motor { CONDITION } else { RPM
                 | GEAR
                 | FUEL
                 | TEMPERATURE
                 | CONDITION
                 | ULTIMATE
-                | if self.nos_seconds > 0.0 { BOOST } else { 0 },
+                | if self.nos_seconds > 0.0 { BOOST } else { 0 } },
             max_rpm: self.max_rpm,
             redline_rpm: self.redline_rpm,
             fuel_capacity_liters: self.fuel_capacity_liters,
@@ -194,9 +205,11 @@ impl DerefMut for Powertrain {
 
 impl Powertrain {
     pub fn new(config: ResourceConfig) -> Self {
+        let mut model = Drivetrain::new(config.model);
+        if config.fuel_capacity_liters == 0.0 { model.stop_engine(); }
         Self {
             grade: 0., hill_hold_s: 0., axle_slip: 0., manual_shift_s: 0.,
-            model: Drivetrain::new(config.model),
+            model,
             boost_requested: false,
             blink_stress_s: 0.0,
             ultimate_fraction: 0.0,
@@ -299,6 +312,7 @@ impl Powertrain {
         }
     }
     pub fn resource_mask(&self, config: ResourceConfig) -> u16 {
+        if config.fuel_capacity_liters == 0.0 { return 0; }
         (if self.model.starting() {
             STARTING
         } else {
@@ -321,6 +335,10 @@ impl Powertrain {
             .then(|| (self.nos_remaining_s / config.nos_seconds).clamp(0.0, 1.0))
     }
     pub fn reconfigure(&mut self, previous: ResourceConfig, next: ResourceConfig) {
+        if previous.fuel_capacity_liters == 0.0 || next.fuel_capacity_liters == 0.0 {
+            *self = Self::new(next);
+            return;
+        }
         self.grade = 0.;
         self.hill_hold_s = 0.;
         self.axle_slip = 0.;

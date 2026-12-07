@@ -1,11 +1,17 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { after } from "node:test";
+import { createServer } from "vite";
+import { enabledMarinaVite } from "./fixtures/enabled-marina.mjs";
+import marina from "../../avenlab-server/src/assets/staging-marina-layout.json" with { type: "json" };
+import assets from "../scripts/staging-marina-fleet.json" with { type: "json" };
 import profiles from "../../avenlab-server/src/assets/staging-air-water-controls.json" with { type: "json" };
 import { footprint, partTransform } from "../src/worldBuilder/document/layoutDocument.ts";
-import { stagingFlightMap } from "../src/worldBuilder/generation/stagingFlightMap.ts";
 import { waterSurfaceAt } from "../src/worldBuilder/generation/waterRegions.ts";
-import { isMooredMarinaBoat, nearScenery } from "../src/worldBuilder/props/sceneryDetail.ts";
-import { stagingSceneryFor } from "../src/worldBuilder/props/stagingScenery.ts";
+import { isMooredMarinaBoat, marinaDetailTier, nearScenery } from "../src/worldBuilder/props/sceneryDetail.ts";
+const vite = await createServer(enabledMarinaVite);
+after(() => vite.close());
+const { stagingFlightMap } = await vite.ssrLoadModule("/src/worldBuilder/generation/stagingFlightMap.ts");
+const { stagingSceneryFor } = await vite.ssrLoadModule("/src/worldBuilder/props/stagingScenery.ts");
 
 const { objects } = stagingFlightMap().authored_layout;
 const boats = objects.filter(isMooredMarinaBoat);
@@ -24,13 +30,13 @@ function separated(a, b) {
 }
 
 test("moored hulls fit their catalog scale, float clear of the docks and leave the launches open", () => {
-  assert.equal(boats.length, 6);
-  assert.equal(new Set(boats.map(boat => boat.piece)).size, 5);
+  assert.equal(boats.length, 14);
+  assert.equal(new Set(boats.map(boat => boat.piece)).size, 13);
   const structures = objects.filter(o => o.piece === "naval-berth" || o.piece === "coastal-land"
     || o.id.startsWith("marina-") && !isMooredMarinaBoat(o));
   for (const boat of boats) {
     const model = stagingSceneryFor(boat.piece);
-    const profile = profiles.find(p => p.id === boat.piece);
+    const profile = profiles.find(p => p.id === boat.piece) ?? marina.collectionMoorings.find(b => b.piece === boat.piece);
     assert.equal(model.kind, "boat");
     assert.deepEqual(boat.size, model.size);
     for (const [x, z] of footprint(boat)) {
@@ -40,6 +46,40 @@ test("moored hulls fit their catalog scale, float clear of the docks and leave t
     for (const other of [...structures, ...boats].filter(o => o !== boat))
       assert.ok(separated(bounds(boat), bounds(other)), boat.id + " overlaps " + other.id);
   }
+});
+
+test("the collection berths lie alongside the pontoon and every boat has three registered tiers", () => {
+  const deck = bounds(byId("marina-pontoon"));
+  assert.equal(assets.length, 24);
+  for (const item of marina.collectionMoorings) {
+    const boat = byId(item.id), extent = bounds(boat);
+    assert.ok(extent[0] >= deck[0] && extent[1] <= deck[1], boat.name);
+    const gap = deck[2] - extent[3];
+    assert.ok(gap >= .30 && gap <= .85, boat.name + " mooring gap " + gap);
+    assert.ok(boat.parts.some(part => part.solid
+      && (part.position[1] - part.size[1] / 2) * boat.size[1] < item.draft
+      && (part.position[1] + part.size[1] / 2) * boat.size[1] > item.draft), boat.name + " hull crosses the waterline");
+    const model = stagingSceneryFor(boat.piece);
+    const slug = boat.piece.replace("stage-marina-", "");
+    assert.deepEqual(model.urls, ["helm", "dock", "distance"].map(tier =>
+      "/models/staging-air-water/marina-fleet/" + slug + "-" + tier + ".glb"));
+    const tiers = model.urls.map(url => assets.find(asset => asset.url === url));
+    assert.ok(tiers.every(tier => tier && tier.size > 0 && /^[a-f0-9]{64}$/.test(tier.sha256)));
+    assert.ok(tiers[0].size > tiers[1].size && tiers[1].size > tiers[2].size, boat.name);
+  }
+});
+
+test("marina detail tiers respect mobile budgets and avoid repeatedly switching at boundaries", () => {
+  assert.equal(marinaDetailTier(8, -1, true), 1);
+  assert.equal(marinaDetailTier(8, -1, false), 0);
+  assert.equal(marinaDetailTier(24, 0, false), 0);
+  assert.equal(marinaDetailTier(28, 0, false), 1);
+  assert.equal(marinaDetailTier(50, 1, true), 1);
+  assert.equal(marinaDetailTier(55, 1, true), 2);
+  assert.equal(marinaDetailTier(45, 2, true), 2);
+  assert.equal(marinaDetailTier(88, 1, false), 1);
+  assert.equal(marinaDetailTier(91, 1, false), 2);
+  assert.equal(marinaDetailTier(79, 2, false), 2);
 });
 
 test("the gangway reaches the quay and all three walkable finger piers at deck height", () => {

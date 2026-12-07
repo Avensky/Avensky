@@ -1,9 +1,9 @@
+import { useHubAvatarLook } from "./useHubAvatarLook";
 import { useCallback, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Vector3, type Group } from "three";
 import { useShallow } from "zustand/react/shallow";
 import { snapshotEntity, useNetworkStore } from "../../store/session/networkStore";
-import { canUseDeviceCharacter, selectEquippedCharacter, useSocialStore } from "../../store/social/socialStore";
 import { useHubStore, type HubActor } from "./hubStore";
 import type { CharacterLook } from "../characters/characterCatalog";
 import type { DriverAppearance } from "../characters/driverAppearance";
@@ -12,7 +12,6 @@ import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { useBoundUri } from "./uriPrologueBinding";
 import { TaxiPickupCars } from "./TaxiPickupCar";
 import { HubCharacter } from "./HubCharacter";
-import { hubCharacterChoice, hubCharacterLook } from "./hubCharacterLook";
 import type { HubGesture } from "./hubCharacterMotion";
 import { useHubTransitionStore } from "./hubTransitionStore";
 import { createRosterSelector, type RosterEntity } from "../../vehicles/rosterSelector";
@@ -20,7 +19,6 @@ import { useMotionView } from "../../store/session/networkViews";
 import { useFleetPoseReader } from "../../hooks/usePhysicsInterpolator";
 import { modelOffset } from "../../vehicles/tools/roadLamps";
 import { useVisualAlignmentStore } from "../../store/presentation/visualAlignmentStore";
-import { useLocalCharacter } from "../characters/deviceCharacter";
 
 export type { HubGesture } from "./hubCharacterMotion";
 
@@ -30,17 +28,7 @@ export function HubAvatar({ id, pose, appearance, look: authoredLook, gesture, d
   const root = useRef<Group>(null);
   const destination = useRef(new Vector3());
   const posed = useRef(false);
-  const playerId = useNetworkStore(s => s.playerId);
-  const networkAppearance = useNetworkStore(useShallow(s => snapshotEntity(s.snapshot, id)?.driver));
-  const authoritative = useHubStore(s => s.characters[id]);
-  const device = useSocialStore(s => id === playerId && !authoredLook && canUseDeviceCharacter(s));
-  const saved = useLocalCharacter(device);
-  const equipped = useSocialStore(s => id === playerId ? selectEquippedCharacter(s) : undefined);
-  const local = id === playerId && !authoredLook ? equipped ?? saved : undefined;
-  const driver = appearance ?? networkAppearance;
-  const choice = useMemo(() => hubCharacterChoice({ authoritative, local, appearance: driver }), [authoritative, local, driver]);
-  const look = useMemo(() => authoredLook ?? hubCharacterLook(choice,
-    choice === authoritative || choice === local ? undefined : driver), [authoredLook, choice, authoritative, local, driver]);
+  const { look, local } = useHubAvatarLook(id, appearance, authoredLook);
   const readActor = useCallback(() => pose ?? useHubStore.getState().actors[id], [pose, id]);
   const readVehicle = useCallback(() => drivingCar && snapshotEntity(useNetworkStore.getState().snapshot, id)?.driver
     ? drivingCar : undefined, [drivingCar, id]);
@@ -71,7 +59,7 @@ export function HubAvatar({ id, pose, appearance, look: authoredLook, gesture, d
   }, -20);
   return <group ref={root} name={`hub-avatar-${id}`}>
     <HubCharacter look={look} actorId={id} readActor={readActor} readVehicle={drivingCar ? readVehicle : undefined}
-      gesture={gesture} allowLocalAssetFiles={id === playerId && !authoredLook} />
+      gesture={gesture} allowLocalAssetFiles={local} />
   </group>;
 }
 
@@ -84,7 +72,8 @@ export function HubAvatars() {
   const reduced = usePreferencesStore(s => s.reducedMotion);
   const uri = useBoundUri();
   const shown = preparingId && !ids.includes(preparingId) ? [...ids, preparingId] : ids;
-  return <><TaxiPickupCars />{shown.map(id => <HubAvatar key={id} id={id}
+  const kayakGuests = useNetworkStore(useShallow(s => s.snapshot?.entities.flatMap(e => e.paddle_crew ? [e.paddle_crew[0]] : []) ?? []));
+  return <><TaxiPickupCars />{shown.filter(id => !kayakGuests.includes(id)).map(id => <HubAvatar key={id} id={id}
     drivingCar={id === preparingId ? preparingCar : undefined}
     gesture={uri && !reduced && toss?.event.player_id === id ? { kind: "catch", startedAt: toss.startedAt } : undefined} />)}</>;
 }

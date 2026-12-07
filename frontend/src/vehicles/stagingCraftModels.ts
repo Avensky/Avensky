@@ -1,5 +1,6 @@
 import airWaterModels from "../../scripts/staging-air-water-models.json" with { type: "json" };
 import rosterModels from "../../scripts/staging-roster-models.json" with { type: "json" };
+import { registeredMarinaMoorings } from "./marinaCollection.ts";
 import craftProfiles from "../../../avenlab-server/src/assets/staging-air-water-controls.json" with { type: "json" };
 import droneProfiles from "../../../avenlab-server/src/assets/staging-drone-controls.json" with { type: "json" };
 import { vehicleModelUrl } from "./assetCatalog.ts";
@@ -36,8 +37,22 @@ const droneFits: Record<string, { label: string; origin: number[]; rawSize: numb
   },
 };
 
-export const stagingCraftModels = [
+type CraftModel = Pick<(typeof airWaterModels)[number], "url" | "label" | "family" | "placement"> & {
+  urls?: string[];
+  parts?: (typeof registeredMarinaMoorings)[number]["parts"];
+  draft?: number;
+};
+
+export const stagingCraftModels: CraftModel[] = [
   ...airWaterModels,
+  ...registeredMarinaMoorings.map(boat => {
+    const slug = boat.piece.slice("stage-marina-".length);
+    const urls = ["helm", "dock", "distance"].map(tier => `/models/staging-air-water/marina-fleet/${slug}-${tier}.glb`);
+    return {
+      label: boat.name, family: "Boats and ships", url: urls[0], urls, parts: boat.parts, draft: boat.draft,
+      placement: { id: boat.piece, kind: "boat", origin: [0, 0, 0], rawSize: boat.size, size: boat.size },
+    };
+  }),
   ...rosterModels.flatMap(model => model.placement ? [{ ...model, placement: model.placement }] : []),
   ...craftProfiles.flatMap(({ id, motion, dimensions }) => {
     const fit = catalogFits[id];

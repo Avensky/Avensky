@@ -144,6 +144,12 @@ static STAGING_TEST_VEHICLES: std::sync::LazyLock<Vec<StagingTestVehicle>> =
 struct StagingCraft {
     id: String,
     motion: MotionClass,
+    #[serde(default)]
+    propulsion: crate::vehicle_state::BoatPropulsion,
+    #[serde(default)]
+    seats: Vec<[f32; 3]>,
+    /// Bare hull bounds in the authored asset. Packed deck equipment can extend beyond it.
+    hull_x: Option<[f32; 2]>,
     mass: f32,
     max_speed: f32,
     dimensions: [f32; 3],
@@ -158,6 +164,14 @@ static STAGING_CRAFT: std::sync::LazyLock<Vec<StagingCraft>> = std::sync::LazyLo
 static STAGING_DRONES: std::sync::LazyLock<Vec<StagingCraft>> = std::sync::LazyLock::new(||
     serde_json::from_str(include_str!("assets/staging-drone-controls.json")).expect("valid staging drone catalog"));
 
+/// Published seats use keel-local metres. Physics places these hulls at the waterline.
+pub(crate) fn staging_paddle_bow_offset(id: &str) -> Option<[f32; 3]> {
+    let craft = STAGING_CRAFT.iter().find(|row| row.id == id
+        && row.propulsion == crate::vehicle_state::BoatPropulsion::Paddle)?;
+    let [x, y, z] = *craft.seats.get(1)?;
+    Some([x, y - craft.draft, z])
+}
+
 pub(crate) fn is_staging_drone(id: &str) -> bool {
     STAGING_DRONES.iter().any(|row| row.id == id)
 }
@@ -166,26 +180,30 @@ fn staging_craft_config(id: &str) -> Option<VehicleConfig> {
     let craft = STAGING_CRAFT.iter().chain(STAGING_DRONES.iter()).find(|row| row.id == id)?;
     let [width, height, length] = craft.dimensions;
     let boat = craft.motion == MotionClass::Boat;
+    let (center_x, half_beam) = craft.hull_x.map_or((0.0, width * 0.48), |[min, max]|
+        ((min + max) * 0.5, (max - min) * 0.5));
     let half_height = if boat { (craft.draft + height * 0.14) * 0.5 } else { height * 0.22 };
     Some(VehicleConfig {
         motion: craft.motion,
+        propulsion: craft.propulsion,
         waterline_offset: 0.0,
         // Keep the prototype's ballast below the center of buoyancy. The
         // lower center of mass gives narrow boats a righting arm in a swell.
         water_ballast_depth: craft.draft * 0.82,
         mass: craft.mass,
-        engine_force: craft.mass * if boat { 1.3 } else { 8.0 },
+        engine_force: if craft.propulsion != crate::vehicle_state::BoatPropulsion::Motor { 0.0 } else { craft.mass * if boat { 1.3 } else { 8.0 } },
         brake_force: craft.mass * 6.0,
         max_speed: craft.max_speed,
         air_draft: height - craft.draft,
-        chassis_half_extents: [width * 0.48, half_height, length * 0.48],
-        chassis_com_offset: [0.0, if boat { half_height - craft.draft } else { 0.0 }, 0.0],
+        chassis_half_extents: [half_beam, half_height, length * 0.48],
+        chassis_com_offset: [center_x, if boat { half_height - craft.draft } else { 0.0 }, 0.0],
         linear_damping: if boat { 0.01 } else { 0.025 },
         angular_damping: if boat { 0.20 } else { 0.10 },
-        resources: crate::powertrain::vessel_resources(
-            craft.fuel_tank_liters.unwrap_or(1500.0),
-            craft.idle_liters_per_hour.unwrap_or(90.0),
-        ),
+        resources: if craft.propulsion == crate::vehicle_state::BoatPropulsion::Motor {
+            crate::powertrain::vessel_resources(craft.fuel_tank_liters.unwrap_or(1500.0), craft.idle_liters_per_hour.unwrap_or(90.0))
+        } else {
+            crate::powertrain::UNPOWERED_RESOURCES
+        },
         ..HAWAII_RESCUE
     })
 }
@@ -322,6 +340,7 @@ impl PhysicsWorld {
 
 pub const AE86: VehicleConfig = VehicleConfig {
     motion: MotionClass::Ground,
+    propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,
     water_ballast_depth: 0.0,
     differential: Differential::Open,
@@ -536,6 +555,7 @@ pub const CAMARO: VehicleConfig = VehicleConfig {
 
 pub const SUPRA: VehicleConfig = VehicleConfig {
     motion: MotionClass::Ground,
+    propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,
     water_ballast_depth: 0.0,
     differential: Differential::LimitedSlip { preload_nm: 34., power_lock: 0.20 },
@@ -602,6 +622,7 @@ pub const SUPRA: VehicleConfig = VehicleConfig {
 
 pub const TANK: VehicleConfig = VehicleConfig {
     motion: MotionClass::Ground,
+    propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,
     water_ballast_depth: 0.0,
     differential: Differential::Independent,

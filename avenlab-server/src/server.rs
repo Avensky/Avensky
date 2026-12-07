@@ -26,6 +26,7 @@ pub struct Connection {
 }
 pub struct Server {
     private_staging: bool,
+    marina_collection_enabled: bool,
     staff: crate::social::authoring::Staff,
     operations: Mutex<()>,
     chat: Mutex<chat::ChatState>,
@@ -74,6 +75,7 @@ impl Server {
         };
         Ok(Self {
             private_staging,
+            marina_collection_enabled: staging_marina::collection_enabled()?,
             staff: crate::social::authoring::Staff::load(),
             operations: Mutex::new(()),
             chat: Mutex::new(Default::default()),
@@ -796,6 +798,7 @@ impl Server {
                 if let Some(runtime)=runtime {runtime.lock().await.physics.set_tire_thermals(enabled);}
                 json!({"enabled":enabled})
             }
+            "staging_kayak_board" | "staging_kayak_leave" => self.change_kayak_seat(player, &value, action == "staging_kayak_board").await?,
             "staging_fleet_select" => self.select_staging_craft(player, &value).await?,
             "world_join" => {
                 let _actor = self.actor(player).await?;
@@ -890,6 +893,7 @@ mod authoring;
 mod garage;
 mod alpha_sessions;
 mod staging_marina;
+mod kayak_crew;
 mod characters;
 mod identity;
 mod staging_sign_in;
