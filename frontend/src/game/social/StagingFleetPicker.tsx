@@ -7,7 +7,11 @@ import { useMotionView } from "../../store/session/networkViews";
 import { useSocialStore } from "../../store/social/socialStore";
 import { WorldButton } from "../../worldBuilder/components/WorldEditorChrome";
 import { moveWorldFocus, useWorldMenuActions } from "../../worldBuilder/state/worldMenuActions";
-import { availableFleet, currentStagingMarina } from "./stagingFleet";
+import { availableFleet, currentFleetWorld } from "./stagingFleet";
+import { useWorldStore } from "../../store/world/worldStore";
+import { canOpenVehicleSelection } from "../../store/alpha/matchHeroChange";
+import { FlightRunwayFields, useFlightRunways } from "../../vehicles/FlightRunwayFields";
+import { startFlightPractice } from "../../vehicles/flightPracticeSession";
 import { isTestAircraft } from "../../vehicles/stagingTestVehicles";
 import { StagingFlightHint } from "../../vehicles/StagingFlightHint";
 import "./stagingFleet.css";
@@ -21,12 +25,15 @@ const groups = [
 ] as const;
 
 export function StagingFleetPicker() {
-  const world = useSocialStore(state => currentStagingMarina(state.view));
+  const world = useSocialStore(state => currentFleetWorld(state.view));
   const worldId = world?.id;
   const current = useMotionView(state => state.getMe()?.vehicle_id);
-  const fleet = availableFleet();
+  const regional = Boolean(world?.regional_flight);
+  const fleet = availableFleet().filter(craft=>!regional || isTestAircraft(craft));
+  const map = useWorldStore(s=>s.map);
+  const runways = useFlightRunways(map?.authored_layout,regional && map?.map_id===world?.map);
   const [choice, setChoice] = useState<string>();
-  const selected = choice ?? fleet.find(craft => craft.id === current)?.id ?? fleet[0]?.id ?? "";
+  const selected = fleet.find(craft => craft.id === choice)?.id ?? fleet.find(craft => craft.id === current)?.id ?? fleet[0]?.id ?? "";
   const vehicle = fleet.find(craft => craft.id === selected);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -45,17 +52,19 @@ export function StagingFleetPicker() {
     if (action === "back") back();
     else if (!pending.current) moveWorldFocus(root.current, action);
   });
+  const practice = world && regional ? runways.plan(world.map,selected) : null;
   const launch = async () => {
-    if (!world || pending.current || selected === current || !fleet.some(craft => craft.id === selected)) return;
+    if (!world || pending.current || (regional ? !practice : selected === current) || !fleet.some(craft => craft.id === selected)) return;
     pending.current = true;
     setBusy(true);
     setStatus("");
     useInputStore.getState().releaseControls();
     const stillHere = () => useUIStore.getState().overlay === "staging_fleet" &&
-      currentStagingMarina(useSocialStore.getState().view)?.id === world.id;
+      currentFleetWorld(useSocialStore.getState().view)?.id === world.id;
     try {
-      await requestSocial("staging_fleet_select", { world_id: world.id, vehicle: selected });
+      await requestSocial("staging_fleet_select", { world_id: world.id, vehicle: selected, ...(practice?{runway_id:practice.from}:{}) });
       if (stillHere()) {
+        startFlightPractice(practice ? {...practice,room:world.id} : null);
         useGameStore.setState({ camera: "DEFAULT" });
         useUIStore.getState().closeOverlay();
       }
@@ -75,17 +84,20 @@ export function StagingFleetPicker() {
       <label>Vehicle
         <select ref={selector} value={selected} disabled={busy || !fleet.length}
           onChange={event => { setChoice(event.target.value); setStatus(""); }}>
-          {groups.map(group => <optgroup key={group.motion} label={group.name}>
+          {groups.filter(group=>fleet.some(c=>c.motion===group.motion)).map(group => <optgroup key={group.motion} label={group.name}>
             {fleet.filter(craft => craft.motion === group.motion).map(craft =>
               <option key={craft.id} value={craft.id}>{craft.label}{craft.id === current ? " (current)" : ""}</option>)}
           </optgroup>)}
         </select>
       </label>
+      <FlightRunwayFields choices={runways} busy={busy}/>
       {vehicle && (isTestAircraft(vehicle) ? <StagingFlightHint motion={vehicle.motion}/>
         : <p>{vehicle.motion === "boat" ? "Launch from a marina berth." : "Start in the marina vehicle parking area."}</p>)}
-      <WorldButton onPress={() => void launch()} disabled={busy || !selected || selected === current}>
-        {busy ? "Launching…" : "Switch vehicle"}
+      <WorldButton onPress={() => void launch()} disabled={busy || !selected || (regional ? !practice : selected === current)}>
+        {busy ? "Launching…" : regional ? "Start practice flight" : "Switch vehicle"}
       </WorldButton>
+      {regional && canOpenVehicleSelection() && <WorldButton disabled={busy}
+        onPress={()=>{if(canOpenVehicleSelection()) useUIStore.setState({overlay:"vehicle_select"});}}>Choose a road vehicle</WorldButton>}
       {status && <p role="status">{status}</p>}
     </section>
   </div>;

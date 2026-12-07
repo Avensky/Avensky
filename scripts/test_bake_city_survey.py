@@ -147,5 +147,18 @@ class CitySurvey(unittest.TestCase):
             self.run_bake("survey")
 
 
+class OffshoreGapTests(unittest.TestCase):
+    def test_only_water_bounded_ocean_edge_gaps_are_filled(self):
+        import numpy as np
+        from bake_city_survey import fill_offshore_nodata
+        sample = np.array([[0, 80, 30], [0, 80, 50], [80, 80, 50]])
+        fill_offshore_nodata(sample, ["west"])
+        self.assertEqual(list(sample[:, 0]), [80, 80, 80])
+        for invalid in [np.array([[0, 80], [80, 30]]),
+                        np.array([[80, 80, 80], [80, 0, 80], [80, 80, 80]])]:
+            with self.assertRaises(ValueError):
+                fill_offshore_nodata(invalid, ["west"])
+
+
 if __name__ == "__main__":
     unittest.main()

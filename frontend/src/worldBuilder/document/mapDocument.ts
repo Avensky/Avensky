@@ -56,6 +56,11 @@ const tuple = (v: unknown, n: number) =>
   Array.isArray(v) && v.length === n && v.every((x) => finite(x));
 const safeName = (v: unknown) =>
   typeof v === "string" && /^[a-zA-Z0-9_,.\- ]{1,160}$/.test(v);
+// This finite regional survey covers more than one editor district. Only a single,
+// non-repeating authored tile can use the wider envelope; the shape budgets still apply.
+export function regionalCellLimit(layout: Pick<WorldLayout,"map_id"|"base"|"repeat"> | undefined, fallback: number) {
+  return layout?.map_id === "binational_practice" && layout.base === "replace" && layout.repeat === false ? 32000 : fallback;
+}
 export function parseMapDocument(
   value: unknown,
   expectedMap?: string,
@@ -78,9 +83,12 @@ export function parseMapDocument(
     !["-z", "+z"].includes(String(coord.forward_axis))
   )
     throw Error("Map metadata must use metres and Y-up");
+  const single = layout.kind === "fixed_grid" && Array.isArray(layout.size) &&
+    layout.size[0] === 1 && layout.size[1] === 1 && d.map_id === "binational_practice";
+  const limit = single ? regionalCellLimit(d.authored_layout as WorldLayout | undefined,10000) : 10000;
   if (
     !tuple(d.cell, 2) ||
-    (d.cell as number[]).some((n) => n <= 0 || n > 10000) ||
+    (d.cell as number[]).some((n) => n <= 0 || n > limit) ||
     !finite(surface.road_y)
   )
     throw Error("Invalid map cell or road surface");
@@ -351,8 +359,9 @@ export function withLayoutMap(
     extent = (axis: number) =>
       Math.max(100, ...points.map((p) => Math.abs(p[axis]) + 16)) * 2;
   const cell: [number, number] = [extent(0), extent(1)];
-  if (cell.some((n) => n > 10000))
-    throw Error("Single district exceeds the 10 km map cell limit");
+  const limit = regionalCellLimit(layout,10000);
+  if (cell.some((n) => n > limit))
+    throw Error("Single district exceeds the "+limit/1000+" km map cell limit");
   const road = layout.objects.find(
     (o) =>
       o.solid &&

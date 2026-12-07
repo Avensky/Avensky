@@ -390,7 +390,7 @@ impl Server {
             // Mode-less rooms are public/shared or player-created Free Drive.
             // Entering one never installs the roof kit remembered from a match.
             // Explicit battle, practice and editor admissions retain their kits.
-            loaded.physics.set_combat_allowed(world.mode.is_some());
+            loaded.physics.set_combat_allowed(world.mode.is_some() && !world.regional_flight_practice());
             if self.private_staging && world.is_staging_marina() {
                 loaded.physics.install_construction_yard();
             }

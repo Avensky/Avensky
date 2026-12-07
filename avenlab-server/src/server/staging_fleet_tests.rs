@@ -20,7 +20,7 @@ fn marina() -> (WorldRuntime, watch::Sender<Option<InputPacket>>) {
 
 fn launch(room: &mut WorldRuntime, id: &str) -> rapier3d::prelude::RigidBodyHandle {
     let config = staging_fleet_config(id).unwrap();
-    let body = room.physics.launch_staging_craft("pilot", id, "red", config).unwrap();
+    let body = room.physics.launch_staging_craft("pilot", id, "red", config, None).unwrap();
     room.game.attach_body("pilot", body);
     room.game.set_vehicle_id("pilot", id);
     body

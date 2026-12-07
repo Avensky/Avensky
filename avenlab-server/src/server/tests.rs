@@ -920,6 +920,37 @@ async fn saved_staging_marina_adds_moorings_once_and_preserves_existing_edits() 
 }
 
 #[tokio::test]
+async fn staging_regional_free_drive_launches_the_selected_aircraft_at_each_named_airport() {
+    let mut server = alpha_server();
+    server.private_staging = true;
+    let (player, _, _) = client(&server, "Regional Pilot").await;
+    let joined = server.handle(&player,json!({"action":"mode_join","mode":"sandbox",
+        "map":"binational_practice","hero":"brz"})).await.unwrap();
+    let id = joined["world_id"].as_u64().unwrap();
+    let runtime = server.runtime(&player).await.unwrap();
+    let launch = |vehicle:&str, strip:&str| json!({"action":"staging_fleet_select","world_id":id,
+        "vehicle":vehicle,"runway_id":strip});
+    assert!(server.handle(&player,launch("stage-harbor-rib","regional-runway-sdm")).await.is_err());
+    assert!(server.handle(&player,launch("stage-southwest-737","missing-strip")).await.is_err());
+    for airport in ["san","myf","sdm","tij"] {
+        let strip = format!("regional-runway-{airport}");
+        server.handle(&player,launch("stage-southwest-737",&strip)).await.unwrap();
+        let room = runtime.lock().await;
+        assert!(!room.physics.combat_allowed());
+        let body = room.physics.vehicles[&player].body;
+        let pos = room.physics.bodies[body].translation();
+        let map = room.physics.active_map_definition().unwrap();
+        let runway = map.authored_layout.as_ref().unwrap().objects.iter().find(|o| o.id == strip).unwrap();
+        let [ax,az] = map.authored_anchor();
+        let dx = pos.x-runway.position[0]-ax as f32*map.cell[0];
+        let dz = pos.z-runway.position[2]-az as f32*map.cell[1];
+        let (s,c)=runway.yaw.to_radians().sin_cos();
+        assert!((dx*c-dz*s).abs()<0.1 && (dx*s+dz*c).abs()<runway.size[2]*0.5);
+    }
+    cleanup(server).await;
+}
+
+#[tokio::test]
 async fn staging_marina_is_saved_and_switches_all_craft_without_rejoining() {
     let mut s = alpha_server();
     s.ensure_staging_marina().await.unwrap();

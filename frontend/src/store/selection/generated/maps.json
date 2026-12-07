@@ -10,6 +10,11 @@
     "desc": "Drive from West Ridge’s Library Square to Eastbank’s Works Plaza and underground garage via Downtown, the ridge tunnel and the outer viaduct."
   },
   {
+    "id": "binational_practice",
+    "name": "San Diego–Baja Regional Practice",
+    "desc": "Fly between four airfields or drive from San Diego through Tijuana to the Baja coast and inland hills."
+  },
+  {
     "id": "coastal_district",
     "name": "Coastal District",
     "desc": "Editable coastal chase world"

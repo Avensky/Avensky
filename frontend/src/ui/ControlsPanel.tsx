@@ -1,3 +1,4 @@
+import {FlightPracticeReadout} from "../vehicles/FlightPracticeReadout";
 import {DrivingIgnition} from './Cockpit/DrivingIgnition';
 import {useCombatStore} from '../combat/combatStore';
 import {useCombatAllowed} from '../combat/combatCapability';
@@ -40,6 +41,7 @@ export default function ControlsPanel({ controlsOnly = false, cockpitInstruments
     [groups, layout, integrated, aimControls, expanded, flight]);
   return (
     <>
+      {flight && <FlightPracticeReadout/>}
       {!controlsOnly && <UtilityDock cockpitPresentation={cockpitPresentation} />}
       <aside
         ref={physicalControls}

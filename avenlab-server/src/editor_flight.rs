@@ -10,6 +10,7 @@ impl PhysicsWorld {
         &self,
         config: VehicleConfig,
         exclude: Option<RigidBodyHandle>,
+        runway_id: Option<&str>,
     ) -> Result<(f32, f32, f32, f32), String> {
         let map = self.active_map_definition().ok_or("No map selected")?;
         let layout = map
@@ -31,7 +32,7 @@ impl PhysicsWorld {
             for pad in layout
                 .objects
                 .iter()
-                .filter(|o| o.solid && o.piece == *kind)
+                .filter(|o| o.solid && o.piece == *kind && runway_id.is_none_or(|id| o.piece == "runway" && o.id == id))
             {
                 let yaw = pad.yaw.to_radians();
                 let (sin, cos) = yaw.sin_cos();
@@ -90,6 +91,9 @@ impl PhysicsWorld {
                     return Ok((x, z, yaw, top));
                 }
             }
+        }
+        if runway_id.is_some() {
+            return Err("The selected runway is missing, blocked, or too small for this aircraft.".into());
         }
         Err(if config.motion == MotionClass::Plane {
             "This aircraft needs a clear, level runway. Try the Harbor Flight & Marina draft."
@@ -312,6 +316,149 @@ mod tests {
             if let Some(packet) = &packet { world.apply_player_input_packet("tester", packet); }
             world.step(SIMULATION_DT);
         }
+    }
+
+    #[test]
+    fn staging_binational_runways_accept_a_737_and_the_shortest_strip_supports_rotation() {
+        let map: BlockColliderFile = serde_json::from_str(include_str!(
+            "assets/blocks/binational_practice_colliders.json"
+        )).unwrap();
+        let mut world = PhysicsWorld::from_editor_document(map).unwrap();
+        let cfg = staging_test_config("stage-southwest-737").unwrap();
+        for id in ["san", "myf", "sdm", "tij"] {
+            let strip = format!("regional-runway-{id}");
+            let pose = world.flight_spawn_pose(cfg, None, Some(&strip));
+            assert!(pose.is_ok(), "{strip}: {pose:?}");
+        }
+        assert!(world.flight_spawn_pose(cfg, None, Some("missing-runway")).is_err());
+        let body = world.spawn_vehicle_at_runway("tester".into(), "stage-southwest-737", "red",
+            cfg, Some("regional-runway-myf")).unwrap();
+        let start = *world.bodies[body].translation();
+        fly_or_drive(&mut world, 7, 1.0, 0.0, 1.0, 0.0);
+        let air = *world.bodies[body].translation();
+        assert!(air.y > start.y + 7.0 && (air-start).xz().norm() > 45.0,
+            "MYF rotation: {start:?} → {air:?}");
+    }
+
+    #[test]
+    fn staging_binational_airliner_circuits_and_lands_at_tijuana_after_brown_field_departure() {
+        let map: BlockColliderFile = serde_json::from_str(include_str!(
+            "assets/blocks/binational_practice_colliders.json"
+        )).unwrap();
+        let [ax, az] = map.authored_anchor();
+        let arrival = map.authored_layout.as_ref().unwrap().objects.iter()
+            .find(|o| o.id == "regional-runway-tij").unwrap();
+        let cfg = staging_test_config("stage-southwest-737").unwrap();
+        let cx = arrival.position[0] + ax as f32 * map.cell[0];
+        let cz = arrival.position[2] + az as f32 * map.cell[1];
+        let finish_y = cfg.spawn_height(arrival.position[1] + arrival.size[1]);
+        let half_run = arrival.size[2] * 0.5;
+        let (sin,cos) = arrival.yaw.to_radians().sin_cos();
+        let runway_point = |u: f32, v: f32| (cx + u*cos + v*sin, cz - u*sin + v*cos);
+        // Two fly-by fixes in the game frame set up a reciprocal final approach.
+        let fixes = [runway_point(280.0,550.0),runway_point(0.0,340.0)];
+        let mut world = PhysicsWorld::from_editor_document(map).unwrap();
+        let body = world.spawn_vehicle_at_runway("tester".into(),"stage-southwest-737","red",cfg,
+            Some("regional-runway-sdm")).unwrap();
+        let start = *world.bodies[body].translation();
+        let departure = world.bodies[body].rotation() * Vector::z();
+        let cruise = start.y.max(finish_y) + 42.0;
+        let mut phase = 0;
+        let mut settled = 0;
+        for _ in 0..(110*60) {
+            let plane = &world.bodies[body];
+            let p = *plane.translation();
+            let nose = plane.rotation() * Vector::z();
+            let yaw = nose.x.atan2(nose.z);
+            let speed = plane.linvel().x*yaw.sin() + plane.linvel().z*yaw.cos();
+            let along = (p.x-cx)*sin + (p.z-cz)*cos;
+            let cross = (p.x-cx)*cos - (p.z-cz)*sin;
+            if phase==0 && p.y>start.y+10.0 { phase=1; }
+            if phase==1 || phase==2 {
+                let (x,z) = fixes[phase-1];
+                if (p.x-x).hypot(p.z-z)<52.0 { phase+=1; }
+            }
+            let (x,z) = match phase {
+                0 => (p.x+departure.x*100.0, p.z+departure.z*100.0),
+                1|2 => fixes[phase-1],
+                _ => runway_point(0.0,along-90.0),
+            };
+            let error = ((x-p.x).atan2(z-p.z)-yaw+std::f32::consts::PI)
+                .rem_euclid(std::f32::consts::TAU)-std::f32::consts::PI;
+            let desired_y = if phase==3 {
+                finish_y+((along-35.0)*0.115).clamp(0.0,cruise-finish_y)
+            } else { cruise };
+            let height_error=desired_y-p.y;
+            let rollout=phase==3 && along<55.0;
+            let v=world.vehicles.get_mut("tester").unwrap();
+            v.steer=if phase==0 {0.0} else {(-1.9*error).clamp(-1.0,1.0)};
+            v.handbrake=if rollout {0.0} else {(height_error*0.23).clamp(0.0,1.0)};
+            v.brake=if rollout {1.0} else {(-height_error*0.32).clamp(0.0,1.0)};
+            let drag=(speed/cfg.max_speed).powi(2)*6.0 + speed*0.038;
+            v.throttle=if phase==0 {1.0} else if rollout {0.0} else {
+                ((drag + v.brake*6.0 + (35.0-speed)*0.65)/7.2).clamp(0.0,1.0)
+            };
+            v.powertrain.engine_requested=true;
+            if rollout && cross.abs()<18.0 && along.abs()<half_run-15.0 &&
+                (p.y-finish_y).abs()<0.35 && plane.linvel().norm()<1.0 {
+                settled+=1;
+                if settled>=60 { return; }
+            } else { settled=0; }
+            world.step(SIMULATION_DT);
+        }
+        panic!("737 final at {:?}, target ({cx}, {finish_y}, {cz}), stage {phase}",
+            world.bodies[body].translation());
+    }
+
+    #[test]
+    fn staging_binational_rescue_helicopter_flies_from_brown_field_to_tijuana() {
+        let map: BlockColliderFile = serde_json::from_str(include_str!(
+            "assets/blocks/binational_practice_colliders.json"
+        )).unwrap();
+        let [ax, az] = map.authored_anchor();
+        let arrival = map.authored_layout.as_ref().unwrap().objects.iter()
+            .find(|o| o.id == "regional-runway-tij").unwrap();
+        let cfg = staging_test_config("stage-rescue-helicopter").unwrap();
+        let target = vector![
+            arrival.position[0] + ax as f32 * map.cell[0],
+            cfg.spawn_height(arrival.position[1] + arrival.size[1]),
+            arrival.position[2] + az as f32 * map.cell[1]
+        ];
+        let mut world = PhysicsWorld::from_editor_document(map).unwrap();
+        let body = world.spawn_vehicle_at_runway("tester".into(), "stage-rescue-helicopter", "red",
+            cfg, Some("regional-runway-sdm")).unwrap();
+        let start = *world.bodies[body].translation();
+        let cruise = start.y.max(target.y) + 45.0;
+        let mut cleared = false;
+        let mut landing = false;
+        let mut settled = 0;
+        // Fly the installed World Builder geometry with the real force and contact solver.
+        // Only pilot inputs change from tick to tick. No body teleports, interpolation or pose writes.
+        for _ in 0..(120 * 60) {
+            let p = *world.bodies[body].translation();
+            let d = target - p;
+            let distance = d.x.hypot(d.z);
+            let nose = world.bodies[body].rotation() * Vector::z();
+            let heading_error = (d.x.atan2(d.z)-nose.x.atan2(nose.z)+std::f32::consts::PI)
+                .rem_euclid(std::f32::consts::TAU)-std::f32::consts::PI;
+            cleared |= p.y > cruise - 2.0;
+            landing |= cleared && distance < 4.0;
+            let v = world.vehicles.get_mut("tester").unwrap();
+            v.throttle = if cleared && !landing {
+                (distance / 40.0).min(0.8) * heading_error.cos().max(0.0).powi(4)
+            } else { 0.0 };
+            v.steer = if landing { 0.0 } else { (-1.8*heading_error).clamp(-1.0,1.0) };
+            v.handbrake = if landing { 0.0 } else { ((cruise-p.y)*0.35).clamp(0.0,1.0) };
+            v.brake = if landing { 1.0 } else { 0.0 };
+            v.powertrain.engine_requested = true;
+            world.step(SIMULATION_DT);
+            if landing && distance < 12.0 && d.y.abs()<0.3 && world.bodies[body].linvel().norm()<1.0 {
+                settled += 1;
+                if settled >= 60 { return; }
+            } else { settled = 0; }
+        }
+        panic!("SDM to TIJ actual final position {:?}, planned {:?}, airborne {cleared}",
+            world.bodies[body].translation(), target);
     }
 
     #[test]

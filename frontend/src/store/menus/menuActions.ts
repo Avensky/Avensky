@@ -6,7 +6,7 @@ import type { StateCreator } from "zustand";
 import { MAIN_MENU_ITEMS, PAUSE_MENU_ITEMS, PAUSE_RESUME_INDEX, pauseMenuRails } from "../../game/menus/menuItems";
 import { canOpenParking } from "../world/parkingMap";
 import { canOpenVehicleSelection } from "../alpha/matchHeroChange";
-import { currentStagingMarina } from "../../game/social/stagingFleet";
+import { currentFleetWorld } from "../../game/social/stagingFleet";
 import { useSocialStore } from "../social/socialStore";
 import { useSelectionStore } from "../selection/selectionStore";
 import { useNetworkStore } from "../session/networkStore";
@@ -37,7 +37,7 @@ function getActiveMenu(screen: MenuScreen, overlay: UIOverlay): MenuId | null {
 }
 
 function nextPauseIndex(index: number, step: 1 | -1, axis: "horizontal" | "vertical") {
-  const rails = pauseMenuRails(Boolean(currentStagingMarina(useSocialStore.getState().view)) || canOpenVehicleSelection(), canOpenParking());
+  const rails = pauseMenuRails(Boolean(currentFleetWorld(useSocialStore.getState().view)) || canOpenVehicleSelection(), canOpenParking());
   if (index === PAUSE_RESUME_INDEX) {
     if (axis === "horizontal") return rails[step === -1 ? 0 : 1].indices[0];
     return step === -1 ? rails[0].indices[0] : index;
