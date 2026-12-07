@@ -109,7 +109,9 @@ def send(pack, key_path, tickets, batches, opener=None):
 
 
 def gh(*args):
-    return subprocess.check_output(["gh", *args, "--repo", REPO], text=True, timeout=90)
+    # gh api takes an explicit repository path and supports --hostname, not --repo.
+    target = ["--hostname", "github.com"] if args[0] == "api" else ["--repo", REPO]
+    return subprocess.check_output(["gh", *args, *target], text=True, timeout=90)
 
 
 def github_ready():
@@ -117,6 +119,26 @@ def github_ready():
         ["gh", "auth", "status", "--hostname", "github.com"],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25,
     ).returncode == 0
+
+
+def await_authorization(run_id):
+    # run_attempt is part of the REST run record, including on older gh versions
+    # whose 'run view --json' fields do not include attempt.
+    for _ in range(120):
+        run = json.loads(gh("api", f"repos/{REPO}/actions/runs/{run_id}"))
+        if not isinstance(run, dict) or type(run.get("id")) is not int or run["id"] != run_id:
+            raise AssetError("GitHub returned a different marina authorization run")
+        if not isinstance(run.get("status"), str) or not run["status"]:
+            raise AssetError("GitHub returned an invalid marina authorization status")
+        if run["status"] == "completed":
+            if run.get("conclusion") != "success":
+                raise AssetError("Marina authorization failed. See the linked run.")
+            attempt = run.get("run_attempt")
+            if type(attempt) is not int or attempt < 1:
+                raise AssetError("GitHub returned an invalid marina authorization attempt")
+            return attempt
+        time.sleep(5)
+    raise AssetError("Timed out waiting for the marina authorization")
 
 
 def publish(pack, directory, batches):
@@ -133,26 +155,22 @@ def publish(pack, directory, batches):
     for _ in range(36):
         runs = json.loads(gh("run", "list", "--workflow", WORKFLOW, "--branch", "main", "--event", "workflow_dispatch",
                              "--limit", "100", "--json", "databaseId,displayTitle"))
-        match = next((run for run in runs if run["displayTitle"] == title), None)
+        if not isinstance(runs, list):
+            raise AssetError("GitHub returned an invalid marina authorization run list")
+        match = next((run for run in runs if isinstance(run, dict) and run.get("displayTitle") == title), None)
         if match:
             break
         time.sleep(5)
     else:
         raise AssetError("GitHub did not return the requested marina authorization run")
-    run_id = str(match["databaseId"])
+    run_id = match.get("databaseId")
+    if type(run_id) is not int or run_id < 1:
+        raise AssetError("GitHub returned an invalid marina authorization run ID")
     print(f"Waiting for https://github.com/{REPO}/actions/runs/{run_id}", flush=True)
-    for _ in range(120):
-        result = json.loads(gh("run", "view", run_id, "--json", "status,conclusion,attempt"))
-        if result["status"] == "completed":
-            if result["conclusion"] != "success":
-                raise AssetError("Marina authorization failed. See the linked run.")
-            break
-        time.sleep(5)
-    else:
-        raise AssetError("Timed out waiting for the marina authorization")
+    attempt = await_authorization(run_id)
     with tempfile.TemporaryDirectory() as work:
         for lod in batches:
-            gh("run", "download", run_id, "--name", f"marina-ticket-{lod}-{run_id}-{result['attempt']}", "--dir", work)
+            gh("run", "download", str(run_id), "--name", f"marina-ticket-{lod}-{run_id}-{attempt}", "--dir", work)
         send(pack, key, Path(work), batches)
 
 
