@@ -117,6 +117,8 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   const visibility = useRef<ReturnType<typeof visibilityAt> | null>(null);
   const surfaceFog=useMemo(()=>new Fog(sky.horizon,sky.fogNear,sky.fogFar),[sky]);
   const underwaterFog=useMemo(()=>new Fog('#113744',4,110),[]);
+  const shelfLight=useMemo(()=>new Color('#82d7d0'),[]);
+  const shelfFill=useMemo(()=>new Color('#66b9be'),[]);
   const underwaterColor=useMemo(()=>new Color('#113744'),[]);
   const amber=useMemo(()=>new Color("#ffba80"),[]);
   const mist=useMemo(()=>new Color("#dcb3a0"),[]);
@@ -195,6 +197,26 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
     scene.environmentIntensity = (day ? blend(.72, .085) : 1) * (1 - weather.cloud * .42) + pulse * .55;
     scene.fog = submerged ? underwaterFog : surfaceFog;
     scene.background = submerged ? underwaterColor : skyColor;
+    if (submerged && map?.map_id === "mini_san_diego") {
+      // Even a shallow water column scatters a low Pacific sun. Tint the
+      // actual lights so the fish, canopy and seabed share the same water.
+      const clarity = 1 - .48 * weather.cloud - .28 * weather.rain;
+      scene.fog.near = .65;
+      scene.fog.far = 13 + 23 * clarity;
+      underwaterColor.set("#36888b").multiplyScalar((.63 + .37 * clarity) * (1 - .88 * dim));
+      scene.fog.color.copy(underwaterColor);
+      if (key.current) key.current.color.multiply(shelfLight);
+      if (ambient.current) {
+        ambient.current.color.multiply(shelfFill);
+        ambient.current.groundColor.multiply(shelfFill);
+      }
+      scene.environmentIntensity *= .48;
+    } else if (submerged) {
+      scene.fog.near = 4;
+      scene.fog.far = 110;
+      underwaterColor.set("#113744");
+      scene.fog.color.copy(underwaterColor);
+    }
     if (!submerged) {
       visibility.current = visibilityAt(camera.position.y, datum, weather,
         skyline ? skyline * .24 : blend(sky.fogNear, afterDark.fogNear), skyline ?? blend(sky.fogFar, afterDark.fogFar), weather.basin,

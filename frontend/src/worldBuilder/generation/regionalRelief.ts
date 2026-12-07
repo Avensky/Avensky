@@ -1,5 +1,6 @@
 import { MAX_LAYOUT_PARTS, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
 import { terrainPatch } from "../document/terrainGrid.ts";
+import { landSurvey } from "./landSurvey.ts";
 import { colliderBox } from "./excavation.ts";
 
 type Rect = { x0:number; x1:number; z0:number; z1:number };
@@ -7,6 +8,7 @@ type Corridor = { points: V3[]; width:number; elevated:boolean };
 type ReliefOptions = {
   bounds:Rect; prefix:string; xCuts:number[]; zCuts:number[]; openings:Rect[];
   detail?: Rect & { spacing:number };
+  tidalShore?: Rect;
   roads:Corridor[]; elevation:(x:number,z:number)=>number; water:(x:number,z:number)=>boolean;
 };
 
@@ -153,6 +155,24 @@ export function regionalRelief(o:ReliefOptions) {
       else {const rec={x0:wx[start],x1:wx[i],z0:wz[j],z1:wz[j+1]};rects.push(rec);next.set(key,rec);}
     }
     active=next;
+  }
+  // A shore cell can have a dry centre and a submerged corner. Where a
+  // walkable tidal shore is requested, let the actual triangles cut the water
+  // plane at the beach. Append the edge cells to preserve existing water IDs.
+  const shore = o.tidalShore;
+  if (shore) {
+    const sample = landSurvey(land);
+    for (let i=1; i<wx.length; i++) {
+      const x=(wx[i-1]+wx[i])/2, width=wx[i]-wx[i-1];
+      if (x < shore.x0 || x > shore.x1) continue;
+      for (let j=1; j<wz.length; j++) {
+        const z=(wz[j-1]+wz[j])/2, depth=wz[j]-wz[j-1];
+        if (z < shore.z0 || z > shore.z1 || o.water(x,z)) continue;
+        if (![[-width,0],[width,0],[0,-depth],[0,depth]].some(([dx,dz]) => o.water(x+dx,z+dz))) continue;
+        const heights = sample.footprint(x,z,width,depth,0);
+        if (heights && heights.low < 0) rects.push({x0:wx[i-1],x1:wx[i],z0:wz[j-1],z1:wz[j]});
+      }
+    }
   }
   const waters=rects.map((r,i)=>colliderBox(o.prefix+"-water-"+i,"coastal-water-visual",[(r.x0+r.x1)/2,-.12,(r.z0+r.z1)/2],[r.x1-r.x0,.12,r.z1-r.z0],"#256477",0,false));
   return {land,waters};

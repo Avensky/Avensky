@@ -10,6 +10,7 @@ import { GrassCover } from "../worldBuilder/scene/GrassCover";
 import { isGrass } from "../worldBuilder/generation/grass";
 import { regionalGrassTiles } from "./regionalGrass";
 import { MiniSanDiegoSurface } from "./MiniSanDiegoSurface";
+import { CoastalPlanting } from "./CoastalPlanting";
 import { isRegionalLand, isRegionalWater } from "./regionalSurfaceGeometry";
 
 function setFarPlane(camera: PerspectiveCamera | OrthographicCamera, distance: number) {
@@ -63,6 +64,7 @@ export function ThreeCityStream({layout,showSkyline,children}: {
   useLayoutEffect(() => () => farSurface?.geometry.dispose(), [farSurface]);
   return <group ref={root}>
     {surveyed && <MiniSanDiegoSurface objects={layout.objects} />}
+    {surveyed && <CoastalPlanting objects={layout.objects} />}
     {grass.filter(tile => sector[0] >= tile.left-1 && sector[0] <= tile.right+1 &&
       sector[1] >= tile.top-1 && sector[1] <= tile.bottom+1).map(tile =>
       <GrassCover key={tile.key} objects={tile.objects} totalPatches={tile.totalPatches}/>)}

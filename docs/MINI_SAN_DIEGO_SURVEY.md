@@ -38,7 +38,7 @@ node scripts/build-driving-map.mjs mini_san_diego --check
 node --test frontend/tests/mini-san-diego-{geography,roads,places}.test.mjs frontend/tests/installed-mini-san-diego-circuit.test.mjs
 ```
 
-Play from Free Drive by selecting **Mini San Diego**. Choose **View street map** in the map selector or World Builder to see the circuit, its driving direction and the downtown destinations. With the frontend development server running, open `/previews/geographic-city.html?view=sunset&time=1170` to render the same map, scenery and atmosphere from a fixed camera. Built-in camera names are `market`, `curb`, `terrace`, `descent`, `bay`, `sunset` and `east`. For another shot supply `eye=x,y,z`, `target=x,y,z` and an optional `fov`. Add `clean` for a frame without controls. The file chooser accepts the same optional city detail kit used in gameplay.
+Play from Free Drive by selecting **Mini San Diego**. Choose **View street map** in the map selector or World Builder to see the circuit, its driving direction and the downtown destinations. With the frontend development server running, open `/previews/geographic-city.html?view=sunset&time=1170` to render the same map, scenery and atmosphere from a fixed camera. Built-in camera names are `market`, `curb`, `terrace`, `descent`, `gardens`, `cove`, `shoal`, `bay`, `sunset` and `east`. For another shot supply `eye=x,y,z`, `target=x,y,z` and an optional `fov`. Add `clean` for a frame without controls. The file chooser accepts the same optional city detail kit used in gameplay.
 
 ## Place scenery after cutting roads
 
@@ -59,3 +59,11 @@ On the La Jolla summit descent, alternate sheltered bends and open views of the 
 Downtown, look at the block from the curb after a shower. Warm shop windows, signals, awnings, tree cover and places to sit give the street life at the driver's scale. Check what those same materials look like in dry daylight. Softer overcast light, wind moving the canopy and reflections on wet asphalt should describe the same weather.
 
 For a road-height review open **Geographic camera**, select a road under **Scenic drive**, then choose **Drive this road**. The camera follows that road's installed pavement at 7 metres per second, in the right lane with a 1.36-metre eye height. Pause anywhere and copy the view link. **Light and weather** revisits the same bend at different points in the game's weather cycle. **After the rain** retains water on the pavement as the western sky brightens. **Sun shadows** follows the camera and can be toggled independently. A link such as `/previews/geographic-city.html?drive=sd-summit&metres=45&time=270` opens at rest. Review a bend from both the road and a high view, with and without the optional city art. Use the native drive camera to judge motion, geometry and sightlines.
+
+### Coastal gardens and wildlife
+
+Cypress Court, Sandstone Terrace and Pacific Gallery are fictional homes assembled in World Builder. Their terraces follow the game terrain. The three plans share walls and window assemblies, with different upper wings, timber screens and roof treatments.
+
+At Glorietta Bay, open **Glorietta Bay gardens** to see planting from the road. The generator groups coastal scrub, flowers and garden rosettes along selected corridors. It checks the finished soil, road panels, structures and water before seating each plant. The living canopy and roadside planting respond to the local wind.
+
+Open **La Jolla Cove kelp beds** to watch a small pod surface between the kelp patches. Each plant holds to the shelf while its canopy moves with the local water mesh. These are original models in authored Pacific habitats. The beds and swim route sit outside the bay and marina. Choose **Under the kelp canopy** for a submerged view of the small school that passes between the stipes. **Let time pass** runs the native weather and water clock. An explicit time in a shared camera URL holds those conditions unless it also includes `clock=live`.

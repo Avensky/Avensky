@@ -14,8 +14,11 @@ import type { V3 } from "../src/worldBuilder/document/layoutDocument";
 
 useGLTF.setDecoderPath("/draco/");
 
-const lenses: Record<string, number> = { terrace: 62, descent: 64, curb: 51 };
+const lenses: Record<string, number> = { terrace: 62, descent: 64, curb: 51, cove: 22, gardens: 43, shoal: 48 };
 const stations: Record<string, CameraStation> = {
+  shoal: { eye: [-1171, -1.52, -1884.8], target: [-1176, -1.23, -1885] },
+  gardens: { eye: [-186.5, 3.65, 470.4], target: [-199.0, 1.65, 459.8] },
+  cove: { eye: [-1151, 2.25, -1878], target: [-1186, .45, -1895] },
   terrace: { eye: [-1048, 57.66, -1707.3], target: [-1099, 50.55, -1705] },
   descent: { eye: [-1005.6, 59.44, -1682.7], target: [-1085, 53, -1742] },
   curb: { eye: [-50, 4.7, 43.5], target: [-16, 6.8, 63] },
@@ -107,13 +110,39 @@ async function start() {
   useWorldStore.setState({ map });
   useEditorPreferences.setState({ detail: "high" });
   useRenderSettingsStore.setState({ cityQuality: "balanced", cityViewDistance: "auto", reflections: params.get("reflections") !== "off" });
-  const seconds = Number(params.get("time") ?? (welcome ? 1170 : 0));
+  const initialTimes: Record<string, number> = { cove: 1140, shoal: 1140, gardens: 270 };
+  const seconds = Number(params.get("time") ?? (welcome ? 1170 : initialTimes[name] ?? 0));
   if (!Number.isFinite(seconds)) throw Error("Choose a finite simulation time.");
+  const clock = document.querySelector<HTMLInputElement>("#clock")!;
+  clock.checked = params.get("clock") === "live" || (!params.has("clock") && !params.has("time") && !params.has("clean"));
+  let simulationTime = seconds;
+  let sampledAt = performance.now();
+  function publishTime() {
+    useNetworkStore.setState({ snapshot: { tick: Math.round(simulationTime * 60), simulation_time_s: simulationTime, entities: [] } });
+  }
   function setTime(value: number) {
-    useNetworkStore.setState({ snapshot: { tick: Math.round(value * 60), simulation_time_s: value, entities: [] } });
+    simulationTime = value;
+    sampledAt = performance.now();
+    publishTime();
     conditions.value = ["0", "270", "1115", "1140", "1170"].includes(String(value)) ? String(value) : "custom";
   }
   setTime(seconds);
+  window.setInterval(() => {
+    const now = performance.now();
+    if (clock.checked && !document.hidden) {
+      simulationTime += Math.max(0, Math.min(.5, (now-sampledAt)/1000));
+      publishTime();
+    }
+    sampledAt = now;
+  }, 100);
+  clock.onchange = () => {
+    sampledAt = performance.now();
+    const next = cameraParams();
+    next.set("clock", clock.checked ? "live" : "held");
+    next.set("time", simulationTime.toFixed(2));
+    updateUrl(next);
+    setTime(simulationTime);
+  };
   const requestedLens = Number(params.get("fov"));
   function lens(selected: string) {
     return Number.isFinite(requestedLens) && requestedLens > 0 && requestedLens < 179 ? requestedLens : (lenses[selected] ?? 55);
@@ -148,6 +177,7 @@ async function start() {
   function clearCameraParams() {
     const next = cameraParams();
     if (!next.has("time")) next.set("time", String(seconds));
+    if (clock.checked) next.set("clock","live");
     for (const key of [...compassKeys, "eye", "target", "view", "drive", "metres"]) next.delete(key);
     return next;
   }
@@ -234,6 +264,7 @@ async function start() {
   conditions.onchange = () => {
     const next = cameraParams();
     next.set("time", conditions.value);
+    if (clock.checked) next.set("clock", "live");
     updateUrl(next);
     setTime(Number(conditions.value));
   };
