@@ -113,7 +113,7 @@ export function VehiclePreview({
   const detailedVehicle = useVehicleStudioStore(s => s.availableVehicle);
   const browseVehicle = useVehicleBrowsePreview(s => s.visibleVehicle);
   const garageOpen = workshop && garageTab !== null;
-  const fleetUrl = useVehicleBrowsePreview(s => workshop && !wardrobeOpen && !garageOpen ? s.fleetUrl : null);
+  const fleetVehicle = useVehicleBrowsePreview(s => workshop && !wardrobeOpen && !garageOpen ? s.fleetVehicle : null);
   const garageView = useGarageDrive(s => workshop && !wardrobeOpen ? garageCamera(s) : "Showroom");
   const garageStation = useGarageDrive(s => garageOpen && s.stage !== "idle");
   const stationActive = garageStation && !wardrobeOpen;
@@ -244,7 +244,7 @@ export function VehiclePreview({
   const vehicleFit = currentDriverFit?.model === vehicleId ? currentDriverFit : undefined;
   const garageDriverPose = garageStation && vehicleFit ? vehicleFit : parkedDriverFit;
   const emotePose = vehicleFit && (insideCar || fittingToCar || vehicleFit.clearance) ? vehicleFit : parkedDriverFit;
-  const activeDriver = fleetUrl ? null : wardrobeOpen ? driver : garageDriver;
+  const activeDriver = fleetVehicle ? null : wardrobeOpen ? driver : garageDriver;
   const driverPose = vehicleEmotes ? emotePose : garageDriverPose;
   const panel = garageDoorForEmote(panelEmote) ?? garagePanelForEmote(panelEmote);
   const panelPose = panel ? vehicleFit?.panels?.[panel] : undefined;
@@ -502,7 +502,7 @@ export function VehiclePreview({
     <>
       <GarageEnvironment onSettled={roomSettled} showroomEffects={!wardrobeOpen} />
       {fittingRoom && roomReady && <FittingMirrorDisplay />}
-      {!fleetUrl && loadLabel && <PreviewLoadingStatus label={loadLabel} />}
+      {!fleetVehicle && loadLabel && <PreviewLoadingStatus label={loadLabel} />}
       <PerspectiveCamera ref={cameraRef} name="garage-preview-camera" makeDefault>
         {fittingOrbitEnabled && <FittingCameraOrbit onDrag={orbitCamera} onDragEnd={finishOrbit} />}
       </PerspectiveCamera>
@@ -523,12 +523,12 @@ export function VehiclePreview({
                   cockpit={!characterOnly && (vehicleEmotes || garageOpen) ? vehicleFit?.cockpit : undefined} />
               </GaragePanelTarget.Provider>
             </group>}
-            {fleetUrl && <AssetBoundary key={fleetUrl} fallback={<Html center><span role="status">Model preview unavailable</span></Html>}>
+            {fleetVehicle && <AssetBoundary key={fleetVehicle.id} fallback={<Html center><span role="status">Model preview unavailable</span></Html>}>
               <Suspense fallback={<Html center><span role="status">Loading model…</span></Html>}>
-                <GarageFleetPreview url={fleetUrl}/>
+                <GarageFleetPreview vehicle={fleetVehicle}/>
               </Suspense>
             </AssetBoundary>}
-            {!fleetUrl && displayedVehicleId && (!characterOnly || settledVehicle === displayedVehicleId) && <Suspense fallback={null}>
+            {!fleetVehicle && displayedVehicleId && (!characterOnly || settledVehicle === displayedVehicleId) && <Suspense fallback={null}>
               <AssetBoundary key={displayedVehicleId} fallback={unavailable}>
                 <StagedVehiclePreviewModel browse={workshop && !garageOpen && !vehicleEmotes} unavailable={unavailable}
                   platform={DEFAULT_PREVIEW_PLATFORM} model={displayedVehicleId} driver={vehicleEmotes ? driver : garageDriver} previewPacks={vehicleEmotes}

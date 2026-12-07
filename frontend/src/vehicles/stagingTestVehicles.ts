@@ -19,7 +19,12 @@ const airWaterVehicles = [...craft, ...droneProfiles].flatMap(profile => {
 });
 
 export const stagingTestVehicles = [
-  ...definitions.map(vehicle => ({ ...vehicle, motion: "ground" as const, transform: undefined })),
+  ...definitions.map(vehicle => ({
+    ...vehicle, motion: "ground" as const,
+    transform: "modelYaw" in vehicle && vehicle.modelYaw !== undefined
+      ? { origin: [0, 0, 0] as Point, rawSize: [1, 1, 1] as Point, size: [1, 1, 1] as Point, yaw: vehicle.modelYaw }
+      : undefined,
+  })),
   ...airWaterVehicles,
 ];
 export type StagingTestVehicle = (typeof stagingTestVehicles)[number];
@@ -27,5 +32,6 @@ const byId = new Map(stagingTestVehicles.map(vehicle => [vehicle.id, vehicle]));
 export const stagingTestVehicle = (id?: string | null) => id ? byId.get(id) : undefined;
 export const isTestAircraft = (vehicle?: StagingTestVehicle) =>
   vehicle?.motion === "plane" || vehicle?.motion === "helicopter" || vehicle?.motion === "drone";
-export const isFleetTruck = (vehicle: StagingTestVehicle) =>
-  vehicle.motion === "ground" && "fleetGroup" in vehicle && vehicle.fleetGroup === "truck";
+export const isFleetGround = (vehicle: StagingTestVehicle) =>
+  vehicle.motion === "ground" && "fleetGroup" in vehicle &&
+  (vehicle.fleetGroup === "truck" || vehicle.fleetGroup === "car" || vehicle.fleetGroup === "utility");

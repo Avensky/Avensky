@@ -13,5 +13,6 @@
   "frontend/scripts/staging-radio-previews.json",
   "frontend/scripts/staging-world-models.json",
   "frontend/scripts/staging-air-water-models.json",
+  "frontend/scripts/staging-roster-models.json",
   "frontend/scripts/staging-tricity-models.json"
 ]

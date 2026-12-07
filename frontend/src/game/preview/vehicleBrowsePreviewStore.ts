@@ -1,8 +1,9 @@
 import { create } from "zustand";
+import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 import type { VehicleModelId } from "../../vehicles/tools/vehicleModelPaths";
 
 /** A finished exterior frame, separate from the editable model's capabilities. */
-export const useVehicleBrowsePreview = create<{ visibleVehicle: VehicleModelId | null; fleetUrl: string | null }>(() => ({ visibleVehicle: null, fleetUrl: null }));
+export const useVehicleBrowsePreview = create<{ visibleVehicle: VehicleModelId | null; fleetVehicle: StagingTestVehicle | null }>(() => ({ visibleVehicle: null, fleetVehicle: null }));
 
 let owner: object | null = null;
 

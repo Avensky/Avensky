@@ -20,7 +20,7 @@ type VisualProps = { definition: StagingScenery; live: boolean; phase?: number; 
 type ParsedScenery = Pick<ReturnType<typeof useAssetGLTF>, "scene" | "animations"> &
   Partial<Pick<ReturnType<typeof useAssetGLTF>, "parser">>;
 export function SceneryVisual({ url, ...visual }: VisualProps & { url: string }) {
-  const gltf = useAssetGLTF(url, false);
+  const gltf = useAssetGLTF(url, "/draco/");
   return <SceneryVisualFromScene {...visual} gltf={gltf}/>;
 }
 export function SceneryVisualFromScene({ definition, gltf, live, phase=0, treeShadows=false }: VisualProps & { gltf: ParsedScenery }) {

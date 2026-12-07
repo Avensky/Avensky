@@ -27,21 +27,21 @@ fn launch(room: &mut WorldRuntime, id: &str) -> rapier3d::prelude::RigidBodyHand
 }
 
 #[test]
-fn marina_accepts_the_six_fleet_trucks_and_preserves_the_active_body() {
+fn marina_accepts_ground_fleet_and_preserves_the_active_body() {
     let (mut room, _input) = marina();
     let body = launch(&mut room, "hornet-quadcopter");
-    let trucks: Vec<Value> =
+    let ground: Vec<Value> =
         serde_json::from_str(include_str!("../assets/staging-test-vehicles.json")).unwrap();
-    let trucks: Vec<_> = trucks.iter().filter(|row| row["fleetGroup"] == "truck").collect();
-    assert_eq!(trucks.len(), 6);
-    for truck in trucks {
-        let id = truck["id"].as_str().unwrap();
+    let ground: Vec<_> = ground.iter().filter(|row| row["fleetGroup"].is_string()).collect();
+    assert_eq!(ground.len(), 11);
+    for vehicle in ground {
+        let id = vehicle["id"].as_str().unwrap();
         assert_eq!(launch(&mut room, id), body, "{id}");
         let rig = &room.physics.vehicles["pilot"];
         assert_eq!(rig.config.motion, MotionClass::Ground, "{id}");
         assert_eq!(room.physics.wheels[&body].len(), 4, "{id}");
     }
-    assert!(staging_fleet_config("stage-van").is_none());
+    assert!(staging_fleet_config("stage-unknown").is_none());
 }
 
 #[test]

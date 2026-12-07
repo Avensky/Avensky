@@ -218,9 +218,9 @@ pub(crate) fn staging_test_config(id: &str) -> Option<VehicleConfig> {
     Some(config)
 }
 
-/// Only authored fleet trucks and air/water craft may launch in the saved marina.
+/// The saved marina accepts ground vehicles marked for the fleet and configured air or water craft.
 pub(crate) fn staging_fleet_config(id: &str) -> Option<VehicleConfig> {
-    if STAGING_TEST_VEHICLES.iter().any(|row| row.id == id && row.fleet_group.as_deref() == Some("truck")) {
+    if STAGING_TEST_VEHICLES.iter().any(|row| row.id == id && matches!(row.fleet_group.as_deref(), Some("truck" | "utility" | "car"))) {
         staging_test_config(id)
     } else {
         staging_craft_config(id)

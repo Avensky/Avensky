@@ -321,7 +321,7 @@ mod tests {
         let drones: Vec<serde_json::Value> =
             serde_json::from_str(include_str!("assets/staging-drone-controls.json")).unwrap();
         rows.extend(drones);
-        assert_eq!(rows.len(), 16);
+        assert_eq!(rows.len(), 27);
         for row in rows {
             let id = row["id"].as_str().unwrap();
             assert!(

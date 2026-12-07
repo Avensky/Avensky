@@ -923,8 +923,8 @@ async fn staging_marina_is_saved_and_switches_all_craft_without_rejoining() {
         assert_eq!(runtime.physics.bodies[handle].translation().x, expected_x);
         runtime.physics.bodies[handle].set_linvel(rapier3d::prelude::Vector::repeat(5.0), true);
     }
-    assert!(s.handle(&player, json!({"action":"staging_fleet_select","world_id":world,"vehicle":"stage-van"})).await.is_err());
-    assert_eq!(room.lock().await.game.entities[&player].vehicle_id.as_deref(), Some("stage-celebrity-cruise"));
+    assert!(s.handle(&player, json!({"action":"staging_fleet_select","world_id":world,"vehicle":"stage-unknown"})).await.is_err());
+    assert_eq!(room.lock().await.game.entities[&player].vehicle_id.as_deref(), Some("stage-uss-zumwalt"));
     s.private_staging = false;
     assert!(s.handle(&player, json!({"action":"staging_fleet_select","world_id":world,"vehicle":"stage-iolla"})).await.is_err());
     assert!(s.handle(&player, json!({"action":"world_join","world_id":world})).await.is_err());

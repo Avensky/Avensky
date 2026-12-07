@@ -1,4 +1,5 @@
 [
   {"id":"hornet-quadcopter","motion":"drone","mass":2.2,"maxSpeed":12,"dimensions":[1.11,0.265,1.23],"draft":0,"modelYaw":0},
-  {"id":"granad-ba1000t","motion":"drone","mass":3,"maxSpeed":10,"dimensions":[0.835,0.520,1.427],"draft":0,"modelYaw":0}
+  {"id":"granad-ba1000t","motion":"drone","mass":3,"maxSpeed":10,"dimensions":[0.835,0.52,1.427],"draft":0,"modelYaw":0},
+  {"id":"stage-perun-f","motion":"drone","mass":8,"maxSpeed":11,"dimensions":[1.27,0.46,1.35],"draft":0,"modelYaw":0}
 ]
