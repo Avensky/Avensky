@@ -1,4 +1,4 @@
-import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
+import { MAX_LAYOUT_PARTS, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
 import { terrainPatch } from "../document/terrainGrid.ts";
 import { colliderBox } from "./excavation.ts";
 
@@ -6,6 +6,7 @@ type Rect = { x0:number; x1:number; z0:number; z1:number };
 type Corridor = { points: V3[]; width:number; elevated:boolean };
 type ReliefOptions = {
   bounds:Rect; prefix:string; xCuts:number[]; zCuts:number[]; openings:Rect[];
+  detail?: Rect & { spacing:number };
   roads:Corridor[]; elevation:(x:number,z:number)=>number; water:(x:number,z:number)=>boolean;
 };
 
@@ -49,6 +50,16 @@ function carve(xs:number[], zs:number[], rows:V3[][], roads:Corridor[]) {
   }
 }
 
+function gridIndex(axis: number[], value: number) {
+  let lo = 0, hi = axis.length-1;
+  while (lo < hi) {
+    const mid = Math.ceil((lo+hi)/2);
+    if (axis[mid] <= value) lo = mid;
+    else hi = mid-1;
+  }
+  return lo;
+}
+
 function bands(axis:number[], forced:number[]) {
   const spans:[number,number][]=[];
   let start=0;
@@ -68,17 +79,64 @@ export function regionalRelief(o:ReliefOptions) {
   const rows=zs.map(z=>xs.map(x=>[x,o.elevation(x,z),z] as V3));
   carve(xs,zs,rows,o.roads);
   const land:LayoutObject[]=[];
-  for(const [j,k] of bands(zs,ez)) for(const [i,l] of bands(xs,ex)){
-    const x=(xs[i]+xs[l])/2,z=(zs[j]+zs[k])/2;
-    if(openings.some(c=>x>c.x0&&x<c.x1&&z>c.z0&&z<c.z1)) continue;
-    let patch=rows.slice(j,k+1).map(row=>row.slice(i,l+1));
-    // The offshore shelf has constant depth. Its four corners reproduce the
-    // same collidable plane, saving triangles for shoreline and roadway cuts.
-    const depth=patch[0][0][1];
-    if(depth<0 && patch.every(row=>row.every(p=>p[1]===depth))) {
-      patch=[[rows[j][i],rows[j][l]],[rows[k][i],rows[k][l]]];
+  const detail = o.detail;
+  if (detail && (!Number.isFinite(detail.spacing) || detail.spacing <= 0 ||
+      detail.x0 >= detail.x1 || detail.z0 >= detail.z1 ||
+      detail.x0 < b.x0 || detail.x1 > b.x1 || detail.z0 < b.z0 || detail.z1 > b.z1 ||
+      ![detail.x0, detail.x1, detail.z0, detail.z1].every(Number.isFinite))) {
+    throw Error("Choose a finite detail area inside the regional footprint and a positive spacing");
+  }
+  // Use existing coarse lines for the boundary so the detailed area shares actual
+  // vertices with the surrounding collision mesh.
+  const bounds = (axis:number[], lo:number, hi:number) => [
+    axis[gridIndex(axis, lo)], axis[axis.findIndex(n => n >= hi)],
+  ] as const;
+  const xEdges = detail ? bounds(xs, detail.x0, detail.x1) : [];
+  const zEdges = detail ? bounds(zs, detail.z0, detail.z1) : [];
+  function emit(xAxis:number[], zAxis:number[], grid:V3[][], fine:boolean) {
+    for(const [j,k] of bands(zAxis,[...ez,...zEdges])) for(const [i,l] of bands(xAxis,[...ex,...xEdges])){
+      const x=(xAxis[i]+xAxis[l])/2,z=(zAxis[j]+zAxis[k])/2;
+      if (!fine && detail && x>xEdges[0]&&x<xEdges[1]&&z>zEdges[0]&&z<zEdges[1]) continue;
+      if(openings.some(c=>x>c.x0&&x<c.x1&&z>c.z0&&z<c.z1)) continue;
+      let patch=grid.slice(j,k+1).map(row=>row.slice(i,l+1));
+      const depth=patch[0][0][1];
+      if(depth<0 && patch.every(row=>row.every(p=>p[1]===depth))) {
+        patch=[[grid[j][i],grid[j][l]],[grid[k][i],grid[k][l]]];
+      }
+      const id = o.prefix + "-land-" + (fine ? "detail-" : "") + i + "-" + j;
+      land.push(terrainPatch(id,"Regional relief",patch,"#838466","terrain-grid","grass"));
     }
-    land.push(terrainPatch(o.prefix+"-land-"+i+"-"+j,"Regional relief",patch,"#838466","terrain-grid","grass"));
+  }
+  emit(xs,zs,rows,false);
+  if (detail) {
+    const [left,right] = xEdges, [near,far] = zEdges;
+    const cells = (axis: number[], lo: number, hi: number) => {
+      const i = axis.indexOf(lo), end = axis.indexOf(hi);
+      let total = 0;
+      for (let j = i; j < end; j++) total += Math.ceil((axis[j+1] - axis[j]) / detail.spacing);
+      return total;
+    };
+    if (2 * cells(xs, left, right) * cells(zs, near, far) > MAX_LAYOUT_PARTS)
+      throw Error("The detail area exceeds the regional terrain triangle budget");
+    const xx = reliefAxis(left,right,detail.spacing,xs);
+    const zz = reliefAxis(near,far,detail.spacing,zs);
+    const dense = zz.map(z => xx.map(x => [x,o.elevation(x,z),z] as V3));
+    carve(xx,zz,dense,o.roads);
+    // Interpolate the coarse boundary including its road cuts, preserving the
+    // height along the full seam. Ease the next row into the higher resolution.
+    for (const row of dense) for (const p of row) {
+      const [x,y,z] = p;
+      const gap = Math.min(x-left,right-x,z-near,far-z);
+      if (gap >= detail.spacing) continue;
+      const i=Math.min(xs.length-2,gridIndex(xs, x));
+      const j=Math.min(zs.length-2,gridIndex(zs, z));
+      const u=(x-xs[i])/(xs[i+1]-xs[i]), v=(z-zs[j])/(zs[j+1]-zs[j]);
+      const a=rows[j][i][1], e=rows[j][i+1][1], c=rows[j+1][i][1], f=rows[j+1][i+1][1];
+      const coarse = u+v<=1 ? a+(e-a)*u+(c-a)*v : f+(c-f)*(1-u)+(e-f)*(1-v);
+      const weight = gap/detail.spacing;
+      p[1]=coarse+(y-coarse)*weight;
+    }
+    emit(xx,zz,dense,true);
   }
   // Merge like-sized water runs on consecutive rows, within the engine's 512 m part limit.
   const wx=reliefAxis(b.x0,b.x1,26), wz=reliefAxis(b.z0,b.z1,26), rects:Rect[]=[];

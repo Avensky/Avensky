@@ -32,7 +32,7 @@ export function addGrass(base:WorldLayout,center:[number,number],floor:number,wi
 
 // The saved record is a moveable footprint. Rebuild from the current grids
 // after a cut or an undo, without storing any individual blade or collider.
-export function grassPatches(objects:LayoutObject[]) {
+export function grassPatches(objects:LayoutObject[], totalPatches?: number) {
   const patches = objects.filter(isGrass);
   if (!patches.length) return [];
   const sample = landSurvey(objects);
@@ -46,7 +46,7 @@ export function grassPatches(objects:LayoutObject[]) {
     }};
   });
   // Share a fixed budget across all patches, even for imported layouts.
-  const budget = Math.min(3072,Math.floor(24576/patches.length));
+  const budget = Math.min(3072,Math.floor(24576/Math.max(patches.length, totalPatches ?? 0)));
   return patches.map(item=>{
     const [cx,cy,cz]=item.position, [w,h,d]=item.size, radius=Math.hypot(w,d)/2;
     const nearby=masks.filter(m=>Math.hypot(cx-m.x,cz-m.z)<=radius+m.radius);

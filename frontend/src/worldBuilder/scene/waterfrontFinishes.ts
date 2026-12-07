@@ -10,6 +10,10 @@ const palette = new Map<string, WaterfrontFinish>([
   ...["#ddd3b9", "#b4a78f", "#f2e4c9", "#d3bea0", "#eadbc3", "#586d79"].map(color => [color, "stone"] as const),
 ]);
 export function waterfrontFinish(item: LayoutObject, part: LayoutPart) {
+  if (item.piece === "hillside-villa" && part.color) {
+    if (part.color === "#44616a") return "glass";
+    if (part.color === item.color || part.color === "#ac9d85" || part.color === "#b4a78f") return "stone";
+  }
   return part.color && buildings.has(item.piece) ? palette.get(part.color) : undefined;
 }
 

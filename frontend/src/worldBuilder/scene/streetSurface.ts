@@ -1,7 +1,7 @@
 import { districtAsphalt } from "../roads/threeCityStreet.ts";
 import { bridgeDeck, garagePart } from "./structureTrim.ts";
 import { createContext, useEffect, useMemo } from "react";
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, type MeshStandardMaterial } from "three";
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, type MeshStandardMaterial, type Texture } from "three";
 import type { LayoutObject } from "../document/layoutDocument.ts";
 
 export const DeckFinish=createContext<MeshStandardMaterial["onBeforeCompile"]|undefined>(undefined);
@@ -14,6 +14,10 @@ export const deckMaterials:Record<string,readonly number[]>={
 };
 export type Finish="asphalt"|"concrete";
 export function streetFinish(o:LayoutObject):Finish|undefined {
+  // The excavation tool and tunnel fitter share the "-floor" socket convention.
+  // Keep their portable floors in the original batch unless the district already specifies asphalt.
+  if (o.piece === "excavated-road" && !o.id.endsWith("-floor")) return "asphalt";
+  if (o.piece === "sidewalk") return "concrete";
   if(o.piece==="canal-lift" || districtAsphalt(o))return "asphalt";
   if(o.id.startsWith("cross-street-") && o.piece==="road")return "asphalt";
   if(bridgeDeck(o) || o.piece==="harbor-forecourt" || (o.piece==="exchange-ramp" &&
@@ -21,11 +25,10 @@ export function streetFinish(o:LayoutObject):Finish|undefined {
   if(/^(?:plaza-\d+-)?park-drive$/.test(o.id) && o.piece==="road")return "asphalt";
   if(o.piece==="garage-apron" || o.piece==="garage-turn" || o.piece==="garage-ramp-turn" ||
     (o.piece==="road" && garagePart(o.id) && o.id.endsWith("-aisle")))return "asphalt";
-  if(o.piece==="sidewalk" && (o.id.startsWith("geo-") || o.id.startsWith("quay-walk-") || o.id==="marina-quay"))return "concrete";
   if(o.id==="gate-apron" && o.piece==="apron")return "concrete";
   if((o.piece==="road" || o.piece==="intersection" || o.piece==="excavated-road") &&
     /^(geo|parcel|downtown|avenue|airfield|crossing|alpine|regional|arcade|city|promenade)-/.test(o.id))return "asphalt";
-  if((o.piece==="sidewalk" && o.id.startsWith("parcel-")) || (o.id.startsWith("exchange-block-") && (o.piece==="sidewalk" || o.terrain)))return "concrete";
+  if(o.id.startsWith("exchange-block-") && o.terrain)return "concrete";
 }
 
 // One linear data tile. R is crushed aggregate, G is binder variation,
@@ -77,10 +80,21 @@ export function useStreetTile(enabled:boolean){
   return map;
 }
 
-export function surfaceShader(tile:DataTexture,finish:Finish,photo?:MeshStandardMaterial):MeshStandardMaterial["onBeforeCompile"]{
+export function surfaceShader(tile:DataTexture,finish:Finish,photo?: MeshStandardMaterial, scan?: Texture | null): MeshStandardMaterial["onBeforeCompile"] {
   return shader=>{
     shader.uniforms.streetGrain={value:tile};
-    if(photo){
+    if (scan && !photo) {
+      shader.uniforms.streetScan = {value: scan};
+      shader.fragmentShader = "uniform sampler2D streetScan;\n" + shader.fragmentShader
+        .replace("#include <roughnessmap_fragment>", `
+          #include <roughnessmap_fragment>
+          roughnessFactor=mix(roughnessFactor,measuredRoad.a,.72);
+        `).replace("#include <normal_fragment_maps>", `
+          #include <normal_fragment_maps>
+          vec2 grit = measuredRoad.gb * 2.-1.;
+          normal=normalize(normal + mat3(viewMatrix)*vec3(grit.x,0.,grit.y)*.62);
+        `);
+    } else if(photo){
       shader.uniforms.asphaltAlbedo={value:photo.map};
       shader.uniforms.asphaltNormal={value:photo.normalMap};
       shader.uniforms.asphaltRoughness={value:photo.roughnessMap};
@@ -95,7 +109,9 @@ export function surfaceShader(tile:DataTexture,finish:Finish,photo?:MeshStandard
         normal=normalize(normal+mat3(viewMatrix)*vec3(grit.x,0.,grit.y)*.54);
       `);
     }
+    const slabVarying = finish === "concrete" ? "varying vec2 slabPoint;" : "";
     shader.vertexShader=`
+      ${slabVarying}
       varying vec2 streetPoint;
       varying vec4 edgeDistance;
       #ifndef USE_INSTANCING
@@ -107,14 +123,18 @@ export function surfaceShader(tile:DataTexture,finish:Finish,photo?:MeshStandard
         streetPoint=(modelMatrix*instanceMatrix*vec4(position,1.)).xz;
         vec2 metres=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz));
         edgeDistance=vec4((.5+position.xz)*metres,(.5-position.xz)*metres);
-        if(abs(instanceMatrix[0].y)>.001)edgeDistance=edgeDistance.yxwz;
+        // Flat and graded boxes may use different longitudinal axes.
+        if(metres.x>metres.y)edgeDistance=edgeDistance.yxwz;
+        ${finish === "concrete" ? "slabPoint=edgeDistance.xy;" : ""}
       #else
         streetPoint=(modelMatrix*vec4(position,1.)).xz;
         edgeDistance=${finish==="asphalt"?"vec4(5.)":"walkEdges"};
+        ${finish === "concrete" ? "slabPoint=streetPoint;" : ""}
       #endif
     `);
     shader.fragmentShader=`
       uniform sampler2D streetGrain;
+      ${slabVarying}
       varying vec2 streetPoint;
       varying vec4 edgeDistance;
     `+shader.fragmentShader.replace("#include <map_fragment>",`
@@ -126,7 +146,12 @@ export function surfaceShader(tile:DataTexture,finish:Finish,photo?:MeshStandard
       float speckle=chip.r-.5;
       float mottling=(chip.g-.5)*.6+(stain.g-.5)*.65;
       ${finish==="asphalt"?`
-        ${photo?`diffuseColor.rgb*=mix(vec3(1.),texture2D(asphaltAlbedo,streetPoint*.25).rgb*9.,.8);
+        ${scan && !photo ? `
+          vec4 measuredRoad=texture2D(streetScan,streetPoint/3.);
+          float linearAlbedo=pow((measuredRoad.r+.055)/1.055,2.4);
+          diffuseColor.rgb*=mix(1.,clamp(linearAlbedo*10.5,.24,3.2),.88);
+          speckle*=.27;
+        ` : photo?`diffuseColor.rgb*=mix(vec3(1.),texture2D(asphaltAlbedo,streetPoint*.25).rgb*9.,.8);
           speckle*=.34;`:""}
         float track=abs(abs(edgeDistance.x-edgeDistance.z)*.5-2.5);
         float polish=1.-smoothstep(.12,.62,abs(track-.78)+mottling*.38);
@@ -135,7 +160,7 @@ export function surfaceShader(tile:DataTexture,finish:Finish,photo?:MeshStandard
         diffuseColor.rgb*=max(.23, .91+speckle*.88+mottling*.92-.13*polish-.12*repairMark-.46*stain.b);
         diffuseColor.rgb+=vec3(.029,.025,.019)*edge;
       `:`
-        vec2 slab=streetPoint/vec2(1.8,1.5);
+        vec2 slab=slabPoint/vec2(1.8,1.5);
         vec2 line=abs(fract(slab+.5)-.5)*vec2(1.8,1.5);
         float seam=min(line.x,line.y);
         float aa=clamp(max(fwidth(streetPoint.x),fwidth(streetPoint.y)),.003,.08);

@@ -38,7 +38,7 @@ node scripts/build-driving-map.mjs mini_san_diego --check
 node --test frontend/tests/mini-san-diego-{geography,roads,places}.test.mjs frontend/tests/installed-mini-san-diego-circuit.test.mjs
 ```
 
-Play from Free Drive by selecting **Mini San Diego**. Choose **View street map** in the map selector or World Builder to see the circuit, its driving direction and the downtown destinations. With the frontend development server running, open `/previews/geographic-city.html?view=sunset&time=1170` to render the same map, scenery and atmosphere from a fixed camera. Built-in camera names are `market`, `bay`, `sunset` and `east`. For another shot supply `eye=x,y,z`, `target=x,y,z` and an optional `fov`. Add `clean` for a frame without controls. The file chooser accepts the same optional city detail kit used in gameplay.
+Play from Free Drive by selecting **Mini San Diego**. Choose **View street map** in the map selector or World Builder to see the circuit, its driving direction and the downtown destinations. With the frontend development server running, open `/previews/geographic-city.html?view=sunset&time=1170` to render the same map, scenery and atmosphere from a fixed camera. Built-in camera names are `market`, `curb`, `terrace`, `descent`, `bay`, `sunset` and `east`. For another shot supply `eye=x,y,z`, `target=x,y,z` and an optional `fov`. Add `clean` for a frame without controls. The file chooser accepts the same optional city detail kit used in gameplay.
 
 ## Place scenery after cutting roads
 
@@ -49,3 +49,13 @@ The survey supplies the initial sites. Once road cuts and shoulders are complete
 Choose **Mini San Diego → Open geographic camera** in Free Drive or World Builder. Open the camera panel, select a preset or enter longitude, latitude, bearing, eye height and tilt. Bearing is clockwise from true north. A bearing of 270° looks west toward the Pacific and 90° looks inland. Eye height is measured in game metres above the installed surface, including a bridge deck or bay water. **Copy view link** preserves a view for another visit. The local city art picker uses the same optional detail kit as gameplay.
 
 For example, open `/previews/geographic-city.html?lon=-117.245&lat=32.839&bearing=270&height=8&pitch=-2&time=1170` for a westward look from La Jolla. To use another set of bounds, elevations, imagery or ocean-facing edges, follow the [city survey baking guide](CITY_SURVEY_BAKING.md).
+
+## A day off in Mini San Diego
+
+Free Drive should feel like having an afternoon to yourself. Shorten the travel between recognisable places, keep the curves legible at an easy pace, and give a player a reason to look around each one. New neighbourhoods should keep their own buildings, planting and street life. The Pacific and the evening sun lie west of the city. Inland ridges rise to the east.
+
+On the La Jolla summit descent, alternate sheltered bends and open views of the water. Set homes back from the shoulder on surveyed terraces. Keep low branches clear of the driving lane and seat each trunk at the finished grade. A coastal palm avenue, a residential hillside and a wooded inland or lakeside road should have different planting. The mountain-road reference sets the standard for how rock, understory, water, road markings and rails meet at the edge of a bend.
+
+Downtown, look at the block from the curb after a shower. Warm shop windows, signals, awnings, tree cover and places to sit give the street life at the driver's scale. Check what those same materials look like in dry daylight. Softer overcast light, wind moving the canopy and reflections on wet asphalt should describe the same weather.
+
+For a road-height review open **Geographic camera**, select a road under **Scenic drive**, then choose **Drive this road**. The camera follows that road's installed pavement at 7 metres per second, in the right lane with a 1.36-metre eye height. Pause anywhere and copy the view link. **Light and weather** revisits the same bend at different points in the game's weather cycle. **After the rain** retains water on the pavement as the western sky brightens. **Sun shadows** follows the camera and can be toggled independently. A link such as `/previews/geographic-city.html?drive=sd-summit&metres=45&time=270` opens at rest. Review a bend from both the road and a high view, with and without the optional city art. Use the native drive camera to judge motion, geometry and sightlines.

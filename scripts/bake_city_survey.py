@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 import numpy as np
 from osgeo import gdal
-from PIL import Image
+from PIL import Image, ImageFilter
 from scipy import ndimage
 
 
@@ -97,7 +97,19 @@ def rows(array):
     return [base64.b64encode(row.tobytes()).decode("ascii") for row in array]
 
 
-def survey(layer, bounds, cache, base, target):
+def material_coverage(cells, output):
+    """Vegetation and shoreline blend masks in exactly the north-up survey frame."""
+    size = (cells.shape[1], cells.shape[0])
+    values = Image.frombytes("L", size, cells.tobytes())
+    # Low nibble: tree, shrub, grass, crop, built-up, bare, snow, water, wetland, moss.
+    vegetation = [0, 225, 185, 245, 195, 90, 12, 0, 0, 210, 160, 0, 0, 0, 0, 210]
+    grass = values.point([vegetation[v & 15] for v in range(256)]).filter(ImageFilter.GaussianBlur(.6))
+    marine = values.point([(v >> 4) * 17 for v in range(256)])
+    shore = marine.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1.0))
+    Image.merge("RGB", (grass, shore, Image.new("L", size))).save(output, lossless=True, method=6)
+
+
+def survey(layer, bounds, cache, base, target, cover_target=None):
     width, height = dimensions(layer)
     elevation_files = source_tiles(layer["elevation"], cache, base)
     cover_files = source_tiles(layer["worldCover"], cache, base)
@@ -124,14 +136,17 @@ def survey(layer, bounds, cache, base, target):
     # Preserve the existing low nibble for all decade codes. Mangroves (95)
     # need their own value to distinguish them from herbaceous wetlands (90).
     landclass = np.where(centres == 95, 15, centres // 10).astype(np.uint8)
+    cells = wet_fraction * 16 + landclass
     data = {
         "bounds": bounds,
         "columns": width,
         "rows": height,
         "elevationMetresInt16LE": rows(metres.astype("<i2")),
-        "marineFractionAndCover": rows(wet_fraction * 16 + landclass),
+        "marineFractionAndCover": rows(cells),
     }
     target.write_text(json.dumps(data, indent=1) + "\n")
+    if cover_target is not None:
+        material_coverage(cells, cover_target)
 
 
 def satellite(layer, bounds, base, target):
@@ -159,22 +174,27 @@ def bake(manifest, cache, only=None, output_dir=None):
     products = [only] if only else ["survey", "imagery"]
     with ExitStack() as staging:
         outputs = {}
-        for name in products:
-            layer = config[name]
-            output = base / layer["output"]
+        def stage(filename):
+            output = base / filename
             if output_dir is not None:
                 output = output_dir / output.name
             output = output.resolve()
             if output in outputs:
-                raise ValueError("Survey and imagery must have separate output paths")
+                raise ValueError("Survey products must have separate output paths")
             output.parent.mkdir(parents=True, exist_ok=True)
             folder = staging.enter_context(tempfile.TemporaryDirectory(dir=output.parent))
             target = Path(folder) / output.name
+            outputs[output] = target
+            return target
+
+        for name in products:
+            layer = config[name]
+            target = stage(layer["output"])
             if name == "survey":
-                survey(layer, bounds, cache, base, target)
+                cover = stage(layer["materialCoverage"]) if "materialCoverage" in layer else None
+                survey(layer, bounds, cache, base, target, cover)
             else:
                 satellite(layer, bounds, base, target)
-            outputs[output] = target
         for output, target in outputs.items():
             target.replace(output)
             print(output)

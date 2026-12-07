@@ -3,6 +3,7 @@ import { geoLandmark } from "./geoLandmarks.ts";
 import { ground, waterAt } from "./miniSanDiegoGeo.ts";
 import { miniSanDiegoRoads, nearestSanDiegoRoad, type SanDiegoRoadPath } from "./miniSanDiegoRoads.ts";
 import { airfield, catalogPiece, clearance, garage, garden, laidLot, local, museumQuay, type Rect, type Site } from "./miniSanDiegoDestinations.ts";
+import { coastalHomes, hillsideHome } from "./laJollaHomes.ts";
 import { landSurvey } from "./landSurvey.ts";
 import { authoredSurfaceHeight } from "./authoredSurfaceHeight.ts";
 import { colliderBox } from "./excavation.ts";
@@ -27,6 +28,7 @@ const homes=["ridge-bungalow","suburbs-juniper-house","ridge-duplex","suburbs-wi
 const workshops=["industrial-brick-commercial","industrial-yellow-brick-works","industrial-dockside-works","industrial-canal-works","eastbank-public-works","industrial-freight-court"];
 const businesses=["Seaport Books","Bay City Cinema","Pacific Offices","Market Arcade","Civic Coffee","Indigo Apparel","Harbor Offices","Broadway Theater","Cedar & Union","Bluewater Hotel","Market Studios"];
 const species=["stage-tree-acacia-2","stage-tree-oak-1","stage-tree-birch-1","stage-tree-sycamore","stage-tree-maple-2","stage-tree-juniper-1","stage-tree-pine-3"];
+const hillTrees = ["stage-tree-oak-1", "stage-tree-juniper-1", "stage-tree-sycamore", "stage-tree-pine-3", "stage-tree-birch-1"];
 const palm="coastal-feather-palm";
 const toDegrees=180/Math.PI;
 const cornerSigns=[[-1,-1],[-1,1],[1,-1],[1,1]];
@@ -180,16 +182,26 @@ export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
     for(const station of stations(path,city?16:waterfront?27:canyon?35:40,8)){
       for(const side of [-1,1]){
         n++;
-        const offset=side*(path.width/2+(city?1.45:canyon?7+(n*11)%25:3+n%7));
-        const x=station.x+station.dz*offset,z=station.z-station.dx*offset;
-        const nearest=nearestSanDiegoRoad(paths,x,z);
-        if(nearest.distance<nearest.width/2+1.0 || waterAt(x,z) || reserved.some(s=>clearance(s,x,z)<1.25))continue;
-        const isPalm=(city||waterfront||path.id==="sd-island")&&n%5!==0;
-        const treePiece=isPalm?palm:species[canyon?(n%3===0?6:n%3===1?5:1):n%species.length];
-        const tree=catalogPiece("scene-sd-tree-"+n,treePiece,[x,city?station.y+.075:ground(x,z),z],(n*137.51)%360,
-          isPalm?.84+(n%8)*.065:.30+(n%7)*.047);
-        if(!isPalm)tree.color="#839c6d";
-        planting.push(tree);
+        const verge = city ? 1.45 : canyon ? 7 + (n*11)%25 : 3 + n%7;
+        const isPalm = (city || waterfront || path.id === "sd-island") && n%5 !== 0;
+        const treePiece = isPalm ? palm : canyon ? hillTrees[n % hillTrees.length] : species[n % species.length];
+        const tree = catalogPiece("scene-sd-tree-"+n, treePiece, [0,0,0], n*137.51%360,
+          isPalm ? .84+(n%8)*.065 : .30+(n%7)*.047);
+        // High palm crowns can shade the curb. Keep lower branches beyond the
+        // carriageway and try a second planting pocket where two roads converge.
+        const crown = isPalm && tree.size[1]*.60 > 4.5 ? .55 : Math.max(tree.size[0], tree.size[2]) / 2;
+        const setback = Math.max(verge, crown + .46);
+        for (const along of [0, -2.5, 2.5]) {
+          const offset = side * (path.width/2 + setback);
+          const x = station.x + station.dz*offset + station.dx*along;
+          const z = station.z - station.dx*offset + station.dz*along;
+          const near = nearestSanDiegoRoad(paths,x,z);
+          if (near.distance < near.width/2 + crown + .45 || waterAt(x,z) ||
+              reserved.some(site => clearance(site,x,z) < 1.25)) continue;
+          tree.position = [x, station.y, z];
+          planting.push(tree);
+          break;
+        }
       }
     }
     if(!city&&!waterfront)continue;
@@ -232,8 +244,67 @@ export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
   }
   function settle(land: LayoutObject[], sidewalks: LayoutObject[], water: LayoutObject[]) {
     const surface = landSurvey(land);
+    const summit = paths.find(path => path.id === "sd-summit")!;
+    const sites: Site[] = [];
+    for (const [index, station] of stations(summit, 8, 6).entries()) {
+      const plan = coastalHomes[sites.length];
+      if (!plan) break;
+      for (const side of index % 2 ? [1, -1] : [-1, 1]) {
+        const lot = frontage(station, summit, side, plan.width, plan.depth, 10 + sites.length * 2);
+        if (!space(lot, 4) || sites.some(s => Math.hypot(s.x-lot.x, s.z-lot.z) < 115)) continue;
+        const levels = surface.footprint(lot.x, lot.z, lot.w, lot.d, lot.yaw);
+        if (!levels || levels.high - levels.low > 3.8 || Math.abs(levels.high - station.y) > 5) continue;
+        lot.y = levels.high - .025;
+        const home = hillsideHome(plan, "sd-summit-home-" + sites.length, lot);
+        const base = colliderBox(home.id + "-foundation", "building-footing", [lot.x, levels.low - .14, lot.z],
+          [lot.w, lot.y - levels.low + .14, lot.d], "#b0a18d", lot.yaw);
+        base.name = "Hillside retaining wall";
+        add("summit-homes", "La Jolla hillside homes", [home, base]);
+        sites.push(lot);
+        reserved.push(lot);
+        // Frame a terrace from its corners and leave a gap through the middle
+        // for the downhill view. Trees take root on the actual garden slope.
+        for (const [index, [u,v]] of [[-.62,.22], [.67,-.26], [-.25,-.88]].entries()) {
+          const [x,z] = local(lot, lot.w*u, lot.d*v);
+          const species = index === 1 ? "stage-tree-sycamore" : palm;
+          const tree = catalogPiece("scene-sd-tree-garden-"+sites.length+"-"+index, species, [x,0,z],
+            lot.yaw + index*113, index === 1 ? .45 : .97 + sites.length*.05);
+          const near = nearestSanDiegoRoad(paths,x,z);
+          const crown = species === palm ? .55 : Math.max(tree.size[0], tree.size[2])/2;
+          if (waterAt(x,z) || near.distance < near.width/2+crown+.45 ||
+              reserved.some(site => clearance(site,x,z) < (species === palm ? 1.6 : crown)) ||
+              planting.some(other => Math.hypot(other.position[0]-x,other.position[2]-z) < 4)) continue;
+          planting.push(tree);
+        }
+        break;
+      }
+    }
+    // Coastal scrub grows in pockets along the summit. Short cover keeps an
+    // ocean view open where a second row of full-height trees would hide it.
+    for (const [i, s] of stations(summit, 28, 12).entries()) {
+      const side = i%4 < 2 ? 1 : -1;
+      const edge = frontage(s, summit, side, 22+i%4*3.2, 5.8+i%3, 1.5+i%2*1.2);
+      const y = surface(edge.x, edge.z);
+      const nearest = nearestSanDiegoRoad(paths, edge.x, edge.z);
+      if (y === undefined || waterAt(edge.x,edge.z) || nearest.distance <= nearest.width/2+1.5 ||
+          reserved.some(site => clearance(site,edge.x,edge.z) < 1)) continue;
+      const patch = colliderBox("sd-summit-verge-"+i, "scenic-grass-grid-light", [edge.x,y,edge.z],
+        [edge.w,.31+i%3*.07,edge.d], ["#9a975f","#a69d69","#8b915e"][i%3], edge.yaw, false);
+      patch.name = "La Jolla dry grass";
+      add("verges", "La Jolla roadside gardens", [patch]);
+      if (i%2) continue;
+      const [x,z] = local(edge,edge.w*.21,-edge.d*.30);
+      const shrub = catalogPiece("scene-sd-tree-scrub-"+i, "stage-tree-juniper-1", [x,0,z], i*67%360);
+      shrub.size = [2.1+i%5*.25, 1.25+i%3*.18, 1.9+i%4*.30];
+      const c = Math.max(shrub.size[0],shrub.size[2])/2;
+      const r = nearestSanDiegoRoad(paths,x,z);
+      if (!waterAt(x,z) && r.distance >= r.width/2 + c + .46 &&
+          reserved.every(site => clearance(site,x,z) > c) && planting.every(t => Math.hypot(x-t.position[0],z-t.position[2]) > 2))
+        planting.push(shrub);
+    }
     for (const tree of planting) {
       const [x, , z] = tree.position;
+      if (sites.some(site => clearance(site, x, z) < 1.5)) continue;
       const root = surface(x, z, authoredSurfaceHeight(sidewalks, x, z));
       if (root === undefined || root <= (authoredSurfaceHeight(water, x, z) ?? -Infinity)) continue;
       tree.position[1] = root - .03;
@@ -255,6 +326,31 @@ export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
         items.push(base);
       }
       add(group, title, items);
+      if (group !== "downtown") continue;
+      const cafe = item.piece === "prefab-tricities-cafe";
+      if (!cafe && item.piece !== "prefab-tricities-bookstore") continue;
+      const site = {x, z, y: item.position[1], w: width, d: depth, yaw: item.yaw};
+      const detail: LayoutObject[] = [];
+      const prop = (piece: string, u: number, angle: number) => {
+        const [px, pz] = local(site, width * .24 + u, depth / 2 + .87);
+        const obj = catalogPiece(item.id + "-front-" + detail.length, piece, [px, 0, pz], item.yaw + angle);
+        const radius = Math.hypot(obj.size[0], obj.size[2]) / 2;
+        const road = nearestSanDiegoRoad(paths, px, pz);
+        const level = surface(px, pz, authoredSurfaceHeight(sidewalks, px, pz));
+        if (level === undefined || Math.abs(level - site.y) > .65 || road.distance < road.width/2 + 1.35 + radius ||
+            reserved.some(other => clearance(other, px, pz) < radius) ||
+            planting.some(tree => Math.hypot(tree.position[0]-px, tree.position[2]-pz) < radius + .38)) return false;
+        obj.position[1] = level;
+        detail.push(obj);
+        return true;
+      };
+      if (cafe) {
+        if (prop("harbor-table", 0, 0)) {
+          const seat = detail[0].size[0] * 325.6 / 340;
+          if (prop("harbor-chair", -seat, -90) && prop("harbor-chair", seat, 90))
+            add("street-furniture", "Café terraces and newsstands", detail);
+        }
+      } else if (prop("harbor-news", 0, 0)) add("street-furniture", "Café terraces and newsstands", detail);
     }
   }
   return {objects,groups,cutouts,terrainHeight,settle};

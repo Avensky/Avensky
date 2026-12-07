@@ -11,6 +11,7 @@ import {sanDiegoEarthworks} from "../frontend/src/worldBuilder/generation/sanDie
 const network=miniSanDiegoRoads(),scenery=miniSanDiegoScenery(network);
 const {west:x0,east:x1,north:z0,south:z1}=geoBounds;
 const {land,waters}=regionalRelief({prefix:"sd",bounds:{x0,x1,z0,z1},
+  detail:{x0:-1130,x1:-925,z0:-1860,z1:-1620,spacing:30},
   xCuts:[-1090,-1040,-990,-620,-490,-370,-265,-185,-135,-97,-62,-32,0,30,70,105,145,190,250,335],
   zCuts:[-1755,-1700,-1650,-440,-360,-280,-215,-155,-110,-75,-40,-10,25,56,85,117,150,215,290],
   roads:network.paths,openings:scenery.cutouts,elevation:(x,z)=>scenery.terrainHeight(x,z,ground(x,z)), water:waterAt});

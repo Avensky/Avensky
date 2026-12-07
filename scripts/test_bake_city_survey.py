@@ -95,6 +95,20 @@ class CitySurvey(unittest.TestCase):
             self.assertEqual(coverage.sum(), 1)
         self.assertEqual(marine_fraction(classes, 7, 5, ["north", "west"]).sum(), 2)
 
+    def test_material_coverage_follows_survey_size_and_ocean_edges(self):
+        self.config["survey"]["materialCoverage"] = "coverage.webp"
+        self.config["survey"]["marineEdges"] = []
+        self.run_bake("survey")
+        with Image.open(self.base / "coverage.webp") as image:
+            self.assertEqual(image.size, tuple(self.config["survey"]["size"]))
+            red, green, _ = image.convert("RGB").split()
+            self.assertGreater(red.getextrema()[1], red.getextrema()[0])
+            self.assertEqual(green.getextrema(), (0, 0))
+        self.config["survey"]["marineEdges"] = ["east"]
+        self.run_bake("survey")
+        with Image.open(self.base / "coverage.webp") as image:
+            self.assertGreater(image.getchannel("G").getextrema()[1], 0)
+
     def test_missing_measurements_and_classification(self):
         self.heights[:, -1] = -9999
         self.sources()

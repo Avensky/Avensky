@@ -2,9 +2,10 @@ import { CityRoadMarkings } from "./CityRoadMarkings";
 import { cityAsphaltTerrain, downtownAsphalt } from "../roads/threeCityStreet";
 import { glazedShell, structureParts } from "./structureTrim";
 import { DeckFinish, streetFinish, surfaceShader, useStreetTile, type Finish } from "./streetSurface";
+import { useStreetScan } from "./useStreetScan";
 import { TransitMeshes } from "./TransitMeshes";
 import { useTransitArt } from "./useTransitArt";
-import type { DataTexture, MeshStandardMaterial } from "three";
+import type { DataTexture, MeshStandardMaterial, Texture } from "three";
 import { useWindowTile } from "./useWindowTile";
 import { ParcelWindows } from "./ParcelWindows";
 import { waterfrontFinish, waterfrontShaders, type WaterfrontFinish } from "./waterfrontFinishes";
@@ -113,8 +114,9 @@ function ShapeInstances({
   glass = false,
   facade,
   pavement = false,
+  reflectStreets = false,
   inlandWater = false,
-  finish, tile, photo, soil,
+  finish, tile, photo, scan, soil,
   hiddenIds,
 }: {
   rearBoxes?: boolean;
@@ -122,9 +124,10 @@ function ShapeInstances({
   glass?: boolean;
   facade?: WaterfrontFinish;
   pavement?: boolean;
+  reflectStreets?: boolean;
   inlandWater?: boolean;
   soil?: DataTexture;
-  finish?: Finish; tile?: DataTexture|null; photo?:MeshStandardMaterial;
+  finish?: Finish; tile?: DataTexture|null; photo?:MeshStandardMaterial; scan?: Texture | null;
   items: Instance[];
   shape: LayoutPart["shape"];
   wireframe: boolean;
@@ -167,7 +170,7 @@ function ShapeInstances({
   useLayoutEffect(() => {
     if (forwardBoxes && mesh.current) return registerForwardBoxes(scene, renderer, mesh.current);
   }, [scene, renderer, forwardBoxes, items.length]);
-  const surface=useMemo(()=>soil?terrainShader(soil,"grass",false):tile && finish?surfaceShader(tile,finish,photo):undefined,[soil,tile,finish,photo]);
+  const surface=useMemo(()=>soil?terrainShader(soil,"grass",false):tile && finish?surfaceShader(tile,finish,photo,scan):undefined,[soil,tile,finish,photo,scan]);
   if (!items.length) return null;
   return (
     <instancedMesh
@@ -188,8 +191,8 @@ function ShapeInstances({
       }
     >
       {inlandWater ? <InlandWaterMaterial/> : facade ? <meshStandardMaterial roughness={facade === "glass" ? .27 : .89} metalness={.025}
-        onBeforeCompile={waterfrontShaders[facade]} customProgramCacheKey={() => "waterfront-" + facade}/> : pavement ? <WetPavement key={photo?.uuid} surface={surface} scanned={!!photo}/> : surface ?
-        <meshStandardMaterial key={photo?.uuid} roughness={.93} onBeforeCompile={surface} customProgramCacheKey={()=>soil?"quay-meadow":"exchange-"+finish+(photo?"-scan":"")}/> :
+        onBeforeCompile={waterfrontShaders[facade]} customProgramCacheKey={() => "waterfront-" + facade}/> : pavement ? <WetPavement key={photo?.uuid ?? scan?.uuid} surface={surface} scanned={!!photo || !!scan} packed={!!scan && !photo} street={reflectStreets ? {items, mesh, hiddenIds} : undefined}/> : surface ?
+        <meshStandardMaterial key={photo?.uuid ?? scan?.uuid} roughness={.93} onBeforeCompile={surface} customProgramCacheKey={()=>soil?"quay-meadow":"exchange-"+finish+(photo?"-scan":scan?"-packed":"")}/> :
         <meshStandardMaterial
         roughness={glass ? .15 : .9}
         transparent={glass}
@@ -345,6 +348,8 @@ export const LayoutInstances = memo(function LayoutInstances({
     }
     return [ordinary, roads, asphalt, wetAsphalt, walks, banks, facades, ponds] as const;
   }, [items, detailed, live, map, tile, field]);
+  const hasStreets = walks.length > 0 && (asphalt.length > 0 || wetAsphalt.length > 0);
+  const streetScan = useStreetScan(hasStreets && !transit.photo);
   const panes = useMemo(()=>detailed ? items.filter(i=>i.item.piece==="breakaway-glass") : [],[items,detailed]);
   const decks = useMemo(() => items.filter(i => i.part.shape === "deck"), [items]);
   const wedges = useMemo(
@@ -415,10 +420,10 @@ export const LayoutInstances = memo(function LayoutInstances({
       {(["brick", "stone", "glass"] as const).map(facade => facades[facade].length > 0 &&
         <ShapeInstances key={facade} items={facades[facade]} shape="box" wireframe={false} facade={facade}
           onSelect={onSelect} hiddenIds={hiddenIds} rearBoxes={live}/>)}
-      {asphalt.length>0 && <ShapeInstances items={asphalt} shape="box" wireframe={false} tile={tile} finish="asphalt" photo={transit.photo}
+      {asphalt.length>0 && <ShapeInstances items={asphalt} shape="box" wireframe={false} tile={tile} finish="asphalt" photo={transit.photo} scan={streetScan}
         onSelect={onSelect} hiddenIds={hiddenIds}/>}
-      {wetAsphalt.length>0 && <ShapeInstances items={wetAsphalt} shape="box" wireframe={false} tile={tile} finish="asphalt" photo={transit.photo}
-        onSelect={onSelect} hiddenIds={hiddenIds} pavement/>}
+      {wetAsphalt.length>0 && <ShapeInstances items={wetAsphalt} shape="box" wireframe={false} tile={tile} finish="asphalt" photo={transit.photo} scan={streetScan}
+        onSelect={onSelect} hiddenIds={hiddenIds} pavement reflectStreets={hasStreets}/>}
       {field && banks.length>0 && <ShapeInstances items={banks} shape="box" wireframe={false} soil={field}
         onSelect={onSelect} hiddenIds={hiddenIds} rearBoxes={live}/>}
       {walks.length>0 && <ShapeInstances items={walks} shape="box" wireframe={false} tile={tile} finish="concrete"

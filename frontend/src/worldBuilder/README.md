@@ -172,6 +172,8 @@ In **Connect → Transport Kits**, choose the original private `Avensky-Transit.
 
 The scene verifies each stored GLB range before import. The close-up meshes share geometry by family and release their textures outside the viewing range. The bridge follows ten contiguous road spans and drops the arches if a span moves out of alignment. Scanned asphalt uses world coordinates and shares the existing rain shader. The separate parcel ZIP supplies the buildings.
 
+The public city renderer includes a 512 × 512 derivative of Rob Tuytel’s Asphalt 02 scan. The photographed patch repeats every three metres on detailed street slabs. One texture supplies luminance, surface normals and roughness. The renderer can also use the higher-resolution maps from the private Transit pack. [Asphalt 02](https://polyhaven.com/a/asphalt_02) · [CC0 license](https://polyhaven.com/license)
+
 The private pack includes parts from the supplied garage, BridgeSet and Highway Tunnels, with [Asphalt 02](https://polyhaven.com/a/asphalt_02), [passenger airliner](https://mint.gg/free-3d-models/commercial-passenger-airliner) and [motor yacht](https://mint.gg/free-3d-models/luxury-motor-yacht). Aircraft and boats are static scenery. Preserve the original files privately. Keep the ZIP and its contents out of public commits and map exports.
 
 ### Other structural pieces
