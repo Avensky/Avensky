@@ -32,3 +32,4 @@
   padding: 6px 8px;
 }
 .staging-fleet-panel [role="button"] { min-height: 44px; }
+.staging-moored-preview { height: clamp(128px, 32svh, 260px); position: relative; }

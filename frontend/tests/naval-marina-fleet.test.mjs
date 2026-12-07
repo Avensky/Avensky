@@ -16,7 +16,7 @@ const eyeHeights = { "red-center-console": 1.82, "classic-wood-runabout": 1.33,
   "flybridge-cruiser": 5.05, "stepped-glass-superyacht": 8.39 };
 const release = { id: "marina-test", paths: Object.fromEntries(assets.map(({url}) => [url, true])) };
 
-test("the Fleet picker offers the four powered collection hulls in a staging marina", async t => {
+test("the Fleet picker separates four powered launches from four moored boat previews", async t => {
   const vite = await createServer({ root: fileURLToPath(new URL("../", import.meta.url)),
     server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true, include: [] },
     appType: "custom", logLevel: "error", define: { __STAGING_ASSET_RELEASE__: JSON.stringify(release) } });
@@ -31,12 +31,20 @@ test("the Fleet picker offers the four powered collection hulls in a staging mar
   const html = render();
   const boatGroup = html.match(/<optgroup label="Boats and ships">(.*?)<\/optgroup>/s)?.[1];
   assert.ok(boatGroup);
+  const mooredGroup = html.match(/<optgroup label="Moored boats · preview">(.*?)<\/optgroup>/s)?.[1];
+  assert.ok(mooredGroup);
+  const { availableMooredPreviews } = await vite.ssrLoadModule("/src/game/social/stagingFleet.ts");
+  const previews = availableMooredPreviews();
+  assert.equal(previews.length, 4);
   for (const boat of marina.collectionMoorings) {
     if (!powered.some(slug => idFor(slug) === boat.piece)) {
       assert.ok(!boatGroup.includes(boat.piece));
+      assert.ok(mooredGroup.includes('value="' + boat.piece + '"'), boat.piece);
+      assert.equal(previews.find(preview => preview.id === boat.piece)?.url, stagingSceneryFor(boat.piece).urls[1]);
       assert.equal(stagingTestVehicle(boat.piece), undefined);
       continue;
     }
+    assert.ok(!mooredGroup.includes(boat.piece));
     assert.ok(boatGroup.includes('value="' + boat.piece + '"'), boat.piece);
     const craft = stagingTestVehicle(boat.piece);
     const scenery = stagingSceneryFor(boat.piece);

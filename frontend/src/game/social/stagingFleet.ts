@@ -1,6 +1,7 @@
+import { stagingCraftModels } from "../../vehicles/stagingCraftModels";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import type { SocialView } from "../../store/social/socialStore";
-import { isFleetGround, stagingTestVehicles } from "../../vehicles/stagingTestVehicles";
+import { isFleetGround, stagingTestVehicle, stagingTestVehicles } from "../../vehicles/stagingTestVehicles";
 
 export function currentStagingMarina(view?: SocialView | null) {
   if (!stagingAssetsEnabled) return undefined;
@@ -12,3 +13,15 @@ export function availableFleet() {
     ? stagingTestVehicles.filter(craft => (craft.motion !== "ground" || isFleetGround(craft)) && assetAvailable(craft.url))
     : [];
 }
+
+export function availableMooredPreviews() {
+  if (!stagingAssetsEnabled) return [];
+  return stagingCraftModels.flatMap(({ placement, label, urls }) => {
+    if (!urls || !placement.id.startsWith("stage-marina-") || stagingTestVehicle(placement.id)) return [];
+    const [helm, dock, distant] = urls;
+    const url = [dock, helm, distant].find(path => path && assetAvailable(path));
+    return url ? [{ id: placement.id, label, url }] : [];
+  });
+}
+
+export type MooredPreview = ReturnType<typeof availableMooredPreviews>[number];
