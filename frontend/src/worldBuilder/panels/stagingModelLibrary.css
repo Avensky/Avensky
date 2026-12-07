@@ -36,6 +36,9 @@
 .ww-staging-viewport p { margin: 16px; }
 .ww-staging-viewport canvas { touch-action: none; }
 .ww-staging-preview-footer { min-height: 68px; }
+.ww-city-measurement { display: grid; gap: 6px; padding: 0 16px 12px; }
+.ww-city-measurement select { width: 100%; min-height: 44px; }
+.ww-city-measurement output { font-variant-numeric: tabular-nums; }
 @media (max-width: 610px) and (orientation: portrait) {
   .ww-staging-content { grid-template-columns: 1fr; }
   .ww-staging-options { padding-top: 0; }

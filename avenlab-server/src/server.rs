@@ -25,7 +25,7 @@ pub struct Connection {
     pub team: Team,
 }
 pub struct Server {
-    staging_marina_enabled: bool,
+    private_staging: bool,
     staff: crate::social::authoring::Staff,
     operations: Mutex<()>,
     chat: Mutex<chat::ChatState>,
@@ -54,8 +54,8 @@ impl Server {
             SocialData::load(&path)?
         };
         matches::recover_archives(&path, &mut data, use_database.then_some(database_path.as_path()))?;
-        let staging_marina_enabled = std::env::var("AVENLAB_ENV").as_deref() == Ok("staging");
-        if staging_marina_enabled {
+        let private_staging = std::env::var("AVENLAB_ENV").as_deref() == Ok("staging");
+        if private_staging {
             if let Err(error) = data.ensure_garage_hub() {
                 eprintln!("Garage departure unavailable: {error}");
             }
@@ -73,7 +73,7 @@ impl Server {
                 .clamp(1, max)
         };
         Ok(Self {
-            staging_marina_enabled,
+            private_staging,
             staff: crate::social::authoring::Staff::load(),
             operations: Mutex::new(()),
             chat: Mutex::new(Default::default()),
@@ -281,7 +281,7 @@ impl Server {
             .get(&world_id)
             .cloned()
             .ok_or("That world is unavailable.")?;
-        if world.is_staging_marina() && !self.staging_marina_enabled {
+        if !world.visible_in_environment(self.private_staging) {
             return Err("That world is unavailable.".into());
         }
         if world.mode.is_some_and(|mode| mode.bucket() == 0) && self.data.lock().await.match_source(world_id).is_none() {
@@ -485,7 +485,7 @@ impl Server {
                 return Err("Your joined world uses a different map. Leave that world before selecting another.".into());
             }
         } else {
-            if !map_available(map) {
+            if !map_available(map, self.private_staging) {
                 return Err("This map is unavailable.".into());
             }
             let mut data = self.data.lock().await;
@@ -725,7 +725,7 @@ impl Server {
             "world_create" => {
                 let actor = self.actor(player).await?;
                 let map = installed_map_id(&string("map")).to_owned();
-                if !map_available(&map) {
+                if !map_available(&map, self.private_staging) {
                     return Err("Choose an available map.".into());
                 }
                 let name = valid_name(&string("name"), 40)?;

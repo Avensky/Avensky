@@ -1,11 +1,13 @@
 import { OrbitControls, PerspectiveCamera } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimationMixer, Box3, Vector3, type Object3D } from "three";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { embeddedTextureImages } from "../../assets/embeddedTextureImages";
 import { prepareHarborRib } from "../../vehicles/harborRibModel";
-import { timesSquareModel } from "../props/stagingCityBackdrop";
+import { timesSquareModel } from "../props/timesSquareSource";
+import { fittedCityBuildings, timesSquareFit } from "../models/timesSquareFit";
+import { TimesSquarePickSurfaces } from "../props/TimesSquareSurfaces";
 import { assetAvailable, assetUrl } from "../../assets/runtimeAssets";
 import { disposeVehicleAsset } from "../../game/preview/disposeVehicleAsset";
 import catalog from "../../../scripts/staging-world-models.json";
@@ -18,7 +20,7 @@ type ModelCredit = { author: string; source: string; license: string; licenseUrl
 type Model = { url: string; label: string; family: string; lod?: number; credit?: ModelCredit; placement?: { id: string } };
 type LoadResult = { model: Model; gltf: GLTF | null; scene: Object3D | null };
 
-function PreviewModel({ gltf, scene, animate }: { gltf: GLTF; scene: Object3D; animate: boolean }) {
+function PreviewModel({ gltf, scene, animate, children }: { gltf: GLTF; scene: Object3D; animate: boolean; children?: ReactNode }) {
   const mixer = useMemo(() => new AnimationMixer(scene), [scene]);
   const framing = useMemo(() => {
     const bounds = new Box3().setFromObject(scene);
@@ -41,13 +43,15 @@ function PreviewModel({ gltf, scene, animate }: { gltf: GLTF; scene: Object3D; a
   useFrame((_, delta) => {
     if (animate) mixer.update(Math.min(delta, 0.1));
   });
-  return <group position={framing.position} scale={framing.scale}><primitive object={scene}/></group>;
+  return <group position={framing.position} scale={framing.scale}><primitive object={scene}/>{children}</group>;
 }
 
 function ModelPreview({ model }: { model: Model }) {
   const [result, setResult] = useState<LoadResult | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [buildingId, setBuildingId] = useState("");
+  const building = fittedCityBuildings.get(buildingId);
   const palette = useEditorPalette();
   useEffect(() => {
     const controller = new AbortController();
@@ -94,13 +98,27 @@ function ModelPreview({ model }: { model: Model }) {
         <OrbitControls makeDefault minDistance={backdrop ? .15 : 1.2} maxDistance={15}/>
         <hemisphereLight args={["#f1f6ff", "#39465a", 2]}/>
         <directionalLight position={[3, 5, 4]} intensity={3}/>
-        <PreviewModel key={model.url} gltf={gltf} scene={current.scene} animate={animate}/>
+        <PreviewModel key={model.url} gltf={gltf} scene={current.scene} animate={animate}>
+          {backdrop && <TimesSquarePickSurfaces building={buildingId} onPick={setBuildingId}/>}
+        </PreviewModel>
       </Canvas>}
     </div>
     <div className="ww-staging-preview-footer">
       <span>{model.label}{model.lod === undefined ? "" : " · LOD " + model.lod}</span>
       {animated && <WorldButton onPress={() => setPaused(value => !value)}>{paused ? "Play motion" : "Pause motion"}</WorldButton>}
     </div>
+    {backdrop && gltf && <div className="ww-city-measurement">
+      <label className="ww-field">Building
+        <select value={buildingId} onChange={event => setBuildingId(event.target.value)}>
+          <option value="">Choose a building or tap its walls</option>
+          {timesSquareFit.buildings.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}
+        </select>
+      </label>
+      {building && <output aria-live="polite">
+        {(building.max[0] - building.min[0]).toFixed(1)} m wide × {(building.max[2] - building.min[2]).toFixed(1)} m deep × {(building.max[1] - building.min[1]).toFixed(1)} m high
+        <br/>Base {(building.min[1] - timesSquareFit.streetY).toFixed(2)} m · Top {(building.max[1] - timesSquareFit.streetY).toFixed(2)} m relative to the street
+      </output>}
+    </div>}
     {model.credit && <p className="ww-note">
       <a href={model.credit.source} target="_blank" rel="noreferrer">{model.credit.author}</a>
       {" · "}<a href={model.credit.licenseUrl} target="_blank" rel="noreferrer">{model.credit.license}</a>

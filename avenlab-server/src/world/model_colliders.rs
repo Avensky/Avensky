@@ -22,14 +22,31 @@ pub struct Visibility{pub floor:bool,pub walls:bool,pub roof:bool,pub details:bo
 #[serde(deny_unknown_fields)]
 pub struct Collision{pub floor:bool,pub walls:bool,pub roof:bool}
 impl ModelPlacement{
- pub fn definition(&self)->Option<&'static RoadAsset>{assets().iter().find(|a|a.id==self.asset)}
+ pub fn definition(&self) -> Option<&'static RoadAsset> {
+     // Load the city survey only when a map places one of its structures.
+     static TIMES_SQUARE: OnceLock<ModelCatalog> = OnceLock::new();
+     let catalog = if self.asset.starts_with("times-square-") {
+         &TIMES_SQUARE.get_or_init(|| serde_json::from_str(include_str!("../assets/models/times-square.json"))
+             .expect("valid Times Square structural catalog")).assets[..]
+     } else {
+         assets()
+     };
+     catalog.iter().find(|asset| asset.id == self.asset)
+ }
  pub fn validate(&self)->anyhow::Result<()>{let a=self.definition().ok_or_else(||anyhow::anyhow!("Unknown prefab asset"))?;anyhow::ensure!(self.source_sha256==a.lods[0].sha256,"Prefab collision revision mismatch");Ok(())}
  pub fn role_enabled(&self,role:&str)->bool{match role{"floor"=>self.visible.floor&&self.collision.floor,"walls"=>self.visible.walls&&self.collision.walls,"roof"=>self.visible.roof&&self.collision.roof,_=>false}}
  pub fn shape_count(&self)->usize{self.definition().map_or(0,|a|a.colliders.iter().filter(|m|self.role_enabled(&m.role)).count())}
  pub fn spawn(&self,o:&LayoutObject,bodies:&mut RigidBodySet,colliders:&mut ColliderSet,origin:[f32;3],groups:InteractionGroups)->Option<RigidBodyHandle>{
   if !o.solid||self.shape_count()==0{return None;}let asset=self.definition().expect("validated prefab");let shapes=prepared_shapes(asset,o.size);
   let handle=bodies.insert(RigidBodyBuilder::fixed().translation(vector![origin[0]+o.position[0],origin[1]+o.position[1],origin[2]+o.position[2]]).rotation(vector![0.0,o.yaw.to_radians(),0.0]).build());
-  for(_,shape)in shapes.iter().filter(|(role,_)|self.role_enabled(role)){colliders.insert_with_parent(ColliderBuilder::new(shape.clone()).collision_groups(groups).friction(1.2).restitution(0.0).build(),handle,bodies);}Some(handle)
+  for (role, shape) in shapes.iter().filter(|(role, _)| self.role_enabled(role)) {
+      let pavement = asset.pavement && role == "floor";
+      let tag = if pavement { crate::weather::pavement::PAVEMENT_TAG } else { 0 };
+      let collider = ColliderBuilder::new(shape.clone()).user_data(tag)
+          .collision_groups(groups).friction(1.2).restitution(0.0);
+      colliders.insert_with_parent(collider, handle, bodies);
+  }
+  Some(handle)
  }
 }
 

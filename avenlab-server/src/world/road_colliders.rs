@@ -9,7 +9,11 @@ use super::authored_layout::LayoutObject;
 #[derive(Debug, Clone, Deserialize)]
 pub struct RoadCatalog { pub format: String, pub version: u32, pub assets: Vec<RoadAsset> }
 #[derive(Debug, Clone, Deserialize)]
-pub struct RoadAsset { pub id: String, pub size: [f32;3], pub lods: Vec<RoadLod>, pub colliders: Vec<RoadMesh> }
+pub struct RoadAsset {
+    pub id: String, pub size: [f32;3], pub lods: Vec<RoadLod>, pub colliders: Vec<RoadMesh>,
+    #[serde(default)]
+    pub pavement: bool,
+}
 #[derive(Debug, Clone, Deserialize)]
 pub struct RoadLod { pub sha256: String }
 #[derive(Debug, Clone, Deserialize)]

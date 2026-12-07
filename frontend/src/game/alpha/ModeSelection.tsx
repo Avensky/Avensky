@@ -1,4 +1,6 @@
 import { TriCityDetailInstall } from "../../worldBuilder/models/TriCityDetailInstall";
+import { TimesSquareCredit } from "../../worldBuilder/models/TimesSquareCredit";
+import { TIMES_SQUARE_MAP } from "../../store/selection/worldCatalogCore";
 import { THREE_CITIES_WORLD } from "../../worldBuilder/models/triCityArt";
 import { ScreenNotice } from "../../components/menus/ScreenNotice";
 import { useConnectionView } from "../../store/session/networkViews";
@@ -208,6 +210,7 @@ export function ModeSelection() {
             </>}
           </div>}
           {(mode === "sandbox" || mode === "editor") && selectedWorld?.id === THREE_CITIES_WORLD && <TriCityDetailInstall/>}
+          {(mode === "sandbox" || mode === "editor") && selectedWorld?.id === TIMES_SQUARE_MAP && <TimesSquareCredit/>}
           <ScreenNotice message={status || recoveryNotice} />
         </section>
         <div className="hero-chat-panel">

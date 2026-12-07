@@ -66,14 +66,14 @@ impl InstalledMaps {
         ctf
     }
 
-    fn list(&mut self, dir: &std::path::Path, ctf_only: bool) -> Vec<String> {
+    fn list(&mut self, dir: &std::path::Path, ctf_only: bool, staging: bool) -> Vec<String> {
         let Ok(entries) = dir.read_dir() else { return Vec::new(); };
         let ids: BTreeSet<String> = entries.flatten().filter_map(|entry| {
             let name = entry.file_name().into_string().ok()?;
             Some(name.strip_suffix("_colliders.json")?.to_owned())
         }).collect();
         self.files.retain(|id, _| ids.contains(id));
-        ids.into_iter().filter(|id| self.ctf_eligibility(dir, id)
+        ids.into_iter().filter(|id| map_visible(id, staging) && self.ctf_eligibility(dir, id)
             .is_some_and(|ctf| !ctf_only || ctf)).collect()
     }
 }
@@ -83,14 +83,18 @@ fn installed_maps() -> std::sync::MutexGuard<'static, InstalledMaps> {
     MAPS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-pub fn available_maps() -> Vec<String> {
-    installed_maps().list(std::path::Path::new(MAP_DIRECTORY), false)
+pub(crate) fn map_visible(id: &str, staging: bool) -> bool {
+    staging || id != "times_square"
+}
+
+pub fn available_maps(staging: bool) -> Vec<String> {
+    installed_maps().list(std::path::Path::new(MAP_DIRECTORY), false, staging)
 }
 pub fn available_quickplay_maps() -> Vec<String> {
-    installed_maps().list(std::path::Path::new(MAP_DIRECTORY), true)
+    installed_maps().list(std::path::Path::new(MAP_DIRECTORY), true, false)
 }
-pub fn map_available(id: &str) -> bool {
-    installed_maps().ctf_eligibility(std::path::Path::new(MAP_DIRECTORY), id).is_some()
+pub fn map_available(id: &str, staging: bool) -> bool {
+    map_visible(id, staging) && installed_maps().ctf_eligibility(std::path::Path::new(MAP_DIRECTORY), id).is_some()
 }
 pub const CLASSIC_FLEET: &str = "harbor_canal_fleet_classic";
 const FLEET: &str = "harbor_canal_fleet";
@@ -350,6 +354,10 @@ impl World {
             && self.map == "harbor_loop" && self.name == STAGING_MARINA_NAME
     }
 
+    pub(crate) fn visible_in_environment(&self, staging: bool) -> bool {
+        map_visible(&self.map, staging) && (staging || !self.is_staging_marina())
+    }
+
     pub fn is_garage_hub(&self) -> bool {
         self.map == HARBOR_GATE && self.owner_id.is_none() && self.mode.is_none()
             && self.listed && self.password_hash.is_none()
@@ -520,8 +528,8 @@ mod map_catalog_tests {
     #[test]
     fn three_cities_is_installed_for_free_drive() {
         let id = "american_three_cities";
-        assert!(map_available(id));
-        assert!(available_maps().iter().any(|map| map == id));
+        assert!(map_available(id, false));
+        assert!(available_maps(false).iter().any(|map| map == id));
         assert!(!available_quickplay_maps().iter().any(|map| map == id));
     }
 
@@ -543,14 +551,14 @@ mod map_catalog_tests {
         assert_eq!(maps.ctf_eligibility(&dir, "../alpha"), None);
         assert_eq!(maps.ctf_eligibility(&dir, "alpha"), Some(false));
         assert_eq!(maps.validations, 1, "single-map admission reads one map");
-        assert_eq!(maps.list(&dir, false), ["alpha", "bravo"]);
-        assert!(maps.list(&dir, true).is_empty());
+        assert_eq!(maps.list(&dir, false, false), ["alpha", "bravo"]);
+        assert!(maps.list(&dir, true, false).is_empty());
         assert_eq!(maps.validations, 2, "publishing and Quickplay reuse the same validations");
 
         let mut edited = load_fixture("alpha");
         edited["quickplay"] = json!({"objective":"ctf"});
         fs::write(&a, serde_json::to_vec(&edited).unwrap()).unwrap();
-        assert_eq!(maps.list(&dir, true), ["alpha"]);
+        assert_eq!(maps.list(&dir, true, false), ["alpha"]);
         assert_eq!(maps.validations, 3, "only the changed file is revalidated");
         #[cfg(unix)]
         {
@@ -568,11 +576,11 @@ mod map_catalog_tests {
         assert_eq!(maps.ctf_eligibility(&dir, "alpha"), None, "invalid physics cannot enter the catalog");
 
         fs::remove_file(&b).unwrap();
-        assert!(maps.list(&dir, false).is_empty());
+        assert!(maps.list(&dir, false, false).is_empty());
         fs::write(&a, serde_json::to_vec(&load_fixture("wrong")).unwrap()).unwrap();
         assert_eq!(maps.ctf_eligibility(&dir, "alpha"), None, "filename and internal ID must match");
         fs::write(&b, serde_json::to_vec(&load_fixture("bravo")).unwrap()).unwrap();
-        assert_eq!(maps.list(&dir, false), ["bravo"]);
+        assert_eq!(maps.list(&dir, false, false), ["bravo"]);
         fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -5,7 +5,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { vehiclePresentationSeconds } from "../../hooks/usePhysicsInterpolator";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { weatherAt } from "../../world/weather";
-import { timesSquareScenery } from "./stagingCityBackdrop";
+import { TIMES_SQUARE_PIECE } from "./timesSquareSource";
 import { isCityScenery, nearScenery, treeWindPlayback } from "./sceneryDetail";
 import { SceneryProxy } from "./SceneryProxy";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
@@ -127,10 +127,10 @@ export function StagingSceneryPlacements({ items, live, low, limitCityScenery, o
   const root = useRef<Group>(null);
   const eye = useMemo(() => new Vector3(), []);
   const [near, setNear] = useState<ReadonlySet<string>>(() => new Set());
-  // City backdrops are large single-detail scenes. Use their measured tower
-  // silhouettes on low detail and stream the full city near its footprint.
+  // Keep the fitted streets and walls visible at low detail. Stream the
+  // textured city when the camera approaches its rotated footprint.
   const distanceLimited = useMemo(() => new Set(items.filter(item =>
-    (limitCityScenery && isCityScenery(item.piece)) || (live && item.piece === timesSquareScenery.id)
+    (limitCityScenery && isCityScenery(item.piece)) || (live && item.piece === TIMES_SQUARE_PIECE)
   ).map(item => item.id)), [items, limitCityScenery, live]);
   const previous = useRef({ distanceLimited, low, checked: -Infinity, eye: new Vector3(Infinity, 0, 0) });
   useFrame(({ camera, clock }) => {
@@ -144,6 +144,6 @@ export function StagingSceneryPlacements({ items, live, low, limitCityScenery, o
     if (next.size !== near.size || [...next].some(id => !near.has(id))) setNear(next);
   });
   return <group ref={root}>{items.map(item => <StagingSceneryPlacement key={item.id} item={item} live={live}
-    detailed={!(low && item.piece === timesSquareScenery.id) && (!distanceLimited.has(item.id) || (!low && near.has(item.id)))} onSelect={onSelect}
-    fallback={distanceLimited.has(item.id) || item.piece === timesSquareScenery.id ? <SceneryProxy item={item}/> : renderFallback(item)}/>)}</group>;
+    detailed={!(low && item.piece === TIMES_SQUARE_PIECE) && (!distanceLimited.has(item.id) || (!low && near.has(item.id)))} onSelect={onSelect}
+    fallback={distanceLimited.has(item.id) || item.piece === TIMES_SQUARE_PIECE ? <SceneryProxy item={item}/> : renderFallback(item)}/>)}</group>;
 }

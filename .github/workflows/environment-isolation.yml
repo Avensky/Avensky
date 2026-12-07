@@ -85,6 +85,10 @@ on:
       - "frontend/src/vehicles/stagingCraftModels.ts"
       - "frontend/tests/harbor-rib-model.test.mjs"
       - "frontend/tests/staging-city-backdrop.test.mjs"
+      - "frontend/tests/times-square-*.test.mjs"
+      - "scripts/build-times-square*.mjs"
+      - "avenlab-server/src/assets/models/times-square.json"
+      - "avenlab-server/src/assets/blocks/times_square_colliders.json"
       - "frontend/tests/staging-drone-fleet.test.mjs"
       - "avenlab-server/src/assets/staging-air-water-controls.json"
       - "frontend/tests/driving-lanes.test.mjs"
@@ -248,6 +252,7 @@ jobs:
           tests/world-editor-viewport.test.mjs
           tests/harbor-rib-model.test.mjs
           tests/staging-city-backdrop.test.mjs
+          tests/times-square-*.test.mjs
           tests/staging-drone-fleet.test.mjs
           tests/route-mobile.test.mjs
           tests/excavation-controls.test.mjs
@@ -283,6 +288,8 @@ jobs:
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml staging_
       - name: Verify terrain grid validation and Rapier contact
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml terrain_grid_matches_rendered_grade
+      - name: Drive the measured Times Square asphalt and verify facade contacts and world elevations
+        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml times_square_
       - name: Check spiral ramps, city and airfield laps, and reserved bays
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_spiral -- --ignored
       - name: Verify the generated channel, bridge and under-bed road
