@@ -1,10 +1,10 @@
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import type { LayoutObject } from "../worldBuilder/document/layoutDocument.ts";
 import { landSurvey } from "../worldBuilder/generation/landSurvey.ts";
-import { isRegionalLand, isRegionalWater } from "./regionalSurfaceGeometry.ts";
+import { isRegionalLand, isRegionalWater, oceanHorizon } from "./regionalSurfaceGeometry.ts";
 import { waterDatum } from "./visibility.ts";
 import { smooth, weatherAt } from "./weather.ts";
-import { swells } from "./coastalWaves.ts";
+import { coastalWaveGrid } from "./coastalWaves.ts";
 
 // The exposed beach between the La Jolla Shores approach and the Scripps shore.
 // West is open Pacific. The Cove, its kelp beds, and the marina fall outside these bounds.
@@ -17,6 +17,7 @@ export function buildShoreBreak(objects: LayoutObject[]) {
     position[2]+size[2]/2 >= north-3 && position[2]-size[2]/2 <= south+3);
   const water = local.filter(isRegionalWater), ground = landSurvey(local.filter(isRegionalLand));
   const datum = waterDatum(water);
+  const tide = coastalWaveGrid(oceanHorizon(objects.filter(isRegionalWater)).length);
   const g = new BufferGeometry();
   const vertices: number[] = [], coords: number[] = [], indices: number[] = [];
   if (datum !== null) {
@@ -32,7 +33,7 @@ export function buildShoreBreak(objects: LayoutObject[]) {
       }
       return (dry+wet)/2;
     };
-    const rows = 90, columns = 86, inner = -4.6, outer = 43;
+    const rows = 90, columns = 90, inner = -9, outer = 43;
     let previous = -1;
     for (let row=0; row<=rows; row++) {
       const z = north + (south-north)*row/rows, shore = contour(z);
@@ -47,6 +48,8 @@ export function buildShoreBreak(objects: LayoutObject[]) {
         // A static sample of the real beach lets the film climb and recede over sand.
         vertices.push(x, ground(x,z) ?? datum-3, z);
         coords.push(metres, z-north);
+        const tile = water.find(o => Math.abs(o.position[0]-x) <= o.size[0]/2 && Math.abs(o.position[2]-z) <= o.size[2]/2);
+        tide.sample(tile,x,z);
         if (previous < 0 || column === columns) continue;
         const a = start+column, b = previous+column;
         indices.push(b,b+1,a,b+1,a+1,a);
@@ -56,10 +59,12 @@ export function buildShoreBreak(objects: LayoutObject[]) {
   }
   g.setAttribute("position",new Float32BufferAttribute(vertices,3));
   g.setAttribute("beach",new Float32BufferAttribute(coords,2));
+  g.setAttribute("surfCorners",new Float32BufferAttribute(tide.corners,3));
+  g.setAttribute("surfWeights",new Float32BufferAttribute(tide.weights,3));
   g.setIndex(indices);
   g.computeBoundingSphere();
   if (g.boundingSphere) g.boundingSphere.radius += 3;
-  return { geometry: g, level: datum ?? 0 };
+  return { geometry: g, knots: tide.knots, level: datum ?? 0 };
 }
 
 export function shoreSeaState(seconds: number) {
@@ -84,32 +89,32 @@ export const shoreBreakField = `
       + .13*sin(p.y*.31+surfTime*.52);
   }
   float coastalFade(vec2 p) {
-    return smoothstep(0.,10.,p.y)*(1.-smoothstep(148.,158.,p.y))*(1.-smoothstep(33.,43.,p.x));
+    return smoothstep(-9.,-6.8,p.x)*smoothstep(0.,10.,p.y)*(1.-smoothstep(148.,158.,p.y))*(1.-smoothstep(33.,43.,p.x));
   }`;
 export const shoreBreakVertex = `
   #include <fog_pars_vertex>
   ${shoreBreakField}
-  uniform vec4 waves[${swells.length}];
-  uniform float waterLevel, swell;
+  uniform sampler2D surfWater;
+  uniform float waterLevel;
+  attribute vec3 surfCorners, surfWeights;
+  float knotHeight(float i) { return texelFetch(surfWater,ivec2(int(i),0),0).r; }
   attribute vec2 beach;
   varying vec2 coast;
-  varying vec3 surfPosition;
+  varying float nativeHeight;
   varying float groundHeight;
   void main() {
     coast=beach;
     groundHeight=position.y-waterLevel;
-    float ocean=0.;
-    for(int i=0;i<${swells.length};i++) ocean+=waves[i].z*sin(dot(position.xz,waves[i].xy)+waves[i].w);
+    nativeHeight=dot(surfWeights,vec3(knotHeight(surfCorners.x),knotHeight(surfCorners.y),knotHeight(surfCorners.z)));
     float cycle=waveCycle(beach);
     float crest=pow(.5+.5*cos(6.283185*cycle),4.4);
     float beachWave=amplitude*setPower(beach)*crest*smoothstep(.1,6.,beach.x)*coastalFade(beach);
-    float h=waterLevel+.035+ocean*swell*smoothstep(-1.,6.,beach.x)+beachWave;
+    float h=waterLevel+.035+nativeHeight+beachWave;
     // Thin swash sits on the actual ground on the landward part of the strip.
     float y=max(h,position.y+.028);
     // The narrow tongue leans over the steeper shore-facing slope before collapsing.
     float curl=.69*beachWave*pow(.5+.5*cos(6.283185*(cycle+.034)),7.);
-    surfPosition=vec3(position.x+curl,y,position.z);
-    vec4 mvPosition=modelViewMatrix*vec4(surfPosition,1.);
+    vec4 mvPosition=modelViewMatrix*vec4(position.x+curl,y,position.z,1.);
     gl_Position=projectionMatrix*mvPosition;
     #include <fog_vertex>
   }`;
@@ -119,7 +124,7 @@ export const shoreBreakFragment = `
   uniform vec3 horizon;
   uniform float light;
   varying vec2 coast;
-  varying vec3 surfPosition;
+  varying float nativeHeight;
   varying float groundHeight;
   float hash(vec2 p) {
     vec3 p3=fract(vec3(p.xyx)*.1031);
@@ -133,7 +138,7 @@ export const shoreBreakFragment = `
   void main() {
     vec2 p=coast;
     float edge=coastalFade(p)*(1.-smoothstep(.64,1.03,groundHeight));
-    float toe=reach(p);
+    float toe=reach(p)-clamp(nativeHeight*5.,-3.,3.);
     float wet=smoothstep(toe-.12,toe+.28,p.x);
     if(edge*wet<.004) discard;
     vec2 drift=vec2(p.x+surfTime*.65,p.y);
@@ -153,10 +158,8 @@ export const shoreBreakFragment = `
     float wash=film*(trace*(.52+.48*grain)+(.04+.24*lace+.29*fizz)*(.42+.58*bubbles));
     float foam=clamp(max(cap,wash),0.,1.);
     float face=pow(.5+.5*cos(6.283185*(cycle+.056)),3.)*smoothstep(1.,8.,p.x)*taper;
-    vec3 n=cross(dFdx(surfPosition),dFdy(surfPosition));
-    n/=max(length(n),1e-6);
-    if(n.y<0.) n=-n;
-    float forward=smoothstep(.035,.65,n.x);
+    // Continuous curvature keeps the wet face smooth between the sampled grid vertices.
+    float forward=smoothstep(.025,.60,-1.9*amplitude*sin(6.283185*phase)*pow(.5+.5*cos(6.283185*phase),3.4));
     vec3 jade=mix(vec3(.049,.25,.24),vec3(.014,.095,.117),forward);
     float rim=pow(.5+.5*cos(6.283185*(cycle+.038)),12.);
     vec3 rolling=mix(jade,horizon,.18+.42*(1.-forward))*light;

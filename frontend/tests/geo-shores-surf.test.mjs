@@ -16,7 +16,7 @@ test("the surf follows the installed beach slope within the exposed Pacific tran
   assert.equal(level, 0);
   assert.ok(geometry.index.count > 30_000 && geometry.index.count < 50_000);
   let nearShore = 0, dry = 0, wet = 0;
-  for (let i=0; i<v.count; i+=7) {
+  for (let i=0; i<v.count; i++) {
     const x = v.getX(i), y = v.getY(i), z = v.getZ(i), d = b.getX(i);
     assert.ok(z>=shoresBreak.north && z<=shoresBreak.south);
     assert.ok(Math.abs(y-terrain(x,z))<.003);
@@ -41,9 +41,9 @@ test("native foam shader resolves separate moving breakers and advances crests t
   // conversion are disabled to measure the material's linear colour and coverage before blending.
   const fragment = 'out vec4 result;\n'+shoreBreakFragment.replace(/#include <[^>]+>/g,'')
     .replaceAll('varying ','in ').replace('gl_FragColor','result');
-  const vertex = `out vec2 coast; out vec3 surfPosition; out float groundHeight;
+  const vertex = `out vec2 coast; out float nativeHeight; out float groundHeight;
     void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
-    coast=vec2(-5.+(p.x+1.)*24.,65.+(p.y+1.)*3.); surfPosition=vec3(-coast.x,0.,coast.y); groundHeight=0.; gl_Position=vec4(p,0.,1.);}`;
+    coast=vec2(-5.+(p.x+1.)*24.,65.+(p.y+1.)*3.); nativeHeight=0.; groundHeight=0.; gl_Position=vec4(p,0.,1.);}`;
   const phase = `${shoreBreakField}
     out vec4 result;
     void main(){float d=-5.+gl_FragCoord.x*.2;

@@ -17,7 +17,7 @@ useGLTF.setDecoderPath("/draco/");
 const lenses: Record<string, number> = { terrace: 62, descent: 64, curb: 51, cove: 22, gardens: 43, shoal: 39, pocket: 57, shores: 53, aquarium: 61 };
 const stations: Record<string, CameraStation> = {
   pocket: { eye: [-1294.1, 6.79, -1849.4], target: [-1259.1, .95, -1858.5] },
-  shores: { eye: [-1080, 3.15, -1948.5], target: [-1101, 1.45, -1977] },
+  shores: { eye: [-1075, 2.95, -1958.8], target: [-1101, 1.3, -1967.4] },
   aquarium: { eye: [-1010.7, 13.35, -2057.8], target: [-1027.6, 10.3, -2068.3] },
   shoal: { eye: [-1173.3, -1.1, -1884.4], target: [-1177.2, -1.14, -1885.3] },
   gardens: { eye: [-186.5, 3.65, 470.4], target: [-199.0, 1.65, 459.8] },
@@ -113,7 +113,7 @@ async function start() {
   useWorldStore.setState({ map });
   useEditorPreferences.setState({ detail: "high" });
   useRenderSettingsStore.setState({ cityQuality: "balanced", cityViewDistance: "auto", reflections: params.get("reflections") !== "off" });
-  const initialTimes: Record<string, number> = { pocket: 1170, shores: 270, aquarium: 180, cove: 1140, shoal: 1140, gardens: 270 };
+  const initialTimes: Record<string, number> = { pocket: 1170, shores: 1140, aquarium: 180, cove: 1140, shoal: 1140, gardens: 270 };
   const seconds = Number(params.get("time") ?? (welcome ? 1170 : initialTimes[name] ?? 0));
   if (!Number.isFinite(seconds)) throw Error("Choose a finite simulation time.");
   const clock = document.querySelector<HTMLInputElement>("#clock")!;
@@ -127,7 +127,7 @@ async function start() {
     simulationTime = value;
     sampledAt = performance.now();
     publishTime();
-    conditions.value = ["0", "270", "1115", "1140", "1170"].includes(String(value)) ? String(value) : "custom";
+    conditions.value = Array.from(conditions.options).some(o => o.value === String(value)) ? String(value) : "custom";
   }
   setTime(seconds);
   window.setInterval(() => {
