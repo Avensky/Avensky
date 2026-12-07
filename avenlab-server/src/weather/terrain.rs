@@ -3,12 +3,15 @@ use crate::world::{authored_layout::PartShape, block_colliders::BlockColliderFil
 use rapier3d::prelude::*;
 use std::collections::HashMap;
 
-const STEP: f64 = 12.;
 type Vertex = [f64; 3];
 
-#[derive(Default)]
 pub(crate) struct Relief {
+    step: f64,
     heights: HashMap<(i32, i32), f32>,
+}
+
+impl Default for Relief {
+    fn default() -> Self { Self { step: 12., heights: HashMap::new() } }
 }
 
 impl Relief {
@@ -17,6 +20,7 @@ impl Relief {
         let Some(layout) = map.authored_layout.as_ref().filter(|l| !l.repeat) else {
             return field;
         };
+        if map.map_id == "mini_san_diego" { field.step = 24.; }
         let [ax, az] = map.authored_anchor();
         let mut budget = 400_000_i64;
         for o in &layout.objects {
@@ -59,8 +63,8 @@ impl Relief {
         let det = ux*vz - uz*vx;
         if det.abs() < 1e-6 { return true; }
         let bounds = |k: usize| (
-            (a[k].min(b[k]).min(c[k])/STEP).ceil() as i32,
-            (a[k].max(b[k]).max(c[k])/STEP).floor() as i32,
+            (a[k].min(b[k]).min(c[k])/self.step).ceil() as i32,
+            (a[k].max(b[k]).max(c[k])/self.step).floor() as i32,
         );
         let (left,right) = bounds(0);
         let (top,bottom) = bounds(2);
@@ -68,7 +72,7 @@ impl Relief {
         if *budget < 0 { return false; }
         for j in top..=bottom {
             for i in left..=right {
-                let (x,z) = (i as f64*STEP-a[0],j as f64*STEP-a[2]);
+                let (x,z) = (i as f64*self.step-a[0],j as f64*self.step-a[2]);
                 let (u,v) = ((x*vz-z*vx)/det,(z*ux-x*uz)/det);
                 if u < -1e-5 || v < -1e-5 || u+v > 1.00001 { continue; }
                 let y = (a[1]+u*(b[1]-a[1])+v*(c[1]-a[1])) as f32;
@@ -79,7 +83,7 @@ impl Relief {
     }
 
     fn sample(&self, x: f32, z: f32, neutral: f32) -> f32 {
-        let (x,z) = (x/STEP as f32,z/STEP as f32);
+        let (x,z) = (x/self.step as f32,z/self.step as f32);
         let (i,j) = (x.floor() as i32,z.floor() as i32);
         let (u,v) = (x-i as f32,z-j as f32);
         let get = |i,j| self.heights.get(&(i,j)).copied().unwrap_or(neutral);
@@ -102,6 +106,19 @@ impl Relief {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mini_san_diego_stays_within_the_wind_relief_budget() {
+        let map: BlockColliderFile = serde_json::from_str(include_str!("../assets/blocks/mini_san_diego_colliders.json")).unwrap();
+        let relief = Relief::build(&map);
+        assert_eq!(relief.step, 24.);
+        assert!((55_000..=65_536).contains(&relief.heights.len()));
+        let mountain = relief.sample(4121., -2723., 0.);
+        assert!((180.0..=290.0).contains(&mountain));
+        let exposed = vector![10., 0., 0.];
+        let sheltered = relief.air(vector![4121., mountain, -2723.], exposed);
+        assert!(sheltered.x < exposed.x);
+    }
 
     #[test]
     fn headland_shelters_by_direction_and_caps_crest_wind() {

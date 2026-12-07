@@ -1,3 +1,4 @@
+import { usesCityDetail } from "../../world/cityWorlds";
 import {withHighwayLamps} from "../generation/highwayLamps";
 import {railObjects,railParent} from "../fences/railRuns";
 import { useThree } from "@react-three/fiber";
@@ -463,7 +464,7 @@ export default function LayoutScene() {
       {doc && (
         <LayoutInstances
           objects={display}
-          limitCityScenery={doc.map_id === "american_three_cities"}
+          limitCityScenery={usesCityDetail(doc.map_id)}
           exclude={placing || preview ? null : selected}
           onSelect={placing || preview ? undefined : select}
           wireframe={wireframe}

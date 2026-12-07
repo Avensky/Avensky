@@ -1,5 +1,5 @@
 import type { LayoutPart, V3 } from "../document/layoutDocument.ts";
-import { timesSquareFit } from "../models/timesSquareFit.ts";
+import { timesSquareFit } from "../models/timesSquareFit.mjs";
 
 import { TIMES_SQUARE_PIECE, timesSquareModel } from "./timesSquareSource.ts";
 

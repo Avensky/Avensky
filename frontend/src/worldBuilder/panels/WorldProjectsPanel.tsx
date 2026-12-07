@@ -1,7 +1,7 @@
-import { TriCityDetailInstall } from "../models/TriCityDetailInstall";
-import { THREE_CITIES_WORLD } from "../models/triCityArt";
 import { TimesSquareCredit } from "../models/TimesSquareCredit";
 import { TIMES_SQUARE_MAP } from "../../store/selection/worldCatalogCore";
+import { usesCityDetail } from "../../world/cityWorlds";
+import { TriCityDetailInstall } from "../models/TriCityDetailInstall";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { useMenuPressOwner } from "../../components/menus/useMenuPressOwner";
@@ -145,7 +145,7 @@ export function WorldProjectsPanel() {
             ? <img className="ww-cover" src={HARBOR_LOOP_COVER} alt="Harbor Loop concept with a curved bridge, harbor, lake and hills"/>
             : templateMap && <WorldPortraitCard map={templateMap}/>}
           <label className="ww-field">World name<input autoFocus maxLength={80} value={name} onChange={event => setName(event.target.value)}/></label>
-          {template === THREE_CITIES_WORLD && <TriCityDetailInstall/>}
+          {usesCityDetail(template) && <TriCityDetailInstall worldId={template}/>}
           {template === TIMES_SQUARE_MAP && <TimesSquareCredit/>}
           <div className="ww-facts"><span>Template</span><strong>{flightTemplate ? STAGING_FLIGHT_NAME : template === HARBOR_LOOP_ID ? "Harbor Loop" : templateMap?.name}</strong>
             {template === HARBOR_LOOP_ID && <><span>Test area</span><strong>3,072 × 3,072 m</strong><span>Starting detail</span><strong>Harbor district</strong></>}</div>

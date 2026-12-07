@@ -1,5 +1,5 @@
 import { CityExteriorBatch } from "./CityExteriorBatch";
-import { fittedCityModels } from "./timesSquareFit";
+import { fittedCityModels } from "./timesSquareFit.mjs";
 import { rememberCityShell, useCityShell } from "./cityShellArt";
 import { cityExteriorMaterial, exterior } from "./cityExteriorGeometry";
 import { useTriCityScene } from "./triCityScenes";

@@ -1,5 +1,5 @@
 import { BufferGeometry, Color, Float32BufferAttribute } from "three";
-import { fittedCityBuildings, fittedCityModels, timesSquareFit } from "./timesSquareFit.ts";
+import { fittedCityBuildings, fittedCityModels, timesSquareFit } from "./timesSquareFit.mjs";
 
 // Keep the proxy, the clickable preview and Rapier on the same measured faces.
 // A material group or an artist mesh may span several different buildings.

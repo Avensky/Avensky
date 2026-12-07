@@ -3,7 +3,7 @@ import test from "node:test";
 import { makePieceObject, parseLayout, pieceById } from "../src/worldBuilder/document/layoutDocument.ts";
 import { timesSquareModel } from "../src/worldBuilder/props/timesSquareSource.ts";
 import { timesSquareScenery } from "../src/worldBuilder/props/stagingCityBackdrop.ts";
-import { fittedCityBuildings, timesSquareFit } from "../src/worldBuilder/models/timesSquareFit.ts";
+import { fittedCityBuildings, timesSquareFit } from "../src/worldBuilder/models/timesSquareFit.mjs";
 import { timesSquareGeometry } from "../src/worldBuilder/models/timesSquareGeometry.ts";
 import { nearScenery } from "../src/worldBuilder/props/sceneryDetail.ts";
 import { stagingScenery } from "../src/worldBuilder/props/stagingScenery.ts";

@@ -47,7 +47,7 @@ function parkedAircraft() {
   return items;
 }
 
-function terminal() {
+export function airfieldTerminalPieces() {
   const items:LayoutObject[]=[];
   for(let i=0;i<8;i++) {
     const x=43+18*i;
@@ -179,7 +179,7 @@ function landscape() {
 
 export function airfieldScenery() {
   return [
-    {id:"airfield-terminal",name:"Terminal and runway",items:terminal()},
+    {id:"airfield-terminal",name:"Terminal and runway",items:airfieldTerminalPieces()},
     {id:"airfield-water",name:"Marina and channel",items:waterfront()},
     {id:"airfield-shore",name:"Shore, grass and skyline",items:landscape()},
   ];

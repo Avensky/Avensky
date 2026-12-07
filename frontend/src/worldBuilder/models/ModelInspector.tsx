@@ -1,6 +1,6 @@
 import type { LayoutObject } from "../document/layoutDocument";
 import { layoutAction, useLayoutStore } from "../state/layoutStore";
-import { fittedCityModels } from "./timesSquareFit";
+import { fittedCityModels } from "./timesSquareFit.mjs";
 export function ModelInspector({ item }: { item: LayoutObject }) {
   const m = item.model!,
     update = useLayoutStore((s) => s.update);

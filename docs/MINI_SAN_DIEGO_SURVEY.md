@@ -1,0 +1,41 @@
+# Mini San Diego survey
+
+The terrain, coastline and satellite ground texture share a north-up WGS84 footprint from 117.36°W to 116.76°W and 32.625°N to 33.00°N. Downtown at 117.163°W, 32.716°N defines the origin. East increases X and north decreases Z. The horizontal scale is 1:8. One metre of measured elevation becomes 0.28 game metres. This exaggerates relief by 2.24 times relative to horizontal distances.
+
+| Game layer | Source and credit | Processing |
+| --- | --- | --- |
+| Land elevation | U.S. Geological Survey, [3D Elevation Program](https://www.usgs.gov/3d-elevation-program/about-3dep-products-services). One arc-second DEMs [n33w118](https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/historical/n33w118/USGS_1_n33w118_20260915.tif) and [n33w117](https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/historical/n33w117/USGS_1_n33w117_20260915.tif), 15 September 2026 archive. | Area-averaged to a 480 × 300 cell-centred grid, rounded to whole real metres, then bilinearly interpolated. The game cuts the sampled ground around roads and underground access. |
+| Coastal water and land classification | © ESA WorldCover project 2021. Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Zanaga et al. (2022), [ESA WorldCover 10m 2021 v200](https://doi.org/10.5281/zenodo.7254221), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). | Classified tiles N30W120 and N30W117 sampled 4 × 4 times per elevation cell. Water connected to the western ocean boundary supplies the marine fraction and shoreline. Inland reservoirs retain their surveyed elevations. |
+| Ground colour | Contains modified Copernicus Sentinel data (2024). [Sentinel-2 Level-2A cloud-optimised archive](https://registry.opendata.aws/sentinel-2-l2a-cogs/), [Copernicus Sentinel legal notice](https://cds.climate.copernicus.eu/licences/ec-sentinel). | A single Sentinel-2B pass on 19 October 2024. The 11SMS and 11SNS true-colour scenes use red, green and blue bands 4, 3 and 2. The cropped, bilinearly reprojected image is 2048 × 1536 pixels. |
+
+The source grid represents approximately 117 × 138 real metres per cell, or 14.63 × 17.28 game metres. Each imagery pixel covers approximately 27 × 27 real metres. In the native game view the image wraps over the same triangles that support the car. The satellite imagery can include buildings and streets from the acquisition date. The racing roads, buildings and scenography are authored in 3D.
+
+The source DEM provides onshore relief. Offshore the game uses a shallow three-game-metre seabed and a zero-height water surface. A visual extension carries the open Pacific beyond the game boundary. Piers, engineered waterfront edges and narrow inlets can be smaller than the terrain or classification grid.
+
+## Rebuild
+
+Run this from the repository root with Python 3.11 or newer, GDAL, NumPy, SciPy and Pillow. The cache holds the two elevation rasters and two classification rasters. GDAL retrieves the portions of the two satellite rasters needed for the footprint.
+
+```sh
+python3 scripts/bake-mini-san-diego.py --cache /tmp/mini-san-diego-sources
+node --test frontend/tests/mini-san-diego-geography.test.mjs
+```
+
+The script verifies SHA-256 checksums for the four source survey rasters. The immutable Sentinel scene IDs are `S2B_11SMS_20241019_0_L2A` and `S2B_11SNS_20241019_0_L2A`. Use `--only survey` or `--only imagery` to regenerate one output. The sampler and terrain renderer both use the bounds in `frontend/src/worldBuilder/generation/miniSanDiegoFrame.json`. The game ships the baked products and requires no GIS service at runtime.
+
+## Author and inspect a racing district
+
+The frame defines the common map origin and both distance scales. Roads take geographic control points, while scenery takes game coordinates. For another region, keep its footprint and source rasters together, project the road alignments into that frame, and call `regionalRelief` with that region’s elevation and marine-water samplers. Supply road corridors, garage openings and protected grid cuts before generating the terrain. Registered roads, race gates, destination parking, collision and scenery all use the same coordinates.
+
+Rebuild the authored map, generate its navigation, then sync the installed map catalog from the repository root.
+
+```sh
+node scripts/build-mini-san-diego.mjs
+node scripts/build-driving-map.mjs mini_san_diego
+node scripts/sync-world-builder-map.mjs
+node scripts/build-mini-san-diego.mjs --check
+node scripts/build-driving-map.mjs mini_san_diego --check
+node --test frontend/tests/mini-san-diego-{geography,roads,places}.test.mjs frontend/tests/installed-mini-san-diego-circuit.test.mjs
+```
+
+Play from Free Drive by selecting **Mini San Diego**. Choose **View street map** in the map selector or World Builder to see the circuit, its driving direction and the downtown destinations. With the frontend development server running, open `/previews/geographic-city.html?view=sunset&time=1170` to render the same map, scenery and atmosphere from a fixed camera. Built-in camera names are `market`, `bay`, `sunset` and `east`. For another shot supply `eye=x,y,z`, `target=x,y,z` and an optional `fov`. Add `clean` for a frame without controls. The file chooser accepts the same optional city detail kit used in gameplay.

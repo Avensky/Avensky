@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+// Keep the large regional map checks in the same CI entry point as the other installed drives.
+import "./mini-san-diego-geography.test.mjs";
+import "./mini-san-diego-roads.test.mjs";
+import "./mini-san-diego-places.test.mjs";
+import "./installed-mini-san-diego-circuit.test.mjs";
 import { liveCircuit, liveDrivingMap, parkingBays } from "../src/navigation/lanes/liveDrivingMap.ts";
 import { installedMapDefinitions } from "../src/store/selection/worldCatalogCore.ts";
 import { parseMapText } from "../src/worldBuilder/document/mapDocument.ts";

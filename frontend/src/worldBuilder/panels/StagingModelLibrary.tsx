@@ -6,7 +6,7 @@ import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { embeddedTextureImages } from "../../assets/embeddedTextureImages";
 import { prepareHarborRib } from "../../vehicles/harborRibModel";
 import { timesSquareModel } from "../props/timesSquareSource";
-import { fittedCityBuildings, timesSquareFit } from "../models/timesSquareFit";
+import { fittedCityBuildings, timesSquareFit } from "../models/timesSquareFit.mjs";
 import { TimesSquarePickSurfaces } from "../props/TimesSquareSurfaces";
 import { assetAvailable, assetUrl } from "../../assets/runtimeAssets";
 import { disposeVehicleAsset } from "../../game/preview/disposeVehicleAsset";

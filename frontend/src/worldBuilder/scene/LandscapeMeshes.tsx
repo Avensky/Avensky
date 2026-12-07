@@ -14,6 +14,7 @@ import { stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { NearbyTrees } from "./NearbyTrees";
 import { treeModels, treeSeed } from "./treeDetail";
 import { pineGeometry, pineSpray } from "./pineGeometry";
+import { coastalPalm } from "./coastalPalm";
 import { streetTree } from "./streetTree";
 import { pavementFinish } from "../../world/props/pavementWeather";
 import { surfaceShader } from "./streetSurface";
@@ -64,11 +65,12 @@ export function ScenicProps({ items, pine, onSelect, live = false, local = false
   const batches = useRef<ReturnType<typeof pineBatches> | null>(null);
   // Interactive editor instances keep their stable source indices and full mesh.
   const split = adaptive && pine && live && !local && !onSelect && items.length>=32;
-  const distant = useMemo(()=>split ? (broadleaf?streetTree(true):pineGeometry(true,true)) : null,[split,broadleaf]);
-  const geometry = useMemo(() => broadleaf ? streetTree(!adaptive, species ? treeSeed(species) : undefined) : pine ? pineGeometry(live) : rockGeometry(), [pine,live,broadleaf,adaptive,species]);
-  const spray = useMemo(()=>pine && !broadleaf && detailed ? pineSpray() : null,[pine,broadleaf,detailed]);
+  const palm = species === "coastal-feather-palm";
+  const distant = useMemo(()=>split ? (palm ? coastalPalm(true) : broadleaf?streetTree(true):pineGeometry(true,true)) : null,[split,palm,broadleaf]);
+  const geometry = useMemo(() => palm ? coastalPalm(!adaptive) : broadleaf ? streetTree(!adaptive, species ? treeSeed(species) : undefined) : pine ? pineGeometry(live) : rockGeometry(), [pine,live,palm,broadleaf,adaptive,species]);
+  const spray = useMemo(()=>pine && !broadleaf && !palm && detailed ? pineSpray() : null,[pine,broadleaf,palm,detailed]);
   useEffect(()=>()=>spray?.dispose(),[spray]);
-  const modelsEnabled = stagingAssetsEnabled && live && pine && adaptive && detailed && !local && !onSelect;
+  const modelsEnabled = !palm && stagingAssetsEnabled && live && pine && adaptive && detailed && !local && !onSelect;
   const models = useMemo(()=>modelsEnabled ? treeModels() : null,[modelsEnabled]);
   const last = useRef(-Infinity);
   const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);

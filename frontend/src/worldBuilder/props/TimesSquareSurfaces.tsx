@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { DoubleSide } from "three";
-import { fittedCityBuildings, timesSquareFit } from "../models/timesSquareFit";
+import { fittedCityBuildings, timesSquareFit } from "../models/timesSquareFit.mjs";
 import { timesSquareGeometry } from "../models/timesSquareGeometry";
 
 function useCitySurfaces(building?: string) {

@@ -2,7 +2,7 @@ import threeCities from "../../../../avenlab-server/src/assets/models/tricity-bu
 import transport from "../../../../avenlab-server/src/assets/models/transport.json" with { type: "json" };
 import data from "../../../../avenlab-server/src/assets/models/placement-colliders.json" with { type: "json" };
 import commercialBuildings from "../../../../avenlab-server/src/assets/models/commercial-buildings.json" with { type: "json" };
-import { fittedCityModels } from "./timesSquareFit.ts";
+import { fittedCityModels } from "./timesSquareFit.mjs";
 import type { Bounds, Vec3 } from "../roadKit/roadKitCore.ts";
 import type { ModelRole } from "./modelRoles.ts";
 export type ModelMask = {

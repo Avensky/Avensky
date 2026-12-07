@@ -100,7 +100,7 @@ function useGeometries() {
   );
   return geometries;
 }
-const scenicProp = (item: LayoutObject) => item.piece === "scenic-pine" || item.piece === "scenic-rock" || item.piece==="street-tree";
+const scenicProp = (item: LayoutObject) => item.piece === "scenic-pine" || item.piece === "scenic-rock" || item.piece==="street-tree" || item.piece === "coastal-feather-palm";
 
 type Instance = { item: LayoutObject; part: LayoutPart };
 function ShapeInstances({
@@ -268,13 +268,14 @@ export const LayoutInstances = memo(function LayoutInstances({
     const owned = new Set(geographic);
     const decorative = detailed ? visible.filter(item => scenicProp(item) && !owned.has(item)) : [];
     return { geographic, terrain: visible.filter(o => o.terrain), pines: decorative.filter(o => o.piece === "scenic-pine"),
-      trees: decorative.filter(o=>o.piece==="street-tree"),
+      trees: decorative.filter(o=>o.piece==="street-tree"), palms: decorative.filter(o=>o.piece==="coastal-feather-palm"),
       rocks: decorative.filter(o => o.piece === "scenic-rock") };
   }, [objects, exclude, detailed, collisionOnly]);
   const terrain = useVisibleObjects(scenerySources.terrain, hiddenIds);
   const geographicTrees = useVisibleObjects(scenerySources.geographic, hiddenIds);
   const field = useTerrainField(detailed && !lowDetail && terrain.some(naturalSurface));
   const pines = useVisibleObjects(scenerySources.pines, hiddenIds);
+  const palms = useVisibleObjects(scenerySources.palms, hiddenIds);
   const trees = useVisibleObjects(scenerySources.trees, hiddenIds);
   const rocks = useVisibleObjects(scenerySources.rocks, hiddenIds);
   const water = useVisibleObjects(useMemo(() => live && detailed
@@ -393,6 +394,7 @@ export const LayoutInstances = memo(function LayoutInstances({
       </group>)}
       {detailed && visibleObjects.some(isGrass) && <GrassCover objects={visibleObjects} onSelect={onSelect}/>}
       {!!geographicTrees.length && <GeographicTrees items={geographicTrees} low={lowDetail} live={live} onSelect={onSelect}/>}
+      {!!palms.length && <ScenicProps items={palms} pine species="coastal-feather-palm" adaptive={!lowDetail} live={live} onSelect={onSelect}/>}
       {!!trees.length && <ScenicProps items={trees} pine broadleaf adaptive={!lowDetail} live={live} onSelect={onSelect}/>}
       {!!pines.length && <ScenicProps items={pines} pine detailed={!lowDetail} live={live} onSelect={onSelect}/>}
       {!!rocks.length && <ScenicProps items={rocks} pine={false} onSelect={onSelect}/>}
@@ -601,7 +603,7 @@ export function PieceModel({
       {fences ? <FenceModel kit={fences} item={item} ghost={ghost}/> : item.terrain && (!collisionOnly || item.solid) ? <TerrainSurface item={item} field={field} wireframe={wireframe}/> :
        selected && isGrass(item) && !wireframe ? null :
        geographicTree && !ghost && !wireframe && !collisionOnly ? <GeographicTreePreview item={item} definition={geographicTree} low={detail === "low" && !forceDetail}/> :
-       scenicProp(item) && !wireframe && !collisionOnly ? <ScenicProps items={[item]} local pine={item.piece!=="scenic-rock"} broadleaf={item.piece==="street-tree"}/> :
+       scenicProp(item) && !wireframe && !collisionOnly ? <ScenicProps items={[item]} local pine={item.piece!=="scenic-rock"} species={item.piece} broadleaf={item.piece==="street-tree"}/> :
        item.piece === "harbor-liner" && !wireframe && !collisionOnly && !ghost ?
        <HarborLiner item={{ ...item, position: [0, 0, 0], size: [1, 1, 1], yaw: 0 }} /> :
        item.piece==="coastal-road" && !wireframe && !collisionOnly ? <HarborStreet item={item}/> :

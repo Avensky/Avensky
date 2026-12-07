@@ -1,3 +1,4 @@
+import { usesCityDetail } from "./cityWorlds";
 import { ThreeCityStream } from "./ThreeCityStream";
 import {HarborDebris} from './props/HarborDebris';
 import { useMotionView } from "../store/session/networkViews";
@@ -26,7 +27,7 @@ type AuthoredWorldProps = {
 
 export function AuthoredWorld(props: AuthoredWorldProps) {
   const layout = fittedLayout(props.layout);
-  if (layout.map_id === "american_three_cities") return (
+  if (usesCityDetail(layout.map_id)) return (
     <ThreeCityStream layout={layout} showSkyline={props.mode === "glb"}>
       {visible => <WorldObjects {...props} layout={visible}/>}
     </ThreeCityStream>
@@ -57,7 +58,7 @@ function WorldObjects({layout,tileX,tileZ,mode,cell,surface}: AuthoredWorldProps
           </mesh>
         )}
       <HarborDebris layout={layout} destroyed={destroyed}/>
-      <LayoutInstances live limitCityScenery={layout.map_id === "american_three_cities"}
+      <LayoutInstances live limitCityScenery={usesCityDetail(layout.map_id)}
         tilePrefix={layout.repeat !== false ? `${tileX},${tileZ}/` : ""}
         objects={collisionOnly ? collisionObjects : layout.objects}
         hiddenIds={hiddenIds}

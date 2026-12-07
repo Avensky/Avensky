@@ -1,3 +1,4 @@
+import { usesCityDetail } from "../../world/cityWorlds";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { CityQuality } from "../../world/cityLod";
@@ -204,6 +205,6 @@ export function cityEnvironmentMode(
   settings: Pick<State, "environmentMode" | "explicitEnvironmentMode" | "harborArrival" | "beforeBenchmark">,
 ): VisualMode {
   const detailedArrival = (mapId === "harbor_gate" && settings.harborArrival)
-    || (mapId === "american_three_cities" && !settings.explicitEnvironmentMode && !settings.beforeBenchmark);
+    || (usesCityDetail(mapId) && !settings.explicitEnvironmentMode && !settings.beforeBenchmark);
   return detailedArrival && settings.environmentMode === "collider" ? "glb" : settings.environmentMode;
 }

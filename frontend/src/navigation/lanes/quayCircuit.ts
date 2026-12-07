@@ -23,6 +23,16 @@ export const quayCircuit = {
  * Use its persistent piece IDs, independent of array order and district names.
  * Reconstruct consecutive IDs so losing a bend cannot shorten the lap. */
 export function layoutCircuit(layout: Pick<WorldLayout, "map_id" | "objects">) {
+  if (layout.objects.some(o=>o.id==="sd-bay-start")) {
+    const series=(id:string)=>{
+      const prefix="sd-"+id+"-road-";
+      const count=layout.objects.filter(o=>o.id.startsWith(prefix)).length;
+      return Array.from({length:count},(_,i)=>prefix+i);
+    };
+    const coast=["harbor","channel","loma","mission","river","foothills","summit","torrey","valley","inland"];
+    return {name:"Bay to Canyon Circuit",start:"sd-bay-start",
+      roads:[...coast.flatMap(series),...series("city-cedar").reverse(),"sd-harbor-road-0"]};
+  }
   // Older projects drive both links out and back. Keep that itinerary when a
   // link is damaged or deleted so a single local lap cannot replace the tour.
   if (layout.objects.some(o=>o.id==="regional-airport" || o.id==="regional-ridge" || o.id==="regional-block")) {
@@ -100,8 +110,9 @@ export function bindCircuit(map: DrivingMap, objects: readonly LayoutObject[], c
       const points = routePoints(map, lanes, start.point, start.point);
       return { name: course.name, ...(timing && {timing}), lanes, points, metres: points.reduce((sum, p, j) => sum + (j ? distance(p, points[j - 1]) : 0), 0) };
     }
-    for (const id of map.lanes[state.id].next) {
-      const road = map.lanes[id].road;
+    const next: number[] = map.lanes[state.id].next;
+    for (const id of next) {
+      const road: string = map.lanes[id].road;
       const stage = road === course.roads[state.stage + 1] ? state.stage + 1 : state.stage;
       if (road !== course.roads[stage] || seen.has(id + ":" + stage))
         continue;
