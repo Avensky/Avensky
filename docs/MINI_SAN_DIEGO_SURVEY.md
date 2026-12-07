@@ -39,3 +39,13 @@ node --test frontend/tests/mini-san-diego-{geography,roads,places}.test.mjs fron
 ```
 
 Play from Free Drive by selecting **Mini San Diego**. Choose **View street map** in the map selector or World Builder to see the circuit, its driving direction and the downtown destinations. With the frontend development server running, open `/previews/geographic-city.html?view=sunset&time=1170` to render the same map, scenery and atmosphere from a fixed camera. Built-in camera names are `market`, `bay`, `sunset` and `east`. For another shot supply `eye=x,y,z`, `target=x,y,z` and an optional `fov`. Add `clean` for a frame without controls. The file chooser accepts the same optional city detail kit used in gameplay.
+
+## Place scenery after cutting roads
+
+The survey supplies the initial sites. Once road cuts and shoulders are complete, the generator seats each roadside tree on the uppermost finished land, bank or sidewalk at its trunk. It clips the collision triangles against each rotated building footprint to find the highest and lowest ground under the whole lot. The floor meets the uphill edge and a solid footing reaches below the downhill edge. Lots that exceed the district grade limit are left open. This keeps foliage and buildings in contact with the surface at La Jolla's switchbacks.
+
+## Use the geographic camera
+
+Choose **Mini San Diego → Open geographic camera** in Free Drive or World Builder. Open the camera panel, select a preset or enter longitude, latitude, bearing, eye height and tilt. Bearing is clockwise from true north. A bearing of 270° looks west toward the Pacific and 90° looks inland. Eye height is measured in game metres above the installed surface, including a bridge deck or bay water. **Copy view link** preserves a view for another visit. The local city art picker uses the same optional detail kit as gameplay.
+
+For example, open `/previews/geographic-city.html?lon=-117.245&lat=32.839&bearing=270&height=8&pitch=-2&time=1170` for a westward look from La Jolla. To use another set of bounds, elevations, imagery or ocean-facing edges, follow the [city survey baking guide](CITY_SURVEY_BAKING.md).

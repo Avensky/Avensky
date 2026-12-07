@@ -1,0 +1,44 @@
+{
+  "frame": "../../frontend/src/worldBuilder/generation/miniSanDiegoFrame.json",
+  "survey": {
+    "output": "../../frontend/src/worldBuilder/generation/miniSanDiegoSurvey.json",
+    "size": [480, 300],
+    "marineEdges": ["west"],
+    "elevation": {
+      "credit": "U.S. Geological Survey, 3D Elevation Program, 1 arc-second elevation, 15 September 2026.",
+      "rasters": [
+        {
+          "uri": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/historical/n33w118/USGS_1_n33w118_20260915.tif",
+          "sha256": "97441c9e5729a195780cc09ac29e87cf6061ea8af1b39c5296cef0391390e318"
+        },
+        {
+          "uri": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/historical/n33w117/USGS_1_n33w117_20260915.tif",
+          "sha256": "d825c0f13162c14cb7cfad7e87f61d1d153e5b828fb42291f14892a09988b9e7"
+        }
+      ]
+    },
+    "worldCover": {
+      "credit": "© ESA WorldCover project 2021. Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. ESA WorldCover 10m 2021 v200, CC BY 4.0, https://doi.org/10.5281/zenodo.7254221.",
+      "rasters": [
+        {
+          "uri": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N30W120_Map.tif",
+          "sha256": "3242f339a2a0c06d2d7a5612f4702d01d24333273571cb12f7d09faa9228f916"
+        },
+        {
+          "uri": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N30W117_Map.tif",
+          "sha256": "97c3059ad1ed1937e1cc0a4978e907ccf4e1f9e7ad6d58a70279e15b16969e0a"
+        }
+      ]
+    }
+  },
+  "imagery": {
+    "output": "../../frontend/src/assets/worlds/mini-san-diego-satellite.webp",
+    "size": [2048, 1536],
+    "description": "Mini San Diego terrain mosaic. Sentinel-2B Level-2A, 19 October 2024. 11SMS and 11SNS, bands 4/3/2.",
+    "credit": "Contains modified Copernicus Sentinel data (2024)",
+    "rasters": [
+      "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/11/S/MS/2024/10/S2B_11SMS_20241019_0_L2A/TCI.tif",
+      "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/11/S/NS/2024/10/S2B_11SNS_20241019_0_L2A/TCI.tif"
+    ]
+  }
+}

@@ -1,11 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { ground, geo, geoGrid, waterAt, landCoverAt, geoBounds } from "../src/worldBuilder/generation/miniSanDiegoGeo.ts";
+import { ground, geo, geoGrid, waterAt, landCoverAt, geoBounds, unpackWorldCover } from "../src/worldBuilder/generation/miniSanDiegoGeo.ts";
 import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { reliefFor, shoreMask } from "../src/world/terrainWeather.ts";
 import { breakers } from "../src/world/landscapeWeather.ts";
 import { regionalLandGeometry, oceanHorizon, isRegionalWater } from "../src/world/regionalSurfaceGeometry.ts";
+
+test("survey class bytes distinguish mangroves, herbaceous wetlands, moss and open water", () => {
+  for (const high of [0, 0x60, 0xf0]) {
+    assert.equal(unpackWorldCover(high | 15), 95);
+    assert.equal(unpackWorldCover(high | 9), 90);
+    assert.equal(unpackWorldCover(high | 10), 100);
+    assert.equal(unpackWorldCover(high | 8), 80);
+  }
+});
 
 function at(lon, lat, sampler) {
   const {x, z} = geo(lon, lat);

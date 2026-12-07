@@ -1,3 +1,5 @@
+import { authoredSurfaceHeight } from "../src/worldBuilder/generation/authoredSurfaceHeight.ts";
+import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -57,4 +59,48 @@ test("the installed waterfront combines a docked ship, complete airport, street 
   assert.ok(new Set(world.objects.filter(o=>o.id.startsWith("scene-sd-tree-") && o.piece.startsWith("stage-tree")).map(o=>o.piece)).size>=7);
   const lots=world.objects.filter(o=>o.id.endsWith("-parking-apron"));
   assert.ok(lots.length>=7);
+});
+
+test("every planted avenue tree touches the finished road bank, land or sidewalk", () => {
+  const land = landSurvey(world.objects);
+  const sidewalks = world.objects.filter(o => o.piece === "sidewalk");
+  const water = world.objects.filter(o => o.piece === "coastal-water-visual");
+  const trees = world.objects.filter(o => o.id.startsWith("scene-sd-tree-"));
+  assert.ok(trees.length >= 435);
+  for (const tree of trees) {
+    const [x, y, z] = tree.position;
+    const root = land(x, z, authoredSurfaceHeight(sidewalks, x, z));
+    near(y, root - .03);
+    assert.ok(root > (authoredSurfaceHeight(water, x, z) ?? -Infinity), tree.id);
+  }
+});
+
+test("building pads meet the uphill edge and extend through the full downhill footprint", () => {
+  const land = landSurvey(world.objects);
+  const buildings = world.objects.filter(o => /^sd-parcel-\d+$/.test(o.id));
+  assert.ok(buildings.length >= 135);
+  for (const building of buildings) {
+    const [x, y, z] = building.position, [w, , d] = building.size;
+    const {high, low} = land.footprint(x, z, w, d, building.yaw);
+    assert.ok(high - low <= 5.4);
+    near(y, high - .03);
+    const foundation = lookup.get(building.id + "-foundation");
+    if (y <= low) continue;
+    near(foundation.position[1] + foundation.size[1], y);
+    assert.ok(foundation.position[1] < low);
+    assert.deepEqual([foundation.size[0], foundation.size[2], foundation.yaw], [w, d, building.yaw]);
+  }
+});
+
+test("a rotated parcel captures a ridge inside its perimeter", () => {
+  const ridge = terrainPatch("ridge", "Interior crest", [
+    [[-8, 0, -8], [0, 0, -8], [8, 0, -8]],
+    [[-8, 0, 0], [0, 5, 0], [8, 0, 0]],
+    [[-8, 0, 8], [0, 0, 8], [8, 0, 8]],
+  ], "#776644");
+  const terrain = landSurvey([ridge]);
+  const range = terrain.footprint(0, 0, 4, 3, 37);
+  near(range.high, 5);
+  assert.ok(range.low > 2 && range.low < 4.5);
+  assert.equal(terrain.footprint(30, 30, 4, 3, 37), undefined);
 });

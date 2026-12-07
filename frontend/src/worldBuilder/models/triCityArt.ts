@@ -53,7 +53,8 @@ export function useCityKitStatus() {
 }
 
 export async function installCityModels(files: File[]) {
-  if (!files.length || useCityKit.getState().busy) return;
+  if (!files.length) return "Choose city model files to import.";
+  if (useCityKit.getState().busy) return "A city model import is already running.";
   useCityKit.setState({busy: true, message: "Reading model files…"});
   try {
     await restore();
@@ -88,4 +89,5 @@ export async function installCityModels(files: File[]) {
     catch { /* Preserve the storage error and the last known installed set. */ }
     useCityKit.setState({busy: false});
   }
+  return useCityKit.getState().message;
 }
