@@ -1,9 +1,11 @@
-import streetMap from "../../assets/worlds/three-cities-street-map.webp";
+import sanDiegoMap from "../../assets/worlds/mini-san-diego-drive-map.webp";
+import threeCitiesMap from "../../assets/worlds/three-cities-street-map.webp";
 import { useId, useRef } from "react";
 import { cityTreeFiles } from "./cityTreeFiles";
 import { cityModelCount, installCityModels, useCityKitStatus } from "./triCityArt";
 
-export function TriCityDetailInstall({showStreetMap=true}:{showStreetMap?:boolean}={}) {
+export function TriCityDetailInstall({ worldId }: { worldId?: string }) {
+  const streetMap = worldId === "mini_san_diego" ? sanDiegoMap : threeCitiesMap;
   const picker = useRef<HTMLInputElement>(null);
   const description = useId();
   const { hashes, busy, message } = useCityKitStatus();
@@ -14,7 +16,7 @@ export function TriCityDetailInstall({showStreetMap=true}:{showStreetMap?:boolea
         aria-describedby={description} onClick={() => picker.current?.click()}>
         {hashes.size ? "Add or verify city models" : "Load detailed city models"}
       </button>
-      {showStreetMap && <a className="menu-control" href={streetMap} target="_blank" rel="noreferrer">View street map</a>}
+      <a className="menu-control" href={streetMap} target="_blank" rel="noreferrer">View street map</a>
       <input ref={picker} type="file" accept=".zip,.glb" multiple hidden aria-label="American Cities model files"
         onChange={event => {
           const files = Array.from(event.target.files ?? []);
