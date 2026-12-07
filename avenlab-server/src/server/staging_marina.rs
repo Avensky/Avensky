@@ -93,8 +93,11 @@ impl Server {
         let requested = request["vehicle"].as_str().ok_or("Choose a fleet craft.")?;
         let config = crate::vehicle_setup::staging_fleet_config(requested)
             .ok_or("Choose an available fleet vehicle.")?;
-        let runway = if regional {
-            if !config.is_aircraft() { return Err("Select an aircraft for airport practice.".into()); }
+        let runway = if regional && requested == crate::naval::REGIONAL_RIB {
+            if request.get("runway_id").is_some() { return Err("Launch the Harbor RIB from its marina berth.".into()); }
+            None
+        } else if regional {
+            if !config.is_aircraft() { return Err("Select a regional aircraft or the Harbor RIB.".into()); }
             Some(request["runway_id"].as_str().filter(|id| matches!(*id,
                 "regional-runway-san" | "regional-runway-myf" | "regional-runway-sdm" | "regional-runway-tij"))
                 .ok_or("Select a regional departure runway.")?)
@@ -107,7 +110,7 @@ impl Server {
             .entities
             .get(player)
             .ok_or("Join the marina before spawning.")?;
-        if !regional && entity.vehicle_id.as_deref() == Some(requested)
+        if runway.is_none() && entity.vehicle_id.as_deref() == Some(requested)
             && room.physics.vehicles.contains_key(player)
         {
             return Ok(json!({"world_id":world_id,"vehicle":requested}));

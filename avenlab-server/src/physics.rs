@@ -1106,7 +1106,7 @@ impl PhysicsWorld {
         let handle = vehicle.body;
         let config = vehicle.config;
         let body = self.bodies.get(handle).ok_or("Vehicle body unavailable")?;
-        let pose = if config.is_vessel() && self.active_map_id() == Some("coastal_district") {
+        let pose = if config.is_vessel() && matches!(self.active_map_id(),Some("coastal_district" | "binational_practice")) {
             let team = vehicle.team.clone();
             self.district_berth_pose(config, &team, handle)?.0
         } else {
@@ -1308,6 +1308,7 @@ impl PhysicsWorld {
         let (spawn_x, spawn_z, spawn_yaw, road_surface_y) = if let Some((pose, top)) = construction_spawn {
             (pose.translation.x, pose.translation.z, std::f32::consts::FRAC_PI_2, top)
         } else if config.is_vessel() {
+            self.validate_vessel_for_region(vehicle_id)?;
             self.naval_spawn_pose(config, team)?
         } else if config.is_aircraft() {
             self.flight_spawn_pose(config, None, runway_id)?
@@ -1479,6 +1480,15 @@ impl PhysicsWorld {
         -> Result<Option<(Isometry<Real>, Real)>, String>
     {
         let Some(vehicle) = self.vehicles.get(player) else { return Ok(None) };
+        if self.active_map_id() == Some("binational_practice") {
+            if !config.is_aircraft() && !config.is_vessel() &&
+                (vehicle.config.is_aircraft() || vehicle.config.is_vessel()) {
+                let handle = vehicle.body;
+                let team = vehicle.team.clone();
+                return self.road_transfer_pose(config,&team,handle).map(Some);
+            }
+            return Ok(None);
+        }
         if self.active_map_id() != Some("coastal_district") || vehicle.config.is_vessel() == config.is_vessel() {
             return Ok(None);
         }
@@ -1523,6 +1533,7 @@ impl PhysicsWorld {
     pub fn change_vehicle_for_player(&mut self, player_id: &str, vehicle_id: &str) -> Result<(), String> {
         let config = config_for_vehicle(vehicle_id)
             .ok_or_else(|| format!("Unknown vehicle id '{vehicle_id}'"))?;
+        if config.is_vessel() { self.validate_vessel_for_region(vehicle_id)?; }
         let transfer = self.coastal_transfer(player_id, config)?;
         let fallen = self.vehicles.get(player_id).and_then(|v| self.bodies.get(v.body)).is_some_and(|body| {
             let at = body.translation();
@@ -1573,6 +1584,7 @@ impl PhysicsWorld {
         let transfer = if let Some(pose) = self.construction_spawn_pose(id, handle, config) {
             pose?
         } else if config.is_vessel() {
+            self.validate_vessel_for_region(id)?;
             self.district_berth_pose(config, team, handle)?
         } else if config.is_aircraft() {
             let (x,z,yaw,top) = self.flight_spawn_pose(config, Some(handle), runway_id)?;

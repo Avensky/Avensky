@@ -8,11 +8,20 @@ use crate::powertrain::Demand;
 use crate::vehicle_state::VehicleStateFlags;
 
 pub(crate) const ORIGIN_ABOVE_WATER: f32 = 2.0;
+pub(crate) const REGIONAL_RIB: &str = "stage-harbor-rib";
+pub(crate) const REGIONAL_BERTH: &str = "regional-public-marina-berth";
 pub const RESCUE_SHIP_ID:&str = "hawaii-rescue";
 pub const BATTLESHIP_ID:&str = "louisiana";
 pub fn is_ship(id:&str)->bool {matches!(id,RESCUE_SHIP_ID|BATTLESHIP_ID)}
 
 impl PhysicsWorld {
+    pub(crate) fn validate_vessel_for_region(&self, vehicle_id: &str) -> Result<(), String> {
+        if self.active_map_id() == Some("binational_practice") && vehicle_id != REGIONAL_RIB {
+            return Err("Choose the Harbor RIB for the Shelter Island marina.".into());
+        }
+        Ok(())
+    }
+
     /// Select an existing supported vessel's berth before creating any body.
     /// Authored Loop and district markers have no silent fallback. Legacy Canal maps retain
     /// their center berth when clear, with one checked seaward alternative when
@@ -38,8 +47,10 @@ impl PhysicsWorld {
         if !matches!(team, "red" | "blue") { return Err("Unknown boat team".into()); }
         let candidates = {
             let map = self.active_map_definition().ok_or("No map selected")?;
-            if matches!(map.map_id.as_str(), "harbor_loop" | "coastal_district") {
-                let id = format!("naval-berth-{team}");
+            if matches!(map.map_id.as_str(), "harbor_loop" | "coastal_district" | "binational_practice") {
+                let id = if map.map_id == "binational_practice" {
+                    REGIONAL_BERTH.to_owned()
+                } else { format!("naval-berth-{team}") };
                 let berth = map.authored_layout.as_ref().filter(|layout| !layout.repeat)
                     .and_then(|layout| layout.objects.iter().find(|o| o.id == id && o.piece == "naval-berth" && !o.solid))
                     .ok_or("This map needs an authored naval launch berth for this team")?;

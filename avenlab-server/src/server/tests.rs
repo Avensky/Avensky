@@ -951,6 +951,59 @@ async fn staging_regional_free_drive_launches_the_selected_aircraft_at_each_name
 }
 
 #[tokio::test]
+async fn staging_shelter_island_rib_casts_off_and_returns_to_supported_road() {
+    use rapier3d::prelude::Vector;
+    let mut server = alpha_server();
+    server.private_staging = true;
+    let (player, _, _) = client(&server, "Marina Driver").await;
+    let joined = server.handle(&player,json!({"action":"mode_join","mode":"sandbox",
+        "map":"binational_practice","hero":"brz"})).await.unwrap();
+    let id = joined["world_id"].as_u64().unwrap();
+    let launch = |vehicle:&str| json!({"action":"staging_fleet_select","world_id":id,"vehicle":vehicle});
+    assert!(server.handle(&player,launch("stage-container-ship")).await.is_err());
+    assert!(server.handle(&player,launch("stage-iolla")).await.is_err());
+    server.handle(&player,launch(crate::naval::REGIONAL_RIB)).await.unwrap();
+    let runtime = server.runtime(&player).await.unwrap();
+    {
+        let mut room = runtime.lock().await;
+        assert!(!room.physics.combat_allowed());
+        let body = room.physics.vehicles[&player].body;
+        let berth = *room.physics.bodies[body].position();
+        let map = room.physics.active_map_definition().unwrap();
+        let marker = map.authored_layout.as_ref().unwrap().objects.iter()
+            .find(|o| o.id == crate::naval::REGIONAL_BERTH).unwrap();
+        let [ax,az] = map.authored_anchor();
+        assert!((berth.translation.x-marker.position[0]-ax as f32*map.cell[0]).abs()<0.05);
+        assert!((berth.translation.z-marker.position[2]-az as f32*map.cell[1]).abs()<0.05);
+        let bow = berth.rotation * Vector::z();
+        let fuel = room.physics.vehicles[&player].powertrain.fuel_liters;
+        let mut packet:crate::state::InputPacket=serde_json::from_value(json!({
+            "type":"input","seq":0,"dt":0.0167,"throttle":0,"steer":0,
+            "brake":0,"handbrake":0,"vehicleMask":1,"playerMask":0
+        })).unwrap();
+        for i in 0..480 {
+            packet.seq+=1;
+            packet.throttle=if i<120 { 0.0 } else { 1.0 };
+            room.physics.apply_player_input_packet(&player,&packet);
+            room.physics.step(crate::physics::SIMULATION_DT);
+        }
+        let vessel = &room.physics.bodies[body];
+        let underway = *vessel.translation();
+        assert!((underway-berth.translation.vector).dot(&bow)>4.0);
+        assert!((underway.y-berth.translation.y).abs()<0.6);
+        assert!((vessel.rotation()*Vector::y()).y>0.9);
+        assert!(room.physics.vehicles[&player].powertrain.fuel_liters<fuel);
+        room.physics.recover_vehicle_for_player(&player).unwrap();
+        assert_eq!(*room.physics.bodies[body].position(),berth);
+        // The ordinary vehicle picker must not leave a road car in the slip.
+        room.physics.change_vehicle_for_player(&player,"brz").unwrap();
+        assert_eq!(room.physics.wheels[&body].len(),4);
+        assert!((*room.physics.bodies[body].translation()-berth.translation.vector).xz().norm()>10.0);
+    }
+    cleanup(server).await;
+}
+
+#[tokio::test]
 async fn staging_marina_is_saved_and_switches_all_craft_without_rejoining() {
     let mut s = alpha_server();
     s.ensure_staging_marina().await.unwrap();
