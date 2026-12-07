@@ -10,7 +10,8 @@ import { moveWorldFocus, useWorldMenuActions } from "../../worldBuilder/state/wo
 import { availableFleet, currentFleetWorld } from "./stagingFleet";
 import { useWorldStore } from "../../store/world/worldStore";
 import { canOpenVehicleSelection } from "../../store/alpha/matchHeroChange";
-import { FlightRunwayFields, useFlightRunways } from "../../vehicles/FlightRunwayFields";
+import { FlightRunwayFields } from "../../vehicles/FlightRunwayFields";
+import { useFlightRunways } from "../../vehicles/useFlightRunways";
 import { startFlightPractice } from "../../vehicles/flightPracticeSession";
 import { isTestAircraft } from "../../vehicles/stagingTestVehicles";
 import { StagingFlightHint } from "../../vehicles/StagingFlightHint";

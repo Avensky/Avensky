@@ -14,7 +14,8 @@ import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets
 import { isTestAircraft, stagingTestVehicle, stagingTestVehicles, type TestMotion } from "../../vehicles/stagingTestVehicles";
 import { useMotionView } from "../../store/session/networkViews";
 import { useGameStore } from "../../store/presentation/gameStore";
-import { FlightRunwayFields, useFlightRunways } from "../../vehicles/FlightRunwayFields";
+import { FlightRunwayFields } from "../../vehicles/FlightRunwayFields";
+import { useFlightRunways } from "../../vehicles/useFlightRunways";
 import { useLayoutStore } from "../../worldBuilder/state/layoutStore";
 import { startFlightPractice } from "../../vehicles/flightPracticeSession";
 import { StagingFlightHint } from "../../vehicles/StagingFlightHint";

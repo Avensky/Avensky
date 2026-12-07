@@ -48,7 +48,7 @@ function download(){
   const url=URL.createObjectURL(new Blob([JSON.stringify(collection,null,2)],{type:"application/geo+json"}));
   const a=document.createElement("a");a.href=url;a.download="san-diego-baja-references.geojson";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-function Atlas(){
+export function Atlas(){
   const initial=all.find(f=>f.id===new URLSearchParams(location.search).get("place")) ?? roads.find(f=>f.id==="soler-tunnel")!;
   const [focus,choose]=useState(initial),[zoom,setZoom]=useState(false),[dest,setDest]=useState("TIJ");
   function select(f:Feature){
