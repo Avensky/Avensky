@@ -1,3 +1,5 @@
+import { pacificSunset } from "./pacificSunset";
+import { usesCityDetail } from "./cityWorlds";
 import { threeCityRanges } from "./threeCityStreaming";
 import { resolveCityViewDistance } from "./cityViewDistance";
 import { useRenderSettingsStore } from "../store/presentation/renderSettingsStore";
@@ -77,8 +79,8 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   const quality = useRenderSettingsStore(s => s.cityQuality);
   const viewDistance = useRenderSettingsStore(s => s.cityViewDistance);
   const touch = useMemo(() => window.matchMedia?.("(pointer: coarse)")?.matches ?? false, []);
-  const skyline = map?.map_id === "american_three_cities"
-    ? threeCityRanges(resolveCityViewDistance(quality, viewDistance), viewDistance === "auto", touch).skyline : undefined;
+  const skyline = usesCityDetail(map?.map_id)
+    ? threeCityRanges(resolveCityViewDistance(quality, viewDistance), viewDistance === "auto", touch,map?.map_id).skyline : undefined;
   const layoutObjects = map?.authored_layout?.objects;
   const localFlash = useRef(new StormFlash());
   const flash = useContext(StormFlashContext) ?? localFlash;
@@ -96,6 +98,8 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   const surfaceFog=useMemo(()=>new Fog(sky.horizon,sky.fogNear,sky.fogFar),[sky]);
   const underwaterFog=useMemo(()=>new Fog('#113744',4,110),[]);
   const underwaterColor=useMemo(()=>new Color('#113744'),[]);
+  const amber=useMemo(()=>new Color("#ffba80"),[]);
+  const mist=useMemo(()=>new Color("#dcb3a0"),[]);
   const skyColor=useMemo(()=>new Color(sky.horizon),[sky]);
   useLayoutEffect(() => {
     const { scene, gl } = getScene();
@@ -121,6 +125,7 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
     const blend = (from: number, to: number) => from + (to - from) * dim;
     const submerged = submergedRef.current;
     const pulse = flash.current.level;
+    const sunset = pacificSunset(map?.map_id,time) * (1-dim);
     if (heavens.current) heavens.current.visible = !submerged;
     const field = precipitation.current;
     if (field) {
@@ -132,7 +137,8 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
       }
     }
     if (key.current) {
-      key.current.color.set(sky.keyColor).lerp(moon.key, dim);
+      key.current.position.set(-120,180-171*sunset,-80+95*sunset);
+      key.current.color.set(sky.keyColor).lerp(amber,sunset*(1-weather.cloud)).lerp(moon.key, dim);
       key.current.intensity = blend(sky.keyIntensity, afterDark.keyIntensity) * (1 - weather.cloud * .78) + pulse * 1.45;
     }
     if (ambient.current) {
@@ -152,7 +158,7 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
       scene.fog.far = visibility.current.far;
       daylight(scene.fog.color, weather.cloud);
       moon.horizon.set(afterDark.horizon).multiplyScalar(1 - .55 * weather.cloud);
-      scene.fog.color.lerp(moon.horizon, dim).addScalar(pulse * blend(.055, .016));
+      scene.fog.color.lerp(mist,sunset*.74*(1-weather.cloud)).lerp(moon.horizon, dim).addScalar(pulse * blend(.055, .016));
       scene.background.copy(scene.fog.color);
     }
   }, -.1);

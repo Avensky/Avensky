@@ -1,3 +1,4 @@
+import { usesCityDetail } from "../../world/cityWorlds";
 import { TriCityDetailInstall } from "../../worldBuilder/models/TriCityDetailInstall";
 import { THREE_CITIES_WORLD } from "../../worldBuilder/models/triCityArt";
 import { ScreenNotice } from "../../components/menus/ScreenNotice";
@@ -207,7 +208,7 @@ export function ModeSelection() {
               {!PLAYER_ONBOARDING && <small>A guest profile keeps your styles and progress in this tab. A device profile keeps them for later visits on this device.</small>}
             </>}
           </div>}
-          {(mode === "sandbox" || mode === "editor") && selectedWorld?.id === THREE_CITIES_WORLD && <TriCityDetailInstall/>}
+          {(mode === "sandbox" || mode === "editor") && usesCityDetail(selectedWorld?.id) && <TriCityDetailInstall showStreetMap={selectedWorld?.id === THREE_CITIES_WORLD}/>}
           <ScreenNotice message={status || recoveryNotice} />
         </section>
         <div className="hero-chat-panel">

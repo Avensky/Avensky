@@ -6,6 +6,8 @@ import type { WorldLayout } from "../worldBuilder/document/layoutDocument";
 import { resolveCityViewDistance } from "./cityViewDistance";
 import { indexCitySectors, isCitySkyline, nearbyCityObjects, sectorAt, threeCityRanges, visibleCityDistrict } from "./threeCityStreaming";
 import { cityBackdrop } from "./cityBackdrop";
+import { MiniSanDiegoSurface } from "./MiniSanDiegoSurface";
+import { isRegionalLand, isRegionalWater } from "./regionalSurfaceGeometry";
 
 function setFarPlane(camera: PerspectiveCamera | OrthographicCamera, distance: number) {
   camera.far = distance;
@@ -22,9 +24,13 @@ export function ThreeCityStream({layout,showSkyline,children}: {
   const viewDistance = useRenderSettingsStore(s => s.cityViewDistance);
   const localRange = resolveCityViewDistance(quality, viewDistance);
   const touch = useMemo(() => window.matchMedia?.("(pointer: coarse)")?.matches ?? false, []);
-  const { skyline, clip } = threeCityRanges(localRange, viewDistance === "auto", touch);
-  const index = useMemo(() => indexCitySectors(layout.objects), [layout.objects]);
-  const buildings = useMemo(() => layout.objects.filter(isCitySkyline), [layout.objects]);
+  const { skyline, clip } = threeCityRanges(localRange, viewDistance === "auto", touch, layout.map_id);
+  const surveyed = showSkyline && layout.map_id === "mini_san_diego";
+  const district = useMemo(() => surveyed ? { ...layout,
+    objects: layout.objects.filter(item => !isRegionalLand(item) && !isRegionalWater(item))
+  } : layout, [layout, surveyed]);
+  const index = useMemo(() => indexCitySectors(district.objects), [district.objects]);
+  const buildings = useMemo(() => district.objects.filter(isCitySkyline), [district.objects]);
   const root = useRef<Group>(null);
   const point = useMemo(() => new Vector3(), []);
   const [sector, setSector] = useState(() => [sectorAt(camera.position.x), sectorAt(camera.position.z)]);
@@ -41,17 +47,18 @@ export function ThreeCityStream({layout,showSkyline,children}: {
     if (col !== sector[0] || row !== sector[1]) setSector([col, row]);
   });
   const visible = useMemo(() => Number.isFinite(localRange)
-    ? {...layout, objects: showSkyline
+    ? {...district, objects: showSkyline
         ? visibleCityDistrict(index, buildings, sector[0], sector[1], localRange, skyline)
         : nearbyCityObjects(index, sector[0], sector[1], localRange)}
-    : layout, [layout, index, buildings, localRange, skyline, sector, showSkyline]);
-  const farSurface = useMemo(() => showSkyline && skyline > localRange ? cityBackdrop(layout.objects) : undefined,
-    [layout.objects, showSkyline, skyline, localRange]);
+    : district, [district, index, buildings, localRange, skyline, sector, showSkyline]);
+  const farSurface = useMemo(() => showSkyline && skyline > localRange ? cityBackdrop(district.objects) : undefined,
+    [district.objects, showSkyline, skyline, localRange]);
   useLayoutEffect(() => {
     farSurface?.update(new Set(visible.objects),sector[0],sector[1],skyline);
   }, [farSurface,visible.objects,sector,skyline]);
   useLayoutEffect(() => () => farSurface?.geometry.dispose(), [farSurface]);
   return <group ref={root}>
+    {surveyed && <MiniSanDiegoSurface objects={layout.objects} />}
     {farSurface && <mesh geometry={farSurface.geometry} name="district-distant-ground">
       <meshStandardMaterial vertexColors roughness={1} side={DoubleSide}/>
     </mesh>}

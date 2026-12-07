@@ -43,10 +43,10 @@ export function breakers(field: Relief | undefined, level: number, items: Layout
   }
   if (field && field.heights.size <= 65_536) for (const [key,y] of field.heights) {
     if (y < level) continue;
-    const [x,z]=field.location(key);
     for (const [dx,dz] of axes) {
-      if (field.sample(x+dx*12,z+dz*12,level-1) >= level) continue;
-      add(x+dx*10,z+dz*10,dx,dz);
+      if ((field.adjacent(key,dx,dz) ?? level-1) >= level) continue;
+      const [x,z]=field.location(key);
+      add(x+dx*(field.step-2),z+dz*(field.step-2),dx,dz);
     }
   }
   return sites.length <= 2048 ? sites : Array.from({length:2048}, (_,i) => sites[Math.floor(i*sites.length/2048)]);

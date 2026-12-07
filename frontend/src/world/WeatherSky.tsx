@@ -1,3 +1,5 @@
+import { pacificSunset } from "./pacificSunset";
+import { useWorldStore } from "../store/world/worldStore";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { BackSide, Color, Vector3, type Mesh, type ShaderMaterial, type SphereGeometry } from "three";
@@ -28,7 +30,7 @@ export function WeatherSky({ flash, night, visibility }: {
   const mesh = useRef<Mesh<SphereGeometry, ShaderMaterial>>(null);
   const uniforms = useMemo(() => ({
     horizon: { value: new Color() }, zenith: { value: new Color() },
-    night: { value: 0 }, localCloud: { value: 0 }, sceneHorizon: { value: new Color() },
+    coastSunset: { value: 0 }, night: { value: 0 }, localCloud: { value: 0 }, sceneHorizon: { value: new Color() },
     seconds: { value: 0 }, haze: { value: 0 }, horizonBand: { value: .065 }, clearing: { value: 0 }, afterShower: { value: 0 },
     clouds: { value: cloudNoise() }, strike: { value: new Vector3() },
   }), []);
@@ -44,6 +46,7 @@ export function WeatherSky({ flash, night, visibility }: {
     const u = mesh.current.material.uniforms;
     daylight(u.horizon.value, cloud, u.zenith.value);
     u.night.value = night.current;
+    u.coastSunset.value = pacificSunset(useWorldStore.getState().map?.map_id,time)*(1-night.current);
     u.localCloud.value = cloud;
     if (scene.background instanceof Color) u.sceneHorizon.value.copy(scene.background);
     u.afterShower.value = afterRain(time, camera.position.x, camera.position.z, night.current);

@@ -1,0 +1,235 @@
+import type { LayoutGroup, LayoutObject, V3 } from "../document/layoutDocument.ts";
+import { geoLandmark } from "./geoLandmarks.ts";
+import { ground, waterAt } from "./miniSanDiegoGeo.ts";
+import { miniSanDiegoRoads, nearestSanDiegoRoad, type SanDiegoRoadPath } from "./miniSanDiegoRoads.ts";
+import { airfield, catalogPiece, clearance, garage, garden, laidLot, local, museumQuay, type Rect, type Site } from "./miniSanDiegoDestinations.ts";
+import { colliderBox } from "./excavation.ts";
+
+type RoadNetwork = ReturnType<typeof miniSanDiegoRoads>;
+type Station = {x:number; y:number; z:number; dx:number; dz:number};
+function stations(path:SanDiegoRoadPath, spacing:number, start:number) {
+  const result:Station[]=[];
+  let progress=0, next=start;
+  for(let i=1;i<path.points.length;i++){
+    const a=path.points[i-1], b=path.points[i], dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz);
+    for(; next<progress+len; next+=spacing){
+      const t=(next-progress)/len;
+      result.push({x:a[0]+t*dx,y:a[1]+t*(b[1]-a[1]),z:a[2]+t*dz,dx:dx/len,dz:dz/len});
+    }
+    progress+=len;
+  }
+  return result;
+}
+const commercial=["retailtower","shop-03b-3x2-level-1","arcade","bookstore","flatiron","comedy","cafe","corneroffice","office","tower","laundry"];
+const homes=["ridge-bungalow","suburbs-juniper-house","ridge-duplex","suburbs-willow-court","suburbs-maple-house","ridge-courtyard-house","suburbs-garden-row","suburbs-elm-apartments","suburbs-park-apartments","suburbs-linden-house"];
+const workshops=["industrial-brick-commercial","industrial-yellow-brick-works","industrial-dockside-works","industrial-canal-works","eastbank-public-works","industrial-freight-court"];
+const businesses=["Seaport Books","Bay City Cinema","Pacific Offices","Market Arcade","Civic Coffee","Indigo Apparel","Harbor Offices","Broadway Theater","Cedar & Union","Bluewater Hotel","Market Studios"];
+const species=["stage-tree-acacia-2","stage-tree-oak-1","stage-tree-birch-1","stage-tree-sycamore","stage-tree-maple-2","stage-tree-juniper-1","stage-tree-pine-3"];
+const palm="coastal-feather-palm";
+const toDegrees=180/Math.PI;
+const cornerSigns=[[-1,-1],[-1,1],[1,-1],[1,1]];
+
+/** District frontages, ship, gardens, airport and B1 garage share the surveyed road sockets. */
+export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
+  const objects:LayoutObject[]=[],groups:LayoutGroup[]=[], cutouts:Rect[]=[], reserved:Site[]=[], terraces:Site[]=[];
+  const rims:Site[]=[];
+  const wards=new Map<string,LayoutGroup>();
+  function add(id:string,name:string,items:LayoutObject[]) {
+    if(!items.length)return;
+    let g=wards.get(id);
+    if(!g){g={id:"sd-places-"+id,name,kind:"district",parentId:null,objectIds:[]};groups.push(g);wards.set(id,g);}
+    g.objectIds.push(...items.map(o=>o.id));objects.push(...items);
+  }
+  const ramp=garage(junctions.garage);
+  cutouts.push(ramp.cutout);reserved.push(ramp.site);rims.push(ramp.site);
+  add("market","Market Street underground parking",ramp.objects);
+  const terminal=airfield(junctions.airport);
+  terraces.push(...terminal.sites);reserved.push(...terminal.sites);
+  add("lindbergh","Lindbergh Field · airport and short stay",terminal.objects);
+  const quay=museumQuay(junctions.midway,0);
+  add("museum","Embarcadero · museum berth",quay);
+  reserved.push(...quay.slice(0,2).map(o=>({x:o.position[0],z:o.position[2],y:o.position[1],w:o.size[0],d:o.size[2],yaw:o.yaw})));
+  function space(s:Site,margin=1.5) {
+    if(waterAt(s.x,s.z))return false;
+    // Sample every parcel edge, including concave bends where its corner
+    // distances alone would miss a road running through the middle of a side.
+    for(const [u,v] of [...cornerSigns,[-1,0],[1,0],[0,-1],[0,1],[0,0]]) {
+      const [x,z]=local(s,u*s.w/2,v*s.d/2);
+      const nearest=nearestSanDiegoRoad(paths,x,z);
+      if(waterAt(x,z)||nearest.distance<nearest.width/2+margin)return false;
+    }
+    // Separating axes avoid discarding adjacent oblong sites along a shared curb.
+    return reserved.every(other=>{
+      const t=(s.yaw-other.yaw)*Math.PI/180,c=Math.abs(Math.cos(t)),q=Math.abs(Math.sin(t));
+      function apart(a:Site,b:Site) {
+        const rot=a.yaw*Math.PI/180,dx=b.x-a.x,dz=b.z-a.z;
+        return Math.abs(dx*Math.cos(rot)-dz*Math.sin(rot))>(a.w+c*b.w+q*b.d)/2+1 ||
+          Math.abs(dx*Math.sin(rot)+dz*Math.cos(rot))>(a.d+q*b.w+c*b.d)/2+1;
+      }
+      return apart(s,other)||apart(other,s);
+    });
+  }
+  function makeGarden(id:string,kind:"duck"|"park",site:Site) {
+    const park=garden(id,kind,site);
+    reserved.push(site); rims.push(site); cutouts.push(park.cutout);
+    add("parks","Bay parks and canyon gardens",park.objects);
+  }
+  const park=junctions.park;
+  // The east end of Park Terrace opens onto the reflecting pond.
+  makeGarden("terrace","park",{x:park[0]+24,z:park[2]-3,y:park[1],w:40,d:40,yaw:0});
+  const shores=junctions.shores;
+  const coveCandidates=[[33,-15],[-33,2],[16,32],[35,18]];
+  for(const [dx,dz] of coveCandidates){
+    const site={x:shores[0]+dx,z:shores[2]+dz,w:18,d:18,y:ground(shores[0]+dx,shores[2]+dz),yaw:0};
+    if(space(site)){makeGarden("shores","duck",site); break;}
+  }
+  const downtown=paths.filter(p=>p.id.startsWith("sd-city-"));
+  const districtPaths=[...downtown,...paths.filter(p=>["sd-harbor","sd-island","sd-strand","sd-mission","sd-foothills","sd-summit","sd-valley","sd-torrey"].includes(p.id))];
+  function frontage(s:Station,path:SanDiegoRoadPath,side:number,w:number,d:number,gutter=2.8):Site{
+    const offset=side*(path.width/2+gutter+d/2);
+    return {x:s.x+s.dz*offset,z:s.z-s.dx*offset,y:s.y,w,d,yaw:-Math.atan2(s.dz,s.dx)*toDegrees+(side>0?0:180)};
+  }
+  function boundsFloor(s:Site) {
+    const corners=cornerSigns.map(([u,v])=>ground(...local(s,u*s.w/2,v*s.d/2)));
+    return {high:Math.max(...corners),low:Math.min(...corners)};
+  }
+  // Anchor the skyline and a public forecourt first. The crown and its podium
+  // stay together at every distance in the municipal core.
+  const core=paths.find(p=>p.id==="sd-city-broadway")!;
+  const priority=stations(core,14,25);
+  for(const [kind,w,d] of [["tower",23,24],["museum",20,19],["plaza",18,17]] as const){
+    let placed=false;
+    for(const station of priority){
+      for(const side of [-1,1]){
+        const site=frontage(station,core,side,w,d,3.6);
+        if(!space(site))continue;
+        site.y=boundsFloor(site).high;
+        const landmark=geoLandmark(kind,"sd-landmark-"+kind,[site.x,site.y,site.z],w,d,site.yaw);
+        if(kind!=="plaza")landmark.destruction={enabled:true,hp:2300,smallArms:0,cannon:1,bomb:1.5,rubble:"clear"};
+        else terraces.push(site);
+        reserved.push(site);add("civic","Civic Center and skyline",[landmark]);placed=true;break;
+      }
+      if(placed)break;
+    }
+  }
+  const shopping = new Map([["sd-city-ballpark", "north-market-galleria"], ["sd-city-cedar", "west-arcade-hall"]]);
+  const parkingRoads=["sd-city-union","sd-city-ballpark","sd-city-cedar","sd-harbor","sd-island","sd-foothills"];
+  for(const id of parkingRoads){
+    const road=paths.find(p=>p.id===id)!;
+    let placed=false;
+    for(const station of stations(road,19,20)){
+      for(const side of [1,-1]){
+        // Parked cars face the rear boundary, leaving a full-depth open aisle
+        // against the curb. Drivers can turn directly in from the public road.
+        const site=frontage(station,road,side,29,15,0.38);
+        if(!space(site,0)||boundsFloor(site).high-boundsFloor(site).low>4)continue;
+        site.y=station.y+.08;
+        const hallKey=shopping.get(id);
+        if(hallKey) {
+          const hall=catalogPiece(id+"-shopping",hallKey,[0,0,0],site.yaw,.72);
+          const [x,z]=local(site,0,-(site.d+hall.size[2])/2-1.5);
+          const pad={...site,x,z,w:hall.size[0],d:hall.size[2]};
+          if(!space(pad)||Math.abs(boundsFloor(pad).high-site.y)>3.5)continue;
+          hall.position=[x,site.y,z]; reserved.push(pad);terraces.push(pad);
+          add("retail","Apparel and shopping halls",[hall]);
+        }
+        reserved.push(site);terraces.push(site);
+        const name=road.name.split(" · ")[0]+" public lot";
+        add("parking","Public lots and shopping forecourts",laidLot(id+"-parking",name,site,1));
+        placed=true;break;
+      }
+      if(placed)break;
+    }
+  }
+  let seq=0;
+  for(const path of districtPaths){
+    const city=downtown.includes(path),harbor=path.id==="sd-harbor", canyon=path.id==="sd-valley";
+    const choices=city?commercial:harbor?workshops:homes;
+    const spacing=city?12:harbor?34:canyon?170:path.id==="sd-foothills"?95:63;
+    const group=city?"downtown":harbor?"docklands":"neighborhood";
+    for(const station of stations(path,spacing,12)){
+      for(const side of [-1,1]){
+        seq++;
+        const index=(seq*7+Math.floor(station.z/71))%choices.length;
+        const key=choices[(index+choices.length)%choices.length];
+        const item=catalogPiece("sd-parcel-"+seq,"prefab-tricities-"+key,[0,0,0]);
+        const scale=city?.88:harbor?.85:.83;
+        item.size=item.size.map(n=>n*scale) as V3;
+        const site=frontage(station,path,side,item.size[0],item.size[2],city?3.2:harbor?4:9+seq%6);
+        if(!space(site))continue;
+        const {high,low}=boundsFloor(site);
+        if(high-low>(city?4.6:5.4))continue;
+        site.y=high-.09;
+        if(city && (key==="tower" || key==="retailtower" || key==="corneroffice" || key==="office"))item.size[1]*=1.12+seq%5*.12;
+        item.position=[site.x,site.y,site.z];item.yaw=site.yaw;
+        if(city)item.name=businesses[(seq+choices.indexOf(key))%businesses.length];
+        item.destruction={enabled:true,hp:city?1650:950,smallArms:0,cannon:1,bomb:1.5,rubble:"clear"};
+        const items=[item];
+        if(high-low>.5){
+          const footing=colliderBox(item.id+"-foundation","building-footing",[site.x,low-.15,site.z],
+            [site.w,high-low+.08,site.d],"#968d81",site.yaw);
+          footing.name="Terraced building foundation";items.push(footing);
+        }
+        reserved.push(site); add(group,city?"Downtown storefronts and towers":harbor?"North Harbor workshops":"Hillside and island neighborhoods",items);
+      }
+    }
+  }
+  let n=0;
+  for(const path of districtPaths){
+    const city=downtown.includes(path), waterfront=path.id==="sd-harbor"||path.id==="sd-city-embarcadero"||path.id==="sd-strand";
+    const canyon=path.id==="sd-foothills"||path.id==="sd-valley"||path.id==="sd-summit";
+    for(const station of stations(path,city?16:waterfront?27:canyon?35:40,8)){
+      for(const side of [-1,1]){
+        n++;
+        const offset=side*(path.width/2+(city?1.45:canyon?7+(n*11)%25:3+n%7));
+        const x=station.x+station.dz*offset,z=station.z-station.dx*offset;
+        const nearest=nearestSanDiegoRoad(paths,x,z);
+        if(nearest.distance<nearest.width/2+1.0 || waterAt(x,z) || reserved.some(s=>clearance(s,x,z)<1.25))continue;
+        const isPalm=(city||waterfront||path.id==="sd-island")&&n%5!==0;
+        const treePiece=isPalm?palm:species[canyon?(n%3===0?6:n%3===1?5:1):n%species.length];
+        const tree=catalogPiece("scene-sd-tree-"+n,treePiece,[x,city?station.y+.075:ground(x,z),z],(n*137.51)%360,
+          isPalm?.84+(n%8)*.065:.30+(n%7)*.047);
+        if(!isPalm)tree.color="#839c6d";
+        add("planting","Palm avenues and canyon stands",[tree]);
+      }
+    }
+    if(!city&&!waterfront)continue;
+    for(const [i,s] of stations(path,46,27).entries()){
+      const side=i%2?-1:1,offset=side*(path.width/2+1.7);
+      const x=s.x+offset*s.dz,z=s.z-offset*s.dx;
+      if(waterAt(x,z)||nearestSanDiegoRoad(paths,x,z).distance<path.width/2+1 || reserved.some(site=>clearance(site,x,z)<.6))continue;
+      add("lighting","Street lamps and traffic signals",[catalogPiece(path.id+"-lamp-"+i,"harbor-lamp",[x,s.y+.08,z],Math.atan2(s.dz,-s.dx)*toDegrees+(side>0?0:180))]);
+    }
+  }
+  for(const key of ["midway","plaza","civic","market","balboa"] as const) {
+    const j=junctions[key];
+    // Head mesh faces local -X. Perpendicular approaches have complementary timed phases.
+    for(const [i,yaw] of [0,90,180,270].entries()){
+      const a=yaw/toDegrees,dx=9.3*Math.cos(a)-8.5*Math.sin(a),dz=-9.3*Math.sin(a)-8.5*Math.cos(a);
+      const x=j[0]+dx,z=j[2]+dz;
+      if(waterAt(x,z)||reserved.some(s=>clearance(s,x,z)<.5))continue;
+      const y=ground(x,z)+.05;
+      const post=catalogPiece("sd-light-"+key+"-"+i+"-post","downtown-signal-post",[x,y,z],yaw+90);
+      const head=catalogPiece("sd-light-"+key+"-"+i+"-head","downtown-signal-head",
+        [x-1.14*Math.sin(a),y+6.22,z-1.14*Math.cos(a)],yaw);
+      add("lighting","Street lamps and traffic signals",[post,head]);
+    }
+  }
+  function terrainHeight(x:number,z:number,raw:number) {
+    let height=raw;
+    for(const site of terraces){
+      const d=clearance(site,x,z);
+      if(d>7)continue;
+      const t=Math.min(1,d/7);
+      height=(site.y-.20)*(1-t)+height*t;
+    }
+    // Exact elevation at excavation boundaries keeps the original banks and
+    // the garage opening stitched to the surrounding terrain on steep sites.
+    for(const site of rims){
+      const t=Math.min(1,clearance(site,x,z)/14);
+      height=site.y*(1-t)+height*t;
+    }
+    return height;
+  }
+  return {objects,groups,cutouts,terrainHeight};
+}

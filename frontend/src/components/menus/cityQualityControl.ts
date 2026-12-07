@@ -1,3 +1,4 @@
+import { usesCityDetail } from "../../world/cityWorlds";
 import { useWorldStore } from "../../store/world/worldStore";
 import { threeCityRanges } from "../../world/threeCityStreaming";
 import type { MenuRow } from "./TabbedMenu";
@@ -41,9 +42,10 @@ export function cityViewDistanceControl(
     settings.cityQuality,
     settings.cityViewDistance,
   );
-  const city = useWorldStore.getState().map?.map_id === "american_three_cities";
+  const mapId=useWorldStore.getState().map?.map_id;
+  const city = usesCityDetail(mapId);
   const reach = city ? threeCityRanges(distance, settings.cityViewDistance === "auto",
-    typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: coarse)")?.matches)).skyline : distance;
+    typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: coarse)")?.matches),mapId).skyline : distance;
   return {
     id: "city-view-distance",
     label: "View distance",

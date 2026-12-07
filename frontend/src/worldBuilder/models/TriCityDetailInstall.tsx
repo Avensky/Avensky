@@ -3,7 +3,7 @@ import { useId, useRef } from "react";
 import { cityTreeFiles } from "./cityTreeFiles";
 import { cityModelCount, installCityModels, useCityKitStatus } from "./triCityArt";
 
-export function TriCityDetailInstall() {
+export function TriCityDetailInstall({showStreetMap=true}:{showStreetMap?:boolean}={}) {
   const picker = useRef<HTMLInputElement>(null);
   const description = useId();
   const { hashes, busy, message } = useCityKitStatus();
@@ -14,7 +14,7 @@ export function TriCityDetailInstall() {
         aria-describedby={description} onClick={() => picker.current?.click()}>
         {hashes.size ? "Add or verify city models" : "Load detailed city models"}
       </button>
-      <a className="menu-control" href={streetMap} target="_blank" rel="noreferrer">View street map</a>
+      {showStreetMap && <a className="menu-control" href={streetMap} target="_blank" rel="noreferrer">View street map</a>}
       <input ref={picker} type="file" accept=".zip,.glb" multiple hidden aria-label="American Cities model files"
         onChange={event => {
           const files = Array.from(event.target.files ?? []);

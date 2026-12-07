@@ -206,6 +206,12 @@ const arrow: LayoutPart[] = [
   box([0, 0.5, -0.4], [0.2, 1, 0.14], undefined, false),
 ];
 export const EXTRA_PIECES: Piece[] = [
+  {
+    id: "coastal-feather-palm", label: "Coastal feather palm", category: "greenery", collection: "Coastal planting",
+    description: "Wind-responsive palm with arching fronds and a ringed trunk.",
+    size: [7, 11, 7], color: "#ffffff",
+    parts: [box([.017, .415, 0], [.083, .83, .083], "#947c60")],
+  },
   ...retailPieces,
   ...districtSignPieces, apparelRack,
   {
