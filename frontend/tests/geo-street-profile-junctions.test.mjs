@@ -77,6 +77,21 @@ test("each controlled mouth has one facing stop or phased signal and ignores adj
   }
 });
 
+test("every stop plate stands in front of its mast on rotated and multi-lane junctions", () => {
+  for (const shape of ["tee","cross"]) for (const rule of ["stop","minor-stop"]) for (const lanes of [2,4,6]) {
+    const fixture=joinedFixture(shape,rule,lanes);
+    const poles=fixture.junction.parts.filter(part=>part.color==="#929a95");
+    const plateBack=.045/2;
+    for (const control of streetControls(fixture.junction)) {
+      const [x,,z]=control.anchor, [dx,dz]=control.inbound;
+      const points=poles.map(part=>profilePoint(fixture.junction,fixture.spec,part.position.map((n,i)=>n*fixture.spec.piece.size[i])));
+      const nearest=points.sort((a,b)=>Math.hypot(x-a[0],z-a[2])-Math.hypot(x-b[0],z-b[2]))[0];
+      const rearFace=(nearest[0]-x)*dx+(nearest[2]-z)*dz-plateBack;
+      assert.ok(Math.abs(rearFace-.08)<.001,"stop plate must touch the near face of its mast");
+    }
+  }
+});
+
 test("a minor-road stop controls only approaching north/south drivers", () => {
   for (const shape of ["tee","cross"]) for (const lanes of [2,4,6]) {
     const {junction,arms,spec}=joinedFixture(shape,"minor-stop",lanes);

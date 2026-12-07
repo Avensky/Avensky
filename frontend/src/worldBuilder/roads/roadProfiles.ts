@@ -131,8 +131,10 @@ for(const lanes of [2,4,6]) {
 export function controlFixture([dx,dz]:Axis,width:number,span:number,control:Control) {
   const along=control==="signal" ? -width/2-1.4 : span/2-1;
   const verge=width/2+1.05, headOffset=control==="signal" ? width/2-1.45 : verge;
+  // Mount the back of the octagon on the driver-facing side of the 16 cm post.
+  const face=control==="stop" ? along+.08+.045/2 : along;
   return {base:[dx*along+dz*verge,dz*along-dx*verge] as const,
-    head:[dx*along+dz*headOffset,dz*along-dx*headOffset] as const};
+    head:[dx*face+dz*headOffset,dz*face-dx*headOffset] as const};
 }
 export const roadProfilePieces=Array.from(specs.values(),v=>v.piece);
 export const roadProfile=(id:string)=>specs.get(id);
