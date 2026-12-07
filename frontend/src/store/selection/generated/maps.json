@@ -50,6 +50,11 @@
     "desc": "Follow the lakeshore road to Lake Aster Overlook, park beside the duck pond and cross the stone footbridge."
   },
   {
+    "id": "mini_san_diego",
+    "name": "Mini San Diego",
+    "desc": "From the downtown waterfront to La Jolla and Los Peñasquitos Canyon, with a bay bridge, airport and Pacific sunsets."
+  },
+  {
     "id": "regional_drive",
     "name": "Regional Drive",
     "desc": "Start downtown and drive to the airfield or alpine district on the regional tour and coastal trails."

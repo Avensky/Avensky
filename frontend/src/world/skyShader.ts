@@ -5,7 +5,7 @@ export const skyFragment = `
   uniform vec3 horizon, zenith, strike;
   uniform sampler2D clouds;
   ${weatherField}
-  uniform float seconds, haze, horizonBand, clearing, night, localCloud, afterShower;
+  uniform float coastSunset, seconds, haze, horizonBand, clearing, night, localCloud, afterShower;
   uniform vec3 sceneHorizon;
   varying vec3 direction;
   // The frame travels with the weather. Integer texture repeats make every
@@ -72,7 +72,12 @@ export const skyFragment = `
     vec3 sky = mix(horizon, zenith, smoothstep(0., .62, e));
     // Low-angle sunlight through the departing shower.
     vec3 sun = normalize(vec3(-120., mix(180., 46., smoothstep(.0,.5,afterShower)), -80.));
+    sun = normalize(mix(sun,normalize(vec3(-120.,9.,15.)),coastSunset));
     float light = max(0., dot(ray, sun));
+    float glow = coastSunset * (1. - front.y);
+    vec3 dusk = mix(vec3(.95,.39,.14),vec3(.19,.33,.55),smoothstep(.0,.53,e));
+    sky = mix(sky,dusk,glow*(.22+.67*pow(light,3.)));
+    sky += glow*vec3(1.0,.57,.19)*(.34*pow(light,40.)+.47*pow(light,420.)+4.*smoothstep(.99991,.99997,light));
     float gapLight = (1. - front.y) * light * light;
     vec3 breakthrough = vec3(1., .56, .19) * clearing * gapLight;
     sky += breakthrough * (.35 + .7 * wisps);
@@ -92,6 +97,7 @@ export const skyFragment = `
     cloud += vec3(1., .86, .67) * (edge + .48 * (1. - thickness)) * gapLight;
     cloud += breakthrough * (1. - thickness) * (.57 + edge);
     cloud += vec3(.13, .16, .19) * edge * front.y;
+    cloud *= mix(vec3(1.),vec3(1.14,.80,.65),glow*(.26+.74*light));
     sky = mix(sky, cloud, cover);
 
     // A lower shelf moves across the main deck. Its footprint is sampled

@@ -115,6 +115,19 @@ export function drivingCorridors(item: LayoutObject): Corridor[] {
     // 4.75 m beyond each apron end. The alley runs along local X.
     return [line(w/2+4.75,0,h,d)];
   }
+  if (item.piece==="garage-apron" && /^sd-market-garage-ramp-\d+$/.test(item.id)) {
+    // The editable ramp is a sheared slab. Recover its actual portals so
+    // relocating or resizing a whole garage preserves its two-way entrance.
+    const slab = item.parts[0];
+    const top = (slab.position[1] + slab.size[1]/2) * h;
+    const rise = (slab.rise ?? 0) * h;
+    return [{road:item.id, a:local(-w/2, top-rise/2, 0), b:local(w/2, top+rise/2, 0),
+      width:d, flow:"both"}];
+  }
+  if (item.piece==="garage-apron" && item.id==="sd-market-garage-b1-apron") {
+    // Only the central aisle reaches the ramp. Stop before the rear wall.
+    return [{road:item.id, a:local(-w/2,h,0), b:local(w/2-2.5,h,0), width:6.4, flow:"both"}];
+  }
   if (item.piece==="garage-apron" && item.id.startsWith("resident-visitors-")) {
     // The first slab is the turning apron. Join its central entry to the
     // through alley at the front of the dropped edge.
