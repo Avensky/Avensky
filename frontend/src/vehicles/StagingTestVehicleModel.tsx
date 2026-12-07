@@ -77,10 +77,18 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
     if (equipment.carriage || equipment.boom) {
       const control = useMotionView.getState().snapshot?.construction?.equipment;
       const state = control?.vehicle === vehicle.id ? control : undefined;
-      if (equipment.carriage) equipment.carriage.position.y = MathUtils.damp(equipment.carriage.position.y, state?.lift ?? 0, 24, delta);
-      if (equipment.boom) equipment.boom.rotation.x = MathUtils.damp(equipment.boom.rotation.x, -(state?.boom ?? 0), 24, delta);
-      if (equipment.stick) equipment.stick.rotation.x = MathUtils.damp(equipment.stick.rotation.x, state?.stick ?? 0, 24, delta);
-      if (equipment.bucket) equipment.bucket.rotation.x = MathUtils.damp(equipment.bucket.rotation.x, state?.bucket ?? 0, 24, delta);
+      if (equipment.carriage) equipment.carriage.position.setY(MathUtils.damp(equipment.carriage.position.y, state?.lift ?? 0, 24, delta));
+      const pivotAngles = [
+        [equipment.boom, -(state?.boom ?? 0)],
+        [equipment.stick, state?.stick ?? 0],
+        [equipment.bucket, state?.bucket ?? 0],
+      ] as const;
+      for (const [pivot, target] of pivotAngles) {
+        if (pivot) {
+          const { x, y, z } = pivot.rotation;
+          pivot.rotation.set(MathUtils.damp(x, target, 24, delta), y, z);
+        }
+      }
     }
     if (pose.vehicle_mask & VehicleFlags.ENGINE_ON) {
       for (const { pivot, direction } of rotors) {
