@@ -11,7 +11,7 @@ export interface GroundDetail {
 // layers contribute only near the viewer and never change collision vertices.
 export function addRegionalGroundDetail(material: MeshStandardMaterial, maps: GroundDetail, range: number) {
   material.userData.regionalGroundDetail = true;
-  material.customProgramCacheKey = () => "surveyed-ground-detail-v2";
+  material.customProgramCacheKey = () => "surveyed-ground-detail-v3";
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, {
       groundCover: { value: maps.cover }, groundGrass: { value: maps.grass },
@@ -47,11 +47,18 @@ export function addRegionalGroundDetail(material: MeshStandardMaterial, maps: Gr
         // Vary the grass/earth boundary over tens of metres as well as within a tuft.
         float turfPatch = texture2D(groundGrass, pos.xz / 33.0).a;
         float sand = cover.g * (1.0 - smoothstep(.5, 5.5, pos.y));
-        float vegetation = smoothstep(.13, .76, cover.r + (turfPatch - .5) * .8
-          + (soil.a - .5) * .45 - .21 * vEarthwork - sand);
+        // Surveyed built-up cells include both pavement and the strips of soil
+        // around it. Paved surfaces are separate geometry. Stabilized road cuts
+        // and gentle slopes keep a continuous mat of green beneath the shrubs.
+        float planted = smoothstep(.18,.42,cover.r);
+        float vegetation = smoothstep(.12,.66,cover.r + .32*planted + .30*vEarthwork
+          + (turfPatch-.5)*.49 + (soil.a-.5)*.28 - sand);
+        float light = dot(turf.rgb,vec3(.26,.57,.17));
+        vec3 leafLitter = mix(vec3(.057,.079,.031), vec3(.096,.132,.047),turfPatch);
+        turf.rgb = mix(turf.rgb,leafLitter*clamp(.59+2.65*light,.60,1.65),.76*max(planted,vEarthwork));
         vec4 top = mix(soil, turf, vegetation);
         top.rgb = mix(top.rgb, soil.rgb * vec3(1.55, 1.48, 1.36), sand);
-        float exposure = smoothstep(.14, .58, 1.0 - groundNormal.y + .10 * vEarthwork);
+        float exposure = smoothstep(.21,.59,1.0-groundNormal.y);
         if (exposure > 0.0) {
           // Project the rock across the face, blending both vertical axes to
           // retain the measured strata even where a bank turns through a bend.

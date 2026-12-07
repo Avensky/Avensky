@@ -1,3 +1,5 @@
+import { unpackSmallCraft } from './smallCraftSnapshot.ts';
+import { isConstructionView } from '../vehicles/construction.ts';
 import { isDriverAppearance } from '../game/characters/driverAppearance.ts';
 
 /** Versioned self-contained snapshot tuples (v1 legacy, v2 tire effects, v3 drivers). Field order matches snapshot_wire.rs.
@@ -53,6 +55,12 @@ export function decodeCompactSnapshot(message: unknown) {
       if (storm_works) data.storm_works=storm_works;
       data.server_timing=timing;
     }
+    if (isWireObject(data.server_timing) && data.server_timing.construction !== undefined) {
+      const { construction, ...timing } = data.server_timing;
+      if (!isConstructionView(construction)) return null;
+      data.construction = construction;
+      data.server_timing = timing;
+    }
     if (!Array.isArray(data.entities) || data.entities.length > 96) return null;
     const entities = data.entities.map((value: unknown) => {
       const entity = unpack(version >= 3 ? [...fields.entity, 'driver'] : fields.entity, value);
@@ -102,6 +110,8 @@ export function decodeCompactSnapshot(message: unknown) {
       }
       data.server_timing = timing;
     }
+    if (isWireObject(data.server_timing) && ("paddle_strokes" in data.server_timing || "paddle_crews" in data.server_timing || "sail_trims" in data.server_timing))
+      data.server_timing = unpackSmallCraft(data.server_timing, entities);
     return {type:'snapshot',world_id:wire.world_id,data:{...data,entities}};
   } catch { return null; }
 }

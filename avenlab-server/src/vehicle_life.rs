@@ -151,9 +151,10 @@ impl PhysicsWorld {
         let before_fuel=target_vehicle.powertrain.fuel_liters;
         target_vehicle.powertrain.refill_gauges(target_vehicle.config.resources);
         let fuel_gained=target_vehicle.powertrain.fuel_liters-before_fuel;
-        target_vehicle.powertrain.engine_requested=true;target_vehicle.powertrain.running=true;target_vehicle.powertrain.rpm=target_vehicle.config.resources.idle_rpm;
+        let has_motor = target_vehicle.config.propulsion == crate::vehicle_state::BoatPropulsion::Motor;
+        target_vehicle.powertrain.engine_requested=has_motor;target_vehicle.powertrain.running=has_motor;target_vehicle.powertrain.rpm=target_vehicle.config.resources.idle_rpm;
         target_vehicle.powertrain.boost_requested=false;target_vehicle.powertrain.boost_active=false;
-        target_vehicle.vehicle_flags.insert(VehicleStateFlags::ENGINE_ON);target_vehicle.vehicle_flags.remove(VehicleStateFlags::BOOST);
+        target_vehicle.vehicle_flags.set(VehicleStateFlags::ENGINE_ON,has_motor);target_vehicle.vehicle_flags.remove(VehicleStateFlags::BOOST);
         target_vehicle.throttle=0.0;target_vehicle.steer=0.0;target_vehicle.brake=0.0;target_vehicle.handbrake=0.0;target_vehicle.player_flags=0;
         target_vehicle.ram.cancel();target_vehicle.ram.requested=false;
         let health=self.vehicle_health.get_mut(target).unwrap();let (combat,healed)=health.revive();let maximum_hp=health.max_hp;health.stats.gain_fuel(fuel_gained);
@@ -226,11 +227,12 @@ impl PhysicsWorld {
             let cooldown=vehicle.ram.cooldown;
             vehicle.ram=crate::ram::RamState::default();vehicle.ram.cooldown=cooldown;
             vehicle.powertrain=crate::powertrain::Powertrain::new(vehicle.config.resources);
+            vehicle.small_craft=Default::default();
             vehicle.brake_heat = Default::default();
             vehicle.powertrain.refill_gauges(vehicle.config.resources);
             vehicle.cockpit=crate::cockpit::Cockpit::default();
             vehicle.throttle=0.0;vehicle.steer=0.0;vehicle.brake=0.0;vehicle.handbrake=0.0;vehicle.player_flags=0;
-            vehicle.vehicle_flags.insert(VehicleStateFlags::ENGINE_ON);
+            vehicle.vehicle_flags.set(VehicleStateFlags::ENGINE_ON,vehicle.powertrain.running);
             vehicle.vehicle_flags.remove(VehicleStateFlags::BOOST);
             if let Some(body)=self.bodies.get_mut(vehicle.body){body.set_enabled(true);for handle in body.colliders(){if let Some(c)=self.colliders.get_mut(*handle){c.set_collision_groups(crate::physics::vehicle_collision_groups(false));c.set_enabled(true);}}}
             if self.tire_thermals {if let Some(wheels)=self.wheels.get_mut(&vehicle.body){for wheel in wheels {wheel.thermal=Default::default();}}}

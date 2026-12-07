@@ -391,6 +391,9 @@ impl Server {
             // Entering one never installs the roof kit remembered from a match.
             // Explicit battle, practice and editor admissions retain their kits.
             loaded.physics.set_combat_allowed(world.mode.is_some());
+            if self.private_staging && world.is_staging_marina() {
+                loaded.physics.install_construction_yard();
+            }
             if crate::hub::available(&world) { loaded.enable_hub(); }
             Arc::new(Mutex::new(loaded))
         };
@@ -793,6 +796,7 @@ impl Server {
                 if let Some(runtime)=runtime {runtime.lock().await.physics.set_tire_thermals(enabled);}
                 json!({"enabled":enabled})
             }
+            "staging_kayak_board" | "staging_kayak_leave" => self.change_kayak_seat(player, &value, action == "staging_kayak_board").await?,
             "staging_fleet_select" => self.select_staging_craft(player, &value).await?,
             "world_join" => {
                 let _actor = self.actor(player).await?;
@@ -887,6 +891,7 @@ mod authoring;
 mod garage;
 mod alpha_sessions;
 mod staging_marina;
+mod kayak_crew;
 mod characters;
 mod identity;
 mod staging_sign_in;

@@ -1,0 +1,103 @@
+name: Verify private staging marina
+run-name: Verify marina storage at ${{ github.sha }}
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/verify-marina-storage.yml'
+      - 'scripts/assets/verify_marina_storage.py'
+      - 'scripts/assets/verify_rook_storage.py'
+      - 'scripts/assets/test_verify_marina_storage.py'
+      - 'frontend/scripts/staging-marina-fleet.json'
+permissions: {}
+jobs:
+  staging-role:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    environment: staging
+    permissions: {}
+    outputs:
+      arn: ${{ steps.config.outputs.arn }}
+    steps:
+      - id: config
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          if [[ ! "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+$ ]]; then
+            echo '::error::The established staging publisher role variable is unavailable in this run.'
+            exit 1
+          fi
+          printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
+  verify:
+    needs: staging-role
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        lod: [helm, dock, distance]
+    env:
+      LOD: ${{ matrix.lod }}
+    # No environment here: retain the existing main-branch OIDC subject.
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/assets
+            frontend/scripts
+      - name: Validate marina catalog and restrict the read session
+        id: scope
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          policy="$(python3 scripts/assets/verify_marina_storage.py prepare --lod "$LOD" \
+            --receipt "$RUNNER_TEMP/marina-storage-verification.json" \
+            --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID")"
+          [[ -n "$policy" ]]
+          printf 'policy=%s\n' "$policy" >> "$GITHUB_OUTPUT"
+      - name: Install the existing publisher SDK
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: python3 -m pip install --disable-pip-version-check 'boto3==1.40.76'
+      - id: reader
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.staging-role.outputs.arn }}
+          role-duration-seconds: 900
+          role-session-name: marina-${{ matrix.lod }}-${{ github.run_id }}
+          inline-session-policy: ${{ steps.scope.outputs.policy }}
+          output-env-credentials: false
+          output-credentials: true
+          mask-aws-account-id: true
+      - name: Fully read and verify eight boat objects
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.reader.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.reader.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.reader.outputs.aws-session-token }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          python3 scripts/assets/verify_marina_storage.py verify --lod "$LOD" \
+            --receipt "$RUNNER_TEMP/marina-storage-verification.json" \
+            --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
+      - name: Preserve only the nonsecret verification receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: marina-storage-verification-${{ matrix.lod }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/marina-storage-verification.json
+          if-no-files-found: error
+          retention-days: 7

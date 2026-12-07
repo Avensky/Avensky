@@ -9,7 +9,7 @@ export type CanopyLevel = "close" | "middle" | "coarse";
 // sets the trunk lean, forks and crown proportions across all three levels.
 export function geographicTreeCanopy(species: string, level: CanopyLevel) {
   const conifer = /-(?:fir|spruce|pine|juniper)-/.test(species);
-  const compound = species.includes("-acacia-");
+  const compound = species.includes("-acacia-") || species === "chamise";
   const fine = level === "close";
   const coarse = level === "coarse";
   let seed = treeSeed(species);
@@ -66,6 +66,34 @@ export function geographicTreeCanopy(species: string, level: CanopyLevel) {
     geometry.setIndex(indices);
     geometry.computeBoundingSphere();
     return geometry;
+  }
+  if (species === "laurel-sumac" || species === "chamise") {
+    // Evergreen sumac forms a rounded, broad-leaved crown. Chamise carries
+    // finer, more upright sprays above woody stems. Use the same folded,
+    // photographed leaves and bark as the coastal tree canopy.
+    const sumac = species === "laurel-sumac";
+    const arms = sumac ? 8 : 9;
+    for (let i=0; i<arms; i++) {
+      const a=i*2.399963 + .27*random();
+      const run=(.13+.25*random())*(sumac ? 1 : .81);
+      const height=(sumac ? .36 : .46) + .21*random();
+      const base=new Vector3(.048*Math.cos(a),-.035,.048*Math.sin(a));
+      const fork=new Vector3(.56*run*Math.cos(a),height*.49,.56*run*Math.sin(a));
+      const head=new Vector3(run*Math.cos(a),height,run*Math.sin(a));
+      limb(base,fork,.014,.008,3);
+      // Low evergreen boughs cover the woody center. A separate leaf spray
+      // fans outward from below the fork in the lee of each taller branch.
+      const lower=base.clone().lerp(fork,.42);
+      const skirt=lower.clone().add(new Vector3(.36*Math.cos(a),.16+.06*random(),.36*Math.sin(a)));
+      spray(lower,skirt,sumac ? .18 : .145,(random()-.5)*.8,.97+.15*random());
+      for (let k=0;k<3;k++) {
+        const direction=a+(k-1)*.97;
+        const inner=fork.clone().lerp(head,.24*k);
+        const tip=inner.clone().add(new Vector3(.24*Math.cos(direction),.20+.10*random(),.24*Math.sin(direction)));
+        spray(inner,tip,sumac ? .155 : .12,(random()-.5)*1.05,.94+.20*random());
+      }
+    }
+    return finish();
   }
   if (isTorreyPine(species)) {
     torreyPineCrown(species === torreyBluffPine,level,random,limb,spray);

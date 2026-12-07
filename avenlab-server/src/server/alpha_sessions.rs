@@ -21,7 +21,7 @@ impl Server {
         let clients = self.connections.lock().await.clone();
         let mode = a.worlds.get(&world_id).copied().unwrap_or(Mode::Sandbox.into());
         let hub_capacity = self.data.lock().await.worlds.get(&world_id)
-            .filter(|world| crate::hub::available(world)).map(|world| world.max_players);
+            .filter(|world| crate::hub::available(world) || self.private_staging && world.is_staging_marina()).map(|world| world.max_players);
         if mode.bucket() == 0 && !a.pending_team.contains_key(player) {
             return Err("Join a match through its hero selection queue.".into());
         }

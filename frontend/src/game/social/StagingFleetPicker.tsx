@@ -7,12 +7,15 @@ import { useMotionView } from "../../store/session/networkViews";
 import { useSocialStore } from "../../store/social/socialStore";
 import { WorldButton } from "../../worldBuilder/components/WorldEditorChrome";
 import { moveWorldFocus, useWorldMenuActions } from "../../worldBuilder/state/worldMenuActions";
-import { availableFleet, availableMooredPreviews, currentStagingMarina } from "./stagingFleet";
+import { availableFleet, availableMarinaPreviews, currentStagingMarina } from "./stagingFleet";
+import { KayakBoarding } from "./KayakBoarding";
 import { isTestAircraft } from "../../vehicles/stagingTestVehicles";
+import { BoatControlHint } from "../../vehicles/BoatControlHint";
+import { unpoweredBoatPropulsion } from "../../vehicles/boatPropulsion";
 import { StagingFlightHint } from "../../vehicles/StagingFlightHint";
 import "./stagingFleet.css";
 
-const MooredBoatPreview = lazy(() => import("./MooredBoatPreview"));
+const MarinaBoatPreview = lazy(() => import("./MarinaBoatPreview"));
 
 const groups = [
   { motion: "plane", name: "Planes" },
@@ -27,11 +30,12 @@ export function StagingFleetPicker() {
   const worldId = world?.id;
   const current = useMotionView(state => state.getMe()?.vehicle_id);
   const fleet = availableFleet();
-  const moored = availableMooredPreviews();
+  const previews = availableMarinaPreviews();
   const [choice, setChoice] = useState<string>();
-  const selected = choice ?? fleet.find(craft => craft.id === current)?.id ?? fleet[0]?.id ?? moored[0]?.id ?? "";
+  const selected = choice ?? fleet.find(craft => craft.id === current)?.id ?? fleet[0]?.id ?? "";
   const vehicle = fleet.find(craft => craft.id === selected);
-  const preview = moored.find(boat => boat.id === selected);
+  const propulsion = unpoweredBoatPropulsion(selected);
+  const preview = previews.find(boat => boat.id === selected);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const pending = useRef(false);
@@ -77,25 +81,23 @@ export function StagingFleetPicker() {
       className="staging-fleet-panel pause-menu-glass menu-panel-frame" aria-busy={busy}>
       <header><h2 id={title}>Fleet</h2><WorldButton onPress={back} disabled={busy}>Back</WorldButton></header>
       <label>Vehicle
-        <select ref={selector} value={selected} disabled={busy || (!fleet.length && !moored.length)}
+        <select ref={selector} value={selected} disabled={busy || !fleet.length}
           onChange={event => { setChoice(event.target.value); setStatus(""); }}>
           {groups.map(group => <optgroup key={group.motion} label={group.name}>
             {fleet.filter(craft => craft.motion === group.motion).map(craft =>
               <option key={craft.id} value={craft.id}>{craft.label}{craft.id === current ? " (current)" : ""}</option>)}
           </optgroup>)}
-          {moored.length > 0 && <optgroup label="Moored boats · preview">
-            {moored.map(boat => <option key={boat.id} value={boat.id}>{boat.label}</option>)}
-          </optgroup>}
         </select>
       </label>
       {vehicle && (isTestAircraft(vehicle) ? <StagingFlightHint motion={vehicle.motion}/>
-        : <p>{vehicle.motion === "boat" ? "Launch from a marina berth." : "Start in the marina vehicle parking area."}</p>)}
+        : propulsion ? <BoatControlHint propulsion={propulsion}/> : <p>{vehicle.motion === "boat" ? "Launch from a marina berth." : "Start in the marina vehicle parking area."}</p>)}
       {preview && <Suspense fallback={<p role="status">Loading boat preview…</p>}>
-        <MooredBoatPreview boat={preview} />
+        <MarinaBoatPreview key={preview.id} boat={preview} />
       </Suspense>}
-      {!preview && <WorldButton onPress={() => void launch()} disabled={busy || !vehicle || selected === current}>
+      <WorldButton onPress={() => void launch()} disabled={busy || !vehicle || selected === current}>
         {busy ? "Launching…" : "Switch vehicle"}
-      </WorldButton>}
+      </WorldButton>
+      <KayakBoarding menu />
       {status && <p role="status">{status}</p>}
     </section>
   </div>;

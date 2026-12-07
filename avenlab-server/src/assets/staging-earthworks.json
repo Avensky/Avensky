@@ -1,0 +1,13 @@
+{
+  "excavator": [-369, -295],
+  "surface": 0.12,
+  "pile": { "center": [-362.55, -295], "grid": 9, "spacing": 0.5 },
+  "truck": {
+    "position": [-364.35, -289.6],
+    "bedCenter": -1.12,
+    "bedWidth": 2.16,
+    "bedLength": 2.78,
+    "bedFloor": 0.93,
+    "bedRim": 1.52
+  }
+}

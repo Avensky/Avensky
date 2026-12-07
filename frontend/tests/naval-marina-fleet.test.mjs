@@ -9,20 +9,27 @@ import assets from "../scripts/staging-marina-fleet.json" with { type: "json" };
 import { stagingTestVehicle } from "../src/vehicles/stagingTestVehicles.ts";
 import { stagingSceneryFor } from "../src/worldBuilder/props/stagingScenery.ts";
 
-const powered = ["red-center-console", "classic-wood-runabout", "flybridge-cruiser", "stepped-glass-superyacht"];
+import { kayakSeat, kayakSeatAtWaterline, kayakSeatEye, unpoweredBoatPropulsion } from "../src/vehicles/boatPropulsion.ts";
+import { controllerDrive } from "../src/controls/controllerDrive.ts";
+import { selectAudibleVehicles } from "../src/audio/vehicleSoundModel.ts";
 const idFor = slug => "stage-marina-" + slug;
 // Local eye points independently fitted to each private helm or bridge deck, measured from the keel.
 const eyeHeights = { "red-center-console": 1.82, "classic-wood-runabout": 1.33,
-  "flybridge-cruiser": 5.05, "stepped-glass-superyacht": 8.39 };
+  "flybridge-cruiser": 5.05, "stepped-glass-superyacht": 8.39, "cruising-catamaran": 2.65, "blue-sail-dinghy": 1.483,
+  "solo-wood-kayak": .873, "tandem-wood-kayak": .883 };
 const release = { id: "marina-test", paths: Object.fromEntries(assets.map(({url}) => [url, true])) };
 
-test("the Fleet picker separates four powered launches from four moored boat previews", async t => {
+test("the Fleet picker can launch and inspect all eight distinct private collection boats", async t => {
   const vite = await createServer({ root: fileURLToPath(new URL("../", import.meta.url)),
     server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true, include: [] },
     appType: "custom", logLevel: "error", define: { __STAGING_ASSET_RELEASE__: JSON.stringify(release) } });
   t.after(() => vite.close());
   const { StagingFleetPicker } = await vite.ssrLoadModule("/src/game/social/StagingFleetPicker.tsx");
   const { useSocialStore } = await vite.ssrLoadModule("/src/store/social/socialStore.ts");
+  const { SailInstruments, windBearingLabel } = await vite.ssrLoadModule("/src/vehicles/SailInstruments.tsx");
+  assert.equal(renderToStaticMarkup(createElement(SailInstruments)), "");
+  assert.deepEqual([null, 0, -22.5, 65, -180].map(windBearingLabel),
+    ["Calm", "Dead ahead", "23° port", "65° starboard", "Astern"]);
   const { DRIVER_EYE_SOCKETS } = await vite.ssrLoadModule("/src/components/camera/driverCameraProfile.ts");
   const view = { current_world_id: 7, worlds: [{id: 7, staging_marina: true}] };
   // React server rendering uses the store's initial snapshot.
@@ -31,21 +38,14 @@ test("the Fleet picker separates four powered launches from four moored boat pre
   const html = render();
   const boatGroup = html.match(/<optgroup label="Boats and ships">(.*?)<\/optgroup>/s)?.[1];
   assert.ok(boatGroup);
-  const mooredGroup = html.match(/<optgroup label="Moored boats · preview">(.*?)<\/optgroup>/s)?.[1];
-  assert.ok(mooredGroup);
-  const { availableMooredPreviews } = await vite.ssrLoadModule("/src/game/social/stagingFleet.ts");
-  const previews = availableMooredPreviews();
-  assert.equal(previews.length, 4);
+  const { availableFleet, availableMarinaPreviews } = await vite.ssrLoadModule("/src/game/social/stagingFleet.ts");
+  const previews = availableMarinaPreviews();
+  assert.equal(previews.length, 8);
+  assert.equal(availableFleet().filter(craft => craft.id.startsWith("stage-marina-")).length, 8);
   for (const boat of marina.collectionMoorings) {
-    if (!powered.some(slug => idFor(slug) === boat.piece)) {
-      assert.ok(!boatGroup.includes(boat.piece));
-      assert.ok(mooredGroup.includes('value="' + boat.piece + '"'), boat.piece);
-      assert.equal(previews.find(preview => preview.id === boat.piece)?.url, stagingSceneryFor(boat.piece).urls[1]);
-      assert.equal(stagingTestVehicle(boat.piece), undefined);
-      continue;
-    }
-    assert.ok(!mooredGroup.includes(boat.piece));
+    assert.equal(html.split('value="' + boat.piece + '"').length, 2, boat.piece + " appears exactly once");
     assert.ok(boatGroup.includes('value="' + boat.piece + '"'), boat.piece);
+    assert.equal(previews.find(preview => preview.id === boat.piece)?.url, stagingSceneryFor(boat.piece).urls[1]);
     const craft = stagingTestVehicle(boat.piece);
     const scenery = stagingSceneryFor(boat.piece);
     assert.equal(craft.url, scenery.urls[0]);
@@ -55,10 +55,35 @@ test("the Fleet picker separates four powered launches from four moored boat pre
     assert.deepEqual(craft.dimensions, boat.size);
     assert.equal(craft.transform.yaw, 0);
     assert.equal(craft.originY, boat.draft);
-    const [x, y, z] = DRIVER_EYE_SOCKETS[boat.piece];
+    const [x, y, z] = kayakSeatEye(boat.piece) ?? DRIVER_EYE_SOCKETS[boat.piece];
     assert.ok(Math.abs(x) < boat.size[0]/2 && y > 0 && Math.abs(z) < boat.size[2]/2, boat.piece);
     assert.ok(Math.abs(y + boat.draft - eyeHeights[boat.piece.slice("stage-marina-".length)]) < .001, boat.piece);
   }
   view.worlds[0].staging_marina = false;
   assert.equal(render(), "");
+});
+
+test("sails and paddles have dedicated signed controls, measured cameras, and silent powertrains", () => {
+  for (const [slug, kind] of [["cruising-catamaran", "sail"], ["blue-sail-dinghy", "sail"],
+    ["solo-wood-kayak", "paddle"], ["tandem-wood-kayak", "paddle"]]) {
+    const id = idFor(slug);
+    assert.equal(unpoweredBoatPropulsion(id), kind);
+    assert.deepEqual(selectAudibleVehicles([{id: "me", vehicle_id: id, position: [0,0,0],
+      vehicle_mask: 65535, speed: 3, wheels: []}], [0,0,0], "me", 4), []);
+  }
+  assert.equal(unpoweredBoatPropulsion(idFor("red-center-console")), undefined);
+  assert.deepEqual(kayakSeat(idFor("solo-wood-kayak")), [-.17, .133, 0]);
+  assert.equal(kayakSeat(idFor("solo-wood-kayak"), 1), undefined);
+  const tandem = idFor("tandem-wood-kayak");
+  assert.ok(kayakSeat(tandem, 0)[2] < kayakSeat(tandem, 1)[2]);
+  assert.ok(Math.abs(kayakSeatAtWaterline(tandem, 1)[1] - .005) < 1e-6);
+  assert.ok(Math.abs(kayakSeatEye(tandem, 1)[1] - .745) < 1e-6);
+  assert.equal(kayakSeat(tandem, 2), undefined);
+  for (const automatic of [true, false]) {
+    assert.deepEqual(controllerDrive(0, .8, 0, automatic, true), {throttle: -.8, brake: 0});
+    assert.deepEqual(controllerDrive(.5, .25, .8, automatic, true), {throttle: .25, brake: 0});
+    assert.deepEqual(controllerDrive(.5, .5, .8, automatic, true), {throttle: 0, brake: 0});
+    assert.deepEqual(controllerDrive(0, 0, -.5, automatic, true), {throttle: -.5, brake: 0});
+    assert.deepEqual(controllerDrive(0, 0, 0, automatic, true), {throttle: 0, brake: 0});
+  }
 });

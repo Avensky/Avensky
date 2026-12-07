@@ -6,7 +6,7 @@ export const districtAsphalt = (item: LayoutObject) =>
   item.piece === "terrain-grid" && item.terrain?.columns === 2 && item.terrain.surface === "firm" &&
   /^drivable-city-[23]-(?:gateway|avenue-\d+|street-\d+)-\d+$/.test(item.id);
 
-export const cityAsphaltTerrain = (item: LayoutObject) => districtAsphalt(item) ||
+export const cityAsphaltTerrain = (item: LayoutObject) => Boolean(item.terrain?.traffic) || districtAsphalt(item) ||
   (item.terrain?.columns===4 && item.terrain.surface==="firm" && Boolean(viaductRoadForPiece(item.id)));
 
 export const downtownPavement = (item: LayoutObject) =>

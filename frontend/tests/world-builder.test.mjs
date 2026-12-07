@@ -18,6 +18,7 @@ import {
   planBounds,
   snapValue,
   MAX_BOXES,
+  MAX_JSON_BYTES,
 } from "../src/worldBuilder/document/mapDocument.ts";
 const source = JSON.parse(
   readFileSync(
@@ -82,7 +83,9 @@ test("builder rejects malformed or unsupported definitions before replacing a dr
   }));
   assert.throws(() => parseMapDocument(d), /2048/);
   assert.throws(() => parseMapDocument(source, "another_map"), /different map/);
-  assert.throws(() => parseMapText(" ".repeat(2 * 1024 * 1024 + 1)), /2 MiB/);
+  const installedCity = readFileSync(new URL("../../avenlab-server/src/assets/blocks/mini_san_diego_colliders.json", import.meta.url), "utf8");
+  assert.equal(parseMapText(installedCity).map_id, "mini_san_diego");
+  assert.throws(() => parseMapText(" ".repeat(MAX_JSON_BYTES + 1)), /Map JSON exceeds/);
 });
 test("plan picking respects letterboxing, picks buildings above the road slab and snaps without drift", () => {
   const rect = { left: 10, top: 20, width: 500, height: 200 },
@@ -182,8 +185,9 @@ test("world builder edits drafts without changing live physics or stealing drivi
     await t.test(
       "opening and closing isolate controls, cancel stale loads, and guard analysis modes",
       async () => {
-        let resolve;
-        globalThis.fetch = () => new Promise((r) => (resolve = r));
+        const fetchStarted = Promise.withResolvers();
+        const response = Promise.withResolvers();
+        globalThis.fetch = () => { fetchStarted.resolve(); return response.promise; };
         input
           .getState()
           .setAnalogFromSource("keyboard", { throttle: 0.7, steer: 0.5 });
@@ -192,8 +196,9 @@ test("world builder edits drafts without changing live physics or stealing drivi
         assert.equal(input.getState().input.throttle, 0);
         assert.equal(canDrive(), false);
         assert.equal(canNavigateMenu(), true);
-        actions.closeWorldBuilder();
-        resolve({ ok: true, text: async () => JSON.stringify(source) });
+        await fetchStarted.promise;
+        await actions.closeWorldBuilder();
+        response.resolve({ ok: true, text: async () => JSON.stringify(source) });
         await pending;
         assert.equal(builder.getState().doc, null);
         assert.equal(ui.getState().overlay, "pause");
@@ -252,7 +257,7 @@ test("world builder edits drafts without changing live physics or stealing drivi
         });
         assert.equal(builder.getState().doc, savedDoc);
         assert.equal(Number(field.value), before.half[1] * 2);
-        assert.match(by("World builder").textContent, /positive/);
+        assert.match(document.querySelector(".screen-notices").textContent, /positive/);
         await click(button("+ BUILDING BOX"));
         assert.equal(editableBoxes(builder.getState().doc).length, 36);
         await click(button("DELETE SELECTED"));

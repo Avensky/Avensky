@@ -1,3 +1,4 @@
+import { turningStreetTemplates } from "../generation/turningStreets";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { WorldButton, WorldGeometryPicture } from "../components/WorldEditorChrome";
@@ -9,7 +10,7 @@ import { useValleyPreview } from "../state/excavationPreview";
 import { useLayoutStore } from "../state/layoutStore";
 import "./excavationTools.css";
 
-type Review = { base: WorldLayout; doc: WorldLayout; groupId: string; addedPieces: LayoutObject[] };
+type Review = { base: WorldLayout; doc: WorldLayout; groupId: string; addedPieces: LayoutObject[]; origin: V3; yaw: number };
 
 export function SceneKitPlacement({ base, parentId, enter }: {
   base: WorldLayout; parentId: string | null; enter: (id: string) => void;
@@ -68,10 +69,12 @@ export function SceneKitPlacement({ base, parentId, enter }: {
   function preview() {
     try {
       const [x, y, z, yaw] = coordinates.map(value => value.trim() ? Number(value) : NaN);
-      const { layout, groupId } = placeSceneKit(base, currentKit, parentId, [x, y, z], yaw);
+      const { magnet, magnetRadius } = useLayoutStore.getState();
+      const placement = placeSceneKit(base, currentKit, parentId, [x, y, z], yaw, magnet ? magnetRadius : 0);
+      const { layout, groupId, origin, yaw: placedYaw } = placement;
       useLayoutStore.setState({ placing: null, selected: null, view: "plan" });
       setPicking(false);
-      setReview({ base, doc: layout, groupId, addedPieces: layout.objects.slice(base.objects.length) });
+      setReview({ base, doc: layout, groupId, origin, yaw: placedYaw, addedPieces: layout.objects.slice(base.objects.length) });
       setError("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to place this scene.");
@@ -90,6 +93,8 @@ export function SceneKitPlacement({ base, parentId, enter }: {
   return <div className="ww-route ww-scene-kit">
     <label className="ww-route-field">Scene
       <select value={currentKit} disabled={!!review} onChange={e => { setKitId(e.target.value); setError(""); }}>
+        <optgroup label="Street junctions">{turningStreetTemplates.map(entry =>
+          <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
         <optgroup label="Scene kits">{sceneKits.map(entry =>
           <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
         {samples.length > 0 && <optgroup label="Copy from this map">{samples.map(group =>
@@ -102,7 +107,7 @@ export function SceneKitPlacement({ base, parentId, enter }: {
     <p className="ww-route-note">{kit.use}</p>
     {detailedArtMissing && <p className="ww-route-note">Some models use simplified shapes in this build. The saved scene retains their detailed asset IDs.</p>}
     {review ? <>
-      <div className="ww-route-summary"><span>X {coordinates[0]} · Y {coordinates[1]} · Z {coordinates[2]} · {coordinates[3]}°</span></div>
+      <div className="ww-route-summary"><span>X {+review.origin[0].toFixed(2)} · Y {+review.origin[1].toFixed(2)} · Z {+review.origin[2].toFixed(2)} · {+review.yaw.toFixed(1)}°</span></div>
       <div className="ww-route-actions" ref={cancelRef}>
         <WorldButton onPress={() => setReview(null)}>Adjust placement</WorldButton>
         <WorldButton className="ww-primary" onPress={apply}>{kit.sourceId ? "Place copy" : currentBuilding ? "Add to building" : "Place scene"}</WorldButton>

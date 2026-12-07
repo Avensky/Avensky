@@ -10,14 +10,7 @@ The original plan was prepared on December 1. The December 2 update records the 
 
 Open **Social → Worlds → Harbor Flight & Marina → Enter Marina** on private staging to start at the marina berth. This server-saved world uses the same layout as the editor draft. Use **Pause → Fleet** to switch to the aircraft or any of the nine boats and ships. The server moves the active craft to its launch point and keeps the player in the same session.
 
-Follow the south shoreline to the marina gangway west of the quay crane. It leads to three finger piers with two motor yachts, two sailboats and two fishing boats. The shore-facing side of the same pontoon has eight moored display boats: a 60 m stepped-glass yacht, flybridge cruiser, classic wooden runabout, cruising catamaran, red T-top center-console, blue-sail dinghy, and separate solo and tandem wooden kayaks. The gangway divides the three western motorboat berths from the five eastern berths. The collection loads close-up, dock and distance models according to the camera’s distance from each hull. Low detail uses the dock mesh up close. Open **Pause → Fleet → Boats and ships** to launch the red center-console, classic wooden runabout, flybridge cruiser or stepped-glass superyacht at the open-water berth. First-person view uses the steering station on the first three boats and the exterior bridge deck on the superyacht. The boats use displacement handling with prototype mass, power and fuel settings at their installed dimensions. The collection’s sailing and paddle craft remain moored displays pending sail and paddle controls.
-
-Before releasing the curated berths to staging, verify all 24 private GLBs against the committed immutable manifest from the staging asset operator session. The command below accepts the extracted private package directory as `PRIVATE_BOAT_DIR`. A successful upload reports 24 checked assets, including remote SHA-256 and byte verification for each object. Then release the matching placement revision through the normal staging deployment.
-
-```sh
-python3 scripts/assets/staging_upload.py --source "$PRIVATE_BOAT_DIR" \
-  --manifest frontend/scripts/staging-marina-fleet.json --server-identity --upload --verify-remote
-```
+Follow the south shoreline to the marina gangway west of the quay crane. It leads to three finger piers with two motor yachts, two sailboats and two fishing boats. These six boats stay at their moorings. Select a craft in **Pause → Fleet** to launch your own from the open water berth.
 
 Create **Harbor Flight & Marina** from **World Projects → Library**. It starts with the editable Harbor Loop, a runway, the helipad, and two marine berths. In an editor test session, open **Test → Test & Save**, choose a craft, and apply the draft. The server chooses a clear launch point on the map for the selected craft.
 

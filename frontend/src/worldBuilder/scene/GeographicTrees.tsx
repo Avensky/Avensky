@@ -1,9 +1,10 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useFrame, useLoader, type ThreeEvent } from "@react-three/fiber";
-import { DoubleSide, InstancedMesh, MeshDepthMaterial, MeshStandardMaterial, Object3D, RGBADepthPacking, SRGBColorSpace, TextureLoader, Vector3, type Group } from "three";
+import { useFrame, type ThreeEvent } from "@react-three/fiber";
+import { DoubleSide, InstancedMesh, MeshDepthMaterial, MeshStandardMaterial, Object3D, RGBADepthPacking, Vector3, type Group } from "three";
 import { vehiclePresentationSeconds } from "../../hooks/usePhysicsInterpolator";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
+import { foliageImage, useFoliageAtlas } from "./foliageAtlas";
 import { leafMotion } from "./leafMotion";
 import { applyTreeWind } from "./treeWind";
 import { geographicTreeCanopy, type CanopyLevel } from "./geographicTreeCanopy";
@@ -23,17 +24,6 @@ import { ScenicProps } from "./LandscapeMeshes";
 import { restTreePrimitives, treeSources, treeTiles } from "./geographicTreeLod";
 import { nearestTrees, treeSeed } from "./treeDetail";
 import { useEditorPreferences } from "../state/editorPreferences";
-
-const foliageImage = new URL("../../assets/terrain/city-foliage.webp", import.meta.url).href;
-
-class FoliageTextureLoader extends TextureLoader {
-  override load(...args: Parameters<TextureLoader["load"]>) {
-    const texture = super.load(...args);
-    texture.colorSpace = SRGBColorSpace;
-    texture.anisotropy = 4;
-    return texture;
-  }
-}
 
 type Select = (id: string) => void;
 type Stand = { near: LayoutObject[]; middle: LayoutObject[]; rest: LayoutObject[] };
@@ -122,7 +112,7 @@ function TreeTile({ items, primitives, sway, depth, onSelect }: { items: LayoutO
 function PortableStand({ items, definition, level, live, onSelect }: {
   items: LayoutObject[]; definition: StagingScenery; level: CanopyLevel; live: boolean; onSelect?: Select;
 }) {
-  const texture = useLoader(FoliageTextureLoader, foliageImage);
+  const texture = useFoliageAtlas();
   const time = useRef({ value: 0 });
   const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);
   useFrame(({ clock }) => { time.current.value = live && !reduced?.matches && !usePreferencesStore.getState().reducedMotion ? clock.elapsedTime : 0; });

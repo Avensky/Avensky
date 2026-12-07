@@ -2,6 +2,7 @@ import { Vector3 } from "three";
 import type { PhysicsEntitySnapshot } from "../../store/session/networkStore";
 import { specialCameraPreset } from "../../utils/drivingViews";
 import { brzDriverFrameX, starterDriverModel, starterDriverCameraPreset, type CameraPoint } from "../../utils/starterDriverCamera";
+import { kayakSeatEye } from "../../vehicles/boatPropulsion";
 import { readDriverEye } from "../../vehicles/drivers/driverEye";
 import { modelOffset } from "../../vehicles/tools/roadLamps";
 import { normalizeCameraPlacement, type CameraPlacement } from "./cameraPlacement";
@@ -15,6 +16,9 @@ export const DRIVER_EYE_SOCKETS: Record<string, CameraPoint> = {
   "stage-marina-red-center-console": [.15, 1.49, -1.30],
   "stage-marina-classic-wood-runabout": [.225, 1.01, .32],
   "stage-marina-flybridge-cruiser": [-.98, 4.17, -2.20],
+  // Starboard-side aft cockpit and aft thwart leave a clear sightline beside each sail.
+  "stage-marina-cruising-catamaran": [-.9, 1.75, -2.8],
+  "stage-marina-blue-sail-dinghy": [-.55, .973, -1.9],
   // The superyacht has enclosed solid glazing. Its forward deck offers an open bridge view.
   "stage-marina-stepped-glass-superyacht": [0, 6.29, -.20],
 };
@@ -24,7 +28,7 @@ export const DRIVER_EYE_SOCKETS: Record<string, CameraPoint> = {
 export function driverCameraProfile(me: PhysicsEntitySnapshot, fov: number): CameraPlacement {
   const starter = starterDriverCameraPreset("FIRST_PERSON", me.vehicle_id);
   const fallback = specialCameraPreset("FIRST_PERSON", me.vehicle_id ?? null);
-  const socket = DRIVER_EYE_SOCKETS[me.vehicle_id ?? ""];
+  const socket = kayakSeatEye(me.vehicle_id) ?? DRIVER_EYE_SOCKETS[me.vehicle_id ?? ""];
   const position = starter?.offset ?? socket ?? fallback.offset;
   const target = starter?.targetOffset ?? (socket ? [socket[0], socket[1], socket[2] + 20] : fallback.targetOffset);
   const direction = new Vector3().fromArray(target).sub(new Vector3().fromArray(position));

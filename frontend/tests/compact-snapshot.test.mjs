@@ -85,3 +85,42 @@ test('v1 remains decodable and v2 carries authoritative tire contact effects',()
  assert.deepEqual(decodeCompactSnapshot(next).data.entities[0].wheels[0].tire_contact,[1,2,3,0,1,0,.8]);
  decoder.decode(fixture.keyframe);assert.equal(decoder.decode({...fixture.delta,version:1}),null);
 });
+
+test('construction cargo and equipment ride in optional snapshot metadata', () => {
+ const wire=structuredClone(fixture.compact);
+ const timing=wire.data[6];
+ const construction={
+  cargo:[{id:0,position:[-411,1.1,-294],rotation:[0,0,0,1]}],
+  equipment:{vehicle:"stage-forklift",lift:.5,boom:0,stick:0,bucket:0,loaded:true,status:""},
+ };
+ wire.data[6]={...timing,construction};
+ const result=decodeCompactSnapshot(wire);
+ assert.deepEqual(result.data.construction,construction);
+ assert.deepEqual(result.data.server_timing,timing);
+ const decoder=new SnapshotDecoder(), key=structuredClone(fixture.keyframe);
+ key.data[6]={...key.data[6],construction};
+ assert.deepEqual(decoder.decode(key).data.construction,construction);
+ const invalid=structuredClone(wire);
+ invalid.data[6].construction.cargo[0].position[0]=Infinity;
+ assert.equal(decodeCompactSnapshot(invalid), null);
+});
+
+test('the compact snapshot carries the excavator load and deformed stockpile', () => {
+ const wire = structuredClone(fixture.compact);
+ const construction = {
+  cargo: [],
+  equipment: {
+   vehicle: "stage-zbl-excavator", lift: 0, boom: .5, stick: 0, bucket: .3,
+   swing: -1, bucketSoil: .38, dumpAligned: true, loaded: false, status: "",
+  },
+  earthworks: {
+   heights: Array.from({ length: 81 }, (_, i) => i === 40 ? 924 : 0),
+   revision: 7, truckLoad: .44, truckCapacity: 3.1, spills: [],
+   falling: { origin: [-366, 4, -290], height: 2.3, volume: .42 },
+  },
+ };
+ wire.data[6].construction = construction;
+ assert.deepEqual(decodeCompactSnapshot(wire).data.construction, construction);
+ construction.earthworks.heights.pop();
+ assert.equal(decodeCompactSnapshot(wire), null);
+});

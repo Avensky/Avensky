@@ -62,12 +62,16 @@ fn roadside_target(object: &crate::world::authored_layout::LayoutObject, repeat:
 
 #[path = "bridge_traffic.rs"]
 mod bridge_traffic;
+#[path = "construction.rs"]
+pub(crate) mod construction;
+
 #[path = "storm_works.rs"]
 pub(crate) mod storm_works;
 
 pub struct PhysicsWorld {
     pub(crate) soil: crate::soft_ground::Soil,
     pub(crate) works: storm_works::Works,
+    construction: Option<construction::Site>,
     // Admission policy, never supplied by an editable layout or input packet.
     combat_allowed: bool,
     pub tire_thermals: bool,
@@ -337,9 +341,9 @@ impl PhysicsWorld {
             v.windup=Default::default();
             v.brake_heat=Default::default();
             v.parking_tires=Default::default();
-            v.rotors=Default::default();v.water_lift=[0.;4];v.ram=crate::ram::RamState::default();
+            v.rotors=Default::default();v.water_lift=[0.;4];v.small_craft=Default::default();v.ram=crate::ram::RamState::default();
             v.throttle=0.0;v.steer=0.0;v.brake=0.0;v.handbrake=0.0;v.pitch=0.0;v.yaw=0.0;v.roll=0.0;v.ascend=0.0;
-            v.player_flags=0;v.vehicle_flags=VehicleStateFlags::ENGINE_ON;v.steer_angle=0.0;v.steer_rate=0.0;v.steering=SteeringState::default();
+            v.player_flags=0;v.vehicle_flags=if v.powertrain.running { VehicleStateFlags::ENGINE_ON } else { VehicleStateFlags::empty() };v.steer_angle=0.0;v.steer_rate=0.0;v.steering=SteeringState::default();
             self.vehicle_health.insert(id,crate::vehicle_health::VehicleHealth::new(v.config.hull_hp));
             let (handle,config) = (v.body,v.config);
             self.register_vehicle(handle,config);
@@ -705,6 +709,7 @@ impl PhysicsWorld {
         };
 
         let body_handle = vehicle.body;
+        self.release_construction_machine(body_handle);
 
         if let Some(carrier) = vehicle.carried_by { self.detach_trailer(carrier); }
         self.detach_trailer(body_handle);
@@ -763,6 +768,7 @@ impl PhysicsWorld {
             land_tornado: false,
             soil: Default::default(),
             works: Default::default(),
+            construction: None,
             map_json: Default::default(),
             map_revision: Default::default(),
             source_map: None,
@@ -1045,6 +1051,9 @@ impl PhysicsWorld {
     ) {
         let packet = packet.borrow();
         if self.is_defeated(player_id) || self.vehicles.get(player_id).is_some_and(|v| v.yard_custody || v.carried_by.is_some()) { return; }
+        if let Some(body) = self.vehicles.get(player_id).map(|vehicle| vehicle.body) {
+            self.construction_input(body, packet.playerMask);
+        }
         let mut recover = false;
         if let Some(v) = self.vehicles.get_mut(player_id) {
 
@@ -1068,7 +1077,9 @@ impl PhysicsWorld {
             let deck_hold = v.vehicle_flags.contains(VehicleStateFlags::DECK_HOLD);
             v.vehicle_flags = VehicleStateFlags::from_bits_truncate(packet.vehicleMask);
             v.vehicle_flags.set(VehicleStateFlags::DECK_HOLD, deck_hold);
-            v.powertrain.engine_requested = v.cockpit.engine_request(v.vehicle_flags.contains(VehicleStateFlags::ENGINE_ON),v.powertrain.running);
+            let has_motor = v.config.propulsion == crate::vehicle_state::BoatPropulsion::Motor;
+            if !has_motor { v.vehicle_flags.remove(VehicleStateFlags::ENGINE_ON | VehicleStateFlags::BOOST); }
+            v.powertrain.engine_requested = has_motor && v.cockpit.engine_request(v.vehicle_flags.contains(VehicleStateFlags::ENGINE_ON),v.powertrain.running);
             v.powertrain.boost_requested = v.vehicle_flags.contains(VehicleStateFlags::BOOST);
             recover = packet.playerMask & (1 << 5) != 0 && v.player_flags & (1 << 5) == 0;
             v.player_flags  = packet.playerMask;
@@ -1085,6 +1096,7 @@ impl PhysicsWorld {
         self.barrages.remove(player_id);
         self.ctf_reset_players.insert(player_id.into());
         if let Some(vehicle) = self.vehicles.get_mut(player_id) {
+            vehicle.small_craft = Default::default();
             vehicle.powertrain.refill_gauges(vehicle.config.resources);
         }
         if let Some(health) = self.vehicle_health.get_mut(player_id) { health.hp = health.max_hp; }
@@ -1119,6 +1131,7 @@ impl PhysicsWorld {
             return Err("Spawn is occupied. Wait for the area to clear and reset again.".into());
         }
         self.return_flatbed(player_id);
+        self.reset_construction_machine(handle);
         let body = self.bodies.get_mut(handle).unwrap();
         body.set_position(pose, true); body.set_linvel(Vector::zeros(), true);
         body.set_angvel(Vector::zeros(), true); body.reset_forces(true); body.reset_torques(true);
@@ -1284,7 +1297,10 @@ impl PhysicsWorld {
         // the first new body in queries instead of spawning on its stale pose.
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
         self.query_pipeline.update(&self.colliders);
-        let (spawn_x, spawn_z, spawn_yaw, road_surface_y) = if config.is_vessel() {
+        let construction_spawn = self.construction_spawn_pose(vehicle_id, RigidBodyHandle::invalid(), config).transpose()?;
+        let (spawn_x, spawn_z, spawn_yaw, road_surface_y) = if let Some((pose, top)) = construction_spawn {
+            (pose.translation.x, pose.translation.z, std::f32::consts::FRAC_PI_2, top)
+        } else if config.is_vessel() {
             self.naval_spawn_pose(config, team)?
         } else if config.is_aircraft() {
             self.flight_spawn_pose(config, None)?
@@ -1429,16 +1445,19 @@ impl PhysicsWorld {
                 steering: SteeringState::default(),
                 rack_torque: 0.0,
                 rack_torque_filtered: 0.0,
-                vehicle_flags: VehicleStateFlags::ENGINE_ON
-                                | VehicleStateFlags::ABS
-                                | VehicleStateFlags::TCS,
+                vehicle_flags: if config.propulsion == crate::vehicle_state::BoatPropulsion::Motor {
+                    VehicleStateFlags::ENGINE_ON | VehicleStateFlags::ABS | VehicleStateFlags::TCS
+                } else { VehicleStateFlags::empty() },
                 player_flags: 0,
                 powertrain: Powertrain::new(config.resources),
                 cockpit: crate::cockpit::Cockpit::default(),
-                rotors: Default::default(), water_lift: [0.; 4],
+                rotors: Default::default(), water_lift: [0.; 4], small_craft: Default::default(),
             },
         );
 
+        if construction_spawn.is_some() {
+            self.select_construction_machine(vehicle_id, handle);
+        }
         println!(
             "🚗 Spawned vehicle {} for player {} at {:?} (body = {:?})",
             vehicle_id, id, [spawn_x, spawn_y, spawn_z], handle
@@ -1544,7 +1563,9 @@ impl PhysicsWorld {
         };
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
         self.query_pipeline.update(&self.colliders);
-        let transfer = if config.is_vessel() {
+        let transfer = if let Some(pose) = self.construction_spawn_pose(id, handle, config) {
+            pose?
+        } else if config.is_vessel() {
             self.district_berth_pose(config, team, handle)?
         } else if config.is_aircraft() {
             let (x,z,yaw,top) = self.flight_spawn_pose(config, Some(handle))?;
@@ -1553,6 +1574,7 @@ impl PhysicsWorld {
             self.road_transfer_pose(config,team,handle)?
         };
         self.configure_vehicle_at(player, config, Some(transfer))?;
+        self.select_construction_machine(id, handle);
         self.vehicle_health.insert(player.into(),crate::vehicle_health::VehicleHealth::new(config.hull_hp));
         self.vehicles.get_mut(player).unwrap().powertrain.refill_gauges(config.resources);
         Ok(handle)
@@ -1646,6 +1668,11 @@ impl PhysicsWorld {
         vehicle.rideshare = None;
         if previous.pickup.is_some() != config.pickup.is_some() { vehicle.brake_heat = Default::default(); }
         vehicle.config = config;
+        vehicle.small_craft = Default::default();
+        if previous.propulsion != config.propulsion {
+            vehicle.vehicle_flags.set(VehicleStateFlags::ENGINE_ON, vehicle.powertrain.running);
+            vehicle.vehicle_flags.remove(VehicleStateFlags::BOOST);
+        }
         if transfer.is_some() {
             vehicle.water_lift = [0.; 4];
             vehicle.handbrake = 0.;
@@ -1852,6 +1879,7 @@ impl PhysicsWorld {
         let count = ((elapsed / MAX_PHYSICS_SUBSTEP).ceil() as usize)
             .clamp(1, MAX_PHYSICS_SUBSTEPS);
         let substep_dt = elapsed / count as Real;
+        self.advance_construction(elapsed);
         for _ in 0..count {
             self.step_substep(substep_dt);
         }

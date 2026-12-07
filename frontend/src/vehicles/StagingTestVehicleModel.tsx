@@ -1,11 +1,17 @@
+import { KayakOccupants } from "./KayakOccupants";
+import { unpoweredBoatPropulsion } from "./boatPropulsion";
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Box3, Group, MathUtils, type Object3D, Matrix4, Quaternion, Vector3 } from "three";
+import { Box3, Group, MathUtils, Mesh, MeshStandardMaterial, SphereGeometry, type Object3D, Matrix4, Quaternion, Vector3 } from "three";
 import { VehicleFlags } from "../store/input/protocol/inputMasks";
+import { useMotionView } from "../store/session/networkViews";
 import { useAssetGLTF } from "../assets/useAssetGLTF";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
 import type { StagingTestVehicle } from "./stagingTestVehicles";
 import { prepareHarborRib } from "./harborRibModel";
+
+const bucketDirt = new SphereGeometry(1, 12, 6);
+const dirtMaterial = new MeshStandardMaterial({ color: "#785139", roughness: 1 });
 
 export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: string; vehicle: StagingTestVehicle }) {
   const { scene } = useAssetGLTF(vehicle.url, "/draco/");
@@ -19,7 +25,7 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
     const scale = new Vector3().fromArray(size).divide(new Vector3().fromArray(rawSize));
     return { scale, position: new Vector3().fromArray(origin).negate().multiply(scale), yaw: MathUtils.degToRad(yaw) };
   }, [vehicle.transform]);
-  const { root, steering, rolling, rotors } = useMemo(() => {
+  const { root, steering, rolling, rotors, equipment } = useMemo(() => {
     const root = vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene.clone(true);
     root.updateMatrixWorld(true);
     // Drone blade geometry may be offset from its local origin.
@@ -58,7 +64,32 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
       mesh.matrix.copy(transform);
       return [{ definition, pivot, spin }];
     });
-    return { root, steering, rolling, rotors };
+    const boom = root.getObjectByName("ExcavatorBoom");
+    const bucket = root.getObjectByName("ExcavatorBucket");
+    const pivot = boom?.parent ? new Group() : undefined;
+    if (pivot && boom?.parent) {
+      const base = boom.parent;
+      const upper = base.children.filter(node =>
+        node === boom || (node.name.startsWith("Rig0_") && !node.name.startsWith("Rig0_M_Down")));
+      base.add(pivot);
+      pivot.add(...upper);
+    }
+    const load = bucket ? new Mesh(bucketDirt, dirtMaterial) : undefined;
+    if (load) {
+      load.position.set(0, -0.77, 0.97);
+      load.scale.setScalar(0);
+      load.castShadow = true;
+      bucket?.add(load);
+    }
+    const equipment = {
+      carriage: root.getObjectByName("ForkCarriage"),
+      boom,
+      stick: root.getObjectByName("ExcavatorStick"),
+      bucket,
+      pivot,
+      load,
+    };
+    return { root, steering, rolling, rotors, equipment };
   }, [scene, vehicle.id, vehicle.wheels, vehicle.motion]);
   useFrame((_, delta) => {
     const pose = getInterpolated(entityId);
@@ -67,6 +98,29 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
     if (!pose) return;
     body.current.position.fromArray(pose.position);
     body.current.quaternion.fromArray(pose.rotation);
+    if (equipment.carriage || equipment.boom) {
+      const control = useMotionView.getState().snapshot?.construction?.equipment;
+      const state = control?.vehicle === vehicle.id ? control : undefined;
+      if (equipment.carriage) equipment.carriage.position.setY(MathUtils.damp(equipment.carriage.position.y, state?.lift ?? 0, 24, delta));
+      const pivot = equipment.pivot;
+      if (pivot) pivot.rotation.set(0, MathUtils.damp(pivot.rotation.y, state?.swing ?? 0, 24, delta), 0);
+      const load = equipment.load;
+      if (load) {
+        const fill = Math.cbrt((state?.bucketSoil ?? 0) / 0.55);
+        load.scale.set(0.55 * fill, 0.40 * fill, 0.57 * fill);
+      }
+      const pivotAngles = [
+        [equipment.boom, -(state?.boom ?? 0)],
+        [equipment.stick, state?.stick ?? 0],
+        [equipment.bucket, state?.bucket ?? 0],
+      ] as const;
+      for (const [pivot, target] of pivotAngles) {
+        if (pivot) {
+          const { x, y, z } = pivot.rotation;
+          pivot.rotation.set(MathUtils.damp(x, target, 24, delta), y, z);
+        }
+      }
+    }
     if (pose.vehicle_mask & VehicleFlags.ENGINE_ON) {
       for (const { pivot, direction } of rotors) {
         pivot.rotateY(direction * Math.min(delta, .05) * 38);
@@ -97,6 +151,7 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
       {fit ? <group rotation={[0, fit.yaw, 0]}>
         <group position={fit.position} scale={fit.scale}><primitive object={root}/></group>
       </group> : <primitive object={root}/>}
+      {unpoweredBoatPropulsion(vehicle.id) === "paddle" && <KayakOccupants hull={entityId} vehicle={vehicle.id} model={root}/>}
       <primitive object={steering}/>
     </group>
   </group>;

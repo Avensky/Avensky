@@ -1,3 +1,4 @@
+import { roadProfile } from "../roads/roadProfiles.ts";
 import { PIECES, type Piece } from "../document/layoutDocument.ts";
 import { kitAsset } from "../mapKit/catalog.ts";
 import { modelAsset, type ModelAsset } from "../models/modelCatalog.ts";
@@ -33,6 +34,8 @@ function sourceOf(piece: Piece): Source {
     collision: piece.solid !== false && piece.parts.some(part => part.solid !== false) ? "authored-parts" : "none",
     roadWidthsM: [], socketCount: 0,
   };
+  const profile=roadProfile(piece.id);
+  if(profile) return {...authored,roadWidthsM:[profile.width],socketCount:profile.sockets.length};
   const model = piece.model && modelAsset(piece.model.asset);
   const road = piece.road && roadAsset(piece.road.asset);
   const asset = model || road;

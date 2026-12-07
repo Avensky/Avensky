@@ -1,3 +1,5 @@
+import { advanceCruise, startCruise } from "./scenicTraffic";
+import { streetControls } from "../src/worldBuilder/roads/streetControls";
 import { createRoot } from "react-dom/client";
 import { Canvas } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
@@ -16,6 +18,9 @@ useGLTF.setDecoderPath("/draco/");
 
 const lenses: Record<string, number> = { terrace: 62, descent: 64, curb: 51, cove: 22, gardens: 43, shoal: 39, pocket: 57, shores: 53, aquarium: 61, campus: 53, torrey: 55, gliderport: 55 };
 const stations: Record<string, CameraStation> = {
+  interchange: { eye: [-483,21,-658], target: [-424,5,-712] },
+  parkway: { eye: [-490,4.08,-703], target: [-419,4,-708] },
+  circle: { eye: [-337,17,-683], target: [-301,2.4,-715] },
   campus: { eye: [-895, 26.55, -2309], target: [-873.25, 34.45, -2283.35] },
   torrey: { eye: [-905.898, 36.369, -2269.300], target: [-907.701, 36.572, -2280.150] },
   gliderport: { eye: [-1025, 29.2, -2401.7], target: [-1120, 22, -2450] },
@@ -116,7 +121,7 @@ async function start() {
   useWorldStore.setState({ map });
   useEditorPreferences.setState({ detail: "high" });
   useRenderSettingsStore.setState({ cityQuality: "balanced", cityViewDistance: "auto", reflections: params.get("reflections") !== "off" });
-  const initialTimes: Record<string, number> = { campus: 1140, torrey: 1140, gliderport: 1140, pocket: 1170, shores: 1140, aquarium: 180, cove: 1140, shoal: 1140, gardens: 270 };
+  const initialTimes: Record<string, number> = { interchange: 270, parkway: 270, circle: 270, campus: 1140, torrey: 1140, gliderport: 1140, pocket: 1170, shores: 1140, aquarium: 180, cove: 1140, shoal: 1140, gardens: 270 };
   const seconds = Number(params.get("time") ?? (welcome ? 1170 : initialTimes[name] ?? 0));
   if (!Number.isFinite(seconds)) throw Error("Choose a finite simulation time.");
   const clock = document.querySelector<HTMLInputElement>("#clock")!;
@@ -189,10 +194,11 @@ async function start() {
   }
   const road = document.querySelector<HTMLSelectElement>("#road")!;
   const cruise = document.querySelector<HTMLButtonElement>("#cruise")!;
+  const traffic=layout.objects.flatMap(streetControls);
   const routes = scenicRoutes(layout.objects);
   const courses = new Map<string, NonNullable<ReturnType<typeof scenicCourse>>>();
   for (const [id, route] of routes) {
-    const path = scenicCourse(route.pieces);
+    const path = scenicCourse(route.pieces, undefined, id==="sd-valley-parkway" ? 3.35 : undefined);
     if (!path) continue;
     courses.set(id, path);
     road.add(new Option(route.name, id));
@@ -213,9 +219,10 @@ async function start() {
     }
     return closest;
   }
+  const parkwayView=(name:string)=>["interchange","parkway","circle"].includes(name) && courses.has("sd-valley-parkway");
   const startingPlace = coastStart(view);
   const linkedRoad = params.get("drive");
-  road.value = linkedRoad && courses.has(linkedRoad) ? linkedRoad : startingPlace !== undefined ? "torrey-coast" : courses.has("sd-summit") ? "sd-summit" : road.options[0]?.value ?? "";
+  road.value = linkedRoad && courses.has(linkedRoad) ? linkedRoad : parkwayView(view) ? "sd-valley-parkway" : startingPlace !== undefined ? "torrey-coast" : courses.has("sd-summit") ? "sd-summit" : road.options[0]?.value ?? "";
   document.getElementById("ride")!.hidden = !courses.size;
   let course = courses.get(road.value);
   let metres = Math.min(course?.length ?? 0, Math.max(0, params.has("metres")
@@ -260,9 +267,14 @@ async function start() {
     rememberDrive();
     show(course.station(metres), "custom");
     let last = performance.now();
+    const motion=startCruise();
     const frame = (now: number) => {
       if (!course || !driving) return;
-      metres = Math.min(course.length, metres + Math.min(.25, (now-last)/1000)*7);
+      const dt=Math.min(.25,(now-last)/1000), here=course.station(metres);
+      const {step,held}=advanceCruise(motion,traffic,here.eye,here.target,simulationTime,dt);
+      metres=Math.min(course.length,metres+step);
+      info.textContent=held==="stop" ? "Stopped at the sign" : held ?
+        (clock.checked ? "Waiting for green" : "Waiting for green · enable Live clock") : "";
       last = now;
       setStation(course.station(metres));
       if (metres >= course.length) { stopDrive(); return; }
@@ -300,6 +312,9 @@ async function start() {
     if (at !== undefined) {
       road.value = "torrey-coast";
       course = coastDrive;
+    } else if(parkwayView(selected)) {
+      road.value="sd-valley-parkway";
+      course=courses.get(road.value);
     }
     metres = at ?? 0;
     cruise.textContent = "Drive this road";

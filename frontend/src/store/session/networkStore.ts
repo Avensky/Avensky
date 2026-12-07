@@ -38,6 +38,7 @@ export interface PhysicsSnapshot {
   /** Immutable packet data; changed damage maps replace the previous object. */
   asset_health?: Readonly<Record<string,number>>;
   storm_works?: import("../../world/stormWorks").WorkSite;
+  construction?: import("../../vehicles/construction").ConstructionView;
   drawbridge?: {start_tick:number;start_angle:number;target_angle:number;next_available_tick?:number;broken:string|null};
   match_clock?: {
     remaining_s: number;
@@ -133,6 +134,9 @@ export interface GuardSnapshot {
 
 export type TankBarrage = { ticks_left:number; pulse:number; traces:{from:[number,number,number];to:[number,number,number];cannon:boolean}[] };
 export interface PhysicsEntitySnapshot {
+  paddle_stroke?: import("../../net/smallCraftSnapshot").PaddleStroke;
+  paddle_crew?: import("../../net/smallCraftSnapshot").PaddleCrew;
+  sail_trim?: import("../../net/smallCraftSnapshot").SailTrim;
   /** Relative hitch yaw, pitch and roll in degrees, YXZ. Only on towing trucks. */
   trailer?: [number,number,number];
   /** The real vehicle on this deck is still rendered under its owner's entity ID. */

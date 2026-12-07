@@ -16,13 +16,17 @@ impl Server {
             let world_id = world.id;
             let saved = data.authored.documents.get(&world_id)
                 .ok_or("The saved Harbor Flight & Marina document is missing.")?;
-            if saved[MOORINGS_KEY].as_u64().unwrap_or(0) >= MOORINGS_REVISION {
-                return Ok(());
-            }
-            let mut updated = saved.clone();
-            install_moorings(&mut updated, &marina_fragment()?)?;
+            let needs_moorings = saved[MOORINGS_KEY].as_u64().unwrap_or(0) < MOORINGS_REVISION;
+            if !needs_moorings && world.max_players >= 2 { return Ok(()); }
             let previous = data.clone();
-            data.authored.documents.insert(world_id, updated);
+            if needs_moorings {
+                let mut updated = saved.clone();
+                install_moorings(&mut updated, &marina_fragment()?)?;
+                data.authored.documents.insert(world_id, updated);
+            }
+            if let Some(world) = data.worlds.get_mut(&world_id) {
+                world.max_players = world.max_players.max(2);
+            }
             drop(data);
             return self.commit(previous).await;
         }
@@ -41,7 +45,7 @@ impl Server {
                 map: "harbor_loop".into(),
                 owner_id: None,
                 listed: true,
-                max_players: 1,
+                max_players: 2,
                 password_hash: None,
                 invite_code: id(),
                 mode: None,
@@ -53,6 +57,29 @@ impl Server {
         self.commit(previous).await?;
         println!("Saved private staging world {STAGING_MARINA_NAME} ({world_id})");
         Ok(())
+    }
+
+    pub(super) async fn change_kayak_seat(&self, player: &str, request: &Value, board: bool) -> Result<Value, String> {
+        if !self.private_staging { return Err("Kayak seats are available in the staging marina.".into()); }
+        self.actor(player).await?;
+        let connection = self.connections.lock().await.get(player).cloned().ok_or("Connection closed.")?;
+        let world_id = connection.world_id.filter(|id| request["world_id"].as_u64() == Some(*id as u64))
+            .ok_or("Join Harbor Flight & Marina to change kayak seats.")?;
+        if !self.data.lock().await.worlds.get(&world_id).is_some_and(World::is_staging_marina) {
+            return Err("Kayak seats are available in Harbor Flight & Marina.".into());
+        }
+        let runtime = self.runtime(player).await?;
+        let mut room = runtime.lock().await;
+        if board {
+            let helm = request["helm"].as_str().ok_or("Choose a nearby tandem kayak.")?;
+            room.board_kayak(player, helm)?;
+        } else if !room.game.kayak_bows.values().any(|bow| bow == player) {
+            return Err("You are not in a bow seat.".into());
+        } else {
+            room.clear_kayak_seat(player);
+        }
+        connection.input_tx.send_replace(None);
+        Ok(json!({"world_id":world_id,"boarded":board}))
     }
 
     pub(super) async fn select_staging_craft(
@@ -106,6 +133,7 @@ impl Server {
         let handle = room
             .physics
             .launch_staging_craft(player, requested, team.as_str(), config)?;
+        room.clear_kayak_seat(player);
         connection.input_tx.send_replace(None);
         room.game.attach_body(player, handle);
         room.game.set_vehicle_id(player, requested);

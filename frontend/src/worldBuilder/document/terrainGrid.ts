@@ -1,7 +1,9 @@
 import type { LayoutObject, V3 } from "./layoutDocument.ts";
 
+export type StreetTraffic = "two-way" | "street-approach" | "one-way" | "yield" | "apron";
+
 /** Cross sections in normalized object space. Rapier uses the same diagonal. */
-export type TerrainGrid = { surface?: "grass" | "dirt" | "sand" | "firm"; trail?: boolean; columns: number; points: V3[] };
+export type TerrainGrid = { surface?: "grass" | "dirt" | "sand" | "firm"; trail?: boolean; traffic?: StreetTraffic; columns: number; points: V3[] };
 
 export function terrainIndices({ columns, points }: TerrainGrid) {
   const indices: number[] = [];
@@ -21,6 +23,10 @@ export function validateTerrain(value: unknown) {
       grid.points.some(p => !Array.isArray(p) || p.length !== 3 ||
         p.some((v, i) => !Number.isFinite(v) || Math.abs(v - (i === 1 ? .5 : 0)) > .500001)))
     throw Error("Invalid terrain grid");
+  if (grid.traffic !== undefined && (!["two-way", "street-approach", "one-way", "yield", "apron"].includes(grid.traffic) || grid.columns !== 2 || grid.surface !== "firm"))
+    throw Error("A street ribbon needs two pavement edges and firm ground");
+  if (grid.traffic === "street-approach" && grid.points.length !== 4)
+    throw Error("A socket approach needs one mouth and one fork");
   if (grid.trail !== undefined && (typeof grid.trail !== "boolean" ||
       (grid.trail && (grid.columns !== 3 || !(grid.surface === "dirt" || grid.surface === "sand")))))
     throw Error("A trail needs dirt or sand with three points per section");

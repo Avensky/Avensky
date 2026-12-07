@@ -2,15 +2,42 @@
 //! authored volume, not a hidden collision floor. Cars still sink; ships do
 //! not inherit the four tire rays, ABS, grip, or tank pivot-turn solver.
 use rapier3d::prelude::*;
-use avenlab_physics::watercraft::{displacement_forces, Helm, HullConfig, HullGeometry};
+use avenlab_physics::watercraft::{displacement_forces, Helm, HullConfig, HullForces, HullGeometry, WaterSample};
 use crate::physics::PhysicsWorld;
 use crate::powertrain::Demand;
-use crate::vehicle_state::VehicleStateFlags;
+use crate::vehicle_state::{BoatPropulsion, VehicleConfig, VehicleStateFlags};
+pub(crate) mod small_craft;
 
 pub(crate) const ORIGIN_ABOVE_WATER: f32 = 2.0;
 pub const RESCUE_SHIP_ID:&str = "hawaii-rescue";
 pub const BATTLESHIP_ID:&str = "louisiana";
 pub fn is_ship(id:&str)->bool {matches!(id,RESCUE_SHIP_ID|BATTLESHIP_ID)}
+
+/// Evaluate the shared displacement model at the physical keel center. Some
+/// source frames include stowed paddles in their bounding box. Translating
+/// the water query and point velocity gives the same six physical columns
+/// without moving the networked body, its rider sockets, or its model.
+fn hull_displacement(body: &RigidBody, cfg: VehicleConfig, drag: f32, helm: Helm,
+    gravity: f32, mut sample: impl FnMut(f32, f32) -> Option<WaterSample>) -> HullForces {
+    let [half_beam, half_height, half_length] = cfg.chassis_half_extents;
+    let hull = HullGeometry { half_beam, half_length,
+        draft: half_height - cfg.chassis_com_offset[1] - cfg.waterline_offset,
+        local_waterline: -cfg.waterline_offset };
+    let calibration = HullConfig { mass_kg: cfg.mass, thrust_n: drag, top_speed_m_s: cfg.max_speed };
+    let lateral = cfg.chassis_com_offset[0];
+    if lateral == 0.0 { return displacement_forces(body, calibration, hull, helm, gravity, sample); }
+    let offset = body.rotation() * (Vector::x() * lateral);
+    let point_velocity_offset = body.angvel().cross(&offset);
+    let mut loads = displacement_forces(body, calibration, hull, helm, gravity, |x,z| {
+        let mut water = sample(x + offset.x, z + offset.z)?;
+        water.height -= offset.y;
+        water.velocity -= point_velocity_offset;
+        Some(water)
+    });
+    // The shared solver returned moments at its unshifted application points.
+    loads.torque += offset.cross(&loads.force);
+    loads
+}
 
 impl PhysicsWorld {
     /// Select an existing supported vessel's berth before creating any body.
@@ -70,7 +97,7 @@ impl PhysicsWorld {
             // Sample the yawed hull beam and length, including all corners.
             let (sin, cos) = yaw.sin_cos();
             let wet = [-1.0, 0.0, 1.0].into_iter().all(|side| (0..=8).all(|station| {
-                let across = side * hx;
+                let across = cx + side * hx;
                 let along = (station as f32 / 4.0 - 1.0) * hz;
                 coast.water_surface_at(x + cos * across + sin * along, z - sin * across + cos * along)
                     .is_some_and(|level| (level - water).abs() <= 0.1)
@@ -107,73 +134,71 @@ impl PhysicsWorld {
             };
             let longitudinal = body.linvel().dot(&(body.rotation() * Vector::z()));
             let disabled = self.vehicle_health.get(id).is_some_and(|health| health.defeated);
-            let (throttle, brake) = if disabled {
-                (0.0, 1.0)
-            } else {
-                vehicle.cockpit.advance(
-                    dt,
-                    longitudinal,
-                    vehicle.throttle,
-                    vehicle.brake,
-                    vehicle.handbrake,
-                    vehicle.powertrain.running,
-                )
-            };
-            vehicle.powertrain.manual_gear = vehicle.cockpit.manual_gear();
-            vehicle.powertrain.boost_requested = false;
-            if !disabled {
-                vehicle.powertrain.advance(
-                    cfg.resources,
-                    Demand {
-                        throttle,
-                        longitudinal_speed: longitudinal,
-                        wheel_radius: cfg.wheel_radius,
-                        engine_force: cfg.engine_force,
-                        top_speed: cfg.max_speed,
-                    },
-                    dt,
-                );
-            }
-            vehicle.powertrain.boost_active = false;
-            vehicle
-                .vehicle_flags
-                .set(VehicleStateFlags::ENGINE_ON, vehicle.powertrain.running);
-            vehicle.vehicle_flags.remove(VehicleStateFlags::BOOST);
-            let running = vehicle.powertrain.running && !disabled;
-            let [half_beam, half_height, half_length] = cfg.chassis_half_extents;
-            let forces = displacement_forces(
-                body,
-                HullConfig {
-                    mass_kg: cfg.mass,
-                    thrust_n: cfg.engine_force,
-                    top_speed_m_s: cfg.max_speed,
-                },
-                HullGeometry {
-                    half_beam,
-                    half_length,
-                    draft: half_height - cfg.chassis_com_offset[1] - cfg.waterline_offset,
-                    local_waterline: -cfg.waterline_offset,
-                },
-                Helm {
-                    throttle: if running {
-                        vehicle.powertrain.drive_throttle * vehicle.powertrain.power_multiplier
-                    } else {
-                        0.0
-                    },
+            let motor = cfg.propulsion == BoatPropulsion::Motor;
+            let (helm, drag_at_rated_speed) = if motor {
+                let (throttle, brake) = if disabled {
+                    (0.0, 1.0)
+                } else {
+                    vehicle.cockpit.advance(
+                        dt,
+                        longitudinal,
+                        vehicle.throttle,
+                        vehicle.brake,
+                        vehicle.handbrake,
+                        vehicle.powertrain.running,
+                    )
+                };
+                vehicle.powertrain.manual_gear = vehicle.cockpit.manual_gear();
+                vehicle.powertrain.boost_requested = false;
+                if !disabled {
+                    vehicle.powertrain.advance(
+                        cfg.resources,
+                        Demand {
+                            throttle,
+                            longitudinal_speed: longitudinal,
+                            wheel_radius: cfg.wheel_radius,
+                            engine_force: cfg.engine_force,
+                            top_speed: cfg.max_speed,
+                        },
+                        dt,
+                    );
+                }
+                vehicle.powertrain.boost_active = false;
+                vehicle
+                    .vehicle_flags
+                    .set(VehicleStateFlags::ENGINE_ON, vehicle.powertrain.running);
+                vehicle.vehicle_flags.remove(VehicleStateFlags::BOOST);
+                let running = vehicle.powertrain.running && !disabled;
+                (Helm {
+                    throttle: if running { vehicle.powertrain.drive_throttle * vehicle.powertrain.power_multiplier } else { 0.0 },
                     brake: brake.max(vehicle.powertrain.direction_brake),
                     steer: if disabled { 0.0 } else { vehicle.steer },
-                },
-                -self.gravity.y,
-                |x, z| self.coast.as_ref()?.sample_water(x, z, self.simulation_time_s),
-            );
-            let position = *body.translation();
-            if !disabled && self.coast.as_ref().and_then(|coast|
-                coast.water_surface_at(position.x, position.z)).is_some() {
+                }, cfg.engine_force)
+            } else {
+                vehicle.vehicle_flags.remove(VehicleStateFlags::ENGINE_ON | VehicleStateFlags::BOOST);
+                // Displacement uses this calibration for surge drag as well as propeller thrust.
+                // Neutral throttle makes it a passive hull. Only sails have a rudder.
+                let rudder = if !disabled && cfg.propulsion == BoatPropulsion::Sail { vehicle.steer } else { 0.0 };
+                (Helm { steer: rudder, ..Helm::default() }, cfg.mass * 0.48)
+            };
+            let [_, half_height, half_length] = cfg.chassis_half_extents;
+            let mut forces = hull_displacement(body, cfg, drag_at_rated_speed, helm, -self.gravity.y,
+                |x, z| self.coast.as_ref()?.sample_water(x, z, self.simulation_time_s));
+            let position = body.translation() + body.rotation() * (Vector::x() * cfg.chassis_com_offset[0]);
+            let water = self.coast.as_ref().and_then(|coast| coast.sample_water(position.x, position.z, self.simulation_time_s));
+            if !disabled && water.is_some() {
                 let wind = self.relief.air(position, crate::weather::wind(self.simulation_time_s, position.x, position.z));
-                let freeboard = half_height + cfg.chassis_com_offset[1] + cfg.waterline_offset;
-                let force = crate::weather::side_force(body, wind, 2. * half_length * freeboard, true);
-                let center = body.center_of_mass() + Vector::y() * (freeboard * 0.5);
-                body.apply_impulse_at_point(force * dt, center, true);
+                if !motor {
+                    small_craft::apply(&mut vehicle.small_craft, body, cfg, vehicle.throttle, vehicle.steer,
+                        wind, water, dt, &mut forces);
+                } else {
+                    let freeboard = half_height + cfg.chassis_com_offset[1] + cfg.waterline_offset;
+                    let force = crate::weather::side_force(body, wind, 2. * half_length * freeboard, true);
+                    let center = body.center_of_mass() + Vector::y() * (freeboard * 0.5);
+                    body.apply_impulse_at_point(force * dt, center, true);
+                }
+            } else if !motor {
+                vehicle.small_craft.rest();
             }
             body.apply_impulse(forces.force * dt, true);
             body.apply_torque_impulse(forces.torque * dt, true);
@@ -184,6 +209,32 @@ impl PhysicsWorld {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn kayak_hulls_float_about_the_bare_hull_center_and_clear_stowed_paddles() {
+        for (id, expected) in [("stage-marina-solo-wood-kayak", [-0.5118, 0.1671]),
+                              ("stage-marina-tandem-wood-kayak", [-0.5707, 0.1368])] {
+            let cfg = crate::vehicle_setup::staging_fleet_config(id).unwrap();
+            let [cx, _, _] = cfg.chassis_com_offset;
+            let beam = cfg.chassis_half_extents[0];
+            assert!((cx - beam - expected[0]).abs() < 1e-4 && (cx + beam - expected[1]).abs() < 1e-4, "{id}");
+            let mut world = PhysicsWorld::for_harbor_room(2, "harbor_canal_fleet").unwrap();
+            let handle = world.spawn_vehicle_with_config("kayaker".into(), id, "red", cfg).unwrap();
+            let body = &world.bodies[handle];
+            let mut stations = Vec::new();
+            let level = body.translation().y - cfg.waterline_offset;
+            let loads = hull_displacement(body, cfg, cfg.mass * 0.48, Helm::default(), 9.81, |x,z| {
+                stations.push(body.position().inverse_transform_point(&point![x, level, z]).x);
+                Some(WaterSample { height: level, velocity: Vector::zeros() })
+            });
+            assert_eq!(stations.len(), 6);
+            assert!(stations.iter().all(|x| ((*x - cx).abs() - 0.7 * beam).abs() < 1e-4));
+            let com = body.position().inverse_transform_point(body.center_of_mass());
+            assert!((com.x - cx).abs() < 1e-4, "{id} COM {com:?}");
+            assert!((loads.force.y - cfg.mass * 9.81).abs() < 0.05, "{id} force {:?}", loads.force);
+            assert!(loads.torque.norm() < 0.05, "{id} flat water torque {:?}", loads.torque);
+        }
+    }
+
     #[test]
     fn ship_buoyancy_keeps_a_floating_hull_near_the_authored_water_line(){
         let mut world=PhysicsWorld::for_harbor_room(2,"harbor_canal_fleet").unwrap();

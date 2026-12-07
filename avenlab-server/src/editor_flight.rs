@@ -302,7 +302,7 @@ mod tests {
         vehicle.steer = steer;
         vehicle.handbrake = lift;
         vehicle.brake = brake;
-        vehicle.powertrain.engine_requested = true;
+        vehicle.powertrain.engine_requested = vehicle.config.propulsion == crate::vehicle_state::BoatPropulsion::Motor;
         let packet: Option<crate::state::InputPacket> = (vehicle.config.motion == MotionClass::Drone)
             .then(|| serde_json::from_value(serde_json::json!({
                 "type":"input", "seq":1, "dt":SIMULATION_DT, "throttle":throttle, "steer":steer,
@@ -321,7 +321,7 @@ mod tests {
         let drones: Vec<serde_json::Value> =
             serde_json::from_str(include_str!("assets/staging-drone-controls.json")).unwrap();
         rows.extend(drones);
-        assert_eq!(rows.len(), 31);
+        assert_eq!(rows.len(), 35);
         for row in rows {
             let id = row["id"].as_str().unwrap();
             assert!(
@@ -396,6 +396,36 @@ mod tests {
                     fly_or_drive(&mut world, 2, 0.0, 0.0, 1.0, 0.0);
                     fly_or_drive(&mut world, 5, 0.0, 0.0, 0.0, 1.0);
                     assert!((world.bodies[body].translation().y - start.y).abs() < 0.12, "{id}: pad landing");
+                }
+                MotionClass::Boat if cfg.propulsion != crate::vehicle_state::BoatPropulsion::Motor => {
+                    use crate::vehicle_state::{BoatPropulsion, VehicleStateFlags};
+                    if cfg.propulsion == BoatPropulsion::Sail {
+                        // Establish a beam reach for a deterministic sailing test
+                        // regardless of the actual wind heading at the team's berth.
+                        let wind = crate::weather::wind(world.simulation_time_s, start.x, start.z);
+                        let yaw = wind.x.atan2(wind.z) + std::f32::consts::FRAC_PI_2;
+                        world.bodies[body].set_rotation(Rotation::from_axis_angle(&Vector::y_axis(), yaw), true);
+                    }
+                    fly_or_drive(&mut world, 12, 1.0, 0.0, 0.0, 0.0);
+                    let moving = *world.bodies[body].translation();
+                    assert!((moving - start).xz().norm() > 0.6, "{id} stayed at the berth: {start:?} {moving:?}");
+                    assert!((world.bodies[body].rotation() * Vector::y()).y > 0.65, "{id} capsized");
+                    let craft = &world.vehicles["tester"];
+                    assert_eq!(craft.powertrain.fuel_liters, 0.0);
+                    assert!(!craft.powertrain.running && !craft.vehicle_flags.contains(VehicleStateFlags::ENGINE_ON));
+                    assert_eq!(craft.powertrain.resource_mask(cfg.resources), 0);
+                    if cfg.propulsion == BoatPropulsion::Paddle {
+                        fly_or_drive(&mut world, 1, 0.0, 0.0, 0.0, 0.0);
+                        assert!((world.bodies[body].translation() - moving).xz().norm() > 0.1, "{id} lost all momentum on release");
+                        fly_or_drive(&mut world, 12, -1.0, 0.0, 0.0, 0.0);
+                        let hull = &world.bodies[body];
+                        assert!(hull.linvel().dot(&(hull.rotation() * Vector::z())) < -0.12, "{id} backstroke");
+                    }
+                    let rib = staging_test_config("stage-harbor-rib").unwrap();
+                    let same = world.launch_staging_craft("tester", "stage-harbor-rib", "red", rib).unwrap();
+                    assert_eq!(same, body);
+                    let fuel = world.vehicles["tester"].powertrain.fuel_liters;
+                    assert!(fuel.is_finite() && fuel > 0.0, "{id} -> motor launch fuel {fuel}");
                 }
                 MotionClass::Boat => {
                     // A small launch can complete much of a circle in ten seconds of helm.

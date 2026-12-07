@@ -3,6 +3,7 @@ use super::*;
 mod garage;
 mod retired_fleet;
 mod parking;
+mod kayak_crew;
 mod alpine;
 mod water_crossings;
 mod geo_district;

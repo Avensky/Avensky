@@ -1,3 +1,5 @@
+import { snapKitSockets } from "../mapKit/sockets.ts";
+import { turningStreet, turningStreetTemplates } from "./turningStreets.ts";
 import { degrees, makePieceObject, parseLayout, pieceById, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { scopeChildKind, selectionBounds } from "../document/layoutScopes.ts";
 
@@ -101,6 +103,9 @@ export function reusableSceneGroups(base: WorldLayout) {
 }
 
 export function sceneTemplate(base: WorldLayout, kitId: string) {
+  const road=turningStreetTemplates.find(entry=>entry.id===kitId);
+  if(road) return {name:road.name,use:road.use,objects:turningStreet(road.id,"turn",[0,0,0],0,8.5,true).objects,
+    prefix:"scene-"+road.id,sourceId:null};
   const kit = sceneKits.find(entry => entry.id === kitId);
   if (kit) {
     const objects = kit.members.map((member, i) => {
@@ -123,7 +128,7 @@ export function sceneTemplate(base: WorldLayout, kitId: string) {
     use: "Place an independent copy from the bottom center of the arrangement. Rotation is relative to the original group." };
 }
 
-export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string | null, origin: V3, yaw = 0) {
+export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string | null, origin: V3, yaw = 0, magnetRadius = 0) {
   if (origin.length !== 3 || !origin.every(Number.isFinite) || !Number.isFinite(yaw)) {
     throw Error("Enter a finite position and rotation.");
   }
@@ -140,16 +145,31 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
   let id: string;
   do { id = template.prefix + "-" + index++; }
   while (taken.has(id) || template.objects.some((_, i) => taken.has(id + "-" + (i + 1))));
-  const angle = degrees(yaw) * Math.PI / 180;
-  const cos = Math.cos(angle), sin = Math.sin(angle);
+  const rotate = (p: V3, degrees: number):V3 => {
+    const a=degrees*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
+    return [p[0]*c+p[2]*s,p[1],-p[0]*s+p[2]*c];
+  };
+  if (magnetRadius > 0) {
+    let best: {distance:number; yaw:number; origin:V3} | undefined;
+    for (const member of template.objects.filter(o => o.terrain?.traffic === "street-approach")) {
+      const offset = rotate(member.position,yaw);
+      const desired = origin.map((v,i) => v+offset[i]) as V3;
+      const hit = snapKitSockets({...member,yaw:yaw+member.yaw}, desired, base.objects, magnetRadius);
+      if (!hit || (best && hit.distance >= best.distance)) continue;
+      const groupYaw = hit.yaw - member.yaw;
+      const attached = rotate(member.position,groupYaw);
+      best = {distance:hit.distance, yaw:groupYaw, origin:hit.position.map((v,i)=>v-attached[i]) as V3};
+    }
+    if (best) {origin=best.origin; yaw=best.yaw;}
+  }
   const objects: LayoutObject[] = template.objects.map((member, i) => {
-    const [x, y, z] = member.position;
+    const offset = rotate(member.position, yaw);
     return { ...member, id: id + "-" + (i + 1), yaw: degrees(yaw + member.yaw),
-      position: [origin[0] + cos * x + sin * z, origin[1] + y, origin[2] - sin * x + cos * z] };
+      position: origin.map((v,axis) => v+offset[axis]) as V3 };
   });
   const objectIds = objects.map(o => o.id);
   const updatedGroups = kind ? [...groups, { id, name: template.name, kind, parentId: owner, objectIds }]
     : groups.map(g => g.id === owner ? { ...g, objectIds: [...g.objectIds, ...objectIds] } : g);
   const layout = parseLayout({ ...base, objects: [...base.objects, ...objects], groups: updatedGroups });
-  return { layout, groupId: kind ? id : owner! };
+  return { layout, groupId: kind ? id : owner!, origin, yaw };
 }
