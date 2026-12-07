@@ -1,12 +1,6 @@
 import { useMotionView } from "../store/session/networkViews";
 
-export function windBearingLabel(angle: number | null) {
-  if (angle === null) return "Calm";
-  const degrees = Math.round(Math.abs(angle));
-  if (degrees === 0) return "Dead ahead";
-  if (degrees === 180) return "Astern";
-  return `${degrees}° ${angle > 0 ? "starboard" : "port"}`;
-}
+import { windBearingLabel } from "./boatPropulsion";
 
 export function SailInstruments() {
   const sheet = useMotionView(state => {

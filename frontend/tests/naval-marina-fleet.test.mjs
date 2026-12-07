@@ -39,7 +39,8 @@ test("the Fleet picker can launch and inspect all eight distinct private collect
   t.after(() => vite.close());
   const { StagingFleetPicker } = await vite.ssrLoadModule("/src/game/social/StagingFleetPicker.tsx");
   const { useSocialStore } = await vite.ssrLoadModule("/src/store/social/socialStore.ts");
-  const { SailInstruments, windBearingLabel } = await vite.ssrLoadModule("/src/vehicles/SailInstruments.tsx");
+  const { SailInstruments } = await vite.ssrLoadModule("/src/vehicles/SailInstruments.tsx");
+  const { windBearingLabel } = await vite.ssrLoadModule("/src/vehicles/boatPropulsion.ts");
   assert.equal(renderToStaticMarkup(createElement(SailInstruments)), "");
   assert.deepEqual([null, 0, -22.5, 65, -180].map(windBearingLabel),
     ["Calm", "Dead ahead", "23° port", "65° starboard", "Astern"]);

@@ -25,3 +25,11 @@ export function kayakSeatEye(id?: string | null, index = 0): Point | undefined {
   const seat = kayakSeatAtWaterline(id, index);
   return seat ? [seat[0], seat[1] + .74, seat[2]] : undefined;
 }
+
+export function windBearingLabel(angle: number | null) {
+  if (angle === null) return "Calm";
+  const degrees = Math.round(Math.abs(angle));
+  if (degrees === 0) return "Dead ahead";
+  if (degrees === 180) return "Astern";
+  return `${degrees}° ${angle > 0 ? "starboard" : "port"}`;
+}
