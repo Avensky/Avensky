@@ -1,9 +1,6 @@
-import { useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { Canvas, useThree } from "@react-three/fiber";
-import type { Mesh, MeshStandardMaterial } from "three";
-import { AuthoredWorld } from "../src/world/AuthoredWorld";
-import { WorldAtmosphere } from "../src/world/WorldAtmosphere";
+import { Canvas } from "@react-three/fiber";
+import { GeographicCityView } from "./GeographicCityView";
 import { useWorldStore, type MapSnapshot } from "../src/store/world/worldStore";
 import { useNetworkStore } from "../src/store/session/networkStore";
 import { useEditorPreferences } from "../src/worldBuilder/state/editorPreferences";
@@ -40,36 +37,6 @@ picker.onchange = async () => {
 };
 if (params.has("clean")) document.getElementById("kit")!.hidden = true;
 
-function View({ map }: { map: MapSnapshot }) {
-  const { camera, scene, gl } = useThree();
-  useLayoutEffect(() => {
-    function renderStation(position: V3, lookAt: V3) {
-      camera.position.fromArray(position);
-      camera.lookAt(...lookAt);
-      camera.updateMatrixWorld();
-    }
-    renderStation(eye, target);
-    Object.assign(window, {
-      renderStation,
-      captureCity: () => {
-        gl.render(scene, camera);
-        return gl.domElement.toDataURL("image/png");
-      },
-      cityFrame: () => {
-        const ground = scene.getObjectByName("mini-san-diego-survey") as Mesh | undefined;
-        return {
-          calls: gl.info.render.calls, triangles: gl.info.render.triangles, eye: camera.position.toArray(),
-          imageryReady: !!(ground?.material as MeshStandardMaterial | undefined)?.map?.image,
-        };
-      },
-    });
-  }, [camera, scene, gl]);
-  return <>
-    <WorldAtmosphere preset={map.sky ?? "foggy_day"} shadows={false} detailedReflections />
-    <AuthoredWorld layout={map.authored_layout!} mode="glb" tileX={0} tileZ={0} cell={map.cell} surface={map.surface?.road_y ?? 0} />
-  </>;
-}
-
 async function start() {
   if (!/^[a-z0-9_-]+$/.test(mapId)) throw new Error("Invalid map identifier.");
   const result = await fetch("/world-builder/" + mapId + "_colliders.json");
@@ -82,7 +49,7 @@ async function start() {
   useNetworkStore.setState({ snapshot: { tick: Math.round(seconds * 60), simulation_time_s: seconds, entities: [] } });
   createRoot(document.querySelector("main")!).render(
     <Canvas dpr={1} gl={{ antialias: true, preserveDrawingBuffer: true }} camera={{ position: eye, near: .15, far: 6500, fov: Number(params.get("fov") || 55) }}>
-      <View map={map} />
+      <GeographicCityView map={map} eye={eye} target={target} />
     </Canvas>
   );
 }
