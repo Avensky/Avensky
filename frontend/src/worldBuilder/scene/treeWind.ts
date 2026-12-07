@@ -1,7 +1,7 @@
 import { gust } from "../../world/landscapeWeather.ts";
 
 type CanopyWeather = { windX: number; windZ: number; windMps: number; rain: number };
-type MatrixArray = number[] | Float32Array;
+type MatrixArray = { [index: number]: number };
 
 // A coherent, bounded crown displacement per metre of tree height. Wet leaves
 // sag even in still air. A gust bends a rain-loaded crown farther downwind.
