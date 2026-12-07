@@ -1,5 +1,9 @@
 use super::*;
 
+// Kept in the saved system map only. A later startup leaves deliberate removals alone.
+const MOORINGS_REVISION: u64 = 1;
+const MOORINGS_KEY: &str = "staging_marina_moorings_revision";
+
 impl Server {
     /// Install the shared staging playtest as a durable saved world. Allocate
     /// once through the normal world ID registry and keep user worlds intact.
@@ -9,11 +13,18 @@ impl Server {
         }
         let mut data = self.data.lock().await;
         if let Some(world) = data.worlds.values().find(|world| world.is_staging_marina()) {
-            return if data.authored.documents.contains_key(&world.id) {
-                Ok(())
-            } else {
-                Err("The saved Harbor Flight & Marina document is missing.".into())
-            };
+            let world_id = world.id;
+            let saved = data.authored.documents.get(&world_id)
+                .ok_or("The saved Harbor Flight & Marina document is missing.")?;
+            if saved[MOORINGS_KEY].as_u64().unwrap_or(0) >= MOORINGS_REVISION {
+                return Ok(());
+            }
+            let mut updated = saved.clone();
+            install_moorings(&mut updated, &marina_fragment()?)?;
+            let previous = data.clone();
+            data.authored.documents.insert(world_id, updated);
+            drop(data);
+            return self.commit(previous).await;
         }
         if data.worlds.len() >= 256 {
             return Err("No saved world slot is available for Harbor Flight & Marina.".into());
@@ -113,15 +124,35 @@ impl Server {
     }
 }
 
+fn marina_fragment() -> Result<Value, String> {
+    serde_json::from_str(include_str!("../assets/staging-marina-layout.json"))
+        .map_err(|error| format!("Invalid staging marina definition: {error}"))
+}
+
+fn install_moorings(map: &mut Value, fragment: &Value) -> Result<(), String> {
+    let moorings = fragment["mooredObjects"].as_array().ok_or("Missing marina moorings.")?;
+    let objects = map.pointer_mut("/authored_layout/objects").and_then(Value::as_array_mut)
+        .ok_or("The staging marina has no authored objects.")?;
+    for mooring in moorings {
+        let id = mooring["id"].as_str().ok_or("Missing marina mooring ID.")?;
+        if !objects.iter().any(|object| object["id"] == id) {
+            objects.push(mooring.clone());
+        }
+    }
+    let definition = serde_json::from_value(map.clone()).map_err(|error| format!("Invalid staging marina: {error}"))?;
+    crate::world::block_colliders::validate_block_collider_file(definition)
+        .map_err(|error| format!("Invalid staging marina: {error}"))?;
+    map[MOORINGS_KEY] = json!(MOORINGS_REVISION);
+    Ok(())
+}
+
 fn marina_document() -> Result<Value, String> {
     let invalid =
         |_: serde_json::Error| "The staging marina map definition is invalid.".to_string();
     let mut map: Value =
         serde_json::from_str(include_str!("../assets/blocks/harbor_loop_colliders.json"))
             .map_err(invalid)?;
-    let fragment: Value =
-        serde_json::from_str(include_str!("../assets/staging-marina-layout.json"))
-            .map_err(invalid)?;
+    let fragment = marina_fragment()?;
     let layout = &mut map["authored_layout"];
     let objects = layout["objects"]
         .as_array_mut()
@@ -140,8 +171,7 @@ fn marina_document() -> Result<Value, String> {
             .cloned(),
     );
     layout["title"] = json!(STAGING_MARINA_NAME);
-    serde_json::from_value::<crate::world::block_colliders::BlockColliderFile>(map.clone())
-        .map_err(invalid)?;
+    install_moorings(&mut map, &fragment)?;
     Ok(map)
 }
 

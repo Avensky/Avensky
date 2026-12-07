@@ -8,8 +8,11 @@ export const isCityScenery = (piece: string) =>
 
 // Distance to the rotated footprint keeps the refinery visible at its loading
 // gate even when the camera is hundreds of metres from the model's pivot.
-export function nearScenery(item: LayoutObject, camera: { x: number; y: number; z: number }, retained: boolean) {
-  const range = (item.piece === TIMES_SQUARE_PIECE ? 260 : item.piece === "stage-refinery" || item.piece === "stage-container-ship" ? 165 : 95) + (retained ? 25 : 0);
+export const isMooredMarinaBoat = (item: { id?: string }) => item.id?.startsWith("marina-moored-") === true;
+
+export function nearScenery(item: LayoutObject, camera: { x: number; y: number; z: number }, retained: boolean, low = false) {
+  const range = (isMooredMarinaBoat(item) ? (low ? 85 : 180) :
+    item.piece === TIMES_SQUARE_PIECE ? 260 : item.piece === "stage-refinery" || item.piece === "stage-container-ship" ? 165 : 95) + (retained ? 25 : 0);
   return footprintDistance(item, camera) <= range;
 }
 

@@ -10,6 +10,8 @@ The original plan was prepared on December 1. The December 2 update records the 
 
 Open **Social → Worlds → Harbor Flight & Marina → Enter Marina** on private staging to start at the marina berth. This server-saved world uses the same layout as the editor draft. Use **Pause → Fleet** to switch to the aircraft or any of the nine boats and ships. The server moves the active craft to its launch point and keeps the player in the same session.
 
+Follow the south shoreline to the marina gangway west of the quay crane. It leads to three finger piers with two motor yachts, two sailboats and two fishing boats. These six boats stay at their moorings. Select a craft in **Pause → Fleet** to launch your own from the open water berth.
+
 Create **Harbor Flight & Marina** from **World Projects → Library**. It starts with the editable Harbor Loop, a runway, the helipad, and two marine berths. In an editor test session, open **Test → Test & Save**, choose a craft, and apply the draft. The server chooses a clear launch point on the map for the selected craft.
 
 Three planes share assisted runway takeoff and landing. The two helicopters share vertical lift and hover assist. The nine boats and ships use the existing displacement solver, with model-specific launch sizes and hull dimensions. The Iolla sailboat uses the same assisted helm controls. The Harbor RIB uses its measured 2.99 m beam and 8.05 m length. Its mass, draft, fuel and speed settings are gameplay estimates. All selected craft use the editor room's authoritative Rapier bodies and controls packet.

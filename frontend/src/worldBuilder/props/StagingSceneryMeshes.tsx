@@ -7,7 +7,7 @@ import { useNetworkStore } from "../../store/session/networkStore";
 import { applyTreeWind } from "../scene/treeWind";
 import { weatherAt } from "../../world/weather";
 import { TIMES_SQUARE_PIECE } from "./timesSquareSource";
-import { isCityScenery, nearScenery, treeWindPlayback } from "./sceneryDetail";
+import { isCityScenery, isMooredMarinaBoat, nearScenery, treeWindPlayback } from "./sceneryDetail";
 import { SceneryProxy } from "./SceneryProxy";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
@@ -148,23 +148,24 @@ export function StagingSceneryPlacements({ items, live, low, limitCityScenery, o
   const root = useRef<Group>(null);
   const eye = useMemo(() => new Vector3(), []);
   const [near, setNear] = useState<ReadonlySet<string>>(() => new Set());
-  // Keep the fitted streets and walls visible at low detail. Stream the
-  // textured city when the camera approaches its rotated footprint.
+  // Use the fitted silhouettes until the camera approaches a textured placement.
   const distanceLimited = useMemo(() => new Set(items.filter(item =>
-    (limitCityScenery && isCityScenery(item.piece)) || (live && item.piece === TIMES_SQUARE_PIECE)
+    (limitCityScenery && isCityScenery(item.piece)) || (live && (item.piece === TIMES_SQUARE_PIECE || isMooredMarinaBoat(item)))
   ).map(item => item.id)), [items, limitCityScenery, live]);
+  const streamable = useMemo(() => items.filter(item => distanceLimited.has(item.id)
+    && (!low || isMooredMarinaBoat(item))), [items, distanceLimited, low]);
   const previous = useRef({ distanceLimited, low, checked: -Infinity, eye: new Vector3(Infinity, 0, 0) });
   useFrame(({ camera, clock }) => {
-    if (!distanceLimited.size || !root.current || low || !stagingAssetsEnabled) return;
+    if (!streamable.length || !root.current || !stagingAssetsEnabled) return;
     if (previous.current.distanceLimited === distanceLimited && previous.current.low === low && clock.elapsedTime < previous.current.checked + .2) return;
     previous.current.checked = clock.elapsedTime;
     root.current.worldToLocal(camera.getWorldPosition(eye));
     if (previous.current.distanceLimited === distanceLimited && previous.current.low === low && previous.current.eye.distanceToSquared(eye) < 1) return;
     previous.current = { distanceLimited, low, checked: clock.elapsedTime, eye: previous.current.eye.copy(eye) };
-    const next = new Set(items.filter(item => distanceLimited.has(item.id) && nearScenery(item, eye, near.has(item.id))).map(item => item.id));
+    const next = new Set(streamable.filter(item => nearScenery(item, eye, near.has(item.id), low)).map(item => item.id));
     if (next.size !== near.size || [...next].some(id => !near.has(id))) setNear(next);
   });
   return <group ref={root}>{items.map(item => <StagingSceneryPlacement key={item.id} item={item} live={live}
-    detailed={!(low && item.piece === TIMES_SQUARE_PIECE) && (!distanceLimited.has(item.id) || (!low && near.has(item.id)))} onSelect={onSelect}
+    detailed={!(low && item.piece === TIMES_SQUARE_PIECE) && (!distanceLimited.has(item.id) || ((!low || isMooredMarinaBoat(item)) && near.has(item.id)))} onSelect={onSelect}
     fallback={distanceLimited.has(item.id) || item.piece === TIMES_SQUARE_PIECE ? <SceneryProxy item={item}/> : renderFallback(item)}/>)}</group>;
 }
