@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { enabledMarinaVite } from "./fixtures/enabled-marina.mjs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import marina from "../../avenlab-server/src/assets/staging-marina-layout.json" with { type: "json" };
+import { stagingRelease } from "../scripts/staging-release.mjs";
 import assets from "../scripts/staging-marina-fleet.json" with { type: "json" };
-import { stagingTestVehicle } from "../src/vehicles/stagingTestVehicles.ts";
-import { stagingSceneryFor } from "../src/worldBuilder/props/stagingScenery.ts";
 
 import { kayakSeat, kayakSeatAtWaterline, kayakSeatEye, unpoweredBoatPropulsion } from "../src/vehicles/boatPropulsion.ts";
 import { controllerDrive } from "../src/controls/controllerDrive.ts";
@@ -19,10 +18,24 @@ const eyeHeights = { "red-center-console": 1.82, "classic-wood-runabout": 1.33,
   "solo-wood-kayak": .873, "tandem-wood-kayak": .883 };
 const release = { id: "marina-test", paths: Object.fromEntries(assets.map(({url}) => [url, true])) };
 
+test("the installed release only offers boats enabled in Harbor Flight & Marina", async t => {
+  const installed = stagingRelease();
+  const vite = await createServer({
+    ...enabledMarinaVite, plugins: [],
+    define: { __STAGING_ASSET_RELEASE__: JSON.stringify({ id: installed.id, paths: installed.assets }) },
+  });
+  t.after(() => vite.close());
+  const { availableFleet, availableMarinaPreviews } = await vite.ssrLoadModule("/src/game/social/stagingFleet.ts");
+  const boats = availableFleet().filter(craft => craft.motion === "boat");
+  assert.ok(boats.some(craft => craft.id === "stage-harbor-rib"));
+  assert.equal(boats.length, marina.collectionEnabled ? 24 : 16);
+  assert.equal(availableMarinaPreviews().length, marina.collectionEnabled ? 8 : 0);
+});
+
 test("the Fleet picker can launch and inspect all eight distinct private collection boats", async t => {
-  const vite = await createServer({ root: fileURLToPath(new URL("../", import.meta.url)),
-    server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true, include: [] },
-    appType: "custom", logLevel: "error", define: { __STAGING_ASSET_RELEASE__: JSON.stringify(release) } });
+  const vite = await createServer({ ...enabledMarinaVite, define: { __STAGING_ASSET_RELEASE__: JSON.stringify(release) } });
+  const { stagingTestVehicle } = await vite.ssrLoadModule("/src/vehicles/stagingTestVehicles.ts");
+  const { stagingSceneryFor } = await vite.ssrLoadModule("/src/worldBuilder/props/stagingScenery.ts");
   t.after(() => vite.close());
   const { StagingFleetPicker } = await vite.ssrLoadModule("/src/game/social/StagingFleetPicker.tsx");
   const { useSocialStore } = await vite.ssrLoadModule("/src/store/social/socialStore.ts");

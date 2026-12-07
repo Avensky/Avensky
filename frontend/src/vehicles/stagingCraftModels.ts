@@ -1,6 +1,6 @@
 import airWaterModels from "../../scripts/staging-air-water-models.json" with { type: "json" };
 import rosterModels from "../../scripts/staging-roster-models.json" with { type: "json" };
-import marina from "../../../avenlab-server/src/assets/staging-marina-layout.json" with { type: "json" };
+import { registeredMarinaMoorings } from "./marinaCollection.ts";
 import craftProfiles from "../../../avenlab-server/src/assets/staging-air-water-controls.json" with { type: "json" };
 import droneProfiles from "../../../avenlab-server/src/assets/staging-drone-controls.json" with { type: "json" };
 import { vehicleModelUrl } from "./assetCatalog.ts";
@@ -39,13 +39,13 @@ const droneFits: Record<string, { label: string; origin: number[]; rawSize: numb
 
 type CraftModel = Pick<(typeof airWaterModels)[number], "url" | "label" | "family" | "placement"> & {
   urls?: string[];
-  parts?: (typeof marina.collectionMoorings)[number]["parts"];
+  parts?: (typeof registeredMarinaMoorings)[number]["parts"];
   draft?: number;
 };
 
 export const stagingCraftModels: CraftModel[] = [
   ...airWaterModels,
-  ...marina.collectionMoorings.map(boat => {
+  ...registeredMarinaMoorings.map(boat => {
     const slug = boat.piece.slice("stage-marina-".length);
     const urls = ["helm", "dock", "distance"].map(tier => `/models/staging-air-water/marina-fleet/${slug}-${tier}.glb`);
     return {

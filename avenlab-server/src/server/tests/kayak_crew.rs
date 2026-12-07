@@ -18,6 +18,7 @@ fn at_bow(room: &mut crate::world_sessions::WorldRuntime, helm: &str, guest: &st
 #[tokio::test]
 async fn two_real_marina_players_control_distinct_seats_and_release_them() {
     let mut s = alpha_server();
+    s.marina_collection_enabled = true;
     s.private_staging = true;
     s.ensure_staging_marina().await.unwrap();
     let world = s.data.lock().await.worlds.values().find(|w| w.is_staging_marina()).unwrap().id;

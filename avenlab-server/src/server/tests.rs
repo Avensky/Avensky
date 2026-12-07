@@ -19,6 +19,7 @@ mod hub_characters;
 fn server(active: usize, players: usize) -> Server {
     Server {
         private_staging: false,
+        marina_collection_enabled: false,
         staff: Default::default(),
         operations: Mutex::new(()),
         accounts: None,
@@ -923,6 +924,7 @@ async fn saved_staging_marina_adds_moorings_once_and_preserves_existing_edits() 
 #[tokio::test]
 async fn staging_marina_collection_preserves_a_removed_first_revision_boat() {
     let mut server = alpha_server();
+    server.marina_collection_enabled = true;
     server.private_staging = true;
     server.ensure_staging_marina().await.unwrap();
     let fragment: Value = serde_json::from_str(include_str!("../assets/staging-marina-layout.json")).unwrap();
@@ -953,8 +955,43 @@ async fn staging_marina_collection_preserves_a_removed_first_revision_boat() {
 }
 
 #[tokio::test]
+async fn staging_marina_unregistered_collection_has_no_solid_berths_or_launches() {
+    let mut server = alpha_server();
+    server.private_staging = true;
+    server.marina_collection_enabled = false;
+    server.ensure_staging_marina().await.unwrap();
+    let world = server.data.lock().await.worlds.values().find(|world| world.is_staging_marina()).unwrap().id;
+    let (player, _, _) = client(&server, "Fleet tester").await;
+    server.handle(&player, json!({"action":"world_join","world_id":world})).await.unwrap();
+    let fragment: Value = serde_json::from_str(include_str!("../assets/staging-marina-layout.json")).unwrap();
+    for boat in fragment["collectionMoorings"].as_array().unwrap() {
+        assert!(server.handle(&player, json!({"action":"staging_fleet_select","world_id":world,"vehicle":boat["piece"]})).await.is_err());
+    }
+    server.handle(&player, json!({"action":"staging_fleet_select","world_id":world,"vehicle":"stage-harbor-rib"})).await.unwrap();
+    let map = server.data.lock().await.authored.documents[&world].clone();
+    assert_eq!(map["staging_marina_moorings_revision"], 1);
+    assert!(map["authored_layout"]["objects"].as_array().unwrap().iter().all(|row|
+        !row["piece"].as_str().is_some_and(|id| id.starts_with("stage-marina-"))));
+    server.marina_collection_enabled = true;
+    server.ensure_staging_marina().await.unwrap();
+    let mut active = server.data.lock().await.authored.documents[&world].clone();
+    let rows = active["authored_layout"]["objects"].as_array_mut().unwrap();
+    rows.retain(|row| row["piece"] != "stage-marina-blue-sail-dinghy");
+    server.data.lock().await.authored.documents.insert(world, active.clone());
+    server.marina_collection_enabled = false;
+    server.ensure_staging_marina().await.unwrap();
+    let held = server.data.lock().await.authored.documents[&world].clone();
+    assert_eq!(held["authored_layout"]["objects"], map["authored_layout"]["objects"]);
+    server.marina_collection_enabled = true;
+    server.ensure_staging_marina().await.unwrap();
+    assert_eq!(server.data.lock().await.authored.documents[&world], active);
+    cleanup(server).await;
+}
+
+#[tokio::test]
 async fn staging_marina_is_saved_and_switches_all_craft_without_rejoining() {
     let mut s = alpha_server();
+    s.marina_collection_enabled = true;
     s.ensure_staging_marina().await.unwrap();
     assert!(!s.data.lock().await.worlds.values().any(World::is_staging_marina));
     s.private_staging = true;

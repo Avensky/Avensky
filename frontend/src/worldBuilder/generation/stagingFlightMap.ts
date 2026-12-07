@@ -1,3 +1,4 @@
+import { registeredMarinaMoorings } from "../../vehicles/marinaCollection.ts";
 import { parseLayout } from "../document/layoutDocument.ts";
 import { harborLoopMap, HARBOR_LOOP_ID } from "./harborLoop.ts";
 import fragment from "../../../../avenlab-server/src/assets/staging-marina-layout.json" with { type: "json" };
@@ -13,6 +14,6 @@ export function stagingFlightMap() {
   return {
     ...map,
     authored_layout: parseLayout({ ...layout, title: STAGING_FLIGHT_NAME,
-      objects: [...objects, ...fragment.objects, ...fragment.mooredObjects, ...fragment.collectionMoorings] }, HARBOR_LOOP_ID),
+      objects: [...objects, ...fragment.objects, ...fragment.mooredObjects, ...registeredMarinaMoorings] }, HARBOR_LOOP_ID),
   };
 }

@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { after } from "node:test";
+import { createServer } from "vite";
+import { enabledMarinaVite } from "./fixtures/enabled-marina.mjs";
 import marina from "../../avenlab-server/src/assets/staging-marina-layout.json" with { type: "json" };
 import assets from "../scripts/staging-marina-fleet.json" with { type: "json" };
 import profiles from "../../avenlab-server/src/assets/staging-air-water-controls.json" with { type: "json" };
 import { footprint, partTransform } from "../src/worldBuilder/document/layoutDocument.ts";
-import { stagingFlightMap } from "../src/worldBuilder/generation/stagingFlightMap.ts";
 import { waterSurfaceAt } from "../src/worldBuilder/generation/waterRegions.ts";
 import { isMooredMarinaBoat, marinaDetailTier, nearScenery } from "../src/worldBuilder/props/sceneryDetail.ts";
-import { stagingSceneryFor } from "../src/worldBuilder/props/stagingScenery.ts";
+const vite = await createServer(enabledMarinaVite);
+after(() => vite.close());
+const { stagingFlightMap } = await vite.ssrLoadModule("/src/worldBuilder/generation/stagingFlightMap.ts");
+const { stagingSceneryFor } = await vite.ssrLoadModule("/src/worldBuilder/props/stagingScenery.ts");
 
 const { objects } = stagingFlightMap().authored_layout;
 const boats = objects.filter(isMooredMarinaBoat);

@@ -608,6 +608,7 @@ impl Server {
         let hero_vehicle = policy::hero(&member.hero)?.vehicle;
         let current_model = room.game.entities.get(player).and_then(|entity| entity.vehicle_id.clone());
         let vehicle_id = current_model.as_deref().unwrap_or(hero_vehicle);
+        if !self.staging_craft_available(vehicle_id) { return Err("Choose an installed staging test vehicle.".into()); }
         let prototype = crate::vehicle_setup::staging_test_config(vehicle_id);
         let factory = prototype.or_else(|| crate::vehicle_setup::config_for_vehicle(vehicle_id)).ok_or("Unknown vehicle.")?;
         if prototype.is_some() && value["action"] == "editor_vehicle_publish" {
@@ -651,6 +652,7 @@ impl Server {
         let test_vehicle = if let Some(id) = value.get("test_vehicle") {
             let id = id.as_str().ok_or("Choose an installed staging test vehicle.")?;
             if !staging { return Err("Staging test vehicles are available in private staging.".into()); }
+            if !self.staging_craft_available(id) { return Err("Choose an installed staging test vehicle.".into()); }
             let config = crate::vehicle_setup::staging_test_config(id)
                 .ok_or("Choose an installed staging test vehicle.")?;
             Some((id, config))

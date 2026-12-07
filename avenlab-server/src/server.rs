@@ -26,6 +26,7 @@ pub struct Connection {
 }
 pub struct Server {
     private_staging: bool,
+    marina_collection_enabled: bool,
     staff: crate::social::authoring::Staff,
     operations: Mutex<()>,
     chat: Mutex<chat::ChatState>,
@@ -74,6 +75,7 @@ impl Server {
         };
         Ok(Self {
             private_staging,
+            marina_collection_enabled: staging_marina::collection_enabled()?,
             staff: crate::social::authoring::Staff::load(),
             operations: Mutex::new(()),
             chat: Mutex::new(Default::default()),

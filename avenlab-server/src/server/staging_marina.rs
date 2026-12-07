@@ -1,10 +1,32 @@
 use super::*;
 
 // Kept in the saved system map only. A later startup leaves deliberate removals alone.
-const MOORINGS_REVISION: u64 = 2;
+const HELD_MOORINGS: &str = "staging_marina_unregistered_moorings";
 const MOORINGS_KEY: &str = "staging_marina_moorings_revision";
 
+pub(super) fn collection_enabled() -> Result<bool, serde_json::Error> {
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Marina {
+        collection_enabled: bool,
+    }
+    let marina: Marina = serde_json::from_str(include_str!("../assets/staging-marina-layout.json"))?;
+    Ok(marina.collection_enabled)
+}
+
+fn collection_piece(id: &str) -> bool {
+    id.starts_with("stage-marina-")
+}
+
+fn collection_mooring(row: &Value) -> bool {
+    row["piece"].as_str().is_some_and(collection_piece)
+}
+
 impl Server {
+    pub(super) fn staging_craft_available(&self, id: &str) -> bool {
+        self.marina_collection_enabled || !collection_piece(id)
+    }
+
     /// Install the shared staging playtest as a durable saved world. Allocate
     /// once through the normal world ID registry and keep user worlds intact.
     pub(crate) async fn ensure_staging_marina(&self) -> Result<(), String> {
@@ -16,12 +38,17 @@ impl Server {
             let world_id = world.id;
             let saved = data.authored.documents.get(&world_id)
                 .ok_or("The saved Harbor Flight & Marina document is missing.")?;
-            let needs_moorings = saved[MOORINGS_KEY].as_u64().unwrap_or(0) < MOORINGS_REVISION;
+            let installed = saved[MOORINGS_KEY].as_u64().unwrap_or(0);
+            let target = if self.marina_collection_enabled { 2 } else { 1 };
+            let needs_moorings = installed < target
+                || (!self.marina_collection_enabled && (installed == 2 || saved
+                    .pointer("/authored_layout/objects").and_then(Value::as_array)
+                    .is_some_and(|rows| rows.iter().any(collection_mooring))));
             if !needs_moorings && world.max_players >= 2 { return Ok(()); }
             let previous = data.clone();
             if needs_moorings {
                 let mut updated = saved.clone();
-                install_moorings(&mut updated, &marina_fragment()?)?;
+                install_moorings(&mut updated, &marina_fragment()?, self.marina_collection_enabled)?;
                 data.authored.documents.insert(world_id, updated);
             }
             if let Some(world) = data.worlds.get_mut(&world_id) {
@@ -34,7 +61,7 @@ impl Server {
             return Err("No saved world slot is available for Harbor Flight & Marina.".into());
         }
         let previous = data.clone();
-        let document = marina_document()?;
+        let document = marina_document(self.marina_collection_enabled)?;
         let world_id = data.next_world;
         data.next_world += 1;
         data.worlds.insert(
@@ -60,7 +87,7 @@ impl Server {
     }
 
     pub(super) async fn change_kayak_seat(&self, player: &str, request: &Value, board: bool) -> Result<Value, String> {
-        if !self.private_staging { return Err("Kayak seats are available in the staging marina.".into()); }
+        if !self.private_staging || !self.marina_collection_enabled { return Err("Kayak seats are available in the staging marina.".into()); }
         self.actor(player).await?;
         let connection = self.connections.lock().await.get(player).cloned().ok_or("Connection closed.")?;
         let world_id = connection.world_id.filter(|id| request["world_id"].as_u64() == Some(*id as u64))
@@ -114,6 +141,9 @@ impl Server {
             return Err("The fleet is available in Harbor Flight & Marina.".into());
         }
         let requested = request["vehicle"].as_str().ok_or("Choose a fleet craft.")?;
+        if !self.staging_craft_available(requested) {
+            return Err("Choose an installed marina craft.".into());
+        }
         let config = crate::vehicle_setup::staging_fleet_config(requested)
             .ok_or("Choose a truck, aircraft, or vessel from the marina fleet.")?;
         let runtime = self.runtime(player).await?;
@@ -157,30 +187,51 @@ fn marina_fragment() -> Result<Value, String> {
         .map_err(|error| format!("Invalid staging marina definition: {error}"))
 }
 
-fn install_moorings(map: &mut Value, fragment: &Value) -> Result<(), String> {
+fn install_moorings(map: &mut Value, fragment: &Value, collection_enabled: bool) -> Result<(), String> {
     let installed = map[MOORINGS_KEY].as_u64().unwrap_or(0);
+    // A rollback of a previously active catalog keeps the saved placements and deliberate removals.
+    // Only authored_layout.objects creates colliders. Restore these exact rows if the catalog returns.
+    let held = map.as_object_mut().and_then(|m| m.remove(HELD_MOORINGS));
     let objects = map.pointer_mut("/authored_layout/objects").and_then(Value::as_array_mut)
         .ok_or("The staging marina has no authored objects.")?;
-    for (revision, key) in [(1, "mooredObjects"), (2, "collectionMoorings")] {
-        if installed >= revision {
+    let target = if collection_enabled { 2 } else { 1 };
+    for (revision, source) in [
+        (1, &fragment["mooredObjects"]),
+        (2, held.as_ref().unwrap_or(&fragment["collectionMoorings"])),
+    ] {
+        if installed >= revision || revision > target {
             continue;
         }
-        let moorings = fragment[key].as_array().ok_or("Missing marina moorings.")?;
-        for mooring in moorings {
+        for mooring in source.as_array().ok_or("Missing marina moorings.")? {
             let id = mooring["id"].as_str().ok_or("Missing marina mooring ID.")?;
             if !objects.iter().any(|object| object["id"] == id) {
                 objects.push(mooring.clone());
             }
         }
     }
+    if !collection_enabled {
+        let had_collection = held.is_some() || installed >= 2 || objects.iter().any(collection_mooring);
+        let mut paused = held.and_then(|value| value.as_array().cloned()).unwrap_or_default();
+        objects.retain(|object| {
+            if collection_mooring(object) {
+                paused.retain(|stored| stored["id"] != object["id"]);
+                paused.push(object.clone());
+                return false;
+            }
+            true
+        });
+        if had_collection {
+            map[HELD_MOORINGS] = Value::Array(paused);
+        }
+    }
     let definition = serde_json::from_value(map.clone()).map_err(|error| format!("Invalid staging marina: {error}"))?;
     crate::world::block_colliders::validate_block_collider_file(definition)
         .map_err(|error| format!("Invalid staging marina: {error}"))?;
-    map[MOORINGS_KEY] = json!(MOORINGS_REVISION);
+    map[MOORINGS_KEY] = json!(target);
     Ok(())
 }
 
-fn marina_document() -> Result<Value, String> {
+fn marina_document(collection_enabled: bool) -> Result<Value, String> {
     let invalid =
         |_: serde_json::Error| "The staging marina map definition is invalid.".to_string();
     let mut map: Value =
@@ -205,7 +256,7 @@ fn marina_document() -> Result<Value, String> {
             .cloned(),
     );
     layout["title"] = json!(STAGING_MARINA_NAME);
-    install_moorings(&mut map, &fragment)?;
+    install_moorings(&mut map, &fragment, collection_enabled)?;
     Ok(map)
 }
 
