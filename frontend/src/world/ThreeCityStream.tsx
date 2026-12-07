@@ -6,6 +6,9 @@ import type { WorldLayout } from "../worldBuilder/document/layoutDocument";
 import { resolveCityViewDistance } from "./cityViewDistance";
 import { indexCitySectors, isCitySkyline, nearbyCityObjects, sectorAt, threeCityRanges, visibleCityDistrict } from "./threeCityStreaming";
 import { cityBackdrop } from "./cityBackdrop";
+import { GrassCover } from "../worldBuilder/scene/GrassCover";
+import { isGrass } from "../worldBuilder/generation/grass";
+import { regionalGrassTiles } from "./regionalGrass";
 import { MiniSanDiegoSurface } from "./MiniSanDiegoSurface";
 import { isRegionalLand, isRegionalWater } from "./regionalSurfaceGeometry";
 
@@ -27,8 +30,9 @@ export function ThreeCityStream({layout,showSkyline,children}: {
   const { skyline, clip } = threeCityRanges(localRange, viewDistance === "auto", touch, layout.map_id);
   const surveyed = showSkyline && layout.map_id === "mini_san_diego";
   const district = useMemo(() => surveyed ? { ...layout,
-    objects: layout.objects.filter(item => !isRegionalLand(item) && !isRegionalWater(item))
+    objects: layout.objects.filter(item => !isRegionalLand(item) && !isRegionalWater(item) && !isGrass(item))
   } : layout, [layout, surveyed]);
+  const grass = useMemo(() => surveyed ? regionalGrassTiles(layout.objects) : [], [surveyed, layout.objects]);
   const index = useMemo(() => indexCitySectors(district.objects), [district.objects]);
   const buildings = useMemo(() => district.objects.filter(isCitySkyline), [district.objects]);
   const root = useRef<Group>(null);
@@ -41,7 +45,7 @@ export function ThreeCityStream({layout,showSkyline,children}: {
     return () => setFarPlane(camera,original);
   }, [camera, clip, showSkyline]);
   useFrame(() => {
-    if (!Number.isFinite(localRange) || !root.current) return;
+    if ((!grass.length && !Number.isFinite(localRange)) || !root.current) return;
     const local = root.current.worldToLocal(camera.getWorldPosition(point));
     const col = sectorAt(local.x), row = sectorAt(local.z);
     if (col !== sector[0] || row !== sector[1]) setSector([col, row]);
@@ -59,6 +63,9 @@ export function ThreeCityStream({layout,showSkyline,children}: {
   useLayoutEffect(() => () => farSurface?.geometry.dispose(), [farSurface]);
   return <group ref={root}>
     {surveyed && <MiniSanDiegoSurface objects={layout.objects} />}
+    {grass.filter(tile => sector[0] >= tile.left-1 && sector[0] <= tile.right+1 &&
+      sector[1] >= tile.top-1 && sector[1] <= tile.bottom+1).map(tile =>
+      <GrassCover key={tile.key} objects={tile.objects} totalPatches={tile.totalPatches}/>)}
     {farSurface && <mesh geometry={farSurface.geometry} name="district-distant-ground">
       <meshStandardMaterial vertexColors roughness={1} side={DoubleSide}/>
     </mesh>}

@@ -116,3 +116,25 @@ test("regional banks share the native terrain batch, keeping shoulder material a
   }
   geometry.dispose();
 });
+
+test("streamed grass retains the full brush grade and masks across survey-sector seams", async () => {
+  const { regionalGrassTiles } = await import("../src/world/regionalGrass.ts");
+  const { grassPatches } = await import("../src/worldBuilder/generation/grass.ts");
+  const file = new URL("../../avenlab-server/src/assets/blocks/mini_san_diego_colliders.json", import.meta.url);
+  const { objects } = JSON.parse(readFileSync(file, "utf8")).authored_layout;
+  const expected = new Map(grassPatches(objects).map(({ item, tufts }) => [item.id, tufts]));
+  assert.ok(expected.size > 0);
+  const tiles = regionalGrassTiles(objects);
+  assert.ok(tiles.length > 1);
+  for (const tile of tiles) {
+    assert.equal(tile.totalPatches, expected.size);
+    assert.ok(tile.objects.length < objects.length);
+  }
+  const actual = tiles.flatMap(tile => grassPatches(tile.objects, tile.totalPatches));
+  assert.equal(actual.length, expected.size);
+  for (const { item, tufts } of actual) {
+    assert.deepEqual(tufts, expected.get(item.id), item.id);
+    expected.delete(item.id);
+  }
+  assert.equal(expected.size, 0);
+});

@@ -5,10 +5,10 @@ import { grassPatches } from "../generation/grass";
 
 // One opaque batch for all painted areas. Face ranges preserve authoring
 // selection without adding a scene node, shadow pass or animation per tuft.
-export function GrassCover({objects,onSelect}:{objects:LayoutObject[];onSelect?:(id:string)=>void}) {
+export function GrassCover({objects,onSelect,totalPatches}:{objects:LayoutObject[];totalPatches?:number;onSelect?:(id:string)=>void}) {
   const {geometry,ranges}=useMemo(()=>{
     const positions:number[]=[], colors:number[]=[], ranges:{end:number;id:string}[]=[];
-    for (const {item,tufts} of grassPatches(objects)) {
+    for (const {item,tufts} of grassPatches(objects,totalPatches)) {
       const color=new Color(item.color);
       for (const {x,y,z,height:h,angle,shade} of tufts) {
         for (let i=0;i<3;i++) {
@@ -24,9 +24,9 @@ export function GrassCover({objects,onSelect}:{objects:LayoutObject[];onSelect?:
     geometry.setAttribute("color",new Float32BufferAttribute(colors,3));
     geometry.computeVertexNormals();
     return {geometry,ranges};
-  },[objects]);
+  },[objects,totalPatches]);
   useEffect(()=>()=>geometry.dispose(),[geometry]);
-  return <mesh geometry={geometry} receiveShadow onClick={onSelect ? e=>{
+  return <mesh name="Painted grass" geometry={geometry} receiveShadow onClick={onSelect ? e=>{
     const face=e.faceIndex;
     if (face==null || e.button!==0 || e.delta>=5) return;
     const patch=ranges.find(r=>face<r.end);

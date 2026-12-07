@@ -279,6 +279,29 @@ export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
         break;
       }
     }
+    // Coastal scrub grows in pockets along the summit. Short cover keeps an
+    // ocean view open where a second row of full-height trees would hide it.
+    for (const [i, s] of stations(summit, 28, 12).entries()) {
+      const side = i%4 < 2 ? 1 : -1;
+      const edge = frontage(s, summit, side, 22+i%4*3.2, 5.8+i%3, 1.5+i%2*1.2);
+      const y = surface(edge.x, edge.z);
+      const nearest = nearestSanDiegoRoad(paths, edge.x, edge.z);
+      if (y === undefined || waterAt(edge.x,edge.z) || nearest.distance <= nearest.width/2+1.5 ||
+          reserved.some(site => clearance(site,edge.x,edge.z) < 1)) continue;
+      const patch = colliderBox("sd-summit-verge-"+i, "scenic-grass-grid-light", [edge.x,y,edge.z],
+        [edge.w,.31+i%3*.07,edge.d], ["#9a975f","#a69d69","#8b915e"][i%3], edge.yaw, false);
+      patch.name = "La Jolla dry grass";
+      add("verges", "La Jolla roadside gardens", [patch]);
+      if (i%2) continue;
+      const [x,z] = local(edge,edge.w*.21,-edge.d*.30);
+      const shrub = catalogPiece("scene-sd-tree-scrub-"+i, "stage-tree-juniper-1", [x,0,z], i*67%360);
+      shrub.size = [2.1+i%5*.25, 1.25+i%3*.18, 1.9+i%4*.30];
+      const c = Math.max(shrub.size[0],shrub.size[2])/2;
+      const r = nearestSanDiegoRoad(paths,x,z);
+      if (!waterAt(x,z) && r.distance >= r.width/2 + c + .46 &&
+          reserved.every(site => clearance(site,x,z) > c) && planting.every(t => Math.hypot(x-t.position[0],z-t.position[2]) > 2))
+        planting.push(shrub);
+    }
     for (const tree of planting) {
       const [x, , z] = tree.position;
       if (sites.some(site => clearance(site, x, z) < 1.5)) continue;
