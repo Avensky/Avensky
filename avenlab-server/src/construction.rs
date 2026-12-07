@@ -4,6 +4,10 @@ use rapier3d::parry::query::ShapeCastOptions;
 use rapier3d::prelude::*;
 use serde::Serialize;
 
+#[path = "construction/earthworks.rs"]
+mod earthworks;
+use earthworks::{BUCKET_CAPACITY, Earthworks};
+
 pub(crate) const FORKLIFT: &str = "stage-forklift";
 pub(crate) const EXCAVATOR: &str = "stage-zbl-excavator";
 
@@ -14,11 +18,15 @@ const EXTEND: u16 = 1 << 9;
 const CURL: u16 = 1 << 10;
 const DUMP: u16 = 1 << 11;
 const GRIP: u16 = 1 << 12;
-const COMMANDS: u16 = RAISE | LOWER | RETRACT | EXTEND | CURL | DUMP | GRIP;
+const SWING_LEFT: u16 = 1 << 13;
+const SWING_RIGHT: u16 = 1 << 14;
+const COMMANDS: u16 =
+    RAISE | LOWER | RETRACT | EXTEND | CURL | DUMP | GRIP | SWING_LEFT | SWING_RIGHT;
 const APRON: f32 = 0.12;
 const LIFT_MAX: f32 = 1.72;
 const FORK_Y: f32 = 0.07 - 1.42;
 const PAYLOAD: [f32; 3] = [0.58, 0.52, 0.49];
+const DUMP_ANGLE: f32 = -0.25;
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 enum Machine {
@@ -50,13 +58,20 @@ struct Load {
     offset: Isometry<Real>,
 }
 
+#[derive(Clone, Copy, Default, PartialEq)]
+struct ExcavatorPose {
+    boom: f32,
+    stick: f32,
+    bucket: f32,
+    swing: f32,
+}
+
 struct Equipment {
     machine: Machine,
     body: RigidBodyHandle,
     lift: f32,
-    boom: f32,
-    stick: f32,
-    bucket: f32,
+    excavator: ExcavatorPose,
+    bucket_soil: f32,
     commands: Option<u16>,
     grip_held: bool,
     load: Option<Load>,
@@ -66,6 +81,7 @@ struct Equipment {
 pub(crate) struct Site {
     cargo: Vec<Cargo>,
     equipment: Option<Equipment>,
+    earthworks: Earthworks,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -82,6 +98,11 @@ pub struct EquipmentPose {
     boom: f32,
     stick: f32,
     bucket: f32,
+    swing: f32,
+    #[serde(rename = "bucketSoil")]
+    bucket_soil: f32,
+    #[serde(rename = "dumpAligned")]
+    dump_aligned: bool,
     loaded: bool,
     status: &'static str,
 }
@@ -90,6 +111,7 @@ pub struct EquipmentPose {
 pub struct View {
     cargo: Vec<CargoPose>,
     equipment: Option<EquipmentPose>,
+    earthworks: earthworks::View,
 }
 
 fn cargo_groups() -> InteractionGroups {
@@ -132,9 +154,11 @@ impl PhysicsWorld {
                 Cargo { body, collider }
             })
             .collect();
+        let earthworks = Earthworks::install(self);
         self.construction = Some(Site {
             cargo,
             equipment: None,
+            earthworks,
         });
         self.synchronize_queries();
     }
@@ -148,7 +172,7 @@ impl PhysicsWorld {
         self.construction.as_ref()?;
         let (x, z) = match Machine::from_id(id)? {
             Machine::Forklift => (-415., -294.),
-            Machine::Excavator => (-411., -286.),
+            Machine::Excavator => earthworks::excavator_spawn(),
         };
         let pose = [0., -3., 3.].into_iter().find_map(|offset| {
             let pose = Isometry::new(
@@ -167,15 +191,24 @@ impl PhysicsWorld {
     }
 
     pub(super) fn select_construction_machine(&mut self, id: &str, body: RigidBodyHandle) {
-        self.release_construction_machine(body);
-        if let (Some(site), Some(machine)) = (&mut self.construction, Machine::from_id(id)) {
+        let machine = Machine::from_id(id);
+        let previous = self
+            .construction
+            .as_ref()
+            .and_then(|site| site.equipment.as_ref());
+        let released_body = previous
+            .filter(|tool| machine.is_some() || tool.body == body)
+            .map(|tool| tool.body);
+        if let Some(previous) = released_body {
+            self.release_construction_machine(previous);
+        }
+        if let (Some(site), Some(machine)) = (&mut self.construction, machine) {
             site.equipment = Some(Equipment {
                 machine,
                 body,
                 lift: 0.,
-                boom: 0.,
-                stick: 0.,
-                bucket: 0.,
+                excavator: ExcavatorPose::default(),
+                bucket_soil: 0.,
                 commands: None,
                 grip_held: false,
                 load: None,
@@ -191,7 +224,15 @@ impl PhysicsWorld {
         if site.equipment.as_ref().is_none_or(|tool| tool.body != body) {
             return;
         }
-        if let Some(load) = site.equipment.take().and_then(|tool| tool.load) {
+        let tool = site
+            .equipment
+            .take()
+            .expect("selected construction equipment");
+        if tool.bucket_soil > 0. {
+            site.earthworks.return_to_pile(tool.bucket_soil);
+            site.earthworks.sync_soil(&mut self.colliders);
+        }
+        if let Some(load) = tool.load {
             Self::drop_construction_load(
                 &mut self.bodies,
                 &mut self.colliders,
@@ -245,6 +286,8 @@ impl PhysicsWorld {
         let Some(mut site) = self.construction.take() else {
             return;
         };
+        let revision = site.earthworks.revision();
+        let drop_status = site.earthworks.step(dt);
         if let Some(mut tool) = site.equipment.take() {
             let command = tool.commands.take();
             if command.is_none()
@@ -259,29 +302,50 @@ impl PhysicsWorld {
             if tool.machine == Machine::Forklift {
                 self.advance_forklift(&site.cargo, &mut tool, mask, dt);
             } else {
-                self.advance_excavator(&mut tool, mask, dt);
+                if let Some(status) = drop_status {
+                    tool.status = status;
+                }
+                self.advance_excavator(&mut site.earthworks, &mut tool, mask, dt);
             }
             site.equipment = Some(tool);
+        }
+        if site.earthworks.revision() != revision {
+            site.earthworks.sync_soil(&mut self.colliders);
         }
         self.construction = Some(site);
     }
 
-    fn advance_excavator(&self, tool: &mut Equipment, mask: u16, dt: f32) {
-        let boom = (tool.boom + axis(mask, RAISE, LOWER) * 0.5 * dt).clamp(-0.16, 0.72);
-        let stick = (tool.stick + axis(mask, RETRACT, EXTEND) * 0.7 * dt).clamp(-0.55, 0.6);
-        let bucket = (tool.bucket + axis(mask, CURL, DUMP) * 0.95 * dt).clamp(-0.85, 1.05);
-        if (boom, stick, bucket) == (tool.boom, tool.stick, tool.bucket) {
+    fn advance_excavator(&self, soil: &mut Earthworks, tool: &mut Equipment, mask: u16, dt: f32) {
+        let old = tool.excavator;
+        let next = ExcavatorPose {
+            boom: (old.boom + axis(mask, RAISE, LOWER) * 0.5 * dt).clamp(-0.16, 0.72),
+            stick: (old.stick + axis(mask, RETRACT, EXTEND) * 0.7 * dt).clamp(-0.55, 0.6),
+            bucket: (old.bucket + axis(mask, CURL, DUMP) * 0.95 * dt).clamp(-0.85, 1.05),
+            swing: (old.swing + axis(mask, SWING_RIGHT, SWING_LEFT) * 0.72 * dt).clamp(-1.35, 1.35),
+        };
+        if next == old {
             return;
         }
         let body = self.bodies[tool.body].position();
-        // Check the lower cutting edge against fixed geometry at the same
-        // pivots as the art rig. Allow motion that retreats from an overlap.
-        let old = bucket_clearance(tool.boom, tool.stick, tool.bucket, body, self);
-        let next = bucket_clearance(boom, stick, bucket, body, self);
-        if next >= 0.03 || next >= old {
-            tool.boom = boom;
-            tool.stick = stick;
-            tool.bucket = bucket;
+        let from = bucket_pose(old, body);
+        let to = bucket_pose(next, body);
+        // Only the loose pile permits the cutting edge to enter. The pavement
+        // and parked truck still catch the edge and heel of the bucket.
+        let clearance = bucket_clearance(&to, self, soil.soil);
+        if clearance < 0.03 && clearance < bucket_clearance(&from, self, soil.soil) {
+            return;
+        }
+        tool.excavator = next;
+        let lip = cutting_edge(&to);
+        if next.bucket > old.bucket {
+            let amount = soil.scoop(lip, (BUCKET_CAPACITY - tool.bucket_soil).min(2.8 * dt));
+            if amount > 0. {
+                tool.bucket_soil += amount;
+                tool.status = "";
+            }
+        }
+        if old.bucket > DUMP_ANGLE && next.bucket <= DUMP_ANGLE {
+            soil.dump(lip, &mut tool.bucket_soil);
         }
     }
 
@@ -410,38 +474,63 @@ impl PhysicsWorld {
                 Machine::Excavator => EXCAVATOR,
             },
             lift: tool.lift,
-            boom: tool.boom,
-            stick: tool.stick,
-            bucket: tool.bucket,
+            boom: tool.excavator.boom,
+            stick: tool.excavator.stick,
+            bucket: tool.excavator.bucket,
+            swing: tool.excavator.swing,
+            bucket_soil: tool.bucket_soil,
+            dump_aligned: tool.machine == Machine::Excavator
+                && earthworks::over_truck(cutting_edge(&bucket_pose(
+                    ExcavatorPose {
+                        bucket: DUMP_ANGLE,
+                        ..tool.excavator
+                    },
+                    self.bodies[tool.body].position(),
+                ))),
             loaded: tool.load.is_some(),
             status: tool.status,
         });
-        Some(View { cargo, equipment })
+        Some(View {
+            cargo,
+            equipment,
+            earthworks: site.earthworks.view(),
+        })
     }
 }
 
 // Pivots measured from the exported joints in the rig's +Z convention.
-fn bucket_clearance(
-    boom: f32,
-    stick: f32,
-    curl: f32,
-    body: &Isometry<Real>,
-    world: &PhysicsWorld,
-) -> f32 {
+fn bucket_pose(pose: ExcavatorPose, body: &Isometry<Real>) -> Isometry<Real> {
+    let ExcavatorPose {
+        boom,
+        stick,
+        bucket,
+        swing,
+    } = pose;
     let turn = |a| Rotation::from_axis_angle(&Vector::x_axis(), a);
-    let from_boom = point![0.0759, 2.05246 - 1.88, -0.08029];
+    let from_boom = vector![0.0759, 2.05246 - 1.88, -0.08029];
     let to_stick = vector![0., 2.55883, 5.78714];
     let to_bucket = vector![0., -3.05325, -0.09127];
     let hinge = from_boom + turn(-boom) * (to_stick + turn(stick) * to_bucket);
-    let rotation = turn(-boom + stick + curl);
+    let turret = Rotation::from_axis_angle(&Vector::y_axis(), swing);
+    body * Isometry::from_parts(
+        (turret * hinge).into(),
+        turret * turn(-boom + stick + bucket),
+    )
+}
+
+fn cutting_edge(pose: &Isometry<Real>) -> Point<Real> {
+    pose * point![0., -1.02, 1.54]
+}
+
+fn bucket_clearance(bucket: &Isometry<Real>, world: &PhysicsWorld, soil: ColliderHandle) -> f32 {
     [
-        vector![-0.66, -1.02, 1.54],
-        vector![0.59, -1.02, 1.54],
-        vector![0., -0.95, 0.63],
+        point![-0.66, -1.02, 1.54],
+        point![0.59, -1.02, 1.54],
+        point![0., -0.95, 0.63],
     ]
     .into_iter()
     .map(|lip| {
-        let tip = body * (hinge + rotation * lip);
+        let tip = bucket * lip;
         let ray = Ray::new(tip + Vector::y() * 0.9, -Vector::y());
         world
             .query_pipeline
@@ -451,7 +540,7 @@ fn bucket_clearance(
                 &ray,
                 1.8,
                 false,
-                QueryFilter::only_fixed(),
+                QueryFilter::only_fixed().exclude_collider(soil),
             )
             .map_or(1.0, |(_, travel)| travel - 0.9)
     })

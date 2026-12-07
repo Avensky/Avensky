@@ -1,12 +1,15 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Box3, Group, MathUtils, type Object3D, Matrix4, Quaternion, Vector3 } from "three";
+import { Box3, Group, MathUtils, Mesh, MeshStandardMaterial, SphereGeometry, type Object3D, Matrix4, Quaternion, Vector3 } from "three";
 import { VehicleFlags } from "../store/input/protocol/inputMasks";
 import { useMotionView } from "../store/session/networkViews";
 import { useAssetGLTF } from "../assets/useAssetGLTF";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
 import type { StagingTestVehicle } from "./stagingTestVehicles";
 import { prepareHarborRib } from "./harborRibModel";
+
+const bucketDirt = new SphereGeometry(1, 12, 6);
+const dirtMaterial = new MeshStandardMaterial({ color: "#785139", roughness: 1 });
 
 export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: string; vehicle: StagingTestVehicle }) {
   const { scene } = useAssetGLTF(vehicle.url, "/draco/");
@@ -59,11 +62,30 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
       mesh.matrix.copy(transform);
       return [{ definition, pivot, spin }];
     });
+    const boom = root.getObjectByName("ExcavatorBoom");
+    const bucket = root.getObjectByName("ExcavatorBucket");
+    const pivot = boom?.parent ? new Group() : undefined;
+    if (pivot && boom?.parent) {
+      const base = boom.parent;
+      const upper = base.children.filter(node =>
+        node === boom || (node.name.startsWith("Rig0_") && !node.name.startsWith("Rig0_M_Down")));
+      base.add(pivot);
+      pivot.add(...upper);
+    }
+    const load = bucket ? new Mesh(bucketDirt, dirtMaterial) : undefined;
+    if (load) {
+      load.position.set(0, -0.77, 0.97);
+      load.scale.setScalar(0);
+      load.castShadow = true;
+      bucket?.add(load);
+    }
     const equipment = {
       carriage: root.getObjectByName("ForkCarriage"),
-      boom: root.getObjectByName("ExcavatorBoom"),
+      boom,
       stick: root.getObjectByName("ExcavatorStick"),
-      bucket: root.getObjectByName("ExcavatorBucket"),
+      bucket,
+      pivot,
+      load,
     };
     return { root, steering, rolling, rotors, equipment };
   }, [scene, vehicle.id, vehicle.wheels, vehicle.motion]);
@@ -78,6 +100,13 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
       const control = useMotionView.getState().snapshot?.construction?.equipment;
       const state = control?.vehicle === vehicle.id ? control : undefined;
       if (equipment.carriage) equipment.carriage.position.setY(MathUtils.damp(equipment.carriage.position.y, state?.lift ?? 0, 24, delta));
+      const pivot = equipment.pivot;
+      if (pivot) pivot.rotation.set(0, MathUtils.damp(pivot.rotation.y, state?.swing ?? 0, 24, delta), 0);
+      const load = equipment.load;
+      if (load) {
+        const fill = Math.cbrt((state?.bucketSoil ?? 0) / 0.55);
+        load.scale.set(0.55 * fill, 0.40 * fill, 0.57 * fill);
+      }
       const pivotAngles = [
         [equipment.boom, -(state?.boom ?? 0)],
         [equipment.stick, state?.stick ?? 0],

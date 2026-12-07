@@ -104,3 +104,23 @@ test('construction cargo and equipment ride in optional snapshot metadata', () =
  invalid.data[6].construction.cargo[0].position[0]=Infinity;
  assert.equal(decodeCompactSnapshot(invalid), null);
 });
+
+test('the compact snapshot carries the excavator load and deformed stockpile', () => {
+ const wire = structuredClone(fixture.compact);
+ const construction = {
+  cargo: [],
+  equipment: {
+   vehicle: "stage-zbl-excavator", lift: 0, boom: .5, stick: 0, bucket: .3,
+   swing: -1, bucketSoil: .38, dumpAligned: true, loaded: false, status: "",
+  },
+  earthworks: {
+   heights: Array.from({ length: 81 }, (_, i) => i === 40 ? 924 : 0),
+   revision: 7, truckLoad: .44, truckCapacity: 3.1, spills: [],
+   falling: { origin: [-366, 4, -290], height: 2.3, volume: .42 },
+  },
+ };
+ wire.data[6].construction = construction;
+ assert.deepEqual(decodeCompactSnapshot(wire).data.construction, construction);
+ construction.earthworks.heights.pop();
+ assert.equal(decodeCompactSnapshot(wire), null);
+});

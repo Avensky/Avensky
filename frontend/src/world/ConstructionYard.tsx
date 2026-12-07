@@ -2,6 +2,7 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, Quaternion, Vector3 } from "three";
 import { useMotionView } from "../store/session/networkViews";
+import { MarinaEarthworks } from "./MarinaEarthworks";
 
 const colors = ["#997250", "#697b86", "#836544"];
 const marks = [[-391, -298], [-388, -298], [-391, -291], [-388, -291]];
@@ -42,6 +43,7 @@ export function ConstructionYard() {
   const available = useMotionView(s => Boolean(s.snapshot?.construction));
   if (!available) return null;
   return <>
+    <MarinaEarthworks/>
     {[0, 1, 2].map(id => <TrainingPallet key={id} id={id}/>)}
     {marks.map(([x, z]) => <mesh key={x + ":" + z} position={[x, 0.124, z]} rotation-x={-Math.PI / 2} receiveShadow>
       <planeGeometry args={[1.6, 0.10]}/><meshStandardMaterial color="#e2a53e" roughness={0.9}/>
