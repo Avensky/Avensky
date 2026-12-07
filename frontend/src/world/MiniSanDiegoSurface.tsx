@@ -1,3 +1,5 @@
+import { windsockSwivel } from "../worldBuilder/generation/torreyOverlook";
+import { GliderportWindsock } from "./props/GliderportWindsock";
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useState } from "react";
 import { MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture } from "three";
@@ -21,6 +23,10 @@ export function MiniSanDiegoSurface({ objects }: { objects: LayoutObject[] }) {
   const gl = useThree(state => state.gl);
   const quality = useRenderSettingsStore(state => state.cityQuality);
   const land = useMemo(() => regionalLandGeometry(objects.filter(isRegionalLand)), [objects]);
+  const swivel = useMemo(() => {
+    const lookout = objects.find(o => o.id === "sd-gliderport-overlook");
+    return lookout && windsockSwivel(lookout);
+  }, [objects]);
   const water = useMemo(() => oceanHorizon(objects.filter(isRegionalWater)), [objects]);
   const [imagery, setImagery] = useState<Texture | null>(null);
   const [detail, setDetail] = useState<GroundDetail | null>(null);
@@ -56,6 +62,7 @@ export function MiniSanDiegoSurface({ objects }: { objects: LayoutObject[] }) {
   useEffect(() => () => material.dispose(), [material]);
   return <>
     <mesh name="mini-san-diego-survey" geometry={land} material={material} receiveShadow />
+    {swivel && <GliderportWindsock position={swivel}/>}
     {water.length > 0 && <>
       <CoastalWater tiles={water} />
       <ShoreBreak objects={objects} />

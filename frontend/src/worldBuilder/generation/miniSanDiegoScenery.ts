@@ -1,4 +1,5 @@
 import type { LayoutGroup, LayoutObject, V3 } from "../document/layoutDocument.ts";
+import { geiselLibrary, geiselSite } from "./geiselLibrary.ts";
 import { aquariumSite, birchAquarium } from "./birchAquarium.ts";
 import { geoLandmark } from "./geoLandmarks.ts";
 import { ground, waterAt } from "./miniSanDiegoGeo.ts";
@@ -8,6 +9,7 @@ import { coastalHomes, hillsideHome } from "./laJollaHomes.ts";
 import { landSurvey } from "./landSurvey.ts";
 import { authoredSurfaceHeight } from "./authoredSurfaceHeight.ts";
 import { colliderBox } from "./excavation.ts";
+import { fitTorreyGrove } from "./torreyPineGrove.ts";
 
 type RoadNetwork = ReturnType<typeof miniSanDiegoRoads>;
 type Station = {x:number; y:number; z:number; dx:number; dz:number};
@@ -37,7 +39,7 @@ const cornerSigns=[[-1,-1],[-1,1],[1,-1],[1,1]];
 /** District frontages, ship, gardens, airport and B1 garage share the surveyed road sockets. */
 export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
   const objects:LayoutObject[]=[],groups:LayoutGroup[]=[], cutouts:Rect[]=[], reserved:Site[]=[], terraces:Site[]=[];
-  reserved.push(aquariumSite);
+  reserved.push(aquariumSite,geiselSite);
   const rims:Site[]=[];
   const parcels: {item: LayoutObject; group: string; title: string; maxRelief: number}[] = [];
   const planting: LayoutObject[] = [];
@@ -158,6 +160,9 @@ export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
     for(const station of stations(path,spacing,12)){
       for(const side of [-1,1]){
         seq++;
+        // UC San Diego and the bluff are a campus and an open coastal mesa.
+        // Keep the public vista west and the library sightline east of the drive.
+        if (path.id === "sd-torrey" && station.z < -2110 && station.z > -2490) continue;
         const index=(seq*7+Math.floor(station.z/71))%choices.length;
         const key=choices[(index+choices.length)%choices.length];
         const item=catalogPiece("sd-parcel-"+seq,"prefab-tricities-"+key,[0,0,0]);
@@ -249,6 +254,9 @@ export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
     const levels = surface.footprint(aquariumSite.x,aquariumSite.z,aquariumSite.w,aquariumSite.d,aquariumSite.yaw);
     if (!levels) throw Error("The Birch Aquarium site needs surveyed ground.");
     add("scripps", "Scripps bluff and aquarium", [birchAquarium(levels)]);
+    const campus = surface.footprint(geiselSite.x,geiselSite.z,geiselSite.w,geiselSite.d,geiselSite.yaw);
+    if (!campus) throw Error("The Geisel Library site needs surveyed ground.");
+    add("ucsd", "UC San Diego campus", [geiselLibrary(campus)]);
     const summit = paths.find(path => path.id === "sd-summit")!;
     const sites: Site[] = [];
     for (const [index, station] of stations(summit, 8, 6).entries()) {
@@ -307,6 +315,7 @@ export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
           reserved.every(site => clearance(site,x,z) > c) && planting.every(t => Math.hypot(x-t.position[0],z-t.position[2]) > 2))
         planting.push(shrub);
     }
+    fitTorreyGrove(planting,paths,reserved,surface);
     for (const tree of planting) {
       const [x, , z] = tree.position;
       if (sites.some(site => clearance(site, x, z) < 1.5)) continue;

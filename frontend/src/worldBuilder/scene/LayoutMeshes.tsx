@@ -10,7 +10,8 @@ import { useWindowTile } from "./useWindowTile";
 import { ParcelWindows } from "./ParcelWindows";
 import { waterfrontFinish, waterfrontShaders, type WaterfrontFinish } from "./waterfrontFinishes";
 import { hasAquariumHalls, aquariumPiece, aquariumTrim } from "../generation/birchAquarium";
-import { BirchAquariumExterior } from "./BirchAquariumExterior";
+import { hasGeiselStructure } from "../generation/geiselLibrary";
+import { CoastalLandmarkExterior } from "./CoastalLandmarkExterior";
 import { WaterfrontSigns } from "./WaterfrontSigns";
 import { waterfrontSign } from "../generation/waterfrontSigns";
 import { ShopFronts } from "./ShopFronts";
@@ -243,7 +244,7 @@ export const LayoutInstances = memo(function LayoutInstances({
   const fronts=useMemo(()=>detailed && !lowDetail
     ? visibleObjects.filter(o=>o.id!==exclude && o.piece==="parcel-shop") : [],
     [detailed,lowDetail,visibleObjects,exclude]);
-  const aquariums = useMemo(() => detailed ? visibleObjects.filter(item => item.id !== exclude && hasAquariumHalls(item)) : [],
+  const landmarks = useMemo(() => detailed ? visibleObjects.filter(item => item.id !== exclude && (hasAquariumHalls(item) || hasGeiselStructure(item))) : [],
     [detailed,visibleObjects,exclude]);
   const signedBuildings = useMemo(() => detailed
     ? visibleObjects.filter(item => item.id !== exclude && waterfrontSign(item)) : [], [detailed, visibleObjects, exclude]);
@@ -370,7 +371,7 @@ export const LayoutInstances = memo(function LayoutInstances({
     <>
       {limitCityScenery && !wireframe && <CityRoadMarkings objects={visibleObjects} exclude={exclude}/>}
       <TransitMeshes art={transit} onSelect={onSelect}/>
-      {aquariums.map(item=><BirchAquariumExterior key={item.id} item={item} onSelect={onSelect}/>)}
+      {landmarks.map(item=><CoastalLandmarkExterior key={item.id} item={item} onSelect={onSelect}/>)}
       {!!signedBuildings.length && <WaterfrontSigns items={signedBuildings}/>}
       {!!fronts.length && <ShopFronts items={fronts} onSelect={onSelect}/>}
       {!!shells.length && windowMap && <ParcelWindows source={shells} map={windowMap}/>}
@@ -624,7 +625,7 @@ export function PieceModel({
         <StreetPropPreview piece={item.piece} fallback={parts}/> :
        stagingSceneryFor(item.piece) && !collisionOnly && !wireframe && !ghost ?
         <StagingSceneryMesh piece={item.piece} fallback={parts}/> : parts}
-      {aquarium && <BirchAquariumExterior item={item} local/>}
+      {(aquarium || (!ghost && !wireframe && !collisionOnly && hasGeiselStructure(item))) && <CoastalLandmarkExterior item={item} local/>}
       {!!selectedSigns.length && !wireframe && !collisionOnly && !ghost && <WaterfrontSigns items={selectedSigns} local/>}
       {selected && (
         <mesh position={center} scale={extent} renderOrder={10}>

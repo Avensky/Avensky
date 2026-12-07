@@ -1,4 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from "three";
+import { isTorreyPine, torreyBluffPine } from "../props/torreyPines.ts";
+import { torreyPineCrown } from "./torreyPineCrown.ts";
 import { treeSeed } from "./treeDetail.ts";
 
 export type CanopyLevel = "close" | "middle" | "coarse";
@@ -54,6 +56,22 @@ export function geographicTreeCanopy(species: string, level: CanopyLevel) {
     indices.push(a, a+1, a+4, a+1, a+3, a+4, a+3, a+2, a+4, a+2, a, a+4);
   }
 
+  function finish() {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new Float32BufferAttribute(positions,3));
+    geometry.setAttribute("normal", new Float32BufferAttribute(normals,3));
+    geometry.setAttribute("color", new Float32BufferAttribute(colors,3));
+    geometry.setAttribute("uv", new Float32BufferAttribute(uv,2));
+    geometry.setAttribute("leafFlex", new Float32BufferAttribute(flex,1));
+    geometry.setIndex(indices);
+    geometry.computeBoundingSphere();
+    return geometry;
+  }
+  if (isTorreyPine(species)) {
+    torreyPineCrown(species === torreyBluffPine,level,random,limb,spray);
+    return finish();
+  }
+
   const rotations = random() * Math.PI * 2, trunkX = (random() - .5) * .065, trunkZ = (random() - .5) * .065;
   const trunk = (y: number) => new Vector3(trunkX*y*y, y, trunkZ*y*y);
   const fork = conifer ? .44 : .38;
@@ -99,13 +117,5 @@ export function geographicTreeCanopy(species: string, level: CanopyLevel) {
     tip.x+=.066*Math.cos(a); tip.z+=.066*Math.sin(a);
     spray(trunk(.78),tip,conifer ? .042 : .088,a,.98);
   }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new Float32BufferAttribute(positions,3));
-  geometry.setAttribute("normal", new Float32BufferAttribute(normals,3));
-  geometry.setAttribute("color", new Float32BufferAttribute(colors,3));
-  geometry.setAttribute("uv", new Float32BufferAttribute(uv,2));
-  geometry.setAttribute("leafFlex", new Float32BufferAttribute(flex,1));
-  geometry.setIndex(indices);
-  geometry.computeBoundingSphere();
-  return geometry;
+  return finish();
 }

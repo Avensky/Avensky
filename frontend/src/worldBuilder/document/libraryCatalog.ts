@@ -1,3 +1,4 @@
+import { geiselCatalogPiece } from "../generation/geiselLibrary.ts";
 import { aquariumCatalogPiece } from "../generation/birchAquarium.ts";
 import { apparelRack, districtSignPieces } from "../generation/districtShopfronts.ts";
 import { retailPieces } from "../generation/retailHalls.ts";
@@ -207,7 +208,7 @@ const arrow: LayoutPart[] = [
   box([0, 0.5, -0.4], [0.2, 1, 0.14], undefined, false),
 ];
 export const EXTRA_PIECES: Piece[] = [
-  aquariumCatalogPiece,
+  aquariumCatalogPiece, geiselCatalogPiece,
   {
     id: "coastal-feather-palm", label: "Coastal feather palm", category: "greenery", collection: "Coastal planting",
     description: "Wind-responsive palm with arching fronds and a ringed trunk.",

@@ -9,13 +9,16 @@ import { useRenderSettingsStore } from "../src/store/presentation/renderSettings
 import { installCityModels } from "../src/worldBuilder/models/triCityArt";
 import frame from "../src/worldBuilder/generation/miniSanDiegoFrame.json";
 import { compassKeys, compassStation, describeStation, readCompass, type CameraStation } from "../src/worldBuilder/generation/geographicCamera";
-import { scenicRoutes, scenicCourse } from "./scenicDrive";
+import { scenicRoutes, scenicCourse, torreyCoastDrive } from "./scenicDrive";
 import type { V3 } from "../src/worldBuilder/document/layoutDocument";
 
 useGLTF.setDecoderPath("/draco/");
 
-const lenses: Record<string, number> = { terrace: 62, descent: 64, curb: 51, cove: 22, gardens: 43, shoal: 39, pocket: 57, shores: 53, aquarium: 61 };
+const lenses: Record<string, number> = { terrace: 62, descent: 64, curb: 51, cove: 22, gardens: 43, shoal: 39, pocket: 57, shores: 53, aquarium: 61, campus: 53, torrey: 55, gliderport: 55 };
 const stations: Record<string, CameraStation> = {
+  campus: { eye: [-895, 26.55, -2309], target: [-873.25, 34.45, -2283.35] },
+  torrey: { eye: [-905.898, 36.369, -2269.300], target: [-907.701, 36.572, -2280.150] },
+  gliderport: { eye: [-1025, 29.2, -2401.7], target: [-1120, 22, -2450] },
   pocket: { eye: [-1294.1, 6.79, -1849.4], target: [-1259.1, .95, -1858.5] },
   shores: { eye: [-1075, 2.95, -1958.8], target: [-1101, 1.3, -1967.4] },
   aquarium: { eye: [-1010.7, 13.35, -2057.8], target: [-1027.6, 10.3, -2068.3] },
@@ -113,7 +116,7 @@ async function start() {
   useWorldStore.setState({ map });
   useEditorPreferences.setState({ detail: "high" });
   useRenderSettingsStore.setState({ cityQuality: "balanced", cityViewDistance: "auto", reflections: params.get("reflections") !== "off" });
-  const initialTimes: Record<string, number> = { pocket: 1170, shores: 1140, aquarium: 180, cove: 1140, shoal: 1140, gardens: 270 };
+  const initialTimes: Record<string, number> = { campus: 1140, torrey: 1140, gliderport: 1140, pocket: 1170, shores: 1140, aquarium: 180, cove: 1140, shoal: 1140, gardens: 270 };
   const seconds = Number(params.get("time") ?? (welcome ? 1170 : initialTimes[name] ?? 0));
   if (!Number.isFinite(seconds)) throw Error("Choose a finite simulation time.");
   const clock = document.querySelector<HTMLInputElement>("#clock")!;
@@ -194,11 +197,29 @@ async function start() {
     courses.set(id, path);
     road.add(new Option(route.name, id));
   }
+  const coastDrive = torreyCoastDrive(routes, layout.objects);
+  if (coastDrive) {
+    courses.set("torrey-coast", coastDrive);
+    road.add(new Option("La Jolla Shores → UC San Diego → Gliderport", "torrey-coast"), 0);
+  }
+  function coastStart(selected: string) {
+    if (!coastDrive || !["campus", "torrey", "gliderport", "aquarium", "shores"].includes(selected)) return;
+    const [x,,z] = stations[selected].eye;
+    let closest = 0, distance = Infinity;
+    for (let at = 0; at <= coastDrive.length; at += 2) {
+      const [roadX,,roadZ] = coastDrive.station(at).eye;
+      const gap = Math.hypot(roadX-x, roadZ-z);
+      if (gap < distance) { closest = at; distance = gap; }
+    }
+    return closest;
+  }
+  const startingPlace = coastStart(view);
   const linkedRoad = params.get("drive");
-  road.value = linkedRoad && courses.has(linkedRoad) ? linkedRoad : courses.has("sd-summit") ? "sd-summit" : road.options[0]?.value ?? "";
+  road.value = linkedRoad && courses.has(linkedRoad) ? linkedRoad : startingPlace !== undefined ? "torrey-coast" : courses.has("sd-summit") ? "sd-summit" : road.options[0]?.value ?? "";
   document.getElementById("ride")!.hidden = !courses.size;
   let course = courses.get(road.value);
-  let metres = Math.min(course?.length ?? 0, Math.max(0, Number(params.get("metres")) || 0));
+  let metres = Math.min(course?.length ?? 0, Math.max(0, params.has("metres")
+    ? Number(params.get("metres")) || 0 : linkedRoad ? 0 : startingPlace ?? 0));
   let animation = 0;
   let driving = false;
   const setStation = (position: CameraStation) => {
@@ -275,7 +296,12 @@ async function start() {
     const selected = preset.value;
     if (!Object.hasOwn(stations, selected)) return;
     stopDrive(false);
-    metres = 0;
+    const at = coastStart(selected);
+    if (at !== undefined) {
+      road.value = "torrey-coast";
+      course = coastDrive;
+    }
+    metres = at ?? 0;
     cruise.textContent = "Drive this road";
     const next = clearCameraParams();
     next.set("view", selected);

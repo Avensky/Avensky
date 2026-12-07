@@ -1,3 +1,4 @@
+import { torreyPinePieces } from "./torreyPines.ts";
 import { timesSquareScenery } from "./stagingCityBackdrop.ts";
 import definitions from "./stagingScenery.json" with { type: "json" };
 import { stagingCraftModels } from "../../vehicles/stagingCraftModels.ts";
@@ -28,6 +29,7 @@ const collections: Record<StagingScenery["kind"], string> = {
 export const stagingScenery: StagingScenery[] = [
   ...definitions as StagingScenery[],
   timesSquareScenery,
+  ...torreyPinePieces,
   ...stagingCraftModels.map(({ label, url, placement }) => ({
     id: placement.id,
     kind: placement.kind as StagingScenery["kind"],

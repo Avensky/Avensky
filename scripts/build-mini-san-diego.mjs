@@ -6,6 +6,7 @@ import {miniSanDiegoRoads} from "../frontend/src/worldBuilder/generation/miniSan
 import {miniSanDiegoScenery} from "../frontend/src/worldBuilder/generation/miniSanDiegoScenery.ts";
 import {regionalRelief} from "../frontend/src/worldBuilder/generation/regionalRelief.ts";
 
+import {torreyOverlook} from "../frontend/src/worldBuilder/generation/torreyOverlook.ts";
 import {coveTerrain,shoresLookout} from "../frontend/src/worldBuilder/generation/laJollaShore.ts";
 import {sanDiegoEarthworks} from "../frontend/src/worldBuilder/generation/sanDiegoEarthworks.ts";
 
@@ -19,10 +20,11 @@ const {land,waters}=regionalRelief({prefix:"sd",bounds:{x0,x1,z0,z1},
   roads:network.paths,openings:scenery.cutouts,elevation:(x,z)=>scenery.terrainHeight(x,z,ground(x,z)), water:waterAt});
 land.push(coveTerrain(land));
 const lookout=shoresLookout(land);
+const turnout=torreyOverlook(network.objects,land);
 const banks=sanDiegoEarthworks(network.paths,land);
 scenery.settle([...land, ...banks], network.objects.filter(o => o.piece === "sidewalk"), waters);
 const layout={...emptyLayout("mini_san_diego"),title:"Mini San Diego",base:"replace",ground:false,repeat:false,
-  spawns:network.spawns,objects:[...network.objects,...scenery.objects,lookout,...land,...banks,...waters],groups:scenery.groups};
+  spawns:network.spawns,objects:[...network.objects,...scenery.objects,lookout,turnout,...land,...banks,...waters],groups:scenery.groups};
 const document=withLayoutMap({schema_version:2,map_id:layout.map_id,sky:"foggy_day",
   coordinate_system:{units:"meters",up_axis:"y",forward_axis:"+z"},cell:[1000,1000],
   surface:{road_y:0},layout:{kind:"fixed_grid",origin:[0,0],size:[1,1]},visuals:[],roads:[],buildings:[],
