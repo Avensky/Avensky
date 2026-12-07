@@ -1,3 +1,4 @@
+import { isConstructionView } from '../vehicles/construction.ts';
 import { isDriverAppearance } from '../game/characters/driverAppearance.ts';
 
 /** Versioned self-contained snapshot tuples (v1 legacy, v2 tire effects, v3 drivers). Field order matches snapshot_wire.rs.
@@ -52,6 +53,12 @@ export function decodeCompactSnapshot(message: unknown) {
       if (drawbridge) data.drawbridge=drawbridge;
       if (storm_works) data.storm_works=storm_works;
       data.server_timing=timing;
+    }
+    if (isWireObject(data.server_timing) && data.server_timing.construction !== undefined) {
+      const { construction, ...timing } = data.server_timing;
+      if (!isConstructionView(construction)) return null;
+      data.construction = construction;
+      data.server_timing = timing;
     }
     if (!Array.isArray(data.entities) || data.entities.length > 96) return null;
     const entities = data.entities.map((value: unknown) => {

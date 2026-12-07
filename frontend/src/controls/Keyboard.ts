@@ -1,3 +1,4 @@
+import { equipmentBinding, equipmentBindings } from "../vehicles/construction";
 import { useMotionView } from "../store/session/networkViews";
 import { openTactical } from "../ui/Tactical/tacticalStore";
 import { useGarageParking } from "../game/preview/garageParkingStore";
@@ -336,6 +337,15 @@ export function Keyboard() {
         return;
       }
       const store = useInputStore.getState();
+      const network = useNetworkStore.getState();
+      const activeEquipment = network.snapshot?.construction?.equipment;
+      const equipmentKey = activeEquipment?.vehicle === network.getMe()?.vehicle_id
+        ? equipmentBinding(activeEquipment?.vehicle, event.code) : undefined;
+      if (equipmentKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        event.preventDefault();
+        if (!event.repeat) store.setHeldPlayerFlag("keyboard", equipmentKey.flag, true);
+        return;
+      }
       const combatKeys=usePreferencesStore.getState().bindings;
       if(event.code===combatKeys.ultimate){if(!event.repeat)void requestTankBarrage();event.preventDefault();return;}
       if(event.code===combatKeys.headlights && !event.ctrlKey && !event.altKey && !event.metaKey){event.preventDefault();store.toggleVehicleFlag(VehicleFlags.HEADLIGHTS);return;}
@@ -422,6 +432,8 @@ export function Keyboard() {
       }
     };
     const onKeyUp = (event: KeyboardEvent) => {
+      const equipmentKey = equipmentBindings.find(binding => binding.code === event.code);
+      if (equipmentKey) useInputStore.getState().setHeldPlayerFlag("keyboard", equipmentKey.flag, false);
       if (footKeys.delete(event.code)) updateFoot();
       if(event.code===fireKey){setWeaponHeld('keyboard','primary',false);combatIntent.keyboardFire=false;fireKey=null;}
       if(event.code===secondaryFireKey){setWeaponHeld('keyboard','secondary',false);secondaryFireKey=null;}

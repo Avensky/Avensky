@@ -134,3 +134,88 @@ fn marina_drone_holds_after_input_expires_and_accepts_new_commands() {
     for _ in 0..25 { room.tick(0.0); }
     assert!(room.physics.bodies[body].translation().y < hold.y - 0.1);
 }
+
+fn work_sample(room: &mut WorldRuntime, mask: u16, ticks: usize) {
+    let mut packet: InputPacket = serde_json::from_value(json!({
+        "type":"input", "seq":1, "dt":0.0167, "throttle":0, "steer":0,
+        "brake":1, "handbrake":0, "vehicleMask":1, "playerMask":mask
+    })).unwrap();
+    for _ in 0..ticks {
+        room.physics.apply_player_input_packet("pilot", &packet);
+        room.physics.step(crate::physics::SIMULATION_DT);
+        packet.seq += 1;
+    }
+}
+
+fn construction(room: &WorldRuntime) -> Value {
+    serde_json::to_value(room.physics.construction_view()).unwrap()
+}
+
+#[test]
+fn marina_forklift_lifts_moves_releases_and_keeps_pallets_after_switching() {
+
+    let (mut room, _input) = marina();
+    room.physics.install_construction_yard();
+    let body = launch(&mut room, "stage-forklift");
+    work_sample(&mut room, 0, 90);
+    let original = construction(&room);
+    let x = original["cargo"][0]["position"][0].as_f64().unwrap() as f32;
+    assert!((room.physics.bodies[body].translation().x + 415.).abs() < 0.2);
+
+    let mut position = *room.physics.bodies[body].translation();
+    // Start with the tines centered under the first marked pallet.
+    position.x = x - 1.47;
+    room.physics.bodies[body].set_translation(position, true);
+    work_sample(&mut room, 1 << 12, 1);
+    assert_eq!(construction(&room)["equipment"]["loaded"], true);
+    work_sample(&mut room, 1 << 6, 70);
+    let raised = construction(&room);
+    let y = raised["cargo"][0]["position"][1].as_f64().unwrap();
+    assert!(y > original["cargo"][0]["position"][1].as_f64().unwrap() + 0.7, "{raised}");
+    assert!(raised["equipment"]["lift"].as_f64().unwrap() > 0.85, "{raised}");
+
+    let mut drive: InputPacket = serde_json::from_value(json!({
+        "type":"input", "seq":1, "dt":0.0167, "throttle":0.55, "steer":0,
+        "brake":0, "handbrake":0, "vehicleMask":1, "playerMask":0
+    })).unwrap();
+    for _ in 0..100 {
+        drive.seq += 1;
+        room.physics.apply_player_input_packet("pilot",&drive);
+        room.physics.step(crate::physics::SIMULATION_DT);
+    }
+    work_sample(&mut room, 0, 75);
+    let moved = construction(&room);
+    assert!(moved["cargo"][0]["position"][0].as_f64().unwrap() > f64::from(x) + 1.0, "{moved}");
+    work_sample(&mut room, 1 << 7, 60);
+    work_sample(&mut room, 1 << 12, 30);
+    let released = construction(&room);
+    assert_eq!(released["equipment"]["loaded"], false);
+    assert!(released["cargo"][0]["position"][1].as_f64().unwrap() < y - 0.5, "{released}");
+    let rest = released["cargo"][0]["position"].clone();
+    assert_eq!(launch(&mut room, "stage-zbl-excavator"), body);
+    assert_eq!(construction(&room)["cargo"][0]["position"], rest);
+}
+
+#[test]
+fn marina_excavator_controls_separate_joints_and_stops_when_input_expires() {
+    let (mut room, _input) = marina();
+    room.physics.install_construction_yard();
+    let body = launch(&mut room, "stage-zbl-excavator");
+    work_sample(&mut room, 1 << 6, 75);
+    let raised = construction(&room);
+    assert!(raised["equipment"]["boom"].as_f64().unwrap() > 0.5, "{raised}");
+    assert_eq!(raised["equipment"]["stick"], 0.);
+    assert_eq!(raised["equipment"]["bucket"], 0.);
+    work_sample(&mut room, 1 << 8, 30);
+    work_sample(&mut room, 1 << 10, 30);
+    let curled = construction(&room);
+    assert!(curled["equipment"]["stick"].as_f64().unwrap() > 0.25, "{curled}");
+    assert!(curled["equipment"]["bucket"].as_f64().unwrap() > 0.35, "{curled}");
+    for _ in 0..60 { room.physics.step(crate::physics::SIMULATION_DT); }
+    assert_eq!(construction(&room)["equipment"], curled["equipment"]);
+    work_sample(&mut room, 1 << 11, 20);
+    assert!(construction(&room)["equipment"]["bucket"].as_f64().unwrap() < curled["equipment"]["bucket"].as_f64().unwrap());
+    room.physics.recover_vehicle_for_player("pilot").unwrap();
+    assert_eq!(construction(&room)["equipment"]["boom"], 0.);
+    assert_eq!(room.physics.vehicles["pilot"].body, body);
+}

@@ -17,6 +17,7 @@ import {
 import { deriveInputSignals } from "./protocol/deriveInputSignals";
 import {
   hasFlag,
+  EQUIPMENT_MASK,
   PlayerFlags,
   setFlag,
   VehicleFlags,
@@ -451,7 +452,7 @@ export const useInputStore = create<InputState>((set, get) => ({
         : {}),
       vehicleMask: inputRef.current.vehicleMask & ~VehicleFlags.BOOST,
       playerMask:
-        inputRef.current.playerMask & ~(PlayerFlags.HONK | PlayerFlags.RESET),
+        inputRef.current.playerMask & ~(PlayerFlags.HONK | PlayerFlags.RESET | EQUIPMENT_MASK),
     });
   },
 

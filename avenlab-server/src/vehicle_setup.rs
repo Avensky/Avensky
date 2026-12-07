@@ -208,6 +208,11 @@ pub(crate) fn staging_test_config(id: &str) -> Option<VehicleConfig> {
     config.wheel_radius = entry.wheel_radius;
     config.chassis_half_extents = [width * 0.46, (height - entry.clearance) * 0.50, length * 0.49];
     config.chassis_com_offset = [0.0; 3];
+    if id == crate::physics::construction::FORKLIFT {
+        // The tines must slide beneath a pallet. Only the chassis is solid.
+        config.chassis_half_extents[2] = 1.42;
+        config.chassis_com_offset[2] = -0.51;
+    }
     config.center_of_mass_height = if light { entry.origin_y * 0.8 } else { entry.origin_y * 0.85 };
     config.wheel_y = config.wheel_radius + config.suspension_rest_length
         + config.suspension_max_length - config.suspension_sag - entry.origin_y;

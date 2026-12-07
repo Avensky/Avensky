@@ -30,7 +30,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
       '/models/staging-air-water/ah-64.glb':true,
       '/models/staging-air-water/southwest-737.glb':true,
       '/models/staging-roster/uss-nimitz.glb':true,
-      '/models/staging-roster/zbl-excavator.glb':true,
+      '/models/staging-roster/zbl-excavator-rig.glb':true,
       '/models/vehicles/land/sports-cars/supra-1998/model.glb':true,
       '/models/staging-evaluation/vehicles/traffic/garbage-truck.glb':true,
     };
