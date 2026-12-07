@@ -1,4 +1,5 @@
 import { CityExteriorBatch } from "./CityExteriorBatch";
+import { fittedCityModels } from "./timesSquareFit.mjs";
 import { rememberCityShell, useCityShell } from "./cityShellArt";
 import { cityExteriorMaterial, exterior } from "./cityExteriorGeometry";
 import { useTriCityScene } from "./triCityScenes";
@@ -362,6 +363,8 @@ export function ModelMesh({
 }) {
   if (collisionOnly)
     return <ModelCollision item={item} wireframe={wireframe} ghost={ghost} />;
+  if (fittedCityModels.has(item.model!.asset))
+    return wireframe || ghost ? <ModelCollision item={item} wireframe ghost={ghost}/> : null;
   const frontage = generatedFrontage(item);
   if (proxy || ghost || (frontage && !assetAvailable(modelAsset(item.model!.asset)!.lods[0].url))) return <ModelProxy item={item} ghost={ghost} />;
   if (item.model!.asset.startsWith("tricities-")) return <TriCityVisual key={item.model!.asset} item={item}/>;
@@ -397,8 +400,8 @@ export function ModelInstances({
     detail = useEditorPreferences((s) => s.detail),
     quality = useRenderSettingsStore((s) => s.cityQuality);
   const items = useMemo(
-    () => objects.filter((o) => o.model && o.id !== exclude),
-    [objects, exclude],
+    () => objects.filter(o => o.model && o.id !== exclude && (collisionOnly || wireframe || !fittedCityModels.has(o.model.asset))),
+    [objects, exclude, collisionOnly, wireframe],
   );
   const frustum = useMemo(() => new Frustum(), []), projection = useMemo(() => new Matrix4(), []);
   const sphere = useMemo(() => new Sphere(), []);

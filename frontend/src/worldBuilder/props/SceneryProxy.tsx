@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { Color, InstancedMesh, Object3D } from "three";
+import { TimesSquareProxy } from "./TimesSquareSurfaces";
+import { TIMES_SQUARE_PIECE } from "./timesSquareSource";
 import type { LayoutObject, V3 } from "../document/layoutDocument";
 
 // Normalized silhouettes for civic landmarks that also need to read in a
@@ -39,6 +41,7 @@ const shelterParts: [V3, V3, string][] = [
 ];
 
 export function SceneryProxy({ item }: { item: LayoutObject }) {
+  if (item.piece === TIMES_SQUARE_PIECE) return <TimesSquareProxy/>;
   if (["stage-prop-10", "stage-prop-55", "stage-prop-208"].includes(item.piece)) return <group>
     {cylinder(.5,.15,.075,"#afa99c")}{cylinder(.465,.02,.157,"#6e9fa2")}
     {cylinder(.075,.68,.48,"#a6a59d")}{cylinder(.22,.08,.72,"#bab5a5")}

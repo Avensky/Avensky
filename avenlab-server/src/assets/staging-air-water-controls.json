@@ -4,6 +4,7 @@
   {"id":"stage-southwest-737","motion":"plane","mass":31000,"maxSpeed":62,"dimensions":[35.946,11.87,40],"draft":0,"modelYaw":0},
   {"id":"stage-rafale-m","motion":"plane","mass":9600,"maxSpeed":68,"dimensions":[10.533,6.148,15.3],"draft":0,"modelYaw":-90},
   {"id":"stage-f-16","motion":"plane","mass":9100,"maxSpeed":68,"dimensions":[9.399,5.183,15.1],"draft":0,"modelYaw":-90},
+  {"id":"stage-harbor-rib","motion":"boat","mass":1550,"maxSpeed":15,"dimensions":[2.99,1.64,8.05],"draft":0.40,"fuelTankLiters":180,"idleLitersPerHour":2,"modelYaw":0},
   {"id":"stage-iolla","motion":"boat","mass":3400,"maxSpeed":9,"dimensions":[2.521,8.786,9],"draft":0.9,"modelYaw":90},
   {"id":"stage-fishing-boat-glb","motion":"boat","mass":23500,"maxSpeed":12,"dimensions":[5,11.313,12.116],"draft":1.8,"modelYaw":0},
   {"id":"stage-fishing-boat-fbx","motion":"boat","mass":44000,"maxSpeed":11,"dimensions":[6.696,12.149,15.8],"draft":1.95,"modelYaw":180},

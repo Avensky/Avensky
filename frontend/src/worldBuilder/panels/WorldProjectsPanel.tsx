@@ -1,3 +1,5 @@
+import { TimesSquareCredit } from "../models/TimesSquareCredit";
+import { TIMES_SQUARE_MAP } from "../../store/selection/worldCatalogCore";
 import { usesCityDetail } from "../../world/cityWorlds";
 import { TriCityDetailInstall } from "../models/TriCityDetailInstall";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -144,6 +146,7 @@ export function WorldProjectsPanel() {
             : templateMap && <WorldPortraitCard map={templateMap}/>}
           <label className="ww-field">World name<input autoFocus maxLength={80} value={name} onChange={event => setName(event.target.value)}/></label>
           {usesCityDetail(template) && <TriCityDetailInstall worldId={template}/>}
+          {template === TIMES_SQUARE_MAP && <TimesSquareCredit/>}
           <div className="ww-facts"><span>Template</span><strong>{flightTemplate ? STAGING_FLIGHT_NAME : template === HARBOR_LOOP_ID ? "Harbor Loop" : templateMap?.name}</strong>
             {template === HARBOR_LOOP_ID && <><span>Test area</span><strong>3,072 × 3,072 m</strong><span>Starting detail</span><strong>Harbor district</strong></>}</div>
           <p className="ww-note">Creates an independent, editable device draft. {template === HARBOR_LOOP_ID ? "The cover is the selected concept; the starting map is a physical test layout." : "The preview shows the selected template's map geometry."}</p>

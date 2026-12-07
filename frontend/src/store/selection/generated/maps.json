@@ -80,6 +80,11 @@
     "desc": "A forested viaduct, mountain tunnel and city underpass lead to a dirt ridge trail and a two-deck garage."
   },
   {
+    "id": "times_square",
+    "name": "Times Square",
+    "desc": "Drive the two boulevards and their connecting cross streets between the Times Square towers."
+  },
+  {
     "id": "west_ridge_waterfront",
     "name": "West Ridge Waterfront",
     "desc": "Drive from Twin Dome Depot to the Big E museum ship and West Ridge Library Square by way of two hillside approaches."

@@ -1,3 +1,5 @@
+import { TimesSquareCredit } from "../../worldBuilder/models/TimesSquareCredit";
+import { TIMES_SQUARE_MAP } from "../../store/selection/worldCatalogCore";
 import { usesCityDetail } from "../../world/cityWorlds";
 import { TriCityDetailInstall } from "../../worldBuilder/models/TriCityDetailInstall";
 import { ScreenNotice } from "../../components/menus/ScreenNotice";
@@ -208,6 +210,7 @@ export function ModeSelection() {
             </>}
           </div>}
           {(mode === "sandbox" || mode === "editor") && usesCityDetail(selectedWorld?.id) && <TriCityDetailInstall worldId={selectedWorld?.id}/>}
+          {(mode === "sandbox" || mode === "editor") && selectedWorld?.id === TIMES_SQUARE_MAP && <TimesSquareCredit/>}
           <ScreenNotice message={status || recoveryNotice} />
         </section>
         <div className="hero-chat-panel">

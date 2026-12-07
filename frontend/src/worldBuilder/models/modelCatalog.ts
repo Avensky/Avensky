@@ -2,6 +2,7 @@ import threeCities from "../../../../avenlab-server/src/assets/models/tricity-bu
 import transport from "../../../../avenlab-server/src/assets/models/transport.json" with { type: "json" };
 import data from "../../../../avenlab-server/src/assets/models/placement-colliders.json" with { type: "json" };
 import commercialBuildings from "../../../../avenlab-server/src/assets/models/commercial-buildings.json" with { type: "json" };
+import { fittedCityModels } from "./timesSquareFit.mjs";
 import type { Bounds, Vec3 } from "../roadKit/roadKitCore.ts";
 import type { ModelRole } from "./modelRoles.ts";
 export type ModelMask = {
@@ -45,7 +46,9 @@ export const MODEL_ASSETS = [
   ...transportAssets,
 ];
 const modelsById = new Map(MODEL_ASSETS.map((asset) => [asset.id, asset]));
-export const modelAsset = (id: string) => modelsById.get(id);
+// The Times Square project carries its fitted surfaces with the full scene.
+// Its locked survey objects are not independent placeable art assets.
+export const modelAsset = (id: string) => modelsById.get(id) ?? fittedCityModels.get(id);
 export const newModel = (asset: ModelAsset): ModelPlacement => ({
   asset: asset.id,
   source_sha256: asset.lods[0].sha256,

@@ -199,7 +199,7 @@ impl Server {
     /// Prefer a short-handed live match, then occupied lobbies, then idle worlds.
     async fn admit_mode(&self, ticket: &Ticket) -> Result<Value, String> {
         if !ticket.hero.is_empty() { policy::hero(&ticket.hero)?; }
-        if !map_available(&ticket.map) { return Err("Choose an installed environment.".into()); }
+        if !map_available(&ticket.map, self.private_staging) { return Err("Choose an installed environment.".into()); }
         let quickplay_maps = if ticket.mode.bucket() == 0 { crate::harbor::quickplay_maps() } else { Vec::new() };
         if ticket.mode.bucket()==0 && quickplay_maps.is_empty() {return Err("No installed CTF Quickplay maps are enabled.".into());}
         let format=ticket.format();
@@ -293,7 +293,7 @@ impl Server {
         } else {
             installed_map_id(value["map"].as_str().unwrap_or("streaming_endless_city")).to_owned()
         };
-        if !map_available(&map) {
+        if !map_available(&map, self.private_staging) {
             return Err("Choose an installed environment.".into());
         }
         let released={let mut a=self.alpha.lock().await;a.queue.retain(|ticket|ticket.profile!=profile);a.reservations.remove(&profile)};
@@ -352,7 +352,7 @@ impl Server {
                 if member.mode!=Mode::Editor{return Err("Saved editor maps require the editor slot.".into());}
                 let requested=value["map"].as_str().ok_or("Select an installed map.")?;
                 let map=installed_map_id(requested);
-                if !map_available(map){return Err("Map is not installed.".into());}
+                if !map_available(map, self.private_staging){return Err("Map is not installed.".into());}
                 let actor = self.actor(player).await?;
                 let data = self.data.lock().await;
                 let document = if let Some(id) = value["world_id"].as_u64() {
@@ -754,7 +754,7 @@ impl Server {
             .get(&member.world)
             .cloned()
             .ok_or("Editor world closed.")?;
-        if !map_available(&file.map_id) { return Err("Unknown editor environment.".into()); }
+        if !map_available(&file.map_id, self.private_staging) { return Err("Unknown editor environment.".into()); }
         let mut world = world;
         world.map = file.map_id.clone();
         let vehicle = test_vehicle.map_or(policy::hero(&member.hero)?.vehicle, |(id, _)| id);

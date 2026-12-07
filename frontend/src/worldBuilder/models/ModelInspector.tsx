@@ -1,8 +1,24 @@
 import type { LayoutObject } from "../document/layoutDocument";
 import { layoutAction, useLayoutStore } from "../state/layoutStore";
+import { fittedCityModels } from "./timesSquareFit.mjs";
 export function ModelInspector({ item }: { item: LayoutObject }) {
   const m = item.model!,
     update = useLayoutStore((s) => s.update);
+  const fitted = fittedCityModels.get(m.asset);
+  if (fitted) {
+    let bottom = Infinity, top = -Infinity;
+    for (const mesh of fitted.colliders) for (const vertex of mesh.vertices) {
+      const height = item.position[1] + vertex[1] * item.size[1] / fitted.size[1];
+      bottom = Math.min(bottom, height);
+      top = Math.max(top, height);
+    }
+    return <section className="le-model-settings" aria-label="Measured city surfaces">
+      <h3>{fitted.label}</h3>
+      <p>{item.size[0].toFixed(1)} m wide × {item.size[2].toFixed(1)} m deep</p>
+      <p>World elevation {bottom.toFixed(2)} to {top.toFixed(2)} m</p>
+      <p>Use the collision view to inspect these surfaces against the city model.</p>
+    </section>;
+  }
   return (
     <section className="le-model-settings" aria-label="Prefab surfaces">
       <h3>Visible structure</h3>

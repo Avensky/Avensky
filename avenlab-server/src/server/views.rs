@@ -16,7 +16,8 @@ impl Server {
 
         // Check the installed catalog on a blocking worker, outside the social
         // and physics locks. Only new or changed maps need full validation.
-        let Ok(maps) = tokio::task::spawn_blocking(available_maps).await else {
+        let staging = self.private_staging;
+        let Ok(maps) = tokio::task::spawn_blocking(move || available_maps(staging)).await else {
             return;
         };
         // Read room phases before acquiring the control-plane data locks. A
@@ -81,8 +82,8 @@ impl Server {
             let teammates: Vec<Value> = profile.friends.iter().map(person).collect();
             let requests:Vec<Value>=data.friend_requests.iter().filter(|(from,to)|from==actor || to==actor).map(|(from,to)|json!({"player":person(if from==actor{to}else{from}),"incoming":to==actor})).collect();
             let groups:Vec<Value>=data.groups.values().filter(|group|group.members.contains(actor)||group.invited.contains(actor)).map(|group|json!({"id":group.id,"name":group.name,"owner_id":group.owner_id,"joined":group.members.contains(actor),"members":group.members.iter().map(person).collect::<Vec<_>>(),"invited":if group.owner_id==*actor{group.invited.iter().map(person).collect::<Vec<_>>()}else{vec![]}})).collect();
-            let invitations:Vec<Value>=data.world_invites.iter().filter(|invite|invite.to==*actor && invite.expires>now).filter_map(|invite|data.worlds.get(&invite.world_id).map(|world|json!({"id":invite.id,"world_id":world.id,"world_name":world.name,"map":world.map,"from":person(&invite.from),"tire_thermals":world.tire_thermals,"locked":world.password_hash.is_some(),"expires":invite.expires}))).collect();
-            let worlds:Vec<Value>=data.worlds.values().filter(|world|!world.is_staging_marina() || self.staging_marina_enabled)
+            let invitations:Vec<Value>=data.world_invites.iter().filter(|invite|invite.to==*actor && invite.expires>now).filter_map(|invite|data.worlds.get(&invite.world_id).filter(|world| world.visible_in_environment(staging)).map(|world|json!({"id":invite.id,"world_id":world.id,"world_name":world.name,"map":world.map,"from":person(&invite.from),"tire_thermals":world.tire_thermals,"locked":world.password_hash.is_some(),"expires":invite.expires}))).collect();
+            let worlds:Vec<Value>=data.worlds.values().filter(|world|world.visible_in_environment(staging))
                 .filter(|world|world.listed || world.owner_id.as_ref()==Some(actor) || client.world_id==Some(world.id) || data.world_invites.iter().any(|invite|invite.to==*actor && invite.world_id==world.id && invite.expires>now)).map(|world|{
                 let members = world_members.get(&world.id).map(Vec::as_slice).unwrap_or_default();
                 let can_share=world.owner_id.as_ref()==Some(actor)||client.world_id==Some(world.id);

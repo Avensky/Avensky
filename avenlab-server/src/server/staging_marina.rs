@@ -4,7 +4,7 @@ impl Server {
     /// Install the shared staging playtest as a durable saved world. Allocate
     /// once through the normal world ID registry and keep user worlds intact.
     pub(crate) async fn ensure_staging_marina(&self) -> Result<(), String> {
-        if !self.staging_marina_enabled {
+        if !self.private_staging {
             return Ok(());
         }
         let mut data = self.data.lock().await;
@@ -49,7 +49,7 @@ impl Server {
         player: &str,
         request: &Value,
     ) -> Result<Value, String> {
-        if !self.staging_marina_enabled {
+        if !self.private_staging {
             return Err("The fleet is available in private staging.".into());
         }
         self.actor(player).await?;

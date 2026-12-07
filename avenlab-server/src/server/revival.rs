@@ -202,7 +202,7 @@ mod tests {
 
     fn server() -> Server {
         Server {
-            staging_marina_enabled: false,
+            private_staging: false,
             staff: Default::default(),
             accounts: None,
             staging_disconnects: Default::default(),

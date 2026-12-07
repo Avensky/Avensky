@@ -5,12 +5,14 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { vehiclePresentationSeconds } from "../../hooks/usePhysicsInterpolator";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { weatherAt } from "../../world/weather";
+import { TIMES_SQUARE_PIECE } from "./timesSquareSource";
 import { isCityScenery, nearScenery, treeWindPlayback } from "./sceneryDetail";
 import { SceneryProxy } from "./SceneryProxy";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
+import { prepareHarborRib } from "../../vehicles/harborRibModel";
 import type { LayoutObject } from "../document/layoutDocument";
 import { stagingSceneryFor, type StagingScenery } from "./stagingScenery";
 
@@ -24,6 +26,7 @@ export function SceneryVisual({ url, ...visual }: VisualProps & { url: string })
 export function SceneryVisualFromScene({ definition, gltf, live, phase=0, treeShadows=false }: VisualProps & { gltf: ParsedScenery }) {
   const transform = useRef<Group>(null);
   const view = useMemo(() => {
+    if (definition.id === "stage-harbor-rib") return prepareHarborRib(gltf.scene);
     if (definition.node === undefined) {
       const view = definition.kind === "tree" ? clone(gltf.scene) : gltf.scene.clone(true);
       if (treeShadows) view.traverse(node => {
@@ -124,18 +127,23 @@ export function StagingSceneryPlacements({ items, live, low, limitCityScenery, o
   const root = useRef<Group>(null);
   const eye = useMemo(() => new Vector3(), []);
   const [near, setNear] = useState<ReadonlySet<string>>(() => new Set());
-  const previous = useRef({ items, low, checked: -Infinity, eye: new Vector3(Infinity, 0, 0) });
+  // Keep the fitted streets and walls visible at low detail. Stream the
+  // textured city when the camera approaches its rotated footprint.
+  const distanceLimited = useMemo(() => new Set(items.filter(item =>
+    (limitCityScenery && isCityScenery(item.piece)) || (live && item.piece === TIMES_SQUARE_PIECE)
+  ).map(item => item.id)), [items, limitCityScenery, live]);
+  const previous = useRef({ distanceLimited, low, checked: -Infinity, eye: new Vector3(Infinity, 0, 0) });
   useFrame(({ camera, clock }) => {
-    if (!limitCityScenery || !root.current || low || !stagingAssetsEnabled || !items.length) return;
-    if (previous.current.items === items && previous.current.low === low && clock.elapsedTime < previous.current.checked + .2) return;
+    if (!distanceLimited.size || !root.current || low || !stagingAssetsEnabled) return;
+    if (previous.current.distanceLimited === distanceLimited && previous.current.low === low && clock.elapsedTime < previous.current.checked + .2) return;
     previous.current.checked = clock.elapsedTime;
     root.current.worldToLocal(camera.getWorldPosition(eye));
-    if (previous.current.items === items && previous.current.low === low && previous.current.eye.distanceToSquared(eye) < 1) return;
-    previous.current = { items, low, checked: clock.elapsedTime, eye: previous.current.eye.copy(eye) };
-    const next = new Set(items.filter(item => isCityScenery(item.piece) && nearScenery(item, eye, near.has(item.id))).map(item => item.id));
+    if (previous.current.distanceLimited === distanceLimited && previous.current.low === low && previous.current.eye.distanceToSquared(eye) < 1) return;
+    previous.current = { distanceLimited, low, checked: clock.elapsedTime, eye: previous.current.eye.copy(eye) };
+    const next = new Set(items.filter(item => distanceLimited.has(item.id) && nearScenery(item, eye, near.has(item.id))).map(item => item.id));
     if (next.size !== near.size || [...next].some(id => !near.has(id))) setNear(next);
   });
   return <group ref={root}>{items.map(item => <StagingSceneryPlacement key={item.id} item={item} live={live}
-    detailed={!limitCityScenery || !isCityScenery(item.piece) || (!low && near.has(item.id))} onSelect={onSelect}
-    fallback={limitCityScenery && isCityScenery(item.piece) ? <SceneryProxy item={item}/> : renderFallback(item)}/>)}</group>;
+    detailed={!(low && item.piece === TIMES_SQUARE_PIECE) && (!distanceLimited.has(item.id) || (!low && near.has(item.id)))} onSelect={onSelect}
+    fallback={distanceLimited.has(item.id) || item.piece === TIMES_SQUARE_PIECE ? <SceneryProxy item={item}/> : renderFallback(item)}/>)}</group>;
 }

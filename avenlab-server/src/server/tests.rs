@@ -6,6 +6,7 @@ mod parking;
 mod alpine;
 mod water_crossings;
 mod geo_district;
+mod times_square;
 mod character_deletion;
 mod relationships;
 mod radio;
@@ -16,7 +17,7 @@ mod hub_characters;
 
 fn server(active: usize, players: usize) -> Server {
     Server {
-        staging_marina_enabled: false,
+        private_staging: false,
         staff: Default::default(),
         operations: Mutex::new(()),
         accounts: None,
@@ -677,7 +678,7 @@ async fn back_can_clear_a_pick_without_releasing_its_seat_and_role() {
 async fn sandbox_can_reserve_each_installed_editor_environment_without_preselecting_a_hero() {
     let s = alpha_server();
     let (player, _, _) = client(&s, "Map tester").await;
-    for map in available_maps() {
+    for map in available_maps(s.private_staging) {
         let result = s.handle(&player, json!({"action":"mode_join","mode":"sandbox","hero":"","map":map})).await.unwrap();
         assert_eq!(result["status"], "joined");
         assert_eq!(result["map"], map.as_str());
@@ -878,7 +879,7 @@ async fn staging_marina_is_saved_and_switches_all_craft_without_rejoining() {
     let mut s = alpha_server();
     s.ensure_staging_marina().await.unwrap();
     assert!(!s.data.lock().await.worlds.values().any(World::is_staging_marina));
-    s.staging_marina_enabled = true;
+    s.private_staging = true;
     s.ensure_staging_marina().await.unwrap();
     s.ensure_staging_marina().await.unwrap();
     let saved = SocialData::load(&s.path).unwrap();
@@ -924,7 +925,7 @@ async fn staging_marina_is_saved_and_switches_all_craft_without_rejoining() {
     }
     assert!(s.handle(&player, json!({"action":"staging_fleet_select","world_id":world,"vehicle":"stage-van"})).await.is_err());
     assert_eq!(room.lock().await.game.entities[&player].vehicle_id.as_deref(), Some("stage-celebrity-cruise"));
-    s.staging_marina_enabled = false;
+    s.private_staging = false;
     assert!(s.handle(&player, json!({"action":"staging_fleet_select","world_id":world,"vehicle":"stage-iolla"})).await.is_err());
     assert!(s.handle(&player, json!({"action":"world_join","world_id":world})).await.is_err());
     cleanup(s).await;
