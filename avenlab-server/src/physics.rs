@@ -2902,7 +2902,7 @@ mod tests {
         let entries: Vec<serde_json::Value> = serde_json::from_str(
             include_str!("assets/staging-test-vehicles.json")
         ).unwrap();
-        assert_eq!(entries.len(), 12);
+        assert!(entries.iter().any(|entry| entry["id"] == crate::physics::construction::TATRA));
         for entry in entries {
             let id = entry["id"].as_str().unwrap();
             let mut world = flat_world();
