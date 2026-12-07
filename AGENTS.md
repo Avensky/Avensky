@@ -1,6 +1,13 @@
 Codex instructions for Avensky
 Project scope
 Avensky is the public-facing browser vehicle game engine. Treat Avensky/Avensky as the canonical game repository, separate from AvenLab research. Do not copy private soft-body solvers, vehicle hacking or CAN-bus research, datasets, secrets, or experimental code into this project.
+
+## Upload private assets to staging
+
+For model files (GLB or FBX), textures, audio and asset packs, start with [Choose the existing storage route](scripts/assets/README.md#choose-the-existing-storage-route). Find the publisher that supports the collection and can receive the private files.
+
+If the files are already on the operator host, follow [Publish from the connected staging server](scripts/assets/README.md#publish-from-the-connected-staging-server). If AWS returns `AccessDenied`, use [Upload returns AccessDenied](scripts/assets/README.md#upload-returns-accessdenied) to check which identity attempted the write. Keep the game reader read-only and commercial files in private storage. Confirm each remote object's byte count and SHA-256 before reporting the upload complete.
+
 Structure
 - frontend/: React, TypeScript, React Three Fiber / Three.js, drivers, garage, wardrobe, poses, vehicles, mobile UI and world editing.
 - avenlab-server/: Rust multiplayer server, player sessions, gameplay and match rules.
