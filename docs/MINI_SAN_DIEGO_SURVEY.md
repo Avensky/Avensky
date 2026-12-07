@@ -38,7 +38,7 @@ node scripts/build-driving-map.mjs mini_san_diego --check
 node --test frontend/tests/mini-san-diego-{geography,roads,places}.test.mjs frontend/tests/installed-mini-san-diego-circuit.test.mjs
 ```
 
-Play from Free Drive by selecting **Mini San Diego**. Choose **View street map** in the map selector or World Builder to see the circuit, its driving direction and the downtown destinations. With the frontend development server running, open `/previews/geographic-city.html?view=sunset&time=1170` to render the same map, scenery and atmosphere from a fixed camera. Built-in camera names are `market`, `curb`, `terrace`, `descent`, `bay`, `sunset` and `east`. For another shot supply `eye=x,y,z`, `target=x,y,z` and an optional `fov`. Add `clean` for a frame without controls. The file chooser accepts the same optional city detail kit used in gameplay.
+Play from Free Drive by selecting **Mini San Diego**. Choose **View street map** in the map selector or World Builder to see the circuit, its driving direction and the downtown destinations. With the frontend development server running, open `/previews/geographic-city.html?view=sunset&time=1170` to render the same map, scenery and atmosphere from a fixed camera. Built-in camera names are `market`, `curb`, `terrace`, `descent`, `gardens`, `pocket`, `shores`, `aquarium`, `campus`, `torrey`, `gliderport`, `cove`, `shoal`, `bay`, `sunset` and `east`. For another shot supply `eye=x,y,z`, `target=x,y,z` and an optional `fov`. Add `clean` for a frame without controls. The file chooser accepts the same optional city detail kit used in gameplay.
 
 ## Place scenery after cutting roads
 
@@ -59,3 +59,25 @@ On the La Jolla summit descent, alternate sheltered bends and open views of the 
 Downtown, look at the block from the curb after a shower. Warm shop windows, signals, awnings, tree cover and places to sit give the street life at the driver's scale. Check what those same materials look like in dry daylight. Softer overcast light, wind moving the canopy and reflections on wet asphalt should describe the same weather.
 
 For a road-height review open **Geographic camera**, select a road under **Scenic drive**, then choose **Drive this road**. The camera follows that road's installed pavement at 7 metres per second, in the right lane with a 1.36-metre eye height. Pause anywhere and copy the view link. **Light and weather** revisits the same bend at different points in the game's weather cycle. **After the rain** retains water on the pavement as the western sky brightens. **Sun shadows** follows the camera and can be toggled independently. A link such as `/previews/geographic-city.html?drive=sd-summit&metres=45&time=270` opens at rest. Review a bend from both the road and a high view, with and without the optional city art. Use the native drive camera to judge motion, geometry and sightlines.
+
+### Coastal gardens and wildlife
+
+Cypress Court, Sandstone Terrace and Pacific Gallery are fictional homes assembled in World Builder. Their terraces follow the game terrain. The three plans share walls and window assemblies, with different upper wings, timber screens and roof treatments.
+
+At Glorietta Bay, open **Glorietta Bay gardens** to see planting from the road. The generator groups coastal scrub, flowers and garden rosettes along selected corridors. It checks the finished soil, road panels, structures and water before seating each plant. The living canopy and roadside planting respond to the local wind.
+
+Open **La Jolla coast · dolphin watch** to watch a small pod surface between the kelp patches. Each plant holds to the shelf while its canopy moves with the local water mesh. These are original models in authored Pacific habitats. The beds and swim route sit outside the bay and marina. Choose **Under the kelp canopy** for a submerged view of the small school that passes between the stipes. **Let time pass** runs the native weather and water clock. An explicit time in a shared camera URL holds those conditions unless it also includes `clock=live`.
+
+### La Jolla coast
+
+**La Jolla Cove · sandstone beach** looks across a small north-facing pocket cut into sandstone. The local terrain interprets a feature smaller than the survey grid at game scale. Its sand and flanking ledges have collision. **La Jolla Shores · beach and surf** visits the longer sandy beach by Kellogg Park, a small lifeguard lookout, and nearshore breakers driven by the local weather. At the same spot, select **Calm Pacific** for small spilling waves or **Pacific swell** for larger sets and whitewater on the sand. **Birch Aquarium at Scripps** is an original game-scale exterior on the bluff above the Shores and Torrey Pines route.
+
+Geographic references include the [Cove description](https://www.sandiego.gov/lifeguards/beaches/cove), [Shores description](https://www.sandiego.gov/lifeguards/beaches/shores), [Kellogg Park directions](https://aquarium.ucsd.edu/sites/default/files/2017-02/La%20Jolla%20Shores%20map2015.pdf) and [aquarium facility coordinates](https://www.sdmts.com/stephen-birch-aquarium).
+
+**Geisel Library, UC San Diego** stands on the campus side of the Torrey Pines drive. The center of the university’s published building footprint in California State Plane Zone VI (EPSG:2230) transforms to 32.881167434° N, 117.237557602° W. The game projects that point to X −872.885 m, Z −2282.903 m and grades the foundation to the local terrain. The compressed road passes about 36 m west of the building, giving a driver a view across campus. The original game model has six stepped bands of reading-room windows above sixteen outward-leaning concrete piers. It is also available in the World Builder’s Buildings palette under Coastal landmarks. [UC San Diego GIS footprint](https://admin-enterprise-gis.ucsd.edu/server/rest/services/Hosted/GeiselLibrary/FeatureServer) · [UC San Diego architectural history](https://geisel50.ucsd.edu/about/architecture.html)
+
+### UC San Diego to the Pacific
+
+Select **La Jolla Shores → UC San Diego → Gliderport** under **Scenic drive**. The camera follows the northbound pavement past Birch Aquarium and the campus, turns left at a shared road junction, then follows Torrey Pines Scenic Drive west into the bluff turnout. The continuous course uses two of the map's 25 roads. The Pacific appears to the driver's left on the northbound crest and ahead on the westbound approach. The dirt turnout has a physical deck and edge rail, with a windsock driven by the local wind.
+
+The campus, city-owned Gliderport and coast are represented at game scale. The public parking area at the [end of Torrey Pines Scenic Drive](https://www.flytorrey.com/directions/) inspired the turnout. The [Torrey Pines City Park site](https://www.sandiego.gov/sites/default/files/rfitpg.pdf) is distinct from the state natural reserve farther north.

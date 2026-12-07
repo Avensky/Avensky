@@ -15,7 +15,7 @@ export function coastalPalm(coarse: boolean) {
   }
   const trunkSides = coarse ? 6 : 9, bands = coarse ? 8 : 26;
   for (let k = 0; k <= bands; k++) {
-    const t = k / bands, radius = .034 + .027 * (1 - t) ** 3 + .006 * (k % 2);
+    const t = k / bands, radius = .034 + .027 * (1 - t) ** 3 + .006 * (k % 2) + .017 * t ** 12;
     for (let i = 0; i < trunkSides; i++) {
       const a = 2 * Math.PI * i / trunkSides;
       vertex([.051 * t * t + radius * Math.cos(a), .835 * t, radius * Math.sin(a)],
@@ -26,28 +26,33 @@ export function coastalPalm(coarse: boolean) {
       }
     }
   }
-  const greens = ["#467a3d", "#517e40", "#5f8843", "#74984e", "#4d7341"];
-  for (let f = 0; f < 19; f++) {
+  const greens = ["#547c43", "#608848", "#83a458", "#739a50", "#4d7848"];
+  // Older pinnae sweep down at the outside; successive fronds open higher
+  // around the central spear. Both LODs retain the same four-tier silhouette.
+  for (let f = 0; f < 26; f++) {
     const a = f * Math.PI * (3 - Math.sqrt(5)), c = Math.cos(a), s = Math.sin(a);
-    const tier = f % 3, length = .43 - tier * .08, bend = .21 - tier * .077;
+    const tier = f % 4, length = .43 - tier * .058, bend = .176 - tier * .078;
     function leaf(t: number, lateral: number, drop = 0): Point {
       return [.051 + c * length * t - s * lateral,
-        .835 + Math.sin(t * Math.PI) * (.085 + tier * .022) - t * t * bend - drop,
+        .835 + Math.sin(t * Math.PI) * (.078 + tier * .011) - t * t * bend + (tier === 3 ? t * .035 : 0) - drop,
         s * length * t + c * lateral];
     }
-    const steps = coarse ? 5 : 12, color = greens[f % greens.length];
+    const steps = coarse ? 5 : 13, color = greens[f % greens.length];
     let left = -1, right = -1;
     for (let j = 0; j <= steps; j++) {
-      const t = j / steps, span = (.012 + .067 * Math.sin(Math.PI * t) ** .65) * (1 - .2 * tier);
-      const axis = coarse ? span : .0048;
+      const t = j / steps, span = (.009 + .105 * Math.sin(Math.PI * t) ** .72) * (1 - .135 * tier);
+      const axis = coarse ? span * .85 : .0052;
       const lo = vertex(leaf(t, -axis), color, t*t), hi = vertex(leaf(t, axis), color, t*t);
       if (j) indices.push(left, right, lo, right, hi, lo);
       left = lo; right = hi;
       if (!coarse && j > 0 && j < steps) {
         for (const side of [-1,1]) {
-          const outer = vertex(leaf(Math.min(1, t + .139), side * span, span * .36), color, t*t+.13);
-          const heel = vertex(leaf(t - .042, 0), greens[(f + 1) % greens.length], t*t);
-          indices.push(side < 0 ? lo : hi, outer, heel);
+          const tip = vertex(leaf(Math.min(1, t + .14), side * span, span * .46), color, t*t+.13);
+          const fold = vertex(leaf(t + .014, side * span * .59, span * .10),
+            greens[(f + 1) % greens.length], t*t+.06);
+          const heel = vertex(leaf(t - .058, 0), color, t*t);
+          if (side < 0) indices.push(lo, tip, fold, lo, fold, heel);
+          else indices.push(hi, fold, tip, hi, heel, fold);
         }
       }
     }

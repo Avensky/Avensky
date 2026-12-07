@@ -1,3 +1,4 @@
+import { hasAquariumHalls, aquariumTrim } from "../generation/birchAquarium.ts";
 import { hillsideDetails } from "../generation/laJollaHomes.ts";
 import type { LayoutObject, LayoutPart, V3 } from "../document/layoutDocument.ts";
 
@@ -37,6 +38,13 @@ const shells = new Set(["bridge-girder", "garage-column", "garage-apron", "garag
 // Use the actual first part, including shortened miters and graded local X.
 // No additional world objects, collision geometry, rail or roadside barriers.
 export function structureParts(o: LayoutObject, parts: LayoutPart[], fittedBore = false, fittedKit = false) {
+  if (o.piece === "bluff-turnout" && parts[1]?.solid && parts[1].color === "#756853") {
+    const rail=parts[1], h=.60/o.size[1];
+    return [...parts,...[-.42,-.21,0,.21,.42].map(z => ({shape:"box" as const,solid:false,color:"#655b48",
+      position:[rail.position[0],rail.position[1]-h*.45,z] as V3,
+      size:[.12/o.size[0],h,.12/o.size[2]] as V3}))];
+  }
+  if (hasAquariumHalls(o)) return aquariumTrim(parts);
   if (o.piece === "hillside-villa") return hillsideDetails(o, parts);
   // The saved guard is a continuous collision strip. Replace its visible
   // silhouette with open rails, pile caps, seams and timber fenders.

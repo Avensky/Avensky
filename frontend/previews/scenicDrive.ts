@@ -15,7 +15,7 @@ export function scenicRoutes(objects: LayoutObject[]) {
   return routes;
 }
 
-export function scenicCourse(pieces: Map<number, LayoutObject>) {
+export function scenicCourse(pieces: Map<number, LayoutObject>, arrival?: V3) {
   const points: V3[] = [];
   for (let i = 0; i < pieces.size; i++) {
     const piece = pieces.get(i);
@@ -28,6 +28,7 @@ export function scenicCourse(pieces: Map<number, LayoutObject>) {
     points.push(deck.b);
   }
   if (points.length < 2) return;
+  if (arrival) points.push(arrival);
   const course = pilotCourse({ points: points.map(([x,y,z]) => ({x,y,z})) });
   if (course.length <= 3) return;
   function lane(metres: number): V3 {
@@ -46,4 +47,31 @@ export function scenicCourse(pieces: Map<number, LayoutObject>) {
     return { eye: lane(at), target: lane(Math.min(course.length, at+11)) };
   }
   return { length, station };
+}
+
+/** Follow the northbound Shores road to the real junction, turn west, then
+ * coast into the bluff turnout. Both ordinary road courses remain selectable. */
+export function torreyCoastDrive(routes: ReturnType<typeof scenicRoutes>, objects: LayoutObject[]) {
+  const campus=routes.get("sd-torrey"), bluff=routes.get("sd-torrey-scenic");
+  const turnout=objects.find(o=>o.id==="sd-gliderport-overlook" && o.piece==="bluff-turnout");
+  const turn=bluff?.pieces.get(0), fork=turn && excavationRun(turn)?.a;
+  if (!campus || !bluff || !fork || !turnout) return;
+  const legs=new Map<number,LayoutObject>();
+  let found=false;
+  for (let i=0; i<campus.pieces.size; i++) {
+    const panel=campus.pieces.get(i), lane=panel && excavationRun(panel);
+    if (!panel || !lane) return;
+    legs.set(legs.size,panel);
+    if (Math.hypot(lane.b[0]-fork[0],lane.b[1]-fork[1],lane.b[2]-fork[2]) < .15) { found=true; break; }
+  }
+  if (!found) return;
+  for (let i=0; i<bluff.pieces.size; i++) {
+    const panel=bluff.pieces.get(i);
+    if (!panel) return;
+    legs.set(legs.size,panel);
+  }
+  const [x,y,z]=turnout.position;
+  const last=excavationRun(legs.get(legs.size-1)!);
+  if (!last || Math.hypot(x-last.b[0],z-last.b[2]) > 15) return;
+  return scenicCourse(legs,[x,y+turnout.size[1],z]);
 }

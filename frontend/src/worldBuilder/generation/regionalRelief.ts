@@ -1,5 +1,6 @@
 import { MAX_LAYOUT_PARTS, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
 import { terrainPatch } from "../document/terrainGrid.ts";
+import { landSurvey } from "./landSurvey.ts";
 import { colliderBox } from "./excavation.ts";
 
 type Rect = { x0:number; x1:number; z0:number; z1:number };
@@ -7,6 +8,8 @@ type Corridor = { points: V3[]; width:number; elevated:boolean };
 type ReliefOptions = {
   bounds:Rect; prefix:string; xCuts:number[]; zCuts:number[]; openings:Rect[];
   detail?: Rect & { spacing:number };
+  tidalShore?: Rect;
+  mergeFlatSeabed?: boolean;
   roads:Corridor[]; elevation:(x:number,z:number)=>number; water:(x:number,z:number)=>boolean;
 };
 
@@ -72,6 +75,49 @@ function bands(axis:number[], forced:number[]) {
   return spans;
 }
 
+// Three consecutive equal underwater cross-sections describe an extrusion.
+// Removing the middle line preserves each plane and its collision surface.
+export function compactShelf(rows: V3[][]) {
+  const keep = (a: V3, b: V3, c: V3) => b[1] >= 0 || a[1] !== b[1] || c[1] !== b[1];
+  const retained = rows.filter((row,j) => j === 0 || j === rows.length-1 ||
+    row.some((v,i) => keep(rows[j-1][i],v,rows[j+1][i])));
+  const columns = retained[0].map((_,i) => i).filter(i => i === 0 || i === retained[0].length-1 ||
+    retained.some(row => keep(row[i-1],row[i],row[i+1])));
+  return retained.map(row => columns.map(i => row[i]));
+}
+
+/** Coalesce full-edge neighbors on a constant-depth shelf. Only two-triangle
+ * rectangles of exactly equal elevation qualify, so shore and road geometry
+ * retain their original vertices. Keep the first tile's authored identifier. */
+export function mergeFlatSeabed(land: LayoutObject[]) {
+  const shelf=land.filter(o => o.yaw===0 && o.position[1]<0 && o.terrain?.columns===2 &&
+    o.terrain.points.length===4 && o.terrain.points.every(([x,y,z],i)=>
+      y===0 && x===(i%2 ? .5 : -.5) && z===(i<2 ? -.5 : .5)));
+  const removed=new Set<LayoutObject>();
+  for (const tile of shelf) {
+    if (removed.has(tile)) continue;
+    for (;;) {
+      const shared=shelf.find(next => {
+        if (tile===next || removed.has(next) || tile.position[1]!==next.position[1] ||
+            tile.terrain?.surface!==next.terrain?.surface) return false;
+        return ([0,2] as const).some(axis=>{
+          const cross=axis===0?2:0, span=tile.size[axis]+next.size[axis];
+          return span <= 512 && Math.abs(tile.position[cross]-next.position[cross])<1e-7 &&
+            Math.abs(tile.size[cross]-next.size[cross])<1e-7 &&
+            Math.abs(Math.abs(tile.position[axis]-next.position[axis])-span/2)<1e-7;
+        });
+      });
+      if (!shared) break;
+      const axis=Math.abs(tile.position[0]-shared.position[0]) > 1e-7 ? 0 : 2;
+      const start=Math.min(tile.position[axis]-tile.size[axis]/2,shared.position[axis]-shared.size[axis]/2);
+      tile.size[axis]+=shared.size[axis];
+      tile.position[axis]=start+tile.size[axis]/2;
+      removed.add(shared);
+    }
+  }
+  return land.filter(tile=>!removed.has(tile));
+}
+
 export function regionalRelief(o:ReliefOptions) {
   const {bounds:b,openings}=o;
   const ex=openings.flatMap(c=>[c.x0,c.x1]), ez=openings.flatMap(c=>[c.z0,c.z1]);
@@ -104,7 +150,7 @@ export function regionalRelief(o:ReliefOptions) {
         patch=[[grid[j][i],grid[j][l]],[grid[k][i],grid[k][l]]];
       }
       const id = o.prefix + "-land-" + (fine ? "detail-" : "") + i + "-" + j;
-      land.push(terrainPatch(id,"Regional relief",patch,"#838466","terrain-grid","grass"));
+      land.push(terrainPatch(id,"Regional relief",compactShelf(patch),"#838466","terrain-grid","grass"));
     }
   }
   emit(xs,zs,rows,false);
@@ -154,6 +200,26 @@ export function regionalRelief(o:ReliefOptions) {
     }
     active=next;
   }
+  // A shore cell can have a dry centre and a submerged corner. Where a
+  // walkable tidal shore is requested, let the actual triangles cut the water
+  // plane at the beach. Append the edge cells to preserve existing water IDs.
+  const shore = o.tidalShore;
+  if (shore) {
+    const sample = landSurvey(land);
+    for (let i=1; i<wx.length; i++) {
+      const x=(wx[i-1]+wx[i])/2, width=wx[i]-wx[i-1];
+      if (x < shore.x0 || x > shore.x1) continue;
+      for (let j=1; j<wz.length; j++) {
+        const z=(wz[j-1]+wz[j])/2, depth=wz[j]-wz[j-1];
+        if (z < shore.z0 || z > shore.z1 || o.water(x,z)) continue;
+        // The physical coast can lie a full cell inland of the source mask.
+        // Keep depressed inland pockets separate from the adjoining sea.
+        if (![-1,0,1].some(dx => [-1,0,1].some(dz => o.water(x+dx*width,z+dz*depth)))) continue;
+        const heights = sample.footprint(x,z,width,depth,0);
+        if (heights && heights.low < 0) rects.push({x0:wx[i-1],x1:wx[i],z0:wz[j-1],z1:wz[j]});
+      }
+    }
+  }
   const waters=rects.map((r,i)=>colliderBox(o.prefix+"-water-"+i,"coastal-water-visual",[(r.x0+r.x1)/2,-.12,(r.z0+r.z1)/2],[r.x1-r.x0,.12,r.z1-r.z0],"#256477",0,false));
-  return {land,waters};
+  return {land:o.mergeFlatSeabed ? mergeFlatSeabed(land) : land,waters};
 }

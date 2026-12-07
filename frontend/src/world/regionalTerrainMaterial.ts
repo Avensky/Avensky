@@ -11,7 +11,7 @@ export interface GroundDetail {
 // layers contribute only near the viewer and never change collision vertices.
 export function addRegionalGroundDetail(material: MeshStandardMaterial, maps: GroundDetail, range: number) {
   material.userData.regionalGroundDetail = true;
-  material.customProgramCacheKey = () => "surveyed-ground-detail-v1";
+  material.customProgramCacheKey = () => "surveyed-ground-detail-v2";
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, {
       groundCover: { value: maps.cover }, groundGrass: { value: maps.grass },
@@ -60,6 +60,29 @@ export function addRegionalGroundDetail(material: MeshStandardMaterial, maps: Gr
           vec4 stone = mix(texture2D(groundRock, pos.xy / 3.35),
                            texture2D(groundRock, pos.zy / 3.35), side);
           top = mix(top, stone, exposure);
+        }
+        // The north-facing pocket exposes banded sandstone on both flanks.
+        // The linear beach at Kellogg Park stays sand up to the dry strand.
+        vec2 cove = pos.xz - vec2(-1269.0955, -1860.4075);
+        float pocket = 1.0 - smoothstep(.70,1.03,length((cove-vec2(0.,8.))/vec2(42.,49.)));
+        float westEdge = -1084.0 - max(0.0,pos.z+1984.0)*.48;
+        float strand = (1.0-smoothstep(29.,47.,abs(pos.x-westEdge))) *
+          smoothstep(-2115.,-2090.,pos.z) * (1.0-smoothstep(-1948.,-1924.,pos.z)) *
+          (1.0-smoothstep(2.8,5.5,pos.y));
+        float beach = max(pocket,strand);
+        if (beach > .001) {
+          float grains = .83 + .30*soil.a;
+          float waterline = smoothstep(-.45,1.55,pos.y+.26*(soil.a-.5));
+          vec3 beachSand = mix(vec3(.22,.165,.095),vec3(.70,.58,.40),waterline)*grains;
+          float sidewall = smoothstep(6.,17.,abs(cove.x)) * smoothstep(.6,2.5,pos.y) *
+            (.30+.70*smoothstep(.035,.32,1.-groundNormal.y));
+          vec3 face = texture2D(groundRock,(vec2(cove.x+.38*cove.y,pos.y)+vec2(2.2,.4))/3.5).rgb;
+          float pits = dot(face,vec3(.30,.56,.14));
+          float drift = texture2D(groundRock,pos.xz/6.5).a;
+          float layers = pos.y*5.4 + .064*cove.x + .83*sin(pos.y*2.2+.018*cove.y) + 1.8*drift;
+          float seam = smoothstep(.60,.97,sin(layers))*(.36+.64*drift);
+          vec3 stone = vec3(.54,.386,.229) * (.73+1.05*sqrt(pits)) * (.94+.13*seam);
+          top.rgb = mix(top.rgb,mix(beachSand,stone,sidewall*pocket),beach);
         }
         // Keep broad survey colour shifts, compressing bright roof pixels
         // where the game has graded new plots or carved a different alignment.

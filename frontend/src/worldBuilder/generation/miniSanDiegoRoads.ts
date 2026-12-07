@@ -21,6 +21,7 @@ const pins = {
   channelEast: [-117.2077,32.7329], channelWest: [-117.2132,32.7382],
   missionSouth: [-117.2277,32.7557], missionNorth: [-117.2285,32.7643],
   soledad: [-117.2512,32.8392], shores: [-117.2544,32.8550],
+  scenicFork: [-117.2410,32.8891], gliderport: [-117.25044,32.8896],
   sorrento: [-117.2114,32.9064], penasquitos: [-117.1208,32.9360],
   coronado: [-117.1741,32.6903], village: [-117.1788,32.6842],
 } satisfies Record<string,LonLat>;
@@ -46,7 +47,8 @@ const alignments: Alignment[] = [
   {id:"river",name:"San Diego River Crossing",kind:"bridge",line:["missionSouth",[-117.2273,32.7614],"missionNorth"]},
   {id:"foothills",name:"Mission Bay · Soledad Mountain Road",kind:"hill",line:["missionNorth",[-117.2234,32.7638],[-117.2168,32.7628],[-117.2108,32.7658],[-117.2057,32.7735],[-117.2038,32.7856],[-117.2066,32.7952],[-117.2182,32.8005],[-117.2306,32.8023],[-117.2399,32.8019],[-117.2406,32.8092],[-117.2348,32.8145],[-117.2356,32.8225],[-117.2449,32.8298],[-117.2455,32.8350],"soledad"]},
   {id:"summit",name:"La Jolla Summit Descent",kind:"hill",line:["soledad",[-117.2567,32.8406],[-117.2606,32.8420],[-117.2614,32.8435],[-117.2590,32.8440],[-117.2524,32.8443],[-117.2461,32.8441],[-117.2412,32.8450],[-117.2406,32.8465],[-117.2428,32.8472],[-117.2488,32.8473],[-117.2554,32.8477],[-117.2591,32.8486],[-117.2597,32.8500],[-117.2578,32.8509],[-117.2527,32.8510],[-117.2517,32.8525],"shores"]},
-  {id:"torrey",name:"Shores · Torrey Pines",kind:"arterial",line:["shores",[-117.2520,32.8591],[-117.2492,32.8642],[-117.2422,32.8675],[-117.2397,32.8732],[-117.2411,32.8839],[-117.2370,32.8919],[-117.2267,32.9000],[-117.2203,32.9022],"sorrento"]},
+  {id:"torrey",name:"Shores · Torrey Pines",kind:"arterial",line:["shores",[-117.2520,32.8591],[-117.2492,32.8642],[-117.2422,32.8675],[-117.2397,32.8732],[-117.2411,32.8839],"scenicFork",[-117.2370,32.8919],[-117.2267,32.9000],[-117.2203,32.9022],"sorrento"]},
+  {id:"torrey-scenic",name:"Torrey Pines Scenic Drive · Gliderport",kind:"street",line:["scenicFork",[-117.2440,32.88905],[-117.2475,32.88933],"gliderport"]},
   {id:"valley",name:"Los Peñasquitos Valley Run",kind:"hill",line:["sorrento",[-117.2055,32.9040],[-117.1979,32.9045],[-117.1887,32.9079],[-117.1798,32.9074],[-117.1715,32.9114],[-117.1651,32.9131],[-117.1582,32.9158],[-117.1512,32.9155],[-117.1435,32.9210],[-117.1370,32.9226],[-117.1324,32.9291],"penasquitos"]},
   {id:"inland",name:"Inland Expressway",kind:"freeway",line:["penasquitos",[-117.1117,32.9323],[-117.1130,32.9228],[-117.1192,32.9145],[-117.1194,32.8987],[-117.1155,32.8865],[-117.1159,32.8630],[-117.1235,32.8442],[-117.1321,32.8339],[-117.1346,32.8191],[-117.1453,32.8057],[-117.1519,32.7873],[-117.1575,32.7740],[-117.1612,32.7655],[-117.1618,32.7540],[-117.1584,32.7445],[-117.1571,32.7329],"balboa"]},
   {id:"coast-link",name:"Rose Canyon Connector",kind:"freeway",line:["balboa",[-117.1674,32.7296],[-117.1810,32.7392],[-117.1935,32.7483],[-117.2010,32.7604],[-117.1972,32.7740],[-117.1998,32.7851],[-117.1979,32.7953],[-117.2020,32.8058],[-117.2060,32.8206],[-117.2214,32.8398],[-117.2296,32.8528],[-117.2289,32.8625],[-117.2234,32.8730],[-117.2188,32.8892],"sorrento"]},
@@ -341,7 +343,13 @@ export function miniSanDiegoRoads() {
   for (const [name,degree] of approaches) {
     if (degree<3) continue;
     const [x,y,z]=junctions[name];
-    const apron=colliderBox("sd-junction-"+name,"harbor-forecourt",[x,y-.41,z],[13,.40,13],"#424749");
+    // Infill sits under the three paved decks, including the descending edge of an approach.
+    let top = y-.01;
+    for (const dx of [-6.5,0,6.5]) for (const dz of [-6.5,0,6.5]) {
+      const near = nearestSanDiegoRoad(paths,x+dx,z+dz);
+      if (near.distance <= near.width/2) top = Math.min(top,near.point[1]-.025);
+    }
+    const apron=colliderBox("sd-junction-"+name,"harbor-forecourt",[x,top-.4,z],[13,.40,13],"#424749");
     apron.name="Street junction";objects.push(apron);
   }
   const [gateA,gateB]=paths.find(p=>p.id==="sd-harbor")!.points;

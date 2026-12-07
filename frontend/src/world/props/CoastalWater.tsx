@@ -18,7 +18,7 @@ import { StormFlashContext } from "../stormFlash";
 import { weatherField } from "../weatherShader";
 import { reliefFor, shoreMask } from "../terrainWeather";
 import { waterDatum } from "../visibility";
-import { swells } from "../coastalWaves";
+import { coastalWaterSegments, swells } from "../coastalWaves";
 import { daylight, worldSkyLighting } from "../worldSkyLighting";
 
 // One small repeating height field for capillary ripples and broken foam.
@@ -277,7 +277,7 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
     }
   });
   // A single draw with a bounded vertex budget across the complete authored sea.
-  const segments = Math.max(4, Math.min(80, Math.floor(Math.sqrt(96_000 / tiles.length))));
+  const segments = coastalWaterSegments(tiles.length);
   return <><ShoreSpray level={level} /><instancedMesh key={tiles.length} name="coastal-water" ref={mesh} args={[undefined, undefined, tiles.length]}>
     <planeGeometry args={[1, 1, segments, segments]} />
     <shaderMaterial ref={material} uniforms={initialUniforms} vertexShader={vertexShader} fragmentShader={fragmentShader}

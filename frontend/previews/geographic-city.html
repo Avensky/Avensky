@@ -33,6 +33,12 @@
         <select id="view">
           <option value="market">Market Street</option><option value="bay">Downtown from the bay</option>
           <option value="terrace">Cypress Court and the Pacific</option><option value="descent">La Jolla summit drive</option><option value="curb">Market Street café</option>
+          <option value="gardens">Glorietta Bay gardens</option><option value="pocket">La Jolla Cove · sandstone beach</option>
+          <option value="shores">La Jolla Shores · beach and surf</option><option value="aquarium">Birch Aquarium at Scripps</option>
+          <option value="cove">La Jolla coast · dolphin watch</option>
+          <option value="campus">UC San Diego · Geisel Library</option><option value="torrey">North Torrey Pines Road</option>
+          <option value="gliderport">Torrey Pines Gliderport overlook</option>
+          <option value="shoal">Under the kelp canopy</option>
           <option value="sunset">Pacific from the hills</option><option value="east">Eastern mountains</option>
           <option value="custom" hidden>Custom position</option>
         </select>
@@ -40,9 +46,13 @@
       <label id="weather">Light and weather
         <select id="conditions">
           <option value="0">Start of cycle</option><option value="270">Clear daylight</option>
+          <option value="180">Calm Pacific</option><option value="540">Pacific swell</option>
           <option value="1115">Evening rain</option><option value="1140">After the rain</option><option value="1170">Pacific sunset</option>
           <option value="custom" hidden>Custom time</option>
         </select>
+      </label>
+      <label style="display:flex;align-items:center;margin:.4rem 0 .65rem">
+        <input id="clock" type="checkbox" style="width:1.2rem;min-height:1.2rem"> Let time pass
       </label>
       <label style="display:flex;align-items:center;margin:.4rem 0 .65rem">
         <input id="shadows" type="checkbox" style="width:1.2rem;min-height:1.2rem"> Sun shadows

@@ -6,19 +6,26 @@ import {miniSanDiegoRoads} from "../frontend/src/worldBuilder/generation/miniSan
 import {miniSanDiegoScenery} from "../frontend/src/worldBuilder/generation/miniSanDiegoScenery.ts";
 import {regionalRelief} from "../frontend/src/worldBuilder/generation/regionalRelief.ts";
 
+import {torreyOverlook} from "../frontend/src/worldBuilder/generation/torreyOverlook.ts";
+import {coveTerrain,shoresLookout} from "../frontend/src/worldBuilder/generation/laJollaShore.ts";
 import {sanDiegoEarthworks} from "../frontend/src/worldBuilder/generation/sanDiegoEarthworks.ts";
 
 const network=miniSanDiegoRoads(),scenery=miniSanDiegoScenery(network);
 const {west:x0,east:x1,north:z0,south:z1}=geoBounds;
 const {land,waters}=regionalRelief({prefix:"sd",bounds:{x0,x1,z0,z1},
+  mergeFlatSeabed:true,
+  tidalShore:{x0:-1345,x1:-1040,z0:-2110,z1:-1760},
   detail:{x0:-1130,x1:-925,z0:-1860,z1:-1620,spacing:30},
   xCuts:[-1090,-1040,-990,-620,-490,-370,-265,-185,-135,-97,-62,-32,0,30,70,105,145,190,250,335],
   zCuts:[-1755,-1700,-1650,-440,-360,-280,-215,-155,-110,-75,-40,-10,25,56,85,117,150,215,290],
   roads:network.paths,openings:scenery.cutouts,elevation:(x,z)=>scenery.terrainHeight(x,z,ground(x,z)), water:waterAt});
+land.push(coveTerrain(land));
+const lookout=shoresLookout(land);
+const turnout=torreyOverlook(network.objects,land);
 const banks=sanDiegoEarthworks(network.paths,land);
 scenery.settle([...land, ...banks], network.objects.filter(o => o.piece === "sidewalk"), waters);
 const layout={...emptyLayout("mini_san_diego"),title:"Mini San Diego",base:"replace",ground:false,repeat:false,
-  spawns:network.spawns,objects:[...network.objects,...scenery.objects,...land,...banks,...waters],groups:scenery.groups};
+  spawns:network.spawns,objects:[...network.objects,...scenery.objects,lookout,turnout,...land,...banks,...waters],groups:scenery.groups};
 const document=withLayoutMap({schema_version:2,map_id:layout.map_id,sky:"foggy_day",
   coordinate_system:{units:"meters",up_axis:"y",forward_axis:"+z"},cell:[1000,1000],
   surface:{road_y:0},layout:{kind:"fixed_grid",origin:[0,0],size:[1,1]},visuals:[],roads:[],buildings:[],

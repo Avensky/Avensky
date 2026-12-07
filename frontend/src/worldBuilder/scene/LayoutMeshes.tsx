@@ -9,6 +9,9 @@ import type { DataTexture, MeshStandardMaterial, Texture } from "three";
 import { useWindowTile } from "./useWindowTile";
 import { ParcelWindows } from "./ParcelWindows";
 import { waterfrontFinish, waterfrontShaders, type WaterfrontFinish } from "./waterfrontFinishes";
+import { hasAquariumHalls, aquariumPiece, aquariumTrim } from "../generation/birchAquarium";
+import { hasGeiselStructure } from "../generation/geiselLibrary";
+import { CoastalLandmarkExterior } from "./CoastalLandmarkExterior";
 import { WaterfrontSigns } from "./WaterfrontSigns";
 import { waterfrontSign } from "../generation/waterfrontSigns";
 import { ShopFronts } from "./ShopFronts";
@@ -241,6 +244,8 @@ export const LayoutInstances = memo(function LayoutInstances({
   const fronts=useMemo(()=>detailed && !lowDetail
     ? visibleObjects.filter(o=>o.id!==exclude && o.piece==="parcel-shop") : [],
     [detailed,lowDetail,visibleObjects,exclude]);
+  const landmarks = useMemo(() => detailed ? visibleObjects.filter(item => item.id !== exclude && (hasAquariumHalls(item) || hasGeiselStructure(item))) : [],
+    [detailed,visibleObjects,exclude]);
   const signedBuildings = useMemo(() => detailed
     ? visibleObjects.filter(item => item.id !== exclude && waterfrontSign(item)) : [], [detailed, visibleObjects, exclude]);
   const parcelFiles=useParcelPack(s=>s.files);
@@ -312,7 +317,7 @@ export const LayoutInstances = memo(function LayoutInstances({
         )
         .flatMap((item) => {
           const base=tile && parcelIndex(item.piece)!==undefined ? skylineParts(item) : regional && detailed ? paintedParts(item) : item.parts;
-          return (detailed && !lowDetail ? structureParts(item,base,transit.fittedBore,!!tunnels) : base)
+          return (detailed && (!lowDetail || item.piece===aquariumPiece) ? structureParts(item,base,transit.fittedBore,!!tunnels) : base)
             .filter((part) => (!collisionOnly || part.solid !== false || (limitCityScenery && !wireframe && item.piece==="excavated-road" && (part.color==="#e9b949" || part.color==="#e3e3d9"))) &&
               !(live && detailed && (item.piece==="lamp" || item.piece==="pass-marker") && part===item.parts.at(-1)))
             .map((part) => ({ item, part }));
@@ -366,6 +371,7 @@ export const LayoutInstances = memo(function LayoutInstances({
     <>
       {limitCityScenery && !wireframe && <CityRoadMarkings objects={visibleObjects} exclude={exclude}/>}
       <TransitMeshes art={transit} onSelect={onSelect}/>
+      {landmarks.map(item=><CoastalLandmarkExterior key={item.id} item={item} onSelect={onSelect}/>)}
       {!!signedBuildings.length && <WaterfrontSigns items={signedBuildings}/>}
       {!!fronts.length && <ShopFronts items={fronts} onSelect={onSelect}/>}
       {!!shells.length && windowMap && <ParcelWindows source={shells} map={windowMap}/>}
@@ -546,7 +552,8 @@ export function PieceModel({
       number,
     ];
   const selectedSigns = useMemo(() => waterfrontSign(item) ? [item] : [], [item]);
-  const parts = item.parts
+  const aquarium = !ghost && !wireframe && !collisionOnly && hasAquariumHalls(item);
+  const parts = (aquarium ? aquariumTrim(item.parts) : item.parts)
         .filter(
           (part) => !collisionOnly || (item.solid && part.solid !== false),
         )
@@ -618,6 +625,7 @@ export function PieceModel({
         <StreetPropPreview piece={item.piece} fallback={parts}/> :
        stagingSceneryFor(item.piece) && !collisionOnly && !wireframe && !ghost ?
         <StagingSceneryMesh piece={item.piece} fallback={parts}/> : parts}
+      {(aquarium || (!ghost && !wireframe && !collisionOnly && hasGeiselStructure(item))) && <CoastalLandmarkExterior item={item} local/>}
       {!!selectedSigns.length && !wireframe && !collisionOnly && !ghost && <WaterfrontSigns items={selectedSigns} local/>}
       {selected && (
         <mesh position={center} scale={extent} renderOrder={10}>

@@ -1,4 +1,6 @@
 import type { LayoutGroup, LayoutObject, V3 } from "../document/layoutDocument.ts";
+import { geiselLibrary, geiselSite } from "./geiselLibrary.ts";
+import { aquariumSite, birchAquarium } from "./birchAquarium.ts";
 import { geoLandmark } from "./geoLandmarks.ts";
 import { ground, waterAt } from "./miniSanDiegoGeo.ts";
 import { miniSanDiegoRoads, nearestSanDiegoRoad, type SanDiegoRoadPath } from "./miniSanDiegoRoads.ts";
@@ -7,6 +9,7 @@ import { coastalHomes, hillsideHome } from "./laJollaHomes.ts";
 import { landSurvey } from "./landSurvey.ts";
 import { authoredSurfaceHeight } from "./authoredSurfaceHeight.ts";
 import { colliderBox } from "./excavation.ts";
+import { fitTorreyGrove } from "./torreyPineGrove.ts";
 
 type RoadNetwork = ReturnType<typeof miniSanDiegoRoads>;
 type Station = {x:number; y:number; z:number; dx:number; dz:number};
@@ -36,6 +39,7 @@ const cornerSigns=[[-1,-1],[-1,1],[1,-1],[1,1]];
 /** District frontages, ship, gardens, airport and B1 garage share the surveyed road sockets. */
 export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
   const objects:LayoutObject[]=[],groups:LayoutGroup[]=[], cutouts:Rect[]=[], reserved:Site[]=[], terraces:Site[]=[];
+  reserved.push(aquariumSite,geiselSite);
   const rims:Site[]=[];
   const parcels: {item: LayoutObject; group: string; title: string; maxRelief: number}[] = [];
   const planting: LayoutObject[] = [];
@@ -148,14 +152,22 @@ export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
     }
   }
   let seq=0;
-  for(const path of districtPaths){
+  // Infill existing residential streets away from the restored campus and bluff.
+  const residential = districtPaths.filter(path => ["sd-mission","sd-island","sd-foothills"].includes(path.id));
+  const frontages = [...districtPaths.map(path => ({path,infill:false})), ...residential.map(path => ({path,infill:true}))];
+  let extraHomes = 0;
+  for(const {path,infill} of frontages){
     const city=downtown.includes(path),harbor=path.id==="sd-harbor", canyon=path.id==="sd-valley";
     const choices=city?commercial:harbor?workshops:homes;
     const spacing=city?12:harbor?34:canyon?170:path.id==="sd-foothills"?95:63;
     const group=city?"downtown":harbor?"docklands":"neighborhood";
-    for(const station of stations(path,spacing,12)){
+    for(const station of stations(path,spacing,infill ? 12+spacing/2 : 12)){
       for(const side of [-1,1]){
+        if (infill && extraHomes >= 6) break;
         seq++;
+        // UC San Diego and the bluff are a campus and an open coastal mesa.
+        // Keep the public vista west and the library sightline east of the drive.
+        if (path.id === "sd-torrey" && station.z < -2110 && station.z > -2490) continue;
         const index=(seq*7+Math.floor(station.z/71))%choices.length;
         const key=choices[(index+choices.length)%choices.length];
         const item=catalogPiece("sd-parcel-"+seq,"prefab-tricities-"+key,[0,0,0]);
@@ -171,6 +183,7 @@ export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
         if(city)item.name=businesses[(seq+choices.indexOf(key))%businesses.length];
         item.destruction={enabled:true,hp:city?1650:950,smallArms:0,cannon:1,bomb:1.5,rubble:"clear"};
         reserved.push(site);
+        if (infill) extraHomes++;
         parcels.push({item, group, title:city?"Downtown storefronts and towers":harbor?"North Harbor workshops":"Hillside and island neighborhoods", maxRelief: city ? 4.6 : 5.4});
       }
     }
@@ -244,6 +257,12 @@ export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
   }
   function settle(land: LayoutObject[], sidewalks: LayoutObject[], water: LayoutObject[]) {
     const surface = landSurvey(land);
+    const levels = surface.footprint(aquariumSite.x,aquariumSite.z,aquariumSite.w,aquariumSite.d,aquariumSite.yaw);
+    if (!levels) throw Error("The Birch Aquarium site needs surveyed ground.");
+    add("scripps", "Scripps bluff and aquarium", [birchAquarium(levels)]);
+    const campus = surface.footprint(geiselSite.x,geiselSite.z,geiselSite.w,geiselSite.d,geiselSite.yaw);
+    if (!campus) throw Error("The Geisel Library site needs surveyed ground.");
+    add("ucsd", "UC San Diego campus", [geiselLibrary(campus)]);
     const summit = paths.find(path => path.id === "sd-summit")!;
     const sites: Site[] = [];
     for (const [index, station] of stations(summit, 8, 6).entries()) {
@@ -302,6 +321,7 @@ export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
           reserved.every(site => clearance(site,x,z) > c) && planting.every(t => Math.hypot(x-t.position[0],z-t.position[2]) > 2))
         planting.push(shrub);
     }
+    fitTorreyGrove(planting,paths,reserved,surface);
     for (const tree of planting) {
       const [x, , z] = tree.position;
       if (sites.some(site => clearance(site, x, z) < 1.5)) continue;
