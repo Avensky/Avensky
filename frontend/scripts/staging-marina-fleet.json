@@ -1,0 +1,122 @@
+[
+  {
+    "url": "/models/staging-air-water/marina-fleet/red-center-console-helm.glb",
+    "size": 4408280,
+    "sha256": "72138aa00869b887633b631622913517d1db8ae73693d493ad39e7f5bd4dd448"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/red-center-console-dock.glb",
+    "size": 1625896,
+    "sha256": "813ea98e56f5732f37bb353583f54dbce7f679469c8523c30ebe7b704ecf9f1f"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/red-center-console-distance.glb",
+    "size": 361796,
+    "sha256": "cb1e4359eb9c66eefb280b50f111a9f1bc6741a268e8686c25d95f06bb5df838"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/flybridge-cruiser-helm.glb",
+    "size": 5646968,
+    "sha256": "45b1f1afb1a157196faebfb004e99d0e5350d4cd4a0237da0ecdd67dcf5b8e7d"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/flybridge-cruiser-dock.glb",
+    "size": 2214448,
+    "sha256": "dbbafd6e4862e7b132f51d94130700e8330c85b567ea6c516547970cf2914e1c"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/flybridge-cruiser-distance.glb",
+    "size": 614240,
+    "sha256": "4e5d38b29898de76d65aa9e698df414af84b867e6d9fd12745a846d336f9e2c4"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/stepped-glass-superyacht-helm.glb",
+    "size": 23333992,
+    "sha256": "a29d386257b5464da1e3191382c101a8887c1dd966211f3c16686cd6bc59badd"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/stepped-glass-superyacht-dock.glb",
+    "size": 5502372,
+    "sha256": "58fd2d36bd8795a275d9a1997eada28c235a4a65b57f8de53a8953cab89a770e"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/stepped-glass-superyacht-distance.glb",
+    "size": 671816,
+    "sha256": "9b391b8f8ed0c1d9b0ace6b16b39f68833a963f30cc54835a2aaa136964e07f9"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/cruising-catamaran-helm.glb",
+    "size": 17972592,
+    "sha256": "e40827e6a8da04c05067eb5e5a2b81b5db567682e1c7ae2faf44d2a6c3dd0f7d"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/cruising-catamaran-dock.glb",
+    "size": 4238872,
+    "sha256": "80d7e376b27d3b0b9a5ce673a5aa5bdfd26728c46e686ac32b188f194631f6ee"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/cruising-catamaran-distance.glb",
+    "size": 630376,
+    "sha256": "79b9c7a5b52d72a5789466eb77597e8688c97046d71c19045a28ba5d6be5d257"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/classic-wood-runabout-helm.glb",
+    "size": 6694660,
+    "sha256": "7632767359b291c686774e7d8db9492226edd91a9359ddb734c7f5de6021a2bf"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/classic-wood-runabout-dock.glb",
+    "size": 1930308,
+    "sha256": "c1f760e76952859232168bc46ea09e4b1e49d9d753eecd0090b4eaef6de4fea9"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/classic-wood-runabout-distance.glb",
+    "size": 978216,
+    "sha256": "831f6adfd5eb0848f4134e070bde03a5495f4cf0f35b86735585c9fa4b95e690"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/blue-sail-dinghy-helm.glb",
+    "size": 972492,
+    "sha256": "e69cc6efccf8b962f1356a07f7ea7ccb55070deecbb1ae059107162ffd9a038a"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/blue-sail-dinghy-dock.glb",
+    "size": 357476,
+    "sha256": "e633aea7cab6687e83b46a0fad74492640ddf008dbff8a6f3ca277a4e02b40b3"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/blue-sail-dinghy-distance.glb",
+    "size": 156060,
+    "sha256": "32babb335fde11b4c54e7f83c54ab722bfdd58e132e7e44a0dee60033cd9aa40"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/solo-wood-kayak-helm.glb",
+    "size": 793628,
+    "sha256": "cf4d29c5e97d81b059a2c5dd06f38de0aba43a9edbdd5352cf65978d6e787f60"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/solo-wood-kayak-dock.glb",
+    "size": 311192,
+    "sha256": "81732263caa3371e07928a916552d39b2b9e692eb7eb7c6450ffbd2fd168ae21"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/solo-wood-kayak-distance.glb",
+    "size": 176428,
+    "sha256": "009d7475e0406bff5a8f408cfb5a5c97f7ef677745ecbf35dd3090a87f0a6faa"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/tandem-wood-kayak-helm.glb",
+    "size": 1188212,
+    "sha256": "b9dda51a8e9d9f47610ca44cc1eaa9f0cb3e44858277fbf25b43454729e02183"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/tandem-wood-kayak-dock.glb",
+    "size": 419940,
+    "sha256": "ee8ce9d43f85281f02bb337b741f81545991d4a3e7e398880154c1f0ec74e392"
+  },
+  {
+    "url": "/models/staging-air-water/marina-fleet/tandem-wood-kayak-distance.glb",
+    "size": 187800,
+    "sha256": "0c430cf24d8304ab099213e0f01127608fb2131b859fcb6c63a87ec315496cc6"
+  }
+]

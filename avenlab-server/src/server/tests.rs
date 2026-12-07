@@ -920,6 +920,38 @@ async fn saved_staging_marina_adds_moorings_once_and_preserves_existing_edits() 
 }
 
 #[tokio::test]
+async fn staging_marina_collection_preserves_a_removed_first_revision_boat() {
+    let mut server = alpha_server();
+    server.private_staging = true;
+    server.ensure_staging_marina().await.unwrap();
+    let fragment: Value = serde_json::from_str(include_str!("../assets/staging-marina-layout.json")).unwrap();
+    let collection = fragment["collectionMoorings"].as_array().unwrap();
+    assert_eq!(collection.len(), 8);
+    let removed = "marina-moored-motor-yacht";
+    let world_id = {
+        let mut data = server.data.lock().await;
+        let id = data.worlds.values().find(|world| world.is_staging_marina()).unwrap().id;
+        let map = data.authored.documents.get_mut(&id).unwrap();
+        map["staging_marina_moorings_revision"] = json!(1);
+        map["authored_layout"]["objects"].as_array_mut().unwrap().retain(|object| {
+            object["id"] != removed && !collection.iter().any(|boat| boat["id"] == object["id"])
+        });
+        id
+    };
+    server.ensure_staging_marina().await.unwrap();
+    server.ensure_staging_marina().await.unwrap();
+    let saved = SocialData::load(&server.path).unwrap();
+    let map = &saved.authored.documents[&world_id];
+    assert_eq!(map["staging_marina_moorings_revision"], 2);
+    let objects = map["authored_layout"]["objects"].as_array().unwrap();
+    assert!(objects.iter().all(|object| object["id"] != removed));
+    for boat in collection {
+        assert_eq!(objects.iter().filter(|object| object["id"] == boat["id"]).count(), 1);
+    }
+    cleanup(server).await;
+}
+
+#[tokio::test]
 async fn staging_marina_is_saved_and_switches_all_craft_without_rejoining() {
     let mut s = alpha_server();
     s.ensure_staging_marina().await.unwrap();

@@ -1,7 +1,7 @@
 use super::*;
 
 // Kept in the saved system map only. A later startup leaves deliberate removals alone.
-const MOORINGS_REVISION: u64 = 1;
+const MOORINGS_REVISION: u64 = 2;
 const MOORINGS_KEY: &str = "staging_marina_moorings_revision";
 
 impl Server {
@@ -130,13 +130,19 @@ fn marina_fragment() -> Result<Value, String> {
 }
 
 fn install_moorings(map: &mut Value, fragment: &Value) -> Result<(), String> {
-    let moorings = fragment["mooredObjects"].as_array().ok_or("Missing marina moorings.")?;
+    let installed = map[MOORINGS_KEY].as_u64().unwrap_or(0);
     let objects = map.pointer_mut("/authored_layout/objects").and_then(Value::as_array_mut)
         .ok_or("The staging marina has no authored objects.")?;
-    for mooring in moorings {
-        let id = mooring["id"].as_str().ok_or("Missing marina mooring ID.")?;
-        if !objects.iter().any(|object| object["id"] == id) {
-            objects.push(mooring.clone());
+    for (revision, key) in [(1, "mooredObjects"), (2, "collectionMoorings")] {
+        if installed >= revision {
+            continue;
+        }
+        let moorings = fragment[key].as_array().ok_or("Missing marina moorings.")?;
+        for mooring in moorings {
+            let id = mooring["id"].as_str().ok_or("Missing marina mooring ID.")?;
+            if !objects.iter().any(|object| object["id"] == id) {
+                objects.push(mooring.clone());
+            }
         }
     }
     let definition = serde_json::from_value(map.clone()).map_err(|error| format!("Invalid staging marina: {error}"))?;
