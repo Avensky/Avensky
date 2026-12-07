@@ -18,6 +18,8 @@ import { FlightRunwayFields } from "../../vehicles/FlightRunwayFields";
 import { useFlightRunways } from "../../vehicles/useFlightRunways";
 import { useLayoutStore } from "../../worldBuilder/state/layoutStore";
 import { startFlightPractice } from "../../vehicles/flightPracticeSession";
+import { BoatControlHint } from "../../vehicles/BoatControlHint";
+import { unpoweredBoatPropulsion } from "../../vehicles/boatPropulsion";
 import { StagingFlightHint } from "../../vehicles/StagingFlightHint";
 
 const testGroups: { motion: TestMotion; label: string }[] = [
@@ -53,7 +55,8 @@ export function EditorTestAction() {
   const flight = isTestAircraft(selected);
   const layout = useLayoutStore(s => s.doc);
   const runways = useFlightRunways(layout, flight);
-  const testLabel = flight ? "TEST FLIGHT" : "TEST DRIVE";
+  const propulsion = unpoweredBoatPropulsion(selected?.id);
+  const testLabel = flight ? "TEST FLIGHT" : propulsion === "sail" ? "TEST SAIL" : propulsion === "paddle" ? "TEST PADDLE" : "TEST DRIVE";
   const pending = useRef(false);
   const mounted = useRef(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -120,6 +123,7 @@ export function EditorTestAction() {
         </optgroup>)}
       </select></label>}
       <FlightRunwayFields choices={runways} busy={busy}/>
+      {propulsion && <BoatControlHint propulsion={propulsion}/>}
       {flight && selected && <StagingFlightHint motion={selected.motion}/>}
       <button
         type="button"

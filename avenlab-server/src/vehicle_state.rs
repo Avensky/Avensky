@@ -24,6 +24,15 @@ pub enum MotionClass {
     Drone,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BoatPropulsion {
+    #[default]
+    Motor,
+    Sail,
+    Paddle,
+}
+
 #[derive(Serialize, Clone, Copy, Debug)]
 pub struct VehicleConfig {
     #[serde(skip)]
@@ -32,6 +41,8 @@ pub struct VehicleConfig {
     pub waterline_offset: f32,
     #[serde(skip)]
     pub water_ballast_depth: f32,
+    #[serde(skip)]
+    pub propulsion: BoatPropulsion,
     pub tracked: bool,
     #[serde(skip)]
     pub pickup: Option<Pickup>,
@@ -149,6 +160,7 @@ pub struct Vehicle {
     pub cockpit: crate::cockpit::Cockpit,
     pub rotors: [crate::aven_tire::rotation::Rotor; 4],
     pub water_lift: [f32; 4],
+    pub(crate) small_craft: crate::naval::small_craft::Controls,
 }
 
 bitflags! {
@@ -213,7 +225,7 @@ impl VehicleConfig {
             let [x, y, z] = self.chassis_half_extents;
             let inertia = (self.mass / 3.0) * vector![y*y + z*z, x*x + z*z, x*x + y*y];
             return MassProperties::new(
-                point![0.0, -self.waterline_offset - self.water_ballast_depth, 0.0], self.mass, inertia,
+                point![self.chassis_com_offset[0], -self.waterline_offset - self.water_ballast_depth, 0.0], self.mass, inertia,
             );
         }
         let mut geometry = self.geometry();

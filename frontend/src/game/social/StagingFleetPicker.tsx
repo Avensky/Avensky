@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { requestSocial } from "../../net/socialClient";
 import { useInputStore } from "../../store/input/inputStore";
 import { useUIStore } from "../../store/menus/uiStore";
@@ -7,15 +7,20 @@ import { useMotionView } from "../../store/session/networkViews";
 import { useSocialStore } from "../../store/social/socialStore";
 import { WorldButton } from "../../worldBuilder/components/WorldEditorChrome";
 import { moveWorldFocus, useWorldMenuActions } from "../../worldBuilder/state/worldMenuActions";
-import { availableFleet, currentFleetWorld } from "./stagingFleet";
+import { availableFleet, availableMarinaPreviews, currentFleetWorld } from "./stagingFleet";
 import { useWorldStore } from "../../store/world/worldStore";
 import { canOpenVehicleSelection } from "../../store/alpha/matchHeroChange";
 import { FlightRunwayFields } from "../../vehicles/FlightRunwayFields";
 import { useFlightRunways } from "../../vehicles/useFlightRunways";
 import { startFlightPractice } from "../../vehicles/flightPracticeSession";
+import { KayakBoarding } from "./KayakBoarding";
 import { isTestAircraft } from "../../vehicles/stagingTestVehicles";
+import { BoatControlHint } from "../../vehicles/BoatControlHint";
+import { unpoweredBoatPropulsion } from "../../vehicles/boatPropulsion";
 import { StagingFlightHint } from "../../vehicles/StagingFlightHint";
 import "./stagingFleet.css";
+
+const MarinaBoatPreview = lazy(() => import("./MarinaBoatPreview"));
 
 const groups = [
   { motion: "plane", name: "Planes" },
@@ -39,6 +44,8 @@ export function StagingFleetPicker() {
   const berth = boat && map?.map_id===world?.map && map?.authored_layout?.objects.find(o=>
     o.id==="regional-public-marina-berth" && o.piece==="naval-berth" && !o.solid);
   const runways = useFlightRunways(map?.authored_layout,regional && isTestAircraft(vehicle) && map?.map_id===world?.map);
+  const propulsion = unpoweredBoatPropulsion(selected);
+  const preview = world?.staging_marina ? availableMarinaPreviews().find(boat => boat.id === selected) : undefined;
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const pending = useRef(false);
@@ -97,12 +104,17 @@ export function StagingFleetPicker() {
       </label>
       <FlightRunwayFields choices={runways} busy={busy}/>
       {vehicle && (isTestAircraft(vehicle) ? <StagingFlightHint motion={vehicle.motion}/>
+        : propulsion ? <BoatControlHint propulsion={propulsion}/>
         : <p>{boat ? "Cast off from the Shelter Island marina." : vehicle.motion === "boat" ? "Launch from a marina berth." : "Start in the marina vehicle parking area."}</p>)}
-      <WorldButton onPress={() => void launch()} disabled={busy || !selected || launchDisabled}>
+      {preview && <Suspense fallback={<p role="status">Loading boat preview…</p>}>
+        <MarinaBoatPreview key={preview.id} boat={preview} />
+      </Suspense>}
+      <WorldButton onPress={() => void launch()} disabled={busy || !vehicle || launchDisabled}>
         {busy ? "Launching…" : boat ? "Launch Harbor RIB" : regional ? "Start practice flight" : "Switch vehicle"}
       </WorldButton>
       {regional && canOpenVehicleSelection() && <WorldButton disabled={busy}
         onPress={()=>{if(canOpenVehicleSelection()) useUIStore.setState({overlay:"vehicle_select"});}}>Choose a road vehicle</WorldButton>}
+      {world.staging_marina && <KayakBoarding menu/>}
       {status && <p role="status">{status}</p>}
     </section>
   </div>;

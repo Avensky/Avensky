@@ -127,23 +127,45 @@ class MarinaDeliveryTests(unittest.TestCase):
         self.assertIn("public-certificate", output.getvalue())
         self.assertNotIn("private.pem", output.getvalue())
 
-    def test_automatic_transfer_selects_matching_run_and_all_artifacts(self):
-        calls = []
-        def gh(*args):
-            calls.append(args)
-            if args[:2] == ("run", "list"):
+    def run_record(self, **updates):
+        return {"id": 31, "status": "completed", "conclusion": "success", "run_attempt": 2, **updates}
+
+    def test_older_gh_polls_rest_for_the_exact_dispatch_and_downloads_the_successful_attempt(self):
+        polls = iter(({"id": 31, "status": "waiting_for_runner"}, self.run_record()))
+        downloads = []
+        def command(args, **kwargs):
+            if args[1] == "api":
+                self.assertEqual(args, ["gh", "api", "repos/Avensky/Avensky/actions/runs/31", "--hostname", "github.com"])
+                return json.dumps(next(polls))
+            self.assertEqual(args[-2:], ["--repo", "Avensky/Avensky"])
+            if args[1:3] == ["workflow", "run"]:
+                self.assertIn("recipient=public-certificate", args)
+                return ""
+            if args[1:3] == ["run", "list"]:
+                self.assertEqual(args[3:9], ["--workflow", "marina-upload.yml", "--branch", "main", "--event", "workflow_dispatch"])
                 return json.dumps([{"displayTitle": "Marina upload earlier", "databaseId": 30},
                                    {"displayTitle": "Marina upload abc", "databaseId": 31}])
-            if args[:2] == ("run", "view"):
-                return '{"status":"completed","conclusion":"success","attempt":2}'
-            return ""
+            if args[1:3] == ["run", "download"]:
+                self.assertEqual(args[3:5], ["31", "--name"])
+                downloads.append(args[5])
+                return ""
+            self.fail(f"The legacy CLI does not support this command: {args[:3]}")
         batches = dict.fromkeys(m.LODS, [])
-        with patch.object(m, "gh", gh), patch.object(m, "github_ready", return_value=True), \
+        with patch.object(m.subprocess, "check_output", side_effect=command), \
+             patch.object(m, "github_ready", return_value=True), patch.object(m.time, "sleep") as wait, \
              patch.object(m.secrets, "token_hex", return_value="abc"), \
              patch.object(m, "recipient", return_value=(Path("private.pem"), "public-certificate")), \
              patch.object(m, "visit_pack"), patch.object(m, "send") as sent, redirect_stdout(io.StringIO()):
             m.publish(Path("pack.zip"), Path("receiver"), batches)
-        self.assertIn("recipient=public-certificate", calls[0])
-        self.assertEqual([c[4] for c in calls if c[:2] == ("run", "download")],
-                         [f"marina-ticket-{lod}-31-2" for lod in m.LODS])
+        wait.assert_called_once_with(5)
+        self.assertEqual(downloads, [f"marina-ticket-{lod}-31-2" for lod in m.LODS])
         sent.assert_called_once()
+
+    def test_rejects_wrong_run_unsuccessful_result_and_invalid_attempt_before_download(self):
+        for changes in ({"id": 30}, {"id": "31"}, {"status": None}, {"conclusion": "failure"},
+                        {"run_attempt": 0}, {"run_attempt": True},
+                        {"run_attempt": "2"}, {"run_attempt": None}):
+            with self.subTest(changes=changes), patch.object(m, "gh", return_value=json.dumps(self.run_record(**changes))) as cli:
+                with self.assertRaises(m.AssetError):
+                    m.await_authorization(31)
+                cli.assert_called_once_with("api", "repos/Avensky/Avensky/actions/runs/31")

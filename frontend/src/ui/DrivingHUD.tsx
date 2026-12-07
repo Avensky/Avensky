@@ -1,3 +1,7 @@
+import { crewedKayak } from "../game/social/kayakSeat";
+import { KayakBoarding } from "../game/social/KayakBoarding";
+import { SailInstruments } from "../vehicles/SailInstruments";
+import { activeBoatPropulsion } from "../vehicles/activeBoatPropulsion";
 import {BridgeControls} from '../world/props/BridgeLever';
 import { useMotionView } from "../store/session/networkViews";
 import { DrivingIgnition } from './Cockpit/DrivingIgnition';
@@ -38,6 +42,7 @@ import { useCockpitView } from "./Cockpit/cockpitView";
 import { useGameStore } from "../store/presentation/gameStore";
 import { hasRecoveryCamera, useRecoveryCameraStore } from "../components/camera/recoveryCamera";
 
+const boatHud = { instruments: false, wheel: false, stalks: false, active: false, console: false };
 function useVehicleRecovery() {
   const session = useRecoveryCameraStore(s => s.session);
   return useMotionView(useShallow(state => {
@@ -60,8 +65,9 @@ export function DrivingOverlay({ hud }: { hud: boolean }) {
   const vehicle = useNetworkStore(s => s.getMe()?.vehicle_id);
   const inspector = usePerformanceOverlayStore(s => s.focused);
   const { recovering } = useVehicleRecovery();
-  const walking = useHubStore(s => s.world === room && Boolean(s.actors[player]));
-  const drivingVehicle = useHubStore(s => s.world !== null && s.world === room && Boolean(vehicle && s.walkingVehicles.includes(vehicle)) && !s.actors[player]);
+  const inBow = useMotionView(s => Boolean(crewedKayak(s.snapshot?.entities ?? [], s.playerId)));
+  const walking = useHubStore(s => !inBow && s.world === room && Boolean(s.actors[player]));
+  const drivingVehicle = useHubStore(s => !inBow && s.world !== null && s.world === room && Boolean(vehicle && s.walkingVehicles.includes(vehicle)) && !s.actors[player]);
   return (
     <>
       {!walking && (hud || touch) && <DrivingHUD controlsOnly={!hud} />}
@@ -72,6 +78,7 @@ export function DrivingOverlay({ hud }: { hud: boolean }) {
         <DrivingExitControl /><CommsLauncher />
       </div>}
       <HubHud drivingVehicle={drivingVehicle} walking={walking} showMissions={hud} />
+      <KayakBoarding />
       <GameplayHeader walking={walking} />
     </>
   );
@@ -91,6 +98,8 @@ export function DrivingHUD({ controlsOnly = false }: { controlsOnly?: boolean })
     drop = usePreferencesStore((s) => s.wheelDrop);
   const groups = usePreferencesStore((s) => s.hudGroups);
   const lowDetail = useRenderSettingsStore(s => s.lowDetail);
+  const propulsion = useMotionView(activeBoatPropulsion);
+  const unpowered = propulsion === "paddle" || propulsion === "sail";
   const liveCockpit = useDriverCockpit(useShallow(s => ({
     player: s.player, instruments: s.instruments, wheel: s.wheel, stalks: s.stalks, active: s.active, console: s.console,
   })));
@@ -113,7 +122,9 @@ export function DrivingHUD({ controlsOnly = false }: { controlsOnly?: boolean })
       prior.awaitingNative !== awaitingNative || prior.presentation !== remembered) {
     setPrior({ scope, recovering, awaitingNative, presentation: remembered });
   }
-  const presentation = recovering || awaitingNative ? remembered ?? {
+  // The guest's parked road car may still own its native cockpit while the
+  // camera follows the bow. Keep touch steering, instruments and nav on the boat.
+  const presentation = unpowered ? boatHud : recovering || awaitingNative ? remembered ?? {
     instruments: true, wheel: true, stalks: true, active: true, console: true,
   } : liveCockpit;
   const { instruments: integratedInstruments, wheel: integratedWheel,
@@ -175,8 +186,8 @@ export function DrivingHUD({ controlsOnly = false }: { controlsOnly?: boolean })
     >
       {!controlsOnly && (
         <div className="hud-top-left">
-          {showGaugeHud && <HudGroup id="gauges" title="INSTRUMENTS" className="instrument-hud">
-            <Dashboard />
+          {showGaugeHud && propulsion !== "paddle" && <HudGroup id="gauges" title="INSTRUMENTS" className="instrument-hud">
+            {propulsion === "sail" ? <SailInstruments /> : <Dashboard />}
           </HudGroup>}
           {battle && groups.teammates && <TeammateHUD />}
         </div>
@@ -193,15 +204,15 @@ export function DrivingHUD({ controlsOnly = false }: { controlsOnly?: boolean })
       )}
       {integrated && <WorldCockpitControls />}
 
-      {groups.futuristic && groups.ignition && !integrated && <div className="wheel-ignition-station"><DrivingIgnition/></div>}
+      {!unpowered && groups.futuristic && groups.ignition && !integrated && <div className="wheel-ignition-station"><DrivingIgnition/></div>}
       {!controlsOnly && (
         <>
           <TornadoNotice />
           <EditorDriveBar />
-          {(battle || (groups.futuristic && !integratedInstruments)) && <CenterCombatDock>
+          {(battle || (!unpowered && groups.futuristic && !integratedInstruments)) && <CenterCombatDock>
             {battle && <ActiveEffectsBar />}
             {battle && <WeaponSelector />}
-            {groups.futuristic && <FuturisticHUD cockpit={integratedInstruments} />}
+            {!unpowered && groups.futuristic && <FuturisticHUD cockpit={integratedInstruments} />}
           </CenterCombatDock>}
           <BridgeControls />
           <CombatNotices />

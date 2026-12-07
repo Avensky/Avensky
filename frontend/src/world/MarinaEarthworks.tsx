@@ -1,15 +1,17 @@
-import { useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { BufferAttribute, Color, Mesh, PlaneGeometry, type Group } from "three";
+import { BufferAttribute, CanvasTexture, Color, Mesh, PlaneGeometry, Shape, type Group } from "three";
 import layout from "../../../avenlab-server/src/assets/staging-earthworks.json";
 import { useMotionView } from "../store/session/networkViews";
 
-const { surface, pile, truck } = layout;
+import { assetAvailable } from "../assets/runtimeAssets";
+import { useAssetGLTF } from "../assets/useAssetGLTF";
+import { HAUL_TRUCK } from "../vehicles/construction";
+import { stagingTestVehicle } from "../vehicles/stagingTestVehicles";
+import { prepareTatraBed, showTatraBed } from "../vehicles/tatraBed";
+
+const { surface, pile, truck, yard, connector, dumpBay, turns } = layout;
 const soilColor = "#795339";
-const paint = "#d5a13a";
-const rubber = "#232728";
-const steel = "#3e4342";
-const bed = "#514c40";
 const span = (pile.grid - 1) * pile.spacing;
 const rockOffsets = [
   [-0.32, -0.22], [0.33, -0.18], [0.12, 0.25], [-0.10, 0.32], [0.04, -0.05], [-0.21, 0.08],
@@ -49,62 +51,87 @@ function Stockpile() {
   </mesh>;
 }
 
-function TruckBox({ position, size, color, metalness = 0.18 }: {
-  position: [number, number, number]; size: [number, number, number]; color: string; metalness?: number;
-}) {
-  return <mesh position={position} castShadow receiveShadow>
-    <boxGeometry args={size}/><meshStandardMaterial color={color} roughness={0.68} metalness={metalness}/>
-  </mesh>;
+function ParkedTatra({ url }: { url: string }) {
+  const { scene } = useAssetGLTF(url, "/draco/");
+  const { model, rig } = useMemo(() => {
+    const model = scene.clone(true);
+    return { model, rig: prepareTatraBed(model) };
+  }, [scene]);
+  const [x, z] = truck.position;
+  useFrame((_, dt) => {
+    const site = useMotionView.getState().snapshot?.construction?.earthworks;
+    showTatraBed(rig, 0, site?.truckLoad ?? 0, dt);
+  });
+  return <group position={[x, surface, z]} rotation-y={Math.PI / 2} dispose={null}>
+    <primitive object={model}/>
+  </group>;
 }
 
-function HaulTruck() {
-  const fill = useRef<Mesh>(null);
-  const { bedCenter, bedLength, bedWidth, bedFloor, bedRim } = truck;
-  const wall = bedRim - bedFloor;
-  const [x, z] = truck.position;
-  useFrame(() => {
-    const shape = fill.current;
-    const view = useMotionView.getState().snapshot?.construction?.earthworks;
-    if (!shape || !view) return;
-    const load = view.truckLoad;
-    const spread = Math.sqrt(Math.min(1, load / 1.45));
-    const height = load / Math.max(0.05, spread ** 2 * bedWidth * bedLength);
-    shape.position.set(0, bedFloor + height / 2 + 0.007, bedCenter);
-    shape.scale.set(bedWidth * spread, height, bedLength * spread);
-    shape.visible = load > 0.002;
-  });
-  return <group position={[x, surface, z]} rotation={[0, Math.PI / 2, 0]}>
-    <TruckBox position={[0, 0.62, 0]} size={[2.12, 0.46, 5.35]} color={steel}/>
-    <TruckBox position={[0, 0.90, bedCenter]} size={[bedWidth + 0.24, 0.06, bedLength + 0.24]} color={bed}/>
-    <TruckBox position={[0, 1.23, 2.03]} size={[2.18, 0.60, 1.24]} color={paint}/>
-    <TruckBox position={[0, 1.48, 0.81]} size={[2.16, 1.10, 1.24]} color={paint}/>
-    <TruckBox position={[0, 1.74, 1.437]} size={[1.90, 0.42, 0.025]} color="#526b74" metalness={0.44}/>
-    <TruckBox position={[0, 1.74, 0.178]} size={[1.55, 0.35, 0.025]} color="#455b63" metalness={0.44}/>
-    {[-1, 1].map(side => <group key={side}>
-      <TruckBox position={[side * 1.092, 1.74, 0.84]} size={[0.026, 0.40, 0.97]} color="#526b74" metalness={0.44}/>
-      <TruckBox position={[side * 1.31, 1.60, 1.20]} size={[0.21, 0.16, 0.22]} color={steel}/>
-      <TruckBox position={[side * (bedWidth / 2 + 0.06), bedFloor + wall / 2, bedCenter]}
-        size={[0.12, wall, bedLength + 0.24]} color={paint}/>
-      <TruckBox position={[side * 0.88, 1.22, 2.66]} size={[0.29, 0.21, 0.055]} color="#f2e0b9"/>
-      <TruckBox position={[side * 0.96, 1.04, -2.66]} size={[0.28, 0.18, 0.06]} color="#a63c31"/>
-      {[-1.79, 1.82].map(axle => <group key={axle} position={[side * 1.07, 0.51, axle]} rotation={[0, 0, Math.PI / 2]}>
-        <mesh castShadow receiveShadow>
-          <cylinderGeometry args={[0.51, 0.51, 0.36, 16]}/><meshStandardMaterial color={rubber} roughness={0.93}/>
-        </mesh>
-        <mesh position={[0, -side * 0.19, 0]}>
-          <cylinderGeometry args={[0.24, 0.24, 0.03, 12]}/><meshStandardMaterial color="#8c9290" metalness={0.54} roughness={0.5}/>
-        </mesh>
-      </group>)}
-    </group>)}
-    {[-1, 1].map(end => <TruckBox key={end} position={[0, bedFloor + wall / 2, bedCenter + end * (bedLength / 2 + 0.06)]}
-      size={[bedWidth, wall, 0.12]} color={paint}/>)}
-    <TruckBox position={[0, 0.63, -2.70]} size={[2.39, 0.17, 0.16]} color={steel}/>
-    <TruckBox position={[0, 0.70, 2.71]} size={[2.39, 0.20, 0.18]} color={steel}/>
-    <TruckBox position={[0, 1.21, 2.66]} size={[1.43, 0.32, 0.045]} color={rubber}/>
-    <mesh ref={fill} visible={false} receiveShadow>
-      <boxGeometry/><meshStandardMaterial color={soilColor} roughness={1}/>
+function AggregateYard() {
+  const arrow = useMemo(() => {
+    const shape = new Shape();
+    shape.moveTo(-0.25, -1.1);
+    shape.lineTo(0.25, -1.1);
+    shape.lineTo(0.25, 0.22);
+    shape.lineTo(0.68, 0.22);
+    shape.lineTo(0, 1.12);
+    shape.lineTo(-0.68, 0.22);
+    shape.lineTo(-0.25, 0.22);
+    shape.closePath();
+    return shape;
+  }, []);
+  const sign = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 112;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = "#182024";
+      ctx.fillRect(0, 0, 512, 112);
+      ctx.strokeStyle = "#efbe60";
+      ctx.lineWidth = 5;
+      ctx.strokeRect(4, 4, 504, 104);
+      ctx.fillStyle = "#efbe60";
+      ctx.font = "bold 47px system-ui";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("AGGREGATE YARD", 256, 56, 475);
+    }
+    return new CanvasTexture(canvas);
+  }, []);
+  useEffect(() => () => sign.dispose(), [sign]);
+  const [x, z] = dumpBay.center;
+  const [w, l] = dumpBay.size;
+  return <>
+    {[connector, yard].map(({ center: [x, z], size: [w, l], surface }) =>
+      <mesh key={x} position={[x, surface - 0.20, z]} receiveShadow>
+        <boxGeometry args={[w, 0.40, l]}/><meshStandardMaterial color="#6b6861" roughness={0.95}/>
+      </mesh>)}
+    <sprite position={[-304, 3.2, -249]} scale={[7.8, 1.7, 1]}>
+      <spriteMaterial map={sign} toneMapped={false}/>
+    </sprite>
+    <mesh position={[x, dumpBay.surface + 0.008, z]} rotation-x={-Math.PI / 2} receiveShadow>
+      <planeGeometry args={[w, l]}/><meshStandardMaterial color="#4b4841" roughness={1}/>
     </mesh>
-  </group>;
+    {[-1, 1].map(side => <group key={side}>
+      <mesh position={[x + side * w / 2, dumpBay.surface + 0.02, z]}>
+        <boxGeometry args={[0.18, 0.017, l]}/><meshStandardMaterial color="#efbe60" roughness={0.85}/>
+      </mesh>
+      <mesh position={[x, dumpBay.surface + 0.02, z + side * l / 2]}>
+        <boxGeometry args={[w, 0.017, 0.18]}/><meshStandardMaterial color="#efbe60" roughness={0.85}/>
+      </mesh>
+    </group>)}
+    {turns.map(([x, z], i) => {
+      const [nextX, nextZ] = turns[i + 1] ?? dumpBay.center;
+      const height = i === 0 ? connector.surface : i === turns.length - 1 ? yard.surface : 0;
+      return <group key={x} position={[x, height + 0.025, z]}
+        rotation-y={Math.atan2(nextX - x, nextZ - z) + Math.PI}>
+        <mesh rotation-x={-Math.PI / 2}>
+          <shapeGeometry args={[arrow]}/><meshStandardMaterial color="#efbe60" roughness={0.9}/>
+        </mesh>
+      </group>;
+    })}
+  </>;
 }
 
 function LooseSoil() {
@@ -117,7 +144,7 @@ function LooseSoil() {
       node.visible = Boolean(spill);
       if (!spill) return;
       const radius = 0.9 * Math.cbrt(spill.volume);
-      node.position.set(spill.x, surface + 0.01, spill.z);
+      node.position.set(spill.x, (spill.y ?? surface) + 0.01, spill.z);
       node.scale.set(radius, radius * 0.52, radius);
     });
     if (!stream.current) return;
@@ -125,7 +152,7 @@ function LooseSoil() {
     stream.current.visible = Boolean(drop);
     if (!drop) return;
     const [x, y, z] = drop.origin;
-    const spread = Math.cbrt(drop.volume / 0.55);
+    const spread = Math.min(2.1, Math.cbrt(drop.volume / 0.55));
     stream.current.children.forEach((node, i) => {
       const [dx, dz] = rockOffsets[i];
       node.position.set(x + dx * spread, drop.height + (y - drop.height) * i * 0.15, z + dz * spread);
@@ -149,6 +176,11 @@ function LooseSoil() {
 
 export function MarinaEarthworks() {
   const available = useMotionView(s => Boolean(s.snapshot?.construction?.earthworks));
+  const driving = useMotionView(s => s.snapshot?.construction?.earthworks?.haul?.driving ?? false);
   if (!available) return null;
-  return <><Stockpile/><HaulTruck/><LooseSoil/></>;
+  const model = stagingTestVehicle(HAUL_TRUCK);
+  return <>
+    <Stockpile/><AggregateYard/><LooseSoil/>
+    {!driving && model && assetAvailable(model.url) && <Suspense fallback={null}><ParkedTatra url={model.url}/></Suspense>}
+  </>;
 }

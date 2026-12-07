@@ -36,16 +36,29 @@ work and the [first exterior-frame audit](WORLD_RECOVERY_FIRST_FRAME_AUDIT.md)
 for the shader initialization finding, covered-entry change and remaining
 physical-device freeze investigation.
 
-## Excavator at Harbor Flight & Marina
+## Marina Fill Run at Harbor Flight & Marina
 
-Open **Fleet → Utility → ZBL Excavator** to start beside the dirt pile on the
+Open **Fleet → Ground vehicles → ZBL Excavator** to start beside the dirt pile on the
 workshop apron. In Chase or Overhead view, hold **]** to open the bucket, tap
 **K** to lower the cutting edge into the pile, then hold **[** to scoop. Use
 **I** to raise the boom, **,** and **.** to swing, and **U** and **J** to
 retract and extend the stick. When the display confirms the bucket is lined up
-over the parked truck, hold **]** to unload. The same actions are available as
-touch buttons. The pile shrinks, the bed fills and missed loads spill onto the
-apron. The soil and truck load stay in the room when you switch vehicles.
+over the parked Tatra, hold **]** to unload. The pile shrinks, the bed fills,
+and missed loads spill onto the apron.
+
+When the dirt lands, choose **Drive loaded Tatra**. Follow the yellow arrows
+through the east apron exit and along South Avenue to the **Aggregate Yard**.
+Stop with the tailgate over the marked bay and hold **I** to raise the dump
+bed. The tailgate opens, the dirt falls, and the run records the liters
+delivered inside the bay. Use **K** to lower the bed before driving. The same
+actions are available as touch buttons. Choose **Back to the excavator** to
+return the truck to the loading pad and replenish the stockpile after a
+delivery.
+
+The Tatra 815 dump truck model is by **Randonavt** under **CC BY 4.0**. Avensky
+rescaled it, reduced the geometry and textures, and added wheel, bed, and
+tailgate pivots. [Original model](https://sketchfab.com/3d-models/tatra-815-dump-truck-726508572966462d9a065120ef5ec129) ·
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Driving and getting out
 

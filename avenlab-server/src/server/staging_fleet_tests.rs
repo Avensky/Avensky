@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use tokio::sync::watch;
 
 fn marina() -> (WorldRuntime, watch::Sender<Option<InputPacket>>) {
-    let map = serde_json::from_value(super::marina_document().unwrap()).unwrap();
+    let map = serde_json::from_value(super::marina_document(true).unwrap()).unwrap();
     let mut physics = PhysicsWorld::from_editor_document(map).unwrap();
     physics.set_combat_allowed(false);
     let mut room = WorldRuntime::from_parts(SharedGameState::new(), physics);
@@ -33,7 +33,7 @@ fn marina_accepts_ground_fleet_and_preserves_the_active_body() {
     let ground: Vec<Value> =
         serde_json::from_str(include_str!("../assets/staging-test-vehicles.json")).unwrap();
     let ground: Vec<_> = ground.iter().filter(|row| row["fleetGroup"].is_string()).collect();
-    assert_eq!(ground.len(), 12);
+    assert_eq!(ground.len(), 13);
     for vehicle in ground {
         let id = vehicle["id"].as_str().unwrap();
         assert_eq!(launch(&mut room, id), body, "{id}");
@@ -220,34 +220,105 @@ fn marina_excavator_controls_separate_joints_and_stops_when_input_expires() {
     assert_eq!(room.physics.vehicles["pilot"].body, body);
 }
 
-#[test]
-fn marina_excavator_digs_and_loads_the_parked_truck() {
-    let (mut room, _input) = marina();
-    room.physics.install_construction_yard();
-    let body = launch(&mut room, "stage-zbl-excavator");
-    work_sample(&mut room, 0, 90);
-    let initial = construction(&room);
+fn fill_truck(room: &mut WorldRuntime) -> f64 {
+    let body = launch(room, "stage-zbl-excavator");
+    work_sample(room, 0, 90);
+    let initial = construction(room);
     assert_eq!(initial["earthworks"]["truckLoad"], 0.);
 
-    work_sample(&mut room, 1 << 11, 58); // Open the bucket.
-    work_sample(&mut room, 1 << 7, 8); // Lower the teeth into the loose pile.
-    work_sample(&mut room, 1 << 10, 54); // Curl through the pile.
-    let scooped = construction(&room);
+    work_sample(room, 1 << 11, 58); // Open the bucket.
+    work_sample(room, 1 << 7, 8); // Lower the teeth into the loose pile.
+    work_sample(room, 1 << 10, 54); // Curl through the pile.
+    let scooped = construction(room);
     let load = scooped["equipment"]["bucketSoil"].as_f64().unwrap();
     assert!(load > 0.1 && load <= 0.551, "body={:?}, {scooped}", room.physics.bodies[body].translation());
     assert_ne!(scooped["earthworks"]["heights"], initial["earthworks"]["heights"]);
     assert_eq!(scooped["earthworks"]["truckLoad"], 0.);
 
-    work_sample(&mut room, 1 << 6, 68); // Raise high enough to clear the rails.
-    work_sample(&mut room, 1 << 13, 83); // Swing toward the truck.
-    assert_eq!(construction(&room)["equipment"]["dumpAligned"], true);
-    work_sample(&mut room, 1 << 11, 70); // Tip the load into the bed.
-    work_sample(&mut room, 0, 80);
-    let dumped = construction(&room);
+    work_sample(room, 1 << 6, 68); // Raise high enough to clear the rails.
+    work_sample(room, 1 << 13, 83); // Swing toward the truck.
+    assert_eq!(construction(room)["equipment"]["dumpAligned"], true);
+    work_sample(room, 1 << 11, 70); // Tip the load into the bed.
+    work_sample(room, 0, 80);
+    let dumped = construction(room);
     assert_eq!(dumped["equipment"]["bucketSoil"], 0., "{dumped}");
     assert!((dumped["earthworks"]["truckLoad"].as_f64().unwrap() - load).abs() < 0.0001, "{dumped}");
     assert_eq!(dumped["earthworks"]["spills"], json!([]));
     assert_eq!(dumped["earthworks"]["heights"], scooped["earthworks"]["heights"]);
+    load
+}
+
+#[test]
+fn marina_excavator_digs_and_loads_the_parked_truck() {
+    let (mut room, _input) = marina();
+    room.physics.install_construction_yard();
+    fill_truck(&mut room);
+    let dumped = construction(&room);
     launch(&mut room, "stage-forklift");
     assert_eq!(construction(&room)["earthworks"], dumped["earthworks"]);
+}
+
+#[test]
+fn marina_fill_run_carries_soil_by_road_to_the_aggregate_yard() {
+    use rapier3d::prelude::Vector;
+    let (mut room, _input) = marina();
+    room.physics.install_construction_yard();
+    let load = fill_truck(&mut room);
+    let loaded_at_apron = construction(&room);
+    let body = launch(&mut room, "stage-tatra-815");
+    let taken = construction(&room);
+    assert_eq!(taken["earthworks"]["haul"]["driving"], true);
+    assert_eq!(taken["earthworks"]["truckLoad"], loaded_at_apron["earthworks"]["truckLoad"]);
+    assert_eq!(taken["earthworks"]["haul"]["delivered"], 0.);
+    work_sample(&mut room, 0, 90);
+    let start = *room.physics.bodies[body].translation();
+    assert!((start.x + 364.35).abs() < 0.3 && (start.z + 289.6).abs() < 0.3, "{start:?}");
+
+    let mut packet: InputPacket = serde_json::from_value(json!({
+        "type":"input", "seq":1, "dt":0.0167, "throttle":0.45, "steer":0,
+        "brake":0, "handbrake":0, "vehicleMask":1, "playerMask":0
+    })).unwrap();
+    // Steer and brake along the road without injecting vehicle poses.
+    for [x, z] in [[-351.,-288.],[-344.,-282.],[-341.,-275.],[-334.,-269.],
+                   [-317.,-266.],[-309.,-258.],[-300.,-249.],[-285.,-244.]] {
+        let mut reached = false;
+        for _ in 0..480 {
+            let rig = &room.physics.bodies[body];
+            let p = rig.translation();
+            let desired = Vector::new(x - p.x, 0., z - p.z);
+            assert!(p.y > 0.90 && (rig.rotation() * Vector::y()).y > 0.80, "lost road contact at {p:?}");
+            if desired.norm() < 2.5 {
+                reached = true;
+                break;
+            }
+            let forward = rig.rotation() * Vector::z();
+            let error = forward.cross(&desired).y.atan2(forward.dot(&desired));
+            let speed = rig.linvel().norm();
+            packet.throttle = if speed < 4.7 { 0.43 } else { 0. };
+            packet.brake = if speed > 5.2 { 0.3 } else { 0. };
+            packet.steer = (-error * 2.0).clamp(-1., 1.);
+            packet.seq += 1;
+            room.physics.apply_player_input_packet("pilot", &packet);
+            room.physics.step(crate::physics::SIMULATION_DT);
+        }
+        assert!(reached, "missed road point {x},{z} from {:?}", room.physics.bodies[body].translation());
+    }
+    work_sample(&mut room, 0, 90);
+    let parked = construction(&room);
+    assert_eq!(parked["earthworks"]["haul"]["inBay"], true, "pose={:?}, {parked}", room.physics.bodies[body].translation());
+    assert_eq!(parked["earthworks"]["truckLoad"], taken["earthworks"]["truckLoad"]);
+    work_sample(&mut room, 1 << 6, 110);
+    work_sample(&mut room, 0, 65);
+    let unloaded = construction(&room);
+    let delivered = unloaded["earthworks"]["haul"]["delivered"].as_f64().unwrap();
+    assert!((delivered - load).abs() < 0.0001, "{unloaded}");
+    assert_eq!(unloaded["earthworks"]["truckLoad"], 0., "{unloaded}");
+    assert_eq!(unloaded["earthworks"]["spills"].as_array().unwrap().len(), 1);
+    assert!(unloaded["earthworks"]["haul"]["bedAngle"].as_f64().unwrap() > 0.7);
+    work_sample(&mut room, 1 << 7, 110);
+    assert_eq!(construction(&room)["earthworks"]["haul"]["bedAngle"], 0.);
+    assert_eq!(launch(&mut room, "stage-zbl-excavator"), body);
+    let back = construction(&room);
+    assert_eq!(back["earthworks"]["haul"]["delivered"], delivered);
+    assert_ne!(back["earthworks"]["heights"], loaded_at_apron["earthworks"]["heights"]);
 }

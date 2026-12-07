@@ -124,3 +124,20 @@ test('the compact snapshot carries the excavator load and deformed stockpile', (
  construction.earthworks.heights.pop();
  assert.equal(decodeCompactSnapshot(wire), null);
 });
+
+test('the compact snapshot carries the truck bed, dirt in transit, and the completed haul', () => {
+ const wire = structuredClone(fixture.compact);
+ const construction = {
+  cargo: [],
+  equipment: { vehicle: "stage-tatra-815", lift: 0, boom: 0, stick: 0, bucket: 0, loaded: false, status: "" },
+  earthworks: {
+   heights: Array(81).fill(0), revision: 40, truckLoad: 0, truckCapacity: 9.38,
+   spills: [], falling: { origin: [-290, 1.5, -245], height: 1.1, volume: 1.55 },
+   haul: { driving: true, bedAngle: .6, inBay: true, delivered: 2.83 },
+  },
+ };
+ wire.data[6].construction = construction;
+ assert.deepEqual(decodeCompactSnapshot(wire).data.construction, construction);
+ construction.earthworks.haul.bedAngle = Infinity;
+ assert.equal(decodeCompactSnapshot(wire), null);
+});

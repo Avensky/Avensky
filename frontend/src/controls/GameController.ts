@@ -9,6 +9,7 @@ import {requestNearestRevive,isMechanicPlayer} from '../combat/reviveTargets';
 import {isGuardDpsPlayer,requestGuardBoost,requestTankBarrier,requestDiveShield,isDiveShieldPlayer} from '../combat/guardBoost';
 import {useScoreboardStore} from "../store/hud/scoreboardStore";
 import { setParkingInput, useGarageParking } from "../game/preview/garageParkingStore";
+import {activeBoatPropulsion} from "../vehicles/activeBoatPropulsion";
 import {controllerDrive} from "./controllerDrive";
 import { cycleDrivingCamera } from "./drivingCamera";
 import { canControlRecoveryCamera, releaseRecoveryOrbitInput, setRecoveryOrbitInput,
@@ -535,12 +536,14 @@ export function GameController() {
         }else combatIntent.gamepadFire=armed&&pressed(5);
       }else combatIntent.gamepadFire=false;
       if (combatIntent.enabled && armed) aimCombat(axis(pad.axes[2], preferences.controllerDeadzone)*0.035, axis(pad.axes[3], preferences.controllerDeadzone)*0.035);
-      const me=useNetworkStore.getState().getMe();
+      const motion = useNetworkStore.getState();
+      const me = motion.getMe();
       const transmission=unpackCockpit(me?.cockpit_mask);
       const {throttle,brake}=controllerDrive(
         trigger(pad.buttons[7]?.value),trigger(pad.buttons[6]?.value),
         combatIntent.enabled ? 0 : -axis(pad.axes[3],preferences.controllerDeadzone),
         transmission.automatic&&transmission.gear>=1&&transmission.gear<=6,
+        Boolean(activeBoatPropulsion(motion)),
       );
       const handbrake = Number(pressed(1));
       // After menu/focus/device changes, release and re-engage drive controls.

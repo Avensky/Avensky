@@ -1,3 +1,4 @@
+import { blendCrew, blendStroke } from "../net/smallCraftSnapshot";
 import { useConnectionView, useMotionView } from "../store/session/networkViews";
 // Render completed backend poses on a short timeline; never simulate forces here.
 import { useCallback, useEffect, useRef } from "react";
@@ -241,6 +242,8 @@ export class PhysicsInterpolationBuffer {
     return {
       ...b.pose,
       position, rotation,
+      ...(a.pose.paddle_stroke && b.pose.paddle_stroke ? { paddle_stroke: blendStroke(a.pose.paddle_stroke, b.pose.paddle_stroke, t) } : {}),
+      ...(a.pose.paddle_crew && b.pose.paddle_crew ? { paddle_crew: blendCrew(a.pose.paddle_crew, b.pose.paddle_crew, t) } : {}),
       ...(a.pose.trailer && b.pose.trailer ? {trailer:lerpVec3(a.pose.trailer,b.pose.trailer,t)} : {}),
       combat: blendCombatAim(a.pose.combat,b.pose.combat,t),
       guard: a.pose.guard?.panel_yaw !== undefined && b.pose.guard?.panel_yaw !== undefined

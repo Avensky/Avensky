@@ -15,6 +15,7 @@ import { signedObjectReader, storageKey } from "../../deploy/staging-assets/obje
 import { addPiece, emptyLayout, parseLayout, pieceById } from "../src/worldBuilder/document/layoutDocument.ts";
 
 import { stagingScenery } from "../src/worldBuilder/props/stagingScenery.ts";
+import { marinaCollectionEnabled } from "../src/vehicles/marinaCollection.ts";
 import { stagingTestVehicles } from "../src/vehicles/stagingTestVehicles.ts";
 import { stagingFlightMap } from "../src/worldBuilder/generation/stagingFlightMap.ts";
 
@@ -32,8 +33,22 @@ test("staging scenery prefabs round-trip through an editor draft and all driving
   }
   assert.equal(new Set(stagingScenery.map(piece => piece.id)).size, stagingScenery.length);
   assert.equal(parseLayout(JSON.parse(JSON.stringify(draft)), "harbor_loop").objects.length, stagingScenery.length);
-  assert.equal(stagingTestVehicles.filter(vehicle => vehicle.motion === "ground").length, 12);
+  assert.equal(stagingTestVehicles.filter(vehicle => vehicle.motion === "ground").length, 13);
   assert.ok(stagingTestVehicles.every(vehicle => release.assets[vehicle.url]));
+});
+
+test("collection art, fleet choices and solid berths follow the approved catalog together", () => {
+  const release = stagingRelease(), prefix = "/models/staging-air-water/marina-fleet/";
+  const catalog = JSON.parse(readFileSync(new URL("../scripts/staging-marina-fleet.json", import.meta.url), "utf8"));
+  const registry = JSON.parse(readFileSync(new URL("../scripts/staging-private-asset-catalogs.json", import.meta.url), "utf8"));
+  assert.equal(marinaCollectionEnabled, registry.includes("frontend/scripts/staging-marina-fleet.json"));
+  const urls = Object.keys(release.assets).filter(url => url.startsWith(prefix));
+  assert.deepEqual(urls.sort(), marinaCollectionEnabled ? catalog.map(row => row.url).sort() : []);
+  const fleet = stagingTestVehicles.filter(craft => craft.url.startsWith(prefix));
+  const berths = stagingFlightMap().authored_layout.objects.filter(piece => piece.piece.startsWith("stage-marina-"));
+  assert.equal(fleet.length, marinaCollectionEnabled ? 8 : 0);
+  assert.equal(berths.length, fleet.length);
+  assert.deepEqual(berths.map(row => row.piece).sort(), fleet.map(craft => craft.id).sort());
 });
 
 test("aircraft and marine models use the private asset gateway and place as scenery", () => {
@@ -58,7 +73,7 @@ test("aircraft and marine models use the private asset gateway and place as scen
 test("the staging flight and marina draft supplies a launch for every test craft", () => {
   const testCraft = stagingTestVehicles.filter(vehicle => vehicle.motion !== "ground");
   assert.deepEqual(Object.fromEntries(["plane", "helicopter", "drone", "boat"].map(motion =>
-    [motion, testCraft.filter(vehicle => vehicle.motion === motion).length])), { plane: 5, helicopter: 3, drone: 3, boat: 16 });
+    [motion, testCraft.filter(vehicle => vehicle.motion === motion).length])), { plane: 5, helicopter: 3, drone: 3, boat: marinaCollectionEnabled ? 24 : 16 });
   assert.equal(new Set(stagingTestVehicles.map(vehicle => vehicle.id)).size, stagingTestVehicles.length);
   const source = stagingFlightMap();
   assert.equal(source.map_id, "harbor_loop");

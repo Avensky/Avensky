@@ -35,6 +35,8 @@
 .construction-controls button:focus-visible { outline: 2px solid #ffe09b; }
 .construction-controls kbd { color: #ffe09b; }
 .construction-controls p { margin: 5px 3px 0; text-align: center; }
+.construction-controls h2 { margin: 0 0 5px; text-align: center; font: 700 14px/1.2 system-ui, sans-serif; }
+.construction-controls .construction-controls__handoff { display: block; margin: 5px auto 0; border-color: #e4bc74; }
 .construction-controls__loads { display: flex; justify-content: center; gap: 1.2em; font-variant-numeric: tabular-nums; }
 .construction-controls__loads strong { color: #ffe09b; }
 @media (pointer: coarse) {

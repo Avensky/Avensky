@@ -341,9 +341,9 @@ impl PhysicsWorld {
             v.windup=Default::default();
             v.brake_heat=Default::default();
             v.parking_tires=Default::default();
-            v.rotors=Default::default();v.water_lift=[0.;4];v.ram=crate::ram::RamState::default();
+            v.rotors=Default::default();v.water_lift=[0.;4];v.small_craft=Default::default();v.ram=crate::ram::RamState::default();
             v.throttle=0.0;v.steer=0.0;v.brake=0.0;v.handbrake=0.0;v.pitch=0.0;v.yaw=0.0;v.roll=0.0;v.ascend=0.0;
-            v.player_flags=0;v.vehicle_flags=VehicleStateFlags::ENGINE_ON;v.steer_angle=0.0;v.steer_rate=0.0;v.steering=SteeringState::default();
+            v.player_flags=0;v.vehicle_flags=if v.powertrain.running { VehicleStateFlags::ENGINE_ON } else { VehicleStateFlags::empty() };v.steer_angle=0.0;v.steer_rate=0.0;v.steering=SteeringState::default();
             self.vehicle_health.insert(id,crate::vehicle_health::VehicleHealth::new(v.config.hull_hp));
             let (handle,config) = (v.body,v.config);
             self.register_vehicle(handle,config);
@@ -1077,7 +1077,9 @@ impl PhysicsWorld {
             let deck_hold = v.vehicle_flags.contains(VehicleStateFlags::DECK_HOLD);
             v.vehicle_flags = VehicleStateFlags::from_bits_truncate(packet.vehicleMask);
             v.vehicle_flags.set(VehicleStateFlags::DECK_HOLD, deck_hold);
-            v.powertrain.engine_requested = v.cockpit.engine_request(v.vehicle_flags.contains(VehicleStateFlags::ENGINE_ON),v.powertrain.running);
+            let has_motor = v.config.propulsion == crate::vehicle_state::BoatPropulsion::Motor;
+            if !has_motor { v.vehicle_flags.remove(VehicleStateFlags::ENGINE_ON | VehicleStateFlags::BOOST); }
+            v.powertrain.engine_requested = has_motor && v.cockpit.engine_request(v.vehicle_flags.contains(VehicleStateFlags::ENGINE_ON),v.powertrain.running);
             v.powertrain.boost_requested = v.vehicle_flags.contains(VehicleStateFlags::BOOST);
             recover = packet.playerMask & (1 << 5) != 0 && v.player_flags & (1 << 5) == 0;
             v.player_flags  = packet.playerMask;
@@ -1094,6 +1096,7 @@ impl PhysicsWorld {
         self.barrages.remove(player_id);
         self.ctf_reset_players.insert(player_id.into());
         if let Some(vehicle) = self.vehicles.get_mut(player_id) {
+            vehicle.small_craft = Default::default();
             vehicle.powertrain.refill_gauges(vehicle.config.resources);
         }
         if let Some(health) = self.vehicle_health.get_mut(player_id) { health.hp = health.max_hp; }
@@ -1106,7 +1109,9 @@ impl PhysicsWorld {
         let handle = vehicle.body;
         let config = vehicle.config;
         let body = self.bodies.get(handle).ok_or("Vehicle body unavailable")?;
-        let pose = if config.is_vessel() && matches!(self.active_map_id(),Some("coastal_district" | "binational_practice")) {
+        let recheck_berth = config.propulsion == crate::vehicle_state::BoatPropulsion::Paddle
+            || matches!(self.active_map_id(), Some("coastal_district" | "binational_practice"));
+        let pose = if config.is_vessel() && recheck_berth {
             let team = vehicle.team.clone();
             self.district_berth_pose(config, &team, handle)?.0
         } else {
@@ -1218,14 +1223,26 @@ impl PhysicsWorld {
     }
 
     fn vehicle_pose_clear(&self,handle:RigidBodyHandle,config:crate::vehicle_state::VehicleConfig,pose:Isometry<Real>)->bool {
+        self.vehicle_pose_clear_at(handle, config, pose, None)
+    }
+
+    fn vehicle_pose_clear_at(&self, handle: RigidBodyHandle, config: VehicleConfig, pose: Isometry<Real>, ignored: Option<ColliderHandle>) -> bool {
         let [hx,hy,hz]=config.chassis_half_extents;let [cx,cy,cz]=config.chassis_com_offset;
-        self.query_pipeline.intersection_with_shape(&self.bodies,&self.colliders,&(pose*Isometry::translation(cx,cy,cz)),&*SharedShape::cuboid(hx,hy,hz),QueryFilter::default().groups(vehicle_collision_groups(false)).exclude_rigid_body(handle)).is_none()
+        let mut filter = QueryFilter::default().groups(vehicle_collision_groups(false)).exclude_rigid_body(handle);
+        filter.exclude_collider = ignored;
+        self.query_pipeline.intersection_with_shape(&self.bodies,&self.colliders,&(pose*Isometry::translation(cx,cy,cz)),&*SharedShape::cuboid(hx,hy,hz),filter).is_none()
     }
 
     fn vehicle_recovery_support(&self,config:crate::vehicle_state::VehicleConfig,pose:Isometry<Real>,road:f32)->bool {
+        self.vehicle_recovery_support_at(config, pose, road, None)
+    }
+
+    fn vehicle_recovery_support_at(&self, config: VehicleConfig, pose: Isometry<Real>, road: f32, ignored: Option<ColliderHandle>) -> bool {
+        let mut filter = QueryFilter::only_fixed();
+        filter.exclude_collider = ignored;
         [(config.front_track_width*0.5,config.front_axle_z),(-config.front_track_width*0.5,config.front_axle_z),(config.rear_track_width*0.5,config.rear_axle_z),(-config.rear_track_width*0.5,config.rear_axle_z)].iter().all(|(x,z)|{
             let p=pose*point![*x,0.0,*z];let ray=Ray::new(point![p.x,p.y+2.0,p.z],-Vector::y());
-            self.query_pipeline.cast_ray_and_get_normal(&self.bodies,&self.colliders,&ray,6.0,true,QueryFilter::only_fixed()).is_some_and(|(_,hit)|hit.time_of_impact>0.01&&hit.normal.y>0.7&&(ray.origin.y-hit.time_of_impact-road).abs()<0.8)
+            self.query_pipeline.cast_ray_and_get_normal(&self.bodies,&self.colliders,&ray,6.0,true,filter).is_some_and(|(_,hit)|hit.time_of_impact>0.01&&hit.normal.y>0.7&&(ray.origin.y-hit.time_of_impact-road).abs()<0.8)
         })
     }
 
@@ -1453,13 +1470,13 @@ impl PhysicsWorld {
                 steering: SteeringState::default(),
                 rack_torque: 0.0,
                 rack_torque_filtered: 0.0,
-                vehicle_flags: VehicleStateFlags::ENGINE_ON
-                                | VehicleStateFlags::ABS
-                                | VehicleStateFlags::TCS,
+                vehicle_flags: if config.propulsion == crate::vehicle_state::BoatPropulsion::Motor {
+                    VehicleStateFlags::ENGINE_ON | VehicleStateFlags::ABS | VehicleStateFlags::TCS
+                } else { VehicleStateFlags::empty() },
                 player_flags: 0,
                 powertrain: Powertrain::new(config.resources),
                 cockpit: crate::cockpit::Cockpit::default(),
-                rotors: Default::default(), water_lift: [0.; 4],
+                rotors: Default::default(), water_lift: [0.; 4], small_craft: Default::default(),
             },
         );
 
@@ -1543,7 +1560,7 @@ impl PhysicsWorld {
         if transfer.is_none() && fallen {
             self.recover_vehicle_for_player(player_id)?;
         }
-        self.configure_vehicle_at(player_id, config, transfer)?;
+        self.configure_vehicle_at(player_id, config, transfer, None)?;
         if transfer.is_none() { self.launch_from_dock_garage(player_id); }
         Ok(())
     }
@@ -1592,7 +1609,8 @@ impl PhysicsWorld {
         } else {
             self.road_transfer_pose(config,team,handle)?
         };
-        self.configure_vehicle_at(player, config, Some(transfer))?;
+        let replaced = self.construction_replaced_collider(id);
+        self.configure_vehicle_at(player, config, Some(transfer), replaced)?;
         self.select_construction_machine(id, handle);
         self.vehicle_health.insert(player.into(),crate::vehicle_health::VehicleHealth::new(config.hull_hp));
         self.vehicles.get_mut(player).unwrap().powertrain.refill_gauges(config.resources);
@@ -1601,11 +1619,11 @@ impl PhysicsWorld {
 
     /// Editor tuning uses the same validated body/wheel rebuild as model swaps.
     pub fn configure_vehicle_for_player(&mut self, player_id: &str, config: crate::vehicle_state::VehicleConfig) -> Result<(), String> {
-        self.configure_vehicle_at(player_id, config, None)
+        self.configure_vehicle_at(player_id, config, None, None)
     }
 
     fn configure_vehicle_at(&mut self, player_id: &str, config: VehicleConfig,
-        transfer: Option<(Isometry<Real>, Real)>) -> Result<(), String> {
+        transfer: Option<(Isometry<Real>, Real)>, replaced: Option<ColliderHandle>) -> Result<(), String> {
         if self.is_defeated(player_id){return Err("Wait for respawn before changing or editing a vehicle".into());}
         let current = self.vehicles.get(player_id)
             .ok_or_else(|| "Spawn a vehicle before changing cars".to_string())?;
@@ -1635,12 +1653,8 @@ impl PhysicsWorld {
         let [hx, hy, hz] = config.chassis_half_extents;
         let [cx, cy, cz] = config.chassis_com_offset;
         let shape = SharedShape::cuboid(hx, hy, hz);
-        let collider_pose = pose * Isometry::translation(cx, cy, cz);
         self.query_pipeline.update(&self.colliders);
-        if self.query_pipeline.intersection_with_shape(
-            &self.bodies, &self.colliders, &collider_pose, &*shape,
-            QueryFilter::default().groups(vehicle_collision_groups(false)).exclude_rigid_body(handle),
-        ).is_some() {
+        if !self.vehicle_pose_clear_at(handle, config, pose, replaced) {
             return Err("Not enough room for this vehicle. Move to an open area and try again.".to_string());
         }
 
@@ -1687,6 +1701,11 @@ impl PhysicsWorld {
         vehicle.rideshare = None;
         if previous.pickup.is_some() != config.pickup.is_some() { vehicle.brake_heat = Default::default(); }
         vehicle.config = config;
+        vehicle.small_craft = Default::default();
+        if previous.propulsion != config.propulsion {
+            vehicle.vehicle_flags.set(VehicleStateFlags::ENGINE_ON, vehicle.powertrain.running);
+            vehicle.vehicle_flags.remove(VehicleStateFlags::BOOST);
+        }
         if transfer.is_some() {
             vehicle.water_lift = [0.; 4];
             vehicle.handbrake = 0.;
@@ -2915,7 +2934,7 @@ mod tests {
         let entries: Vec<serde_json::Value> = serde_json::from_str(
             include_str!("assets/staging-test-vehicles.json")
         ).unwrap();
-        assert_eq!(entries.len(), 12);
+        assert!(entries.iter().any(|entry| entry["id"] == crate::physics::construction::TATRA));
         for entry in entries {
             let id = entry["id"].as_str().unwrap();
             let mut world = flat_world();

@@ -13,7 +13,8 @@ const airWaterVehicles = [...craft, ...droneProfiles].flatMap(profile => {
   const motion = profile.motion as Exclude<TestMotion, "ground">;
   return [{
     ...profile, motion, label: model.label, url: model.url, wheels: [],
-    originY: motion === "boat" ? 0 : profile.dimensions[1] * 0.22,
+    // The curated hulls are bottom-centered. The server publishes each boat at its waterline.
+    originY: motion === "boat" ? (model.draft ?? 0) : profile.dimensions[1] * 0.22,
     transform: { origin: origin as Point, rawSize: rawSize as Point, size: size as Point, yaw: profile.modelYaw },
   }];
 });

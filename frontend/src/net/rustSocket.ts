@@ -1,3 +1,4 @@
+import { validSmallCraftFields } from "./smallCraftSnapshot";
 import { receiveGround } from "../world/softGround";
 import { ridePayload } from "./rideSetup";
 import { installGarageSpecs } from "./garageSpecs";
@@ -453,6 +454,7 @@ function finiteTuple(value: unknown, length: number): boolean {
 function isSnapshot(value: unknown): value is PhysicsSnapshot {
   if (!value || typeof value !== "object") return false;
   const snap = value as PhysicsSnapshot;
+  const kayakGuests = new Set<string>();
   return (
     Number.isSafeInteger(snap.tick) &&
     snap.tick >= 0 &&
@@ -464,6 +466,7 @@ function isSnapshot(value: unknown): value is PhysicsSnapshot {
         finiteTuple(entity.position, 3) &&
         finiteTuple(entity.rotation, 4) &&
         (entity.driver == null || isDriverAppearance(entity.driver)) &&
+        validSmallCraftFields(entity, kayakGuests) &&
         (entity.wheels === undefined ||
           (Array.isArray(entity.wheels) &&
             entity.wheels.every(

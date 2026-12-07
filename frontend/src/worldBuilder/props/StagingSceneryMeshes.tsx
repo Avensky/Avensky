@@ -7,7 +7,7 @@ import { useNetworkStore } from "../../store/session/networkStore";
 import { applyTreeWind } from "../scene/treeWind";
 import { weatherAt } from "../../world/weather";
 import { TIMES_SQUARE_PIECE } from "./timesSquareSource";
-import { isCityScenery, isMooredMarinaBoat, nearScenery, treeWindPlayback } from "./sceneryDetail";
+import { isCityScenery, isMooredMarinaBoat, marinaDetailTier, nearScenery, treeWindPlayback } from "./sceneryDetail";
 import { SceneryProxy } from "./SceneryProxy";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
@@ -104,40 +104,53 @@ export function SceneryVisualFromScene({ definition, gltf, live, phase=0, treeSh
   return <group ref={crown} matrixAutoUpdate={false}><group position={offset} scale={scale} dispose={null}><primitive object={view}/></group></group>;
 }
 
-export function StagingSceneryMesh({ piece, live = false, fallback }: { piece: string; live?: boolean; fallback: ReactNode }) {
+const hullMin = new Vector3(-.5, 0, -.5);
+const hullMax = new Vector3(.5, 1, .5);
+
+export function StagingSceneryMesh({ piece, live = false, low = false, fallback }: { piece: string; live?: boolean; low?: boolean; fallback: ReactNode }) {
   const placement = useRef<Group>(null);
   const definition = stagingSceneryFor(piece);
-  const [level, setLevel] = useState(0);
-  const currentTier = useRef(0);
+  const [level, setLevel] = useState<number | null>(null);
   const point = useMemo(() => new Vector3(), []);
   const available = definition?.urls.filter(assetAvailable);
   const lastTier = (available?.length ?? 1)-1;
+  const collectionBoat = piece.startsWith("stage-marina-");
+  const nearest = useMemo(() => new Vector3(), []);
   useFrame(({ camera }) => {
-    if (!live || lastTier < 1 || !placement.current) return;
+    if (!live || !placement.current) return;
+    if (collectionBoat) {
+      // A camera alongside the bow of a 60 m yacht is close to the model.
+      // Measure from its scaled hull bounds and decide before requesting a GLB.
+      camera.getWorldPosition(point);
+      placement.current.worldToLocal(nearest.copy(point)).clamp(hullMin, hullMax);
+      const distance = placement.current.localToWorld(nearest).distanceTo(point);
+      const tier = marinaDetailTier(distance, level ?? -1, low);
+      if (level !== tier) setLevel(tier);
+      return;
+    }
+    if (lastTier < 1) return;
     const distance = placement.current.getWorldPosition(point).distanceTo(camera.position);
-    const tier = currentTier.current;
+    const tier = level ?? 0;
     const change = distance > (tier === 0 ? 85 : 155) && tier < lastTier ? tier + 1
       : distance < (tier === 1 ? 68 : 130) && tier > 0 ? tier - 1 : tier;
-    if (tier !== change) {
-      currentTier.current = change;
-      setLevel(change);
-    }
+    if (tier !== change) setLevel(change);
   });
   if (!definition || !available?.length || !stagingAssetsEnabled) return fallback;
-  const url = available[Math.min(lastTier,level)];
+  if (collectionBoat && live && level === null) return <group ref={placement}>{fallback}</group>;
+  const url = available[Math.min(lastTier, live ? level ?? 0 : 0)];
   return <group ref={placement}><AssetBoundary resetKey={url} fallback={fallback}>
     <Suspense fallback={fallback}><SceneryVisual definition={definition} url={url} live={live}/></Suspense>
   </AssetBoundary></group>;
 }
 
-function StagingSceneryPlacement({ item, live, onSelect, detailed, fallback }: {
-  item: LayoutObject; live: boolean; onSelect?: (id: string) => void; detailed: boolean; fallback: ReactNode;
+function StagingSceneryPlacement({ item, live, low, onSelect, detailed, fallback }: {
+  item: LayoutObject; live: boolean; low: boolean; onSelect?: (id: string) => void; detailed: boolean; fallback: ReactNode;
 }) {
   return <group position={item.position} rotation={[0, item.yaw*Math.PI/180, 0]} scale={item.size}
     onClick={onSelect ? event => {
       if (event.button === 0 && event.delta < 5) { event.stopPropagation(); onSelect(item.id); }
     } : undefined}>
-    {detailed ? <StagingSceneryMesh piece={item.piece} live={live} fallback={fallback}/>
+    {detailed ? <StagingSceneryMesh piece={item.piece} live={live} low={low} fallback={fallback}/>
       : fallback}
   </group>;
 }
@@ -165,7 +178,7 @@ export function StagingSceneryPlacements({ items, live, low, limitCityScenery, o
     const next = new Set(streamable.filter(item => nearScenery(item, eye, near.has(item.id), low)).map(item => item.id));
     if (next.size !== near.size || [...next].some(id => !near.has(id))) setNear(next);
   });
-  return <group ref={root}>{items.map(item => <StagingSceneryPlacement key={item.id} item={item} live={live}
+  return <group ref={root}>{items.map(item => <StagingSceneryPlacement key={item.id} item={item} live={live} low={low}
     detailed={!(low && item.piece === TIMES_SQUARE_PIECE) && (!distanceLimited.has(item.id) || ((!low || isMooredMarinaBoat(item)) && near.has(item.id)))} onSelect={onSelect}
     fallback={distanceLimited.has(item.id) || item.piece === TIMES_SQUARE_PIECE ? <SceneryProxy item={item}/> : renderFallback(item)}/>)}</group>;
 }
