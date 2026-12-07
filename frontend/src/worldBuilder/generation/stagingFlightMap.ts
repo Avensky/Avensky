@@ -13,6 +13,6 @@ export function stagingFlightMap() {
   return {
     ...map,
     authored_layout: parseLayout({ ...layout, title: STAGING_FLIGHT_NAME,
-      objects: [...objects, ...fragment.objects] }, HARBOR_LOOP_ID),
+      objects: [...objects, ...fragment.objects, ...fragment.mooredObjects] }, HARBOR_LOOP_ID),
   };
 }

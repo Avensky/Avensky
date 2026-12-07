@@ -875,6 +875,51 @@ async fn a_staging_editor_map_draft_keeps_scenery_and_spawns_the_selected_test_v
 
 
 #[tokio::test]
+async fn saved_staging_marina_adds_moorings_once_and_preserves_existing_edits() {
+    let mut s = alpha_server();
+    s.private_staging = true;
+    s.ensure_staging_marina().await.unwrap();
+    let fragment: Value = serde_json::from_str(include_str!("../assets/staging-marina-layout.json")).unwrap();
+    let moorings = fragment["mooredObjects"].as_array().unwrap();
+    assert!(moorings.len() >= 2);
+    let edited_id = &moorings[0]["id"];
+    let removed_id = &moorings[1]["id"];
+    let world_id = {
+        let mut data = s.data.lock().await;
+        let id = data.worlds.values().find(|world| world.is_staging_marina()).unwrap().id;
+        let document = data.authored.documents.get_mut(&id).unwrap();
+        document.as_object_mut().unwrap().remove("staging_marina_moorings_revision");
+        document["authored_layout"]["title"] = json!("Custom harbor layout");
+        let objects = document["authored_layout"]["objects"].as_array_mut().unwrap();
+        objects.retain(|object| &object["id"] == edited_id || !moorings.iter().any(|m| m["id"] == object["id"]));
+        objects.iter_mut().find(|o| &o["id"] == edited_id).unwrap()["name"] = json!("Renamed by operator");
+        id
+    };
+    s.private_staging = false;
+    s.ensure_staging_marina().await.unwrap();
+    assert!(s.data.lock().await.authored.documents[&world_id]["staging_marina_moorings_revision"].is_null());
+    s.private_staging = true;
+    s.ensure_staging_marina().await.unwrap();
+    let saved = SocialData::load(&s.path).unwrap();
+    let document = &saved.authored.documents[&world_id];
+    assert_eq!(document["authored_layout"]["title"], "Custom harbor layout");
+    let objects = document["authored_layout"]["objects"].as_array().unwrap();
+    for mooring in moorings {
+        assert_eq!(objects.iter().filter(|o| o["id"] == mooring["id"]).count(), 1);
+    }
+    assert_eq!(objects.iter().find(|o| &o["id"] == edited_id).unwrap()["name"], "Renamed by operator");
+
+    // Restart from the committed result with a subsequent operator removal.
+    *s.data.lock().await = saved;
+    s.data.lock().await.authored.documents.get_mut(&world_id).unwrap()["authored_layout"]["objects"]
+        .as_array_mut().unwrap().retain(|o| &o["id"] != removed_id);
+    s.ensure_staging_marina().await.unwrap();
+    assert!(s.data.lock().await.authored.documents[&world_id]["authored_layout"]["objects"]
+        .as_array().unwrap().iter().all(|o| &o["id"] != removed_id));
+    cleanup(s).await;
+}
+
+#[tokio::test]
 async fn staging_marina_is_saved_and_switches_all_craft_without_rejoining() {
     let mut s = alpha_server();
     s.ensure_staging_marina().await.unwrap();
