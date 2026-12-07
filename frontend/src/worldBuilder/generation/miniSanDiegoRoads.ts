@@ -122,12 +122,42 @@ export function nearestSanDiegoRoad(paths:SanDiegoRoadPath[],x:number,z:number) 
 
 type Survey = ReturnType<typeof survey>;
 
-function levelApproaches(route:Survey,stops:Set<Pin>,junctions:Record<Pin,V3>) {
-  const targets=route.named.filter(([pin])=>stops.has(pin)).map(([pin,i])=>({station:route.stations[i],pin}));
+// For two carriageways meeting obliquely, their outer shoulders still overlap
+// some distance past the socket. Hold both approaches at the same elevation
+// until the entire overlap plus a vehicle overhang has cleared.
+function junctionLandings(routes:Survey[]) {
+  const arms=new Map<Pin,{x:number;z:number;half:number}[]>();
+  for (const route of routes) for (const [pin,i] of route.named) {
+    const at=route.points[i], list=arms.get(pin)??[];
+    for (const next of [route.points[i-1],route.points[i+1]]) if (next) {
+      const length=distance(at,next);
+      if (!(length>1e-6)) throw Error("Zero-length road approach at "+pin+" on "+route.id);
+      list.push({x:(next[0]-at[0])/length,z:(next[2]-at[2])/length,half:route.width/2});
+    }
+    arms.set(pin,list);
+  }
+  const landings=new Map<Pin,number>([["garage",11]]);
+  for (const [pin,list] of arms) {
+    if (list.length<2) continue;
+    let reach=list.length>2 ? 11 : 0;
+    for (let i=0;i<list.length;i++) for (const b of list.slice(i+1)) {
+      const a=list[i],cos=a.x*b.x+a.z*b.z,sin=Math.abs(a.x*b.z-a.z*b.x);
+      if (cos>0 && sin<1e-5) throw Error("Coincident road approaches at "+pin);
+      const overlap=cos<=0 ? Math.max(a.half,b.half) :
+        Math.max(a.half+b.half*cos,b.half+a.half*cos)/sin;
+      reach=Math.max(reach,overlap+2.4);
+    }
+    landings.set(pin,Math.ceil(reach));
+  }
+  return landings;
+}
+
+function levelApproaches(route:Survey,landings:Map<Pin,number>,junctions:Record<Pin,V3>) {
+  const targets=route.named.filter(([pin])=>landings.has(pin)).map(([pin,i])=>({station:route.stations[i],pin,reach:landings.get(pin)!}));
   if (!targets.length) return;
   const length=route.stations.at(-1)!;
-  const stations=Array.from(new Set([...route.stations,...targets.flatMap(({station})=>
-    [-25,-11,11,25].map(d=>station+d).filter(d=>d>0 && d<length && route.stations.every(v=>Math.abs(v-d)>2))
+  const stations=Array.from(new Set([...route.stations,...targets.flatMap(({station,reach})=>
+    [-reach-14,-reach,reach,reach+14].map(d=>station+d).filter(d=>d>0 && d<length && route.stations.every(v=>Math.abs(v-d)>2))
   )])).sort((a,b)=>a-b);
   const old=route.points, oldStations=route.stations;
   const points=stations.map(station=>{
@@ -139,14 +169,14 @@ function levelApproaches(route:Survey,stops:Set<Pin>,junctions:Record<Pin,V3>) {
       point=[mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)];
     }
     const nearest=targets.reduce((best,candidate)=>Math.abs(candidate.station-station)<Math.abs(best.station-station)?candidate:best);
-    const t=Math.min(1,Math.max(0,(Math.abs(nearest.station-station)-11)/23));
+    const t=Math.min(1,Math.max(0,(Math.abs(nearest.station-station)-nearest.reach)/23));
     point[1]=mix(junctions[nearest.pin][1],point[1],smooth(t));
     return point;
   });
   route.named=route.named.map(([name,i])=>[name,stations.indexOf(oldStations[i])]);
   route.points=points;route.stations=stations;
 }
-function finishedGrades(routes:Survey[],stops:Set<Pin>) {
+function finishedGrades(routes:Survey[],flatDistances:Map<Pin,number>) {
   // Treat all roads incident on a junction as one height when limiting grade.
   // Lower a problematic crest to find a cut, and leave river decks suspended.
   const junctions = {} as Record<Pin,V3>;
@@ -163,17 +193,17 @@ function finishedGrades(routes:Survey[],stops:Set<Pin>) {
     }
   }
   for (const route of routes) {
-    levelApproaches(route,stops,junctions);
+    levelApproaches(route,flatDistances,junctions);
     for (const [name,index] of route.named) route.points[index]=junctions[name];
   }
-  const landings=routes.map(route=>route.named.filter(([pin])=>stops.has(pin)).map(([,i])=>route.stations[i]));
+  const landings=routes.map(route=>route.named.filter(([pin])=>flatDistances.has(pin)).map(([pin,i])=>({at:route.stations[i],reach:flatDistances.get(pin)!+.001})));
   for (let pass=0;pass<=routes.length;pass++) {
     let changed=false;
     for (const [index,{points,kind,stations}] of routes.entries()) {
       const grade=kind==="hill"?.115:kind==="bridge"?.12:.085;
       for (const direction of [-1,1]) for (let i=1;i<points.length;i++) {
         const j=direction===1?i:points.length-i-1, p=points[j], q=points[j-direction];
-        const flat=landings[index].some(s=>Math.abs(s-stations[j])<=11.001 && Math.abs(s-stations[j-direction])<=11.001);
+        const flat=landings[index].some(({at,reach})=>Math.abs(at-stations[j])<=reach && Math.abs(at-stations[j-direction])<=reach);
         const limit=q[1]+(flat?0:distance(p,q)*grade);
         if (p[1]>limit+.000001) {p[1]=limit;changed=true;}
       }
@@ -215,13 +245,24 @@ export function miniSanDiegoRoads() {
     const degree=(index===0 || index===route.points.length-1)?1:2;
     approaches.set(name,(approaches.get(name)??0)+degree);
   }
-  const stops=new Set<Pin>([...approaches].filter(([,degree])=>degree>2).map(([pin])=>pin));
-  stops.add("garage");
-  const junctions=finishedGrades(paths,stops);
+  const junctions=finishedGrades(paths,junctionLandings(paths));
   for (const route of paths) {
     const {id,points,name,width,kind}=route;
+    // Carry the real tangent around an alignment boundary. A straight extrapolation
+    // stops both end faces at the pin and leaves a wedge under the turning lane.
+    const neighbor=(index:number,next:number):V3=>{
+      const pin=route.named.find(([,i])=>i===index)?.[0];
+      if (pin && approaches.get(pin)===2) {
+        for (const other of paths) if (other!==route) {
+          const connected=other.named.find(([name])=>name===pin);
+          if (connected) return other.points[connected[1]===0?1:connected[1]-1];
+        }
+      }
+      return extend(points[index],points[next]);
+    };
+    const tangents:[V3,V3]=[neighbor(0,1),neighbor(points.length-1,points.length-2)];
     const roads=points.slice(1).map((b,i)=>makeDeck(`${id}-road-${i}`,points[i],b,roadWidth[kind]));
-    fitBendJoints(roads,points,[extend(points[0],points[1]),extend(points.at(-1)!,points.at(-2)!)]);
+    fitBendJoints(roads,points,tangents);
     const intersections=route.named.filter(([pin])=>(approaches.get(pin)??0)>2).map(([,i])=>route.stations[i]);
     for (const [i,road] of roads.entries()) {
       road.name=name;objects.push(road);
@@ -267,7 +308,7 @@ export function miniSanDiegoRoads() {
       }
     }
     if (kind!=="bridge" && kind!=="freeway") continue;
-    const rails=roadEdges(points,width-.5,(side,i)=>`${id}-rail-${side}-${i}`);
+    const rails=roadEdges(points,width-.5,(side,i)=>`${id}-rail-${side}-${i}`,tangents);
     for (const [index,rail] of rails.entries()) {
       if (kind==="freeway") {
         const i=index%(points.length-1), station=(route.stations[i]+route.stations[i+1])/2;
