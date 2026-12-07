@@ -15,6 +15,13 @@ test("every surveyed street and sidewalk selects its material even after the lay
   for (const walk of walks) assert.equal(streetFinish({...walk,id:"my-saved-walk"}),"concrete");
 });
 
+test("portable excavation and fitted tunnel floors keep their batching, including district finish overrides", () => {
+  const floor = {id: "route-1-0-floor", piece: "excavated-road"};
+  assert.equal(streetFinish(floor), undefined);
+  assert.equal(streetFinish({...floor, id: "renamed-tunnel-0-floor"}), undefined);
+  assert.equal(streetFinish({...floor, id: "regional-tunnel-0-floor"}), "asphalt");
+});
+
 test("asphalt accepts the packed city scan, the transit material or the procedural fallback", () => {
   const tile = new DataTexture(), scan = new Texture();
   const photo = new MeshStandardMaterial({map: new Texture(), normalMap: new Texture(), roughnessMap: new Texture()});

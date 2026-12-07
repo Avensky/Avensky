@@ -14,8 +14,9 @@ export const deckMaterials:Record<string,readonly number[]>={
 };
 export type Finish="asphalt"|"concrete";
 export function streetFinish(o:LayoutObject):Finish|undefined {
-  // These authored pieces carry their surface type across generated cities and saved edits.
-  if (o.piece === "excavated-road") return "asphalt";
+  // The excavation tool and tunnel fitter share the "-floor" socket convention.
+  // Keep their portable floors in the original batch unless the district already specifies asphalt.
+  if (o.piece === "excavated-road" && !o.id.endsWith("-floor")) return "asphalt";
   if (o.piece === "sidewalk") return "concrete";
   if(o.piece==="canal-lift" || districtAsphalt(o))return "asphalt";
   if(o.id.startsWith("cross-street-") && o.piece==="road")return "asphalt";
@@ -25,7 +26,7 @@ export function streetFinish(o:LayoutObject):Finish|undefined {
   if(o.piece==="garage-apron" || o.piece==="garage-turn" || o.piece==="garage-ramp-turn" ||
     (o.piece==="road" && garagePart(o.id) && o.id.endsWith("-aisle")))return "asphalt";
   if(o.id==="gate-apron" && o.piece==="apron")return "concrete";
-  if((o.piece==="road" || o.piece==="intersection") &&
+  if((o.piece==="road" || o.piece==="intersection" || o.piece==="excavated-road") &&
     /^(geo|parcel|downtown|avenue|airfield|crossing|alpine|regional|arcade|city|promenade)-/.test(o.id))return "asphalt";
   if(o.id.startsWith("exchange-block-") && o.terrain)return "concrete";
 }
