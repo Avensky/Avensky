@@ -6,6 +6,12 @@ import { WorldAtmosphere } from "../src/world/WorldAtmosphere";
 import type { MapSnapshot } from "../src/store/world/worldStore";
 import type { V3 } from "../src/worldBuilder/document/layoutDocument";
 
+function applyLens(camera: Camera, degrees?: number) {
+  if (degrees === undefined || !(camera instanceof PerspectiveCamera)) return;
+  camera.fov = degrees;
+  camera.updateProjectionMatrix();
+}
+
 export function GeographicCityView({ map, eye, target, fov, shadows = false }: { map: MapSnapshot; eye: V3; target: V3; fov?: number; shadows?: boolean }) {
   const { camera, scene, gl } = useThree();
   useLayoutEffect(() => {
@@ -14,10 +20,7 @@ export function GeographicCityView({ map, eye, target, fov, shadows = false }: {
       camera.lookAt(...lookAt);
       camera.updateMatrixWorld();
     }
-    if (fov !== undefined && camera instanceof PerspectiveCamera) {
-      camera.fov = fov;
-      camera.updateProjectionMatrix();
-    }
+    applyLens(camera, fov);
     renderStation(eye, target);
     Object.assign(window, {
       renderStation,

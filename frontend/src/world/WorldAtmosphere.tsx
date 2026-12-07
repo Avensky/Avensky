@@ -83,9 +83,9 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   const economicalShadows = touch || quality === "fast";
   const shadowSize = geographicShadows ? (economicalShadows ? 512 : 1024) : 0;
   const shadowExtent = economicalShadows ? 42 : 68;
-  const shadowFollow = useMemo(() => ({
+  const shadowFollow = useRef({
     side: new Vector3(), up: new Vector3(), ahead: new Vector3(), lastEye: new Vector3(), next: -Infinity,
-  }), []);
+  });
   const skyline = usesCityDetail(map?.map_id)
     ? threeCityRanges(resolveCityViewDistance(quality, viewDistance), viewDistance === "auto", touch,map?.map_id).skyline : undefined;
   const layoutObjects = map?.authored_layout?.objects;
@@ -108,8 +108,8 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
     shadow.bias = -.00012;
     shadow.normalBias = .045;
     shadow.autoUpdate = false;
-    shadowFollow.next = -Infinity;
-  }, [shadowSize, shadowExtent, shadowFollow]);
+    shadowFollow.current.next = -Infinity;
+  }, [shadowSize, shadowExtent]);
   const waters = useMemo(() => layoutObjects?.filter(isWaterRegion) ?? [], [layoutObjects]);
   const { submergedAt } = useMemo(() => cameraWater(map), [map]);
   const fall = useMemo(() => runoffFor(map), [map]);
@@ -162,8 +162,9 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
       if (shadowSize) {
         sun.normalize();
         const focus = light.target.position;
-        if (gl.shadowMap.enabled && (clock.elapsedTime >= shadowFollow.next || shadowFollow.lastEye.distanceToSquared(camera.position) > 324)) {
-          const {side, up, ahead} = shadowFollow;
+        const follow = shadowFollow.current;
+        if (gl.shadowMap.enabled && (clock.elapsedTime >= follow.next || follow.lastEye.distanceToSquared(camera.position) > 324)) {
+          const {side, up, ahead} = follow;
           camera.getWorldDirection(ahead);
           ahead.y = 0;
           focus.copy(camera.position).addScaledVector(ahead, 15);
@@ -176,8 +177,8 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
           focus.addScaledVector(up, Math.round(sy / texel) * texel - sy);
           light.target.updateMatrixWorld();
           light.shadow.needsUpdate = true;
-          shadowFollow.next = clock.elapsedTime + (economicalShadows ? .18 : .09);
-          shadowFollow.lastEye.copy(camera.position);
+          follow.next = clock.elapsedTime + (economicalShadows ? .18 : .09);
+          follow.lastEye.copy(camera.position);
         }
         sun.multiplyScalar(230).add(focus);
         light.shadow.intensity = .88 - .55 * weather.cloud;
