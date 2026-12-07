@@ -103,10 +103,23 @@ impl PhysicsWorld {
                     .is_some_and(|level| (level - water).abs() <= 0.1)
             }));
             if !wet { failure = "The full naval hull needs level navigable water"; continue; }
-            let pose = Isometry::new(vector![x, config.spawn_height(water), z], vector![0.0, yaw, 0.0])
+            let mean_pose = Isometry::new(vector![x, config.spawn_height(water), z], vector![0.0, yaw, 0.0])
                 * Isometry::translation(cx, cy, cz);
-            if self.query_pipeline.intersection_with_shape(&self.bodies, &self.colliders, &pose,
-                &*shape, QueryFilter::only_fixed().groups(groups)).is_some() {
+            // A trough can exceed the whole kayak draft. Float its keel at the live
+            // surface while retaining the authored mean-level berth and clearances.
+            let launch_water = if config.propulsion == BoatPropulsion::Paddle {
+                let keel = mean_pose.translation.vector;
+                let Some(sample) = coast.sample_water(keel.x, keel.z, self.simulation_time_s) else { continue };
+                sample.height
+            } else { water };
+            let mut pose = mean_pose;
+            pose.translation.y += launch_water - water;
+            let obstruction = |filter: QueryFilter<'_>| {
+                let intersects = |candidate: &Isometry<Real>| self.query_pipeline.intersection_with_shape(
+                    &self.bodies, &self.colliders, candidate, &*shape, filter).is_some();
+                intersects(&pose) || (launch_water != water && intersects(&mean_pose))
+            };
+            if obstruction(QueryFilter::only_fixed().groups(groups)) {
                 failure = "The naval launch berth is obstructed. Move it clear of shore and static hulls";
                 continue;
             }
@@ -114,11 +127,10 @@ impl PhysicsWorld {
             if let Some(handle) = exclude { filter = filter.exclude_rigid_body(handle); }
             if self.vehicles.values().any(|v| Some(v.body) != exclude && self.bodies.get(v.body).is_some_and(|body| {
                 let p = body.translation(); (p.x - x).powi(2) + (p.z - z).powi(2) < 170.0_f32.powi(2)
-            })) || self.query_pipeline.intersection_with_shape(&self.bodies, &self.colliders, &pose,
-                &*shape, filter).is_some() {
+            })) || obstruction(filter) {
                 return Err("The naval berth is occupied. Wait for the ship to depart".into());
             }
-            return Ok((x, z, yaw, water));
+            return Ok((x, z, yaw, launch_water));
         }
         Err(failure.into())
     }
@@ -233,6 +245,47 @@ mod tests {
             assert!((loads.force.y - cfg.mass * 9.81).abs() < 0.05, "{id} force {:?}", loads.force);
             assert!(loads.torque.norm() < 0.05, "{id} flat water torque {:?}", loads.torque);
         }
+    }
+
+    #[test]
+    fn staging_kayaks_launch_at_the_live_swell_and_recheck_berth_clearance() {
+        let mut map = loop_map();
+        map.authored_layout.as_mut().unwrap().objects.iter_mut()
+            .find(|o| o.id == "naval-berth-red").unwrap().yaw = 90.0;
+        let mut world = PhysicsWorld::from_editor_document(map).unwrap();
+        let solo = "stage-marina-solo-wood-kayak";
+        let tandem = "stage-marina-tandem-wood-kayak";
+        let solo_cfg = crate::vehicle_setup::staging_fleet_config(solo).unwrap();
+        let tandem_cfg = crate::vehicle_setup::staging_fleet_config(tandem).unwrap();
+        let handle = world.spawn_vehicle_with_config("skipper".into(), solo, "red", solo_cfg).unwrap();
+        let check_waterline = |world: &PhysicsWorld, cfg: crate::vehicle_state::VehicleConfig| {
+            let body = &world.bodies[handle];
+            let [x, _, z] = cfg.chassis_com_offset;
+            let keel = body.position() * point![x, -cfg.waterline_offset, z];
+            let coast = world.coast.as_ref().unwrap();
+            let surface = coast.sample_water(keel.x, keel.z, world.simulation_time_s).unwrap().height;
+            assert!((keel.y - surface).abs() < 1e-4, "waterline {} vs wave {surface}", keel.y);
+            surface - coast.water_surface_at(keel.x, keel.z).unwrap()
+        };
+        assert!(check_waterline(&world, solo_cfg) < -0.35, "fresh solo launch must follow the trough");
+        world.simulation_time_s = 5.0;
+        assert_eq!(world.launch_staging_craft("skipper", tandem, "red", tandem_cfg).unwrap(), handle);
+        assert!(check_waterline(&world, tandem_cfg) > 0.3, "the Fleet swap must follow the crest");
+        let crest_pose = *world.bodies[handle].position();
+        world.simulation_time_s = 0.0;
+        let collider_center = crest_pose * Point::from(tandem_cfg.chassis_com_offset);
+        let coast = world.coast.as_ref().unwrap();
+        let mean = coast.water_surface_at(collider_center.x, collider_center.z).unwrap();
+        let trough = coast.sample_water(collider_center.x, collider_center.z, world.simulation_time_s).unwrap().height;
+        for level in [trough, mean] {
+            let obstruction = world.colliders.insert(ColliderBuilder::cuboid(0.06,0.025,0.06)
+                .translation(vector![collider_center.x, level, collider_center.z]).build());
+            assert!(world.recover_vehicle_for_player("skipper").is_err(), "check obstacles at both levels");
+            assert_eq!(*world.bodies[handle].position(), crest_pose, "a blocked recovery must not move the hull");
+            world.colliders.remove(obstruction, &mut world.island_manager, &mut world.bodies, true);
+        }
+        world.recover_vehicle_for_player("skipper").unwrap();
+        assert!(check_waterline(&world, tandem_cfg) < -0.35, "recovery resamples the current swell");
     }
 
     #[test]

@@ -1109,7 +1109,9 @@ impl PhysicsWorld {
         let handle = vehicle.body;
         let config = vehicle.config;
         let body = self.bodies.get(handle).ok_or("Vehicle body unavailable")?;
-        let pose = if config.is_vessel() && self.active_map_id() == Some("coastal_district") {
+        let recheck_berth = config.propulsion == crate::vehicle_state::BoatPropulsion::Paddle
+            || self.active_map_id() == Some("coastal_district");
+        let pose = if config.is_vessel() && recheck_berth {
             let team = vehicle.team.clone();
             self.district_berth_pose(config, &team, handle)?.0
         } else {
