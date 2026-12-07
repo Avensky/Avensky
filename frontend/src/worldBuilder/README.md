@@ -12,6 +12,10 @@ In private staging, open **World Editor → World Projects → Library → Stagi
 
 Private staging also includes the same scenery in the placement catalog. In an editable world, use **Build → Props** for street props, **Generate → Planting** for trees, or **Build → Structure** for the refinery. Search for “Staging” to find the new collections. Use the normal Add Object, place, rotate, resize, and save controls. The models use simplified collision shapes. Trees collide at the trunks, and the refinery uses separate obstacles around major machinery and buildings.
 
+Find **Times Square city backdrop** under **Build → Structure** or **Build → All Pieces**. It places both streets from abhayexe’s *City [time square ]*, centered and scaled to a 322 × 478 m footprint, up to 99 m tall. Use it alongside a playable district. Roads, spawns and building collision must be authored separately. Low detail and distant driving show the measured tower silhouettes. The full scene loads on demand and is also available under **Staging models → City backdrops**. [Original model](https://sketchfab.com/3d-models/city-time-square-a684cd575bf1495ebb4175ba564a655f) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+The legacy files `city.glb` and `city_rtx.glb` contain the same *City RTX* model by Gin Kern Creative Cloud. Its embedded license is CC BY-NC 4.0. This asset has no active editor or gameplay entry. [Original model](https://sketchfab.com/3d-models/city-rtx-8a91b84bd6874ea6a713a34e5383c5b5) · [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+
 To try the evaluation vehicles, use **Test → Set up test drive** and enter the editor session. Reopen World Editor, select a **Test vehicle** in **Test**, and choose **Apply & Test Drive**. Keep a team spawn clear for the longer trucks. The prototypes use the game's four-contact chassis solver and chase camera. The tractor and trailer move together as one body. The traffic pack's separate wheels rotate and steer. The patrol car and white-trailer model use rigid visuals for this pass.
 
 

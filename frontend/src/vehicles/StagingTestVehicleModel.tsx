@@ -5,6 +5,7 @@ import { VehicleFlags } from "../store/input/protocol/inputMasks";
 import { useAssetGLTF } from "../assets/useAssetGLTF";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
 import type { StagingTestVehicle } from "./stagingTestVehicles";
+import { prepareHarborRib } from "./harborRibModel";
 
 export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: string; vehicle: StagingTestVehicle }) {
   const { scene } = useAssetGLTF(vehicle.url, false);
@@ -19,7 +20,7 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
     return { scale, position: new Vector3().fromArray(origin).negate().multiply(scale), yaw: MathUtils.degToRad(yaw) };
   }, [vehicle.transform]);
   const { root, steering, rolling, rotors } = useMemo(() => {
-    const root = scene.clone(true);
+    const root = vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene.clone(true);
     root.updateMatrixWorld(true);
     // Both source meshes place the blade geometry away from its local origin.
     // Pivot each blade at its own motor so the hull and motor housings stay still.
@@ -54,7 +55,7 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
       return [{ definition, pivot, spin }];
     });
     return { root, steering, rolling, rotors };
-  }, [scene, vehicle.wheels, vehicle.motion]);
+  }, [scene, vehicle.id, vehicle.wheels, vehicle.motion]);
   useFrame((_, delta) => {
     const pose = getInterpolated(entityId);
     if (!body.current) return;

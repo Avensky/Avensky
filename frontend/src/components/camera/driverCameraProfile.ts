@@ -9,6 +9,8 @@ import { normalizeCameraPlacement, type CameraPlacement } from "./cameraPlacemen
 export const DRIVER_EYE_SOCKETS: Record<string, CameraPoint> = {
   cx30: [.385, .375, .19], mini: [.34, .26, .21],
   sierra: [.38, .59, .64], fortuner: [-.38, .47, .15], landcruiser: [.4, .51, .10],
+  // Aft operator position just ahead of the outboard, looking over the bow.
+  "stage-harbor-rib": [.45, 1.75, -2.2],
 };
 
 /** Snapshot the same seat used by the live driver camera, in rigid-body local

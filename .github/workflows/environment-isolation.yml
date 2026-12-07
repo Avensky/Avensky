@@ -81,6 +81,12 @@ on:
       - "frontend/.env*"
       - "frontend/src/navigation/lanes/**"
       - "frontend/src/worldBuilder/**"
+      - "frontend/src/vehicles/harborRibModel.ts"
+      - "frontend/src/vehicles/stagingCraftModels.ts"
+      - "frontend/tests/harbor-rib-model.test.mjs"
+      - "frontend/tests/staging-city-backdrop.test.mjs"
+      - "frontend/tests/staging-drone-fleet.test.mjs"
+      - "avenlab-server/src/assets/staging-air-water-controls.json"
       - "frontend/tests/driving-lanes.test.mjs"
       - "avenlab-server/src/world/authored_layout.rs"
       - "avenlab-server/src/assets/navigation/**"
@@ -240,6 +246,9 @@ jobs:
           tests/world-workspace.test.mjs
           tests/world-editor-mobile.test.mjs
           tests/world-editor-viewport.test.mjs
+          tests/harbor-rib-model.test.mjs
+          tests/staging-city-backdrop.test.mjs
+          tests/staging-drone-fleet.test.mjs
           tests/route-mobile.test.mjs
           tests/excavation-controls.test.mjs
       - name: Verify the shared Tech Yard, delivery and player controls

@@ -1,4 +1,5 @@
 import airWaterModels from "../../scripts/staging-air-water-models.json" with { type: "json" };
+import craftProfiles from "../../../avenlab-server/src/assets/staging-air-water-controls.json" with { type: "json" };
 import droneProfiles from "../../../avenlab-server/src/assets/staging-drone-controls.json" with { type: "json" };
 import { vehicleModelUrl } from "./assetCatalog.ts";
 
@@ -15,6 +16,15 @@ const droneFits: Record<string, { label: string; origin: number[]; rawSize: numb
 
 export const stagingCraftModels = [
   ...airWaterModels,
+  ...craftProfiles.filter(profile => profile.id === "stage-harbor-rib").map(({ id, dimensions }) => ({
+    label: "Harbor RIB",
+    family: "Boats and ships",
+    url: vehicleModelUrl("burke"),
+    placement: {
+      id, kind: "boat", origin: [0, 0, 0],
+      rawSize: [2.98945, 1.63693, 8.04928], size: dimensions,
+    },
+  })),
   ...droneProfiles.map(({ id, dimensions }) => {
     const { label, origin, rawSize } = droneFits[id];
     return {

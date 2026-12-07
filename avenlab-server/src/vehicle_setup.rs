@@ -148,6 +148,8 @@ struct StagingCraft {
     max_speed: f32,
     dimensions: [f32; 3],
     draft: f32,
+    fuel_tank_liters: Option<f32>,
+    idle_liters_per_hour: Option<f32>,
 }
 
 static STAGING_CRAFT: std::sync::LazyLock<Vec<StagingCraft>> = std::sync::LazyLock::new(||
@@ -180,7 +182,10 @@ fn staging_craft_config(id: &str) -> Option<VehicleConfig> {
         chassis_com_offset: [0.0, if boat { half_height - craft.draft } else { 0.0 }, 0.0],
         linear_damping: if boat { 0.01 } else { 0.025 },
         angular_damping: if boat { 0.20 } else { 0.10 },
-        resources: crate::powertrain::vessel_resources(1500.0, 90.0),
+        resources: crate::powertrain::vessel_resources(
+            craft.fuel_tank_liters.unwrap_or(1500.0),
+            craft.idle_liters_per_hour.unwrap_or(90.0),
+        ),
         ..HAWAII_RESCUE
     })
 }

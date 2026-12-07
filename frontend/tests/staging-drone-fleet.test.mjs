@@ -3,6 +3,7 @@ import test from "node:test";
 import { vehicleModelUrl } from "../src/vehicles/assetCatalog.ts";
 import { isFleetTruck, isTestAircraft, stagingTestVehicles } from "../src/vehicles/stagingTestVehicles.ts";
 import { pieceById } from "../src/worldBuilder/document/layoutDocument.ts";
+import { stagingSceneryFor } from "../src/worldBuilder/props/stagingScenery.ts";
 
 test("the two quadcopters use their original models at the flight body's dimensions in the editor and game", () => {
   const drones = stagingTestVehicles.filter(vehicle => vehicle.motion === "drone");
@@ -20,4 +21,13 @@ test("the marina truck category contains the six work trucks", () => {
     "stage-garbage-truck", "stage-heavy-truck-01", "stage-heavy-truck-02", "stage-heavy-truck-03",
     "stage-medium-truck", "stage-semi-truck-white-trailer",
   ]);
+});
+
+test("the Harbor RIB has its own boat profile and a tender-sized World Builder piece", () => {
+  const rib = stagingTestVehicles.find(vehicle => vehicle.id === "stage-harbor-rib");
+  assert.equal(rib?.motion, "boat");
+  assert.equal(rib.url, vehicleModelUrl("burke"));
+  assert.deepEqual(rib.dimensions, [2.99, 1.64, 8.05]);
+  assert.deepEqual(stagingSceneryFor(rib.id)?.size, rib.dimensions);
+  assert.equal(pieceById(rib.id)?.source, rib.url);
 });

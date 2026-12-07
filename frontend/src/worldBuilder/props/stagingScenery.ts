@@ -1,3 +1,4 @@
+import { timesSquareScenery } from "./stagingCityBackdrop.ts";
 import definitions from "./stagingScenery.json" with { type: "json" };
 import { stagingCraftModels } from "../../vehicles/stagingCraftModels.ts";
 import type { LayoutPart, Piece, V3 } from "../document/layoutDocument.ts";
@@ -5,7 +6,7 @@ import type { LayoutPart, Piece, V3 } from "../document/layoutDocument.ts";
 export type StagingScenery = {
   id: string;
   label: string;
-  kind: "prop" | "tree" | "industrial" | "aircraft" | "boat" | "cargo";
+  kind: "prop" | "tree" | "industrial" | "aircraft" | "boat" | "cargo" | "backdrop";
   urls: string[];
   node?: number;
   origin: V3;
@@ -15,6 +16,7 @@ export type StagingScenery = {
 };
 
 const collections: Record<StagingScenery["kind"], string> = {
+  backdrop: "Staging city backdrops",
   prop: "Staging city props",
   tree: "Staging trees",
   industrial: "Staging refinery",
@@ -25,6 +27,7 @@ const collections: Record<StagingScenery["kind"], string> = {
 
 export const stagingScenery: StagingScenery[] = [
   ...definitions as StagingScenery[],
+  timesSquareScenery,
   ...stagingCraftModels.map(({ label, url, placement }) => ({
     id: placement.id,
     kind: placement.kind as StagingScenery["kind"],
@@ -41,15 +44,17 @@ export const stagingSceneryFor = (piece: string) => byPiece.get(piece);
 
 export const stagingSceneryPieces: Piece[] = stagingScenery.map(definition => {
   const { id, label, kind, size, parts } = definition;
+  const solid = parts.some(part => part.solid !== false);
   return {
     id, label, size,
     source: definition.urls[0],
-    category: kind === "tree" ? "greenery" : kind === "industrial" ? "structures" : kind === "boat" ? "boats" : "props",
+    category: kind === "tree" ? "greenery" : (kind === "industrial" || kind === "backdrop") ? "structures" : kind === "boat" ? "boats" : "props",
     collection: collections[kind],
-    description: kind === "tree" ? "Animated tree with a prototype trunk collider"
-      : parts.length ? "Staging model with simplified collisions" : "Decorative staging model",
+    description: kind === "backdrop" ? "Decorative city streets and skyline · no road or building collision"
+      : kind === "tree" ? "Animated tree with a prototype trunk collider"
+      : solid ? "Staging model with simplified collisions" : "Decorative staging model",
     color: kind === "tree" ? "#54794c" : "#788899",
-    solid: parts.length > 0,
+    solid,
     parts: parts.length ? parts : [{ shape: "box", position: [0, .5, 0], size: [1, 1, 1], solid: false }],
   };
 });
