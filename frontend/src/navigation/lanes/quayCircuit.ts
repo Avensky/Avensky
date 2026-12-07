@@ -110,8 +110,9 @@ export function bindCircuit(map: DrivingMap, objects: readonly LayoutObject[], c
       const points = routePoints(map, lanes, start.point, start.point);
       return { name: course.name, ...(timing && {timing}), lanes, points, metres: points.reduce((sum, p, j) => sum + (j ? distance(p, points[j - 1]) : 0), 0) };
     }
-    for (const id of map.lanes[state.id].next) {
-      const road = map.lanes[id].road;
+    const next: number[] = map.lanes[state.id].next;
+    for (const id of next) {
+      const road: string = map.lanes[id].road;
       const stage = road === course.roads[state.stage + 1] ? state.stage + 1 : state.stage;
       if (road !== course.roads[stage] || seen.has(id + ":" + stage))
         continue;

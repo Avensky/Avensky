@@ -18,7 +18,7 @@ export function sanDiegoEarthworks(paths:SanDiegoRoadPath[], land:LayoutObject[]
     const points=path.points;
     const extended=[extend(points[0],points[1]),...points,extend(points.at(-1)!,points.at(-2)!)];
     for(const side of [-1,1]) {
-      const profile:Station[]=points.map((p,i)=>{
+      const profile:Station[]=points.map((_,i)=>{
         const inside=railEdge(extended,i+1,side,path.width-1.5);
         inside[1]-=.56;
         const base=terrain(inside[0],inside[2]) ?? inside[1];

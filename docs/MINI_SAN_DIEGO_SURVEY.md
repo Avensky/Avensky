@@ -38,4 +38,4 @@ node scripts/build-driving-map.mjs mini_san_diego --check
 node --test frontend/tests/mini-san-diego-{geography,roads}.test.mjs
 ```
 
-Play from Free Drive by selecting **Mini San Diego**. With the frontend development server running, open `/previews/geographic-city.html?view=sunset&time=1190` to render the same map, scenery and atmosphere from a fixed camera. Built-in camera names are `market`, `bay`, `sunset` and `east`. For another shot supply `eye=x,y,z`, `target=x,y,z` and an optional `fov`. Add `clean` for a frame without controls. The file chooser accepts the same optional city detail kit used in gameplay.
+Play from Free Drive by selecting **Mini San Diego**. With the frontend development server running, open `/previews/geographic-city.html?view=sunset&time=1170` to render the same map, scenery and atmosphere from a fixed camera. Built-in camera names are `market`, `bay`, `sunset` and `east`. For another shot supply `eye=x,y,z`, `target=x,y,z` and an optional `fov`. Add `clean` for a frame without controls. The file chooser accepts the same optional city detail kit used in gameplay.

@@ -1,6 +1,7 @@
 import { useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { Canvas, useThree } from "@react-three/fiber";
+import type { Mesh, MeshStandardMaterial } from "three";
 import { AuthoredWorld } from "../src/world/AuthoredWorld";
 import { WorldAtmosphere } from "../src/world/WorldAtmosphere";
 import { useWorldStore, type MapSnapshot } from "../src/store/world/worldStore";
@@ -54,7 +55,13 @@ function View({ map }: { map: MapSnapshot }) {
         gl.render(scene, camera);
         return gl.domElement.toDataURL("image/png");
       },
-      cityFrame: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles, eye: camera.position.toArray() }),
+      cityFrame: () => {
+        const ground = scene.getObjectByName("mini-san-diego-survey") as Mesh | undefined;
+        return {
+          calls: gl.info.render.calls, triangles: gl.info.render.triangles, eye: camera.position.toArray(),
+          imageryReady: !!(ground?.material as MeshStandardMaterial | undefined)?.map?.image,
+        };
+      },
     });
   }, [camera, scene, gl]);
   return <>
