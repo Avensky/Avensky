@@ -1,6 +1,5 @@
 import { torreyPinePieces } from "./torreyPines.ts";
 import { timesSquareScenery } from "./stagingCityBackdrop.ts";
-import marina from "../../../../avenlab-server/src/assets/staging-marina-layout.json" with { type: "json" };
 import definitions from "./stagingScenery.json" with { type: "json" };
 import { stagingCraftModels } from "../../vehicles/stagingCraftModels.ts";
 import type { LayoutPart, Piece, V3 } from "../document/layoutDocument.ts";
@@ -30,23 +29,15 @@ const collections: Record<StagingScenery["kind"], string> = {
 export const stagingScenery: StagingScenery[] = [
   ...definitions as StagingScenery[],
   timesSquareScenery,
-  ...marina.collectionMoorings.map((boat): StagingScenery => {
-    const slug = boat.piece.slice("stage-marina-".length);
-    return {
-      id: boat.piece, label: boat.name, kind: "boat",
-      urls: ["helm", "dock", "distance"].map(tier => "/models/staging-air-water/marina-fleet/" + slug + "-" + tier + ".glb"),
-      origin: [0, 0, 0], rawSize: boat.size as V3, size: boat.size as V3, parts: boat.parts as LayoutPart[],
-    };
-  }),
-  ...stagingCraftModels.map(({ label, url, placement }) => ({
-    id: placement.id,
-    kind: placement.kind as StagingScenery["kind"],
-    origin: placement.origin as V3,
-    rawSize: placement.rawSize as V3,
-    size: placement.size as V3,
-    label,
-    urls: [url],
-    parts: [],
+  ...stagingCraftModels.map(model => ({
+    id: model.placement.id,
+    kind: model.placement.kind as StagingScenery["kind"],
+    origin: model.placement.origin as V3,
+    rawSize: model.placement.rawSize as V3,
+    size: model.placement.size as V3,
+    label: model.label,
+    urls: model.urls ?? [model.url],
+    parts: (model.parts ?? []) as LayoutPart[],
   })),
 ];
 const sceneryPieces = [...stagingScenery, ...torreyPinePieces];

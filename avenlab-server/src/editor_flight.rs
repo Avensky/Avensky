@@ -321,7 +321,7 @@ mod tests {
         let drones: Vec<serde_json::Value> =
             serde_json::from_str(include_str!("assets/staging-drone-controls.json")).unwrap();
         rows.extend(drones);
-        assert_eq!(rows.len(), 27);
+        assert_eq!(rows.len(), 31);
         for row in rows {
             let id = row["id"].as_str().unwrap();
             assert!(
@@ -398,6 +398,11 @@ mod tests {
                     assert!((world.bodies[body].translation().y - start.y).abs() < 0.12, "{id}: pad landing");
                 }
                 MotionClass::Boat => {
+                    // A small launch can complete much of a circle in ten seconds of helm.
+                    // Measure ahead travel on a straight leg, then check the powered turn.
+                    fly_or_drive(&mut world, 10, 1.0, 0.0, 0.0, 0.0);
+                    let straight = *world.bodies[body].position();
+                    assert!(straight.translation.z > start.z + 5.0, "{id}: {straight:?}");
                     fly_or_drive(&mut world, 10, 1.0, 0.55, 0.0, 0.0);
                     let pose = world.bodies[body].position();
                     let coast = world.coast.as_ref().unwrap();
@@ -417,13 +422,12 @@ mod tests {
                         (pose.translation.y - waterline - cfg.waterline_offset).abs() < 1.5,
                         "{id}: {pose:?} at waterline {waterline}"
                     );
-                    assert!(pose.translation.z > start.z + 5.0, "{id}: {pose:?}");
                     assert!(
                         (pose.rotation * Vector::y()).y > 0.7,
                         "{id}: excessive heel {pose:?}"
                     );
                     assert!(
-                        pose.rotation.angle() > 0.02,
+                        (pose.rotation * Vector::z()).xz().angle(&(straight.rotation * Vector::z()).xz()) > 0.02,
                         "{id} should respond to the helm"
                     );
                 }

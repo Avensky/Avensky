@@ -11,6 +11,12 @@ export const DRIVER_EYE_SOCKETS: Record<string, CameraPoint> = {
   sierra: [.38, .59, .64], fortuner: [-.38, .47, .15], landcruiser: [.4, .51, .10],
   // Aft operator position just ahead of the outboard, looking over the bow.
   "stage-harbor-rib": [.45, 1.75, -2.2],
+  // Eye points measured on the centered source hulls, relative to the simulated waterline.
+  "stage-marina-red-center-console": [.15, 1.49, -1.30],
+  "stage-marina-classic-wood-runabout": [.225, 1.01, .32],
+  "stage-marina-flybridge-cruiser": [-.98, 4.17, -2.20],
+  // The superyacht has enclosed solid glazing. Its forward deck offers an open bridge view.
+  "stage-marina-stepped-glass-superyacht": [0, 6.29, -.20],
 };
 
 /** Snapshot the same seat used by the live driver camera, in rigid-body local
