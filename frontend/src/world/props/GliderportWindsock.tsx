@@ -29,7 +29,7 @@ function windsockMesh() {
 
 export function GliderportWindsock({position}:{position:V3}) {
   const ref=useRef<Mesh>(null);
-  const geometry=useMemo(windsockMesh,[]);
+  const geometry=useMemo(() => windsockMesh(),[]);
   const reduced=useMemo(()=>window.matchMedia?.("(prefers-reduced-motion: reduce)"),[]);
   useEffect(()=>()=>geometry.dispose(),[geometry]);
   useFrame(({clock,camera})=>{
