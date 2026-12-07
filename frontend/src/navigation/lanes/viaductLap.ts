@@ -7,7 +7,7 @@ export const viaductCircuit = {
 };
 type Gate={point:LanePoint; yaw:number; station:number};
 type Frame={point:LanePoint; width:number};
-export type CircuitTiming={gates:Gate[]; frames:Frame[]; stations:number[]; length:number};
+export type CircuitTiming={kind?:"point-to-point";gates:Gate[]; frames:Frame[]; stations:number[]; length:number};
 const mix=(a:LanePoint,b:LanePoint,t:number):LanePoint=>({
   x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t,
 });
@@ -86,15 +86,28 @@ export function viaductLapTimer(timing:CircuitTiming) {
     else {
       const dt=tick-previousTick, length=timing.length;
       let delta=current-prev;
-      if(delta>length/2)delta-=length;
-      if(delta < -length/2)delta+=length;
+      const open=timing.kind==="point-to-point";
+      if(!open && delta>length/2)delta-=length;
+      if(!open && delta < -length/2)delta+=length;
       retreat=Math.max(0,retreat-delta);
       if(Math.abs(delta)>dt*1.7+2 || retreat>4) clear();
       else if(delta>0) {
         const wrapped=current<prev;
         // Interpolate gate times between received snapshots on simulation time.
         const crossTick=(d:number)=>previousTick+dt*d/delta;
-        if(wrapped) {
+        if(open) {
+          const crossed=(station:number)=>prev!<station && current>=station;
+          if(crossed(timing.gates[0].station)) {
+            began=crossTick(timing.gates[0].station-prev);next=1;retreat=0;
+          }
+          if(began!==null) {
+            while(next<timing.gates.length && crossed(timing.gates[next].station))next++;
+            if(next===timing.gates.length) {
+              last=(crossTick(timing.gates[next-1].station-prev)-began)/60;
+              best=best===null?last:Math.min(best,last);laps++;clear();
+            }
+          }
+        } else if(wrapped) {
           const crossing=crossTick(length-prev);
           if(began!==null && next===timing.gates.length) {
             last=(crossing-began)/60; best=best===null?last:Math.min(best,last); laps++;

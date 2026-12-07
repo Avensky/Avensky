@@ -4,6 +4,8 @@ import { destroyedAssetKey } from "../../world/destroyedAssets.ts";
 import { bridgeAngle } from "../../world/props/bridgeMotion.ts";
 import type { LayoutObject, WorldLayout } from "../../worldBuilder/document/layoutDocument";
 import { buildDrivingMap, hasDrivingSurface, type DrivingMap } from "./drivingLanes.ts";
+import { summitTiming } from "./summitTrial.ts";
+import type { CircuitTiming } from "./viaductLap.ts";
 import { ridgeTunnelPlaces } from "./ridgeTunnel.ts";
 import { bindCityServiceRoutes } from "./cityServiceRoutes.ts";
 import { bindDistrictPlaces, type DistrictPlace } from "./districtPlaces.ts";
@@ -46,6 +48,9 @@ const parking = new WeakMap<DrivingMap, LayoutObject[]>();
 export const parkingBays = (map: DrivingMap) => parking.get(map) ?? [];
 const circuits = new WeakMap<DrivingMap, { name: string; track: LaneCircuit | null }>();
 export const liveCircuit = (map: DrivingMap | null) => map && circuits.get(map);
+
+const summitTrials=new WeakMap<DrivingMap,CircuitTiming>();
+export const liveSummitTrial=(map:DrivingMap|null)=>map ? summitTrials.get(map) : undefined;
 
 const cache = new WeakMap<MapSnapshot, { closed: string; tx: number; tz: number; map: DrivingMap }>();
 function shifted(objects: LayoutObject[], [x,y,z]: number[], prefix = ""): LayoutObject[] {
@@ -93,6 +98,10 @@ export function liveDrivingMap(world: MapSnapshot | null, closed: string, x: num
       cityPlaces = bindCityServiceRoutes(map, origin[0] * world.cell[0], origin[1] * world.cell[1],
         new Set(objects.filter(object => !unavailable.has(object.id)).map(object => object.id)));
       cityPlaces.push(...ridgeTunnelPlaces(map,objects,unavailable));
+    }
+    if (world.map_id==="mini_san_diego") {
+      const trial=summitTiming(objects,unavailable);
+      if (trial)summitTrials.set(map,trial);
     }
     bindDistrictPlaces(map, objects, unavailable, cityPlaces);
     parking.set(map, objects.filter(o => o.piece === "parking-bay" && !o.solid));

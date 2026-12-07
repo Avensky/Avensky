@@ -18,6 +18,7 @@ import { ShopFronts } from "./ShopFronts";
 import { parcelIndex, skylineParts } from "../generation/cityParcels";
 import { useParcelPack } from "./parcelPack";
 import { ExchangeBlock, ParcelBuildings, RegionalDetail } from "./RegionalDetail";
+import { freewaySurfaceParts, isRoadFinish } from "../generation/freewayPaint";
 import { paintedParts } from "../generation/regionDetail";
 import { GrassCover } from "./GrassCover";
 import { isGrass } from "../generation/grass";
@@ -59,6 +60,7 @@ import {NAVAL_WAYPOINT} from '../generation/navalRoutes';
 import { streetProp } from "../props/streetPropCatalog";
 import { stagingSceneryFor } from "../props/stagingScenery";
 import { StagingSceneryMesh, StagingSceneryPlacements } from "../props/StagingSceneryMeshes";
+import { StreetControlFaces } from "../props/StreetControlFaces";
 import { TrafficSignalLenses } from "../props/TrafficSignalLenses";
 import { StreetPropInstances, StreetPropPreview } from "../props/StreetPropMeshes";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
@@ -313,12 +315,13 @@ export const LayoutInstances = memo(function LayoutInstances({
             !o.model &&
             !o.vehicle &&
             o.id !== exclude &&
-            (!collisionOnly || o.solid),
+            (!collisionOnly || o.solid || (limitCityScenery && !wireframe && o.piece==="lane-paint")),
         )
         .flatMap((item) => {
-          const base=tile && parcelIndex(item.piece)!==undefined ? skylineParts(item) : regional && detailed ? paintedParts(item) : item.parts;
+          const raw=tile && parcelIndex(item.piece)!==undefined ? skylineParts(item) : regional && detailed ? paintedParts(item) : item.parts;
+          const base=wireframe ? raw : freewaySurfaceParts(item,raw);
           return (detailed && (!lowDetail || item.piece===aquariumPiece) ? structureParts(item,base,transit.fittedBore,!!tunnels) : base)
-            .filter((part) => (!collisionOnly || part.solid !== false || (limitCityScenery && !wireframe && item.piece==="excavated-road" && (part.color==="#e9b949" || part.color==="#e3e3d9"))) &&
+            .filter((part) => (!collisionOnly || part.solid !== false || (limitCityScenery && !wireframe && (item.piece==="lane-paint" || (item.piece==="excavated-road" && isRoadFinish(part))))) &&
               !(live && detailed && (item.piece==="lamp" || item.piece==="pass-marker") && part===item.parts.at(-1)))
             .map((part) => ({ item, part }));
         }),
@@ -485,6 +488,7 @@ export const LayoutInstances = memo(function LayoutInstances({
           <HarborStreet item={o} live={live}/>
         </group>)}
       {buildingMeshes}
+      {!wireframe && <StreetControlFaces items={visibleObjects} live={!!live}/>}
       {!!geometrySignals.length && <TrafficSignalLenses items={geometrySignals} live/>}
       <StreetPropInstances live={live} objects={props} onSelect={onSelect} renderFallback={items=><ShapeInstances items={items.flatMap(item=>item.parts.map(part=>({item,part})))} rearBoxes={live && detailed} shape="box" wireframe={false} onSelect={onSelect}/>}/>
       {stagedScenery.length > 0 && <StagingSceneryPlacements items={stagedScenery} live={live} low={lowDetail} limitCityScenery={limitCityScenery} onSelect={onSelect}
@@ -553,7 +557,7 @@ export function PieceModel({
     ];
   const selectedSigns = useMemo(() => waterfrontSign(item) ? [item] : [], [item]);
   const aquarium = !ghost && !wireframe && !collisionOnly && hasAquariumHalls(item);
-  const parts = (aquarium ? aquariumTrim(item.parts) : item.parts)
+  const parts = (aquarium ? aquariumTrim(item.parts) : wireframe || collisionOnly ? item.parts : freewaySurfaceParts(item))
         .filter(
           (part) => !collisionOnly || (item.solid && part.solid !== false),
         )

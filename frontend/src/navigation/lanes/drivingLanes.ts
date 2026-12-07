@@ -1,9 +1,11 @@
+import { roadProfile, profileLanePaths } from "../../worldBuilder/roads/roadProfiles.ts";
 import { modelAsset, modelSolid } from "../../worldBuilder/models/modelCatalog.ts";
 import { bindDeckPanel, laneDeck, onDeck, type DeckPanel } from "./viaductLaneSurface.ts";
 import { laneObstacles } from "./laneObstacles.ts";
 import measured from "./highwayCenterlines.json" with { type: "json" };
 import { districtAsphalt, downtownPavement, downtownAsphaltSlabs } from "../../worldBuilder/roads/threeCityStreet.ts";
 import { viaductRoadForPiece } from "../../worldBuilder/generation/threeCityViaductIds.ts";
+import { freewayRampId } from "../../worldBuilder/generation/freewayInterchange.ts";
 import { excavationRun } from "../../worldBuilder/generation/excavationProfile.ts";
 import type { LayoutObject, V3 } from "../../worldBuilder/document/layoutDocument.ts";
 import { roadAsset } from "../../worldBuilder/roads/roadCatalog.ts";
@@ -24,9 +26,12 @@ type Corridor = {
   mode?: Transport;
   deck?: DeckPanel;
   ramp?: boolean;
+  divided?: boolean;
   slabWidth?: number;
   apron?: { center: LanePoint; entry?: LanePoint };
   trailEnd?: "a" | "b";
+  yieldAtEnd?: boolean;
+  endpointsOnly?: boolean;
 };
 
 export type Transport = "road" | "trolley";
@@ -40,6 +45,8 @@ export type DrivingLane = {
   end: LanePoint;
   length: number;
   next: number[];
+  /** Circulating lanes that have priority at this entry. */
+  yieldTo?: number[];
 };
 
 export type DrivingMap = {
@@ -67,6 +74,12 @@ export function drivingCorridors(item: LayoutObject): Corridor[] {
   const angle = item.yaw * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
   const local = (u: number, height: number, v: number) => ({ x: x + u * c + v * s, y: y + height, z: z - u * s + v * c });
   const line = (ux: number, vz: number, height: number, width: number, flow: Flow = "both"): Corridor => ({ road: item.id, a: local(-ux, height, -vz), b: local(ux, height, vz), width, flow });
+  const profile=roadProfile(item.piece);
+  if(profile && item.parts[0]?.solid!==false && item.parts.length) {
+    return profileLanePaths(item,profile).flatMap(points=>points.slice(1).map((end,i)=>({
+      road:item.id,a:point(points[i]),b:point(end),width:profile.laneWidth,flow:"forward" as const,endpointsOnly:true
+    })));
+  }
   function ribbon(samples: number[][], size: V3, width: number): Corridor[] {
     const sx = w / size[0], sy = h / size[1], sz = d / size[2];
     const points = samples.map(([u, v, t]) => local(u * sx, v * sy, t * sz));
@@ -86,7 +99,9 @@ export function drivingCorridors(item: LayoutObject): Corridor[] {
   // one and two are the actual carriageway edges, including on the slopes.
   const viaduct = item.piece === "terrain-grid" && item.terrain?.columns === 4 && item.terrain.surface === "firm" &&
     viaductRoadForPiece(item.id) !== undefined;
-  if (viaduct || districtAsphalt(item) || (basementRamp && item.terrain?.columns===2)) {
+  const traffic=item.terrain?.traffic;
+  if (traffic === "apron") return [];
+  if (traffic || viaduct || districtAsphalt(item) || (basementRamp && item.terrain?.columns===2)) {
     const { points } = item.terrain!;
     const strips: Corridor[] = [];
     let previous: LanePoint | undefined;
@@ -97,10 +112,25 @@ export function drivingCorridors(item: LayoutObject): Corridor[] {
       const a = local(u * w, height * h, v * d), b = local(u2 * w, height2 * h, v2 * d);
       const center = interpolate(a, b, .5), width = Math.hypot(b.x-a.x, b.z-a.z);
       if (previous) strips.push({ road: item.id, a: previous, b: center, width: Math.min(width, previousWidth),
-        flow: "both", ...(viaduct && edges && {deck: [...edges, a, b] as DeckPanel}) });
+        flow: traffic && traffic!=="two-way" ? "forward" : "both",
+        ...(traffic && { endpointsOnly: true }),
+        ...(traffic==="yield" && i+2===points.length && {yieldAtEnd:true}),
+        ...(viaduct && edges && {deck: [...edges, a, b] as DeckPanel}) });
       previous = center;
       previousWidth = width;
       edges = [a,b];
+    }
+    if (traffic === "street-approach" && strips.length === 1) {
+      // The first edge mates to a profile's two independent lane sockets. Both
+      // paths meet the internal fork, where its separate splitter arms begin.
+      const approach = strips[0], standard = roadProfile("section-street-2")!;
+      const mouthA = points[0], mouthB = points[1];
+      const offset = (standard.median + standard.laneWidth) / (2 * standard.width);
+      const side = (sign:number) => local(
+        (mouthA[0]+mouthB[0])/2*w + (mouthA[0]-mouthB[0])*offset*sign*w,
+        (mouthA[1]+mouthB[1])/2*h + (mouthA[1]-mouthB[1])*offset*sign*h,
+        (mouthA[2]+mouthB[2])/2*d + (mouthA[2]-mouthB[2])*offset*sign*d);
+      return [{ ...approach, a:side(1), b:approach.b }, { ...approach, a:approach.b, b:side(-1) }];
     }
     if (item.id==="p1-ramp-0" && strips.length) {
       const mouth = strips[0].a;
@@ -229,7 +259,8 @@ export function drivingCorridors(item: LayoutObject): Corridor[] {
     if (!run)
       return [];
     const { a, b, width } = run;
-    return [{ road: item.id, a: point(a), b: point(b), width, flow: "both", mode: item.piece === "trolley-track" ? "trolley" : "road",
+    return [{ road: item.id, a: point(a), b: point(b), width, flow: freewayRampId(item.id) ? "forward" : "both",
+      divided: item.parts.some(p=>p.solid!==false && p.color==="#a9a69e"), mode: item.piece === "trolley-track" ? "trolley" : "road",
       ramp: item.piece === "exchange-ramp" && a[1] !== b[1],
       slabWidth: item.piece === "excavated-road" && a[1] === b[1] ? w : undefined }];
   }
@@ -274,6 +305,40 @@ function connectCornerRamps(roads: Corridor[]) {
   }
 }
 
+// A right-hand ramp starts on the through lane rather than on the median.
+// Restore its logical junction from the surveyed pair of perpendicular offsets;
+// the lane trim keeps the driven turn on the correct side of the divider.
+function freewaySlipMouths(roads:Corridor[]) {
+  const attachments=new Map<string,LanePoint>();
+  const freeway=roads.filter(r=>r.divided);
+  if(!freeway.length)return attachments;
+  const ends=new Map<string,{arm:Corridor; index:number; exiting:boolean}>();
+  for(const arm of roads){
+    const match=freewayRampId(arm.road);
+    if(!match)continue;
+    const exiting=match[3]==="off", index=Number(match[4]);
+    if(!Number.isSafeInteger(index) || (exiting && index!==0))continue;
+    const id=arm.road.slice(0,arm.road.lastIndexOf("-"));
+    if(index>(ends.get(id)?.index??-1))ends.set(id,{arm,index,exiting});
+  }
+  for(const {arm,exiting} of ends.values()){
+    const end=exiting?"a":"b",mouth=arm[end];
+    for(const segment of freeway){
+      const dx=segment.b.x-segment.a.x,dz=segment.b.z-segment.a.z,span=Math.hypot(dx,dz);
+      const station=[segment.a,segment.b].find(p=>{
+        const ux=mouth.x-p.x,uz=mouth.z-p.z,lateral=Math.hypot(ux,uz);
+        return Math.abs(p.y-mouth.y)<.12 && lateral>=segment.width*.23 && lateral<=segment.width*.49 &&
+          Math.abs(ux*dx+uz*dz)/span<.3;
+      });
+      if(!station)continue;
+      arm[end]=station;
+      attachments.set(arm.road,station);
+      break;
+    }
+  }
+  return attachments;
+}
+
 type Cut = {
   t: number;
   node: number;
@@ -313,6 +378,7 @@ function joinTrailMouths(roads: Corridor[], objects: readonly LayoutObject[]) {
 
 export function buildDrivingMap(objects: readonly LayoutObject[], closed: ReadonlySet<string> = new Set()): DrivingMap {
   const roads = objects.filter(item => !closed.has(item.id)).flatMap(drivingCorridors).filter(r => distance(r.a, r.b) > .24 && r.width >= 2.2);
+  const freewayMouths=freewaySlipMouths(roads);
   joinTrailMouths(roads, objects);
   connectCornerRamps(roads);
   const roadBlocked = laneObstacles(objects, closed, .85, 1.5);
@@ -343,6 +409,7 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
   }
   roads.forEach((r, i) => { cut(i, 0, node(r.a, r.mode ?? "road")); cut(i, 1, node(r.b, r.mode ?? "road")); });
   function join(i: number, t: number, j: number, u: number) {
+    if ((roads[i].endpointsOnly && t>.00001 && t<.99999) || (roads[j].endpointsOnly && u>.00001 && u<.99999)) return;
     if ((roads[i].mode ?? "road") !== (roads[j].mode ?? "road"))
       return;
     if (t < -.00001 || t > 1.00001 || u < -.00001 || u > 1.00001)
@@ -384,6 +451,7 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
   // different heights. Keep each approach on its own asphalt until the turn.
   const deckJunctions = new Set(cuts.flatMap((nodes,i) => roads[i].deck ? nodes.map(cut => cut.node) : []));
   const lanes: DrivingLane[] = [], exits: number[][] = junctions.map(() => []);
+  const yieldEntries: number[]=[];
   function lane(road: Corridor, from: number, to: number, outer = false) {
     const a = junctions[from], b = junctions[to], length = Math.hypot(b.x - a.x, b.z - a.z);
     if (length < .2)
@@ -415,6 +483,7 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
     exits[from].push(lanes.length);
     const entry: DrivingLane = { mode: road.mode ?? "road", road: road.road, from, to, start, end, length: distance(start, end), next: [] };
     if (road.deck) bindDeckPanel(entry,road.deck);
+    if (road.yieldAtEnd && distance(b,road.b)<seam) yieldEntries.push(lanes.length);
     lanes.push(entry);
   }
   roads.forEach((road, i) => {
@@ -436,6 +505,12 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
       const next = lanes[id];
       if (next.to === l.from)
         return false;
+      const merge=freewayMouths.get(l.road)??freewayMouths.get(next.road);
+      if (merge && distance(merge,junctions[l.to])<seam) {
+        if (freewayMouths.has(l.road) && freewayMouths.has(next.road)) return false;
+        const heading=(l.end.x-l.start.x)*(next.end.x-next.start.x)+(l.end.z-l.start.z)*(next.end.z-next.start.z);
+        if (heading<=0) return false;
+      }
       const blocked = l.mode === "trolley" ? railBlocked : roadBlocked;
       let previous = l.end;
       for (const p of laneTurn(l, next)) {
@@ -445,6 +520,11 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
       }
       return true;
     });
+  const yielding=new Set(yieldEntries);
+  for (const i of yieldEntries) {
+    const entry=lanes[i];
+    entry.yieldTo=lanes.flatMap((other,j)=>other.to===entry.to && !yielding.has(j) ? [j] : []);
+  }
   return { version: 1, junctions, lanes };
 }
 

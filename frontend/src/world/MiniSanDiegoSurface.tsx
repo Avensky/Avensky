@@ -1,3 +1,4 @@
+import { MissionValleyTraffic } from "../audio/MissionValleyTraffic";
 import { windsockSwivel } from "../worldBuilder/generation/torreyOverlook";
 import { GliderportWindsock } from "./props/GliderportWindsock";
 import { useThree } from "@react-three/fiber";
@@ -62,6 +63,7 @@ export function MiniSanDiegoSurface({ objects }: { objects: LayoutObject[] }) {
   useEffect(() => () => material.dispose(), [material]);
   return <>
     <mesh name="mini-san-diego-survey" geometry={land} material={material} receiveShadow />
+    <MissionValleyTraffic objects={objects}/>
     {swivel && <GliderportWindsock position={swivel}/>}
     {water.length > 0 && <>
       <CoastalWater tiles={water} />

@@ -15,7 +15,7 @@ export function scenicRoutes(objects: LayoutObject[]) {
   return routes;
 }
 
-export function scenicCourse(pieces: Map<number, LayoutObject>, arrival?: V3) {
+export function scenicCourse(pieces: Map<number, LayoutObject>, arrival?: V3, laneOffset=1.65) {
   const points: V3[] = [];
   for (let i = 0; i < pieces.size; i++) {
     const piece = pieces.get(i);
@@ -38,7 +38,7 @@ export function scenicCourse(pieces: Map<number, LayoutObject>, arrival?: V3) {
     const span = course.spans[course.spanIndex(metres)];
     const rightX = run > .001 ? -dz/run : (span.a.z-span.b.z)/Math.hypot(span.b.x-span.a.x,span.b.z-span.a.z);
     const rightZ = run > .001 ? dx/run : (span.b.x-span.a.x)/Math.hypot(span.b.x-span.a.x,span.b.z-span.a.z);
-    return [p.x+1.65*rightX, p.y+1.36, p.z+1.65*rightZ];
+    return [p.x+laneOffset*rightX, p.y+1.36, p.z+laneOffset*rightZ];
   }
   // Keep some road ahead of the camera, including at the far end of a drive.
   const length = course.length-3;

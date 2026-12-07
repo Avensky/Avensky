@@ -1,20 +1,25 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DoubleSide, Group, InstancedMesh, MeshLambertMaterial, Object3D, Vector3 } from "three";
 import { vehiclePresentationSeconds } from "../hooks/usePhysicsInterpolator";
 import { usePreferencesStore } from "../store/preferences/preferencesStore";
 import { useRenderSettingsStore } from "../store/presentation/renderSettingsStore";
 import { useNetworkStore } from "../store/session/networkStore";
 import type { LayoutObject } from "../worldBuilder/document/layoutDocument";
-import { coastalPlanting, type CoastalPlant, type Planting } from "../worldBuilder/generation/coastalPlanting";
+import { coastalPlanting, plantingGround, plantingTileSize, type CoastalPlant, type Planting, type Shrub, type ShrubPlant } from "../worldBuilder/generation/coastalPlanting";
+import { coastalScrub } from "../worldBuilder/generation/coastalScrub";
+import { geographicTreeCanopy } from "../worldBuilder/scene/geographicTreeCanopy";
+import { useFoliageAtlas } from "../worldBuilder/scene/foliageAtlas";
+import { AssetBoundary } from "../components/debugger/AssetBoundary";
 import { coastalPlantGeometry } from "./coastalPlantGeometry";
 import { weatherAt } from "./weather";
 
 const species: CoastalPlant[] = ["agave","sage","buckwheat","poppy","rush"];
-const cell = (v:number) => Math.floor(v/24);
+const cell = (v:number) => Math.floor(v/plantingTileSize);
 
-function FlowerBed({kind,plants,material}:{kind:CoastalPlant;plants:Planting[];material:MeshLambertMaterial}) {
-  const geometry=useMemo(()=>coastalPlantGeometry(kind),[kind]);
+function FlowerBed({kind,plants,material}:{kind:CoastalPlant | Shrub; plants:(Planting | ShrubPlant)[]; material:MeshLambertMaterial}) {
+  const geometry=useMemo(()=>kind==="chamise" || kind==="laurel-sumac"
+    ? geographicTreeCanopy(kind,"middle") : coastalPlantGeometry(kind),[kind]);
   const capacity=2**Math.ceil(Math.log2(Math.max(1,plants.length)));
   const instance=useRef<InstancedMesh>(null);
   useLayoutEffect(()=>{
@@ -40,6 +45,21 @@ function FlowerBed({kind,plants,material}:{kind:CoastalPlant;plants:Planting[];m
   return <instancedMesh ref={instance} args={[geometry,material,capacity]} name={"coastal-garden-"+kind} receiveShadow dispose={null}/>;
 }
 
+function ShrubBeds({plants,base}:{plants:ShrubPlant[];base:MeshLambertMaterial}) {
+  const atlas=useFoliageAtlas();
+  const material=useMemo(()=>{
+    const mat=new MeshLambertMaterial({map:atlas,side:DoubleSide,alphaTest:.30,alphaToCoverage:true,
+      vertexColors:true,color:"#d7e2bf"});
+    mat.onBeforeCompile=base.onBeforeCompile;
+    return mat;
+  },[atlas,base]);
+  useEffect(()=>()=>material.dispose(),[material]);
+  const batches=useMemo(()=>({chamise:plants.filter(p=>p.species==="chamise"),
+    sumac:plants.filter(p=>p.species==="laurel-sumac")}),[plants]);
+  return <><FlowerBed kind="chamise" plants={batches.chamise} material={material}/>
+    <FlowerBed kind="laurel-sumac" plants={batches.sumac} material={material}/></>;
+}
+
 export function CoastalPlanting({objects}:{objects:LayoutObject[]}) {
   const root=useRef<Group>(null);
   const point=useMemo(()=>new Vector3(),[]);
@@ -49,7 +69,14 @@ export function CoastalPlanting({objects}:{objects:LayoutObject[]}) {
   const [focus,setFocus]=useState([cx,cz]);
   const touch=useMemo(()=>window.matchMedia?.("(pointer: coarse)").matches ?? false,[]);
   const reduced=useMemo(()=>window.matchMedia?.("(prefers-reduced-motion: reduce)"),[]);
-  const all=useMemo(()=>coastalPlanting(objects),[objects]);
+  const ground=useMemo(()=>plantingGround(objects),[objects]);
+  const all=useMemo(()=>coastalPlanting(objects,ground),[objects,ground]);
+  const collectScrub=useMemo(()=>coastalScrub(ground,all),[ground,all]);
+  const shrubs=useMemo(()=>{
+    const fast=touch || quality==="fast";
+    return collectScrub((focus[0]+.5)*plantingTileSize,(focus[1]+.5)*plantingTileSize,
+      fast ? 54 : 88, fast ? 110 : 300);
+  },[collectScrub,focus,touch,quality]);
   const visible=useMemo(()=>{
     const x=(focus[0]+.5)*24,z=(focus[1]+.5)*24;
     const distance=touch || quality==="fast" ? 58 : quality==="original" ? 108 : 84;
@@ -88,6 +115,9 @@ export function CoastalPlanting({objects}:{objects:LayoutObject[]}) {
     motion.set(weather.windX*bend,weather.windZ*bend,clock.elapsedTime);
   });
   return <group ref={root} name="Coastal roadside gardens">
+    <AssetBoundary resetKey="coastal-scrub-atlas" fallback={null}>
+      <Suspense fallback={null}><ShrubBeds plants={shrubs} base={material}/></Suspense>
+    </AssetBoundary>
     {species.map(kind=><FlowerBed key={kind} kind={kind} plants={visible.get(kind)!} material={material}/>)}
   </group>;
 }

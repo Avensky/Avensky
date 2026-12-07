@@ -2,8 +2,11 @@ import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
 import type { LayoutSpawn } from "../document/spawnDocument.ts";
 import { fitBendJoints } from "./bendJoints.ts";
 import { colliderBox } from "./excavation.ts";
-import { floorOverlap } from "./excavationProfile.ts";
-import { paintHighway } from "./lakeAster.ts";
+import { makeDeck } from "./geographicRoadDeck.ts";
+import { missionValleyStreetEnds } from "./turningStreets.ts";
+import { taperThroughShoulders, taperRampEdges, goreHatching } from "./freewayGores.ts";
+import { freewayDiamond } from "./freewayInterchange.ts";
+import { installFreewayPaint } from "./freewayPaint.ts";
 import { geo, ground } from "./miniSanDiegoGeo.ts";
 import { roadEdges } from "./roadEdges.ts";
 
@@ -28,7 +31,7 @@ const pins = {
 type Pin = keyof typeof pins;
 type Control = Pin | LonLat;
 type Kind = "street" | "arterial" | "hill" | "bridge" | "freeway";
-type Alignment = {id:string;name:string;kind:Kind;line:Control[]};
+type Alignment = {id:string;name:string;kind:Kind;downhill?:boolean;line:Control[]};
 const alignments: Alignment[] = [
   {id:"city-embarcadero",name:"Embarcadero · museum quay",kind:"street",line:["quay",[-117.1689,32.7085],"midway","broadway",[-117.1726,32.7200],"littleItaly"]},
   {id:"city-market",name:"Market Street",kind:"street",line:["midway","plaza","market"]},
@@ -46,7 +49,7 @@ const alignments: Alignment[] = [
   {id:"mission",name:"Point Loma Parkway",kind:"arterial",line:["loma",[-117.2239,32.7383],[-117.2272,32.7449],[-117.2315,32.7482],[-117.2317,32.7514],"missionSouth"]},
   {id:"river",name:"San Diego River Crossing",kind:"bridge",line:["missionSouth",[-117.2273,32.7614],"missionNorth"]},
   {id:"foothills",name:"Mission Bay · Soledad Mountain Road",kind:"hill",line:["missionNorth",[-117.2234,32.7638],[-117.2168,32.7628],[-117.2108,32.7658],[-117.2057,32.7735],[-117.2038,32.7856],[-117.2066,32.7952],[-117.2182,32.8005],[-117.2306,32.8023],[-117.2399,32.8019],[-117.2406,32.8092],[-117.2348,32.8145],[-117.2356,32.8225],[-117.2449,32.8298],[-117.2455,32.8350],"soledad"]},
-  {id:"summit",name:"La Jolla Summit Descent",kind:"hill",line:["soledad",[-117.2567,32.8406],[-117.2606,32.8420],[-117.2614,32.8435],[-117.2590,32.8440],[-117.2524,32.8443],[-117.2461,32.8441],[-117.2412,32.8450],[-117.2406,32.8465],[-117.2428,32.8472],[-117.2488,32.8473],[-117.2554,32.8477],[-117.2591,32.8486],[-117.2597,32.8500],[-117.2578,32.8509],[-117.2527,32.8510],[-117.2517,32.8525],"shores"]},
+  {id:"summit",downhill:true,name:"La Jolla Summit Descent",kind:"hill",line:["soledad",[-117.2567,32.8406],[-117.2606,32.8420],[-117.2614,32.8435],[-117.2590,32.8440],[-117.2524,32.8443],[-117.2461,32.8441],[-117.2412,32.8450],[-117.2406,32.8465],[-117.2428,32.8472],[-117.2488,32.8473],[-117.2554,32.8477],[-117.2591,32.8486],[-117.2597,32.8500],[-117.2578,32.8509],[-117.2527,32.8510],[-117.2517,32.8525],"shores"]},
   {id:"torrey",name:"Shores · Torrey Pines",kind:"arterial",line:["shores",[-117.2520,32.8591],[-117.2492,32.8642],[-117.2422,32.8675],[-117.2397,32.8732],[-117.2411,32.8839],"scenicFork",[-117.2370,32.8919],[-117.2267,32.9000],[-117.2203,32.9022],"sorrento"]},
   {id:"torrey-scenic",name:"Torrey Pines Scenic Drive · Gliderport",kind:"street",line:["scenicFork",[-117.2440,32.88905],[-117.2475,32.88933],"gliderport"]},
   {id:"valley",name:"Los Peñasquitos Valley Run",kind:"hill",line:["sorrento",[-117.2055,32.9040],[-117.1979,32.9045],[-117.1887,32.9079],[-117.1798,32.9074],[-117.1715,32.9114],[-117.1651,32.9131],[-117.1582,32.9158],[-117.1512,32.9155],[-117.1435,32.9210],[-117.1370,32.9226],[-117.1324,32.9291],"penasquitos"]},
@@ -107,7 +110,7 @@ function survey(route:Alignment) {
       p[1]=mix(a,b,smooth(t))+rise*Math.sin(Math.PI*t)**2;
     }
   }
-  return {id:"sd-"+route.id,name:route.name,kind:route.kind,points,named,stations,
+  return {id:"sd-"+route.id,name:route.name,kind:route.kind,downhill:route.downhill,points,named,stations,
     width:roadWidth[route.kind]/Math.cos(Math.PI/6)+2,elevated:route.kind==="bridge"};
 }
 
@@ -178,6 +181,25 @@ function levelApproaches(route:Survey,landings:Map<Pin,number>,junctions:Record<
   route.named=route.named.map(([name,i])=>[name,stations.indexOf(oldStations[i])]);
   route.points=points;route.stations=stations;
 }
+// A shallow depression in the surveyed hillside can make a downhill hairpin
+// pitch up and down through a near-reversal. Grade that short platform to the
+// exit crest; the adjacent straights absorb the descent. Keep real climbs and
+// every shared junction elevation intact.
+function fitHairpinLandings({points,named}:Survey) {
+  for (let crest=1;crest<points.length-1;crest++) {
+    const top=points[crest][1];
+    if (points[crest-1][1]>=top || points[crest+1][1]>top) continue;
+    let low=crest-1;
+    while (low>0 && points[low-1][1]<=points[low][1]) low--;
+    if (top-points[low][1]>2) continue;
+    let entry=low;
+    while (entry>0 && points[entry-1][1]<top) entry--;
+    if (!entry || named.some(([,i])=>i>=entry && i<crest)) continue;
+    const a=points[entry-1], b=points[entry], c=points[crest], d=points[crest+1];
+    if ((b[0]-a[0])*(d[0]-c[0])+(b[2]-a[2])*(d[2]-c[2])>=0) continue;
+    for (let i=entry;i<crest;i++) points[i][1]=top;
+  }
+}
 function finishedGrades(routes:Survey[],flatDistances:Map<Pin,number>) {
   // Treat all roads incident on a junction as one height when limiting grade.
   // Lower a problematic crest to find a cut, and leave river decks suspended.
@@ -212,24 +234,10 @@ function finishedGrades(routes:Survey[],flatDistances:Map<Pin,number>) {
     }
     if (!changed) break;
   }
+  for (const route of routes) if (route.downhill) fitHairpinLandings(route);
   return junctions;
 }
 
-function makeDeck(id:string,a:V3,b:V3,width:number) {
-  // Keep the exact authored endpoints in the standard excavation envelope.
-  // fitBendJoints subsequently adjusts the visible floor and paint at a miter.
-  const length=distance(a,b), envelope=length+floorOverlap(width), outer=width/Math.cos(Math.PI/6)+2;
-  const rise=(b[1]-a[1])*envelope/length, scale=Math.max(.6,(.55+Math.abs(rise)*.5)/1.9);
-  const yaw=Math.atan2(b[0]-a[0],b[2]-a[2])/radians;
-  const p:V3=[(a[0]+b[0])/2,(a[1]+b[1])/2-.5,(a[2]+b[2])/2];
-  const deck=colliderBox(id,"excavated-road",p,[outer,.5,envelope],"#424749",yaw);
-  if (Math.abs(rise)>1e-8) {
-    deck.yaw-=90;deck.size=[envelope,scale,outer];
-    deck.parts[0]={shape:"box",position:[0,.25/scale,0],size:[1,.5/scale,1],rise:rise/scale,solid:true};
-  }
-  paintHighway(deck,width);
-  return deck;
-}
 const extend=(a:V3,b:V3):V3=>[2*a[0]-b[0],2*a[1]-b[1],2*a[2]-b[2]];
 function stretchWalk(id:string,a:V3,b:V3,offset:number,lo:number,hi:number) {
   const dx=b[0]-a[0],dz=b[2]-a[2],length=distance(a,b),t=(lo+hi)/2/length;
@@ -248,6 +256,14 @@ export function miniSanDiegoRoads() {
     approaches.set(name,(approaches.get(name)??0)+degree);
   }
   const junctions=finishedGrades(paths,junctionLandings(paths));
+  const main=paths.find(path=>path.id==="sd-coast-link")!;
+  const foothills=paths.find(path=>path.id==="sd-foothills")!;
+  // A compressed Mission Valley arterial connects the bay hillside to I-5's corridor.
+  const nearest=(points:V3[],x:number,z:number)=>points.reduce((best,p,i)=>
+    Math.hypot(p[0]-x,p[2]-z)<Math.hypot(points[best][0]-x,points[best][2]-z)?i:best,0);
+  const crossing=nearest(main.points,-426.6,-707.5);
+  const interchange=freewayDiamond(main,crossing,"sd-valley","Mission Valley",
+    foothills.points[nearest(foothills.points,-540.6,-712.4)],[-331,2.4,-707.5],2.4);
   for (const route of paths) {
     const {id,points,name,width,kind}=route;
     // Carry the real tangent around an alignment boundary. A straight extrapolation
@@ -290,20 +306,10 @@ export function miniSanDiegoRoads() {
         }
       }
       if (kind==="freeway") {
-        const inclined=Boolean(road.parts[0].rise),axis=inclined?0:2,crossAxis=2-axis;
-        const grade=(b[1]-a[1])/length;
-        // Paint in chainage so dashes retain their spacing across bend joints.
-        for (let mark=Math.floor((station+lo)/16)*16;mark<station+hi;mark+=16) {
-          const from=Math.max(lo,mark-station),to=Math.min(hi,mark+4.8-station);
-          if (to-from<.12) continue;
-          const mid=(from+to-length)/2;
-          for (const side of [-1,1]) {
-            const position:V3=[0,(.517+grade*mid)/road.size[1],0],size:V3=[1,.018/road.size[1],1];
-            position[axis]=mid/road.size[axis];position[crossAxis]=side*roadWidth[kind]*.25/width;
-            size[axis]=(to-from)/road.size[axis];size[crossAxis]=.12/width;
-            road.parts.push({shape:"box",color:"#e8e6d6",solid:false,position,size,...(inclined?{rise:grade*(to-from)/road.size[1]}:{})});
-          }
-        }
+        installFreewayPaint(road,station,lo,hi,length,roadWidth[kind],
+          intersections.every(j=>Math.abs(j-station-length/2)>length/2+10));
+        if(route===main && Math.abs(station+length/2-interchange.chainage)<196)
+          taperThroughShoulders(road,interchange.ramps,station);
       }
       if (id.startsWith("sd-city-") && hi-lo>.3) for (const side of [-1,1]) {
         objects.push(stretchWalk(`${id}-walk-${i}-${side}`,a,b,side*(width/2+.94),lo,hi));
@@ -315,6 +321,7 @@ export function miniSanDiegoRoads() {
       if (kind==="freeway") {
         const i=index%(points.length-1), station=(route.stations[i]+route.stations[i+1])/2;
         if (intersections.some(junction=>Math.abs(station-junction)<26)) continue;
+        if (route===main && Math.abs(station-interchange.chainage)<192) continue;
         const a=points[Math.max(0,i-1)],b=points[i],c=points[i+1],d=points[Math.min(points.length-1,i+2)];
         const turn=(b[0]-a[0])*(d[2]-c[2])-(b[2]-a[2])*(d[0]-c[0]);
         const curvature=turn/(distance(a,b)*distance(c,d)||1);
@@ -365,5 +372,28 @@ export function miniSanDiegoRoads() {
     const d=distance(a,b),ux=(b[0]-a[0])/d,uz=(b[2]-a[2])/d,back=start.stations[j]-station;
     return {id:`spawn-${team}-1`,team,position:[b[0]-ux*back-uz*2.1,b[1]-(b[1]-a[1])*back/d,b[2]-uz*back+ux*2.1],yaw:Math.atan2(ux,uz)/radians};
   });
-  return {objects,paths,spawns,junctions};
+  const additions=[interchange.crossStreet,...interchange.ramps];
+  for(const path of additions) {
+    const panels=path.points.slice(1).map((b,i)=>makeDeck(path.id+"-road-"+i,path.points[i],b,path.clearWidth));
+    if(path!==interchange.crossStreet){
+      for(const panel of panels){
+        // Right-shoulder white and left-edge yellow framing a single travel lane.
+        const [floor,right,,,left]=panel.parts;
+        left.color="#e9b949";
+        panel.parts=[floor,left,right];
+      }
+    }else for(const panel of panels)panel.parts=panel.parts.slice(0,1);
+    fitBendJoints(panels,path.points,[extend(path.points[0],path.points[1]),extend(path.points.at(-1)!,path.points.at(-2)!)]);
+    if(path!==interchange.crossStreet){
+      for(const panel of panels)taperRampEdges(panel,main,roadWidth.freeway);
+      objects.push(...goreHatching(main,roadWidth.freeway,path));
+    }
+    for(const panel of panels)panel.name=path.name;
+    objects.push(...panels);
+  }
+  objects.push(...interchange.supports);
+  const roadPaths=[...paths,...additions];
+  const ends=missionValleyStreetEnds(interchange.crossStreet.points.at(-1)!,interchange.crossStreet.width);
+  objects.push(...ends.objects);
+  return {objects,paths:roadPaths,gradingPaths:[...roadPaths,...ends.roads],spawns,junctions,interchange};
 }

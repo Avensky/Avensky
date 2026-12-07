@@ -298,6 +298,7 @@ export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
         break;
       }
     }
+    const summitCanopy: LayoutObject[] = [];
     // Coastal scrub grows in pockets along the summit. Short cover keeps an
     // ocean view open where a second row of full-height trees would hide it.
     for (const [i, s] of stations(summit, 28, 12).entries()) {
@@ -308,10 +309,35 @@ export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
       if (y === undefined || waterAt(edge.x,edge.z) || nearest.distance <= nearest.width/2+1.5 ||
           reserved.some(site => clearance(site,edge.x,edge.z) < 1)) continue;
       const patch = colliderBox("sd-summit-verge-"+i, "scenic-grass-grid-light", [edge.x,y,edge.z],
-        [edge.w,.31+i%3*.07,edge.d], ["#9a975f","#a69d69","#8b915e"][i%3], edge.yaw, false);
-      patch.name = "La Jolla dry grass";
+        [edge.w,.31+i%3*.07,edge.d], ["#85975d","#8d995e","#778956"][i%3], edge.yaw, false);
+      patch.name = "La Jolla coastal grasses";
       add("verges", "La Jolla roadside gardens", [patch]);
       if (i%2) continue;
+      // A few mature, animated trees anchor the upper bank at bends among the
+      // hillside homes. Use the same saved trunk slot a smaller shrub occupied.
+      if (i%4===0) {
+        const kind=i%8===0 ? "stage-tree-oak-1" : "stage-tree-sycamore";
+        const tree=catalogPiece("scene-sd-tree-summit-canopy-"+i,kind,[0,0,0],i*67%360,1.03+i%3*.09);
+        const crown=Math.max(tree.size[0],tree.size[2])/2;
+        const options=[-1,1].flatMap(hand=>[crown+2,crown+6,crown+11].map(verge=>{
+          const offset=hand*(summit.width/2+verge), x=s.x+s.dz*offset, z=s.z-s.dx*offset;
+          return {x,z,h:surface(x,z)};
+        })).filter(p=>p.h!==undefined).sort((a,b)=>b.h!-a.h!);
+        const candidate=options.find(({x,z})=>{
+          const road=nearestSanDiegoRoad(paths,x,z);
+          return !waterAt(x,z) && road.distance>=road.width/2+crown+.5 &&
+            reserved.every(site=>clearance(site,x,z)>crown+.4) &&
+            planting.every(p=>Math.hypot(x-p.position[0],z-p.position[2])>crown*.66+1) &&
+            summitCanopy.every(p=>Math.hypot(x-p.position[0],z-p.position[2])>36);
+        });
+        if (candidate) {
+          tree.position=[candidate.x,0,candidate.z];
+          tree.name=(kind==="stage-tree-oak-1" ? "Mature hillside oak" : "Mature hillside sycamore");
+          planting.push(tree);
+          summitCanopy.push(tree);
+          continue;
+        }
+      }
       const [x,z] = local(edge,edge.w*.21,-edge.d*.30);
       const shrub = catalogPiece("scene-sd-tree-scrub-"+i, "stage-tree-juniper-1", [x,0,z], i*67%360);
       shrub.size = [2.1+i%5*.25, 1.25+i%3*.18, 1.9+i%4*.30];

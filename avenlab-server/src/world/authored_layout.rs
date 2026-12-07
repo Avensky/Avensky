@@ -102,12 +102,18 @@ pub struct TerrainGrid {
     surface: Option<GridSurface>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     trail: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    traffic: Option<StreetTraffic>,
     columns: usize,
     pub(crate) points: Vec<[f32; 3]>,
 }
 #[derive(Debug, Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 enum GridSurface { Grass, Dirt, Sand, Firm }
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+enum StreetTraffic { TwoWay, StreetApproach, OneWay, Yield, Apron }
 
 impl TerrainGrid {
     pub(crate) fn triangles(&self) -> Vec<[u32; 3]> {
@@ -123,6 +129,13 @@ impl TerrainGrid {
     }
 
     fn validate(&self) -> anyhow::Result<usize> {
+        if matches!(self.traffic, Some(StreetTraffic::StreetApproach)) {
+            anyhow::ensure!(self.points.len() == 4, "A socket approach needs one mouth and one fork");
+        }
+        if self.traffic.is_some() {
+            anyhow::ensure!(self.columns == 2 && matches!(self.surface, Some(GridSurface::Firm)),
+                "Street ribbons require a pair of firm edges per cross section");
+        }
         let n = self.points.len();
         anyhow::ensure!((2..=64).contains(&self.columns) && (2*self.columns..=4096).contains(&n)
             && n % self.columns == 0, "Invalid terrain dimensions");
@@ -331,7 +344,7 @@ impl AuthoredLayout {
                         "ring-0" | "ring-1" | "ring-2" | "ring-3" | "ring-4" | "ring-5" | "ring-6" | "ring-7" |
                         "chord-0" | "chord-1" | "chord-2" | "west-approach" | "east-approach-0" |
                         "east-approach-1" | "gardens-approach"));
-                let tag = if city_ribbon || racing_deck { crate::weather::pavement::PAVEMENT_TAG } else { surface as u128 };
+                let tag = if grid.traffic.is_some() || city_ribbon || racing_deck { crate::weather::pavement::PAVEMENT_TAG } else { surface as u128 };
                 let collider = ColliderBuilder::new(mesh).collision_groups(groups).friction(1.2)
                     .user_data(tag).build();
                 colliders.insert_with_parent(collider, handle, bodies);
@@ -488,6 +501,29 @@ mod tests {
         }
     }
     #[test]
+    fn authored_street_ribbons_preserve_direction_and_wet_grip() {
+        let mut value = serde_json::to_value(sample()).unwrap();
+        let object = &mut value["objects"][0];
+        object["piece"] = serde_json::json!("terrain-grid");
+        object["parts"] = serde_json::json!([]);
+        object["terrain"] = serde_json::json!({"surface":"firm","columns":2,"points":[
+            [-0.5,0,-0.5],[0.5,0,-0.5],[-0.5,0,0.5],[0.5,0,0.5]
+        ]});
+        for flow in ["two-way", "street-approach", "one-way", "yield", "apron"] {
+            value["objects"][0]["terrain"]["traffic"] = flow.into();
+            let doc: AuthoredLayout = serde_json::from_value(value.clone()).unwrap();
+            doc.validate("test").unwrap();
+            assert_eq!(serde_json::to_value(&doc).unwrap()["objects"][0]["terrain"]["traffic"], flow);
+            let mut bodies = RigidBodySet::new();
+            let mut colliders = ColliderSet::new();
+            let handles = doc.spawn(&mut bodies, &mut colliders, [0.; 3], InteractionGroups::all());
+            let contact = bodies[handles[0]].colliders()[0];
+            assert_eq!(colliders[contact].user_data, crate::weather::pavement::PAVEMENT_TAG);
+        }
+        value["objects"][0]["terrain"]["surface"] = "grass".into();
+        assert!(serde_json::from_value::<AuthoredLayout>(value).unwrap().validate("test").is_err());
+    }
+    #[test]
     fn terrain_grid_matches_rendered_grade_and_rejects_bad_rows() {
         let mut value = serde_json::to_value(sample()).unwrap();
         let o = &mut value["objects"][0];
@@ -561,7 +597,7 @@ mod tests {
         let deck = &mut doc.objects[0];
         deck.piece = "terrain-grid".into();
         deck.parts.clear();
-        deck.terrain = Some(TerrainGrid { surface: Some(GridSurface::Firm), trail: None, columns: 4,
+        deck.terrain = Some(TerrainGrid { surface: Some(GridSurface::Firm), trail: None, traffic: None, columns: 4,
             points: vec![[-0.5, 0.1, -0.5], [-0.47, 0., -0.5], [0.47, 0., -0.5], [0.5, 0.1, -0.5],
                          [-0.5, 0.1, 0.5], [-0.47, 0., 0.5], [0.47, 0., 0.5], [0.5, 0.1, 0.5]] });
         for (id, wet) in [("inner-viaduct-chord-0", true), ("inner-viaduct-ring-7", true),

@@ -14,6 +14,7 @@ export const deckMaterials:Record<string,readonly number[]>={
 };
 export type Finish="asphalt"|"concrete";
 export function streetFinish(o:LayoutObject):Finish|undefined {
+  if (/^(section-(street|freeway|viaduct)-|junction-(tee|cross|bend)-)/.test(o.piece)) return "asphalt";
   // The excavation tool and tunnel fitter share the "-floor" socket convention.
   // Keep their portable floors in the original batch unless the district already specifies asphalt.
   if (o.piece === "excavated-road" && !o.id.endsWith("-floor")) return "asphalt";

@@ -44,6 +44,30 @@ test('minimap team radio shows allies and only enemies detected by living teamma
   const me=vehicle('me','red',0),ally=vehicle('ally','red',1000),enemy=vehicle('enemy','blue',1100),hidden=vehicle('hidden','blue',400);
   network.setState({connected:true,playerId:'me',room_id:4,snapshot:{tick:1,received_at_ms:performance.now(),entities:[me,ally,enemy,hidden]}});pose.setState({x:0,z:0,yaw:0});
   root=createRoot(document.getElementById('root'));
+  await t.test("the in-game Navigation menu arms and dismisses the Summit time trial",async()=>{
+    const {useWorldStore:world}=await load("store/world/worldStore.ts");
+    const {useNavigationStore:nav}=await load("store/world/navigationStore.ts");
+    const {useSummitTrial}=await load("ui/Minimap/summitTrialSession.ts");
+    const map=JSON.parse(readFileSync(new URL("../../avenlab-server/src/assets/blocks/mini_san_diego_colliders.json",import.meta.url)));
+    try {
+      await act(async()=>{world.setState({map});root.render(h(Minimap,{forceExpanded:true}));});
+      const entrance=()=>Array.from(document.querySelectorAll("button")).find(b=>b.textContent.includes("Summit"));
+      assert.equal(entrance().textContent,"Summit time trial");
+      assert.equal(useSummitTrial.getState().active,null);
+      await act(async()=>entrance().click());
+      assert.equal(entrance().getAttribute("aria-pressed"),"true");
+      assert.ok(nav.getState().destination);
+      const route=document.querySelector('g[aria-label="La Jolla Summit time trial"]');
+      assert.deepEqual(Array.from(route.querySelectorAll("title"),el=>el.textContent),
+        ["Mount Soledad start","Checkpoint 1","Checkpoint 2","La Jolla Shores finish"]);
+      assert.match(document.querySelector(".gps-status").textContent,/cross the summit start downhill/i);
+      await act(async()=>entrance().click());
+      assert.equal(nav.getState().destination,null);
+      assert.equal(document.querySelector('g[aria-label="La Jolla Summit time trial"]'),null);
+    } finally {
+      await act(async()=>{root.render(null);world.setState({map:null});nav.getState().setDestination(null);});
+    }
+  });
   await t.test('actual map renders relationship colours and keeps shared detection while self is stationary',async()=>{
    await act(async()=>root.render(h(Minimap,{forceExpanded:true})));
    const allyDot=document.querySelector('[data-player-id="ally"]'),enemyDot=document.querySelector('[data-player-id="enemy"]');assert(allyDot);assert(enemyDot);assert.equal(allyDot.getAttribute('fill'),blue);assert.equal(enemyDot.getAttribute('fill'),orange);assert.equal(allyDot.dataset.edge,'true');
