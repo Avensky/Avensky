@@ -15,6 +15,7 @@ const {land,waters}=regionalRelief({prefix:"sd",bounds:{x0,x1,z0,z1},
   zCuts:[-1755,-1700,-1650,-440,-360,-280,-215,-155,-110,-75,-40,-10,25,56,85,117,150,215,290],
   roads:network.paths,openings:scenery.cutouts,elevation:(x,z)=>scenery.terrainHeight(x,z,ground(x,z)), water:waterAt});
 const banks=sanDiegoEarthworks(network.paths,land);
+scenery.settle([...land, ...banks], network.objects.filter(o => o.piece === "sidewalk"), waters);
 const layout={...emptyLayout("mini_san_diego"),title:"Mini San Diego",base:"replace",ground:false,repeat:false,
   spawns:network.spawns,objects:[...network.objects,...scenery.objects,...land,...banks,...waters],groups:scenery.groups};
 const document=withLayoutMap({schema_version:2,map_id:layout.map_id,sky:"foggy_day",

@@ -17,6 +17,8 @@ export function TriCityDetailInstall({ worldId }: { worldId?: string }) {
         {hashes.size ? "Add or verify city models" : "Load detailed city models"}
       </button>
       <a className="menu-control" href={streetMap} target="_blank" rel="noreferrer">View street map</a>
+      {worldId === "mini_san_diego" && <a className="menu-control" data-selection-action
+        href="/previews/geographic-city.html?view=sunset&amp;time=1170" target="_blank" rel="noreferrer">Open geographic camera</a>}
       <input ref={picker} type="file" accept=".zip,.glb" multiple hidden aria-label="American Cities model files"
         onChange={event => {
           const files = Array.from(event.target.files ?? []);

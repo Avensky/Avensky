@@ -3,6 +3,8 @@ import { geoLandmark } from "./geoLandmarks.ts";
 import { ground, waterAt } from "./miniSanDiegoGeo.ts";
 import { miniSanDiegoRoads, nearestSanDiegoRoad, type SanDiegoRoadPath } from "./miniSanDiegoRoads.ts";
 import { airfield, catalogPiece, clearance, garage, garden, laidLot, local, museumQuay, type Rect, type Site } from "./miniSanDiegoDestinations.ts";
+import { landSurvey } from "./landSurvey.ts";
+import { authoredSurfaceHeight } from "./authoredSurfaceHeight.ts";
 import { colliderBox } from "./excavation.ts";
 
 type RoadNetwork = ReturnType<typeof miniSanDiegoRoads>;
@@ -33,6 +35,8 @@ const cornerSigns=[[-1,-1],[-1,1],[1,-1],[1,1]];
 export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
   const objects:LayoutObject[]=[],groups:LayoutGroup[]=[], cutouts:Rect[]=[], reserved:Site[]=[], terraces:Site[]=[];
   const rims:Site[]=[];
+  const parcels: {item: LayoutObject; group: string; title: string; maxRelief: number}[] = [];
+  const planting: LayoutObject[] = [];
   const wards=new Map<string,LayoutGroup>();
   function add(id:string,name:string,items:LayoutObject[]) {
     if(!items.length)return;
@@ -164,13 +168,8 @@ export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
         item.position=[site.x,site.y,site.z];item.yaw=site.yaw;
         if(city)item.name=businesses[(seq+choices.indexOf(key))%businesses.length];
         item.destruction={enabled:true,hp:city?1650:950,smallArms:0,cannon:1,bomb:1.5,rubble:"clear"};
-        const items=[item];
-        if(high-low>.5){
-          const footing=colliderBox(item.id+"-foundation","building-footing",[site.x,low-.15,site.z],
-            [site.w,high-low+.08,site.d],"#968d81",site.yaw);
-          footing.name="Terraced building foundation";items.push(footing);
-        }
-        reserved.push(site); add(group,city?"Downtown storefronts and towers":harbor?"North Harbor workshops":"Hillside and island neighborhoods",items);
+        reserved.push(site);
+        parcels.push({item, group, title:city?"Downtown storefronts and towers":harbor?"North Harbor workshops":"Hillside and island neighborhoods", maxRelief: city ? 4.6 : 5.4});
       }
     }
   }
@@ -190,7 +189,7 @@ export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
         const tree=catalogPiece("scene-sd-tree-"+n,treePiece,[x,city?station.y+.075:ground(x,z),z],(n*137.51)%360,
           isPalm?.84+(n%8)*.065:.30+(n%7)*.047);
         if(!isPalm)tree.color="#839c6d";
-        add("planting","Palm avenues and canyon stands",[tree]);
+        planting.push(tree);
       }
     }
     if(!city&&!waterfront)continue;
@@ -231,5 +230,32 @@ export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
     }
     return height;
   }
-  return {objects,groups,cutouts,terrainHeight};
+  function settle(land: LayoutObject[], sidewalks: LayoutObject[], water: LayoutObject[]) {
+    const surface = landSurvey(land);
+    for (const tree of planting) {
+      const [x, , z] = tree.position;
+      const root = surface(x, z, authoredSurfaceHeight(sidewalks, x, z));
+      if (root === undefined || root <= (authoredSurfaceHeight(water, x, z) ?? -Infinity)) continue;
+      tree.position[1] = root - .03;
+      add("planting", "Palm avenues and canyon stands", [tree]);
+    }
+    for (const {item, group, title, maxRelief} of parcels) {
+      const [x, , z] = item.position, [width, , depth] = item.size;
+      const levels = surface.footprint(x, z, width, depth, item.yaw);
+      if (!levels || levels.high - levels.low > maxRelief) continue;
+      const waterY = authoredSurfaceHeight(water, x, z) ?? -Infinity;
+      if (levels.high <= waterY) continue;
+      item.position[1] = levels.high - .03;
+      const items = [item];
+      if (levels.high - levels.low > .03) {
+        const bottom = levels.low - .10;
+        const base = colliderBox(item.id + "-foundation", "building-footing", [x, bottom, z],
+          [width, item.position[1] - bottom, depth], "#968d81", item.yaw);
+        base.name = "Terraced building foundation";
+        items.push(base);
+      }
+      add(group, title, items);
+    }
+  }
+  return {objects,groups,cutouts,terrainHeight,settle};
 }

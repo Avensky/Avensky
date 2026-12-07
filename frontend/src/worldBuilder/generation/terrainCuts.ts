@@ -18,6 +18,14 @@ function clip(poly: V3[], axis: 0 | 2, edge: number, side: number) {
   return result;
 }
 
+/** Keep the portion of a local-space triangle inside a rectangular footprint. */
+export function clipFootprint(triangle: V3[], x0: number, x1: number, z0: number, z1: number) {
+  let polygon = clip(triangle, 0, x0, 1);
+  polygon = clip(polygon, 0, x1, -1);
+  polygon = clip(polygon, 2, z0, 1);
+  return clip(polygon, 2, z1, -1);
+}
+
 function slab(a: V3, b: V3, half: number, overlap: number) {
   const length = Math.hypot(b[0]-a[0], b[2]-a[2]);
   const dx = (b[0]-a[0])/length, dz = (b[2]-a[2])/length;
@@ -32,11 +40,7 @@ function slab(a: V3, b: V3, half: number, overlap: number) {
     left: Math.min(a[0],b[0])-margin, right: Math.max(a[0],b[0])+margin,
     near: Math.min(a[2],b[2])-margin, far: Math.max(a[2],b[2])+margin,
     intersection(triangle: V3[]) {
-      let p = triangle.map(local);
-      p = clip(p,0,-half,1);
-      p = clip(p,0,half,-1);
-      p = clip(p,2,-overlap,1);
-      return clip(p,2,length+overlap,-1);
+      return clipFootprint(triangle.map(local), -half, half, -overlap, length + overlap);
     },
     floor,
     overlaps(o: LayoutObject, clearance: number) {

@@ -1,5 +1,6 @@
 import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
 import { terrainIndices } from "../document/terrainGrid.ts";
+import { clipFootprint } from "./terrainCuts.ts";
 
 function* terrainFaces(objects: LayoutObject[]) {
   for (const o of objects) {
@@ -39,17 +40,18 @@ export function elevationLines(objects: LayoutObject[]) {
 // Keep lookups local even when the road planner and grass brush need thousands
 // of samples. Both use the collision diagonal, including on rotated grids.
 export function landSurvey(objects: LayoutObject[]) {
-  type Face = (x: number, z: number) => number | undefined;
+  type Face = { points: V3[]; height: (x: number, z: number) => number | undefined };
   const cells = new Map<string, Face[]>();
   const cell = (n: number) => Math.floor(n / 32);
-  for (const [[ax,ay,az],[bx,by,bz],[cx,cy,cz]] of terrainFaces(objects)) {
+  for (const points of terrainFaces(objects)) {
+    const [[ax,ay,az],[bx,by,bz],[cx,cy,cz]] = points;
     const det = (bx-ax)*(cz-az) - (cx-ax)*(bz-az);
     if (Math.abs(det)<1e-9) continue;
-    const face: Face = (x,z) => {
+    const face: Face = { points, height(x,z) {
       const v = ((x-ax)*(cz-az)-(z-az)*(cx-ax))/det;
       const w = ((z-az)*(bx-ax)-(x-ax)*(bz-az))/det;
       if (Math.min(v,w,1-v-w)>=-1e-7) return ay + (by-ay)*v + (cy-ay)*w;
-    };
+    } };
     for (let x=cell(Math.min(ax,bx,cx)); x<=cell(Math.max(ax,bx,cx)); x++)
       for (let z=cell(Math.min(az,bz,cz)); z<=cell(Math.max(az,bz,cz)); z++) {
         const key = x+","+z, faces = cells.get(key) ?? [];
@@ -57,12 +59,38 @@ export function landSurvey(objects: LayoutObject[]) {
         cells.set(key,faces);
       }
   }
-  return (x: number,z: number,ground?: number) => {
+  function at(x: number,z: number,ground?: number) {
     let top = ground;
     for (const face of cells.get(cell(x)+","+cell(z)) ?? []) {
-      const height = face(x,z);
+      const height = face.height(x,z);
       if (height !== undefined && (top === undefined || height>top)) top = height;
     }
     return top;
-  };
+  }
+
+  // Extrema of a linear triangle occur at vertices of its intersection with the lot.
+  // Including the clipped edges finds road-bank crests between building corners.
+  function footprint(x: number, z: number, width: number, depth: number, yaw: number) {
+    const a = yaw * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    const hx = (Math.abs(c) * width + Math.abs(s) * depth) / 2;
+    const hz = (Math.abs(s) * width + Math.abs(c) * depth) / 2;
+    const faces = new Set<Face>();
+    for (let i = cell(x - hx); i <= cell(x + hx); i++) {
+      for (let j = cell(z - hz); j <= cell(z + hz); j++) {
+        for (const face of cells.get(i + "," + j) ?? []) faces.add(face);
+      }
+    }
+    let high = -Infinity, low = Infinity;
+    for (const face of faces) {
+      const local = face.points.map(([px, y, pz]): V3 => [
+        (px - x) * c - (pz - z) * s, y, (px - x) * s + (pz - z) * c,
+      ]);
+      for (const [, y] of clipFootprint(local, -width / 2, width / 2, -depth / 2, depth / 2)) {
+        high = Math.max(high, y);
+        low = Math.min(low, y);
+      }
+    }
+    return Number.isFinite(high) ? { high, low } : undefined;
+  }
+  return Object.assign(at, { footprint });
 }

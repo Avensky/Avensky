@@ -1,3 +1,54 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Geographic city render</title><style>html,body,main{height:100%;margin:0;background:#74889a}#kit{position:fixed;top:8px;left:8px;background:#202830d9;color:white;padding:6px;font:13px system-ui}#status{margin-left:6px}</style></head>
-<body><main></main><label id="kit">Local city art <input type="file" multiple accept=".zip,.glb"><span id="status"></span></label><script type="module" src="./geographic-city.tsx"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#17232e">
+  <title>Geographic camera · Avensky</title>
+  <style>
+    *{box-sizing:border-box}
+    html,body,main{height:100%;margin:0}
+    body{background:#74889a;color:#f1f5f7;font:15px/1.35 system-ui,sans-serif}
+    main{display:grid;place-items:center}
+    #camera{position:fixed;z-index:2;top:max(.65rem,env(safe-area-inset-top));left:max(.65rem,env(safe-area-inset-left));width:min(21rem,calc(100% - 1.3rem));max-height:calc(100dvh - 1.3rem);overflow:auto;background:#182631f2;border:1px solid #91a2af;border-radius:.5rem}
+    summary{cursor:pointer;padding:.65rem .8rem;font-weight:650}
+    #panel{padding:0 .8rem .8rem}
+    form,.row{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+    label{display:grid;gap:.15rem;font-size:.85rem}
+    .wide,form button{grid-column:1/-1}
+    select,input,button{margin:0;min-width:0;width:100%;min-height:2.45rem;font:inherit;color:inherit;background:#263a48;border:1px solid #849dac;border-radius:.25rem;padding:.35rem .45rem}
+    button{cursor:pointer;font-weight:650}
+    :focus-visible{outline:3px solid #f3cd86;outline-offset:2px}
+    #preset,form,#kit{margin-bottom:.6rem}
+    #status{display:block;font-size:.83rem;color:#ffe4ae;overflow-wrap:anywhere}
+    [hidden]{display:none!important}
+  </style>
+</head>
+<body>
+  <main aria-label="City preview"></main>
+  <details id="camera">
+    <summary>Geographic camera</summary>
+    <div id="panel">
+      <label id="preset">View
+        <select id="view">
+          <option value="market">Market Street</option><option value="bay">Downtown from the bay</option>
+          <option value="sunset">Pacific from the hills</option><option value="east">Eastern mountains</option>
+          <option value="custom" hidden>Custom position</option>
+        </select>
+      </label>
+      <form id="compass">
+        <label>Longitude °<input name="lon" type="number" step="any" required></label>
+        <label>Latitude °<input name="lat" type="number" step="any" required></label>
+        <label>Bearing ° from north<input name="bearing" type="number" step="any" required></label>
+        <label>Eye height · game m<input name="height" type="number" step="any" min=".2" max="2000" required></label>
+        <label class="wide">Camera tilt °<input name="pitch" type="number" step="any" min="-89" max="89" required></label>
+        <button>Apply camera</button>
+      </form>
+      <label id="kit">Local city art<input id="art" type="file" multiple accept=".zip,.glb"></label>
+      <button id="copy" type="button">Copy view link</button>
+      <output id="status" aria-live="polite"></output>
+    </div>
+  </details>
+  <script type="module" src="./geographic-city.tsx"></script>
+</body>
+</html>

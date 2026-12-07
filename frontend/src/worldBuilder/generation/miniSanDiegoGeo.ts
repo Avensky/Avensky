@@ -7,6 +7,12 @@ export const geoGrid = { columns: survey.columns, rows: survey.rows,
   dx: (geoBounds.east - geoBounds.west) / survey.columns,
   dz: (geoBounds.south - geoBounds.north) / survey.rows };
 
+/** WorldCover 95 (mangroves) uses reserved nibble 15 beside the decade codes. */
+export function unpackWorldCover(sample: number): number {
+  const code = sample & 15;
+  return code === 15 ? 95 : code * 10;
+}
+
 const { columns, rows, dx, dz } = geoGrid;
 const heights = new Float32Array(columns * rows);
 const landClasses = new Uint8Array(columns * rows);
@@ -19,7 +25,7 @@ for (let j = 0; j < rows; j++) {
     const signedMetres = bits >= 32768 ? bits - 65536 : bits;
     const classified = cover.charCodeAt(i);
     const waterFraction = (classified >> 4) / 15;
-    landClasses[index] = (classified & 15) * 10;
+    landClasses[index] = unpackWorldCover(classified);
     // The survey gives topography on land. The offshore bed is an authored
     // three-metre shelf. Coastal samples taper to the zero-height water plane.
     heights[index] = waterFraction < 0.5
