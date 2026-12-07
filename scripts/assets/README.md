@@ -16,6 +16,7 @@ The general uploader, `staging_upload.py`, accepts list-based URL/hash/size mani
 | GitHub Actions, an approved upload manifest and a supported private source accessible to the runner | A scoped GitHub sender can publish and read back the approved export | Establish the private source transfer before claiming an upload. The Rook verifier below only reads existing storage. |
 | Authorized operator session with the existing storage writer identity | On the connected host, after transferring the private exports there | [Server upload and verification](#publish-from-the-connected-staging-server); [Uri with both copies](#publish-uri-from-the-operator-host) |
 | Existing GitHub publisher plus an export host that can reach private S3 | GitHub issues the ticket; the export host sends and reads back the bytes | [Publish the next pack](#publish-the-next-pack), or the Uri ticket procedure below |
+| Marina boat pack on an export host that can reach private S3 | The staging role issues encrypted tickets and the export host sends the 24 models | [Publish the curated marina boats](#publish-the-curated-marina-boats) |
 | Verified wardrobe digest objects already in storage | Inside S3 through the publisher workflow | [Organize verified wardrobe copies](#organize-a-verified-manual-upload-inside-lightsail) |
 
 Storage authority and getting private export bytes to the sender are separate. A supported private download, transfer integration, or an already connected export host can supply the source. Merely having GitHub repository access does not transfer a local GLB to a runner. A workspace-only path or an upload ticket is not an external source URL. Never place the model, raw source data, credentials or signed source URLs in public Git, workflow inputs or logs. Committing the exact approved catalog and a focused sender is ordinary authorized implementation; missing source delivery is a transfer capability, not a request to set up storage again.
@@ -23,6 +24,32 @@ Storage authority and getting private export bytes to the sender are separate. A
 `--server-identity` selects credentials on the machine executing the uploader. It does **not** open SSH or use another machine's credentials. An authorized operator connection remains an alternative when exposed. The staging game gateway serves GET/HEAD only, and GitHub's deployment SSH key is restricted to site/game publication. Do not infer an operator shell from a successful deployment, invent a connection, or expand the game reader's permissions.
 
 Keep existing user approval in effect and complete the available route without asking for the same upload permission again. Report an unavailable private source transfer or tool operation precisely after checking the supported routes. Respect actual network or approval denials; a new ticket does not override them.
+
+## Publish the curated marina boats
+
+The [marina catalog](../../frontend/scripts/staging-marina-fleet.json) covers eight boats and three detail levels per boat. Run the sender on the host holding the original private export ZIP. It checks all 24 local GLBs, uses conditional writes to the approved digest keys, and verifies each full readback by size and SHA-256.
+
+From an Avensky checkout on an export host with an authenticated GitHub CLI, run:
+
+```sh
+python3 scripts/assets/marina_delivery.py publish ~/Avensky-yacht-marina-trials.zip
+```
+
+The sender creates or reuses a local recipient key, requests three encrypted tickets using the existing staging publisher, and downloads and uses them on that host. Each ticket grants fifteen minutes of access to eight exact keys. Keep the recipient's private key on the export host.
+
+For a host without an authenticated GitHub CLI, run the following once. Share the printed **public certificate** with the operator who can [run the marina upload workflow](https://github.com/Avensky/Avensky/actions/workflows/marina-upload.yml). The workflow accepts this base64 certificate and a request label. A focused change to the reviewed public PEM at `scripts/assets/marina-upload-recipient.pem` on main can also request tickets. Reuse the same private key for that recipient.
+
+```sh
+python3 scripts/assets/marina_delivery.py recipient
+```
+
+Download the three encrypted artifacts from the same run and attempt, and extract `helm.cms`, `dock.cms` and `distance.cms` into one directory on the export host. A rerun of the matching authorization run issues fresh tickets for the same valid recipient.
+
+```sh
+python3 scripts/assets/marina_delivery.py send ~/Avensky-yacht-marina-trials.zip /private/marina-tickets
+```
+
+For a recipient in a custom directory, pass `--recipient-directory /private/receiver` to the sender. After it reports 24 verified files, run [Verify private staging marina](https://github.com/Avensky/Avensky/actions/workflows/verify-marina-storage.yml) for an independent full readback before activating the Fleet catalog.
 
 ## Verify the Rook object from GitHub
 
