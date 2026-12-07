@@ -13,6 +13,7 @@ import {sanDiegoEarthworks} from "../frontend/src/worldBuilder/generation/sanDie
 const network=miniSanDiegoRoads(),scenery=miniSanDiegoScenery(network);
 const {west:x0,east:x1,north:z0,south:z1}=geoBounds;
 const {land,waters}=regionalRelief({prefix:"sd",bounds:{x0,x1,z0,z1},
+  mergeFlatSeabed:true,
   tidalShore:{x0:-1345,x1:-1040,z0:-2110,z1:-1760},
   detail:{x0:-1130,x1:-925,z0:-1860,z1:-1620,spacing:30},
   xCuts:[-1090,-1040,-990,-620,-490,-370,-265,-185,-135,-97,-62,-32,0,30,70,105,145,190,250,335],

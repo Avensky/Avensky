@@ -9,6 +9,7 @@ type ReliefOptions = {
   bounds:Rect; prefix:string; xCuts:number[]; zCuts:number[]; openings:Rect[];
   detail?: Rect & { spacing:number };
   tidalShore?: Rect;
+  mergeFlatSeabed?: boolean;
   roads:Corridor[]; elevation:(x:number,z:number)=>number; water:(x:number,z:number)=>boolean;
 };
 
@@ -83,6 +84,38 @@ export function compactShelf(rows: V3[][]) {
   const columns = retained[0].map((_,i) => i).filter(i => i === 0 || i === retained[0].length-1 ||
     retained.some(row => keep(row[i-1],row[i],row[i+1])));
   return retained.map(row => columns.map(i => row[i]));
+}
+
+/** Coalesce full-edge neighbors on a constant-depth shelf. Only two-triangle
+ * rectangles of exactly equal elevation qualify, so shore and road geometry
+ * retain their original vertices. Keep the first tile's authored identifier. */
+export function mergeFlatSeabed(land: LayoutObject[]) {
+  const shelf=land.filter(o => o.yaw===0 && o.position[1]<0 && o.terrain?.columns===2 &&
+    o.terrain.points.length===4 && o.terrain.points.every(([x,y,z],i)=>
+      y===0 && x===(i%2 ? .5 : -.5) && z===(i<2 ? -.5 : .5)));
+  const removed=new Set<LayoutObject>();
+  for (const tile of shelf) {
+    if (removed.has(tile)) continue;
+    for (;;) {
+      const shared=shelf.find(next => {
+        if (tile===next || removed.has(next) || tile.position[1]!==next.position[1] ||
+            tile.terrain?.surface!==next.terrain?.surface) return false;
+        return ([0,2] as const).some(axis=>{
+          const cross=axis===0?2:0, span=tile.size[axis]+next.size[axis];
+          return span <= 512 && Math.abs(tile.position[cross]-next.position[cross])<1e-7 &&
+            Math.abs(tile.size[cross]-next.size[cross])<1e-7 &&
+            Math.abs(Math.abs(tile.position[axis]-next.position[axis])-span/2)<1e-7;
+        });
+      });
+      if (!shared) break;
+      const axis=Math.abs(tile.position[0]-shared.position[0]) > 1e-7 ? 0 : 2;
+      const start=Math.min(tile.position[axis]-tile.size[axis]/2,shared.position[axis]-shared.size[axis]/2);
+      tile.size[axis]+=shared.size[axis];
+      tile.position[axis]=start+tile.size[axis]/2;
+      removed.add(shared);
+    }
+  }
+  return land.filter(tile=>!removed.has(tile));
 }
 
 export function regionalRelief(o:ReliefOptions) {
@@ -188,5 +221,5 @@ export function regionalRelief(o:ReliefOptions) {
     }
   }
   const waters=rects.map((r,i)=>colliderBox(o.prefix+"-water-"+i,"coastal-water-visual",[(r.x0+r.x1)/2,-.12,(r.z0+r.z1)/2],[r.x1-r.x0,.12,r.z1-r.z0],"#256477",0,false));
-  return {land,waters};
+  return {land:o.mergeFlatSeabed ? mergeFlatSeabed(land) : land,waters};
 }

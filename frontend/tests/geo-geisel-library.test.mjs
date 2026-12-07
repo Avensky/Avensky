@@ -5,7 +5,7 @@ import { geo } from "../src/worldBuilder/generation/miniSanDiegoProjection.ts";
 import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
 import { local } from "../src/worldBuilder/generation/miniSanDiegoDestinations.ts";
 import { miniSanDiegoRoads, nearestSanDiegoRoad } from "../src/worldBuilder/generation/miniSanDiegoRoads.ts";
-import { geiselSite, hasGeiselStructure, libraryFloors } from "../src/worldBuilder/generation/geiselLibrary.ts";
+import { geiselSite, geiselSize, hasGeiselStructure, libraryFloors } from "../src/worldBuilder/generation/geiselLibrary.ts";
 import { makePieceObject, pieceById } from "../src/worldBuilder/document/layoutDocument.ts";
 import { signNames, waterfrontSign } from "../src/worldBuilder/generation/waterfrontSigns.ts";
 import { geiselGeometry } from "../src/worldBuilder/scene/geiselGeometry.ts";
@@ -45,10 +45,18 @@ test("the library can be placed, edited and signed in World Builder with a singl
   assert.equal(waterfrontSign({...copy,parts:copy.parts.filter(p=>p.solid!==false)}),undefined);
   assert.ok(libraryFloors[3].radius>libraryFloors[0].radius && libraryFloors[3].radius>libraryFloors[5].radius);
   const mesh=geiselGeometry(), vertices=mesh.getAttribute("position");
-  assert.ok(mesh.index.count/3<5000);
+  assert.ok(mesh.index.count/3<9000);
+  const beds=[0,0];
   for(let i=0;i<vertices.count;i++){
     assert.ok(Math.abs(vertices.getX(i))<.5 && Math.abs(vertices.getZ(i))<.5);
     assert.ok(vertices.getY(i)>=0 && vertices.getY(i)<=1);
+    const x=vertices.getX(i)*geiselSize[0], y=vertices.getY(i)*geiselSize[1], z=vertices.getZ(i)*geiselSize[2];
+    if(y>.9 && y<2 && z>6.3 && z<11.5){
+      if(x>5 && x<12) beds[1]++;
+      if(x< -7 && x> -13) beds[0]++;
+      assert.ok(Math.abs(x)>2,"the sign-to-lobby walk remains open");
+    }
   }
+  assert.ok(beds.every(vertices=>vertices>150),"raised foliage flanks both sides of the plaza approach");
   mesh.dispose();
 });

@@ -491,7 +491,7 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
   parts += fitted;
   for (const item of doc.objects as LayoutObject[]) parts += lampStations(item.piece).length;
   if (parts > MAX_LAYOUT_PARTS)
-    throw Error(`Layout limit: ${MAX_LAYOUT_PARTS} shapes`);
+    throw Error(`Layout limit: ${MAX_LAYOUT_PARTS} shapes (this layout uses ${parts})`);
   if (doc.groups !== undefined) validateLayoutGroups(doc.groups, ids);
   if (doc.tornadoRoute !== undefined) validateTornadoRoute(doc.tornadoRoute, ids);
   return currentRidgePavement(structuredClone(doc) as WorldLayout);

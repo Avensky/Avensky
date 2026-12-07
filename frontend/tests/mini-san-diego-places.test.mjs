@@ -3,6 +3,7 @@ import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { isTorreyPine } from "../src/worldBuilder/props/torreyPines.ts";
 import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
 import { miniSanDiegoRoads, nearestSanDiegoRoad } from "../src/worldBuilder/generation/miniSanDiegoRoads.ts";
 
@@ -124,8 +125,11 @@ test("La Jolla homes meet the graded lots around separate bends and leave open r
   for (const tree of trees) {
     const r = nearestSanDiegoRoad(network.paths,tree.position[0],tree.position[2]);
     const highPalm = tree.piece === "coastal-feather-palm" && tree.size[1]*.60 > 4.5;
-    const crown = highPalm ? .55 : Math.max(tree.size[0],tree.size[2])/2;
-    assert.ok(r.distance >= r.width/2 + crown + .449, tree.id);
+    // High Torrey limbs are checked against the complete drivable height in geo-torrey-pines.
+    const trunk = tree.parts[0], torreyTrunk = isTorreyPine(tree.piece);
+    const clearance = torreyTrunk ? Math.hypot(trunk.size[0]*tree.size[0],trunk.size[2]*tree.size[2])/2 :
+      highPalm ? .55 : Math.max(tree.size[0],tree.size[2])/2;
+    assert.ok(r.distance >= r.width/2 + clearance + .449, tree.id);
     if (r.path.id === "sd-summit") hillsideTrees.add(tree.piece);
   }
   for (const species of ["stage-tree-oak-1", "stage-tree-sycamore", "stage-tree-birch-1"]) assert.ok(hillsideTrees.has(species));

@@ -343,7 +343,13 @@ export function miniSanDiegoRoads() {
   for (const [name,degree] of approaches) {
     if (degree<3) continue;
     const [x,y,z]=junctions[name];
-    const apron=colliderBox("sd-junction-"+name,"harbor-forecourt",[x,y-.41,z],[13,.40,13],"#424749");
+    // Infill sits under the three paved decks, including the descending edge of an approach.
+    let top = y-.01;
+    for (const dx of [-6.5,0,6.5]) for (const dz of [-6.5,0,6.5]) {
+      const near = nearestSanDiegoRoad(paths,x+dx,z+dz);
+      if (near.distance <= near.width/2) top = Math.min(top,near.point[1]-.025);
+    }
+    const apron=colliderBox("sd-junction-"+name,"harbor-forecourt",[x,top-.4,z],[13,.40,13],"#424749");
     apron.name="Street junction";objects.push(apron);
   }
   const [gateA,gateB]=paths.find(p=>p.id==="sd-harbor")!.points;

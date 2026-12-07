@@ -29,7 +29,6 @@ const collections: Record<StagingScenery["kind"], string> = {
 export const stagingScenery: StagingScenery[] = [
   ...definitions as StagingScenery[],
   timesSquareScenery,
-  ...torreyPinePieces,
   ...stagingCraftModels.map(({ label, url, placement }) => ({
     id: placement.id,
     kind: placement.kind as StagingScenery["kind"],
@@ -41,17 +40,18 @@ export const stagingScenery: StagingScenery[] = [
     parts: [],
   })),
 ];
-const byPiece = new Map(stagingScenery.map(definition => [definition.id, definition]));
+const sceneryPieces = [...stagingScenery, ...torreyPinePieces];
+const byPiece = new Map(sceneryPieces.map(definition => [definition.id, definition]));
 export const stagingSceneryFor = (piece: string) => byPiece.get(piece);
 
-export const stagingSceneryPieces: Piece[] = stagingScenery.map(definition => {
+export const stagingSceneryPieces: Piece[] = sceneryPieces.map(definition => {
   const { id, label, kind, size, parts } = definition;
   const solid = parts.some(part => part.solid !== false);
   return {
     id, label, size,
     source: definition.urls[0],
     category: kind === "tree" ? "greenery" : (kind === "industrial" || kind === "backdrop") ? "structures" : kind === "boat" ? "boats" : "props",
-    collection: collections[kind],
+    collection: definition.urls.length ? collections[kind] : "Coastal trees",
     description: kind === "backdrop" ? "Decorative city streets and skyline · no road or building collision"
       : kind === "tree" ? "Animated tree with a prototype trunk collider"
       : solid ? "Staging model with simplified collisions" : "Decorative staging model",

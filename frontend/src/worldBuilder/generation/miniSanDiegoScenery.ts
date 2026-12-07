@@ -152,13 +152,18 @@ export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
     }
   }
   let seq=0;
-  for(const path of districtPaths){
+  // Infill existing residential streets away from the restored campus and bluff.
+  const residential = districtPaths.filter(path => ["sd-mission","sd-island","sd-foothills"].includes(path.id));
+  const frontages = [...districtPaths.map(path => ({path,infill:false})), ...residential.map(path => ({path,infill:true}))];
+  let extraHomes = 0;
+  for(const {path,infill} of frontages){
     const city=downtown.includes(path),harbor=path.id==="sd-harbor", canyon=path.id==="sd-valley";
     const choices=city?commercial:harbor?workshops:homes;
     const spacing=city?12:harbor?34:canyon?170:path.id==="sd-foothills"?95:63;
     const group=city?"downtown":harbor?"docklands":"neighborhood";
-    for(const station of stations(path,spacing,12)){
+    for(const station of stations(path,spacing,infill ? 12+spacing/2 : 12)){
       for(const side of [-1,1]){
+        if (infill && extraHomes >= 6) break;
         seq++;
         // UC San Diego and the bluff are a campus and an open coastal mesa.
         // Keep the public vista west and the library sightline east of the drive.
@@ -178,6 +183,7 @@ export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
         if(city)item.name=businesses[(seq+choices.indexOf(key))%businesses.length];
         item.destruction={enabled:true,hp:city?1650:950,smallArms:0,cannon:1,bomb:1.5,rubble:"clear"};
         reserved.push(site);
+        if (infill) extraHomes++;
         parcels.push({item, group, title:city?"Downtown storefronts and towers":harbor?"North Harbor workshops":"Hillside and island neighborhoods", maxRelief: city ? 4.6 : 5.4});
       }
     }
