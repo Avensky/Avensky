@@ -1,16 +1,19 @@
 import { PlayerFlags } from "../store/input/protocol/inputMasks.ts";
 import layout from "../../../avenlab-server/src/assets/staging-earthworks.json" with { type: "json" };
 
+export const HAUL_TRUCK = "stage-tatra-815";
+
 export interface EarthworksView {
   heights: number[];
   revision: number;
   truckLoad: number;
   truckCapacity: number;
-  spills: { x: number; z: number; volume: number }[];
+  spills: { x: number; z: number; y?: number; volume: number }[];
   falling: { origin: [number, number, number]; height: number; volume: number } | null;
+  haul?: { driving: boolean; bedAngle: number; inBay: boolean; delivered: number };
 }
 
-export type ConstructionVehicle = "stage-forklift" | "stage-zbl-excavator";
+export type ConstructionVehicle = "stage-forklift" | "stage-zbl-excavator" | typeof HAUL_TRUCK;
 
 export interface ConstructionView {
   cargo: { id: number; position: [number, number, number]; rotation: [number, number, number, number] }[];
@@ -30,8 +33,8 @@ export interface ConstructionView {
 }
 
 export const equipmentBindings = [
-  { code: "KeyI", key: "I", flag: PlayerFlags.EQUIPMENT_RAISE, forklift: "Raise forks", excavator: "Raise boom" },
-  { code: "KeyK", key: "K", flag: PlayerFlags.EQUIPMENT_LOWER, forklift: "Lower forks", excavator: "Lower boom" },
+  { code: "KeyI", key: "I", flag: PlayerFlags.EQUIPMENT_RAISE, forklift: "Raise forks", excavator: "Raise boom", truck: "Raise dump bed" },
+  { code: "KeyK", key: "K", flag: PlayerFlags.EQUIPMENT_LOWER, forklift: "Lower forks", excavator: "Lower boom", truck: "Lower dump bed" },
   { code: "KeyU", key: "U", flag: PlayerFlags.STICK_IN, excavator: "Retract stick" },
   { code: "KeyJ", key: "J", flag: PlayerFlags.STICK_OUT, excavator: "Extend stick" },
   { code: "BracketLeft", key: "[", flag: PlayerFlags.BUCKET_CURL, excavator: "Curl bucket" },
@@ -43,9 +46,8 @@ export const equipmentBindings = [
 
 export function constructionActions(vehicle: ConstructionVehicle) {
   return equipmentBindings.flatMap(binding => {
-    const label = vehicle === "stage-forklift"
-      ? ("forklift" in binding ? binding.forklift : undefined)
-      : ("excavator" in binding ? binding.excavator : undefined);
+    const tool = vehicle === HAUL_TRUCK ? "truck" : vehicle === "stage-forklift" ? "forklift" : "excavator";
+    const label = (binding as Partial<Record<typeof tool, string>>)[tool];
     return label ? [{ ...binding, label }] : [];
   });
 }
@@ -66,17 +68,24 @@ function amount(value: unknown, max: number): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= max;
 }
 
+function isHaul(value: unknown) {
+  return record(value) && typeof value.driving === "boolean" && typeof value.inBay === "boolean" &&
+    amount(value.bedAngle, 0.8) && amount(value.delivered, 100000);
+}
+
 function isEarthworks(value: unknown): value is EarthworksView {
   if (!record(value) || !Array.isArray(value.heights) || value.heights.length !== layout.pile.grid ** 2 ||
       !value.heights.every(height => amount(height, 20000) && Number.isInteger(height)) ||
       !amount(value.revision, 0xffffffff) || !Number.isInteger(value.revision) ||
       !amount(value.truckCapacity, 20) || !amount(value.truckLoad, value.truckCapacity) ||
-      !Array.isArray(value.spills) || value.spills.length > 16) return false;
+      !Array.isArray(value.spills) || value.spills.length > 16 ||
+      (value.haul !== undefined && !isHaul(value.haul))) return false;
   if (!value.spills.every(spill => record(spill) && Number.isFinite(spill.x) && Number.isFinite(spill.z)
-      && amount(spill.volume, 20))) return false;
+      && (spill.y === undefined || Number.isFinite(spill.y))
+      && amount(spill.volume, 100000))) return false;
   const drop = value.falling;
   return drop === null || (record(drop) && vector(drop.origin, 3) && Number.isFinite(drop.height)
-    && amount(drop.volume, 0.56));
+    && amount(drop.volume, 20));
 }
 
 export function isConstructionView(value: unknown): value is ConstructionView {
@@ -89,7 +98,7 @@ export function isConstructionView(value: unknown): value is ConstructionView {
     ids.add(piece.id);
   }
   const tool = value.equipment;
-  return tool === null || (record(tool) && (tool.vehicle === "stage-forklift" || tool.vehicle === "stage-zbl-excavator")
+  return tool === null || (record(tool) && (tool.vehicle === "stage-forklift" || tool.vehicle === "stage-zbl-excavator" || tool.vehicle === HAUL_TRUCK)
     && [tool.lift, tool.boom, tool.stick, tool.bucket].every(x => typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= 2)
     && (tool.swing === undefined || (typeof tool.swing === "number" && amount(Math.abs(tool.swing), 1.36)))
     && (tool.bucketSoil === undefined || amount(tool.bucketSoil, 0.56))

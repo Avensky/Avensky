@@ -1218,14 +1218,26 @@ impl PhysicsWorld {
     }
 
     fn vehicle_pose_clear(&self,handle:RigidBodyHandle,config:crate::vehicle_state::VehicleConfig,pose:Isometry<Real>)->bool {
+        self.vehicle_pose_clear_at(handle, config, pose, None)
+    }
+
+    fn vehicle_pose_clear_at(&self, handle: RigidBodyHandle, config: VehicleConfig, pose: Isometry<Real>, ignored: Option<ColliderHandle>) -> bool {
         let [hx,hy,hz]=config.chassis_half_extents;let [cx,cy,cz]=config.chassis_com_offset;
-        self.query_pipeline.intersection_with_shape(&self.bodies,&self.colliders,&(pose*Isometry::translation(cx,cy,cz)),&*SharedShape::cuboid(hx,hy,hz),QueryFilter::default().groups(vehicle_collision_groups(false)).exclude_rigid_body(handle)).is_none()
+        let mut filter = QueryFilter::default().groups(vehicle_collision_groups(false)).exclude_rigid_body(handle);
+        filter.exclude_collider = ignored;
+        self.query_pipeline.intersection_with_shape(&self.bodies,&self.colliders,&(pose*Isometry::translation(cx,cy,cz)),&*SharedShape::cuboid(hx,hy,hz),filter).is_none()
     }
 
     fn vehicle_recovery_support(&self,config:crate::vehicle_state::VehicleConfig,pose:Isometry<Real>,road:f32)->bool {
+        self.vehicle_recovery_support_at(config, pose, road, None)
+    }
+
+    fn vehicle_recovery_support_at(&self, config: VehicleConfig, pose: Isometry<Real>, road: f32, ignored: Option<ColliderHandle>) -> bool {
+        let mut filter = QueryFilter::only_fixed();
+        filter.exclude_collider = ignored;
         [(config.front_track_width*0.5,config.front_axle_z),(-config.front_track_width*0.5,config.front_axle_z),(config.rear_track_width*0.5,config.rear_axle_z),(-config.rear_track_width*0.5,config.rear_axle_z)].iter().all(|(x,z)|{
             let p=pose*point![*x,0.0,*z];let ray=Ray::new(point![p.x,p.y+2.0,p.z],-Vector::y());
-            self.query_pipeline.cast_ray_and_get_normal(&self.bodies,&self.colliders,&ray,6.0,true,QueryFilter::only_fixed()).is_some_and(|(_,hit)|hit.time_of_impact>0.01&&hit.normal.y>0.7&&(ray.origin.y-hit.time_of_impact-road).abs()<0.8)
+            self.query_pipeline.cast_ray_and_get_normal(&self.bodies,&self.colliders,&ray,6.0,true,filter).is_some_and(|(_,hit)|hit.time_of_impact>0.01&&hit.normal.y>0.7&&(ray.origin.y-hit.time_of_impact-road).abs()<0.8)
         })
     }
 
@@ -1522,7 +1534,7 @@ impl PhysicsWorld {
         if transfer.is_none() && fallen {
             self.recover_vehicle_for_player(player_id)?;
         }
-        self.configure_vehicle_at(player_id, config, transfer)?;
+        self.configure_vehicle_at(player_id, config, transfer, None)?;
         if transfer.is_none() { self.launch_from_dock_garage(player_id); }
         Ok(())
     }
@@ -1570,7 +1582,8 @@ impl PhysicsWorld {
         } else {
             self.road_transfer_pose(config,team,handle)?
         };
-        self.configure_vehicle_at(player, config, Some(transfer))?;
+        let replaced = self.construction_replaced_collider(id);
+        self.configure_vehicle_at(player, config, Some(transfer), replaced)?;
         self.select_construction_machine(id, handle);
         self.vehicle_health.insert(player.into(),crate::vehicle_health::VehicleHealth::new(config.hull_hp));
         self.vehicles.get_mut(player).unwrap().powertrain.refill_gauges(config.resources);
@@ -1579,11 +1592,11 @@ impl PhysicsWorld {
 
     /// Editor tuning uses the same validated body/wheel rebuild as model swaps.
     pub fn configure_vehicle_for_player(&mut self, player_id: &str, config: crate::vehicle_state::VehicleConfig) -> Result<(), String> {
-        self.configure_vehicle_at(player_id, config, None)
+        self.configure_vehicle_at(player_id, config, None, None)
     }
 
     fn configure_vehicle_at(&mut self, player_id: &str, config: VehicleConfig,
-        transfer: Option<(Isometry<Real>, Real)>) -> Result<(), String> {
+        transfer: Option<(Isometry<Real>, Real)>, replaced: Option<ColliderHandle>) -> Result<(), String> {
         if self.is_defeated(player_id){return Err("Wait for respawn before changing or editing a vehicle".into());}
         let current = self.vehicles.get(player_id)
             .ok_or_else(|| "Spawn a vehicle before changing cars".to_string())?;
@@ -1613,12 +1626,8 @@ impl PhysicsWorld {
         let [hx, hy, hz] = config.chassis_half_extents;
         let [cx, cy, cz] = config.chassis_com_offset;
         let shape = SharedShape::cuboid(hx, hy, hz);
-        let collider_pose = pose * Isometry::translation(cx, cy, cz);
         self.query_pipeline.update(&self.colliders);
-        if self.query_pipeline.intersection_with_shape(
-            &self.bodies, &self.colliders, &collider_pose, &*shape,
-            QueryFilter::default().groups(vehicle_collision_groups(false)).exclude_rigid_body(handle),
-        ).is_some() {
+        if !self.vehicle_pose_clear_at(handle, config, pose, replaced) {
             return Err("Not enough room for this vehicle. Move to an open area and try again.".to_string());
         }
 

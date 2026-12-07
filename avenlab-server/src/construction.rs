@@ -10,6 +10,7 @@ use earthworks::{BUCKET_CAPACITY, Earthworks};
 
 pub(crate) const FORKLIFT: &str = "stage-forklift";
 pub(crate) const EXCAVATOR: &str = "stage-zbl-excavator";
+pub(crate) const TATRA: &str = "stage-tatra-815";
 
 const RAISE: u16 = 1 << 6;
 const LOWER: u16 = 1 << 7;
@@ -32,6 +33,7 @@ const DUMP_ANGLE: f32 = -0.25;
 enum Machine {
     Forklift,
     Excavator,
+    Tatra,
 }
 
 impl Machine {
@@ -39,7 +41,16 @@ impl Machine {
         match id {
             FORKLIFT => Some(Self::Forklift),
             EXCAVATOR => Some(Self::Excavator),
+            TATRA => Some(Self::Tatra),
             _ => None,
+        }
+    }
+
+    fn id(self) -> &'static str {
+        match self {
+            Self::Forklift => FORKLIFT,
+            Self::Excavator => EXCAVATOR,
+            Self::Tatra => TATRA,
         }
     }
 }
@@ -125,6 +136,13 @@ fn axis(mask: u16, positive: u16, negative: u16) -> f32 {
 }
 
 impl PhysicsWorld {
+    pub(super) fn construction_replaced_collider(&self, vehicle: &str) -> Option<ColliderHandle> {
+        self.construction
+            .as_ref()
+            .filter(|_| vehicle == TATRA)
+            .map(|site| site.earthworks.parked_truck)
+    }
+
     pub(crate) fn install_construction_yard(&mut self) {
         if self.construction.is_some() {
             return;
@@ -169,18 +187,28 @@ impl PhysicsWorld {
         handle: RigidBodyHandle,
         config: crate::vehicle_state::VehicleConfig,
     ) -> Option<Result<(Isometry<Real>, Real), String>> {
-        self.construction.as_ref()?;
-        let (x, z) = match Machine::from_id(id)? {
+        let site = self.construction.as_ref()?;
+        let machine = Machine::from_id(id)?;
+        let (x, z) = match machine {
             Machine::Forklift => (-415., -294.),
             Machine::Excavator => earthworks::excavator_spawn(),
+            Machine::Tatra => earthworks::truck_spawn(),
         };
-        let pose = [0., -3., 3.].into_iter().find_map(|offset| {
+        let taking_truck = machine == Machine::Tatra;
+        if taking_truck && site.earthworks.incoming_truck_load() {
+            return Some(Err(
+                "Wait for the dirt to land before taking the truck.".into()
+            ));
+        }
+        let ignored = self.construction_replaced_collider(id);
+        let offsets: &[f32] = if taking_truck { &[0.] } else { &[0., -3., 3.] };
+        let pose = offsets.iter().find_map(|offset| {
             let pose = Isometry::new(
                 vector![x, config.spawn_height(APRON), z + offset],
                 vector![0., std::f32::consts::FRAC_PI_2, 0.],
             );
-            (self.vehicle_pose_clear(handle, config, pose)
-                && self.vehicle_recovery_support(config, pose, APRON))
+            (self.vehicle_pose_clear_at(handle, config, pose, ignored)
+                && self.vehicle_recovery_support_at(config, pose, APRON, ignored))
             .then_some((pose, APRON))
         });
         Some(
@@ -203,6 +231,11 @@ impl PhysicsWorld {
             self.release_construction_machine(previous);
         }
         if let (Some(site), Some(machine)) = (&mut self.construction, machine) {
+            if machine == Machine::Tatra {
+                site.earthworks.driving(true, &mut self.colliders);
+            } else if machine == Machine::Excavator {
+                site.earthworks.open_next_load(&mut self.colliders);
+            }
             site.equipment = Some(Equipment {
                 machine,
                 body,
@@ -228,6 +261,9 @@ impl PhysicsWorld {
             .equipment
             .take()
             .expect("selected construction equipment");
+        if tool.machine == Machine::Tatra {
+            site.earthworks.driving(false, &mut self.colliders);
+        }
         if tool.bucket_soil > 0. {
             site.earthworks.return_to_pile(tool.bucket_soil);
             site.earthworks.sync_soil(&mut self.colliders);
@@ -249,13 +285,7 @@ impl PhysicsWorld {
             .filter(|tool| tool.body == body)
             .map(|tool| tool.machine);
         if let Some(machine) = machine {
-            self.select_construction_machine(
-                match machine {
-                    Machine::Forklift => FORKLIFT,
-                    Machine::Excavator => EXCAVATOR,
-                },
-                body,
-            );
+            self.select_construction_machine(machine.id(), body);
         }
     }
 
@@ -299,13 +329,15 @@ impl PhysicsWorld {
                 vehicle.brake = 1.;
             }
             let mask = command.unwrap_or(0);
-            if tool.machine == Machine::Forklift {
-                self.advance_forklift(&site.cargo, &mut tool, mask, dt);
-            } else {
-                if let Some(status) = drop_status {
-                    tool.status = status;
+            if let Some(status) = drop_status.filter(|_| tool.machine != Machine::Forklift) {
+                tool.status = status;
+            }
+            match tool.machine {
+                Machine::Forklift => self.advance_forklift(&site.cargo, &mut tool, mask, dt),
+                Machine::Excavator => {
+                    self.advance_excavator(&mut site.earthworks, &mut tool, mask, dt)
                 }
-                self.advance_excavator(&mut site.earthworks, &mut tool, mask, dt);
+                Machine::Tatra => self.advance_tatra(&mut site.earthworks, &mut tool, mask, dt),
             }
             site.equipment = Some(tool);
         }
@@ -313,6 +345,53 @@ impl PhysicsWorld {
             site.earthworks.sync_soil(&mut self.colliders);
         }
         self.construction = Some(site);
+    }
+
+    fn advance_tatra(
+        &mut self,
+        earthworks: &mut Earthworks,
+        tool: &mut Equipment,
+        mask: u16,
+        dt: f32,
+    ) {
+        let body = &self.bodies[tool.body];
+        let Some(id) = self.body_to_player.get(&tool.body) else {
+            return;
+        };
+        let Some(vehicle) = self.vehicles.get_mut(id) else {
+            return;
+        };
+        let ground_pose =
+            *body.position() * Isometry::translation(0., -vehicle.config.spawn_height(0.), 0.);
+        let outlet = earthworks.truck_discharge(ground_pose);
+        let input = axis(mask, RAISE, LOWER);
+        if input > 0. && body.linvel().norm() > 0.55 {
+            tool.status = "Stop before raising the dump bed.";
+            return;
+        }
+        let previous = earthworks.bed_angle;
+        earthworks.bed_angle = (previous + input * 0.53 * dt).clamp(0., 0.78);
+        if earthworks.bed_angle > 0.035 {
+            vehicle.throttle = 0.;
+            vehicle.brake = 1.;
+        }
+        if input < 0. || (input > 0. && previous == 0.) {
+            tool.status = "";
+        }
+        if previous < 0.55 && earthworks.bed_angle >= 0.55 {
+            let ground_y = self
+                .query_pipeline
+                .cast_ray(
+                    &self.bodies,
+                    &self.colliders,
+                    &Ray::new(outlet, -Vector::y()),
+                    12.,
+                    true,
+                    QueryFilter::only_fixed().exclude_collider(earthworks.parked_truck),
+                )
+                .map_or(APRON, |(_, travel)| outlet.y - travel);
+            earthworks.tip_truck(outlet, ground_y);
+        }
     }
 
     fn advance_excavator(&self, soil: &mut Earthworks, tool: &mut Equipment, mask: u16, dt: f32) {
@@ -469,10 +548,7 @@ impl PhysicsWorld {
             })
             .collect();
         let equipment = site.equipment.as_ref().map(|tool| EquipmentPose {
-            vehicle: match tool.machine {
-                Machine::Forklift => FORKLIFT,
-                Machine::Excavator => EXCAVATOR,
-            },
+            vehicle: tool.machine.id(),
             lift: tool.lift,
             boom: tool.excavator.boom,
             stick: tool.excavator.stick,

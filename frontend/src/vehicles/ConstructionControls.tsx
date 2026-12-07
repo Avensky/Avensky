@@ -1,8 +1,15 @@
-import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useMotionView } from "../store/session/networkViews";
 import { useInputStore } from "../store/input/inputStore";
 import { PlayerFlags } from "../store/input/protocol/inputMasks";
-import { constructionActions, equipmentBindings } from "./construction";
+import { useSocialStore } from "../store/social/socialStore";
+import { useGameStore } from "../store/presentation/gameStore";
+import { currentStagingMarina } from "../game/social/stagingFleet";
+import { requestSocial } from "../net/socialClient";
+import { assetAvailable } from "../assets/runtimeAssets";
+import { stagingTestVehicle } from "./stagingTestVehicles";
+import { constructionActions, equipmentBindings, HAUL_TRUCK, type ConstructionVehicle } from "./construction";
+import layout from "../../../avenlab-server/src/assets/staging-earthworks.json";
 import "./constructionControls.css";
 
 function HoldEquipment({ flag, label, keyHint }: { flag: number; label: string; keyHint: string }) {
@@ -32,6 +39,38 @@ function HoldEquipment({ flag, label, keyHint }: { flag: number; label: string; 
   </button>;
 }
 
+function HaulHandoff({ target, children }: { target: ConstructionVehicle; children: string }) {
+  const world = useSocialStore(s => currentStagingMarina(s.view));
+  const model = stagingTestVehicle(target);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const pending = useRef(false);
+  if (!world || !model || !assetAvailable(model.url)) return null;
+  async function select(worldId: number) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError("");
+    useInputStore.getState().releaseControls();
+    try {
+      await requestSocial("staging_fleet_select", { world_id: worldId, vehicle: target });
+      if (currentStagingMarina(useSocialStore.getState().view)?.id === worldId) {
+        useGameStore.setState({ camera: "DEFAULT" });
+      }
+    } catch (error) {
+      setError((error as Error).message);
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+  return <>
+    <button type="button" className="construction-controls__handoff" disabled={busy}
+      onClick={() => void select(world.id)}>{busy ? "Switching…" : children}</button>
+    {error && <p role="alert">{error}</p>}
+  </>;
+}
+
 export function ConstructionControls() {
   const tool = useMotionView(s => s.snapshot?.construction?.equipment?.vehicle);
   const loaded = useMotionView(s => s.snapshot?.construction?.equipment?.loaded ?? false);
@@ -40,6 +79,12 @@ export function ConstructionControls() {
   const truck = useMotionView(s => Math.round((s.snapshot?.construction?.earthworks?.truckLoad ?? 0) * 1000));
   const dropping = useMotionView(s => Boolean(s.snapshot?.construction?.earthworks?.falling));
   const aligned = useMotionView(s => s.snapshot?.construction?.equipment?.dumpAligned ?? false);
+  const haul = useMotionView(s => s.snapshot?.construction?.earthworks?.haul);
+  const distance = useMotionView(s => {
+    if (s.snapshot?.construction?.equipment?.vehicle !== HAUL_TRUCK) return undefined;
+    const p = s.getMe()?.position;
+    return p ? 5 * Math.round(Math.hypot(p[0] - layout.dumpBay.center[0], p[2] - layout.dumpBay.center[1]) / 5) : undefined;
+  });
   useEffect(() => () => {
     for (const action of equipmentBindings) {
       useInputStore.getState().setHeldPlayerFlag("touch-actions", action.flag, false);
@@ -47,18 +92,35 @@ export function ConstructionControls() {
   }, [tool]);
   if (!tool) return null;
   const forklift = tool === "stage-forklift";
-  return <section className="construction-controls" aria-label={forklift ? "Forklift controls" : "Excavator controls"}>
+  const driving = tool === HAUL_TRUCK;
+  const excavator = !forklift && !driving;
+  const delivered = Math.round((haul?.delivered ?? 0) * 1000);
+  const bedUp = (haul?.bedAngle ?? 0) > 0.035;
+  const haulHint = dropping ? "Dirt is unloading…"
+    : status || (bedUp ? "Lower the bed before driving."
+      : haul?.inBay ? (truck ? "Stop with the tailgate over the yellow bay, then raise the bed." : "The truck bed is empty.")
+      : truck ? "Follow the yellow arrows to the aggregate yard."
+      : "Load the Tatra with the excavator at the marina.");
+  return <section className="construction-controls" aria-label={forklift ? "Forklift controls" : driving ? "Dump truck controls" : "Excavator controls"}>
+    {haul && !forklift && <h2>Marina Fill Run</h2>}
     <div className="construction-controls__buttons">
       {constructionActions(tool).map(action => <HoldEquipment key={action.flag} flag={action.flag}
         label={action.flag === PlayerFlags.CARGO_GRIP && loaded ? "Release pallet" : action.label} keyHint={action.key}/>)}
     </div>
     {forklift && <p role="status">{status || (loaded ? "Pallet secured. Lower the forks where you want to set it down." : "Stop with the lowered forks under a pallet, then grip.")}</p>}
-    {!forklift && <>
+    {excavator && <>
       <p className="construction-controls__loads">Bucket <strong>{bucket} L</strong><span>Truck <strong>{truck} L</strong></span></p>
       <p role="status">{dropping ? "Dumping dirt…" : bucket > 0
         ? (aligned ? "Aligned over the truck. Open the bucket to dump."
           : "Raise the boom and swing left until the bucket is over the truck.")
         : status || "Open the bucket, lower it into the pile, then curl to scoop."}</p>
+      {haul && truck > 0 && !dropping && <HaulHandoff target={HAUL_TRUCK}>Drive loaded Tatra</HaulHandoff>}
+    </>}
+    {driving && <>
+      <p className="construction-controls__loads">Truck <strong>{truck} L</strong><span>Delivered <strong>{delivered} L</strong></span></p>
+      <p role="status">{haulHint}</p>
+      {distance !== undefined && !haul?.inBay && truck > 0 && <p>Aggregate yard · {distance} m</p>}
+      {truck === 0 && !dropping && <HaulHandoff target="stage-zbl-excavator">Back to the excavator</HaulHandoff>}
     </>}
   </section>;
 }

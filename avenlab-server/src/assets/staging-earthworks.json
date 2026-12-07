@@ -4,10 +4,16 @@
   "pile": { "center": [-362.55, -295], "grid": 9, "spacing": 0.5 },
   "truck": {
     "position": [-364.35, -289.6],
-    "bedCenter": -1.12,
-    "bedWidth": 2.16,
-    "bedLength": 2.78,
-    "bedFloor": 0.93,
-    "bedRim": 1.52
-  }
+    "bedCenter": -1.32,
+    "bedWidth": 2.04,
+    "bedLength": 3.54,
+    "bedFloor": 1.39,
+    "bedRim": 2.85,
+    "bedPivot": [0, 1.19635, -3.1595],
+    "discharge": [0, 1.3, -3.80]
+  },
+  "connector": { "center": [-349.5, -276], "size": [23, 14], "surface": 0.06 },
+  "yard": { "center": [-292, -247], "size": [42, 26], "surface": 0.06 },
+  "dumpBay": { "center": [-288, -244], "size": [15, 13], "surface": 0.06 },
+  "turns": [[-350, -278], [-334, -270], [-316, -264], [-307, -253]]
 }
