@@ -325,15 +325,18 @@ mod tests {
         )).unwrap();
         let mut world = PhysicsWorld::from_editor_document(map).unwrap();
         let cfg = staging_test_config("stage-southwest-737").unwrap();
-        for id in ["san", "myf", "sdm", "tij"] {
+        // Exercise a fresh launch and successive transfers through the player entry point.
+        // It publishes fixed colliders to Rapier's query pipeline before checking clearance.
+        for id in ["san", "sdm", "tij", "myf"] {
             let strip = format!("regional-runway-{id}");
-            let pose = world.flight_spawn_pose(cfg, None, Some(&strip));
-            assert!(pose.is_ok(), "{strip}: {pose:?}");
+            world.launch_staging_craft("tester", "stage-southwest-737", "red", cfg, Some(&strip))
+                .unwrap_or_else(|error| panic!("{strip}: {error}"));
         }
-        assert!(world.flight_spawn_pose(cfg, None, Some("missing-runway")).is_err());
-        let body = world.spawn_vehicle_at_runway("tester".into(), "stage-southwest-737", "red",
-            cfg, Some("regional-runway-myf")).unwrap();
+        let body = world.vehicles["tester"].body;
         let start = *world.bodies[body].translation();
+        assert!(world.launch_staging_craft("tester", "stage-southwest-737", "red", cfg,
+            Some("missing-runway")).is_err());
+        assert_eq!(*world.bodies[body].translation(),start);
         fly_or_drive(&mut world, 7, 1.0, 0.0, 1.0, 0.0);
         let air = *world.bodies[body].translation();
         assert!(air.y > start.y + 7.0 && (air-start).xz().norm() > 45.0,
