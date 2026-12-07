@@ -16,11 +16,14 @@ test("the three quadcopters use their original models at the flight body's dimen
   }
 });
 
-test("the marina truck category contains the six work trucks", () => {
+test("the marina truck category includes the Tatra with six independently positioned wheel groups", () => {
   assert.deepEqual(stagingTestVehicles.filter(isFleetGround).filter(vehicle => vehicle.fleetGroup === "truck").map(vehicle => vehicle.id).sort(), [
     "stage-garbage-truck", "stage-heavy-truck-01", "stage-heavy-truck-02", "stage-heavy-truck-03",
-    "stage-medium-truck", "stage-semi-truck-white-trailer",
+    "stage-medium-truck", "stage-semi-truck-white-trailer", "stage-tatra-815",
   ]);
+  const tatra = stagingTestVehicles.find(vehicle => vehicle.id === "stage-tatra-815");
+  assert.equal(tatra.wheels.length, 6);
+  assert.equal(tatra.wheels.filter(wheel => wheel.steers).length, 2);
 });
 
 test("the Harbor RIB has its own boat profile and a tender-sized World Builder piece", () => {

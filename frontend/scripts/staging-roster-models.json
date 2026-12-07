@@ -143,5 +143,10 @@
     "url": "/models/staging-roster/zbl-excavator-rig.glb",
     "sha256": "efa41c0e94df8e95cc8a5c3039424869e6636616b97a66e7dd2ce90bd719f500",
     "size": 4557912
+  },
+  {
+    "url": "/models/staging-roster/tatra-815-rig.glb",
+    "sha256": "5716ed64d77c1c3bc64098307955d7495bb92a7082c992a937e6bcbf63dd7100",
+    "size": 12188312
   }
 ]

@@ -7,6 +7,8 @@ import { useAssetGLTF } from "../assets/useAssetGLTF";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
 import type { StagingTestVehicle } from "./stagingTestVehicles";
 import { prepareHarborRib } from "./harborRibModel";
+import { HAUL_TRUCK } from "./construction";
+import { prepareTatraBed, showTatraBed } from "./tatraBed";
 
 const bucketDirt = new SphereGeometry(1, 12, 6);
 const dirtMaterial = new MeshStandardMaterial({ color: "#785139", roughness: 1 });
@@ -86,6 +88,7 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
       bucket,
       pivot,
       load,
+      tatra: vehicle.id === HAUL_TRUCK ? prepareTatraBed(root) : undefined,
     };
     return { root, steering, rolling, rotors, equipment };
   }, [scene, vehicle.id, vehicle.wheels, vehicle.motion]);
@@ -96,6 +99,10 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
     if (!pose) return;
     body.current.position.fromArray(pose.position);
     body.current.quaternion.fromArray(pose.rotation);
+    if (equipment.tatra) {
+      const site = useMotionView.getState().snapshot?.construction?.earthworks;
+      showTatraBed(equipment.tatra, site?.haul?.bedAngle ?? 0, site?.truckLoad ?? 0, delta);
+    }
     if (equipment.carriage || equipment.boom) {
       const control = useMotionView.getState().snapshot?.construction?.equipment;
       const state = control?.vehicle === vehicle.id ? control : undefined;

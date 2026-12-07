@@ -16,6 +16,7 @@ struct Truck {
     bed_length: f32,
     bed_floor: f32,
     bed_rim: f32,
+    discharge: [f32; 3],
 }
 
 impl Truck {
@@ -36,7 +37,7 @@ impl Truck {
         self.bed_width * self.bed_length * (self.bed_rim - self.bed_floor) * 0.89
     }
 
-    fn install(&self, world: &mut PhysicsWorld) {
+    fn install(&self, world: &mut PhysicsWorld) -> ColliderHandle {
         let half_width = self.bed_width / 2.;
         let half_length = self.bed_length / 2.;
         let half_wall = (self.bed_rim - self.bed_floor) / 2.;
@@ -45,10 +46,10 @@ impl Truck {
         let pose = self.pose();
         let boxes = [
             (
-                [0., self.bed_floor / 2. + 0.14, 0.],
-                [half_width + 0.12, self.bed_floor / 2. - 0.14, 2.7],
+                [0., self.bed_floor / 2. + 0.16, -0.1],
+                [1.25, self.bed_floor / 2. - 0.16, 3.55],
             ),
-            ([0., 1.53, 0.76], [half_width, 0.58, 0.68]),
+            ([0., 2.05, 2.60], [1.24, 1.04, 0.91]),
             (
                 [-half_width - 0.06, rail_y, bed],
                 [0.06, half_wall, half_length + 0.12],
@@ -81,6 +82,33 @@ impl Truck {
                 Group::ALL,
             ))
             .build(),
+        )
+    }
+}
+
+#[derive(Deserialize)]
+struct Pad {
+    center: [f32; 2],
+    size: [f32; 2],
+    surface: f32,
+}
+
+impl Pad {
+    fn contains(&self, point: Point<Real>) -> bool {
+        (point.x - self.center[0]).abs() < self.size[0] / 2.
+            && (point.z - self.center[1]).abs() < self.size[1] / 2.
+    }
+
+    fn install(&self, world: &mut PhysicsWorld) {
+        world.colliders.insert(
+            ColliderBuilder::cuboid(self.size[0] / 2., 0.20, self.size[1] / 2.)
+                .translation(vector![self.center[0], self.surface - 0.20, self.center[1]])
+                .collision_groups(InteractionGroups::new(
+                    super::super::GROUP_GROUND,
+                    Group::ALL,
+                ))
+                .friction(0.9)
+                .build(),
         );
     }
 }
@@ -131,6 +159,10 @@ struct Layout {
     excavator: [f32; 2],
     pile: Pile,
     truck: Truck,
+    connector: Pad,
+    yard: Pad,
+    #[serde(rename = "dumpBay")]
+    dump_bay: Pad,
 }
 
 static LAYOUT: LazyLock<Layout> = LazyLock::new(|| {
@@ -140,6 +172,11 @@ static LAYOUT: LazyLock<Layout> = LazyLock::new(|| {
 
 pub(super) fn excavator_spawn() -> (f32, f32) {
     let [x, z] = LAYOUT.excavator;
+    (x, z)
+}
+
+pub(super) fn truck_spawn() -> (f32, f32) {
+    let [x, z] = LAYOUT.truck.position;
     (x, z)
 }
 
@@ -156,12 +193,23 @@ pub struct View {
     truck_capacity: f32,
     spills: Vec<Spill>,
     falling: Option<FallingView>,
+    haul: HaulView,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct HaulView {
+    driving: bool,
+    bed_angle: f32,
+    in_bay: bool,
+    delivered: f32,
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
 struct Spill {
     x: f32,
     z: f32,
+    y: f32,
     volume: f32,
 }
 
@@ -176,8 +224,17 @@ struct Falling {
     height: f32,
     speed: f32,
     volume: f32,
-    truck: bool,
+    recipient: Recipient,
     impact_y: f32,
+}
+
+#[derive(Copy, Clone, PartialEq)]
+enum Recipient {
+    Truck,
+    Yard,
+    Pile,
+    Ground,
+    Offsite,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -189,6 +246,12 @@ struct FallingView {
 
 pub(super) struct Earthworks {
     pub(super) soil: ColliderHandle,
+    pub(super) parked_truck: ColliderHandle,
+    pub(super) truck_driving: bool,
+    pub(super) bed_angle: f32,
+    pub(super) in_bay: bool,
+    delivered: f32,
+    refill_pile: bool,
     heights: Vec<f32>,
     revision: u32,
     truck_load: f32,
@@ -199,15 +262,7 @@ pub(super) struct Earthworks {
 impl Earthworks {
     pub(super) fn install(world: &mut PhysicsWorld) -> Self {
         let pile = &LAYOUT.pile;
-        let middle = (pile.grid - 1) as f32 / 2.;
-        let heights = (0..pile.grid * pile.grid)
-            .map(|index| {
-                let x = (index % pile.grid) as f32 - middle;
-                let z = (index / pile.grid) as f32 - middle;
-                let profile = (1. - (x * x * 0.90 + z * z * 1.10).sqrt() / 3.65).max(0.);
-                profile * (1.27 + 0.08 * (x + z).sin())
-            })
-            .collect::<Vec<_>>();
+        let heights = Self::starting_heights();
         let soil = world.colliders.insert(
             ColliderBuilder::new(Self::shape(&heights))
                 .translation(vector![pile.center[0], APRON + 0.008, pile.center[1]])
@@ -218,15 +273,78 @@ impl Earthworks {
                 .friction(0.9)
                 .build(),
         );
-        LAYOUT.truck.install(world);
+        let parked_truck = LAYOUT.truck.install(world);
+        LAYOUT.connector.install(world);
+        LAYOUT.yard.install(world);
         Self {
             soil,
+            parked_truck,
+            truck_driving: false,
+            bed_angle: 0.,
+            in_bay: false,
+            delivered: 0.,
+            refill_pile: false,
             heights,
             revision: 0,
             truck_load: 0.,
             spills: Vec::new(),
             falling: None,
         }
+    }
+
+    fn starting_heights() -> Vec<f32> {
+        let pile = &LAYOUT.pile;
+        let middle = (pile.grid - 1) as f32 / 2.;
+        (0..pile.grid * pile.grid)
+            .map(|index| {
+                let x = (index % pile.grid) as f32 - middle;
+                let z = (index / pile.grid) as f32 - middle;
+                let profile = (1. - (x * x * 0.90 + z * z * 1.10).sqrt() / 3.65).max(0.);
+                profile * (1.27 + 0.08 * (x + z).sin())
+            })
+            .collect()
+    }
+
+    pub(super) fn open_next_load(&mut self, colliders: &mut ColliderSet) {
+        if self.refill_pile && self.truck_load == 0. && self.falling.is_none() {
+            self.heights = Self::starting_heights();
+            self.refill_pile = false;
+            self.revision = self.revision.wrapping_add(1);
+            self.sync_soil(colliders);
+        }
+    }
+
+    pub(super) fn driving(&mut self, driving: bool, colliders: &mut ColliderSet) {
+        self.truck_driving = driving;
+        self.bed_angle = 0.;
+        self.in_bay = false;
+        colliders[self.parked_truck].set_enabled(!driving);
+    }
+
+    pub(super) fn incoming_truck_load(&self) -> bool {
+        self.falling
+            .as_ref()
+            .is_some_and(|drop| drop.recipient == Recipient::Truck)
+    }
+
+    pub(super) fn truck_discharge(&mut self, bed_to_world: Isometry<Real>) -> Point<Real> {
+        let exit = bed_to_world * Point::from(LAYOUT.truck.discharge);
+        self.in_bay =
+            LAYOUT.dump_bay.contains(exit) && (exit.y - LAYOUT.dump_bay.surface).abs() < 3.;
+        exit
+    }
+
+    pub(super) fn tip_truck(&mut self, outlet: Point<Real>, ground_y: f32) {
+        if self.truck_load <= 0. || self.falling.is_some() {
+            return;
+        }
+        let volume = std::mem::take(&mut self.truck_load);
+        let (recipient, surface) = if self.in_bay {
+            (Recipient::Yard, LAYOUT.dump_bay.surface)
+        } else {
+            (Recipient::Offsite, ground_y)
+        };
+        self.start_drop(outlet, volume, recipient, surface);
     }
 
     fn shape(heights: &[f32]) -> SharedShape {
@@ -270,7 +388,7 @@ impl Earthworks {
         }
         let spill = self.spills.iter_mut().find(|spill| {
             (tip.x - spill.x).hypot(tip.z - spill.z) < spill.radius()
-                && tip.y <= APRON + 0.52 * spill.radius()
+                && tip.y <= spill.y + 0.52 * spill.radius()
         });
         if let Some(spill) = spill {
             let removed = limit.min(spill.volume);
@@ -301,18 +419,31 @@ impl Earthworks {
         }
         let truck = &LAYOUT.truck;
         let above_bed = over_truck(origin);
-        let impact_y = if above_bed {
-            APRON + truck.bed_floor + self.truck_load / (truck.bed_width * truck.bed_length)
+        let (recipient, surface) = if above_bed && !self.truck_driving {
+            (
+                Recipient::Truck,
+                APRON + truck.bed_floor + self.truck_load / (truck.bed_width * truck.bed_length),
+            )
         } else {
-            APRON + LAYOUT.pile.triangle_height(&self.heights, origin)
+            let height = LAYOUT.pile.triangle_height(&self.heights, origin);
+            let recipient = if height > 0. {
+                Recipient::Pile
+            } else {
+                Recipient::Ground
+            };
+            (recipient, APRON + height)
         };
+        self.start_drop(origin, std::mem::take(volume), recipient, surface);
+    }
+
+    fn start_drop(&mut self, origin: Point<Real>, volume: f32, recipient: Recipient, surface: f32) {
         self.falling = Some(Falling {
             origin,
             height: origin.y,
             speed: 0.,
-            volume: std::mem::take(volume),
-            truck: above_bed,
-            impact_y,
+            volume,
+            recipient,
+            impact_y: surface,
         });
     }
 
@@ -325,7 +456,13 @@ impl Earthworks {
         }
         let drop = self.falling.take().expect("active soil drop");
         let truck = &LAYOUT.truck;
-        if drop.truck {
+        if drop.recipient == Recipient::Yard {
+            self.delivered += drop.volume;
+            self.refill_pile = true;
+            self.spill(drop.origin.x, drop.origin.z, drop.impact_y, drop.volume);
+            return Some("Load delivered at the aggregate yard.");
+        }
+        if drop.recipient == Recipient::Truck {
             let loaded = drop
                 .volume
                 .min((truck.capacity() - self.truck_load).max(0.));
@@ -335,6 +472,7 @@ impl Earthworks {
                 self.spill(
                     truck.position[0] + truck.bed_center,
                     truck.position[1] + truck.bed_width / 2. + 0.7,
+                    APRON,
                     remainder,
                 );
                 return Some("Truck full. Extra dirt spilled beside it.");
@@ -342,15 +480,19 @@ impl Earthworks {
             return Some("Dirt loaded into the truck.");
         }
         let (x, z) = (drop.origin.x, drop.origin.z);
-        if drop.impact_y > APRON {
+        if drop.recipient == Recipient::Pile {
             self.return_to_pile(drop.volume);
         } else {
-            self.spill(x, z, drop.volume);
+            self.spill(x, z, drop.impact_y, drop.volume);
         }
-        Some("Dirt spilled. Center the bucket above the truck bed before dumping.")
+        Some(if drop.recipient == Recipient::Offsite {
+            "Load tipped outside the aggregate yard."
+        } else {
+            "Dirt spilled. Center the bucket above the truck bed before dumping."
+        })
     }
 
-    fn spill(&mut self, x: f32, z: f32, volume: f32) {
+    fn spill(&mut self, x: f32, z: f32, y: f32, volume: f32) {
         let full = self.spills.len() >= MAX_SPILLS;
         let nearest = self
             .spills
@@ -362,7 +504,7 @@ impl Earthworks {
         {
             spill.volume += volume;
         } else {
-            self.spills.push(Spill { x, z, volume });
+            self.spills.push(Spill { x, z, y, volume });
         }
     }
 
@@ -386,6 +528,12 @@ impl Earthworks {
                 height: drop.height,
                 volume: drop.volume,
             }),
+            haul: HaulView {
+                driving: self.truck_driving,
+                bed_angle: self.bed_angle,
+                in_bay: self.in_bay,
+                delivered: self.delivered,
+            },
         }
     }
 }
