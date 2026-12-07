@@ -18,6 +18,7 @@ import {
   planBounds,
   snapValue,
   MAX_BOXES,
+  MAX_JSON_BYTES,
 } from "../src/worldBuilder/document/mapDocument.ts";
 const source = JSON.parse(
   readFileSync(
@@ -82,7 +83,9 @@ test("builder rejects malformed or unsupported definitions before replacing a dr
   }));
   assert.throws(() => parseMapDocument(d), /2048/);
   assert.throws(() => parseMapDocument(source, "another_map"), /different map/);
-  assert.throws(() => parseMapText(" ".repeat(2 * 1024 * 1024 + 1)), /2 MiB/);
+  const installedCity = readFileSync(new URL("../../avenlab-server/src/assets/blocks/mini_san_diego_colliders.json", import.meta.url), "utf8");
+  assert.equal(parseMapText(installedCity).map_id, "mini_san_diego");
+  assert.throws(() => parseMapText(" ".repeat(MAX_JSON_BYTES + 1)), /Map JSON exceeds/);
 });
 test("plan picking respects letterboxing, picks buildings above the road slab and snaps without drift", () => {
   const rect = { left: 10, top: 20, width: 500, height: 200 },

@@ -120,6 +120,7 @@ export function TransportInspector({doc}:{doc:WorldLayout}) {
     {course && <button aria-pressed={running} onClick={()=>{setReport("");setLayer("road");setLevel("all");setRunning(!running);}}>{running?"Stop test driver":"Run test lap"}</button>}
     {!track && itinerary && <p role="status">Circuit disconnected. Check the starting grid, roads, tunnels and bridges.</p>}
     {report && <output aria-live="polite">{report}</output>}
+    <a href="/previews/freeway-atlas.html" target="_blank" rel="noreferrer">San Diego freeway atlas</a>
     <button disabled={!graph.lanes.length} onClick={download}>Export lane map</button>
     <Frontage doc={doc} draft={draft} setDraft={setDraft}/>
   </div>;

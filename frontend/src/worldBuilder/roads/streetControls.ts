@@ -1,0 +1,65 @@
+import type { LayoutObject, Piece, V3 } from "../document/layoutDocument.ts";
+import { armRegulation, controlFixture, profilePoint, roadProfile } from "./roadProfiles.ts";
+import { signalIndication } from "../props/trafficSignal.ts";
+
+type Regulation="stop"|"signal"|"yield";
+export type StreetControl = { anchor:V3; facing:number; group:0|1; rule:Regulation; stopLine:V3; inbound:[number,number] };
+const controls=["parkway-signal-main","parkway-signal-side"] as const;
+export const yieldSignOffset=3.6;
+export const yieldSignPiece:Piece={id:"roundabout-yield-sign",label:"Yield sign",category:"city-props",collection:"Street junctions",
+  description:"An inverted red and white triangle on a galvanized post. Local +Z faces approaching traffic.",
+  size:[1.04,3.05,.20],color:"#939c98",parts:[
+    {shape:"box",position:[0,.17,-.13],size:[.078,1.30,.42],solid:true},
+    {shape:"box",position:[0,.865,0],size:[.66,.05,.16],solid:true},
+    {shape:"box",position:[0,.793,0],size:[.34,.075,.16],solid:true}]};
+export const controlPieces:Piece[]=controls.map((id,i)=>({
+  id,label:i?"Ramp approach traffic signal":"Boulevard traffic signal",category:"city-props",collection:"Street junctions",
+  description:"Timed three-aspect head above a curbside mast. The approach faces local +Z.",size:[7.2,5.8,.48],color:"#818b84",
+  parts:[{shape:"box",position:[.205,.43,0],size:[.025,.86,.32],solid:true},
+    {shape:"box",position:[-.225,.86,0],size:[.89,.028,.32],solid:true}]
+}));
+controlPieces.push(yieldSignPiece);
+export function streetControls(item:LayoutObject):StreetControl[] {
+  const profile=roadProfile(item.piece);
+  if(profile && profile.control!=="through") {
+    return profile.arms.flatMap(([dx,dz]):StreetControl[]=>{
+      const rule=armRegulation(profile.control,[dx,dz]);
+      if(rule==="through")return [];
+      const sign=controlFixture([dx,dz],profile.width,profile.piece.size[2],rule);
+      const top=profile.pavement+(profile.control==="signal"?4.55:2.2);
+      const at=profile.piece.size[2]/2-1.35;
+      const shift=profile.median/2+profile.laneWidth*profile.lanes/4;
+      const facing=item.yaw*Math.PI/180+Math.atan2(dx,dz);
+      return [{anchor:profilePoint(item,profile,[sign.head[0],top,sign.head[1]]),facing,
+        group:dx?0:1,rule,inbound:[-Math.sin(facing),-Math.cos(facing)],
+        stopLine:profilePoint(item,profile,[dx*at+dz*shift,profile.pavement,dz*at-dx*shift])}];
+    });
+  }
+  if(item.piece===yieldSignPiece.id){
+    const [x,y,z]=item.position, facing=item.yaw*Math.PI/180, sx=Math.sin(facing),sz=Math.cos(facing);
+    return [{anchor:[x,y+item.size[1]*.805,z],facing,group:0,rule:"yield",inbound:[-sx,-sz],
+      stopLine:[x-yieldSignOffset*sz,y,z+yieldSignOffset*sx]}];
+  }
+  const which=controls.findIndex(id=>id===item.piece);
+  if(which<0)return [];
+  const facing=item.yaw*Math.PI/180, sx=Math.sin(facing),sz=Math.cos(facing);
+  const left=item.size[0]*.21;
+  const anchor:V3=[item.position[0]-left*sz,item.position[1]+item.size[1]*.79,item.position[2]+left*sx];
+  const back=which===0 ? 18 : 22.35;
+  const lateral=which===0 ? -7.1 : -12.3;
+  return [{anchor,facing,group:which as 0|1,rule:"signal",inbound:[-sx,-sz],
+    stopLine:[item.position[0]+back*sx+lateral*sz,item.position[1],item.position[2]+back*sz-lateral*sx]}];
+}
+
+/** Signed distance from an approaching vehicle's front bumper. Excludes parallel traffic and other decks. */
+export function controlledApproach(controls:StreetControl[],at:V3,direction:[number,number],seconds:number) {
+  let nearest: {distance:number;control:StreetControl;indication:"stop"|"yield"|"red"|"amber"|"green"}|undefined;
+  for(const control of controls){
+    const [dx,dz]=control.inbound, x=control.stopLine[0]-at[0], z=control.stopLine[2]-at[2];
+    const distance=x*dx+z*dz;
+    if (dx*direction[0]+dz*direction[1]<.77 || Math.abs(at[1]-control.stopLine[1])>3 ||
+        Math.abs(x*dz-z*dx)>5 || distance<-.1 || distance>36 || nearest && nearest.distance<distance) continue;
+    nearest={control,distance,indication:control.rule==="signal"?signalIndication(control.group,seconds):control.rule};
+  }
+  return nearest;
+}

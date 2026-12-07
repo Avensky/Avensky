@@ -32,6 +32,7 @@
     "src",
     "previews/wardrobe-asset.ts",
     "previews/geographic-city.tsx",
+    "previews/freeway-atlas.ts",
     "vite-env.d.ts"
   ]
 }

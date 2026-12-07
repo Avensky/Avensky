@@ -1,0 +1,176 @@
+import type { LayoutObject, LayoutPart, Piece, V3 } from "../document/layoutDocument.ts";
+import type { Socket } from "../mapKit/catalog.ts";
+
+type Family = "street" | "freeway" | "viaduct";
+type Control = "through" | "stop" | "signal" | "minor-stop";
+type Axis = readonly [number,number];
+export type RoadProfile = {
+  piece: Piece; family: Family; lanes: number; width: number; laneWidth: number;
+  median: number; shoulder: number; pavement: number; arms: Axis[]; sockets: Socket[]; control: Control;
+};
+const north: Axis=[0,-1], east: Axis=[1,0], south: Axis=[0,1], west: Axis=[-1,0];
+const specs=new Map<string,RoadProfile>();
+export function armRegulation(control: Control, [dx]: Axis) {
+  return control === "minor-stop" ? dx === 0 ? "stop" : "through" : control;
+}
+function profile(family: Family, lanes: number, arms: Axis[], control: Control, id: string, label: string) {
+  const street=family==="street", intersection=control!=="through" || arms[0]===west;
+  const laneWidth=street ? 3.35 : 3.65, shoulder=street ? .45 : 1.45;
+  const median=street ? lanes===2 ? .32 : 2.8 : 1.6;
+  const width=lanes*laneWidth+2*shoulder+median;
+  const span=intersection ? width+12 : 36;
+  const pavement=family==="viaduct" ? 8.4 : .34;
+  const size: V3=[intersection ? span : width,pavement+(control==="signal" ? 5.8 : control==="stop" || control==="minor-stop" ? 3.1 : 1.2),span];
+  const parts: LayoutPart[]=[];
+  function box(x:number,y:number,z:number,w:number,h:number,d:number,color:string,solid=true) {
+    parts.push({shape:"box",position:[x/size[0],y/size[1],z/size[2]],size:[w/size[0],h/size[1],d/size[2]],color,solid});
+  }
+  const thickness=family==="viaduct" ? .65 : .34;
+  box(0,pavement-thickness/2,0,size[0],thickness,span,"#44484a");
+  // To local +Z the right-hand carriageway lies on the -X side.
+  const negative=Math.ceil(lanes/2), positive=lanes-negative;
+  const split=(negative-positive)*laneWidth/2;
+  if (!intersection) {
+    for (const side of [-1,1]) {
+      const count=side<0 ? negative : positive;
+      const paint=(x:number,z:number,length:number,color:string)=>box(x,pavement+.013,z,.12,.025,length,color,false);
+      paint(side*(width/2-shoulder+.18),0,span,"#e9e8de");
+      paint(split+side*(median/2+.11),0,span,"#e3b94b");
+      for(let i=1;i<count;i++) for(let z=-span/2+2;z<span/2;z+=9)
+        paint(split+side*(median/2+i*laneWidth),z,3.2,"#e9e8de");
+    }
+    if (median>1 && street) {
+      box(split,pavement+.075,0,median,.15,span,"#c7bfaa");
+      box(split,pavement+.151,0,median-.32,.028,span-.16,"#6b7852",false);
+    }
+    if (!street) {
+      for(let i=0;i<6;i++) {
+        const z=(i-2.5)*span/6;
+        box(split,pavement+.14,z,.79,.28,span/6-.055,"#b0aa99");
+        box(split,pavement+.58,z,.49,.60,span/6-.055,"#c3beae");
+      }
+    }
+    if (family==="viaduct") {
+      box(0,pavement-1.075,0,width-.85,.85,span,"#a6a598");
+      for(const side of [-1,1]) {
+        box(side*width*.24,(pavement-1.5)/2,0,1.35,pavement-1.5,2.05,"#a4a498");
+        box(side*(width/2-.23),pavement+.43,0,.46,.86,span,"#c3c0b3");
+      }
+    }
+  } else {
+    for(const [dx,dz] of arms) {
+      const rule=armRegulation(control,[dx,dz]);
+      if(rule!=="through") {
+        const fixture=controlFixture([dx,dz],width,span,rule);
+        const poleHeight=control==="signal" ? 5.1 : 2.6;
+        box(fixture.base[0],pavement+poleHeight/2,fixture.base[1],.16,poleHeight,.16,"#929a95");
+        if(control==="signal") {
+          const x=(fixture.base[0]+fixture.head[0]-dz*3.1)/2,z=(fixture.base[1]+fixture.head[1]+dx*3.1)/2;
+          box(x,pavement+4.99,z,Math.max(.15,Math.abs(fixture.head[0]-dz*3.1-fixture.base[0])),.15,
+            Math.max(.15,Math.abs(fixture.head[1]+dx*3.1-fixture.base[1])),"#8d9591");
+        }
+      }
+      const stopAt=span/2-1.35;
+      const d=stopAt-1.1, across=lanes/2*laneWidth;
+      // One stop bar only across inbound lanes. The far side stays open to an exiting vehicle.
+      if(rule!=="through") {
+        const shift=median/2+across/2;
+        box(dx*stopAt+dz*shift,pavement+.018,dz*stopAt-dx*shift,
+          Math.abs(dz)*across+Math.abs(dx)*.4,.028,Math.abs(dx)*across+Math.abs(dz)*.4,"#eceadf",false);
+        for(let i=-lanes;i<=lanes;i++){
+          const k=i*laneWidth/2;
+          box(dx*d+dz*k,pavement+.015,dz*d-dx*k,Math.abs(dz)*.5+Math.abs(dx)*1.35,.025,
+            Math.abs(dx)*.5+Math.abs(dz)*1.35,"#dfded3",false);
+        }
+      }
+    }
+    // Curb the corners and close unused mouths. There is no driving socket on a closed edge.
+    // Recess the inside corner of each sidewalk for the swept width of a car.
+    // Three stepped curb returns use ordinary solid boxes in the saved piece.
+    const half = span/2, edge = width/2, radius = Math.min(3.4, half-edge);
+    for(const sx of [-1,1]) for(const sz of [-1,1]) {
+      for (let i=0;i<4;i++) {
+        const start = edge+radius*i/3, end = i===3 ? half : edge+radius*(i+1)/3;
+        const setback = radius*(1-Math.sqrt(1-(1-i/3)**2));
+        const inner = edge+setback;
+        box(sx*(half+inner)/2,pavement+.075,sz*(start+end)/2,half-inner,.15,end-start,"#c5bfaf");
+      }
+    }
+    for(const side of [north,east,south,west]) if(!arms.includes(side))
+      box(side[0]*(span/2-.4),pavement+.095,side[1]*(span/2-.4),side[0] ? .8 : width,.19,side[1] ? .8 : width,"#bfb9a9");
+  }
+  const sockets=arms.map(([x,z]):Socket=>{
+    const inbound = z===-1 ? Math.ceil(lanes/2) : Math.floor(lanes/2);
+    return { position:[x*span/2,pavement,z*span/2], forwardXZ:[x,z], widthM:width,
+      traffic:{inbound,outbound:lanes-inbound} };
+  });
+  const piece:Piece={id,label,category:"roads",collection:intersection?"Street junctions":"Road cross sections",size,parts,
+    color:"#44484a",description:intersection ? "Right-hand traffic with sockets at the open approaches." :
+      lanes+" total traffic lanes with matching pavement sockets."};
+  const value={piece,family,lanes,width,laneWidth,median,shoulder,pavement,arms,sockets,control};
+  specs.set(id,value);
+}
+for(const family of ["street","freeway","viaduct"] as const) {
+  const options=family==="street" ? [2,4,6] : [2,3,4,5,6,7,8];
+  for(const lanes of options) profile(family,lanes,[north,south],"through",`section-${family}-${lanes}`,
+    `${lanes}-lane ${family}`);
+}
+for(const lanes of [2,4,6]) {
+  for (const [key,arms] of [["tee",[west,east,north]],["cross",[west,east,north,south]]] as const)
+    profile("street",lanes,[...arms],"minor-stop",`junction-${key}-minor-stop-${lanes}`,
+      `${key==="tee"?"T-junction":"Four-way junction"} · side street stops · ${lanes} lanes`);
+  profile("street",lanes,[west,north],"through",`junction-bend-${lanes}`,`Two-road bend · ${lanes} lanes`);
+  for(const [key,arms] of [["bend",[west,north]],["tee",[west,east,north]],["cross",[west,east,north,south]]] as const)
+    for(const control of ["stop","signal"] as const) profile("street",lanes,[...arms],control,
+      `junction-${key}-${control}-${lanes}`,`${key==="bend"?"Two-road turn":key==="tee"?"T-junction":"Four-way junction"} · ${control==="stop"?"all-way stop":"signals"} · ${lanes} lanes`);
+}
+/** A stop sign stands near-right of its own stop line. A signal is visible on the far side,
+ * before the driver enters the intersection. All offsets are relative to the approach. */
+export function controlFixture([dx,dz]:Axis,width:number,span:number,control:Control) {
+  const along=control==="signal" ? -width/2-1.4 : span/2-1;
+  const verge=width/2+1.05, headOffset=control==="signal" ? width/2-1.45 : verge;
+  return {base:[dx*along+dz*verge,dz*along-dx*verge] as const,
+    head:[dx*along+dz*headOffset,dz*along-dx*headOffset] as const};
+}
+export const roadProfilePieces=Array.from(specs.values(),v=>v.piece);
+export const roadProfile=(id:string)=>specs.get(id);
+
+export function profilePoint(item:LayoutObject,spec:RoadProfile,[x,y,z]:V3):V3 {
+  const a=item.yaw*Math.PI/180, [w,h,d]=item.size, size=spec.piece.size;
+  const u=x*w/size[0], v=z*d/size[2];
+  return [item.position[0]+Math.cos(a)*u+Math.sin(a)*v,item.position[1]+y*h/size[1],item.position[2]-Math.sin(a)*u+Math.cos(a)*v];
+}
+export function profileLanePaths(item:LayoutObject,spec:RoadProfile) {
+  const {arms,lanes,laneWidth,median,pavement}=spec;
+  const span=spec.piece.size[2], result:V3[][]=[];
+  function laneEnd(arm:Axis,inbound:boolean,index:number):V3 {
+    const [x,z]=arm;
+    const extra=lanes%2 ? laneWidth/2 : 0;
+    const k=(inbound?1:-1)*(median/2+laneWidth*(index+.5));
+    return [x*span/2+z*k+extra,pavement,z*span/2-x*k];
+  }
+  const straight=arms.length===2 && arms[0]===north;
+  for(const arm of arms) {
+    const incoming=straight && arm===north ? Math.ceil(lanes/2) : Math.floor(lanes/2);
+    for(const exit of arms) {
+      if(arm===exit)continue;
+      const cross=arm[0]*exit[1]-arm[1]*exit[0];
+      for(let i=0;i<incoming;i++) {
+        // A left turn departs the innermost lane; a right turn departs the outside lane.
+        if(cross>0 && i!==0 || cross<0 && i!==incoming-1)continue;
+        const a=laneEnd(arm,true,i), b=laneEnd(exit,false,i);
+        const local=[a];
+        if(cross!==0) {
+          // Control is the intersection of the entry and exit tangents.
+          const cx=arm[0] ? b[0] : a[0], cz=arm[1] ? b[2] : a[2];
+          for(let j=1;j<8;j++){
+            const t=j/8,u=1-t;
+            local.push([u*u*a[0]+2*u*t*cx+t*t*b[0],pavement,u*u*a[2]+2*u*t*cz+t*t*b[2]]);
+          }
+        }
+        local.push(b); result.push(local.map(p=>profilePoint(item,spec,p)));
+      }
+    }
+  }
+  return result;
+}

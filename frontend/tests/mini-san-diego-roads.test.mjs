@@ -15,7 +15,7 @@ const byId = new Map(installed.objects.map(object => [object.id, object]));
 const network = miniSanDiegoRoads();
 
 test("installed asphalt clears the actual collision triangles across each road and through each joint", () => {
-  const groundAt = landSurvey(installed.objects);
+  const groundAt = landSurvey(installed.objects.filter(o => !o.terrain?.traffic));
   for (const path of network.paths) {
     for (let i = 1; i < path.points.length; i++) {
       const id = path.id + "-road-" + (i - 1);
