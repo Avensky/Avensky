@@ -32,7 +32,7 @@ test("staging scenery prefabs round-trip through an editor draft and all driving
   }
   assert.equal(new Set(stagingScenery.map(piece => piece.id)).size, stagingScenery.length);
   assert.equal(parseLayout(JSON.parse(JSON.stringify(draft)), "harbor_loop").objects.length, stagingScenery.length);
-  assert.equal(stagingTestVehicles.filter(vehicle => vehicle.motion === "ground").length, 9);
+  assert.equal(stagingTestVehicles.filter(vehicle => vehicle.motion === "ground").length, 12);
   assert.ok(stagingTestVehicles.every(vehicle => release.assets[vehicle.url]));
 });
 
@@ -58,7 +58,7 @@ test("aircraft and marine models use the private asset gateway and place as scen
 test("the staging flight and marina draft supplies a launch for every test craft", () => {
   const testCraft = stagingTestVehicles.filter(vehicle => vehicle.motion !== "ground");
   assert.deepEqual(Object.fromEntries(["plane", "helicopter", "drone", "boat"].map(motion =>
-    [motion, testCraft.filter(vehicle => vehicle.motion === motion).length])), { plane: 3, helicopter: 2, drone: 2, boat: 9 });
+    [motion, testCraft.filter(vehicle => vehicle.motion === motion).length])), { plane: 5, helicopter: 3, drone: 3, boat: 16 });
   assert.equal(new Set(stagingTestVehicles.map(vehicle => vehicle.id)).size, stagingTestVehicles.length);
   const source = stagingFlightMap();
   assert.equal(source.map_id, "harbor_loop");

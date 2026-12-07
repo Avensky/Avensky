@@ -26,7 +26,7 @@ import {UI_THEMES} from "../../theme/catalog";
 import {usePreferencesStore} from "../../store/preferences/preferencesStore";
 import {availableFleet} from "../social/stagingFleet";
 import {launchGarageFleet} from "../social/launchGarageFleet";
-import {isFleetTruck, type StagingTestVehicle} from "../../vehicles/stagingTestVehicles";
+import {isTestAircraft, type StagingTestVehicle} from "../../vehicles/stagingTestVehicles";
 import {HeroRoster} from "../alpha/HeroRoster";
 import {heroRoleHeaderTabs,HERO_CONCEPT_TAB} from "../alpha/heroRoleFilters";
 import {HoldMainButton} from "./HoldMainButton";
@@ -68,9 +68,28 @@ const NO_VEHICLE_MOD_STAGES:Record<string,number>={};
 type WorkshopFilter=HeroFilter|"concepts";
 type WorkshopPage="heroes"|"garage"|"character";
 const WORKSHOP_TABS=[...heroRoleHeaderTabs(true), {id:"trucks",label:"TRUCKS",icon:<MenuIcon name="trucks"/>}, HERO_CONCEPT_TAB];
-const garageFleet=availableFleet().filter(craft=>isFleetTruck(craft)||craft.motion==="helicopter"||craft.motion==="drone");
+const garageFleet=availableFleet();
+const FLEET_TYPES = {
+ plane: {label:"Plane", icon:"air"},
+ helicopter: {label:"Helicopter", icon:"helicopter"},
+ drone: {label:"Drone", icon:"drone"},
+ boat: {label:"Boat or ship", icon:"sea"},
+} as const;
+const GROUND_TYPES = {
+ truck: {label:"Truck", icon:"trucks"},
+ utility: {label:"Utility vehicle", icon:"trucks"},
+ car: {label:"Car", icon:"vehicles"},
+} as const;
 function fleetType(craft: StagingTestVehicle) {
- return craft.motion==="helicopter"?"Helicopter":craft.motion==="drone"?"Drone":"Truck";
+ if (craft.motion !== "ground") return FLEET_TYPES[craft.motion];
+ const group = craft.fleetGroup;
+ return group === "truck" || group === "utility" ? GROUND_TYPES[group] : GROUND_TYPES.car;
+}
+function inFleetTab(craft: StagingTestVehicle, tab: WorkshopFilter) {
+ if (tab === "all") return true;
+ if (tab === "air") return isTestAircraft(craft);
+ if (tab === "sea") return craft.motion === "boat";
+ return tab === "trucks" && craft.motion === "ground" && craft.fleetGroup !== "car";
 }
 const MARINE_LAMPS = [
  {id:"navigation", label:"Running lights"},
@@ -168,18 +187,18 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const [launchError,setLaunchError]=useState("");
  const launchPending=useRef(false);
  const marinaAvailable=useSocialStore(s=>Boolean(s.view?.worlds?.some(world=>world.staging_marina)));
- const fleetVisible=garageFleet.filter(craft=>role==="all"||(isFleetTruck(craft)?role==="trucks":role==="air"));
+ const fleetVisible=garageFleet.filter(craft=>inFleetTab(craft,role));
  const trial=page==="heroes"&&fleetChoice&&fleetVisible.includes(fleetChoice)?fleetChoice:undefined;
  const setRole=(next:WorkshopFilter)=>{
   if(next===role)return;
   setLaunchError("");
   setRoleState(next);
-  setFleetChoice(next==="air"?garageFleet.find(craft=>craft.motion==="helicopter"||craft.motion==="drone"):undefined);
+  setFleetChoice(next==="air"?garageFleet.find(craft=>inFleetTab(craft,"air")):undefined);
   if(next==="trucks")preview("sierra");
  };
  useLayoutEffect(()=>{
-  useVehicleBrowsePreview.setState({fleetUrl:trial?.url??null});
-  return ()=>useVehicleBrowsePreview.setState({fleetUrl:null});
+  useVehicleBrowsePreview.setState({fleetVehicle:trial??null});
+  return ()=>useVehicleBrowsePreview.setState({fleetVehicle:null});
  },[trial]);
 
  const [focusRoster,setFocusRoster]=useState(false);
@@ -493,7 +512,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
       </section>}
       {trial?<section className="hero-workshop-intro" aria-label="Selected fleet vehicle">
         <h2 className="hero-workshop-vehicle-name">{trial.label}</h2>
-        <p>{fleetType(trial)} · Harbor Flight &amp; Marina</p>
+        <p>{fleetType(trial).label} · Harbor Flight &amp; Marina</p>
         {!marinaAvailable&&<p role="status">Marina unavailable for this profile.</p>}
       </section>:vehicleReference}
         {status==="error"&&<button className="menu-control" onClick={()=>void queue.flush()}>RETRY SAVE</button>}
@@ -501,10 +520,10 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
     </div>
     <HeroRoster showFilters={false} allowBoats selected={trial?null:hero} main={main} filter={role} busy={!owner} onConfirmPreview={stationEntry?openHero:undefined} onChoose={stationEntry?preview:openHero} onFilter={setRole}>
      {fleetVisible.length>0&&fleetVisible.map(craft=><GameButton variant="custom" key={craft.id} className="hero-portrait-card menu-panel-frame vehicle-choice garage-fleet-choice"
-       data-grid-item data-fleet-craft={craft.id} aria-pressed={trial?.id===craft.id} aria-label={craft.label+" · "+fleetType(craft)}
+       data-grid-item data-fleet-craft={craft.id} aria-pressed={trial?.id===craft.id} aria-label={craft.label+" · "+fleetType(craft).label}
        disabled={!owner} onFocusCapture={event=>{event.currentTarget.scrollIntoView?.({block:"nearest"});setFleetChoice(craft);setLaunchError("");}}
        onPress={()=>{if(trial?.id===craft.id&&marinaAvailable)void launchTrial(craft);else{setFleetChoice(craft);setLaunchError("");}}}>
-       <span className="garage-fleet-class"><MenuIcon name={craft.motion==="helicopter"?"helicopter":craft.motion==="drone"?"drone":"trucks"}/>{fleetType(craft)}</span>
+       <span className="garage-fleet-class"><MenuIcon name={fleetType(craft).icon}/>{fleetType(craft).label}</span>
        <span className="vehicle-choice-name">{craft.label}</span>
      </GameButton>)}
     </HeroRoster>
@@ -599,7 +618,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   <div className="hero-workshop-actions" data-controller-row={stationEntry||undefined}>
    {trial?<ControllerAction button="A" type="button" className="menu-control" data-fleet-launch={trial.id}
      disabled={!owner||!marinaAvailable||launching} onClick={()=>void launchTrial(trial)}>
-     {isFleetTruck(trial)?"Drive at marina":"Fly at marina"}
+     {trial.motion==="ground"?"Drive at marina":trial.motion==="boat"?"Sail at marina":"Fly at marina"}
    </ControllerAction>:!viewingReference&&<ControllerAction button="A" type="button" className="menu-control" disabled={!owner} tabIndex={stationEntry?0:-1} onClick={()=>editing?void back():openHero()}>{stationEntry?(editing?"Done":"Customize"):(editing?"APPLY":"OPEN GARAGE")}</ControllerAction>}
    {!trial&&<HoldMainButton key={`${owner}:${hero}:${editing}:${viewingReference}:${main===hero}:${status==="error"}`} disabled={overlay!==null||viewingReference||!owner||!hero||main===hero||status==="error"} selected={hero!==null&&main===hero} onComplete={()=>mainChoice()}/>}
   </div></SelectionFooter>}

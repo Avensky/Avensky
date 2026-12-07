@@ -4,7 +4,7 @@
   {"id":"stage-southwest-737","motion":"plane","mass":31000,"maxSpeed":62,"dimensions":[35.946,11.87,40],"draft":0,"modelYaw":0},
   {"id":"stage-rafale-m","motion":"plane","mass":9600,"maxSpeed":68,"dimensions":[10.533,6.148,15.3],"draft":0,"modelYaw":-90},
   {"id":"stage-f-16","motion":"plane","mass":9100,"maxSpeed":68,"dimensions":[9.399,5.183,15.1],"draft":0,"modelYaw":-90},
-  {"id":"stage-harbor-rib","motion":"boat","mass":1550,"maxSpeed":15,"dimensions":[2.99,1.64,8.05],"draft":0.40,"fuelTankLiters":180,"idleLitersPerHour":2,"modelYaw":0},
+  {"id":"stage-harbor-rib","motion":"boat","mass":1550,"maxSpeed":15,"dimensions":[2.99,1.64,8.05],"draft":0.4,"fuelTankLiters":180,"idleLitersPerHour":2,"modelYaw":0},
   {"id":"stage-iolla","motion":"boat","mass":3400,"maxSpeed":9,"dimensions":[2.521,8.786,9],"draft":0.9,"modelYaw":90},
   {"id":"stage-fishing-boat-glb","motion":"boat","mass":23500,"maxSpeed":12,"dimensions":[5,11.313,12.116],"draft":1.8,"modelYaw":0},
   {"id":"stage-fishing-boat-fbx","motion":"boat","mass":44000,"maxSpeed":11,"dimensions":[6.696,12.149,15.8],"draft":1.95,"modelYaw":180},
@@ -12,5 +12,15 @@
   {"id":"stage-yacht","motion":"boat","mass":220000,"maxSpeed":16,"dimensions":[8.14,15.526,40],"draft":1.86,"modelYaw":0},
   {"id":"stage-frickies-yacht","motion":"boat","mass":189000,"maxSpeed":15,"dimensions":[8.418,12.099,38],"draft":1.45,"modelYaw":180},
   {"id":"stage-container-ship","motion":"boat","mass":19000000,"maxSpeed":13,"dimensions":[22.557,29.627,160],"draft":5.04,"modelYaw":-90},
-  {"id":"stage-celebrity-cruise","motion":"boat","mass":65000000,"maxSpeed":13,"dimensions":[42,55.61,290],"draft":2.5,"modelYaw":90}
+  {"id":"stage-celebrity-cruise","motion":"boat","mass":65000000,"maxSpeed":13,"dimensions":[42,55.61,290],"draft":2.5,"modelYaw":90},
+  {"id":"stage-su47-berkut","motion":"plane","mass":18500,"maxSpeed":67,"dimensions":[16.75113,5.73299,23.54567],"draft":0,"modelYaw":0},
+  {"id":"stage-tu222","motion":"plane","mass":56000,"maxSpeed":65,"dimensions":[35.90648,10.11881,49.30205],"draft":0,"modelYaw":0},
+  {"id":"stage-rescue-helicopter","motion":"helicopter","mass":2100,"maxSpeed":23,"dimensions":[9,3.21,9.01],"draft":0,"modelYaw":0},
+  {"id":"stage-uss-arizona","motion":"boat","mass":31000000,"maxSpeed":10,"dimensions":[38.46001,54.24149,185.21923],"draft":8.81702,"modelYaw":0},
+  {"id":"stage-uss-enterprise","motion":"boat","mass":85000000,"maxSpeed":13,"dimensions":[91.72,85.47,342],"draft":10,"modelYaw":180},
+  {"id":"stage-arleigh-burke","motion":"boat","mass":8400000,"maxSpeed":13,"dimensions":[21.30392,55.97964,154],"draft":9.49331,"modelYaw":0},
+  {"id":"stage-uss-nimitz","motion":"boat","mass":92000000,"maxSpeed":13,"dimensions":[91.457,73.921,338.369],"draft":11.6,"modelYaw":90},
+  {"id":"stage-uss-oliver-hazard-perry","motion":"boat","mass":4000000,"maxSpeed":13,"dimensions":[16,32,137.8],"draft":5.5,"modelYaw":-90},
+  {"id":"stage-uss-virginia","motion":"boat","mass":7900000,"maxSpeed":10,"dimensions":[10.5,14.2,115],"draft":4.4,"modelYaw":180},
+  {"id":"stage-uss-zumwalt","motion":"boat","mass":14500000,"maxSpeed":13,"dimensions":[24,40,182],"draft":8,"modelYaw":0}
 ]

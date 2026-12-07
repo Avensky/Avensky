@@ -17,7 +17,7 @@ const groups = [
   { motion: "helicopter", name: "Helicopters" },
   { motion: "drone", name: "Drones" },
   { motion: "boat", name: "Boats and ships" },
-  { motion: "ground", name: "Trucks" },
+  { motion: "ground", name: "Ground vehicles" },
 ] as const;
 
 export function StagingFleetPicker() {
@@ -82,7 +82,7 @@ export function StagingFleetPicker() {
         </select>
       </label>
       {vehicle && (isTestAircraft(vehicle) ? <StagingFlightHint motion={vehicle.motion}/>
-        : <p>{vehicle.motion === "boat" ? "Launch from a marina berth." : "Start in the marina truck parking area."}</p>)}
+        : <p>{vehicle.motion === "boat" ? "Launch from a marina berth." : "Start in the marina vehicle parking area."}</p>)}
       <WorldButton onPress={() => void launch()} disabled={busy || !selected || selected === current}>
         {busy ? "Launching…" : "Switch vehicle"}
       </WorldButton>

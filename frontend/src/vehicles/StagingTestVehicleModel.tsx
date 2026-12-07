@@ -1,6 +1,6 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Box3, Group, MathUtils, Matrix4, Quaternion, Vector3 } from "three";
+import { Box3, Group, MathUtils, type Object3D, Matrix4, Quaternion, Vector3 } from "three";
 import { VehicleFlags } from "../store/input/protocol/inputMasks";
 import { useAssetGLTF } from "../assets/useAssetGLTF";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
@@ -8,7 +8,7 @@ import type { StagingTestVehicle } from "./stagingTestVehicles";
 import { prepareHarborRib } from "./harborRibModel";
 
 export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: string; vehicle: StagingTestVehicle }) {
-  const { scene } = useAssetGLTF(vehicle.url, false);
+  const { scene } = useAssetGLTF(vehicle.url, "/draco/");
   const body = useRef<Group>(null);
   const { getInterpolated } = useVehiclePhysicsInterpolator(entityId);
   const inverseRotation = useMemo(() => new Quaternion(), []);
@@ -22,11 +22,13 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
   const { root, steering, rolling, rotors } = useMemo(() => {
     const root = vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene.clone(true);
     root.updateMatrixWorld(true);
-    // Both source meshes place the blade geometry away from its local origin.
+    // Drone blade geometry may be offset from its local origin.
     // Pivot each blade at its own motor so the hull and motor housings stay still.
-    const rotors: { pivot: Group; direction: number }[] = [];
+    const rotors: { pivot: Object3D; direction: number }[] = [];
     if (vehicle.motion === "drone") {
-      for (const blade of [...root.children]) {
+      const nodes: Object3D[] = [];
+      root.traverse(node => nodes.push(node));
+      for (const blade of nodes) {
         const motorName = blade.name.replace(/_(?:Rotor_)?Blades_(\d+)$/, "_Rotor_$1");
         if (motorName === blade.name) continue;
         const motor = root.getObjectByName(motorName);
@@ -39,6 +41,8 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
         rotors.push({ pivot, direction: Math.sign(pivot.position.x * pivot.position.z) || 1 });
       }
     }
+    const mainRotor = vehicle.motion === "helicopter" ? root.getObjectByName("MAIN_ROTOR") : undefined;
+    if (mainRotor) rotors.push({ pivot: mainRotor, direction: 1 });
     const steering = new Group();
     const rolling = vehicle.wheels.flatMap(definition => {
       const mesh = root.getObjectByName(definition.name);

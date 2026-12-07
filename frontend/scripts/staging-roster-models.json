@@ -1,0 +1,137 @@
+[
+  {
+    "url": "/models/staging-roster/perun-f.glb",
+    "sha256": "dba5bab0d9f1f3e2ddf772a692596371cdb7dd89f7885df7c797ad9240f90c8d",
+    "size": 752800,
+    "family": "Aircraft",
+    "label": "Perun-F Quadcopter",
+    "placement": {
+      "id": "stage-perun-f",
+      "kind": "aircraft",
+      "origin": [
+        1e-05,
+        -8e-05,
+        -0.00922
+      ],
+      "rawSize": [
+        2.38762,
+        0.86722,
+        2.54195
+      ],
+      "size": [
+        1.27,
+        0.46,
+        1.35
+      ]
+    }
+  },
+  {
+    "url": "/models/staging-roster/uss-nimitz.glb",
+    "sha256": "eaf7e01f13cd9e49f60c4d08109e03e15ceeb7d6485e9ba82607bce56a6a26fc",
+    "size": 1237844,
+    "family": "Boats and ships",
+    "label": "USS Nimitz",
+    "placement": {
+      "id": "stage-uss-nimitz",
+      "kind": "boat",
+      "origin": [
+        161.57579,
+        0.06862,
+        -11.9204
+      ],
+      "rawSize": [
+        338.36876,
+        73.92097,
+        91.45731
+      ],
+      "size": [
+        338.369,
+        73.921,
+        91.457
+      ]
+    }
+  },
+  {
+    "url": "/models/staging-roster/uss-oliver-hazard-perry.glb",
+    "sha256": "05d4faf6b4613035de96974ba85f43b48a6ad2b6f169e591a59e02bf29c44352",
+    "size": 1723824,
+    "family": "Boats and ships",
+    "label": "USS Oliver Hazard Perry",
+    "placement": {
+      "id": "stage-uss-oliver-hazard-perry",
+      "kind": "boat",
+      "origin": [
+        -163.72266,
+        697.242,
+        0.00079
+      ],
+      "rawSize": [
+        36717.24219,
+        9332.98978,
+        4086.22309
+      ],
+      "size": [
+        137.8,
+        32,
+        16
+      ]
+    }
+  },
+  {
+    "url": "/models/staging-roster/uss-virginia.glb",
+    "sha256": "3cd788c879d8edd071ad029c1f39c9cf0e37e1620a5c11ead8507c84de7425ea",
+    "size": 698584,
+    "family": "Boats and ships",
+    "label": "USS Virginia (surface trial)",
+    "placement": {
+      "id": "stage-uss-virginia",
+      "kind": "boat",
+      "origin": [
+        -3e-05,
+        0.18001,
+        0.55003
+      ],
+      "rawSize": [
+        2.14244,
+        2.88272,
+        14.09094
+      ],
+      "size": [
+        10.5,
+        14.2,
+        115
+      ]
+    }
+  },
+  {
+    "url": "/models/staging-roster/uss-zumwalt.glb",
+    "sha256": "15038ae30795615120f64f7d30f41376b7d259955e70583b06703f545d97d004",
+    "size": 1083808,
+    "family": "Boats and ships",
+    "label": "USS Zumwalt",
+    "placement": {
+      "id": "stage-uss-zumwalt",
+      "kind": "boat",
+      "origin": [
+        0,
+        -0.36584,
+        0.1102
+      ],
+      "rawSize": [
+        3.51958,
+        5.83609,
+        26.47716
+      ],
+      "size": [
+        24,
+        40,
+        182
+      ]
+    }
+  },
+  {
+    "url": "/models/staging-roster/zbl-excavator.glb",
+    "sha256": "689fb49526f24e6d23bea0b949c9a16e96a8ce30e9aa6b88db02f8ecaea5ee6f",
+    "size": 4337640
+  }
+]

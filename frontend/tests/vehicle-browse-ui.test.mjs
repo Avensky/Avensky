@@ -28,6 +28,10 @@ test('vehicle browsing keeps cached references until the matching model is visib
     const paths={
       '/models/vehicles/flying/drones/hornet-quadcopter/model.glb':true,
       '/models/staging-air-water/ah-64.glb':true,
+      '/models/staging-air-water/southwest-737.glb':true,
+      '/models/staging-roster/uss-nimitz.glb':true,
+      '/models/staging-roster/zbl-excavator.glb':true,
+      '/models/vehicles/land/sports-cars/supra-1998/model.glb':true,
       '/models/staging-evaluation/vehicles/traffic/garbage-truck.glb':true,
     };
     vite=await createServer({appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-vehicle-browse-ui',
@@ -108,19 +112,26 @@ test('vehicle browsing keeps cached references until the matching model is visib
 
     await click('#hero-workshop-role-tab-trucks');
     assert.ok(document.querySelector('[data-hero=sierra]'),'career pickup stays available beside work trucks');
-    assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft),['stage-garbage-truck']);
+    assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft),['stage-garbage-truck','stage-zbl-excavator']);
     await click('[data-fleet-craft="stage-garbage-truck"]');
     assert.equal(document.querySelector('[data-fleet-launch]').textContent.includes('Drive at marina'),true);
     await click('#hero-workshop-role-tab-air');
     assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft).sort(),
-      ['hornet-quadcopter','stage-ah-64'],'only installed models appear');
+      ['hornet-quadcopter','stage-ah-64','stage-southwest-737'],'all installed aircraft types appear');
     await click('[data-fleet-craft="hornet-quadcopter"]');
-    assert.equal(browse.getState().fleetUrl,'/models/vehicles/flying/drones/hornet-quadcopter/model.glb');
+    assert.equal(browse.getState().fleetVehicle?.id,'hornet-quadcopter');
     assert.equal(document.querySelector('[data-fleet-launch]').disabled,true,'a missing private world cannot be launched');
     assert.equal(document.querySelector('.hero-main-hold'),null,'trial vehicles cannot overwrite the career favorite');
     assert.equal(loadouts.getState().defaultHero,'brz');
+    await click('#hero-workshop-role-tab-sea');
+    assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft),['stage-uss-nimitz']);
+    await click('[data-fleet-craft="stage-uss-nimitz"]');
+    assert.equal(browse.getState().fleetVehicle?.id,'stage-uss-nimitz');
+    assert.match(document.querySelector('[data-fleet-launch]').textContent,/Sail at marina/);
     await click('#hero-workshop-role-tab-all');
-    assert.equal(browse.getState().fleetUrl,null);
+    assert.equal(browse.getState().fleetVehicle,null);
+    await click('[data-fleet-craft="stage-supra-1998"]');
+    assert.match(document.querySelector('[data-fleet-launch]').textContent,/Drive at marina/);
 
     await click('[data-open-character]');
     for(let attempt=0;attempt<10&&!characterLoads;attempt++)await act(async()=>new Promise(resolve=>setImmediate(resolve)));
