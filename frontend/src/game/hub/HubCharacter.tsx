@@ -1,6 +1,7 @@
+import { prepareKayakPaddler, type PaddleStroke } from "./kayakPaddler";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Mesh, Vector3, Quaternion, type Camera, type Object3D } from "three";
+import { type Group, Mesh, Vector3, Quaternion, type Camera, type Object3D } from "three";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import { usesFittedAnimation } from "../characters/animationFit";
@@ -17,7 +18,7 @@ import { hubTransitionAssetPending, hubTransitionAssetReady, hubTransitionSecond
 import { readHubVehicleRig } from "./hubVehicleRig";
 import { createHubVehiclePerformance } from "./hubVehiclePerformance";
 import { usePreparedHero, usePreparedHeroPreview } from "../characters/usePreparedHero";
-import { prepareLocalHeroSeat } from "../../vehicles/drivers/localHeroSeat";
+import { createDriverViewMask, prepareLocalHeroSeat } from "../../vehicles/drivers/localHeroSeat";
 import type { RosterEntity } from "../../vehicles/rosterSelector";
 import { useGameStore } from "../../store/presentation/gameStore";
 import { useInputStore } from "../../store/input/inputStore";
@@ -29,7 +30,15 @@ import { advanceSwitchGrip } from "../../vehicles/drivers/driverSteeringPose";
 import { sampleDriverSteering } from "../../vehicles/drivers/driverSteering";
 
 type AssetReady = (url: string, scene: Object3D | null) => void;
-type Playback = { actorId: string; readActor: () => HubActor | undefined; readVehicle?: () => RosterEntity | undefined; gesture?: HubGesture };
+/** A caller supplies a paddle next to the character under the same seat and updates
+ * stroke/crew state independently of React renders. An absent stroke means a vacant seat. */
+export type KayakPlayback = {
+  paddle: Group;
+  seat: "operator" | "bow";
+  occupants: () => 1 | 2;
+  stroke: () => PaddleStroke | undefined;
+};
+type Playback = { kayak?: KayakPlayback; actorId: string; readActor: () => HubActor | undefined; readVehicle?: () => RosterEntity | undefined; gesture?: HubGesture };
 
 function HeroAsset({ url, onReady }: { url: string; onReady: AssetReady }) {
   const { scene } = useAssetGLTF(url);
@@ -56,7 +65,7 @@ function HeroStatus({ actorId, failed = false }: { actorId: string; failed?: boo
   </group>;
 }
 
-function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gesture, local }: Playback & { preview: WardrobePreview; canPrepare: boolean; local: boolean }) {
+function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gesture, local, kayak }: Playback & { preview: WardrobePreview; canPrepare: boolean; local: boolean }) {
   const { scene, look, hairSource, garments, garmentBody, corsetScene, corsetSet } = preview;
   const removedKey = look.removedClothing.join("|");
   const removedClothing = useMemo(() => removedKey ? removedKey.split("|") as WardrobeRemoval[] : [], [removedKey]);
@@ -78,6 +87,9 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
       let seated: ReturnType<typeof prepareLocalHeroSeat>;
       let seatedVehicle: RosterEntity["vehicle_id"];
       const focus = new Vector3(), lookDirection = new Vector3(), carRotation = new Quaternion();
+      let paddler: ReturnType<typeof prepareKayakPaddler>;
+      const originalVisibility = model.root.visible;
+      const faceMask = kayak && local ? createDriverViewMask(model.root, model.fittedHair) : undefined;
       let switchGrip = 0;
       const head = model.root.getObjectByName("head") ?? model.root;
       const presentation = { feet: [0, 0, 0] as [number, number, number], yaw: 0 };
@@ -90,6 +102,21 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
           if (nextLook.appearance.headwear === "none" && !nextLook.requiresBonnet && model.hat) model.hat.visible = false;
         },
         update(delta: number, actor?: HubActor, gesture?: HubGesture, car?: RosterEntity, frameTime = 0, camera?: Camera) {
+          if (kayak) {
+            const count = kayak.occupants();
+            const occupied = kayak.seat === "operator" || count === 2;
+            const stroke = occupied ? kayak.stroke() : undefined;
+            if (!paddler && model.root.parent) paddler = prepareKayakPaddler(model.root, kayak.paddle);
+            model.root.visible = Boolean(paddler && stroke);
+            kayak.paddle.visible = model.root.visible;
+            if (stroke && paddler) {
+              const role = kayak.seat === "bow" ? "bow" : count === 2 ? "stern" : "solo";
+              paddler.update(stroke, role);
+            }
+            faceMask?.update(useGameStore.getState().camera === "FIRST_PERSON");
+            model.detachedCorset?.updateShoulders?.();
+            return;
+          }
           const transition = useHubTransitionStore.getState().transitions[actorId];
           const rig = readHubVehicleRig(actorId);
           if (transitionPlayback && transitionPlayback.transition !== transition) {
@@ -139,9 +166,14 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
           }
           model.detachedCorset?.updateShoulders?.();
         },
-        dispose() { seated?.stop(); transitionPlayback?.stop(); setHubTransitionFocus(actorId); motion?.dispose(); },
+        dispose() {
+          faceMask?.restore();
+          paddler?.stop();
+          if (kayak) model.root.visible = originalVisibility;
+          seated?.stop(); transitionPlayback?.stop(); setHubTransitionFocus(actorId); motion?.dispose();
+        },
       };
-  }, [model, actorId, local]);
+  }, [model, actorId, local, kayak]);
   const resources = useCommittedResource(create);
   const preparing = useHubTransitionStore(s => s.preparing?.actorId === actorId);
   useLayoutEffect(() => {
