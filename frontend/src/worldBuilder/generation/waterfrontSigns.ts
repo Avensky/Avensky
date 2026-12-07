@@ -10,8 +10,8 @@ export const signedPlaces = [
   "waterfront-library", "waterfront-police", "waterfront-fire",
   "waterfront-hospital", "waterfront-clinic", "waterfront-harbor-tower",
 ] as const;
-const platePieces = [...signedPlaces, ...retailHalls.map(h => h.id), ...districtShopfronts.map(([id]) => "sign-" + id)];
-export const signNames = [...signedPlaces.map(id => waterfrontPlaces[id].name), ...retailHalls.map(h => h.name), ...districtShopfronts.map(([,name]) => name)];
+const platePieces = [...signedPlaces, ...retailHalls.map(h => h.id), ...districtShopfronts.map(([id]) => "sign-" + id), "geo-birch-aquarium"];
+export const signNames = [...signedPlaces.map(id => waterfrontPlaces[id].name), ...retailHalls.map(h => h.name), ...districtShopfronts.map(([,name]) => name), "Birch Aquarium at Scripps"];
 
 export function waterfrontSign(item: LayoutObject) {
   const row = platePieces.findIndex(id => id === item.piece);

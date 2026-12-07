@@ -1,4 +1,5 @@
 import type { LayoutGroup, LayoutObject, V3 } from "../document/layoutDocument.ts";
+import { aquariumSite, birchAquarium } from "./birchAquarium.ts";
 import { geoLandmark } from "./geoLandmarks.ts";
 import { ground, waterAt } from "./miniSanDiegoGeo.ts";
 import { miniSanDiegoRoads, nearestSanDiegoRoad, type SanDiegoRoadPath } from "./miniSanDiegoRoads.ts";
@@ -36,6 +37,7 @@ const cornerSigns=[[-1,-1],[-1,1],[1,-1],[1,1]];
 /** District frontages, ship, gardens, airport and B1 garage share the surveyed road sockets. */
 export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
   const objects:LayoutObject[]=[],groups:LayoutGroup[]=[], cutouts:Rect[]=[], reserved:Site[]=[], terraces:Site[]=[];
+  reserved.push(aquariumSite);
   const rims:Site[]=[];
   const parcels: {item: LayoutObject; group: string; title: string; maxRelief: number}[] = [];
   const planting: LayoutObject[] = [];
@@ -244,6 +246,9 @@ export function miniSanDiegoScenery({paths,junctions}: RoadNetwork) {
   }
   function settle(land: LayoutObject[], sidewalks: LayoutObject[], water: LayoutObject[]) {
     const surface = landSurvey(land);
+    const levels = surface.footprint(aquariumSite.x,aquariumSite.z,aquariumSite.w,aquariumSite.d,aquariumSite.yaw);
+    if (!levels) throw Error("The Birch Aquarium site needs surveyed ground.");
+    add("scripps", "Scripps bluff and aquarium", [birchAquarium(levels)]);
     const summit = paths.find(path => path.id === "sd-summit")!;
     const sites: Site[] = [];
     for (const [index, station] of stations(summit, 8, 6).entries()) {

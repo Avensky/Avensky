@@ -14,9 +14,12 @@ import type { V3 } from "../src/worldBuilder/document/layoutDocument";
 
 useGLTF.setDecoderPath("/draco/");
 
-const lenses: Record<string, number> = { terrace: 62, descent: 64, curb: 51, cove: 22, gardens: 43, shoal: 48 };
+const lenses: Record<string, number> = { terrace: 62, descent: 64, curb: 51, cove: 22, gardens: 43, shoal: 39, pocket: 57, shores: 53, aquarium: 61 };
 const stations: Record<string, CameraStation> = {
-  shoal: { eye: [-1171, -1.52, -1884.8], target: [-1176, -1.23, -1885] },
+  pocket: { eye: [-1294.1, 6.79, -1849.4], target: [-1259.1, .95, -1858.5] },
+  shores: { eye: [-1080, 3.15, -1948.5], target: [-1101, 1.45, -1977] },
+  aquarium: { eye: [-1010.7, 13.35, -2057.8], target: [-1027.6, 10.3, -2068.3] },
+  shoal: { eye: [-1173.3, -1.1, -1884.4], target: [-1177.2, -1.14, -1885.3] },
   gardens: { eye: [-186.5, 3.65, 470.4], target: [-199.0, 1.65, 459.8] },
   cove: { eye: [-1151, 2.25, -1878], target: [-1186, .45, -1895] },
   terrace: { eye: [-1048, 57.66, -1707.3], target: [-1099, 50.55, -1705] },
@@ -110,7 +113,7 @@ async function start() {
   useWorldStore.setState({ map });
   useEditorPreferences.setState({ detail: "high" });
   useRenderSettingsStore.setState({ cityQuality: "balanced", cityViewDistance: "auto", reflections: params.get("reflections") !== "off" });
-  const initialTimes: Record<string, number> = { cove: 1140, shoal: 1140, gardens: 270 };
+  const initialTimes: Record<string, number> = { pocket: 1170, shores: 270, aquarium: 180, cove: 1140, shoal: 1140, gardens: 270 };
   const seconds = Number(params.get("time") ?? (welcome ? 1170 : initialTimes[name] ?? 0));
   if (!Number.isFinite(seconds)) throw Error("Choose a finite simulation time.");
   const clock = document.querySelector<HTMLInputElement>("#clock")!;

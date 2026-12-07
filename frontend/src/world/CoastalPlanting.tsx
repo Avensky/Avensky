@@ -19,7 +19,7 @@ function FlowerBed({kind,plants,material}:{kind:CoastalPlant;plants:Planting[];m
   const instance=useRef<InstancedMesh>(null);
   useLayoutEffect(()=>{
     const mesh=instance.current;
-    return ()=>mesh?.dispose();
+    return () => { mesh?.dispose(); };
   },[capacity,geometry,material]);
   useLayoutEffect(()=>{
     const mesh=instance.current;

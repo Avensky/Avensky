@@ -4,6 +4,7 @@ import { MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, ty
 import { useRenderSettingsStore } from "../store/presentation/renderSettingsStore";
 import type { LayoutObject } from "../worldBuilder/document/layoutDocument";
 import { CoastalWater } from "./props/CoastalWater";
+import { ShoreBreak } from "./props/ShoreBreak";
 import { CoastalWildlife } from "./props/CoastalWildlife";
 import { CoastalKelp } from "./props/CoastalKelp";
 import { isRegionalLand, isRegionalWater, oceanHorizon, regionalLandGeometry } from "./regionalSurfaceGeometry";
@@ -57,6 +58,7 @@ export function MiniSanDiegoSurface({ objects }: { objects: LayoutObject[] }) {
     <mesh name="mini-san-diego-survey" geometry={land} material={material} receiveShadow />
     {water.length > 0 && <>
       <CoastalWater tiles={water} />
+      <ShoreBreak objects={objects} />
       <CoastalKelp tiles={water} />
       <CoastalWildlife tiles={water} />
     </>}

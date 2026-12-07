@@ -74,6 +74,17 @@ function bands(axis:number[], forced:number[]) {
   return spans;
 }
 
+// Three consecutive equal underwater cross-sections describe an extrusion.
+// Removing the middle line preserves each plane and its collision surface.
+export function compactShelf(rows: V3[][]) {
+  const keep = (a: V3, b: V3, c: V3) => b[1] >= 0 || a[1] !== b[1] || c[1] !== b[1];
+  const retained = rows.filter((row,j) => j === 0 || j === rows.length-1 ||
+    row.some((v,i) => keep(rows[j-1][i],v,rows[j+1][i])));
+  const columns = retained[0].map((_,i) => i).filter(i => i === 0 || i === retained[0].length-1 ||
+    retained.some(row => keep(row[i-1],row[i],row[i+1])));
+  return retained.map(row => columns.map(i => row[i]));
+}
+
 export function regionalRelief(o:ReliefOptions) {
   const {bounds:b,openings}=o;
   const ex=openings.flatMap(c=>[c.x0,c.x1]), ez=openings.flatMap(c=>[c.z0,c.z1]);
@@ -106,7 +117,7 @@ export function regionalRelief(o:ReliefOptions) {
         patch=[[grid[j][i],grid[j][l]],[grid[k][i],grid[k][l]]];
       }
       const id = o.prefix + "-land-" + (fine ? "detail-" : "") + i + "-" + j;
-      land.push(terrainPatch(id,"Regional relief",patch,"#838466","terrain-grid","grass"));
+      land.push(terrainPatch(id,"Regional relief",compactShelf(patch),"#838466","terrain-grid","grass"));
     }
   }
   emit(xs,zs,rows,false);
@@ -168,7 +179,9 @@ export function regionalRelief(o:ReliefOptions) {
       for (let j=1; j<wz.length; j++) {
         const z=(wz[j-1]+wz[j])/2, depth=wz[j]-wz[j-1];
         if (z < shore.z0 || z > shore.z1 || o.water(x,z)) continue;
-        if (![[-width,0],[width,0],[0,-depth],[0,depth]].some(([dx,dz]) => o.water(x+dx,z+dz))) continue;
+        // The physical coast can lie a full cell inland of the source mask.
+        // Keep depressed inland pockets separate from the adjoining sea.
+        if (![-1,0,1].some(dx => [-1,0,1].some(dz => o.water(x+dx*width,z+dz*depth)))) continue;
         const heights = sample.footprint(x,z,width,depth,0);
         if (heights && heights.low < 0) rects.push({x0:wx[i-1],x1:wx[i],z0:wz[j-1],z1:wz[j]});
       }
