@@ -14,8 +14,9 @@ import type { V3 } from "../src/worldBuilder/document/layoutDocument";
 
 useGLTF.setDecoderPath("/draco/");
 
-const lenses: Record<string, number> = { descent: 64, curb: 51 };
+const lenses: Record<string, number> = { terrace: 62, descent: 64, curb: 51 };
 const stations: Record<string, CameraStation> = {
+  terrace: { eye: [-1048, 57.66, -1707.3], target: [-1099, 50.55, -1705] },
   descent: { eye: [-1005.6, 59.44, -1682.7], target: [-1085, 53, -1742] },
   curb: { eye: [-50, 4.7, 43.5], target: [-16, 6.8, 63] },
   market: { eye: [-48, 4.9, 44.5], target: [-185, 5.5, 20] },
@@ -78,7 +79,8 @@ async function start() {
   const layout = map.authored_layout;
   if (!layout) throw Error("Choose a map with an authored layout to preview it.");
   const surveyed = map.map_id === "mini_san_diego";
-  const view = params.get("view") || "market";
+  const welcome = surveyed && !["view","drive","eye","target","lon","lat"].some(key => params.has(key));
+  const view = params.get("view") || (welcome ? "terrace" : "market");
   let name = surveyed && Object.hasOwn(stations, view) ? view : "market";
   const [x, y, z] = layout.spawns?.[0]?.position ?? [0, map.surface?.road_y ?? 0, 0];
   const initial = surveyed ? stations[name] : { eye: [x - 18, y + 8, z + 25] as V3, target: [x, y + 1, z] as V3 };
@@ -105,7 +107,7 @@ async function start() {
   useWorldStore.setState({ map });
   useEditorPreferences.setState({ detail: "high" });
   useRenderSettingsStore.setState({ cityQuality: "balanced", cityViewDistance: "auto", reflections: params.get("reflections") !== "off" });
-  const seconds = Number(params.get("time") || 0);
+  const seconds = Number(params.get("time") ?? (welcome ? 1170 : 0));
   if (!Number.isFinite(seconds)) throw Error("Choose a finite simulation time.");
   function setTime(value: number) {
     useNetworkStore.setState({ snapshot: { tick: Math.round(value * 60), simulation_time_s: value, entities: [] } });
@@ -145,6 +147,7 @@ async function start() {
   }
   function clearCameraParams() {
     const next = cameraParams();
+    if (!next.has("time")) next.set("time", String(seconds));
     for (const key of [...compassKeys, "eye", "target", "view", "drive", "metres"]) next.delete(key);
     return next;
   }
