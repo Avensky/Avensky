@@ -1,6 +1,6 @@
 import { useLayoutEffect } from "react";
 import { useThree } from "@react-three/fiber";
-import { PerspectiveCamera, type DirectionalLight, type Mesh, type MeshStandardMaterial } from "three";
+import { PerspectiveCamera, type Camera, type DirectionalLight, type Mesh, type MeshStandardMaterial } from "three";
 import { AuthoredWorld } from "../src/world/AuthoredWorld";
 import { WorldAtmosphere } from "../src/world/WorldAtmosphere";
 import type { MapSnapshot } from "../src/store/world/worldStore";
