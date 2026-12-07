@@ -1,4 +1,5 @@
 import { lazy } from "react";
+import { ConstructionYard } from "../../world/ConstructionYard";
 import { Cameras } from "../../effects";
 import { useBuilderStore } from "../../worldBuilder/state/builderStore";
 import { Sandbox } from "./sandbox/SandBox";
@@ -11,5 +12,5 @@ export default function WorldContents({ screen, editorOpen }: {
 }) {
   const workspace = useBuilderStore(state => state.workspace);
   if (screen === "world_builder" || (editorOpen && workspace !== "vehicle")) return <WorldBuilderScene />;
-  return <><Sandbox /><Cameras /></>;
+  return <><Sandbox /><ConstructionYard /><Cameras /></>;
 }

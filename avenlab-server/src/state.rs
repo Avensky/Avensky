@@ -134,6 +134,8 @@ pub struct PhysicsSnapshot<'a> {
     pub match_state: Option<&'a crate::ctf::CtfView>,
     #[serde(skip_serializing_if="Option::is_none")]
     pub storm_works: Option<&'a crate::physics::storm_works::Site>,
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub construction: Option<crate::physics::construction::View>,
     pub asset_health: &'a HashMap<String,f32>,
     #[serde(skip_serializing_if="Option::is_none")]
     pub drawbridge: Option<&'a crate::harbor::BridgeMotion>,
@@ -415,7 +417,7 @@ impl SharedGameState {
             } else if entity.last_packet.is_none() || self.tick.saturating_sub(entity.last_input_tick) < 30 {
                 continue;
             }
-            if entity.vehicle_id.as_deref().is_some_and(crate::vehicle_setup::is_staging_drone) {
+            if entity.vehicle_id.as_deref().is_some_and(|id| crate::vehicle_setup::is_staging_drone(id) || crate::physics::construction::is_construction_vehicle(id)) {
                 entity.last_packet = None;
             }
         }
@@ -761,6 +763,7 @@ impl SharedGameState {
             entities: entities_out,
             asset_health: &physics.asset_health,
             storm_works: physics.works.site.as_ref(),
+            construction: physics.construction_view(),
             drawbridge: physics.bridge_motion.as_ref(),
         }
     }

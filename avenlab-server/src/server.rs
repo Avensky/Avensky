@@ -391,6 +391,9 @@ impl Server {
             // Entering one never installs the roof kit remembered from a match.
             // Explicit battle, practice and editor admissions retain their kits.
             loaded.physics.set_combat_allowed(world.mode.is_some());
+            if self.private_staging && world.is_staging_marina() {
+                loaded.physics.install_construction_yard();
+            }
             if crate::hub::available(&world) { loaded.enable_hub(); }
             Arc::new(Mutex::new(loaded))
         };

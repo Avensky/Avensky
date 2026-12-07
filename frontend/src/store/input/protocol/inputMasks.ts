@@ -17,7 +17,18 @@ export const PlayerFlags = {
   RADIO: 1 << 3,
   HONK: 1 << 4,
   RESET: 1 << 5,
+  EQUIPMENT_RAISE: 1 << 6,
+  EQUIPMENT_LOWER: 1 << 7,
+  STICK_IN: 1 << 8,
+  STICK_OUT: 1 << 9,
+  BUCKET_CURL: 1 << 10,
+  BUCKET_DUMP: 1 << 11,
+  CARGO_GRIP: 1 << 12,
 } as const;
+
+export const EQUIPMENT_MASK = PlayerFlags.EQUIPMENT_RAISE | PlayerFlags.EQUIPMENT_LOWER |
+  PlayerFlags.STICK_IN | PlayerFlags.STICK_OUT | PlayerFlags.BUCKET_CURL |
+  PlayerFlags.BUCKET_DUMP | PlayerFlags.CARGO_GRIP;
 
 export function setFlag(mask: number, flag: number, enabled: boolean) {
   return enabled ? mask | flag : mask & ~flag;

@@ -62,12 +62,16 @@ fn roadside_target(object: &crate::world::authored_layout::LayoutObject, repeat:
 
 #[path = "bridge_traffic.rs"]
 mod bridge_traffic;
+#[path = "construction.rs"]
+pub(crate) mod construction;
+
 #[path = "storm_works.rs"]
 pub(crate) mod storm_works;
 
 pub struct PhysicsWorld {
     pub(crate) soil: crate::soft_ground::Soil,
     pub(crate) works: storm_works::Works,
+    construction: Option<construction::Site>,
     // Admission policy, never supplied by an editable layout or input packet.
     combat_allowed: bool,
     pub tire_thermals: bool,
@@ -705,6 +709,7 @@ impl PhysicsWorld {
         };
 
         let body_handle = vehicle.body;
+        self.release_construction_machine(body_handle);
 
         if let Some(carrier) = vehicle.carried_by { self.detach_trailer(carrier); }
         self.detach_trailer(body_handle);
@@ -763,6 +768,7 @@ impl PhysicsWorld {
             land_tornado: false,
             soil: Default::default(),
             works: Default::default(),
+            construction: None,
             map_json: Default::default(),
             map_revision: Default::default(),
             source_map: None,
@@ -1045,6 +1051,9 @@ impl PhysicsWorld {
     ) {
         let packet = packet.borrow();
         if self.is_defeated(player_id) || self.vehicles.get(player_id).is_some_and(|v| v.yard_custody || v.carried_by.is_some()) { return; }
+        if let Some(body) = self.vehicles.get(player_id).map(|vehicle| vehicle.body) {
+            self.construction_input(body, packet.playerMask);
+        }
         let mut recover = false;
         if let Some(v) = self.vehicles.get_mut(player_id) {
 
@@ -1119,6 +1128,7 @@ impl PhysicsWorld {
             return Err("Spawn is occupied. Wait for the area to clear and reset again.".into());
         }
         self.return_flatbed(player_id);
+        self.reset_construction_machine(handle);
         let body = self.bodies.get_mut(handle).unwrap();
         body.set_position(pose, true); body.set_linvel(Vector::zeros(), true);
         body.set_angvel(Vector::zeros(), true); body.reset_forces(true); body.reset_torques(true);
@@ -1284,7 +1294,10 @@ impl PhysicsWorld {
         // the first new body in queries instead of spawning on its stale pose.
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
         self.query_pipeline.update(&self.colliders);
-        let (spawn_x, spawn_z, spawn_yaw, road_surface_y) = if config.is_vessel() {
+        let construction_spawn = self.construction_spawn_pose(vehicle_id, RigidBodyHandle::invalid(), config).transpose()?;
+        let (spawn_x, spawn_z, spawn_yaw, road_surface_y) = if let Some((pose, top)) = construction_spawn {
+            (pose.translation.x, pose.translation.z, std::f32::consts::FRAC_PI_2, top)
+        } else if config.is_vessel() {
             self.naval_spawn_pose(config, team)?
         } else if config.is_aircraft() {
             self.flight_spawn_pose(config, None)?
@@ -1439,6 +1452,9 @@ impl PhysicsWorld {
             },
         );
 
+        if construction_spawn.is_some() {
+            self.select_construction_machine(vehicle_id, handle);
+        }
         println!(
             "🚗 Spawned vehicle {} for player {} at {:?} (body = {:?})",
             vehicle_id, id, [spawn_x, spawn_y, spawn_z], handle
@@ -1544,7 +1560,9 @@ impl PhysicsWorld {
         };
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
         self.query_pipeline.update(&self.colliders);
-        let transfer = if config.is_vessel() {
+        let transfer = if let Some(pose) = self.construction_spawn_pose(id, handle, config) {
+            pose?
+        } else if config.is_vessel() {
             self.district_berth_pose(config, team, handle)?
         } else if config.is_aircraft() {
             let (x,z,yaw,top) = self.flight_spawn_pose(config, Some(handle))?;
@@ -1553,6 +1571,7 @@ impl PhysicsWorld {
             self.road_transfer_pose(config,team,handle)?
         };
         self.configure_vehicle_at(player, config, Some(transfer))?;
+        self.select_construction_machine(id, handle);
         self.vehicle_health.insert(player.into(),crate::vehicle_health::VehicleHealth::new(config.hull_hp));
         self.vehicles.get_mut(player).unwrap().powertrain.refill_gauges(config.resources);
         Ok(handle)
@@ -1852,6 +1871,7 @@ impl PhysicsWorld {
         let count = ((elapsed / MAX_PHYSICS_SUBSTEP).ceil() as usize)
             .clamp(1, MAX_PHYSICS_SUBSTEPS);
         let substep_dt = elapsed / count as Real;
+        self.advance_construction(elapsed);
         for _ in 0..count {
             self.step_substep(substep_dt);
         }

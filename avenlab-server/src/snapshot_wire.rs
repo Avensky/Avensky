@@ -115,6 +115,7 @@ struct FrameMetadata<'a>{
     #[serde(flatten)] timing:&'a crate::state::ServerTiming,
     #[serde(skip_serializing_if="Option::is_none")] drawbridge:Option<&'a crate::harbor::BridgeMotion>,
     #[serde(skip_serializing_if="Option::is_none")] storm_works:Option<&'a crate::physics::storm_works::Site>,
+    #[serde(skip_serializing_if="Option::is_none")] construction:Option<&'a crate::physics::construction::View>,
 }
 impl Compact for PhysicsSnapshot<'_> {
     fn write<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
@@ -125,7 +126,7 @@ impl Compact for PhysicsSnapshot<'_> {
         let trailer_owners = self.entities.iter().enumerate()
             .filter_map(|(i,e)| e.trailer_owner.map(|owner| (i, owner))).collect();
         row!(s; self.tick, self.simulation_time_s, self.tick_dt_s,
-            Rows(&self.entities), self.match_state, self.asset_health, FrameMetadata{trailers,trailer_owners,timing:self.server_timing,drawbridge:self.drawbridge,storm_works:self.storm_works})
+            Rows(&self.entities), self.match_state, self.asset_health, FrameMetadata{trailers,trailer_owners,timing:self.server_timing,drawbridge:self.drawbridge,storm_works:self.storm_works,construction:self.construction.as_ref()})
     }
 }
 pub fn encode(world_id: usize, data: &PhysicsSnapshot<'_>) -> String {

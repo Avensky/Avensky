@@ -2,6 +2,7 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Box3, Group, MathUtils, type Object3D, Matrix4, Quaternion, Vector3 } from "three";
 import { VehicleFlags } from "../store/input/protocol/inputMasks";
+import { useMotionView } from "../store/session/networkViews";
 import { useAssetGLTF } from "../assets/useAssetGLTF";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
 import type { StagingTestVehicle } from "./stagingTestVehicles";
@@ -19,7 +20,7 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
     const scale = new Vector3().fromArray(size).divide(new Vector3().fromArray(rawSize));
     return { scale, position: new Vector3().fromArray(origin).negate().multiply(scale), yaw: MathUtils.degToRad(yaw) };
   }, [vehicle.transform]);
-  const { root, steering, rolling, rotors } = useMemo(() => {
+  const { root, steering, rolling, rotors, equipment } = useMemo(() => {
     const root = vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene.clone(true);
     root.updateMatrixWorld(true);
     // Drone blade geometry may be offset from its local origin.
@@ -58,7 +59,13 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
       mesh.matrix.copy(transform);
       return [{ definition, pivot, spin }];
     });
-    return { root, steering, rolling, rotors };
+    const equipment = {
+      carriage: root.getObjectByName("ForkCarriage"),
+      boom: root.getObjectByName("ExcavatorBoom"),
+      stick: root.getObjectByName("ExcavatorStick"),
+      bucket: root.getObjectByName("ExcavatorBucket"),
+    };
+    return { root, steering, rolling, rotors, equipment };
   }, [scene, vehicle.id, vehicle.wheels, vehicle.motion]);
   useFrame((_, delta) => {
     const pose = getInterpolated(entityId);
@@ -67,6 +74,14 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
     if (!pose) return;
     body.current.position.fromArray(pose.position);
     body.current.quaternion.fromArray(pose.rotation);
+    if (equipment.carriage || equipment.boom) {
+      const control = useMotionView.getState().snapshot?.construction?.equipment;
+      const state = control?.vehicle === vehicle.id ? control : undefined;
+      if (equipment.carriage) equipment.carriage.position.y = MathUtils.damp(equipment.carriage.position.y, state?.lift ?? 0, 24, delta);
+      if (equipment.boom) equipment.boom.rotation.x = MathUtils.damp(equipment.boom.rotation.x, -(state?.boom ?? 0), 24, delta);
+      if (equipment.stick) equipment.stick.rotation.x = MathUtils.damp(equipment.stick.rotation.x, state?.stick ?? 0, 24, delta);
+      if (equipment.bucket) equipment.bucket.rotation.x = MathUtils.damp(equipment.bucket.rotation.x, state?.bucket ?? 0, 24, delta);
+    }
     if (pose.vehicle_mask & VehicleFlags.ENGINE_ON) {
       for (const { pivot, direction } of rotors) {
         pivot.rotateY(direction * Math.min(delta, .05) * 38);

@@ -133,5 +133,15 @@
     "url": "/models/staging-roster/zbl-excavator.glb",
     "sha256": "689fb49526f24e6d23bea0b949c9a16e96a8ce30e9aa6b88db02f8ecaea5ee6f",
     "size": 4337640
+  },
+  {
+    "url": "/models/staging-roster/forklift-rig.glb",
+    "sha256": "d7e04305942eec2d7f9a13581973d8fc052532868bbd698ca033a80ff8463394",
+    "size": 1106896
+  },
+  {
+    "url": "/models/staging-roster/zbl-excavator-rig.glb",
+    "sha256": "efa41c0e94df8e95cc8a5c3039424869e6636616b97a66e7dd2ce90bd719f500",
+    "size": 4557912
   }
 ]

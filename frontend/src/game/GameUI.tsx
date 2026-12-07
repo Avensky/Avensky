@@ -23,6 +23,7 @@ import { HubFeedback } from "./hub/HubFeedback";
 import { GarageWorldReveal, GarageWorldReadinessDeadline } from "./preview/GarageWorldReveal";
 import { FirstFrameReady, WorldEntryReadinessDeadline } from "./modes/tools/FirstFrameReady";
 import { captureWorldEntryTarget } from "./modes/tools/worldEntryReadiness";
+import { ConstructionControls } from "../vehicles/ConstructionControls";
 import { WorldEntryScene } from "./modes/WorldEntryScene";
 import { useGarageParking } from "./preview/garageParkingStore";
 import { useAlphaFlow } from "./alpha/useAlphaFlow";
@@ -174,6 +175,7 @@ export function GameUI() {
 
       {screen === "sandbox" && !isModeLoading && !garageHandoff && <HarborArrival />}
       {screen === "sandbox" && <HubFeedback />}
+      {screen === "sandbox" && !overlay && !worldCover && <ConstructionControls />}
 
       {/* UI Overlay */}
       {screen === "sandbox" && !overlay && (
