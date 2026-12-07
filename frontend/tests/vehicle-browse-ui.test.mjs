@@ -30,6 +30,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
       '/models/staging-air-water/ah-64.glb':true,
       '/models/staging-air-water/southwest-737.glb':true,
       '/models/staging-roster/uss-nimitz.glb':true,
+      '/models/staging-roster/zbl-excavator.glb':true,
       '/models/vehicles/land/sports-cars/supra-1998/model.glb':true,
       '/models/staging-evaluation/vehicles/traffic/garbage-truck.glb':true,
     };
@@ -111,7 +112,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
 
     await click('#hero-workshop-role-tab-trucks');
     assert.ok(document.querySelector('[data-hero=sierra]'),'career pickup stays available beside work trucks');
-    assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft),['stage-garbage-truck']);
+    assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft),['stage-garbage-truck','stage-zbl-excavator']);
     await click('[data-fleet-craft="stage-garbage-truck"]');
     assert.equal(document.querySelector('[data-fleet-launch]').textContent.includes('Drive at marina'),true);
     await click('#hero-workshop-role-tab-air');

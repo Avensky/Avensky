@@ -33,7 +33,7 @@ fn marina_accepts_ground_fleet_and_preserves_the_active_body() {
     let ground: Vec<Value> =
         serde_json::from_str(include_str!("../assets/staging-test-vehicles.json")).unwrap();
     let ground: Vec<_> = ground.iter().filter(|row| row["fleetGroup"].is_string()).collect();
-    assert_eq!(ground.len(), 11);
+    assert_eq!(ground.len(), 12);
     for vehicle in ground {
         let id = vehicle["id"].as_str().unwrap();
         assert_eq!(launch(&mut room, id), body, "{id}");

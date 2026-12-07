@@ -38,7 +38,7 @@ const droneFits: Record<string, { label: string; origin: number[]; rawSize: numb
 
 export const stagingCraftModels = [
   ...airWaterModels,
-  ...rosterModels,
+  ...rosterModels.flatMap(model => model.placement ? [{ ...model, placement: model.placement }] : []),
   ...craftProfiles.flatMap(({ id, motion, dimensions }) => {
     const fit = catalogFits[id];
     if (!fit) return [];

@@ -128,5 +128,10 @@
         182
       ]
     }
+  },
+  {
+    "url": "/models/staging-roster/zbl-excavator.glb",
+    "sha256": "689fb49526f24e6d23bea0b949c9a16e96a8ce30e9aa6b88db02f8ecaea5ee6f",
+    "size": 4337640
   }
 ]
