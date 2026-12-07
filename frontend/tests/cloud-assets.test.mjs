@@ -57,8 +57,8 @@ test("aircraft and marine models use the private asset gateway and place as scen
 
 test("the staging flight and marina draft supplies a launch for every test craft", () => {
   const testCraft = stagingTestVehicles.filter(vehicle => vehicle.motion !== "ground");
-  assert.deepEqual(Object.fromEntries(["plane", "helicopter", "boat"].map(motion =>
-    [motion, testCraft.filter(vehicle => vehicle.motion === motion).length])), { plane: 3, helicopter: 2, boat: 8 });
+  assert.deepEqual(Object.fromEntries(["plane", "helicopter", "drone", "boat"].map(motion =>
+    [motion, testCraft.filter(vehicle => vehicle.motion === motion).length])), { plane: 3, helicopter: 2, drone: 2, boat: 9 });
   assert.equal(new Set(stagingTestVehicles.map(vehicle => vehicle.id)).size, stagingTestVehicles.length);
   const source = stagingFlightMap();
   assert.equal(source.map_id, "harbor_loop");
