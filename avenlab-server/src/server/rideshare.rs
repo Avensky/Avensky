@@ -100,7 +100,8 @@ impl Shift {
         }).collect()
     }
 
-    pub(crate) fn track(&mut self, body: &RigidBody, grounded: bool, dt: f32, safely_stopped: bool) {
+    pub(crate) fn track(&mut self, body: &RigidBody, grounded: bool, dt: f32,
+        safely_stopped: bool, nominal_offset: f32) {
         let Some(trip) = self.active.as_mut() else { return };
         let p = body.translation();
         if let Some(npc) = &mut trip.npc {
