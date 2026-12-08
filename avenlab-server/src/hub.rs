@@ -3,6 +3,7 @@ pub(crate) mod taxi;
 mod swimming;
 mod climbing;
 mod fall_damage;
+mod surface_follow;
 use crate::physics::{PhysicsWorld, SIMULATION_DT};
 use rapier3d::{control::KinematicCharacterController, prelude::*};
 use rapier3d::na::{Quaternion, UnitQuaternion};
@@ -413,7 +414,7 @@ impl Hub {
                     walker.grip=Some(climbing::Grip {
                         normal, remaining:walker.grip_reserve,
                         mode:climbing::GripMode::Ascending,hang_ticks:0,lateral:0.0,
-                        corner:None,corner_retry:0,
+                        corner:None,inner:None,corner_retry:0,
                     });
                     walker.swimming=false;
                     walker.grounded=false;
@@ -468,6 +469,55 @@ impl Hub {
                         climbing::CornerStep::Blocked => {}
                     }
                 }
+                walker.grip=None;
+                walker.vertical=-0.15;
+            }
+            // A concave corner remains supported by *two* colliding wall
+            // faces. The character rotates in place over verified ticks,
+            // rather than cutting through the inner wall to turn 90°.
+            if let Some(mut grip)=walker.grip.filter(|grip|grip.inner.is_some()) {
+                let turn=grip.inner.unwrap();
+                let held=fresh && walker.motion.climb &&
+                    walker.motion.climb_lateral*turn.direction()>0.35 &&
+                    grip.remaining>0.0;
+                if held {
+                    let (motion,updated)=surface_follow::advance_inner(physics,id,
+                        walker.feet,turn);
+                    match motion {
+                        surface_follow::InnerStep::Turning(normal)=>{
+                            grip.inner=Some(updated);
+                            grip.remaining=(grip.remaining-dt*1.35).max(0.0);
+                            walker.grip_reserve=grip.remaining;
+                            if grip.remaining>0.0 {
+                                walker.grip=Some(grip);
+                                walker.grounded=false;
+                                walker.swimming=false;
+                                walker.vertical=0.0;
+                                walker.speed=0.0;
+                                walker.yaw=(-normal.x).atan2(-normal.z);
+                                continue;
+                            }
+                        }
+                        surface_follow::InnerStep::Complete(normal,mode)=>{
+                            grip.inner=None;
+                            grip.mode=mode;
+                            grip.normal=normal;
+                            grip.hang_ticks=0;
+                            grip.lateral=0.0;
+                            walker.grip=Some(grip);
+                            walker.grounded=false;
+                            walker.swimming=false;
+                            walker.vertical=0.0;
+                            walker.speed=0.0;
+                            walker.yaw=(-normal.x).atan2(-normal.z);
+                            continue;
+                        }
+                        surface_follow::InnerStep::Broken=>{}
+                    }
+                }
+                // An interrupted pivot ends the grip. The human really
+                // falls; the fall-damage and swimming pipelines still decide
+                // what happens at the bottom.
                 walker.grip=None;
                 walker.vertical=-0.15;
             }
@@ -534,19 +584,35 @@ impl Hub {
                         grip.hang_ticks=0;
                         grip.lateral=0.0;
                     } else if sideways.abs()>0.12 {
-                        let (next,velocity)=climbing::shimmy(physics,id,&controller,
-                            &shape,walker.feet,grip.normal,sideways,dt);
+                        // Gradual normals on a curved facade can change at
+                        // every contact point. Prefer real small-angle face
+                        // following before trying a hard right-angle corner.
+                        let (next,normal,velocity)=
+                            if let Some((next,normal,velocity))=
+                                surface_follow::follow_curve(physics,id,&controller,
+                                    &shape,walker.feet,grip.normal,sideways,dt) {
+                                (next,normal,velocity)
+                            } else {
+                                let (next,velocity)=climbing::shimmy(physics,id,
+                                    &controller,&shape,walker.feet,grip.normal,
+                                    sideways,dt);
+                                (next,grip.normal,velocity)
+                            };
                         walker.feet=next;
+                        grip.normal=normal;
                         grip.lateral=velocity;
                         walker.speed=velocity.abs();
                         if velocity.abs()<0.05 && grip.corner_retry==0 {
-                            // Only true, adjoining static faces permit a
-                            // corner swing; the preflight sweeps the entire
-                            // arc and rejects gaps or blocked turns.
                             grip.corner_retry=20;
-                            if let Some(corner)=climbing::plan_corner(physics,id,
-                                &controller,&shape,walker.feet,grip.normal,
-                                sideways,grip.mode) {
+                            if let Some(inner)=surface_follow::plan_inner(physics,id,
+                                walker.feet,grip.normal,sideways,grip.mode) {
+                                grip.inner=Some(inner);
+                                grip.mode=climbing::GripMode::Cornering;
+                                grip.hang_ticks=0;
+                                grip.lateral=sideways.signum()*climbing::SHIMMY_SPEED;
+                            } else if let Some(corner)=climbing::plan_corner(
+                                physics,id,&controller,&shape,walker.feet,
+                                grip.normal,sideways,grip.mode) {
                                 grip.corner=Some(corner);
                                 grip.mode=climbing::GripMode::Cornering;
                                 grip.hang_ticks=0;
