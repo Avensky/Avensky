@@ -14,6 +14,18 @@ pub(super) fn fall_damage(speed: f32) -> u8 {
     (((speed-9.0).powi(2)*1.2).round().clamp(0.0,100.0)) as u8
 }
 
+/// A high fall toward real solid ground must continue until impact and
+/// receive damage; the old 18m fallback is only for an actual bottomless void.
+pub(super) fn ground_below(physics:&PhysicsWorld,player:&str,feet:Vector<f32>) -> bool {
+    let filter=QueryFilter::default().exclude_sensors();
+    let filter=if let Some(car)=physics.vehicles.get(player) {
+        filter.exclude_rigid_body(car.body)
+    } else {filter};
+    physics.query_pipeline.cast_ray_and_get_normal(&physics.bodies,&physics.colliders,
+        &Ray::new(Point::from(feet+Vector::y()*0.20),-Vector::y()),140.0,true,filter)
+        .is_some_and(|(_,hit)|hit.normal.y>0.68)
+}
+
 /// Require more than a single hairline/platform triangle as a checkpoint.
 /// A grounded dry standing capsule should have support under each corner.
 /// Does not set or change any persistent map spawn.
