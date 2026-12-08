@@ -25,7 +25,17 @@ export function useRideShareTab(): MenuTab {
     const stop = collecting ? trip.offer.pickup : trip.offer.dropoff;
     status.push(`${riders(trip.offer.party_size)} · ${formatAvenBits(trip.offer.fare)}. ${collecting ? "Pick up at" : "Drop off at"} ${stop.label}.`);
     if (trip.seats.length) status.push(`Occupied seats · ${trip.seats.map(seat => rideShareSeatNames[seat]).join(", ")}.`);
-    if (collecting && trip.offer.live) {
+    if (trip.phase === "exiting") {
+      status.push("Passengers are exiting safely. The trip is closed; the next offer appears after the group clears.");
+    } else if (collecting && trip.npc && ["approaching","boarding"].includes(trip.npc.phase)) {
+      const boarding = trip.npc.phase === "boarding";
+      status.push(boarding
+        ? `Boarding · ${trip.npc.boarded} of ${trip.offer.party_size} passengers. Stay stopped until all seats are occupied.`
+        : "Passengers are walking to the car. Keep all four wheels down and the vehicle stopped.");
+      rows.push({id:"rideshare-board-progress",label:"Boarding in progress",disabled:true,
+        description:"Moving before the group finishes returns the passengers to their original pickup curb."});
+      command("rideshare_cancel","Cancel pickup",trip.id,trip.can_cancel);
+    } else if (collecting && trip.offer.live) {
       if (trip.offer.party_size > 1) status.push(`${trip.boarded} of ${trip.offer.party_size} riders aboard.`);
       const waiting = trip.offer.party_size - trip.boarded;
       status.push(trip.at_pickup ? (waiting === 1 ? "Waiting for the passenger to board. Keep the car stopped."
@@ -39,10 +49,13 @@ export function useRideShareTab(): MenuTab {
       command(collecting ? "rideshare_pickup" : "rideshare_dropoff", `${collecting ? "Pick up" : "Drop off"} ${party}`, trip.id,
         collecting ? trip.can_pickup : trip.can_dropoff, `Stop at ${stop.label}.`);
     }
-    rows.push({ id: "rideshare-route", label: collecting ? "Route to pickup" : "Route to drop-off", description: stop.label,
-      action: () => trackRideShareRoute(trip.id) });
-    command("rideshare_cancel", collecting ? "Cancel pickup" : "End trip early", trip.id, trip.can_cancel,
-      collecting ? undefined : "Stop safely to let the riders out. This trip earns no fare.");
+    if (trip.phase!=="exiting") {
+      rows.push({ id: "rideshare-route", label: collecting ? "Route to pickup" : "Route to drop-off", description: stop.label,
+        action: () => trackRideShareRoute(trip.id) });
+      if (!(collecting && trip.npc && ["approaching","boarding"].includes(trip.npc.phase)))
+        command("rideshare_cancel", collecting ? "Cancel pickup" : "End trip early", trip.id, trip.can_cancel,
+          collecting ? undefined : "Stop safely to let the riders out. This trip earns no fare.");
+    }
   } else {
     if (shift.capacity > 0) status.push(`${shift.capacity} passenger ${shift.capacity === 1 ? "seat" : "seats"}.`);
     if (shift.on_shift && shift.shift_id) {
