@@ -182,7 +182,13 @@ fn dropoff_landings(
 
 /// Keep the established Harbor taxi and live-player contract unchanged.
 pub(super) fn regional_available(room: &WorldRuntime) -> bool {
-    yacht_clubs::map_supported(room) && yacht_clubs::regional_stops(room).len() >= 2
+    if !yacht_clubs::map_supported(room) {
+        return false;
+    }
+    let stops = yacht_clubs::regional_stops(room);
+    stops.iter().enumerate().any(|(i, a)| stops[i + 1..].iter().any(|b| {
+        (a.position[0] - b.position[0]).hypot(a.position[2] - b.position[2]) >= 45.
+    }))
 }
 
 fn service_ready(room: &WorldRuntime, data: &SocialData) -> bool {
