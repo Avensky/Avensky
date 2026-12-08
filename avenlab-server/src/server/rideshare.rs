@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 mod live;
 mod seats;
+mod service_stops;
 mod yacht_clubs;
 pub(crate) use seats::occupant_xz;
 

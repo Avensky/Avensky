@@ -109,9 +109,29 @@ fn layout_stops(layout: &AuthoredLayout) -> Vec<Stop> {
             position,
         }));
     }
-    found.sort_by_key(|(id, _)| *id);
-    found.truncate(12);
-    found.into_iter().map(|(_, stop)| stop).collect()
+    // The new, versioned mobility-stop-v1 group can represent any venue.
+    // Keep old geo-yacht-* groups working while maps are rebuilt elsewhere.
+    let mut all: Vec<(String, Stop)> = found.into_iter()
+        .map(|(id, stop)| (id.to_owned(), stop))
+        .collect();
+    all.extend(super::service_stops::stops(layout));
+    all.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut distinct: Vec<Stop> = Vec::new();
+    for (_, stop) in all {
+        // A copied second marker at the same curb cannot generate a
+        // second independent origin or destination for paid fares.
+        if distinct.iter().any(|old| {
+            (old.position[0]-stop.position[0]).hypot(old.position[2]-stop.position[2])<8.
+                && (old.position[1]-stop.position[1]).abs()<1.5
+        }) {
+            continue;
+        }
+        distinct.push(stop);
+        if distinct.len() == 12 {
+            break;
+        }
+    }
+    distinct
 }
 
 #[cfg(test)]
