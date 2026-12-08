@@ -226,6 +226,69 @@ mod tests {
         assert!(contact(&physics,"person",Vector::new(0.0,0.0,0.0),Vector::zeros()).is_none());
     }
 
+    fn long_wall() -> PhysicsWorld {
+        let mut physics=PhysicsWorld::new();
+        physics.colliders.insert(ColliderBuilder::cuboid(0.25,4.0,2.3)
+            .translation(Vector::new(0.95,3.8,0.0)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        physics
+    }
+
+    #[test]
+    fn hanging_requires_a_real_static_wall_and_a_deliberate_upward_pull() {
+        let physics=long_wall();
+        let at=Vector::new(0.0,2.0,0.0);
+        let normal=contact(&physics,"walker",at,Vector::x()).unwrap();
+        assert!(hand_contact(&physics,"walker",at,normal));
+        assert!(!can_pull_up(GripMode::Ascending,HANG_HOLD_TICKS,1.0));
+        assert!(!can_pull_up(GripMode::Hanging,HANG_HOLD_TICKS-1,1.0));
+        assert!(!can_pull_up(GripMode::Hanging,HANG_HOLD_TICKS,0.0));
+        assert!(can_pull_up(GripMode::Hanging,HANG_HOLD_TICKS,1.0));
+        let outside=Vector::new(0.0,2.0,7.0);
+        assert!(!hand_contact(&physics,"walker",outside,normal));
+    }
+
+    #[test]
+    fn shimmy_is_swept_along_a_valid_wall_and_stops_before_the_open_end() {
+        let physics=long_wall();
+        let feet=Vector::new(0.0,2.0,0.0);
+        let normal=contact(&physics,"walker",feet,Vector::x()).unwrap();
+        let controller=KinematicCharacterController::default();
+        let capsule=Capsule::new_y(HALF_SEGMENT,RADIUS);
+        let (left, velocity)=shimmy(&physics,"walker",&controller,&capsule,feet,
+            normal,1.0,SIMULATION_DT);
+        assert!(velocity>0.0);
+        assert!(left.z<0.0);
+        assert!(hand_contact(&physics,"walker",left,normal));
+        let mut last=left;
+        for _ in 0..800 {
+            last=shimmy(&physics,"walker",&controller,&capsule,last,normal,
+                1.0,SIMULATION_DT).0;
+        }
+        assert!(last.z < -0.2 && last.z> -2.9,
+            "must not traverse empty space beyond the authored wall");
+        assert!(!hand_contact(&physics,"walker",
+            Vector::new(last.x,last.y,-5.0),normal));
+    }
+
+    #[test]
+    fn descending_a_wall_uses_the_swept_capsule_and_stops_at_ground() {
+        let mut physics=long_wall();
+        physics.colliders.insert(ColliderBuilder::cuboid(5.0,0.2,5.0)
+            .translation(Vector::new(0.0,-0.2,0.0)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        let controller=KinematicCharacterController::default();
+        let capsule=Capsule::new_y(HALF_SEGMENT,RADIUS);
+        let mut feet=Vector::new(0.0,2.2,0.0);
+        for _ in 0..230 {
+            feet=descend(&physics,"walker",&controller,&capsule,feet,SIMULATION_DT,false);
+        }
+        assert!(feet.y>=-0.01 && feet.y<=0.10,
+            "a character must stand on the real floor rather than pass through it");
+        assert!(walkable_contact(&physics,"walker",feet));
+        assert!(feet.y<2.2);
+    }
+
     #[test]
     fn high_wall_cannot_be_mantled_from_the_floor() {
         let mut physics=PhysicsWorld::new();
