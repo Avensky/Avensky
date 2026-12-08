@@ -1,11 +1,13 @@
 import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
+import { lazy, Suspense, useRef } from "react";
 import type { Group } from "three";
 import { useDispatchStore } from "../../store/missions/dispatchStore";
 import { useRenderSettingsStore } from "../../store/presentation/renderSettingsStore";
 import type { NpcWorldParty } from "../../store/missions/dispatchModel";
 import { useFleetPoseReader } from "../../hooks/usePhysicsInterpolator";
-import { YachtArrivalGuest } from "../../worldBuilder/scene/YachtArrivalGuests";
+// Keep the avatar kit out of the normal driving bundle until a real pickup.
+const YachtArrivalGuest = lazy(() => import("../../worldBuilder/scene/YachtArrivalGuests")
+  .then(module => ({default:module.YachtArrivalGuest})));
 import { npcWalkingPose } from "./npcPassengerMotion";
 
 const none:readonly NpcWorldParty[]=[];
@@ -45,8 +47,8 @@ function BoardingParty({party}:{party:NpcWorldParty}) {
   return <group name={"npc-ride-share-"+party.trip}>
     {Array.from({length:party.party_size},(_,i)=>
       <group key={i} ref={g=>{groups.current[i]=g;}} visible={false}>
-        <YachtArrivalGuest slot={i%4} id={party.trip+"-npc-"+i}
-          detailed={false} readActor={()=>undefined} time={()=>seconds.current}/>
+        <Suspense fallback={null}><YachtArrivalGuest slot={i%4} id={party.trip+"-npc-"+i}
+          detailed={false} readActor={()=>undefined} time={()=>seconds.current}/></Suspense>
       </group>
     )}
   </group>;
