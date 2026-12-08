@@ -446,6 +446,7 @@ impl Hub {
                         walker.fall_ticks=0;
                         walker.vertical=0.0;
                         walker.speed=0.0;
+                        walker.jump=walker.motion.jump;
                         walker.yaw=(-normal.x).atan2(-normal.z);
                         // This is a genuine stationary grip, not a positional
                         // correction or escape from solid-ground fall damage.
@@ -464,6 +465,10 @@ impl Hub {
                     (walker.motion.climb_vertical.abs()<0.05 &&
                         direction.norm_squared()>0.25)) &&
                 walker.grip_reserve>0.0 &&
+                // A deliberate drop or missed automatic catch cannot restart
+                // an endless sequence of manual wall grabs mid-fall.
+                (walker.swimming || (!walker.caught_this_fall &&
+                    tick>=walker.catch_lockout_until)) &&
                 (walker.vertical> -5.0 || walker.swimming) &&
                 direction.norm_squared()>0.25 {
                 if let Some(normal)=climbing::contact(physics,id,walker.feet,direction) {
