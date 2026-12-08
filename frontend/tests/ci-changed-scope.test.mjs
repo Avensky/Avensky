@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {needsWorldServer,needsWardrobeIntegration,normalizePaths} from "../../scripts/ci/changed-scope.mjs";
+import {needsWorldServer,needsWardrobeIntegration,needsEnvironmentServer,normalizePaths} from "../../scripts/ci/changed-scope.mjs";
 
 test("empty change sets require full validation", () => {
   assert.equal(needsWorldServer([]),true);
@@ -27,4 +27,14 @@ test("wardrobe edits, unknown global UI edits and workflow changes retain full a
   }
   assert.deepEqual(normalizePaths(" docs/a.md\r\nfrontend/src/game/hub/HarborPhone.tsx\n"),
     ["docs/a.md","frontend/src/game/hub/HarborPhone.tsx"]);
+});
+
+test("the expensive environment server runs for unknown paths and Rust protocol changes", () => {
+  assert.equal(needsEnvironmentServer([]),true);
+  assert.equal(needsEnvironmentServer(["frontend/src/game/hub/HarborPhone.tsx"]),false);
+  assert.equal(needsEnvironmentServer(["frontend/src/worldBuilder/panels/WorldProjectsPanel.tsx"]),false);
+  assert.equal(needsEnvironmentServer(["avenlab-server/src/social/model.rs"]),true);
+  assert.equal(needsEnvironmentServer(["frontend/src/net/rustSocket.ts"]),true);
+  assert.equal(needsEnvironmentServer(["frontend/src/worldBuilder/generation/terrainCuts.ts"]),true);
+  assert.equal(needsEnvironmentServer(["frontend/src/game/hub/HarborPhone.tsx","avenlab-server/src/server.rs"]),true);
 });
