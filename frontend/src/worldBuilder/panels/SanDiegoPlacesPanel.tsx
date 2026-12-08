@@ -44,12 +44,12 @@ export function SanDiegoPlacesPanel({ doc, map, onPlanClub }: {
         useValleyPreview.setState({preview:null});
     };
   },[review]);
-  useEffect(() => {
-    if (review && review.base !== doc) {
-      setReview(null);
-      setError("The map changed. Preview this site again.");
-    }
-  },[doc,review]);
+  // Discard stale previews during render, before any apply action can target
+  // a changed draft. Preview-effect cleanup releases the previous ghost.
+  if (review && review.base !== doc) {
+    setReview(null);
+    setError("The map changed. Preview this site again.");
+  }
 
   function locate() {
     if (!site) return;
