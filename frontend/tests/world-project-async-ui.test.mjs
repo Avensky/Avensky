@@ -199,7 +199,7 @@ test("project UI waits for durable writes and keeps failed work recoverable", as
     });
 
     await t.test("a template response after leaving the picker cannot start a fresh create", async () => {
-      await click("Library");
+      await click("Templates");
       await click("Async Test");
       await typeName("Late template");
       let finishTemplate;

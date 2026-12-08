@@ -7,6 +7,8 @@ import { createServer } from "vite";
 test("the standalone project picker saves drafts independently of WebGL and previews its chosen template", async t => {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/", pretendToBeVisual: true });
   let installedSource;
+  const additionalMaps = [];
+  const extraSources = new Map();
   const requests = [];
   const fetchTemplate = async url => {
     const path = new URL(String(url), "http://localhost/").pathname;
@@ -14,10 +16,15 @@ test("the standalone project picker saves drafts independently of WebGL and prev
     if (path === "/world-builder/catalog.json") return { ok: true, json: async () => ({ maps: [
       { map_id: "harbor_loop", file: "harbor_loop_colliders.json", name: "Harbor Loop", desc: "Harbor test area" },
       { map_id: "plain_test", file: "plain_test_colliders.json", name: "Plain Test", desc: "Open ground" },
+      ...additionalMaps,
     ] }) };
     if (path === "/world-builder/plain_test_colliders.json") return {
       ok: true, json: async () => structuredClone(installedSource), text: async () => JSON.stringify(installedSource),
     };
+    if (extraSources.has(path)) {
+      const source = extraSources.get(path);
+      return {ok: true, json: async () => structuredClone(source), text: async () => JSON.stringify(source)};
+    }
     throw Error("Unexpected request: " + path);
   };
   class OffscreenObserver { observe() {} unobserve() {} disconnect() {} }
@@ -155,7 +162,7 @@ test("the standalone project picker saves drafts independently of WebGL and prev
       assert.equal((await readWorldProject(firstId)).project.name, "Kept Harbor");
     });
     await t.test("an installed template gets its own preview and opens independently of Harbor", async () => {
-      await backToProjects(); await click(named("Library")); await click(named("Plain Test"));
+      await backToProjects(); await click(named("Templates")); await click(named("Plain Test"));
       const form = document.querySelector("form");
       assert.ok(form.querySelector('[aria-label="Environment portrait: Plain Test"]'));
       assert.equal(form.querySelector('img[src*="harbor-loop"]'), null);
@@ -168,6 +175,49 @@ test("the standalone project picker saves drafts independently of WebGL and prev
       assert.equal(layout.getState().doc.map_id, "harbor_loop");
       assert.equal(layout.getState().doc.title, "Kept Harbor");
       assert.equal(projects.getState().projects.length, 3);
+    });
+    await t.test("new drafts prefer the regional map, keep custom names and preserve earlier canal drafts", async () => {
+      const { refreshInstalledWorlds } = await load("store/selection/worldCatalog.ts");
+      const entries = [
+        ["binational_practice", "San Diego–Baja Regional Practice"], ["mini_san_diego", "Mini San Diego"],
+        ["harbor_canal_fleet", "Harbor Canal · fleet"], ["harbor_canal_blue", "Harbor Canal · blue"],
+        ["harbor_canal_red", "Harbor Canal · red"], ["harbor_canal_fleet_classic", "Harbor Fleet Classic"],
+        ["road_precision", "Road precision test"], ["road_jump_lab", "Road & Jump Lab"], ["workshop_yard", "Workshop Yard"],
+      ];
+      for (const [id, name] of entries) {
+        additionalMaps.push({map_id:id, name, desc:name, file:id+"_colliders.json"});
+        extraSources.set("/world-builder/"+id+"_colliders.json", {...installedSource, map_id:id,
+          authored_layout:{...installedSource.authored_layout,map_id:id,title:name}});
+      }
+      await backToProjects();
+      await act(async () => { await refreshInstalledWorlds(); });
+      await click(named("Templates"));
+      assert.ok(named("San Diego–Baja Regional Practice"));
+      assert.ok(named("Harbor Canal · fleet"));
+      assert.equal(named("Road precision test"),undefined);
+      await click(named("Show test maps"));
+      for (const [id,name] of entries) assert.equal(Boolean(named(name)),![
+        "harbor_canal_blue", "harbor_canal_red", "harbor_canal_fleet_classic",
+      ].includes(id));
+      await click(named("Hide test maps")); await click(named("Projects")); await click(named("Create local draft"));
+      const field = document.querySelector("form select"), input=document.querySelector("form input");
+      const choose = async id => { await act(async () => {field.value=id; field.dispatchEvent(new dom.window.Event("change",{bubbles:true}));}); };
+      assert.equal(field.value,"binational_practice");
+      assert.equal(input.value,"San Diego–Baja Regional Practice");
+      assert.deepEqual([...field.options].slice(0,2).map(o=>o.value),["binational_practice","mini_san_diego"]);
+      assert.ok(![...field.options].some(o=>o.value==="road_precision"));
+      await click(named("Show test maps"));
+      assert.ok([...field.options].some(o=>o.value==="road_precision"));
+      assert.ok(![...field.options].some(o=>o.value==="harbor_canal_blue"));
+      await choose("mini_san_diego"); assert.equal(input.value,"Mini San Diego");
+      await type("Club fieldwork"); await choose("binational_practice"); assert.equal(input.value,"Club fieldwork");
+      await create(); assert.equal(layout.getState().doc.map_id,"binational_practice");
+      assert.equal(layout.getState().doc.title,"Club fieldwork");
+      const old = extraSources.get("/world-builder/harbor_canal_blue_colliders.json");
+      await act(async()=>{await actions.createWorldProject({name:"Old blue marina",source:old,template:"installed"});});
+      await backToProjects(); await click(named("Old blue marina")); await click(named("Open World"));
+      assert.equal(layout.getState().doc.map_id,"harbor_canal_blue");
+      assert.equal(layout.getState().doc.title,"Old blue marina");
     });
   } finally {
     await act(async () => root?.unmount());

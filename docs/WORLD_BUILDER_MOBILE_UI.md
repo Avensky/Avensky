@@ -22,7 +22,7 @@ The header Save action is local. Tools → Test & Save retains the existing inst
 | --- | --- |
 | Left header | Shared Avensky Back tab plus shorter **Overview / Landscape / Routes / Build / Tools** tabs on one row; horizontal scrolling handles constrained width |
 | Right header | **Undo / Redo / Save** in mirrored, reverse-angle tabs; compact faces/labels at narrow sizes retain labeled controls and touch targets |
-| Project header | The same composition with **Projects / Library** and **New / Open/Create** actions |
+| Project header | The same composition with **Projects / Templates** and **New / Open/Create** actions |
 | Landscape and desktop | One right-hand contextual work panel beside the active canvas |
 | Narrow portrait | One bottom work sheet; Hide/Show clears or restores it without opening a second permanent panel. The app permits portrait editing in both standalone and admitted-session entry. |
 | Map and location | Geographic breadcrumb, compact plan/3D camera controls and an expandable context map in the upper-right map area, outside the scrolling inspector |

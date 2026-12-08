@@ -1,4 +1,5 @@
 import { TimesSquareCredit } from "../models/TimesSquareCredit";
+import { worldTemplateGroups } from "../../store/selection/worldTemplates";
 import { TIMES_SQUARE_MAP } from "../../store/selection/worldCatalogCore";
 import { usesCityDetail } from "../../world/cityWorlds";
 import { TriCityDetailInstall } from "../models/TriCityDetailInstall";
@@ -23,19 +24,37 @@ import "../worldWorkspace.css";
 const StagingModelLibrary = import.meta.env.MODE === "staging"
   ? lazy(() => import("./StagingModelLibrary")) : null;
 
+const regionalCovers: Record<string, {image:string; detail:string}> = {
+  binational_practice: {image:new URL("../../assets/worlds/binational-satellite.webp",import.meta.url).href, detail:"Regional coast, border crossings and destinations from San Diego to Baja."},
+  mini_san_diego: {image:new URL("../../assets/worlds/mini-san-diego-satellite.webp",import.meta.url).href, detail:"City-scale streets, bay bridge and La Jolla coastline."},
+};
+const mapCover = (mapId:string) => mapId === HARBOR_LOOP_ID || mapId === STAGING_FLIGHT_TEMPLATE
+  ? HARBOR_LOOP_COVER : regionalCovers[mapId]?.image;
+
+const harborTemplate = { id: HARBOR_LOOP_ID, name:"Harbor Loop", desc:"Coastal workshop, open water and flight space." };
+const flightTemplateMap = { id: STAGING_FLIGHT_TEMPLATE, name:STAGING_FLIGHT_NAME, desc:"Runway, helipad and launch berths." };
+
 export function WorldProjectsPanel() {
   const root = useRef<HTMLElement>(null), busyRef = useRef(false);
   const mounted = useRef(false), operation = useRef(0);
   const [tab, setTab] = useState("Projects"), [page, setPage] = useState<"list" | "create" | "manage" | "delete">("list");
-  const [modelsOpen, setModelsOpen] = useState(false);
+  const [modelsOpen, setModelsOpen] = useState(false), [showTestMaps, setShowTestMaps] = useState(false);
   const [selected, setSelected] = useState<string | null>(null), [name, setName] = useState("Harbor Loop");
   const [template, setTemplate] = useState(HARBOR_LOOP_ID), [busy, setBusy] = useState(false), [message, setMessage] = useState("");
   const [refreshing, setRefreshing] = useState(true), [busyLabel, setBusyLabel] = useState("Opening world…");
   const projects = useWorldProjectStore(s => s.projects), projectStatus = useWorldProjectStore(s => s.status);
   const maps = useWorldCatalog(s => s.maps), catalogStatus = useWorldCatalog(s => s.status);
   const project = projects.find(p => p.id === selected);
-  const templateMap = maps.find(map => map.id === template);
+  const groups = worldTemplateGroups([harborTemplate, ...maps.filter(map => map.id !== HARBOR_LOOP_ID)]);
+  const testGroup = groups.find(group => group.label === "Test maps");
+  const visibleGroups = groups.filter(group => group !== testGroup || showTestMaps);
   const flightTemplate = stagingAssetsEnabled && template === STAGING_FLIGHT_TEMPLATE;
+  const templateMap = flightTemplate ? flightTemplateMap
+    : groups.flatMap(group => group.maps).find(map => map.id === template);
+  const firstTemplate = maps.find(map => map.id === "binational_practice") ?? harborTemplate;
+  const hasTestMaps = Boolean(testGroup || stagingAssetsEnabled);
+  const featuredId = page === "create" ? template : tab === "Projects" && project ? project.mapId : firstTemplate.id;
+  const featuredCover = mapCover(featuredId);
   const press = useMenuPressOwner(".ww-panel-scroll, .ww-tabs");
   useEffect(() => {
     const currentOperation = operation;
@@ -81,7 +100,7 @@ export function WorldProjectsPanel() {
     if (action === "back") back();
     else if (action === "previous_tab" || action === "next_tab") {
       if (page !== "list") return;
-      change(tab === "Projects" ? "Library" : "Projects");
+      change(tab === "Projects" ? "Templates" : "Projects");
     } else moveWorldFocus(root.current, action);
   });
   const run = async (work: (current: () => boolean) => Promise<unknown>, label = "Opening world…") => {
@@ -91,9 +110,19 @@ export function WorldProjectsPanel() {
     try { await work(current); } catch (error) { if (current()) setMessage(worldProjectErrorMessage(error)); }
     finally { if (current()) { busyRef.current = false; setBusy(false); } }
   };
-  const newProject = (mapId = HARBOR_LOOP_ID, title = "Harbor Loop") => {
+  const newProject = (map = firstTemplate) => {
     if (busyRef.current) return;
-    setTemplate(mapId); setName(title); setPage("create"); setTab("Projects"); setMessage("");
+    setTemplate(map.id); setName(map.name); setPage("create"); setMessage("");
+  };
+  const selectTemplate = (id: string) => {
+    const map = stagingAssetsEnabled && showTestMaps && id === STAGING_FLIGHT_TEMPLATE ? flightTemplateMap : visibleGroups.flatMap(group => group.maps).find(entry => entry.id === id);
+    if (!map) return;
+    if (!name.trim() || name === templateMap?.name) setName(map.name);
+    setTemplate(map.id); setMessage("");
+  };
+  const toggleTestMaps = () => {
+    if (showTestMaps && (flightTemplate || testGroup?.maps.some(map => map.id === template))) selectTemplate(firstTemplate.id);
+    setShowTestMaps(!showTestMaps);
   };
   const create = () => void run(async current => {
     if (!name.trim()) throw Error("Give your world a name.");
@@ -101,7 +130,7 @@ export function WorldProjectsPanel() {
     if (flightTemplate) source = stagingFlightMap();
     else if (template === HARBOR_LOOP_ID) source = harborLoopMap();
     else {
-      if (!maps.some(map => map.id === template)) throw Error("Choose an installed world template.");
+      if (!templateMap) throw Error("Choose an installed world template.");
       const response = await fetch("/world-builder/" + template + "_colliders.json");
       if (!response.ok) throw Error("This world template is unavailable. Try again.");
       source = parseMapText(await response.text(), template);
@@ -111,46 +140,58 @@ export function WorldProjectsPanel() {
   }, "Creating world…");
   const open = () => { if (project) void run(() => openWorldProject(project.id)); };
   return <main ref={root} className="game-ui menu-surface world-workspace ww-projects" aria-label="World projects" onKeyDown={keydown} {...press}>
-    <div className="ww-project-backdrop" aria-hidden="true"><img src={HARBOR_LOOP_COVER} alt="" /></div>
-    <WorldEditorHeader tabs={["Projects", "Library"]} active={tab} change={change} back={back} backLabel={page === "list" ? "Back to World Editor" : "Back to world projects"}
-      actions={[{ id: "new", label: "New draft", disabled: busy, press: () => newProject() }, { id: "open", label: page === "create" ? "Create draft" : "Open", disabled: busy || (page !== "create" && !project), press: page === "create" ? create : open }]} />
-    <section className="ww-world-title" aria-label="Harbor Loop concept">
-      <small>COAST • CITY • OPEN WATER</small><h1>Harbor Loop</h1>
-      <p>Our coastal world, from the bay to each building.</p><span>Concept artwork · editable test layout inside</span>
-    </section>
+    <div className="ww-project-backdrop" aria-hidden="true">{featuredCover && <img src={featuredCover} alt=""/>}</div>
+    <WorldEditorHeader tabs={["Projects", "Templates"]} active={tab} change={change} back={back} backLabel={page === "list" ? "Back to World Editor" : "Back to world projects"}
+      actions={[{ id: "new", label: "New draft", disabled: busy, press: () => newProject() }, { id: "open", label: page === "create" ? "Create draft" : "Open", disabled: busy || (page === "create" ? !templateMap || !name.trim() : tab !== "Projects" || !project), press: page === "create" ? create : open }]} />
+    {featuredCover && <section className="ww-world-title" aria-label="Current map">
+      <h1>{page === "create" ? templateMap?.name : tab === "Projects" && project ? project.name : firstTemplate.name}</h1>
+      {regionalCovers[featuredId] && <p>{regionalCovers[featuredId].detail}</p>}
+    </section>}
     <aside className="ww-panel" id="world-work-panel" role="tabpanel" aria-labelledby={"world-tab-" + tab.toLowerCase()} aria-busy={busy}>
-      <header className="ww-panel-heading"><small>WORLD EDITOR</small><h2>{page === "create" ? "Create local draft" : page === "manage" ? "World Details" : page === "delete" ? "Delete draft?" : tab === "Projects" ? "World Projects" : "World Library"}</h2></header>
+      <header className="ww-panel-heading"><small>WORLD EDITOR</small><h2>{page === "create" ? "Create local draft" : page === "manage" ? "World Details" : page === "delete" ? "Delete draft?" : tab === "Projects" ? "World Projects" : "Map templates"}</h2></header>
       <div className="ww-panel-scroll" inert={busy}>
         {page === "list" && tab === "Projects" && <>
           <div className="ww-card-grid">
-            <WorldTile title="Create local draft" detail="Start from a map template" onPress={() => newProject()}><img src={HARBOR_LOOP_COVER} alt=""/><span className="ww-add-mark">+</span></WorldTile>
+            <WorldTile title="Create local draft" detail="Choose a starting map" onPress={() => newProject()}><img src={mapCover(firstTemplate.id)} alt=""/><span className="ww-add-mark">+</span></WorldTile>
             {projects.map(entry => <WorldTile key={entry.id} title={entry.name} detail={entry.kind === "saved-world-draft" ? "Saved-world draft" : "Device draft"} selected={selected === entry.id} onPress={() => setSelected(entry.id)}>
-              {entry.mapId === HARBOR_LOOP_ID ? <img src={HARBOR_LOOP_COVER} alt=""/> : <Icon name="layers"/>}
+              {mapCover(entry.mapId) ? <img src={mapCover(entry.mapId)} alt=""/> : <Icon name="layers"/>}
             </WorldTile>)}
           </div>
-          {!projects.length && <p className="ww-note">Create a Harbor Loop draft to start shaping the harbor, blocks and buildings.</p>}
           {project && <div className="ww-action-row"><WorldButton onPress={open}>Open World</WorldButton><WorldButton onPress={() => { setName(project.name); setPage("manage"); }}>Details</WorldButton></div>}
-          <p className="ww-note">Drafts are saved on this device. Use Test &amp; Save inside a world for the existing server test and saved-world controls.</p>
+          <p className="ww-note">Drafts are saved on this device. Open a draft and choose Test &amp; Save to try it on a server.</p>
         </>}
-        {page === "list" && tab === "Library" && <>
+        {page === "list" && tab === "Templates" && <>
+          {visibleGroups.map(group => <section key={group.label} aria-label={group.label}>
+            <h3>{group.label}</h3><div className="ww-card-grid">
+              {group.maps.map(map => regionalCovers[map.id]
+                ? <WorldTile key={map.id} title={map.name} detail={regionalCovers[map.id].detail} onPress={() => newProject(map)}>
+                  <img src={regionalCovers[map.id].image} alt=""/></WorldTile>
+                : <WorldButton key={map.id} onPress={() => newProject(map)}>{map.name}</WorldButton>)}
+            </div>
+          </section>)}
+          {hasTestMaps && <WorldButton expanded={showTestMaps} onPress={toggleTestMaps}>{showTestMaps ? "Hide test maps" : "Show test maps"}</WorldButton>}
+          {showTestMaps && stagingAssetsEnabled && <WorldButton onPress={() => newProject(flightTemplateMap)}>{STAGING_FLIGHT_NAME}</WorldButton>}
           {StagingModelLibrary && stagingAssetsEnabled && <WorldButton id="world-staging-models" onPress={() => setModelsOpen(true)}>Staging models</WorldButton>}
-          {stagingAssetsEnabled && <WorldTile title={STAGING_FLIGHT_NAME} detail="Runway, helipad and launch berths"
-            onPress={() => newProject(STAGING_FLIGHT_TEMPLATE, STAGING_FLIGHT_NAME)}><img src={HARBOR_LOOP_COVER} alt=""/></WorldTile>}
-          <WorldTile title="Harbor Loop" detail="3.1 km water and flight space" onPress={() => newProject()}><img src={HARBOR_LOOP_COVER} alt=""/></WorldTile>
-          <div className="ww-card-grid">{maps.filter(map => map.id !== HARBOR_LOOP_ID).map(map => <WorldTile key={map.id} title={map.name} detail="Installed template" onPress={() => newProject(map.id, map.name)}><WorldPortraitCard map={map}/></WorldTile>)}</div>
           {!maps.length && <p className="ww-note">{catalogStatus || "Discovering installed templates…"}</p>}
         </>}
         {page === "create" && <form onSubmit={event => { event.preventDefault(); create(); }}>
+          <label className="ww-field">Starting map<select autoFocus value={template} onChange={event => selectTemplate(event.target.value)}>
+            {!templateMap && <option value={template} disabled>Map unavailable</option>}
+            {visibleGroups.map(group => <optgroup key={group.label} label={group.label}>
+              {group.maps.map(map => <option key={map.id} value={map.id}>{map.name}</option>)}
+            </optgroup>)}
+            {showTestMaps && stagingAssetsEnabled && <optgroup label="Staging"><option value={STAGING_FLIGHT_TEMPLATE}>{STAGING_FLIGHT_NAME}</option></optgroup>}
+          </select></label>
+          {hasTestMaps && <WorldButton expanded={showTestMaps} onPress={toggleTestMaps}>{showTestMaps ? "Hide test maps" : "Show test maps"}</WorldButton>}
           {template === HARBOR_LOOP_ID || flightTemplate
-            ? <img className="ww-cover" src={HARBOR_LOOP_COVER} alt="Harbor Loop concept with a curved bridge, harbor, lake and hills"/>
+            ? <img className="ww-cover" src={HARBOR_LOOP_COVER} alt="Harbor Loop concept artwork"/>
             : templateMap && <WorldPortraitCard map={templateMap}/>}
-          <label className="ww-field">Draft name<input autoFocus maxLength={80} value={name} onChange={event => setName(event.target.value)}/></label>
+          <label className="ww-field">Draft name<input maxLength={80} value={name} onChange={event => setName(event.target.value)}/></label>
           {usesCityDetail(template) && <TriCityDetailInstall worldId={template}/>}
           {template === TIMES_SQUARE_MAP && <TimesSquareCredit/>}
-          <div className="ww-facts"><span>Template</span><strong>{flightTemplate ? STAGING_FLIGHT_NAME : template === HARBOR_LOOP_ID ? "Harbor Loop" : templateMap?.name}</strong>
-            {template === HARBOR_LOOP_ID && <><span>Test area</span><strong>3,072 × 3,072 m</strong><span>Starting detail</span><strong>Harbor district</strong></>}</div>
-          <p className="ww-note">Creates an independent, editable device draft. {template === HARBOR_LOOP_ID ? "The cover is the selected concept; the starting map is a physical test layout." : "The preview shows the selected template's map geometry."}</p>
-          <WorldButton onPress={create} disabled={!name.trim()}>Create local draft</WorldButton>
+          {template === HARBOR_LOOP_ID && <p className="ww-note">3,072 × 3,072 m coastal workshop with open water and flight space.</p>}
+          {flightTemplate && <p className="ww-note">{flightTemplateMap.desc}</p>}
+          <WorldButton onPress={create} disabled={!name.trim() || !templateMap}>Create local draft</WorldButton>
         </form>}
         {page === "manage" && project && <>
           <label className="ww-field">World name<input autoFocus maxLength={80} value={name} onChange={event => setName(event.target.value)}/></label>

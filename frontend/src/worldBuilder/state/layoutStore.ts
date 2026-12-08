@@ -36,7 +36,8 @@ type LayoutState = {
   placing: string | null;
   navigation: "orbit" | "pan";
   tool: "select" | "translate" | "rotate" | "scale";
-  focus: "layout" | "selected" | "deck";
+  focus: "layout" | "selected" | "deck" | "place";
+  focusedPlace: { name: string; center: V3; radius: number } | null;
   view: "3d" | "plan";
   camera: "iso" | "top";
   cameraRevision: number;
@@ -130,6 +131,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
   snapBasis: "outer",
   magnetRadius: 1.5,
   focus: "layout",
+  focusedPlace: null,
   view: "3d",
   camera: "iso",
   cameraRevision: 0,
@@ -175,6 +177,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
       doc = parseLayout({ ...doc, spawns: sourceSpawns }, mapId);
     set({
       selectedSpawn: null,
+      focusedPlace: null,
       doc,
       projectId,
       saved,
