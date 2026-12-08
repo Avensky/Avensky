@@ -54,15 +54,26 @@ const generatedGround = /(?:^|-)waterfront-(?:park|beach)$/;
 
 function waterGeometry(tile: LayoutObject) {
   const a = tile.yaw * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  const hx = tile.size[0]/2, hz = tile.size[2]/2;
   return {
     level: tile.position[1] + tile.size[1],
     // A submerged or buried tile may extend well under the land. Distinguish
     // its actual edge from a point deep inside its plan-view rectangle.
     gap(x: number, z: number) {
       const dx = x - tile.position[0], dz = z - tile.position[2];
-      const u = Math.abs(c * dx - s * dz) - tile.size[0] / 2;
-      const v = Math.abs(s * dx + c * dz) - tile.size[2] / 2;
+      const u = Math.abs(c * dx - s * dz) - hx;
+      const v = Math.abs(s * dx + c * dz) - hz;
       return Math.hypot(Math.max(0, u), Math.max(0, v)) + Math.min(0, Math.max(u, v));
+    },
+    // Step across the nearest tile boundary. A neighbor at the same waterline
+    // makes this an internal tile seam, which has no dry shoreline.
+    outside(x: number, z: number): Point {
+      const dx = x - tile.position[0], dz = z - tile.position[2];
+      const u = c*dx-s*dz, v = s*dx+c*dz;
+      const ex = Math.abs(u)-hx, ez = Math.abs(v)-hz;
+      const ou = ex >= ez || ex > 0 ? (u < 0 ? -1 : 1)*(hx+.35) : u;
+      const ov = ez >= ex || ez > 0 ? (v < 0 ? -1 : 1)*(hz+.35) : v;
+      return [tile.position[0] + c*ou+s*ov, tile.position[2] - s*ou+c*ov];
     },
   };
 }
@@ -84,7 +95,11 @@ function* shoreContacts(patch: LayoutObject, waters: ReturnType<typeof waterGeom
     for (const point of edgeSamples(outline[i], outline[(i+1)%outline.length])) {
       const y = survey(...point);
       if (y === undefined) continue;
-      const water = nearby.find(w => Math.abs(w.gap(...point)) <= 16 && y >= w.level - 1 && y <= w.level + 7);
+      const water = nearby.find(w => {
+        if (Math.abs(w.gap(...point)) > 16 || y < w.level - 1 || y > w.level + 7) return false;
+        const outside = w.outside(...point);
+        return !nearby.some(other => other !== w && Math.abs(other.level-w.level) < .35 && other.gap(...outside) <= 0);
+      });
       if (water) yield {x:point[0], z:point[1], level:water.level};
     }
   }

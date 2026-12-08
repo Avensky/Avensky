@@ -133,6 +133,10 @@ test("a broad ocean tile only furnishes land with an actual shoreline and leaves
   const ocean = colliderBox("offshore", "excavated-water", [0,-1,0], [1200,1,800], "#22778e", 31, false);
   const unrelated = parcel("land-over-buried-water", "grass", 250);
   const submerged = parcel("submerged-sand", "sand", 400,-3);
+  // Two ocean tiles run beneath flat dry land. Their shared seam is not a beach.
+  const buriedLawn = parcel("inland-lawn-above-ocean-seam", "grass");
+  const seaHalf = side => colliderBox("sea-"+side,"coastal-water-visual",[250*side,-1,0],[500,1,500],"#22778e",0,false);
+  assert.deepEqual(waterfrontAreaSites([buriedLawn,seaHalf(-1),seaHalf(1)]), []);
   const rows = [-75,0,75].map(z=>[-120,-100,-80,-40,0,40,100,160].map(x=>[x,x < -90 ? -2 : 2,z]));
   const sand = terrainPatch("wide-intertidal-mesh", "Wide sandy beach", rows, "#b9ad7d","terrain-grid","sand");
   assert.deepEqual(waterfrontAreaSites([unrelated,submerged,sand,ocean]), [sand]);
