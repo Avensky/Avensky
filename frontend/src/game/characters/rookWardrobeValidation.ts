@@ -5,6 +5,13 @@ export const ROOK_LAYER_PIECES = catalog as RookLayerPiece[];
 const pieces = new Map(ROOK_LAYER_PIECES.map(piece => [piece.id, piece]));
 export function getRookLayer(id?: string) { return id === undefined ? undefined : pieces.get(id); }
 
+/** Rook's fitted leather jacket is an outer garment, not a harness cover. */
+export const ROOK_LEATHER_JACKET_ID = "rook-leather-jacket:coat";
+export function rookLayerConflict(slots: RookWardrobe["slots"]): boolean {
+  return slots.outer === ROOK_LEATHER_JACKET_ID && Boolean(slots.harness);
+}
+
+
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value)
     && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
