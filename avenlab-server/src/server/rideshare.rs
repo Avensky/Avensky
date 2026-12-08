@@ -39,6 +39,8 @@ pub(crate) struct Receipt {
 
 struct Trip {
     id: String,
+    // Never reuse the private dispatch ticket as a public actor identifier.
+    public_id: String,
     offer: Offer,
     seats: Vec<&'static str>,
     departed: bool,
@@ -294,7 +296,7 @@ pub(super) fn npc_world_parties(room: &WorldRuntime) -> Value {
         let npc = trip.npc.as_ref()?;
         if npc.phase == NpcPhase::Onboard { return None; }
         Some((driver.as_str(), json!({
-            "driver":driver, "trip":trip.id, "phase":npc.phase,
+            "driver":driver, "trip":trip.public_id, "phase":npc.phase,
             "elapsed":npc.elapsed, "boarded":npc.boarded,
             "party_size":trip.offer.party_size,
             "pickup":trip.offer.pickup.position, "exit_origin":npc.exit_origin,
@@ -483,6 +485,7 @@ impl Server {
                 room.physics.vehicles.get_mut(player).unwrap().rideshare.as_mut().unwrap().active =
                     Some(Trip {
                         id: id(),
+                        public_id: id(),
                         offer,
                         seats: Vec::new(),
                         departed: false,
@@ -639,7 +642,7 @@ mod npc_ride_lifecycle_tests {
         Shift {
             id:"shift".into(),career:"test".into(),round:0,
             active:Some(Trip {
-                id:"assigned-trip".into(),offer,seats:Vec::new(),
+                id:"assigned-trip".into(),public_id:"public-group".into(),offer,seats:Vec::new(),
                 departed:false,last:[0.;2],remaining:0.,
                 npc:NpcParty::new(count),
                 npc_seats:seats[..count].to_vec(),
