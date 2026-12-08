@@ -12,6 +12,7 @@ const ASCEND_TICKS: u16 = 22;
 const CROSS_TICKS: u16 = 25;
 const DESCEND_TICKS: u16 = 23;
 pub(super) const VAULT_TICKS: u16 = ASCEND_TICKS + CROSS_TICKS + DESCEND_TICKS;
+pub(super) const VAULT_SPEED: f32 = CROSS_DISTANCE/(VAULT_TICKS as f32 * SIMULATION_DT);
 
 #[derive(Clone,Copy,Debug)]
 pub(super) struct Vault {
