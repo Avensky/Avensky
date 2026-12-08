@@ -1,0 +1,802 @@
+{
+  "schema_version": 1,
+  "world_id": "binational_practice",
+  "display_name": "Avensky · San Diego–Baja",
+  "status": "district_authoring_plan_not_installed_in_game",
+  "coordinate_policy": "Use a single projected metric world origin and tile-space transforms; real geography labels are references, not game XYZ until georeferenced.",
+  "build_principles": [
+    "One world ID and persistent multiplayer population",
+    "Connected drivable road graph, no map-selector teleport between neighborhoods",
+    "Stream detailed cells only near players; shared distant mountains and skyline LOD",
+    "Archive legacy maps and preserve identifiers, saves and rollback",
+    "Keep purchased assets private; public records contain references and measurements only"
+  ],
+  "districts": [
+    {
+      "id": "downtown",
+      "label": "Downtown San Diego",
+      "zone": "urban",
+      "connections": [
+        "coronado_bridge",
+        "barrio_logan",
+        "balboa_north_park",
+        "airport_midway"
+      ],
+      "legacy_sources": [
+        "mini_san_diego",
+        "american_three_cities"
+      ],
+      "milestone": 1,
+      "places": [
+        "Waterfront skyline",
+        "AVENSKY TECH starter garage",
+        "Gas station",
+        "Repair shop",
+        "Portside parking structure",
+        "Office towers with complete ground floors",
+        "Museum ship berth",
+        "Public park",
+        "Downtown race start"
+      ],
+      "roads": [
+        "4-lane urban arterial",
+        "one-way downtown streets",
+        "6-lane interchange approaches"
+      ],
+      "needs": [
+        "continuous building facade/walls",
+        "traffic lights, signs, curbs, pedestrian zones",
+        "under/above ground parking",
+        "lanes and turn markings"
+      ]
+    },
+    {
+      "id": "coronado_bridge",
+      "label": "Coronado Bridge",
+      "zone": "bridge",
+      "connections": [
+        "downtown",
+        "coronado"
+      ],
+      "legacy_sources": [
+        "harbor_loop"
+      ],
+      "milestone": 1,
+      "places": [
+        "High bay crossing",
+        "Bridge scenic approach",
+        "Waterfront view"
+      ],
+      "roads": [
+        "SR-75 bridge dual direction",
+        "grade-separated downtown approach"
+      ],
+      "needs": [
+        "realistic continuous span and clear vessel channel",
+        "bridge piers, guardrails, lane dividers",
+        "spawn and streaming continuity"
+      ]
+    },
+    {
+      "id": "coronado",
+      "label": "Coronado",
+      "zone": "coastal_town",
+      "connections": [
+        "coronado_bridge",
+        "silver_strand"
+      ],
+      "legacy_sources": [
+        "harbor_loop"
+      ],
+      "milestone": 1,
+      "places": [
+        "Orange Avenue shopping",
+        "Marina promenade",
+        "Restaurants",
+        "Beach parking",
+        "Yacht club passenger drop-off"
+      ],
+      "roads": [
+        "SR-75 through town",
+        "local seaside streets"
+      ],
+      "needs": [
+        "ship-free driveways",
+        "yacht arrival berths away from navigation lanes"
+      ]
+    },
+    {
+      "id": "silver_strand",
+      "label": "Silver Strand",
+      "zone": "coastal_highway",
+      "connections": [
+        "coronado",
+        "imperial_beach"
+      ],
+      "legacy_sources": [
+        "harbor_loop"
+      ],
+      "milestone": 1,
+      "places": [
+        "Scenic ocean turnout",
+        "Bayside vista",
+        "Shoreline parking"
+      ],
+      "roads": [
+        "SR-75 divided coast road"
+      ],
+      "needs": [
+        "avoid bikeway as motor road",
+        "sea level and bay beach transition"
+      ]
+    },
+    {
+      "id": "imperial_beach",
+      "label": "Imperial Beach",
+      "zone": "coastal_town",
+      "connections": [
+        "silver_strand",
+        "south_bay_i5",
+        "otay_mesa"
+      ],
+      "legacy_sources": [
+        "mini_san_diego"
+      ],
+      "milestone": 1,
+      "places": [
+        "Pier district",
+        "Beach plaza",
+        "Small repair and fuel stop",
+        "Residential streets"
+      ],
+      "roads": [
+        "Palm Avenue link to I-5",
+        "coastal local roads"
+      ],
+      "needs": [
+        "full loop back to Downtown"
+      ]
+    },
+    {
+      "id": "south_bay_i5",
+      "label": "South Bay / I-5",
+      "zone": "freeway",
+      "connections": [
+        "imperial_beach",
+        "downtown",
+        "chula_vista",
+        "san_ysidro"
+      ],
+      "legacy_sources": [
+        "binational_practice"
+      ],
+      "milestone": 1,
+      "places": [
+        "Freeway interchange",
+        "Park-and-ride",
+        "Industrial service stop"
+      ],
+      "roads": [
+        "I-5 north/south",
+        "freeway ramps",
+        "truck route"
+      ],
+      "needs": [
+        "freeway continuity",
+        "merge/diverge acceleration lanes",
+        "minimum overpass clearance"
+      ]
+    },
+    {
+      "id": "san_diego_bay_ctf",
+      "label": "San Diego Bay CTF",
+      "zone": "multiplayer_activity",
+      "connections": [
+        "downtown",
+        "barrio_logan",
+        "coronado"
+      ],
+      "legacy_sources": [
+        "harbor_canal_red",
+        "harbor_canal_blue",
+        "harbor_canal_fleet"
+      ],
+      "milestone": 2,
+      "places": [
+        "Red base",
+        "Blue base",
+        "Flag return lanes",
+        "Public marina",
+        "Deepwater ship berth"
+      ],
+      "roads": [
+        "access roads around waterfront",
+        "pedestrian/boat interfaces"
+      ],
+      "needs": [
+        "balanced paths, team spawns and flag state",
+        "ship moved from middle of roadway/water corridor",
+        "bridge clearance, hull waterline and ship colliders"
+      ]
+    },
+    {
+      "id": "barrio_logan",
+      "label": "Barrio Logan and Port",
+      "zone": "industrial_waterfront",
+      "connections": [
+        "downtown",
+        "south_bay_i5",
+        "san_diego_bay_ctf"
+      ],
+      "legacy_sources": [
+        "harbor_exchange",
+        "coastal_district"
+      ],
+      "milestone": 2,
+      "places": [
+        "Shipyards",
+        "Container cranes",
+        "Warehouses",
+        "Refinery",
+        "Tow yard",
+        "Truck freight terminal"
+      ],
+      "roads": [
+        "port truck routes",
+        "viaduct connections"
+      ],
+      "needs": [
+        "separate truck maneuvering radius",
+        "functional container yards"
+      ]
+    },
+    {
+      "id": "airport_midway",
+      "label": "Airport / Point Loma / Shelter Island",
+      "zone": "airport_marina",
+      "connections": [
+        "downtown",
+        "mission_bay"
+      ],
+      "legacy_sources": [
+        "binational_practice",
+        "harbor_loop"
+      ],
+      "milestone": 2,
+      "places": [
+        "Airport perimeter",
+        "Shelter Island marina",
+        "Yacht clubs",
+        "Boat launch",
+        "Museum waterfront"
+      ],
+      "roads": [
+        "airport arterial",
+        "harbor access roads"
+      ],
+      "needs": [
+        "plane approach clearance",
+        "deepwater shipping lanes",
+        "marina berths"
+      ]
+    },
+    {
+      "id": "balboa_north_park",
+      "label": "Balboa Park / North Park",
+      "zone": "park_urban",
+      "connections": [
+        "downtown",
+        "mission_valley",
+        "la_jolla"
+      ],
+      "legacy_sources": [
+        "mini_san_diego"
+      ],
+      "milestone": 3,
+      "places": [
+        "Park ponds",
+        "Gardens",
+        "Museums",
+        "Restaurants",
+        "Neighborhood shops"
+      ],
+      "roads": [
+        "park boulevard",
+        "residential streets"
+      ],
+      "needs": [
+        "large canopy vegetation",
+        "walkable park paths"
+      ]
+    },
+    {
+      "id": "mission_bay",
+      "label": "Mission Bay / Pacific Beach",
+      "zone": "waterfront",
+      "connections": [
+        "airport_midway",
+        "la_jolla",
+        "mission_valley"
+      ],
+      "legacy_sources": [
+        "coastal_district"
+      ],
+      "milestone": 3,
+      "places": [
+        "Beaches",
+        "Marinas",
+        "Canal park",
+        "Parking",
+        "Waterfront entertainment"
+      ],
+      "roads": [
+        "coastal boulevard",
+        "shoreline connectors"
+      ],
+      "needs": [
+        "boat access",
+        "seawalls",
+        "bike and walk separation"
+      ]
+    },
+    {
+      "id": "mission_valley",
+      "label": "Mission Valley / I-8",
+      "zone": "urban_valley",
+      "connections": [
+        "balboa_north_park",
+        "mission_bay",
+        "mountain_corridor"
+      ],
+      "legacy_sources": [
+        "regional_drive"
+      ],
+      "milestone": 3,
+      "places": [
+        "River crossing",
+        "Retail district",
+        "Trolley station",
+        "Hillside road"
+      ],
+      "roads": [
+        "I-8",
+        "viaduct",
+        "river bridges"
+      ],
+      "needs": [
+        "San Diego River inspired corridor",
+        "flood level and road grade tests"
+      ]
+    },
+    {
+      "id": "la_jolla",
+      "label": "La Jolla / Mount Soledad",
+      "zone": "hillside_coast",
+      "connections": [
+        "mission_bay",
+        "balboa_north_park",
+        "penasquitos"
+      ],
+      "legacy_sources": [
+        "mini_san_diego"
+      ],
+      "milestone": 3,
+      "places": [
+        "Cove overlook",
+        "Mount Soledad skyline view",
+        "Scenic hillside drive",
+        "Canyon bridge",
+        "Park"
+      ],
+      "roads": [
+        "winding hillside road",
+        "coastal access road"
+      ],
+      "needs": [
+        "terraced terrain and safe road banking",
+        "cliff-edge rails and downhill drainage",
+        "River Mountain Scene GLBs after audit"
+      ]
+    },
+    {
+      "id": "penasquitos",
+      "label": "Los Peñasquitos / Rancho Peñasquitos",
+      "zone": "canyon",
+      "connections": [
+        "la_jolla",
+        "mountain_corridor",
+        "lake_hodges"
+      ],
+      "legacy_sources": [
+        "mini_san_diego"
+      ],
+      "milestone": 4,
+      "places": [
+        "Canyon trails",
+        "Driveable mountain road",
+        "Seasonal stream",
+        "Valley overlook"
+      ],
+      "roads": [
+        "mountain arterial",
+        "low-speed dirt access"
+      ],
+      "needs": [
+        "real drainage and river generator",
+        "dense foliage"
+      ]
+    },
+    {
+      "id": "mountain_corridor",
+      "label": "Eastern Mountain Corridor",
+      "zone": "mountain",
+      "connections": [
+        "mission_valley",
+        "penasquitos",
+        "lake_aster",
+        "highland",
+        "lake_san_vicente",
+        "lake_el_capitan"
+      ],
+      "legacy_sources": [
+        "regional_drive",
+        "alpine_circuit",
+        "summit_crossing"
+      ],
+      "milestone": 4,
+      "places": [
+        "Summit tunnel",
+        "Fire lookout",
+        "Repair/fuel/general store",
+        "Forested scenic roads"
+      ],
+      "roads": [
+        "mountain highway",
+        "downhill switchbacks",
+        "dirt trail"
+      ],
+      "needs": [
+        "weather, fuel and overheating tests",
+        "hairpin banking and grading",
+        "connected highway spine"
+      ]
+    },
+    {
+      "id": "lake_aster",
+      "label": "Lake Aster",
+      "zone": "fictional_lake",
+      "connections": [
+        "mountain_corridor"
+      ],
+      "legacy_sources": [
+        "lake_aster"
+      ],
+      "milestone": 4,
+      "places": [
+        "Lakeshore circuit",
+        "Duck pond",
+        "Stone bridge",
+        "Campground",
+        "Repair stop"
+      ],
+      "roads": [
+        "lake loop",
+        "mountain access road"
+      ],
+      "needs": [
+        "connect existing generator to regional road graph",
+        "retain pond and overlooks"
+      ]
+    },
+    {
+      "id": "highland",
+      "label": "Highland Lake and Downhill",
+      "zone": "mountain_race",
+      "connections": [
+        "mountain_corridor"
+      ],
+      "legacy_sources": [
+        "alpine_circuit"
+      ],
+      "milestone": 4,
+      "places": [
+        "4.67 km lake course",
+        "1.72 km downhill",
+        "summit staging",
+        "scenic turnout"
+      ],
+      "roads": [
+        "two-way mountain access",
+        "closed race circuit"
+      ],
+      "needs": [
+        "import Pass 7 only after driving physics test",
+        "continuous roadbed and railing"
+      ],
+      "note": "Trial metrics are local artifacts; not yet deployed as common world district."
+    },
+    {
+      "id": "lake_hodges",
+      "label": "Lake Hodges inspired circuit",
+      "zone": "engineered_lake_race",
+      "connections": [
+        "penasquitos"
+      ],
+      "legacy_sources": [],
+      "milestone": 5,
+      "places": [
+        "Engineered track",
+        "Reservoir-inspired viewing platform",
+        "Pit lane"
+      ],
+      "roads": [
+        "smooth spline circuit",
+        "service access"
+      ],
+      "needs": [
+        "fictional race roads distinct from real dam access"
+      ]
+    },
+    {
+      "id": "lake_san_vicente",
+      "label": "San Vicente inspired circuit",
+      "zone": "engineered_lake_race",
+      "connections": [
+        "mountain_corridor"
+      ],
+      "legacy_sources": [],
+      "milestone": 5,
+      "places": [
+        "Long hillside lake circuit",
+        "Lookout",
+        "Service pit"
+      ],
+      "roads": [
+        "fast sweepers",
+        "graded mountain entrance"
+      ],
+      "needs": [
+        "banking and waterline safety"
+      ]
+    },
+    {
+      "id": "lake_el_capitan",
+      "label": "El Capitan inspired circuit",
+      "zone": "engineered_lake_race",
+      "connections": [
+        "mountain_corridor"
+      ],
+      "legacy_sources": [],
+      "milestone": 5,
+      "places": [
+        "Switchback circuit",
+        "Tunnel viewpoint"
+      ],
+      "roads": [
+        "hairpin hill circuit"
+      ],
+      "needs": [
+        "tight turn transition and safe rails"
+      ]
+    },
+    {
+      "id": "lake_otay",
+      "label": "Lower Otay inspired circuit",
+      "zone": "engineered_lake_race",
+      "connections": [
+        "otay_mesa"
+      ],
+      "legacy_sources": [],
+      "milestone": 5,
+      "places": [
+        "Southern lake racing circuit",
+        "Pit and spectator parking"
+      ],
+      "roads": [
+        "engineered technical circuit"
+      ],
+      "needs": [
+        "preserve realistic terrain silhouette"
+      ]
+    },
+    {
+      "id": "chula_vista",
+      "label": "Chula Vista",
+      "zone": "suburban_waterfront",
+      "connections": [
+        "south_bay_i5",
+        "otay_mesa"
+      ],
+      "legacy_sources": [
+        "mini_san_diego"
+      ],
+      "milestone": 4,
+      "places": [
+        "Marina",
+        "Hillside neighborhoods",
+        "Shopping",
+        "Race garage"
+      ],
+      "roads": [
+        "suburban arterial",
+        "waterfront access"
+      ],
+      "needs": [
+        "city-block detail, parking"
+      ]
+    },
+    {
+      "id": "otay_mesa",
+      "label": "Otay Mesa",
+      "zone": "industry_border",
+      "connections": [
+        "chula_vista",
+        "imperial_beach",
+        "lake_otay",
+        "san_ysidro"
+      ],
+      "legacy_sources": [
+        "binational_practice"
+      ],
+      "milestone": 5,
+      "places": [
+        "Distribution hub",
+        "Border freight area",
+        "Airport"
+      ],
+      "roads": [
+        "truck roads",
+        "highway connectors"
+      ],
+      "needs": [
+        "semi-truck turning and loading"
+      ]
+    },
+    {
+      "id": "san_ysidro",
+      "label": "San Ysidro border",
+      "zone": "border",
+      "connections": [
+        "south_bay_i5",
+        "otay_mesa",
+        "tijuana"
+      ],
+      "legacy_sources": [
+        "binational_practice"
+      ],
+      "milestone": 5,
+      "places": [
+        "Border crossing",
+        "Freight queue",
+        "Fuel stop"
+      ],
+      "roads": [
+        "I-5 / border approaches"
+      ],
+      "needs": [
+        "recognizable checkpoints as fictional gameplay; keep road continuity"
+      ]
+    },
+    {
+      "id": "tijuana",
+      "label": "Tijuana / Playas",
+      "zone": "baja_city",
+      "connections": [
+        "san_ysidro",
+        "tecate",
+        "ensenada"
+      ],
+      "legacy_sources": [
+        "binational_practice"
+      ],
+      "milestone": 5,
+      "places": [
+        "Downtown",
+        "Playas seafront",
+        "Viaduct and tunnels",
+        "Hillside neighborhoods"
+      ],
+      "roads": [
+        "urban freeways",
+        "multi-level viaduct",
+        "tunnel"
+      ],
+      "needs": [
+        "terrain and road intersection tests",
+        "cross-border shared weather"
+      ]
+    },
+    {
+      "id": "tecate",
+      "label": "Tecate",
+      "zone": "baja_mountain",
+      "connections": [
+        "tijuana",
+        "ensenada"
+      ],
+      "legacy_sources": [
+        "binational_practice"
+      ],
+      "milestone": 6,
+      "places": [
+        "Mountain town",
+        "Forest race road",
+        "Services"
+      ],
+      "roads": [
+        "curving mountain highway"
+      ],
+      "needs": [
+        "driveable hills and safe pull-offs"
+      ]
+    },
+    {
+      "id": "ensenada",
+      "label": "Ensenada",
+      "zone": "baja_coast",
+      "connections": [
+        "tijuana",
+        "tecate"
+      ],
+      "legacy_sources": [
+        "binational_practice"
+      ],
+      "milestone": 6,
+      "places": [
+        "Port",
+        "Marina",
+        "Coastal promenade",
+        "Race finish"
+      ],
+      "roads": [
+        "coastal highway",
+        "port access"
+      ],
+      "needs": [
+        "large vessel berth zones, realistic docks"
+      ]
+    }
+  ],
+  "first_vertical_slice": {
+    "name": "Downtown–Coronado–Imperial Beach Bay Loop",
+    "district_ids": [
+      "downtown",
+      "coronado_bridge",
+      "coronado",
+      "silver_strand",
+      "imperial_beach",
+      "south_bay_i5"
+    ],
+    "route": [
+      "downtown",
+      "coronado_bridge",
+      "coronado",
+      "silver_strand",
+      "imperial_beach",
+      "south_bay_i5",
+      "downtown"
+    ],
+    "acceptance": [
+      "all segments connected in single world without map switch",
+      "valid two-way travel and vehicle spawns",
+      "bridge has navigable marine clearance and support collisions",
+      "roads and shoulders support wet tyre contact",
+      "one-click Test Drive from world editor",
+      "rollback source maps retained"
+    ]
+  },
+  "place_authoring_fields": [
+    "id",
+    "district_id",
+    "category",
+    "display_name",
+    "source_asset_id",
+    "placement_transform_m",
+    "lod_tier",
+    "collider_class",
+    "road_connection_id",
+    "streaming_sector",
+    "construction_status"
+  ],
+  "release_state": "planning_only"
+}
