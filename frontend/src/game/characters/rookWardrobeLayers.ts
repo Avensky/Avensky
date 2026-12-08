@@ -3,6 +3,7 @@ import { isCompleteRookDorian, ROOK_STARTER_PIECES } from "./rookDorian";
 import { hasBindableRookOriginalOutfit } from "./rookOriginalOutfits";
 import { getWardrobeGarment } from "./wardrobeGarments";
 import { coverRookSkin } from "./rookWardrobeCoverage";
+import { inspectRookMedievalFit } from "./rookMedievalFitAudit";
 import { getRookLayer, ROOK_LAYER_FOCUS, rookLayerModelUrl, ROOK_TUCKED_HAIR_URL, type RookLayerPiece, type RookWardrobe } from "./rookWardrobe";
 
 export type RookLayerSource = { id: string; scene: Object3D };
@@ -165,7 +166,25 @@ export function prepareRookLayers(root: Object3D, state: RookWardrobe, sources: 
     if (originalHair) originalHair.visible = false;
     attach(tuckedHair, donors.get(tuckedHair)!);
   }
-  return { hasHood, dispose: releaseCoverage, applyDyes(next?: RookWardrobe) {
+  // For developer review only: sample the currently posed, attached commercial
+  // meshes. No extra geometry passes occur on ordinary wardrobe/gameplay frames.
+  let releaseFitAudit: (() => void) | undefined;
+  if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("rookMedievalFitAudit")
+    && selected.some(({ item }) => item?.source === "medieval")) {
+    const inspector = window as Window & { __avenskyRookMedievalFitAudit?: () => ReturnType<typeof inspectRookMedievalFit> };
+    const audit = () => {
+      const rows = inspectRookMedievalFit(root, state);
+      root.userData.rookMedievalFitAudit = rows;
+      console.info("[Rook medieval fit audit]", rows);
+      return rows;
+    };
+    inspector.__avenskyRookMedievalFitAudit = audit;
+    releaseFitAudit = () => {
+      if (inspector.__avenskyRookMedievalFitAudit === audit) delete inspector.__avenskyRookMedievalFitAudit;
+    };
+    try { audit(); } catch (cause) { console.warn("[Rook medieval fit audit failed]", cause); }
+  }
+  return { hasHood, dispose: () => { releaseFitAudit?.(); releaseCoverage(); }, applyDyes(next?: RookWardrobe) {
     for (const { id, mesh, original } of dyeMeshes) {
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (let i = 0; i < materials.length; i++) {
