@@ -10,6 +10,7 @@ import { decodeTaxiPickup, type TaxiPickup } from "./taxiPickup";
 
 export type HubActor = { id: string; feet: [number, number, number]; yaw: number; speed: number; grounded: boolean;
   swimming?: boolean; climbing?: boolean; grip_seconds?: number;
+  climb_mode?: "ascending" | "hanging"; climb_shift?: number;
   health?: number; deaths?: number; dead?: boolean;
   transition?: HubVehicleTransition; taxi?: TaxiPickup };
 export type HubTarget = { id: string; label: string; kind: "vehicle" | "object" | "quest"; reachable: boolean };
@@ -62,6 +63,11 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
       (entry.swimming === true && entry.grounded) ||
       (entry.climbing !== undefined && typeof entry.climbing !== "boolean") ||
       (entry.climbing === true && (entry.swimming===true || entry.grounded)) ||
+      (entry.climb_mode !== undefined && entry.climb_mode !== null &&
+        (entry.climbing !== true || typeof entry.climb_mode !== "string" ||
+          !["ascending","hanging"].includes(entry.climb_mode))) ||
+      (entry.climb_shift !== undefined && (!Number.isFinite(entry.climb_shift) ||
+        Math.abs(entry.climb_shift)>1.5)) ||
       (entry.dead !== undefined && typeof entry.dead !== "boolean") ||
       (entry.health !== undefined && (!Number.isSafeInteger(entry.health) || entry.health<0 || entry.health>100)) ||
       (entry.deaths !== undefined && (!Number.isSafeInteger(entry.deaths) || entry.deaths<0)) ||
@@ -74,6 +80,9 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
     rows[entry.id] = { id: entry.id, feet: [...entry.feet] as [number, number, number], yaw: entry.yaw,
       speed: entry.speed, grounded: entry.grounded, swimming: entry.swimming === true,
       climbing: entry.climbing === true, dead: entry.dead === true,
+      climb_mode: entry.climb_mode === "hanging" ? "hanging" :
+        entry.climb_mode === "ascending" ? "ascending" : undefined,
+      climb_shift: typeof entry.climb_shift === "number" ? entry.climb_shift : 0,
       health: typeof entry.health === "number" ? entry.health : 100,
       grip_seconds: typeof entry.grip_seconds === "number" ? entry.grip_seconds : 17,
       deaths: typeof entry.deaths === "number" ? entry.deaths : 0,

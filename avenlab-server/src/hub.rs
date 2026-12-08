@@ -44,6 +44,12 @@ pub struct Motion {
     jump: u32,
     #[serde(default)]
     climb: bool,
+    /// Local stick forward/back while Jump is held: ascent / downclimb.
+    #[serde(default)]
+    climb_vertical: f32,
+    /// Local stick left/right while Jump is held: wall-side shimmy.
+    #[serde(default)]
+    climb_lateral: f32,
     #[serde(default)]
     yaw: Option<f32>,
 }
@@ -93,6 +99,9 @@ struct Actor<'a> {
     grounded: bool,
     swimming: bool,
     climbing: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    climb_mode: Option<&'static str>,
+    climb_shift: f32,
     health: u8,
     dead: bool,
     deaths: u32,
@@ -237,15 +246,18 @@ impl Hub {
     }
 
     pub fn input(&mut self, id: &str, mut motion: Motion, tick: u64) {
-        if !motion.x.is_finite() || !motion.z.is_finite() || motion.yaw.is_some_and(|yaw| !yaw.is_finite()) { return; }
+        if !motion.x.is_finite() || !motion.z.is_finite() ||
+            !motion.climb_vertical.is_finite() || !motion.climb_lateral.is_finite() ||
+            motion.yaw.is_some_and(|yaw| !yaw.is_finite()) { return; }
         if let Some(actor) = self.walkers.get_mut(id) {
             if actor.transition.is_some() || actor.dead_until.is_some() ||
                 actor.taxi.as_ref().is_some_and(taxi::Ride::riding) { return; }
             motion.x = motion.x.clamp(-1.0, 1.0);
             motion.z = motion.z.clamp(-1.0, 1.0);
-            // A held climb action is meaningful only with a direction;
-            // no client-specified surface or vertical velocity is accepted.
-            motion.climb = motion.climb && motion.x.hypot(motion.z)>0.25;
+            // Holding Jump with no stick input is an intentional ledge hang.
+            // The server, not these analog axes, chooses the actual wall normal.
+            motion.climb_vertical=motion.climb_vertical.clamp(-1.0,1.0);
+            motion.climb_lateral=motion.climb_lateral.clamp(-1.0,1.0);
             motion.yaw = motion.yaw.map(|yaw| yaw.sin().atan2(yaw.cos()));
             actor.motion = motion;
             actor.last_input = Some(tick);
@@ -386,57 +398,127 @@ impl Hub {
                 let intent = Vector::new(walker.motion.x, 0.0, walker.motion.z);
                 intent / intent.norm().max(1.0)
             } else { Vector::zeros() };
-            // A deliberate held climb + forward input may grab a genuine
-            // static wall from dry ground OR an open canal. Wall geometry and
-            // motion are always validated by the server, not the client.
+            // Grip is held independently of movement, so a player can hang
+            // under a lip without drifting, and shimmy along the wall.
             if walker.grip.is_none() && fresh && walker.motion.climb &&
+                // Older cached clients sent only world-space motion.
+                // Preserve their forward wall grip without trusting a height.
+                (walker.motion.climb_vertical>0.25 ||
+                    (walker.motion.climb_vertical.abs()<0.05 &&
+                        direction.norm_squared()>0.25)) &&
                 walker.grip_reserve>0.0 &&
                 (walker.vertical> -5.0 || walker.swimming) &&
                 direction.norm_squared()>0.25 {
                 if let Some(normal)=climbing::contact(physics,id,walker.feet,direction) {
                     walker.grip=Some(climbing::Grip {
-                        normal, remaining:walker.grip_reserve
+                        normal, remaining:walker.grip_reserve,
+                        mode:climbing::GripMode::Ascending,hang_ticks:0,lateral:0.0,
                     });
                     walker.swimming=false;
                     walker.grounded=false;
                     walker.vertical=0.0;
                     walker.jump=walker.motion.jump;
+                    walker.yaw=(-normal.x).atan2(-normal.z);
                 }
             }
             if let Some(mut grip)=walker.grip {
-                let still_holding=fresh && walker.motion.climb && direction.norm_squared()>0.25;
-                if still_holding {
-                    if let Some(landing)=climbing::mantle(physics,id,walker.feet,direction,&shape) {
-                        walker.feet=landing;
-                        walker.grounded_at=landing;
-                        walker.grounded=true;
-                        walker.swimming=false;
-                        walker.grip=None;
-                        walker.vertical=0.0;
-                        walker.speed=0.0;
-                        walker.safe_stand_ticks=0;
-                        continue;
+                let held=fresh && walker.motion.climb;
+                let wall=climbing::hand_contact(physics,id,walker.feet,grip.normal);
+                if held && wall && grip.remaining>0.0 {
+                    let forward=-grip.normal;
+                    let legacy=direction.dot(&forward);
+                    let up=if walker.motion.climb_vertical.abs()>0.05 {
+                        walker.motion.climb_vertical
+                    } else if legacy.abs()>0.50 {legacy} else {0.0};
+                    let sideways=walker.motion.climb_lateral;
+                    let top=climbing::mantle(physics,id,walker.feet,forward,&shape);
+                    // Reaching the top first enters a deliberate hanging pose;
+                    // sustained forward input may pull up after ~0.37 seconds.
+                    if grip.mode==climbing::GripMode::Ascending && top.is_some() && up>0.1 {
+                        grip.mode=climbing::GripMode::Hanging;
+                        grip.hang_ticks=0;
                     }
-                    if let Some(normal)=climbing::contact(physics,id,walker.feet,direction) {
-                        if normal.dot(&grip.normal)>0.8 && grip.remaining>0.0 {
-                            let next=climbing::ascend(physics,id,&controller,&shape,walker.feet,
-                                normal,dt,walker.motion.run);
-                            grip.remaining=(grip.remaining-
-                                dt*if walker.motion.run {1.65} else {1.0}).max(0.0);
-                            walker.feet=next;
-                            walker.grip_reserve=grip.remaining;
-                            walker.grip=Some(climbing::Grip {normal,..grip});
-                            walker.grounded=false;
-                            walker.vertical=0.0;
+                    grip.hang_ticks=grip.hang_ticks.saturating_add(1);
+                    grip.remaining=(grip.remaining-dt*
+                        if walker.motion.run {1.65} else if grip.mode==climbing::GripMode::Hanging {0.75} else {1.0})
+                        .max(0.0);
+                    walker.grip_reserve=grip.remaining;
+                    if climbing::can_pull_up(grip.mode,grip.hang_ticks,up) {
+                        if let Some(landing)=top {
+                            walker.feet=landing;
+                            walker.grounded_at=landing;
+                            walker.grounded=true;
                             walker.swimming=false;
+                            walker.grip=None;
+                            walker.vertical=0.0;
                             walker.speed=0.0;
-                            if fresh && let Some(yaw)=walker.motion.yaw {walker.yaw=yaw}
+                            walker.safe_stand_ticks=0;
                             continue;
                         }
                     }
+                    if up < -0.2 {
+                        // Downclimb uses the same collision capsule, never a
+                        // free-standing downward teleport.
+                        let next=climbing::descend(physics,id,&controller,&shape,
+                            walker.feet,dt,walker.motion.run);
+                        walker.feet=next;
+                        if swimming::wet_surface(physics,next).is_some() {
+                            walker.grip=None;
+                            walker.swimming=true;
+                            walker.grounded=false;
+                            walker.vertical=0.0;
+                            walker.speed=0.0;
+                            continue;
+                        }
+                        if climbing::walkable_contact(physics,id,next) {
+                            walker.grip=None;
+                            walker.grounded=true;
+                            walker.grounded_at=next;
+                            walker.vertical=0.0;
+                            walker.speed=0.0;
+                            walker.safe_stand_ticks=0;
+                            continue;
+                        }
+                        grip.mode=climbing::GripMode::Ascending;
+                        grip.hang_ticks=0;
+                        grip.lateral=0.0;
+                    } else if sideways.abs()>0.12 {
+                        let (next,velocity)=climbing::shimmy(physics,id,&controller,
+                            &shape,walker.feet,grip.normal,sideways,dt);
+                        walker.feet=next;
+                        grip.lateral=velocity;
+                        walker.speed=velocity.abs();
+                    } else if up>0.2 && grip.mode==climbing::GripMode::Ascending {
+                        if climbing::contact(physics,id,walker.feet,forward).is_some() {
+                            walker.feet=climbing::ascend(physics,id,&controller,&shape,
+                                walker.feet,grip.normal,dt,walker.motion.run);
+                        } else if top.is_some() {
+                            grip.mode=climbing::GripMode::Hanging;
+                            grip.hang_ticks=0;
+                        } else {
+                            // A wall ends with no supported ledge: release
+                            // into actual gravity rather than hovering.
+                            grip.remaining=0.0;
+                        }
+                        grip.lateral=0.0;
+                        walker.speed=0.0;
+                    } else {
+                        grip.lateral=0.0;
+                        walker.speed=0.0;
+                    }
+                    if grip.remaining>0.0 {
+                        walker.grip=Some(grip);
+                        walker.grounded=false;
+                        walker.vertical=0.0;
+                        walker.swimming=false;
+                        // Shimming turns the *hands*, not the character's
+                        // torso away from the wall.
+                        walker.yaw=forward.x.atan2(forward.z);
+                        continue;
+                    }
                 }
-                // Releasing the button, leaving the face or exhausting grip
-                // resumes a *real* fall. It must not snap a climber to safety.
+                // Releasing Jump, exhausting grip, or losing the real wall
+                // resumes gravity. The next dry impact can cause fall damage.
                 walker.grip=None;
                 walker.vertical=-0.15;
             }
@@ -549,7 +631,13 @@ impl Hub {
     pub fn frame(&mut self, world: usize, tick: u64, connected: impl Fn(&str) -> bool) -> Option<String> {
         let actors: Vec<_> = self.walkers.iter().filter(|(id, _)| connected(id)).map(|(id, actor)| Actor {
             id, feet: [actor.feet.x, actor.feet.y, actor.feet.z], yaw: actor.yaw, speed: actor.speed, grounded: actor.grounded,
-            swimming: actor.swimming, climbing: actor.grip.is_some(), health: actor.health,
+            swimming: actor.swimming, climbing: actor.grip.is_some(),
+            climb_mode: actor.grip.map(|g| match g.mode {
+                climbing::GripMode::Ascending => "ascending",
+                climbing::GripMode::Hanging => "hanging",
+            }),
+            climb_shift: actor.grip.map_or(0.0,|g| g.lateral),
+            health: actor.health,
             dead: actor.dead_until.is_some(), deaths: actor.deaths,
             grip_seconds: actor.grip.as_ref().map_or(actor.grip_reserve,|grip|grip.remaining),
             transition: actor.transition.as_ref(), taxi: actor.taxi.as_ref().and_then(taxi::Ride::cab_view),
@@ -612,13 +700,13 @@ mod tests {
                 deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
                 motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
         for tick in 0..60 {
-            hub.input("avatar", Motion { x: 0.0, z: 1.0, run: false, jump: 0, climb:false, yaw: None }, tick);
+            hub.input("avatar", Motion { x: 0.0, z: 1.0, run: false, jump: 0, climb:false, climb_vertical:0.0, climb_lateral:0.0, yaw: None }, tick);
             hub.step(&physics, tick);
         }
         let walked = hub.walkers["avatar"].feet.z;
         assert!(walked > 2.2 && walked < 2.6, "{walked}");
         for tick in 60..120 {
-            hub.input("avatar", Motion { x: 0.0, z: 1.0, run: true, jump: 0, climb:false, yaw: None }, tick);
+            hub.input("avatar", Motion { x: 0.0, z: 1.0, run: true, jump: 0, climb:false, climb_vertical:0.0, climb_lateral:0.0, yaw: None }, tick);
             hub.step(&physics, tick);
         }
         assert!(hub.walkers["avatar"].feet.z - walked > 4.7);
@@ -889,7 +977,7 @@ mod swimming_tests {
         let mut climbed=false;
         for tick in 0..600 {
             hub.input("human",Motion{
-                x:1.0,climb:true,..Motion::default()},tick);
+                x:1.0,climb:true,climb_vertical:1.0,..Motion::default()},tick);
             hub.step(&physics,tick);
             climbed|=hub.walkers["human"].grip.is_some();
             if hub.walkers["human"].grounded && !hub.walkers["human"].swimming {break}
@@ -913,7 +1001,7 @@ mod swimming_tests {
         hub.place_test_walker("climber",[0.0,0.025,0.0],true);
         let mut high=0.0_f32;
         for tick in 0..1120 {
-            hub.input("climber",Motion{x:1.0,climb:true,..Motion::default()},tick);
+            hub.input("climber",Motion{x:1.0,climb:true,climb_vertical:1.0,..Motion::default()},tick);
             hub.step(&physics,tick);
             high=high.max(hub.walkers["climber"].feet.y);
         }
@@ -962,5 +1050,104 @@ mod swimming_tests {
         let person=&hub.walkers["human"];
         assert!(!person.swimming);
         assert!(person.feet.y> -18.5,"ordinary out-of-bounds fall retains recovery behavior");
+    }
+}
+
+
+#[cfg(test)]
+mod ledge_traversal_tests {
+    use super::*;
+
+    fn ledge_world() -> PhysicsWorld {
+        let mut physics=PhysicsWorld::new();
+        physics.colliders.insert(ColliderBuilder::cuboid(0.25,4.0,2.3)
+            .translation(Vector::new(0.95,3.8,0.0)).build());
+        physics.colliders.insert(ColliderBuilder::cuboid(2.0,0.15,2.3)
+            .translation(Vector::new(3.0,7.65,0.0)).build());
+        physics.colliders.insert(ColliderBuilder::cuboid(5.0,0.2,5.0)
+            .translation(Vector::new(0.0,-0.2,0.0)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        physics
+    }
+
+    #[test]
+    fn human_hangs_at_real_ledge_shimmies_and_pulls_up_only_after_visible_hold() {
+        let physics=ledge_world();
+        let mut hub=Hub::default();
+        hub.place_test_walker("climber",[0.0,6.45,0.0],false);
+        hub.input("climber",Motion{x:1.0,climb:true,climb_vertical:1.0,
+            ..Motion::default()},0);
+        hub.step(&physics,0);
+        assert_eq!(hub.walkers["climber"].grip.unwrap().mode,
+            climbing::GripMode::Hanging);
+        assert!(!hub.walkers["climber"].grounded);
+        let initial=hub.walkers["climber"].feet;
+        for tick in 1..40 {
+            hub.input("climber",Motion{climb:true,..Motion::default()},tick);
+            hub.step(&physics,tick);
+        }
+        let hanging=&hub.walkers["climber"];
+        assert_eq!(hanging.grip.unwrap().mode,climbing::GripMode::Hanging);
+        assert!((hanging.feet-initial).norm()<0.04,
+            "holding Jump alone hangs in place without client-controlled flight");
+        assert!(hanging.grip.unwrap().remaining<climbing::GRIP_SECONDS);
+        for tick in 40..88 {
+            hub.input("climber",Motion{climb:true,climb_lateral:1.0,
+                ..Motion::default()},tick);
+            hub.step(&physics,tick);
+        }
+        assert!(hub.walkers["climber"].feet.z<initial.z-0.1);
+        assert!(hub.walkers["climber"].grip.is_some());
+        for tick in 88..140 {
+            hub.input("climber",Motion{x:1.0,climb:true,climb_vertical:1.0,
+                ..Motion::default()},tick);
+            hub.step(&physics,tick);
+            if hub.walkers["climber"].grounded {break}
+        }
+        let landed=&hub.walkers["climber"];
+        assert!(landed.grip.is_none());
+        assert!(landed.grounded);
+        assert!(landed.feet.y>7.5 && landed.feet.y<8.1);
+        assert_eq!(landed.health,100);
+    }
+
+    #[test]
+    fn controlled_downclimb_reaches_a_real_floor_without_fall_damage() {
+        let physics=ledge_world();
+        let mut hub=Hub::default();
+        hub.place_test_walker("human",[0.0,3.6,0.0],false);
+        hub.input("human",Motion{x:1.0,climb:true,climb_vertical:1.0,
+            ..Motion::default()},0);
+        hub.step(&physics,0);
+        assert!(hub.walkers["human"].grip.is_some());
+        for tick in 1..500 {
+            hub.input("human",Motion{climb:true,climb_vertical:-1.0,
+                ..Motion::default()},tick);
+            hub.step(&physics,tick);
+            if hub.walkers["human"].grounded {break}
+        }
+        let actor=&hub.walkers["human"];
+        assert!(actor.grounded);
+        assert!(actor.grip.is_none());
+        assert!(actor.feet.y>=-0.01 && actor.feet.y<0.15);
+        assert_eq!(actor.health,100);
+        assert!(actor.dead_until.is_none());
+    }
+
+    #[test]
+    fn releasing_hang_above_a_floor_starts_a_genuine_dangerous_fall() {
+        let physics=ledge_world();
+        let mut hub=Hub::default();
+        hub.place_test_walker("human",[0.0,6.45,0.0],false);
+        hub.input("human",Motion{x:1.0,climb:true,climb_vertical:1.0,
+            ..Motion::default()},0);
+        hub.step(&physics,0);
+        assert!(hub.walkers["human"].grip.is_some());
+        hub.input("human",Motion::default(),1);
+        hub.step(&physics,1);
+        assert!(hub.walkers["human"].grip.is_none());
+        assert!(!hub.walkers["human"].grounded);
+        assert!(hub.walkers["human"].vertical<0.0);
+        assert!(hub.walkers["human"].feet.y<6.5);
     }
 }

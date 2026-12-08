@@ -120,11 +120,17 @@ export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: 
   if (!heading || heading.player !== player || heading.world !== world || locked)
     heading = { player, world, yaw: actor.yaw };
   const active = forceNeutral || !canDrive() || locked || document.visibilityState === "hidden" ? undefined : [...intent.values()].at(-1);
-  const motion = steerHubMotion(heading.yaw, active?.x ?? 0, active?.z ?? 0, lastMotion ? (now - lastMotion) / 1000 : .05);
+  const onWall = actor.climbing === true;
+  const motion = steerHubMotion(onWall ? actor.yaw : heading.yaw,
+    onWall ? 0 : active?.x ?? 0, active?.z ?? 0,
+    lastMotion ? (now - lastMotion) / 1000 : .05);
   heading.yaw = motion.yaw;
+  const climbing = Boolean(heldClimb.size && !locked && !forceNeutral && canDrive());
   connection.send(JSON.stringify({ type: "hub_motion", world_id: world, ...motion,
     run: Boolean(active && (active.run || useHubPaceStore.getState().runMode)),
-    climb: Boolean(active && heldClimb.size && !locked && !forceNeutral),
+    climb: climbing,
+    climb_vertical: climbing ? active?.z ?? 0 : 0,
+    climb_lateral: climbing ? active?.x ?? 0 : 0,
     jump: locked ? 0 : jump }));
   lastMotion = now;
   return true;
