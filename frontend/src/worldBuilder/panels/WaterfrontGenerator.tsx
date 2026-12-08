@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { WorldButton } from "../components/WorldEditorChrome";
-import { parseLayout, type LayoutObject, type WorldLayout } from "../document/layoutDocument";
+import { MAX_LAYOUT_OBJECTS, MAX_LAYOUT_PARTS, parseLayout, type LayoutObject, type WorldLayout } from "../document/layoutDocument";
 import { scopeObjects } from "../document/layoutScopes";
 import { sourceSpawns } from "../document/spawnDocument";
 import { waterfrontNames, type WaterfrontStyle } from "../generation/waterfrontDistrict";
-import { furnishWaterfront, furnishWaterfrontAreas, isWaterfrontGround, waterfrontAreaSites } from "../generation/waterfrontPlanting";
+import { isWaterfrontGround, planWaterfrontAreaFurnishings, planWaterfrontPatchFurnishings, waterfrontAreaSites } from "../generation/waterfrontPlanting";
 import { useBuilderStore } from "../state/builderStore";
 import { useValleyPreview } from "../state/excavationPreview";
 import { useLayoutStore } from "../state/layoutStore";
@@ -13,7 +13,7 @@ import { LandscapePlacement } from "./LandscapePlacement";
 
 type Review = {
   base: WorldLayout; doc: WorldLayout; addedPieces: LayoutObject[];
-  area: string | null; selectedSite?: string; target: string;
+  area: string | null; selectedSite?: string; target: string; capacity: string;
 };
 const descriptions: Record<WaterfrontStyle, {district: string; planting: string}> = {
   "yacht-basin": {district:"A sheltered basin with finger piers and a waterfront promenade.", planting:"Palms, benches and bike racks in the park. Parasols on the upper beach."},
@@ -37,9 +37,10 @@ function ShoreFurnishings({base, area, style, seed, valid, children}: {
   const index = Math.max(0, sites.findIndex(object => object.id === selected));
   const site = sites[index];
   const [review, setReview] = useState<Review|null>(null);
-  const [message, setMessage] = useState<{text: string; context: string}|null>(null);
+  const [message, setMessage] = useState<{text: string; context: string; doc: WorldLayout}|null>(null);
   const context = JSON.stringify([area, site?.id, style, seed]);
-  const report = (text: string) => setMessage({text, context});
+  const report = (text: string, doc = base) => setMessage({text, context, doc});
+  const full = base.objects.length >= MAX_LAYOUT_OBJECTS;
   const actions = useRef<HTMLDivElement>(null);
   if (review && (review.base !== base || review.area !== area || (review.selectedSite && review.selectedSite !== site?.id))) {
     setReview(null);
@@ -58,18 +59,22 @@ function ShoreFurnishings({base, area, style, seed, valid, children}: {
   }, [review]);
 
   function preview(allShores: boolean) {
-    if (!site || !valid) return;
+    if (!site || !valid || full) return;
     try {
       const map = useBuilderStore.getState().doc;
       const starts = (base.spawns ?? (map ? sourceSpawns(map) : [])).map(s => s.position);
-      const results = allShores ? furnishWaterfrontAreas(base.objects,style,seed,scopeIds,starts)
-        : [{site, addedPieces:furnishWaterfront(base.objects,style,seed,site.id,starts)}];
+      const plan = allShores ? planWaterfrontAreaFurnishings(base.objects,style,seed,scopeIds,starts)
+        : planWaterfrontPatchFurnishings(base.objects,style,seed,site.id,starts);
+      const results = plan.sites;
       const changed = results.filter(result => result.addedPieces.length);
+      const addedPieces = changed.flatMap(result => result.addedPieces);
+      const limits = plan.limits.map(limit => limit === "objects" ? MAX_LAYOUT_OBJECTS.toLocaleString() + "-piece" : MAX_LAYOUT_PARTS.toLocaleString() + "-shape");
+      const capacity = plan.capacityLimited ? addedPieces.length + " of " + plan.possibleCount + " proposed pieces fit within the " +
+        limits.join(" and ") + (limits.length === 1 ? " limit." : " limits.") : "";
       if (!changed.length) {
-        report(allShores ? "No additional furnishings fit on this area's shores." : "No additional furnishings fit on this patch.");
+        report(capacity || (allShores ? "No additional furnishings fit on this area's shores." : "No additional furnishings fit on this patch."));
         return;
       }
-      const addedPieces = changed.flatMap(result => result.addedPieces);
       const members = new Map(changed.map(result => [result.site.id,result.addedPieces.map(piece => piece.id)]));
       const groups = base.groups?.map(group => {
         const additions = group.objectIds.flatMap(id => members.get(id) ?? []);
@@ -81,18 +86,24 @@ function ShoreFurnishings({base, area, style, seed, valid, children}: {
         useWorldEditorNavigation.setState({restoreCamera:false});
         useLayoutStore.setState(state => ({placing:null, focus:"layout", view:"3d", cameraRevision:state.cameraRevision+1}));
       } else framePatch(site.id);
-      setMessage(null); setReview({base, doc, addedPieces, area, selectedSite:allShores ? undefined : site.id, target});
+      setMessage(null); setReview({base, doc, addedPieces, area, selectedSite:allShores ? undefined : site.id, target, capacity});
     } catch (error) { report(error instanceof Error ? error.message : "Cannot preview furnishings."); }
   }
   function apply() {
     const state = useLayoutStore.getState();
-    if (!review || state.doc !== base || useValleyPreview.getState().preview !== review) return;
+    if (!review) return;
+    if (state.doc !== review.base || useValleyPreview.getState().preview !== review) {
+      setReview(null);
+      report("The preview changed. Preview the furnishings again.", state.doc ?? base);
+      return;
+    }
     state.commit(review.doc, "Added waterfront furnishings to " + review.target + ".");
     setReview(null);
-    report("Added " + review.addedPieces.length + " editable pieces to " + review.target + ".");
+    report("Added " + review.addedPieces.length + " editable pieces to " + review.target + ".", useLayoutStore.getState().doc ?? review.doc);
   }
   if (review) return <div className="ww-route" ref={actions}>
     <p role="status">{review.addedPieces.length} new pieces on {review.target}</p>
+    {review.capacity && <p className="ww-note">{review.capacity}</p>}
     <div className="ww-card-grid">
       <WorldButton label="Cancel furnishings preview" onPress={() => setReview(null)}>Cancel</WorldButton>
       <WorldButton className="ww-primary" onPress={apply}>Apply furnishings</WorldButton>
@@ -111,9 +122,10 @@ function ShoreFurnishings({base, area, style, seed, valid, children}: {
         <WorldButton onPress={() => framePatch(sites[(index + 1) % sites.length].id)}>Next patch</WorldButton>
       </div>}
     </> : <p className="ww-note">Choose an area containing a solid sand or grass terrain patch.</p>}
-    <WorldButton className="ww-primary" disabled={!site || !valid} onPress={() => preview(false)}>Preview furnishings</WorldButton>
-    {shoreCount > 0 && <WorldButton disabled={!valid} onPress={() => preview(true)}>Preview all shores in this area</WorldButton>}
-    {message?.context === context && <p role="status">{message.text}</p>}
+    <WorldButton className="ww-primary" disabled={!site || !valid || full} onPress={() => preview(false)}>Preview furnishings</WorldButton>
+    {shoreCount > 0 && <WorldButton disabled={!valid || full} onPress={() => preview(true)}>Preview all shores in this area</WorldButton>}
+    {full && <p role="status">All {MAX_LAYOUT_OBJECTS.toLocaleString()} layout piece slots are in use.</p>}
+    {message?.context === context && message.doc === base && <p role="status">{message.text}</p>}
   </div>;
 }
 

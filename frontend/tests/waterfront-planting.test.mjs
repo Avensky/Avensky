@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { pieceById } from "../src/worldBuilder/document/layoutDocument.ts";
+import { emptyLayout, layoutShapeCount, makePieceObject, MAX_LAYOUT_OBJECTS, MAX_LAYOUT_PARTS, parseLayout, pieceById } from "../src/worldBuilder/document/layoutDocument.ts";
 import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { colliderBox } from "../src/worldBuilder/generation/excavation.ts";
 import { geographicTreeDefinition } from "../src/worldBuilder/generation/geographicTrees.ts";
 import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
-import { furnishWaterfront, isWaterfrontGround, furnishWaterfrontAreas, waterfrontAreaSites } from "../src/worldBuilder/generation/waterfrontPlanting.ts";
+import { furnishWaterfront, isWaterfrontGround, furnishWaterfrontAreas, planWaterfrontAreaFurnishings, planWaterfrontPatchFurnishings, waterfrontAreaSites } from "../src/worldBuilder/generation/waterfrontPlanting.ts";
 
 function parcel(id, surface, cx = 0, elevation = 3) {
   const rows = [-90, 0, 90].map(z => [-28, 0, 28].map(x => [cx + x, elevation, z]));
@@ -146,4 +146,55 @@ test("a broad ocean tile only furnishes land with an actual shoreline and leaves
     assert.ok(prop.position[0] >= -90 && prop.position[0] <= -58);
     assert.ok(prop.position[1] >= .9);
   }
+});
+
+test("whole amenity groups share remaining object and shape budgets across shoreline parcels", () => {
+  const north = parcel("north-waterfront-park","grass"), south = parcel("south-waterfront-park","grass",160);
+  const full = furnishWaterfrontAreas([north,south],"marina-cove",23).flatMap(s=>s.addedPieces);
+  const slot = item => item.id.slice(0,item.id.lastIndexOf("-"));
+  const spare = colliderBox("other","floor",[800,1,800],[4,1,4],"#556677");
+  const inputs = [north,south];
+  for (const piece of ["glb-road_narrow","fuel-station","kit-highway_25_wide_straight_level","vehicle-ae86"])
+    inputs.push(makePieceObject(pieceById(piece), piece, piece, [720,0,720],0));
+  // The catalog road has five solid roles, the model has three, and the highway kit
+  // consumes one kit, six runtime lamps and 42 fitted rail panels; a parked car uses zero.
+  assert.deepEqual(inputs.slice(2).map(o=>layoutShapeCount([o])),[5,3,49,0]);
+  const byObjects = [...inputs];
+  while (byObjects.length < MAX_LAYOUT_OBJECTS-8) byObjects.push({...spare,id:"existing-"+byObjects.length});
+  const byShapes = [...inputs];
+  let fill = MAX_LAYOUT_PARTS - 8 - layoutShapeCount(byShapes);
+  while (fill > 0) {
+    const count = Math.min(512,fill);
+    byShapes.push({...spare,id:"compound-"+byShapes.length,parts:Array(count).fill(spare.parts[0])});
+    fill -= count;
+  }
+  for (const [objects,limit] of [[byObjects,"objects"],[byShapes,"shapes"]]) {
+    const scope = new Set([north.id,south.id]);
+    const plan = planWaterfrontAreaFurnishings(objects,"marina-cove",23,scope);
+    assert.deepEqual(plan.limits,[limit]);
+    assert.equal(plan.possibleCount,full.length);
+    assert.equal(plan.capacityLimited,true);
+    assert.ok(plan.sites.every(s=>s.addedPieces.length));
+    const admitted = plan.sites.flatMap(s=>s.addedPieces);
+    for (const key of new Set(admitted.map(slot))) {
+      assert.deepEqual(admitted.filter(o=>slot(o)===key).map(o=>o.id),full.filter(o=>slot(o)===key).map(o=>o.id));
+    }
+    const doc = parseLayout({...emptyLayout("test"),objects:[...objects,...admitted]});
+    const repeat = planWaterfrontAreaFurnishings(doc.objects,"marina-cove",23,scope);
+    assert.equal(repeat.sites.flatMap(s=>s.addedPieces).length,0);
+    assert.deepEqual(repeat.limits,[limit]);
+    const manual = planWaterfrontPatchFurnishings(objects,"marina-cove",23,north.id);
+    assert.deepEqual(manual.limits,[limit]);
+    assert.equal(manual.sites.length,1);
+    parseLayout({...emptyLayout("test"),objects:[...objects,...manual.sites[0].addedPieces]});
+  }
+});
+
+test("coastal furnishings on a valid terrain near the supported coordinate boundary can be exported", () => {
+  const edge = parcel("waterfront-park","grass",99998);
+  const {sites} = planWaterfrontPatchFurnishings([edge],"marina-cove",15,edge.id);
+  const added = sites[0].addedPieces;
+  assert.ok(added.length);
+  assert.ok(added.every(o => o.position[0] <= 100000));
+  parseLayout({...emptyLayout("test"),objects:[edge,...added]});
 });

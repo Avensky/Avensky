@@ -12,6 +12,8 @@ To furnish a beach or park that already exists, use **Furnish existing shore** a
 
 The tool fits the existing park props and trees to the terrain's collision triangles and checks nearby water, paths, roads, structures and player starts. A small or steep patch may have room for only a few props. Repeating a pass with the same seed preserves occupied slots. Each new piece stays with its patch's group so it can be moved or removed individually afterward.
 
+In a nearly full project, the preview shares the remaining piece and collision-shape capacity across the shores. It admits whole groups (such as a bench and its bin) and reports how many proposed pieces fit before you apply them.
+
 The seed changes shoreline shape and placement within the selected style. To reproduce a new district, copy the **Reusable chunk plan** from the preview and load it with **Generate → Import chunk plan**. Each marina provides two recreational launch markers in open water for worlds that support vessels. When a map already has team berths, the editor preserves them.
 
 On Harbor Loop, the new shore takes its elevation from the existing ocean. Placement replaces the ambient water and its bed inside the district, leaving sheltered water in the slips and open water beyond the entrance. Undo restores the original tiles.

@@ -508,6 +508,38 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       await click(named("Preview all shores in this area")); await click(named("Apply furnishings"));
       assert.deepEqual(layout.getState().doc,preview.doc); assert.equal(layout.getState().past.length,history+1);
       await click(named("Undo")); assert.deepEqual(layout.getState().doc,base);
+      const { MAX_LAYOUT_OBJECTS, parseLayout } = await load("worldBuilder/document/layoutDocument.ts");
+      const filler = colliderBox("park-marker","harbor-forecourt",[1400,1,0],[1,1,1],"#82705c");
+      const extra = Array.from({length:MAX_LAYOUT_OBJECTS-base.objects.length}, (_,i) => ({...filler,id:"park-marker-"+i}));
+      const full = parseLayout({...base,objects:[...base.objects,...extra]});
+      await act(async () => layout.setState({doc:full}));
+      assert.equal(named("Preview all shores in this area").getAttribute("aria-disabled"),"true");
+      assert.match(document.body.textContent,/layout piece slots are in use/);
+      assert.equal(useValleyPreview.getState().preview,null);
+    });
+
+    await t.test("Mini San Diego previews its waterfront furnishings within the open layout's remaining capacity", async () => {
+      await reset();
+      const map = JSON.parse(await readFile(new URL("../../avenlab-server/src/assets/blocks/mini_san_diego_colliders.json",import.meta.url),"utf8"));
+      await act(async () => actions.createWorldProject({name:"Mini San Diego waterfront test",source:map,layout:map.authored_layout,template:"mini-san-diego"}));
+      const base = layout.getState().doc;
+      const { MAX_LAYOUT_OBJECTS } = await load("worldBuilder/document/layoutDocument.ts");
+      const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
+      await click(named("Generate")); await click(tile("Marinas & Beaches")); await click(named("Furnish existing shore"));
+      await click(named("Marina cove")); await click(named("Preview all shores in this area"));
+      const preview = useValleyPreview.getState().preview;
+      assert.ok(preview);
+      const counts = document.body.textContent.match(/(\d+) of (\d+) proposed pieces fit within the [\d,]+-shape limit/);
+      assert.ok(counts, "the preview names the binding shape limit and compares admitted and proposed pieces");
+      assert.equal(Number(counts[1]),preview.addedPieces.length);
+      assert.ok(Number(counts[2]) > preview.addedPieces.length && preview.addedPieces.length > 0);
+      assert.equal(layout.getState().doc,base);
+      assert.ok(preview.doc.objects.length <= MAX_LAYOUT_OBJECTS);
+      await click(named("Apply furnishings")); assert.deepEqual(layout.getState().doc,preview.doc);
+      await click(named("Preview all shores in this area"));
+      assert.match(document.body.textContent,/0 of \d+ proposed pieces fit within the [\d,]+-shape limit/);
+      assert.equal(useValleyPreview.getState().preview,null);
+      await click(named("Undo")); assert.deepEqual(layout.getState().doc,base);
     });
 
     await t.test("landscape preview, direction, undo and rail placement stay in the open Harbor project", async () => {

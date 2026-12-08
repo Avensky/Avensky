@@ -1,4 +1,4 @@
-import { footprint, makePieceObject, pieceById, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
+import { footprint, layoutShapeCount, makePieceObject, MAX_LAYOUT_OBJECTS, MAX_LAYOUT_PARTS, pieceById, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
 import { colliderBox } from "./excavation.ts";
 import { landSurvey, terrainFaces } from "./landSurvey.ts";
 import { footprintObstacle } from "./westRidgeApproach.ts";
@@ -142,9 +142,57 @@ export function waterfrontAreaSites(objects: LayoutObject[], scopeIds?: Readonly
   return [...shoreParcels(objects, scopeIds, false).keys()];
 }
 
+type FurnishedSite = {site: LayoutObject; addedPieces: LayoutObject[]};
+type BudgetLimit = "objects" | "shapes";
+type FurnishingPlan = {sites: FurnishedSite[]; possibleCount: number; capacityLimited: boolean; limits: BudgetLimit[]};
+
+export function planWaterfrontAreaFurnishings(objects: LayoutObject[], style: WaterfrontStyle, seed: number,
+    scopeIds?: ReadonlySet<string>, spawns: V3[] = []): FurnishingPlan {
+  return budgetedFurnishings(objects, shoreParcels(objects, scopeIds, true), style, seed, spawns);
+}
+
+export function planWaterfrontPatchFurnishings(objects: LayoutObject[], style: WaterfrontStyle, seed: number,
+    selectedId: string, spawns: V3[] = []): FurnishingPlan {
+  const patch = objects.find(o => o.id === selectedId && isWaterfrontGround(o));
+  return budgetedFurnishings(objects, new Map(patch ? [[patch, undefined]] : []), style, seed, spawns);
+}
+
 export function furnishWaterfrontAreas(objects: LayoutObject[], style: WaterfrontStyle, seed: number,
-    scopeIds?: ReadonlySet<string>, spawns: V3[] = []): {site: LayoutObject; addedPieces: LayoutObject[]}[] {
-  return furnishSites(objects, shoreParcels(objects, scopeIds, true), style, seed, spawns);
+    scopeIds?: ReadonlySet<string>, spawns: V3[] = []): FurnishedSite[] {
+  return planWaterfrontAreaFurnishings(objects, style, seed, scopeIds, spawns).sites;
+}
+
+// Admit complete, physically viable slots (one seating area, picnic spot or planting)
+// in rounds so that earlier beaches cannot consume every remaining piece or shape.
+function budgetedFurnishings(objects: LayoutObject[], parcels: Map<LayoutObject, ShoreContact[] | undefined>,
+    style: WaterfrontStyle, seed: number, spawns: V3[]): FurnishingPlan {
+  const sites: FurnishedSite[] = [...parcels.keys()].map(site => ({site, addedPieces:[]}));
+  const possible = new Set<string>(), limits = new Set<BudgetLimit>();
+  let piecesLeft = MAX_LAYOUT_OBJECTS - objects.length, shapesLeft = MAX_LAYOUT_PARTS - layoutShapeCount(objects);
+  let occupied = objects;
+  for (;;) {
+    const proposals = furnishSites(occupied, parcels, style, seed, spawns);
+    const rounds = Math.max(0, ...proposals.map(s => s.slots.length));
+    const accepted: LayoutObject[] = [];
+    for (let round = 0; round < rounds; round++) for (const [i, proposal] of proposals.entries()) {
+      const slot = proposal.slots[round];
+      if (!slot) continue;
+      for (const item of slot) possible.add(item.id);
+      const cost = layoutShapeCount(slot);
+      if (slot.length > piecesLeft) limits.add("objects");
+      if (cost > shapesLeft) limits.add("shapes");
+      if (slot.length > piecesLeft || cost > shapesLeft) continue;
+      sites[i].addedPieces.push(...slot);
+      accepted.push(...slot);
+      piecesLeft -= slot.length;
+      shapesLeft -= cost;
+    }
+    // A group excluded at capacity may have blocked a smaller neighboring group
+    // during its geometric trial. Use any residual room now, in this same preview.
+    if (!limits.size || !accepted.length || piecesLeft <= 0 || shapesLeft <= 0) break;
+    occupied = [...occupied, ...accepted];
+  }
+  return {sites, possibleCount:possible.size, capacityLimited:limits.size > 0, limits:[...limits]};
 }
 
 function obstacle(item: LayoutObject) {
@@ -199,12 +247,13 @@ export function furnishWaterfront(objects: LayoutObject[], style: WaterfrontStyl
 
 function furnishSites(objects: LayoutObject[], sites: Map<LayoutObject, ShoreContact[] | undefined>, style: WaterfrontStyle,
     seed: number, spawns: V3[]) {
-  const result: {site: LayoutObject; addedPieces: LayoutObject[]}[] = [];
+  const result: (FurnishedSite & {slots: LayoutObject[][]})[] = [];
   const added: LayoutObject[] = [];
   const ids = new Set(objects.map(o => o.id));
   for (const [patch, contacts] of sites) {
     const addedPieces: LayoutObject[] = [];
-    result.push({site:patch, addedPieces});
+    const slots: LayoutObject[][] = [];
+    result.push({site:patch, addedPieces, slots});
     const outline = footprint(patch), survey = landSurvey([patch]);
     const beside = footprintObstacle(patch);
     const nearPatch = (o: LayoutObject) => {
@@ -237,6 +286,7 @@ function furnishSites(objects: LayoutObject[], sites: Map<LayoutObject, ShoreCon
       const turn = group === grass || group === pine || group === shade || group === palm
         ? patch.yaw + random() * 360 : waterfrontHeading(shoreWater, cx, cz, patch.yaw + 90) + (random() - .5) * (sandy ? 32 : 8);
       const a = turn * Math.PI / 180, slot = key + "-waterfront-slot-" + ix + "-" + iz + "-";
+      const slotMembers: LayoutObject[] = [];
       for (const [i, member] of group.entries()) {
         // Chairs stay with their shade and bins with their seating or bike rack.
         if (i && !ids.has(slot + "0")) break;
@@ -245,7 +295,7 @@ function furnishSites(objects: LayoutObject[], sites: Map<LayoutObject, ShoreCon
         const [, dx = 0, dz = 0] = member;
         const x = cx + Math.cos(a) * dx + Math.sin(a) * dz, z = cz - Math.sin(a) * dx + Math.cos(a) * dz;
         const y = survey(x, z);
-        if (y === undefined) continue;
+        if (y === undefined || Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > 100000) continue;
         // A single surveyed terrain mesh can extend inland or up a coastal cliff.
         if (contacts && !contacts.some(p => y <= p.level + 7 && Math.hypot(x-p.x, z-p.z) <= (sandy ? 32 : 48))) continue;
         // Keep the open lower strand free of grass and parasols. On a flat sand
@@ -266,9 +316,11 @@ function furnishSites(objects: LayoutObject[], sites: Map<LayoutObject, ShoreCon
             masks.some(test => test([x, z], radius, floor.low))) continue;
         added.push(prop);
         addedPieces.push(prop);
+        slotMembers.push(prop);
         ids.add(id);
         masks.push(obstacle(prop));
       }
+      if (slotMembers.length) slots.push(slotMembers);
     }
   }
   return result;
