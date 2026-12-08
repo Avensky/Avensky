@@ -1,8 +1,14 @@
 import { PerspectiveCamera, Vector3 } from "three";
-import type { LayoutScopeBounds, V3 } from "../document/layoutDocument.ts";
+import type { LayoutScopeBounds, V3, WorldLayout } from "../document/layoutDocument.ts";
 
 export type EditorViewportRect = { x: number; y: number; width: number; height: number };
 export type EditorProjectionFraming = { x: number; y: number };
+export function editorFrameSubjects(doc: WorldLayout | null, tight: boolean, objectId: string | null, spawnId: string | null) {
+  const objects = doc?.objects ?? [], spawns = doc?.spawns ?? [];
+  if (!tight || (!objectId && !spawnId)) return {objects, spawns};
+  return {objects:objects.filter(item => item.id === objectId), spawns:spawns.filter(item => item.id === spawnId)};
+}
+
 const right = (rect: EditorViewportRect) => rect.x + rect.width;
 const bottom = (rect: EditorViewportRect) => rect.y + rect.height;
 const overlaps = (a: EditorViewportRect, b: EditorViewportRect) =>

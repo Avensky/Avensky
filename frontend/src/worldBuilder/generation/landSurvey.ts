@@ -2,7 +2,7 @@ import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
 import { terrainIndices } from "../document/terrainGrid.ts";
 import { clipFootprint } from "./terrainCuts.ts";
 
-function* terrainFaces(objects: LayoutObject[]) {
+export function* terrainFaces(objects: LayoutObject[]) {
   for (const o of objects) {
     if (!o.solid || !o.terrain || o.piece !== "terrain-grid") continue;
     const angle = o.yaw * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);

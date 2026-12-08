@@ -4,6 +4,7 @@ import type { WorldLayout } from "../document/layoutDocument";
 import { scopePath } from "../document/layoutScopes";
 import { sides } from "../generation/landscapePlacement";
 import { previewChunk, readChunkPlan, type ChunkRecipe, type ChunkPlan } from "../generation/chunkPlan";
+import { waterfrontNames } from "../generation/waterfrontDistrict";
 import { useWorldEditorNavigation } from "../state/worldEditorNavigation";
 import { LinkSummary, RoadPlan } from "./DistrictTools";
 import { useValleyPreview } from "../state/excavationPreview";
@@ -11,6 +12,16 @@ import { useLayoutStore } from "../state/layoutStore";
 import { useBuilderStore } from "../state/builderStore";
 
 type Review=ReturnType<typeof previewChunk>;
+
+function chunkName(recipe: ChunkRecipe) {
+  switch (recipe.kind) {
+    case "city": return "City grid";
+    case "lake": return "Lake Aster";
+    case "river": return "River Valley";
+    case "pond": return recipe.style === "duck" ? "Duck Pond" : "Park Pond";
+    case "waterfront": return waterfrontNames[recipe.style];
+  }
+}
 
 export function CityChunk({base,enter,importPlan=false}:{base:WorldLayout;enter:(id:string)=>void;importPlan?:boolean}) {
   const [blocks,size]=useState<2|3>(2), [seed,change]=useState(17);
@@ -21,8 +32,8 @@ export function CityChunk({base,enter,importPlan=false}:{base:WorldLayout;enter:
     <WorldButton className="ww-primary" onPress={()=>{try {setInput(readChunkPlan(text));fail("");} catch(e){fail(e instanceof Error?e.message:"Invalid plan.");}}}>Load plan</WorldButton>
     {error && <p role="alert">{error}</p>}
   </>;
-  return <LandscapePlacement base={base} enter={enter} name={input?.recipe.kind==="pond" ? (input.recipe.style==="duck" ? "Duck Pond" : "Park Pond") : input?.recipe.kind==="lake"?"Lake Aster":input?.recipe.kind==="river"?"River Valley":"City grid"}
-    recipe={input?.recipe??{kind:"city",blocks,seed}} initial={input}>
+  const recipe: ChunkRecipe = input?.recipe ?? {kind:"city",blocks,seed};
+  return <LandscapePlacement base={base} enter={enter} name={chunkName(recipe)} recipe={recipe} initial={input}>
     {input ? <WorldButton onPress={()=>setInput(null)}>Edit plan</WorldButton> : <>
       <h3>City blocks</h3><div className="ww-card-grid">{([2,3] as const).map(n=><WorldButton key={n} selected={blocks===n} onPress={()=>size(n)}>{n} × {n}</WorldButton>)}</div>
       <WorldButton onPress={()=>change((seed+1)>>>0)}>Next seed · {seed}</WorldButton>

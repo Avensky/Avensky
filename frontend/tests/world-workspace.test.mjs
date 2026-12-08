@@ -397,6 +397,151 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       await enter("outer-ridges");
     });
 
+    await t.test("Marinas & Beaches previews each layout as a reusable plan and furnishes an existing shore", async () => {
+      const project = await createAPI();
+      const before = layout.getState().doc;
+      const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
+      const { readChunkPlan } = await load("worldBuilder/generation/chunkPlan.ts");
+      async function openWaterfronts() {
+        await click(named("Generate")); await click(tile("Marinas & Beaches"));
+        assert.equal(heading(), "Marinas & Beaches");
+      }
+      let plan;
+      for (const [label,style] of [["Yacht basin","yacht-basin"], ["Marina cove","marina-cove"], ["Dune beach","dune-beach"]]) {
+        await openWaterfronts();
+        await click(named(label)); await click(named("Next seed")); await click(named("Add to this map"));
+        await click(named("Separate"));
+        assert.equal(layout.getState().doc,before);
+        plan = document.querySelector('[aria-label="Reusable chunk plan"]').value;
+        assert.deepEqual(readChunkPlan(plan).recipe,{kind:"waterfront",style,seed:18});
+        assert.throws(() => readChunkPlan(plan.replace(style,"unmapped-style")));
+        await click(named("Cancel landscape"));
+        assert.equal(useValleyPreview.getState().preview,null);
+        await click(named("Add to this map")); await click(named("Add "+label));
+        assert.equal(projects.getState().activeProjectId,project);
+        assert.equal(navigation.getState().scopeId,"land-1");
+        await click(named("Undo")); assert.deepEqual(layout.getState().doc,before);
+      }
+      await click(named("Generate")); await click(tile("Import chunk plan"));
+      await act(async () => {
+        const input = document.querySelector(".ww-field textarea");
+        Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype,"value").set.call(input,plan);
+        input.dispatchEvent(new dom.window.Event("input",{bubbles:true}));
+      });
+      await click(named("Load plan")); await click(named("Add to this map"));
+      assert.ok(named("Add Dune beach")); assert.equal(document.querySelector('[aria-label="Reusable chunk plan"]').value,plan);
+      await click(named("Cancel landscape")); assert.equal(layout.getState().doc,before);
+
+      const { terrainPatch } = await load("worldBuilder/document/terrainGrid.ts");
+      const { colliderBox } = await load("worldBuilder/generation/excavation.ts");
+      const patch = terrainPatch("shore-test-park", "Test bay park", [
+        [[2000,2,0],[2080,2,0]], [[2000,2,80],[2080,2,80]],
+      ], "#718353", "terrain-grid", "grass");
+      const water = colliderBox("shore-test-water","excavated-water",[2100,-.05,40],[40,.05,80],"#56877c",0,false);
+      const other = terrainPatch("shore-test-sand", "Test bay beach", [
+        [[2000,2,120],[2080,2,120]], [[2000,2,160],[2080,2,160]],
+      ], "#c5b58b", "terrain-grid", "sand");
+      const groups = before.groups.map((group,i) => i ? group : {...group,objectIds:[...group.objectIds,patch.id,water.id,other.id]});
+      const grown = {...before, groups, objects:[...before.objects,patch,water,other]};
+      await act(async () => layout.setState({doc:grown, selected:patch.id}));
+      await openWaterfronts(); await click(named("Furnish existing shore"));
+      const previousCamera = layout.getState().cameraRevision;
+      await click(named("Next patch")); assert.equal(layout.getState().selected,other.id);
+      assert.equal(layout.getState().cameraRevision,previousCamera+1);
+      assert.equal(layout.getState().focus,"selected");
+      await click(named("Previous patch")); assert.equal(layout.getState().selected,patch.id);
+      await click(named("Preview furnishings"));
+      const review = useValleyPreview.getState().preview;
+      assert.equal(layout.getState().doc,grown);
+      assert.ok(review.addedPieces.length > 0);
+      assert.ok(review.addedPieces.every(item => review.doc.groups[0].objectIds.includes(item.id)));
+      await click(named("Cancel furnishings preview"));
+      assert.equal(useValleyPreview.getState().preview,null);
+      await click(named("Preview furnishings"));
+      await act(async () => layout.getState().select(other.id));
+      assert.equal(useValleyPreview.getState().preview,null);
+      assert.match(document.body.textContent,/selected patch changed/);
+      await click(named("Previous patch")); assert.equal(layout.getState().selected,patch.id);
+      await click(named("Preview furnishings")); await click(named("Apply furnishings"));
+      assert.equal(layout.getState().doc.objects.length,grown.objects.length+review.addedPieces.length);
+      await click(named("Undo")); assert.deepEqual(layout.getState().doc,grown);
+      await click(named("New waterfront")); await click(named("Marina cove"));
+      await click(named("Create separate project"));
+      const separate = projects.getState().activeProjectId;
+      assert.notEqual(separate,project);
+      assert.equal((await readWorldProject(separate)).project.template,"waterfront-marina-cove-17");
+      assert.deepEqual((await readWorldProject(project)).document.authored_layout,grown);
+    });
+
+    await t.test("the area-wide shore preview preserves each beach owner and applies in one undo step", async () => {
+      await createAPI();
+      const initial = layout.getState().doc;
+      const { terrainPatch } = await load("worldBuilder/document/terrainGrid.ts");
+      const { colliderBox } = await load("worldBuilder/generation/excavation.ts");
+      const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
+      function parcel(id,x,z,surface) {
+        return terrainPatch(id,id,[[[x,2,z],[x+80,2,z]],[[x,2,z+70],[x+80,2,z+70]]],
+          "#bca578","terrain-grid",surface);
+      }
+      const park = parcel("coast-park",2000,0,"grass"), beach = parcel("coast-sand",2000,75,"sand");
+      const inland = parcel("inland-lawn",1500,0,"grass"), outside = parcel("outside-beach",2000,150,"sand");
+      const water = colliderBox("coast-water","excavated-water",[2100,-.05,110],[40,.05,240],"#56877c",0,false);
+      const area = {id:"test-shore",name:"Shore park",kind:"district",parentId:null,objectIds:[park.id,water.id,inland.id]};
+      const block = {id:"test-shore-block",name:"Beach",kind:"block",parentId:area.id,objectIds:[beach.id]};
+      const base = {...initial, objects:[...initial.objects,park,beach,inland,outside,water], groups:[...initial.groups,area,block]};
+      await act(async () => layout.setState({doc:base}));
+      await enter(area.id); await click(named("Generate")); await click(tile("Marinas & Beaches"));
+      await click(named("Furnish existing shore")); await click(named("Preview all shores in this area"));
+      const history = layout.getState().past.length;
+      const preview = useValleyPreview.getState().preview;
+      assert.equal(layout.getState().doc,base);
+      assert.match(document.body.textContent,/new pieces on 2 of 2 shoreline patches/);
+      for (const [site,owner] of [[park,area],[beach,block]]) {
+        const pieces = preview.addedPieces.filter(item => item.id.startsWith(site.id+"-waterfront-slot-"));
+        assert.ok(pieces.length > 0);
+        assert.ok(pieces.every(piece => preview.doc.groups.find(group => group.id === owner.id).objectIds.includes(piece.id)));
+      }
+      assert.ok(preview.addedPieces.every(item => [park,beach].some(site => item.id.startsWith(site.id+"-waterfront-slot-"))));
+      await click(named("Cancel furnishings preview"));
+      assert.equal(useValleyPreview.getState().preview,null);
+      assert.equal(layout.getState().doc,base); assert.equal(layout.getState().past.length,history);
+      await click(named("Preview all shores in this area")); await click(named("Apply furnishings"));
+      assert.deepEqual(layout.getState().doc,preview.doc); assert.equal(layout.getState().past.length,history+1);
+      await click(named("Undo")); assert.deepEqual(layout.getState().doc,base);
+      const { MAX_LAYOUT_OBJECTS, parseLayout } = await load("worldBuilder/document/layoutDocument.ts");
+      const filler = colliderBox("park-marker","harbor-forecourt",[1400,1,0],[1,1,1],"#82705c");
+      const extra = Array.from({length:MAX_LAYOUT_OBJECTS-base.objects.length}, (_,i) => ({...filler,id:"park-marker-"+i}));
+      const full = parseLayout({...base,objects:[...base.objects,...extra]});
+      await act(async () => layout.setState({doc:full}));
+      assert.equal(named("Preview all shores in this area").getAttribute("aria-disabled"),"true");
+      assert.match(document.body.textContent,/layout piece slots are in use/);
+      assert.equal(useValleyPreview.getState().preview,null);
+    });
+
+    await t.test("Mini San Diego previews its waterfront furnishings within the open layout's remaining capacity", async () => {
+      await reset();
+      const map = JSON.parse(await readFile(new URL("../../avenlab-server/src/assets/blocks/mini_san_diego_colliders.json",import.meta.url),"utf8"));
+      await act(async () => actions.createWorldProject({name:"Mini San Diego waterfront test",source:map,layout:map.authored_layout,template:"mini-san-diego"}));
+      const base = layout.getState().doc;
+      const { MAX_LAYOUT_OBJECTS } = await load("worldBuilder/document/layoutDocument.ts");
+      const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
+      await click(named("Generate")); await click(tile("Marinas & Beaches")); await click(named("Furnish existing shore"));
+      await click(named("Marina cove")); await click(named("Preview all shores in this area"));
+      const preview = useValleyPreview.getState().preview;
+      assert.ok(preview);
+      const counts = document.body.textContent.match(/(\d+) of (\d+) proposed pieces fit within the [\d,]+-shape limit/);
+      assert.ok(counts, "the preview names the binding shape limit and compares admitted and proposed pieces");
+      assert.equal(Number(counts[1]),preview.addedPieces.length);
+      assert.ok(Number(counts[2]) > preview.addedPieces.length && preview.addedPieces.length > 0);
+      assert.equal(layout.getState().doc,base);
+      assert.ok(preview.doc.objects.length <= MAX_LAYOUT_OBJECTS);
+      await click(named("Apply furnishings")); assert.deepEqual(layout.getState().doc,preview.doc);
+      await click(named("Preview all shores in this area"));
+      assert.match(document.body.textContent,/0 of \d+ proposed pieces fit within the [\d,]+-shape limit/);
+      assert.equal(useValleyPreview.getState().preview,null);
+      await click(named("Undo")); assert.deepEqual(layout.getState().doc,base);
+    });
+
     await t.test("landscape preview, direction, undo and rail placement stay in the open Harbor project", async () => {
       const id = await createAPI();
       const before = layout.getState().doc;

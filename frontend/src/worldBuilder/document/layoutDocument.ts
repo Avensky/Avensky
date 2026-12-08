@@ -369,6 +369,20 @@ const vector = (value: unknown, min: number, max: number): value is V3 =>
   );
 const color = (value: unknown) =>
   typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+/** Shape budget for validated editor pieces, including catalog collisions and fitted fixtures. */
+export function layoutShapeCount(objects: LayoutObject[], fitted = railCount(objects)) {
+  let shapes = fitted;
+  for (const item of objects) {
+    const {road, model, terrain} = item;
+    shapes += item.parts.length + lampStations(item.piece).length;
+    if (terrain) shapes += 2 * (terrain.columns - 1) * (terrain.points.length / terrain.columns - 1);
+    else if (road) shapes += roadAsset(road.asset)!.colliders.filter(c => roleSolid(c.role, road)).length;
+    else if (model) shapes += modelAsset(model.asset)!.colliders.filter(c => modelSolid(c.role, model)).length;
+    else if (kitAsset(item.piece)) shapes++;
+  }
+  return shapes;
+}
+
 export function parseLayout(value: unknown, mapId?: string): WorldLayout {
   const doc = object(value);
   if (doc.format !== "avenlab-world-layout" || doc.version !== 1)
@@ -395,7 +409,6 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
     throw Error(`Layout limit: ${MAX_LAYOUT_OBJECTS} pieces`);
   if (doc.spawns !== undefined) validateSpawns(doc.spawns);
   if (doc.valley !== undefined) validateValley(doc.valley);
-  let parts = 0;
   const ids = new Set<string>();
   for (const entry of doc.objects) {
     const item = object(entry);
@@ -441,7 +454,7 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
       throw Error("Choose one asset type per piece");
     if (item.terrain !== undefined) {
       if (!["terrain-grid", "tunnel-lining"].includes(String(item.piece))) throw Error("Invalid terrain piece");
-      parts += validateTerrain(item.terrain);
+      validateTerrain(item.terrain);
       if ((item.terrain as TerrainGrid).trail && item.piece !== "terrain-grid") throw Error("Invalid trail piece");
     }
     if (item.vehicle !== undefined) {
@@ -456,17 +469,11 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
         (item.piece !== `prefab-${item.model.asset}` && !isServiceGarage(item.piece))
       )
         throw Error("Prefab piece and asset must agree");
-      parts += modelAsset(item.model.asset)!.colliders.filter((c) =>
-        modelSolid(c.role, item.model as ModelPlacement),
-      ).length;
     }
     if (item.road !== undefined) {
       validateRoad(item.road);
       if (item.piece !== `glb-${item.road.asset}`)
         throw Error("Road piece and asset must agree");
-      parts += roadAsset(item.road.asset)!.colliders.filter((c) =>
-        roleSolid(c.role, item.road as RoadPlacement),
-      ).length;
     }
     if (
       !Array.isArray(item.parts) ||
@@ -476,7 +483,6 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
       item.parts.length > 512
     )
       throw Error("Each piece needs 1–512 explicit shapes");
-    parts += item.parts.length + (kit ? 1 : 0);
     for (const entry of item.parts) {
       const part = object(entry);
       if (
@@ -492,8 +498,7 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
   }
   const fitted = railCount(doc.objects as LayoutObject[]);
   if (fitted > 4096) throw Error("Layout exceeds 4096 fitted guardrail panels");
-  parts += fitted;
-  for (const item of doc.objects as LayoutObject[]) parts += lampStations(item.piece).length;
+  const parts = layoutShapeCount(doc.objects as LayoutObject[], fitted);
   if (parts > MAX_LAYOUT_PARTS)
     throw Error(`Layout limit: ${MAX_LAYOUT_PARTS} shapes (this layout uses ${parts})`);
   if (doc.groups !== undefined) validateLayoutGroups(doc.groups, ids);
