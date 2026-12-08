@@ -382,7 +382,7 @@ function onMeasuredFace(x, y) {
 
 test("both FR-S speed scales and warning lamps fit the source face without tach overlap", t => {
 const { rig, plate, lcd } = layeredRig(t);
-  rig.update(live({ clusterMask: 8191, vehicleMask: 1 << 4, absEnabled: false, tcsEnabled: false }), stockOptions);
+  rig.update(live({ clusterMask: 8191, vehicleMask: 1 << 4, absEnabled: false, tcsEnabled: false }), { ...stockOptions, compact: true });
   assert.equal(plate.width, 1024);
   assert.equal(lcd.width, 512);
   const ticks = plate.context.strokes.filter(x => x.color === "#f1f5f9");
