@@ -1,0 +1,144 @@
+/**
+ * Deterministically split an existing authored world into independently loadable
+ * sector files. This is an OFFLINE build artifact, NOT a runtime streaming loader.
+ * Keep the authoritative source maps intact until Rust and client streaming support
+ * the sector manifest and preserve player positions.
+ *
+ * Usage: node scripts/prepare-unified-world-sectors.mjs --out /tmp/avensky-sectors
+ *        node scripts/prepare-unified-world-sectors.mjs --check
+ */
+import {readFileSync, writeFileSync, mkdirSync} from "node:fs";
+import {resolve, dirname, join} from "node:path";
+import {fileURLToPath} from "node:url";
+
+const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
+const source=join(root,"avenlab-server/src/assets/blocks");
+const catalog=join(root,"frontend/src/store/selection/generated/maps.json");
+const migration=join(root,"frontend/src/worldBuilder/generation/unifiedWorldMigration.json");
+const activeMap="binational_practice";
+const cellSize=512;
+const coords=point=>Array.isArray(point)&&point.length===3&&point.every(Number.isFinite);
+const sectorKey=(x,z)=>"s_"+x+"_"+z;
+const at=n=>Math.floor(n/cellSize);
+
+/** An object is stored exactly once but indexed by every sector overlapping its
+ * horizontal axis-aligned footprint. Neighbour loading must use coverage keys,
+ * rather than assuming a large water tile belongs only to its home cell.
+ */
+export function partitionWorldObjects(objects, {mapId=activeMap,cell=cellSize}={}) {
+  if (!/^[a-z0-9_-]+$/.test(mapId) || !Number.isSafeInteger(cell) || cell<32)
+    throw Error("Invalid streamed-world sector definition");
+  const sectors=new Map(), coverage=new Map(), assignedIds=new Set();
+  for(const object of objects){
+    if(!object || typeof object.id!=="string" || !object.id ||
+       !coords(object.position) || !coords(object.size) || object.size.some(v=>v<=0))
+      throw Error("Invalid authored object id or transform");
+    if(assignedIds.has(object.id))throw Error("Duplicate authored id: "+object.id);
+    assignedIds.add(object.id);
+    const x=Math.floor(object.position[0]/cell),z=Math.floor(object.position[2]/cell);
+    const key=sectorKey(x,z);
+    let sector=sectors.get(key);
+    if(!sector){sector={id:key,x,z,objects:[]};sectors.set(key,sector)}
+    sector.objects.push(object); // no mutation of object data or IDs
+    const width=object.size[0]/2,depth=object.size[2]/2;
+    const loX=Math.floor((object.position[0]-width)/cell),hiX=Math.floor((object.position[0]+width)/cell);
+    const loZ=Math.floor((object.position[2]-depth)/cell),hiZ=Math.floor((object.position[2]+depth)/cell);
+    for(let a=loX;a<=hiX;a++)for(let b=loZ;b<=hiZ;b++){
+      const overlap=sectorKey(a,b);
+      const ids=coverage.get(overlap)??new Set();
+      ids.add(key);coverage.set(overlap,ids);
+    }
+  }
+  const entries=[...sectors.values()].sort((a,b)=>a.x-b.x||a.z-b.z);
+  for(const entry of entries)entry.objects.sort((a,b)=>a.id.localeCompare(b.id));
+  const index=[...coverage].sort(([a],[b])=>a.localeCompare(b))
+    .map(([id,owners])=>({id,load_sectors:[...owners].sort()}));
+  return {map_id:mapId,cell_m:cell,sectors:entries,coverage:index,object_count:assignedIds.size};
+}
+
+export function verifySectorPackage(sourceObjects,packageData) {
+  const original=new Map(sourceObjects.map(o=>[o.id,JSON.stringify(o)]));
+  if(original.size!==sourceObjects.length)throw Error("Duplicate IDs in source");
+  const received=new Map();
+  for(const sector of packageData.sectors)for(const item of sector.objects){
+    if(received.has(item.id))throw Error("Duplicate object in multiple sectors: "+item.id);
+    received.set(item.id,JSON.stringify(item));
+  }
+  if(received.size!==original.size || packageData.object_count!==original.size)
+    throw Error("Sector roundtrip lost objects");
+  for(const [id,value] of original)if(received.get(id)!==value)
+    throw Error("Sector roundtrip changed authored object "+id);
+  const owners=new Set(packageData.sectors.map(s=>s.id));
+  for(const cell of packageData.coverage)
+    for(const owner of cell.load_sectors)if(!owners.has(owner))
+      throw Error("Sector coverage references missing owner "+owner);
+  return true;
+}
+
+export function inventoryInstalledMaps(names,read) {
+  return names.map(({id,name})=>{
+    try{
+      const text=read(id),doc=JSON.parse(text),layout=doc.authored_layout;
+      return {map_id:id,name,source_file:"avenlab-server/src/assets/blocks/"+id+"_colliders.json",
+        source_bytes:Buffer.byteLength(text),object_count:layout?.objects?.length??0,
+        alignment:id===activeMap?"authoritative_regional_frame":"needs_verified_transform",
+        migration_state:id===activeMap?"sector_exported":"archive_source_only",
+        source_map_id:doc.map_id};
+    }catch(e){
+      return {map_id:id,name,migration_state:"source_unavailable",
+        reason:e?.code==="ENOENT"?"not_in_installed_block_sources":"invalid_source_document"};
+    }
+  });
+}
+
+export function buildUnifiedSectorPackage({out,check=false}={}){
+  const installed=JSON.parse(readFileSync(catalog,"utf8"));
+  const migrationPlan=JSON.parse(readFileSync(migration,"utf8"));
+  const current=readFileSync(join(source,activeMap+"_colliders.json"),"utf8");
+  const document=JSON.parse(current);
+  const layout=document.authored_layout;
+  if(document.map_id!==activeMap||!layout||!Array.isArray(layout.objects)||
+      layout.map_id!==activeMap||layout.base!=="replace"||layout.repeat!==false)
+    throw Error("Single-world source is not an independent regional authored layout");
+  const sectors=partitionWorldObjects(layout.objects,{mapId:activeMap});
+  verifySectorPackage(layout.objects,sectors);
+  const mapSources=inventoryInstalledMaps(installed,id=>readFileSync(join(source,id+"_colliders.json"),"utf8"));
+  const metadata={
+    format:"avensky-unified-sectors-v1",runtime_ready:false,
+    note:"Offline build preparation only; no multiplayer loader or map merging is installed.",
+    world_map:activeMap,source_map_sha256:null,source_object_count:sectors.object_count,
+    cell_m:sectors.cell_m,sector_count:sectors.sectors.length,
+    sectors:sectors.sectors.map(s=>({id:s.id,file:"sectors/"+s.id+".json",
+      object_count:s.objects.length,bounds_m:[s.x*sectors.cell_m,s.z*sectors.cell_m,(s.x+1)*sectors.cell_m,(s.z+1)*sectors.cell_m]})),
+    coverage:sectors.coverage,
+    sources:mapSources,migration_plan_world:migrationPlan.target_world.id,
+    queued_map_ids:mapSources.filter(s=>s.migration_state==="archive_source_only").map(s=>s.map_id)
+  };
+  for(const s of sectors.sectors){
+    const encoded=JSON.stringify({format:"avensky-unified-sector-v1",map_id:activeMap,id:s.id,objects:s.objects})+"\n";
+    if(Buffer.byteLength(encoded)>1024*1024 || s.objects.length>2048)
+      throw Error("Sector exceeds safe package limit "+s.id);
+    if(!check){
+      const dest=join(out,"sectors",s.id+".json");
+      mkdirSync(dirname(dest),{recursive:true});writeFileSync(dest,encoded);
+    }
+  }
+  if(!check){
+    if(!out)throw Error("--out PATH is required for writing");
+    mkdirSync(out,{recursive:true});
+    writeFileSync(join(out,"manifest.json"),JSON.stringify(metadata,null,2)+"\n");
+  }
+  return metadata;
+}
+
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  try{
+    const args=process.argv,check=args.includes("--check"),index=args.indexOf("--out");
+    const out=index<0?undefined:resolve(args[index+1]);
+    if(!check&&!out)throw Error("Use --out /path or --check");
+    const data=buildUnifiedSectorPackage({out,check});
+    console.log(JSON.stringify({world:data.world_map,source_objects:data.source_object_count,
+      sectors:data.sector_count,legacy_sources:data.sources.length,pending_alignment:data.queued_map_ids.length,
+      runtime_ready:data.runtime_ready},null,2));
+  }catch(e){console.error(e.message);process.exitCode=1}
+}
