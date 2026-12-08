@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {createHubMotionPresentation} from "../src/game/hub/hubMotionPresentation.ts";
-import {hubMotionWeights,createHubCharacterEmotes} from "../src/game/hub/hubCharacterMotion.ts";
+import { hubMotionWeights, createHubCharacterEmotes, createHubMotionPresentation } from "./support/hub-motion-modules.mjs";
 
 test("concave corner reuses confirmed corner-reach pose without granting client movement",()=>{
   const actor={speed:0,grounded:false,swimming:false,climbing:true,
