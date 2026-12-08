@@ -7,7 +7,7 @@ function resolveSamples(samples: { entryId: string; label: string }[]): VoiceSam
   return samples.flatMap(({ entryId, label }) => {
     const entry = catalog.entries.find(candidate => candidate.id === entryId);
     const line = entry?.lines[0];
-    return line ? [{ entryId, label, text: line.text }] : [];
+    return line ? [{ entryId, label, text: line.subtitle }] : [];
   });
 }
 
@@ -29,10 +29,9 @@ export const workshopVoiceSamples = resolveSamples([
 ]);
 
 const storySamples = resolveSamples([
-  { entryId: "idle.story.hum", label: "Idle · Humming" },
+  { entryId: "garage.origin.song", label: "Garage song · Tide Rolls In" },
   { entryId: "idle.story.brother", label: "Family · Big brother" },
   { entryId: "idle.story.recipe", label: "Family · Mom’s recipe" },
-  { entryId: "garage.origin.shop", label: "Arrival · The shop address" },
   { entryId: "idle.story.luma", label: "Harbor radio · Luma Vex" },
   { entryId: "wardrobe.hair.work", label: "Wardrobe · Ready for the shop" },
   { entryId: "garage.edit.light", label: "Editor · Garage lights" },
@@ -70,9 +69,11 @@ const storyTakes = typeof __GARAGE_STORY_TAKES__ === "undefined" ? {} : __GARAGE
 const takes = import.meta.glob<string>("./takes/*.mp3", { eager: true, query: "?url", import: "default" });
 
 export function recordedVoiceUrl(voice: CharacterVoiceId, entryId: string) {
+  if (entryId === "garage.origin.song" || entryId === "idle.story.song") return storyTakes[`song-${voice}-tide.mp3`];
   const name = `${voice}-${entryId}.mp3`;
-  if ((entryId === "garage.origin.shop" || entryId === "idle.story.hum") && storyTakes["family-" + name]) return storyTakes["family-" + name];
-  return storyTakes[name] ?? storyTakes[`banter-${nativeLanguage(voice)}-${name}`] ?? takes[`./takes/${name}`];
+  const family = entryId === "idle.story.hum" || entryId === "garage.origin.shop"
+    ? storyTakes["family-" + name] : undefined;
+  return family ?? storyTakes[name] ?? storyTakes[`banter-${nativeLanguage(voice)}-${name}`] ?? takes[`./takes/${name}`];
 }
 
 export function inezVoiceUrl(language: "en" | "es", lineId: string): string | undefined {

@@ -97,6 +97,28 @@ test("quest projection preserves GPS, baselines restored rewards and ignores sta
   } finally { await vite.close(); }
 });
 
+test("opening and reprise resolve to the same equipped singer even with old vocal takes installed", async () => {
+  const { createServer } = await import("vite");
+  const solo = {
+    "song-ren-tide.mp3": "/ren-song.mp3",
+    "ren-idle.story.hum.mp3": "/solo-hum.mp3",
+    "mateo-idle.story.hum.mp3": "/mateo-hum.mp3",
+    "family-mateo-garage.origin.shop.mp3": "/mateo-intro.mp3",
+    "ren-garage.origin.shop.mp3": "/solo-arrival.mp3",
+  };
+  const vite = await createServer({
+    configFile: false, server: { middlewareMode: true, hmr: false, ws: false },
+    define: { __GARAGE_STORY_TAKES__: JSON.stringify(solo) }, optimizeDeps: { noDiscovery: true }, logLevel: "error",
+  });
+  try {
+    const { recordedVoiceUrl } = await vite.ssrLoadModule("/src/game/dialogue/voiceAudition.ts");
+    for (const entry of ["garage.origin.song", "idle.story.song"]) {
+      assert.equal(recordedVoiceUrl("ren", entry), "/ren-song.mp3");
+      assert.equal(recordedVoiceUrl("mateo", entry), undefined, "no substitute hum or spoken introduction");
+    }
+  } finally { await vite.close(); }
+});
+
 test("native and English social readings keep the exact voice, and accepted room lines are scoped and deduplicated", async () => {
   const { createServer } = await import("vite");
   const vite = await createServer({ mode: "staging", server: { middlewareMode: true, hmr: false, ws: false }, logLevel: "error" });
@@ -108,9 +130,13 @@ test("native and English social readings keep the exact voice, and accepted room
     const { questDialogue, inezLineId } = await vite.ssrLoadModule("/src/game/hub/hubQuestModel.ts");
     for (const { id } of CHARACTER_VOICES) {
       const native = nativeLanguage(id);
-      for (const entry of ["garage.origin.shop", "idle.story.hum"]) {
-        assert.ok(recordedVoiceUrl(id, entry).includes("/family-" + id + "-" + entry + "-"));
-      }
+      const song = recordedVoiceUrl(id, "garage.origin.song");
+      assert.ok(song?.includes("/song-" + id + "-tide-"), "missing recorded song for " + id);
+      assert.equal(recordedVoiceUrl(id, "idle.story.song"), song);
+      const garage = characterAuditionSamples(id);
+      assert.equal(garage.find(sample => sample.entryId === "garage.origin.song")?.text, "♪ Sun goes down. The tide rolls in. ♪");
+      assert.ok(!garage.some(sample => sample.entryId === "idle.story.hum" || sample.entryId === "garage.origin.shop"));
+      assert.equal(garage.find(sample => sample.entryId === "wardrobe.item.002")?.text, "Maybe in a different color.");
       const modes = auditionModes(id).filter(mode => mode !== "garage");
       assert.deepEqual(modes, native === "en" ? ["en"] : [native, "en"]);
       for (const language of modes) {

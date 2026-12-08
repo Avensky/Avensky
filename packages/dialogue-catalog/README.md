@@ -32,6 +32,7 @@ The versioned JSON is independent of the voice engine and the runtime.
 Open **Settings → Audio** to choose an audition voice and line, then play or
 stop the preview. Character creation and Audio settings use the same fixed
 voice-specific takes for four existing garage, wardrobe, vehicle and playful lines.
+The color reaction starts with the character considering a different color in their own language. The garage song has a separate audition with the English lyric caption.
 The clips play on demand and stop when the player changes sample or voice,
 leaves the panel, or hides the page.
 
@@ -113,7 +114,7 @@ recording already playing can finish after its caption expires.
 
 ### Garage stories and harbor radio
 
-A newly created career opens its first personal-garage visit with the shop address and the courage it takes to knock. The creation acknowledgment arms this single line on the device. Existing characters hear the ongoing memories in garage, Wardrobe and room-editor idles. Mom's blue bowl, a shared bathroom mirror and the bus ride to the shop recur alongside a short hum. Personality weights influence the lines. The old gesture-matched takes still play in the garage.
+A newly created career opens its first personal-garage visit with the equipped character singing “Tide Rolls In.” The creation acknowledgment arms this performance once on the device. With voices enabled, it waits for browser audio to unlock and for an active radio, conversation or voice preview to finish. Its English caption is “♪ Sun goes down. The tide rolls in. ♪”. The same character can sing it again in the personal garage after at least eight minutes, on a quiet idle turn between ordinary reactions. Character Voices controls the audio. Ambient Dialogue controls the idle reprise. Existing careers keep their arrival bookmark and can hear the song on an idle turn. Mom’s blue bowl, the bathroom mirror, the bus ride to the shop and the gesture-matched lines remain in the regular rotation.
 
 Harbor radio rotates three fictional items at UTC midnight. A character can comment once per date on this device. The Luma Vex visit, ferry and Rico Vane meet give the character something to remember about family. They are ambient lore. Gameplay objectives and NPC appearances still come from the world systems.
 
@@ -175,7 +176,7 @@ The equipped voice supplies the character's first language. Private garage, Ward
 
 On foot in the Harbor, **Comms → Social** offers eight lines to nearby drivers. The server checks each addressed listener against the existing 2.5 m conversation reach and obstructions. Everyone hears the same take. A group sharing Japanese or Spanish uses that language, including across Spanish regional varieties. A mixed group uses English in the speaker's own voice. English captions follow the dialogue subtitle preference. The parts-shop owner Inez speaks Spanish with a Spanish-speaking hero and English with other heroes. Accepting her delivery or returning the shipment cues a short answer in the hero's equipped voice after server confirmation.
 
-A new arrival hums three notes before rehearsing what to say at the shop door. Each hero's tune uses their own recorded hum. From the next UTC calendar day after the career's first garage visit on the device, **Mission Log → Messages** offers a voicemail from the hero's sister. Her message opens with the same notes and follows the hero's native language. Players can replay it or read its transcript.
+The opening and idle reprise share a single pre-rendered performance per voice in `song.zip`. From the next UTC calendar day after the career’s first garage visit on the device, **Mission Log → Messages** offers a voicemail from the hero’s sister. Her message keeps its own three-note family signature and follows the hero’s native language. Players can replay it or read its transcript.
 
 The scripts are `social-speech.v1.json`, `inez-speech.v1.json` and `sister-message.v1.json`. The recordings use the stock models and attributions above. The English Pocket social takes use the [CSTR no-cloning GGUF conversion](https://huggingface.co/cstr/pocket-tts-GGUF/tree/d10681033bba2211a03e65a741a7951462b04252), SHA-256 `4a2fbce8e24766d32a50d82bfef3f2c6c6b19a8fcb78ea23220d4a0639228655`, and the corresponding Kyutai prepared voice embeddings. Inez blends 70% Kokoro `ef_dora` and 30% `af_sarah` at −1.5 semitones. The sister uses one blend across all three languages, 45% `jf_alpha`, 35% `ef_dora` and 20% `af_heart`. The family motif uses the original recorded voice, raising the second note three semitones and lowering the last note two semitones from the opening pitch.
 
@@ -388,3 +389,5 @@ location may be inferred or attached to awareness commands; retain the
 existing minimap contact visibility policy. World-space tactical markers remain planned. Review real device/controller behavior and layout; the pure
 catalog/gesture checks do not prove runtime integration. Run npm run
 test:dialogue and frontend build before promotion.
+
+The English male picker includes Spark (audition C, Supertonic 3 M1), Echo (F, Kokoro am_echo) and Fable (G, Kokoro bm_fable). Each retains its four original audition takes under `dialogue/takes`. The other garage and social lines are in the corresponding actor packs. Render those packs with `python scripts/record_shortlisted_voices.py VOICE MODEL_DIRECTORY`. Spark uses sherpa-onnx's Supertonic 3 model directory. Echo and Fable use the pinned Kokoro ONNX model and speaker styles. All three voices play from recorded assets.
