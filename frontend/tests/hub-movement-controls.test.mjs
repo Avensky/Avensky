@@ -157,6 +157,40 @@ test("character-facing movement keeps steering, camera look and pace independent
       assert.equal(document.querySelector(".hub-jump-action").disabled,false);
       assert.equal(document.querySelector(".hub-swim-status"),null);
     });
+    await check("held Space plus forward movement grips walls and releases without repeating jumps", async () => {
+      await key("keydown","KeyW");
+      await key("keydown","Space");
+      const climbing=await send();
+      assert.equal(climbing.climb,true,"hold Jump while moving into a wall");
+      assert.ok(climbing.jump>0,"a fresh Space press still supplies the normal dry jump edge");
+      await key("keydown","Space");
+      const repeated=await send();
+      assert.equal(repeated.jump,climbing.jump,"key repeats cannot add jump impulses");
+      await key("keyup","Space");
+      assert.equal((await send()).climb,false,"release lets go of the wall");
+      await key("keydown","Space");
+      assert.equal((await send()).climb,true);
+      await act(async () => window.dispatchEvent(new window.Event("blur")));
+      assert.equal((await send(true)).climb,false,"focus loss must release grip");
+      await key("keyup","Space");
+      await key("keyup","KeyW");
+    });
+    await check("human fatal falls and stamina are displayed without allowing dead input", async () => {
+      await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
+        grounded:false,swimming:false,climbing:true,grip_seconds:7.1,health:35,deaths:0}}}));
+      assert.match(document.body.textContent,/Grip 8s/);
+      assert.match(document.body.textContent,/35\/100/);
+      await key("keydown","KeyW");
+      await key("keydown","Space");
+      assert.equal((await send()).climb,true);
+      await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
+        grounded:true,climbing:false,dead:true,health:0,deaths:1}}}));
+      assert.match(document.body.textContent,/Fatal fall/);
+      assert.equal(document.querySelector(".hub-jump-action").disabled,true);
+      assert.equal(document.querySelector(".hub-interact-action").disabled,true);
+      await key("keyup","Space");
+      await key("keyup","KeyW");
+    });
     await check("touch move and Run are separate, and cancelling the pointer releases movement", async () => {
       await act(async () => preferences.getState().update({ inputDevice: "touch" }));
       const stick = document.querySelector(".hub-move-stick"); assert(stick);
