@@ -1058,6 +1058,8 @@ mod ledge_traversal_tests {
         let mut physics=PhysicsWorld::new();
         physics.colliders.insert(ColliderBuilder::cuboid(0.25,4.0,2.3)
             .translation(Vector::new(0.95,3.8,0.0)).build());
+        physics.colliders.insert(ColliderBuilder::cuboid(2.0,0.15,2.3)
+            .translation(Vector::new(3.0,7.65,0.0)).build());
         physics.colliders.insert(ColliderBuilder::cuboid(5.0,0.2,5.0)
             .translation(Vector::new(0.0,-0.2,0.0)).build());
         physics.query_pipeline.update(&physics.colliders);
