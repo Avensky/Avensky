@@ -157,8 +157,9 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
       if (category === "outfits") expected.push(...layerCatalog.filter(item => outerTop(item.id)).map(item => item.id));
       assert.deepEqual(displayed.sort(), expected.sort(), category);
     }
-    await open("tops");
+    await open("outfits", "overwear");
     assert.equal(document.querySelector('[data-wardrobe-item="rook-medieval:kaftan-05"]').getAttribute("aria-description"), "Pack not installed");
+    await open("tops");
     await click('[data-wardrobe-item="dorian-original-06:shirt"]');
     assert.equal(current().outfit, "night-run", "choosing a shirt preserves the equipped preset's identity");
     assert.deepEqual(current().rookWardrobe.slots, { top: "dorian-original-06:shirt", pants: "rook-base:pants", belt: "rook-base:belt", shoes: "rook-base:shoes" });
