@@ -160,7 +160,7 @@ def make_recipient(directory):
     return key, cert
 
 
-def publish_auto(pack, rows):
+def publish_auto(pack, rows, *, workflow=WORKFLOW, title="Wardrobe upload ", artifact="wardrobe-ticket"):
     visit_pack(pack, rows, None)
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -168,12 +168,12 @@ def publish_auto(pack, rows):
         ident = hashlib.sha256(cert.read_bytes()).hexdigest()[:20]
         def gh(*args):
             return subprocess.check_output(["gh", *args, "--repo", REPO], text=True)
-        gh("workflow", "run", WORKFLOW, "--ref", "main", "-f", "request_id=" + ident,
+        gh("workflow", "run", workflow, "--ref", "main", "-f", "request_id=" + ident,
            "-f", "recipient=" + base64.b64encode(cert.read_bytes()).decode())
         for _ in range(36):
-            runs = json.loads(gh("run", "list", "--workflow", WORKFLOW, "--branch", "main", "--limit", "100",
+            runs = json.loads(gh("run", "list", "--workflow", workflow, "--branch", "main", "--limit", "100",
                                  "--json", "databaseId,displayTitle"))
-            run = next((r for r in runs if r["displayTitle"] == "Wardrobe upload " + ident), None)
+            run = next((r for r in runs if r["displayTitle"] == title + ident), None)
             if run:
                 break
             time.sleep(5)
@@ -190,8 +190,9 @@ def publish_auto(pack, rows):
             time.sleep(5)
         else:
             raise AssetError("Timed out waiting for GitHub upload authorization")
-        gh("run", "download", run_id, "--name", "wardrobe-ticket", "--dir", str(work))
+        gh("run", "download", run_id, "--name", artifact, "--dir", str(work))
         send(pack, key, work / "ticket.cms", rows)
+        return run_id
 
 
 def main():
