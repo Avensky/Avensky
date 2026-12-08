@@ -1,0 +1,51 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {partitionWorldObjects,verifySectorPackage,inventoryInstalledMaps,buildUnifiedSectorPackage}
+  from "../../scripts/prepare-unified-world-sectors.mjs";
+
+const object=(id,x,z,width=3,depth=3)=>({
+  id,piece:"terrain-grid",name:id,position:[x,0,z],size:[width,.3,depth],
+  yaw:0,locked:false,solid:true,parts:[],
+});
+test("sectors retain exact original objects and include neighboring water-coverage sectors",()=>{
+  const objects=[object("road-a",4,4),object("road-b",540,4),object("water-long",510,10,1040,70)];
+  const encoded=JSON.stringify(objects);
+  const data=partitionWorldObjects(objects);
+  assert.equal(data.object_count,3);
+  assert.equal(data.sectors.length,2);
+  assert.equal(verifySectorPackage(objects,data),true);
+  assert.equal(JSON.stringify(objects),encoded,"never mutate stored layouts");
+  const overlapping=data.coverage.find(s=>s.id==="s_1_0");
+  assert.ok(overlapping?.load_sectors.includes("s_0_0"),"neighbor streams the large water surface");
+  assert.ok(overlapping?.load_sectors.includes("s_1_0"));
+  const two=partitionWorldObjects(objects);
+  assert.deepEqual(data,two,"deterministic pack");
+});
+test("duplicate identifiers and ungrounded transforms cannot be silently merged",()=>{
+  assert.throws(()=>partitionWorldObjects([object("same",2,2),object("same",6,6)]),/Duplicate/);
+  assert.throws(()=>partitionWorldObjects([object("bad",NaN,0)]),/Invalid authored/);
+  assert.throws(()=>partitionWorldObjects([object("bad",0,0,-1)]),/Invalid authored/);
+});
+test("unrelated source maps remain quarantined until their coordinate frames are verified",()=>{
+  const list=inventoryInstalledMaps([{id:"binational_practice",name:"Region"},{id:"lake_aster",name:"Lake"}],
+    id=>JSON.stringify({map_id:id,authored_layout:{objects:[object("a",0,0)]}}));
+  assert.equal(list[0].alignment,"authoritative_regional_frame");
+  assert.equal(list[1].alignment,"needs_verified_transform");
+  assert.equal(list[1].migration_state,"archive_source_only");
+  const missing=inventoryInstalledMaps([{id:"missing",name:"Unknown"}],()=>{const e=Error();e.code="ENOENT";throw e});
+  assert.equal(missing[0].migration_state,"source_unavailable");
+});
+test("real installed regional world partitions without loss or unsafe claims",()=>{
+  const doc=JSON.parse(readFileSync(new URL("../../avenlab-server/src/assets/blocks/binational_practice_colliders.json",import.meta.url),"utf8"));
+  const parts=partitionWorldObjects(doc.authored_layout.objects);
+  assert.equal(verifySectorPackage(doc.authored_layout.objects,parts),true);
+  assert.ok(parts.object_count>=1000);
+  assert.ok(parts.sectors.length>1);
+  const manifest=buildUnifiedSectorPackage({check:true});
+  assert.equal(manifest.runtime_ready,false);
+  assert.equal(manifest.source_object_count,parts.object_count);
+  assert.equal(manifest.world_map,"binational_practice");
+  assert.ok(manifest.queued_map_ids.includes("lake_aster"));
+  assert.ok(manifest.queued_map_ids.includes("mini_san_diego"));
+});
