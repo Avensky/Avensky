@@ -1215,3 +1215,122 @@ mod ledge_traversal_tests {
         assert!(hub.walkers["human"].feet.y<6.5);
     }
 }
+
+
+#[cfg(test)]
+mod corner_transfer_tests {
+    use super::*;
+
+    fn corner_world() -> PhysicsWorld {
+        let mut physics=PhysicsWorld::new();
+        physics.colliders.insert(ColliderBuilder::cuboid(0.25,4.0,2.3)
+            .translation(Vector::new(0.95,3.8,0.0)).build());
+        physics.colliders.insert(ColliderBuilder::cuboid(2.0,4.0,0.25)
+            .translation(Vector::new(2.70,3.8,-2.55)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        physics
+    }
+
+    fn holding_at_corner(physics:&PhysicsWorld) -> Hub {
+        let mut hub=Hub::default();
+        hub.place_test_walker("human",[0.0,2.0,-2.65],false);
+        let normal=climbing::contact(physics,"human",
+            hub.walkers["human"].feet,Vector::x()).unwrap();
+        let person=hub.walkers.get_mut("human").unwrap();
+        person.grip=Some(climbing::Grip{
+            normal,remaining:climbing::GRIP_SECONDS,
+            mode:climbing::GripMode::Hanging,hang_ticks:30,
+            lateral:0.0,corner:None,
+        });
+        hub
+    }
+
+    #[test]
+    fn confirmed_corner_turns_a_hanging_human_and_retains_grip_without_position_snap() {
+        let physics=corner_world();
+        let mut hub=holding_at_corner(&physics);
+        let mut saw_corner=false;
+        let mut prior=hub.walkers["human"].feet;
+        let mut largest=0.0_f32;
+        for tick in 0..230 {
+            hub.input("human",Motion{climb:true,climb_lateral:1.0,
+                ..Motion::default()},tick);
+            hub.step(&physics,tick);
+            let person=&hub.walkers["human"];
+            largest=largest.max((person.feet-prior).norm());
+            prior=person.feet;
+            if person.grip.as_ref().is_some_and(|g|g.mode==climbing::GripMode::Cornering) {
+                saw_corner=true;
+            }
+            if saw_corner && person.grip.as_ref().is_some_and(|g|
+                g.mode==climbing::GripMode::Hanging && g.normal.z< -0.92) {
+                break;
+            }
+        }
+        let person=&hub.walkers["human"];
+        assert!(saw_corner,"player should enter a real corner transfer state");
+        assert!(person.grip.as_ref().is_some_and(|g|
+            g.mode==climbing::GripMode::Hanging && g.normal.z< -0.92));
+        assert!(person.feet.x>0.7 && person.feet.z < -3.10);
+        assert!(largest<0.13,"no single tick may teleport a human around a wall");
+        assert_eq!(person.health,100);
+        assert!(!person.grounded);
+        let frame:serde_json::Value=serde_json::from_str(
+            &hub.frame(5,230,|_|true).unwrap()).unwrap();
+        assert_eq!(frame["actors"][0]["climbing"],true);
+        assert_eq!(frame["actors"][0]["climb_mode"],"hanging");
+    }
+
+    #[test]
+    fn releasing_the_grip_mid_corner_immediately_resumes_real_fall_rules() {
+        let physics=corner_world();
+        let mut hub=holding_at_corner(&physics);
+        let mut triggered=None;
+        for tick in 0..130 {
+            hub.input("human",Motion{climb:true,climb_lateral:1.0,
+                ..Motion::default()},tick);
+            hub.step(&physics,tick);
+            if hub.walkers["human"].grip.as_ref().is_some_and(|g|
+                g.corner.as_ref().is_some_and(|c|c.sign()>0.0)) {
+                triggered=Some(tick);
+                break;
+            }
+        }
+        let tick=triggered.expect("must reach an approved corner");
+        let before=hub.walkers["human"].feet;
+        hub.input("human",Motion::default(),tick+1);
+        hub.step(&physics,tick+1);
+        let person=&hub.walkers["human"];
+        assert!(person.grip.is_none());
+        assert!(person.vertical<0.0);
+        assert!(person.feet.y<before.y);
+        assert!(!person.grounded);
+    }
+
+    #[test]
+    fn disconnected_wall_does_not_let_player_cross_an_empty_corner() {
+        let mut physics=PhysicsWorld::new();
+        physics.colliders.insert(ColliderBuilder::cuboid(0.25,4.0,2.3)
+            .translation(Vector::new(0.95,3.8,0.0)).build());
+        physics.colliders.insert(ColliderBuilder::cuboid(2.0,4.0,0.25)
+            .translation(Vector::new(3.70,3.8,-2.55)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        let mut hub=Hub::default();
+        hub.place_test_walker("human",[0.0,2.0,-2.19],false);
+        let normal=climbing::contact(&physics,"human",
+            hub.walkers["human"].feet,Vector::x()).unwrap();
+        hub.walkers.get_mut("human").unwrap().grip=Some(climbing::Grip{
+            normal,remaining:climbing::GRIP_SECONDS,
+            mode:climbing::GripMode::Hanging,hang_ticks:30,lateral:0.0,corner:None,
+        });
+        for tick in 0..100 {
+            hub.input("human",Motion{climb:true,climb_lateral:1.0,
+                ..Motion::default()},tick);
+            hub.step(&physics,tick);
+            let person=&hub.walkers["human"];
+            assert!(!person.grip.as_ref().is_some_and(|g|g.corner.is_some()));
+            assert!(person.feet.x<0.1 &&
+                person.feet.z> -2.4,"must not shimmy across an empty gap");
+        }
+    }
+}
