@@ -1,4 +1,4 @@
-import type { WorldLayout } from "../../worldBuilder/document/layoutDocument.ts";
+import type { WorldLayout, V3 } from "../../worldBuilder/document/layoutDocument.ts";
 import type { MapSnapshot } from "../world/worldStore.ts";
 import { authoredMobilityStops, distinctMobilityStops, type MobilityStop } from "./mobilityStopContract.ts";
 
