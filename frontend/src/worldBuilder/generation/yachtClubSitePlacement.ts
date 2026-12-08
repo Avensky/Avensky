@@ -54,7 +54,7 @@ function solidParts(item: LayoutObject) {
   // registered model/road, not in LayoutObject.parts. Use a conservative
   // world-space envelope rather than letting their empty parts bypass clearance.
   if ((item.model || item.road) && !item.parts.length)
-    return [{position:[item.position[0],item.position[1]+item.size[1]/2,item.position[2]],
+    return [{position:[item.position[0],item.position[1]+item.size[1]/2,item.position[2]] as V3,
       size:item.size,yaw:item.yaw*radians}];
   return item.parts.filter(part => part.solid !== false).map(part => partTransform(item,part));
 }
@@ -103,7 +103,7 @@ export function previewRegionalYachtClub(base:WorldLayout,map:PlaceMap,siteId:st
   const angle=heading*radians, c=Math.cos(angle), s=Math.sin(angle);
   const at=(u:number,v:number,y=0):V3=>
     [origin.x+c*u+s*(v+offset),y,origin.z-s*u+c*(v+offset)];
-  const shore=at(0,-7), walk=at(0,-2), bay=at(0,14);
+  const shore=at(0,-7), bay=at(0,14);
   const shoreLevel=authoredSurfaceHeight(base.objects,shore[0],shore[2]);
   if(shoreLevel===undefined || !Number.isFinite(shoreLevel))
     throw Error("No modeled land supports the clubhouse here. Choose a different shoreline heading or offset.");
