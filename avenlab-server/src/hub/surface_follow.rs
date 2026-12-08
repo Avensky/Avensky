@@ -130,8 +130,12 @@ pub(super) fn plan_inner(physics:&PhysicsWorld,player:&str,capsule:&Capsule,
     let tangent=Vector::new(-normal.z,0.0,normal.x)*sign;
     let target=-tangent;
     let old=fixed_hit(physics,player,feet,-normal,0.72)?;
+    let old_head=fixed_hit(physics,player,feet,-normal,1.32)?;
     let new=fixed_hit(physics,player,feet,-target,0.72)?;
+    let new_head=fixed_hit(physics,player,feet,-target,1.32)?;
     if old.0.dot(&normal)<0.97 || new.0.dot(&target)<0.97 ||
+        old.0.dot(&old_head.0)<0.97 || new.0.dot(&new_head.0)<0.97 ||
+        (old.1-old_head.1).abs()>0.12 || (new.1-new_head.1).abs()>0.12 ||
         old.0.dot(&new.0).abs()>0.12 ||
         !(MIN_STANDOFF..=MAX_STANDOFF).contains(&old.1) ||
         !(MIN_STANDOFF..=MAX_STANDOFF).contains(&new.1) ||
