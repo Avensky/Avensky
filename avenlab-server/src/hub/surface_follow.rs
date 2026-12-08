@@ -23,7 +23,7 @@ pub(super) enum InnerStep {
     Broken,
 }
 
-fn filter_for(physics:&PhysicsWorld,player:&str) -> QueryFilter {
+fn filter_for(physics:&PhysicsWorld,player:&str) -> QueryFilter<'static> {
     let filter=QueryFilter::default().exclude_sensors();
     if let Some(car)=physics.vehicles.get(player) {
         filter.exclude_rigid_body(car.body)
@@ -211,16 +211,67 @@ mod tests {
 
     #[test]
     fn lone_wall_or_disconnected_wall_cannot_fake_an_inside_corner() {
-        let mut physics=inside(3.0);
+        let physics=inside(3.0);
         let feet=Vector::new(0.0,2.0,-1.95);
         let normal=climbing::contact(&physics,"human",feet,Vector::x()).unwrap();
         assert!(plan_inner(&physics,"human",feet,normal,1.0,
             climbing::GripMode::Hanging).is_none());
-        physics.colliders.remove(physics.colliders.iter().next().unwrap().0,
-            &mut IslandManager::new(),&mut physics.bodies,true);
-        physics.query_pipeline.update(&physics.colliders);
-        assert!(plan_inner(&physics,"human",feet,normal,1.0,
+        let mut lone=PhysicsWorld::new();
+        lone.colliders.insert(ColliderBuilder::cuboid(0.25,4.0,2.5)
+            .translation(Vector::new(0.95,3.8,0.0)).build());
+        lone.query_pipeline.update(&lone.colliders);
+        assert!(plan_inner(&lone,"human",feet,normal,1.0,
             climbing::GripMode::Hanging).is_none());
+    }
+
+    #[test]
+    fn continuous_round_vertical_wall_adapts_the_hand_normal_without_teleport() {
+        let mut physics=PhysicsWorld::new();
+        // A cylinder is a real continuous curved vertical collider, not a
+        // sequence of invented visual spline tangents.
+        physics.colliders.insert(ColliderBuilder::cylinder(4.0,5.0)
+            .translation(Vector::new(5.70,3.8,0.0)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        let controller=KinematicCharacterController::default();
+        let capsule=Capsule::new_y(HALF_SEGMENT,RADIUS);
+        let mut feet=Vector::new(0.0,2.0,0.0);
+        let mut normal=climbing::contact(&physics,"human",feet,Vector::x())
+            .expect("a real cylinder has a near-vertical tangent face");
+        let initial=normal;
+        let mut progress=0.0_f32;
+        for _ in 0..150 {
+            let Some((next,next_normal,velocity))=follow_curve(&physics,
+                "human",&controller,&capsule,feet,normal,1.0,SIMULATION_DT)
+            else {break};
+            progress+=(next-feet).norm();
+            assert!((next-feet).norm()<0.075,
+                "no curve step may teleport the climbing capsule");
+            assert!(next_normal.dot(&normal)>0.92,
+                "adjacent curved wall normals must be bounded");
+            feet=next;
+            normal=next_normal;
+        }
+        assert!(progress>0.85,"the climber should follow genuine curved concrete");
+        assert!(feet.z< -0.8);
+        assert!(normal.dot(&initial)<0.995,
+            "the hand normal must follow the changed cylindrical surface");
+        assert!(climbing::hand_contact(&physics,"human",feet,normal));
+    }
+
+    #[test]
+    fn curvature_cannot_grant_a_90_degree_rotation_in_one_tick() {
+        let mut physics=PhysicsWorld::new();
+        physics.colliders.insert(ColliderBuilder::cuboid(0.25,4.0,2.0)
+            .translation(Vector::new(0.95,3.8,0.0)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        let controller=KinematicCharacterController::default();
+        let capsule=Capsule::new_y(HALF_SEGMENT,RADIUS);
+        let at=Vector::new(0.0,2.0,0.0);
+        let old=climbing::contact(&physics,"human",at,Vector::x()).unwrap();
+        if let Some((_,normal,_))=follow_curve(&physics,"human",
+            &controller,&capsule,at,old,1.0,SIMULATION_DT) {
+            assert!(old.dot(&normal)>0.92);
+        }
     }
 
     #[test]
