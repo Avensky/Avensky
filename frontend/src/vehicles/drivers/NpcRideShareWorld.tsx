@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { lazy, Suspense, useRef } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import type { Group } from "three";
 import { useDispatchStore } from "../../store/missions/dispatchStore";
 import { useRenderSettingsStore } from "../../store/presentation/renderSettingsStore";
@@ -60,8 +60,29 @@ function BoardingParty({party}:{party:NpcWorldParty}) {
  * The registry is map-agnostic: no club coordinates or fixed geography. */
 export function NpcRideShareWorld() {
   const parties=useDispatchStore(s=>s.board?.npc_parties??none);
+  const lowDetail=useRenderSettingsStore(s=>s.lowDetail);
+  const [visible,setVisible]=useState<readonly string[]>([]);
+  const nextRefresh=useRef(0);
+  useFrame(({camera,clock})=>{
+    if(clock.elapsedTime<nextRefresh.current)return;
+    nextRefresh.current=clock.elapsedTime+.65;
+    // Don't allocate up to 24 remote parties × 6 passenger meshes. Four
+    // nearby parties are sufficient for a crowded street; the rest remain
+    // server-authoritative but do no scene work until the camera approaches.
+    const limit=lowDetail?2:4,range=lowDetail?65:110;
+    const nearby=parties.map(p=>{
+      const at=p.phase==="exiting"?p.exit_origin??p.pickup:p.pickup;
+      const distance=Math.hypot(
+        camera.position.x-at[0],camera.position.y-at[1],camera.position.z-at[2]);
+      return {p,distance};
+    }).filter(v=>v.distance<range).sort((a,b)=>a.distance-b.distance)
+      .slice(0,limit).map(v=>v.p.trip);
+    setVisible(previous=>previous.length===nearby.length &&
+      previous.every((id,i)=>id===nearby[i])?previous:nearby);
+  });
+  const selected=new Set(visible);
   return <group name="live-npc-ride-share-passengers">
-    {parties.map(p=>
+    {parties.filter(p=>selected.has(p.trip)).map(p=>
       <BoardingParty key={p.trip} party={p}/>)}
   </group>;
 }
