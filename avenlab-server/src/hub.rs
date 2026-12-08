@@ -16,8 +16,8 @@ const CENTER: f32 = RADIUS + HALF_SEGMENT;
 const WALK: f32 = 2.45;
 const RUN: f32 = 5.15;
 const INPUT_TICKS: u64 = 18;
-const EXIT_TICKS: u64 = 348; // 3.75 s exit, 1.8 s exterior close, .25 s settle.
-const ENTER_TICKS: u64 = 342; // .65 s approach, 4.85 s entry/close, .20 s settle.
+const EXIT_TICKS: u64 = 348; // 3.75 s exit, 1.8 s exterior close, 0.25 s settle.
+const ENTER_TICKS: u64 = 342; // 0.65 s approach, 4.85 s entry/close, 0.20 s settle.
 pub const ANIMATED_VEHICLES: [&str; 2] = ["brz", "camaro"];
 
 /// Advertised through social_state so controls and authority share one list.
@@ -338,7 +338,7 @@ impl Hub {
                         walker.vertical=0.;
                         walker.speed=0.;
                         if fresh && let Some(yaw)=walker.motion.yaw { walker.yaw=yaw; }
-                        else if direction.norm_squared()>.01 {walker.yaw=direction.x.atan2(direction.z);}
+                        else if direction.norm_squared()>0.01 {walker.yaw=direction.x.atan2(direction.z);}
                         continue;
                     }
                     let (feet,speed)=swimming::paddle(physics,id,&controller,&shape,
@@ -348,7 +348,7 @@ impl Hub {
                     walker.vertical=0.;
                     walker.speed=speed;
                     if fresh && let Some(yaw)=walker.motion.yaw { walker.yaw=yaw; }
-                    else if direction.norm_squared()>.01 {walker.yaw=direction.x.atan2(direction.z);}
+                    else if direction.norm_squared()>0.01 {walker.yaw=direction.x.atan2(direction.z);}
                     continue;
                 }
                 walker.swimming=false;
@@ -660,7 +660,7 @@ mod swimming_tests {
         let avatar=&hub.walkers["human"];
         assert!(avatar.swimming);
         assert!(!avatar.grounded);
-        assert!(avatar.feet.y> -1.9 && avatar.feet.y < -.4,
+        assert!(avatar.feet.y> -1.9 && avatar.feet.y < -0.4,
             "water must support the human near the surface, not at the seabed");
         assert!(min_y> -2.0,"the swimmer cannot loop through a deep fall reset");
         assert_eq!(avatar.grounded_at.y,22.,"water does not invent a dry spawn");
@@ -673,11 +673,11 @@ mod swimming_tests {
     #[test]
     fn swimmer_moves_to_shore_and_exits_on_real_collision_supported_bank() {
         let mut physics=open_water(10.);
-        physics.colliders.insert(ColliderBuilder::cuboid(3.,.25,16.)
-            .translation(Vector::new(13.3,-.25,0.)).build());
+        physics.colliders.insert(ColliderBuilder::cuboid(3.,0.25,16.)
+            .translation(Vector::new(13.3,-0.25,0.)).build());
         physics.query_pipeline.update(&physics.colliders);
         let mut hub=Hub::default();
-        hub.place_test_walker("human",[8.4,-.79,0.],false);
+        hub.place_test_walker("human",[8.4,-0.79,0.],false);
         hub.walkers.get_mut("human").unwrap().swimming=true;
         let mut dry=false;
         for tick in 0..250 {
@@ -695,11 +695,11 @@ mod swimming_tests {
     #[test]
     fn sheer_wall_cannot_be_climbed_and_open_water_never_resets_to_car() {
         let mut physics=open_water(10.);
-        physics.colliders.insert(ColliderBuilder::cuboid(3.,.3,16.)
+        physics.colliders.insert(ColliderBuilder::cuboid(3.,0.3,16.)
             .translation(Vector::new(13.3,2.7,0.)).build());
         physics.query_pipeline.update(&physics.colliders);
         let mut hub=Hub::default();
-        hub.place_test_walker("human",[8.4,-.79,0.],false);
+        hub.place_test_walker("human",[8.4,-0.79,0.],false);
         hub.walkers.get_mut("human").unwrap().swimming=true;
         for tick in 0..450 {
             hub.input("human",Motion{x:1.,z:0.,run:true,..Motion::default()},tick);
