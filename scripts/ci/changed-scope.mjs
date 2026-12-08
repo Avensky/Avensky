@@ -33,6 +33,19 @@ const safeWithoutWardrobe = [
   /^scripts\/ci\//,
   /^avenlab-server\//,
 ];
+// For the expensive full server environment suite, skip only changes that
+// cannot alter server state, wire protocols, collision or world persistence.
+const safeWithoutEnvironmentServer = [
+  /^docs\//,
+  /^frontend\/src\/worldBuilder\/(?:panels|components)\//,
+  /^frontend\/src\/game\/hub\/(?:HarborPhone\.tsx|harborPhone\.css)$/,
+  /^frontend\/tests\/(?:world-project|ci-changed-scope|world-garage-resume)/,
+  /^frontend\/src\/game\/preview\/worldGarageResume\.ts$/,
+];
+export function needsEnvironmentServer(paths) {
+  return !paths.length || paths.some(path => !safeWithoutEnvironmentServer.some(pattern => pattern.test(path)));
+}
+
 export function needsWardrobeIntegration(paths) {
   return !paths.length || paths.some(path => !safeWithoutWardrobe.some(pattern => pattern.test(path)));
 }
@@ -41,9 +54,10 @@ if (process.argv[1] && /changed-scope\.mjs$/.test(process.argv[1])) {
   const mode = process.argv[2];
   const paths = normalizePaths(readFileSync(0, "utf8"));
   const value = mode === "world-server" ? needsWorldServer(paths)
-    : mode === "wardrobe" ? needsWardrobeIntegration(paths) : null;
+    : mode === "wardrobe" ? needsWardrobeIntegration(paths)
+    : mode === "environment-server" ? needsEnvironmentServer(paths) : null;
   if (value === null) {
-    process.stderr.write("Usage: changed-scope.mjs world-server|wardrobe < changed-files.txt\n");
+    process.stderr.write("Usage: changed-scope.mjs world-server|wardrobe|environment-server < changed-files.txt\n");
     process.exitCode = 2;
   } else {
     process.stdout.write(value ? "true\n" : "false\n");
