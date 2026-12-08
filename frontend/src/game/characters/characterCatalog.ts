@@ -1,5 +1,5 @@
 import { getRookLayer, rookLayerAvailable, type RookWardrobe } from "./rookWardrobe";
-import { validRookWardrobe } from "./rookWardrobeValidation";
+import { validRookWardrobe, rookVisibleWardrobe } from "./rookWardrobeValidation";
 import type { HairPalette } from "./fittedWardrobe/hairColors";
 import type { HairGroom } from "./fittedWardrobe/hairGroom";
 import type { PieceColors } from "./clothingPieces";
@@ -208,7 +208,7 @@ export function characterLook(choice: CharacterChoice | null | undefined) {
   const showCorset = character.id === VILLAGER_ID && !hasSeparateWardrobeTop(choice) && !removedClothing.includes("corset") && !removedClothing.includes("top");
   return {
     character: driver && driver.gender === character.gender ? { ...character, name: driver.name } : character,
-    rookWardrobe: character.id === ROOK_ID ? choice?.rookWardrobe : undefined,
+    rookWardrobe: character.id === ROOK_ID && choice?.rookWardrobe ? rookVisibleWardrobe(choice.rookWardrobe) : undefined,
     outfit, appearance, female, removedClothing, requiresBonnet,
     // Carrying changes the prepared arm rest pose shared by garage and hub.
     bag: choice?.prop === "shop-bag",

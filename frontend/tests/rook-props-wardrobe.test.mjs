@@ -150,12 +150,16 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     for (const [category, layer, slots] of slotMenus) {
       await open(category, layer);
       const displayed = [...document.querySelectorAll('.dressing-catalog [data-wardrobe-item]')].map(node => node.dataset.wardrobeItem);
-      const expected = [...layerCatalog.filter(item => slots.includes(item.slot)).map(item => item.id),
+      const outerTop = id => /^rook-medieval:(?:gambeson-0[1-4](?:-vol-2)?|kaftan-0[1-5]|jacket-01|outfit-07)$/.test(id);
+      const expected = [...layerCatalog.filter(item => slots.includes(item.slot)
+        && (category === "outfits" ? item.slot === "outer" : !outerTop(item.id))).map(item => item.id),
         ...slots.map(slot => "rook-empty:" + slot)];
+      if (category === "outfits") expected.push(...layerCatalog.filter(item => outerTop(item.id)).map(item => item.id));
       assert.deepEqual(displayed.sort(), expected.sort(), category);
     }
-    await open("tops");
+    await open("outfits", "overwear");
     assert.equal(document.querySelector('[data-wardrobe-item="rook-medieval:kaftan-05"]').getAttribute("aria-description"), "Pack not installed");
+    await open("tops");
     await click('[data-wardrobe-item="dorian-original-06:shirt"]');
     assert.equal(current().outfit, "night-run", "choosing a shirt preserves the equipped preset's identity");
     assert.deepEqual(current().rookWardrobe.slots, { top: "dorian-original-06:shirt", pants: "rook-base:pants", belt: "rook-base:belt", shoes: "rook-base:shoes" });
@@ -266,7 +270,7 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     await click('[data-wardrobe-item="rook-empty:rightArm"]');
     assert.equal(current().rookWardrobe.slots.rightArm, undefined);
     assert.equal(current().rookWardrobe.slots.leftArm, "rook-medieval:armband-06-left");
-    await open("tops");
+    await open("outfits", "overwear");
     await click('[data-wardrobe-item="rook-medieval:outfit-07"]');
     assert.equal(current().rookWardrobe.slots.leftArm, undefined, "changing the supporting tunic releases its fitted arm band");
     await open("bracers");
