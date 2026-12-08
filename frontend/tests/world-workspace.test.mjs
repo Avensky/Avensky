@@ -413,7 +413,8 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
         await click(named("Separate"));
         assert.equal(layout.getState().doc,before);
         plan = document.querySelector('[aria-label="Reusable chunk plan"]').value;
-        assert.deepEqual(readChunkPlan(plan).recipe,{kind:"waterfront",style,seed:18});
+        assert.deepEqual(readChunkPlan(plan).recipe,{kind:"waterfront",style,seed:18,
+          ...(style !== "dune-beach" && {includeParking:true})});
         assert.throws(() => readChunkPlan(plan.replace(style,"unmapped-style")));
         await click(named("Cancel landscape"));
         assert.equal(useValleyPreview.getState().preview,null);
@@ -469,7 +470,9 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       await click(named("Create separate project"));
       const separate = projects.getState().activeProjectId;
       assert.notEqual(separate,project);
-      assert.equal((await readWorldProject(separate)).project.template,"waterfront-marina-cove-17");
+      const separateWorld = await readWorldProject(separate);
+      assert.equal(separateWorld.project.template,"waterfront-marina-cove-17");
+      assert.ok(separateWorld.document.authored_layout.objects.some(piece => piece.piece === "parking-bay"));
       assert.deepEqual((await readWorldProject(project)).document.authored_layout,grown);
     });
 
@@ -486,9 +489,11 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       const park = parcel("coast-park",2000,0,"grass"), beach = parcel("coast-sand",2000,75,"sand");
       const inland = parcel("inland-lawn",1500,0,"grass"), outside = parcel("outside-beach",2000,150,"sand");
       const water = colliderBox("coast-water","excavated-water",[2100,-.05,110],[40,.05,240],"#56877c",0,false);
+      const { landscapeRoad } = await load("worldBuilder/generation/lakeAster.ts");
+      const access = landscapeRoad([[2006,2,0],[2006,2,70]],"shore-test",() => "Park access");
       const area = {id:"test-shore",name:"Shore park",kind:"district",parentId:null,objectIds:[park.id,water.id,inland.id]};
       const block = {id:"test-shore-block",name:"Beach",kind:"block",parentId:area.id,objectIds:[beach.id]};
-      const base = {...initial, objects:[...initial.objects,park,beach,inland,outside,water], groups:[...initial.groups,area,block]};
+      const base = {...initial, objects:[...initial.objects,park,beach,inland,outside,water,...access], groups:[...initial.groups,area,block]};
       await act(async () => layout.setState({doc:base}));
       await enter(area.id); await click(named("Generate")); await click(tile("Marinas & Beaches"));
       await click(named("Furnish existing shore")); await click(named("Preview all shores in this area"));
@@ -507,6 +512,21 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.equal(layout.getState().doc,base); assert.equal(layout.getState().past.length,history);
       await click(named("Preview all shores in this area")); await click(named("Apply furnishings"));
       assert.deepEqual(layout.getState().doc,preview.doc); assert.equal(layout.getState().past.length,history+1);
+      await click(named("Undo")); assert.deepEqual(layout.getState().doc,base);
+      const toggle = named("Include visitor parking");
+      assert.equal(toggle.getAttribute("aria-pressed"),"false");
+      await act(async () => toggle.focus());
+      await route("activate");
+      assert.equal(toggle.getAttribute("aria-pressed"),"true");
+      await click(named("Preview all shores in this area"));
+      const combined = useValleyPreview.getState().preview;
+      assert.match(document.body.textContent,/1 new visitor lot with \d+ bays/);
+      const bays = combined.addedPieces.filter(piece => piece.piece === "parking-bay");
+      assert.ok(bays.length > 0);
+      assert.ok(bays.every(piece => combined.doc.groups.find(group => group.id === area.id).objectIds.includes(piece.id)));
+      await click(named("Apply furnishings")); assert.deepEqual(layout.getState().doc,combined.doc);
+      await click(named("Preview all shores in this area"));
+      assert.equal(useValleyPreview.getState().preview,null);
       await click(named("Undo")); assert.deepEqual(layout.getState().doc,base);
       const { MAX_LAYOUT_OBJECTS, parseLayout } = await load("worldBuilder/document/layoutDocument.ts");
       const filler = colliderBox("park-marker","harbor-forecourt",[1400,1,0],[1,1,1],"#82705c");

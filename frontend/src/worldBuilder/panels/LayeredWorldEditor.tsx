@@ -624,9 +624,9 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
             return true;
           });
         }}/>}
-        {panel === "waterfront" && doc && <WaterfrontGenerator base={doc} enter={enter} create={(style, seed) => {
+        {panel === "waterfront" && doc && <WaterfrontGenerator base={doc} enter={enter} create={(style, seed, includeParking) => {
           void navigate(async () => {
-            const layout = waterfrontDistrict(style, seed);
+            const layout = waterfrontDistrict(style, seed, includeParking);
             await createWorldProject({name:layout.title, source:lakeMap(layout, "Coastal waterfront and park access"), layout,
               template:"waterfront-"+style+"-"+seed});
             return true;

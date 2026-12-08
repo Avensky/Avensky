@@ -3,6 +3,7 @@ import { colliderBox } from "./excavation.ts";
 import { landSurvey, terrainFaces } from "./landSurvey.ts";
 import { footprintObstacle } from "./westRidgeApproach.ts";
 import { isWaterRegion } from "./waterRegions.ts";
+import { planWaterfrontParking } from "./waterfrontParking.ts";
 
 import type { WaterfrontStyle } from "./waterfrontDistrict.ts";
 
@@ -144,17 +145,17 @@ export function waterfrontAreaSites(objects: LayoutObject[], scopeIds?: Readonly
 
 type FurnishedSite = {site: LayoutObject; addedPieces: LayoutObject[]};
 type BudgetLimit = "objects" | "shapes";
-type FurnishingPlan = {sites: FurnishedSite[]; possibleCount: number; capacityLimited: boolean; limits: BudgetLimit[]};
+type FurnishingPlan = {sites: FurnishedSite[]; possibleCount: number; capacityLimited: boolean; limits: BudgetLimit[]; parkingLots: number};
 
 export function planWaterfrontAreaFurnishings(objects: LayoutObject[], style: WaterfrontStyle, seed: number,
-    scopeIds?: ReadonlySet<string>, spawns: V3[] = []): FurnishingPlan {
-  return budgetedFurnishings(objects, shoreParcels(objects, scopeIds, true), style, seed, spawns);
+    scopeIds?: ReadonlySet<string>, spawns: V3[] = [], includeParking = false): FurnishingPlan {
+  return budgetedFurnishings(objects, shoreParcels(objects, scopeIds, true), style, seed, spawns, includeParking);
 }
 
 export function planWaterfrontPatchFurnishings(objects: LayoutObject[], style: WaterfrontStyle, seed: number,
-    selectedId: string, spawns: V3[] = []): FurnishingPlan {
+    selectedId: string, spawns: V3[] = [], includeParking = false): FurnishingPlan {
   const patch = objects.find(o => o.id === selectedId && isWaterfrontGround(o));
-  return budgetedFurnishings(objects, new Map(patch ? [[patch, undefined]] : []), style, seed, spawns);
+  return budgetedFurnishings(objects, new Map(patch ? [[patch, undefined]] : []), style, seed, spawns, includeParking);
 }
 
 export function furnishWaterfrontAreas(objects: LayoutObject[], style: WaterfrontStyle, seed: number,
@@ -165,34 +166,50 @@ export function furnishWaterfrontAreas(objects: LayoutObject[], style: Waterfron
 // Admit complete, physically viable slots (one seating area, picnic spot or planting)
 // in rounds so that earlier beaches cannot consume every remaining piece or shape.
 function budgetedFurnishings(objects: LayoutObject[], parcels: Map<LayoutObject, ShoreContact[] | undefined>,
-    style: WaterfrontStyle, seed: number, spawns: V3[]): FurnishingPlan {
+    style: WaterfrontStyle, seed: number, spawns: V3[], includeParking: boolean): FurnishingPlan {
   const sites: FurnishedSite[] = [...parcels.keys()].map(site => ({site, addedPieces:[]}));
   const possible = new Set<string>(), limits = new Set<BudgetLimit>();
   let piecesLeft = MAX_LAYOUT_OBJECTS - objects.length, shapesLeft = MAX_LAYOUT_PARTS - layoutShapeCount(objects);
   let occupied = objects;
+  function admit(site: FurnishedSite, slot: LayoutObject[]) {
+    for (const item of slot) possible.add(item.id);
+    const cost = layoutShapeCount(slot);
+    if (slot.length > piecesLeft) limits.add("objects");
+    if (cost > shapesLeft) limits.add("shapes");
+    if (slot.length > piecesLeft || cost > shapesLeft) return false;
+    site.addedPieces.push(...slot);
+    piecesLeft -= slot.length;
+    shapesLeft -= cost;
+    return true;
+  }
+
+  // Reserve complete entrances and aisles before trying furniture on the surrounding lawn.
+  let parkingLots = 0;
+  if (includeParking && style !== "dune-beach") for (const result of sites) {
+    if (result.site.terrain?.surface !== "grass") continue;
+    const contacts = parcels.get(result.site);
+    const nearShore = contacts && ((x: number, z: number, y: number) =>
+      contacts.some(p => y <= p.level + 7 && Math.hypot(x - p.x, z - p.z) <= 90));
+    const lot = planWaterfrontParking(occupied, result.site, seed, spawns, nearShore);
+    if (lot.length && admit(result, lot)) {
+      occupied = [...occupied, ...lot];
+      parkingLots++;
+    }
+  }
   for (;;) {
     const proposals = furnishSites(occupied, parcels, style, seed, spawns);
     const rounds = Math.max(0, ...proposals.map(s => s.slots.length));
     const accepted: LayoutObject[] = [];
     for (let round = 0; round < rounds; round++) for (const [i, proposal] of proposals.entries()) {
       const slot = proposal.slots[round];
-      if (!slot) continue;
-      for (const item of slot) possible.add(item.id);
-      const cost = layoutShapeCount(slot);
-      if (slot.length > piecesLeft) limits.add("objects");
-      if (cost > shapesLeft) limits.add("shapes");
-      if (slot.length > piecesLeft || cost > shapesLeft) continue;
-      sites[i].addedPieces.push(...slot);
-      accepted.push(...slot);
-      piecesLeft -= slot.length;
-      shapesLeft -= cost;
+      if (slot && admit(sites[i], slot)) accepted.push(...slot);
     }
     // A group excluded at capacity may have blocked a smaller neighboring group
     // during its geometric trial. Use any residual room now, in this same preview.
     if (!limits.size || !accepted.length || piecesLeft <= 0 || shapesLeft <= 0) break;
     occupied = [...occupied, ...accepted];
   }
-  return {sites, possibleCount:possible.size, capacityLimited:limits.size > 0, limits:[...limits]};
+  return {sites, possibleCount:possible.size, capacityLimited:limits.size > 0, limits:[...limits], parkingLots};
 }
 
 function obstacle(item: LayoutObject) {

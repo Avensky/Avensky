@@ -10,7 +10,7 @@ import { riverValley } from "./riverValley.ts";
 import { placeLandscape, sides } from "./landscapePlacement.ts";
 import { linkDistricts } from "./districtLink.ts";
 
-export type ChunkRecipe = {kind:"waterfront";style:WaterfrontStyle;seed:number} | {kind:"city";seed:number;blocks:2|3} |
+export type ChunkRecipe = {kind:"waterfront";style:WaterfrontStyle;seed:number;includeParking?:boolean} | {kind:"city";seed:number;blocks:2|3} |
   {kind:"pond";style:PondKind} | {kind:"lake";settings:LakeRecipe} | {kind:"river";settings:ValleyRecipe};
 export type ChunkPlan = {version:1;recipe:ChunkRecipe;side:typeof sides[number];anchor:string|null;connect:boolean};
 
@@ -32,6 +32,9 @@ export function readChunkPlan(text:string):ChunkPlan {
       if (![2,3].includes(recipe.blocks)) throw Error("Choose a 2 × 2 or 3 × 3 city grid.");
     } else if (recipe.kind==="waterfront") {
       if (!Object.hasOwn(waterfrontNames, recipe.style)) throw Error("Choose a yacht basin, marina cove or dune beach.");
+      if (recipe.includeParking !== undefined && typeof recipe.includeParking !== "boolean")
+        throw Error("Visitor parking must be enabled or disabled.");
+      if (recipe.includeParking && recipe.style === "dune-beach") throw Error("Choose a marina style for visitor parking.");
     } else if (recipe.kind!=="lake" || !["sparse","dense"].includes(recipe.settings.forest) || !["hills","peaks"].includes(recipe.settings.relief))
       throw Error("Choose a city, lake, pond, river or waterfront recipe.");
   }
@@ -70,7 +73,7 @@ export function cityGrid(seed:number,blocks:2|3) {
 }
 
 export function generateChunk(recipe:ChunkRecipe) {
-  if (recipe.kind==="waterfront") return waterfrontDistrict(recipe.style, recipe.seed);
+  if (recipe.kind==="waterfront") return waterfrontDistrict(recipe.style, recipe.seed, recipe.includeParking);
   if (recipe.kind==="pond") return parkPond(recipe.style);
   if (recipe.kind==="city") return cityGrid(recipe.seed,recipe.blocks);
   if (recipe.kind==="river") return riverValley(recipe.settings);

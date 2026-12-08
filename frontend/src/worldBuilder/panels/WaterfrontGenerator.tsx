@@ -13,7 +13,7 @@ import { LandscapePlacement } from "./LandscapePlacement";
 
 type Review = {
   base: WorldLayout; doc: WorldLayout; addedPieces: LayoutObject[];
-  area: string | null; selectedSite?: string; target: string; capacity: string;
+  area: string | null; selectedSite?: string; target: string; capacity: string; parking: string;
 };
 const descriptions: Record<WaterfrontStyle, {district: string; planting: string}> = {
   "yacht-basin": {district:"A sheltered basin with finger piers and a waterfront promenade.", planting:"Palms, benches and bike racks in the park. Parasols on the upper beach."},
@@ -27,8 +27,8 @@ function framePatch(id: string) {
     view:"3d", cameraRevision:state.cameraRevision + 1}));
 }
 
-function ShoreFurnishings({base, area, style, seed, valid, children}: {
-  base: WorldLayout; area: string | null; style: WaterfrontStyle; seed: number; valid: boolean; children: ReactNode;
+function ShoreFurnishings({base, area, style, seed, valid, includeParking, children}: {
+  base: WorldLayout; area: string | null; style: WaterfrontStyle; seed: number; valid: boolean; includeParking: boolean; children: ReactNode;
 }) {
   const selected = useLayoutStore(state => state.selected);
   const sites = useMemo(() => scopeObjects(base,area,{recursive:true}).filter(isWaterfrontGround), [base,area]);
@@ -38,7 +38,7 @@ function ShoreFurnishings({base, area, style, seed, valid, children}: {
   const site = sites[index];
   const [review, setReview] = useState<Review|null>(null);
   const [message, setMessage] = useState<{text: string; context: string; doc: WorldLayout}|null>(null);
-  const context = JSON.stringify([area, site?.id, style, seed]);
+  const context = JSON.stringify([area, site?.id, style, seed, includeParking]);
   const report = (text: string, doc = base) => setMessage({text, context, doc});
   const full = base.objects.length >= MAX_LAYOUT_OBJECTS;
   const actions = useRef<HTMLDivElement>(null);
@@ -63,16 +63,21 @@ function ShoreFurnishings({base, area, style, seed, valid, children}: {
     try {
       const map = useBuilderStore.getState().doc;
       const starts = (base.spawns ?? (map ? sourceSpawns(map) : [])).map(s => s.position);
-      const plan = allShores ? planWaterfrontAreaFurnishings(base.objects,style,seed,scopeIds,starts)
-        : planWaterfrontPatchFurnishings(base.objects,style,seed,site.id,starts);
+      const plan = allShores ? planWaterfrontAreaFurnishings(base.objects,style,seed,scopeIds,starts,includeParking)
+        : planWaterfrontPatchFurnishings(base.objects,style,seed,site.id,starts,includeParking);
       const results = plan.sites;
       const changed = results.filter(result => result.addedPieces.length);
       const addedPieces = changed.flatMap(result => result.addedPieces);
       const limits = plan.limits.map(limit => limit === "objects" ? MAX_LAYOUT_OBJECTS.toLocaleString() + "-piece" : MAX_LAYOUT_PARTS.toLocaleString() + "-shape");
       const capacity = plan.capacityLimited ? addedPieces.length + " of " + plan.possibleCount + " proposed pieces fit within the " +
         limits.join(" and ") + (limits.length === 1 ? " limit." : " limits.") : "";
+      const bays = addedPieces.filter(piece => piece.piece === "parking-bay").length;
+      const parking = !includeParking ? "" : plan.parkingLots
+        ? plan.parkingLots + (plan.parkingLots === 1 ? " new visitor lot" : " new visitor lots") + " with " + bays + " bays."
+        : plan.capacityLimited ? "This preview contains no new visitor lot."
+        : "No additional visitor lot fits here. Parking needs clear, gently graded grass beside a suitable access road.";
       if (!changed.length) {
-        report(capacity || (allShores ? "No additional furnishings fit on this area's shores." : "No additional furnishings fit on this patch."));
+        report([capacity || (allShores ? "No additional furnishings fit on this area's shores." : "No additional furnishings fit on this patch."), parking].filter(Boolean).join(" "));
         return;
       }
       const members = new Map(changed.map(result => [result.site.id,result.addedPieces.map(piece => piece.id)]));
@@ -86,7 +91,7 @@ function ShoreFurnishings({base, area, style, seed, valid, children}: {
         useWorldEditorNavigation.setState({restoreCamera:false});
         useLayoutStore.setState(state => ({placing:null, focus:"layout", view:"3d", cameraRevision:state.cameraRevision+1}));
       } else framePatch(site.id);
-      setMessage(null); setReview({base, doc, addedPieces, area, selectedSite:allShores ? undefined : site.id, target, capacity});
+      setMessage(null); setReview({base, doc, addedPieces, area, selectedSite:allShores ? undefined : site.id, target, capacity, parking});
     } catch (error) { report(error instanceof Error ? error.message : "Cannot preview furnishings."); }
   }
   function apply() {
@@ -103,6 +108,7 @@ function ShoreFurnishings({base, area, style, seed, valid, children}: {
   }
   if (review) return <div className="ww-route" ref={actions}>
     <p role="status">{review.addedPieces.length} new pieces on {review.target}</p>
+    {review.parking && <p className="ww-note">{review.parking}</p>}
     {review.capacity && <p className="ww-note">{review.capacity}</p>}
     <div className="ww-card-grid">
       <WorldButton label="Cancel furnishings preview" onPress={() => setReview(null)}>Cancel</WorldButton>
@@ -130,10 +136,13 @@ function ShoreFurnishings({base, area, style, seed, valid, children}: {
 }
 
 export function WaterfrontGenerator({base, enter, create}: {
-  base: WorldLayout; enter: (id:string) => void; create: (style:WaterfrontStyle, seed:number) => void;
+  base: WorldLayout; enter: (id:string) => void; create: (style:WaterfrontStyle, seed:number, includeParking:boolean) => void;
 }) {
   const [existing, chooseExisting] = useState(false);
   const [style, chooseStyle] = useState<WaterfrontStyle>("yacht-basin");
+  const [newParking, setNewParking] = useState(true);
+  const [shoreParking, setShoreParking] = useState(false);
+  const includeParking = style !== "dune-beach" && (existing ? shoreParking : newParking);
   const [value, changeSeed] = useState("17");
   const scope = useWorldEditorNavigation(state => state.scopeId);
   const seed = Number(value);
@@ -147,6 +156,8 @@ export function WaterfrontGenerator({base, enter, create}: {
     <div className="ww-card-grid">{(Object.keys(waterfrontNames) as WaterfrontStyle[]).map(id =>
       <WorldButton key={id} selected={style===id} onPress={() => chooseStyle(id)}>{waterfrontNames[id]}</WorldButton>)}</div>
     <p className="ww-note">{descriptions[style][existing ? "planting" : "district"]}</p>
+    {style !== "dune-beach" && <WorldButton selected={includeParking}
+      onPress={() => existing ? setShoreParking(!includeParking) : setNewParking(!includeParking)}>Include visitor parking</WorldButton>}
     <label className="ww-field">Layout seed
       <input inputMode="numeric" maxLength={10} value={value} onChange={event => changeSeed(event.target.value)}/>
     </label>
@@ -155,10 +166,10 @@ export function WaterfrontGenerator({base, enter, create}: {
   </>;
   if (existing) {
     const area = base.groups?.some(group => group.id === scope) ? scope : null;
-    return <ShoreFurnishings base={base} area={area} style={style} seed={seed} valid={valid}>{settings}</ShoreFurnishings>;
+    return <ShoreFurnishings base={base} area={area} style={style} seed={seed} valid={valid} includeParking={includeParking}>{settings}</ShoreFurnishings>;
   }
-  return <LandscapePlacement base={base} enter={enter} name={waterfrontNames[style]} recipe={{kind:"waterfront",style,seed}} disabled={!valid}>
+  return <LandscapePlacement base={base} enter={enter} name={waterfrontNames[style]} recipe={{kind:"waterfront",style,seed,...(includeParking && {includeParking})}} disabled={!valid}>
     {settings}
-    <WorldButton disabled={!valid} onPress={() => create(style, seed)}>Create separate project</WorldButton>
+    <WorldButton disabled={!valid} onPress={() => create(style, seed, includeParking)}>Create separate project</WorldButton>
   </LandscapePlacement>;
 }
