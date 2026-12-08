@@ -459,9 +459,11 @@ impl SocialData {
         // A stale checkpoint must never decide where a client spawns.
         for profile in data.profiles.values_mut() {
             let active = profile.active_character.clone().unwrap_or_else(|| profile.id.clone());
+            let owner = profile.id.clone();
+            let careers: BTreeSet<String> = profile.characters.keys().cloned().collect();
             profile.world_resumes.retain(|career, checkpoint| {
                 !career.is_empty() && career.len() <= 80 &&
-                (career == &profile.id || profile.characters.contains_key(career) || career == &active) &&
+                (career == &owner || careers.contains(career) || career == &active) &&
                 checkpoint.valid()
             });
         }
