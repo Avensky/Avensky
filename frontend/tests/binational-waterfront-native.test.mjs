@@ -10,6 +10,7 @@ import {sanDiegoWaterfront} from "../src/worldBuilder/generation/sanDiegoWaterfr
 import {landSurvey} from "../src/worldBuilder/generation/landSurvey.ts";
 import {waterSurfaceAt} from "../src/worldBuilder/generation/waterRegions.ts";
 import {stagingSceneryFor} from "../src/worldBuilder/props/stagingScenery.ts";
+import craftProfiles from "../../avenlab-server/src/assets/staging-air-water-controls.json" with {type:"json"};
 
 const map=JSON.parse(readFileSync(new URL("../../avenlab-server/src/assets/blocks/binational_practice_colliders.json",import.meta.url)));
 const items=map.authored_layout.objects,byId=id=>items.find(o=>o.id===id);
@@ -55,6 +56,32 @@ test("floating pontoons and finger decks meet the shore walk and clear the insta
     const sails=boats.filter(o=>o.piece==="stage-iolla");
     assert.ok(sails.length>=1 && sails.every(o=>o.size[1]>6 && o.parts.some(p=>p.position[1]>.5)));
     assert.equal(site.filter(o=>o.piece==="coastal-feather-palm").length,4);
+  }
+});
+
+test("both banks berth hulls bow-in alongside the fingers with clearance from the main walk",()=>{
+  for(const [,short] of basins) {
+    const boats=items.filter(o=>o.id.startsWith("marina-moored-"+short+"-"));
+    const banks=new Set();
+    for(const boat of boats) {
+      const [walkIndex,fingerIndex,side]=boat.id.split("-").slice(-3);
+      const walk=byId(`bin-marina-${short}-walk-${walkIndex}`);
+      const finger=byId(`bin-marina-${short}-finger-${walkIndex}-${fingerIndex}-${side}`);
+      const yaw=walk.yaw*Math.PI/180, c=Math.cos(yaw), s=Math.sin(yaw);
+      const across=(boat.position[0]-walk.position[0])*c-(boat.position[2]-walk.position[2])*s;
+      const along=(boat.position[0]-finger.position[0])*s+(boat.position[2]-finger.position[2])*c;
+      const profile=craftProfiles.find(p=>p.id===boat.piece);
+      const heading=(boat.yaw-profile.modelYaw)*Math.PI/180;
+      const towardWalk=-Math.sign(across)*(Math.sin(heading)*c-Math.cos(heading)*s);
+      assert.ok(towardWalk>.999,boat.id+" bow points away from its slip head");
+      const length=Math.max(boat.size[0],boat.size[2]), beam=Math.min(boat.size[0],boat.size[2]);
+      const headGap=Math.abs(across)-walk.size[0]/2-length/2;
+      const sideGap=Math.abs(along)-finger.size[2]/2-beam/2;
+      assert.ok(headGap>.3 && headGap<.7,boat.id+" gap to main walk: "+headGap);
+      assert.ok(sideGap>.2 && sideGap<.7,boat.id+" gap to boarding finger: "+sideGap);
+      banks.add(Math.sign(across));
+    }
+    assert.equal(banks.size,2);
   }
 });
 

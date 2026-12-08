@@ -156,6 +156,59 @@ function bounds(item) {
   return {x0:Math.min(...xs), x1:Math.max(...xs), z0:Math.min(...zs), z1:Math.max(...zs)};
 }
 
+test("bow-in boats board from a finger on either side and can back completely into their fairway", () => {
+  for (const style of ["yacht-basin", "marina-cove"]) for (const seed of seeds) {
+    const { objects } = waterfrontDistrict(style, seed);
+    const pontoon = objectNamed(objects, "waterfront-pontoon"), deck = bounds(pontoon);
+    const fingers = objects.filter(o => o.id.startsWith("waterfront-finger-"));
+    const boats = objects.filter(o => o.piece.startsWith("stage-marina-"));
+    const floor = landSurvey(objects), waters = objects.filter(isWaterRegion);
+    function canClearBerth(boat, dx, dz) {
+      const [x, keel, z] = boat.position, [beam,,length] = boat.size;
+      const steps = Math.ceil(Math.hypot(dx, dz) * 2);
+      for (let i = 0; i <= steps; i++) {
+        const cx = x + dx * i / steps, cz = z + dz * i / steps;
+        const moved = {...boat, position:[cx, keel, cz]}, box = bounds(moved);
+        for (const p of [...fingers, pontoon, ...boats.filter(o => o !== boat)]) {
+          const other = bounds(p);
+          assert.ok(box.x1 < other.x0 || other.x1 < box.x0 || box.z1 < other.z0 || other.z1 < box.z0,
+            boat.id + " departure blocked by " + p.id);
+        }
+        assert.ok(keel - floor.footprint(cx, cz, beam, length, boat.yaw).high > .35, boat.id + " departure depth");
+        for (const [px, pz] of footprint(moved)) assert.equal(waterSurfaceAt(waters, px, pz), seaLevel);
+      }
+    }
+    const sides = new Set();
+    for (const boat of boats) {
+      const [x,,z] = boat.position, [beam,,length] = boat.size;
+      const side = Math.sign(x - pontoon.position[0]), hull = bounds(boat);
+      if (boat.piece.endsWith("-superyacht")) {
+        // The large vessel occupies a dedicated side tie at the open south end.
+        assert.equal(boat.yaw, 0);
+        assert.ok(deck.x0 - hull.x1 > .3 && deck.x0 - hull.x1 < 1);
+        assert.ok(hull.z0 >= deck.z0 && hull.z0 - deck.z0 < 4);
+        assert.ok(!fingers.some(f => f.position[0] < pontoon.position[0] && f.position[2] < hull.z1));
+        canClearBerth(boat, 0, deck.z0 - 1 - hull.z1);
+        continue;
+      }
+      sides.add(side);
+      // All fleet exports have their bow on local +Z.
+      assert.equal(boat.yaw, -side * 90);
+      const bowGap = side > 0 ? hull.x0 - deck.x1 : deck.x0 - hull.x1;
+      assert.ok(bowGap > .25 && bowGap < 1, boat.id + " bow to headwalk");
+      const finger = fingers.find(f => {
+        const sideGap = Math.abs(z - f.position[2]) - (beam + f.size[2]) / 2;
+        return Math.sign(f.position[0] - pontoon.position[0]) === side && sideGap > .1 && sideGap < .6;
+      });
+      assert.ok(finger && finger.size[0] >= .85 * length, boat.id + " adjacent boarding finger");
+      // Sweep the whole hull through its slip mouth to the first position
+      // where the bow has cleared the tip, including a 0.5 m maneuvering margin.
+      canClearBerth(boat, side * (finger.size[0] - bowGap + .5), 0);
+    }
+    assert.deepEqual([...sides].sort(), [-1,1]);
+  }
+});
+
 test("visitor parking joins the marina road to the promenade and keeps the lawn furnishings clear", () => {
   for (const style of ["yacht-basin", "marina-cove"]) for (const seed of seeds) {
     const district = waterfrontDistrict(style, seed, true);
@@ -246,7 +299,9 @@ test("shore paths join the road, promenade and slips at walkable heights; the co
     }
     assert.ok(Math.abs(bridge(end, z) - top) < .02);
     for (const finger of objects.filter(item => item.id.startsWith("waterfront-finger-"))) {
-      const joint = bounds(finger).x0, centre = finger.position[2], fingerDeck = partTransform(finger, finger.parts[0]);
+      const extent = bounds(finger);
+      const joint = finger.position[0] > pontoon.position[0] ? extent.x0 : extent.x1;
+      const centre = finger.position[2], fingerDeck = partTransform(finger, finger.parts[0]);
       assert.ok(inPart(joint, centre, deck) && inPart(joint, centre, fingerDeck));
       assert.ok(Math.abs(top - fingerDeck.position[1] - fingerDeck.size[1] / 2) < .02);
     }

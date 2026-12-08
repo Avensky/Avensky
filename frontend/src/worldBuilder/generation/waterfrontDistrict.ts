@@ -138,7 +138,7 @@ function floatingDock(id: string, label: string, x: number, z: number, width: nu
 
 function marina(style: "yacht-basin" | "marina-cove", shore: ReturnType<typeof shoreline>, pierZ: number, ground: Ground) {
   const yacht = style === "yacht-basin";
-  const spineX = yacht ? 37 : 34, spineWidth = 3.4;
+  const spineX = yacht ? 35 : 34, spineWidth = yacht ? 3.4 : 2.2;
   const objects: LayoutObject[] = [];
   const anchor = shore(pierZ).back, end = spineX - spineWidth / 2;
   const rows = [-1,1].map(side => {
@@ -146,7 +146,7 @@ function marina(style: "yacht-basin" | "marina-cove", shore: ReturnType<typeof s
     return [[anchor,ground(anchor,z)! + .035,z],[end,deck,z]] as V3[];
   });
   objects.push(terrainPatch("waterfront-gangway", "Shore-to-pontoon gangway", rows, "#bbab8d", "terrain-grid", "firm"),
-    floatingDock("waterfront-pontoon", "Walkable floating pontoon", spineX, yacht ? -6 : pierZ, spineWidth, yacht ? 144 : 40));
+    floatingDock("waterfront-pontoon", "Walkable floating pontoon", spineX, yacht ? pierZ - 20 : pierZ, spineWidth, yacht ? 116 : 22));
   for (const [team, z, yaw] of [["red", -88, 0], ["blue", 88, 180]] as const) {
     const berth = colliderBox("naval-berth-" + team, "naval-berth", [96,sea,z], [12,.04,24], "#60b6b0", yaw, false);
     berth.name = team === "red" ? "South recreational launch berth" : "North recreational launch berth";
@@ -156,28 +156,44 @@ function marina(style: "yacht-basin" | "marina-cove", shore: ReturnType<typeof s
   // their origins positioned at their individual draft below this waterline.
   const hulls = parseLayout({...emptyLayout(COASTAL_MAP_ID), objects:registeredMarinaMoorings.map(hull =>
     ({...hull, position:[0,sea - hull.draft,0]}))}).objects;
-  const moor = (slug: string, x: number, z: number, yaw: number) => {
-    const template = hulls.find(item => item.piece === "stage-marina-" + slug);
-    if (!template) return;
+  const hull = (slug: string) => hulls.find(item => item.piece === "stage-marina-" + slug);
+  const moor = (template: LayoutObject, x: number, z: number, yaw: number) => {
+    const slug = template.piece.slice("stage-marina-".length);
     objects.push({ ...structuredClone(template), id: "marina-moored-waterfront-" + slug,
       position: [x,template.position[1],z], yaw });
   };
-  const fingers = yacht ? [[-72,24],[-53,18],[-32,15],[17,20],[37,16],[57,20]] : [[pierZ - 13,10]];
-  for (const [i,[z,length]] of fingers.entries()) {
-    objects.push(floatingDock("waterfront-finger-" + i, "Finger pier " + (i + 1), spineX + (spineWidth + length) / 2,
-      z, length, 1.8));
+  let fingerCount = 0;
+  function finger(side: -1 | 1, along: number, length: number, boat?: string, tieEdge = 1) {
+    const width = yacht ? 1.6 : 1.15;
+    const inner = spineX + side * spineWidth / 2, z = pierZ + along;
+    objects.push(floatingDock("waterfront-finger-" + fingerCount, "Finger pier " + (fingerCount + 1),
+      inner + side * length / 2, z, length, width));
+    fingerCount++;
+    const vessel = boat && hull(boat);
+    if (!vessel) return;
+    const [beam,,hullLength] = vessel.size;
+    // All eight fitted hulls use local +Z for the bow. Turn toward the headwalk
+    // and leave boarding clearance between the measured beam and finger fender.
+    moor(vessel, inner + side * (hullLength / 2 + (yacht ? .8 : .45)),
+      z + tieEdge * ((width + beam) / 2 + (yacht ? .4 : .22)), side * -90);
   }
   if (yacht) {
-    moor("stepped-glass-superyacht", spineX - 6.3, -42, 0);
-    moor("flybridge-cruiser", 48,-68,90);
-    moor("classic-wood-runabout", 45,-50,90);
-    moor("cruising-catamaran", 48,22,90);
-    moor("red-center-console", 44,40,90);
+    // The deep seaward row takes the wider boats. Smaller craft use the
+    // landward row north of the gangway and leave through its north end.
+    finger(1, -65, 16, "flybridge-cruiser");
+    finger(1, -54, 16);
+    finger(1, 12, 13, "cruising-catamaran");
+    finger(1, 23, 13);
+    finger(-1, 12, 7.4, "classic-wood-runabout");
+    finger(-1, 23, 7.4, "red-center-console", -1);
+    const large = hull("stepped-glass-superyacht");
+    if (large) moor(large, spineX - (spineWidth + large.size[0]) / 2 - .8, pierZ - 75 + large.size[2] / 2, 0);
     objects.push(...breakwater());
   } else {
-    moor("blue-sail-dinghy", 40,pierZ - 9,90);
-    moor("solo-wood-kayak", spineX - 2.75,pierZ + 5,0);
-    moor("tandem-wood-kayak", spineX - 2.9,pierZ + 13,0);
+    finger(1, -6, 5.6, "blue-sail-dinghy");
+    finger(1, 6, 5.6);
+    finger(-1, -6, 5.5, "tandem-wood-kayak", -1);
+    finger(-1, 6, 4.7, "solo-wood-kayak");
   }
   return objects;
 }
@@ -185,7 +201,8 @@ function marina(style: "yacht-basin" | "marina-cove", shore: ReturnType<typeof s
 export function waterfrontDistrict(style: WaterfrontStyle, seed: number, includeParking = false): WorldLayout {
   if (!Object.hasOwn(waterfrontNames, style) || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff)
     throw Error("Choose a waterfront style and a whole seed from 0 to 4294967295.");
-  const shore = shoreline(style, seed), pierZ = style === "marina-cove" ? -49 : 0;
+  // Leave a complete 60 m hull length in navigable water beyond the yacht berth.
+  const shore = shoreline(style, seed), pierZ = style === "marina-cove" ? -49 : style === "yacht-basin" ? 20 : 0;
   const land = terrain(style, shore), survey = landSurvey(land);
   const { objects: routes, promenade } = access(style, shore, survey, pierZ);
   const docks = style === "dune-beach" ? [] : marina(style, shore, pierZ, survey);
