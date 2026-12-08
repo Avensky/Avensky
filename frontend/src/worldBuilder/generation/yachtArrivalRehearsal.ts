@@ -1,5 +1,7 @@
 import type { LayoutObject, V3, WorldLayout } from "../document/layoutDocument.ts";
 import { restaurantArrivalPaths, yachtClubLanding } from "./yachtClubLanding.ts";
+import { authoredSurfaceHeight } from "./authoredSurfaceHeight.ts";
+import { waterSurfaceAt } from "./waterRegions.ts";
 
 const radians = Math.PI / 180;
 const gangwaySpeed = 1.45, passengerInterval = 1.25, approachSpeed = 1.9, departureSpeed = 3.3;
@@ -206,6 +208,27 @@ function identifyRegional(doc:WorldLayout, objects:Map<string,LayoutObject>,
       approachSpeed:speed.approach,departureSpeed:speed.departure,walkSpeed:speed.walk,
       interval:speed.interval};
   });
+  // Check the *entire* moving hull route. A moored boat may clear the
+  // surveyed bed while its departure would strike a shallow shelf or leave
+  // the authored navigable water. Reject that rehearsal rather than animate
+  // a yacht driving over land or through an uncovered part of the coast.
+  const water=doc.objects.filter(o=>o.piece==="coastal-water-visual" || o.piece==="excavated-water");
+  const bed=doc.objects.filter(o=>o.terrain && o.solid);
+  for(const [i,visit] of visits.entries()) {
+    const boat=boats[i];
+    const datum=waterSurfaceAt(water,boat.position[0],boat.position[2]);
+    if(datum===null) return;
+    for(const path of [visit.approach,visit.departure]) {
+      const steps=Math.max(1,Math.ceil(path.length));
+      for(let j=0;j<=steps;j++) {
+        const p=pointOn(path,path.length*j/steps).position;
+        const sea=waterSurfaceAt(water,p[0],p[2]);
+        const floor=authoredSurfaceHeight(bed,p[0],p[2]);
+        if(sea===null || Math.abs(sea-datum)>.3 ||
+           floor===undefined || floor>boat.position[1]-.08) return;
+      }
+    }
+  }
   // Obstacles added outside the club can block a rehearsal. In-district docks,
   // ramps and furnishings have already passed fixed-route validation above.
   const nearby=doc.objects.filter(o=>o.solid && !owned.has(o.id) && !o.terrain &&
