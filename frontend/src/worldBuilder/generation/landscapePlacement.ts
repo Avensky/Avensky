@@ -2,6 +2,7 @@ import { parseLayout, type LayoutGroup, type LayoutObject, type V3, type WorldLa
 import { isWaterRegion } from "./waterRegions.ts";
 import { scopeBounds, scopeObjects } from "../document/layoutScopes.ts";
 import { withLayoutMap, type MapDocument } from "../document/mapDocument.ts";
+import { fitWaterfrontOcean } from "./waterfrontOcean.ts";
 
 export const sides=["North","East","South","West"] as const;
 type Side=typeof sides[number];
@@ -36,13 +37,13 @@ export function placeLandscape(base:WorldLayout, source:WorldLayout, side:Side, 
       : Math.floor(previous.min[axis]-12-area.max[axis]);
     shift[cross]=Math.round((previous.max[cross]+previous.min[cross]-area.max[cross]-area.min[cross])/2);
   }
-  // Keep water visible above a flat support plane on legacy drafts.
+  // Keep the shoreline and its physical bed above a flat support plane on legacy drafts.
   const water=source.objects.find(isWaterRegion);
+  const waterfront=source.objects.some(o=>o.id==="waterfront-bed" && o.terrain);
   if (water && base.ground!==false) {
-    // Small basins use their terrain as the visible bed. Lift the whole
-    // garden so the host ground cannot cut through the shallows.
     let floor=water.position[1];
-    if (water.piece==="excavated-water" && !source.objects.some(o=>o.piece==="harbor-seabed")) {
+    if (waterfront ||
+        (water.piece==="excavated-water" && !source.objects.some(o=>o.piece==="harbor-seabed"))) {
       for (const o of source.objects) if (o.terrain && o.solid) floor=Math.min(floor,o.position[1]);
     }
     shift[1]=Math.max(0,(map?.surface.road_y??0)+.2-floor);
@@ -65,15 +66,31 @@ export function placeLandscape(base:WorldLayout, source:WorldLayout, side:Side, 
   let n=1;
   while ([...ids].some(id=>id==="land-"+n || id.startsWith("land-"+n+"-"))) n++;
   const id="land-"+n;
+  let host=base;
+  if (waterfront && water) {
+    const shoreBounds=scopeBounds(source,"waterfront-shore");
+    const inset=fitWaterfrontOcean(base,shoreBounds??area,shift,id);
+    host=inset.host;
+    if (inset.level!==undefined) {
+      const offset=inset.level-(water.position[1]+water.size[1]);
+      if (base.ground!==false && offset < shift[1]-.001)
+        throw Error("The harbor water is too low for this map's flat ground. Choose another side.");
+      shift[1]=offset;
+    }
+  }
   const names=new Set(base.groups?.filter(g=>g.kind==="district").map(g=>g.name));
   let name=source.title;
   for(let i=2;names.has(name);i++) name=source.title.slice(0,70)+" ("+i+")";
-  const key=(key:string)=>id+"-"+key;
+  // The naval launcher looks up one named berth per team. Adopt the first
+  // authored berth when adding a marina, and retain an existing world's berths.
+  const newBerths = new Set(source.objects.filter(o => o.piece === "naval-berth" &&
+    /^naval-berth-(red|blue)$/.test(o.id) && !ids.has(o.id)).map(o => o.id));
+  const key=(key:string)=>newBerths.has(key) ? key : id+"-"+key;
   // Reduce only incoming decoration when the live piece or shape budget is tight.
   // Preserve the existing project, road panels, water, terrain and tunnel geometry.
   const decor=source.objects.filter(landscapeDecoration);
   const omit=new Set<string>();
-  const reserve=Math.max(0,base.objects.length+source.objects.length-livePieceLimit);
+  const reserve=Math.max(0,host.objects.length+source.objects.length-livePieceLimit);
   const thin=(n:number)=>{
     omit.clear();
     for(let i=0;i<n;i++) omit.add(decor[Math.floor(i*decor.length/n)].id);
@@ -83,7 +100,7 @@ export function placeLandscape(base:WorldLayout, source:WorldLayout, side:Side, 
     const objects=source.objects.filter(o=>!omit.has(o.id)).map(o=>({...o,id:key(o.id),position:move(o.position)}));
     const members=new Set(source.groups?.flatMap(g=>g.objectIds));
     const groups:LayoutGroup[]=[
-      ...(base.groups??[]),
+      ...(host.groups??[]),
       {id,kind:"district",parentId:null,name,
         objectIds:source.objects.filter(o=>!omit.has(o.id) && !members.has(o.id)).map(o=>key(o.id))},
       ...(source.groups??[]).map((g):LayoutGroup=>({
@@ -92,7 +109,7 @@ export function placeLandscape(base:WorldLayout, source:WorldLayout, side:Side, 
       })),
     ];
     const empty=!base.objects.length && !base.spawns?.length && base.base==="replace";
-    return parseLayout({...base,groups,objects:[...base.objects,...objects],
+    return parseLayout({...host,groups,objects:[...host.objects,...objects],
       ...(empty ? {spawns:source.spawns?.map(s=>({...s,position:move(s.position)}))} : {}),
       ...(base.base==="replace" && base.repeat!==false ? {repeat:false} : {}),
     });

@@ -397,6 +397,82 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       await enter("outer-ridges");
     });
 
+    await t.test("Marinas & Beaches previews each layout as a reusable plan and furnishes an existing shore", async () => {
+      const project = await createAPI();
+      const before = layout.getState().doc;
+      const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
+      const { readChunkPlan } = await load("worldBuilder/generation/chunkPlan.ts");
+      async function openWaterfronts() {
+        await click(named("Generate")); await click(tile("Marinas & Beaches"));
+        assert.equal(heading(), "Marinas & Beaches");
+      }
+      let plan;
+      for (const [label,style] of [["Yacht basin","yacht-basin"], ["Marina cove","marina-cove"], ["Dune beach","dune-beach"]]) {
+        await openWaterfronts();
+        await click(named(label)); await click(named("Next seed")); await click(named("Add to this map"));
+        await click(named("Separate"));
+        assert.equal(layout.getState().doc,before);
+        plan = document.querySelector('[aria-label="Reusable chunk plan"]').value;
+        assert.deepEqual(readChunkPlan(plan).recipe,{kind:"waterfront",style,seed:18});
+        assert.throws(() => readChunkPlan(plan.replace(style,"unmapped-style")));
+        await click(named("Cancel landscape"));
+        assert.equal(useValleyPreview.getState().preview,null);
+        await click(named("Add to this map")); await click(named("Add "+label));
+        assert.equal(projects.getState().activeProjectId,project);
+        assert.equal(navigation.getState().scopeId,"land-1");
+        await click(named("Undo")); assert.deepEqual(layout.getState().doc,before);
+      }
+      await click(named("Generate")); await click(tile("Import chunk plan"));
+      await act(async () => {
+        const input = document.querySelector(".ww-field textarea");
+        Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype,"value").set.call(input,plan);
+        input.dispatchEvent(new dom.window.Event("input",{bubbles:true}));
+      });
+      await click(named("Load plan")); await click(named("Add to this map"));
+      assert.ok(named("Add Dune beach")); assert.equal(document.querySelector('[aria-label="Reusable chunk plan"]').value,plan);
+      await click(named("Cancel landscape")); assert.equal(layout.getState().doc,before);
+
+      const { terrainPatch } = await load("worldBuilder/document/terrainGrid.ts");
+      const { colliderBox } = await load("worldBuilder/generation/excavation.ts");
+      const patch = terrainPatch("shore-test-park", "Test bay park", [
+        [[2000,2,0],[2080,2,0]], [[2000,2,80],[2080,2,80]],
+      ], "#718353", "terrain-grid", "grass");
+      const water = colliderBox("shore-test-water","excavated-water",[2100,-.05,40],[40,.05,80],"#56877c",0,false);
+      const other = terrainPatch("shore-test-sand", "Test bay beach", [
+        [[2000,2,120],[2080,2,120]], [[2000,2,160],[2080,2,160]],
+      ], "#c5b58b", "terrain-grid", "sand");
+      const groups = before.groups.map((group,i) => i ? group : {...group,objectIds:[...group.objectIds,patch.id,water.id,other.id]});
+      const grown = {...before, groups, objects:[...before.objects,patch,water,other]};
+      await act(async () => layout.setState({doc:grown, selected:patch.id}));
+      await openWaterfronts(); await click(named("Furnish existing shore"));
+      const previousCamera = layout.getState().cameraRevision;
+      await click(named("Next patch")); assert.equal(layout.getState().selected,other.id);
+      assert.equal(layout.getState().cameraRevision,previousCamera+1);
+      assert.equal(layout.getState().focus,"selected");
+      await click(named("Previous patch")); assert.equal(layout.getState().selected,patch.id);
+      await click(named("Preview furnishings"));
+      const review = useValleyPreview.getState().preview;
+      assert.equal(layout.getState().doc,grown);
+      assert.ok(review.addedPieces.length > 0);
+      assert.ok(review.addedPieces.every(item => review.doc.groups[0].objectIds.includes(item.id)));
+      await click(named("Cancel furnishings preview"));
+      assert.equal(useValleyPreview.getState().preview,null);
+      await click(named("Preview furnishings"));
+      await act(async () => layout.getState().select(other.id));
+      assert.equal(useValleyPreview.getState().preview,null);
+      assert.match(document.body.textContent,/selected patch changed/);
+      await click(named("Previous patch")); assert.equal(layout.getState().selected,patch.id);
+      await click(named("Preview furnishings")); await click(named("Apply furnishings"));
+      assert.equal(layout.getState().doc.objects.length,grown.objects.length+review.addedPieces.length);
+      await click(named("Undo")); assert.deepEqual(layout.getState().doc,grown);
+      await click(named("New waterfront")); await click(named("Marina cove"));
+      await click(named("Create separate project"));
+      const separate = projects.getState().activeProjectId;
+      assert.notEqual(separate,project);
+      assert.equal((await readWorldProject(separate)).project.template,"waterfront-marina-cove-17");
+      assert.deepEqual((await readWorldProject(project)).document.authored_layout,grown);
+    });
+
     await t.test("landscape preview, direction, undo and rail placement stay in the open Harbor project", async () => {
       const id = await createAPI();
       const before = layout.getState().doc;
