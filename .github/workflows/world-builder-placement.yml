@@ -97,6 +97,8 @@ jobs:
       - run: npm --prefix frontend ci
       - run: node scripts/build-three-city-properties.mjs --check
       - run: node scripts/build-binational-practice.mjs --check
+      - run: node scripts/prepare-unified-world-sectors.mjs --check
+      - run: node --test frontend/tests/unified-sector-packaging.test.mjs
       - run: node scripts/build-driving-map.mjs binational_practice --check
       - run: node --test frontend/tests/binational-*.test.mjs frontend/tests/baja-california-corridors.test.mjs frontend/tests/city-planning-blocks.test.mjs frontend/tests/san-diego-districts.test.mjs
       - run: node scripts/sync-world-builder-map.mjs
