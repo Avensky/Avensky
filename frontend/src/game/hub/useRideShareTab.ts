@@ -44,7 +44,7 @@ export function useRideShareTab(): MenuTab {
         command("rideshare_depart", `Depart with ${riders(trip.boarded)}`, trip.id, trip.can_depart,
           "Waiting passengers can still take a taxi. Your fare adjusts to the riders aboard.");
       }
-    } else if (trip.phase !== "exiting") {
+    } else {
       const party = trip.offer.party_size === 1 ? "rider" : "riders";
       command(collecting ? "rideshare_pickup" : "rideshare_dropoff", `${collecting ? "Pick up" : "Drop off"} ${party}`, trip.id,
         collecting ? trip.can_pickup : trip.can_dropoff, `Stop at ${stop.label}.`);
