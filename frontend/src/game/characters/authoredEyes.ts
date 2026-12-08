@@ -2,6 +2,8 @@ import { Mesh, SRGBColorSpace, Texture, type Material, type Object3D } from "thr
 import catalog from "../../../../packages/wardrobe-catalog/eye-textures.json";
 import { assetUrl } from "../../assets/runtimeAssets";
 import type { CharacterLook } from "./characterCatalog";
+import { loadRookIrisImage, ROOK_IRIS_MODEL } from "./rookIrisImage";
+import { publishNativeIrisImage } from "./nativeEyePreviewStore";
 import { beginAuthoredEyeLoad } from "./authoredEyeStatus";
 import { resolveEyeAppearance } from "./eyeAppearance";
 
@@ -14,13 +16,19 @@ export { AUTHORED_IRIS_TINT_GLSL, NATIVE_IRIS_REFERENCE } from "./irisPigment";
 export async function loadEyeTexture(url: string): Promise<Texture> {
   const finish = beginAuthoredEyeLoad(url);
   try {
-    const response = await fetch(assetUrl(url));
-    if (!response.ok) throw new Error(`Eye texture could not be loaded (${response.status})`);
+    let blob: Blob;
+    if (url === ROOK_IRIS_MODEL) blob = await loadRookIrisImage();
+    else {
+      const response = await fetch(assetUrl(url));
+      if (!response.ok) throw new Error(`Eye texture could not be loaded (${response.status})`);
+      blob = await response.blob();
+    }
     // ImageBitmap works in the portrait worker as well as the live garage. The
     // original GLTF maps use image-down UVs and GPU sRGB decoding, exactly once.
-    const bitmap = await createImageBitmap(await response.blob(), {
+    const bitmap = await createImageBitmap(blob, {
       imageOrientation: "none", premultiplyAlpha: "none", colorSpaceConversion: "none",
     });
+    if (url === ROOK_IRIS_MODEL) publishNativeIrisImage(bitmap);
     const texture = new Texture(bitmap);
     texture.name = url;
     texture.colorSpace = SRGBColorSpace;
@@ -78,6 +86,8 @@ export function createEyeTextureCache(load = loadEyeTexture) {
 }
 
 const textures = createEyeTextureCache();
+// A visible donor card and a live actor can share the same range and decoder.
+export const acquireRookIris = () => textures.acquire(ROOK_IRIS_MODEL);
 export type EyeSelection = ((look: CharacterLook) => void) & { ready: () => Promise<void>; dispose: () => void };
 
 /** Keep the last valid eyes visible until a newer request has fully decoded. */
@@ -86,6 +96,7 @@ export function createAuthoredEyeSelection(
   applyLegacy: (look: CharacterLook) => void,
   cache: Cache = textures,
   restoreOriginal?: () => void,
+  hasEmbeddedRookEyes = false,
 ): EyeSelection {
   let generation = 0, disposed = false, requested = "", activeId = "";
   let active: Lease | undefined, pending: Lease | undefined;
@@ -94,7 +105,8 @@ export function createAuthoredEyeSelection(
   const select = (look: CharacterLook) => {
     if (disposed) return;
     latestLook = look;
-    const option = authoredEye(resolveEyeAppearance(look.appearance).type);
+    const type = resolveEyeAppearance(look.appearance).type;
+    const option = type === "rook-native" && !hasEmbeddedRookEyes ? { id: type, url: ROOK_IRIS_MODEL } : authoredEye(type);
     if (!option) {
       generation++;
       requested = activeId = "";

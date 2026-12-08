@@ -2,6 +2,7 @@ import { Bone, Box3, Color, Matrix4, Mesh, MeshStandardMaterial, SkinnedMesh, Ve
 import type { CharacterLook } from "./characterCatalog";
 import { AUTHORED_IRIS_TINT_GLSL, NATIVE_IRIS_REFERENCE, authoredEye, createAuthoredEyeSelection, registerAuthoredEyes } from "./authoredEyes";
 import { resolveEyeAppearance } from "./eyeAppearance";
+import { VESPER_IRIS_GLSL } from "./irisPigment";
 import { publishNativeIrisImage } from "./nativeEyePreviewStore";
 import { rookDorianRoot, type RookFaceFit } from "./driverFaceRig";
 import { applySkinTone } from "./skinPigments";
@@ -92,6 +93,7 @@ export function prepareRookDorian(root: Object3D) {
 /** Separate native iris pigment from the sclera without changing the source texture. */
 export function prepareRookIrisColors(root: Object3D) {
   const dyes: { color: Color; reference: Color; strength: { value: number }; neutral: { value: number } }[] = [];
+  const vesperPattern = { value: 0 };
   const prepared = new Set<MeshStandardMaterial>();
   const originalMaps = new Map<MeshStandardMaterial, MeshStandardMaterial["map"]>();
   root.traverse(part => {
@@ -116,18 +118,28 @@ export function prepareRookIrisColors(root: Object3D) {
       const color = new Color(), strength = { value: 0 }, neutral = { value: 0 };
       const reference = new Color(NATIVE_IRIS_REFERENCE);
       dyes.push({ color, reference, strength, neutral });
-      material.customProgramCacheKey = () => "rook-dorian-iris-v3";
+      material.customProgramCacheKey = () => "rook-dorian-iris-v4";
       material.onBeforeCompile = shader => {
-        Object.assign(shader.uniforms, { rookIrisColor: { value: color }, rookIrisReference: { value: reference }, rookIrisStrength: strength, rookIrisNeutral: neutral });
+        Object.assign(shader.uniforms, { vesperPattern, rookIrisColor: { value: color }, rookIrisReference: { value: reference }, rookIrisStrength: strength, rookIrisNeutral: neutral });
         shader.vertexShader = "varying vec3 vRookEyeBind;\n" + shader.vertexShader.replace("#include <begin_vertex>",
           "#include <begin_vertex>\nvRookEyeBind = position;");
-        shader.fragmentShader = "varying vec3 vRookEyeBind;\nuniform vec3 rookIrisColor, rookIrisReference;\nuniform float rookIrisStrength, rookIrisNeutral;\n" + AUTHORED_IRIS_TINT_GLSL
+        shader.fragmentShader = "varying vec3 vRookEyeBind;\nuniform vec3 rookIrisColor, rookIrisReference;\nuniform float rookIrisStrength, rookIrisNeutral, vesperPattern;\n" + AUTHORED_IRIS_TINT_GLSL + VESPER_IRIS_GLSL
           + shader.fragmentShader.replace("#include <map_fragment>", `
             #include <map_fragment>
-            float radial = length(vec2(abs(vRookEyeBind.x) - ${eyeX.toFixed(8)}, vRookEyeBind.y - ${eyeY.toFixed(8)})) / ${(fit?.radius ?? .0066).toFixed(8)};
+            vec2 eye = vec2(abs(vRookEyeBind.x) - ${eyeX.toFixed(8)}, vRookEyeBind.y - ${eyeY.toFixed(8)}) / ${(fit?.radius ?? .0066).toFixed(8)};
+            float radial = length(eye);
             float irisMask = (1.0 - smoothstep(0.90, 1.08, radial)) * step(${(bounds.max.z - .004).toFixed(8)}, vRookEyeBind.z);
             vec3 pigment = tintIrisPigment(diffuseColor.rgb, rookIrisColor, rookIrisReference, rookIrisNeutral);
             diffuseColor.rgb = mix(diffuseColor.rgb, pigment, irisMask * rookIrisStrength);
+            #ifdef USE_MAP
+              if (vesperPattern > 0.0) {
+                // Both eyes use the same full-eyeball UV chart. Its native iris
+                // center is slightly offset from the socket's bind-space center.
+                vec2 donorEye = (vMapUv - vec2(0.5)) * vec2(sign(vRookEyeBind.x), -1.0) / 0.203;
+                float donorMask = 1.0 - smoothstep(0.95, 1.06, length(donorEye));
+                diffuseColor.rgb = mix(diffuseColor.rgb, vesperIris(donorEye, rookIrisColor), donorMask);
+              }
+            #endif
           `);
       };
     }
@@ -135,6 +147,7 @@ export function prepareRookIrisColors(root: Object3D) {
   const selection = createAuthoredEyeSelection((texture, look) => {
     // This rig was authored against these full eyeball maps. Reuse its exact UVs,
     // including the artist's pupil, limbal ring, veins and sclera detail.
+    vesperPattern.value = 0;
     for (const material of prepared) material.map = texture;
     const eyes = resolveEyeAppearance(look.appearance);
     for (const dye of dyes) {
@@ -144,19 +157,22 @@ export function prepareRookIrisColors(root: Object3D) {
       dye.strength.value = eyes.color === "original" ? 0 : 1;
     }
   }, look => {
+    const eyes = resolveEyeAppearance(look.appearance);
+    vesperPattern.value = eyes.type === "vesper-native" ? 1 : 0;
     for (const [material, map] of originalMaps) material.map = map;
     for (const dye of dyes) {
       dye.color.set(look.iris);
       dye.reference.set(NATIVE_IRIS_REFERENCE);
       dye.neutral.value = 0;
-      dye.strength.value = resolveEyeAppearance(look.appearance).color === "original" ? 0 : 1;
+      dye.strength.value = eyes.color === "original" || vesperPattern.value ? 0 : 1;
     }
   }, undefined, () => {
     // A missing variant must not masquerade as the selected eyes. The UI reports
     // that failure while the actor safely returns to its untouched native PNG.
     for (const [material, map] of originalMaps) material.map = map;
+    vesperPattern.value = 0;
     for (const dye of dyes) dye.strength.value = 0;
-  });
+  }, true);
   registerAuthoredEyes(prepared, selection);
   return selection;
 }

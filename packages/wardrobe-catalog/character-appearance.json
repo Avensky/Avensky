@@ -80,6 +80,8 @@
   ],
   "eye_type": [
     {"id": "original", "label": "Character original"},
+    {"id": "rook-native", "label": "Rook’s eyes"},
+    {"id": "vesper-native", "label": "Vesper’s eyes"},
     {"id": "dorian-eye-02", "label": "Natural gray"},
     {"id": "dorian-eye-16", "label": "Natural amber"},
     {"id": "dorian-eye-09", "label": "Bright silver"},

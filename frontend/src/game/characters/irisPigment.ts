@@ -1,6 +1,17 @@
 /** Native Rook pigment reference, in sRGB like the saved eye-color palette. */
 export const NATIVE_IRIS_REFERENCE = "#68422b";
 
+/** Vesper's existing bind-space iris, shared by both adapters. */
+export const VESPER_IRIS_GLSL = `
+  vec3 vesperIris(vec2 eye, vec3 color) {
+    float radial = length(eye);
+    float streak = sin(atan(eye.y, eye.x + 0.00001) * 31.0 + radial * 14.0);
+    vec3 pigment = color * (0.78 + 0.14 * streak);
+    pigment *= 1.0 - 0.73 * smoothstep(0.78, 1.0, radial);
+    return mix(vec3(0.0015), pigment, smoothstep(0.36, 0.44, radial));
+  }
+`;
+
 /** Recolor the authored fibers; keep the artist's pupil, rim and catchlights. */
 export const AUTHORED_IRIS_TINT_GLSL = `
   vec3 tintIrisPigment(vec3 sourceRgb, vec3 targetRgb, vec3 referenceRgb, float neutralPigment) {

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="160" viewBox="0 0 120 160" data-motion-id="201" data-phase="0.3"><title>Double blink</title><desc>Schematic facial expression sampled from the authored motion.</desc><rect width="120" height="160" rx="10" fill="#1b2022"/>
+    <path d="M5 151q6-22 39-27l2-17h28l2 17q33 5 39 27v9H5Z" fill="#c8bca4" stroke="#15191c" stroke-width="2"/>
+    <path d="M25 71q-2-43 35-44q37 1 35 44l-3 21q-8 27-32 34q-23-6-32-34Z" fill="#efe2c7" stroke="#15191c" stroke-width="2"/>
+    <g data-side="right" data-closure="1"><path d="M35 65q8 -4 16 -1" fill="none" stroke="#665e51" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M35 76q8 0 16 0q-8 0 -16 0Z" fill="#f7f3e8" stroke="#48453e" stroke-width="1.5"/></g><g data-side="left" data-closure="1"><path d="M69 65q8 -4 16 -1" fill="none" stroke="#665e51" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M69 76q8 0 16 0q-8 0 -16 0Z" fill="#f7f3e8" stroke="#48453e" stroke-width="1.5"/></g>
+    <path d="M59 80l-3 9q3 2 7 1M46 100q14 1 28 0" fill="none" stroke="#766958" stroke-width="1.8" stroke-linecap="round"/></svg>

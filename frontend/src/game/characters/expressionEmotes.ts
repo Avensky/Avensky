@@ -90,9 +90,40 @@ const EXPRESSION_EMOTES = [
     [.62, { rightHand: [-.93, .06, .72], rightPalm: [[.08, .36, 1], [1, 0, -.07]], fingers: [null, "thumb-up"], head: [.11, .05, .04], sway: -.037, rise: -.025, face: [.96, .52] }],
     [.83, { rightHand: [-1.33, -.35, .6], head: [.035, .04, .045], face: [.68, .31] }],
   ] },
+  { id: "201", name: "Double blink", thumbnail: "face", duration: 2.3, keys: [
+    [.26, {}], [.30, { blink: 1 }], [.32, { blink: 1 }], [.377, {}],
+    [.435, {}], [.47, { blink: .96 }], [.49, { blink: .96 }], [.56, {}],
+  ] },
+  { id: "202", name: "Left wink", thumbnail: "face", duration: 2.5, keys: [
+    [.23, { face: [.22, .16] }], [.31, { lids: [1, 0], face: [.50, .18], head: [0, 0, .028] }],
+    [.45, { lids: [1, 0], face: [.61, .18], head: [0, 0, .035] }],
+    [.54, { face: [.58, .20], head: [0, 0, .024] }], [.74, { face: [.28, .1] }],
+  ] },
+  { id: "203", name: "Right wink", thumbnail: "face", duration: 2.5, keys: [
+    [.23, { face: [.22, .16] }], [.31, { lids: [0, 1], face: [.50, .18], head: [0, 0, -.028] }],
+    [.45, { lids: [0, 1], face: [.61, .18], head: [0, 0, -.035] }],
+    [.54, { face: [.58, .20], head: [0, 0, -.024] }], [.74, { face: [.28, .1] }],
+  ] },
+  { id: "204", name: "Thoughtful squint", thumbnail: "face", duration: 3, keys: [
+    [.20, { blink: .12, face: [0, -.12] }],
+    [.40, { blink: .53, face: [.02, -.36], head: [.034, -.055, .035] }],
+    [.57, { blink: .47, face: [.07, -.25], head: [.037, -.065, .03] }],
+    [.76, { blink: .08, face: [.17, .18], head: [-.013, -.025, .01] }],
+  ] },
+  { id: "205", name: "Eyebrow flash", thumbnail: "face", duration: 2.1, keys: [
+    [.23, {}], [.31, { face: [.13, 1], head: [-.025, 0, 0] }],
+    [.42, { face: [.23, .88], head: [-.023, 0, 0] }], [.56, { face: [.32, .06] }],
+    [.73, { face: [.18, .04] }],
+  ] },
+  { id: "206", name: "Closed-eye smile", thumbnail: "face", duration: 3.1, keys: [
+    [.20, { face: [.43, .17] }], [.30, { blink: .84, face: [.81, .26] }],
+    [.39, { blink: 1, face: [1, .20], head: [.035, 0, 0] }],
+    [.56, { blink: 1, face: [.96, .17], head: [.038, 0, 0] }],
+    [.66, { blink: .08, face: [.84, .15] }], [.80, { face: [.44, .08] }],
+  ] },
 ] as const satisfies readonly Emote[];
 
-const BAG_COMPATIBLE = ["053", "057", "059"];
+const BAG_COMPATIBLE = ["053", "057", "059", "201", "202", "203", "204", "205", "206"];
 
 export function availableExpressionEmotes(bag: boolean) {
   return bag ? EXPRESSION_EMOTES.filter(emote => BAG_COMPATIBLE.includes(emote.id)) : EXPRESSION_EMOTES;

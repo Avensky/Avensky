@@ -146,7 +146,7 @@ test("male and female creation share the wardrobe's labeled appearance previews,
         }
         if (channel === "eye_type") {
           assert.deepEqual(new Set(inventories.get(channel).map(item => item.id)),
-            new Set(["original", ...authoredEyes]), `${body} offers the character's original eyes and all 18 authored types`);
+            new Set(["original", "rook-native", "vesper-native", ...authoredEyes]), `${body} offers both named native eyes and all 18 authored types`);
           assert.ok(option(channel, "original"), "the original character eyes stay available");
         }
         await tap(option(channel, value));
@@ -269,6 +269,10 @@ test("creation and Wardrobe share independent eye type/color cards and keep old 
       assert.deepEqual(create.state.changes.at(-1), { eye_type: "dorian-eye-16", eye_color: "blue" });
       await tap(channel("eye_type"));
       assert.equal(option("eye_type", "dorian-eye-16").getAttribute("aria-pressed"), "true");
+      for (const nativeType of ["rook-native", "vesper-native"]) {
+        await tap(option("eye_type", nativeType));
+        assert.deepEqual(create.state.changes.at(-1), { eye_type: nativeType, eye_color: "blue" });
+      }
       await tap(option("eye_type", "dorian-eye-17"));
       assert.deepEqual(create.state.changes.at(-1), { eye_type: "dorian-eye-17", eye_color: "blue" });
       assert.deepEqual(resolveEyeAppearance(create.state.choice.appearance), { type: "dorian-eye-17", color: "blue" });
@@ -330,8 +334,8 @@ test("a missing staging eye manifest keeps every authored choice visible and the
       const create = creator(seed, body, "eyes");
       await render(create.element);
       const inventory = snapshot("eye_type");
-      assert.deepEqual(new Set(inventory.map(item => item.id)), new Set(["original", ...authoredEyes]));
-      for (const id of authoredEyes) {
+      assert.deepEqual(new Set(inventory.map(item => item.id)), new Set(["original", "rook-native", "vesper-native", ...authoredEyes]));
+      for (const id of ["rook-native", ...authoredEyes]) {
         const tile = option("eye_type", id);
         assert.ok(tile.matches(':disabled,[aria-disabled="true"]'), `${id} explains an unavailable release asset instead of disappearing`);
         assert.match(tile.textContent, /unavailable/i);
@@ -404,5 +408,35 @@ test("Rook uses his own samples and the shared cuts expose working dye zones on 
       assert.equal(dress.state.choice.appearance.hair_palette, undefined);
       assert.equal(dress.state.choice.appearance.hair_color, "original");
     }
+  });
+});
+
+test("a standalone Vesper picker loads Rook’s reference only when its card is visible, and shows decoder failures", async t => {
+  let intersect, requests = 0;
+  const oldObserver = globalThis.IntersectionObserver, oldDecoder = globalThis.createImageBitmap;
+  globalThis.IntersectionObserver = class {
+    constructor(callback) { this.callback = callback; }
+    observe(tile) { if (tile.dataset.nativeEye) intersect = this.callback; }
+    disconnect() {}
+  };
+  globalThis.createImageBitmap = async () => assert.fail("A failed range must not reach the decoder");
+  t.mock.method(globalThis, "fetch", async () => { requests++; return new Response("", { status: 403 }); });
+  t.after(() => {
+    if (oldObserver) globalThis.IntersectionObserver = oldObserver; else delete globalThis.IntersectionObserver;
+    if (oldDecoder) globalThis.createImageBitmap = oldDecoder; else delete globalThis.createImageBitmap;
+  });
+  await appearanceUI(async ({ render, creator, creatorChoice, style, option }) => {
+    const controller = creator(creatorChoice(style, "female"), "female", "eyes");
+    await render(controller.element);
+    const card = option("eye_type", "rook-native");
+    assert.ok(card.querySelector('[data-eye-preview-state="reference"] svg'), "the unloaded card shows Rook's photograph");
+    assert.equal(requests, 0);
+    await act(async () => { intersect([{ isIntersecting: false }]); });
+    assert.equal(requests, 0);
+    await act(async () => { intersect([{ isIntersecting: true }]); });
+    assert.equal(requests, 1);
+    assert.ok(card.querySelector('[data-eye-preview-state="unavailable"][role="status"]'));
+    assert.match(card.textContent, /eye texture unavailable/i);
+    assert.deepEqual(controller.state.changes, [], "a preview failure does not mutate the saved type or pigment");
   });
 });

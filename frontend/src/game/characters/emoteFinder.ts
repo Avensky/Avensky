@@ -6,10 +6,10 @@ export type FinderEmote = { id: string; name: string; prop?: string; pack?: stri
 
 const actionIds = {
   Greet: ["010", "033", "058", "072", "090", "139", "195"],
-  React: ["007", "030", "034", "037", "038", "044", "045", "052", "053", "054", "055", "079", "119", "153", "191", "192", "194", "196", "198", "oh-no"],
+  React: ["007", "030", "034", "037", "038", "044", "045", "052", "053", "054", "055", "079", "119", "153", "191", "192", "194", "196", "198", "201", "204", "205", "206", "oh-no"],
   Move: ["014", "019", "026", "032", "042", "044", "046", "095", "122", "123", "125", "171", "179", "walk-casual", "robot-dance"],
   Inspect: ["005", "006", "061", "066", "081", "088", "099", "105", "132", "138", "143", "144", "146", "161", "162", "164", "165", "167", "168", "169", "bag-check"],
-  Signal: ["062", "063", "064", "065", "067", "071", "075", "082", "083", "084", "085", "089", "174", "175", "177", "178", "197"],
+  Signal: ["062", "063", "064", "065", "067", "071", "075", "082", "083", "084", "085", "089", "174", "175", "177", "178", "197", "202", "203", "205"],
   Rest: ["001", "002", "004", "052", "114", "133", "pose-lean"],
 };
 export const FINDER_ACTIONS = Object.keys(actionIds);
@@ -24,6 +24,9 @@ for (const [action, ids] of Object.entries(actionIds)) tag(ids, action.toLowerCa
 for (const personality of CHARACTER_PERSONALITIES) tag(personality.emotes, personality.label.toLowerCase());
 tag(SELECTION_EMOTES.map(motion => motion.id), "rest pose stance");
 tag(["010", "033", "058"], "hello hi greeting");
+tag(["201", "202", "203", "204", "205", "206"], "face facial eye eyes eyelids");
+tag(["202", "203"], "winking");
+tag(["205"], "brow raise");
 tag(["035"], "thanks thank gratitude");
 tag(["040", "120"], "bye goodbye farewell");
 tag(["013", "115"], "clap clapping");

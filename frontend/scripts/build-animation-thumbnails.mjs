@@ -56,6 +56,31 @@ function expressionScore(points, rest, pose) {
   return score;
 }
 
+// Face-framed cards sample the strongest facial key in actor-left/right order.
+function facialStrength(pose) {
+  const [left, right] = pose.lids ?? [pose.blink ?? 0, pose.blink ?? 0];
+  const [smile, brow] = pose.face ?? [0, 0];
+  return left + right + Math.abs(smile) + Math.abs(brow);
+}
+
+function drawFacialSvg(id, name, { phase, pose }) {
+  const [left, right] = pose.lids ?? [pose.blink ?? 0, pose.blink ?? 0];
+  const [smile, brow] = pose.face ?? [0, 0];
+  // The actor faces the player. The actor's right eye is on the card's left.
+  function eye(x, side, closure) {
+    const open = 1 - closure;
+    const lid = NUMBER(74 + closure * 2);
+    const browY = NUMBER(65 - brow * 8);
+    return `<g data-side="${side}" data-closure="${NUMBER(closure)}"><path d="M${x - 8} ${browY}q8 -4 16 -1" fill="none" stroke="#665e51" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M${x - 8} ${lid}q8 ${NUMBER(-9 * open)} 16 0q-8 ${NUMBER(7 * open)} -16 0Z" fill="#f7f3e8" stroke="#48453e" stroke-width="1.5"/>${open > .08 ? `<ellipse cx="${x}" cy="${lid}" rx="2.6" ry="${NUMBER(3.4 * open)}" fill="#4b463d"/>` : ""}</g>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="160" viewBox="0 0 120 160" data-motion-id="${escape(id)}" data-phase="${NUMBER(phase)}"><title>${escape(name)}</title><desc>Schematic facial expression sampled from the authored motion.</desc><rect width="120" height="160" rx="10" fill="#1b2022"/>
+    <path d="M5 151q6-22 39-27l2-17h28l2 17q33 5 39 27v9H5Z" fill="#c8bca4" stroke="#15191c" stroke-width="2"/>
+    <path d="M25 71q-2-43 35-44q37 1 35 44l-3 21q-8 27-32 34q-23-6-32-34Z" fill="#efe2c7" stroke="#15191c" stroke-width="2"/>
+    ${eye(43, "right", right)}${eye(77, "left", left)}
+    <path d="M59 80l-3 9q3 2 7 1M46 100q14 ${NUMBER(1 + smile * 13)} 28 0" fill="none" stroke="#766958" stroke-width="1.8" stroke-linecap="round"/></svg>\n`;
+}
+
 function captureProps(props) {
   const shapes = [];
   for (const prop of props.values()) {
@@ -234,10 +259,11 @@ export async function generateThumbnailAssets() {
         mixer.update(0);
         fitProp?.();
         const points = capture(root, restHead);
-        const score = expressionScore(points, rest, pose);
+        const score = emote.thumbnail === "face" ? facialStrength(pose) : expressionScore(points, rest, pose);
         if (!selected || score > selected.score + 1e-7) selected = { phase, pose, points, score, props: captureProps(props) };
       }
-      assets.set(record.id, drawMotionSvg({ id: record.id, name: record.name, ...selected }));
+      assets.set(record.id, emote.thumbnail === "face" ? drawFacialSvg(record.id, record.name, selected)
+        : drawMotionSvg({ id: record.id, name: record.name, ...selected }));
     } finally {
       mixer.stopAllAction(); mixer.uncacheRoot(root);
       for (const prop of props.values()) prop.dispose();

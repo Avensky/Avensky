@@ -611,7 +611,7 @@ mod wardrobe_tests {
             let base = json!({"id":body,"outfit":outfit,"appearance":{
                 "hair":"natural","hair_color":"original","skin":"original","headwear":"none","color":"original"
             }});
-            for eye_type in ["original", "dorian-eye-02", "dorian-eye-17"] {
+            for eye_type in ["original", "rook-native", "vesper-native", "dorian-eye-02", "dorian-eye-17"] {
                 for eye_color in ["original", "blue", "obsidian"] {
                     let mut value = base.clone();
                     value["appearance"]["eye_type"] = json!(eye_type);

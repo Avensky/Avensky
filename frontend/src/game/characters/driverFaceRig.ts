@@ -3,7 +3,7 @@ import { SkinnedMesh, type Object3D } from "three";
 // Animation generation only needs rig anchors and morph channels. Keep these
 // queries independent of appearance materials, texture loading and build flags.
 export type RookFaceFit = { x: number; y: number; z: number; radius: number; lip: number };
-export const FACE_SHAPES = ["smile", "brow", "blink"] as const;
+export const FACE_SHAPES = ["smile", "brow", "blink", "blinkLeft", "blinkRight"] as const;
 export const VESPER_SOFT_CONTOUR = "vesper-soft-contour";
 export const VESPER_DEFINED_CONTOUR = "vesper-defined-contour";
 export const ROOK_FACE_LOOKS = ["rook-soft-contour", "rook-defined-contour"] as const;
@@ -26,13 +26,15 @@ export function driverEyeFit(root: Object3D, female = !root.name.endsWith("-male
   return root.userData.rookFaceFit ?? VILLAGER_EYES[female ? "female" : "male"];
 }
 
+const nativeChannels: Partial<Record<FaceShape, string[]>> = {
+  blink: ["eyeBlinkLeft", "eyeBlinkRight"], blinkLeft: ["eyeBlinkLeft"], blinkRight: ["eyeBlinkRight"],
+  smile: ["mouthSmileLeft", "mouthSmileRight"], brow: ["browInnerUp", "browOuterUpLeft", "browOuterUpRight"],
+};
+
 export function driverFaceTargets(root: Object3D, shape: FaceShape) {
   const targets: { mesh: SkinnedMesh; index: number }[] = [];
   const native = rookDorianRoot(root);
-  const channels = native ? shape === "blink" ? ["eyeBlinkLeft", "eyeBlinkRight"]
-    : shape === "smile" ? ["mouthSmileLeft", "mouthSmileRight"]
-      : shape === "brow" ? ["browInnerUp", "browOuterUpLeft", "browOuterUpRight"]
-        : ROOK_FACE_LOOKS.some(look => look === shape) ? [shape] : [] : [shape];
+  const channels = native ? nativeChannels[shape] ?? (ROOK_FACE_LOOKS.some(look => look === shape) ? [shape] : []) : [shape];
   (native ?? faceMesh(root))?.traverse(mesh => {
     if (!(mesh instanceof SkinnedMesh)) return;
     for (const channel of channels) {

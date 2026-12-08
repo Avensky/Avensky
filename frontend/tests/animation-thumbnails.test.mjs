@@ -12,7 +12,7 @@ test("representative selection does not silently use neutral endpoints for a mot
 
 test("static art covers every authored standing/held source and stays primitive-only", async () => {
   const { files, ids, manifest } = await generateThumbnailAssets();
-  assert.equal(ids.length, 333); // 205 standing + 124 held + three makeup + fallback.
+  assert.equal(ids.length, 339); // 211 standing + 124 held + three makeup + fallback.
   assert.equal(new Set(ids).size, ids.length);
   for (const id of ["generic", "010", "bag-lift", "walk-casual", "pose-neutral", "pose-hand-on-hip", "redo-lipstick"]) assert.ok(ids.includes(id), id);
   assert.ok(!ids.includes("drive-race-start"), "a context-dependent cockpit must use the explicit generic fallback");
@@ -23,6 +23,9 @@ test("static art covers every authored standing/held source and stays primitive-
     assert.match(svg, /<desc>/);
   }
   const art = id => [...files].find(([name]) => name.startsWith(id + "."))[1];
+  assert.match(art("201"), /data-side="right" data-closure="1"/);
+  assert.match(art("202"), /data-side="left" data-closure="1"/);
+  assert.match(art("203"), /data-side="right" data-closure="1"/);
   assert.match(art("010"), /data-phase="0\.[1-9]/);
   assert.match(art("178"), /data-phase="0\.48"/, "the flag-drop drawing uses the authored drop beat");
   assert.notEqual(art("010").match(/<path d="[^"]+/)[0], art("pose-neutral").match(/<path d="[^"]+/)[0]);
@@ -30,7 +33,7 @@ test("static art covers every authored standing/held source and stays primitive-
 });
 
 test("checked-in art is deterministic and up to date", async () => {
-  assert.deepEqual(await buildThumbnails({ check: true }), { count: 333, check: true });
+  assert.deepEqual(await buildThumbnails({ check: true }), { count: 339, check: true });
 });
 
 test("runtime thumbnail stays a decorative lazy image without an actor or renderer", async () => {

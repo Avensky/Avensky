@@ -243,3 +243,53 @@ test('neutral medium and dark pigments remove compounded red while keeping local
   }
   assert.deepEqual(authored, new Color(.9, .8, .7));
 });
+
+test('Rook opens the resting lids and matching lashes while preserving unilateral and full closure', () => {
+  const root = new Group();
+  root.userData.avenskyRig = 'rook-dorian-v1';
+  const channels = ['eyeWideRight', 'eyeBlinkLeft', 'eyeSquintRight', 'eyeBlinkRight', 'eyeWideLeft', 'eyeSquintLeft', 'eyeLookUpLeft'];
+  const parts = ['Rook_SkinFace', 'Rook_Lashes', 'Rook_Iris', 'Rook_Cornea'].map(name => {
+    const source = nativeSource();
+    source.morphAttributes.position = channels.map((label, channel) => {
+      const delta = new Float32BufferAttribute(new Float32Array(24), 3);
+      delta.setY(label.endsWith('Left') ? 0 : 1, [.0015, -.005, -.003, -.006, .001, -.002, .0006][channel]);
+      return delta;
+    });
+    source.morphAttributes.normal = source.morphAttributes.position.map(attribute => attribute.clone());
+    const mesh = new SkinnedMesh(source, new MeshStandardMaterial({ name }));
+    mesh.morphTargetDictionary = Object.fromEntries(channels.map((label, i) => [label, i]));
+    root.add(mesh);
+    return { mesh, source };
+  });
+  const release = addRookFaceShapes(root);
+  try {
+    for (const { mesh, source } of parts) {
+      if (['Rook_Iris', 'Rook_Cornea'].includes(mesh.material.name)) {
+        assert.strictEqual(mesh.geometry, source, 'eye texture and refraction stay seated on the authored globe');
+        continue;
+      }
+      const dictionary = mesh.morphTargetDictionary;
+      const rest = dictionary['rook-neutral-eyelids'];
+      assert.equal(mesh.morphTargetInfluences[rest], 1);
+      for (const kind of ['position', 'normal']) {
+        const previous = source.morphAttributes[kind], next = mesh.geometry.morphAttributes[kind];
+        const open = next[rest];
+        assert.ok(Math.abs(open.getY(0) - .0008) < 1e-8 && Math.abs(open.getY(1) - .0012) < 1e-8);
+        for (const [i, label] of channels.entries()) {
+          assert.equal(dictionary[label], i);
+          if (label === 'eyeLookUpLeft') {
+            assert.deepEqual(next[i].array, previous[i].array, 'gaze keeps its authored displacement');
+            continue;
+          }
+          const side = label.endsWith('Left') ? 0 : 1;
+          assert.ok(Math.abs(open.getY(side) + next[i].getY(side) - previous[i].getY(side)) < 1e-8, label);
+          assert.equal(next[i].getY(1 - side), 0, 'the other eye keeps its neutral opening during a wink');
+        }
+      }
+      assert.equal(source.morphAttributes.position.length, channels.length, 'the downloaded source is immutable');
+    }
+  } finally {
+    release();
+    for (const { mesh, source } of parts) { mesh.material.dispose(); source.dispose(); }
+  }
+});

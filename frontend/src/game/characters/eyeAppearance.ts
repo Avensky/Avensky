@@ -33,5 +33,7 @@ export function eyePigmentColor(appearance: Pick<CharacterAppearance, "eye_type"
   const eyes = resolveEyeAppearance(appearance);
   const color = EYE_COLORS.find(option => option.id === eyes.color);
   if (color && "color" in color && color.color) return color.color;
+  if (eyes.type === "rook-native") return "#68422b";
+  if (eyes.type === "vesper-native") return "#8a7347";
   return textures.find(texture => texture.id === eyes.type)?.color ?? (female ? "#8a7347" : "#68422b");
 }

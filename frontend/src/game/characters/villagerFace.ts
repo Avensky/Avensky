@@ -3,6 +3,7 @@ import type { CharacterLook } from "./characterCatalog";
 import { acquireSharedFaceGeometry } from "./sharedFaceGeometry";
 import { driverFaceTargets, faceMesh, FACE_SHAPES, FACE_LOOKS, VESPER_SOFT_CONTOUR, VESPER_DEFINED_CONTOUR, VILLAGER_EYES } from "./driverFaceRig";
 import { AUTHORED_IRIS_TINT_GLSL, authoredEye, createAuthoredEyeSelection, registerAuthoredEyes } from "./authoredEyes";
+import { NATIVE_IRIS_REFERENCE, VESPER_IRIS_GLSL } from "./irisPigment";
 import { resolveEyeAppearance } from "./eyeAppearance";
 export { driverEyeFit, driverFaceTargets, VILLAGER_EYES } from "./driverFaceRig";
 
@@ -16,6 +17,7 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
   const authoredMap = { value: null as Texture | null };
   const authoredStrength = { value: 0 };
   const authoredTintStrength = { value: 0 };
+  const authoredNeutral = { value: 1 };
   const authoredReference = { value: new Color() };
   // Vesper's details atlas bakes the native iris bowl into its normal map.
   // Authored replacements bring their own iris detail, as on the Rook rig.
@@ -135,6 +137,7 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
       shader.uniforms.authoredEyeStrength = authoredStrength;
       shader.uniforms.authoredEyeTintStrength = authoredTintStrength;
       shader.uniforms.authoredEyeReference = authoredReference;
+      shader.uniforms.authoredEyeNeutral = authoredNeutral;
       shader.uniforms.authoredEyeFront = { value: fit.z - .004 };
       shader.uniforms.authoredEyeNormalStrength = authoredNormalStrength;
       shader.vertexShader = "varying vec3 vFaceBind;\n" + shader.vertexShader.replace(
@@ -150,16 +153,14 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
         uniform float authoredEyeStrength;
         uniform float authoredEyeTintStrength;
         uniform vec3 authoredEyeReference;
+        uniform float authoredEyeNeutral;
         uniform float authoredEyeFront;
         uniform float authoredEyeNormalStrength;
-        ` + (iris ? AUTHORED_IRIS_TINT_GLSL : "") + shader.fragmentShader.replace("#include <map_fragment>", iris ? `
+        ` + (iris ? AUTHORED_IRIS_TINT_GLSL + VESPER_IRIS_GLSL : "") + shader.fragmentShader.replace("#include <map_fragment>", iris ? `
           #include <map_fragment>
           vec2 eye = (vec2(abs(vFaceBind.x), vFaceBind.y) - eyeCenter) / irisRadius;
           float radial = length(eye);
-          float streak = sin(atan(eye.y, eye.x + 0.00001) * 31.0 + radial * 14.0);
-          vec3 pigment = faceTint * (0.78 + 0.14 * streak);
-          pigment *= 1.0 - 0.73 * smoothstep(0.78, 1.0, radial);
-          pigment = mix(vec3(0.0015), pigment, smoothstep(0.36, 0.44, radial));
+          vec3 pigment = vesperIris(eye, faceTint);
           float irisMask = 1.0 - smoothstep(0.95, 1.06, radial);
           diffuseColor.rgb = mix(diffuseColor.rgb, pigment, irisMask * (1.0 - authoredEyeStrength));
           if (authoredEyeStrength > 0.0) {
@@ -171,7 +172,7 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
               vFaceBind.y - eyeCenter.y) / irisRadius;
             vec2 eyeUv = vec2(0.5) + vec2(authoredEye.x, -authoredEye.y) * 0.203;
             vec3 originalPigment = texture2D(authoredEyeMap, eyeUv).rgb;
-            vec3 selectedPigment = tintIrisPigment(originalPigment, faceTint, authoredEyeReference, 1.0);
+            vec3 selectedPigment = tintIrisPigment(originalPigment, faceTint, authoredEyeReference, authoredEyeNeutral);
             originalPigment = mix(originalPigment, selectedPigment, authoredEyeTintStrength);
             float front = step(authoredEyeFront, vFaceBind.z);
             diffuseColor.rgb = mix(diffuseColor.rgb, originalPigment, irisMask * front);
@@ -210,7 +211,8 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
     const eyes = resolveEyeAppearance(look.appearance);
     authoredMap.value = texture;
     authoredStrength.value = 1;
-    authoredReference.value.set(authoredEye(eyes.type)?.color ?? "#8a7347");
+    authoredReference.value.set(authoredEye(eyes.type)?.color ?? NATIVE_IRIS_REFERENCE);
+    authoredNeutral.value = eyes.type === "rook-native" ? 0 : 1;
     authoredTintStrength.value = eyes.color === "original" ? 0 : 1;
     irisColor.value.set(look.iris);
     updateCorneas(0);
@@ -258,6 +260,8 @@ export function addVillagerFaceShapes(root: Object3D, female = true, animate = t
       const smile = new Float32Array(positions.count * 3);
       const brow = new Float32Array(positions.count * 3);
       const blink = new Float32Array(positions.count * 3);
+      const blinkLeft = animate ? new Float32Array(blink.length) : undefined;
+      const blinkRight = animate ? new Float32Array(blink.length) : undefined;
       const contour = alternative ? new Float32Array(positions.count * 3) : undefined;
       const defined = alternative ? new Float32Array(positions.count * 3) : undefined;
       for (let i = 0; i < positions.count; i++) {
@@ -304,13 +308,17 @@ export function addVillagerFaceShapes(root: Object3D, female = true, animate = t
           const close = eyeball ? .94 : lid * (lash ? softBand(Math.abs(y - fit.y + .006), .011, .021) : 1);
           blink[offset + 1] = (fit.y - .005 + .07 * (side - fit.x) - y) * close;
           if (eyeball) blink[offset + 2] = -.0025;
+          // The rig faces +Z. Positive bind-space X is the character's left.
+          const half = x > 0 ? blinkLeft! : blinkRight!;
+          half[offset + 1] = blink[offset + 1];
+          half[offset + 2] = blink[offset + 2];
         }
       }
 
       const geometry = mesh.geometry.clone();
       geometry.morphTargetsRelative = true;
       const shapeNames = [...(animate ? FACE_SHAPES : []), ...(contour ? [VESPER_SOFT_CONTOUR, VESPER_DEFINED_CONTOUR] : [])];
-      const offsets = [...(animate ? [smile, brow, blink] : []), ...(contour && defined ? [contour, defined] : [])];
+      const offsets = [...(animate ? [smile, brow, blink, blinkLeft!, blinkRight!] : []), ...(contour && defined ? [contour, defined] : [])];
       geometry.morphAttributes.position = offsets.map((offsets, i) => {
         const attribute = new Float32BufferAttribute(offsets, 3);
         attribute.name = shapeNames[i];

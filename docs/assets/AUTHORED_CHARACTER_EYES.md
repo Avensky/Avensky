@@ -3,7 +3,7 @@
 ## Selection and compatibility
 
 Creation and Wardrobe use the same `CreatorColors` cards and option catalog.
-**Eye type** selects the character's original eyes or one of the 18 complete
+**Eye type** offers Character original, Rook’s eyes, Vesper’s eyes, and the 18 complete
 Dorian eyeball maps in `packages/wardrobe-catalog/eye-textures.json`. Crystal,
 star, sigil, mechanical and slit pupils have descriptive labels. **Eye color**
 independently recolors that type; **Original color** restores its authored
@@ -16,7 +16,14 @@ image bytes remain private, outside Git.
 Rook's actual default is the **embedded `Uri_Eyes_Brown` 1024×1024 PNG** in
 `rook-dorian.v1.glb` (641,203 bytes; SHA-256
 `59fdd4d8f839ecba5164e7f98c4a479e6983e1825d5bf6062bda090ab5b015f5`).
-It is separate from the 18 selectable WebP maps. Natural colors recolor this
+Choosing **Rook’s eyes** on Vesper samples the iris disc from that exact PNG.
+The asset gateway supplies bytes 10,145,772–10,786,974 of the registered
+18,382,468-byte v1 GLB. The loader checks the response range and image length.
+A host returning the complete v1 model also works. On HTTPS and localhost the
+loader verifies the PNG digest before decoding. If the model revision changes,
+resolve the iris material’s actual image buffer view and update the range, size
+and digest together. The transport test accepts a private file via
+`AVENLAB_ROOK_ASSET`. The embedded image is separate from the 18 selectable WebP maps. Natural colors recolor this
 original map with a monotonic pigment transfer: black pupil and rim remain
 dark, white catchlights remain white, and the fiber contrast is retained.
 Character default bypasses recoloring and restores the exact original map.
@@ -36,6 +43,17 @@ uses uniform eye centers, radii and front cutoffs so different rigs cannot reuse
 a shader program with another rig's embedded coordinates. Additional rigs need
 their own verified UV or bind-space adapter before adopting this library.
 
+Vesper's native eye draws a dark pupil, radial fibers and an outer ring in the
+live material. Both rigs use the same pigment function for **Vesper’s eyes**.
+Each wearer supplies its own eye position, eyelids, cornea and surrounding
+face. The same named donor on both characters can look different under light.
+
+| Eye type | Rook | Vesper | Changing bodies |
+| --- | --- | --- | --- |
+| Character original (`original`) | Embedded brown iris | Native hazel iris | Follows the new wearer |
+| Rook’s eyes (`rook-native`) | Embedded brown iris | Rook’s original iris disc | Keeps Rook’s pattern and selected tint |
+| Vesper’s eyes (`vesper-native`) | Vesper’s radial iris | Native hazel iris | Keeps Vesper’s pattern and selected tint |
+
 Both currently selectable bodies, Rook and Vesper, expose the same choices.
 Uri's separately authored NPC appearance remains unchanged. “Character default”
 retains each model's existing eye behavior. All 13 previous eye IDs remain
@@ -47,7 +65,10 @@ reset or save an appearance.
 Static picker thumbnails crop the actual iris image and require no additional
 WebGL canvas. Rook's natural-color cards use a cached 128-pixel crop of the eye
 map from the actor already loaded in memory, with the same pigment transfer as
-the live shader. There is no extra GLB download or renderer for these cards.
+the live shader. On Vesper, a visible Rook’s eyes tile obtains the same verified PNG range as
+the live material, even in a standalone picker. The tile shows Rook’s reference
+photograph until its own crop is ready. Actors and visible cards share the
+decoder, and the cached thumbnail is only 128 pixels square.
 All 18 texture choices remain visible; a missing active-release entry disables
 its card with an Unavailable label. A saved selection remains selected even
 when unavailable. Loading and preview failures are explicit rather than

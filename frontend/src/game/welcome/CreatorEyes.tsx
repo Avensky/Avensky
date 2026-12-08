@@ -6,11 +6,17 @@ import type { MenuAction } from "../../controls/inputRouting";
 import { useTextKeyboardStore } from "../../store/text/keyboardStore";
 import { characterAppearance, type CharacterAppearance, type CharacterChoice } from "../characters/characterCatalog";
 import { authoredEye } from "../characters/authoredEyes";
+import { ROOK_IRIS_MODEL } from "../characters/rookIrisImage";
 import { EyeAppearancePreview } from "../characters/EyeAppearancePreview";
 import { EYE_COLORS, EYE_TYPES, eyeAppearancePatch, resolveEyeAppearance, type EyeChannel } from "../characters/eyeAppearance";
 import { CreatorOption } from "./CreatorOption";
 import "./creatorColors.css";
 import "./creatorEyes.css";
+
+function eyeTypeAvailable(type: string) {
+  const path = type === "rook-native" ? ROOK_IRIS_MODEL : authoredEye(type)?.url;
+  return !path || assetAvailable(path);
+}
 
 const channels = ["eye_type", "eye_color"] as const;
 const labels = { eye_type: "Eye type", eye_color: "Eye color" };
@@ -59,8 +65,8 @@ export function CreatorEyes({ choice, onChoice, busy = false, onContinue, wardro
   }, [wardrobe]);
 
   function pick(value: string) {
-    const type = authoredEye(channel === "eye_type" ? value : current.type);
-    if (busy || (type && !assetAvailable(type.url)) || active === value) return;
+    const type = channel === "eye_type" ? value : current.type;
+    if (busy || !eyeTypeAvailable(type) || active === value) return;
     const patch = eyeAppearancePatch(appearance, channel, value);
     onChoice({ ...choice, appearance: { ...(choice.appearance ?? appearance), ...patch } }, patch);
   }
@@ -82,8 +88,7 @@ export function CreatorEyes({ choice, onChoice, busy = false, onContinue, wardro
         data-controller-row data-controller-columns="auto" role="group" aria-label={labels[channel] + " options"}>
         {values.map(option => {
           const preview = { ...appearance, ...eyeAppearancePatch(appearance, channel, option.id) };
-          const type = authoredEye(resolveEyeAppearance(preview).type);
-          const unavailable = Boolean(type && !assetAvailable(type.url));
+          const unavailable = !eyeTypeAvailable(resolveEyeAppearance(preview).type);
           const color = "color" in option && typeof option.color === "string" ? option.color : undefined;
           return <CreatorOption key={option.id} id={option.id} label={option.label} selected={active === option.id}
             className="creator-appearance-card" hideTooltip busy={busy || unavailable}
