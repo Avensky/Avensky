@@ -40,10 +40,13 @@ function pointOn(path: Track, at: number): ArrivalPose {
 type Visit = {
   approach: Track; walk: Track; departure: Track; count: number; artYaw: number;
   start: number; alongside: number; unload: number; castOff: number; gone: number;
+  approachSpeed?: number; departureSpeed?: number; walkSpeed?: number; interval?: number;
 };
 export type YachtArrivalSite = {
   id: string; name: string; dock: LayoutObject; gate: LayoutObject;
   boats: [LayoutObject, LayoutObject]; visits: Visit[]; duration: number;
+  /** 1 for a full-size landing, 1/8 for geographic reference worlds. */
+  scale?: number;
 };
 
 const required = ["club-guest-dock", "club-guest-ramp-high", "club-guest-ramp-low",
@@ -139,27 +142,29 @@ export function yachtArrivalSites(doc: WorldLayout | null | undefined): YachtArr
   const cached=validated.get(doc);
   if (cached) return cached;
   const docks=doc.objects.filter(o=>/^(?:land-\d+-)*club-guest-dock$/.test(o.id));
-  const objects=docks.length ? new Map(doc.objects.map(o=>[o.id,o])) : new Map<string,LayoutObject>();
-  const sites=docks.flatMap(dock=>identify(doc,objects,dock) ?? []);
+  const hasRegional=doc.groups?.some(group=>group.kind==="district" && /^geo-yacht-[\w-]+$/.test(group.id));
+  const objects=docks.length || hasRegional ? new Map(doc.objects.map(o=>[o.id,o])) : new Map<string,LayoutObject>();
+  const sites=[...docks.flatMap(dock=>identify(doc,objects,dock) ?? []),
+    ...(hasRegional ? (doc.groups??[]).flatMap(group=>identifyRegional(doc,objects,group) ?? []) : [])];
   validated.set(doc,sites);
   return sites;
 }
 
 export function arrivalFirstGuestsAt(site:YachtArrivalSite) {
-  return site.visits[0].unload+passengerInterval*2;
+  return site.visits[0].unload+(site.visits[0].interval??passengerInterval)*2;
 }
 
 export function arrivalSampleAt(site:YachtArrivalSite, seconds:number) {
   const t=Math.min(site.duration,Math.max(0,Number.isFinite(seconds) ? seconds : 0));
   const boats=site.visits.map(visit=>{
     if (t>=visit.gone) return null;
-    const pose=t<visit.castOff ? pointOn(visit.approach,(t-visit.start)*approachSpeed) : pointOn(visit.departure,(t-visit.castOff)*departureSpeed);
+    const pose=t<visit.castOff ? pointOn(visit.approach,(t-visit.start)*(visit.approachSpeed??approachSpeed)) : pointOn(visit.departure,(t-visit.castOff)*(visit.departureSpeed??departureSpeed));
     return {...pose,yaw:pose.yaw+visit.artYaw};
   });
   const guests: {slot:number; position:V3; yaw:number; speed:number}[]=[];
   let landed=0;
   for (const visit of site.visits) for (let slot=0;slot<visit.count;slot++) {
-    const walked=(t-visit.unload-passengerInterval*slot)*gangwaySpeed;
+    const walked=(t-visit.unload-(visit.interval??passengerInterval)*slot)*(visit.walkSpeed??gangwaySpeed);
     if (walked < 0) continue;
     if (walked >= visit.walk.length) { landed++; continue; }
     guests.push({slot,...pointOn(visit.walk,walked),speed:gangwaySpeed});
