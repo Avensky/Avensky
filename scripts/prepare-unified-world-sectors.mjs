@@ -75,6 +75,25 @@ export function verifySectorPackage(sourceObjects,packageData) {
   return true;
 }
 
+/** Rehydrate all authored data in the exact original object order; intended
+ * for offline integration tests, not a browser import or a runtime fast path. */
+export function restoreOriginalWorld(manifest,sectorDocuments) {
+  const byId=new Map();
+  for(const section of sectorDocuments){
+    for(const item of section.objects){
+      if(byId.has(item.id))throw Error("Duplicated stored sector object "+item.id);
+      byId.set(item.id,item);
+    }
+  }
+  const objects=manifest.original_object_order.map(id=>{
+    const item=byId.get(id);
+    if(!item)throw Error("Missing streamed-sector object "+id);
+    return item;
+  });
+  if(objects.length!==byId.size)throw Error("Extra streamed-sector objects");
+  return {...manifest.world_header,authored_layout:{...manifest.layout_header,objects}};
+}
+
 export function inventoryInstalledMaps(names,read) {
   return names.map(({id,name})=>{
     try{
@@ -103,8 +122,14 @@ export function buildUnifiedSectorPackage({out,check=false}={}){
   const sectors=partitionWorldObjects(layout.objects,{mapId:activeMap});
   verifySectorPackage(layout.objects,sectors);
   const mapSources=inventoryInstalledMaps(installed,id=>readFileSync(join(source,id+"_colliders.json"),"utf8"));
+  // Preserve the complete map header and authored layout metadata. Sorting
+  // sector files for stable builds must never change source draw/collider order.
+  const {authored_layout: originalLayout, ...worldHeader}=document;
+  const {objects: originalObjects, ...layoutHeader}=originalLayout;
   const metadata={
     format:"avensky-unified-sectors-v1",runtime_ready:false,
+    world_header:worldHeader,layout_header:layoutHeader,
+    original_object_order:originalObjects.map(object=>object.id),
     note:"Offline build preparation only; no multiplayer loader or map merging is installed.",
     world_map:activeMap,source_map_sha256:null,source_object_count:sectors.object_count,
     cell_m:sectors.cell_m,sector_count:sectors.sectors.length,
