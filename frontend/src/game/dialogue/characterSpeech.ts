@@ -7,22 +7,34 @@ const priorities: Record<SpeechKind, number> = { hero: 1, peer: 1, npc: 2, audit
  */
 export function createCharacterSpeechChannel() {
   let active: { key: string; kind: SpeechKind; cancel(): void } | null = null;
+  const listeners = new Set<() => void>();
+  const hasForegroundSpeech = () => active !== null && active.kind !== "hero";
+  const change = (next: typeof active) => {
+    const wasBusy = hasForegroundSpeech();
+    active = next;
+    if (hasForegroundSpeech() !== wasBusy) for (const listener of listeners) listener();
+  };
   return {
+    hasForegroundSpeech,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
     reserve(kind: SpeechKind, key: string, cancel: () => void) {
       if (active && (active.key === key || priorities[active.kind] > priorities[kind])) return null;
       const previous = active;
-      active = null;
+      change(null);
       previous?.cancel();
       const entry = { kind, key, cancel };
-      active = entry;
+      change(entry);
       return {
         current: () => active === entry,
-        release() { if (active === entry) active = null; },
+        release() { if (active === entry) change(null); },
       };
     },
     stop() {
       const previous = active;
-      active = null;
+      change(null);
       previous?.cancel();
     },
   };

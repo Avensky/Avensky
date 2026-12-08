@@ -13,8 +13,8 @@ from kokoro_onnx import Kokoro
 from misaki.ja import JAG2P
 import onnxruntime as ort
 
-from garage_voice_models import japanese_styles
-from garage_voice_pack import CATALOG, KOKORO_MODEL_SHA, KOKORO_VOICES_SHA, verify, write_pack
+from garage_voice_models import HUM_PHONES, japanese_styles
+from garage_voice_pack import CATALOG, NONVERBAL_HUM, KOKORO_MODEL_SHA, KOKORO_VOICES_SHA, verify, write_pack
 
 
 def main():
@@ -45,6 +45,8 @@ def main():
             raise ValueError(f"Unknown garage line in {name}")
 
         def render(text):
+            if text is NONVERBAL_HUM:
+                return engine.create(HUM_PHONES, voice=style, speed=speed, is_phonemes=True)
             spoken = text.replace("お兄ちゃん", "おにいちゃん").replace("兄ちゃん", "にいちゃん").replace("私", "わたし").replace("僕", "ぼく")
             phones, _ = phonemize(spoken)
             return engine.create(phones, voice=style, speed=speed, is_phonemes=True)

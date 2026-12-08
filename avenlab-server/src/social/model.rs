@@ -182,6 +182,9 @@ pub enum CharacterVoiceProfile {
     Bright,
     Quick,
     Steady,
+    Spark,
+    Echo,
+    Fable,
     Velvet,
     Poised,
     Hana,
@@ -204,13 +207,13 @@ impl CharacterVoiceProfile {
             Self::Hana | Self::Yui | Self::Ren | Self::Sora | Self::Daichi | Self::Mio => "ja",
             Self::Mateo | Self::Gael | Self::Pablo | Self::Luz | Self::Alma | Self::Irene => "es",
             Self::Grounded | Self::Dry | Self::Warm | Self::Clear | Self::Bright | Self::Quick
-            | Self::Steady | Self::Velvet | Self::Poised => "en",
+            | Self::Steady | Self::Spark | Self::Echo | Self::Fable | Self::Velvet | Self::Poised => "en",
         }
     }
 
     pub fn matches_character(self, rig: &str) -> bool {
         match self {
-            Self::Grounded | Self::Dry | Self::Quick | Self::Steady | Self::Ren
+            Self::Grounded | Self::Dry | Self::Quick | Self::Steady | Self::Spark | Self::Echo | Self::Fable | Self::Ren
             | Self::Sora | Self::Daichi | Self::Mateo | Self::Gael | Self::Pablo => rig == "jules-okafor",
             Self::Clear | Self::Bright | Self::Velvet | Self::Poised | Self::Hana | Self::Yui
             | Self::Mio | Self::Luz | Self::Alma | Self::Irene => rig == "mara-vega",
