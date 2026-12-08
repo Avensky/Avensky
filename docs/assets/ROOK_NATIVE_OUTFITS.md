@@ -147,7 +147,7 @@ Future changes must repeat the full readback procedure in
 
 ## Per-piece wardrobe and alpha fit review
 
-The local layered catalog contains 93 entries in 12 slots. Four entries use the
+The layered catalog contains 93 entries in 12 slots. Four entries use the
 fitted clothes already embedded in Rook, 34 address individual components in
 the seven Dorian outfits and the leather-jacket outfit, and 55 come from Edition
 03 of the private medieval collection. A component keeps its source outfit ID
@@ -182,9 +182,8 @@ python3 scripts/characters/rook/install_medieval_layers.py /private/Rook-Medieva
 ```
 
 The installer verifies the size and SHA-256 of all 55 pieces and the tucked hair
-before replacing local files. Its outputs are ignored by Git. The medieval
-catalog is separate from the approved remote asset registry. Local installation
-does not publish any object or change any deployed character.
+before replacing local files. Its outputs are ignored by Git. The shared staging release reads these assets
+from private storage through the registered medieval export manifest.
 
 ### Local evidence
 
@@ -199,4 +198,19 @@ does not publish any object or change any deployed character.
 - Account and named-outfit tests round-tripped all 12 slots, removal and dyes.
   A source-safe catalog test tried, recolored, removed and restored each of
   the 93 entries from the original starter. Broad movement approval, physical
-  phone performance and staging review of the new layered catalog remain open.
+  phone performance and signed-in visual review of the new layered catalog remain open.
+
+
+### Medieval staging delivery
+
+The private sender used the ticket from [run 48027464785](https://github.com/Avensky/Avensky/actions/runs/48027464785)
+at catalog commit `ccd3932b26cf04c7560161a25aabb09e0bafee99`. On 2026-12-08 it
+downloaded and checked both storage copies of each of the 55 garments and
+the tucked hairstyle. All 112 byte counts and SHA-256 digests matched.
+The 56 distinct models total 75,758,668 bytes. The registered
+`rook-medieval-exports.json` contains their exact game paths, sizes and digests.
+
+The release request in `scripts/assets/rook-medieval-readback-request.json`
+identifies this batch for independent remote verification. The two medieval
+sets remain under review for driving because of the seated thigh clipping
+documented above.

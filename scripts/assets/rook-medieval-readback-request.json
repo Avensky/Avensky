@@ -1,0 +1,10 @@
+{
+  "requestId": "rook-medieval-edition-03-verified",
+  "sourceCommit": "ccd3932b26cf04c7560161a25aabb09e0bafee99",
+  "authorizationRun": 48027464785,
+  "catalogSha256": "6321cba826b74789d441de0903ac94b3a955a2c879bc7c8de3f7205d316b5d17",
+  "verifiedAt": "2026-12-08T09:20:21.007450+00:00",
+  "models": 56,
+  "objects": 112,
+  "modelBytes": 75758668
+}
