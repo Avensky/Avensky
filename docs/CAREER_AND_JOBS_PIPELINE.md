@@ -127,6 +127,22 @@ Once the driver finishes two orders, Bulk Fill Order moves them to Bay B and inc
 
 ## Harbor Driving Club story expansion
 
+### Borrowed Keys · Rookie Cup pilot
+
+In **Harbor Flight & Marina → Phone → Jobs → Careers**, select **Join Rookie Cup** with two signed-in
+characters. Bring a BRZ, or join without a car to use the session BRZ. Both drivers follow one checkpoint
+lap from neighboring grid slots. The course is shared with the other club events, and only one event
+uses it at a time.
+
+The first driver across the line earns a restored AE86 title and 200 AVB after both drivers finish.
+The title and payout save together to the winning character. A forfeit leaves the title available in
+the next heat, and a repeat win retains the original receipt. Load the AE86 from the existing Garage
+roster. Rookie Cup and Daily casual claims are independent.
+
+The pilot uses the apron’s published `rookie_grid` positions in the
+[course catalog](../avenlab-server/src/assets/staging-career-course.json). The Quayside route, Nico and
+Dev’s scenes, and starter grants from restoration and 3v3-first entry are separate campaign work.
+
 ### It Works on My Machine
 
 At AVENSKY TECH Yard, a mechanic notices the shop's speed readout jumping over a rough section of road. The player takes a loaned car over the marked route, replays the faulty section at the garage terminal, and selects the matching test. On a second drive, they confirm that the display stays steady. The terminal messages can carry the jokes. **“Works on my machine. My machine hasn't met this pothole.”**

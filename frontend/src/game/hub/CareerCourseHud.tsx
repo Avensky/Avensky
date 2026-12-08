@@ -27,7 +27,7 @@ export function CareerCourseHud() {
     : trial?.phase === "retry" ? "Return to the starting grid to retry"
     : trial ? `${trial.phase === "verify" ? "Verification" : "Checkpoint"} ${trial.checkpoint + 1}/${trial.checkpoints}${distance == null ? "" : ` · ${distance} m`}` : "";
   return <aside className="career-course-hud" aria-label="Current driving job">
-    <div><strong>{race && racer ? `${race.size}v${race.size} · ${raceTeamName(racer.team)}`
+    <div><strong>{race && racer ? race.rookie_cup ? "Rookie Cup" : `${race.size}v${race.size} · ${raceTeamName(racer.team)}`
       : trial && activities[trial.activity]}</strong><span>{message}</span></div>
     <button type="button" data-jobs-launcher onClick={() => {
       useInputStore.getState().releaseControls();
@@ -60,8 +60,10 @@ export function CareerCourseReceipt() {
     useMissionRadioStore.getState().publish({
       id: `team-race:${heat.id}`,
       title: raceSummary(heat),
-      message: heat.you.payout ? `Casual Team Race · +${formatAvenBits(heat.you.payout)}`
-        : "Casual Team Race results are in Jobs → Daily.",
+      message: heat.rookie_cup ? heat.you.payout ? `AE86 title earned · +${formatAvenBits(heat.you.payout)}`
+        : "Rookie Cup results are in Jobs → Careers."
+        : heat.you.payout ? `Casual Team Race · +${formatAvenBits(heat.you.payout)}`
+          : "Casual Team Race results are in Jobs → Daily.",
       kind: "complete",
     });
   }, [heat]);

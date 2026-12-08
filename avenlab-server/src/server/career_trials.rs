@@ -117,10 +117,10 @@ impl Server {
             && heat.phase != crate::career_team_race::Phase::Results
         {
             if action == "career_trial_start" {
-                return Err("The club course is reserved for a team race.".into());
+                return Err("The club course is reserved for a race.".into());
             }
             if heat.holds_grid(player) || heat.driving(player) {
-                return Err("Leave the team race from the Daily board first.".into());
+                return Err("Leave the race from the Jobs board first.".into());
             }
         }
         if room

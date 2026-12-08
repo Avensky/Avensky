@@ -78,7 +78,8 @@ export function HarborPhone() {
   const selectedApp = useRef<App>(initial === "missions" || initial === "jobs" ? initial : "taxi");
   const [jobField, setJobField] = useState<JobsTab>(() => {
     if (initial !== "jobs") return "hauling";
-    if (useTeamRace.getState().view?.heat?.you) return "daily";
+    const heat = useTeamRace.getState().view?.heat;
+    if (heat?.you) return heat.rookie_cup ? "career" : "daily";
     return useCareerTrial.getState().trial ? "career" : "hauling";
   });
   const [fromJobs, setFromJobs] = useState(false);
