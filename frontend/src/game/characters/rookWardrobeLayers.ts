@@ -185,9 +185,9 @@ export function prepareRookLayers(root: Object3D, state: RookWardrobe, sources: 
     if (originalHair) originalHair.visible = false;
     attach(tuckedHair, donors.get(tuckedHair)!);
   }
-  // Developer-only live diagnostic: run on the ACTOR'S attached, skinned shirt
-  // and jacket rather than comparing separately positioned donor scenes.
-  // Explicit URL opt-in prevents a BVH build on ordinary gameplay frames.
+  // Developer-only: inspect the ACTOR'S attached, posed meshes on demand.
+  // A manual rerun after raising an arm or taking the wheel samples that pose.
+  let releaseFitAudit: (() => void) | undefined;
   if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("rookFitAudit")
     && state.slots.top === "dorian-original-06:shirt"
     && state.slots.outer === "rook-leather-jacket:coat") {
@@ -197,24 +197,34 @@ export function prepareRookLayers(root: Object3D, state: RookWardrobe, sources: 
       if (part.userData.rookLayerId === state.slots.top) shirt.push(part);
       if (part.userData.rookLayerId === state.slots.outer) jacket.push(part);
     });
-    let pairs: GarmentCollision[] = [];
-    let error: string | undefined;
-    try {
-      if (!shirt.length || !jacket.length) throw new Error("Selected shirt and jacket were not attached");
-      pairs = inspectGarmentClearance(shirt, jacket);
-    } catch (cause) {
-      error = cause instanceof Error ? cause.message : "Unknown clearance diagnostic error";
-    }
-    const report = { shirt: state.slots.top, jacket: state.slots.outer,
-      shirtMeshes: shirt.length, jacketMeshes: jacket.length,
-      testedPairs: pairs.length, crossingPairs: pairs.filter(pair => pair.trianglesIntersect).length,
-      collisions: pairs.filter(pair => pair.trianglesIntersect), ...(error ? { error } : {}) };
-    root.userData.rookFitAudit = report;
-    // The private geometry remains in the character; the console reports only
-    // mesh names and collision counts.
-    console.info("[Rook wardrobe fit audit]", report);
+    const audit = () => {
+      let pairs: GarmentCollision[] = [];
+      let error: string | undefined;
+      try {
+        if (!shirt.length || !jacket.length) throw new Error("Selected shirt and jacket were not attached");
+        root.updateWorldMatrix(true, true);
+        pairs = inspectGarmentClearance(shirt, jacket);
+      } catch (cause) {
+        error = cause instanceof Error ? cause.message : "Unknown clearance diagnostic error";
+      }
+      const collisions = pairs.filter(pair => pair.trianglesIntersect);
+      const report = { shirt: state.slots.top, jacket: state.slots.outer,
+        shirtMeshes: shirt.length, jacketMeshes: jacket.length,
+        testedPairs: pairs.length, crossingPairs: collisions.length, collisions,
+        ...(error ? { error } : {}) };
+      root.userData.rookFitAudit = report;
+      // Report only mesh names and counts; the licensed geometry stays local.
+      console.info("[Rook wardrobe fit audit]", report);
+      return report;
+    };
+    const inspector = window as Window & { __avenskyRookFitAudit?: typeof audit };
+    inspector.__avenskyRookFitAudit = audit;
+    releaseFitAudit = () => {
+      if (inspector.__avenskyRookFitAudit === audit) delete inspector.__avenskyRookFitAudit;
+    };
+    audit();
   }
-  return { hasHood, dispose: releaseCoverage, applyDyes(next?: RookWardrobe) {
+  return { hasHood, dispose: () => { releaseFitAudit?.(); releaseCoverage(); }, applyDyes(next?: RookWardrobe) {
     for (const { id, mesh, original } of dyeMeshes) {
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (let i = 0; i < materials.length; i++) {
