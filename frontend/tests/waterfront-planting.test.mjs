@@ -5,7 +5,7 @@ import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { colliderBox } from "../src/worldBuilder/generation/excavation.ts";
 import { geographicTreeDefinition } from "../src/worldBuilder/generation/geographicTrees.ts";
 import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
-import { furnishWaterfront, isWaterfrontGround } from "../src/worldBuilder/generation/waterfrontPlanting.ts";
+import { furnishWaterfront, isWaterfrontGround, furnishWaterfrontAreas, waterfrontAreaSites } from "../src/worldBuilder/generation/waterfrontPlanting.ts";
 
 function parcel(id, surface, cx = 0, elevation = 3) {
   const rows = [-90, 0, 90].map(z => [-28, 0, 28].map(x => [cx + x, elevation, z]));
@@ -100,5 +100,46 @@ test("seating follows the water on either side of an existing shore", () => {
     const benches = planting.filter(o=>o.piece === "stage-prop-166" && o.id.endsWith("-0"));
     assert.ok(benches.length >= 2);
     for (const bench of benches) assert.ok(side*Math.sin(bench.yaw*Math.PI/180) > .99);
+  }
+});
+
+test("area automation finds scoped shoreline terrain and preserves all-map access, spawns and neighboring parcels", () => {
+  const park = parcel("grass-beside-bay", "grass"), beach = parcel("small-beach", "sand", 104);
+  const duplicate = {...park, id:"overlapping-lawn"};
+  const inland = parcel("inland-grass", "grass", -260), high = parcel("clifftop", "sand", 104, 40);
+  high.position[2] += 155;
+  const named = parcel("district-west-waterfront-park", "grass", 590);
+  const basin = colliderBox("basin", "coastal-water-visual", [52,-1,0], [48,1,200], "#22778e", 0, false);
+  const objects = [inland, park, beach, duplicate, high, named, basin];
+  assert.deepEqual(waterfrontAreaSites(objects).map(s=>s.id), [park.id,beach.id,duplicate.id,named.id]);
+  assert.deepEqual(waterfrontAreaSites(objects, new Set()), []);
+  const scope = new Set([park.id,beach.id,duplicate.id,inland.id]);
+  const initial = furnishWaterfrontAreas(objects, "marina-cove", 19, scope);
+  assert.deepEqual(initial.map(s=>s.site.id), [park.id,beach.id,duplicate.id]);
+  assert.ok(initial[0].addedPieces.length && initial[1].addedPieces.length);
+  assert.deepEqual(initial[2].addedPieces, []);
+  const beachAnchor = initial[1].addedPieces.find(o=>o.id.endsWith("-0"));
+  const parkAnchor = initial[0].addedPieces.find(o=>o.id.endsWith("-0"));
+  const access = colliderBox("outside-scope-ramp","gangway",beachAnchor.position,[6,.5,7],"#aa9977",25,false);
+  const added = furnishWaterfrontAreas([...objects,access], "marina-cove", 19, scope,[parkAnchor.position]).flatMap(s=>s.addedPieces);
+  assert.ok(added.length);
+  assert.ok(!added.some(o => o.id===parkAnchor.id || o.id===beachAnchor.id));
+  assert.deepEqual(furnishWaterfrontAreas([...objects,access,...added],"marina-cove",19,scope,[parkAnchor.position]).flatMap(s=>s.addedPieces),[]);
+  assert.deepEqual(initial, furnishWaterfrontAreas(objects, "marina-cove", 19, scope));
+  assert.notDeepEqual(initial, furnishWaterfrontAreas(objects, "marina-cove", 91, scope));
+});
+
+test("a broad ocean tile only furnishes land with an actual shoreline and leaves its remote interior clear", () => {
+  const ocean = colliderBox("offshore", "excavated-water", [0,-1,0], [1200,1,800], "#22778e", 31, false);
+  const unrelated = parcel("land-over-buried-water", "grass", 250);
+  const submerged = parcel("submerged-sand", "sand", 400,-3);
+  const rows = [-75,0,75].map(z=>[-120,-100,-80,-40,0,40,100,160].map(x=>[x,x < -90 ? -2 : 2,z]));
+  const sand = terrainPatch("wide-intertidal-mesh", "Wide sandy beach", rows, "#b9ad7d","terrain-grid","sand");
+  assert.deepEqual(waterfrontAreaSites([unrelated,submerged,sand,ocean]), [sand]);
+  const added = furnishWaterfrontAreas([unrelated,submerged,sand,ocean], "marina-cove", 7)[0].addedPieces;
+  assert.ok(added.length > 0);
+  for (const prop of added) {
+    assert.ok(prop.position[0] >= -90 && prop.position[0] <= -58);
+    assert.ok(prop.position[1] >= .9);
   }
 });

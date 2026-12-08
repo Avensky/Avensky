@@ -473,6 +473,43 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.deepEqual((await readWorldProject(project)).document.authored_layout,grown);
     });
 
+    await t.test("the area-wide shore preview preserves each beach owner and applies in one undo step", async () => {
+      await createAPI();
+      const initial = layout.getState().doc;
+      const { terrainPatch } = await load("worldBuilder/document/terrainGrid.ts");
+      const { colliderBox } = await load("worldBuilder/generation/excavation.ts");
+      const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
+      function parcel(id,x,z,surface) {
+        return terrainPatch(id,id,[[[x,2,z],[x+80,2,z]],[[x,2,z+70],[x+80,2,z+70]]],
+          "#bca578","terrain-grid",surface);
+      }
+      const park = parcel("coast-park",2000,0,"grass"), beach = parcel("coast-sand",2000,75,"sand");
+      const inland = parcel("inland-lawn",1500,0,"grass"), outside = parcel("outside-beach",2000,150,"sand");
+      const water = colliderBox("coast-water","excavated-water",[2100,-.05,110],[40,.05,240],"#56877c",0,false);
+      const area = {id:"test-shore",name:"Shore park",kind:"district",parentId:null,objectIds:[park.id,water.id,inland.id]};
+      const block = {id:"test-shore-block",name:"Beach",kind:"block",parentId:area.id,objectIds:[beach.id]};
+      const base = {...initial, objects:[...initial.objects,park,beach,inland,outside,water], groups:[...initial.groups,area,block]};
+      await act(async () => layout.setState({doc:base}));
+      await enter(area.id); await click(named("Generate")); await click(tile("Marinas & Beaches"));
+      await click(named("Furnish existing shore")); await click(named("Preview all shores in this area"));
+      const history = layout.getState().past.length;
+      const preview = useValleyPreview.getState().preview;
+      assert.equal(layout.getState().doc,base);
+      assert.match(document.body.textContent,/new pieces on 2 of 2 shoreline patches/);
+      for (const [site,owner] of [[park,area],[beach,block]]) {
+        const pieces = preview.addedPieces.filter(item => item.id.startsWith(site.id+"-waterfront-slot-"));
+        assert.ok(pieces.length > 0);
+        assert.ok(pieces.every(piece => preview.doc.groups.find(group => group.id === owner.id).objectIds.includes(piece.id)));
+      }
+      assert.ok(preview.addedPieces.every(item => [park,beach].some(site => item.id.startsWith(site.id+"-waterfront-slot-"))));
+      await click(named("Cancel furnishings preview"));
+      assert.equal(useValleyPreview.getState().preview,null);
+      assert.equal(layout.getState().doc,base); assert.equal(layout.getState().past.length,history);
+      await click(named("Preview all shores in this area")); await click(named("Apply furnishings"));
+      assert.deepEqual(layout.getState().doc,preview.doc); assert.equal(layout.getState().past.length,history+1);
+      await click(named("Undo")); assert.deepEqual(layout.getState().doc,base);
+    });
+
     await t.test("landscape preview, direction, undo and rail placement stay in the open Harbor project", async () => {
       const id = await createAPI();
       const before = layout.getState().doc;

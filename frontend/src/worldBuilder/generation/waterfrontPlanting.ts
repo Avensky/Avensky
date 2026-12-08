@@ -1,6 +1,6 @@
 import { footprint, makePieceObject, pieceById, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
 import { colliderBox } from "./excavation.ts";
-import { landSurvey } from "./landSurvey.ts";
+import { landSurvey, terrainFaces } from "./landSurvey.ts";
 import { footprintObstacle } from "./westRidgeApproach.ts";
 import { isWaterRegion } from "./waterRegions.ts";
 
@@ -46,6 +46,90 @@ function edgeDistance(x: number, z: number, outline: [number, number][]) {
 export function isWaterfrontGround(item: LayoutObject) {
   return item.solid && item.piece === "terrain-grid" && !/(?:^|-)waterfront-bed$/.test(item.id) && !item.terrain?.trail &&
     (item.terrain?.surface === "sand" || item.terrain?.surface === "grass");
+}
+
+type Point = [number, number];
+type ShoreContact = {x: number; z: number; level: number};
+const generatedGround = /(?:^|-)waterfront-(?:park|beach)$/;
+
+function waterGeometry(tile: LayoutObject) {
+  const a = tile.yaw * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  return {
+    level: tile.position[1] + tile.size[1],
+    // A submerged or buried tile may extend well under the land. Distinguish
+    // its actual edge from a point deep inside its plan-view rectangle.
+    gap(x: number, z: number) {
+      const dx = x - tile.position[0], dz = z - tile.position[2];
+      const u = Math.abs(c * dx - s * dz) - tile.size[0] / 2;
+      const v = Math.abs(s * dx + c * dz) - tile.size[2] / 2;
+      return Math.hypot(Math.max(0, u), Math.max(0, v)) + Math.min(0, Math.max(u, v));
+    },
+  };
+}
+
+function* edgeSamples(a: Point, b: Point) {
+  const count = Math.max(1, Math.ceil(Math.hypot(b[0]-a[0], b[1]-a[1]) / 8));
+  for (let i = 0; i < count; i++) yield [a[0]+(b[0]-a[0])*i/count, a[1]+(b[1]-a[1])*i/count] as Point;
+}
+
+// Water may stop at a dry parcel edge, or cover a sloping mesh up to an
+// intertidal contour. In either case record the actual shoreline on this mesh.
+function* shoreContacts(patch: LayoutObject, waters: ReturnType<typeof waterGeometry>[]): Generator<ShoreContact> {
+  const [cx, base, cz] = patch.position, radius = Math.hypot(patch.size[0], patch.size[2])/2;
+  const nearby = waters.filter(w => w.gap(cx, cz) <= radius + 16 &&
+    base + patch.size[1] > w.level + .05 && base <= w.level + 7);
+  if (!nearby.length) return;
+  const outline = footprint(patch), survey = landSurvey([patch]);
+  for (let i = 0; i < outline.length; i++) {
+    for (const point of edgeSamples(outline[i], outline[(i+1)%outline.length])) {
+      const y = survey(...point);
+      if (y === undefined) continue;
+      const water = nearby.find(w => Math.abs(w.gap(...point)) <= 16 && y >= w.level - 1 && y <= w.level + 7);
+      if (water) yield {x:point[0], z:point[1], level:water.level};
+    }
+  }
+  for (const level of new Set(nearby.map(w => w.level))) {
+    if (base >= level || base + patch.size[1] <= level) continue;
+    const tiles = nearby.filter(w => w.level === level);
+    for (const face of terrainFaces([patch])) {
+      const crossing: Point[] = [];
+      for (let i = 0; i < 3; i++) {
+        const a = face[i], b = face[(i+1)%3];
+        if ((a[1] > level) === (b[1] > level)) continue;
+        const t = (level-a[1])/(b[1]-a[1]);
+        crossing.push([a[0]+(b[0]-a[0])*t, a[2]+(b[2]-a[2])*t]);
+      }
+      if (crossing.length === 2) for (const point of edgeSamples(crossing[0], crossing[1]))
+        if (tiles.some(w => w.gap(...point) <= .05)) yield {x:point[0], z:point[1], level};
+    }
+  }
+}
+
+function shoreParcels(objects: LayoutObject[], scopeIds: ReadonlySet<string> | undefined, allContacts: boolean) {
+  const waters = objects.filter(isWaterRegion).map(waterGeometry);
+  const sites = new Map<LayoutObject, ShoreContact[] | undefined>();
+  for (const item of objects) {
+    if (!isWaterfrontGround(item) || (scopeIds && !scopeIds.has(item.id))) continue;
+    if (generatedGround.test(item.id)) {
+      sites.set(item, undefined);
+      continue;
+    }
+    const contacts = shoreContacts(item, waters);
+    if (allContacts) {
+      const points = [...contacts];
+      if (points.length) sites.set(item, points);
+    } else if (!contacts.next().done) sites.set(item, undefined);
+  }
+  return sites;
+}
+
+export function waterfrontAreaSites(objects: LayoutObject[], scopeIds?: ReadonlySet<string>): LayoutObject[] {
+  return [...shoreParcels(objects, scopeIds, false).keys()];
+}
+
+export function furnishWaterfrontAreas(objects: LayoutObject[], style: WaterfrontStyle, seed: number,
+    scopeIds?: ReadonlySet<string>, spawns: V3[] = []): {site: LayoutObject; addedPieces: LayoutObject[]}[] {
+  return furnishSites(objects, shoreParcels(objects, scopeIds, true), style, seed, spawns);
 }
 
 function obstacle(item: LayoutObject) {
@@ -94,16 +178,27 @@ function memberObject([piece, , , turn = 0, scale = 1]: Member, id: string, at: 
 export function furnishWaterfront(objects: LayoutObject[], style: WaterfrontStyle, seed: number,
     selectedId?: string, spawns: V3[] = []): LayoutObject[] {
   const patches = objects.filter(item => isWaterfrontGround(item) && (selectedId !== undefined
-    ? item.id === selectedId : /(?:^|-)waterfront-(?:park|beach)$/.test(item.id)));
+    ? item.id === selectedId : generatedGround.test(item.id)));
+  return furnishSites(objects, new Map(patches.map(p => [p, undefined])), style, seed, spawns).flatMap(s => s.addedPieces);
+}
+
+function furnishSites(objects: LayoutObject[], sites: Map<LayoutObject, ShoreContact[] | undefined>, style: WaterfrontStyle,
+    seed: number, spawns: V3[]) {
+  const result: {site: LayoutObject; addedPieces: LayoutObject[]}[] = [];
   const added: LayoutObject[] = [];
   const ids = new Set(objects.map(o => o.id));
-  for (const patch of patches) {
+  for (const [patch, contacts] of sites) {
+    const addedPieces: LayoutObject[] = [];
+    result.push({site:patch, addedPieces});
     const outline = footprint(patch), survey = landSurvey([patch]);
     const beside = footprintObstacle(patch);
-    const nearby = objects.filter(o => o !== patch && beside([o.position[0], o.position[2]],
-      [o.position[0], o.position[2]], Math.hypot(o.size[0], o.size[2]) / 2 + 13));
-    const masks = [...nearby, ...added].filter(o => !o.terrain).map(obstacle);
-    const waters = objects.filter(isWaterRegion);
+    const nearPatch = (o: LayoutObject) => {
+      const point: Point = [o.position[0], o.position[2]];
+      return o !== patch && beside(point, point, Math.hypot(o.size[0], o.size[2])/2 + (isWaterRegion(o) ? 65 : 13));
+    };
+    const nearby = objects.filter(nearPatch);
+    const masks = [...nearby.filter(o => !o.terrain), ...added.filter(nearPatch)].map(obstacle);
+    const shoreWater = nearby.filter(isWaterRegion);
     const otherGround = nearby.filter(o => o.terrain);
     const paving = landSurvey(otherGround.filter(o => o.terrain?.trail || o.terrain?.surface === "firm" || o.terrain?.surface === "dirt"));
     const relief = landSurvey(otherGround);
@@ -125,7 +220,7 @@ export function furnishWaterfront(objects: LayoutObject[], style: WaterfrontStyl
       const v = ((iz + .25 + .5 * random()) / nz - .5) * d;
       const cx = patch.position[0] + c * u + s * v, cz = patch.position[2] - s * u + c * v;
       const turn = group === grass || group === pine || group === shade || group === palm
-        ? patch.yaw + random() * 360 : waterfrontHeading(waters, cx, cz, patch.yaw + 90) + (random() - .5) * (sandy ? 32 : 8);
+        ? patch.yaw + random() * 360 : waterfrontHeading(shoreWater, cx, cz, patch.yaw + 90) + (random() - .5) * (sandy ? 32 : 8);
       const a = turn * Math.PI / 180, slot = key + "-waterfront-slot-" + ix + "-" + iz + "-";
       for (const [i, member] of group.entries()) {
         // Chairs stay with their shade and bins with their seating or bike rack.
@@ -136,6 +231,8 @@ export function furnishWaterfront(objects: LayoutObject[], style: WaterfrontStyl
         const x = cx + Math.cos(a) * dx + Math.sin(a) * dz, z = cz - Math.sin(a) * dx + Math.cos(a) * dz;
         const y = survey(x, z);
         if (y === undefined) continue;
+        // A single surveyed terrain mesh can extend inland or up a coastal cliff.
+        if (contacts && !contacts.some(p => y <= p.level + 7 && Math.hypot(x-p.x, z-p.z) <= (sandy ? 32 : 48))) continue;
         // Keep the open lower strand free of grass and parasols. On a flat sand
         // parcel the water footprint below supplies the dry-ground check instead.
         if (sandy && patch.size[1] > .5 && y < patch.position[1] + .38 * patch.size[1]) continue;
@@ -153,10 +250,11 @@ export function furnishWaterfront(objects: LayoutObject[], style: WaterfrontStyl
         if (!feet || feet.high - feet.low > tolerance || (relief(x, z) ?? -Infinity) > y + .12 ||
             masks.some(test => test([x, z], radius, floor.low))) continue;
         added.push(prop);
+        addedPieces.push(prop);
         ids.add(id);
         masks.push(obstacle(prop));
       }
     }
   }
-  return added;
+  return result;
 }

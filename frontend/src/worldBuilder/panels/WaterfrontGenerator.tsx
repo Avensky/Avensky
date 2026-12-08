@@ -1,17 +1,20 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { WorldButton } from "../components/WorldEditorChrome";
 import { parseLayout, type LayoutObject, type WorldLayout } from "../document/layoutDocument";
-import { addScopeMembers, scopeObjects } from "../document/layoutScopes";
+import { scopeObjects } from "../document/layoutScopes";
 import { sourceSpawns } from "../document/spawnDocument";
 import { waterfrontNames, type WaterfrontStyle } from "../generation/waterfrontDistrict";
-import { furnishWaterfront, isWaterfrontGround } from "../generation/waterfrontPlanting";
+import { furnishWaterfront, furnishWaterfrontAreas, isWaterfrontGround, waterfrontAreaSites } from "../generation/waterfrontPlanting";
 import { useBuilderStore } from "../state/builderStore";
 import { useValleyPreview } from "../state/excavationPreview";
 import { useLayoutStore } from "../state/layoutStore";
 import { useWorldEditorNavigation } from "../state/worldEditorNavigation";
 import { LandscapePlacement } from "./LandscapePlacement";
 
-type Review = {base: WorldLayout; doc: WorldLayout; addedPieces: LayoutObject[]; site: LayoutObject};
+type Review = {
+  base: WorldLayout; doc: WorldLayout; addedPieces: LayoutObject[];
+  area: string | null; selectedSite?: string; target: string;
+};
 const descriptions: Record<WaterfrontStyle, {district: string; planting: string}> = {
   "yacht-basin": {district:"A sheltered basin with finger piers and a waterfront promenade.", planting:"Palms, benches and bike racks in the park. Parasols on the upper beach."},
   "marina-cove": {district:"A small-craft dock and launch ramp beside a public beach.", planting:"Shade trees, picnic areas and bike racks in the park. Parasols on the upper beach."},
@@ -24,18 +27,21 @@ function framePatch(id: string) {
     view:"3d", cameraRevision:state.cameraRevision + 1}));
 }
 
-function ShoreFurnishings({base, sites, style, seed, valid, children}: {
-  base: WorldLayout; sites: LayoutObject[]; style: WaterfrontStyle; seed: number; valid: boolean; children: ReactNode;
+function ShoreFurnishings({base, area, style, seed, valid, children}: {
+  base: WorldLayout; area: string | null; style: WaterfrontStyle; seed: number; valid: boolean; children: ReactNode;
 }) {
   const selected = useLayoutStore(state => state.selected);
+  const sites = useMemo(() => scopeObjects(base,area,{recursive:true}).filter(isWaterfrontGround), [base,area]);
+  const scopeIds = useMemo(() => new Set(sites.map(item => item.id)), [sites]);
+  const shoreCount = useMemo(() => waterfrontAreaSites(base.objects,scopeIds).length, [base,scopeIds]);
   const index = Math.max(0, sites.findIndex(object => object.id === selected));
   const site = sites[index];
   const [review, setReview] = useState<Review|null>(null);
   const [message, setMessage] = useState<{text: string; context: string}|null>(null);
-  const context = JSON.stringify([site?.id, style, seed]);
+  const context = JSON.stringify([area, site?.id, style, seed]);
   const report = (text: string) => setMessage({text, context});
   const actions = useRef<HTMLDivElement>(null);
-  if (review && (review.base !== base || review.site.id !== site?.id)) {
+  if (review && (review.base !== base || review.area !== area || (review.selectedSite && review.selectedSite !== site?.id))) {
     setReview(null);
     report("The layout or selected patch changed. Preview the furnishings again.");
   }
@@ -51,29 +57,42 @@ function ShoreFurnishings({base, sites, style, seed, valid, children}: {
     };
   }, [review]);
 
-  function preview() {
+  function preview(allShores: boolean) {
     if (!site || !valid) return;
     try {
       const map = useBuilderStore.getState().doc;
-      const spawns = base.spawns ?? (map ? sourceSpawns(map) : []);
-      const addedPieces = furnishWaterfront(base.objects, style, seed, site.id, spawns.map(s => s.position));
-      if (!addedPieces.length) { report("No additional furnishings fit on this patch."); return; }
-      const owner = base.groups?.find(group => group.objectIds.includes(site.id));
-      const doc = parseLayout(addScopeMembers({...base, objects:[...base.objects, ...addedPieces]},
-        owner?.id ?? null, addedPieces.map(piece => piece.id)));
-      framePatch(site.id);
-      setMessage(null); setReview({base, doc, addedPieces, site});
+      const starts = (base.spawns ?? (map ? sourceSpawns(map) : [])).map(s => s.position);
+      const results = allShores ? furnishWaterfrontAreas(base.objects,style,seed,scopeIds,starts)
+        : [{site, addedPieces:furnishWaterfront(base.objects,style,seed,site.id,starts)}];
+      const changed = results.filter(result => result.addedPieces.length);
+      if (!changed.length) {
+        report(allShores ? "No additional furnishings fit on this area's shores." : "No additional furnishings fit on this patch.");
+        return;
+      }
+      const addedPieces = changed.flatMap(result => result.addedPieces);
+      const members = new Map(changed.map(result => [result.site.id,result.addedPieces.map(piece => piece.id)]));
+      const groups = base.groups?.map(group => {
+        const additions = group.objectIds.flatMap(id => members.get(id) ?? []);
+        return additions.length ? {...group,objectIds:[...group.objectIds,...additions]} : group;
+      });
+      const doc = parseLayout({...base, groups, objects:[...base.objects, ...addedPieces]});
+      const target = allShores ? changed.length + " of " + results.length + (results.length === 1 ? " shoreline patch" : " shoreline patches") : site.name;
+      if (allShores) {
+        useWorldEditorNavigation.setState({restoreCamera:false});
+        useLayoutStore.setState(state => ({placing:null, focus:"layout", view:"3d", cameraRevision:state.cameraRevision+1}));
+      } else framePatch(site.id);
+      setMessage(null); setReview({base, doc, addedPieces, area, selectedSite:allShores ? undefined : site.id, target});
     } catch (error) { report(error instanceof Error ? error.message : "Cannot preview furnishings."); }
   }
   function apply() {
     const state = useLayoutStore.getState();
     if (!review || state.doc !== base || useValleyPreview.getState().preview !== review) return;
-    state.commit(review.doc, "Added waterfront furnishings to " + review.site.name + ".");
+    state.commit(review.doc, "Added waterfront furnishings to " + review.target + ".");
     setReview(null);
-    report("Added " + review.addedPieces.length + " editable pieces to " + review.site.name + ".");
+    report("Added " + review.addedPieces.length + " editable pieces to " + review.target + ".");
   }
   if (review) return <div className="ww-route" ref={actions}>
-    <p role="status">{review.addedPieces.length} new pieces on {review.site.name}</p>
+    <p role="status">{review.addedPieces.length} new pieces on {review.target}</p>
     <div className="ww-card-grid">
       <WorldButton label="Cancel furnishings preview" onPress={() => setReview(null)}>Cancel</WorldButton>
       <WorldButton className="ww-primary" onPress={apply}>Apply furnishings</WorldButton>
@@ -92,7 +111,8 @@ function ShoreFurnishings({base, sites, style, seed, valid, children}: {
         <WorldButton onPress={() => framePatch(sites[(index + 1) % sites.length].id)}>Next patch</WorldButton>
       </div>}
     </> : <p className="ww-note">Choose an area containing a solid sand or grass terrain patch.</p>}
-    <WorldButton className="ww-primary" disabled={!site || !valid} onPress={preview}>Preview furnishings</WorldButton>
+    <WorldButton className="ww-primary" disabled={!site || !valid} onPress={() => preview(false)}>Preview furnishings</WorldButton>
+    {shoreCount > 0 && <WorldButton disabled={!valid} onPress={() => preview(true)}>Preview all shores in this area</WorldButton>}
     {message?.context === context && <p role="status">{message.text}</p>}
   </div>;
 }
@@ -123,8 +143,7 @@ export function WaterfrontGenerator({base, enter, create}: {
   </>;
   if (existing) {
     const area = base.groups?.some(group => group.id === scope) ? scope : null;
-    const sites = scopeObjects(base, area, {recursive:true}).filter(isWaterfrontGround);
-    return <ShoreFurnishings base={base} sites={sites} style={style} seed={seed} valid={valid}>{settings}</ShoreFurnishings>;
+    return <ShoreFurnishings base={base} area={area} style={style} seed={seed} valid={valid}>{settings}</ShoreFurnishings>;
   }
   return <LandscapePlacement base={base} enter={enter} name={waterfrontNames[style]} recipe={{kind:"waterfront",style,seed}} disabled={!valid}>
     {settings}

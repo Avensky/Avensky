@@ -8,7 +8,9 @@ Open **Generate → Marinas & Beaches**. Select a style and seed. **Add to this 
 | Marina cove | A public launch ramp and a shore gangway reach the water separately. A short finger pier serves a dinghy and two kayaks. The curved sand shore faces a picnic park. |
 | Dune beach | A gently rolling backdune, marked shore access, coastal grass and scattered windswept pines lead to open water. The sand at the waterline stays clear. |
 
-To furnish a beach or park that already exists, use **Furnish existing shore**. Select a solid sand or grass terrain patch in the active area, choose the style, and preview the placements. The tool fits existing library props to that patch's collision triangles and checks nearby water, paths, roads, structures and player starts. A small or steep patch may have room for only a few props. Repeating a placement with the same seed preserves occupied slots.
+To furnish a beach or park that already exists, use **Furnish existing shore** and choose a style. **Preview furnishings** covers the selected sand or grass patch. **Preview all shores in this area** finds shoreline patches across the active area and its nested blocks. The preview shows how many patches actually receive new pieces. Apply the preview once or cancel it. One undo restores the whole area.
+
+The tool fits the existing park props and trees to the terrain's collision triangles and checks nearby water, paths, roads, structures and player starts. A small or steep patch may have room for only a few props. Repeating a pass with the same seed preserves occupied slots. Each new piece stays with its patch's group so it can be moved or removed individually afterward.
 
 The seed changes shoreline shape and placement within the selected style. To reproduce a new district, copy the **Reusable chunk plan** from the preview and load it with **Generate → Import chunk plan**. Each marina provides two recreational launch markers in open water for worlds that support vessels. When a map already has team berths, the editor preserves them.
 
