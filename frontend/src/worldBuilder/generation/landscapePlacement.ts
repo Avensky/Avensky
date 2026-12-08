@@ -39,7 +39,7 @@ export function placeLandscape(base:WorldLayout, source:WorldLayout, side:Side, 
   }
   // Keep the shoreline and its physical bed above a flat support plane on legacy drafts.
   const water=source.objects.find(isWaterRegion);
-  const waterfront=source.objects.some(o=>o.id==="waterfront-bed" && o.terrain);
+  const waterfront=source.groups?.some(group=>group.id==="waterfront-shore");
   if (water && base.ground!==false) {
     let floor=water.position[1];
     if (waterfront ||

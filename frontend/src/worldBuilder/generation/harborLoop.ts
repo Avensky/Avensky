@@ -1,10 +1,11 @@
 import { rebuildRails } from "../fences/rebuildRails.ts";
-import { emptyLayout, pieceById, type LayoutGroup, type LayoutObject, type V3, type WorldLayout } from '../document/layoutDocument.ts';
+import { emptyLayout, makePieceObject, pieceById, type LayoutGroup, type LayoutObject, type V3, type WorldLayout } from '../document/layoutDocument.ts';
 import { mapExport, parseMapText, type MapDocument } from '../document/mapDocument.ts';
 import { addHarborOverlook } from './harborOverlook.ts';
 import { coastalTerrain } from './coastalTerrain.ts';
 import { colliderBox, excavateRoute } from './excavation.ts';
 import { excavationRun } from './excavationProfile.ts';
+import { harborPassengerLiner, passengerLinerDraft } from './harborPassengerLiner.ts';
 import { CARRIER, guardrailRun } from './harborPieces.ts';
 
 export const HARBOR_LOOP_ID = 'harbor_loop';
@@ -192,19 +193,8 @@ export function harborLoop(): WorldLayout {
 
   // A fixed anchorage west of the headland, clear of both launch routes.
   // The visual and the stepped marine collision proxy share one editable transform.
-  const liner = add('headland-liner', 'Passenger liner · west anchorage', 'harbor-liner',
-    [-855, HARBOR_LOOP_SEA_LEVEL - 6, -24], [34, 56, 204], '#dddeda', true, -12);
-  const section = (width: number, bottom: number, top: number, aft: number, fore: number) => ({
-    shape: 'box' as const,
-    position: [0, (bottom + top) / 112, (aft + fore) / 408] as V3,
-    size: [width / 34, (top - bottom) / 56, (fore - aft) / 204] as V3,
-  });
-  liner.parts = [
-    section(26, 0, 18, -100, -87), section(32, 0, 18, -87, 65),
-    section(27, 0, 18, 65, 80), section(17, 0, 18, 80, 93), section(7, 0, 18, 93, 102),
-    section(28, 18, 35, -86, 74), section(25, 35, 40, -64, 67),
-    section(10, 40, 53, -44.5, -29.5), section(25, 40, 42.45, 44, 68),
-  ];
+  doc.objects.push(makePieceObject(harborPassengerLiner,'headland-liner','Passenger liner · west anchorage',
+    [-855,HARBOR_LOOP_SEA_LEVEL-passengerLinerDraft,-24],-12));
 
   const carrier = pieceById(CARRIER)!;
   doc.objects.push({ id: 'harbor-loop-carrier', name: 'Big E · static offshore test deck', piece: CARRIER, position: [650, 6, 0], size: [...carrier.size], yaw: 0, color: carrier.color, solid: true, locked: false, parts: structuredClone(carrier.parts) });

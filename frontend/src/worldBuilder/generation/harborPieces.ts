@@ -1,3 +1,4 @@
+import { harborPassengerLiner } from "./harborPassengerLiner.ts";
 import data from "./carrierDeck.json" with {type:"json"};
 import type {Piece, LayoutPart, V3} from "../document/layoutDocument.ts";
 import {burkeSize,burkeCollisionParts,burkeKeelY} from "./burkeDeck.ts";
@@ -12,7 +13,7 @@ export const LIFT = "canal-lift";
 export const GUARDRAIL_MODULE_METERS = 3.6;
 export const railDamage={enabled:true,hp:5,smallArms:1,cannon:1,bomb:1,rubble:"clear" as const};
 export const carrierSize = data.size as V3;
-export const harborPieces: Piece[] = [{
+export const harborPieces: Piece[] = [harborPassengerLiner, {
   id:CARRIER, label:"Big E · docked flight deck", category:"props", collection:"Harbor Fleet",
   description:"Level CVN-65 deck. Place the origin at flight-deck height.",
   size:carrierSize, color:"#677882", parts:data.parts as LayoutPart[],

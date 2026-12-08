@@ -6,6 +6,7 @@ import { landSurvey } from "./landSurvey.ts";
 import { sanDiegoWaterfront } from "./sanDiegoWaterfront.ts";
 import marinaAssets from "../../../../avenlab-server/src/assets/staging-marina-layout.json" with {type:"json"};
 import {bankHull, bankPiece, bankCollision, boatBeam, boatLength} from "./marinaBoatBank.ts";
+import {harborVesselFit, mooredHarborVessel} from "./harborVessel.ts";
 import craftProfiles from "../../../../avenlab-server/src/assets/staging-air-water-controls.json" with {type:"json"};
 
 type Local = [number,number];
@@ -201,13 +202,22 @@ export function regionalMarinaObjects():LayoutObject[] {
       berth.name="Shelter Island · small craft launch";items.push(berth);
     }
   }
-  return [...items,...embarcaderoPiers()];
+  items.push(...embarcaderoPiers());
+  // On these solid waterfront objects the renderer and physics already inherit
+  // the object color and solidity. Keep the regional editor document compact.
+  for (const item of items) for (const part of item.parts) {
+    if (item.solid && part.solid === true) delete part.solid;
+    if (part.color === item.color) delete part.color;
+  }
+  return items;
 }
 
 const civicSites=["b-street-cruise-pier","broadway-pier"] as const;
 for(const id of civicSites) {
   const {x,z}=anchor(id);
-  regionalWaterfrontViews[id]={eye:[x-61,26,z+36],target:[x-15,1.5,z]};
+  regionalWaterfrontViews[id]=id===civicSites[0]
+    ? {eye:[x-58,25,z-43],target:[x-18,1.6,z-7]}
+    : {eye:[x-61,26,z+36],target:[x-15,1.5,z]};
 }
 
 // The public walk is continuous alongside both terminal frontages. A local
@@ -244,6 +254,17 @@ function embarcaderoPiers():LayoutObject[] {
       for(let i=-2;i<=2;i++)detail(hall,[i*w/5,h*.6,sign*(d/2+.09)],[.16,h*.72,.14],cream);
     }
     items.push(hall);
+    if(terminal) {
+      // The vessel and the measured pier share the atlas scale. The Celebrity
+      // export is X-long, and its full visual beam exceeds its gameplay hull.
+      // Shift bayward to clear the sloping shore shelf under the stern.
+      const scale=length/dimensions.pierLengthM;
+      const vessel="stage-celebrity-cruise", {beam}=harborVesselFit(vessel);
+      const ship=mooredHarborVessel(vessel,"marina-moored-b-street-celebrity","B Street · Celebrity Cruise",
+        pier.position[0]-3,site.z-(width+beam*scale)/2-.25,0,-90,scale);
+      ship.color=ship.parts[0].color!;
+      items.push(ship);
+    }
   }
   return items;
 }

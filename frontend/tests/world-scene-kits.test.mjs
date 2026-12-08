@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { addPiece, emptyLayout, parseLayoutText, layoutJSON, pieceById, updatePiece,
   MAX_LAYOUT_OBJECTS } from "../src/worldBuilder/document/layoutDocument.ts";
 import { placeSceneKit, reusableSceneGroups, sceneKits, sceneTemplate } from "../src/worldBuilder/generation/sceneKits.ts";
+import { colliderBox } from "../src/worldBuilder/generation/excavation.ts";
 import { createScope, deleteScope, selectionBounds } from "../src/worldBuilder/document/layoutScopes.ts";
 
 const blank = () => emptyLayout("scene_test");
@@ -19,7 +20,12 @@ test("all curated scenes reference installed catalog pieces and retain their aut
     for (const [i, item] of layout.objects.entries()) {
       const { piece, x, z, yaw } = kit.members[i];
       const normal = addPiece(blank(), piece, [x, 2, z], yaw).objects[0];
-      assert.deepEqual({ ...item, id: normal.id, name: normal.name }, normal);
+      if (kit.id === "cargo-berth" && piece === "stage-container-ship") {
+        assert.deepEqual(item.size,normal.size);
+        near(item.position[1],2-2.3-5.04);
+        assert.ok(item.solid && item.parts.filter(part=>part.solid).length>=3);
+        assert.equal(item.yaw,normal.yaw);
+      } else assert.deepEqual({ ...item, id: normal.id, name: normal.name }, normal);
     }
   }
 });
@@ -84,4 +90,28 @@ test("invalid or over-capacity placements leave the input document intact", () =
   assert.throws(() => placeSceneKit(doc, "container-dock", null, [0, 0, 0]), /limit/i);
   assert.equal(doc.objects.length, MAX_LAYOUT_OBJECTS - 1);
   assert.equal(doc.groups, undefined);
+});
+
+
+test("the cargo kit rotates its ship and bollards together at independent water and deck datums", () => {
+  const sea=colliderBox("dock-water","excavated-water",[60,-9.04,-30],[260,.04,270],"#446688",30,false);
+  const doc={...blank(),objects:[sea]};
+  for (const yaw of [0,90,-45,180]) {
+    const {layout,groupId}=placeSceneKit(doc,"cargo-berth",null,[60,3.5,-30],yaw);
+    const [ship,...ties]=layout.objects.slice(1);
+    assert.deepEqual(layout.groups[0].objectIds,[groupId+"-1",groupId+"-2",groupId+"-3"]);
+    near(ship.position[0],60);near(ship.position[2],-30);
+    near(ship.position[1],-9-5.04);
+    const a=yaw*Math.PI/180;
+    for (const [i,tie] of ties.entries()) {
+      const along=i===0?-55:55;
+      near(tie.position[0],60+along*Math.cos(a)+18*Math.sin(a));
+      near(tie.position[2],-30-along*Math.sin(a)+18*Math.cos(a));
+      near(tie.position[1],3.5);
+      assert.equal(ship.yaw,tie.yaw);
+    }
+    assert.deepEqual(parseLayoutText(layoutJSON(layout)),layout);
+  }
+  assert.throws(()=>placeSceneKit(doc,"cargo-berth",null,[600,3.5,-30]),/mapped water/);
+  assert.deepEqual(doc.objects,[sea]);
 });

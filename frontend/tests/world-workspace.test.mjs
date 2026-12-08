@@ -486,6 +486,47 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.deepEqual((await readWorldProject(project)).document.authored_layout,grown);
     });
 
+    await t.test("an existing freight pier accepts a second container ship, refuses a third, and supports undo", async () => {
+      const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
+      await createAPI();
+      await click(named("Generate")); await click(tile("Marinas & Beaches"));
+      await click(named("Container terminal")); await click(named("Create separate project"));
+      const before = layout.getState().doc;
+      await click(named("Generate")); await click(tile("Marinas & Beaches")); await click(named("Moor at a pier"));
+      async function select(label, value) {
+        const input = [...document.querySelectorAll("label select")].find(el => el.labels[0].textContent.startsWith(label));
+        assert.ok(input && [...input.options].some(option => option.value === value), label + " offers " + value);
+        await act(async () => {
+          input.value = value;
+          input.dispatchEvent(new dom.window.Event("change", {bubbles:true}));
+        });
+      }
+      await select("Pier or quay", "harbor-pier-1");
+      await select("Vessel", "harbor-liner");
+      await click(named("Preview berth"));
+      assert.match(document.querySelector('[role="alert"]').textContent, /straight pier/);
+      assert.equal(layout.getState().doc, before);
+      await select("Vessel", "stage-container-ship");
+      await click(named("Preview berth"));
+      assert.ok(useValleyPreview.getState().preview);
+      assert.equal(layout.getState().doc, before);
+      await click(named("Cancel berth"));
+      assert.equal(useValleyPreview.getState().preview, null);
+      assert.equal(layout.getState().doc, before);
+
+      await click(named("Preview berth")); await click(named("Moor vessel"));
+      const moored = layout.getState().doc;
+      const added = moored.objects.find(o => o.id === layout.getState().selected);
+      assert.equal(moored.objects.length, before.objects.length + 1);
+      assert.equal(added.piece, "stage-container-ship");
+      assert.ok(moored.groups.find(g => g.objectIds.includes("harbor-pier-1")).objectIds.includes(added.id));
+      await click(named("Preview berth"));
+      assert.match(document.querySelector('[role="alert"]').textContent, /obstructed/);
+      assert.ok(!named("Moor vessel"));
+      assert.equal(layout.getState().doc, moored);
+      await click(named("Undo")); assert.deepEqual(layout.getState().doc, before);
+    });
+
     await t.test("the area-wide shore preview preserves each beach owner and applies in one undo step", async () => {
       await createAPI();
       const initial = layout.getState().doc;

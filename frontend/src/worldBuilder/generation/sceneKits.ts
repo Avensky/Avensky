@@ -1,3 +1,5 @@
+import { cargoQuayFreeboard, harborVesselFit, mooredHarborVessel } from "./harborVessel.ts";
+import { isWaterRegion, waterSurfaceAt } from "./waterRegions.ts";
 import { snapKitSockets } from "../mapKit/sockets.ts";
 import { turningStreet, turningStreetTemplates } from "./turningStreets.ts";
 import { degrees, makePieceObject, parseLayout, pieceById, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
@@ -68,7 +70,7 @@ export const sceneKits: SceneKit[] = [
       industrial("forklift", 10, 5, 90), industrial("industrial-crate", 8, 10),
       exterior(198, 12, 10), exterior(133, -13, 0), at("harbor-lamp", 14, -13)],
   }, {
-    id: "cargo-berth", name: "Container ship berth", use: "Anchor the ship in water. The two bollards lie 18 m towards the quay along local +Z.",
+    id: "cargo-berth", name: "Container ship berth", use: "Place the ship over water and set Y to the quay deck. Bollards sit 18 m toward local +Z. On a map without authored water, the waterline is "+cargoQuayFreeboard+" m below the deck.",
     members: [at("stage-container-ship", 0, 0), exterior(133, -55, 18), exterior(133, 55, 18)],
   }, {
     id: "storage-yard", name: "Storage yard", use: "Place the container office facing a clear loading apron.",
@@ -111,6 +113,10 @@ export function sceneTemplate(base: WorldLayout, kitId: string) {
     const objects = kit.members.map((member, i) => {
       const piece = pieceById(member.piece);
       if (!piece) throw Error("Missing catalog piece " + member.piece);
+      if (kit.id === "cargo-berth" && piece.id === "stage-container-ship") {
+        const {profile}=harborVesselFit(piece.id);
+        return mooredHarborVessel(piece.id,"member-"+(i+1),piece.label,member.x,member.z,-cargoQuayFreeboard,member.yaw-profile.modelYaw);
+      }
       return makePieceObject(piece, "member-" + (i + 1), piece.label, [member.x, 0, member.z], member.yaw);
     });
     return { name: kit.name, use: kit.use, objects, prefix: "scene-" + kit.id, sourceId: null };
@@ -164,8 +170,13 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
   }
   const objects: LayoutObject[] = template.objects.map((member, i) => {
     const offset = rotate(member.position, yaw);
-    return { ...member, id: id + "-" + (i + 1), yaw: degrees(yaw + member.yaw),
-      position: origin.map((v,axis) => v+offset[axis]) as V3 };
+    const position=origin.map((v,axis) => v+offset[axis]) as V3;
+    if (kitId === "cargo-berth" && member.piece === "stage-container-ship") {
+      const level=waterSurfaceAt(base.objects,position[0],position[2]);
+      if (level !== null) position[1]=level-harborVesselFit(member.piece).profile.draft;
+      else if (base.objects.some(isWaterRegion)) throw Error("Place the container ship over the mapped water.");
+    }
+    return { ...member, id: id + "-" + (i + 1), yaw: degrees(yaw + member.yaw), position };
   });
   const objectIds = objects.map(o => o.id);
   const updatedGroups = kind ? [...groups, { id, name: template.name, kind, parentId: owner, objectIds }]

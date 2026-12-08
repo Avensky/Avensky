@@ -7,11 +7,18 @@ import { landSurvey } from "./landSurvey.ts";
 import { marinaOuterWaterX, waterfrontMarina } from "./waterfrontMarina.ts";
 import { planWaterfrontParking } from "./waterfrontParking.ts";
 import { furnishWaterfront } from "./waterfrontPlanting.ts";
+import { workingHarbor, workingHarborNames, type WorkingHarborStyle } from "./workingHarbor.ts";
 
-export const waterfrontNames = {
+export const shorelineNames = {
   "yacht-basin": "Yacht basin", "marina-cove": "Marina cove", "dune-beach": "Dune beach",
 } as const;
+export type ShorelineStyle = keyof typeof shorelineNames;
+export const waterfrontNames = {...shorelineNames, ...workingHarborNames};
 export type WaterfrontStyle = keyof typeof waterfrontNames;
+
+export function isWorkingHarborStyle(style: WaterfrontStyle): style is WorkingHarborStyle {
+  return Object.hasOwn(workingHarborNames, style);
+}
 
 const sea = -2;
 const west = -91, halfLength = 125;
@@ -19,7 +26,7 @@ const stations = Array.from({ length: 2 * halfLength / 5 + 1 }, (_, i) => i * 5 
 
 // Dimensions are local game metres. A common cross-section connects the park,
 // dry sand, intertidal beach and bed along precisely the same triangle edges.
-function shoreline(style: WaterfrontStyle, seed: number) {
+function shoreline(style: ShorelineStyle, seed: number) {
   const phase = (Math.imul(seed ^ (seed >>> 16), 2654435761) >>> 0) / 4294967296 * Math.PI * 2;
   return (z: number) => {
     const ripple = Math.sin(z * .042 + phase) + .5 * Math.cos(z * .082 - phase);
@@ -33,7 +40,7 @@ function shoreline(style: WaterfrontStyle, seed: number) {
   };
 }
 
-function terrain(style: WaterfrontStyle, shore: ReturnType<typeof shoreline>) {
+function terrain(style: ShorelineStyle, shore: ReturnType<typeof shoreline>) {
   const park: V3[][] = [], beach: V3[][] = [], bed: V3[][] = [];
   const waters: LayoutObject[] = [];
   const sheltered = style !== "dune-beach";
@@ -68,7 +75,7 @@ function terrain(style: WaterfrontStyle, shore: ReturnType<typeof shoreline>) {
 }
 
 type Ground = ReturnType<typeof landSurvey>;
-function access(style: WaterfrontStyle, shore: ReturnType<typeof shoreline>, ground: Ground, pierZ: number) {
+function access(style: ShorelineStyle, shore: ReturnType<typeof shoreline>, ground: Ground, pierZ: number) {
   const dunes = style === "dune-beach";
   const surface = (x: number, z: number): V3 => [x, ground(x, z)! + .035, z];
   const parkPathX = (z: number) => dunes ? -53 + 3 * Math.sin(z * .043) : shore(z).back - 8;
@@ -117,6 +124,7 @@ function parkingFootpath(apron: LayoutObject, promenade: V3[][], ground: Ground)
 export function waterfrontDistrict(style: WaterfrontStyle, seed: number, includeParking = false): WorldLayout {
   if (!Object.hasOwn(waterfrontNames, style) || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff)
     throw Error("Choose a waterfront style and a whole seed from 0 to 4294967295.");
+  if (isWorkingHarborStyle(style)) return workingHarbor(style, seed);
   // Leave a complete 60 m hull length in navigable water beyond the yacht berth.
   const shore = shoreline(style, seed), pierZ = style === "marina-cove" ? -49 : style === "yacht-basin" ? 20 : 0;
   const land = terrain(style, shore), survey = landSurvey(land);

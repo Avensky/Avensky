@@ -32,10 +32,11 @@ export function readChunkPlan(text:string):ChunkPlan {
     if (recipe.kind==="city") {
       if (![2,3].includes(recipe.blocks)) throw Error("Choose a 2 × 2 or 3 × 3 city grid.");
     } else if (recipe.kind==="waterfront") {
-      if (!Object.hasOwn(waterfrontNames, recipe.style)) throw Error("Choose a yacht basin, marina cove or dune beach.");
+      if (!Object.hasOwn(waterfrontNames, recipe.style)) throw Error("Choose a listed waterfront style.");
       if (recipe.includeParking !== undefined && typeof recipe.includeParking !== "boolean")
         throw Error("Visitor parking must be enabled or disabled.");
-      if (recipe.includeParking && recipe.style === "dune-beach") throw Error("Choose a marina style for visitor parking.");
+      if (recipe.includeParking && recipe.style !== "yacht-basin" && recipe.style !== "marina-cove")
+        throw Error("Choose a marina style for visitor parking.");
     } else if (recipe.kind!=="lake" || !["sparse","dense"].includes(recipe.settings.forest) || !["hills","peaks"].includes(recipe.settings.relief))
       throw Error("Choose a city, lake, pond, river or waterfront recipe.");
   }

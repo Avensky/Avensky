@@ -5,7 +5,7 @@ import { footprintObstacle } from "./westRidgeApproach.ts";
 import { isWaterRegion } from "./waterRegions.ts";
 import { planWaterfrontParking } from "./waterfrontParking.ts";
 
-import type { WaterfrontStyle } from "./waterfrontDistrict.ts";
+import type { ShorelineStyle } from "./waterfrontDistrict.ts";
 
 type Member = [piece: string, x?: number, z?: number, yaw?: number, scale?: number];
 type Group = Member[];
@@ -21,7 +21,7 @@ const picnic: Group = [["stage-prop-9"], ["harbor-table", 3.7, .7], ["harbor-cha
   ["harbor-chair", 3.7, 2.4, 180]];
 const shadeSeats: Group = [["stage-prop-203"], ["harbor-chair", -2.4, 2.2, -25], ["harbor-chair", 2.4, 2.2, 25]];
 const grass: Group = [["scenic-grass-grid-light"]];
-const parkGroups: Record<WaterfrontStyle, Group[]> = {
+const parkGroups: Record<ShorelineStyle, Group[]> = {
   "yacht-basin": [palm, seating, shade, cycleStop, palm, lookout],
   "marina-cove": [shade, picnic, seating, pine, cycleStop, picnic],
   "dune-beach": [grass, pine, grass, grass],
@@ -147,18 +147,18 @@ type FurnishedSite = {site: LayoutObject; addedPieces: LayoutObject[]};
 type BudgetLimit = "objects" | "shapes";
 type FurnishingPlan = {sites: FurnishedSite[]; possibleCount: number; capacityLimited: boolean; limits: BudgetLimit[]; parkingLots: number};
 
-export function planWaterfrontAreaFurnishings(objects: LayoutObject[], style: WaterfrontStyle, seed: number,
+export function planWaterfrontAreaFurnishings(objects: LayoutObject[], style: ShorelineStyle, seed: number,
     scopeIds?: ReadonlySet<string>, spawns: V3[] = [], includeParking = false): FurnishingPlan {
   return budgetedFurnishings(objects, shoreParcels(objects, scopeIds, true), style, seed, spawns, includeParking);
 }
 
-export function planWaterfrontPatchFurnishings(objects: LayoutObject[], style: WaterfrontStyle, seed: number,
+export function planWaterfrontPatchFurnishings(objects: LayoutObject[], style: ShorelineStyle, seed: number,
     selectedId: string, spawns: V3[] = [], includeParking = false): FurnishingPlan {
   const patch = objects.find(o => o.id === selectedId && isWaterfrontGround(o));
   return budgetedFurnishings(objects, new Map(patch ? [[patch, undefined]] : []), style, seed, spawns, includeParking);
 }
 
-export function furnishWaterfrontAreas(objects: LayoutObject[], style: WaterfrontStyle, seed: number,
+export function furnishWaterfrontAreas(objects: LayoutObject[], style: ShorelineStyle, seed: number,
     scopeIds?: ReadonlySet<string>, spawns: V3[] = []): FurnishedSite[] {
   return planWaterfrontAreaFurnishings(objects, style, seed, scopeIds, spawns).sites;
 }
@@ -166,7 +166,7 @@ export function furnishWaterfrontAreas(objects: LayoutObject[], style: Waterfron
 // Admit complete, physically viable slots (one seating area, picnic spot or planting)
 // in rounds so that earlier beaches cannot consume every remaining piece or shape.
 function budgetedFurnishings(objects: LayoutObject[], parcels: Map<LayoutObject, ShoreContact[] | undefined>,
-    style: WaterfrontStyle, seed: number, spawns: V3[], includeParking: boolean): FurnishingPlan {
+    style: ShorelineStyle, seed: number, spawns: V3[], includeParking: boolean): FurnishingPlan {
   const sites: FurnishedSite[] = [...parcels.keys()].map(site => ({site, addedPieces:[]}));
   const possible = new Set<string>(), limits = new Set<BudgetLimit>();
   let piecesLeft = MAX_LAYOUT_OBJECTS - objects.length, shapesLeft = MAX_LAYOUT_PARTS - layoutShapeCount(objects);
@@ -255,14 +255,14 @@ function memberObject([piece, , , turn = 0, scale = 1]: Member, id: string, at: 
 
 /** Adds individually editable library objects. Without a selection only the generator's named
  * park and beach are eligible. A selected sand/grass mesh uses its own physical triangles. */
-export function furnishWaterfront(objects: LayoutObject[], style: WaterfrontStyle, seed: number,
+export function furnishWaterfront(objects: LayoutObject[], style: ShorelineStyle, seed: number,
     selectedId?: string, spawns: V3[] = []): LayoutObject[] {
   const patches = objects.filter(item => isWaterfrontGround(item) && (selectedId !== undefined
     ? item.id === selectedId : generatedGround.test(item.id)));
   return furnishSites(objects, new Map(patches.map(p => [p, undefined])), style, seed, spawns).flatMap(s => s.addedPieces);
 }
 
-function furnishSites(objects: LayoutObject[], sites: Map<LayoutObject, ShoreContact[] | undefined>, style: WaterfrontStyle,
+function furnishSites(objects: LayoutObject[], sites: Map<LayoutObject, ShoreContact[] | undefined>, style: ShorelineStyle,
     seed: number, spawns: V3[]) {
   const result: (FurnishedSite & {slots: LayoutObject[][]})[] = [];
   const added: LayoutObject[] = [];
