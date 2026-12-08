@@ -1,6 +1,7 @@
 import { Float32BufferAttribute, Mesh, Vector3, type Object3D } from "three";
 import type { VehicleTelemetry } from "../../store/telemetry/vehicleTelemetryStore";
-import { brzDisplayMaterial } from "./brzDisplayMaterial";
+import { prepareBrzInstrumentLayers } from "./brzInstrumentLayers";
+import { createBrzLampAtlas } from "./brzLampAtlas";
 import { displayPower, instrumentBrightness } from "../../ui/Dashboard/dashboardModel";
 import { ClusterFlags } from "../../store/telemetry/clusterMasks";
 import { ResourceFlags } from "../../store/telemetry/resourceMasks";
@@ -27,7 +28,9 @@ const dials = {
 type Context = CanvasRenderingContext2D;
 function view(ctx: Context, name: keyof typeof dials) {
   const [x, y, scale] = dials[name], sy = scale * 1.131;
-  ctx.setTransform(scale, 0, 0, sy, x - 100 * scale, y - 100 * sy);
+  const density = ctx.canvas.width / WIDTH;
+  ctx.setTransform(scale * density, 0, 0, sy * density,
+    (x - 100 * scale) * density, (y - 100 * sy) * density);
 }
 function text(ctx: Context, value: string, x: number, y: number, size: number, color = "#eef1f4", italic = false, maxWidth?: number) {
   ctx.fillStyle = color;
@@ -87,7 +90,8 @@ function paintScales(ctx: Context, maxSpeed: number, maxRpm: number, redline: nu
   arc(ctx, 100, 100, 80, RPM_START - .13, RPM_END + .13, 30, "#f1f0e8");
   arc(ctx, 100, 100, 90, rpmAngle(redline, maxRpm), RPM_END, 7, "#bb2927");
   scale(ctx, rpmTicks(maxRpm), 94, 76, 15, redline / 1000);
-  text(ctx, "RPM×1000", 100, 119, 10, "#cdd4da");
+  // Keep the dial center open; the original design has dedicated speed/gear LCDs.
+  text(ctx, "RPM×1000", 100, 55, 9, "#cdd4da");
 
   view(ctx, "auxiliary");
   arc(ctx, 121, 121, 61, 0, (1 - heat) * Math.PI / 2, 5, "#b91c35");
@@ -119,98 +123,12 @@ const lampMask = drivingLamps.reduce((mask, [, bit]) => mask | bit, 0);
 const bothArrows = VehicleFlags.BLINKER_LEFT | VehicleFlags.BLINKER_RIGHT;
 const sportGreen = "#54f58e";
 
-// At the normal seat the entire face measures about 114 × 50 CSS pixels.
-// Keep the tach sweep and the three original wells. Give the numeric readings
-// the space used by the dual printed speed scales in the close-up view.
-// Stop the compact sweep above the lower message strip, even at zero RPM.
-const drivingAngle = (angle: number) => RPM_END - (RPM_END - angle) * .9;
-function drivingPlate(ctx: Context, maxRpm: number, redline: number) {
-  ctx.resetTransform();
-  ctx.fillStyle = "#080b10"; ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  for (const name of ["speed", "auxiliary", "rpm"] as const) {
-    view(ctx, name);
-    disc(ctx, 100, 100, 97, "#06090d", "#788695", 3);
-  }
-  arc(ctx, 100, 100, 88, drivingAngle(RPM_START), RPM_END, 13, "#e3e7eb");
-  arc(ctx, 100, 100, 88, drivingAngle(rpmAngle(redline, maxRpm)), RPM_END, 13, "#ff433b");
-  for (const tick of rpmTicks(maxRpm)) {
-    if (tick.major) mark(ctx, 100, 100, drivingAngle(tick.angle), 84, 95, 3, "#070b12");
-  }
-}
-
-function drivingReadings(ctx: Context, data: {
-  speed: string; unit: string; gear: string; mode: string; rpm: number | null;
-  fuel: number | null; temp: number | null; heat: number; maxRpm: number;
-  redline: number; flags: number; absOff: boolean; tracOff: boolean;
-  live: boolean; on: boolean; sport: boolean; message: string; notice: boolean; alert: boolean;
-}) {
-  const white = "#ffffff", amber = "#ffca77", red = "#ff6556";
-  function read(value: string, x: number, y: number, size: number, width: number, color = white) {
-    ctx.font = `bold ${size}px Arial, sans-serif`;
-    ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(value, x, y, width);
-  }
-  view(ctx, "rpm");
-  if (data.rpm !== null) {
-    mark(ctx, 100, 100, drivingAngle(rpmAngle(data.rpm, data.maxRpm)), 73, 96, 12, "#fd3118");
-  }
-  if (data.on) {
-    read(data.speed, 100, 82, 85, 134);
-    read(data.unit, 100, 126, 31, 96, amber);
-  }
-  // Keep the lamp independent of the clock, trip and warning messages.
-  const warnings: [string, string][] = [];
-  if (data.notice) warnings.push([data.message, data.alert ? red : amber]);
-  if (!data.live && data.on) warnings.push(["SIGNAL —", amber]);
-  if (data.absOff) warnings.push(["ABS OFF", amber]);
-  if (data.tracOff) warnings.push(["TRAC OFF", amber]);
-  for (const [label, bit, color] of drivingLamps) {
-    if (data.flags & bit && bit !== ClusterFlags.DOOR_OPEN) warnings.push([label, color]);
-  }
-  if (!warnings.length && data.message) read(data.message, 100, 157, 32, 128, amber);
-  if (warnings.length === 1) read(warnings[0][0], 100, 157, 32, 129, warnings[0][1]);
-  if (warnings.length > 1) {
-    const columns = Math.ceil(warnings.length / 2);
-    const width = 126 / columns;
-    warnings.forEach(([label, color], i) => {
-      read(label, 37 + width * (i % columns + .5), 149 + Math.floor(i / columns) * 21, 22, width - 3, color);
-    });
-  }
-
-  view(ctx, "speed");
-  if (data.on) {
-    read("RPM", 100, 36, 38, 103, "#cfdae6");
-    read(data.rpm === null ? "—" : String(Math.round(data.rpm)), 100, 80, 65, 161,
-      data.rpm !== null && data.rpm >= data.redline ? red : white);
-    if (data.sport) {
-      read("VSC", 100, 122, 40, 106, sportGreen);
-      read("SPORT", 100, 156, 40, 130, sportGreen);
-    }
-  }
-  view(ctx, "auxiliary");
-  if (!data.on) return;
-  read(data.gear, 100, 57, 77, 88, amber);
-  read(data.mode, 100, 101, 34, 118);
-  function level(name: string, y: number, fraction: number | null, color: string) {
-    read(name, 48, y, 26, 24);
-    ctx.fillStyle = "#39434d"; ctx.fillRect(67, y - 7, 89, 14);
-    if (fraction === null) read("—", 110, y, 26, 60);
-    else { ctx.fillStyle = color; ctx.fillRect(67, y - 7, 89 * fraction, 14); }
-  }
-  level("F", 131, data.fuel, data.flags & ClusterFlags.LOW_FUEL ? amber : white);
-  level("T", 157, data.temp, data.temp !== null && data.temp >= data.heat ? red : "#76dcff");
-}
-
 /** Replace only the authored gauge face, retaining its real geometry and trim.
  * UVs are measured from that face, so the dials remain attached through camera,
  * chassis and alignment changes. */
 export function prepareBrzInstruments(root: Object3D) {
   const mesh = root.getObjectByName("Mesh127__Color_A08_5_0");
   if (!(mesh instanceof Mesh) || mesh.geometry.getAttribute("position").count !== 144) return;
-  const canvas = document.createElement("canvas");
-  canvas.width = WIDTH; canvas.height = HEIGHT;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
   const sourceGeometry = mesh.geometry, sourceMaterial = mesh.material;
   const sourceDynamic = mesh.userData.dynamic;
   const geometry = sourceGeometry.clone();
@@ -228,7 +146,6 @@ export function prepareBrzInstruments(root: Object3D) {
     uv[i * 2 + 1] = (positions.getY(i) - min.y) / (max.y - min.y);
   }
   geometry.setAttribute("uv", new Float32BufferAttribute(uv, 2));
-  const { texture, material } = brzDisplayMaterial(canvas);
   const z = (min.z + max.z) / 2;
   const corners = [
     new Vector3(min.x, max.y, z), new Vector3(max.x, max.y, z),
@@ -238,15 +155,17 @@ export function prepareBrzInstruments(root: Object3D) {
   // with a millimeter of margin at the viewport edge.
   const toModel = root.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
   const bounds = geometry.boundingBox!.clone().applyMatrix4(toModel).expandByScalar(.001);
+  const layers = prepareBrzInstrumentLayers(mesh, geometry, WIDTH, HEIGHT);
+  if (!layers) { geometry.dispose(); return; }
+  const { material, liveContext: ctx, staticContext: backing } = layers;
   mesh.geometry = geometry; mesh.material = material;
   mesh.userData.dynamic = true;
-  const plate = document.createElement("canvas");
-  plate.width = WIDTH; plate.height = HEIGHT;
-  const backing = plate.getContext("2d");
   let previousScales = "", previous = "", disposed = false, lastMinute = -1, clock = "";
+  const icons = createBrzLampAtlas(() => { previous = ""; });
+  const lamp = (label: string, color: string, x: number, y: number) => icons.draw(ctx, label, color, x, y);
 
   return {
-    face: { canvas, corners, material, bounds },
+    face: { get canvas() { return layers.detailCanvas; }, corners, material, bounds },
     update(data: VehicleTelemetry, options: {
       compact?: boolean;
       units: "mph" | "kmh"; brightness: number; highContrast: boolean;
@@ -255,13 +174,13 @@ export function prepareBrzInstruments(root: Object3D) {
       if (disposed) return;
       const power = displayPower(data), on = power === "on" || power === "running" || power === "cranking";
       const live = data.signal === "live" && on;
-      material.color.setScalar(instrumentBrightness(options.brightness, on || !!options.door, options.highContrast));
+      layers.setBrightness(instrumentBrightness(options.brightness, on || !!options.door, options.highContrast));
       const config = data.config;
       const maxSpeed = speedFaceMax(config.speedMaxKph), maxRpm = rpmFaceMax(config.maxRpm);
       const redline = config.redlineRpm ?? 7500;
       const heat = instrumentFraction(config.overheatC, config.minTempC, config.criticalC) ?? 1;
       const compact = !!options.compact;
-      const scales = [maxSpeed, maxRpm, redline, heat, compact].join("/");
+      const scales = [maxSpeed, maxRpm, redline, heat].join("/");
       const speed = live && Number.isFinite(data.speedKph) ? data.speedKph : null;
       const value = speed === null ? "—" : String(Math.round(speed / (options.units === "mph" ? MPH_TO_KPH : 1)));
       const rpm = live && Number.isFinite(data.rpm) ? data.rpm : null;
@@ -284,20 +203,26 @@ export function prepareBrzInstruments(root: Object3D) {
       const minute = clockVisible ? Math.floor(Date.now() / 60000) : 0;
       // The compact speed readout is digital. Only the close-up speed needle
       // moves between integer readings. All other analog inputs stay precise.
-      const key = [scales, on, live, compact ? value : speed, rpm, gear, mode, sport, minute, door,
-        door ? undefined : trip, fuel, temp, flags, turn, absOff, tracOff, on ? options.units : undefined].join("/");
+      // Skip subpixel changes at a normal driving distance; no change to
+      // actual telemetry, network updates, or the vehicle's physical state.
+      const speedPaint = speed === null ? null : compact ? Math.round(speed * 2) / 2 : speed;
+      const rpmPaint = rpm === null ? null : compact ? Math.round(rpm / 32) * 32 : rpm;
+      const fuelPaint = fuel === null ? null : compact ? Math.round(fuel * 128) / 128 : fuel;
+      const tempPaint = temp === null ? null : compact ? Math.round(temp * 128) / 128 : temp;
+      const key = [scales, compact, on, live, value, speedPaint, rpmPaint, gear, mode, sport, minute, door,
+        door ? undefined : trip, fuelPaint, tempPaint, flags, turn, absOff, tracOff, on ? options.units : undefined].join("/");
       if (key === previous) return;
       previous = key;
 
       // The printed face is static. Telemetry only repaints the moving parts
       // and readouts, using a single texture and the existing mesh draw.
-      if (!backing || scales !== previousScales) {
-        if (compact) drivingPlate(backing ?? ctx, maxRpm, redline);
-        else paintScales(backing ?? ctx, maxSpeed, maxRpm, redline, heat);
+      if (scales !== previousScales) {
+        paintScales(backing, maxSpeed, maxRpm, redline, heat);
+        layers.markStatic();
         previousScales = scales;
       }
-      ctx.resetTransform();
-      if (backing) ctx.drawImage(plate, 0, 0);
+      layers.resizeLive(compact);
+      layers.beginLive();
       const unit = options.units === "mph" ? "MPH" : "KM/H";
       const alert = door === "open" || door === "moving";
       if (minute !== lastMinute) {
@@ -307,65 +232,60 @@ export function prepareBrzInstruments(root: Object3D) {
       }
       const message = door ? { open: "DOOR OPEN", moving: "STOP FIRST", locked: "LOCKED", unlocked: "UNLOCKED" }[door]
         : trip ?? (on ? clock : "");
-      if (compact) {
-        drivingReadings(ctx, { speed: value, unit, gear, mode, rpm, fuel, temp, heat, maxRpm, redline, flags,
-          absOff, tracOff, live, on, sport, message, notice: !!(door || trip), alert });
-      } else {
+      {
         view(ctx, "speed");
-        needle(ctx, 100, 100, speed === null ? null : speedAngle(Math.max(0, Math.min(maxSpeed, speed)), maxSpeed), 90);
+        needle(ctx, 100, 100, speedPaint === null ? null : speedAngle(Math.max(0, Math.min(maxSpeed, speedPaint)), maxSpeed), 90);
         // Each telltale stays put when another warning switches on or off.
         speedLamps.forEach(([label, bit, color], i) => {
-          if (flags & bit) text(ctx, label, 151, 73 + i * 18, 9, color);
+          if (flags & bit && !lamp(label, color, 151, 73 + i * 18))
+            text(ctx, label, 151, 73 + i * 18, 9, color);
         });
         view(ctx, "auxiliary");
-        needle(ctx, 121, 79, fuel === null ? null : -fuel * Math.PI / 2, 60);
-        needle(ctx, 121, 121, temp === null ? null : (1 - temp) * Math.PI / 2, 60);
+        needle(ctx, 121, 79, fuelPaint === null ? null : -fuelPaint * Math.PI / 2, 60);
+        needle(ctx, 121, 121, tempPaint === null ? null : (1 - tempPaint) * Math.PI / 2, 60);
         auxiliaryLamps.forEach(([label, bit, color], i) => {
-          if (flags & bit) text(ctx, label, 47 + (i % 2) * 37, 59 + Math.floor(i / 2) * 14, 9, color);
+          if (flags & bit && !lamp(label, color, 47 + (i % 2) * 37, 59 + Math.floor(i / 2) * 14))
+            text(ctx, label, 47 + (i % 2) * 37, 59 + Math.floor(i / 2) * 14, 9, color);
         });
         if (absOff) text(ctx, "ABS OFF", 65, 129, 9, "#ffb956");
         if (tracOff) text(ctx, "TRAC OFF", 65, 142, 9, "#ffb956");
 
         view(ctx, "rpm");
-        const tachAngle = rpm === null ? null : rpmAngle(rpm, maxRpm);
+        const tachAngle = rpmPaint === null ? null : rpmAngle(rpmPaint, maxRpm);
         needle(ctx, 100, 100, tachAngle, 90);
         if (tachAngle !== null) mark(ctx, 100, 100, tachAngle, 65, 90, 3.2, "#ea3b1f");
-        // Keep the moving needle behind the LCD and the tip on the printed band.
-        ctx.fillStyle = alert ? "#500d05" : on || door ? "#211105" : "#120c08";
-        ctx.fillRect(49, 139, 102, 26);
-        if (message) text(ctx, message, 100, 152, door ? 17 : trip ? 15 : 19, alert ? "#fff6dc" : "#ffca77", false, 98);
-        if (sport) {
-          ctx.fillStyle = "#060e0b"; ctx.fillRect(41, 106, 118, 28);
-          text(ctx, "VSC SPORT", 100, 120, 25, sportGreen, false, 115);
-        }
+        // The original speed LCD is upper-right; gear/clock is below the hub.
+        // These areas must not cover the redline, analog scales or indicator lights.
         ctx.fillStyle = on ? "#211105" : "#120c08";
-        ctx.save();
-        ctx.beginPath(); ctx.arc(100, 100, 65, 0, 2 * Math.PI); ctx.clip();
-        ctx.fillRect(52, 44, 96, 47);
-        ctx.fillStyle = "#080b10"; ctx.fillRect(114, 44, 2, 47);
-        ctx.restore();
+        ctx.fillRect(122, 110, 56, 29);
+        ctx.fillRect(62, 150, 88, 30);
+        if (message) text(ctx, message, 96, 142, door ? 10 : trip ? 9 : 10,
+          alert ? "#ff9279" : "#ffca77", false, 105);
+        if (sport) text(ctx, "VSC SPORT", 100, 103, 10, sportGreen, false, 96);
         if (on) {
           const lcd = "#ffbc56";
-          text(ctx, value, 84, 66, 39, "#ffe9b4", false, 55);
-          text(ctx, unit, 84, 85, 12, lcd);
-          text(ctx, gear, 131, 66, 37, lcd, false, 27);
-          text(ctx, mode, 131, 85, 11, lcd);
+          text(ctx, value, 157, 123, 20, "#ffe9b4", false, 48);
+          text(ctx, unit, 134, 134, 7, lcd, false, 25);
+          text(ctx, "GEAR", 84, 158, 7, lcd, false, 31);
+          text(ctx, gear, 132, 165, 19, lcd, false, 24);
+          text(ctx, mode, 84, 171, 7, lcd, false, 31);
           if (!live) text(ctx, "SIGNAL —", 100, 131, 10, "#e5a45d");
         }
       }
       view(ctx, "rpm");
       if (turn & VehicleFlags.BLINKER_LEFT) text(ctx, "◀", 6, 33, 19, "#76e892");
       if (turn & VehicleFlags.BLINKER_RIGHT) text(ctx, "▶", 194, 33, 19, "#76e892");
-      texture.needsUpdate = true;
+      layers.finishLive();
     },
     dispose() {
       if (disposed) return;
       disposed = true;
+      icons.dispose();
       mesh.geometry = sourceGeometry; mesh.material = sourceMaterial;
       if (sourceDynamic === undefined) delete mesh.userData.dynamic;
       else mesh.userData.dynamic = sourceDynamic;
-      geometry.dispose(); material.dispose(); texture.dispose();
-      canvas.width = canvas.height = plate.width = plate.height = 1;
+      layers.dispose();
+      geometry.dispose();
     },
   };
 }
