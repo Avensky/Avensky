@@ -8,11 +8,11 @@ export type { HubMotionPresentation } from "./hubMotionPresentation";
 
 export type HubGesture = { kind: "talk" | "toss" | "catch"; startedAt: number };
 type Pose = Emote["keys"][number][1];
-type Motion = "idle" | "walk" | "brisk" | "run" | "backRun" | "air" | "tread" | "swim" | "climb" | "hang" | "shimmy" | "dead" | HubGesture["kind"];
-const motions: readonly Motion[] = ["idle", "walk", "brisk", "run", "backRun", "air", "tread", "swim", "climb", "hang", "shimmy", "dead", "talk", "toss", "catch"];
+type Motion = "idle" | "walk" | "brisk" | "run" | "backRun" | "air" | "tread" | "swim" | "climb" | "hang" | "shimmy" | "corner" | "dead" | HubGesture["kind"];
+const motions: readonly Motion[] = ["idle", "walk", "brisk", "run", "backRun", "air", "tread", "swim", "climb", "hang", "shimmy", "corner", "dead", "talk", "toss", "catch"];
 type MotionState = { weights: Record<Motion, number>; speed: number; gestureTime: number };
 const createMotionState = (): MotionState => ({
-  weights: { idle: 1, walk: 0, brisk: 0, run: 0, backRun: 0, air: 0, tread: 0, swim: 0, climb: 0, hang: 0, shimmy: 0, dead: 0, talk: 0, toss: 0, catch: 0 },
+  weights: { idle: 1, walk: 0, brisk: 0, run: 0, backRun: 0, air: 0, tread: 0, swim: 0, climb: 0, hang: 0, shimmy: 0, corner: 0, dead: 0, talk: 0, toss: 0, catch: 0 },
   speed: 0, gestureTime: 0,
 });
 // Three evaluates every track for any positive action weight. End a completed
@@ -95,6 +95,15 @@ export const createHubCharacterEmotes = (rig: GaitRig = DEFAULT_GAIT_RIG): reado
     right:[[-.34,.55-.10*Math.sin(phase),.33],[-.35,.84-.12*Math.sin(phase),.20]],
     feet:{l:[0,.20,.15*Math.sin(phase)],r:[0,.20,-.15*Math.sin(phase)]},
   }),32),
+  // The world-facing yaw follows the server's measured wall-normal arc.
+  // This lightweight cross-reach only animates the hands and torso.
+  loop("corner",.7,phase=>({
+    torso:[-.2,.12*Math.sin(phase),.09*Math.sin(phase)],
+    head:[.08,-.07*Math.sin(phase),0],
+    left:[[.37,.63+.13*Math.sin(phase),.33],[.42,.88,.21]],
+    right:[[-.37,.63-.13*Math.sin(phase),.33],[-.42,.88,.21]],
+    feet:{l:[0,.19,.13*Math.sin(phase)],r:[0,.19,-.13*Math.sin(phase)]},
+  }),32),
   { id:"hub-dead", name:"dead", duration:1, keys:[0,1].map(time=>[time,{
     rise:-.34, torso:[.58,0,0], head:[-.28,0,0],
     left:[[.40,-.65,.15],[.5,-.9,.4]],
@@ -132,7 +141,7 @@ function sampleMotionWeights(actor: Pick<HubActor, "speed" | "grounded" | "swimm
   weights.run = actor.grounded ? movement * run : 0;
   weights.backRun = 0; weights.air = actor.grounded ? 0 : 1;
   weights.tread = 0; weights.swim = 0; weights.climb = 0;
-  weights.hang = 0; weights.shimmy = 0; weights.dead = 0;
+  weights.hang = 0; weights.shimmy = 0; weights.corner = 0; weights.dead = 0;
   weights.talk = 0; weights.toss = 0; weights.catch = 0;
   if (actor.swimming) {
     const stroke = MathUtils.smoothstep(speed, .08, .7);
@@ -143,13 +152,15 @@ function sampleMotionWeights(actor: Pick<HubActor, "speed" | "grounded" | "swimm
   if (actor.climbing) {
     weights.idle = weights.walk = weights.brisk = weights.run = weights.air =
       weights.tread = weights.swim = 0;
-    if(Math.abs(actor.climb_shift??0)>.06)weights.shimmy=1;
+    if(actor.climb_mode==="cornering")weights.corner=1;
+    else if(Math.abs(actor.climb_shift??0)>.06)weights.shimmy=1;
     else if(actor.climb_mode==="hanging")weights.hang=1;
     else weights.climb=1;
   }
   if (actor.dead) {
     weights.idle = weights.walk = weights.brisk = weights.run = weights.air =
-      weights.tread = weights.swim = weights.climb = weights.hang = weights.shimmy = 0;
+      weights.tread = weights.swim = weights.climb = weights.hang = weights.shimmy =
+        weights.corner = 0;
     weights.dead = 1;
   }
   const elapsed = gesture ? Math.max(0, (now - gesture.startedAt) / 1000) : 0;
