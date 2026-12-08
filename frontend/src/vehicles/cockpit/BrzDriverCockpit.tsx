@@ -177,7 +177,8 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
       current.console.update(data, { tab: presentation.consoleTab, brightness: preferences.dashboardBrightness,
         highContrast: preferences.highContrast, units: preferences.speedUnit, combatAllowed: armed, health,
         radio, compactRadio, rating: !compactRadio && presentation.consoleTab === "radio" && radio.powered && radio.credits
-          ? currentRating(radio.credits.id)?.mine ?? 0 : undefined, navigation: navigationView });
+          ? currentRating(radio.credits.id)?.mine ?? 0 : undefined, navigation: navigationView,
+        stationNotice: presentation.consoleTab === "nav" ? current.radio?.stationNotice() : undefined });
     }
     current.detail.showRadio(refineRadio && console?.visible ? gl.domElement.parentElement : null);
     const racingGauges = active && preferences.hudGroups.gauges
