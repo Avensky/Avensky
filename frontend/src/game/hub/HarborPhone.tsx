@@ -75,7 +75,7 @@ export function HarborPhone() {
     initial === "taxi" || initial === "jobs" ? initial : "home");
   const selectedApp = useRef<App>(initial === "missions" || initial === "jobs" ? initial : "taxi");
   const [jobField, setJobField] = useState<JobField>("hauling");
-  const fromJobs = useRef(false);
+  const [fromJobs, setFromJobs] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const pressOwner = useMenuPressOwner(".phone-screen");
   const map = useWorldStore(s => s.map);
@@ -86,8 +86,8 @@ export function HarborPhone() {
   const harbor = map?.map_id === "harbor_loop" && !!map.land_tornado && !match;
   const taxi = harbor && walking;
   const back = useCallback(() => {
-    if ((page === "dispatch" || page === "rideshare") && fromJobs.current) {
-      fromJobs.current = false;
+    if ((page === "dispatch" || page === "rideshare") && fromJobs) {
+      setFromJobs(false);
       setPage("jobs");
       return;
     }
@@ -102,7 +102,7 @@ export function HarborPhone() {
           ?.focus({ preventScroll: true });
       }
     });
-  }, [initial, page]);
+  }, [fromJobs, initial, page]);
 
   useLayoutEffect(() => {
     if (page !== "home") return;
@@ -132,7 +132,7 @@ export function HarborPhone() {
 
   function open(app: App) {
     selectedApp.current = app;
-    fromJobs.current = false;
+    setFromJobs(false);
     if (app === "missions") {
       useUIStore.setState({ phoneApp: "missions" });
       useUIStore.getState().setOverlay("missions");
@@ -146,7 +146,7 @@ export function HarborPhone() {
       onKeyDown={trapMenuFocus}>
       <header className="phone-header">
         <button type="button" className="phone-back"
-          aria-label={page === "home" || (page === "jobs" && initial === "jobs") ? "Close phone" : fromJobs.current ? "Back to Jobs" : "Back to phone home"} onClick={back}>
+          aria-label={page === "home" || (page === "jobs" && initial === "jobs") ? "Close phone" : fromJobs ? "Back to Jobs" : "Back to phone home"} onClick={back}>
           <MenuIcon name="back" /><ControlGlyph controller="B" keyboard="Esc" />
         </button>
         <h1>{title}</h1>
@@ -168,8 +168,8 @@ export function HarborPhone() {
         </div>}
         {page === "taxi" && (taxi ? <TaxiApp /> : <p className="phone-app-status">Step out on foot in Harbor Loop to call a taxi.</p>)}
         {page === "jobs" && <JobsBoard field={jobField} selectField={setJobField} harbor={harbor}
-          dispatch={() => { fromJobs.current = true; setPage("dispatch"); }}
-          rideShare={() => { fromJobs.current = true; setPage("rideshare"); }}/>}
+          dispatch={() => { setFromJobs(true); setPage("dispatch"); }}
+          rideShare={() => { setFromJobs(true); setPage("rideshare"); }}/>}
         {page === "rideshare" && (harbor ? <RideShareApp /> : <p className="phone-app-status">Ride Share is available in Harbor Loop.</p>)}
         {page === "dispatch" && (harbor ? <DispatchApp /> : <p className="phone-app-status">Dispatch is available in Harbor Loop.</p>)}
         {page === "messages" && <MessagesApp />}
