@@ -105,8 +105,9 @@ impl Shift {
         let Some(trip) = self.active.as_mut() else { return };
         let p = body.translation();
         if let Some(npc) = &mut trip.npc {
-            let [x, _, z] = trip.offer.pickup.position;
-            let at_curb = (p.x-x).hypot(p.z-z) <= REACH;
+            let [x, y, z] = trip.offer.pickup.position;
+            let at_curb = (p.x-x).hypot(p.z-z) <= REACH &&
+                (p.y - (y + nominal_offset)).abs() < 0.75;
             match npc.advance(dt, safely_stopped && at_curb) {
                 NpcAdvance::ReadyToRide => {
                     // Seats are server-owned and are filled only when the
