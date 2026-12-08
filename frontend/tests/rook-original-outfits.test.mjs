@@ -135,6 +135,26 @@ test('new Rooks start in their authored shirt and tie for every personality and 
   }
 });
 
+test('creator styles fall back on the old actor or when the native starter donor is absent', async () => {
+  for (const [nativeActor, donors] of [[false, ['dorian-original-06']], [true, []]]) {
+    const local = await createServer({ server: { middlewareMode: true, hmr: false, ws: false },
+      optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error',
+      define: { __ROOK_DORIAN_ENABLED__: JSON.stringify(nativeActor), __STAGING_ASSET_RELEASE__: 'null',
+        __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(donors), __DRESSING_ROOM_MOBILE_IDS__: '[]' } });
+    try {
+      const { CHARACTER_STYLES, creatorChoice } = await local.ssrLoadModule('/src/game/characters/characterStyles.ts');
+      const { ROOK_ID, isEquippableOutfit } = await local.ssrLoadModule('/src/game/characters/characterCatalog.ts');
+      assert.equal(isEquippableOutfit({ id: ROOK_ID, outfit: 'dorian-original-06' }), false);
+      for (const style of CHARACTER_STYLES) {
+        const choice = creatorChoice(style.id, 'male');
+        assert.equal(choice.outfit, style.male.previousOutfit, style.id);
+        assert.equal(isEquippableOutfit(choice), true);
+        assert.equal(choice.appearance.item_colors, undefined);
+      }
+    } finally { await local.close(); }
+  }
+});
+
 test('mismatched or incomplete native donors leave the coherent starter outfit visible', () => {
   for (const damage of ['different bind pose', 'missing coat', 'missing skin', 'wrong rig']) {
     const scene = actor(), source = donor();
