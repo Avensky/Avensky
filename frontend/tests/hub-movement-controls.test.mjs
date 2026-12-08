@@ -175,6 +175,38 @@ test("character-facing movement keeps steering, camera look and pace independent
       await key("keyup","Space");
       await key("keyup","KeyW");
     });
+    await check("holding Jump alone hangs, W/S climbs vertically, A/D shimmies and release drops", async () => {
+      await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
+        feet:[0,8,0],grounded:false,climbing:true,climb_mode:"hanging",
+        climb_shift:0,grip_seconds:10,dead:false}}}));
+      assert.match(document.body.textContent,/Hanging from ledge/);
+      await key("keydown","Space");
+      let row=await send();
+      assert.equal(row.climb,true,"held Jump alone must keep the grip");
+      assert.equal(row.climb_vertical,0);
+      assert.equal(row.climb_lateral,0);
+      await key("keydown","KeyD");
+      row=await send();
+      assert.equal(row.climb_lateral,1,"D is a right-side shimmy");
+      assert.equal(row.climb_vertical,0);
+      assert.equal(row.yaw,0,"shimmy does not turn the body off its wall");
+      await key("keyup","KeyD");
+      await key("keydown","KeyA");
+      row=await send();
+      assert.equal(row.climb_lateral,-1,"A shimmies in the opposite direction");
+      await key("keyup","KeyA");
+      await key("keydown","KeyW");
+      assert.equal((await send()).climb_vertical,1,"W pulls upward");
+      await key("keyup","KeyW");
+      await key("keydown","KeyS");
+      assert.equal((await send()).climb_vertical,-1,"S descends the wall");
+      await key("keyup","KeyS");
+      await key("keyup","Space");
+      row=await send();
+      assert.equal(row.climb,false,"releasing grip causes the server to drop");
+      assert.equal(row.climb_lateral,0);
+      assert.equal(row.climb_vertical,0);
+    });
     await check("human fatal falls and stamina are displayed without allowing dead input", async () => {
       await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
         grounded:false,swimming:false,climbing:true,grip_seconds:7.1,health:35,deaths:0}}}));
