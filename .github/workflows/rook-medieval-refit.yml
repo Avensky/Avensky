@@ -8,6 +8,8 @@ on:
       - 'scripts/characters/rook/test_refit_native_glb.py'
       - 'scripts/characters/rook/review_medieval_contact.py'
       - 'scripts/characters/rook/test_review_medieval_contact.py'
+      - 'scripts/characters/rook/smooth_clearance_vertex_deformation.py'
+      - 'scripts/characters/rook/test_smooth_clearance_vertex_deformation.py'
   workflow_dispatch:
 
 permissions:
@@ -31,6 +33,7 @@ jobs:
           python -m py_compile scripts/characters/rook/refit_native_glb.py
           python -m unittest discover -s scripts/characters/rook -p 'test_refit_native_glb.py' -v
           python -m unittest discover -s scripts/characters/rook -p 'test_review_medieval_contact.py' -v
+          python -m unittest discover -s scripts/characters/rook -p 'test_smooth_clearance_vertex_deformation.py' -v
       - name: Confirm private commercial GLBs are not included
         run: |
           test ! -f scripts/characters/rook/vest-outfit-04.glb
