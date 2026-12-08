@@ -7,6 +7,14 @@ Open **Generate → Marinas & Beaches**. Select a style and seed. **Add to this 
 | Yacht basin | Three parallel docks each hold ten boats on each side. Cruisers, sailing catamarans, dinghies, runabouts and center-consoles fill 60 slips. A 60 m superyacht lies alongside the shore-facing walkway. The fairways lead to an opening in the breakwater. |
 | Marina cove | Two double-sided docks hold 40 boats, including one solo and one tandem kayak. The public launch ramp reaches the water separately from the pedestrian gangway. |
 | Dune beach | A gently rolling backdune, marked shore access, coastal grass and scattered windswept pines lead to open water. The sand at the waterline stays clear. |
+| Cruise terminal | A 290 m Celebrity liner lies alongside the passenger pier, with baggage handling, a pickup shelter and a midships boarding ramp. |
+| Container terminal | A 160 m container ship lies beside a cargo pier with container stacks, forklift access and a shore-side freight office. |
+| Fishing harbor | The green fishing boat, wooden fishing boat and BOA trawler share two service piers. The spacing includes the trawler’s outboard gear. |
+| Superyacht quay | The 60 m stepped-glass superyacht, 40 m motor yacht, 38 m Frickies yacht and 15 m flybridge cruiser share two piers. |
+
+**Moor at a pier** fits one vessel into an existing district. Select a pier or quay wall and a vessel, then choose **Preview berth**. The editor tries both sides of the pier and both headings. It checks the full model width, water coverage, draft, overhead clearance and a straight departure of one vessel length beyond the bow. **Moor vessel** adds the ship to the pier's group. Undo removes that placement. This mode places the ship. The four complete harbor styles also supply boarding ramps and shore facilities.
+
+On the **San Diego–Baja Regional Practice** map, open **B Street Pier & Cruise Ship Terminal → Visit the modeled waterfront** to see the Celebrity liner on the north side of the pier. The ship and pier use the regional map's 1:8 scale. Broadway Pier remains open beside it.
 
 The preview counts occupied slips separately from alongside berths. In the layout tree, open **Docks and slips → Dock A** to select that row's main walkway, finger piers and boats. Each boat has a slip label. The marginal walkway connects the rows to the shore gangway. Rows of docked sailboats show standing masts with their sails down.
 

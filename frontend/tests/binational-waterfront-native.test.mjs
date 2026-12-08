@@ -183,6 +183,55 @@ test("the Embarcadero piers use the documented 1:8 decks, separate berth faces a
   }
 });
 
+test("Celebrity lies alongside B Street at pier scale and both piers have a clear departure into the bay",async()=>{
+  const ship=byId("marina-moored-b-street-celebrity"), pier=byId("bin-marina-b-street-cruise-pier");
+  const profile=craftProfiles.find(p=>p.id==="stage-celebrity-cruise");
+  const source=stagingSceneryFor(profile.id), scale=pier.size[0]/304;
+  assert.equal(ship.piece,source.id);
+  assert.ok(ship.solid && ship.parts.some(p=>p.solid!==false));
+  for(const axis of [0,1,2]) proche(ship.size[axis],source.size[axis]*scale);
+  proche(ship.position[1],-profile.draft*scale);
+  proche(Math.sin((ship.yaw-profile.modelYaw)*Math.PI/180),-1);
+  const [length,height,beam]=ship.size;
+  const gap=pier.position[2]-pier.size[2]/2-ship.position[2]-beam/2;
+  assert.ok(gap>.2 && gap<.5,"clearance from the full visual envelope to the pier");
+  assert.ok(Math.abs(ship.position[0]-pier.position[0])<=length*.1);
+  const view=regionalWaterfrontViews["b-street-cruise-pier"];
+  assert.ok(view.eye[2]<ship.position[2] && view.target[2]<pier.position[2],"near-side view of the moored liner");
+
+  await RAPIER.init();
+  const world=makeWorld({objects:items});
+  const seabed=landSurvey(items.filter(o=>o.piece==="terrain-grid"));
+  const envelope=new RAPIER.Cuboid(length/2,height/2,beam/2);
+  try {
+    for(const [id,side] of [["b-street-cruise-pier",-1],["broadway-pier",1]]) {
+      const deck=byId("bin-marina-"+id),occupied=deck===pier;
+      const x=occupied?ship.position[0]:deck.position[0]-3;
+      const z=occupied?ship.position[2]:deck.position[2]+side*((deck.size[2]+beam)/2+gap);
+      // Head west clear of the piers, turn through a 42 m radius, then
+      // enter the shared north–south fairway. Broadway keeps its own approach.
+      const route=[];
+      for(let d=0;d<=45;d++) route.push([x-d,z,0]);
+      for(let deg=1;deg<=90;deg++) {
+        const turn=deg*Math.PI/180;
+        route.push([x-45-42*Math.sin(turn),z+42*(1-Math.cos(turn)),deg]);
+      }
+      for(let d=1;d<=22;d++) route.push([x-87,z+42+d,90]);
+      for(const [cx,cz,yaw] of route) {
+        const angle=yaw*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+        for(const dx of [-length/2,0,length/2]) for(const dz of [-beam/2,0,beam/2])
+          proche(waterSurfaceAt(water,cx+c*dx+s*dz,cz-s*dx+c*dz),0);
+        const survey=seabed.footprint(cx,cz,length,beam,yaw);
+        assert.ok(survey && survey.high<ship.position[1]-.14,id+" keel clearance at "+[cx,cz]);
+        const hit=world.intersectionWithShape({x:cx,y:ship.position[1]+height/2,z:cz},
+          {x:0,y:Math.sin(angle/2),z:0,w:Math.cos(angle/2)},envelope,undefined,undefined,undefined,undefined,
+          collider=>!occupied || collider.parent().userData.id!==ship.id);
+        assert.equal(hit?.parent().userData.id,undefined,id+" obstructed at "+[cx,cz]);
+      }
+    }
+  } finally {world.free();}
+});
+
 test("each new solid waterfront fixture clears the existing physical streets, buildings and airfield assets",async()=>{
   await RAPIER.init();
   const isNew=o=>o.id.startsWith("bin-marina-") || o.id.startsWith("marina-moored-");

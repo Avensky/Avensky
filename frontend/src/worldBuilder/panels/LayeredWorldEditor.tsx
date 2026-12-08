@@ -483,7 +483,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
           <WorldTile title="Airfield Circuit" detail="Waterfront lap + rooftop" onPress={()=>setPanel("airfield")}><AirfieldPicture/></WorldTile>
           <WorldTile title="Parking Structure" detail="Spiral ramps · 2–7 levels" onPress={()=>setPanel("parking")}><ParkingPicture above={3} below={2}/></WorldTile>
           <WorldTile title="Summit Crossing" detail="Underpass + ridge trail" onPress={()=>setPanel("pass")}><LandscapePicture scene="bridge"/></WorldTile>
-          <WorldTile title="Marinas & Beaches" detail="Docks, sand and parkland" onPress={() => setPanel("waterfront")}><LandscapePicture scene="water"/></WorldTile>
+          <WorldTile title="Marinas & Beaches" detail="Marinas, ship berths and beaches" onPress={() => setPanel("waterfront")}><LandscapePicture scene="water"/></WorldTile>
           <WorldTile title="Park Ponds" detail="Water + footbridge" onPress={() => setPanel("pond")}><LandscapePicture scene="water"/></WorldTile>
           <WorldTile title="Lake Aster" detail="Lake circuit" onPress={() => setPanel("lake")}><LandscapePicture scene="lake"/></WorldTile>
           <WorldTile title="River Valley" detail={doc?.valley ? "Edit bends and peaks" : "Shape a river road"} onPress={() => setPanel("valley")}><LandscapePicture scene="river"/></WorldTile>
@@ -627,7 +627,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
         {panel === "waterfront" && doc && <WaterfrontGenerator base={doc} enter={enter} create={(style, seed, includeParking) => {
           void navigate(async () => {
             const layout = waterfrontDistrict(style, seed, includeParking);
-            await createWorldProject({name:layout.title, source:lakeMap(layout, "Coastal waterfront and park access"), layout,
+            await createWorldProject({name:layout.title, source:lakeMap(layout, layout.title + " waterfront district"), layout,
               template:"waterfront-"+style+"-"+seed});
             return true;
           });

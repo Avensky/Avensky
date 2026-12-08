@@ -3,22 +3,30 @@ import { WorldButton } from "../components/WorldEditorChrome";
 import { MAX_LAYOUT_OBJECTS, MAX_LAYOUT_PARTS, parseLayout, type LayoutObject, type WorldLayout } from "../document/layoutDocument";
 import { scopeObjects } from "../document/layoutScopes";
 import { sourceSpawns } from "../document/spawnDocument";
-import { waterfrontNames, type WaterfrontStyle } from "../generation/waterfrontDistrict";
+import { isWorkingHarborStyle, shorelineNames, waterfrontNames, type ShorelineStyle, type WaterfrontStyle } from "../generation/waterfrontDistrict";
 import { isWaterfrontGround, planWaterfrontAreaFurnishings, planWaterfrontPatchFurnishings, waterfrontAreaSites } from "../generation/waterfrontPlanting";
 import { useBuilderStore } from "../state/builderStore";
 import { useValleyPreview } from "../state/excavationPreview";
 import { useLayoutStore } from "../state/layoutStore";
 import { useWorldEditorNavigation } from "../state/worldEditorNavigation";
+import { PierMooring } from "./PierMooring";
 import { LandscapePlacement } from "./LandscapePlacement";
 
 type Review = {
   base: WorldLayout; doc: WorldLayout; addedPieces: LayoutObject[];
   area: string | null; selectedSite?: string; target: string; capacity: string; parking: string;
 };
-const descriptions: Record<WaterfrontStyle, {district: string; planting: string}> = {
+const descriptions: Record<ShorelineStyle, {district: string; planting: string}> = {
   "yacht-basin": {district:"Parallel docks with double-sided slips, a separate superyacht berth and a waterfront promenade.", planting:"Palms, benches and bike racks in the park. Parasols on the upper beach."},
   "marina-cove": {district:"Two docks with double-sided slips and a public launch ramp beside the beach.", planting:"Shade trees, picnic areas and bike racks in the park. Parasols on the upper beach."},
   "dune-beach": {district:"An open coast with a walking trail through the backdunes.", planting:"Sparse coastal grasses on sand, with Torrey pines on grassy ground."},
+};
+
+const harborDescriptions = {
+  "cruise-terminal": "Berth a cruise liner alongside a passenger pier with a clear approach to open water.",
+  "cargo-terminal": "Place a container ship alongside a freight quay with a shoreside loading area.",
+  "fishing-harbor": "Moor the two fishing boats and the working trawler at piers spaced for their hulls and gear.",
+  "superyacht-quay": "Give each yacht a quayside berth sized to its length and beam.",
 };
 
 function framePatch(id: string) {
@@ -28,7 +36,7 @@ function framePatch(id: string) {
 }
 
 function ShoreFurnishings({base, area, style, seed, valid, includeParking, children}: {
-  base: WorldLayout; area: string | null; style: WaterfrontStyle; seed: number; valid: boolean; includeParking: boolean; children: ReactNode;
+  base: WorldLayout; area: string | null; style: ShorelineStyle; seed: number; valid: boolean; includeParking: boolean; children: ReactNode;
 }) {
   const selected = useLayoutStore(state => state.selected);
   const sites = useMemo(() => scopeObjects(base,area,{recursive:true}).filter(isWaterfrontGround), [base,area]);
@@ -138,25 +146,32 @@ function ShoreFurnishings({base, area, style, seed, valid, includeParking, child
 export function WaterfrontGenerator({base, enter, create}: {
   base: WorldLayout; enter: (id:string) => void; create: (style:WaterfrontStyle, seed:number, includeParking:boolean) => void;
 }) {
-  const [existing, chooseExisting] = useState(false);
-  const [style, chooseStyle] = useState<WaterfrontStyle>("yacht-basin");
+  const [mode, chooseMode] = useState<"new" | "furnish" | "berth">("new");
+  const existing = mode === "furnish";
+  const [selectedStyle, chooseStyle] = useState<WaterfrontStyle>("yacht-basin");
+  const style = existing && isWorkingHarborStyle(selectedStyle) ? "yacht-basin" : selectedStyle;
+  const working = isWorkingHarborStyle(style);
+  const canAddParking = style === "marina-cove" || style === "yacht-basin";
   const [newParking, setNewParking] = useState(true);
   const [shoreParking, setShoreParking] = useState(false);
-  const includeParking = style !== "dune-beach" && (existing ? shoreParking : newParking);
+  const includeParking = canAddParking && (existing ? shoreParking : newParking);
   const [value, changeSeed] = useState("17");
   const scope = useWorldEditorNavigation(state => state.scopeId);
   const seed = Number(value);
   const valid = /^\d{1,10}$/.test(value) && seed <= 0xffffffff;
+  const modes = <div className="ww-card-grid">
+      <WorldButton selected={mode === "new"} onPress={() => chooseMode("new")}>New waterfront</WorldButton>
+      <WorldButton selected={existing} onPress={() => chooseMode("furnish")}>Furnish existing shore</WorldButton>
+      <WorldButton selected={mode === "berth"} onPress={() => chooseMode("berth")}>Moor at a pier</WorldButton>
+    </div>;
+  if (mode === "berth") return <>{modes}<PierMooring base={base}/></>;
   const settings = <>
-    <div className="ww-card-grid">
-      <WorldButton selected={!existing} onPress={() => chooseExisting(false)}>New waterfront</WorldButton>
-      <WorldButton selected={existing} onPress={() => chooseExisting(true)}>Furnish existing shore</WorldButton>
-    </div>
+    {modes}
     <h3>Waterfront style</h3>
-    <div className="ww-card-grid">{(Object.keys(waterfrontNames) as WaterfrontStyle[]).map(id =>
+    <div className="ww-card-grid">{(Object.keys(existing ? shorelineNames : waterfrontNames) as WaterfrontStyle[]).map(id =>
       <WorldButton key={id} selected={style===id} onPress={() => chooseStyle(id)}>{waterfrontNames[id]}</WorldButton>)}</div>
-    <p className="ww-note">{descriptions[style][existing ? "planting" : "district"]}</p>
-    {style !== "dune-beach" && <WorldButton selected={includeParking}
+    <p className="ww-note">{working ? harborDescriptions[style] : descriptions[style][existing ? "planting" : "district"]}</p>
+    {canAddParking && <WorldButton selected={includeParking}
       onPress={() => existing ? setShoreParking(!includeParking) : setNewParking(!includeParking)}>Include visitor parking</WorldButton>}
     <label className="ww-field">Layout seed
       <input inputMode="numeric" maxLength={10} value={value} onChange={event => changeSeed(event.target.value)}/>
@@ -164,7 +179,7 @@ export function WaterfrontGenerator({base, enter, create}: {
     <WorldButton onPress={() => changeSeed(String(valid ? (seed+1)>>>0 : 17))}>Next seed</WorldButton>
     {!valid && <p role="alert">Enter a whole number from 0 to 4294967295.</p>}
   </>;
-  if (existing) {
+  if (existing && !working) {
     const area = base.groups?.some(group => group.id === scope) ? scope : null;
     return <ShoreFurnishings base={base} area={area} style={style} seed={seed} valid={valid} includeParking={includeParking}>{settings}</ShoreFurnishings>;
   }

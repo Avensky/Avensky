@@ -113,7 +113,7 @@ Run `node --test tests/world-parcels.test.mjs tests/world-workspace.test.mjs` fr
 
 ## Marinas and beaches
 
-**Generate → Marinas & Beaches** builds a yacht basin, a small-craft cove or a dune beach. Use **Furnish existing shore** to plant and furnish an existing sand or grass patch. The [waterfront guide](../../../docs/WATERFRONT_EDITOR.md) covers placement, previews, reproducible seeds and the San Diego references.
+**Generate → Marinas & Beaches** builds yacht and fishing harbors, cruise and container terminals, marina coves and dune beaches. **Moor at a pier** fits a registered ship to an existing pier and checks its departure. Use **Furnish existing shore** to plant and furnish an existing sand or grass patch. The [waterfront guide](../../../docs/WATERFRONT_EDITOR.md) covers placement, previews, reproducible seeds and the San Diego references.
 
 ## Regional Drive
 
