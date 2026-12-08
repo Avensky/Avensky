@@ -236,6 +236,22 @@ mod tests {
     }
 
     #[test]
+    fn new_collision_mid_pivot_rejects_hanging_inside_a_blocked_body_volume() {
+        let mut physics=inside(0.0);
+        let feet=Vector::new(0.0,2.0,-1.95);
+        let capsule=Capsule::new_y(HALF_SEGMENT,RADIUS);
+        let old=climbing::contact(&physics,"human",feet,Vector::x()).unwrap();
+        let turn=plan_inner(&physics,"human",&capsule,feet,old,1.0,
+            climbing::GripMode::Hanging).expect("original two-wall turn");
+        physics.colliders.insert(ColliderBuilder::cuboid(0.20,1.0,0.20)
+            .translation(Vector::new(0.0,feet.y+CENTER,-1.95)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        let (result,_)=advance_inner(&physics,"human",&capsule,feet,turn);
+        assert!(matches!(result,InnerStep::Broken),
+            "cannot rotate through a collision inserted during the turn");
+    }
+
+    #[test]
     fn continuous_round_vertical_wall_adapts_the_hand_normal_without_teleport() {
         let mut physics=PhysicsWorld::new();
         // A cylinder is a real continuous curved vertical collider, not a
