@@ -71,6 +71,7 @@ struct Walker {
     grounded: bool,
     swimming: bool,
     grip: Option<climbing::Grip>,
+    grip_reserve: f32,
     health: u8,
     deaths: u32,
     dead_until: Option<u64>,
@@ -212,7 +213,8 @@ impl Hub {
     pub(crate) fn place_test_walker(&mut self, id: &str, feet: [f32; 3], grounded: bool) {
         let feet = Vector::from(feet);
         self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw: 0.0, vertical: 0.0,
-            speed: 0.0, grounded, swimming:false, grip:None, health:fall_damage::HUMAN_MAX_HEALTH,
+            speed: 0.0, grounded, swimming:false, grip:None, grip_reserve:climbing::GRIP_SECONDS,
+                health:fall_damage::HUMAN_MAX_HEALTH,
             deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
             motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
     }
@@ -359,6 +361,7 @@ impl Hub {
                 walker.grounded=true;
                 walker.swimming=false;
                 walker.grip=None;
+                walker.grip_reserve=climbing::GRIP_SECONDS;
                 walker.health=fall_damage::HUMAN_MAX_HEALTH;
                 walker.vertical=0.0;
                 walker.dead_until=None;
@@ -387,10 +390,12 @@ impl Hub {
             // static wall from dry ground OR an open canal. Wall geometry and
             // motion are always validated by the server, not the client.
             if walker.grip.is_none() && fresh && walker.motion.climb &&
+                walker.grip_reserve>0.0 &&
+                (walker.vertical> -5.0 || walker.swimming) &&
                 direction.norm_squared()>0.25 {
                 if let Some(normal)=climbing::contact(physics,id,walker.feet,direction) {
                     walker.grip=Some(climbing::Grip {
-                        normal, remaining:climbing::GRIP_SECONDS
+                        normal, remaining:walker.grip_reserve
                     });
                     walker.swimming=false;
                     walker.grounded=false;
@@ -419,6 +424,7 @@ impl Hub {
                             grip.remaining=(grip.remaining-
                                 dt*if walker.motion.run {1.65} else {1.0}).max(0.0);
                             walker.feet=next;
+                            walker.grip_reserve=grip.remaining;
                             walker.grip=Some(climbing::Grip {normal,..grip});
                             walker.grounded=false;
                             walker.vertical=0.0;
@@ -505,6 +511,9 @@ impl Hub {
                     walker.safe_stand_ticks=walker.safe_stand_ticks.saturating_add(1);
                     if walker.safe_stand_ticks>=fall_damage::SAFE_CHECKPOINT_TICKS {
                         walker.checkpoint=walker.feet;
+                        // Gripping a new wall does not magically restore
+                        // stamina; only sustained, safe ground rest does.
+                        walker.grip_reserve=climbing::GRIP_SECONDS;
                     }
                 } else {
                     walker.safe_stand_ticks=0;
@@ -535,7 +544,7 @@ impl Hub {
             id, feet: [actor.feet.x, actor.feet.y, actor.feet.z], yaw: actor.yaw, speed: actor.speed, grounded: actor.grounded,
             swimming: actor.swimming, climbing: actor.grip.is_some(), health: actor.health,
             dead: actor.dead_until.is_some(), deaths: actor.deaths,
-            grip_seconds: actor.grip.as_ref().map_or(climbing::GRIP_SECONDS,|grip|grip.remaining),
+            grip_seconds: actor.grip.as_ref().map_or(actor.grip_reserve,|grip|grip.remaining),
             transition: actor.transition.as_ref(), taxi: actor.taxi.as_ref().and_then(taxi::Ride::cab_view),
         }).collect();
         if actors.is_empty() && self.sent_empty_frame { return None; }
