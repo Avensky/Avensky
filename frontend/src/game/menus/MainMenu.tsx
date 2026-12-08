@@ -198,7 +198,7 @@ function GarageStations() {
         </div>)}
       </div>
     </section>
-    {resumedAt && <p className="garage-menu-notice" role="status">Saved world location: {resumedAt.district_id.replaceAll("_", " ")} · {resumedAt.kind}. Enter World to resume at the server-confirmed location.</p>}
+    {resumedAt && <p className="garage-menu-notice" role="status">Saved world location: {resumedAt.district_id.replaceAll("_", " ")} · {resumedAt.kind}. Last server-reported checkpoint; the server controls your Enter World spawn.</p>}
     <ScreenNotice message={joining ? undefined : error} role="alert" />
     {joining && <p className="garage-menu-notice"><MenuLoadingStatus>Entering the Harbor…</MenuLoadingStatus></p>}
     {stationNotice?.index === selectedIndex && <p className="garage-menu-notice">
