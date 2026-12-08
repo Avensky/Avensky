@@ -620,3 +620,76 @@ mod yacht_club_fare_tests {
         assert_eq!(offers[0].dropoff.label,"High Bridge approach");
     }
 }
+
+
+#[cfg(test)]
+mod npc_ride_lifecycle_tests {
+    use super::*;
+    use rapier3d::prelude::RigidBodyBuilder;
+
+    fn shift_with_npc(count: usize) -> Shift {
+        let offer=Offer {
+            id:"staged-npc-ticket".into(),
+            party_size:count,
+            pickup:Stop{label:"Museum".into(),position:[0.,0.,0.]},
+            dropoff:Stop{label:"Station".into(),position:[150.,0.,0.]},
+            fare:45,live:false,members:Vec::new(),
+        };
+        let seats=vec!["rear_right","rear_left","rear_center","front_passenger"];
+        Shift {
+            id:"shift".into(),career:"test".into(),round:0,
+            active:Some(Trip {
+                id:"assigned-trip".into(),offer,seats:Vec::new(),
+                departed:false,last:[0.;2],remaining:0.,
+                npc:NpcParty::new(count),
+                npc_seats:seats[..count].to_vec(),
+            }),
+        }
+    }
+
+    #[test]
+    fn boarding_is_authoritative_and_mileage_begins_only_after_last_npc_seat() {
+        let body=RigidBodyBuilder::dynamic().translation(Vector::new(0.,1.,0.)).build();
+        let mut shift=shift_with_npc(2);
+        shift.active.as_mut().unwrap().npc.as_mut().unwrap().request_pickup().unwrap();
+        for _ in 0..27 { shift.track(&body,true,0.1,true,1.); }
+        let trip=shift.active.as_ref().unwrap();
+        assert!(trip.seats.is_empty());
+        assert!(!trip.departed);
+        assert_eq!(trip.remaining,0.);
+        for _ in 0..22 {shift.track(&body,true,0.1,true,1.);}
+        let trip=shift.active.as_ref().unwrap();
+        assert!(trip.departed);
+        assert_eq!(trip.seats,vec!["rear_right","rear_left"]);
+        assert!(trip.remaining>100.);
+        assert_eq!(trip.npc.as_ref().unwrap().phase,NpcPhase::Onboard);
+    }
+
+    #[test]
+    fn moving_during_handoff_never_assigns_a_seat_or_earns_mileage() {
+        let body=RigidBodyBuilder::dynamic().translation(Vector::new(0.,1.,0.)).build();
+        let mut shift=shift_with_npc(2);
+        shift.active.as_mut().unwrap().npc.as_mut().unwrap().request_pickup().unwrap();
+        for _ in 0..22 {shift.track(&body,true,0.1,true,1.);}
+        shift.track(&body,true,0.1,false,1.);
+        let trip=shift.active.as_ref().unwrap();
+        assert_eq!(trip.npc.as_ref().unwrap().phase,NpcPhase::Waiting);
+        assert!(trip.seats.is_empty());
+        assert_eq!(trip.remaining,0.);
+    }
+
+    #[test]
+    fn completed_or_cancelled_exit_releases_entire_party_without_mileage() {
+        let body=RigidBodyBuilder::dynamic().translation(Vector::new(0.,1.,0.)).build();
+        let mut shift=shift_with_npc(2);
+        shift.active.as_mut().unwrap().npc.as_mut().unwrap().request_pickup().unwrap();
+        for _ in 0..50 {shift.track(&body,true,0.1,true,1.);}
+        let trip=shift.active.as_mut().unwrap();
+        assert_eq!(trip.seats.len(),2);
+        trip.npc.as_mut().unwrap().exit_at([0.,0.,0.]);
+        trip.seats.clear();
+        for _ in 0..26 {shift.track(&body,false,0.1,false,1.);}
+        assert!(shift.active.is_none());
+        assert_eq!(shift.round,1);
+    }
+}
