@@ -2,6 +2,7 @@ import { Bone, Matrix4, MeshStandardMaterial, Object3D, Skeleton, SkinnedMesh } 
 import { isCompleteRookDorian, ROOK_STARTER_PIECES } from "./rookDorian";
 import { hasBindableRookOriginalOutfit } from "./rookOriginalOutfits";
 import { getWardrobeGarment } from "./wardrobeGarments";
+import { inspectGarmentClearance, type GarmentCollision } from "./rookGarmentClearance";
 import { coverRookSkin } from "./rookWardrobeCoverage";
 import { getRookLayer, ROOK_LAYER_FOCUS, rookLayerModelUrl, ROOK_TUCKED_HAIR_URL, type RookLayerPiece, type RookWardrobe } from "./rookWardrobe";
 
@@ -183,6 +184,35 @@ export function prepareRookLayers(root: Object3D, state: RookWardrobe, sources: 
     const originalHair = root.getObjectByName("Rook_Hair_Coat");
     if (originalHair) originalHair.visible = false;
     attach(tuckedHair, donors.get(tuckedHair)!);
+  }
+  // Developer-only live diagnostic: run on the ACTOR'S attached, skinned shirt
+  // and jacket rather than comparing separately positioned donor scenes.
+  // Explicit URL opt-in prevents a BVH build on ordinary gameplay frames.
+  if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("rookFitAudit")
+    && state.slots.top === "dorian-original-06:shirt"
+    && state.slots.outer === "rook-leather-jacket:coat") {
+    const shirt: SkinnedMesh[] = [], jacket: SkinnedMesh[] = [];
+    root.traverse(part => {
+      if (!(part instanceof SkinnedMesh)) return;
+      if (part.userData.rookLayerId === state.slots.top) shirt.push(part);
+      if (part.userData.rookLayerId === state.slots.outer) jacket.push(part);
+    });
+    let pairs: GarmentCollision[] = [];
+    let error: string | undefined;
+    try {
+      if (!shirt.length || !jacket.length) throw new Error("Selected shirt and jacket were not attached");
+      pairs = inspectGarmentClearance(shirt, jacket);
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : "Unknown clearance diagnostic error";
+    }
+    const report = { shirt: state.slots.top, jacket: state.slots.outer,
+      shirtMeshes: shirt.length, jacketMeshes: jacket.length,
+      testedPairs: pairs.length, crossingPairs: pairs.filter(pair => pair.trianglesIntersect).length,
+      collisions: pairs.filter(pair => pair.trianglesIntersect), ...(error ? { error } : {}) };
+    root.userData.rookFitAudit = report;
+    // The private geometry remains in the character; the console reports only
+    // mesh names and collision counts.
+    console.info("[Rook wardrobe fit audit]", report);
   }
   return { hasHood, dispose: releaseCoverage, applyDyes(next?: RookWardrobe) {
     for (const { id, mesh, original } of dyeMeshes) {
