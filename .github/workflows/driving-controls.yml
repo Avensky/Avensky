@@ -4,6 +4,12 @@ on:
   pull_request:
     paths:
       - "frontend/src/controls/**"
+      - "frontend/src/game/hub/**"
+      - "frontend/tests/hub-ledge-*.test.mjs"
+      - "frontend/tests/hub-wall-climbing.test.mjs"
+      - "frontend/tests/hub-swimming.test.mjs"
+      - "frontend/tests/hub-movement-controls.test.mjs"
+      - ".github/workflows/driving-controls.yml"
       - "frontend/src/audio/radioRange.ts"
       - "frontend/src/store/radio/**"
       - "frontend/src/game/dialogue/RadioDjCaptions.tsx"
@@ -180,6 +186,13 @@ jobs:
         with:
           node-version: "24"
       - run: npm --prefix frontend ci
+      - name: Verify human ledge hang, shimmy, controlled descent and controls
+        working-directory: frontend
+        run: >-
+          node --test --test-concurrency=1
+          tests/hub-ledge-hang.test.mjs tests/hub-wall-climbing.test.mjs
+          tests/hub-swimming.test.mjs tests/hub-motion-presentation.test.mjs
+          tests/hub-movement-controls.test.mjs
       - name: Verify input ownership, vehicle entry and contextual actions
         working-directory: frontend
         run: >-
