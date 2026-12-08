@@ -80,6 +80,7 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
   const swimming = useHubStore(s => s.actors[player]?.swimming === true);
   const climbing = useHubStore(s => s.actors[player]?.climbing === true);
   const hanging = useHubStore(s => s.actors[player]?.climb_mode === "hanging");
+  const cornering = useHubStore(s => s.actors[player]?.climb_mode === "cornering");
   const dead = useHubStore(s => s.actors[player]?.dead === true);
   const health = useHubStore(s => s.actors[player]?.health ?? 100);
   const grip = useHubStore(s => s.actors[player]?.grip_seconds ?? 17);
@@ -128,8 +129,9 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
     {walking && touch && !locked && <MoveStick />}
     {dead && <p className="hub-target" role="alert">Fatal fall · Recovering at your last safe ground.</p>}
     {!dead && climbing && <p className="hub-target" role="status">
-      {hanging ? "Hanging from ledge" : "Wall climbing"} · Grip {Math.ceil(grip)}s.
-      Hold Jump. W / S climb up / down, A / D shimmy sideways. Release Jump to drop.
+      {cornering ? "Turning a wall corner" : hanging ? "Hanging from ledge" : "Wall climbing"} · Grip {Math.ceil(grip)}s.
+      {cornering ? "Keep holding Jump and the same sideways direction. Release to fall." :
+        "Hold Jump. W / S climb up / down, A / D shimmy sideways. Release Jump to drop."}
     </p>}
     {!dead && swimming && !climbing && <p className="hub-target hub-swim-status" role="status">Swimming · Aim for shore.
       Hold Jump and move toward a canal wall to climb. Shift swims faster.</p>}
