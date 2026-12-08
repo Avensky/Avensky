@@ -1,0 +1,67 @@
+import { useEffect } from "react";
+import { requestSocial } from "../../net/socialClient";
+import { useSocialStore } from "../../store/social/socialStore";
+import { useUIStore } from "../../store/menus/uiStore";
+import { lapTime } from "./careerJobsModel";
+import { formatAvenBits } from "./hubQuestModel";
+import { raceSummary, raceTeamName, receiveTeamRace, useTeamRace, type RaceTeam } from "./teamRaceModel";
+
+const teams: RaceTeam[] = ["red", "blue"];
+
+export function TeamRacePanel({ world, disabled, casual, pay, action }: {
+  world: number | undefined;
+  disabled: boolean;
+  casual: boolean;
+  pay: number;
+  action: (action: string, fields?: Record<string, string | number>, drive?: boolean) => Promise<void>;
+}) {
+  const view = useTeamRace(s => s.view?.world_id === world ? s.view : null);
+  useEffect(() => {
+    if (world === undefined) return;
+    let active = true;
+    void requestSocial("team_race_get", { world_id: world }).then(response => {
+      if (active && useSocialStore.getState().view?.current_world_id === world) receiveTeamRace(response, world);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [world]);
+  const heat = view?.heat;
+  const racer = heat?.racers.find(row => row.slot === heat.you?.slot);
+  const canJoin = !heat || heat.phase === "lobby" || heat.phase === "results";
+  const underway = heat && heat.phase !== "results";
+  return <article className="jobs-order">
+    <h3>Casual Team Race</h3>
+    <p>Finish the checkpoint lap to earn today's {formatAvenBits(pay)} casual reward. Team score follows finish order.</p>
+    {casual && <p>Today's casual reward is already paid. You can still race.</p>}
+    {world === undefined && <p>Join Harbor Flight &amp; Marina to race.</p>}
+    {world !== undefined && view && view.formats.length === 0 && <p>This course has no available team grid.</p>}
+    {view && canJoin && (!racer || heat?.phase === "results") && <div className="jobs-order-actions team-race-actions">
+      {view.formats.map(size => <button key={size} type="button" disabled={disabled || Boolean(underway && heat?.size !== size)}
+        onClick={() => void action("team_race_join", { team_size: size }, true)}>Join {size}v{size}</button>)}
+    </div>}
+    {heat && <>
+      <p className="team-race-status" role="status">{raceSummary(heat)}{racer ? ` · ${raceTeamName(racer.team)}` : ""}</p>
+      {heat.phase === "lobby" && <p>The heat starts when both teams are full. The grid holds cars until the start.</p>}
+      {racer?.place != null && heat.phase === "running" && <p>Clear the lane for the other racers. You can return to the marina from Jobs.</p>}
+      <div className="team-race-teams">
+        {teams.map((team, index) => <section key={team} data-team={team} aria-label={raceTeamName(team)}>
+          <strong>{raceTeamName(team)} · {heat.scores[index]} pts</strong>
+          <ul>{heat.racers.filter(row => row.team === team).sort((a, b) =>
+            (a.place ?? 99) - (b.place ?? 99) || a.slot - b.slot).map(row => <li key={row.slot}>
+              <span>{row.name}{row.slot === racer?.slot ? " (you)" : ""}</span>
+              {row.place !== null && row.lap_ms !== null && <small>#{row.place} · {lapTime(row.lap_ms)}</small>}
+              {row.withdrawn && <small>DNF</small>}
+            </li>)}</ul>
+        </section>)}
+      </div>
+      {heat.you?.payout != null && <p className="jobs-receipt" role="status">{heat.you.payout > 0
+        ? `Daily casual reward earned +${formatAvenBits(heat.you.payout)}` : "Daily casual reward already paid."}</p>}
+      {racer && !racer.withdrawn && racer.place === null && (heat.phase === "lobby" || heat.phase === "countdown" || heat.phase === "running") &&
+        <div className="jobs-order-actions">
+          <button type="button" onClick={() => useUIStore.getState().closeOverlay()}>Return to driving</button>
+          <button type="button" disabled={disabled} onClick={() => void action("team_race_leave")}>
+            {heat.phase === "running" ? "Forfeit race" : "Leave grid"}
+          </button>
+        </div>}
+    </>}
+  </article>;
+}

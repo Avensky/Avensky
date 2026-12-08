@@ -90,6 +90,7 @@ impl Server {
                 let walkable = crate::hub::available(world);
                 let mut entry = json!({"can_edit":data.can_edit_world(world,actor,permissions),"mode_approved":data.authored.approved.contains_key(&world.id),"id":world.id,"name":world.name,"map":world.map,"owner_id":world.owner_id,"listed":world.listed,"mode":world.mode,"team_size":world.mode.map(|mode|crate::alpha::MatchFormat::for_world(mode,world.max_players).team_size),"max_players":if walkable || self.private_staging && world.is_staging_marina(){world.max_players.min(self.max_players)}else if alpha.enabled&&world.mode.is_none(){1}else{world.max_players},"players":members.len(),"active":runtimes.contains_key(&world.id),"tire_thermals":world.tire_thermals,"walkable":walkable,"locked":world.password_hash.is_some(),"invite_code":if can_share{Some(&world.invite_code)}else{None},"members":if can_share { members } else { &[] }});
                 if world.is_staging_marina() { entry["staging_marina"] = json!(true); }
+                if staging && super::team_race::venue_available(&data, world) { entry["team_race"] = json!(true); }
                 if staging && world.regional_flight_practice() { entry["regional_flight"] = json!(true); }
                 entry
             }).collect();

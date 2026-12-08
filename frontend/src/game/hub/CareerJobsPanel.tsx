@@ -7,6 +7,8 @@ import { useSocialStore } from "../../store/social/socialStore";
 import { currentStagingMarina } from "../social/stagingFleet";
 import { activities, lapTime, receiveCareerTrial, useCareerTrial, type Activity, type Gig } from "./careerJobsModel";
 import { formatAvenBits } from "./hubQuestModel";
+import { receiveTeamRace, useTeamRace } from "./teamRaceModel";
+import { TeamRacePanel } from "./TeamRacePanel";
 
 const gigNames = { coder: "Coder", racing: "Racing" };
 const diagnosticChoices = [
@@ -18,7 +20,10 @@ const diagnosticChoices = [
 export function CareerJobsPanel({ daily }: { daily: boolean }) {
   const profile = useSocialStore(s => s.view?.profile);
   const world = useSocialStore(s => currentStagingMarina(s.view)?.id);
+  const raceWorld = useSocialStore(s => s.view?.worlds.find(entry =>
+    entry.id === s.view?.current_world_id && (entry.team_race || entry.staging_marina))?.id);
   const active = useCareerTrial(s => s.trial?.world_id === world ? s.trial : null);
+  const race = useTeamRace(s => s.view?.world_id === world ? s.view?.heat : null);
   const [confirmation, confirm] = useState<Gig | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -38,7 +43,7 @@ export function CareerJobsPanel({ daily }: { daily: boolean }) {
     return () => { subscribed = false; };
   }, [world]);
 
-  async function send(action: string, fields: Record<string, string> = {}, drive = false) {
+  async function send(action: string, fields: Record<string, string | number> = {}, drive = false) {
     if (pending.current) return;
     pending.current = true;
     setBusy(true);
@@ -46,15 +51,20 @@ export function CareerJobsPanel({ daily }: { daily: boolean }) {
     setStatus("");
     try {
       useInputStore.getState().releaseControls();
-      const result = await requestSocial(action, { world_id: world, ...fields });
+      const target = action.startsWith("team_race_") ? raceWorld : world;
+      const result = await requestSocial(action, { world_id: target, ...fields });
       if (world !== undefined && "trial" in result && currentStagingMarina(useSocialStore.getState().view)?.id === world) {
         receiveCareerTrial(result.trial, world);
+      }
+      const current = useSocialStore.getState().view?.current_world_id;
+      if (raceWorld !== undefined && "formats" in result && current === raceWorld) {
+        receiveTeamRace(result, raceWorld);
       }
       if (action === "career_daily_claim" && typeof result.avb === "number") {
         setStatus(`Daily check-in earned +${formatAvenBits(result.avb)}.`);
       }
       confirm(null);
-      if (drive && currentStagingMarina(useSocialStore.getState().view)?.id === world) {
+      if (drive && current === target) {
         useGameStore.setState({ camera: "DEFAULT" });
         useUIStore.getState().closeOverlay();
       }
@@ -68,7 +78,7 @@ export function CareerJobsPanel({ daily }: { daily: boolean }) {
 
   const start = (activity: Activity) => void send("career_trial_start", { activity }, true);
   const canDrive = world !== undefined && !busy && signedIn;
-  const canStart = canDrive && !active;
+  const canStart = canDrive && !active && (!race || race.phase === "results");
   const raceRank = (career?.time_trials ?? 0) >= 5 ? "Team Driver"
     : (career?.time_trials ?? 0) >= 2 ? "Race Driver" : "Club Rookie";
   const raceNext = (career?.time_trials ?? 0) < 2 ? "Race Driver at 2 timed laps"
@@ -84,7 +94,7 @@ export function CareerJobsPanel({ daily }: { daily: boolean }) {
     {!signedIn && <p className="phone-app-status">Sign in to private staging and choose a character to get started.</p>}
     {error && <p className="jobs-error" role="alert">{error}</p>}
     {status && <p className="jobs-receipt" role="status">{status}</p>}
-    {active && <article className="jobs-order jobs-order--active">
+    {active && active.activity !== "team_race" && <article className="jobs-order jobs-order--active">
       <h3>{activities[active.activity]}</h3>
       {active.phase === "diagnose" ? <>
         <p>Route log · {active.sample_kph ?? 0} km/h across the rough section. The dash briefly jumped while the rest of the run was steady.</p>
@@ -100,6 +110,8 @@ export function CareerJobsPanel({ daily }: { daily: boolean }) {
         onClick={() => void send("career_trial_cancel")}>Cancel run</button>}
     </article>}
     {daily && rewards ? <>
+      <TeamRacePanel world={raceWorld} disabled={!signedIn || busy || Boolean(active && active.activity !== "team_race")}
+        casual={rewards.casual} pay={rewards.casual_amount} action={send}/>
       <article className="jobs-order">
         <h3>Daily check-in</h3>
         <p>Day 1 pays 25 AVB. Keep checking in to reach 120 AVB per day from day 7.</p>
@@ -117,7 +129,7 @@ export function CareerJobsPanel({ daily }: { daily: boolean }) {
       </article>
       <div className="jobs-order">
         <h3>Match rewards</h3>
-        <p>Casual · {formatAvenBits(rewards.casual_amount)} · {rewards.casual ? "Paid today" : "Finish an eligible Quickplay match"}</p>
+        <p>Casual · {formatAvenBits(rewards.casual_amount)} · {rewards.casual ? "Paid today" : "Finish a Casual Team Race or eligible Quickplay match"}</p>
         <p>Competitive · {formatAvenBits(rewards.competitive_amount)} · {rewards.competitive ? "Paid today" : "Finish an eligible Competitive match"}</p>
         <p>One reward per activity per day. Resets at midnight UTC.</p>
       </div>

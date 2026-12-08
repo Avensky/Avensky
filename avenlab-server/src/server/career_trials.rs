@@ -113,6 +113,16 @@ impl Server {
                 json!({"trial":room.club.trials.get(player).map(|trial| trial.view(world))}),
             );
         }
+        if let Some(heat) = &room.club.team_race
+            && heat.phase != crate::career_team_race::Phase::Results
+        {
+            if action == "career_trial_start" {
+                return Err("The club course is reserved for a team race.".into());
+            }
+            if heat.holds_grid(player) || heat.driving(player) {
+                return Err("Leave the team race from the Daily board first.".into());
+            }
+        }
         if room
             .club
             .pending
@@ -266,7 +276,7 @@ impl Server {
 }
 
 impl WorldRuntime {
-    fn career_relocate(
+    pub(super) fn career_relocate(
         &mut self,
         player: &str,
         slots: &[[f32; 3]],
@@ -312,6 +322,8 @@ impl WorldRuntime {
             return;
         }
         let walking = &self.hub;
+        let mut team_finishes = Vec::new();
+        let mut team_withdrawals = Vec::new();
         for (player, trial) in &mut self.club.trials {
             let Some(client) = self.game.clients.get(player) else {
                 continue;
@@ -351,10 +363,21 @@ impl WorldRuntime {
                     .to_string(),
                 );
             }
-            if let Event::Finish(finish) = event {
+            if trial.activity == Activity::TeamRace {
+                if let Event::Finish(finish) = event && let Some(time) = finish.lap_ms {
+                    team_finishes.push((player.clone(), time, trial.owner.career.clone()));
+                } else if trial.invalid() {
+                    team_withdrawals.push(player.clone());
+                }
+            } else if let Event::Finish(finish) = event {
                 self.club.pending.push(finish);
             }
         }
+        // Same-tick finishers may share an elapsed time. Break that tie
+        // consistently regardless of room iteration order.
+        team_finishes.sort_by(|a, b| (a.1, &a.2).cmp(&(b.1, &b.2)));
+        for (player, time, _) in team_finishes { self.apply_team_lap(&player, time); }
+        for player in team_withdrawals { self.withdraw_team_racer(&player); }
     }
 
     fn acknowledge_career_finish(&mut self, id: &str) {

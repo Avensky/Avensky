@@ -196,7 +196,7 @@ impl Server {
         let Some(client) = connection else { return };
         if let Some(world) = client.world_id {
             let runtime = self.runtimes.lock().await.get(&world).cloned();
-            if let Some(runtime) = runtime {
+            if let Some(runtime) = &runtime {
                 runtime.lock().await.leave(player);
             }
             if let Some(connection) = self.connections.lock().await.get_mut(player) {
@@ -218,8 +218,13 @@ impl Server {
                 .any(|entry| entry.member.world == world && entry.expires > timestamp());
             if !occupied && !reserved {
                 self.finish_empty_activity(world).await;
-                self.runtimes.lock().await.remove(&world);
-                self.chat.lock().await.clear_world(world);
+                let removable = if let Some(runtime) = &runtime {
+                    self.settle_team_race(runtime).await.is_ok()
+                } else { true };
+                if removable {
+                    self.runtimes.lock().await.remove(&world);
+                    self.chat.lock().await.clear_world(world);
+                }
             }
         }
         client.input_tx.send_replace(None);
@@ -654,6 +659,9 @@ impl Server {
             | "career_trial_start" | "career_trial_fix" | "career_trial_exit" | "career_trial_cancel") {
             return self.handle_career_jobs(player, action, &value).await;
         }
+        if matches!(action, "team_race_get" | "team_race_join" | "team_race_leave") {
+            return self.handle_team_race(player, action, &value).await;
+        }
         if matches!(action, "parking_get" | "parking_reserve" | "parking_return" | "parking_release") {
             return self.handle_parking(player, action, &value).await;
         }
@@ -929,6 +937,7 @@ mod garage;
 mod alpha_sessions;
 mod staging_marina;
 mod career_trials;
+mod team_race;
 mod marina_hauling;
 mod kayak_crew;
 mod characters;

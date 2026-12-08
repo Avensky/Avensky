@@ -6,27 +6,33 @@ import { useSocialStore } from "../../store/social/socialStore";
 import { useMissionRadioStore } from "../../store/missions/missionRadioStore";
 import { activities, lapTime, useCareerTrial } from "./careerJobsModel";
 import { formatAvenBits } from "./hubQuestModel";
+import { raceSummary, raceTeamName, useTeamRace } from "./teamRaceModel";
 import "./careerCourse.css";
 
 export function CareerCourseHud() {
   const room = useMotionView(s => s.room_id);
   const trial = useCareerTrial(s => s.trial?.world_id === room ? s.trial : null);
+  const heat = useTeamRace(s => s.view?.world_id === room ? s.view.heat : null);
+  const racer = heat?.racers.find(row => row.slot === heat.you?.slot);
+  const race = racer && !racer.withdrawn && heat?.phase !== "results" ? heat : null;
   const goal = trial?.target;
   const distance = useMotionView(s => {
     const position = s.getMe()?.position;
     return position && goal ? Math.round(Math.hypot(position[0] - goal[0], position[2] - goal[2]) / 5) * 5 : undefined;
   });
-  if (!trial) return null;
-  const message = trial.phase === "diagnose" ? "Stop and inspect the log"
-    : trial.phase === "settling" ? "Saving the finish"
-    : trial.phase === "retry" ? "Return to the starting grid to retry"
-    : `${trial.phase === "verify" ? "Verification" : "Checkpoint"} ${trial.checkpoint + 1}/${trial.checkpoints}${distance == null ? "" : ` · ${distance} m`}`;
+  if (!trial && !race) return null;
+  const message = !trial && race ? raceSummary(race)
+    : trial?.phase === "diagnose" ? "Stop and inspect the log"
+    : trial?.phase === "settling" ? "Saving the finish"
+    : trial?.phase === "retry" ? "Return to the starting grid to retry"
+    : trial ? `${trial.phase === "verify" ? "Verification" : "Checkpoint"} ${trial.checkpoint + 1}/${trial.checkpoints}${distance == null ? "" : ` · ${distance} m`}` : "";
   return <aside className="career-course-hud" aria-label="Current driving job">
-    <div><strong>{activities[trial.activity]}</strong><span>{message}</span></div>
+    <div><strong>{race && racer ? `${race.size}v${race.size} · ${raceTeamName(racer.team)}`
+      : trial && activities[trial.activity]}</strong><span>{message}</span></div>
     <button type="button" data-jobs-launcher onClick={() => {
       useInputStore.getState().releaseControls();
       useUIStore.getState().setOverlay("phone", "jobs");
-    }}>{trial.phase === "diagnose" ? "Inspect log" : "Jobs"}</button>
+    }}>{trial?.phase === "diagnose" ? "Inspect log" : "Jobs"}</button>
   </aside>;
 }
 
@@ -34,6 +40,8 @@ export function CareerCourseReceipt() {
   const profile = useSocialStore(s => s.view?.profile);
   const career = profile && `${profile.id}:${profile.active_character_id ?? ""}`;
   const receipt = profile?.progression?.driving_jobs?.last_receipt;
+  const room = useMotionView(s => s.room_id);
+  const heat = useTeamRace(s => s.view?.world_id === room ? s.view.heat : null);
   const last = useRef<{ career: typeof career; id?: string }>(undefined);
   useEffect(() => {
     const previous = last.current;
@@ -47,5 +55,15 @@ export function CareerCourseReceipt() {
       kind: "complete",
     });
   }, [career, receipt]);
+  useEffect(() => {
+    if (heat?.phase !== "results" || !heat.you) return;
+    useMissionRadioStore.getState().publish({
+      id: `team-race:${heat.id}`,
+      title: raceSummary(heat),
+      message: heat.you.payout ? `Casual Team Race · +${formatAvenBits(heat.you.payout)}`
+        : "Casual Team Race results are in Jobs → Daily.",
+      kind: "complete",
+    });
+  }, [heat]);
   return null;
 }

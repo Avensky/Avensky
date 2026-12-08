@@ -60,6 +60,7 @@ mod harbor_delivery;
 mod hauling;
 mod career_jobs;
 mod career_course;
+mod career_team_race;
 mod uri;
 mod world_scheduler;
 
@@ -92,6 +93,7 @@ async fn main() -> anyhow::Result<()> {
             admission.maintain_rescue_rewards().await;
             admission.maintain_marina_hauling().await;
             admission.maintain_career_trials().await;
+            admission.maintain_team_race().await;
         }
     });
     let mut ticker = interval(Duration::from_secs_f64(1.0 / SIMULATION_HZ));
