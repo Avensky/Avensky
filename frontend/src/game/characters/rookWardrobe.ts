@@ -140,5 +140,10 @@ export function rookMedievalOutfit(choice: CharacterChoice, number: number): Cha
   for (const item of ROOK_LAYER_PIECES) {
     if (item.requires?.top?.length === 1 && item.requires.top[0] === top.id) slots[item.slot] = item.id;
   }
+  // Outfit 01 still includes its separate Chevron bag in the complete preset,
+  // but individual pouch Equip must never force this original shirt or belt.
+  if (number === 1 && getRookLayer("rook-medieval:pouch-outfit-01")) {
+    slots.pouch = "rook-medieval:pouch-outfit-01";
+  }
   return { ...choice, rookWardrobe: { ...rookLayersFor(choice), slots } };
 }
