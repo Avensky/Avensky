@@ -9,6 +9,7 @@ import { ORIGINAL_DRESS_BELT_COLORS } from "./dressMaterials";
 import { ROOK_STARTER_PIECES, rookStarterColor, type RookStarterPiece } from "./rookDorian";
 import { rookDorianEnabled, useRookDorian } from "./rookVisualState";
 import { getWardrobeGarment } from "./wardrobeGarments";
+import { rookLayersFor, withRookDye, type RookLayerPiece } from "./rookWardrobe";
 import "./clothingColorToolbar.css";
 
 const colorPresets = CHARACTER_APPEARANCE_OPTIONS.color.map(({ id, label, color }) => ({ label: id === "original" ? "White" : label, color }));
@@ -164,6 +165,29 @@ export function ClothingColorToolbar({ choice, piece, onChange }: ColorSubject &
             disabled={gownDyes ? !Object.values(gownDyes).some(Boolean) : !colors}
             aria-label={resetLabel} onClick={() => dye()}>{resetLabel}</button>
         </div>
+      </div>
+    </div>
+  </section>;
+}
+
+export function RookLayerColorToolbar({ choice, item, onChange }: {
+  choice: CharacterChoice; item: RookLayerPiece; onChange: (next: CharacterChoice) => void;
+}) {
+  const [channel, setChannel] = useState(item.channels[0]);
+  const dyes = rookLayersFor(choice).dyes?.[item.id] ?? {};
+  const label = (value: string) => value === "color" ? "Tint" : value.replace(/[-_]/g, " ").replace(/^./, letter => letter.toUpperCase());
+  return <section className="dressing-color-toolbar" aria-label="Clothing colors">
+    <div className="dressing-color-panel">
+      <div className="apparel-color-channels" role="group" aria-label="Material colors" data-controller-row data-controller-columns="auto">
+        {item.channels.map(key => <button key={key} type="button" className="menu-control menu-panel-frame"
+          aria-pressed={channel === key} data-color-channel={key} onClick={() => setChannel(key)}>
+          <ColorSwatch color={dyes[key] ?? "#ffffff"} />{label(key)}
+        </button>)}
+      </div>
+      <div className="apparel-color-palette">
+        <ColorRow label={label(channel)} value={dyes[channel] ?? "#ffffff"}
+          onChange={color => onChange(withRookDye(choice, item.id, channel, color))}
+          onReset={dyes[channel] ? () => onChange(withRookDye(choice, item.id, channel)) : undefined} />
       </div>
     </div>
   </section>;

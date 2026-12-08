@@ -37,6 +37,7 @@ export async function preparePortraitOutfit(job: Extract<WardrobePortraitJob, { 
       const { look, scene, garments, garmentBody, hairSource, corsetScene, corsetSet } = preview;
       const model = prepareVillager(scene, {
         female: look.female, bag: job.bag, fitted: usesFittedAnimation(look),
+        rookWardrobe: preview.rookLayers && look.rookWardrobe, rookLayers: preview.rookLayers,
         wetEyes: true, garments, garmentBody, hairSource, removedClothing: look.removedClothing,
         corsetSource: corsetScene && corsetSet ? { set: corsetSet, scene: corsetScene } : undefined,
       });

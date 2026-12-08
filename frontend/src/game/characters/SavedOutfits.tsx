@@ -1,3 +1,4 @@
+import { ROOK_LAYER_PIECES } from "./rookWardrobe";
 import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { requestSocial } from "../../net/socialClient";
@@ -29,6 +30,10 @@ function outfitForCharacter(outfit: CharacterChoice, wearer: CharacterChoice): C
 }
 
 function outfitDetails(choice: CharacterChoice) {
+  if (choice.rookWardrobe) {
+    const ids = Object.values(choice.rookWardrobe.slots);
+    return ROOK_LAYER_PIECES.filter(item => ids.includes(item.id)).map(item => item.label).join(" · ") || "No clothing equipped";
+  }
   const visiblePieces = wornClothing(choice);
   const wardrobe = visiblePieces.includes("corset") ? resolveCharacterWardrobe(choice) : undefined;
   const corset = WARDROBE_CORSETS.find(item => item.id === wardrobe?.set);
@@ -49,7 +54,7 @@ function outfitDetails(choice: CharacterChoice) {
 // Device and profile records can have different key order and omit default fields.
 function outfitSignature(choice: CharacterChoice) {
   return JSON.stringify([choice.id, choice.outfit, choice.wardrobe, choice.wardrobeTrial, choice.wardrobeEase ?? 0,
-    choice.garments ?? {}, (choice.removedClothing ?? []).slice().sort(), choice.bra, choice.prop, characterAppearance(choice)],
+    choice.garments ?? {}, choice.rookWardrobe, (choice.removedClothing ?? []).slice().sort(), choice.bra, choice.prop, characterAppearance(choice)],
     (_key, value) => value && typeof value === "object" && !Array.isArray(value)
       ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value);
 }

@@ -6,10 +6,13 @@ import { createServer } from 'vite';
 
 let vite, originals, native, catalog, garments, pieces, prepareVillager, applyVillagerLook, publicHubCharacter;
 const rows = JSON.parse(await readFile(new URL('../../packages/wardrobe-catalog/rook-original-outfits.json', import.meta.url), 'utf8'));
+const layerRows = JSON.parse(await readFile(new URL('../../packages/wardrobe-catalog/rook-layer-pieces.json', import.meta.url), 'utf8'));
+const hoodHair = JSON.parse(await readFile(new URL('../../packages/wardrobe-catalog/rook-layer-support.json', import.meta.url), 'utf8'));
 test.before(async () => {
   vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false },
     optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error',
     define: { __ROOK_DORIAN_ENABLED__: 'true', __STAGING_ASSET_RELEASE__: 'null',
+      __ROOK_LAYER_ASSET_PATHS__: JSON.stringify([...layerRows.filter(row => row.source === "medieval").map(row => row.url), hoodHair.url]),
       __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(rows.map(item => item.id)) } });
   originals = await vite.ssrLoadModule('/src/game/characters/rookOriginalOutfits.ts');
   native = await vite.ssrLoadModule('/src/game/characters/rookDorian.ts');
@@ -66,8 +69,8 @@ function actor() {
   return scene;
 }
 
-function donor() {
-  const item = garments.getWardrobeGarment('dorian-original-01');
+function donor(id = 'dorian-original-01') {
+  const item = garments.getWardrobeGarment(id);
   const scene = new Group(), contract = new Group(); scene.add(contract);
   const skeleton = addRig(contract), texture = new Texture();
   contract.userData = { rookOriginalOutfit: item.id, nativeOutfitRig: 'rook-dorian-v1', completeOutfit: true,
@@ -95,6 +98,62 @@ function disposeSources(...roots) {
 
 const choice = (outfit = 'dorian-original-01', item_colors) => ({ id: 'jules-okafor', outfit,
   appearance: { ...catalog.characterAppearance(null), ...(item_colors && { item_colors }) } });
+
+test('new Rooks start in their authored shirt and tie for every personality and keep older outfits selectable', async () => {
+  const { CHARACTER_STYLES, creatorChoice } = await vite.ssrLoadModule('/src/game/characters/characterStyles.ts');
+  const { VEHICLE_DRIVERS } = await vite.ssrLoadModule('/src/game/characters/driverRoster.ts');
+  const starterId = 'dorian-original-06';
+  assert.equal(catalog.CHARACTERS.find(character => character.id === catalog.ROOK_ID).outfits[0].id, starterId);
+  assert.equal(catalog.starterDriverChoice(VEHICLE_DRIVERS.find(driver => driver.id === 'ae86-male')).outfit, starterId);
+  for (const style of CHARACTER_STYLES) {
+    const choice = creatorChoice(style.id, 'male');
+    assert.equal(choice.outfit, starterId, style.id);
+    assert.equal(catalog.isEquippableOutfit(choice), true);
+    const publicChoice = JSON.parse(JSON.stringify(choice));
+    delete publicChoice.identity;
+    delete publicChoice.appearance.personality;
+    assert.equal(publicHubCharacter(publicChoice), true);
+    assert.equal(catalog.characterLook(choice).garments.dress, starterId);
+    if (style.male.color === 'original') assert.equal(choice.appearance.item_colors, undefined);
+    else {
+      assert.equal(choice.appearance.item_colors[starterId + ':shirt'].color, style.male.color);
+      assert.equal(choice.appearance.item_colors[starterId + ':collar'].color, style.male.accent);
+    }
+  }
+  const scene = actor(), source = donor(starterId);
+  const model = prepareVillager(scene, { female: false, garments: [source] });
+  try {
+    assert.deepEqual([...source.item.pieces].sort(), ['collar', 'harness', 'pants', 'shirt', 'shoes']);
+    for (const piece of source.item.pieces) assert.equal(model.root.getObjectByName('original-' + piece).visible, true);
+    assert.equal(model.root.getObjectByName('original-body').visible, true);
+    for (const piece of native.ROOK_STARTER_PIECES) assert.equal(model.root.getObjectByName('starter-' + piece).visible, false);
+  } finally { model.dispose(); disposeSources(scene, source.scene); }
+  for (const outfit of ['night-run', 'race-crew']) {
+    const legacy = { id: catalog.ROOK_ID, outfit };
+    assert.equal(catalog.isEquippableOutfit(legacy), true);
+    assert.equal(catalog.characterLook(legacy).outfit.id, outfit);
+  }
+});
+
+test('creator styles fall back on the old actor or when the native starter donor is absent', async () => {
+  for (const [nativeActor, donors] of [[false, ['dorian-original-06']], [true, []]]) {
+    const local = await createServer({ server: { middlewareMode: true, hmr: false, ws: false },
+      optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error',
+      define: { __ROOK_DORIAN_ENABLED__: JSON.stringify(nativeActor), __STAGING_ASSET_RELEASE__: 'null',
+        __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(donors), __DRESSING_ROOM_MOBILE_IDS__: '[]' } });
+    try {
+      const { CHARACTER_STYLES, creatorChoice } = await local.ssrLoadModule('/src/game/characters/characterStyles.ts');
+      const { ROOK_ID, isEquippableOutfit } = await local.ssrLoadModule('/src/game/characters/characterCatalog.ts');
+      assert.equal(isEquippableOutfit({ id: ROOK_ID, outfit: 'dorian-original-06' }), false);
+      for (const style of CHARACTER_STYLES) {
+        const choice = creatorChoice(style.id, 'male');
+        assert.equal(choice.outfit, style.male.previousOutfit, style.id);
+        assert.equal(isEquippableOutfit(choice), true);
+        assert.equal(choice.appearance.item_colors, undefined);
+      }
+    } finally { await local.close(); }
+  }
+});
 
 test('mismatched or incomplete native donors leave the coherent starter outfit visible', () => {
   for (const damage of ['different bind pose', 'missing coat', 'missing skin', 'wrong rig']) {
@@ -252,4 +311,96 @@ test('the native collection uses saved male outfit IDs and independent coat/shir
   assert.equal(pieces.clothingColors(catalog.characterLook(reset), 'coat').color, '#445566');
   assert.equal(reset.appearance.item_colors['night-run:coat'].color, '#556677', 'edits preserve another saved outfit’s colors');
   assert.equal(JSON.stringify(original), before, 'editing a draft never mutates the saved choice');
+});
+
+test('Rook layer rendering restores the complete body on removal and rejects partial try-ons atomically', async () => {
+  const { prepareRookLayers } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeLayers.ts');
+  const root = actor(), current = native.prepareRookDorian(root);
+  assert(current);
+  const body = root.getObjectByName('body-shirt');
+  assert.equal(body.visible, false);
+  const pending = prepareRookLayers(root, { slots: { top: 'rook-medieval:outfit-06' } }, []);
+  assert.equal(pending, undefined);
+  assert.equal(root.getObjectByName('starter-shirt').visible, true);
+  assert.equal(body.visible, false);
+  const model = prepareVillager(root, { female: false, rookWardrobe: { slots: { pants: 'rook-base:pants' } } });
+  assert(model.layers);
+  assert.equal(model.root.getObjectByName('body-shirt').visible, true);
+  assert.equal(model.root.getObjectByName('body-pants').visible, false);
+  assert.equal(model.root.getObjectByName('body-shoes').visible, true);
+  assert.equal(model.root.getObjectByName('starter-shirt').visible, false);
+  assert.equal(model.root.getObjectByName('starter-pants').visible, true);
+  model.dispose();
+  assert.equal(root.getObjectByName('starter-shirt').visible, true, 'source actor stays immutable');
+  disposeSources(root);
+});
+
+test('native separately dyed shirt and coat follow actor-owned bones and preserve the sold outfit geometry', async () => {
+  const { prepareRookLayers, rookLayerAssetRequests } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeLayers.ts');
+  const root = actor(), original = donor();
+  const top = 'dorian-original-01:shirt', outer = 'dorian-original-01:coat';
+  const state = { slots: { top, outer }, dyes: { [top]: { color: '#aa1122' }, [outer]: { color: '#118899' } } };
+  const requested = rookLayerAssetRequests(state,'garage');
+  assert.equal(requested[0].url, requested[1].url);
+  assert.match(rookLayerAssetRequests({ slots: { top } },'garage')[0].url, /dorian-original-07/);
+  const model = prepareVillager(root, { female: false, rookWardrobe: state,
+    rookLayers: requested.map(({ id }) => ({ id, scene: original.scene })) });
+  assert(model.layers);
+  model.layers.applyDyes(state);
+  const shirt = model.root.getObjectByProperty('name','original-shirt'), coat = model.root.getObjectByProperty('name','original-coat');
+  assert.equal(shirt.material.color.getHexString(),'aa1122');
+  assert.equal(coat.material.color.getHexString(),'118899');
+  assert.equal(model.root.getObjectByName('starter-shirt').visible,false);
+  assert.strictEqual(shirt.skeleton.bones[0], model.root.getObjectByName(shirt.skeleton.bones[0].name));
+  assert.strictEqual(shirt.geometry,original.scene.getObjectByName('original-shirt').geometry);
+  assert.notStrictEqual(shirt.material,original.scene.getObjectByName('original-shirt').material);
+  model.layers.applyDyes({ slots: { top, outer } });
+  assert(shirt.material.color.equals(original.scene.getObjectByName('original-shirt').material.color));
+  assert.equal(prepareRookLayers(actor(), { slots: { top } }, [{ id:top, scene:original.scene }]),undefined);
+  model.dispose();
+  disposeSources(root, original.scene);
+});
+
+test('original skin cuts use metre-space distances underneath the native centimetre armature', async () => {
+  const { coverRookSkin } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeCoverage.ts');
+  const root = actor(), original = donor();
+  root.children[0].scale.setScalar(.01);
+  original.scene.children[0].scale.setScalar(.01);
+  const testMesh = root.getObjectByName('body-shirt');
+  const cut = original.scene.getObjectByName('original-body');
+  const reference = cut.geometry.getAttribute('position');
+  // The second triangle is 2 cm away in the source; its scaled object coordinates are 0.2 mm apart.
+  const positions = [...reference.array, ...Array.from(reference.array, (value, i) => i % 3 === 2 ? value + .02 : value)];
+  testMesh.geometry.setAttribute('position',new Float32BufferAttribute(positions,3)).setIndex([0,1,2,3,4,5]);
+  const immutable = testMesh.geometry;
+  const id = 'dorian-original-01:shirt';
+  const dispose = coverRookSkin(root, { slots: { top:id } }, new Map([[id,original.scene]]));
+  assert.deepEqual(Array.from(testMesh.geometry.index.array),[0,1,2]);
+  assert.equal(immutable.index.count,6);
+  dispose(); disposeSources(root,original.scene); immutable.dispose();
+});
+
+
+test('every layer can be tried from the starter, with fitted supports and independent saved dyes', async () => {
+  const { previewRookPiece, withRookLayer, withRookDye, rookLayersFor } = await vite.ssrLoadModule('/src/game/characters/rookWardrobe.ts');
+  const { validRookWardrobe } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeValidation.ts');
+  const starter = choice('dorian-original-06');
+  assert.equal(layerRows.length, 93);
+  for (const item of layerRows) {
+    const trial = previewRookPiece(starter, item);
+    assert.ok(trial, item.id);
+    assert.equal(rookLayersFor(trial).slots[item.slot], item.id);
+    const edited = withRookDye(trial, item.id, item.channels[0], '#53786a');
+    assert.equal(validRookWardrobe(edited.rookWardrobe), true, item.id);
+    const removed = withRookLayer(edited, item.slot);
+    assert.equal(rookLayersFor(removed).slots[item.slot], undefined);
+    assert.equal(validRookWardrobe(removed.rookWardrobe), true, item.id);
+    const restored = previewRookPiece(JSON.parse(JSON.stringify(removed)), item);
+    assert.equal(restored.rookWardrobe.dyes[item.id][item.channels[0]], '#53786a');
+    assert.equal(starter.rookWardrobe, undefined, 'the equipped starter remains independent of the trial');
+  }
+  const legacy = { ...choice('race-crew'), appearance: { ...catalog.characterAppearance(null), color: 'navy', accent: '#990011' } };
+  const unchanged = rookLayersFor(withRookLayer(legacy, 'shoes'));
+  assert.equal(unchanged.dyes['rook-base:shirt'].color, '#4b79a4');
+  assert.equal(unchanged.dyes['rook-base:belt'].color, '#990011');
 });

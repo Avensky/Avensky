@@ -1,0 +1,17 @@
+name: Verify Rook medieval wardrobe in staging
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/assets/rook-medieval-readback-request.json
+permissions: {}
+jobs:
+  readback:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/rook-medieval-upload.yml
+    with:
+      operation: verify

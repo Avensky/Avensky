@@ -72,10 +72,13 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
   const removedKey = look.removedClothing.join("|");
   const removedClothing = useMemo(() => removedKey ? removedKey.split("|") as WardrobeRemoval[] : [], [removedKey]);
   const fitted = usesFittedAnimation(look);
+  const rookLayers = preview.rookLayers;
+  const rookSlots = rookLayers && look.rookWardrobe?.slots;
   const createModel = useCallback(() => prepareVillager(scene, {
+      rookWardrobe: rookSlots && { slots: rookSlots }, rookLayers,
       female: look.female, animateFace: true, bag: look.bag, fitted, garments, garmentBody, hairSource, removedClothing,
       corsetSource: corsetScene && corsetSet ? { set: corsetSet, scene: corsetScene } : undefined,
-    }), [scene, look.female, look.bag, fitted, garments, garmentBody, hairSource, removedClothing, corsetScene, corsetSet]);
+    }), [scene, rookSlots, rookLayers, look.female, look.bag, fitted, garments, garmentBody, hairSource, removedClothing, corsetScene, corsetSet]);
   const model = usePreparedHero(createModel, preview, local);
   const create = useCallback(() => {
     if (!model) return { model: null, applyLook() {}, update() {}, dispose() {} };

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import layerCatalog from "../../packages/wardrobe-catalog/rook-layer-pieces.json" with { type: "json" };
+import hoodHair from "../../packages/wardrobe-catalog/rook-layer-support.json" with { type: "json" };
 import { JSDOM } from "jsdom";
 import { act, createElement as h } from "react";
 import { createServer } from "vite";
@@ -9,7 +11,9 @@ const preferred = "/models/characters/male/rook/rook-dorian.v1.glb";
 const server = () => createServer({ server: { middlewareMode: true, hmr: false, ws: false },
   optimizeDeps: { noDiscovery: true, include: [] }, appType: "custom", logLevel: "error",
   define: { __ROOK_DORIAN_ENABLED__: "true", __ROOK_MODEL_URL__: JSON.stringify(preferred),
-    __ROOK_PORTRAIT_URL__: JSON.stringify(preferred), __STAGING_ASSET_RELEASE__: "null" } });
+    __ROOK_PORTRAIT_URL__: JSON.stringify(preferred), __STAGING_ASSET_RELEASE__: "null",
+    __ROOK_LAYER_ASSET_PATHS__: JSON.stringify([hoodHair.url, ...layerCatalog.filter(item => item.source === "medieval" && item.id !== "rook-medieval:kaftan-05").map(item => item.url)]),
+    __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(["dorian-original-01", "dorian-original-03", "dorian-original-06"]) } });
 
 test("accessory Equip copies only the selected accessory and dye across a pending outfit", async () => {
   const vite = await server();
@@ -65,7 +69,7 @@ test("accessory Equip copies only the selected accessory and dye across a pendin
   } finally { await vite.close(); }
 });
 
-test("Rook glasses and bag share explicit preview, dye, Discard and saved Equip without committing a clothing trial", async () => {
+test("Rook browses every layer, dyes, removes and equips independent pieces while preserving accessories and saved looks", async () => {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/", pretendToBeVisual: true });
   const originals = new Map();
   for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document,
@@ -82,6 +86,7 @@ test("Rook glasses and bag share explicit preview, dye, Discard and saved Equip 
     const { createRoot } = await import("react-dom/client");
     vite = await server();
     const { CharacterPage } = await vite.ssrLoadModule("/src/game/characters/CharacterPage.tsx");
+    const { confirmRookWardrobe } = await vite.ssrLoadModule("/src/game/characters/rookVisualState.ts");
     const { characterAppearance, characterLook, ROOK_ID } = await vite.ssrLoadModule("/src/game/characters/characterCatalog.ts");
     const { useSocialStore: social } = await vite.ssrLoadModule("/src/store/social/socialStore.ts");
     const { useUIStore: ui } = await vite.ssrLoadModule("/src/store/menus/uiStore.ts");
@@ -107,10 +112,17 @@ test("Rook glasses and bag share explicit preview, dye, Discard and saved Equip 
         control.click();
       });
     };
-    const open = category => openApparelCategory(category, {
+    const open = (category, layer) => openApparelCategory(category, {
       back, click, showSection: section => show(section === "apparel" ? "appearance" : section),
-    });
+    }, layer);
     const current = () => previews.at(-1);
+    const acceptAndEquip = async () => {
+      const button = document.querySelector('.dressing-details [data-equip-outfit]');
+      assert(button.disabled, "a previous rig cannot confirm the new selection");
+      await act(async () => confirmRookWardrobe(current().outfit, current().rookWardrobe));
+      assert.equal(button.disabled, false, "the exact rendered snapshot enables Equip");
+      await click('.dressing-details [data-equip-outfit]');
+    };
     const confirm = async () => {
       const request = requests.at(-1);
       await act(async () => {
@@ -129,6 +141,28 @@ test("Rook glasses and bag share explicit preview, dye, Discard and saved Equip 
       assert.equal(tile.querySelector(".wardrobe-thumbnail"), null, "layer artwork needs no model render");
       assert.equal(tile.textContent, tile.getAttribute("aria-label"));
     }
+    const slotMenus = [
+      ["tops", "middle", ["top"]], ["outfits", "overwear", ["outer"]], ["trousers", "outer", ["pants"]],
+      ["footwear", "overwear", ["shoes"]], ["waistwear", "outer", ["waist"]], ["ties", undefined, ["tie"]],
+      ["harnesses", undefined, ["harness"]], ["mantles", undefined, ["mantle"]], ["belts", undefined, ["belt"]],
+      ["pouches", undefined, ["pouch"]], ["bracers", undefined, ["leftArm", "rightArm"]],
+    ];
+    for (const [category, layer, slots] of slotMenus) {
+      await open(category, layer);
+      const displayed = [...document.querySelectorAll('.dressing-catalog [data-wardrobe-item]')].map(node => node.dataset.wardrobeItem);
+      const expected = [...layerCatalog.filter(item => slots.includes(item.slot)).map(item => item.id),
+        ...slots.map(slot => "rook-empty:" + slot)];
+      assert.deepEqual(displayed.sort(), expected.sort(), category);
+    }
+    await open("tops");
+    assert.equal(document.querySelector('[data-wardrobe-item="rook-medieval:kaftan-05"]').getAttribute("aria-description"), "Pack not installed");
+    await click('[data-wardrobe-item="dorian-original-06:shirt"]');
+    assert.equal(current().outfit, "night-run", "choosing a shirt preserves the equipped preset's identity");
+    assert.deepEqual(current().rookWardrobe.slots, { top: "dorian-original-06:shirt", pants: "rook-base:pants", belt: "rook-base:belt", shoes: "rook-base:shoes" });
+    assert.equal(camera.getState().selectedPiece, "shirt");
+    assert.equal(requests.length, 0);
+    await click('.dressing-details [data-discard-outfit-preview]');
+    assert.equal(current().rookWardrobe, undefined, "Discard restores the existing player's equipped set");
     await open("outfits");
     await click('[data-wardrobe-item="race-crew"]');
     assert.equal(current().outfit, "race-crew");
@@ -196,6 +230,66 @@ test("Rook glasses and bag share explicit preview, dye, Discard and saved Equip 
     assert.equal(handsFree.outfit, "night-run");
     assert.equal(current().outfit, "race-crew");
     assert.equal(requests.length, 2);
+    await open("ties");
+    await click('[data-wardrobe-item="dorian-original-06:collar"]');
+    assert.equal(current().outfit, "race-crew");
+    assert.equal(current().rookWardrobe.slots.tie, "dorian-original-06:collar");
+    assert.equal(current().rookWardrobe.slots.top, "rook-base:shirt");
+    assert.equal(camera.getState().selectedPiece, "collar");
+    await click("[data-apparel-open-color]");
+    await selectColorChannel("Tint");
+    await click('[aria-label="Tint color: Crimson"]');
+    const tieDye = current().rookWardrobe.dyes["dorian-original-06:collar"];
+    assert.ok(tieDye.color, "the tie has its own dye");
+    assert.equal(requests.length, 2);
+    await acceptAndEquip();
+    const tieOutfit = await confirm();
+    assert.equal(tieOutfit.rookWardrobe.slots.tie, "dorian-original-06:collar");
+    assert.equal(tieOutfit.rookWardrobe.slots.top, "rook-base:shirt");
+    assert.deepEqual(tieOutfit.rookWardrobe.dyes["dorian-original-06:collar"], tieDye);
+    assert.equal(tieOutfit.appearance.glasses, "aviator");
+    assert.deepEqual(tieOutfit.appearance.item_colors["night-run:shirt"], saved.appearance.item_colors["night-run:shirt"]);
+    assert.equal(requests.length, 3);
+    await open("outfits");
+    await click('[data-wardrobe-item="rook-set-06"]');
+    assert.deepEqual(current().rookWardrobe.slots, { top: "rook-medieval:outfit-06", pants: "rook-base:pants", shoes: "rook-base:shoes",
+      mantle: "rook-medieval:gorget-outfit-06", leftArm: "rook-medieval:armband-06-left", rightArm: "rook-medieval:armband-06-right" });
+    await open("bracers");
+    await click('[data-wardrobe-item="rook-medieval:armband-06-left"]');
+    await click("[data-apparel-open-color]");
+    await selectColorChannel("Metal");
+    await click('[aria-label="Metal color: Crimson"]');
+    const armDye = current().rookWardrobe.dyes["rook-medieval:armband-06-left"].metal;
+    assert.ok(armDye);
+    assert.equal(current().rookWardrobe.dyes["rook-medieval:armband-06-right"], undefined);
+    await open("bracers");
+    await click('[data-wardrobe-item="rook-empty:rightArm"]');
+    assert.equal(current().rookWardrobe.slots.rightArm, undefined);
+    assert.equal(current().rookWardrobe.slots.leftArm, "rook-medieval:armband-06-left");
+    await open("tops");
+    await click('[data-wardrobe-item="rook-medieval:outfit-07"]');
+    assert.equal(current().rookWardrobe.slots.leftArm, undefined, "changing the supporting tunic releases its fitted arm band");
+    await open("bracers");
+    await click('[data-wardrobe-item="rook-medieval:armband-06-left"]');
+    assert.equal(current().rookWardrobe.slots.top, "rook-medieval:outfit-06", "the arm band previews its required quilted tunic");
+    assert.match(document.querySelector(".dressing-details").textContent, /Also in this preview.*Quilted tunic/);
+    assert.equal(requests.length, 3);
+    await open("outfits");
+    await click('[data-wardrobe-item="rook-set-06"]');
+    await acceptAndEquip();
+    const equippedSet = await confirm();
+    assert.deepEqual(equippedSet.rookWardrobe.dyes["rook-medieval:armband-06-left"], { metal: armDye });
+    await open("bracers");
+    await click('[data-wardrobe-item="rook-empty:rightArm"]');
+    await acceptAndEquip();
+    assert.equal((await confirm()).rookWardrobe.slots.rightArm, undefined);
+    await open("bracers");
+    await click('[data-wardrobe-item="rook-medieval:armband-06-right"]');
+    await click('.dressing-details [data-discard-outfit-preview]');
+    assert.equal(current().rookWardrobe.slots.rightArm, undefined, "Discard restores a deliberately empty slot");
+    await open("outfits");
+    await click('[data-wardrobe-item="dorian-original-06"]');
+    assert.equal(current().rookWardrobe, undefined, "whole outfits clear the explicit layer override");
   } finally {
     if (root) await act(async () => root.unmount());
     client?.setSocialConnection(null);

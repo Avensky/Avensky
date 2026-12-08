@@ -42,6 +42,8 @@ import { applyRookDorianColors, prepareRookDorian } from "./rookDorian";
 import { prepareTiedLocsFade } from "./fittedWardrobe/tiedLocsContact";
 import { prepareRookFaceColors } from "./rookFaceColors";
 import { addRookFaceShapes } from "./rookFaceShapes";
+import { prepareRookLayers, type RookLayerSource } from "./rookWardrobeLayers";
+import type { RookWardrobe } from "./rookWardrobe";
 import { prepareRookShirtFit } from "./rookShirtFit";
 import { applyRookOriginalOutfitColors, prepareRookOriginalOutfit } from "./rookOriginalOutfits";
 import { disposeAuthoredEyes } from "./authoredEyes";
@@ -86,15 +88,16 @@ function prepareScalpCap(root: Object3D) {
 }
 
 export function prepareVillager(scene: Object3D, { female = true, animateFace = false, bag = false, wetEyes = false, fitted = false,
-  garments = [], garmentBody, corsetSource, hairSource, removedClothing = [],
+  garments = [], garmentBody, corsetSource, hairSource, removedClothing = [], rookWardrobe, rookLayers = [],
 }: { female?: boolean; animateFace?: boolean; bag?: boolean; wetEyes?: boolean; fitted?: boolean;
-  garments?: WardrobeGarmentSource[]; garmentBody?: Object3D; corsetSource?: StandaloneCorsetSource; hairSource?: Object3D; removedClothing?: readonly WardrobeRemoval[];
+  garments?: WardrobeGarmentSource[]; garmentBody?: Object3D; corsetSource?: StandaloneCorsetSource; hairSource?: Object3D; removedClothing?: readonly WardrobeRemoval[]; rookWardrobe?: RookWardrobe; rookLayers?: readonly RookLayerSource[];
 } = {}) {
   const root = clone(scene);
   root.name = female ? "garage-villager-female" : "garage-villager-male";
   const rookDorian = prepareRookDorian(root);
-  const originalOutfit = rookDorian ? prepareRookOriginalOutfit(root, garments) : false;
-  const disposeRookShirtFit = rookDorian && !originalOutfit ? prepareRookShirtFit(root) : undefined;
+  const layers = rookDorian && rookWardrobe ? prepareRookLayers(root, rookWardrobe, rookLayers) : undefined;
+  const originalOutfit = rookDorian && !rookWardrobe ? prepareRookOriginalOutfit(root, garments) : false;
+  const disposeRookShirtFit = rookDorian && !originalOutfit && (!layers || rookWardrobe?.slots.top === "rook-base:shirt") ? prepareRookShirtFit(root) : undefined;
   const disposeLining = prepareWardrobeLining(root);
   const disposeSkirt = prepareWardrobeSkirt(root);
   const disposeShoes = female ? prepareVillageShoes(root) : undefined;
@@ -115,7 +118,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   // The restored crown penetrates the bonnet. Its paired style uses the
   // original bundled braid, including when an older caller supplies the GLB.
   const hairRig = female || rookDorian ? getHairSkeleton(root) : undefined;
-  const fittedHair = hairRig && !requiresVillageBonnet(hairSource?.name)
+  const fittedHair = hairRig && !layers?.hasHood && !requiresVillageBonnet(hairSource?.name)
     ? bindFittedHair(hairSource, hairRig, scalpSurface) : undefined;
   if (fittedHair) {
     root.add(fittedHair);
@@ -292,7 +295,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   if (female && !rookDorian && !fittedHair && !garments.length && !detachedCorset && !bag) registerBundledDriverSurfaces(root);
   return {
     root, materials, pieceMaterials, crop, scalpCap, hairDyes, fittedHairline, applyFaceColors, applyFaceLook, applyBrowStyle, faceAccessories, wardrobe, trialGarments, detachedCorset,
-    hat, bonnet, bundledWaist, applyTattoo, fittedHair, ponySway, rookDorian,
+    hat, bonnet, bundledWaist, applyTattoo, fittedHair, ponySway, rookDorian, layers,
     fitHair(look: CharacterLook) {
       if (!actorBody || (!mia && fittedHair?.name !== "Sophie_01")) return;
       // These controls reshape or toggle support on an already prepared actor.
@@ -315,6 +318,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
     dispose() {
       disposeAuthoredEyes(root);
       disposeRookShirtFit?.();
+      layers?.dispose();
       releaseMiaFit?.();
       releaseCrownFit?.();
       hairMaterials.forEach(material => material.dispose());
@@ -357,6 +361,7 @@ export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, loo
   if (model.rookDorian) {
     applyRookDorianColors([...model.materials, ...[...model.pieceMaterials.values()].flatMap(palette => [...palette])], look);
     applyRookOriginalOutfitColors(model.pieceMaterials, look);
+    model.layers?.applyDyes(look.rookWardrobe);
     applyHairPalette(model, look);
     model.applyFaceColors(look);
     model.applyFaceLook(look.appearance.face_shape, look.appearance.eye_shape);

@@ -3,6 +3,8 @@ use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 mod driver;
+mod rook_wardrobe;
+use rook_wardrobe::RookWardrobe;
 pub use driver::DriverAppearance;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -22,6 +24,8 @@ pub struct CharacterChoice {
     pub wardrobe: Option<WardrobeChoice>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub garments: Option<BTreeMap<String, String>>,
+    #[serde(rename = "rookWardrobe", default, deserialize_with = "rook_wardrobe::present", skip_serializing_if = "Option::is_none")]
+    pub rook_wardrobe: Option<RookWardrobe>,
     #[serde(rename = "wardrobeTrial", default, skip_serializing_if = "Option::is_none")]
     pub wardrobe_trial: Option<WardrobeChoice>,
     #[serde(rename = "wardrobeEase", default, skip_serializing_if = "Option::is_none")]
@@ -385,6 +389,7 @@ impl CharacterChoice {
                 hair_groom: look.hair_groom.clone(),
             }),
             prop: self.prop.clone(), wardrobe: self.wardrobe.clone(), garments: self.garments.clone(),
+            rook_wardrobe: self.rook_wardrobe.clone(),
             wardrobe_trial: self.wardrobe_trial.clone(), wardrobe_ease: self.wardrobe_ease,
             removed_clothing: self.removed_clothing.clone(), bra: self.bra,
         }))
@@ -398,6 +403,7 @@ impl CharacterChoice {
         self.id == starter.id && self.identity == starter.identity && self.driver_id == starter.driver_id
             && self.outfit == starter.outfit && self.personality() == starter.personality()
             && self.garments == starter.garments && self.wardrobe_trial == starter.wardrobe_trial
+            && self.rook_wardrobe == starter.rook_wardrobe
             && self.wardrobe_ease == starter.wardrobe_ease && self.removed_clothing == starter.removed_clothing
             && self.bra == starter.bra
     }
@@ -421,6 +427,9 @@ impl CharacterChoice {
     }
 
     fn has_valid_garments(&self) -> bool {
+        if !self.rook_wardrobe.as_ref().is_none_or(|wardrobe| self.id == "jules-okafor" && wardrobe.is_valid()) {
+            return false;
+        }
         let top = self.garments.as_ref().is_some_and(|garments| garments.contains_key("top"));
         let dress = self.garments.as_ref().is_some_and(|garments| garments.contains_key("dress"));
         let pants = self.garments.as_ref().is_some_and(|garments| garments.contains_key("pants"));

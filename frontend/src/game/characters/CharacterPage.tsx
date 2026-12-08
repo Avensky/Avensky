@@ -1,3 +1,4 @@
+import { hasConfirmedRookFit, useConfirmedRookFit } from "./rookVisualState";
 import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { observeWorkshopViewport } from "../preview/workshopViewport";
 import { isMirrorMakeupEmote, MAKEUP_EMOTES } from "./mirrorCheck";
@@ -64,9 +65,15 @@ function sameWardrobe(a: CharacterChoice["wardrobe"], b: CharacterChoice["wardro
   return a?.set === b?.set && a?.waist === b?.waist && a?.cut === b?.cut;
 }
 
-function samePieces(a: CharacterChoice["garments"], b: CharacterChoice["garments"]) {
-  const slots = Object.keys(a ?? {}) as (keyof NonNullable<typeof a>)[];
-  return slots.length === Object.keys(b ?? {}).length && slots.every(slot => a?.[slot] === b?.[slot]);
+function sameFields<T>(a: Partial<Record<string, T>> | undefined, b: Partial<Record<string, T>> | undefined,
+  equal: (left: T | undefined, right: T | undefined) => boolean = Object.is) {
+  const keys = Object.keys(a ?? {});
+  return a === b || (keys.length === Object.keys(b ?? {}).length && keys.every(key => equal(a?.[key], b?.[key])));
+}
+
+function sameRookWardrobe(a: CharacterChoice["rookWardrobe"], b: CharacterChoice["rookWardrobe"]) {
+  if (!a || !b) return a === b;
+  return sameFields(a.slots, b.slots) && sameFields(a.dyes, b.dyes, (left, right) => sameFields(left, right));
 }
 
 function revealCharacterControl(event: FocusEvent<HTMLElement>) {
@@ -342,7 +349,7 @@ export function CharacterPage({ onWardrobeBack, onPreview, onReady, tab, preview
   function hasFittingPreview(next: CharacterChoice, fromSavedOutfit = loadedOutfit) {
     return fromSavedOutfit || next.outfit !== choice.outfit || !sameWardrobe(next.wardrobe, choice.wardrobe)
       || !sameWardrobe(next.wardrobeTrial, choice.wardrobeTrial) || next.wardrobeEase !== choice.wardrobeEase
-      || next.bra !== choice.bra || !samePieces(next.garments, choice.garments)
+      || next.bra !== choice.bra || !sameFields(next.garments, choice.garments) || !sameRookWardrobe(next.rookWardrobe, choice.rookWardrobe)
       || (next.removedClothing?.length ?? 0) !== (choice.removedClothing?.length ?? 0)
       || next.removedClothing?.some(piece => !choice.removedClothing?.includes(piece))
       || (next.appearance?.bra_style ?? "classic") !== (choice.appearance?.bra_style ?? "classic")
@@ -434,13 +441,14 @@ export function CharacterPage({ onWardrobeBack, onPreview, onReady, tab, preview
     update(next, preview);
   }
 
+  const confirmedFit = useConfirmedRookFit(activeTrial);
   const equipPreview = activeTrial && isEquippableOutfit(activeTrial)
     ? {
-        disabled: !editingAllowed || (saveToProfile && !connectedOwner) || status === "saving",
-        hint: !saveToProfile ? "This device only. Sign in to save outfits to a player profile."
+        disabled: !confirmedFit || !editingAllowed || (saveToProfile && !connectedOwner) || status === "saving",
+        hint: !confirmedFit ? "Equip is available when this outfit appears on Rook." : !saveToProfile ? "This device only. Sign in to save outfits to a player profile."
           : !connectedOwner ? "Reconnect your player profile to equip." : undefined,
         onEquip: () => {
-          if (!canEditCharacter() || (saveToProfile && !connectedOwner) || running.current) return;
+          if (!canEditCharacter() || !hasConfirmedRookFit(activeTrial) || (saveToProfile && !connectedOwner) || running.current) return;
           update(activeTrial);
           if (saveToProfile) void flush();
         },

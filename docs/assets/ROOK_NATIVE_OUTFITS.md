@@ -31,9 +31,10 @@ that collapse. Source topology and UVs remain unchanged. The supplied DirectX
 normal maps are converted to the glTF positive-Y convention by inverting green.
 Original 4K material maps stay private and unchanged.
 
-Both exporters produce a coherent outfit with the matching cut skin. Removing
-individual coat, shirt or trouser meshes from these assemblies is not an
-approved mixing operation. Their visible pieces remain individually tintable.
+Both exporters produce a complete outfit with matching cut skin. The complete
+preset uses that authored assembly. The per-piece catalog below handles
+individual garment removal by restoring the corresponding body coverage and
+substituting full shirt sleeves when the coat comes off.
 
 ## Reproduce the private exports
 
@@ -143,3 +144,59 @@ only after those successful readbacks. The two upload PRs supply assets; the
 subsequent runtime PR activates their player-facing outfits and catalog URLs.
 Future changes must repeat the full readback procedure in
 `scripts/assets/README.md`; a catalog row or ticket alone is not a receipt.
+
+## Per-piece wardrobe and alpha fit review
+
+The local layered catalog contains 93 entries in 12 slots. Four entries use the
+fitted clothes already embedded in Rook, 34 address individual components in
+the seven Dorian outfits and the leather-jacket outfit, and 55 come from Edition
+03 of the private medieval collection. A component keeps its source outfit ID
+as part of its identity, including jeans and shoes shared in appearance across
+several looks. Glasses and the shop bag use their existing accessory controls.
+
+Rook's new default is Dorian 06, the original collared shirt, tie, harness,
+jeans and shoes. A previously equipped outfit remains a complete preset until
+the player edits a layer. That first edit materializes its effective slots and
+dyes. Each subsequent edit stages a new draft. Equip commits a full slot
+snapshot, including deliberately empty slots. Discard restores the equipped
+snapshot. Dye colors are keyed by item and authored material channel and
+survive unequipping. Removing a support releases dependent pieces such as a
+pouch attached to a belt. Selecting a fitted accessory can preview its matching
+support. Choosing a complete original outfit restores that preset.
+
+The runtime checks donor meshes and native binds before replacing the visible
+look. Each actor keeps its own skeleton, garment materials and coverage. The
+complete native body supplies skin when garments come off. When a coat is
+removed, open shirts use the full shirt from 07, buttoned shirts use 06, and
+turtlenecks use 02. Hood trials use the included tucked hairstyle. Old complete
+presets retain their original, matched outfit rendering.
+
+### Local asset setup
+
+Install the existing Rook actor and original outfit donors using the paths in
+the registered Rook catalogs. To add the medieval fits to a private local
+checkout, run the following before starting the development server.
+
+```sh
+python3 scripts/characters/rook/install_medieval_layers.py /private/Rook-Medieval-Wardrobe-v3.zip
+```
+
+The installer verifies the size and SHA-256 of all 55 pieces and the tucked hair
+before replacing local files. Its outputs are ignored by Git. The medieval
+catalog is separate from the approved remote asset registry. Local installation
+does not publish any object or change any deployed character.
+
+### Local evidence
+
+- The exact native Rook actor, seven Dorian assemblies, leather jacket, and
+  the jacket's mobile derivative match their registered binary digests.
+- All 55 medieval pieces bound and accepted dyes on Rook. Six hoods selected
+  tucked hair. Removing all clothing restored the native skin partitions.
+- Outfit 06 and Outfit 07 displayed finite geometry over 31 sampled poses
+  each. Both show trousers through the upper-thigh cloth when boarding and
+  sitting in the BRZ. Keep these two in on-foot NPC review until corrected.
+  The short buckle and toggle gambesons are additional side-character candidates.
+- Account and named-outfit tests round-tripped all 12 slots, removal and dyes.
+  A source-safe catalog test tried, recolored, removed and restored each of
+  the 93 entries from the original starter. Broad movement approval, physical
+  phone performance and staging review of the new layered catalog remain open.

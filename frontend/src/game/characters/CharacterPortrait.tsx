@@ -15,7 +15,7 @@ function portraitKey(look: CharacterLook, url: string, outfitUrl?: string) {
     .map(([key, values]) => [key, Object.entries(values).sort(([a], [b]) => a.localeCompare(b))]);
   const { wardrobe, corset, overEase, garments, removedClothing, bra } = look;
   const fitRevision = hairPortraitFitRevision(hair);
-  return JSON.stringify([look.character.id, look.outfit.id, url, outfitUrl ?? null, hair, hair_color, skin, headwear,
+  return JSON.stringify([look.character.id, look.outfit.id, url, outfitUrl ?? null, look.rookWardrobe, hair, hair_color, skin, headwear,
     color, eye_shape, eye_type, eye_color, eye_effect, brow_style, brow_color, glasses, accent, tattoo, makeup, eyeshadow, eyeliner, look.appearance.face_shape, hair_palette, look.appearance.hair_groom, colors, wardrobe, corset, overEase, garments, removedClothing, bra, look.requiresBonnet,
       look.appearance.hair_groom?.bangs, look.appearance.hair_groom?.crown_braid,
     ...(fitRevision ? [fitRevision] : [])]);

@@ -11,11 +11,13 @@ type Tile = {
   preview?: WardrobeTilePreview;
   pieces?: "outfit" | readonly ClothingPiece[];
   selected?: boolean;
+  rookLayer?: { id: string };
   color?: string;
   accent?: string;
 };
 
 function tileColors(item: Tile, look: CharacterLook) {
+  if (item.rookLayer) return item;
   if (item.pieces === "outfit") {
     return item.selected ? { color: look.fabric, accent: look.trim } : item;
   }
