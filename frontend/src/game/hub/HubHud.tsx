@@ -84,6 +84,7 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
   const dead = useHubStore(s => s.actors[player]?.dead === true);
   const health = useHubStore(s => s.actors[player]?.health ?? 100);
   const grip = useHubStore(s => s.actors[player]?.grip_seconds ?? 17);
+  const catchWindow = useHubStore(s => s.actors[player]?.catch_seconds ?? 0);
   const target = useHubStore(s => s.selected ?? s.nearby);
   const pending = useHubStore(s => s.pending !== null);
   const locked = useHubTransitionStore(() => hubTransitionLocked(player));
@@ -129,8 +130,10 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
     {walking && touch && !locked && <MoveStick />}
     {dead && <p className="hub-target" role="alert">Fatal fall · Recovering at your last safe ground.</p>}
     {!dead && climbing && <p className="hub-target" role="status">
-      {cornering ? "Turning a wall corner" : hanging ? "Hanging from ledge" : "Wall climbing"} · Grip {Math.ceil(grip)}s.
-      {cornering ? "Keep holding Jump and the same sideways direction. Release to fall." :
+      {catchWindow>0 ? "Ledge caught!" :
+        cornering ? "Turning a wall corner" : hanging ? "Hanging from ledge" : "Wall climbing"} · Grip {Math.ceil(grip)}s.
+      {catchWindow>0 ? `Hold Jump now · ${catchWindow.toFixed(1)}s to secure your grip. Then W pulls up.` :
+        cornering ? "Keep holding Jump and the same sideways direction. Release to fall." :
         "Hold Jump. W / S climb up / down, A / D shimmy sideways. Release Jump to drop."}
     </p>}
     {!dead && swimming && !climbing && <p className="hub-target hub-swim-status" role="status">Swimming · Aim for shore.
