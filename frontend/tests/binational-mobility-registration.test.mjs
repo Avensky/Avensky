@@ -29,7 +29,7 @@ function parts() {
     ],"#c0afa0","terrain-grid","firm"),
     layby:mk("unattached-layby","garage-apron",[18,1,26],[9,.22,13]),
     "bay-0":mk("unattached-bay","parking-bay",[18,1,26],[2.9,.02,5.3],false),
-    approachRoads:landscapeRoad([[0,1,0],[0,1,28]],"unattached","Service road"),
+    approachRoads:landscapeRoad([[0,1,0],[0,1,28]],"unattached",()=>"Service road"),
   };
 }
 test("new venue stop can be registered without editing map terrain or source roads",()=>{
@@ -52,7 +52,7 @@ test("invalid, ungrouped, disconnected or too-close authoring attempts never cha
   const wrongType=parts();wrongType.curb.piece="garage-apron";
   assert.throws(()=>previewMobilityStop(draft,"district-services","north",wrongType),/do not satisfy|Invalid/);
   const far=parts();
-  far.approachRoads=landscapeRoad([[500,1,0],[500,1,28]],"bad","Disconnected");
+  far.approachRoads=landscapeRoad([[500,1,0],[500,1,28]],"bad",()=>"Disconnected");
   assert.throws(()=>previewMobilityStop(draft,"district-services","north",far),/do not satisfy|not connected/);
   assert.equal(layoutJSON(draft),saved);
 });
