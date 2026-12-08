@@ -15,6 +15,17 @@ export function rookOuterwearTop(id?: string): boolean {
 export function rookKaftanBelt(id?: string): boolean {
   return Boolean(id && /^rook-medieval:belt-kaftan-0[1-5]$/.test(id));
 }
+/**
+ * Historical saves can contain a harness underneath untested outer garments.
+ * Never rewrite the saved look on read; simply omit the conflicting layer
+ * from the rendered/equipped projection.
+ */
+export function rookVisibleWardrobe(state: RookWardrobe): RookWardrobe {
+  if (!state.slots.harness || (!state.slots.outer && !rookOuterwearTop(state.slots.top))) return state;
+  const slots = { ...state.slots };
+  delete slots.harness;
+  return { ...state, slots };
+}
 /** Belt variants share the same anchor family; actual mesh clearance still needs review. */
 export function rookLayerRequirementMissing(
   slots: RookWardrobe["slots"], piece: RookLayerPiece,
