@@ -4,6 +4,7 @@ mod swimming;
 mod climbing;
 mod fall_damage;
 mod surface_follow;
+mod ledge_catch;
 use crate::physics::{PhysicsWorld, SIMULATION_DT};
 use rapier3d::{control::KinematicCharacterController, prelude::*};
 use rapier3d::na::{Quaternion, UnitQuaternion};
@@ -79,6 +80,11 @@ struct Walker {
     swimming: bool,
     grip: Option<climbing::Grip>,
     grip_reserve: f32,
+    /// Consecutive early-fall frames, never a client-supplied value.
+    fall_ticks: u16,
+    caught_this_fall: bool,
+    catch_grace_until: Option<u64>,
+    catch_lockout_until: u64,
     health: u8,
     deaths: u32,
     dead_until: Option<u64>,
@@ -107,6 +113,8 @@ struct Actor<'a> {
     dead: bool,
     deaths: u32,
     grip_seconds: f32,
+    /// After a real mid-fall catch, the player has under one second to hold Jump.
+    catch_seconds: f32,
     #[serde(skip_serializing_if = "Option::is_none")]
     transition: Option<&'a VehicleTransition>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -224,6 +232,7 @@ impl Hub {
         let feet = Vector::from(feet);
         self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw: 0.0, vertical: 0.0,
             speed: 0.0, grounded, swimming:false, grip:None, grip_reserve:climbing::GRIP_SECONDS,
+            fall_ticks:0,caught_this_fall:false,catch_grace_until:None,catch_lockout_until:0,
                 health:fall_damage::HUMAN_MAX_HEALTH,
             deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
             motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
@@ -320,7 +329,9 @@ impl Hub {
                 .map(|(feet, yaw)| (side, feet, yaw)));
             let (side, feet, yaw) = chosen.ok_or("No clear ground beside your car door.")?;
             self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw, vertical: 0.0,
-                speed: 0.0, grounded: true, swimming:false, grip:None, health:fall_damage::HUMAN_MAX_HEALTH,
+                speed: 0.0, grounded: true, swimming:false, grip:None, grip_reserve:climbing::GRIP_SECONDS,
+                fall_ticks:0,caught_this_fall:false,catch_grace_until:None,catch_lockout_until:0,
+                health:fall_damage::HUMAN_MAX_HEALTH,
                 deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
                 motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
             if animated { self.walkers.get_mut(id).unwrap().yaw = yaw - side * 0.59; }
@@ -375,6 +386,10 @@ impl Hub {
                 walker.swimming=false;
                 walker.grip=None;
                 walker.grip_reserve=climbing::GRIP_SECONDS;
+                walker.fall_ticks=0;
+                walker.caught_this_fall=false;
+                walker.catch_grace_until=None;
+                walker.catch_lockout_until=tick;
                 walker.health=fall_damage::HUMAN_MAX_HEALTH;
                 walker.vertical=0.0;
                 walker.dead_until=None;
@@ -399,6 +414,47 @@ impl Hub {
                 let intent = Vector::new(walker.motion.x, 0.0, walker.motion.z);
                 intent / intent.norm().max(1.0)
             } else { Vector::zeros() };
+            // One short, automatic ledge assist is available during the first
+            // moments of an actual fall. It requires a real static wall AND a
+            // fully supported roof within hand reach. A cliff-height drop,
+            // deliberate release, exhaustion, or recent respawn is not saved.
+            if !walker.grounded && !walker.swimming && walker.grip.is_none() &&
+                walker.vertical <= -ledge_catch::MIN_CATCH_SPEED {
+                walker.fall_ticks=walker.fall_ticks.saturating_add(1);
+                let falling_speed=-walker.vertical;
+                let locked=tick<walker.catch_lockout_until;
+                if ledge_catch::eligible(falling_speed,walker.fall_ticks,
+                    walker.grip_reserve,walker.caught_this_fall,locked) {
+                    let forward=if fresh && direction.norm_squared()>0.20 {
+                        direction
+                    } else {
+                        Vector::new(walker.yaw.sin(),0.0,walker.yaw.cos())
+                    };
+                    if let Some(normal)=ledge_catch::nearby_ledge(physics,id,
+                        walker.feet,forward,&shape) {
+                        walker.grip_reserve=(walker.grip_reserve-
+                            ledge_catch::CATCH_COST).max(0.0);
+                        walker.grip=Some(climbing::Grip{
+                            normal,remaining:walker.grip_reserve,
+                            mode:climbing::GripMode::Hanging,
+                            hang_ticks:0,lateral:0.0,corner:None,inner:None,
+                            corner_retry:0,
+                        });
+                        walker.catch_grace_until=Some(tick.saturating_add(
+                            ledge_catch::REACTION_TICKS));
+                        walker.caught_this_fall=true;
+                        walker.fall_ticks=0;
+                        walker.vertical=0.0;
+                        walker.speed=0.0;
+                        walker.yaw=(-normal.x).atan2(-normal.z);
+                        // This is a genuine stationary grip, not a positional
+                        // correction or escape from solid-ground fall damage.
+                        continue;
+                    }
+                }
+            } else if walker.grounded || walker.swimming {
+                walker.fall_ticks=0;
+            }
             // Grip is held independently of movement, so a player can hang
             // under a lip without drifting, and shimmy along the wall.
             if walker.grip.is_none() && fresh && walker.motion.climb &&
@@ -470,6 +526,9 @@ impl Hub {
                     }
                 }
                 walker.grip=None;
+                walker.catch_grace_until=None;
+                walker.caught_this_fall=true;
+                walker.catch_lockout_until=tick.saturating_add(ledge_catch::RELEASE_LOCKOUT_TICKS);
                 walker.vertical=-0.15;
             }
             // A concave corner remains supported by *two* colliding wall
@@ -519,13 +578,18 @@ impl Hub {
                 // falls; the fall-damage and swimming pipelines still decide
                 // what happens at the bottom.
                 walker.grip=None;
+                walker.catch_grace_until=None;
+                walker.caught_this_fall=true;
+                walker.catch_lockout_until=tick.saturating_add(ledge_catch::RELEASE_LOCKOUT_TICKS);
                 walker.vertical=-0.15;
             }
             if let Some(mut grip)=walker.grip {
                 grip.corner_retry=grip.corner_retry.saturating_sub(1);
                 let held=fresh && walker.motion.climb;
+                if held {walker.catch_grace_until=None;}
+                let assisted=walker.catch_grace_until.is_some_and(|until|tick<=until);
                 let wall=climbing::hand_contact(physics,id,walker.feet,grip.normal);
-                if held && wall && grip.remaining>0.0 {
+                if (held || assisted) && wall && grip.remaining>0.0 {
                     let forward=-grip.normal;
                     let legacy=direction.dot(&forward);
                     let up=if walker.motion.climb_vertical.abs()>0.05 {
@@ -544,7 +608,7 @@ impl Hub {
                         if walker.motion.run {1.65} else if grip.mode==climbing::GripMode::Hanging {0.75} else {1.0})
                         .max(0.0);
                     walker.grip_reserve=grip.remaining;
-                    if climbing::can_pull_up(grip.mode,grip.hang_ticks,up) {
+                    if held && climbing::can_pull_up(grip.mode,grip.hang_ticks,up) {
                         if let Some(landing)=top {
                             walker.feet=landing;
                             walker.grounded_at=landing;
@@ -667,6 +731,9 @@ impl Hub {
                 // Releasing Jump, exhausting grip, or losing the real wall
                 // resumes gravity. The next dry impact can cause fall damage.
                 walker.grip=None;
+                walker.catch_grace_until=None;
+                walker.caught_this_fall=true;
+                walker.catch_lockout_until=tick.saturating_add(ledge_catch::RELEASE_LOCKOUT_TICKS);
                 walker.vertical=-0.15;
             }
             // Water is an authored, non-solid region. If the capsule reaches
@@ -724,6 +791,8 @@ impl Hub {
             if in_water {
                 walker.swimming=true;
                 walker.grounded=false;
+                walker.fall_ticks=0;
+                walker.catch_grace_until=None;
                 walker.vertical=0.0; // water is never a solid-ground fall impact
                 walker.safe_stand_ticks=0;
             } else if walker.grounded {
@@ -745,6 +814,13 @@ impl Hub {
                 if walker.dead_until.is_none() &&
                     fall_damage::checkpoint_safe(physics,id,walker.feet) {
                     walker.safe_stand_ticks=walker.safe_stand_ticks.saturating_add(1);
+                    if walker.safe_stand_ticks>=20 {
+                        // Restore catch eligibility only after genuine, stable
+                        // dry footing, never by tapping a collision edge.
+                        walker.caught_this_fall=false;
+                        walker.fall_ticks=0;
+                        walker.catch_grace_until=None;
+                    }
                     if walker.safe_stand_ticks>=fall_damage::SAFE_CHECKPOINT_TICKS {
                         walker.checkpoint=walker.feet;
                         // Gripping a new wall does not magically restore
@@ -779,6 +855,8 @@ impl Hub {
         let actors: Vec<_> = self.walkers.iter().filter(|(id, _)| connected(id)).map(|(id, actor)| Actor {
             id, feet: [actor.feet.x, actor.feet.y, actor.feet.z], yaw: actor.yaw, speed: actor.speed, grounded: actor.grounded,
             swimming: actor.swimming, climbing: actor.grip.is_some(),
+            catch_seconds:actor.catch_grace_until.map_or(0.0,|until|
+                until.saturating_sub(tick) as f32*SIMULATION_DT),
             climb_mode: actor.grip.map(|g| match g.mode {
                 climbing::GripMode::Ascending => "ascending",
                 climbing::GripMode::Hanging => "hanging",
@@ -844,7 +922,9 @@ mod tests {
         let mut hub = Hub::default();
         let feet = Vector::new(0.0, 0.025, 0.0);
         hub.walkers.insert("avatar".into(), Walker { feet, grounded_at: feet, yaw: 0.0, vertical: 0.0,
-            speed: 0.0, grounded: true, swimming:false, grip:None, health:fall_damage::HUMAN_MAX_HEALTH,
+            speed: 0.0, grounded: true, swimming:false, grip:None, grip_reserve:climbing::GRIP_SECONDS,
+                fall_ticks:0,caught_this_fall:false,catch_grace_until:None,catch_lockout_until:0,
+                health:fall_damage::HUMAN_MAX_HEALTH,
                 deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
                 motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
         for tick in 0..60 {
