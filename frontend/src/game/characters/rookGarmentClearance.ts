@@ -41,7 +41,7 @@ export function inspectGarmentClearance(inner: readonly Mesh[], outer: readonly 
       if (!shirt.geometry.getAttribute("position")?.count) continue;
       const shirtGeometry = posedWorldGeometry(shirt);
       try {
-        const shirtBox = shirtGeometry.boundingBox ?? new Box3().setFromBufferAttribute(shirtGeometry.getAttribute("position"));
+        const shirtBox = shirtGeometry.boundingBox ?? new Box3().setFromObject(shirt);
         const shirtBvh = new MeshBVH(shirtGeometry);
         for (const { mesh: jacket, geometry: jacketGeometry } of preparedOuter) {
           const boundsOverlap = shirtBox.intersectsBox(jacketGeometry.boundingBox!);
