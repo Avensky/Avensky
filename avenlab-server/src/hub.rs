@@ -413,6 +413,7 @@ impl Hub {
                     walker.grip=Some(climbing::Grip {
                         normal, remaining:walker.grip_reserve,
                         mode:climbing::GripMode::Ascending,hang_ticks:0,lateral:0.0,
+                        corner:None,
                     });
                     walker.swimming=false;
                     walker.grounded=false;
@@ -420,6 +421,55 @@ impl Hub {
                     walker.jump=walker.motion.jump;
                     walker.yaw=(-normal.x).atan2(-normal.z);
                 }
+            }
+            // An approved corner is a short series of collision-swept
+            // movements, not an instant position/rotation change. A released
+            // grip or a blocked new wall returns to ordinary fall physics.
+            if let Some(mut grip)=walker.grip.filter(|grip|grip.corner.is_some()) {
+                let corner=grip.corner.unwrap();
+                let held=fresh && walker.motion.climb &&
+                    walker.motion.climb_lateral*corner.sign()>0.35 &&
+                    grip.remaining>0.0;
+                if held {
+                    let (motion,next_corner)=climbing::advance_corner(physics,id,
+                        &controller,&shape,walker.feet,corner);
+                    match motion {
+                        climbing::CornerStep::Moving(next,facing) => {
+                            grip.corner=Some(next_corner);
+                            grip.lateral=corner.sign()*climbing::SHIMMY_SPEED;
+                            grip.remaining=(grip.remaining-dt*1.5).max(0.0);
+                            walker.grip_reserve=grip.remaining;
+                            if grip.remaining>0.0 {
+                                walker.feet=next;
+                                walker.grip=Some(grip);
+                                walker.grounded=false;
+                                walker.swimming=false;
+                                walker.vertical=0.0;
+                                walker.speed=climbing::SHIMMY_SPEED;
+                                walker.yaw=(-facing.x).atan2(-facing.z);
+                                continue;
+                            }
+                        }
+                        climbing::CornerStep::Finished(next,normal,mode) => {
+                            grip.corner=None;
+                            grip.mode=mode;
+                            grip.normal=normal;
+                            grip.hang_ticks=0;
+                            grip.lateral=0.0;
+                            walker.feet=next;
+                            walker.grip=Some(grip);
+                            walker.grounded=false;
+                            walker.swimming=false;
+                            walker.vertical=0.0;
+                            walker.speed=0.0;
+                            walker.yaw=(-normal.x).atan2(-normal.z);
+                            continue;
+                        }
+                        climbing::CornerStep::Blocked => {}
+                    }
+                }
+                walker.grip=None;
+                walker.vertical=-0.15;
             }
             if let Some(mut grip)=walker.grip {
                 let held=fresh && walker.motion.climb;
@@ -488,6 +538,19 @@ impl Hub {
                         walker.feet=next;
                         grip.lateral=velocity;
                         walker.speed=velocity.abs();
+                        if velocity.abs()<0.05 {
+                            // Only true, adjoining static faces permit a
+                            // corner swing; the preflight sweeps the entire
+                            // arc and rejects gaps or blocked turns.
+                            if let Some(corner)=climbing::plan_corner(physics,id,
+                                &controller,&shape,walker.feet,grip.normal,
+                                sideways,grip.mode) {
+                                grip.corner=Some(corner);
+                                grip.mode=climbing::GripMode::Cornering;
+                                grip.hang_ticks=0;
+                                grip.lateral=sideways.signum()*climbing::SHIMMY_SPEED;
+                            }
+                        }
                     } else if up>0.2 && grip.mode==climbing::GripMode::Ascending {
                         if climbing::contact(physics,id,walker.feet,forward).is_some() {
                             walker.feet=climbing::ascend(physics,id,&controller,&shape,
@@ -635,6 +698,7 @@ impl Hub {
             climb_mode: actor.grip.map(|g| match g.mode {
                 climbing::GripMode::Ascending => "ascending",
                 climbing::GripMode::Hanging => "hanging",
+                climbing::GripMode::Cornering => "cornering",
             }),
             climb_shift: actor.grip.map_or(0.0,|g| g.lateral),
             health: actor.health,
