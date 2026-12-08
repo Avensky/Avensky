@@ -68,10 +68,14 @@ test('private swimwear exports bind, draw independently, reset their fabric dyes
         assert(hasBindableWardrobeGarment({ item, scene }, skeleton), item.id);
         return { item, scene };
       }));
+      const skinMaterial = getWardrobeActorBody(root).material;
+      const originalCompile = skinMaterial.onBeforeCompile, originalKey = skinMaterial.customProgramCacheKey;
       const fitted = prepareWardrobeGarments(root, sources, donor.getObjectByName('BODY_WARDROBE'), undefined, outfit.removedClothing);
       try {
         fitted.apply(characterLook(outfit));
         assert(root.getObjectByName('fitting-room-body')?.visible, stem + ' missing full donor');
+        const pointed = [4, 9, 11, 12, 13, 14, 15].includes(i);
+        assert.equal(skinMaterial.onBeforeCompile !== originalCompile, pointed, stem + ' skin shading scope');
         assert(!root.getObjectByName('wardrobe-underwear-briefs'), stem + ' duplicate briefs');
         assert(!root.getObjectByName('wardrobe-underwear-bra'), stem + ' duplicate bra');
         for (const item of items) {
@@ -96,6 +100,8 @@ test('private swimwear exports bind, draw independently, reset their fabric dyes
         }
       } finally {
         fitted.dispose();
+        assert.equal(skinMaterial.onBeforeCompile, originalCompile);
+        assert.equal(skinMaterial.customProgramCacheKey, originalKey);
         assert(!root.getObjectByName('fitting-room-garments'));
       }
     }
@@ -119,13 +125,15 @@ test('the wrap clears mixed briefs without closing the slit or changing either g
     for (const { id } of catalog.filter(row => row.slot === 'briefs')) {
       const skirt = sourceWrap.clone(), briefs = await load(id);
       const cloth = skirt.getObjectByProperty('isSkinnedMesh', true);
-      const bottom = briefs.getObjectByProperty('isSkinnedMesh', true);
-      const source = cloth.geometry, originalBriefs = bottom.geometry;
-      const briefSurface = wardrobeCoverageSurface(originalBriefs);
+      const briefPanels = [];
+      briefs.traverse(mesh => { if (mesh.isSkinnedMesh) briefPanels.push([mesh, mesh.geometry]); });
+      const source = cloth.geometry;
+      const briefSurfaces = briefPanels.map(([, geometry]) => wardrobeCoverageSurface(geometry));
+      assert(briefSurfaces.length && briefSurfaces.every(Boolean), id + ' has fitted panels');
       const intersectsBriefs = geometry => {
         const surface = wardrobeCoverageSurface(geometry);
         try {
-          return surface.bvhcast(briefSurface, new Matrix4(), { intersectsTriangles: (a, b) => a.intersectsTriangle(b) });
+          return briefSurfaces.some(brief => surface.bvhcast(brief, new Matrix4(), { intersectsTriangles: (a, b) => a.intersectsTriangle(b) }));
         } finally {
           surface.geometry.dispose();
         }
@@ -136,7 +144,7 @@ test('the wrap clears mixed briefs without closing the slit or changing either g
         geometries.push(...fitSwimWrap(skirt, briefs));
         assert.equal(geometries[0], cloth.geometry);
         assert(!intersectsBriefs(cloth.geometry), id + ' crosses a skirt triangle');
-        assert.equal(bottom.geometry, originalBriefs);
+        for (const [panel, original] of briefPanels) assert.equal(panel.geometry, original);
         assert.deepEqual(cloth.geometry.index.array, source.index.array);
         for (const attribute of ['uv', 'skinIndex', 'skinWeight']) {
           assert.deepEqual(cloth.geometry.getAttribute(attribute).array, source.getAttribute(attribute).array);
@@ -156,9 +164,58 @@ test('the wrap clears mixed briefs without closing the slit or changing either g
         assert.deepEqual(repeat.getAttribute('position').array, after.array);
       } finally {
         for (const geometry of geometries) geometry.dispose();
-        briefSurface.geometry.dispose();
+        for (const brief of briefSurfaces) brief.geometry.dispose();
       }
     }
+  } finally {
+    await vite.close();
+  }
+});
+
+test('matched HD garments share their maps while separate dyes and source textures retain their owners', async () => {
+  const { MeshStandardMaterial, Texture } = await import('three');
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true }, logLevel: 'error' });
+  try {
+    const { shareSwimwearAtlas } = await vite.ssrLoadModule('/src/game/characters/fittedWardrobe/swimwearAtlas.ts');
+    const keyed = catalog.filter(item => item.pbrAtlasSha256);
+    assert.equal(keyed.length, 10);
+    assert.equal(new Set(keyed.map(item => item.pbrAtlasSha256)).size, 5);
+    for (let style = 11; style <= 15; style++) {
+      const pair = keyed.filter(item => item.id.startsWith(`vesper-swim-${style}-`));
+      assert.equal(pair.length, 2);
+      assert.match(pair[0].pbrAtlasSha256, /^[0-9a-f]{64}$/);
+      assert.equal(pair[0].pbrAtlasSha256, pair[1].pbrAtlasSha256);
+    }
+    let disposals = 0;
+    function source() {
+      const [map, normalMap, orm] = Array.from({ length: 3 }, () => {
+        const texture = new Texture();
+        texture.addEventListener('dispose', () => { disposals++; });
+        return texture;
+      });
+      return new MeshStandardMaterial({ map, normalMap, aoMap: orm, roughnessMap: orm, metalnessMap: orm });
+    }
+    const digest = id => keyed.find(item => item.id === id)?.pbrAtlasSha256;
+    const atlases = new Map(), originalTop = source(), originalBottom = source();
+    const top = originalTop.clone(), matched = originalBottom.clone(), mixed = source(), legacy = source();
+    const mixedMap = mixed.map, legacyMap = legacy.map;
+    shareSwimwearAtlas(atlases, digest('vesper-swim-11-top'), top);
+    shareSwimwearAtlas(atlases, digest('vesper-swim-11-bottom'), matched);
+    shareSwimwearAtlas(atlases, digest('vesper-swim-15-bottom'), mixed);
+    shareSwimwearAtlas(atlases, undefined, legacy);
+    for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) {
+      assert.equal(top[key], matched[key]); assert.notEqual(top[key], mixed[key]);
+      assert.notEqual(matched[key], originalBottom[key]);
+    }
+    assert.equal(new Set([top.map, top.normalMap, top.aoMap, matched.map, matched.normalMap, matched.aoMap]).size, 3);
+    assert.equal(mixed.map, mixedMap); assert.equal(legacy.map, legacyMap);
+    const secondOutfit = originalBottom.clone();
+    shareSwimwearAtlas(new Map(), digest('vesper-swim-11-bottom'), secondOutfit);
+    assert.equal(secondOutfit.map, originalBottom.map);
+    top.color.set('#78396e'); matched.color.set('#23202c');
+    assert.notEqual(top.color.getHex(), matched.color.getHex());
+    for (const material of [top, matched, mixed, legacy, secondOutfit]) material.dispose();
+    assert.equal(disposals, 0);
   } finally {
     await vite.close();
   }
