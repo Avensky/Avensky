@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
+import fullRookLoadout from "./fixtures/rook-layer-loadout.json" with { type: "json" };
 import { createServer } from "vite";
 
 const palette = { base: "#38261b", roots: "#110f15", highlights: "#b08c43", tips: "#a84c69", highlightStrength: .42, tipBlend: .77 };
@@ -41,6 +42,34 @@ test("hub cosmetics validate atomically and survive the real transport lifecycle
     network.setState({ room_id: 7, playerId: "owner", connected: true });
     const receive = value => socket.onmessage({ data: JSON.stringify(value) });
 
+    await t.test("Rook layers round-trip through the device, named wardrobe and public hub with empty slots preserved", async () => {
+      const { isSavedChoice, writeLocalCharacter, readLocalCharacter } = await vite.ssrLoadModule("/src/game/characters/deviceCharacter.ts");
+      const { readLocalOutfits, writeLocalOutfit } = await vite.ssrLoadModule("/src/game/characters/localOutfits.ts");
+      const legacy = { id: "jules-okafor", outfit: "night-run" };
+      const layers = fullRookLoadout;
+      assert.equal(Object.keys(layers.slots).length, 12);
+      const payload = character => decodeHubCharacters(identities(1, [{ id: "rook", character }]), 7)?.characters.rook;
+      for (const choice of [legacy, { ...legacy, rookWardrobe: layers }, { ...legacy, rookWardrobe: { ...layers, slots: {} } }]) {
+        assert.equal(isSavedChoice(choice), true);
+        writeLocalCharacter(choice);
+        assert.deepEqual(readLocalCharacter(), choice);
+        writeLocalOutfit("Rook layers", choice);
+        assert.deepEqual(readLocalOutfits()["Rook layers"], choice);
+        assert.deepEqual(payload(choice), choice);
+      }
+      for (const bad of [
+        { id: "mara-vega", outfit: "dockwear", rookWardrobe: layers },
+        ...[null, {}, { slots: {}, dyes: null }, { slots: [] }, { slots: { pants: "dorian-original-06:shirt" } },
+          { slots: { top: "unknown" } }, { slots: { top: "dorian-original-06:shirt", leftArm: "rook-medieval:bracer-01" } },
+          { slots: {}, dyes: { "rook-base:shirt": { unknown: "#123456" } } },
+          { slots: {}, dyes: { "rook-base:shirt": { color: "red" } } },
+          { slots: {}, dyes: { unknown: {} } }, { slots: {}, url: "/unexpected.glb" },
+        ].map(rookWardrobe => ({ ...legacy, rookWardrobe })),
+      ]) {
+        assert.equal(isSavedChoice(bad), false);
+        assert.equal(payload(bad), undefined);
+      }
+    });
     await t.test("only Tied Locs can use the same male export on Vesper", () => {
       const withCut = hair => identities(1, [{ id: "owner", character: { ...look,
         appearance: { ...look.appearance, hair, hair_groom: undefined } } }]);

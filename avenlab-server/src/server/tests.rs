@@ -1387,6 +1387,51 @@ async fn character_equip_validates_the_choice_and_persists_it_on_the_profile() {
 }
 
 #[tokio::test]
+async fn rook_layer_loadouts_equip_save_reload_and_clear_without_replacing_legacy_saves() {
+    let s = server(1, 10);
+    let (player, identity, _) = client(&s, "Rook gear test").await;
+    let profile = identity["profile_id"].as_str().unwrap();
+    let legacy = json!({"id":"jules-okafor", "outfit":"night-run"});
+    let mut layers = legacy.clone();
+    layers["rookWardrobe"] = serde_json::from_str(include_str!("../../../frontend/tests/fixtures/rook-layer-loadout.json")).unwrap();
+    assert_eq!(layers["rookWardrobe"]["slots"].as_object().unwrap().len(), 12);
+    let equip = |choice: &Value| json!({"action":"character_equip", "character":choice});
+    let save = |choice: &Value| json!({"action":"character_outfit_save", "name":"Mixed gear", "character":choice});
+    let worn = s.handle(&player, equip(&layers)).await.unwrap();
+    assert_eq!(worn["character"], layers);
+    let saved = s.handle(&player, save(&layers)).await.unwrap();
+    assert_eq!(saved["character_outfits"]["Mixed gear"], layers);
+    let restored: SocialData = serde_json::from_slice(&tokio::fs::read(&s.path).await.unwrap()).unwrap();
+    let equipped = restored.profiles[profile].progression.equipped_character().unwrap();
+    assert_eq!(json!(equipped.public_cosmetics().unwrap()), layers);
+    assert_eq!(restored.profiles[profile].progression.view()["character_outfits"]["Mixed gear"], layers);
+    for invalid in [
+        json!(null), json!({}), json!({"slots":{},"dyes":null}), json!({"slots":{"pants":"dorian-original-06:shirt"}}),
+        json!({"slots":{"top":"unknown"}}), json!({"slots":{}, "mesh":"file"}),
+        json!({"slots":{"top":"dorian-original-06:shirt", "leftArm":"rook-medieval:bracer-01"}}),
+        json!({"slots":{}, "dyes":{"rook-base:shirt":{"unknown":"#332211"}}}),
+        json!({"slots":{}, "dyes":{"rook-base:shirt":{"color":"red"}}}),
+        json!({"slots":{}, "dyes":{"unknown":{"color":"#aabbcc"}}}),
+    ] {
+        let mut bad = layers.clone();
+        bad["rookWardrobe"] = invalid;
+        assert!(s.handle(&player, equip(&bad)).await.is_err());
+        assert!(s.handle(&player, save(&bad)).await.is_err());
+    }
+    let mut wrong_body = layers.clone();
+    wrong_body["id"] = json!("mara-vega");
+    wrong_body["outfit"] = json!("dockwear");
+    assert!(s.handle(&player, equip(&wrong_body)).await.is_err());
+    let mut empty = layers.clone();
+    empty["rookWardrobe"]["slots"] = json!({});
+    assert_eq!(s.handle(&player, equip(&empty)).await.unwrap()["character"], empty);
+    let cleared = s.handle(&player, equip(&legacy)).await.unwrap();
+    assert_eq!(cleared["character"], legacy);
+    assert_eq!(cleared["character_outfits"]["Mixed gear"], layers);
+    cleanup(s).await;
+}
+
+#[tokio::test]
 async fn character_outfits_save_validated_fitting_room_combinations_to_the_owning_profile() {
     let s = server(1, 10);
     let (player, identity, _) = client(&s, "Driver").await;

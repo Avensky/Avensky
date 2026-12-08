@@ -24,14 +24,43 @@ fn style_choice(style: &str, body: &str) -> Result<CharacterChoice, String> {
     let entry = STARTER_STYLES.iter().find(|entry| entry["id"] == style)
         .ok_or("Choose a starter style.")?;
     let outfit = &entry[body];
-    let choice: CharacterChoice = serde_json::from_value(json!({
+    let mut draft = json!({
         "id": rig, "identity": body, "outfit": outfit["outfit"],
         "appearance": {
             "hair": "natural", "hair_color": "original", "skin": "original", "headwear": "none",
             "color": outfit["color"], "accent": outfit["accent"], "personality": entry["attitude"]
         }
-    })).map_err(|_| "The starter style is unavailable.")?;
+    });
+    if outfit["outfit"] == "dorian-original-06" && outfit["color"] != "original" {
+        draft["appearance"]["item_colors"] = json!({
+            "dorian-original-06:shirt": { "color": outfit["color"] },
+            "dorian-original-06:collar": { "color": outfit["accent"] }
+        });
+    }
+    let choice: CharacterChoice = serde_json::from_value(draft).map_err(|_| "The starter style is unavailable.")?;
     if !choice.is_equippable() { return Err("The starter style is unavailable.".into()); }
+    Ok(choice)
+}
+
+fn creator_draft(value: &Value, style: &str, starter: &CharacterChoice) -> Result<CharacterChoice, String> {
+    let mut draft = value.clone();
+    // Cached creators still send the previous outfit for this exact personality.
+    // The adopted "original" look and existing wardrobe saves never use this mapping.
+    if starter.outfit == "dorian-original-06" && STARTER_STYLES.iter().any(|entry|
+        entry["id"] == style && entry["male"]["previousOutfit"].as_str().is_some_and(|old| draft["outfit"] == old)) {
+        draft["outfit"] = json!(starter.outfit);
+        if let Some(appearance) = draft["appearance"].as_object_mut() {
+            let kit = json!(starter);
+            if let Some(colors) = kit["appearance"].get("item_colors") {
+                appearance.entry("item_colors").or_insert_with(|| colors.clone());
+            }
+        }
+    }
+    let choice: CharacterChoice = serde_json::from_value(draft)
+        .map_err(|_| "Choose an available character appearance.")?;
+    if !choice.is_equippable() || !choice.has_starter_identity(starter) {
+        return Err("The character appearance does not match the selected starter.".into());
+    }
     Ok(choice)
 }
 
@@ -120,12 +149,7 @@ impl Server {
             // Validate the entire draft before switching slots. The previous client
             // sends no preview and still uses the server's original preset.
             let choice = if action == "character_create_styled" {
-                let draft: CharacterChoice = serde_json::from_value(value["character"].clone())
-                    .map_err(|_| "Choose an available character appearance.")?;
-                if !draft.is_equippable() || !draft.has_starter_identity(&starter) {
-                    return Err("The character appearance does not match the selected starter.".into());
-                }
-                draft
+                creator_draft(&value["character"], &style, &starter)?
             } else {
                 starter
             };
@@ -189,6 +213,29 @@ impl Server {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn male_starter_uses_original_shirt_and_tie_for_all_personalities() {
+        for style in STARTER_STYLES.iter() {
+            let choice = style_choice(style["id"].as_str().unwrap(), "male").unwrap();
+            assert_eq!(choice.outfit, "dorian-original-06");
+            let mut cached = json!(choice);
+            cached["outfit"] = style["male"]["previousOutfit"].clone();
+            cached["appearance"].as_object_mut().unwrap().remove("item_colors");
+            let style_id = style["id"].as_str().unwrap();
+            assert_eq!(creator_draft(&cached, style_id, &choice).unwrap(), choice);
+            assert!(creator_draft(&cached, "original", &choice).is_err());
+            cached["outfit"] = json!("dorian-original-03");
+            assert!(creator_draft(&cached, style_id, &choice).is_err());
+            let appearance = &json!(choice)["appearance"];
+            if style["male"]["color"] == "original" {
+                assert!(appearance.get("item_colors").is_none());
+            } else {
+                assert_eq!(appearance["item_colors"]["dorian-original-06:shirt"]["color"], style["male"]["color"]);
+                assert_eq!(appearance["item_colors"]["dorian-original-06:collar"]["color"], style["male"]["accent"]);
+            }
+        }
+    }
 
     #[test]
     fn staging_character_voice_equip_saves_only_the_active_character_voice() {

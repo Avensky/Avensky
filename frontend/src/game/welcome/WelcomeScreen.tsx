@@ -133,7 +133,7 @@ export function WelcomeScreen({ onGarageCharacter }: {
     const { choice } = creation;
     const rig = CHARACTERS.find(item => item.id === choice.id);
     const face = characterAppearance(choice);
-    // Use the bundled outfit for face editing. Only the selected hairstyle
+    // Use the standard starter for face editing. Only the selected hairstyle
     // is mounted, so browsing the swatches never preloads other styles.
     return { id: choice.id, identity: choice.identity, outfit: rig?.outfits[0].id ?? choice.outfit,
       appearance: { ...face, headwear: "none", color: "original", accent: undefined, item_colors: undefined } };

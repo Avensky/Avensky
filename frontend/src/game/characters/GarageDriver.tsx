@@ -37,7 +37,7 @@ import { useUIStore } from "../../store/menus/uiStore";
 import type { WardrobeRemoval } from "./wardrobeGarments";
 import { resolveWardrobePreview, type WardrobeAssetSources, type WardrobeAssetTier, type WardrobePreview } from "./wardrobePreviewAssets";
 import { rookDorianRoot } from "./rookDorian";
-import { commitRookVisual } from "./rookVisualState";
+import { commitRookVisual, confirmRookWardrobe } from "./rookVisualState";
 import { waitForAuthoredEyes } from "./authoredEyes";
 
 const DRIVER_TILT: [number, number, number] = [-.095, -.16, -.045];
@@ -157,13 +157,16 @@ function ReadyVillager({ preview, requestedHair, previewPacks, leanFit, mirrorFi
   // Appearance edits can recreate the removal array without changing the rig.
   const removalKey = [...look.removedClothing].sort().join(",");
   const removedClothing = useMemo(() => removalKey ? removalKey.split(",") as WardrobeRemoval[] : [], [removalKey]);
+  const rookLayers = shown.rookLayers;
+  const rookSlots = rookLayers && look.rookWardrobe?.slots;
   const createModel = useCallback(() => {
     const model = prepareVillager(scene, {
+      rookWardrobe: rookSlots && { slots: rookSlots }, rookLayers,
       female: look.female, animateFace: true, bag, wetEyes, fitted, garments, garmentBody, hairSource, removedClothing,
       corsetSource: corsetScene && corsetSet ? { set: corsetSet, scene: corsetScene } : undefined,
     });
     return model;
-  }, [scene, look.female, removedClothing, bag, wetEyes, fitted, garments, garmentBody, hairSource, corsetScene, corsetSet]);
+  }, [scene, rookSlots, rookLayers, look.female, removedClothing, bag, wetEyes, fitted, garments, garmentBody, hairSource, corsetScene, corsetSet]);
   const model = usePreparedHero(createModel, shown, Boolean(rosterPreview), !handoff);
   useLayoutEffect(() => {
     if (model && garageSubject) return prepareGaragePointLights(model.root, "subject", coverage);
@@ -240,6 +243,12 @@ function PreparedVillager({ model, look, bag, previewPacks, leanFit, mirrorFit, 
     });
     return () => { cancelled = true; };
   }, [model, look, previewPacks, invalidate]);
+  useLayoutEffect(() => {
+    if (!previewPacks || !model.rookDorian) return;
+    if (look.rookWardrobe ? model.layers : model.root.userData.rookOriginalOutfit === look.outfit.id) {
+      return confirmRookWardrobe(look.outfit.id, look.rookWardrobe);
+    }
+  }, [model, look.outfit.id, look.rookWardrobe, previewPacks]);
   useLayoutEffect(() => {
     if (model.trialGarments) refreshClothingFraming();
   }, [model]);

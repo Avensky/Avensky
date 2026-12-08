@@ -3,6 +3,7 @@ import options from "../../../../packages/wardrobe-catalog/character-appearance.
 import wardrobe from "../../../../packages/wardrobe-catalog/character-wardrobe.json" with { type: "json" };
 import type { CharacterChoice } from "./characterCatalog";
 import { requiresVillageBonnet } from "./hairHeadwear.ts";
+import { rookDriverDye } from "./rookWardrobeValidation.ts";
 
 /** Gameplay LOD: only the silhouette and its broad color regions cross the wire. */
 export type DriverAppearance = {
@@ -70,7 +71,7 @@ export function driverAppearance(choice: CharacterChoice | null | undefined): Dr
     headwear: hat ? "hat" : "none",
     headwearColor: pieceColor("hat", "#e7cda0"),
     // Rook's starter shirt and legacy coat share the saved top color.
-    top: female ? top : pieceColor("shirt", top),
-    bottom: pieceColor(dress ? "dress" : female ? "skirt" : "pants", original ? authored?.bottom ?? fabric : fabric),
+    top: female ? top : rookDriverDye(choice.rookWardrobe, "top") ?? pieceColor("shirt", top),
+    bottom: rookDriverDye(choice.rookWardrobe, "bottom") ?? pieceColor(dress ? "dress" : female ? "skirt" : "pants", original ? authored?.bottom ?? fabric : fabric),
   };
 }

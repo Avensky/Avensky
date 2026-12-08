@@ -57,7 +57,7 @@ export function acceptsRookModel(url: string, scene: Object3D) {
   return /\/rook-dorian\.v\d+\.glb(?:[?#]|$)/.test(url) || rookDorianRoot(scene) ? isCompleteRookDorian(scene) : true;
 }
 
-function rookStarterDye(look: CharacterLook, piece: RookStarterPiece) {
+export function rookStarterDye(look: CharacterLook, piece: RookStarterPiece) {
   const colors = look.appearance.item_colors;
   return colors?.[`${look.outfit.id}:${piece}`]?.color
     ?? (piece === "shirt" ? colors?.[`${look.outfit.id}:coat`]?.color : undefined)

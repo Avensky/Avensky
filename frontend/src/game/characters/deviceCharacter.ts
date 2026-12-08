@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { restoreRetiredHair } from "./savedHair";
+import { validRookWardrobe } from "./rookWardrobeValidation";
 import catalog from "../../../../packages/wardrobe-catalog/characters.json";
 import type { CharacterChoice } from "./characterCatalog";
 
@@ -11,7 +12,8 @@ const noCharacter = () => undefined;
 
 export function isSavedChoice(value: unknown): value is CharacterChoice {
   if (!value || typeof value !== "object") return false;
-  const { id, outfit } = value as Partial<CharacterChoice>;
+  const { id, outfit, rookWardrobe } = value as Partial<CharacterChoice>;
+  if (rookWardrobe !== undefined && (id !== "jules-okafor" || !validRookWardrobe(rookWardrobe))) return false;
   return catalog.some(character => character.id !== "niko-park" && character.id === id && character.outfits.some(item => item.id === outfit));
 }
 

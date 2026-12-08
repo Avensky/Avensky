@@ -50,6 +50,12 @@ function assetDefines(release: StagingRelease | null) {
     revisionUrl && (release ? release.wardrobeRevisions.includes(id) && hasModel(garmentFile(revisionUrl))
       : hasCompatibleWardrobeRevision(garmentFile(revisionUrl), garmentFile(url))),
   ).map(({ id }) => id);
+  const rookLayers: { source?: string; url?: string; size?: number; sha256?: string }[] =
+    JSON.parse(readFileSync(new URL("../packages/wardrobe-catalog/rook-layer-pieces.json", import.meta.url), "utf8"));
+  const tuckedHair = JSON.parse(readFileSync(new URL("../packages/wardrobe-catalog/rook-layer-support.json", import.meta.url), "utf8"));
+  const installedRookLayers = [...rookLayers.filter(row => row.source === "medieval"), tuckedHair]
+    .filter(row => row.url && (release ? release.assets[row.url]?.sha256 === row.sha256 : hasModel(garmentFile(row.url))))
+    .map(row => row.url);
   const bagFolder = "/models/characters/female/props/bag-black-gold";
   const bagModelUrl = [
     `${bagFolder}/bag-black-gold-mobile.glb`,
@@ -79,6 +85,7 @@ function assetDefines(release: StagingRelease | null) {
       id: release.id, paths: Object.fromEntries(Object.keys(release.assets).map(path => [path, true])),
     }),
     __HEROES_VEHICLE_PREVIEWS__: JSON.stringify(heroesVehiclePreviews),
+    __ROOK_LAYER_ASSET_PATHS__: JSON.stringify(installedRookLayers),
     __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(activeImports
       .filter(item => item.url && hasModel(garmentFile(item.url))).map(item => item.id)),
     __DRESSING_ROOM_MOBILE_IDS__: JSON.stringify(activeImports.filter(item => item.mobileUrl

@@ -66,8 +66,9 @@ impl CharacterChoice {
             headwear: if hat { "hat" } else { "none" }.into(),
             headwear_color: piece_color("hat", "#e7cda0"),
             // Match the full actor's starter-shirt / legacy-coat color alias.
-            top: if female { top } else { piece_color("shirt", &top) },
-            bottom: piece_color(if dress { "dress" } else if female { "skirt" } else { "pants" }, authored.map(|colors| colors.bottom.as_str()).unwrap_or(&fabric)),
+            top: if female { top } else { self.rook_wardrobe.as_ref().and_then(|w| w.driver_dye(true))
+                .unwrap_or_else(|| piece_color("shirt", &top)) },
+            bottom: self.rook_wardrobe.as_ref().and_then(|w| w.driver_dye(false)).unwrap_or_else(|| piece_color(if dress { "dress" } else if female { "skirt" } else { "pants" }, authored.map(|colors| colors.bottom.as_str()).unwrap_or(&fabric))),
         })
     }
 }

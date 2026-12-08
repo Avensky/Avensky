@@ -1,8 +1,11 @@
 # Rook — Dorian playable base and starter wardrobe
 
-The owner requested that the new Dorian body replace the playable Rook and
-start with the fitted shirt, trousers, belt and original shoes. Rook remains
-`jules-okafor`; the existing `night-run` and `race-crew` outfit IDs remain valid.
+Rook uses the Dorian playable body (`jules-okafor`). New male characters start
+in **Shirt and tie · harness** (`dorian-original-06`), the artist’s original
+collared shirt, tie, harness, jeans and shoes with their matching cut body.
+Everyday keeps the authored colors. Other creator personalities retain their
+shirt and tie palettes. The older purchased fitted shirt remains in the saved
+Night run and Race crew outfits and in the base actor used during loading.
 This visual revision does not create a character slot, restart a career, grant
 another starter vehicle, or change Uri's separate NPC identity.
 
@@ -74,11 +77,10 @@ through image resizing while retaining geometry, skinning, morph data,
 material bindings and protected face/hair images. These export checks do not
 replace the player-pose validation below.
 
-The shirt, trousers and belt are one fitted starter combination. In particular,
-the fitted shirt hem relies on the belt coverage. This revision does not
-approve independent removal or arbitrary mixing of those pieces, and does not
-make Vesper's garments compatible with the new male body. The original Dorian
-assemblies now also have separate, complete Rook wardrobe derivatives, including
+The base actor’s purchased shirt, trousers and belt were fitted together. The
+original fit review used the belt to cover the shirt hem. Custom loadouts can
+remove that belt. The exposed hem still needs visual review. The original
+Dorian assemblies also have complete Rook wardrobe derivatives, including
 both coat lengths. Their source provenance, delivery receipts and validation
 limits are recorded in [Dorian original looks](DORIAN_ORIGINAL_LOOKS.md#rook-wardrobe-derivatives).
 
@@ -90,7 +92,7 @@ bones and animation state retain their existing owners; cached source
 geometry and textures remain immutable. See
 [character rendering](../CHARACTER_RENDERING.md).
 
-Existing saved appearance values remain stored. The starter outfit uses the
+Existing saved appearance values remain stored. The legacy fitted outfit uses the
 existing outfit/color choices, with controls for the actual shirt, trousers,
 belt and shoes. Unsupported controls must not modify an unrelated surface or
 silently discard a saved choice. The additional original outfits use their own
@@ -140,6 +142,21 @@ two-player network test. The approximately 197 MiB RGBA8-plus-mip image budget
 is a decoded-size estimate, not measured GPU memory. Complete the remote
 readback, signed-in staging review and target-device performance check after
 the private asset is installed.
+
+## Per-piece saved outfits
+
+An older save with only an outfit ID continues to select its complete outfit.
+Editing individual gear records a complete `rookWardrobe.slots` selection.
+An omitted slot is empty, including after closing the wardrobe, changing
+characters, rejoining a hub or restoring a named outfit. Equipping another
+complete preset returns the character to that preset.
+
+Each slot accepts its own item IDs from the [Rook layer catalog](../../packages/wardrobe-catalog/rook-layer-pieces.json).
+The same catalog defines required accompanying pieces and the RGB dye channels
+for each item. Dyes may remain on an unequipped item so putting it back on
+restores its colors. The public hub descriptor includes the equipped wardrobe.
+The inexpensive seated driver uses the dominant material color of the selected
+upper and lower garments. The full-body preview uses the individual materials.
 
 ## Private upload and promotion
 

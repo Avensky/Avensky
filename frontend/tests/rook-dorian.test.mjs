@@ -11,7 +11,7 @@ let vite, native, catalog, pieces, previews, portraits, visual, face;
 test.before(async () => {
   vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false },
     optimizeDeps: { noDiscovery: true, include: [] }, appType: "custom", logLevel: "error",
-    define: { __ROOK_DORIAN_ENABLED__: "true", __ROOK_MODEL_URL__: JSON.stringify(preferred),
+    define: { __ROOK_DORIAN_ENABLED__: "true", __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(["dorian-original-06"]), __ROOK_MODEL_URL__: JSON.stringify(preferred),
       __ROOK_PORTRAIT_URL__: JSON.stringify(preferred), __CHARACTER_MODEL_FALLBACKS__: JSON.stringify({ [preferred]: fallback }),
       __STAGING_ASSET_RELEASE__: "null" } });
   native = await vite.ssrLoadModule("/src/game/characters/rookDorian.ts");
@@ -243,6 +243,31 @@ test("gameplay retains the previous actor until a complete replacement or fallba
   assert.equal(ready.unavailable, false);
 });
 
+test("a failed starter garment cannot strand the wardrobe on the outgoing character or legacy rig", () => {
+  const look = catalog.characterLook({ ...rookChoice(), outfit: "dorian-original-06" });
+  const outfitUrl = "/models/characters/male/wardrobe/dorian/dorian-original-06.v1.glb";
+  const outgoing = { look: catalog.characterLook(catalog.DEFAULT_CHARACTER), scene: new Group(), garments: [] };
+  const native = actor(), legacy = new Group();
+  const resolve = (sources, previous) => previews.resolveWardrobePreview({
+    preferredUrl: preferred, look, kind: "garage", villageKind: "garage", sources, previous,
+  });
+  const loading = resolve({ [preferred]: native }, outgoing);
+  assert.deepEqual(loading.pendingUrls, [outfitUrl]);
+  assert.equal(loading.preview, outgoing);
+  const recovered = resolve({ [preferred]: native, [outfitUrl]: null }, outgoing);
+  assert.equal(recovered.unavailable, true);
+  assert.equal(recovered.preview.scene, native);
+  assert.deepEqual(recovered.preview.garments, []);
+  const fallbackReady = resolve({ [preferred]: null, [fallback]: legacy }, outgoing);
+  assert.deepEqual(fallbackReady.pendingUrls, []);
+  assert.equal(fallbackReady.preview.scene, legacy);
+  assert.equal(fallbackReady.unavailable, true);
+  const nativeReady = resolve({ [preferred]: native, [outfitUrl]: null }, fallbackReady.preview);
+  assert.equal(nativeReady.preview.scene, native);
+  const previousFit = { look: catalog.characterLook(rookChoice()), scene: native, garments: [] };
+  assert.equal(resolve({ [preferred]: native, [outfitUrl]: null }, previousFit).preview, previousFit);
+});
+
 test("portraits fall back after both decode failure and an incomplete decoded replacement", async () => {
   for (const failure of [new Error("decode failed"), new Group()]) {
     const requested = [], stock = new Group();
@@ -324,11 +349,12 @@ test("starter controls offer only their working dye channel and retire unavailab
     const tops = document.querySelector('[data-category="tops"]');
     if (tops) await act(async () => tops.click());
     assert.equal(document.querySelector(".dressing-catalog").hidden, false);
-    assert(document.body.textContent.includes("Starter shirt"));
+    assert(document.body.textContent.includes("Fitted shirt"));
     assert(!document.body.textContent.includes("Load wardrobe pack"));
     await act(async () => visual.commitRookVisual(false));
     assert.equal(document.querySelector(".dressing-catalog").hidden, true);
     assert(document.querySelector("[data-apparel-entry]"));
+    assert.match(document.body.textContent, /backup character model/);
     assert.deepEqual(changes, [], "fallback navigation never writes a new outfit");
   } finally {
     if (root) await act(async () => root.unmount());

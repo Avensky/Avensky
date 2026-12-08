@@ -16,9 +16,13 @@ export function attitudeName(id: string) {
 
 export function styleLook(style: typeof styles[number], body: CharacterBody) {
   const outfit = style[body];
+  const itemColors = outfit.outfit === "dorian-original-06" && outfit.color !== "original" ? {
+    [`${outfit.outfit}:shirt`]: { color: outfit.color },
+    [`${outfit.outfit}:collar`]: { color: outfit.accent },
+  } : undefined;
   return { id: body === "female" ? VILLAGER_ID : ROOK_ID, identity: body, outfit: outfit.outfit,
     appearance: { hair: body === "female" ? "Village_Braid_01" : "natural", hair_color: "original", skin: "original", headwear: "none",
-      color: outfit.color, accent: outfit.accent, personality: style.attitude as CharacterPersonality } } satisfies CharacterChoice;
+      color: outfit.color, accent: outfit.accent, item_colors: itemColors, personality: style.attitude as CharacterPersonality } } satisfies CharacterChoice;
 }
 
 /** Starter kits own the outfit and its emotes. Appearance choices belong to the player. */

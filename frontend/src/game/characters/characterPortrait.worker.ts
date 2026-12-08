@@ -87,7 +87,7 @@ async function renderPortrait({ look, modelUrl, dress, hairstylePreview }: Chara
       const view = model.hat?.visible ? "profile" : "front";
       return await renderPortraitImage(root, frameHairThumbnail(root, parts, view), HAIRSTYLE_SIZE, "hair");
     }
-    const layeredOutfit = look.corset || look.wardrobe || look.bra !== undefined ||
+    const layeredOutfit = look.rookWardrobe || dress?.item.nativeRig || look.corset || look.wardrobe || look.bra !== undefined ||
       Object.keys(look.garments ?? {}).some(slot => slot !== "dress") ||
       look.removedClothing.some(piece => !look.outfitRemovals.includes(piece));
     if (layeredOutfit) {

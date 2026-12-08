@@ -185,6 +185,7 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
   try {
     const { createRoot } = await import('react-dom/client');
     vite = await createServer({ define: {
+      __ROOK_DORIAN_ENABLED__: "false",
       __VILLAGER_MODEL_URL__: JSON.stringify("/models/characters/villagers/villager-female/villager-female.garage.glb"),
       __FITTED_HAIR_IDS__: JSON.stringify(['Village_Braid_01', 'Space_Buns']),
       __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(installed.map(item => item.id)),
@@ -807,14 +808,16 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     await act(async () => root.unmount()); root = null;
 
     const rook = CHARACTERS.find(character => character.id === ROOK_ID);
+    // This fixture exercises the legacy glove-bearing actor with the native pack absent.
+    const legacyOutfit = 'night-run';
     root = createRoot(find('#root'));
-    await act(async () => root.render(h(Harness, { initial: { id: rook.id, outfit: rook.outfits[0].id } })));
+    await act(async () => root.render(h(Harness, { initial: { id: rook.id, outfit: legacyOutfit } })));
     await open('outfits');
     assert.equal(preview.getState().camera, 'Full body');
-    await click(`[data-wardrobe-item="${rook.outfits[0].id}"]`);
+    await click(`[data-wardrobe-item="${legacyOutfit}"]`);
     await click('[data-camera-choice=Hands]');
     assert.equal(preview.getState().camera, 'Hands');
-    assert.equal(find('[data-inspected]').dataset.wardrobeItem, rook.outfits[0].id, 'outfit gloves resolve to Rook’s equipped outfit');
+    assert.equal(find('[data-inspected]').dataset.wardrobeItem, legacyOutfit, 'outfit gloves resolve to Rook’s equipped outfit');
     await click('[data-dressing-piece=pants]');
     assertPiece('pants');
   } finally {

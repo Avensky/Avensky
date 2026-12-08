@@ -1,4 +1,5 @@
 import type { CharacterChoice } from "../characters/characterCatalog";
+import { validRookWardrobe } from "../characters/rookWardrobeValidation";
 import characters from "../../../../packages/wardrobe-catalog/characters.json";
 import appearanceOptions from "../../../../packages/wardrobe-catalog/character-appearance.json";
 import fittedHair from "../../../../packages/wardrobe-catalog/fitted-hair.json";
@@ -14,7 +15,7 @@ import drivers from "../../../../packages/wardrobe-catalog/vehicle-drivers.json"
 // Public rooms currently admit ten players; leave bounded room for future
 // capacity changes. Cosmetic records never contain asset URLs or profile data.
 export const MAX_HUB_CHARACTERS = 64;
-const choiceKeys = ["id", "outfit", "driver_id", "appearance", "prop", "wardrobe", "garments", "wardrobeTrial", "wardrobeEase", "removedClothing", "bra"];
+const choiceKeys = ["id", "outfit", "driver_id", "appearance", "prop", "wardrobe", "garments", "wardrobeTrial", "wardrobeEase", "removedClothing", "bra", "rookWardrobe"];
 const appearanceKeys = [...Object.keys(appearanceOptions), "accent", "item_colors", "animation_fit", "bra_style", "briefs_style", "hair_palette", "hair_groom"];
 const requiredAppearance = ["hair", "hair_color", "skin", "headwear", "color"];
 const hairPieces = ["crown", "bangs", "left-side", "right-side", "left-braid", "right-braid", "nape", "bun", "ponytail"];
@@ -110,6 +111,7 @@ export function publicHubCharacter(value: unknown): value is CharacterChoice {
     || !optional(value.prop, prop => prop === "shop-bag")
     || !optional(value.wardrobe, choice => female && wardrobeChoice(choice))
     || !optional(value.wardrobeTrial, choice => female && wardrobeChoice(choice))
+    || !optional(value.rookWardrobe, wardrobe => value.id === "jules-okafor" && validRookWardrobe(wardrobe))
     || !optional(value.bra, flag => female && typeof flag === "boolean")) return false;
   if (value.garments !== undefined && (!female || !keys(value.garments, garmentSlots)
     || !Object.entries(value.garments).every(([slot, id]) => garmentCatalog.some(item => !item.retired && item.slot === slot && item.id === id)))) return false;

@@ -1,0 +1,35 @@
+{
+  "slots": {
+    "top": "rook-medieval:gambeson-01-vol-2",
+    "outer": "dorian-original-01:coat",
+    "tie": "dorian-original-06:collar",
+    "harness": "dorian-original-06:harness",
+    "pants": "dorian-original-06:pants",
+    "shoes": "rook-base:shoes",
+    "mantle": "rook-medieval:gorget-05-vol-2",
+    "waist": "rook-medieval:waist-01",
+    "belt": "rook-medieval:belt-01",
+    "pouch": "rook-medieval:pouch-01",
+    "leftArm": "rook-medieval:bracer-01",
+    "rightArm": "rook-medieval:bracer-02"
+  },
+  "dyes": {
+    "rook-medieval:gambeson-01-vol-2": {
+      "cloth": "#123456",
+      "trim": "#334455"
+    },
+    "rook-medieval:pouch-01": {
+      "bag": "#885533",
+      "metal": "#aabbcc"
+    },
+    "rook-medieval:bracer-01": {
+      "guard": "#551122"
+    },
+    "rook-medieval:bracer-02": {
+      "guard": "#1100ff"
+    },
+    "rook-base:shirt": {
+      "color": "#775533"
+    }
+  }
+}
