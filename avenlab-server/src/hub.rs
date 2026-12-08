@@ -249,6 +249,10 @@ impl Hub {
         if let Some(walker) = self.walkers.get_mut(id) {
             walker.last_input = None;
             walker.motion = Motion::default();
+            if walker.vault.take().is_some() {
+                walker.grounded=false;
+                walker.vertical=-0.15;
+            }
             walker.transition = None;
         }
     }
@@ -257,6 +261,10 @@ impl Hub {
             walker.last_input = None;
             walker.motion = Motion::default();
             walker.jump = 0;
+            if walker.vault.take().is_some() {
+                walker.grounded=false;
+                walker.vertical=-0.15;
+            }
             walker.transition = None;
             self.walkers.insert(new.into(), walker);
         }
@@ -337,7 +345,7 @@ impl Hub {
                 .map(|(feet, yaw)| (side, feet, yaw)));
             let (side, feet, yaw) = chosen.ok_or("No clear ground beside your car door.")?;
             self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw, vertical: 0.0,
-                speed: 0.0, grounded: true, swimming:false, grip:None, grip_reserve:climbing::GRIP_SECONDS,
+                speed: 0.0, grounded: true, swimming:false, grip:None, vault:None, grip_reserve:climbing::GRIP_SECONDS,
                 fall_ticks:0,caught_this_fall:false,catch_grace_until:None,catch_lockout_until:0,
                 health:fall_damage::HUMAN_MAX_HEALTH,
                 deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
@@ -994,7 +1002,7 @@ mod tests {
         let mut hub = Hub::default();
         let feet = Vector::new(0.0, 0.025, 0.0);
         hub.walkers.insert("avatar".into(), Walker { feet, grounded_at: feet, yaw: 0.0, vertical: 0.0,
-            speed: 0.0, grounded: true, swimming:false, grip:None, grip_reserve:climbing::GRIP_SECONDS,
+            speed: 0.0, grounded: true, swimming:false, grip:None, vault:None, grip_reserve:climbing::GRIP_SECONDS,
                 fall_ticks:0,caught_this_fall:false,catch_grace_until:None,catch_lockout_until:0,
                 health:fall_damage::HUMAN_MAX_HEALTH,
                 deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
