@@ -110,6 +110,20 @@ test("disrupted boarding ramps, moved docks and new route obstacles disable the 
   assert.equal(yachtArrivalSites(obstructed).length,0,"a newly added solid fence must block the boat/guest path");
   assert.equal(yachtArrivalSites(doc).length,1);
 });
+test("regional boat movement never crosses dry channels or newly exposed shoals",()=>{
+  const doc=created();
+  const shallowBar=terrainPatch("unexpected-shoal","Shallow entrance bar",[
+    [[x-9,-.1,z+38],[x+9,-.1,z+38]],
+    [[x-9,-.1,z+42],[x+9,-.1,z+42]],
+  ],"#96866a","terrain-grid","sand");
+  assert.equal(yachtArrivalSites({...doc,objects:[...doc.objects,shallowBar]}).length,0,
+    "the second yacht must not depart through the newly exposed sand bar");
+  const shortWater={...doc,objects:doc.objects.map(o=>o.id==="water"
+    ? {...o,position:[x,-.04,z+17.5],size:[180,.04,35]} : o)};
+  assert.equal(yachtArrivalSites(shortWater).length,0,
+    "a rehearsal must not sail a departing yacht beyond the modeled water surface");
+  assert.equal(yachtArrivalSites(doc).length,1);
+});
 test("starting, scrubbing and stopping regional arrivals never modify saved club or history",()=>{
   const doc=created(), [site]=yachtArrivalSites(doc),saved=layoutJSON(doc);
   const store=useYachtArrivalPreview;
