@@ -94,7 +94,13 @@ impl Server {
                 if staging && world.regional_flight_practice() { entry["regional_flight"] = json!(true); }
                 entry
             }).collect();
-            let view=json!({"type":"social_state","data":{"radio_ratings":data.radio.view(actor),"relationships":profile.active_character.as_deref().map(|id| data.relationships.view(id,now)),"quest":quest,"uri":uri,"walking_vehicles":crate::hub::WALKING_VEHICLES,"permissions":permissions,"main_world_id":data.authored.main_world,"garage_world_id":data.worlds.values().find(|w| w.is_garage_hub()).map(|w| w.id),"roster":data.authored.drivers.values().collect::<Vec<_>>(),"profile":profile.player_view(self.player_accounts_enabled()),"alpha":Self::alpha_view_for_phases(&alpha,actor,player,&clients,&data,self.max_active_worlds,&phases),"players":players,"teammates":teammates,"requests":requests,"groups":groups,"worlds":worlds,"world_invites":invitations,"current_world_id":client.world_id,"limits":{"active_worlds":runtimes.len(),"max_active_worlds":self.max_active_worlds,"active_players":active_players,"max_players":self.max_players},"maps":maps}}).to_string();
+            // Only publish a server-confirmed checkpoint for this character in
+            // the currently configured shared world. No client-provided XYZ is trusted.
+            let world_resume = data.authored.main_world.and_then(|world_id|
+                data.worlds.get(&world_id).and_then(|world|
+                    profile.world_resumes.get(profile.career_id())
+                        .filter(|resume| resume.for_world(world_id, &world.map))));
+            let view=json!({"type":"social_state","data":{"radio_ratings":data.radio.view(actor),"relationships":profile.active_character.as_deref().map(|id| data.relationships.view(id,now)),"quest":quest,"uri":uri,"walking_vehicles":crate::hub::WALKING_VEHICLES,"permissions":permissions,"main_world_id":data.authored.main_world,"world_resume":world_resume,"garage_world_id":data.worlds.values().find(|w| w.is_garage_hub()).map(|w| w.id),"roster":data.authored.drivers.values().collect::<Vec<_>>(),"profile":profile.player_view(self.player_accounts_enabled()),"alpha":Self::alpha_view_for_phases(&alpha,actor,player,&clients,&data,self.max_active_worlds,&phases),"players":players,"teammates":teammates,"requests":requests,"groups":groups,"worlds":worlds,"world_invites":invitations,"current_world_id":client.world_id,"limits":{"active_worlds":runtimes.len(),"max_active_worlds":self.max_active_worlds,"active_players":active_players,"max_players":self.max_players},"maps":maps}}).to_string();
             client.social.send_if_modified(|current| {
                 if current.as_ref() == Some(&view) {
                     false
