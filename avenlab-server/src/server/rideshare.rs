@@ -421,6 +421,7 @@ impl Server {
                         let previous = data.clone();
                         let progress = &mut data.profiles.get_mut(&actor).unwrap().progression;
                         progress.cash = cash;
+                        progress.rideshare_jobs = progress.rideshare_jobs.max(u32::from(progress.rideshare_receipt.is_some())).saturating_add(1);
                         progress.rideshare_receipt = Some(Receipt { id: ticket.into(), fare: offer.fare });
                         drop(data);
                         // Vehicle, walker and landing must stay on the same tick

@@ -647,6 +647,9 @@ impl Server {
         if matches!(action, "quest_get" | "quest_talk" | "quest_accept" | "quest_collect" | "quest_deliver" | "quest_cancel") {
             return self.handle_quest(player, action, &value).await;
         }
+        if matches!(action, "haul_accept" | "haul_cancel") {
+            return self.handle_marina_hauling(player, action, &value).await;
+        }
         if matches!(action, "parking_get" | "parking_reserve" | "parking_return" | "parking_release") {
             return self.handle_parking(player, action, &value).await;
         }
@@ -898,6 +901,7 @@ mod authoring;
 mod garage;
 mod alpha_sessions;
 mod staging_marina;
+mod marina_hauling;
 mod kayak_crew;
 mod characters;
 mod identity;

@@ -38,8 +38,9 @@ physical-device freeze investigation.
 
 ## Marina Fill Run at Harbor Flight & Marina
 
-Open **Fleet → Ground vehicles → ZBL Excavator** to start beside the dirt pile on the
-workshop apron. In Chase or Overhead view, hold **]** to open the bucket, tap
+Open **Phone → Jobs → Hauling**, accept **Marina Fill Run**, and choose **Start
+at the excavator**. You can also select the ZBL Excavator from Fleet to practice
+or reopen Jobs from the equipment controls. In Chase or Overhead view, hold **]** to open the bucket, tap
 **K** to lower the cutting edge into the pile, then hold **[** to scoop. Use
 **I** to raise the boom, **,** and **.** to swing, and **U** and **J** to
 retract and extend the stick. When the display confirms the bucket is lined up
@@ -48,12 +49,23 @@ and missed loads spill onto the apron.
 
 When the dirt lands, choose **Drive loaded Tatra**. Follow the yellow arrows
 through the east apron exit and along South Avenue to the **Aggregate Yard**.
-Stop with the tailgate over the marked bay and hold **I** to raise the dump
+Stop with the tailgate over the bay named in the contract and hold **I** to raise the dump
 bed. The tailgate opens, the dirt falls, and the run records the liters
 delivered inside the bay. Use **K** to lower the bed before driving. The same
 actions are available as touch buttons. Choose **Back to the excavator** to
 return the truck to the loading pad and replenish the stockpile after a
 delivery.
+
+The active character earns AvenBits for each load of dirt picked up after
+accepting the order and unloaded in its assigned bay. The Jobs board shows the
+latest payment and progress toward the next rank. A contract can take multiple
+trips. Freight and Ride Share have their own ranks and completed-job counts.
+
+| Contract | Unlock | Target | AvenBits per 1,000 L | Destination |
+| --- | --- | --- | --- | --- |
+| Marina Fill Run | Yard Trainee | 500 L | 200 | Bay A |
+| Bulk Fill Order | 2 completed hauling contracts | 1,000 L | 275 | Bay B |
+| Priority Aggregate | 5 completed hauling contracts | 1,500 L | 375 | Bay B |
 
 The Tatra 815 dump truck model is by **Randonavt** under **CC BY 4.0**. Avensky
 rescaled it, reduced the geometry and textures, and added wheel, bed, and

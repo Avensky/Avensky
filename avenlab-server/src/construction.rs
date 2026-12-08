@@ -1,5 +1,6 @@
 //! The saved staging marina owns these training loads and equipment poses.
 use super::PhysicsWorld;
+use crate::hauling::{Claim, Delivery, Order};
 use rapier3d::parry::query::ShapeCastOptions;
 use rapier3d::prelude::*;
 use serde::Serialize;
@@ -105,6 +106,8 @@ pub struct CargoPose {
 #[derive(Clone, Debug, Serialize)]
 pub struct EquipmentPose {
     vehicle: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    player: Option<String>,
     lift: f32,
     boom: f32,
     stick: f32,
@@ -136,6 +139,74 @@ fn axis(mask: u16, positive: u16, negative: u16) -> f32 {
 }
 
 impl PhysicsWorld {
+    pub(crate) fn hauling_operator(&self, player: &str) -> bool {
+        self.construction
+            .as_ref()
+            .and_then(|site| site.equipment.as_ref())
+            .is_some_and(|tool| {
+                matches!(tool.machine, Machine::Excavator | Machine::Tatra)
+                    && self
+                        .body_to_player
+                        .get(&tool.body)
+                        .is_some_and(|owner| owner == player)
+            })
+    }
+
+    pub(crate) fn check_construction_claim(
+        &self,
+        player: &str,
+        vehicle: &str,
+    ) -> Result<(), String> {
+        if is_construction_vehicle(vehicle)
+            && self
+                .construction
+                .as_ref()
+                .is_some_and(|site| site.earthworks.claimed_by_other(player))
+        {
+            return Err(
+                "Another driver is using the shared loading bay. Try again when it clears.".into(),
+            );
+        }
+        Ok(())
+    }
+
+    pub(crate) fn claim_haul(&mut self, claim: Claim) {
+        if self.hauling_operator(&claim.player)
+            && let Some(site) = &mut self.construction
+            && !site.earthworks.claimed_by_other(&claim.player)
+        {
+            site.earthworks.claim(claim);
+        }
+    }
+
+    pub(crate) fn release_haul(&mut self, player: &str) {
+        if let Some(site) = &mut self.construction {
+            site.earthworks.release_claim(player);
+        }
+    }
+
+    pub(crate) fn reassign_haul(&mut self, previous: &str, player: &str) {
+        if let Some(site) = &mut self.construction {
+            site.earthworks.reassign_claim(previous, player);
+        }
+    }
+
+    pub(crate) fn pending_haul_delivery(&self) -> Option<&Delivery> {
+        self.construction.as_ref()?.earthworks.pending_delivery()
+    }
+
+    pub(crate) fn haul_delivery_committing(&self, order: &str) -> bool {
+        self.construction
+            .as_ref()
+            .is_some_and(|site| site.earthworks.delivery_committing(order))
+    }
+
+    pub(crate) fn acknowledge_haul(&mut self, delivery: &Delivery, active: Option<Order>) {
+        if let Some(site) = &mut self.construction {
+            site.earthworks.acknowledge(delivery, active);
+        }
+    }
+
     pub(super) fn construction_replaced_collider(&self, vehicle: &str) -> Option<ColliderHandle> {
         self.construction
             .as_ref()
@@ -364,10 +435,13 @@ impl PhysicsWorld {
         let ground_pose =
             *body.position() * Isometry::translation(0., -vehicle.config.spawn_height(0.), 0.);
         let outlet = earthworks.truck_discharge(ground_pose);
-        let input = axis(mask, RAISE, LOWER);
-        if input > 0. && body.linvel().norm() > 0.55 {
+        let mut input = axis(mask, RAISE, LOWER);
+        if input > 0. && earthworks.pending_delivery().is_some() {
+            tool.status = "Recording the last delivery.";
+            input = 0.;
+        } else if input > 0. && body.linvel().norm() > 0.55 {
             tool.status = "Stop before raising the dump bed.";
-            return;
+            input = 0.;
         }
         let previous = earthworks.bed_angle;
         earthworks.bed_angle = (previous + input * 0.53 * dt).clamp(0., 0.78);
@@ -549,6 +623,7 @@ impl PhysicsWorld {
             .collect();
         let equipment = site.equipment.as_ref().map(|tool| EquipmentPose {
             vehicle: tool.machine.id(),
+            player: self.body_to_player.get(&tool.body).cloned(),
             lift: tool.lift,
             boom: tool.excavator.boom,
             stick: tool.excavator.stick,

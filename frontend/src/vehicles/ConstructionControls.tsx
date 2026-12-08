@@ -4,11 +4,13 @@ import { useInputStore } from "../store/input/inputStore";
 import { PlayerFlags } from "../store/input/protocol/inputMasks";
 import { useSocialStore } from "../store/social/socialStore";
 import { useGameStore } from "../store/presentation/gameStore";
+import { useUIStore } from "../store/menus/uiStore";
 import { currentStagingMarina } from "../game/social/stagingFleet";
+import { bayLabel, haulingOffers } from "../game/hub/jobsModel";
 import { requestSocial } from "../net/socialClient";
 import { assetAvailable } from "../assets/runtimeAssets";
 import { stagingTestVehicle } from "./stagingTestVehicles";
-import { constructionActions, equipmentBindings, HAUL_TRUCK, type ConstructionVehicle } from "./construction";
+import { activeConstructionVehicle, constructionActions, equipmentBindings, HAUL_TRUCK, type ConstructionVehicle } from "./construction";
 import layout from "../../../avenlab-server/src/assets/staging-earthworks.json";
 import "./constructionControls.css";
 
@@ -72,7 +74,8 @@ function HaulHandoff({ target, children }: { target: ConstructionVehicle; childr
 }
 
 export function ConstructionControls() {
-  const tool = useMotionView(s => s.snapshot?.construction?.equipment?.vehicle);
+  const tool = useMotionView(s => activeConstructionVehicle(s.snapshot?.construction?.equipment, s.playerId, s.getMe()?.vehicle_id));
+  const active = useSocialStore(s => s.view?.profile.progression?.hauling?.active);
   const loaded = useMotionView(s => s.snapshot?.construction?.equipment?.loaded ?? false);
   const status = useMotionView(s => s.snapshot?.construction?.equipment?.status ?? "");
   const bucket = useMotionView(s => Math.round((s.snapshot?.construction?.equipment?.bucketSoil ?? 0) * 1000));
@@ -83,7 +86,8 @@ export function ConstructionControls() {
   const distance = useMotionView(s => {
     if (s.snapshot?.construction?.equipment?.vehicle !== HAUL_TRUCK) return undefined;
     const p = s.getMe()?.position;
-    return p ? 5 * Math.round(Math.hypot(p[0] - layout.dumpBay.center[0], p[2] - layout.dumpBay.center[1]) / 5) : undefined;
+    const bay = s.snapshot?.construction?.earthworks?.haul?.bay === "bulk" ? layout.bulkBay : layout.dumpBay;
+    return p ? 5 * Math.round(Math.hypot(p[0] - bay.center[0], p[2] - bay.center[1]) / 5) : undefined;
   });
   useEffect(() => () => {
     for (const action of equipmentBindings) {
@@ -96,13 +100,22 @@ export function ConstructionControls() {
   const excavator = !forklift && !driving;
   const delivered = Math.round((haul?.delivered ?? 0) * 1000);
   const bedUp = (haul?.bedAngle ?? 0) > 0.035;
+  const bay = bayLabel(haul?.bay ?? "main");
+  const title = haulingOffers.find(offer => offer.id === active?.offer)?.title ?? "Marina Fill Run";
   const haulHint = dropping ? "Dirt is unloading…"
+    : haul?.paymentPending ? "Recording your delivery payment…"
     : status || (bedUp ? "Lower the bed before driving."
       : haul?.inBay ? (truck ? "Stop with the tailgate over the yellow bay, then raise the bed." : "The truck bed is empty.")
       : truck ? "Follow the yellow arrows to the aggregate yard."
       : "Load the Tatra with the excavator at the marina.");
   return <section className="construction-controls" aria-label={forklift ? "Forklift controls" : driving ? "Dump truck controls" : "Excavator controls"}>
-    {haul && !forklift && <h2>Marina Fill Run</h2>}
+    {haul && !forklift && <div className="construction-controls__jobs">
+      <h2>{title}</h2>
+      <button type="button" data-jobs-launcher onClick={() => {
+        useInputStore.getState().releaseControls();
+        useUIStore.getState().setOverlay("phone", "jobs");
+      }}>Jobs</button>
+    </div>}
     <div className="construction-controls__buttons">
       {constructionActions(tool).map(action => <HoldEquipment key={action.flag} flag={action.flag}
         label={action.flag === PlayerFlags.CARGO_GRIP && loaded ? "Release pallet" : action.label} keyHint={action.key}/>)}
@@ -119,7 +132,7 @@ export function ConstructionControls() {
     {driving && <>
       <p className="construction-controls__loads">Truck <strong>{truck} L</strong><span>Delivered <strong>{delivered} L</strong></span></p>
       <p role="status">{haulHint}</p>
-      {distance !== undefined && !haul?.inBay && truck > 0 && <p>Aggregate yard · {distance} m</p>}
+      {truck > 0 && <p>Aggregate Yard · {bay}{distance !== undefined && !haul?.inBay ? ` · ${distance} m` : ""}</p>}
       {truck === 0 && !dropping && <HaulHandoff target="stage-zbl-excavator">Back to the excavator</HaulHandoff>}
     </>}
   </section>;

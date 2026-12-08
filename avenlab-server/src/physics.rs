@@ -674,6 +674,7 @@ impl PhysicsWorld {
         let Some(mut vehicle)=self.vehicles.remove(old) else{return false};
         vehicle.throttle=0.0;vehicle.steer=0.0;vehicle.brake=0.0;vehicle.handbrake=0.0;
         self.body_to_player.insert(vehicle.body,new.into());self.vehicles.insert(new.into(),vehicle);
+        self.reassign_haul(old, new);
         if self.serviced_home.remove(old) {self.serviced_home.insert(new.into());}
         self.barrages.remove(old);
         if let Some(v)=self.trusted_heroes.remove(old){self.trusted_heroes.insert(new.into(),v);}
@@ -694,6 +695,7 @@ impl PhysicsWorld {
     }
 
     pub fn despawn_vehicle_for_player(&mut self, player_id: &str) {
+        self.release_haul(player_id);
         self.serviced_home.remove(player_id);
         self.barrages.remove(player_id);self.trusted_heroes.remove(player_id);self.guard_boosts.remove(player_id);self.guard_impact_directions.remove(player_id);self.support.clear_player(player_id);
         self.ctf_carriers.remove(player_id);self.dislodged_carriers.remove(player_id);self.ctf_reset_players.remove(player_id);

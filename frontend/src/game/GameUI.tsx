@@ -3,6 +3,7 @@ import {TacticalLifecycle,TacticalWheel} from "../ui/Tactical/TacticalWheel";
 import {MinimapSessionLifecycle} from "../ui/Minimap/MinimapSessionLifecycle";
 import {CtfMissionLifecycle} from "./stats/CtfMissionLifecycle";
 import { DispatchLifecycle } from "./hub/DispatchLifecycle";
+import { HaulPaymentNotice } from "./hub/HaulPaymentNotice";
 import {MatchResultsScreen} from "./results/MatchResultsScreen";
 import {CtfMatchHUD} from "./stats/CtfMatchHUD";
 import {MatchScoreboard} from "./stats/MatchScoreboard";
@@ -143,6 +144,7 @@ export function GameUI() {
       <TacticalLifecycle />
       <CtfMissionLifecycle />
       {screen === "sandbox" && <DispatchLifecycle />}
+      {screen === "sandbox" && <HaulPaymentNotice />}
       {screen === "sandbox" && hud && !garageHandoff && <RadioDjCaptions />}
       {screen === "heroes" && <Suspense fallback={<div className="garage-menu-notice">
         <MenuLoadingStatus>Opening {station === "vehicle" ? "Vehicle" : station === "wardrobe" ? "Wardrobe" : station === "character" ? "Character" : "garage"}…</MenuLoadingStatus>

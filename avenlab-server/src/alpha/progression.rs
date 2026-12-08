@@ -17,6 +17,10 @@ pub struct Progression {
     /// World job money is separate from existing milestone Credits.
     pub cash: u64,
     pub harbor_delivery: crate::harbor_delivery::Career,
+    #[serde(skip_serializing_if = "crate::hauling::Career::is_empty")]
+    pub(crate) hauling: crate::hauling::Career,
+    pub(crate) freight_jobs: u32,
+    pub(crate) rideshare_jobs: u32,
     /// Only the last committed freight receipt survives a world exit.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub freight_receipt: Option<crate::server::freight::Receipt>,
@@ -48,6 +52,9 @@ impl Default for Progression {
             credits: 0,
             cash: 0,
             harbor_delivery: Default::default(),
+            hauling: Default::default(),
+            freight_jobs: 0,
+            rideshare_jobs: 0,
             freight_receipt: None,
             rideshare_receipt: None,
             uri_loan: None,
@@ -153,7 +160,7 @@ impl Progression {
         })
     }
     pub fn view(&self) -> serde_json::Value {
-        serde_json::json!({"career":self.career,"default_hero":self.showcase_hero(),"hero_loadouts":self.hero_loadouts,"character":self.equipped_character(),"character_presets":self.available_character_presets(),"character_outfits":self.character_outfits,"cosmetics_revision":self.cosmetics_revision,"level":self.level,"prestige":self.prestige,"xp":self.xp,"required_xp":self.required_xp(),"tier":self.tier(),"competitive_wins":self.competitive_wins,"quickplay_wins":self.quickplay_wins,"matches":self.matches,"credits":self.credits,"cash":self.cash,"owned":self.owned,"equipped":self.equipped,"color":self.color(),"next_milestone":if self.level<100{((self.level/10)+1)*10}else{100}})
+        serde_json::json!({"career":self.career,"default_hero":self.showcase_hero(),"hero_loadouts":self.hero_loadouts,"character":self.equipped_character(),"character_presets":self.available_character_presets(),"character_outfits":self.character_outfits,"cosmetics_revision":self.cosmetics_revision,"level":self.level,"prestige":self.prestige,"xp":self.xp,"required_xp":self.required_xp(),"tier":self.tier(),"competitive_wins":self.competitive_wins,"quickplay_wins":self.quickplay_wins,"matches":self.matches,"credits":self.credits,"cash":self.cash,"hauling":self.hauling,"freight_jobs":self.freight_jobs.max(u32::from(self.freight_receipt.is_some())),"rideshare_jobs":self.rideshare_jobs.max(u32::from(self.rideshare_receipt.is_some())),"owned":self.owned,"equipped":self.equipped,"color":self.color(),"next_milestone":if self.level<100{((self.level/10)+1)*10}else{100}})
     }
 }
 #[cfg(test)]

@@ -15,5 +15,6 @@
   "connector": { "center": [-349.5, -276], "size": [23, 14], "surface": 0.06 },
   "yard": { "center": [-292, -247], "size": [42, 26], "surface": 0.06 },
   "dumpBay": { "center": [-288, -244], "size": [15, 13], "surface": 0.06 },
+  "bulkBay": { "center": [-304, -240], "size": [10, 9], "surface": 0.06 },
   "turns": [[-350, -278], [-334, -270], [-316, -264], [-307, -253]]
 }

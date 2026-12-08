@@ -123,7 +123,7 @@ impl Server {
         if !self.private_staging {
             return Err("The fleet is available in private staging.".into());
         }
-        self.actor(player).await?;
+        let actor = self.actor(player).await?;
         let connection = self
             .connections
             .lock()
@@ -136,13 +136,19 @@ impl Server {
             .and_then(|id| usize::try_from(id).ok())
             .filter(|id| Some(*id) == connection.world_id)
             .ok_or("Join your fleet world before choosing a craft.")?;
-        let regional = {
+        let (regional, claim) = {
             let data = self.data.lock().await;
             let world = data.worlds.get(&world_id).ok_or("Fleet world closed.")?;
             if !world.is_staging_marina() && !world.regional_flight_practice() {
                 return Err("Choose Harbor Flight & Marina or the regional practice world.".into());
             }
-            world.regional_flight_practice()
+            let regional = world.regional_flight_practice();
+            let claim = if regional {
+                None
+            } else {
+                super::marina_hauling::active_claim(data.profile(&actor)?, player)
+            };
+            (regional, claim)
         };
         let requested = request["vehicle"].as_str().ok_or("Choose a fleet craft.")?;
         if !self.staging_craft_available(requested) {
@@ -162,6 +168,7 @@ impl Server {
         let runtime = self.runtime(player).await?;
         let driver = self.saved_driver(player).await;
         let mut room = runtime.lock().await;
+        room.physics.check_construction_claim(player, requested)?;
         let entity = room
             .game
             .entities
@@ -170,12 +177,18 @@ impl Server {
         if runway.is_none() && entity.vehicle_id.as_deref() == Some(requested)
             && room.physics.vehicles.contains_key(player)
         {
+            if let Some(claim) = claim { room.physics.claim_haul(claim); }
             return Ok(json!({"world_id":world_id,"vehicle":requested}));
         }
         let team = entity.team;
         let handle = room
             .physics
             .launch_staging_craft(player, requested, team.as_str(), config, runway)?;
+        if let Some(claim) = claim.filter(|_| room.physics.hauling_operator(player)) {
+            room.physics.claim_haul(claim);
+        } else {
+            room.physics.release_haul(player);
+        }
         room.clear_kayak_seat(player);
         connection.input_tx.send_replace(None);
         room.game.attach_body(player, handle);
