@@ -17,10 +17,12 @@
       "label": "Downtown San Diego",
       "zone": "urban",
       "connections": [
-        "coronado_bridge",
-        "barrio_logan",
+        "airport_midway",
         "balboa_north_park",
-        "airport_midway"
+        "barrio_logan",
+        "coronado_bridge",
+        "san_diego_bay_ctf",
+        "south_bay_i5"
       ],
       "legacy_sources": [
         "mini_san_diego",
@@ -55,8 +57,8 @@
       "label": "Coronado Bridge",
       "zone": "bridge",
       "connections": [
-        "downtown",
-        "coronado"
+        "coronado",
+        "downtown"
       ],
       "legacy_sources": [
         "harbor_loop"
@@ -83,6 +85,7 @@
       "zone": "coastal_town",
       "connections": [
         "coronado_bridge",
+        "san_diego_bay_ctf",
         "silver_strand"
       ],
       "legacy_sources": [
@@ -135,9 +138,9 @@
       "label": "Imperial Beach",
       "zone": "coastal_town",
       "connections": [
+        "otay_mesa",
         "silver_strand",
-        "south_bay_i5",
-        "otay_mesa"
+        "south_bay_i5"
       ],
       "legacy_sources": [
         "mini_san_diego"
@@ -162,9 +165,10 @@
       "label": "South Bay / I-5",
       "zone": "freeway",
       "connections": [
-        "imperial_beach",
-        "downtown",
+        "barrio_logan",
         "chula_vista",
+        "downtown",
+        "imperial_beach",
         "san_ysidro"
       ],
       "legacy_sources": [
@@ -192,9 +196,9 @@
       "label": "San Diego Bay CTF",
       "zone": "multiplayer_activity",
       "connections": [
-        "downtown",
         "barrio_logan",
-        "coronado"
+        "coronado",
+        "downtown"
       ],
       "legacy_sources": [
         "harbor_canal_red",
@@ -225,8 +229,8 @@
       "zone": "industrial_waterfront",
       "connections": [
         "downtown",
-        "south_bay_i5",
-        "san_diego_bay_ctf"
+        "san_diego_bay_ctf",
+        "south_bay_i5"
       ],
       "legacy_sources": [
         "harbor_exchange",
@@ -286,8 +290,8 @@
       "zone": "park_urban",
       "connections": [
         "downtown",
-        "mission_valley",
-        "la_jolla"
+        "la_jolla",
+        "mission_valley"
       ],
       "legacy_sources": [
         "mini_san_diego"
@@ -373,8 +377,8 @@
       "label": "La Jolla / Mount Soledad",
       "zone": "hillside_coast",
       "connections": [
-        "mission_bay",
         "balboa_north_park",
+        "mission_bay",
         "penasquitos"
       ],
       "legacy_sources": [
@@ -404,8 +408,8 @@
       "zone": "canyon",
       "connections": [
         "la_jolla",
-        "mountain_corridor",
-        "lake_hodges"
+        "lake_hodges",
+        "mountain_corridor"
       ],
       "legacy_sources": [
         "mini_san_diego"
@@ -431,12 +435,12 @@
       "label": "Eastern Mountain Corridor",
       "zone": "mountain",
       "connections": [
-        "mission_valley",
-        "penasquitos",
-        "lake_aster",
         "highland",
+        "lake_aster",
+        "lake_el_capitan",
         "lake_san_vicente",
-        "lake_el_capitan"
+        "mission_valley",
+        "penasquitos"
       ],
       "legacy_sources": [
         "regional_drive",
@@ -604,8 +608,8 @@
       "label": "Chula Vista",
       "zone": "suburban_waterfront",
       "connections": [
-        "south_bay_i5",
-        "otay_mesa"
+        "otay_mesa",
+        "south_bay_i5"
       ],
       "legacy_sources": [
         "mini_san_diego"
@@ -657,8 +661,8 @@
       "label": "San Ysidro border",
       "zone": "border",
       "connections": [
-        "south_bay_i5",
         "otay_mesa",
+        "south_bay_i5",
         "tijuana"
       ],
       "legacy_sources": [
@@ -682,9 +686,9 @@
       "label": "Tijuana / Playas",
       "zone": "baja_city",
       "connections": [
+        "ensenada",
         "san_ysidro",
-        "tecate",
-        "ensenada"
+        "tecate"
       ],
       "legacy_sources": [
         "binational_practice"
@@ -711,8 +715,8 @@
       "label": "Tecate",
       "zone": "baja_mountain",
       "connections": [
-        "tijuana",
-        "ensenada"
+        "ensenada",
+        "tijuana"
       ],
       "legacy_sources": [
         "binational_practice"
@@ -735,8 +739,8 @@
       "label": "Ensenada",
       "zone": "baja_coast",
       "connections": [
-        "tijuana",
-        "tecate"
+        "tecate",
+        "tijuana"
       ],
       "legacy_sources": [
         "binational_practice"
