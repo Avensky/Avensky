@@ -147,6 +147,8 @@ jobs:
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml mobility_stop
       - name: Verify authoritative NPC Ride Share boarding, interruption and exit cleanup
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml npc_
+      - name: Verify human open-water buoyancy and shore recovery
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml swimming
       - name: Verify existing Ride Share payment, idempotent tickets and resume behavior
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml rideshare_
       - run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
