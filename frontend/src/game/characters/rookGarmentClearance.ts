@@ -45,7 +45,7 @@ export function inspectGarmentClearance(inner: readonly Mesh[], outer: readonly 
         const shirtBvh = new MeshBVH(shirtGeometry);
         for (const { mesh: jacket, geometry: jacketGeometry } of preparedOuter) {
           const boundsOverlap = shirtBox.intersectsBox(jacketGeometry.boundingBox!);
-          const trianglesIntersect = boundsOverlap && shirtBvh.intersectsGeometry(jacketGeometry, new Matrix4());
+          const trianglesIntersect = boundsOverlap && Boolean(shirtBvh.intersectsGeometry(jacketGeometry, new Matrix4()));
           results.push({ inner: shirt.name, outer: jacket.name, boundsOverlap, trianglesIntersect });
         }
       } finally {
