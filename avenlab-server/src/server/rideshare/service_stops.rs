@@ -101,13 +101,16 @@ mod tests {
         ];
         let objects: Vec<_> = specs.iter().map(|(suffix, piece, position, size, solid)| {
             let id = format!("{id}-{suffix}");
+            let terrain = if *piece == "terrain-grid" {
+                serde_json::json!({"surface":"firm","columns":2,
+                    "points":[[-0.5,0.,-0.5],[0.5,0.,-0.5],[-0.5,0.,0.5],[0.5,0.,0.5]]})
+            } else {
+                serde_json::Value::Null
+            };
             serde_json::json!({
                 "id":id,"name":suffix,"piece":piece,"position":position,"size":size,
                 "yaw":0.,"color":"#cccccc","locked":false,"solid":solid,"parts":[],
-                "terrain":if *piece == "terrain-grid" {
-                    Some(serde_json::json!({"surface":"firm","columns":2,
-                        "points":[[-0.5,0.,-0.5],[0.5,0.,-0.5],[-0.5,0.,0.5],[0.5,0.,0.5]]}))
-                } else { None }
+                "terrain":terrain
             })
         }).collect();
         let members: Vec<_> = specs.iter().map(|(suffix, ..)| format!("{id}-{suffix}")).collect();
