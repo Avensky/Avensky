@@ -104,7 +104,8 @@ test("each style reserves a deep, unobstructed approach to the open water", () =
     const obstacles = objects.filter(item => item.solid && !item.terrain)
       .flatMap(item => item.parts.filter(part => part.solid !== false)
         .map(part => [item, partTransform(item, part)]));
-    for (let z = -100; z <= 100; z += 4) for (const x of [84, 90, 96, 102, 109]) {
+    const channel = style === "dune-beach" ? [84, 90, 96, 102, 109] : [156, 162, 168, 174, 181];
+    for (let z = -100; z <= 100; z += 4) for (const x of channel) {
       const water = waterSurfaceAt(regions, x, z);
       assert.equal(water, seaLevel, style + " disconnected water at " + [x, z]);
       assert.ok(water - seafloor(x, z) > 2, style + " shallow fairway at " + [x, z]);
@@ -156,56 +157,90 @@ function bounds(item) {
   return {x0:Math.min(...xs), x1:Math.max(...xs), z0:Math.min(...zs), z1:Math.max(...zs)};
 }
 
-test("bow-in boats board from a finger on either side and can back completely into their fairway", () => {
-  for (const style of ["yacht-basin", "marina-cove"]) for (const seed of seeds) {
-    const { objects } = waterfrontDistrict(style, seed);
-    const pontoon = objectNamed(objects, "waterfront-pontoon"), deck = bounds(pontoon);
-    const fingers = objects.filter(o => o.id.startsWith("waterfront-finger-"));
-    const boats = objects.filter(o => o.piece.startsWith("stage-marina-"));
-    const floor = landSurvey(objects), waters = objects.filter(isWaterRegion);
-    function canClearBerth(boat, dx, dz) {
-      const [x, keel, z] = boat.position, [beam,,length] = boat.size;
-      const steps = Math.ceil(Math.hypot(dx, dz) * 2);
-      for (let i = 0; i <= steps; i++) {
-        const cx = x + dx * i / steps, cz = z + dz * i / steps;
-        const moved = {...boat, position:[cx, keel, cz]}, box = bounds(moved);
-        for (const p of [...fingers, pontoon, ...boats.filter(o => o !== boat)]) {
-          const other = bounds(p);
-          assert.ok(box.x1 < other.x0 || other.x1 < box.x0 || box.z1 < other.z0 || other.z1 < box.z0,
-            boat.id + " departure blocked by " + p.id);
+test("each named main dock owns twenty occupied slips, evenly divided across its two edges", () => {
+  for (const style of ["yacht-basin", "marina-cove"]) {
+    let previous;
+    for (const seed of seeds) {
+      const {objects, groups} = waterfrontDistrict(style, seed);
+      const rows = groups.filter(g => g.parentId === "waterfront-slips");
+      assert.deepEqual(rows.map(g => g.name), style === "yacht-basin" ? ["Dock A","Dock B","Dock C"] : ["Dock A","Dock B"]);
+      const arrangement = [];
+      for (const row of rows) {
+        assert.equal(row.kind, "block");
+        const members = row.objectIds.map(id => objectNamed(objects, id));
+        const walk = objectNamed(members, row.id + "-walk");
+        const boats = members.filter(o => o.piece.startsWith("stage-marina-"));
+        const fingers = members.filter(o => o.id.startsWith("waterfront-finger-"));
+        assert.equal(members.length, 31);
+        assert.equal(fingers.length, 10);
+        assert.equal(boats.length, 20);
+        for (const side of [-1,1]) {
+          const berths = boats.filter(o => Math.sign(o.position[2]-walk.position[2]) === side);
+          assert.equal(berths.length, 10);
+          assert.ok(new Set(berths.map(o => o.piece)).size >= 4);
+          assert.ok(berths.some(o => o.piece.includes("catamaran")) && berths.some(o => o.piece.includes("cruiser")));
         }
-        assert.ok(keel - floor.footprint(cx, cz, beam, length, boat.yaw).high > .35, boat.id + " departure depth");
-        for (const [px, pz] of footprint(moved)) assert.equal(waterSurfaceAt(waters, px, pz), seaLevel);
+        arrangement.push(boats.map(o => o.piece));
+      }
+      assert.ok(!previous || JSON.stringify(arrangement) !== JSON.stringify(previous), "seed changes slip assignments");
+      previous = arrangement;
+      const kayaks = objects.filter(o => o.piece.includes("kayak"));
+      assert.equal(kayaks.length, style === "marina-cove" ? 2 : 0);
+    }
+  }
+});
+
+test("every occupied finger berth can back out, turn, and reach the entrance fairway", () => {
+  // Cover every fleet rotation, including both end rows and the two kayak slips.
+  for (const style of ["yacht-basin", "marina-cove"]) for (let seed = 0; seed < 10; seed++) {
+    const {objects, groups} = waterfrontDistrict(style, seed);
+    const pontoon = objectNamed(objects, "waterfront-pontoon"), quay = bounds(pontoon);
+    const hulls = objects.filter(o => o.piece.startsWith("stage-marina-"));
+    const floor = landSurvey(objects), waters = objects.filter(isWaterRegion);
+    const obstacles = [...objects.filter(o => o.piece === "pier"), ...hulls].map(o => ({id:o.id, box:bounds(o)}));
+    function clear(boat, x0, x1, z0, z1) {
+      for (const {id, box} of obstacles) {
+        if (id === boat.id) continue;
+        assert.ok(x1 < box.x0 || box.x1 < x0 || z1 < box.z0 || box.z1 < z0, boat.id + " blocked by " + id);
+      }
+      const bottom = floor.footprint((x0+x1)/2, (z0+z1)/2, x1-x0, z1-z0, 0);
+      assert.ok(bottom && boat.position[1] - bottom.high > .35, boat.id + " departure depth");
+      for (const x of [x0,x1]) for (const z of [z0,z1]) assert.equal(waterSurfaceAt(waters,x,z),seaLevel);
+    }
+    for (const group of groups.filter(g => g.parentId === "waterfront-slips")) {
+      const row = group.objectIds.map(id => objectNamed(objects,id));
+      const walk = objectNamed(row, group.id + "-walk"), deck = bounds(walk);
+      const fingers = row.filter(o => o.id.startsWith("waterfront-finger-"));
+      for (const boat of row.filter(o => o.piece.startsWith("stage-marina-"))) {
+        const [x,,z] = boat.position, [beam,,length] = boat.size;
+        const side = Math.sign(z - walk.position[2]), hull = bounds(boat);
+        assert.equal(boat.yaw, side > 0 ? 180 : 0);
+        const bowGap = side > 0 ? hull.z0 - deck.z1 : deck.z0 - hull.z1;
+        assert.ok(bowGap > .25 && bowGap < 1, boat.id + " bow to main walk");
+        const finger = fingers.find(f => {
+          const gap = Math.abs(x-f.position[0]) - (beam+f.size[0])/2;
+          return Math.sign(f.position[2]-walk.position[2]) === side && gap > .1 && gap < .6;
+        });
+        assert.ok(finger && finger.size[2] >= .85 * length, boat.id + " boarding finger");
+        const laneZ = walk.position[2] + side * 26;
+        clear(boat, hull.x0, hull.x1, Math.min(hull.z0,laneZ-length/2), Math.max(hull.z1,laneZ+length/2));
+        // A circle covering the bow and both stern corners can turn within this
+        // square. After the turn, trace the channel past every occupied slip.
+        const radius = Math.hypot(beam,length)/2;
+        clear(boat, x-radius, x+radius, laneZ-radius, laneZ+radius);
+        clear(boat, x-length/2, 122+length/2, laneZ-beam/2, laneZ+beam/2);
+        clear(boat, 122-radius, 122+radius, Math.min(laneZ,0)-radius, Math.max(laneZ,0)+radius);
+        clear(boat, 122-radius, 168+radius, -radius, radius);
       }
     }
-    const sides = new Set();
-    for (const boat of boats) {
-      const [x,,z] = boat.position, [beam,,length] = boat.size;
-      const side = Math.sign(x - pontoon.position[0]), hull = bounds(boat);
-      if (boat.piece.endsWith("-superyacht")) {
-        // The large vessel occupies a dedicated side tie at the open south end.
-        assert.equal(boat.yaw, 0);
-        assert.ok(deck.x0 - hull.x1 > .3 && deck.x0 - hull.x1 < 1);
-        assert.ok(hull.z0 >= deck.z0 && hull.z0 - deck.z0 < 4);
-        assert.ok(!fingers.some(f => f.position[0] < pontoon.position[0] && f.position[2] < hull.z1));
-        canClearBerth(boat, 0, deck.z0 - 1 - hull.z1);
-        continue;
-      }
-      sides.add(side);
-      // All fleet exports have their bow on local +Z.
-      assert.equal(boat.yaw, -side * 90);
-      const bowGap = side > 0 ? hull.x0 - deck.x1 : deck.x0 - hull.x1;
-      assert.ok(bowGap > .25 && bowGap < 1, boat.id + " bow to headwalk");
-      const finger = fingers.find(f => {
-        const sideGap = Math.abs(z - f.position[2]) - (beam + f.size[2]) / 2;
-        return Math.sign(f.position[0] - pontoon.position[0]) === side && sideGap > .1 && sideGap < .6;
-      });
-      assert.ok(finger && finger.size[0] >= .85 * length, boat.id + " adjacent boarding finger");
-      // Sweep the whole hull through its slip mouth to the first position
-      // where the bow has cleared the tip, including a 0.5 m maneuvering margin.
-      canClearBerth(boat, side * (finger.size[0] - bowGap + .5), 0);
+    const large = hulls.find(o => o.piece.endsWith("-superyacht"));
+    if (large) {
+      const box = bounds(large);
+      assert.equal(large.yaw,0);
+      assert.ok(quay.x0 - box.x1 > .3 && quay.x0 - box.x1 < 1);
+      assert.ok(box.z0 > quay.z0 && box.z0 - quay.z0 < 4);
+      clear(large, box.x0, box.x1, quay.z0 - 1 - large.size[2], box.z1);
     }
-    assert.deepEqual([...sides].sort(), [-1,1]);
   }
 });
 
@@ -298,12 +333,19 @@ test("shore paths join the road, promenade and slips at walkable heights; the co
       assert.ok(Math.abs(bridge(x, z) - bridge(x - .5, z)) < .15);
     }
     assert.ok(Math.abs(bridge(end, z) - top) < .02);
-    for (const finger of objects.filter(item => item.id.startsWith("waterfront-finger-"))) {
-      const extent = bounds(finger);
-      const joint = finger.position[0] > pontoon.position[0] ? extent.x0 : extent.x1;
-      const centre = finger.position[2], fingerDeck = partTransform(finger, finger.parts[0]);
-      assert.ok(inPart(joint, centre, deck) && inPart(joint, centre, fingerDeck));
-      assert.ok(Math.abs(top - fingerDeck.position[1] - fingerDeck.size[1] / 2) < .02);
+    const walks = objects.filter(o => /^waterfront-dock-[a-z]-walk$/.test(o.id));
+    for (const walk of walks) {
+      const walkDeck = partTransform(walk, walk.parts[0]), joint = bounds(walk).x0;
+      assert.ok(inPart(joint, walk.position[2], deck) && inPart(joint, walk.position[2], walkDeck));
+      assert.ok(Math.abs(top - walkDeck.position[1] - walkDeck.size[1]/2) < .02);
+      const letter = walk.id.split("-")[2].toUpperCase();
+      for (const finger of objects.filter(o => o.id.startsWith("waterfront-finger-" + letter + "-"))) {
+        const extent = bounds(finger), x = finger.position[0];
+        const joinZ = finger.position[2] > walk.position[2] ? extent.z0 : extent.z1;
+        const fingerDeck = partTransform(finger, finger.parts[0]);
+        assert.ok(inPart(x, joinZ, walkDeck) && inPart(x, joinZ, fingerDeck));
+        assert.ok(Math.abs(top - fingerDeck.position[1] - fingerDeck.size[1]/2) < .02);
+      }
     }
     if (style === "marina-cove") {
       const ramp = get("launch"), rampZ = ramp.position[2], ends = bounds(ramp), height = landSurvey([ramp]);
@@ -396,7 +438,7 @@ test("appended marinas adopt only vacant team berths and retain their collection
       assert.ok(objectNamed(next.doc.objects, next.id + "-" + id));
     }
     const installed = next.doc.objects.filter(o => o.piece.startsWith("stage-marina-"));
-    assert.equal(installed.length, 8);
+    assert.equal(installed.length, 101);
     assert.ok(installed.every(o => o.id.startsWith("land-") && isMooredMarinaBoat(o)));
   }
 });
@@ -424,9 +466,9 @@ test("adding a cove to the installed Harbor Loop preserves the ocean, exposes dr
     const ground = landSurvey(doc.objects);
     const layersAt = (x, z) => waters.filter(o => waterSurfaceAt([o], ...local(x, z)) !== null);
     // Off-centre probes avoid assigning a shared edge to either adjacent water tile.
-    const ocean = waterSurfaceAt(harbor.objects, ...local(118, 7.1));
+    const ocean = waterSurfaceAt(harbor.objects, ...local(194, 7.1));
     assert.ok(Number.isFinite(ocean), side + " outside ocean");
-    for (const [x, z, kind] of [[45,-57.2,"excavated-water"], [96,5.8,"coastal-water-visual"], [118,7.1,"coastal-water-visual"]]) {
+    for (const [x, z, kind] of [[45,-57.2,"excavated-water"], [168,5.8,"coastal-water-visual"], [194,7.1,"coastal-water-visual"]]) {
       const layers = layersAt(x, z);
       assert.deepEqual(layers.map(o => o.piece), [kind], side + " double or incorrect surface at " + [x, z]);
       assert.ok(Math.abs(waterSurfaceAt(layers, ...local(x, z)) - ocean) < 1e-5, side + " water datum");
@@ -438,7 +480,7 @@ test("adding a cove to the installed Harbor Loop preserves the ocean, exposes dr
       assert.ok(y - ground(x, z) > 3, side + " berth depth");
       assert.deepEqual(objectNamed(doc.objects, "naval-berth-" + team), objectNamed(harbor.objects, "naval-berth-" + team));
     }
-    for (const [x, z] of [[118, 7.1], [88.7, 128.2], [-98.4, 51.3], [101.1, -130.7]]) {
+    for (const [x, z] of [[194, 7.1], [88.7, 128.2], [-98.4, 51.3], [101.1, -130.7]]) {
       assert.ok(Math.abs(waterSurfaceAt(waters, ...local(x, z)) - waterSurfaceAt(harbor.objects, ...local(x, z))) < 1e-5,
         side + " outer water changed at " + [x, z]);
     }

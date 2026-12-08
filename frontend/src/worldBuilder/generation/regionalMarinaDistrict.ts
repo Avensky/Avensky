@@ -5,6 +5,7 @@ import { colliderBox } from "./excavation.ts";
 import { landSurvey } from "./landSurvey.ts";
 import { sanDiegoWaterfront } from "./sanDiegoWaterfront.ts";
 import marinaAssets from "../../../../avenlab-server/src/assets/staging-marina-layout.json" with {type:"json"};
+import {bankHull, bankPiece, bankCollision, boatBeam, boatLength} from "./marinaBoatBank.ts";
 import craftProfiles from "../../../../avenlab-server/src/assets/staging-air-water-controls.json" with {type:"json"};
 
 type Local = [number,number];
@@ -32,7 +33,7 @@ function frame(site:Basin) {
 
 export const regionalWaterfrontViews: Record<string,{eye:V3;target:V3}> = Object.fromEntries(basins.map(site=>{
   const {at}=frame(site);
-  return [site.id,{eye:at(50,65,42),target:at(0,14,1.4)}];
+  return [site.id,{eye:at(60,78,54),target:at(0,22,1.4)}];
 }));
 
 function offsetDistance(u:number,v:number,[a,b]:Local,[x,z]:Local) {
@@ -47,18 +48,18 @@ const beds=basins.map(site=>{
     ...site.channel.flatMap(([u,v])=>([[-33,-33],[-33,33],[33,33],[33,-33]] as Local[]).map(([du,dv])=>[u+du,v+dv] as Local))]
     .map(([u,v])=>at(u,v));
   const xs=extrema.map(p=>p[0]), zs=extrema.map(p=>p[2]);
-  return {x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs),
+  return {spacing:site.short==="marriott"?10:16,cityEdge:site.short==="marriott"?at(0,0)[0]:Infinity,x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs),
     grade(x:number,z:number,base:number) {
       const [u,v]=local(x,z);
       // The solid promenade follows the yard on one side and a dredged bed on the other.
       const shoreDistance=Math.max(Math.abs(u)-41,-v-25,v+1,0);
       const bankWeight=Math.max(0,1-shoreDistance/12);
-      const bank=base+bankWeight*(.63-base);
-      const basinDistance=Math.max(Math.abs(u)-24,2-v,v-47,0);
+      const bank=base+bankWeight*((site.short==="marriott"?.63:.54)-base);
+      const basinDistance=Math.max(Math.abs(u)-53,1-v,v-62,0);
       const channelDistance=Math.min(...site.channel.slice(1).map((p,i)=>offsetDistance(u,v,site.channel[i],p)))-11;
       const influence=Math.max(0,1-Math.max(0,Math.min(basinDistance,channelDistance))/11);
       // Keep the landward edge above water. The quay itself bridges the bed transition.
-      const waterWeight=Math.min(influence,Math.max(0,(v+2)/5));
+      const waterWeight=Math.min(influence,Math.max(0,(v+5)/6));
       return bank+waterWeight*(Math.min(bank,-3)-bank);
     }};
 });
@@ -76,7 +77,7 @@ export function regionalMarinaLand(land:LayoutObject[]):LayoutObject[] {
       const values=grid.points.map(p=>tile.position[index]+p[index]*tile.size[index]);
       for(const b of active) {
         const min=Math.max(lo,index===0?b.x0:b.z0),max=Math.min(hi,index===0?b.x1:b.z1);
-        for(let n=Math.ceil(min/10)*10;n<max;n+=10) if(n>lo+.01&&n<hi-.01)values.push(n);
+        for(let n=Math.ceil(min/b.spacing)*b.spacing;n<max;n+=b.spacing) if(n>lo+.01&&n<hi-.01)values.push(n);
       }
       return [...new Set(values)].sort((a,b)=>a-b);
     };
@@ -86,7 +87,23 @@ export function regionalMarinaLand(land:LayoutObject[]):LayoutObject[] {
       if(base===undefined)throw Error("Missing regional seabed triangle in "+tile.id);
       return [px,active.reduce((h,b)=>b.grade(px,pz,h),base),pz] as V3;
     }));
-    return terrainPatch(tile.id,tile.name,rows,tile.color,"terrain-grid",grid.surface);
+    const patch=terrainPatch(tile.id,tile.name,rows,tile.color,"terrain-grid",grid.surface);
+    // Retain the original Marriott survey frame on the landward tile that seats the Horton parcels.
+    if(active.some(b=>x>=b.cityEdge))return patch;
+    // A decimal-metre frame keeps the surveyed 10/16 m grid lines exact and cheap to
+    // transmit. Only the local coordinate representation changes; vertices remain at survey stations.
+    const points=rows.flat();
+    for(const axis of [0,2] as const) {
+      const centre=Math.round(patch.position[axis]);
+      const extent=patch.size[axis]+2*Math.abs(centre-patch.position[axis]);
+      const span=Math.ceil(extent/10)*10;
+      if(span>512)continue;
+      patch.position[axis]=centre;patch.size[axis]=span;
+      for(const [i,point] of points.entries()) patch.terrain!.points[i][axis]=Number(((point[axis]-centre)/span).toFixed(7));
+    }
+    // Heights retain sub-millimetre precision on these coastal tiles.
+    for(const point of patch.terrain!.points) point[1]=Number(point[1].toFixed(5));
+    return patch;
   });
 }
 
@@ -96,7 +113,7 @@ const sailboat=marinaAssets.mooredObjects.find(o=>o.id==="marina-moored-sail-wes
 const motorboat=marinaAssets.mooredObjects.find(o=>o.id==="marina-moored-motor-yacht")! as LayoutObject;
 function detail(o:LayoutObject,center:V3,size:V3,color:string,solid=false) {
   const unit=(p:V3):V3=>p.map((v,i)=>Number((v/o.size[i]).toFixed(6))) as V3;
-  o.parts.push({shape:"box",position:unit(center),size:unit(size),color,solid});
+  o.parts.push({shape:"box",position:unit(center),size:unit(size),color,...(solid?{}:{solid:false})});
 }
 
 export function regionalMarinaObjects():LayoutObject[] {
@@ -105,6 +122,7 @@ export function regionalMarinaObjects():LayoutObject[] {
     const {at}=frame(site), prefix="bin-marina-"+site.short+"-";
     const box=(key:string,name:string,piece:string,u:number,v:number,bottom:number,size:V3,color:string,spin=0)=>{
       const item=colliderBox(prefix+key,piece,at(u,v,bottom),size,color,site.yaw+spin);
+      delete item.parts[0].solid; // An omitted part flag inherits solid collision.
       item.name=name;items.push(item);return item;
     };
     const club=site.short==="sdyc";
@@ -128,30 +146,54 @@ export function regionalMarinaObjects():LayoutObject[] {
       const p=makePieceObject(pieceById("coastal-feather-palm")!,prefix+"palm-"+n,"Promenade · palm",at(u,-3,.75),(n*83)%360);
       p.size=p.size.map(v=>v*(.72+n%2*.13)) as V3;items.push(p);
     }
-    for(const [j,spine] of [-14,14].entries()) {
-      const length=club?(j?24:32):(j?34:30);
+    for(const [j,spine] of [-19,19].entries()) {
+      const length=club?(j?46:48):(j?48:47);
       const trunk=box("walk-"+j,site.name+" · floating main walk","pier",spine,1+length/2,-.2,[2.1,.95,length],wood);
       for(const side of [-1,1])detail(trunk,[side*1.06,.65,0],[.14,.33,length],trim);
-      for(let k=0;k<3;k++) {
-        const v=6+k*(length-9)/2;
-        for(const side of [-1,1]) {
-          const u=spine+side*4.4;
-          const finger=box("finger-"+j+"-"+k+"-"+(side+1),site.name+" · finger "+(j+1)+String.fromCharCode(65+k)+(side<0?"W":"E"),
-            "pier",u,v,-.16,[7,.91,1.3],wood);
-          detail(finger,[side*3.38,.85,0],[.24,.7,.45],trim);
-          if((j+k+(side+1)/2)%3!==0)continue;
-          const sailing=club || (j+k)%2===1;
-          const yacht=structuredClone(sailing?sailboat:motorboat), scale=sailing?.78:.19;
-          const profile=craftProfiles.find(craft=>craft.id===yacht.piece)!;
-          yacht.id="marina-moored-"+site.short+"-"+j+"-"+k+"-"+(side+1);
-          yacht.size=yacht.size.map(n=>n*scale) as V3;
-          // Berth bow-in on each bank, with fender space at the head of the slip.
-          const offset=trunk.size[0]/2+.45+profile.dimensions[2]*scale/2;
-          yacht.position=at(spine+side*offset,v+2,-profile.draft*scale);
-          yacht.yaw=site.yaw-side*90+profile.modelYaw;
-          yacht.name=site.name+(sailing?" · Iolla sailboat":" · motor yacht");
-          items.push(yacht);
+      for(const side of [-1,1]) {
+        const hull=bankHull(club ? (j===(side+1)/2?"stage-iolla":"stage-marina-classic-wood-runabout")
+          : (j===(side+1)/2?"stage-marina-flybridge-cruiser":"stage-iolla"));
+        const scale=hull.piece==="stage-marina-flybridge-cruiser"?.72:1;
+        const centres:number[]=[];
+        const sideCode=side+1, bankWidth=47, fingerBeam=1.3, stationPitch=9;
+        // Add the outer pair as one editable finger-pier extension; both decks retain exact collisions.
+        const extensionAt=7.5+3.5*stationPitch;
+        const extension=box("finger-"+j+"-extension-"+sideCode,"Outer pair of boarding fingers","pier",
+          spine+side*4.4,extensionAt,-.16,[7,.91,stationPitch+fingerBeam],wood);
+        extension.parts=[];
+        for(let k=0;k<5;k++) {
+          const v=7.5+stationPitch*k;
+          if(k<3) {
+            const finger=box("finger-"+j+"-"+k+"-"+sideCode,"Boarding finger "+(j+1)+String.fromCharCode(65+k)+(side<0?"W":"E"),
+              "pier",spine+side*4.4,v,-.16,[7,.91,fingerBeam],wood);
+            detail(finger,[side*3.38,.85,0],[.24,.7,.45],trim);
+          } else {
+            detail(extension,[0,.455,v-extensionAt],[7,.91,fingerBeam],wood,true);
+
+          }
+          for(const face of [-1,1]) {
+            // Keep the eight previously installed native yacht objects and their authored identifiers.
+            if(face===1 && k<3 && (j+k+sideCode/2)%3===0) {
+              const sailing=club || (j+k)%2===1;
+              const yacht=structuredClone(sailing?sailboat:motorboat), scale=sailing?.78:.19;
+              const profile=craftProfiles.find(craft=>craft.id===yacht.piece)!;
+              yacht.id="marina-moored-"+site.short+"-"+j+"-"+k+"-"+sideCode;
+              yacht.size=yacht.size.map(n=>n*scale) as V3;
+              const offset=trunk.size[0]/2+.45+profile.dimensions[2]*scale/2;
+              yacht.position=at(spine+side*offset,v+2,-profile.draft*scale);
+              yacht.yaw=site.yaw-side*90+profile.modelYaw;
+              yacht.name=site.name+(sailing?" · Iolla sailboat":" · motor yacht");
+              items.push(yacht);
+            } else {
+              const centre=v+face*(fingerBeam/2+.35+boatBeam(hull)*scale/2);
+              centres.push(side*(centre-25));
+            }
+          }
         }
+        const offset=trunk.size[0]/2+.45+boatLength(hull)*scale/2;
+        const bank=box("bank-"+j+"-"+sideCode,hull.name+" · slip bank",bankPiece(hull),spine+side*offset,25,
+          -hull.draft*scale,[bankWidth,hull.size[1]*scale,boatLength(hull)*scale],hull.parts[0].color!, -side*90);
+        bank.parts=bankCollision(hull,bankWidth,centres,scale);
       }
     }
     if(club) {

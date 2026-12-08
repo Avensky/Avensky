@@ -58,7 +58,10 @@ import {HawaiiDocked} from '../../world/props/HawaiiDocked';
 import {LouisianaDocked} from '../../world/props/LouisianaDocked';
 import {NAVAL_WAYPOINT} from '../generation/navalRoutes';
 import { streetProp } from "../props/streetPropCatalog";
+import { bankBoats } from "../generation/marinaBoatBank";
+import { SceneryProxy } from "../props/SceneryProxy";
 import { stagingSceneryFor } from "../props/stagingScenery";
+import { isMooredMarinaBoat } from "../props/sceneryDetail";
 import { StagingSceneryMesh, StagingSceneryPlacements } from "../props/StagingSceneryMeshes";
 import { StreetControlFaces } from "../props/StreetControlFaces";
 import { TrafficSignalLenses } from "../props/TrafficSignalLenses";
@@ -241,6 +244,21 @@ export const LayoutInstances = memo(function LayoutInstances({
   const stagedScenery = useVisibleObjects(useMemo(() => detailed
     ? objects.filter(item => item.id !== exclude && stagingSceneryFor(item.piece) && !geographicTreeDefinition(item))
     : [], [objects, exclude, detailed]), hiddenIds);
+  const boatBanks = useMemo(() => {
+    const rows: LayoutObject[] = [], hullsByRow = new Map<string, LayoutObject[]>(), owners = new Map<string, string>();
+    if (detailed) for (const row of objects) {
+      if (row.id === exclude) continue;
+      const hulls = bankBoats(row);
+      if (!hulls) continue;
+      rows.push(row);
+      hullsByRow.set(row.id, hulls);
+      for (const hull of hulls) owners.set(hull.id, row.id);
+    }
+    return {rows, hullsByRow, owners};
+  }, [objects, exclude, detailed]);
+  const visibleBanks = useVisibleObjects(boatBanks.rows, hiddenIds);
+  const visibleHulls = useMemo(() => visibleBanks.flatMap(row => boatBanks.hullsByRow.get(row.id)!),
+    [visibleBanks, boatBanks]);
   const lowDetail = useEditorPreferences(s=>s.detail==="low");
   const transit=useTransitArt(visibleObjects,exclude,detailed && !lowDetail);
   const fronts=useMemo(()=>detailed && !lowDetail
@@ -305,7 +323,7 @@ export const LayoutInstances = memo(function LayoutInstances({
       objects
         .filter(
           (o) =>
-            !transit.replaced.has(o.id) && o !== block && !(showParcels && parcelFiles?.[parcelIndex(o.piece)!]) && !(detailed && o.piece==="highway-lamp") &&
+            !boatBanks.hullsByRow.has(o.id) && !transit.replaced.has(o.id) && o !== block && !(showParcels && parcelFiles?.[parcelIndex(o.piece)!]) && !(detailed && o.piece==="highway-lamp") &&
             !(live && detailed && (o.piece==="pass-light" || o.piece==="pass-flicker")) &&
             !(o.piece===LIFT && (live || detailed)) &&
             !(live && (o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && (o.piece==='excavated-waterfall' || o.piece==='coastal-water-visual')))) &&
@@ -325,7 +343,7 @@ export const LayoutInstances = memo(function LayoutInstances({
               !(live && detailed && (item.piece==="lamp" || item.piece==="pass-marker") && part===item.parts.at(-1)))
             .map((part) => ({ item, part }));
         }),
-    [objects, exclude, collisionOnly, wireframe, limitCityScenery, live, detailed, lowDetail, fences, tunnels, regional, block, showParcels, parcelFiles, tile, transit.replaced, transit.fittedBore],
+    [objects, exclude, collisionOnly, wireframe, limitCityScenery, live, detailed, lowDetail, fences, tunnels, regional, block, showParcels, parcelFiles, tile, transit.replaced, transit.fittedBore,boatBanks],
   );
   const map = useWorldStore(s => s.map);
   const [boxes, pavement, asphalt, wetAsphalt, walks, banks, facades, inlandWater] = useMemo(() => {
@@ -491,6 +509,9 @@ export const LayoutInstances = memo(function LayoutInstances({
       {!wireframe && <StreetControlFaces items={visibleObjects} live={!!live}/>}
       {!!geometrySignals.length && <TrafficSignalLenses items={geometrySignals} live/>}
       <StreetPropInstances live={live} objects={props} onSelect={onSelect} renderFallback={items=><ShapeInstances items={items.flatMap(item=>item.parts.map(part=>({item,part})))} rearBoxes={live && detailed} shape="box" wireframe={false} onSelect={onSelect}/>}/>
+      {visibleHulls.length>0 && <StagingSceneryPlacements items={visibleHulls} live={live} low={lowDetail}
+        limitCityScenery={limitCityScenery} onSelect={onSelect ? id=>onSelect(boatBanks.owners.get(id)!) : undefined}
+        renderFallback={boat=><SceneryProxy item={boat}/>}/>}
       {stagedScenery.length > 0 && <StagingSceneryPlacements items={stagedScenery} live={live} low={lowDetail} limitCityScenery={limitCityScenery} onSelect={onSelect}
         renderFallback={item => <PieceModel item={item} partsOnly wireframe={!item.parts.some(part => part.color)}/>}/>}
       <KitInstances live={live} hiddenIds={hiddenIds} objects={kitObjects} exclude={exclude} collisionOnly={collisionOnly} wireframe={wireframe} onSelect={onSelect}/>
@@ -556,6 +577,9 @@ export function PieceModel({
       number,
     ];
   const selectedSigns = useMemo(() => waterfrontSign(item) ? [item] : [], [item]);
+  const bank=useMemo(()=>!partsOnly && !ghost && !wireframe && !collisionOnly && item.piece.startsWith("stage-berth-bank-")
+    ? bankBoats({...item,position:[0,0,0],yaw:0,size:[1,1,1]}) : undefined,
+    [item,partsOnly,ghost,wireframe,collisionOnly]);
   const aquarium = !ghost && !wireframe && !collisionOnly && hasAquariumHalls(item);
   const parts = (aquarium ? aquariumTrim(item.parts) : wireframe || collisionOnly ? item.parts : freewaySurfaceParts(item))
         .filter(
@@ -617,6 +641,8 @@ export function PieceModel({
         />
       )}
       {fences ? <FenceModel kit={fences} item={item} ghost={ghost}/> : item.terrain && (!collisionOnly || item.solid) ? <TerrainSurface item={item} field={field} wireframe={wireframe}/> :
+       bank ? <StagingSceneryPlacements items={bank} live={false} low={detail==="low"} limitCityScenery={false}
+         renderFallback={boat=><SceneryProxy item={boat}/>}/> :
        selected && isGrass(item) && !wireframe ? null :
        geographicTree && !ghost && !wireframe && !collisionOnly ? <GeographicTreePreview item={item} definition={geographicTree} low={detail === "low" && !forceDetail}/> :
        scenicProp(item) && !wireframe && !collisionOnly ? <ScenicProps items={[item]} local pine={item.piece!=="scenic-rock"} species={item.piece} broadleaf={item.piece==="street-tree"}/> :
@@ -628,7 +654,8 @@ export function PieceModel({
        item.piece===CARRIER && !collisionOnly && !wireframe && !ghost ? <BigEDocked fallback={<>{parts}</>}/> : item.piece===DESTROYER && !collisionOnly && !wireframe && !ghost ? <ArleighBurke fallback={<>{parts}</>}/> : item.piece===HAWAII_DOCKED && !collisionOnly && !wireframe && !ghost ? <HawaiiDocked fallback={<>{parts}</>}/> : item.piece===LOUISIANA_DOCKED && !collisionOnly && !wireframe && !ghost ? <LouisianaDocked fallback={<>{parts}</>}/> : streetProp(item.piece) && !collisionOnly && !wireframe && !ghost ?
         <StreetPropPreview piece={item.piece} fallback={parts}/> :
        stagingSceneryFor(item.piece) && !collisionOnly && !wireframe && !ghost ?
-        <StagingSceneryMesh piece={item.piece} fallback={parts}/> : parts}
+        <StagingSceneryMesh piece={item.piece} moored={isMooredMarinaBoat(item)} low={detail === "low"}
+          fallback={isMooredMarinaBoat(item) ? <SceneryProxy item={item}/> : parts}/> : parts}
       {(aquarium || (!ghost && !wireframe && !collisionOnly && hasGeiselStructure(item))) && <CoastalLandmarkExterior item={item} local/>}
       {!!selectedSigns.length && !wireframe && !collisionOnly && !ghost && <WaterfrontSigns items={selectedSigns} local/>}
       {selected && (

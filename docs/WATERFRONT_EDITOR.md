@@ -4,9 +4,13 @@ Open **Generate → Marinas & Beaches**. Select a style and seed. **Add to this 
 
 | Style | Waterfront layout |
 | --- | --- |
-| Yacht basin | Smaller boats occupy finger slips on both sides of the main floating dock. The superyacht has a long side berth. Stone breakwaters shelter the entrance, and a promenade runs along the park. |
-| Marina cove | A dinghy and two kayaks lie lengthwise beside short finger piers on both sides of the floating dock. An open fairway leads back to the cove. The public launch ramp and the pedestrian gangway reach the water separately. |
+| Yacht basin | Three parallel docks each hold ten boats on each side. Cruisers, sailing catamarans, dinghies, runabouts and center-consoles fill 60 slips. A 60 m superyacht lies alongside the shore-facing walkway. The fairways lead to an opening in the breakwater. |
+| Marina cove | Two double-sided docks hold 40 boats, including one solo and one tandem kayak. The public launch ramp reaches the water separately from the pedestrian gangway. |
 | Dune beach | A gently rolling backdune, marked shore access, coastal grass and scattered windswept pines lead to open water. The sand at the waterline stays clear. |
+
+The preview counts occupied slips separately from alongside berths. In the layout tree, open **Docks and slips → Dock A** to select that row's main walkway, finger piers and boats. Each boat has a slip label. The marginal walkway connects the rows to the shore gangway. Rows of docked sailboats show standing masts with their sails down.
+
+The installed **San Diego–Baja Regional Practice** map has two populated docks at **San Diego Yacht Club** and two at **Marriott Marquis Marina**. Each dock holds 20 boats. In this larger map, a row of matching boats is selectable as a group to fit within the live editor's map limit. Each hull keeps its own collision shapes.
 
 To furnish a beach or park that already exists, use **Furnish existing shore** and choose a style. **Preview furnishings** covers the selected sand or grass patch. **Preview all shores in this area** finds shoreline patches across the active area and its nested blocks. The preview shows how many patches actually receive new pieces. Apply the preview once or cancel it. One undo restores the whole area.
 

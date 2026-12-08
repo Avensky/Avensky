@@ -9,6 +9,7 @@ import { waterfrontDistrict, waterfrontNames, type WaterfrontStyle } from "./wat
 import { riverValley } from "./riverValley.ts";
 import { placeLandscape, sides } from "./landscapePlacement.ts";
 import { linkDistricts } from "./districtLink.ts";
+import { isMooredMarinaBoat } from "../props/sceneryDetail.ts";
 
 export type ChunkRecipe = {kind:"waterfront";style:WaterfrontStyle;seed:number;includeParking?:boolean} | {kind:"city";seed:number;blocks:2|3} |
   {kind:"pond";style:PondKind} | {kind:"lake";settings:LakeRecipe} | {kind:"river";settings:ValleyRecipe};
@@ -85,7 +86,15 @@ export function previewChunk(base:WorldLayout,plan:ChunkPlan,map?:MapDocument|nu
   const {recipe,side,anchor,connect}=readChunkPlan(JSON.stringify(plan));
   const districts=scopeChildren(base,null);
   if (anchor && !districts.some(g=>g.id===anchor)) throw Error("Choose an existing district.");
-  const placement=placeLandscape(base,generateChunk(recipe),side,map,anchor);
+  const source = generateChunk(recipe);
+  const rows = source.groups?.filter(group => group.parentId === "waterfront-slips");
+  let moorings = null;
+  if (rows?.length) {
+    const boats = new Set(source.objects.filter(isMooredMarinaBoat).map(object => object.id));
+    const slipBoats = rows.reduce((total, row) => total + row.objectIds.filter(id => boats.has(id)).length, 0);
+    moorings = { docks:rows.length, slipBoats, sideTies:boats.size - slipBoats };
+  }
+  const placement = {...placeLandscape(base,source,side,map,anchor), moorings};
   const from=anchor??districts[0]?.id;
   if (!from || !connect) return {...placement,link:null,reason:""};
   try {

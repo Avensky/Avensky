@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { Color, InstancedMesh, Object3D } from "three";
 import { TimesSquareProxy } from "./TimesSquareSurfaces";
 import { TIMES_SQUARE_PIECE } from "./timesSquareSource";
@@ -14,11 +14,16 @@ function BoxProxy({ item }: { item: LayoutObject }) {
   // The registered scenery packs use normalized box parts, including the 96
   // refinery volumes. Paint them with one instanced draw per placement.
   const ref = useRef<InstancedMesh>(null);
+  // The registered dinghy has one blue, non-solid sail panel in its distance
+  // silhouette. Its mast and hull stay visible when it is tied up.
+  const parts = useMemo(() => item.piece === "stage-marina-blue-sail-dinghy"
+    ? item.parts.filter(part => !(part.solid === false && part.color === "#456e97"))
+    : item.parts, [item]);
   useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
     const pose = new Object3D(), color = new Color();
-    item.parts.forEach((part, i) => {
+    parts.forEach((part, i) => {
       pose.position.fromArray(part.position);
       pose.scale.fromArray(part.size);
       pose.updateMatrix();
@@ -28,8 +33,8 @@ function BoxProxy({ item }: { item: LayoutObject }) {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
-  }, [item]);
-  return <instancedMesh ref={ref} args={[undefined, undefined, item.parts.length]}><boxGeometry/>
+  }, [item, parts]);
+  return <instancedMesh ref={ref} args={[undefined, undefined, parts.length]}><boxGeometry/>
     <meshStandardMaterial roughness={.85}/></instancedMesh>;
 }
 

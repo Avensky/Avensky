@@ -16,8 +16,8 @@ type Review = {
   area: string | null; selectedSite?: string; target: string; capacity: string; parking: string;
 };
 const descriptions: Record<WaterfrontStyle, {district: string; planting: string}> = {
-  "yacht-basin": {district:"A sheltered basin with finger piers and a waterfront promenade.", planting:"Palms, benches and bike racks in the park. Parasols on the upper beach."},
-  "marina-cove": {district:"A small-craft dock and launch ramp beside a public beach.", planting:"Shade trees, picnic areas and bike racks in the park. Parasols on the upper beach."},
+  "yacht-basin": {district:"Parallel docks with double-sided slips, a separate superyacht berth and a waterfront promenade.", planting:"Palms, benches and bike racks in the park. Parasols on the upper beach."},
+  "marina-cove": {district:"Two docks with double-sided slips and a public launch ramp beside the beach.", planting:"Shade trees, picnic areas and bike racks in the park. Parasols on the upper beach."},
   "dune-beach": {district:"An open coast with a walking trail through the backdunes.", planting:"Sparse coastal grasses on sand, with Torrey pines on grassy ground."},
 };
 
