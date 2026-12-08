@@ -98,3 +98,9 @@
   .phone-app-grid { grid-template-columns: repeat(6, minmax(0,1fr)); padding: .5rem; }
 }
 @media (max-width: 360px) { .phone-header { gap: .35rem; padding-right: .5rem; } }
+
+/* Regional travel directory stays legible on mobile, without giving planned yards fake actions. */
+[data-phone-app=travel] .phone-app-icon { background: #507d70; }
+.phone-travel-heading { font-size: calc(1rem * var(--menu-text-scale, 1)); margin: .55rem 0 0; }
+.phone-yard-row { display: grid; gap: .2rem; padding: .65rem .85rem; border: 1px solid var(--app-line, #46665f); border-radius: .65rem; }
+.phone-yard-row small { color: var(--app-muted, #c4d1cf); font-size: calc(.8rem * var(--menu-text-scale, 1)); overflow-wrap: anywhere; }
