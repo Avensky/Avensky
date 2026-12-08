@@ -270,7 +270,7 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     await click('[data-wardrobe-item="rook-empty:rightArm"]');
     assert.equal(current().rookWardrobe.slots.rightArm, undefined);
     assert.equal(current().rookWardrobe.slots.leftArm, "rook-medieval:armband-06-left");
-    await open("tops");
+    await open("outfits", "overwear");
     await click('[data-wardrobe-item="rook-medieval:outfit-07"]');
     assert.equal(current().rookWardrobe.slots.leftArm, undefined, "changing the supporting tunic releases its fitted arm band");
     await open("bracers");
