@@ -2,7 +2,7 @@ import { activeMenuDevice, listenForMenuInput, reportMenuDevice } from "./active
 import { createMenuDirections, menuNeutral } from "./menuDirections";
 import { readRosterSticks, releaseRosterSticks } from "../game/preview/rosterStickControls";
 import {barrageReady, requestTankBarrage} from "../combat/tankBarrage";
-import { hubMode, interactInHub, jumpInHub, releaseHubMove, setHubMove, toggleHubRun, turnHubCamera } from "../game/hub/hubControls";
+import { hubMode, interactInHub, jumpInHub, releaseHubMove, setHubClimb, setHubMove, toggleHubRun, turnHubCamera } from "../game/hub/hubControls";
 import { cancelHubTransitionPreparation, hubTransitionLocked, useHubTransitionStore } from "../game/hub/hubTransitionStore";
 import { cancelHubConversation } from "../game/hub/hubQuestClient";
 import {requestNearestRevive,isMechanicPlayer} from '../combat/reviveTargets';
@@ -516,6 +516,7 @@ export function GameController() {
         }
         if (edges[10]) toggleHubRun();
         setHubMove("gamepad", turn, advance);
+        setHubClimb("gamepad",pressed(0));
         const now = performance.now(), dt = footLookAt ? Math.min(.1, Math.max(0, (now - footLookAt) / 1000)) : 1 / 60;
         footLookAt = now;
         turnHubCamera(-look * 2.7 * dt * preferences.cameraSensitivity);

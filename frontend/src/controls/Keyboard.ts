@@ -2,7 +2,7 @@ import { activeConstructionVehicle, equipmentBinding, equipmentBindings } from "
 import { useMotionView } from "../store/session/networkViews";
 import { openTactical } from "../ui/Tactical/tacticalStore";
 import { useGarageParking } from "../game/preview/garageParkingStore";
-import { hubMode, interactInHub, jumpInHub, releaseHubMove, setHubMove } from "../game/hub/hubControls";
+import { hubMode, interactInHub, jumpInHub, releaseHubMove, setHubClimb, setHubMove } from "../game/hub/hubControls";
 import { cancelHubTransitionPreparation, hubTransitionLocked, useHubTransitionStore } from "../game/hub/hubTransitionStore";
 import { cancelHubConversation } from "../game/hub/hubQuestClient";
 import {requestTankBarrage} from "../combat/tankBarrage";
@@ -71,6 +71,7 @@ export function Keyboard() {
       const held = (...names: string[]) => Number(names.some(name => footKeys.has(name)));
       setHubMove("keyboard", held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft"),
         held("KeyW", "ArrowUp") - held("KeyS", "ArrowDown"), Boolean(held("ShiftLeft", "ShiftRight")));
+      setHubClimb("keyboard",footKeys.has("Space"));
     };
     let focused = document.hasFocus();
     let fireKey:string|null=null;
@@ -333,7 +334,11 @@ export function Keyboard() {
         return;
       }
       if (mode === "foot" && event.code !== "Escape") {
-        if (event.code === "Space") jumpInHub();
+        if (event.code === "Space") {
+          footKeys.add("Space");
+          if (!event.repeat) jumpInHub();
+          updateFoot();
+        }
         else if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight", "ShiftLeft", "ShiftRight"].includes(event.code)) {
           footKeys.add(event.code);
           updateFoot();
