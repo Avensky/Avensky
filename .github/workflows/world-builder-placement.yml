@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - 'frontend/src/worldBuilder/**'
+      - 'avenlab-server/src/hub.rs'
+      - 'avenlab-server/src/hub/**'
+      - 'frontend/src/game/hub/**'
+      - 'frontend/tests/hub-corner-transfer.test.mjs'
+      - 'frontend/tests/hub-movement-controls.test.mjs'
       - 'frontend/src/world/*hreeCity*.ts*'
       - 'frontend/src/world/CityScene.tsx'
       - 'frontend/src/store/presentation/renderSettingsStore.ts'
