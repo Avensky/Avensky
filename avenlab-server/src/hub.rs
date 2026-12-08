@@ -1041,3 +1041,100 @@ mod swimming_tests {
         assert!(person.feet.y> -18.5,"ordinary out-of-bounds fall retains recovery behavior");
     }
 }
+
+
+#[cfg(test)]
+mod ledge_traversal_tests {
+    use super::*;
+
+    fn ledge_world() -> PhysicsWorld {
+        let mut physics=PhysicsWorld::new();
+        physics.colliders.insert(ColliderBuilder::cuboid(0.25,4.0,2.3)
+            .translation(Vector::new(0.95,3.8,0.0)).build());
+        physics.colliders.insert(ColliderBuilder::cuboid(5.0,0.2,5.0)
+            .translation(Vector::new(0.0,-0.2,0.0)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        physics
+    }
+
+    #[test]
+    fn human_hangs_at_real_ledge_shimmies_and_pulls_up_only_after_visible_hold() {
+        let physics=ledge_world();
+        let mut hub=Hub::default();
+        hub.place_test_walker("climber",[0.0,6.45,0.0],false);
+        hub.input("climber",Motion{x:1.0,climb:true,climb_vertical:1.0,
+            ..Motion::default()},0);
+        hub.step(&physics,0);
+        assert_eq!(hub.walkers["climber"].grip.unwrap().mode,
+            climbing::GripMode::Hanging);
+        assert!(!hub.walkers["climber"].grounded);
+        let initial=hub.walkers["climber"].feet;
+        for tick in 1..40 {
+            hub.input("climber",Motion{climb:true,..Motion::default()},tick);
+            hub.step(&physics,tick);
+        }
+        let hanging=&hub.walkers["climber"];
+        assert_eq!(hanging.grip.unwrap().mode,climbing::GripMode::Hanging);
+        assert!((hanging.feet-initial).norm()<0.04,
+            "holding Jump alone hangs in place without client-controlled flight");
+        assert!(hanging.grip.unwrap().remaining<climbing::GRIP_SECONDS);
+        for tick in 40..88 {
+            hub.input("climber",Motion{climb:true,climb_lateral:1.0,
+                ..Motion::default()},tick);
+            hub.step(&physics,tick);
+        }
+        assert!(hub.walkers["climber"].feet.z<initial.z-0.1);
+        assert!(hub.walkers["climber"].grip.is_some());
+        for tick in 88..140 {
+            hub.input("climber",Motion{x:1.0,climb:true,climb_vertical:1.0,
+                ..Motion::default()},tick);
+            hub.step(&physics,tick);
+            if hub.walkers["climber"].grounded {break}
+        }
+        let landed=&hub.walkers["climber"];
+        assert!(landed.grip.is_none());
+        assert!(landed.grounded);
+        assert!(landed.feet.y>7.5 && landed.feet.y<8.1);
+        assert_eq!(landed.health,100);
+    }
+
+    #[test]
+    fn controlled_downclimb_reaches_a_real_floor_without_fall_damage() {
+        let physics=ledge_world();
+        let mut hub=Hub::default();
+        hub.place_test_walker("human",[0.0,3.6,0.0],false);
+        hub.input("human",Motion{x:1.0,climb:true,climb_vertical:1.0,
+            ..Motion::default()},0);
+        hub.step(&physics,0);
+        assert!(hub.walkers["human"].grip.is_some());
+        for tick in 1..500 {
+            hub.input("human",Motion{climb:true,climb_vertical:-1.0,
+                ..Motion::default()},tick);
+            hub.step(&physics,tick);
+            if hub.walkers["human"].grounded {break}
+        }
+        let actor=&hub.walkers["human"];
+        assert!(actor.grounded);
+        assert!(actor.grip.is_none());
+        assert!(actor.feet.y>=-0.01 && actor.feet.y<0.15);
+        assert_eq!(actor.health,100);
+        assert!(actor.dead_until.is_none());
+    }
+
+    #[test]
+    fn releasing_hang_above_a_floor_starts_a_genuine_dangerous_fall() {
+        let physics=ledge_world();
+        let mut hub=Hub::default();
+        hub.place_test_walker("human",[0.0,6.45,0.0],false);
+        hub.input("human",Motion{x:1.0,climb:true,climb_vertical:1.0,
+            ..Motion::default()},0);
+        hub.step(&physics,0);
+        assert!(hub.walkers["human"].grip.is_some());
+        hub.input("human",Motion::default(),1);
+        hub.step(&physics,1);
+        assert!(hub.walkers["human"].grip.is_none());
+        assert!(!hub.walkers["human"].grounded);
+        assert!(hub.walkers["human"].vertical<0.0);
+        assert!(hub.walkers["human"].feet.y<6.5);
+    }
+}
