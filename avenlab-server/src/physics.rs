@@ -1886,7 +1886,8 @@ impl PhysicsWorld {
                     && body.linvel().norm()<0.5
                     && body.angvel().norm()<0.5
                     && (body.rotation()*Vector::y()).y>=0.9;
-                shift.track(body, grounded && vehicle.tires.request.is_none(), dt, safely_stopped);
+                shift.track(body, grounded && vehicle.tires.request.is_none(), dt,
+                    safely_stopped, vehicle.config.nominal_chassis_y(0.));
             }
             if let Some(job) = vehicle.freight.as_mut().filter(|job| job.loaded) {
                 let rolling = grounded && vehicle.tires.request.is_none();
