@@ -14,7 +14,8 @@
 - `world-garage-resume.test.mjs`: location data and refusal tests for wrong rooms, untrusted coordinates and unvisited test sites.
 
 ## Not yet implemented
-- Rust persisted player/world checkpoint, character-specific ownership, garage inside/outside instance transition, authoritative spawn selection and saved parking assignment.
+- **Partially implemented:** Rust now stores optional per-career checkpoints in player profiles, validates them on load, exposes only a checkpoint matching the configured main world's map, and writes a new checkpoint after an authoritative four-wheel, stationary parking-bay reservation. This does not yet restore a spawn or capture free-roaming/walking logout positions.
+- **Pending:** garage inside/outside instance transition, server-validated resume spawn, character-specific garage ownership and saved vehicle custody.
 - Locally authored district IDs are not yet authoritative server map coordinates. Never turn planned labels into teleport XYZ.
 - Server-side editor test-site admission, proximity+permission checks, banked-road stream loading, and persistence/rollback of the map edits.
 - NPC cab / multi-yard tow dispatch across the unified world.
