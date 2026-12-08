@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createHubCharacterEmotes, hubMotionWeights } from "../src/game/hub/hubCharacterMotion.ts";
-import { createHubMotionPresentation } from "../src/game/hub/hubMotionPresentation.ts";
+import { hubMotionWeights, createHubCharacterEmotes, createHubMotionPresentation } from "./support/hub-motion-modules.mjs";
 
 test("gripping a wall replaces swimming, falling and ground animations",()=>{
   const base={speed:0,grounded:false,swimming:false,climbing:true,dead:false};
