@@ -223,6 +223,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - run: node --test frontend/tests/ci-changed-scope.test.mjs
       - name: Classify server-impacting changes
         id: scope
         env:
