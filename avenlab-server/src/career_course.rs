@@ -15,6 +15,34 @@ struct Layout {
     checkpoints: Vec<[f32; 2]>,
     return_anchor: String,
     return_slots: [[f32; 2]; 2],
+    #[serde(default)]
+    team_races: HashMap<String, TeamRaceMap>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct TeamRaceMap {
+    pub team_sizes: Vec<usize>,
+    pub deadline_seconds: u32,
+    grid: Vec<[f32; 2]>,
+}
+
+pub(crate) fn team_race_map(map_id: &str) -> Option<&'static TeamRaceMap> {
+    let config = LAYOUT.team_races.get(map_id)?;
+    (config.team_sizes.iter().all(|&size| (2..=5).contains(&size) && size * 2 <= config.grid.len())
+        && config.team_sizes.iter().all(|size| config.team_sizes.iter().filter(|other| *other == size).count() == 1)
+        && config.grid.len() <= 10 && (30..=300).contains(&config.deadline_seconds))
+        .then_some(config)
+}
+
+pub(crate) fn race_capacity(map_id: &str) -> usize {
+    team_race_map(map_id).and_then(|config| config.team_sizes.iter().max())
+        .map_or(2, |team| team * 2)
+}
+
+pub(crate) fn has_team_course(map_id: &str, document: &Value) -> bool {
+    team_race_map(map_id).is_some_and(|config| !config.team_sizes.is_empty())
+        && document.pointer("/authored_layout/objects").and_then(Value::as_array)
+            .is_some_and(|rows| rows.iter().any(|row| row["id"].as_str() == Some(&LAYOUT.apron.id) && row["solid"] == true))
 }
 
 static LAYOUT: LazyLock<Layout> = LazyLock::new(|| {
@@ -94,6 +122,21 @@ impl Course {
     pub fn contains(&self, point: Point<Real>) -> bool {
         let p = self.frame.inverse_transform_point(&point);
         p.x.abs() < self.half[0] && p.z.abs() < self.half[1] && (0.1..3.).contains(&p.y)
+    }
+
+    pub fn team_grid(&self, config: &TeamRaceMap, size: usize) -> Option<Vec<[f32; 3]>> {
+        if !config.team_sizes.contains(&size) { return None; }
+        let slots = config.grid.get(..size * 2)?;
+        if slots.iter().any(|[x, z]| x.abs() + 3.5 > self.half[0] || z.abs() + 3.5 > self.half[1])
+            || slots.iter().enumerate().any(|(i, a)| slots[i + 1..].iter().any(|b|
+                (a[0] - b[0]).abs() < 5.5 && (a[1] - b[1]).abs() < 3.5))
+        {
+            return None;
+        }
+        Some(slots.iter().map(|&[x, z]| {
+            let p = self.frame * point![x, 0., z];
+            [p.x, p.y, p.z]
+        }).collect())
     }
 
     pub fn return_slots(physics: &PhysicsWorld) -> Option<([[f32; 3]; 2], f32)> {
@@ -201,6 +244,14 @@ impl Trial {
         self.phase == Phase::Settling
     }
 
+    pub fn arm_at(&mut self, tick: u64) {
+        self.started = Some(tick);
+    }
+
+    pub fn invalid(&self) -> bool {
+        self.phase == Phase::Invalid
+    }
+
     pub fn view(&self, world: usize) -> Value {
         let (phase, target) = match self.phase {
             Phase::Driving => ("driving", self.course.gates.get(self.gate)),
@@ -269,6 +320,7 @@ impl Trial {
 pub(crate) struct Club {
     pub trials: HashMap<String, Trial>,
     pub pending: Vec<Finish>,
+    pub team_race: Option<crate::career_team_race::Heat>,
 }
 
 impl Club {

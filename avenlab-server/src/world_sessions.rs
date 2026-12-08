@@ -233,6 +233,9 @@ impl WorldRuntime {
     }
     /// No transport remains for a leased practice body. Clear all held intent.
     pub fn detach(&mut self,id:&str){
+        if self.club.team_race.as_ref().is_some_and(|heat| heat.holds_grid(id)) {
+            self.withdraw_team_racer(id);
+        }
         self.transport.disconnect(id);
         self.yard.cancel_countdown(id);
         self.clear_kayak_seat(id);
@@ -251,6 +254,7 @@ impl WorldRuntime {
         if let Some(trial) = self.club.trials.remove(old) {
             self.club.trials.insert(new.into(), trial);
         }
+        if let Some(heat) = &mut self.club.team_race { heat.resume(old, new); }
         self.transport.resume(old, new);
         self.yard.resume(old, new);
         if let Some(hub) = &mut self.hub { hub.resume(old, new); }
@@ -260,6 +264,7 @@ impl WorldRuntime {
         self.game.register_client(new.into(),connection.tx.clone(),connection.frame.clone(),connection.input.clone());true
     }
     pub fn leave(&mut self, id: &str) {
+        self.withdraw_team_racer(id);
         self.club.trials.remove(id);
         self.clear_kayak_seat(id);
         self.leave_parking_tow(id);
@@ -322,6 +327,7 @@ impl WorldRuntime {
         changed
     }
     pub fn tick(&mut self, lock_ms: f64) -> usize {
+        self.advance_team_race();
         self.service_transports();
         let characters_changed = self.refresh_hub_characters();
         if self.round.as_ref().is_some_and(|r|r.phase==crate::ctf::CtfPhase::Ended){
@@ -343,6 +349,11 @@ impl WorldRuntime {
         self.service_kayak_bows();
         let mut debug = DebugFlags::NONE;
         for entity in self.game.entities.values_mut() {
+            if self.club.team_race.as_ref().is_some_and(|heat| heat.holds_grid(&entity.id)) {
+                entity.last_packet = None;
+                crate::hub::park(&mut self.physics, &entity.id);
+                continue;
+            }
             if self.game.kayak_bows.values().any(|bow| bow == &entity.id) { continue; }
             if entity.awaiting_kayak_release {
                 // A dropped helm may return the guest while their paddle trigger is held.

@@ -71,6 +71,8 @@ trips. Freight and Ride Share have their own ranks and completed-job counts.
 
 Use **Phone → Jobs → Careers** in Harbor Flight & Marina. Finish **It Works on My Machine** to unlock **One More Lap**. Confirm Racing as a side gig to earn rank bonuses from repeatable Club Time Trials. Choose Coder to earn the repeat diagnostic bonus. Both sidequests are available before choosing a side gig. **Phone → Jobs → Daily** shows the consecutive sign-in streak, the Daily Club Lap for all characters, and eligible casual and competitive match rewards. The pilot uses an editable temporary test apron and returns drivers to South Avenue. [Career and rewards guide](CAREER_AND_JOBS_PIPELINE.md#harbor-driving-club-pilot).
 
+**Phone → Jobs → Daily → Casual Team Race** runs on the same temporary apron. Gather six players for **3v3** or ten for **5v5**. The grid counts down when both teams fill. Finish the marked lap to qualify for the 50 AVB daily casual reward shared with Quickplay. The board shows team scores, finishing places, and the reward. [Race scoring and per-map settings](CAREER_AND_JOBS_PIPELINE.md#casual-team-race).
+
 ## Tatra truck credit
 
 The Tatra 815 dump truck model is by **Randonavt** under **CC BY 4.0**. Avensky

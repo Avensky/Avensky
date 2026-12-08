@@ -24,6 +24,7 @@ export type SocialGroup = {
 };
 export type SocialWorld = {
   staging_marina?: boolean;
+  team_race?: boolean;
   regional_flight?: boolean;
   can_edit?: boolean;
   walkable?: boolean;

@@ -9,6 +9,7 @@ import { receiveHubResult, resetHubControls } from "../game/hub/hubControls";
 import { resetHubQuest } from "../game/hub/hubQuestStore";
 import { resetUri } from "../game/hub/uriPrologueStore";
 import { receiveCareerTrial } from "../game/hub/careerJobsModel";
+import { receiveTeamRace } from "../game/hub/teamRaceModel";
 import {SnapshotDecoder} from './snapshotDecoder';
 import {isDriverAppearance} from '../game/characters/driverAppearance';
 import {SnapshotDelivery, type SnapshotReceipt} from './snapshotDelivery';
@@ -619,6 +620,9 @@ export function connectRustServer(): WebSocket {
     switch (message.type) {
       case "career_trial":
         if (message.world_id === state.room_id) receiveCareerTrial(message.trial, state.room_id);
+        return;
+      case "team_race":
+        if (message.world_id === state.room_id) receiveTeamRace(message, state.room_id);
         return;
       case "soft_ground": receiveGround(message, state.room_id); return;
       case "nearby_speech":
