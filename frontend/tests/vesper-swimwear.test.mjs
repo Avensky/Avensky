@@ -103,3 +103,63 @@ test('private swimwear exports bind, draw independently, reset their fabric dyes
     await vite.close();
   }
 });
+
+test('the wrap clears mixed briefs without closing the slit or changing either garment topology', {
+  skip: !process.env.VESPER_SWIM_MODELS && 'Supply the private fit directory',
+}, async () => {
+  const { join } = await import('node:path');
+  const { Matrix4 } = await import('three');
+  const { loadWardrobeGeometry } = await import('../scripts/load-wardrobe-geometry.mjs');
+  const load = async id => loadWardrobeGeometry(await readFile(join(process.env.VESPER_SWIM_MODELS, id + '.glb')));
+  const sourceWrap = await load('vesper-swim-03-skirt');
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true }, logLevel: 'error' });
+  try {
+    const { fitSwimWrap } = await vite.ssrLoadModule('/src/game/characters/fittedWardrobe/swimSkirt.ts');
+    const { wardrobeCoverageSurface } = await vite.ssrLoadModule('/src/game/characters/wardrobeCoverage.ts');
+    for (const { id } of catalog.filter(row => row.slot === 'briefs')) {
+      const skirt = sourceWrap.clone(), briefs = await load(id);
+      const cloth = skirt.getObjectByProperty('isSkinnedMesh', true);
+      const bottom = briefs.getObjectByProperty('isSkinnedMesh', true);
+      const source = cloth.geometry, originalBriefs = bottom.geometry;
+      const briefSurface = wardrobeCoverageSurface(originalBriefs);
+      const intersectsBriefs = geometry => {
+        const surface = wardrobeCoverageSurface(geometry);
+        try {
+          return surface.bvhcast(briefSurface, new Matrix4(), { intersectsTriangles: (a, b) => a.intersectsTriangle(b) });
+        } finally {
+          surface.geometry.dispose();
+        }
+      };
+      const geometries = [];
+      try {
+        if (id === 'vesper-swim-15-bottom') assert(intersectsBriefs(source), 'unadjusted waist reproduces the hip crossing');
+        geometries.push(...fitSwimWrap(skirt, briefs));
+        assert.equal(geometries[0], cloth.geometry);
+        assert(!intersectsBriefs(cloth.geometry), id + ' crosses a skirt triangle');
+        assert.equal(bottom.geometry, originalBriefs);
+        assert.deepEqual(cloth.geometry.index.array, source.index.array);
+        for (const attribute of ['uv', 'skinIndex', 'skinWeight']) {
+          assert.deepEqual(cloth.geometry.getAttribute(attribute).array, source.getAttribute(attribute).array);
+        }
+        const before = source.getAttribute('position'), after = cloth.geometry.getAttribute('position');
+        for (let i = 0; i < before.count; i++) {
+          assert.equal(after.getY(i), before.getY(i), 'preserve the height of the waistband, slit and hems');
+          if (before.getY(i) < .70) {
+            assert.equal(after.getX(i), before.getX(i));
+            assert.equal(after.getZ(i), before.getZ(i));
+          }
+        }
+        const [repeat] = fitSwimWrap(sourceWrap.clone(), briefs);
+        geometries.push(repeat);
+        assert.notEqual(repeat, cloth.geometry);
+        assert.notEqual(repeat.getAttribute('position'), after);
+        assert.deepEqual(repeat.getAttribute('position').array, after.array);
+      } finally {
+        for (const geometry of geometries) geometry.dispose();
+        briefSurface.geometry.dispose();
+      }
+    }
+  } finally {
+    await vite.close();
+  }
+});
