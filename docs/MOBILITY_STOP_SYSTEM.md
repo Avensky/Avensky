@@ -25,6 +25,12 @@ All object IDs are exactly `<block ID><suffix>`; additional road segments may be
 
 A valid stop resolves to a `{ id, label, position }` record; `label` is derived from the parent district's name, and `position` is the curb top in world metres. Valid stops are sorted by stable ID, bounded to 12 per world for the current Ride Share board, and co-located markers less than 8 m apart on the same level collapse into one stop.
 
+## World Builder authoring adapter
+
+`previewMobilityStop(base, districtId, stableKey, parts)` in `frontend/src/worldBuilder/generation/mobilityStopRegistration.ts` packages **newly generated**, already fitted components into one v1 stop block. It is a pure preview: it does not change the input document or publish a map. It validates the ID and district, normalizes part IDs, requires the v1 contract, rejects overlapping registered curb markers and checks that the new approach joins existing driving lanes **in both directions** using the shared lane graph. It also checks live map shape/object/payload limits.
+
+The input `parts` has `curb`, `walk`, `layby`, `bay-0` and `approachRoads` (one to eight). Construct these with the map builder's existing sidewalk, terrain, parking and road tools; the adapter does **not** create geographically placed roads or cut land. Its returned `doc` may be committed via the normal World Builder confirmation and Undo flow only after the creator reviews the preview. This is a reusable integration point for the other map-building conversation.
+
 ## Adoption by the rebuilt map
 
 The other world-map build can keep all its current terrain, roads and district names. It only needs to author v1 service-stop groups **where safe pickup infrastructure actually exists**; nothing in this PR assumes a particular club, country, street, longitude/latitude or model pack.
