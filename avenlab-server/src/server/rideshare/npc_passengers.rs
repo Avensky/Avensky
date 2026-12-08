@@ -82,7 +82,7 @@ impl NpcParty {
             }
             Phase::Approaching => {
                 self.elapsed += dt;
-                if self.elapsed >= APPROACH_SECONDS {
+                if self.elapsed + 0.0001 >= APPROACH_SECONDS {
                     self.elapsed = (self.elapsed - APPROACH_SECONDS).max(0.);
                     self.phase = Phase::Boarding;
                 }
@@ -101,7 +101,7 @@ impl NpcParty {
             }
             Phase::Exiting => {
                 self.elapsed += dt;
-                if self.elapsed >= EXIT_SECONDS {
+                if self.elapsed + 0.0001 >= EXIT_SECONDS {
                     Advance::ExitComplete
                 } else {
                     Advance::NoChange
