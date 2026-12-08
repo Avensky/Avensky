@@ -2,7 +2,7 @@
 
 ## Installed driving worlds
 
-Choose a world in Free Drive to start at its authored spawn points. The same names appear under **World Builder → Projects → Library**, where each template opens as an editable project.
+Choose a world in Free Drive to start at its authored spawn points. Under **World Editor → World Projects → Templates**, choose a starting map for an editable draft.
 
 | World | Starting layout |
 | --- | --- |
@@ -39,7 +39,7 @@ The buildings supply editable exterior landmarks and GPS destinations. Fuel sale
 
 ### West Ridge Library Square
 
-Choose **West Ridge Waterfront** in the Free Drive map list to start on West Broadway in the rebuilt district. In **World Builder → Projects → Library**, the same installed template creates an independent, editable project. Its 825 pieces include Depot Quarter, the Big E waterfront, and Library Square. The installed world uses the stable map ID `west_ridge_waterfront`. [Installed map source](../avenlab-server/src/assets/blocks/west_ridge_waterfront_colliders.json)
+Choose **West Ridge Waterfront** in the Free Drive map list to start on West Broadway in the rebuilt district. In **World Builder → Projects → Templates**, the same installed template creates an independent, editable project. Its 825 pieces include Depot Quarter, the Big E waterfront, and Library Square. The installed world uses the stable map ID `west_ridge_waterfront`. [Installed map source](../avenlab-server/src/assets/blocks/west_ridge_waterfront_colliders.json)
 
 Open the saved Depot Quarter–waterfront project. In **Generate → West Ridge Library Square**, review the two northern approaches and choose **Add West Ridge Library Square**. The editor opens the new West Ridge district. One **Undo** restores the draft from before the addition. **Save** keeps the square in the same project. A previously exported layout opens through **Test → Import Layout**.
 

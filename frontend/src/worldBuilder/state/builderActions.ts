@@ -54,6 +54,7 @@ type LayoutSession = Pick<
   | "selected"
   | "cursor"
   | "placementYaw"
+  | "focusedPlace"
   | "focus"
   | "selectedSpawn"
   | "placementLevel"
@@ -164,6 +165,7 @@ async function rememberWorld() {
       cursor: current.cursor,
       placementYaw: current.placementYaw,
       focus: current.focus,
+      focusedPlace: current.focusedPlace,
       selectedSpawn: current.selectedSpawn,
       placementLevel: current.placementLevel,
     },
@@ -184,7 +186,7 @@ function restoreProject(record: StoredWorldProject) {
     ...(cached?.layout ?? {
       doc: layout, saved: layout, past: [], future: [], selected: null,
       selectedSpawn: null, placementLevel: "ground", placementYaw: 0,
-      cursor: [0, doc.surface.road_y, 0], focus: "layout",
+      cursor: [0, doc.surface.road_y, 0], focus: "layout", focusedPlace: null,
     }),
     projectId: record.project.id,
     placing: null, reference: false,

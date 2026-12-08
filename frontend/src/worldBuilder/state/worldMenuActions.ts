@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject, type KeyboardEvent } from "react";
 import { isTypingTarget, type MenuAction } from "../../controls/inputRouting";
 
-const focusable = '[role="button"]:not([aria-disabled="true"]),[role="tab"]:not([aria-disabled="true"]),button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled)';
+const focusable = 'a[href],[role="button"]:not([aria-disabled="true"]),[role="tab"]:not([aria-disabled="true"]),button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled)';
 export function visibleWorldControls(root: HTMLElement) {
   const area = root.querySelector<HTMLElement>('[role="dialog"]') ?? root.querySelector<HTMLElement>('[data-world-input-owner]') ?? root;
   return [...area.querySelectorAll<HTMLElement>(focusable)].filter(el => el.getClientRects().length > 0 && !el.closest('[inert]'));

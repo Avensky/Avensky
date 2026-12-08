@@ -273,7 +273,12 @@ export function LayoutPlan() {
   const wireframe = useLayoutStore((s) => s.wireframe),
     focus = useLayoutStore((s) => s.focus),
     selectedSpawn = useLayoutStore((s) => s.selectedSpawn);
+  const place = useLayoutStore(s => s.focus === "place" ? s.focusedPlace : null);
   const [view, setView] = useState(() => {
+    if (place) {
+      const { center, radius } = place;
+      return { x: center[0]-radius, z: center[2]-radius, width: radius*2, depth: radius*2 };
+    }
     if (doc && scope && focus !== "selected") {
       const bounds = scopeBounds(doc, scope);
       if (bounds) return { x: bounds.min[0] - 8, z: bounds.min[2] - 8,
@@ -680,6 +685,11 @@ export function LayoutPlan() {
           />
         </g>
       ))}
+      {place && <g transform={`translate(${place.center[0]} ${place.center[2]})`} pointerEvents="none"
+        role="img" aria-label={place.name}>
+        <title>{place.name}</title>
+        <circle r="2.4" fill={palette.accent} stroke={palette.floor} strokeWidth="2" vectorEffect="non-scaling-stroke"/>
+      </g>}
       {phantom && (
         <g
           ref={ghost}

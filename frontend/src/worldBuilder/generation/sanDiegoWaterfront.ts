@@ -97,6 +97,20 @@ export const sanDiegoWaterfront: readonly WaterfrontSite[] = [
     source: 'https://scya.org/project/silver-gate-yacht-club-sgyc/', sourceName: 'Southern California Yachting Association',
   },
   {
+    id: 'mission-bay-yacht-club', name: 'Mission Bay Yacht Club', area: 'San Diego · El Carmel Point, Mission Bay', kind: 'yacht club',
+    typology: 'yacht-club', lon: -117.24742, lat: 32.77903, address: '1215 El Carmel Place, San Diego',
+    approach: 'Clubhouse on the south side of El Carmel Point', character: 'A sailing club with regatta fleets, junior sailors and docks facing Mission Bay.',
+    accessClass: 'members-and-guests', access: 'Member and visitor dock arrangements go through the club’s port captain.',
+    source: 'https://mbyc.org/', sourceName: 'Mission Bay Yacht Club', locationSource: 'https://www.openstreetmap.org/way/759614763',
+  },
+  {
+    id: 'oceanside-yacht-club', name: 'Oceanside Yacht Club', area: 'Oceanside · North County coast', kind: 'yacht club',
+    typology: 'yacht-club', lon: -117.39567, lat: 33.21098, address: '1950 Harbor Drive North, Oceanside',
+    approach: 'North Harbor Drive club frontage inside Oceanside Harbor', character: 'The club overlooks the harbor and receives visiting boats at the end of I Dock.',
+    accessClass: 'members-and-guests', access: 'The yacht club arranges reciprocal visits. The Oceanside Harbor District assigns its own guest slips separately.',
+    source: 'https://oceansideyc.net/contact/', sourceName: 'Oceanside Yacht Club', locationSource: 'https://boatmap.app/en/place/oceanside-yacht-club',
+  },
+  {
     id: 'shelter-island-launch', name: 'Shelter Island Boat Launch', area: 'Shelter Island · Shoreline Park', kind: 'public launch',
     typology: 'public-launch', lon: -117.2235, lat: 32.7156, address: '2210 Shelter Island Drive, San Diego',
     approach: 'Shoreline Park trailer staging area', character: 'Public launch lanes, boarding docks and trailer parking on the bay side of Shelter Island.',
@@ -155,6 +169,13 @@ export const sanDiegoWaterfront: readonly WaterfrontSite[] = [
     approach: 'Northern Strand Way club frontage', character: 'A clubhouse and sailing fleet on Glorietta Bay with a longstanding regatta program.',
     accessClass: 'members-and-guests', access: 'Club members, their guests and visitors from reciprocal yacht clubs use the club.',
     source: 'https://www.coronadoyc.org/', sourceName: 'Coronado Yacht Club',
+  },
+  {
+    id: 'coronado-cays-yacht-club', name: 'Coronado Cays Yacht Club', area: 'Coronado · Coronado Cays, Silver Strand', kind: 'yacht club',
+    typology: 'yacht-club', lon: -117.13097, lat: 32.62785, address: '30 North Caribe Cay Boulevard, Coronado',
+    approach: 'Marina frontage at North Caribe Cay Boulevard', character: 'The clubhouse and its guest berths sit on the South Bay side of the Silver Strand.',
+    accessClass: 'members-and-guests', access: 'The club’s dockmaster handles visiting boats and dock access.',
+    source: 'https://ccyc.org/our-club/dockmaster', sourceName: 'Coronado Cays Yacht Club', locationSource: 'https://ccyc.org/our-club/contact-us',
   },
   {
     id: 'glorietta-bay-marina', name: 'Glorietta Bay Marina', area: 'Coronado · Glorietta Bay', kind: 'marina',

@@ -266,7 +266,14 @@ export default function LayoutScene() {
     if(orbit.current){orbit.current.target.y+=delta;orbit.current.update();}
     invalidate();
   },[floorLevel,invalidate]);
+  const place = useLayoutStore(s => s.focus === "place" ? s.focusedPlace : null);
   const [frame] = useState(() => {
+    if (place) {
+      const { center, radius } = place, [x,y,z] = center;
+      return { center, span: radius * 3.3, bounds: {
+        min: [x-radius,y-2,z-radius] as V3, max: [x+radius,y+8,z+radius] as V3,
+      } };
+    }
     if (doc && scope && focus !== "selected") {
       const bounds = scopeBounds(doc, scope);
       if (bounds) return {
@@ -458,6 +465,12 @@ export default function LayoutScene() {
         position={[snap(frame.center[0], gridStep), activeGuide + .015, snap(frame.center[2], gridStep)]}
       />}
       <ChunkGuide floor={floor} />
+      {place && <group position={place.center}>
+        <mesh rotation={[-Math.PI / 2,0,0]} position={[0,.2,0]} renderOrder={10}>
+          <ringGeometry args={[1.7,2.3,32]}/><meshBasicMaterial color={palette.accent} depthTest={false} depthWrite={false}/>
+        </mesh>
+        <Line points={[[0,.3,0],[0,6,0]]} color={palette.accent} lineWidth={2} depthTest={false} renderOrder={10}/>
+      </group>}
       {scope && doc && (() => {
         const bounds = scopeBounds(doc, scope);
         if (!bounds) return null;

@@ -554,6 +554,38 @@ test("social requests, world transitions and assisted text have independent owne
       await act(async () => parking.getState().cancelDeparture());
       assert.equal(ui.getState().mainWorldJoining, false);
     });
+    await t.test("new saved worlds use curated templates while existing blue canal lobbies remain joinable", async () => {
+      const { WorldsPage } = await load("game/social/WorldsPage.tsx");
+      const { mapCatalog, useWorldCatalog } = await load("store/selection/worldCatalog.ts");
+      const calls = [];
+      const blue = {id:81, name:"Kept blue canal", map:"harbor_canal_blue", owner_id:"other",
+        listed:true, max_players:10, players:1, active:true, locked:false, invite_code:null, members:[]};
+      const maps = ["binational_practice","mini_san_diego","harbor_canal_fleet","harbor_canal_blue","harbor_canal_red","road_precision"];
+      await render(h(WorldsPage,{
+        view:{...view,maps,worlds:[blue]}, command:async (...args) => {calls.push(args); return null;}, onStatus:() => {},
+      }));
+      await act(async () => useWorldCatalog.setState({maps:mapCatalog}));
+      const select = by("MAP");
+      const options = () => [...select.options].map(option => option.value);
+      const regular = ["binational_practice","mini_san_diego","harbor_canal_fleet"];
+      assert.deepEqual(options(),regular);
+      const toggle = () => select.form.querySelector('[aria-pressed]');
+      await act(async () => toggle().click());
+      assert.deepEqual(options(),[...regular,"road_precision"]);
+      await act(async () => {select.value="road_precision"; select.dispatchEvent(new Event("change",{bubbles:true}));});
+      assert.equal(select.value,"road_precision");
+      await act(async () => toggle().click());
+      assert.deepEqual(options(),regular);
+      assert.equal(select.value,"binational_practice");
+      await act(async () => select.form.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true})));
+      assert.equal(calls[0][0],"world_create");
+      assert.equal(calls[0][1].map,"binational_practice");
+      const row = document.querySelector(".social-world-list article");
+      assert.match(row.textContent,/Kept blue canal/);
+      await act(async () => row.querySelector("button.controller-action").click());
+      assert.equal(calls[1][0],"world_join");
+      assert.equal(calls[1][1].world_id,blue.id);
+    });
     await t.test(
       "switching locked world targets clears the previous password before sending a join",
       async () => {

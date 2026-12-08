@@ -5,6 +5,7 @@ import { useUIStore } from "../../store/menus/uiStore";
 import { useEffect, useState } from "react";
 import { AssistedInput } from "../../components/text/AssistedInput";
 import { refreshInstalledWorlds, useWorldCatalog } from "../../store/selection/worldCatalog";
+import { worldTemplateGroups } from "../../store/selection/worldTemplates";
 import { enterWorld } from "./navigation";
 import { inviteCodeFromUrl, worldInviteUrl } from "./invitationLinks";
 import {
@@ -27,11 +28,15 @@ export function WorldsPage({
   onStatus: (message: string) => void;
 }) {
   const [name, setName] = useState("MY WORLD"),
-    [selectedMap, setMap] = useState(view.maps[0] ?? "");
+    [selectedMap, setMap] = useState("");
   const installed = useWorldCatalog(s=>s.maps);
   const availableMaps = view.maps.filter(id=>installed.some(item=>item.id===id));
   useEffect(()=>{void refreshInstalledWorlds();},[]);
-  const map = availableMaps.includes(selectedMap) ? selectedMap : availableMaps[0] ?? "";
+  const templateGroups = worldTemplateGroups(installed.filter(entry => view.maps.includes(entry.id)));
+  const [showTestMaps, setShowTestMaps] = useState(false);
+  const visibleGroups = templateGroups.filter(group => showTestMaps || group.label !== "Test maps");
+  const templates = visibleGroups.flatMap(group => group.maps);
+  const map = templates.find(entry => entry.id === selectedMap)?.id ?? templates[0]?.id ?? "";
   const [password, setPassword] = useState(""),
     [listed, setListed] = useState(false),
     [capacity, setCapacity] = useState(10);
@@ -81,7 +86,7 @@ export function WorldsPage({
     }
   };
   const create = async () => {
-    if(!availableMaps.includes(map)){onStatus("Select an installed world before creating a lobby.");return;}
+    if(!map){onStatus("Select an installed world before creating a lobby.");return;}
     const created = await command(
       "world_create",
       { name, map, password, listed, max_players: capacity, tire_thermals:tireThermals },
@@ -215,13 +220,15 @@ export function WorldsPage({
               value={map}
               onChange={(event) => setMap(event.currentTarget.value)}
             >
-              {availableMaps.map((id) => (
-                <option key={id} value={id}>
-                  {installed.find((entry) => entry.id === id)?.name ?? id}
-                </option>
-              ))}
+              {visibleGroups.map(group => <optgroup key={group.label} label={group.label}>
+                {group.maps.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+              </optgroup>)}
             </select>
           </label>
+          {templateGroups.some(group => group.label === "Test maps") &&
+            <button type="button" className="menu-control" aria-pressed={showTestMaps} onClick={() => setShowTestMaps(!showTestMaps)}>
+              {showTestMaps ? "Hide test maps" : "Show test maps"}
+            </button>}
           <div className="social-form-row">
             <label>
               PLAYER LIMIT
@@ -262,7 +269,7 @@ export function WorldsPage({
             Unlisted worlds need an invite or code. Add a password for another
             access check.
           </p>
-          <button type="submit" className="menu-control" disabled={!availableMaps.length}>
+          <button type="submit" className="menu-control" disabled={!map}>
             CREATE & JOIN
           </button>
         </form>

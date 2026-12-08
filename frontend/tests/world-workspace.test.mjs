@@ -403,7 +403,11 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
       const { readChunkPlan } = await load("worldBuilder/generation/chunkPlan.ts");
       async function openWaterfronts() {
-        await click(named("Generate")); await click(tile("Marinas & Beaches"));
+        await click(named("Generate"));
+        const shoreline = document.querySelector('section[aria-label="Shorelines and parks"]');
+        assert.ok(shoreline?.contains(tile("Marinas & Beaches")));
+        assert.ok(shoreline.contains(tile("Planting")));
+        await click(tile("Marinas & Beaches"));
         assert.equal(heading(), "Marinas & Beaches");
       }
       let plan;
@@ -484,6 +488,36 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.equal(separateWorld.project.template,"waterfront-marina-cove-17");
       assert.ok(separateWorld.document.authored_layout.objects.some(piece => piece.piece === "parking-bay"));
       assert.deepEqual((await readWorldProject(project)).document.authored_layout,grown);
+    });
+
+    await t.test("the regional place directory frames a golf course in Plan without changing the draft", async () => {
+      const source = JSON.parse(await readFile(new URL("../../avenlab-server/src/assets/blocks/binational_practice_colliders.json",import.meta.url),"utf8"));
+      await reset();
+      await act(async () => actions.createWorldProject({ name:"Regional places",source,template:"binational_practice" }));
+      await act(async () => layout.setState({view:"plan"}));
+      const before = layout.getState().doc, history = layout.getState().past.length;
+      await click(named("San Diego places"));
+      for (let i=0; !named("Golf courses") && i<80; i++)
+        await act(async () => new Promise(resolve => setTimeout(resolve,25)));
+      await click(named("Golf courses"));
+      const choices = document.querySelector('[aria-label="San Diego place directory"] select');
+      assert.ok(choices);
+      await act(async () => {
+        choices.value="balboa-park-golf-course";
+        choices.dispatchEvent(new dom.window.Event("change",{bubbles:true}));
+      });
+      await click(named("Locate in this draft"));
+      const {focusedPlace:place,focus,doc,past}=layout.getState();
+      assert.equal(focus,"place");
+      assert.equal(place.name,"Balboa Park Golf Course");
+      const marker=document.querySelector('svg [aria-label="Balboa Park Golf Course"]');
+      assert.ok(marker);
+      const [x,z,w,d]=marker.closest("svg").getAttribute("viewBox").split(" ").map(Number);
+      assert.ok(Math.abs(x+w/2-place.center[0]) < 1e-6);
+      assert.ok(Math.abs(z+d/2-place.center[2]) < 1e-6);
+      assert.equal(doc,before);
+      assert.equal(past.length,history);
+      assert.equal(document.querySelector('a[href*="place=balboa-park-golf-course"]').getAttribute("target"),"_blank");
     });
 
     await t.test("a yacht club district can rehearse restaurant arrivals without changing the saved draft", async () => {
