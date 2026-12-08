@@ -71,7 +71,7 @@ impl NpcParty {
     /// boarding. Leaving too soon returns the not-yet-seated group to the curb;
     /// a cancellation never accidentally earns a fare.
     pub(super) fn advance(&mut self, dt: f32, safe_pickup: bool) -> Advance {
-        let dt = if dt.is_finite() { dt.clamp(0., .1) } else { 0. };
+        let dt = if dt.is_finite() { dt.clamp(0., 0.1) } else { 0. };
         match self.phase {
             Phase::Waiting | Phase::Onboard => Advance::NoChange,
             Phase::Approaching | Phase::Boarding if !safe_pickup => {
