@@ -12,7 +12,7 @@ pub(super) const DESCEND_SPEED: f32 = 0.92;
 pub(super) const HANG_HOLD_TICKS: u8 = 22;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum GripMode { Ascending, Hanging }
+pub(super) enum GripMode { Ascending, Hanging, Cornering }
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Grip {
@@ -22,6 +22,177 @@ pub(super) struct Grip {
     pub(super) hang_ticks: u8,
     /// Actual resolved shimmy movement, not a client-asserted animation event.
     pub(super) lateral: f32,
+    pub(super) corner: Option<CornerTransfer>,
+    /// Throttle expensive full-arc preflights while pushing at a dead end.
+    pub(super) corner_retry: u8,
+}
+
+/// Short, fully preflighted convex wall-corner traversal. Coordinates,
+/// normals and rotation are extracted from actual static colliders. The
+/// player's packet has no wall IDs or desired destination, only a side axis.
+const CORNER_STEPS: u8 = 30;
+const ALIGN_STEPS: u8 = 6;
+const END_BIAS: f32 = 0.16;
+pub(super) const CORNER_TURN_SECONDS: f32 = CORNER_STEPS as f32 * SIMULATION_DT;
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct CornerTransfer {
+    origin: Vector<f32>,
+    start_normal: Vector<f32>,
+    pub(super) target_normal: Vector<f32>,
+    radius: f32,
+    edge_distance: f32,
+    sign: f32,
+    step: u8,
+    pub(super) previous_mode: GripMode,
+}
+
+impl CornerTransfer {
+    fn tangent(&self) -> Vector<f32> {
+        Vector::new(-self.start_normal.z,0.0,self.start_normal.x)*self.sign
+    }
+    pub(super) fn point(&self,step:u8) -> Vector<f32> {
+        let tangent=self.tangent();
+        if step<=ALIGN_STEPS {
+            return self.origin+tangent*self.edge_distance
+                * (step as f32 / ALIGN_STEPS as f32);
+        }
+        let part=(step-ALIGN_STEPS) as f32/(CORNER_STEPS-ALIGN_STEPS) as f32;
+        let theta=part*std::f32::consts::FRAC_PI_2;
+        let pivot=self.origin+tangent*self.edge_distance-self.start_normal*self.radius;
+        // Quarter arc around a real wall corner, followed by just 16 cm of
+        // travel along the verified adjacent face to avoid edge ambiguity.
+        let next_tangent=Vector::new(-self.target_normal.z,0.0,self.target_normal.x)*self.sign;
+        pivot+self.start_normal*(self.radius*theta.cos())
+            +self.target_normal*(self.radius*theta.sin())
+            +next_tangent*(END_BIAS*part*part)
+    }
+    pub(super) fn facing(&self) -> Vector<f32> {
+        let part=if self.step<=ALIGN_STEPS {0.0} else {
+            (self.step-ALIGN_STEPS) as f32/(CORNER_STEPS-ALIGN_STEPS) as f32
+        };
+        let theta=part*std::f32::consts::FRAC_PI_2;
+        (self.start_normal*theta.cos()+self.target_normal*theta.sin()).normalize()
+    }
+    pub(super) fn sign(&self)->f32 {self.sign}
+}
+
+pub(super) enum CornerStep {
+    Moving(Vector<f32>,Vector<f32>),
+    Finished(Vector<f32>,Vector<f32>,GripMode),
+    Blocked,
+}
+
+fn static_face(physics:&PhysicsWorld,player:&str,
+    feet:Vector<f32>,normal:Vector<f32>) -> Option<Vector<f32>> {
+    let filter=QueryFilter::default().exclude_sensors();
+    let filter=if let Some(car)=physics.vehicles.get(player) {
+        filter.exclude_rigid_body(car.body)
+    } else {filter};
+    let origin=Point::from(feet+Vector::y()*0.72);
+    let (handle,hit)=physics.query_pipeline.cast_ray_and_get_normal(
+        &physics.bodies,&physics.colliders,
+        &Ray::new(origin,-normal),WALL_REACH,true,filter)?;
+    let collider=physics.colliders.get(handle)?;
+    if collider.parent().is_some_and(|body|!physics.bodies[body].is_fixed()) ||
+        hit.normal.dot(&normal)<0.92 || hit.normal.y.abs()>0.23 {return None}
+    Some(origin.coords-normal*hit.time_of_impact)
+}
+
+fn sweep_corner(physics:&PhysicsWorld,player:&str,
+    controller:&KinematicCharacterController,capsule:&Capsule,
+    at:Vector<f32>,wanted:Vector<f32>) -> Option<Vector<f32>> {
+    let filter=QueryFilter::default().exclude_sensors();
+    let filter=if let Some(car)=physics.vehicles.get(player) {
+        filter.exclude_rigid_body(car.body)
+    } else {filter};
+    let delta=wanted-at;
+    if delta.norm()>0.12{return None}
+    let move_result=controller.move_shape(SIMULATION_DT,&physics.bodies,
+        &physics.colliders,&physics.query_pipeline,capsule,
+        &Isometry::translation(at.x,at.y+CENTER,at.z),delta,filter,|_|{});
+    let next=at+move_result.translation;
+    // No wall clipping and no collision redirection masquerading as a turn.
+    if (next-wanted).norm()>0.028 {return None}
+    Some(next)
+}
+
+/// Plan only a nearby convex 90-degree junction where the two *actual static
+/// faces* share a corner. We simulate and collision-check every micro-step
+/// before committing a transfer; an empty end, a gap, an obstructed passage
+/// or a moving ship can never become a corner shortcut.
+pub(super) fn plan_corner(physics:&PhysicsWorld,player:&str,
+    controller:&KinematicCharacterController,capsule:&Capsule,
+    feet:Vector<f32>,normal:Vector<f32>,side:f32,
+    previous_mode:GripMode) -> Option<CornerTransfer> {
+    if side.abs()<0.35 || !hand_contact(physics,player,feet,normal){return None}
+    let sign=side.signum();
+    let tangent=Vector::new(-normal.z,0.0,normal.x)*sign;
+    let new_normal=tangent;
+    let filter=QueryFilter::default().exclude_sensors();
+    let filter=if let Some(car)=physics.vehicles.get(player) {
+        filter.exclude_rigid_body(car.body)
+    } else {filter};
+    let origin=Point::from(feet+Vector::y()*0.72);
+    let (handle,old_hit)=physics.query_pipeline.cast_ray_and_get_normal(
+        &physics.bodies,&physics.colliders,&Ray::new(origin,-normal),
+        WALL_REACH,true,filter)?;
+    let wall=physics.colliders.get(handle)?;
+    if wall.parent().is_some_and(|body|!physics.bodies[body].is_fixed()) ||
+        !(0.38..=0.84).contains(&old_hit.time_of_impact) ||
+        old_hit.normal.dot(&normal)<0.92{return None}
+    let radius=old_hit.time_of_impact;
+    // At most 0.45m from the wall end: the player must actually shimmy all
+    // the way to a physical corner before the alternate face can be reached.
+    let mut edge=None;
+    for i in 1..=11 {
+        let distance=i as f32*0.05;
+        if !hand_contact(physics,player,feet+tangent*distance,normal) {
+            edge=Some(((i-1) as f32*0.05).max(0.0));
+            break;
+        }
+    }
+    let edge_distance=edge?;
+    if edge_distance>0.45 {return None}
+    let transfer=CornerTransfer{
+        origin:feet,start_normal:normal,target_normal:new_normal,
+        radius,edge_distance,sign,step:0,previous_mode,
+    };
+    let old_point=static_face(physics,player,feet+tangent*edge_distance,normal)?;
+    let end=transfer.point(CORNER_STEPS);
+    let next_point=static_face(physics,player,end,new_normal)?;
+    // The measured adjacent faces must physically meet. Nearby detached
+    // scenery with a small air gap is not a transferable handhold.
+    if (old_point-next_point).norm()>0.28 ||
+        contact(physics,player,end,-new_normal).is_none() {return None}
+    let mut at=feet;
+    for i in 1..=CORNER_STEPS {
+        at=sweep_corner(physics,player,controller,capsule,at,transfer.point(i))?;
+    }
+    if !hand_contact(physics,player,at,new_normal){return None}
+    Some(transfer)
+}
+
+/// One collision-swept microstep per server tick; releasing Jump or leaving
+/// the requested direction aborts the corner into normal falling, never
+/// freezes an avatar midair or grants fresh stamina.
+pub(super) fn advance_corner(physics:&PhysicsWorld,player:&str,
+    controller:&KinematicCharacterController,capsule:&Capsule,
+    current:Vector<f32>,mut corner:CornerTransfer) ->
+    (CornerStep,CornerTransfer) {
+    corner.step=corner.step.saturating_add(1);
+    let Some(next)=sweep_corner(physics,player,controller,capsule,current,
+        corner.point(corner.step)) else {
+        return (CornerStep::Blocked,corner);
+    };
+    if corner.step>=CORNER_STEPS {
+        if hand_contact(physics,player,next,corner.target_normal) {
+            return (CornerStep::Finished(next,corner.target_normal,
+                corner.previous_mode),corner)
+        }
+        return (CornerStep::Blocked,corner)
+    }
+    (CornerStep::Moving(next,corner.facing()),corner)
 }
 
 /// A genuine near-vertical static collision surface facing the character is
@@ -312,6 +483,87 @@ mod tests {
             Vector::x(),&capsule);
         assert!(ledge.is_some(),"reach the solid top only after climbing");
         assert!(ledge.unwrap().x>=1.40);
+    }
+
+    fn joined_corner(reverse:bool,gap:f32) -> PhysicsWorld {
+        let mut physics=PhysicsWorld::new();
+        physics.colliders.insert(ColliderBuilder::cuboid(0.25,4.0,2.3)
+            .translation(Vector::new(0.95,3.8,0.0)).build());
+        let z=if reverse {2.55} else {-2.55};
+        physics.colliders.insert(ColliderBuilder::cuboid(2.0,4.0,0.25)
+            .translation(Vector::new(2.70+gap,3.8,z)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        physics
+    }
+
+    fn corner_walk(physics:&PhysicsWorld,side:f32) -> Option<(CornerTransfer,Vector<f32>,Vector<f32>)> {
+        let feet=Vector::new(0.0,2.0,if side>0.0 {-2.73} else {2.73});
+        let normal=contact(physics,"person",feet,Vector::x())?;
+        let controller=KinematicCharacterController::default();
+        let capsule=Capsule::new_y(HALF_SEGMENT,RADIUS);
+        let plan=plan_corner(physics,"person",&controller,&capsule,
+            feet,normal,side,GripMode::Hanging)?;
+        let mut at=feet;
+        let mut heading=normal;
+        for i in 0..CORNER_STEPS {
+            let (status,_)=advance_corner(physics,"person",&controller,&capsule,at,plan_at_step(plan,i));
+            match status {
+                CornerStep::Moving(next,facing)=>{
+                    at=next;heading=facing;
+                }
+                CornerStep::Finished(next,normal,mode)=>{
+                    assert_eq!(mode,GripMode::Hanging);
+                    at=next;heading=normal;
+                    break;
+                }
+                CornerStep::Blocked=>panic!("preflighted route unexpectedly became blocked"),
+            }
+        }
+        Some((plan,at,heading))
+    }
+
+    fn plan_at_step(mut plan:CornerTransfer,step:u8)->CornerTransfer {
+        plan.step=step;
+        plan
+    }
+
+    #[test]
+    fn convex_corner_handoffs_work_in_both_directions_with_small_authoritative_steps() {
+        for side in [1.0,-1.0] {
+            let physics=joined_corner(side<0.0,0.0);
+            let (plan,end,heading)=corner_walk(&physics,side)
+                .expect("two adjacent real vertical faces permit cornering");
+            assert_eq!(plan.previous_mode,GripMode::Hanging);
+            assert!((plan.start_normal.dot(&plan.target_normal)).abs()<0.05);
+            assert!(end.x>0.70 && end.x<1.30);
+            assert!(end.z.abs()>3.05 && end.z.abs()<3.95);
+            assert!(heading.dot(&plan.target_normal)>0.99);
+            assert!(hand_contact(&physics,"person",end,plan.target_normal));
+            assert_eq!(CORNER_TURN_SECONDS,CORNER_STEPS as f32*SIMULATION_DT);
+        }
+    }
+
+    #[test]
+    fn unconnected_corner_or_nearby_fake_wall_does_not_enable_gripping_empty_air() {
+        let physics=joined_corner(false,1.0);
+        assert!(corner_walk(&physics,1.0).is_none(),
+            "a detached face cannot become a valid corner destination");
+        let mut physics=PhysicsWorld::new();
+        physics.colliders.insert(ColliderBuilder::cuboid(0.25,4.0,2.3)
+            .translation(Vector::new(0.95,3.8,0.0)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        assert!(corner_walk(&physics,1.0).is_none(),
+            "the end of a single wall must remain an unsupported edge");
+    }
+
+    #[test]
+    fn solid_obstruction_blocks_the_whole_corner_swing_before_it_begins() {
+        let mut physics=joined_corner(false,0.0);
+        physics.colliders.insert(ColliderBuilder::cuboid(0.20,1.0,0.20)
+            .translation(Vector::new(0.30,2.5,-3.18)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        assert!(corner_walk(&physics,1.0).is_none(),
+            "a narrow corner passage cannot phase a person through an obstruction");
     }
 
     #[test]
