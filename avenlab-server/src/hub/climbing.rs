@@ -91,7 +91,7 @@ pub(super) fn mantle(physics:&PhysicsWorld,player:&str,
     } else {filter};
     // A wall has thickness: check beyond its *back face* as well as the
     // nearest lip. The landing capsule must be fully clear of both faces.
-    for distance in [0.50,0.76,1.03,1.30,1.60,1.85] {
+    for distance in [0.50,0.76,1.03,1.30,1.60,1.85,2.15] {
         let candidate=feet+dir*distance;
         let from=Point::new(candidate.x,feet.y+2.05,candidate.z);
         let Some((_,hit))=physics.query_pipeline.cast_ray_and_get_normal(
