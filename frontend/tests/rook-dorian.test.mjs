@@ -203,6 +203,22 @@ test("native pigment follows the texture iris under morphs, independent of socke
   assert.equal(shader.uniforms.rookIrisStrength.value, 0, "original restores authored iris pigment");
 });
 
+test("Rook's eye glow follows each final eyelid weight, including paused winks", () => {
+  const root = actor(), face = root.getObjectByName("face"), eye = root.getObjectByName("iris");
+  face.material.name = "Rook_SkinFace";
+  const apply = native.prepareRookIrisColors(root);
+  const shader = { uniforms: {}, vertexShader: "#include <begin_vertex>", fragmentShader: "#include <map_fragment>" };
+  eye.material.onBeforeCompile(shader);
+  apply(catalog.characterLook(rookChoice({ eye_effect: "soft-glow" })));
+  for (const [left, right] of [[1, 0], [0, 1], [1, 1], [0, 0]]) {
+    face.morphTargetInfluences[0] = left;
+    face.morphTargetInfluences[1] = right;
+    eye.material.onBeforeRender();
+    assert.deepEqual(shader.uniforms.eyeOpen.value.toArray(), [1 - left, 1 - right]);
+  }
+  apply.dispose();
+});
+
 test("gameplay retains the previous actor until a complete replacement or fallback is ready", () => {
   const look = catalog.characterLook(rookChoice());
   const oldScene = new Group(), previous = { look, scene: oldScene, garments: [] };
