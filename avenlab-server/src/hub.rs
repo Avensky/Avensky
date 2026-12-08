@@ -1737,9 +1737,14 @@ mod ledge_catch_tests {
         hub.step(&physics,2);
         assert!(hub.walkers["human"].grip.is_none());
         for tick in 3..24 {
-            hub.input("human",Motion::default(),tick);
+            // Even an attempt to grab again manually with forward + Jump
+            // cannot extend the missed reaction window indefinitely.
+            hub.input("human",Motion{
+                x:1.0,climb:true,climb_vertical:1.0,..Motion::default()
+            },tick);
             hub.step(&physics,tick);
-            assert!(hub.walkers["human"].grip.is_none(),"released grip cannot magnetize back");
+            assert!(hub.walkers["human"].grip.is_none(),
+                "released grip cannot be automatically or manually recaught in this fall");
             assert!(hub.walkers["human"].caught_this_fall);
         }
     }
