@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {partitionWorldObjects,verifySectorPackage,inventoryInstalledMaps,buildUnifiedSectorPackage}
+import {partitionWorldObjects,verifySectorPackage,inventoryInstalledMaps,buildUnifiedSectorPackage,restoreOriginalWorld}
   from "../../scripts/prepare-unified-world-sectors.mjs";
 
 const object=(id,x,z,width=3,depth=3)=>({
@@ -48,4 +48,6 @@ test("real installed regional world partitions without loss or unsafe claims",()
   assert.equal(manifest.world_map,"binational_practice");
   assert.ok(manifest.queued_map_ids.includes("lake_aster"));
   assert.ok(manifest.queued_map_ids.includes("mini_san_diego"));
+  const restored=restoreOriginalWorld(manifest,parts.sectors);
+  assert.deepEqual(restored,doc,"round trip preserves sky, spawns, groups, order and authored geometry");
 });
