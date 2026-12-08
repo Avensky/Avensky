@@ -92,7 +92,7 @@ test("shared body cards use actual native Rook detail and keep female previews u
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
     tile = document.querySelector("[data-native-eye]");
     assert.equal(tile.dataset.eyePreviewState, "loaded");
-    assert.deepEqual(new Uint8ClampedArray(Buffer.from(tile.querySelector("img").src.split(",")[1], "base64")), tintNativeIrisPixels(source, "#4c8db8"));
+    assert.deepEqual(new Uint8ClampedArray(Buffer.from(tile.querySelector("img").src.split(",")[1], "base64")), tintNativeIrisPixels(source, "#4c8db8", 128));
     publishNativeIrisImage({ width: 2048, height: 2048 });
     assert.equal(captures, 1, "actor reuse does not allocate another canvas or capture a changed variant");
     await render(h(BodyFeaturePreview, { feature: "eyes", channel: "eye_color", option: "dorian-eye-02", characterId: "jules-okafor" }));
@@ -169,7 +169,7 @@ test("authored color cards share the original crop and recolor its actual pixels
         assert.equal(tile.dataset.eyePreviewState, "loaded");
         assert.ok(tile.classList.contains("native-eye-preview"), "the recolored crop fills the iris tile without recropping it");
         assert.deepEqual(new Uint8ClampedArray(Buffer.from(tile.querySelector("img").src.split(",")[1], "base64")),
-          tintIrisPixels(source, color, authoredEye("dorian-eye-02").color, true));
+          tintIrisPixels(source, color, authoredEye("dorian-eye-02").color, true, 128));
       }
       assert.equal(captures, 1, "changing color keeps the same original crop");
       failCanvas = true;

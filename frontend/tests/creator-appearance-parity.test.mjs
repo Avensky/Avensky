@@ -6,6 +6,8 @@ import { act, createElement, useState } from "react";
 import { createServer } from "vite";
 import { emptyBuild } from "../../packages/dialogue-catalog/progression.mjs";
 
+const section = field => document.querySelector(`[data-appearance-section="${field}"]`);
+const activeField = () => document.querySelector(".creator-panel")?.dataset.appearanceField;
 const lightSkins = ["alabaster", "pearl", "ivory", "light-rose", "light-peach"];
 const naturalEyes = ["brown", "hazel", "green", "blue", "gray", "dark-walnut", "storm-blue",
   "obsidian", "espresso", "charcoal", "pine", "midnight", "plum"];
@@ -120,15 +122,14 @@ test("male and female creation share the wardrobe's labeled appearance previews,
       await render(create.element);
       const steps = [...document.querySelectorAll('[aria-label="Character creation steps"] [role="tab"]')];
       const labels = steps.map(tab => tab.getAttribute("aria-label"));
-      assert.deepEqual(labels.slice(labels.indexOf("Hair color"), labels.indexOf("Eyes") + 1),
-        ["Hair color", "Eyebrow color", "Eyes"], `${body} exposes eyebrows between hair and eyes`);
+      assert.deepEqual(labels, ["Gender", "Looks", "Skin tone", "Hair", "Eyes", "Makeup", "Voice", "Personality"]);
       assert.ok(labels.includes("Makeup"), `${body} exposes makeup`);
       const jump = async label => {
         await tap(steps.find(tab => tab.getAttribute("aria-label") === label));
       };
       const selections = [
         ["Skin tone", "skin", "skin", "pearl"],
-        ["Eyebrow color", "brows", "brow_color", "blond"],
+        ["Eyes", "brows", "brow_color", "blond"],
         ["Eyes", "eyes", "eye_type", "dorian-eye-16"],
         ["Makeup", "makeup", "makeup", "berry"],
         ["Makeup", "makeup", "eyeshadow", "copper"],
@@ -137,6 +138,7 @@ test("male and female creation share the wardrobe's labeled appearance previews,
       const inventories = new Map();
       for (const [label, , channel, value] of selections) {
         await jump(label);
+        if (label === "Eyes") await tap(section(channel));
         if (channel === "eyeshadow" || channel === "eyeliner") {
           await tap(document.querySelector(`.creator-color-channels [data-creator-channel="${channel}"]`));
         }
@@ -157,7 +159,8 @@ test("male and female creation share the wardrobe's labeled appearance previews,
       }
       await jump("Skin tone");
       assert.equal(option("skin", "pearl").getAttribute("aria-pressed"), "true", "returning to a step keeps the selected pale skin");
-      await jump("Eyebrow color");
+      await jump("Eyes");
+      await tap(section("brow_color"));
       assert.equal(option("brow_color", "blond").getAttribute("aria-pressed"), "true", "returning keeps an independent eyebrow tint");
 
       const dress = wardrobe(create.state.choice);
@@ -187,6 +190,50 @@ test("male and female creation share the wardrobe's labeled appearance previews,
       assert.deepEqual(dress.state.previews, [], "body pigments do not start a hair or wardrobe item preview");
       assert.equal(dress.state.discards, 0, "returning from colors does not discard an item");
       await act(async () => assert.equal(dress.navigation.current.back(), false));
+    }
+  });
+});
+
+test("Eyes opens each field without editing the draft, and shape, brows and glow reset independently", async () => {
+  await appearanceUI(async ({ render, tap, option, creator, creatorChoice, style }) => {
+    const panelAction = async detail => act(async () => window.dispatchEvent(new CustomEvent("avenlab:panel-action", { detail })));
+    for (const body of ["female", "male"]) {
+      const seed = creatorChoice(style, body);
+      seed.appearance = { ...seed.appearance, eye_type: "dorian-eye-16", eye_color: "blue", brow_color: "blond" };
+      const create = creator(seed, body, "eyes");
+      await render(create.element);
+      assert.deepEqual([...document.querySelectorAll("[data-appearance-section]")].map(tile => tile.getAttribute("aria-label")),
+        ["Eye shape", "Iris type", "Iris color", "Eyebrows", "Eyebrow color", "Eye effects"]);
+      assert.equal(document.querySelector(".creator-preview-field"), null, "only the opened field mounts its choices");
+      assert.deepEqual(create.state.changes, []);
+      await panelAction("next_option");
+      assert.equal(document.activeElement, section("eye_type"));
+      await panelAction("activate");
+      assert.equal(activeField(), "eye_type");
+      await panelAction("back");
+      assert.equal(document.activeElement, section("eye_type"));
+
+      const cases = [["eye_shape", "hooded", "original"], ["brow_style", "arched", "original"], ["eye_effect", "soft-glow", "none"]];
+      let expected = seed.appearance;
+      for (const [field, value] of cases) {
+        const edits = create.state.changes.length;
+        await tap(section(field));
+        assert.equal(create.state.changes.length, edits, "opening a field retains the entire draft");
+        await tap(option(field, value));
+        expected = { ...expected, [field]: value };
+        assert.deepEqual(create.state.choice, { ...seed, appearance: expected });
+        await panelAction("back");
+        assert.equal(document.activeElement, section(field), "Back restores the opening tile");
+      }
+      for (const [field, value, reset] of cases) {
+        await tap(section(field));
+        assert.equal(option(field, value).getAttribute("aria-pressed"), "true");
+        await tap(option(field, reset));
+        expected = { ...expected, [field]: reset };
+        assert.deepEqual(create.state.choice, { ...seed, appearance: expected });
+        await tap(document.querySelector(".creator-header .garage-entry-brand"));
+        assert.equal(document.activeElement, section(field), "the header Back uses the same return path");
+      }
     }
   });
 });
@@ -256,18 +303,20 @@ test("creation and Wardrobe share independent eye type/color cards and keep old 
       seed.appearance = { ...seed.appearance, eye_color: "dorian-eye-16" };
       const create = creator(seed, body, "eyes");
       await render(create.element);
+      await tap(section("eye_type"));
       assert.equal(option("eye_type", "dorian-eye-16").getAttribute("aria-pressed"), "true");
       assert.deepEqual(create.state.changes, [], "opening a legacy eye selection does not rewrite it");
       await act(async () => window.dispatchEvent(new CustomEvent("avenlab:panel-action", { detail: "next_option" })));
-      assert.equal(channel("eye_color").getAttribute("aria-selected"), "true", "one controller event opens color exactly once");
+      assert.equal(activeField(), "eye_color", "one controller event opens color exactly once");
       assert.deepEqual(create.state.changes, [], "secondary navigation does not change the character");
-      assert.deepEqual(new Set(snapshot("eye_color").map(item => item.id)), new Set(["original", ...naturalEyes]));
+      for (const color of ["original", ...naturalEyes]) assert.ok(option("eye_color", color));
       for (const tile of field("eye_color").querySelectorAll("[data-creator-option]")) {
         assert.equal(tile.querySelector("[data-eye-texture]").dataset.eyeTexture, "dorian-eye-16", "color cards use the chosen eye type");
       }
       await tap(option("eye_color", "blue"));
       assert.deepEqual(create.state.changes.at(-1), { eye_type: "dorian-eye-16", eye_color: "blue" });
-      await tap(channel("eye_type"));
+      await tap(document.querySelector(".appearance-back"));
+      await tap(section("eye_type"));
       assert.equal(option("eye_type", "dorian-eye-16").getAttribute("aria-pressed"), "true");
       for (const nativeType of ["rook-native", "vesper-native"]) {
         await tap(option("eye_type", nativeType));
@@ -277,7 +326,8 @@ test("creation and Wardrobe share independent eye type/color cards and keep old 
       assert.deepEqual(create.state.changes.at(-1), { eye_type: "dorian-eye-17", eye_color: "blue" });
       assert.deepEqual(resolveEyeAppearance(create.state.choice.appearance), { type: "dorian-eye-17", color: "blue" });
       const typeCards = snapshot("eye_type");
-      await tap(channel("eye_color"));
+      await tap(document.querySelector(".appearance-back"));
+      await tap(section("eye_color"));
       assert.equal(option("eye_color", "blue").getAttribute("aria-pressed"), "true");
       const colorCards = snapshot("eye_color");
 
@@ -316,11 +366,12 @@ test("creation and Wardrobe share independent eye type/color cards and keep old 
 
       const confirm = creator(dress.state.choice, body, "eyes");
       await render(confirm.element);
+      await tap(section("eye_type"));
       await act(async () => option("eye_type", "original").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true })));
       assert.equal(confirm.state.step, "eyes");
-      assert.equal(channel("eye_color").getAttribute("aria-selected"), "true", "Enter confirms the type and opens color");
+      assert.equal(activeField(), "eye_color", "Enter confirms the type and opens color");
       await act(async () => window.dispatchEvent(new CustomEvent("avenlab:panel-action", { detail: "activate" })));
-      assert.equal(confirm.state.step, "makeup", "A confirms color and continues once");
+      assert.equal(activeField(), "brow_style", "A confirms color and advances one field");
       assert.deepEqual(confirm.state.changes, [], "confirming an existing selection does not rewrite it");
     }
   });
@@ -333,6 +384,7 @@ test("a missing staging eye manifest keeps every authored choice visible and the
       seed.appearance = { ...seed.appearance, eye_color: "dorian-eye-16" };
       const create = creator(seed, body, "eyes");
       await render(create.element);
+      await tap(section("eye_type"));
       const inventory = snapshot("eye_type");
       assert.deepEqual(new Set(inventory.map(item => item.id)), new Set(["original", "rook-native", "vesper-native", ...authoredEyes]));
       for (const id of ["rook-native", ...authoredEyes]) {
@@ -372,6 +424,7 @@ test("Rook uses his own samples and the shared cuts expose working dye zones on 
       seed.appearance.hair = hair;
       const create = creator(seed, body, "hair");
       await render(create.element);
+      await tap(section("hair_color"));
       const expected = ["base", "roots", "highlights", "tips", "presets"];
       const channels = () => [...document.querySelectorAll("[data-creator-channel]")].map(item => item.dataset.creatorChannel);
       assert.deepEqual(channels(), expected);
@@ -425,9 +478,10 @@ test("a standalone Vesper picker loads Rook’s reference only when its card is 
     if (oldObserver) globalThis.IntersectionObserver = oldObserver; else delete globalThis.IntersectionObserver;
     if (oldDecoder) globalThis.createImageBitmap = oldDecoder; else delete globalThis.createImageBitmap;
   });
-  await appearanceUI(async ({ render, creator, creatorChoice, style, option }) => {
+  await appearanceUI(async ({ render, creator, creatorChoice, style, option, tap }) => {
     const controller = creator(creatorChoice(style, "female"), "female", "eyes");
     await render(controller.element);
+    await tap(section("eye_type"));
     const card = option("eye_type", "rook-native");
     assert.ok(card.querySelector('[data-eye-preview-state="reference"] svg'), "the unloaded card shows Rook's photograph");
     assert.equal(requests, 0);

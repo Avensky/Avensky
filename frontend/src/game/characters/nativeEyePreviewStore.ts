@@ -22,7 +22,7 @@ function scheduleSample() {
     scheduled = false;
     if (!source || !context || !canvas) return;
     const [key, color] = next;
-    const data = color ? tintNativeIrisPixels(source.data, color) : source.data;
+    const data = color ? tintNativeIrisPixels(source.data, color, source.width) : source.data;
     const pixels = context.createImageData(source.width, source.height);
     pixels.data.set(data);
     context.putImageData(pixels, 0, 0);

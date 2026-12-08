@@ -68,6 +68,7 @@ function HeroStatus({ actorId, failed = false }: { actorId: string; failed?: boo
 
 function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gesture, local, kayak }: Playback & { preview: WardrobePreview; canPrepare: boolean; local: boolean }) {
   const { scene, look, hairSource, garments, garmentBody, corsetScene, corsetSet } = preview;
+  const systemMotion = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);
   const removedKey = look.removedClothing.join("|");
   const removedClothing = useMemo(() => removedKey ? removedKey.split("|") as WardrobeRemoval[] : [], [removedKey]);
   const fitted = usesFittedAnimation(look);
@@ -191,6 +192,10 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
     const actor = readActor();
     resources?.blink?.clear();
     resources?.update(delta, actor, gesture, readVehicle?.(), state.clock.elapsedTime, state.camera);
+    if (resources?.model?.root.visible && look.appearance.eye_effect === "soft-glow") {
+      const still = usePreferencesStore.getState().reducedMotion || systemMotion?.matches;
+      resources.model.applyFaceColors.sampleEyeEffect(still ? 0 : state.clock.elapsedTime);
+    }
     if (resources?.model?.root.visible && !usePreferencesStore.getState().reducedMotion) {
       resources.blink.sample(state.clock.elapsedTime);
     }

@@ -1,3 +1,5 @@
+import { prepareActorEyeShape } from "./actorEyeShape";
+import { prepareBrowStyle } from "./browStyle";
 import {
   type BufferGeometry, Box3, MathUtils, Mesh, MeshStandardMaterial, SkinnedMesh, SphereGeometry, Vector3, type Object3D, type Skeleton,
 } from "three";
@@ -200,7 +202,9 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
     ? undefined : MathUtils.clamp(skirtRadius - .23, 0, .12);
   root.userData.skirtHandRoom = skirtRoom;
   const releaseFaceShapes = rookDorian ? addRookFaceShapes(root) : addVillagerFaceShapes(root, female, animateFace);
-  const applyFaceLook = prepareVillagerFaceLook(root);
+  const faceLook = prepareVillagerFaceLook(root);
+  const eyeShape = prepareActorEyeShape(root, female);
+  const applyFaceLook = (shape?: string, eyes?: string) => { faceLook(shape); eyeShape.apply(eyes); };
   const wardrobe = prepareWardrobe(root);
   const trialGarments = female ? prepareWardrobeGarments(root, garments, fullBody, detachedCorset, removedClothing) : undefined;
   // Vesper's bare thighs need the same minimum clearance as a slim skirt.
@@ -227,6 +231,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   }
   const disposeVillageNeckBows = female ? prepareVillageNeckBows(root) : undefined;
   const applyFaceColors = rookDorian ? prepareRookFaceColors(root) : prepareVillagerFaceColors(materials.values(), female);
+  const applyBrowStyle = prepareBrowStyle(materials.values(), female, Boolean(rookDorian));
   const curlyScalp = fittedHair?.userData.curlyScalp as string | undefined;
   const locs = fittedHair?.name === "RCut_08";
   const face = (locs || curlyScalp || fittedHair?.name === "Space_Buns")
@@ -286,7 +291,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   shareCharacterSkeletons(detachedCorset ? [root, detachedCorset.group] : [root], skeletons, actorBody?.skeleton);
   if (female && !rookDorian && !fittedHair && !garments.length && !detachedCorset && !bag) registerBundledDriverSurfaces(root);
   return {
-    root, materials, pieceMaterials, crop, scalpCap, hairDyes, fittedHairline, applyFaceColors, applyFaceLook, faceAccessories, wardrobe, trialGarments, detachedCorset,
+    root, materials, pieceMaterials, crop, scalpCap, hairDyes, fittedHairline, applyFaceColors, applyFaceLook, applyBrowStyle, faceAccessories, wardrobe, trialGarments, detachedCorset,
     hat, bonnet, bundledWaist, applyTattoo, fittedHair, ponySway, rookDorian,
     fitHair(look: CharacterLook) {
       if (!actorBody || (!mia && fittedHair?.name !== "Sophie_01")) return;
@@ -323,6 +328,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
       disposeLining?.();
       disposeShoes?.();
       bonnet?.dispose();
+      eyeShape.dispose();
       releaseFaceShapes();
       faceAccessories.dispose();
       materials.forEach(material => material.dispose());
@@ -346,12 +352,13 @@ function applyHairPalette(model: ReturnType<typeof prepareVillager>, look: Chara
 }
 
 export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, look: CharacterLook) {
+  model.applyBrowStyle(look.appearance.brow_style);
   if (model.rookDorian) {
     applyRookDorianColors([...model.materials, ...[...model.pieceMaterials.values()].flatMap(palette => [...palette])], look);
     applyRookOriginalOutfitColors(model.pieceMaterials, look);
     applyHairPalette(model, look);
     model.applyFaceColors(look);
-    model.applyFaceLook(look.appearance.face_shape);
+    model.applyFaceLook(look.appearance.face_shape, look.appearance.eye_shape);
     model.faceAccessories.setGlasses(look.appearance.glasses);
     model.faceAccessories.setColors(clothingColors(look, "glasses"));
     return;
@@ -361,7 +368,7 @@ export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, loo
     ? { ...look.wardrobe, waist: look.corset.waist } : look.wardrobe;
   model.wardrobe.apply(savedWardrobe, model.detachedCorset ? 0 : look.overEase);
   model.applyFaceColors(look);
-  model.applyFaceLook(look.appearance.face_shape);
+  model.applyFaceLook(look.appearance.face_shape, look.appearance.eye_shape);
   model.applyTattoo?.(look.appearance.tattoo);
   model.faceAccessories.setGlasses(look.appearance.glasses);
   model.faceAccessories.setColors(clothingColors(look, "glasses"));

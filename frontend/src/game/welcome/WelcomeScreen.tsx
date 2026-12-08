@@ -139,6 +139,7 @@ export function WelcomeScreen({ onGarageCharacter }: {
       appearance: { ...face, headwear: "none", color: "original", accent: undefined, item_colors: undefined } };
   }, [creation]);
   const draftLook = useMemo(() => {
+    if (creatorStep === "hair" || creatorStep === "eyes") return creation.choice;
     if (creatorStep !== "personality") return facePreview;
     if (!previewStyle || previewStyle === creation.style) return creation.choice;
     if (previewStyle === "original" && originalLook) return originalLook;

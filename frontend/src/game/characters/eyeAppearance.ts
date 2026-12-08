@@ -5,6 +5,7 @@ import type { CharacterAppearance } from "./characterCatalog";
 export type EyeAppearance = { type: string; color: string };
 export type EyeChannel = "eye_type" | "eye_color";
 
+export const EYE_EFFECTS = appearanceOptions.eye_effect;
 export const EYE_TYPES = appearanceOptions.eye_type;
 // Texture IDs remain valid in eye_color for existing saves, but are presented
 // as types in the shared editor. Opening the editor never rewrites the save.

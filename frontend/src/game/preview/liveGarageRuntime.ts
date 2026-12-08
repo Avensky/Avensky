@@ -1,10 +1,11 @@
 import { type ReactNode } from "react";
-import { Box3, PerspectiveCamera } from "three";
+import { Box3, PerspectiveCamera, type Vector3 } from "three";
 import { type ActorInput, type EntryMotion } from "./garageEntryInteraction";
 
 export type GarageEntryShot = {
   subject?: "loading" | "ready" | "unavailable";
   framingRevision?: number;
+  canApproachFrom?(position: Vector3): boolean;
   frame(camera: PerspectiveCamera, width: number, height: number): void;
   orbit(camera: PerspectiveCamera, yaw: number, pitch: number, bounds?: Box3): void;
   actor?: ActorInput;

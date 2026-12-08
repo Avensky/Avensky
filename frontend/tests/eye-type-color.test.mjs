@@ -57,7 +57,7 @@ test("old eye saves resolve without mutation, and intentional edits preserve the
   assert.deepEqual(model.eyeAppearancePatch({}, "eye_color", "not-a-color"), {});
   assert.deepEqual(model.eyeAppearancePatch({}, "eye_type", "not-a-type"), {});
   assert.equal(model.EYE_TYPES.length, 21);
-  assert.equal(model.EYE_COLORS.length, 14);
+  assert.equal(model.EYE_COLORS.length, 20);
 });
 
 test("both eye channels survive public cosmetics validation, including every legacy eye ID", () => {
@@ -127,7 +127,7 @@ test("Rook recolors the chosen original texture without replacing its normal, pu
   assert.equal(shader.uniforms.rookIrisReference.value.getHexString(), eyes.authoredEye("dorian-eye-02").color.slice(1));
   assert.equal(shader.uniforms.rookIrisNeutral.value, 1, "the gray iris accepts pigment too");
   assert.match(shader.fragmentShader, /irisMask \* rookIrisStrength/);
-  assert.match(shader.fragmentShader, /vRookEyeBind\.z/);
+  assert.match(shader.fragmentShader, /vMapUv - vec2\(0\.5\)/);
   select(look("dorian-eye-02"));
   assert.equal(material.map, chosen); assert.equal(shader.uniforms.rookIrisStrength.value, 0);
   select(look("original", "blue"));
@@ -209,7 +209,7 @@ test("Rook uses Vesper's native pigment function without loading a donor model o
   select(look("vesper-native", "blue"));
   assert.equal(shader.uniforms.rookIrisColor.value.getHexString(), "4c8db8");
   assert.ok(shader.fragmentShader.includes(pigment.VESPER_IRIS_GLSL));
-  assert.match(shader.fragmentShader, /vesperIris\(donorEye, rookIrisColor\), donorMask/);
+  assert.match(shader.fragmentShader, /mix\(detail, vesperIris\(eye, rookIrisColor\), irisMask\)/);
 });
 
 test("the donor image decoder rejects wrong offsets, truncated images, mismatched model revisions and unrelated bytes", async t => {
@@ -275,4 +275,49 @@ test("Vesper receives only Rook's real iris image from his registered GLB, tints
   assert.ok(shader.fragmentShader.includes(pigment.VESPER_IRIS_GLSL));
   partial = false;
   assert.deepEqual(Buffer.from(await (await loadRookIrisImage()).arrayBuffer()), originalPng, "full-body HTTP 200 fallback");
+});
+
+test("both characters keep independently saved eye shape, eye effect and brow style, and older appearances keep their fields", () => {
+  for (const [id, outfit] of [["jules-okafor", "night-run"], ["mara-vega", "dockwear"]]) {
+    const base = { id, outfit, appearance: { ...catalog.characterAppearance(null), eye_type: "rook-native", eye_color: "plum" } };
+    const fields = ["eye_shape", "eye_effect", "brow_style"];
+    for (const field of fields) assert.equal(catalog.characterAppearance(base)[field], undefined);
+    for (const { id: shape } of catalog.CHARACTER_APPEARANCE_OPTIONS.eye_shape) {
+      for (const { id: brow } of catalog.CHARACTER_APPEARANCE_OPTIONS.brow_style) {
+        for (const { id: effect } of model.EYE_EFFECTS) {
+          const appearance = { ...base.appearance, eye_shape: shape, brow_style: brow, eye_effect: effect };
+          const choice = { ...base, appearance };
+          assert.ok(hub.publicHubCharacter(choice));
+          for (const field of fields) assert.equal(catalog.characterAppearance(choice)[field], appearance[field]);
+        }
+      }
+    }
+    for (const field of fields) assert.equal(hub.publicHubCharacter({ ...base, appearance: { ...base.appearance, [field]: "unknown" } }), false);
+  }
+});
+
+test("mist keeps a fixed pupil and rim and updates only when a live view supplies a time", async t => {
+  const original = new Texture(), iris = new MeshStandardMaterial({ map: original });
+  iris.userData.appearanceRole = "iris";
+  const mesh = new Mesh(new SphereGeometry(), iris);
+  const details = new MeshStandardMaterial(); details.name = "MAT_Details";
+  const adapters = [[native.prepareRookIrisColors(mesh), shaderFor(iris), false],
+    [face.prepareVillagerFaceColors([details], true), shaderFor(details), true]];
+  t.after(() => { adapters.forEach(([select]) => select.dispose()); mesh.geometry.dispose(); iris.dispose(); details.dispose(); original.dispose(); });
+  for (const [select, shader, female] of adapters) {
+    assert.ok(shader.fragmentShader.includes(pigment.IRIS_DISC_GLSL));
+    const value = look("original", "blue", female);
+    select(value);
+    assert.equal(shader.uniforms.eyeMistEnabled.value, 0);
+    select({ ...value, appearance: { ...value.appearance, eye_effect: "soft-glow" } });
+    assert.equal(shader.uniforms.eyeMistEnabled.value, 1);
+    assert.equal(shader.uniforms.eyeMistPhase.value, 0, "portrait still");
+    select.sampleEyeEffect(2.25);
+    assert.equal(shader.uniforms.eyeMistPhase.value, Math.PI / 2);
+    select.sampleEyeEffect(0);
+    assert.equal(shader.uniforms.eyeMistPhase.value, 0, "paused and reduced motion use the still phase");
+    select(value); select.sampleEyeEffect(7);
+    assert.equal(shader.uniforms.eyeMistEnabled.value, 0);
+    assert.equal(shader.uniforms.eyeMistPhase.value, 0);
+  }
 });

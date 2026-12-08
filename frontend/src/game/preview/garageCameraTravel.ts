@@ -135,6 +135,7 @@ export class GarageCameraTravel {
       this.settledAngleSquared = (.25 / (focalPixels * cornerScale)) ** 2;
     }
 
+    if (shot && this.time < TRAVEL_MS && shot.canApproachFrom && !shot.canApproachFrom(this.sourcePosition)) this.time = TRAVEL_MS;
     if (shot) shot.orbit(camera, yaw, pitch, bounds);
     else {
       camera.position.copy(this.roomPosition);

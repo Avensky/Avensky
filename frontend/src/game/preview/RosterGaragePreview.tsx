@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Box3, Group, Mesh, Raycaster, Vector2, Vector3, type Intersection } from "three";
+import { Box3, Group, Mesh, Raycaster, Vector2, Vector3, type Intersection, type Object3D } from "three";
 import type { CharacterChoice } from "../characters/characterCatalog";
 import { GarageIdleAnimation, notifyCharacterPoke, notifyGarageIdleAnimation } from "../dialogue/garageDialogueRuntime";
 import type { CreatorEmoteMode } from "../characters/garageEmotes";
@@ -65,10 +65,11 @@ function bindActorInput(shot: ActorShot, actor: NonNullable<ActorShot["actor"]>)
   return () => { if (shot.actor === actor) delete shot.actor; };
 }
 
-function RosterActor({ choice, mode, creatorEmotes, shot }: GarageCharacterSelection & { shot: ActorShot }) {
+function RosterActor({ choice, mode, creatorFrame, creatorEmotes, shot }: GarageCharacterSelection & { shot: ActorShot }) {
   const pivot = useRef<Group>(null);
   const actorAsset = useMemo(() => ({ rigId: choice.id, available: undefined as boolean | undefined }), [choice.id]);
-  const portraitRig = useRef<{ shot: ActorShot; id: string } | null>(null);
+  const portraitRig = useRef<{ shot: ActorShot; id: string; head: Object3D; waist: Object3D; eyes: boolean } | null>(null);
+  const portraitPoints = useMemo(() => ({ position: new Vector3(), waist: new Vector3(), forward: new Vector3() }), []);
   const gl = useThree(s => s.gl);
   const camera = useThree(s => s.camera);
   const invalidate = useThree(s => s.invalidate);
@@ -79,17 +80,22 @@ function RosterActor({ choice, mode, creatorEmotes, shot }: GarageCharacterSelec
   }, [actorAsset, shot, mode, choice.id, invalidate]);
   useFrame(() => {
     if ((mode !== "profile" && mode !== "create") || shot.subject !== "ready" || !pivot.current) return;
-    if (portraitRig.current?.shot === shot && portraitRig.current.id === choice.id) return;
-    // The starter rigs have different proportions. Measure once on the dressed
-    // actor after loading, before the shared camera applies its view for this frame.
-    const eyes = mode === "create" && pivot.current.getObjectByName("villager-eye-focus");
-    const head = eyes || pivot.current.getObjectByName("head");
-    const waist = pivot.current.getObjectByName("spine_03");
-    if (!head || !waist) return;
-    const position = head.getWorldPosition(new Vector3());
-    const waistHeight = waist.getWorldPosition(new Vector3()).y + .03;
-    shot.fitPortrait?.(position.y + (eyes ? 0 : .065), waistHeight, position.x, position.z);
-    portraitRig.current = { shot, id: choice.id };
+    let landmarks = portraitRig.current;
+    if (landmarks?.shot === shot && landmarks.id === choice.id) {
+      if (creatorFrame !== "eyes") return;
+    } else {
+      const eyes = mode === "create" && pivot.current.getObjectByName("villager-eye-focus");
+      const head = eyes || pivot.current.getObjectByName("head");
+      const waist = pivot.current.getObjectByName("spine_03");
+      if (!head || !waist) return;
+      landmarks = portraitRig.current = { shot, id: choice.id, head, waist, eyes: Boolean(eyes) };
+    }
+    const position = landmarks.head.getWorldPosition(portraitPoints.position);
+    const waistHeight = landmarks.waist.getWorldPosition(portraitPoints.waist).y + .03;
+    // The eye marker is authored facing +Z at bind and follows the posed head.
+    // A player can enter this tab after turning the actor to any heading.
+    const forward = (landmarks.eyes ? landmarks.head : pivot.current).getWorldDirection(portraitPoints.forward);
+    shot.fitPortrait?.(position.y + (landmarks.eyes ? 0 : .065), waistHeight, position.x, position.z, Math.atan2(forward.x, forward.z));
   }, -1.25);
   useLayoutEffect(() => {
     const turn = (radians: number) => {
@@ -166,7 +172,7 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes,
   }, [departureView, driving, model, roomEditorOpen, editorFrame, mode, station, stationPose, creatorFrame, creatorRig]);
   useLayoutEffect(() => {
     setGaragePreview({ shot, loadBayDetail: mode === "main" || homeVisit, demand: true, shadows: false, contents: <>
-      {choice && !driving && !roomEditorOpen && <RosterActor shot={shot} choice={choice} mode={mode} creatorEmotes={creatorEmotes} />}
+      {choice && !driving && !roomEditorOpen && <RosterActor shot={shot} choice={choice} mode={mode} creatorFrame={creatorFrame} creatorEmotes={creatorEmotes} />}
       {(mode === "main" || homeVisit) && <GarageMenuFurnishings />}
       {mode === "main" && <>
         {departure && <AssetBoundary resetKey={parkingKey} fallback={<UnavailableBoarding />}>

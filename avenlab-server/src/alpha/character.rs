@@ -173,6 +173,12 @@ pub struct CharacterAppearance {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     eye_type: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    eye_effect: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    eye_shape: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    brow_style: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     eye_color: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     brow_color: Option<String>,
@@ -368,6 +374,7 @@ impl CharacterChoice {
                 hair_color: look.hair_color.clone(), skin: look.skin.clone(),
                 headwear: look.headwear.clone(), color: look.color.clone(),
                 accent: look.accent.clone(), eye_type: look.eye_type.clone(), eye_color: look.eye_color.clone(),
+                eye_effect: look.eye_effect.clone(), eye_shape: look.eye_shape.clone(), brow_style: look.brow_style.clone(),
                 brow_color: look.brow_color.clone(), glasses: look.glasses.clone(),
                 tattoo: look.tattoo.clone(), makeup: look.makeup.clone(),
                 eyeshadow: look.eyeshadow.clone(), eyeliner: look.eyeliner.clone(),
@@ -508,6 +515,9 @@ impl CharacterChoice {
                 ("headwear", Some(appearance.headwear.as_str())),
                 ("color", Some(appearance.color.as_str())),
                 ("eye_type", appearance.eye_type.as_deref()),
+                ("eye_shape", appearance.eye_shape.as_deref()),
+                ("eye_effect", appearance.eye_effect.as_deref()),
+                ("brow_style", appearance.brow_style.as_deref()),
                 ("eye_color", appearance.eye_color.as_deref()),
                 ("brow_color", appearance.brow_color.as_deref()),
                 ("glasses", appearance.glasses.as_deref()),
@@ -629,7 +639,21 @@ mod wardrobe_tests {
                 assert!(saved.is_equippable());
                 assert_eq!(serde_json::to_value(&saved).unwrap(), value, "legacy saves keep their exact fields");
             }
-            for field in ["eye_type", "eye_color"] {
+            for shape in ["original", "round", "hooded"] {
+                for brow in ["original", "arched", "straight"] {
+                    for effect in ["none", "soft-glow"] {
+                        let mut value = base.clone();
+                        for (field, id) in [("eye_shape", shape), ("brow_style", brow), ("eye_effect", effect)] {
+                            value["appearance"][field] = json!(id);
+                        }
+                        let saved: CharacterChoice = serde_json::from_value(value.clone()).unwrap();
+                        assert!(saved.is_equippable(), "{body}/{shape}/{brow}/{effect}");
+                        assert_eq!(serde_json::to_value(&saved).unwrap(), value);
+                        assert_eq!(serde_json::to_value(saved.public_cosmetics().unwrap()).unwrap()["appearance"], value["appearance"]);
+                    }
+                }
+            }
+            for field in ["eye_type", "eye_color", "eye_shape", "eye_effect", "brow_style"] {
                 let mut value = base.clone();
                 value["appearance"][field] = json!("not-an-installed-eye");
                 assert!(!serde_json::from_value::<CharacterChoice>(value).unwrap().is_equippable());
