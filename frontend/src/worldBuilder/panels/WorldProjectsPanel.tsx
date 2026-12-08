@@ -113,17 +113,17 @@ export function WorldProjectsPanel() {
   return <main ref={root} className="game-ui menu-surface world-workspace ww-projects" aria-label="World projects" onKeyDown={keydown} {...press}>
     <div className="ww-project-backdrop" aria-hidden="true"><img src={HARBOR_LOOP_COVER} alt="" /></div>
     <WorldEditorHeader tabs={["Projects", "Library"]} active={tab} change={change} back={back} backLabel={page === "list" ? "Back to World Editor" : "Back to world projects"}
-      actions={[{ id: "new", label: "New", disabled: busy, press: () => newProject() }, { id: "open", label: page === "create" ? "Create" : "Open", disabled: busy || (page !== "create" && !project), press: page === "create" ? create : open }]} />
+      actions={[{ id: "new", label: "New draft", disabled: busy, press: () => newProject() }, { id: "open", label: page === "create" ? "Create draft" : "Open", disabled: busy || (page !== "create" && !project), press: page === "create" ? create : open }]} />
     <section className="ww-world-title" aria-label="Harbor Loop concept">
       <small>COAST • CITY • OPEN WATER</small><h1>Harbor Loop</h1>
       <p>Our coastal world, from the bay to each building.</p><span>Concept artwork · editable test layout inside</span>
     </section>
     <aside className="ww-panel" id="world-work-panel" role="tabpanel" aria-labelledby={"world-tab-" + tab.toLowerCase()} aria-busy={busy}>
-      <header className="ww-panel-heading"><small>WORLD EDITOR</small><h2>{page === "create" ? "Create World" : page === "manage" ? "World Details" : page === "delete" ? "Delete draft?" : tab === "Projects" ? "World Projects" : "World Library"}</h2></header>
+      <header className="ww-panel-heading"><small>WORLD EDITOR</small><h2>{page === "create" ? "Create local draft" : page === "manage" ? "World Details" : page === "delete" ? "Delete draft?" : tab === "Projects" ? "World Projects" : "World Library"}</h2></header>
       <div className="ww-panel-scroll" inert={busy}>
         {page === "list" && tab === "Projects" && <>
           <div className="ww-card-grid">
-            <WorldTile title="Create World" detail="Start from a template" onPress={() => newProject()}><img src={HARBOR_LOOP_COVER} alt=""/><span className="ww-add-mark">+</span></WorldTile>
+            <WorldTile title="Create local draft" detail="Start from a map template" onPress={() => newProject()}><img src={HARBOR_LOOP_COVER} alt=""/><span className="ww-add-mark">+</span></WorldTile>
             {projects.map(entry => <WorldTile key={entry.id} title={entry.name} detail={entry.kind === "saved-world-draft" ? "Saved-world draft" : "Device draft"} selected={selected === entry.id} onPress={() => setSelected(entry.id)}>
               {entry.mapId === HARBOR_LOOP_ID ? <img src={HARBOR_LOOP_COVER} alt=""/> : <Icon name="layers"/>}
             </WorldTile>)}
@@ -144,13 +144,13 @@ export function WorldProjectsPanel() {
           {template === HARBOR_LOOP_ID || flightTemplate
             ? <img className="ww-cover" src={HARBOR_LOOP_COVER} alt="Harbor Loop concept with a curved bridge, harbor, lake and hills"/>
             : templateMap && <WorldPortraitCard map={templateMap}/>}
-          <label className="ww-field">World name<input autoFocus maxLength={80} value={name} onChange={event => setName(event.target.value)}/></label>
+          <label className="ww-field">Draft name<input autoFocus maxLength={80} value={name} onChange={event => setName(event.target.value)}/></label>
           {usesCityDetail(template) && <TriCityDetailInstall worldId={template}/>}
           {template === TIMES_SQUARE_MAP && <TimesSquareCredit/>}
           <div className="ww-facts"><span>Template</span><strong>{flightTemplate ? STAGING_FLIGHT_NAME : template === HARBOR_LOOP_ID ? "Harbor Loop" : templateMap?.name}</strong>
             {template === HARBOR_LOOP_ID && <><span>Test area</span><strong>3,072 × 3,072 m</strong><span>Starting detail</span><strong>Harbor district</strong></>}</div>
           <p className="ww-note">Creates an independent, editable device draft. {template === HARBOR_LOOP_ID ? "The cover is the selected concept; the starting map is a physical test layout." : "The preview shows the selected template's map geometry."}</p>
-          <WorldButton onPress={create} disabled={!name.trim()}>Create World</WorldButton>
+          <WorldButton onPress={create} disabled={!name.trim()}>Create local draft</WorldButton>
         </form>}
         {page === "manage" && project && <>
           <label className="ww-field">World name<input autoFocus maxLength={80} value={name} onChange={event => setName(event.target.value)}/></label>

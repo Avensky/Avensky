@@ -377,6 +377,25 @@ test("saved-world loading retains server identity and save destination resets wh
       const count = requests.length;
       await act(async () => { await actions.removeWorldProject("saved-world-42"); });
       assert.equal(requests.length, count, "removing the local cache does not delete or modify server authority");
+
+      await act(async () => social.setState({ view: { ...social.getState().view, main_world_id: 42 } }));
+      const destination = document.querySelector("select");
+      assert.match(destination.options[1].text, /Owned coast.*shared town/);
+      await act(async () => {
+        destination.value = "42";
+        destination.dispatchEvent(new window.Event("change", { bubbles: true }));
+      });
+      const button = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);
+      assert.equal(button("SAVE WORLD & TEST DRIVE").disabled, true, "an independent draft cannot replace the town");
+      const { applyEditorDraft } = await load("game/alpha/applyEditorDraft.ts");
+      await assert.rejects(applyEditorDraft(42), /load the shared town/i);
+      assert.equal(requests.length, count);
+      await act(async () => button("Load shared town").click());
+      assert.equal(requests.at(-1).action, "editor_document_get");
+      assert.equal(requests.at(-1).world_id, 42);
+      assert.equal(projects.useWorldProjectStore.getState().activeSavedWorldId, 42);
+      assert.ok((await projects.listWorldProjects()).some(project => project.id === next.id));
+      assert.equal(button("SAVE WORLD & TEST DRIVE").disabled, false);
     } finally { await act(async () => root.unmount()); }
   });
 });

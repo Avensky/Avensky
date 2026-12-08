@@ -206,7 +206,7 @@ test("project UI waits for durable writes and keeps failed work recoverable", as
       templateText = new Promise(resolve => { finishTemplate = resolve; });
       const before = projects.getState().projects.map(project => project.id);
       const selected = projects.getState().activeProjectId;
-      await click(named("Create World", document.querySelector("form")));
+      await click(named("Create local draft", document.querySelector("form")));
       assert.equal(document.querySelector(".ww-panel").getAttribute("aria-busy"), "true");
       await act(async () => { root.render(null); ui.setState({ screen: "main", overlay: null }); });
       await act(async () => { finishTemplate(JSON.stringify(installedSource)); await tick(); });

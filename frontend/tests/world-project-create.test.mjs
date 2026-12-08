@@ -4,7 +4,7 @@ import { JSDOM } from "jsdom";
 import { act, createElement as h, StrictMode } from "react";
 import { createServer } from "vite";
 
-test("the actual project picker preserves failed creates, retries storage, and previews its chosen template", async t => {
+test("the standalone project picker saves drafts independently of WebGL and previews its chosen template", async t => {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/", pretendToBeVisual: true });
   let installedSource;
   const requests = [];
@@ -32,6 +32,7 @@ test("the actual project picker preserves failed creates, retries storage, and p
   const previous = Object.fromEntries(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  dom.window.WebGL2RenderingContext = class {};
   dom.window.HTMLCanvasElement.prototype.getContext = () => null;
   dom.window.HTMLElement.prototype.scrollIntoView = () => {};
   dom.window.HTMLElement.prototype.getClientRects = function () {
@@ -40,9 +41,30 @@ test("the actual project picker preserves failed creates, retries storage, and p
   let vite, root;
   try {
     const { createRoot } = await import("react-dom/client");
-    vite = await createServer({ appType: "custom", logLevel: "error", server: { middlewareMode: true, hmr: false, ws: false } });
+    // Record WebGL requests and simulate a driver failure while exercising the
+    // actual standalone picker, editor and device storage.
+    vite = await createServer({
+      appType: "custom", logLevel: "error",
+      server: { middlewareMode: true, hmr: false, ws: false },
+      plugins: [{
+        name: "world-project-canvas-probe", enforce: "pre",
+        resolveId(source, importer) {
+          if (source.endsWith("/FullCanvas") && importer?.includes("/worldBuilder/")) return "\0world-project-canvas";
+        },
+        load(id) {
+          if (id === "\0world-project-canvas")
+            return `window.canvasLoaded = true;
+              export function FullCanvas() {
+                window.canvasAttempts++;
+                throw Error("WebGL unavailable in fixture");
+              }`;
+        },
+      }],
+    });
     const load = path => vite.ssrLoadModule("/src/" + path);
-    const { WorldBuilderPanel } = await load("worldBuilder/panels/WorldBuilderPanel.tsx");
+    window.canvasLoaded = false;
+    window.canvasAttempts = 0;
+    const { StandaloneWorldBuilder } = await load("worldBuilder/panels/StandaloneWorldBuilder.tsx");
     const { useWorldProjectStore: projects, readWorldProject } = await load("worldBuilder/state/worldProjectStore.ts");
     const { useLayoutStore: layout } = await load("worldBuilder/state/layoutStore.ts");
     const { useUIStore: ui } = await load("store/menus/uiStore.ts");
@@ -60,8 +82,11 @@ test("the actual project picker preserves failed creates, retries storage, and p
       authored_layout: { ...addPiece(emptyLayout("plain_test"), "wall", [5, 0, 5]), base: "replace", repeat: false },
     };
     ui.setState({ screen: "world_builder", overlay: null, isModeLoading: false });
-    root = createRoot(document.getElementById("root"));
-    await act(async () => root.render(h(StrictMode, null, h(WorldBuilderPanel))));
+    const caughtErrors = [];
+    root = createRoot(document.getElementById("root"), {
+      onCaughtError: error => caughtErrors.push(error.message),
+    });
+    await act(async () => root.render(h(StrictMode, null, h(StandaloneWorldBuilder))));
     const named = (name, within = document) => [...within.querySelectorAll('[role="button"],[role="tab"],button')]
       .find(element => (element.getAttribute("aria-label") ?? element.textContent.replace(/\s+/g, " ").trim()) === name);
     const click = async element => {
@@ -77,16 +102,36 @@ test("the actual project picker preserves failed creates, retries storage, and p
         input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
       });
     };
-    const create = () => click(named("Create World", document.querySelector("form")));
-    const backToProjects = () => act(async () => { assert.equal(await actions.returnToWorldProjects(), true); });
+    const waitFor = async predicate => {
+      const deadline = Date.now() + 20_000;
+      while (!predicate() && Date.now() < deadline) {
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+      }
+      assert.ok(predicate(), "standalone editor reached the requested view");
+    };
+    const create = () => click(named("Create local draft", document.querySelector("form")));
+    const backToProjects = async () => {
+      await act(async () => { assert.equal(await actions.returnToWorldProjects(), true); });
+      await waitFor(() => named("Create local draft"));
+    };
+    await waitFor(() => named("Create local draft"));
     let firstId;
     await t.test("Harbor creates in the ordinary namespace, and quota/security failures retain the form and older drafts", async () => {
-      await click(named("Create World")); await type("Kept Harbor"); await create();
+      assert.equal(window.canvasLoaded, false, "the picker does not load the 3D canvas");
+      await click(named("Create local draft"));
+      assert.equal(document.querySelector("form input").labels[0].textContent, "Draft name");
+      assert.equal(window.canvasLoaded, false, "the naming form does not load the 3D canvas");
+      await type("Kept Harbor"); await create();
       firstId = projects.getState().activeProjectId;
+      await waitFor(() => document.querySelector('svg[aria-label="Map plan"]'));
+      assert.ok(window.canvasAttempts > 0, "the editor tried its 3D view before recovering in Plan");
+      assert.deepEqual(caughtErrors, ["WebGL unavailable in fixture"]);
+      delete window.WebGL2RenderingContext;
+      const previousAttempts = window.canvasAttempts;
       assert.equal(projects.getState().view, "editor");
       assert.equal(layout.getState().doc.map_id, "harbor_loop");
       assert.ok(localStorage.getItem("avenlab-world-project-v1:" + firstId), "normal application storage owns the draft");
-      await backToProjects(); await click(named("Create World")); await type("Retry Harbor");
+      await backToProjects(); await click(named("Create local draft")); await type("Retry Harbor");
       const saved = localStorage.getItem("avenlab-world-project-v1:" + firstId);
       const prototype = dom.window.Storage.prototype, original = prototype.setItem;
       try {
@@ -102,6 +147,8 @@ test("the actual project picker preserves failed creates, retries storage, and p
       } finally { prototype.setItem = original; }
       await create();
       assert.equal(projects.getState().view, "editor");
+      await waitFor(() => document.querySelector('svg[aria-label="Map plan"]'));
+      assert.equal(window.canvasAttempts, previousAttempts, "devices without WebGL open directly in Plan");
       assert.equal(layout.getState().doc.title, "Retry Harbor");
       assert.notEqual(projects.getState().activeProjectId, firstId);
       assert.equal(projects.getState().projects.length, 2);

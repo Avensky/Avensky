@@ -14,8 +14,6 @@ import { compassKeys, compassStation, describeStation, readCompass, type CameraS
 import { scenicRoutes, scenicCourse, torreyCoastDrive } from "./scenicDrive";
 import type { V3 } from "../src/worldBuilder/document/layoutDocument";
 
-useGLTF.setDecoderPath("/draco/");
-
 const lenses: Record<string, number> = { terrace: 62, descent: 64, curb: 51, cove: 22, gardens: 43, shoal: 39, pocket: 57, shores: 53, aquarium: 61, campus: 53, torrey: 55, gliderport: 55 };
 const stations: Record<string, CameraStation> = {
   interchange: { eye: [-483,21,-658], target: [-424,5,-712] },
@@ -38,54 +36,54 @@ const stations: Record<string, CameraStation> = {
   east: { eye: [-200, 102, 110], target: [2600, 154, -650] },
   bay: { eye: [-375, 71, 195], target: [70, 22, -70] },
 };
-const url = new URL(location.href);
-// Local files can update their fragment in place. Hosted views use ordinary query links.
-const fileView = url.protocol === "file:";
-function cameraParams() {
-  return fileView && url.hash ? new URLSearchParams(url.hash.slice(1)) : new URLSearchParams(url.search);
-}
-const params = cameraParams();
-const mapId = params.get("map") || "mini_san_diego";
-
-const controls = document.querySelector<HTMLDetailsElement>("#camera")!;
-const info = document.querySelector<HTMLOutputElement>("#status")!;
-const form = document.querySelector<HTMLFormElement>("#compass")!;
-const preset = document.querySelector<HTMLSelectElement>("#view")!;
-const conditions = document.querySelector<HTMLSelectElement>("#conditions")!;
-const picker = document.querySelector<HTMLInputElement>("#art")!;
-const field = (key: string) => form.elements.namedItem(key) as HTMLInputElement;
-controls.hidden = params.has("clean");
-picker.onchange = async () => {
-  try {
-    picker.disabled = true;
-    info.textContent = "Verifying model files…";
-    const message = await installCityModels(Array.from(picker.files || []));
-    info.textContent = message || "Import complete";
-  } catch (error) {
-    info.textContent = error instanceof Error ? error.message : "Could not import the selected city art.";
-  } finally {
-    picker.value = "";
-    picker.disabled = false;
+async function start(controls: HTMLDetailsElement) {
+  useGLTF.setDecoderPath("/draco/");
+  const url = new URL(location.href);
+  // Local files can update their fragment in place. Hosted views use ordinary query links.
+  const fileView = url.protocol === "file:";
+  function cameraParams() {
+    return fileView && url.hash ? new URLSearchParams(url.hash.slice(1)) : new URLSearchParams(url.search);
   }
-};
+  const params = cameraParams();
+  const mapId = params.get("map") || "mini_san_diego";
 
-document.querySelector<HTMLButtonElement>("#copy")!.onclick = async () => {
-  try {
-    await navigator.clipboard.writeText(location.href);
-    info.textContent = "View link copied.";
-  } catch {
-    info.textContent = "Copy the view link from the address bar.";
+  const info = document.querySelector<HTMLOutputElement>("#status")!;
+  const form = document.querySelector<HTMLFormElement>("#compass")!;
+  const preset = document.querySelector<HTMLSelectElement>("#view")!;
+  const conditions = document.querySelector<HTMLSelectElement>("#conditions")!;
+  const picker = document.querySelector<HTMLInputElement>("#art")!;
+  const field = (key: string) => form.elements.namedItem(key) as HTMLInputElement;
+  controls.hidden = params.has("clean");
+  picker.onchange = async () => {
+    try {
+      picker.disabled = true;
+      info.textContent = "Verifying model files…";
+      const message = await installCityModels(Array.from(picker.files || []));
+      info.textContent = message || "Import complete";
+    } catch (error) {
+      info.textContent = error instanceof Error ? error.message : "Could not import the selected city art.";
+    } finally {
+      picker.value = "";
+      picker.disabled = false;
+    }
+  };
+
+  document.querySelector<HTMLButtonElement>("#copy")!.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      info.textContent = "View link copied.";
+    } catch {
+      info.textContent = "Copy the view link from the address bar.";
+    }
+  };
+
+  function vectorParam(name: string, fallback: V3): V3 {
+    const fields = params.get(name)?.split(",");
+    if (fields?.length !== 3 || fields.some(v => !v.trim())) return fallback;
+    const [x, y, z] = fields.map(Number);
+    return [x, y, z].every(Number.isFinite) ? [x, y, z] : fallback;
   }
-};
 
-function vectorParam(name: string, fallback: V3): V3 {
-  const fields = params.get(name)?.split(",");
-  if (fields?.length !== 3 || fields.some(v => !v.trim())) return fallback;
-  const [x, y, z] = fields.map(Number);
-  return [x, y, z].every(Number.isFinite) ? [x, y, z] : fallback;
-}
-
-async function start() {
   if (!/^[a-z0-9_-]+$/.test(mapId)) throw Error("Invalid map identifier.");
   const result = await fetch("/world-builder/" + mapId + "_colliders.json");
   if (!result.ok) throw Error("The installed map could not be loaded.");
@@ -341,4 +339,9 @@ async function start() {
   };
   show(station, name);
 }
-start().catch(error => { document.querySelector("main")!.textContent = error.message; controls.hidden = true; });
+// The staging build shares modules with the game. Only this preview owns the camera controls.
+const preview = document.querySelector<HTMLDetailsElement>("[data-geographic-camera]");
+if (preview) start(preview).catch(error => {
+  document.querySelector("main")!.textContent = error.message;
+  preview.hidden = true;
+});

@@ -91,10 +91,10 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       });
     };
     const createUI = async name => {
-      await click(tile("Create World"));
-      assert.equal(heading(), "Create World");
+      await click(tile("Create local draft"));
+      assert.equal(heading(), "Create local draft");
       await type(document.querySelector(".ww-field input"), name);
-      await click(named("Create World", document.querySelector("form")));
+      await click(named("Create local draft", document.querySelector("form")));
       assert.equal(projects.getState().view, "editor");
       assert.equal(layout.getState().doc.title, name);
       return projects.getState().activeProjectId;
@@ -127,7 +127,7 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       bubbles: true, cancelable: true, button: 0, pointerType: "touch", pointerId: 1, isPrimary: true, clientX: x, clientY: y,
     }));
 
-    await t.test("Create World opens real Harbor Loop groups and Back walks building → block → district → projects", async () => {
+    await t.test("Create local draft opens real Harbor Loop groups and Back walks building → block → district → projects", async () => {
       await reset();
       assert.equal(heading(), "World Projects");
       const id = await createUI("Harbor workshop plan");

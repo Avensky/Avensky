@@ -61,6 +61,8 @@ const HarborPhone = lazy(() => import("./hub/HarborPhone").then(module => ({ def
 const LazyWorkshop = lazy(loadGarageWorkshop);
 const HeroSelection = lazy(() => import("./alpha/HeroSelection").then(module => ({ default: module.HeroSelection })));
 
+const StandaloneWorldBuilder = lazy(() => import("../worldBuilder/panels/StandaloneWorldBuilder")
+  .then(module => ({ default: module.StandaloneWorldBuilder })));
 const WorldBuilderPanel = lazy(() =>
   import("../worldBuilder/panels/WorldBuilderPanel").then((m) => ({
     default: m.WorldBuilderPanel,
@@ -120,8 +122,7 @@ export function GameUI() {
   const menuPreview = screen === "hero_select" || screen === "mode_select"
     || screen === "sandbox_setup";
   const previewScreen = menuPreview ? screen : null;
-  const needsCanvas = previewScreen !== null || screen === "sandbox"
-    || screen === "world_builder";
+  const needsCanvas = previewScreen !== null || screen === "sandbox";
   const heroOwner = useSocialStore(s=>s.view?.profile.id??s.profileOwner??"guest");
   const station = useUIStore(s => s.workshopEntry);
   const [collapsed, setCollapsed] = useState(false);
@@ -166,7 +167,7 @@ export function GameUI() {
               awaitingHero={previewScreen === "hero_select"}
             />
           )}
-          {(screen === "world_builder" || screen === "sandbox") && (
+          {screen === "sandbox" && (
             <WorldEntryScene screen={screen} editorOpen={overlay === "world_builder"} target={entryTarget}>
               {preparingWorld && <FirstFrameReady target={entryTarget} />}
               {garageHandoff && <GarageWorldReveal surface={surface} />}
@@ -239,8 +240,8 @@ export function GameUI() {
       {screen === "sandbox" && overlay === "survey_map" && <SurveyMap/>}
       {screen === "sandbox" && overlay === "tactical" && !isModeLoading && <TacticalWheel/>}
       {screen === "sandbox" && overlay === "cockpit" && <CockpitPanel />}
-      {(screen === "world_builder" ||
-        (screen === "sandbox" && overlay === "world_builder")) && (
+      {screen === "world_builder" && <Suspense fallback={null}><StandaloneWorldBuilder /></Suspense>}
+      {screen === "sandbox" && overlay === "world_builder" && (
         <Suspense fallback={null}>
           <WorldBuilderPanel />
         </Suspense>
