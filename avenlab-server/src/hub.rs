@@ -693,13 +693,13 @@ mod tests {
                 deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
                 motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
         for tick in 0..60 {
-            hub.input("avatar", Motion { x: 0.0, z: 1.0, run: false, jump: 0, climb:false, yaw: None }, tick);
+            hub.input("avatar", Motion { x: 0.0, z: 1.0, run: false, jump: 0, climb:false, climb_vertical:0.0, climb_lateral:0.0, yaw: None }, tick);
             hub.step(&physics, tick);
         }
         let walked = hub.walkers["avatar"].feet.z;
         assert!(walked > 2.2 && walked < 2.6, "{walked}");
         for tick in 60..120 {
-            hub.input("avatar", Motion { x: 0.0, z: 1.0, run: true, jump: 0, climb:false, yaw: None }, tick);
+            hub.input("avatar", Motion { x: 0.0, z: 1.0, run: true, jump: 0, climb:false, climb_vertical:0.0, climb_lateral:0.0, yaw: None }, tick);
             hub.step(&physics, tick);
         }
         assert!(hub.walkers["avatar"].feet.z - walked > 4.7);
@@ -966,7 +966,7 @@ mod swimming_tests {
         let mut climbed=false;
         for tick in 0..600 {
             hub.input("human",Motion{
-                x:1.0,climb:true,..Motion::default()},tick);
+                x:1.0,climb:true,climb_vertical:1.0,..Motion::default()},tick);
             hub.step(&physics,tick);
             climbed|=hub.walkers["human"].grip.is_some();
             if hub.walkers["human"].grounded && !hub.walkers["human"].swimming {break}
@@ -990,7 +990,7 @@ mod swimming_tests {
         hub.place_test_walker("climber",[0.0,0.025,0.0],true);
         let mut high=0.0_f32;
         for tick in 0..1120 {
-            hub.input("climber",Motion{x:1.0,climb:true,..Motion::default()},tick);
+            hub.input("climber",Motion{x:1.0,climb:true,climb_vertical:1.0,..Motion::default()},tick);
             hub.step(&physics,tick);
             high=high.max(hub.walkers["climber"].feet.y);
         }
