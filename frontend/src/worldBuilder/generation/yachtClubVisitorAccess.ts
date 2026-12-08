@@ -73,11 +73,13 @@ export function previewYachtClubVisitorAccess(base:WorldLayout,siteId:string):Ac
     const straight=((point[0]-exit[0])*(drop[0]-point[0])+
       (point[2]-exit[2])*(drop[2]-point[2]))/(length*span);
     if(straight<.86) return [];
+    // DrivingLane.start/end are visually trimmed for turning clearance.
+    // The topology's junction positions are the true untrimmed road sockets.
     const lane=currentGraph.lanes.find(l=>l.mode==="road" &&
-      ((distance([l.start.x,l.start.y,l.start.z],point)<.15 &&
-        distance([l.end.x,l.end.y,l.end.z],exit)<.15) ||
-       (distance([l.end.x,l.end.y,l.end.z],point)<.15 &&
-        distance([l.start.x,l.start.y,l.start.z],exit)<.15)));
+      ((distance([currentGraph.junctions[l.from].x,currentGraph.junctions[l.from].y,currentGraph.junctions[l.from].z],point)<.15 &&
+        distance([currentGraph.junctions[l.to].x,currentGraph.junctions[l.to].y,currentGraph.junctions[l.to].z],exit)<.15) ||
+       (distance([currentGraph.junctions[l.to].x,currentGraph.junctions[l.to].y,currentGraph.junctions[l.to].z],point)<.15 &&
+        distance([currentGraph.junctions[l.from].x,currentGraph.junctions[l.from].y,currentGraph.junctions[l.from].z],exit)<.15)));
     const source=base.objects.find(o=>o.id===lane?.road);
     return allowableRoad(source) ? [{point,source:source!,span}] : [];
   }).sort((a,b)=>a.span-b.span);
