@@ -57,7 +57,7 @@ export function useRideShareTab(): MenuTab {
       command("rideshare_end", "End shift", shift.shift_id);
     } else {
       status.push(shift.eligible ? "Take a shift to earn fares. Riders choose rear seats first when available."
-        : "Take the wheel of an available passenger vehicle in Harbor Loop to start a shift.");
+        : "Take the wheel of an available passenger car in a supported world to start a shift.");
       command("rideshare_start", "Start driver shift", undefined, shift.eligible);
     }
     if (shift.receipt) status.push(`Last fare paid · ${formatAvenBits(shift.receipt.fare)}.`);

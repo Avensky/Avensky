@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 mod live;
 mod seats;
+mod yacht_clubs;
 pub(crate) use seats::occupant_xz;
 
 #[derive(Clone, Serialize)]
@@ -64,24 +65,34 @@ impl Shift {
         Self { id: id(), career: career.into(), round: 0, active: None }
     }
 
-    fn npc_offers(&self, capacity: usize) -> impl Iterator<Item = Offer> + '_ {
-        (1..=capacity).map(move |party_size| {
-            let rotation = (self.round % STOPS.len() as u64) as usize;
-            let pickup = (rotation + party_size - 1) % STOPS.len();
-            let dropoff = (pickup + 1 + (party_size - 1) % (STOPS.len() - 1)) % STOPS.len();
-            let stop = |idx: usize| Stop { label: STOPS[idx].0.into(), position: STOPS[idx].1 };
-            let [x, _, z] = STOPS[pickup].1;
-            let [dx, _, dz] = STOPS[dropoff].1;
-            Offer {
+    fn npc_offers(&self, capacity: usize, stops: &[Stop]) -> Vec<Offer> {
+        if stops.len() < 2 {
+            return Vec::new();
+        }
+        (1..=capacity).filter_map(|party_size| {
+            let rotation = (self.round % stops.len() as u64) as usize;
+            let pickup = (rotation + party_size - 1) % stops.len();
+            let dropoff = (pickup + 1 + (party_size - 1) % (stops.len() - 1)) % stops.len();
+            let origin = &stops[pickup];
+            let destination = &stops[dropoff];
+            let [x, _, z] = origin.position;
+            let [dx, _, dz] = destination.position;
+            // One must drive an actual route; compact nearby or duplicate
+            // curbs cannot be used to farm zero-distance fares.
+            let distance = (dx - x).hypot(dz - z);
+            if distance < 45. {
+                return None;
+            }
+            Some(Offer {
                 id: format!("{}-{}-{party_size}", self.id, self.round),
                 party_size,
-                pickup: stop(pickup),
-                dropoff: stop(dropoff),
+                pickup: origin.clone(),
+                dropoff: destination.clone(),
                 live: false,
                 members: Vec::new(),
-                fare: 12 + ((dx - x).hypot(dz - z) / 25.).ceil() as u64 + 5 * party_size as u64,
-            }
-        })
+                fare: 12 + (distance / 25.).ceil() as u64 + 5 * party_size as u64,
+            })
+        }).collect()
     }
 
     pub(crate) fn track(&mut self, body: &RigidBody, grounded: bool, dt: f32) {
@@ -169,16 +180,43 @@ fn dropoff_landings(
     if trip.offer.live { room.live_landings(player, &trip.offer) } else { Some(Vec::new()) }
 }
 
+/// Keep the established Harbor taxi and live-player contract unchanged.
+pub(super) fn regional_available(room: &WorldRuntime) -> bool {
+    if !yacht_clubs::map_supported(room) {
+        return false;
+    }
+    let stops = yacht_clubs::regional_stops(room);
+    stops.iter().enumerate().any(|(i, a)| stops[i + 1..].iter().any(|b| {
+        (a.position[0] - b.position[0]).hypot(a.position[2] - b.position[2]) >= 45.
+    }))
+}
+
+fn service_ready(room: &WorldRuntime, data: &SocialData) -> bool {
+    friend_transport::free_drive(room, data) || regional_available(room)
+}
+
+fn npc_stops(room: &WorldRuntime) -> Vec<Stop> {
+    if room.physics.active_map_id() == Some("harbor_loop") {
+        STOPS.iter().map(|&(label, position)| Stop { label: label.into(), position }).collect()
+    } else {
+        yacht_clubs::regional_stops(room)
+    }
+}
+
 fn offers(room: &WorldRuntime, player: &str, shift: &Shift, capacity: usize) -> Vec<Offer> {
-    let mut available = room.live_offers(player);
+    let mut available = if room.physics.active_map_id() == Some("harbor_loop") {
+        room.live_offers(player)
+    } else {
+        Vec::new()
+    };
     available.retain(|offer| seats::assign(model(room, player), offer.party_size).is_some());
-    available.extend(shift.npc_offers(capacity));
+    available.extend(shift.npc_offers(capacity, &npc_stops(room)));
     available
 }
 
 pub(super) fn view(room: &WorldRuntime, player: &str, profile: Option<&Profile>, data: &SocialData) -> Value {
     let capacity = seats::layout(model(room, player)).len();
-    let ready = profile.is_some() && friend_transport::free_drive(room, data) && eligible(room, player);
+    let ready = profile.is_some() && service_ready(room, data) && eligible(room, player);
     let shift = profile.and_then(|p| visible_shift(room, player, p.career_id()));
     let active = shift.and_then(|s| s.active.as_ref()).filter(|t| held(room, player, t));
     let choices = shift
@@ -326,8 +364,8 @@ impl Server {
             .cloned()
             .ok_or("The driver left this world.")?;
         let mut data = self.data.lock().await;
-        if !friend_transport::free_drive(&room, &data) {
-            return Err("Ride Share serves Harbor Loop free drive.".into());
+        if !service_ready(&room, &data) {
+            return Err("Ride Share requires Harbor Loop or a regional world with two connected yacht-club pickup areas.".into());
         }
         let profile =
             client.profile_id.as_ref().and_then(|p| data.profiles.get(p)).ok_or("Choose a profile first.")?;
@@ -437,5 +475,54 @@ impl Server {
             }
         }
         Ok(())
+    }
+}
+
+
+#[cfg(test)]
+mod yacht_club_fare_tests {
+    use super::*;
+
+    #[test]
+    fn regional_npc_offers_respect_capacity_road_distance_and_one_party_per_car() {
+        let shift = Shift::new("driver-1");
+        let stops = vec![
+            Stop { label: "Club A".into(), position: [10., 1.11, 0.] },
+            Stop { label: "Club B".into(), position: [210., 1.11, 0.] },
+        ];
+        let offers=shift.npc_offers(4,&stops);
+        assert_eq!(offers.len(),4);
+        for (i,offer) in offers.iter().enumerate() {
+            assert_eq!(offer.party_size,i+1);
+            assert!(!offer.live);
+            assert_eq!(offer.members.len(),0);
+            assert_ne!(offer.pickup.label,offer.dropoff.label);
+            assert!(offer.fare>=25);
+        }
+        assert_eq!(shift.npc_offers(1,&stops)[0].id,offers[0].id);
+        assert!(shift.npc_offers(0,&stops).is_empty());
+        assert!(shift.npc_offers(6,&stops[..1]).is_empty());
+    }
+
+    #[test]
+    fn adjacent_curbs_cannot_produce_zero_distance_fares() {
+        let shift=Shift::new("driver-2");
+        let stops=vec![
+            Stop{label:"Club A".into(),position:[0.,0.,0.]},
+            Stop{label:"Club B".into(),position:[44.99,0.,0.]},
+        ];
+        assert!(shift.npc_offers(6,&stops).is_empty());
+    }
+
+    #[test]
+    fn legacy_harbor_npc_stops_still_offer_registered_mooring_routes() {
+        let shift=Shift::new("driver-3");
+        let stops=STOPS.iter().map(|&(label,position)| Stop {
+            label:label.to_owned(),position,
+        }).collect::<Vec<_>>();
+        let offers=shift.npc_offers(2,&stops);
+        assert_eq!(offers.len(),2);
+        assert_eq!(offers[0].pickup.label,"West South Avenue");
+        assert_eq!(offers[0].dropoff.label,"High Bridge approach");
     }
 }

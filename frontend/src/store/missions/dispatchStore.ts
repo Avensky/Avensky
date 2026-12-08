@@ -7,6 +7,7 @@ import { useSocialStore } from "../social/socialStore";
 import { useWorldStore } from "../world/worldStore";
 import { useNavigationStore, type NavigationDestination } from "../world/navigationStore";
 import { dispatchDestination, inTowYard } from "../../navigation/dispatchDestination";
+import { rideShareWorld } from "./regionalRideShareWorld";
 import { useMissionRadioStore } from "./missionRadioStore";
 import { taxiStopName, decodeDispatch, dispatchTarget, type DispatchBoard, type DispatchTarget, type DispatchCommand, type PatrolMarker } from "./dispatchModel";
 
@@ -27,9 +28,9 @@ function session() {
   const net = useNetworkStore.getState(), ui = useUIStore.getState(), map = useWorldStore.getState().map;
   const profile = useSocialStore.getState().view?.profile;
   if (!net.connected || !net.playerId || net.room_id == null || !net.snapshot || net.snapshot.match_state ||
-      ui.screen !== "sandbox" || ui.isModeLoading || map?.map_id !== "harbor_loop" || !map.land_tornado) return null;
+      ui.screen !== "sandbox" || ui.isModeLoading || !rideShareWorld(map)) return null;
   return JSON.stringify([net.room_id, net.playerId, profile?.id, profile?.active_character_id,
-    map.map_revision, socialConnectionGeneration()]);
+    map?.map_revision, socialConnectionGeneration()]);
 }
 
 let bound: string | null = null;

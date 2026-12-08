@@ -9,6 +9,7 @@ import { useUIStore } from "../../store/menus/uiStore";
 import { useMotionView } from "../../store/session/networkViews";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { useWorldStore } from "../../store/world/worldStore";
+import { regionalRideShareReady } from "../../store/missions/regionalRideShareWorld";
 import { useFamilyMessageTab } from "../dialogue/useFamilyMessageTab";
 import { createGarageStationNavigation } from "../menus/garageStationNavigation";
 import { useDispatchTab } from "./useDispatchTab";
@@ -86,6 +87,8 @@ export function HarborPhone() {
   const match = useMotionView(s => !!s.snapshot?.match_state);
   const walking = useHubStore(s => !!s.actors[player]);
   const harbor = map?.map_id === "harbor_loop" && !!map.land_tornado && !match;
+  const regional = !match && regionalRideShareReady(map);
+  const rideShare = harbor || regional;
   const taxi = harbor && walking;
   const back = useCallback(() => {
     if ((page === "dispatch" || page === "rideshare") && fromJobs) {
@@ -158,8 +161,10 @@ export function HarborPhone() {
       <div className="phone-screen" key={page}>
         {page === "home" && <div className="phone-app-grid">
           {(Object.keys(apps) as App[]).map(id => {
-            const disabled = id === "taxi" ? !taxi : (id === "dispatch" || id === "rideshare") && !harbor;
-            const why = disabled ? (harbor ? "Available on foot" : "Harbor Loop only") : undefined;
+            const disabled = id === "taxi" ? !taxi : id === "dispatch" ? !harbor :
+              id === "rideshare" ? !rideShare : false;
+            const why = disabled ? id === "rideshare" && !harbor
+              ? "Requires two road-connected yacht clubs" : harbor ? "Available on foot" : "Harbor Loop only" : undefined;
             return <button key={id} type="button" aria-label={apps[id].label} data-phone-app={id}
               disabled={disabled} title={why} onClick={() => open(id)}>
               <span className="phone-app-icon"><MenuIcon name={apps[id].icon} /></span>
@@ -172,7 +177,8 @@ export function HarborPhone() {
         {page === "jobs" && <JobsBoard field={jobField} selectField={setJobField} harbor={harbor}
           dispatch={() => { setFromJobs(true); setPage("dispatch"); }}
           rideShare={() => { setFromJobs(true); setPage("rideshare"); }}/>}
-        {page === "rideshare" && (harbor ? <RideShareApp /> : <p className="phone-app-status">Ride Share is available in Harbor Loop.</p>)}
+        {page === "rideshare" && (rideShare ? <RideShareApp /> :
+          <p className="phone-app-status">Ride Share needs Harbor Loop or two connected regional yacht-club pickup areas.</p>)}
         {page === "dispatch" && (harbor ? <DispatchApp /> : <p className="phone-app-status">Dispatch is available in Harbor Loop.</p>)}
         {page === "messages" && <MessagesApp />}
       </div>
