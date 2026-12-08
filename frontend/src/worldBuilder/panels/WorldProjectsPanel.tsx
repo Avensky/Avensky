@@ -19,6 +19,7 @@ import { parseMapText, type MapDocument } from "../document/mapDocument";
 import { HARBOR_LOOP_COVER, WorldEditorHeader, WorldTile, WorldButton, WorldInputHints } from "../components/WorldEditorChrome";
 import { moveWorldFocus, useWorldMenuActions } from "../state/worldMenuActions";
 import { Icon } from "../components/EditorArtwork";
+import districtAtlas from "../generation/unifiedDistrictAtlas.json";
 import "../worldWorkspace.css";
 
 const StagingModelLibrary = import.meta.env.MODE === "staging"
@@ -38,11 +39,13 @@ export function WorldProjectsPanel() {
   const root = useRef<HTMLElement>(null), busyRef = useRef(false);
   const mounted = useRef(false), operation = useRef(0);
   const [tab, setTab] = useState("Projects"), [page, setPage] = useState<"list" | "create" | "manage" | "delete">("list");
+  const [districtId, setDistrictId] = useState<string>("downtown");
   const [modelsOpen, setModelsOpen] = useState(false), [showTestMaps, setShowTestMaps] = useState(false);
   const [selected, setSelected] = useState<string | null>(null), [name, setName] = useState("Harbor Loop");
   const [template, setTemplate] = useState(HARBOR_LOOP_ID), [busy, setBusy] = useState(false), [message, setMessage] = useState("");
   const [refreshing, setRefreshing] = useState(true), [busyLabel, setBusyLabel] = useState("Opening world…");
   const projects = useWorldProjectStore(s => s.projects), projectStatus = useWorldProjectStore(s => s.status);
+  const district = districtAtlas.districts.find(entry => entry.id === districtId) ?? districtAtlas.districts[0];
   const maps = useWorldCatalog(s => s.maps), catalogStatus = useWorldCatalog(s => s.status);
   const project = projects.find(p => p.id === selected);
   const groups = worldTemplateGroups([harborTemplate, ...maps.filter(map => map.id !== HARBOR_LOOP_ID)]);
@@ -100,7 +103,7 @@ export function WorldProjectsPanel() {
     if (action === "back") back();
     else if (action === "previous_tab" || action === "next_tab") {
       if (page !== "list") return;
-      change(tab === "Projects" ? "Templates" : "Projects");
+      change(tab === "Projects" ? "Districts" : tab === "Districts" ? "Templates" : "Projects");
     } else moveWorldFocus(root.current, action);
   });
   const run = async (work: (current: () => boolean) => Promise<unknown>, label = "Opening world…") => {
@@ -141,7 +144,7 @@ export function WorldProjectsPanel() {
   const open = () => { if (project) void run(() => openWorldProject(project.id)); };
   return <main ref={root} className="game-ui menu-surface world-workspace ww-projects" aria-label="World projects" onKeyDown={keydown} {...press}>
     <div className="ww-project-backdrop" aria-hidden="true">{featuredCover && <img src={featuredCover} alt=""/>}</div>
-    <WorldEditorHeader tabs={["Projects", "Templates"]} active={tab} change={change} back={back} backLabel={page === "list" ? "Back to World Editor" : "Back to world projects"}
+    <WorldEditorHeader tabs={["Projects", "Districts", "Templates"]} active={tab} change={change} back={back} backLabel={page === "list" ? "Back to World Editor" : "Back to world projects"}
       actions={[{ id: "new", label: "New draft", disabled: busy, press: () => newProject() }, { id: "open", label: page === "create" ? "Create draft" : "Open", disabled: busy || (page === "create" ? !templateMap || !name.trim() : tab !== "Projects" || !project), press: page === "create" ? create : open }]} />
     {featuredCover && <section className="ww-world-title" aria-label="Current map">
       <h1>{page === "create" ? templateMap?.name : tab === "Projects" && project ? project.name : firstTemplate.name}</h1>
@@ -159,6 +162,27 @@ export function WorldProjectsPanel() {
           </div>
           {project && <div className="ww-action-row"><WorldButton onPress={open}>Open World</WorldButton><WorldButton onPress={() => { setName(project.name); setPage("manage"); }}>Details</WorldButton></div>}
           <p className="ww-note">Drafts are saved on this device. Open a draft and choose Test &amp; Save to try it on a server.</p>
+        </>}
+        {page === "list" && tab === "Districts" && <>
+          <p className="ww-note">One-world district atlas · development plan. These locations do not yet have working in-world teleports or separate world instances.</p>
+          <div className="ww-card-grid" aria-label="San Diego–Baja districts">
+            {districtAtlas.districts.map(entry => <WorldButton key={entry.id}
+              onPress={() => setDistrictId(entry.id)}>{districtId === entry.id ? "● " : ""}{entry.label}</WorldButton>)}
+          </div>
+          <section aria-label="Selected district details">
+            <h3>{district.label}</h3>
+            <p className="ww-note">Build phase {district.milestone} · {district.zone.replaceAll("_", " ")}</p>
+            <h3>Places to build</h3>
+            <ul>{district.places.map(place => <li key={place}>{place}</li>)}</ul>
+            <h3>Road connections</h3>
+            <div className="ww-action-row">
+              {district.connections.map(id => {
+                const destination = districtAtlas.districts.find(entry => entry.id === id);
+                return destination ? <WorldButton key={id} onPress={() => setDistrictId(id)}>{destination.label}</WorldButton> : null;
+              })}
+            </div>
+            <p className="ww-note">The map is a planning reference. Open an existing project in Projects to edit geometry; Test Drive still requires the isolated editor test session.</p>
+          </section>
         </>}
         {page === "list" && tab === "Templates" && <>
           {visibleGroups.map(group => <section key={group.label} aria-label={group.label}>
