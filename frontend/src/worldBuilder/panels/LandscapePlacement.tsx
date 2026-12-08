@@ -103,6 +103,7 @@ export function LandscapePlacement({base,name,recipe,enter,children,disabled=fal
       {review.reason && <p role="alert">{review.reason} Choose Separate to continue without a road.</p>}
       <p role="status" className="ww-note"> {review.doc.objects.length-base.objects.length} new pieces.
         {!review.previous && " Centered on the empty map."} One undo removes the addition.</p>
+      {review.moorings && <p className="ww-note">{review.moorings.docks} docks · {review.moorings.slipBoats} occupied slips{review.moorings.sideTies > 0 && ` · ${review.moorings.sideTies} ${review.moorings.sideTies === 1 ? "boat" : "boats"} alongside`}</p>}
       {review.omitted>0 && <p className="ww-note">Skipped {review.omitted} incoming trees and rocks for clearance or map limits.</p>}
       {review.doc.repeat!==base.repeat && <p className="ww-note">This makes the map a single district without repeating tiles.</p>}
       {!review.live && <p role="alert">This fits a local draft but exceeds live test limits. Use a smaller project for live testing.</p>}

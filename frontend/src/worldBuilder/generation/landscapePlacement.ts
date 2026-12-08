@@ -103,10 +103,16 @@ export function placeLandscape(base:WorldLayout, source:WorldLayout, side:Side, 
       ...(host.groups??[]),
       {id,kind:"district",parentId:null,name,
         objectIds:source.objects.filter(o=>!omit.has(o.id) && !members.has(o.id)).map(o=>key(o.id))},
-      ...(source.groups??[]).map((g):LayoutGroup=>({
-        id:key(g.id),name:g.name,kind:"block",parentId:id,objectIds:g.objectIds.filter(member=>!omit.has(member)).map(key),
-        ...(g.bounds ? {bounds:{min:move(g.bounds.min),max:move(g.bounds.max)}} : {}),
-      })),
+      ...(source.groups??[]).map((g):LayoutGroup=>{
+        // An inserted waterfront occupies one district. Keep each dock under
+        // its slip group in the next available level of the editor hierarchy.
+        const parent = waterfront && g.kind === "block" && g.parentId ? key(g.parentId) : id;
+        return {
+          id:key(g.id),name:g.name,kind:parent === id ? "block" : "building",parentId:parent,
+          objectIds:g.objectIds.filter(member=>!omit.has(member)).map(key),
+          ...(g.bounds ? {bounds:{min:move(g.bounds.min),max:move(g.bounds.max)}} : {}),
+        };
+      }),
     ];
     const empty=!base.objects.length && !base.spawns?.length && base.base==="replace";
     return parseLayout({...host,groups,objects:[...host.objects,...objects],

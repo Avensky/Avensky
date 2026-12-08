@@ -705,7 +705,7 @@ impl Server {
             || file
                 .cell
                 .iter()
-                .any(|v| !v.is_finite() || *v <= 0.0 || *v > 5000.0)
+                .any(|v| !v.is_finite() || *v <= 0.0 || *v > cell_limit)
             || !file.surface.road_y.is_finite()
         {
             return Err("Editor map exceeds the alpha geometry budget.".into());

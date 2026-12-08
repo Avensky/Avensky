@@ -17,19 +17,30 @@ import { prepareHarborRib } from "../../vehicles/harborRibModel";
 import type { LayoutObject } from "../document/layoutDocument";
 import { stagingSceneryFor, type StagingScenery } from "./stagingScenery";
 
-type VisualProps = { definition: StagingScenery; live: boolean; phase?: number; treeShadows?: boolean };
+// These fabric nodes are separate from the mast, stays and boom in all three
+// fitted detail levels. Only hide them on a clone placed at a mooring.
+const sailCloth: Readonly<Record<string, string | undefined>> = {
+  "stage-marina-blue-sail-dinghy": "arch48_013_obj_04",
+  "stage-marina-cruising-catamaran": "270-230087",
+};
+type VisualProps = { definition: StagingScenery; live: boolean; phase?: number; treeShadows?: boolean; moored?: boolean };
 type ParsedScenery = Pick<ReturnType<typeof useAssetGLTF>, "scene" | "animations"> &
   Partial<Pick<ReturnType<typeof useAssetGLTF>, "parser">>;
 export function SceneryVisual({ url, ...visual }: VisualProps & { url: string }) {
   const gltf = useAssetGLTF(url, "/draco/");
   return <SceneryVisualFromScene {...visual} gltf={gltf}/>;
 }
-export function SceneryVisualFromScene({ definition, gltf, live, phase=0, treeShadows=false }: VisualProps & { gltf: ParsedScenery }) {
+export function SceneryVisualFromScene({ definition, gltf, live, phase=0, treeShadows=false, moored=false }: VisualProps & { gltf: ParsedScenery }) {
   const crown = useRef<Group>(null);
   const view = useMemo(() => {
     if (definition.id === "stage-harbor-rib") return prepareHarborRib(gltf.scene);
     if (definition.node === undefined) {
       const view = definition.kind === "tree" ? clone(gltf.scene) : gltf.scene.clone(true);
+      const cloth = moored && sailCloth[definition.id];
+      if (cloth) {
+        const sail = view.getObjectByName(cloth);
+        if (sail) sail.visible = false;
+      }
       if (treeShadows) view.traverse(node => {
         if (node instanceof Mesh) { node.castShadow = true; node.receiveShadow = true; }
       });
@@ -45,7 +56,7 @@ export function SceneryVisualFromScene({ definition, gltf, live, phase=0, treeSh
     instance.matrix.copy(source.matrixWorld);
     instance.matrixAutoUpdate = false;
     return instance;
-  }, [definition, gltf, treeShadows]);
+  }, [definition, gltf, moored, treeShadows]);
   const mixer = useMemo(() => gltf.animations[0] ? new AnimationMixer(view) : null, [gltf, view]);
   const reduced = useMemo(()=>window.matchMedia?.("(prefers-reduced-motion: reduce)"),[]);
   const modelPosition = useMemo(() => new Vector3(), []);
@@ -107,18 +118,18 @@ export function SceneryVisualFromScene({ definition, gltf, live, phase=0, treeSh
 const hullMin = new Vector3(-.5, 0, -.5);
 const hullMax = new Vector3(.5, 1, .5);
 
-export function StagingSceneryMesh({ piece, live = false, low = false, fallback }: { piece: string; live?: boolean; low?: boolean; fallback: ReactNode }) {
+export function StagingSceneryMesh({ piece, live = false, low = false, moored = false, fallback }: { piece: string; live?: boolean; low?: boolean; moored?: boolean; fallback: ReactNode }) {
   const placement = useRef<Group>(null);
   const definition = stagingSceneryFor(piece);
   const [level, setLevel] = useState<number | null>(null);
   const point = useMemo(() => new Vector3(), []);
   const available = definition?.urls.filter(assetAvailable);
   const lastTier = (available?.length ?? 1)-1;
-  const collectionBoat = piece.startsWith("stage-marina-");
+  const useBoatTiers = piece.startsWith("stage-marina-") && (live || moored);
   const nearest = useMemo(() => new Vector3(), []);
   useFrame(({ camera }) => {
-    if (!live || !placement.current) return;
-    if (collectionBoat) {
+    if (!placement.current) return;
+    if (useBoatTiers) {
       // A camera alongside the bow of a 60 m yacht is close to the model.
       // Measure from its scaled hull bounds and decide before requesting a GLB.
       camera.getWorldPosition(point);
@@ -128,7 +139,7 @@ export function StagingSceneryMesh({ piece, live = false, low = false, fallback 
       if (level !== tier) setLevel(tier);
       return;
     }
-    if (lastTier < 1) return;
+    if (!live || lastTier < 1) return;
     const distance = placement.current.getWorldPosition(point).distanceTo(camera.position);
     const tier = level ?? 0;
     const change = distance > (tier === 0 ? 85 : 155) && tier < lastTier ? tier + 1
@@ -136,10 +147,10 @@ export function StagingSceneryMesh({ piece, live = false, low = false, fallback 
     if (tier !== change) setLevel(change);
   });
   if (!definition || !available?.length || !stagingAssetsEnabled) return fallback;
-  if (collectionBoat && live && level === null) return <group ref={placement}>{fallback}</group>;
-  const url = available[Math.min(lastTier, live ? level ?? 0 : 0)];
+  if (useBoatTiers && level === null) return <group ref={placement}>{fallback}</group>;
+  const url = available[Math.min(lastTier, live || useBoatTiers ? level ?? 0 : 0)];
   return <group ref={placement}><AssetBoundary resetKey={url} fallback={fallback}>
-    <Suspense fallback={fallback}><SceneryVisual definition={definition} url={url} live={live}/></Suspense>
+    <Suspense fallback={fallback}><SceneryVisual definition={definition} url={url} live={live} moored={moored}/></Suspense>
   </AssetBoundary></group>;
 }
 
@@ -150,7 +161,7 @@ function StagingSceneryPlacement({ item, live, low, onSelect, detailed, fallback
     onClick={onSelect ? event => {
       if (event.button === 0 && event.delta < 5) { event.stopPropagation(); onSelect(item.id); }
     } : undefined}>
-    {detailed ? <StagingSceneryMesh piece={item.piece} live={live} low={low} fallback={fallback}/>
+    {detailed ? <StagingSceneryMesh piece={item.piece} live={live} low={low} moored={isMooredMarinaBoat(item)} fallback={fallback}/>
       : fallback}
   </group>;
 }

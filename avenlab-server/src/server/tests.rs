@@ -922,6 +922,25 @@ async fn saved_staging_marina_adds_moorings_once_and_preserves_existing_edits() 
 }
 
 #[tokio::test]
+async fn editor_can_live_test_the_installed_regional_marinas() {
+    let mut server = alpha_server();
+    server.private_staging = true;
+    let (player, _, _) = client(&server, "Marina Editor").await;
+    mode(&server, &player, "editor", "brz").await;
+    let mut atlas: Value = serde_json::from_str(include_str!("../assets/blocks/binational_practice_colliders.json")).unwrap();
+    let apply = |doc: &Value| json!({"action":"editor_apply","document":doc});
+    server.apply_editor_document(&player, &apply(&atlas), true).await.unwrap();
+
+    let width = atlas["cell"][0].clone();
+    atlas["cell"][0] = json!(32_001);
+    assert_eq!(server.apply_editor_document(&player, &apply(&atlas), true).await.unwrap_err(), "Editor map exceeds the alpha geometry budget.");
+    atlas["cell"][0] = width;
+    atlas["map_id"] = json!("road_precision");
+    assert_eq!(server.apply_editor_document(&player, &apply(&atlas), true).await.unwrap_err(), "Editor map exceeds the alpha geometry budget.");
+    cleanup(server).await;
+}
+
+#[tokio::test]
 async fn staging_marina_collection_preserves_a_removed_first_revision_boat() {
     let mut server = alpha_server();
     server.marina_collection_enabled = true;

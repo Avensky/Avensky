@@ -3,8 +3,10 @@ import test from "node:test";
 import {readFileSync} from "node:fs";
 import RAPIER from "@dimforge/rapier3d-compat";
 import {makeWorld} from "./fixtures/threeCityCollisionWorld.mjs";
+import {parseMapDocument} from "../src/worldBuilder/document/mapDocument.ts";
 import {partTransform} from "../src/worldBuilder/document/layoutDocument.ts";
 import {region} from "../src/worldBuilder/generation/binationalGeo.ts";
+import {bankBoats} from "../src/worldBuilder/generation/marinaBoatBank.ts";
 import {regionalWaterfrontViews} from "../src/worldBuilder/generation/regionalMarinaDistrict.ts";
 import {sanDiegoWaterfront} from "../src/worldBuilder/generation/sanDiegoWaterfront.ts";
 import {landSurvey} from "../src/worldBuilder/generation/landSurvey.ts";
@@ -35,7 +37,9 @@ test("floating pontoons and finger decks meet the shore walk and clear the insta
     const top=o=>o.position[1]+o.size[1];
     const site=items.filter(o=>o.id.startsWith(prefix));
     proche(top(quay),.75);
-    assert.equal(site.filter(o=>o.id.includes("-finger-")).length,12);
+    const fingerDecks=site.filter(o=>o.id.includes("-finger-")).flatMap(finger=>
+      finger.parts.filter(part=>part.solid!==false).map(part=>({id:finger.id,...partTransform(finger,part)})));
+    assert.equal(fingerDecks.length,20);
     for(const dock of site.filter(o=>o.piece==="pier" || o===quay)) {
       const bb=bed.footprint(dock.position[0],dock.position[2],dock.size[0],dock.size[2],dock.yaw);
       assert.ok(bb.high <= top(dock)-.01, dock.id+" buried at "+bb.high);
@@ -44,14 +48,44 @@ test("floating pontoons and finger decks meet the shore walk and clear the insta
     for(let j=0;j<2;j++) {
       const walk=byId(prefix+"walk-"+j),angle=yaw*Math.PI/180;
       const entry=[walk.position[0]-Math.sin(angle)*walk.size[2]/2,walk.position[2]-Math.cos(angle)*walk.size[2]/2];
-      proche(Math.hypot(entry[0]-landing[0],entry[1]-landing[1]),14);
+      proche(Math.hypot(entry[0]-landing[0],entry[1]-landing[1]),19);
       for(const finger of site.filter(o=>o.id.includes("-finger-"+j+"-"))){
         const across=(finger.position[0]-walk.position[0])*Math.cos(angle)-(finger.position[2]-walk.position[2])*Math.sin(angle);
         assert.ok(Math.abs(across)<walk.size[0]/2+finger.size[0]/2 && Math.abs(across)>4);
       }
     }
     const boats=items.filter(o=>o.id.startsWith("marina-moored-"+short+"-"));
+    const banks=site.filter(o=>o.piece.startsWith("stage-berth-bank-"));
+    assert.equal(banks.length,4);
     assert.equal(boats.length,4);
+    for(const bank of banks) {
+      const [walkIndex,side]=bank.id.split("-").slice(-2);
+      const hulls=bankBoats(bank);
+      assert.ok(hulls?.length,bank.id);
+      const independent=boats.filter(b=>b.id.split("-").at(-3)===walkIndex && b.id.endsWith("-"+side));
+      assert.equal(hulls.length+independent.length,10,bank.id+" occupied slips");
+      const fingers=fingerDecks.filter(o=>o.id.includes("-finger-"+walkIndex+"-")&&o.id.endsWith("-"+side));
+      const angle=yaw*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+      const spine=byId(prefix+"walk-"+walkIndex);
+      const stations=[];
+      for(const boat of [...hulls,...independent]) {
+        const profile=craftProfiles.find(craft=>craft.id===boat.piece);
+        const heading=(boat.yaw-profile.modelYaw)*Math.PI/180;
+        const across=(boat.position[0]-spine.position[0])*c-(boat.position[2]-spine.position[2])*s;
+        const beam=Math.min(boat.size[0],boat.size[2]),len=Math.max(boat.size[0],boat.size[2]);
+        proche(-Math.sign(across)*(Math.sin(heading)*c-Math.cos(heading)*s),1);
+        proche(Math.abs(across)-spine.size[0]/2-len/2,.45);
+        const distances=fingers.map(f=>Math.abs((boat.position[0]-f.position[0])*s+(boat.position[2]-f.position[2])*c));
+        const gap=Math.min(...distances)-.65-beam/2;
+        assert.ok(gap>.2 && gap<.7,boat.id+" finger gap "+gap);
+        const survey=bed.footprint(boat.position[0],boat.position[2],boat.size[0],boat.size[2],boat.yaw);
+        assert.ok(survey.high<boat.position[1]-.08,boat.id+" below keel clearance: "+(boat.position[1]-survey.high));
+        proche(waterSurfaceAt(water,boat.position[0],boat.position[2]),0);
+        stations.push({v:boat.position[0]*s+boat.position[2]*c,beam});
+      }
+      stations.sort((a,b)=>a.v-b.v);
+      for(let i=1;i<stations.length;i++) assert.ok(stations[i].v-stations[i-1].v>(stations[i].beam+stations[i-1].beam)/2+.45,bank.id+" hulls touch");
+    }
     assert.ok(boats.every(o=>o.solid && stagingSceneryFor(o.piece)?.kind==="boat"));
     const sails=boats.filter(o=>o.piece==="stage-iolla");
     assert.ok(sails.length>=1 && sails.every(o=>o.size[1]>6 && o.parts.some(p=>p.position[1]>.5)));
@@ -85,11 +119,32 @@ test("both banks berth hulls bow-in alongside the fingers with clearance from th
   }
 });
 
+test("compact boat banks follow editing transforms and match every fitted collision part",()=>{
+  const imported=parseMapDocument(JSON.parse(JSON.stringify(map)),map.map_id).authored_layout;
+  for(const bank of imported.objects.filter(o=>o.piece.startsWith("stage-berth-bank-"))) {
+    const changed={...bank,position:[-13,5,8],size:[bank.size[0]*1.2,bank.size[1]*.8,bank.size[2]*1.13],yaw:123};
+    const boats=bankBoats(changed);
+    let count=0;
+    for(const boat of boats) for(const part of boat.parts.filter(p=>p.solid!==false)) {
+      const native=partTransform(boat,part),actual=partTransform(changed,changed.parts[count++]);
+      for(const axis of [0,1,2]) {
+        proche(actual.size[axis],native.size[boat.piece==="stage-iolla"?[2,1,0][axis]:axis]);proche(actual.position[axis],native.position[axis]);
+      }
+      proche(actual.yaw+(boat.piece==="stage-iolla"?Math.PI/2:0),native.yaw);
+    }
+    assert.equal(count,changed.parts.length);
+    assert.equal(bankBoats({...bank,parts:[]}),undefined);
+    const invalid=structuredClone(bank);invalid.parts[1].size[2]/=2;
+    assert.equal(bankBoats(invalid),undefined);
+  }
+});
+
 test("a full-size Harbor RIB has wet, obstruction-free passage out of both installed marina basins",async()=>{
   await RAPIER.init();
   const world=makeWorld({objects:items.filter(o=>o.solid && (o.terrain||o.model||o.parts.length))});
   try {
-    for(const [id,,yaw,path] of basins) {
+    for(const [id,,yaw,approach] of basins) {
+      for(const path of [approach,...[-1,1].map(side=>[[38*side,9],[38*side,54],[0,53],...approach.slice(1)])]){
       const place=pose(id,yaw);
       for(let i=1;i<path.length;i++) {
         const a=place(...path[i-1]),b=place(...path[i]),dx=b[0]-a[0],dz=b[1]-a[1];
@@ -105,6 +160,7 @@ test("a full-size Harbor RIB has wet, obstruction-free passage out of both insta
           assert.equal(blocked?.parent().userData.id,undefined,id+" hull clearance at "+[x,z]);
         }
       }
+    }
     }
     const start=byId("regional-public-marina-berth"),[x,z]=pose("sd-yacht-club",24)(0,37);
     proche(start.position[0],x);proche(start.position[2],z);proche(start.position[1],0);proche(start.yaw,24);

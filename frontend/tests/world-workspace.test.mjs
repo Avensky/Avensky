@@ -412,6 +412,16 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
         await click(named(label)); await click(named("Next seed")); await click(named("Add to this map"));
         await click(named("Separate"));
         assert.equal(layout.getState().doc,before);
+        if (style === "dune-beach") assert.doesNotMatch(document.body.textContent,/occupied slips/);
+        else {
+          const preview = useValleyPreview.getState().preview;
+          const yacht = style === "yacht-basin";
+          assert.ok(document.body.textContent.includes(yacht ? "3 docks · 60 occupied slips · 1 boat alongside" : "2 docks · 40 occupied slips"));
+          const parent = preview.id + "-waterfront-slips";
+          const docks = preview.doc.groups.filter(group => group.parentId === parent);
+          assert.equal(docks.length, yacht ? 3 : 2);
+          for (const dock of docks) assert.equal(dock.objectIds.filter(id => id.includes("-marina-moored-")).length,20);
+        }
         plan = document.querySelector('[aria-label="Reusable chunk plan"]').value;
         assert.deepEqual(readChunkPlan(plan).recipe,{kind:"waterfront",style,seed:18,
           ...(style !== "dune-beach" && {includeParking:true})});
