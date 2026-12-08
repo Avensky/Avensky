@@ -8,7 +8,10 @@ import { decodeHubTransition, finishHubTransitionPreparation, receiveHubTransiti
 
 import { decodeTaxiPickup, type TaxiPickup } from "./taxiPickup";
 
-export type HubActor = { id: string; feet: [number, number, number]; yaw: number; speed: number; grounded: boolean; swimming?: boolean; transition?: HubVehicleTransition; taxi?: TaxiPickup };
+export type HubActor = { id: string; feet: [number, number, number]; yaw: number; speed: number; grounded: boolean;
+  swimming?: boolean; climbing?: boolean; grip_seconds?: number;
+  health?: number; deaths?: number; dead?: boolean;
+  transition?: HubVehicleTransition; taxi?: TaxiPickup };
 export type HubTarget = { id: string; label: string; kind: "vehicle" | "object" | "quest"; reachable: boolean };
 type NearbyLine = { id: number; speaker: string; name: string; intent: SocialIntent; language: SpeechLanguage; voice?: CharacterVoiceId; expiresAt: number };
 type HubState = {
@@ -56,12 +59,24 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
       !entry.feet.every(Number.isFinite) || !Number.isFinite(entry.yaw) || !Number.isFinite(entry.speed) ||
       typeof entry.grounded !== "boolean" ||
       (entry.swimming !== undefined && typeof entry.swimming !== "boolean") ||
-      (entry.swimming === true && entry.grounded) || Object.hasOwn(rows, entry.id)) return;
+      (entry.swimming === true && entry.grounded) ||
+      (entry.climbing !== undefined && typeof entry.climbing !== "boolean") ||
+      (entry.climbing === true && (entry.swimming===true || entry.grounded)) ||
+      (entry.dead !== undefined && typeof entry.dead !== "boolean") ||
+      (entry.health !== undefined && (!Number.isSafeInteger(entry.health) || entry.health<0 || entry.health>100)) ||
+      (entry.deaths !== undefined && (!Number.isSafeInteger(entry.deaths) || entry.deaths<0)) ||
+      (entry.grip_seconds !== undefined && (!Number.isFinite(entry.grip_seconds) ||
+        entry.grip_seconds<0 || entry.grip_seconds>17.001)) ||
+      (entry.dead === true && entry.health !== 0) || Object.hasOwn(rows, entry.id)) return;
     const transition = entry.transition === undefined ? undefined : decodeHubTransition(entry.transition, tick);
     if (entry.transition !== undefined && !transition) return;
     const taxi = decodeTaxiPickup(entry.taxi);
     rows[entry.id] = { id: entry.id, feet: [...entry.feet] as [number, number, number], yaw: entry.yaw,
       speed: entry.speed, grounded: entry.grounded, swimming: entry.swimming === true,
+      climbing: entry.climbing === true, dead: entry.dead === true,
+      health: typeof entry.health === "number" ? entry.health : 100,
+      grip_seconds: typeof entry.grip_seconds === "number" ? entry.grip_seconds : 17,
+      deaths: typeof entry.deaths === "number" ? entry.deaths : 0,
       ...(transition ? { transition } : {}), ...(taxi ? { taxi } : {}) };
     if (transition) transitions[entry.id] = transition;
   }
