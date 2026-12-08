@@ -1,4 +1,4 @@
-import { getRookLayer, ROOK_LAYER_PIECES } from "./rookWardrobeValidation";
+import { getRookLayer, ROOK_LAYER_PIECES, rookOuterwearTop, rookLayerRequirementMissing } from "./rookWardrobeValidation";
 export { getRookLayer, ROOK_LAYER_PIECES };
 import support from "../../../../packages/wardrobe-catalog/rook-layer-support.json";
 import { characterLook, type CharacterChoice } from "./characterCatalog";
@@ -57,7 +57,8 @@ export function rookLayersFor(choice: CharacterChoice): RookWardrobe {
 }
 
 function missingRequirement(slots: RookWardrobe["slots"], item: RookLayerPiece) {
-  return (Object.entries(item.requires ?? {}) as [RookLayerSlot, string[]][]).find(([slot, ids]) => !ids.includes(slots[slot] ?? ""));
+  const missing = rookLayerRequirementMissing(slots, item);
+  return missing ? [missing as RookLayerSlot, item.requires?.[missing as RookLayerSlot] ?? []] as [RookLayerSlot, string[]] : undefined;
 }
 /** An accessory trial may supply its fitted supports. Only Equip commits the resulting snapshot. */
 export function previewRookPiece(choice: CharacterChoice, item: RookLayerPiece): CharacterChoice | undefined {
@@ -92,6 +93,19 @@ export function withRookLayer(choice: CharacterChoice, slot: RookLayerSlot, id?:
   const slots = { ...state.slots };
   if (id) slots[slot] = id;
   else delete slots[slot];
+  // One exterior silhouette at a time. Historic outerwear-top IDs remain
+  // valid save IDs; this selection rule prevents stacking incompatible shapes.
+  // Harness placement under these coats/kaftans/vests is NOT yet cleared.
+  if (id && rookOuterwearTop(id)) {
+    delete slots.outer;
+    delete slots.harness;
+  } else if (id && slot === "outer") {
+    delete slots.harness;
+    if (rookOuterwearTop(slots.top)) slots.top = "rook-base:shirt";
+  } else if (id && slot === "harness") {
+    delete slots.outer;
+    if (rookOuterwearTop(slots.top)) slots.top = "rook-base:shirt";
+  }
   // Process the supporting top and belt before the pouch attached to that belt.
   for (const key of Object.keys(ROOK_LAYER_LABELS) as RookLayerSlot[]) {
     const worn = getRookLayer(slots[key]);
