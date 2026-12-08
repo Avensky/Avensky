@@ -352,7 +352,8 @@ function applyHairPalette(model: ReturnType<typeof prepareVillager>, look: Chara
 }
 
 export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, look: CharacterLook) {
-  model.applyBrowStyle(look.appearance.brow_style);
+  model.applyBrowStyle(look.appearance.brow_style, look.brow ?? look.appearance.hair_palette?.roots
+    ?? (look.appearance.hair_color !== "original" ? look.hair : undefined));
   if (model.rookDorian) {
     applyRookDorianColors([...model.materials, ...[...model.pieceMaterials.values()].flatMap(palette => [...palette])], look);
     applyRookOriginalOutfitColors(model.pieceMaterials, look);

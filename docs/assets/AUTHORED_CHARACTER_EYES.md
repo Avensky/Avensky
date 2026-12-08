@@ -65,7 +65,7 @@ For Dorian v1, the 1024-pixel native eye map centers the pupil at UV (0.5, 0.5).
 
 **Soft glow** adds light to iris detail between the pupil and limbal ring. The mist changes slowly over nine seconds when live motion is enabled. The portrait and reduced-motion views use a fixed phase. Use the existing actor render loop and keep the effect behind the eyelids. For new assets, identify the iris and pupil center from the actual texture and fitted eye surface, and record any atlas transform before adding the asset to the shared picker.
 
-**Eyebrows** offers Natural, Soft arch and Straight. The brow shape follows the existing rig through facial animation. Rook has a dedicated brow material. Vesper’s brow strands occupy the U > 0.8 island of her combined lash/brow atlas. **Eyebrow color** includes Match hair and 18 pigments. Silver Fox, Black Cherry, Midnight Teal, Icy Blue, Violet Dusk and Rose Quartz share their hair preset’s base pigment with the iris and brow pickers.
+**Eyebrows** offers Natural, Soft arch and Straight. The brow shape follows the existing rig through facial animation. Rook has a dedicated brow material. Vesper’s visible brows are painted into the face color map. Their position and pigment follow her brow cards, which occupy the U > 0.8 island of her combined lash/brow atlas. **Eyebrow color** includes Match hair and 18 pigments. Silver Fox, Black Cherry, Midnight Teal, Icy Blue, Violet Dusk and Rose Quartz share their hair preset’s base pigment with the iris and brow pickers.
 
 ## Loading and ownership
 

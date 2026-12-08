@@ -27,6 +27,27 @@ test("brow shapes survive color shader installation and act only on the owning m
   }
 });
 
+test("Vesper's painted brow responds to both controls without replacing her skin or makeup shader", () => {
+  const face = new MeshStandardMaterial(); face.name = "MAT_SkinFace";
+  face.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n// existing makeup");
+  };
+  const apply = prepareBrowStyle([face], true, false);
+  const shader = { uniforms: {}, fragmentShader: ShaderLib.standard.fragmentShader, vertexShader: ShaderLib.standard.vertexShader };
+  face.onBeforeCompile(shader, null);
+  assert.match(shader.fragmentShader, /texture2D\(map, browUv\)/);
+  assert.match(shader.fragmentShader, /existing makeup/);
+  assert.equal(shader.uniforms.bakedBrowTintStrength.value, 0);
+  apply("arched", "#633c80");
+  assert.equal(shader.uniforms.bakedBrowTint.value.getHexString(), "633c80");
+  assert.ok(shader.uniforms.browStyleStrength.value > 0 && shader.uniforms.bakedBrowTintStrength.value === 1);
+  apply("straight");
+  assert.ok(shader.uniforms.browStyleStrength.value < 0);
+  assert.equal(shader.uniforms.bakedBrowTintStrength.value, 0);
+  apply(); assert.equal(shader.uniforms.browStyleStrength.value, 0);
+  face.dispose();
+});
+
 test("both eye and brow color pickers include the six shared accent pigments", () => {
   for (const id of ["silver-fox", "black-cherry", "midnight-teal", "icy-blue", "violet-dusk", "rose-quartz"]) {
     const iris = catalog.eye_color.find(item => item.id === id);
