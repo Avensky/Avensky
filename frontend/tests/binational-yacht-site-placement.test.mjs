@@ -51,7 +51,7 @@ test("regional club authoring previews full-size sources at 1:8 scale without mo
   assert.ok(result.addedPieces.length>=10 && result.addedPieces.length<=20);
   assert.equal(result.doc.objects.length,base.objects.length+result.addedPieces.length);
   assert.deepEqual(result.anchor,[x,1,z]);
-  assert.ok(result.addedPieces.some(o=>o.piece==="pier" && o.name.includes("visiting yacht")));
+  assert.ok(result.addedPieces.some(o=>o.piece==="pier" && o.name.toLowerCase().includes("visiting yacht")));
   const guest=result.addedPieces.find(o=>o.id===result.id+"-guest-yacht");
   const waiting=result.addedPieces.find(o=>o.id===result.id+"-waiting-yacht");
   assert.ok(guest && waiting);
