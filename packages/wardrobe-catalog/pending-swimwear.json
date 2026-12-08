@@ -1,0 +1,66 @@
+{
+  "/models/characters/female/wardrobe/swimwear/vesper-swim-01-top.glb": {
+    "size": 2492624,
+    "sha256": "ec6c0cdfac7db07003b59863d4f47eba501713b768e9eac8e938bfc7677598a1"
+  },
+  "/models/characters/female/wardrobe/swimwear/vesper-swim-01-bottom.glb": {
+    "size": 2307088,
+    "sha256": "2f7924cbd2a5a075a3a36a14b92563eda8a97f93527dc19469737f96c683ce9c"
+  },
+  "/models/characters/female/wardrobe/swimwear/vesper-swim-01-belt.glb": {
+    "size": 2227560,
+    "sha256": "8d5b6ed7b8eb0f0ab8fdb69f41cb6697b7e0582ce8db6c7ee818ed2ee6be05f3"
+  },
+  "/models/characters/female/wardrobe/swimwear/vesper-swim-02-dress.glb": {
+    "size": 9044784,
+    "sha256": "5f37a40209c06f2d5c317f61c89a2648bcd8762bc80fc5e9520d63a2c339366a"
+  },
+  "/models/characters/female/wardrobe/swimwear/vesper-swim-02-bottom.glb": {
+    "size": 5128448,
+    "sha256": "8c972687804f4f5d83bf5f3812efeb5404aba2667212331fae476d8073f118ed"
+  },
+  "/models/characters/female/wardrobe/swimwear/vesper-swim-03-top.glb": {
+    "size": 1372884,
+    "sha256": "532b69fe186c1d53ea44ae105f59dbf8048f1247a87370e7861aa8528b0c3776"
+  },
+  "/models/characters/female/wardrobe/swimwear/vesper-swim-03-bottom.glb": {
+    "size": 1147352,
+    "sha256": "72b71dc510a8b96a5fd49130105e9593afcb112954b19d7fd278fb5e9b2ba121"
+  },
+  "/models/characters/female/wardrobe/swimwear/vesper-swim-03-skirt.glb": {
+    "size": 1945416,
+    "sha256": "2d8d26a0118aebc4e928e7ca46778a3dc153274d771b6b24d7113198e5721f36"
+  },
+  "/models/characters/female/wardrobe/swimwear/vesper-swim-04-top.glb": {
+    "size": 2601500,
+    "sha256": "6f7b7aa366d4bc249b36f37c39e074a6d33c25614e94206c17cf5b0c85cf58fb"
+  },
+  "/models/characters/female/wardrobe/swimwear/vesper-swim-04-bottom.glb": {
+    "size": 2409972,
+    "sha256": "0b2dfd155c4e2585adf0d784d1fe2da900d3d074ea96764f741fca8ac4a0657c"
+  },
+  "/models/characters/female/wardrobe/swimwear/vesper-swim-05-top.glb": {
+    "size": 3912364,
+    "sha256": "3a69c59a8f95cf24617f5477ce84947157928e3c38fc540cd033d969e566f5a1"
+  },
+  "/models/characters/female/wardrobe/swimwear/vesper-swim-05-bottom.glb": {
+    "size": 3834972,
+    "sha256": "f6be466af9f677d556d49bad04548aaa8dc01e0a218f46fd421e311dc8904835"
+  },
+  "/models/characters/female/wardrobe/swimwear/vesper-swim-06-top.glb": {
+    "size": 3049088,
+    "sha256": "1f9a83488fc4d8c20dd059c0f6c45ae9783ed933d9e33a3bc44b24eada9a21bb"
+  },
+  "/models/characters/female/wardrobe/swimwear/vesper-swim-06-bottom.glb": {
+    "size": 2505616,
+    "sha256": "87c8d42f5a8af5132915bfeb7cb02d024c17eb0e1b598a7bf54b67cd5478ffbc"
+  },
+  "/models/characters/female/wardrobe/swimwear/vesper-swim-07-top.glb": {
+    "size": 3506244,
+    "sha256": "901e5f81dacb86bccb58e2bcbdde610f2cc395ec6999074e0cdd0a2ad3ed6c3c"
+  },
+  "/models/characters/female/wardrobe/swimwear/vesper-swim-07-bottom.glb": {
+    "size": 3499212,
+    "sha256": "a490aad6ebff2047decbf273716e92b62664e2616a5848dc6cfc4da37d68a646"
+  }
+}
