@@ -137,6 +137,98 @@ function identify(doc:WorldLayout, objects:Map<string,LayoutObject>, dock:Layout
     dock,gate:objects.get(prefix+"club-guest-ramp-high")!,boats,visits,duration:visits[1].gone};
 }
 
+
+/** A compact geographic club uses a separate measured recipe and cannot be
+ * validated as a translated full-size restaurant landing. */
+function identifyRegional(doc:WorldLayout, objects:Map<string,LayoutObject>,
+  group:NonNullable<WorldLayout["groups"]>[number]):YachtArrivalSite | undefined {
+  if(group.kind!=="district" || !/^geo-yacht-[\w-]+$/.test(group.id)) return;
+  const prefix=group.id+"-", owned=new Set(group.objectIds);
+  const get=(key:string) => {
+    const id=prefix+key;
+    return owned.has(id) ? objects.get(id) : undefined;
+  };
+  const dock=get("guest-dock"),gangway=get("gangway"),terrace=get("terrace"),cafe=get("cafe");
+  const high=get("boat-ramp-high"),low=get("boat-ramp-low");
+  const boat1=get("guest-yacht"),boat2=get("waiting-yacht");
+  const member0=get("member-walk-0"),member1=get("member-walk-1");
+  if(!dock || !gangway || !terrace || !cafe || !high || !low ||
+     !boat1 || !boat2 || !member0 || !member1) return;
+  if(dock.piece!=="pier" || terrace.piece!=="pier" ||
+     gangway.piece!=="terrain-grid" || high.piece!=="terrain-grid" || low.piece!=="terrain-grid" ||
+     cafe.model?.asset!=="commercial-cafe-01-3x2" ||
+     boat1.piece!=="stage-marina-stepped-glass-superyacht" || boat2.piece!=="stage-yacht") return;
+  if(![gangway,high,low].every(o=>o.terrain?.columns===2 && o.terrain.points.length===4)) return;
+  const heading=dock.yaw*radians,c=Math.cos(heading),s=Math.sin(heading);
+  const at=(u:number,v:number,y:number):V3=>[
+    dock.position[0]+c*u+s*(v-8),y,dock.position[2]-s*u+c*(v-8)
+  ];
+  const aligned=(o:LayoutObject,u:number,v:number,tolerance=.11) =>
+    Math.hypot(o.position[0]-at(u,v,0)[0],o.position[2]-at(u,v,0)[2])<tolerance;
+  if(!aligned(terrace,0,-2) || !aligned(boat1,0,11) || !aligned(boat2,0,33) ||
+     !aligned(member0,-10.5,16) || !aligned(member1,10.5,16) ||
+     !aligned(high,-.45,9.575) || !aligned(low,.45,9.575) ||
+     !aligned(gangway,0,3.15)) return;
+  if(Math.abs(dock.size[0]-12)>.05 || Math.abs(dock.size[2]-1.6)>.05) return;
+  const dockTop=dock.position[1]+dock.size[1],terraceTop=terrace.position[1]+terrace.size[1];
+  const boats=[boat1,boat2] as [LayoutObject,LayoutObject];
+  const boatDeck=(boat:LayoutObject)=>{
+    const hull=boat.parts[0];
+    return hull ? boat.position[1]+(hull.position[1]+hull.size[1]/2)*boat.size[1] : NaN;
+  };
+  const heights=boats.map(boatDeck);
+  if(heights.some(h=>!Number.isFinite(h)||Math.abs(h-dockTop)>1.15)) return;
+  for(const [i,ramp] of [high,low].entries()) {
+    const ys=ramp.terrain!.points.map(p=>ramp.position[1]+p[1]*ramp.size[1]);
+    if(Math.abs(Math.min(...ys)-Math.min(dockTop,heights[i]))>.06 ||
+       Math.abs(Math.max(...ys)-Math.max(dockTop,heights[i]))>.06) return;
+  }
+  const speed={approach:approachSpeed*.125,departure:departureSpeed*.125,
+    walk:gangwaySpeed*.125,interval:passengerInterval};
+  let nextStart=0;
+  const visits:Visit[]=boats.map((boat,i)=>{
+    const berth=at(0,11,boat.position[1]);
+    const approach=track([at(0,i===0?21:33,boat.position[1]),berth]);
+    const u=i===0?-.45:.45;
+    const walk=track([
+      at(u,10.35,heights[i]),at(u,8.8,dockTop),at(u,7.3,dockTop),
+      at(u,-1,terraceTop),at(u,-4,terraceTop),at(u,-7,terraceTop)
+    ]);
+    const departure=track([berth,at(0,i===0?25:45,boat.position[1])]);
+    const start=nextStart, alongside=start+approach.length/speed.approach;
+    const count=passengerCounts[i], unload=alongside+1.5;
+    const castOff=unload+(count-1)*speed.interval+walk.length/speed.walk+1;
+    const gone=castOff+departure.length/speed.departure;
+    // A waiting visitor cannot advance until the previous boat has left.
+    nextStart=gone+1;
+    return {approach,walk,departure,count,start,alongside,unload,castOff,gone,
+      artYaw:boat.yaw*radians-direction(approach.points[0],approach.points[1]),
+      approachSpeed:speed.approach,departureSpeed:speed.departure,walkSpeed:speed.walk,
+      interval:speed.interval};
+  });
+  // Obstacles added outside the club can block a rehearsal. In-district docks,
+  // ramps and furnishings have already passed fixed-route validation above.
+  const nearby=doc.objects.filter(o=>o.solid && !owned.has(o.id) && !o.terrain &&
+    Math.hypot(o.position[0]-dock.position[0],o.position[2]-dock.position[2])<70);
+  const obstacles:Volume[]=nearby.map(o=>({p:o.position,yaw:o.yaw*radians,
+    x:o.size[0]/2,z:o.size[2]/2,h:o.size[1]}));
+  for(const [i,visit] of visits.entries()) {
+    for(const path of [visit.approach,visit.departure,visit.walk]) {
+      const human=path===visit.walk;
+      const steps=Math.max(1,Math.ceil(path.length/(human?.15:1)));
+      for(let j=0;j<=steps;j++) {
+        const pose=pointOn(path,path.length*j/steps);
+        const volume:Volume=human
+          ? {p:pose.position,yaw:pose.yaw,x:.045,z:.045,h:.23}
+          : {p:pose.position,yaw:pose.yaw,x:boats[i].size[0]/2,z:boats[i].size[2]/2,h:boats[i].size[1]};
+        if(obstacles.some(obstacle=>touches(volume,obstacle))) return;
+      }
+    }
+  }
+  return {id:dock.id,name:group.name,dock,gate:high,boats,visits,
+    duration:visits[1].gone,scale:.125};
+}
+
 export function yachtArrivalSites(doc: WorldLayout | null | undefined): YachtArrivalSite[] {
   if (!doc) return [];
   const cached=validated.get(doc);
