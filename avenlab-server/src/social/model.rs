@@ -155,6 +155,9 @@ pub struct Profile {
     pub account: Option<super::accounts::Account>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub garage: Option<super::garage::SavedGarage>,
+    /// Saved independently for each career. Only validated server checkpoints can be published.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub world_resumes: BTreeMap<String, super::world_resume::WorldResume>,
     pub friends: BTreeSet<String>,
     #[serde(default)]
     pub progression: crate::alpha::progression::Progression,
