@@ -57,7 +57,9 @@ test("regional yacht arrivals share the full-size playback but animate guests at
   const mid=arrivalSampleAt(site,site.visits[1].unload+1);
   assert.equal(mid.boats[0],null);
   assert.ok(mid.boats[1] && mid.guests.length>0);
-  assert.ok(dist(mid.boats[1].position,site.boats[0].position)<.01);
+  assert.ok(Math.hypot(mid.boats[1].position[0]-site.boats[0].position[0],
+    mid.boats[1].position[2]-site.boats[0].position[2])<.01,
+    "both yachts share the same horizontal berth, despite their different hull drafts");
   const finished=arrivalSampleAt(site,site.duration);
   assert.equal(finished.status,"Both yachts departed · 7 guests ashore");
   assert.deepEqual(finished.boats,[null,null]);
