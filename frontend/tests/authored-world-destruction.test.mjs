@@ -208,6 +208,41 @@ test("authored destruction updates existing slots without rebuilding the world",
       await act(async () => renderer.render(h(LayoutInstances, { objects: [first, moved], exclude: first.id, collisionOnly: true })));
       assert.equal(batches()[0].count, 1, "selected editor object is excluded normally");
     });
+    await t.test("hiding a mooring bank removes its hulls and unrelated damage retains them", async () => {
+      const atlas = JSON.parse(await readFile(new URL("../../avenlab-server/src/assets/blocks/binational_practice_colliders.json", import.meta.url)));
+      const bank = atlas.authored_layout.objects.find(o => o.piece.startsWith("stage-berth-bank-"));
+      const { bankBoats } = await vite.ssrLoadModule("/src/worldBuilder/generation/marinaBoatBank.ts");
+      const hulls = bankBoats(bank);
+      const positions = hulls.map(hull => new THREE.Vector3(...hull.position));
+      const ordinary = { ...bank, id: "test-floor", piece: "floor", position: [0,0,0], yaw: 0, size: [4,.25,4],
+        parts: [{ shape: "box", position: [0,.5,0], size: [1,1,1] }] };
+      const objects = [bank, ordinary];
+      const render = hiddenIds => act(async () => {
+        renderer.render(h(LayoutInstances, { objects, hiddenIds, live: true }));
+      });
+      const boats = () => {
+        const ids = [];
+        store.getState().scene.traverse(node => {
+          if (!node.isGroup || !positions.some(position => node.position.equals(position))) return;
+          const buffers = [];
+          node.traverse(part => {
+            if (part.isInstancedMesh) buffers.push([part.uuid, part.instanceMatrix.version]);
+          });
+          ids.push([node.uuid, buffers]);
+        });
+        return ids;
+      };
+      await render();
+      const initial = boats();
+      assert.equal(initial.length, hulls.length);
+      assert(initial.every(([,buffers]) => buffers.length), "every berth has a drawn proxy");
+      await render(new Set([ordinary.id]));
+      assert.deepEqual(boats(), initial, "unrelated damage retains every hull node and matrix buffer");
+      await render(new Set([ordinary.id, bank.id]));
+      assert.deepEqual(boats(), [], "all hulls disappear with their owning bank");
+      await render(new Set([ordinary.id]));
+      assert.equal(boats().length, hulls.length, "repair restores every berth");
+    });
     await t.test("fitted Harbor fences keep their batch and upload only the hit or repaired panel", async t => {
       const { useFenceStatus } = await vite.ssrLoadModule("/src/worldBuilder/fences/privateKit.ts");
       const { railObjects } = await vite.ssrLoadModule("/src/worldBuilder/fences/railRuns.ts");

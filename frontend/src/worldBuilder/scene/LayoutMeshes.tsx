@@ -244,17 +244,21 @@ export const LayoutInstances = memo(function LayoutInstances({
   const stagedScenery = useVisibleObjects(useMemo(() => detailed
     ? objects.filter(item => item.id !== exclude && stagingSceneryFor(item.piece) && !geographicTreeDefinition(item))
     : [], [objects, exclude, detailed]), hiddenIds);
-  const boatBanks=useMemo(()=>{
-    const hulls:LayoutObject[]=[],owners=new Map<string,string>(),rows=new Set<string>();
-    if(detailed)for(const row of visibleObjects) {
-      if(row.id===exclude)continue;
-      const boats=bankBoats(row);
-      if(!boats)continue;
-      rows.add(row.id);
-      for(const boat of boats){ hulls.push(boat);owners.set(boat.id,row.id); }
+  const boatBanks = useMemo(() => {
+    const rows: LayoutObject[] = [], hullsByRow = new Map<string, LayoutObject[]>(), owners = new Map<string, string>();
+    if (detailed) for (const row of objects) {
+      if (row.id === exclude) continue;
+      const hulls = bankBoats(row);
+      if (!hulls) continue;
+      rows.push(row);
+      hullsByRow.set(row.id, hulls);
+      for (const hull of hulls) owners.set(hull.id, row.id);
     }
-    return {hulls,owners,rows};
-  },[detailed,visibleObjects,exclude]);
+    return {rows, hullsByRow, owners};
+  }, [objects, exclude, detailed]);
+  const visibleBanks = useVisibleObjects(boatBanks.rows, hiddenIds);
+  const visibleHulls = useMemo(() => visibleBanks.flatMap(row => boatBanks.hullsByRow.get(row.id)!),
+    [visibleBanks, boatBanks]);
   const lowDetail = useEditorPreferences(s=>s.detail==="low");
   const transit=useTransitArt(visibleObjects,exclude,detailed && !lowDetail);
   const fronts=useMemo(()=>detailed && !lowDetail
@@ -319,7 +323,7 @@ export const LayoutInstances = memo(function LayoutInstances({
       objects
         .filter(
           (o) =>
-            !boatBanks.rows.has(o.id) && !transit.replaced.has(o.id) && o !== block && !(showParcels && parcelFiles?.[parcelIndex(o.piece)!]) && !(detailed && o.piece==="highway-lamp") &&
+            !boatBanks.hullsByRow.has(o.id) && !transit.replaced.has(o.id) && o !== block && !(showParcels && parcelFiles?.[parcelIndex(o.piece)!]) && !(detailed && o.piece==="highway-lamp") &&
             !(live && detailed && (o.piece==="pass-light" || o.piece==="pass-flicker")) &&
             !(o.piece===LIFT && (live || detailed)) &&
             !(live && (o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && (o.piece==='excavated-waterfall' || o.piece==='coastal-water-visual')))) &&
@@ -505,7 +509,7 @@ export const LayoutInstances = memo(function LayoutInstances({
       {!wireframe && <StreetControlFaces items={visibleObjects} live={!!live}/>}
       {!!geometrySignals.length && <TrafficSignalLenses items={geometrySignals} live/>}
       <StreetPropInstances live={live} objects={props} onSelect={onSelect} renderFallback={items=><ShapeInstances items={items.flatMap(item=>item.parts.map(part=>({item,part})))} rearBoxes={live && detailed} shape="box" wireframe={false} onSelect={onSelect}/>}/>
-      {boatBanks.hulls.length>0 && <StagingSceneryPlacements items={boatBanks.hulls} live={live} low={lowDetail}
+      {visibleHulls.length>0 && <StagingSceneryPlacements items={visibleHulls} live={live} low={lowDetail}
         limitCityScenery={limitCityScenery} onSelect={onSelect ? id=>onSelect(boatBanks.owners.get(id)!) : undefined}
         renderFallback={boat=><SceneryProxy item={boat}/>}/>}
       {stagedScenery.length > 0 && <StagingSceneryPlacements items={stagedScenery} live={live} low={lowDetail} limitCityScenery={limitCityScenery} onSelect={onSelect}
