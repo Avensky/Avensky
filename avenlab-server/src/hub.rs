@@ -413,7 +413,7 @@ impl Hub {
                     walker.grip=Some(climbing::Grip {
                         normal, remaining:walker.grip_reserve,
                         mode:climbing::GripMode::Ascending,hang_ticks:0,lateral:0.0,
-                        corner:None,
+                        corner:None,corner_retry:0,
                     });
                     walker.swimming=false;
                     walker.grounded=false;
@@ -472,6 +472,7 @@ impl Hub {
                 walker.vertical=-0.15;
             }
             if let Some(mut grip)=walker.grip {
+                grip.corner_retry=grip.corner_retry.saturating_sub(1);
                 let held=fresh && walker.motion.climb;
                 let wall=climbing::hand_contact(physics,id,walker.feet,grip.normal);
                 if held && wall && grip.remaining>0.0 {
@@ -538,10 +539,11 @@ impl Hub {
                         walker.feet=next;
                         grip.lateral=velocity;
                         walker.speed=velocity.abs();
-                        if velocity.abs()<0.05 {
+                        if velocity.abs()<0.05 && grip.corner_retry==0 {
                             // Only true, adjoining static faces permit a
                             // corner swing; the preflight sweeps the entire
                             // arc and rejects gaps or blocked turns.
+                            grip.corner_retry=20;
                             if let Some(corner)=climbing::plan_corner(physics,id,
                                 &controller,&shape,walker.feet,grip.normal,
                                 sideways,grip.mode) {
@@ -1240,7 +1242,7 @@ mod corner_transfer_tests {
         person.grip=Some(climbing::Grip{
             normal,remaining:climbing::GRIP_SECONDS,
             mode:climbing::GripMode::Hanging,hang_ticks:30,
-            lateral:0.0,corner:None,
+            lateral:0.0,corner:None,corner_retry:0,
         });
         hub
     }
@@ -1321,7 +1323,7 @@ mod corner_transfer_tests {
             hub.walkers["human"].feet,Vector::x()).unwrap();
         hub.walkers.get_mut("human").unwrap().grip=Some(climbing::Grip{
             normal,remaining:climbing::GRIP_SECONDS,
-            mode:climbing::GripMode::Hanging,hang_ticks:30,lateral:0.0,corner:None,
+            mode:climbing::GripMode::Hanging,hang_ticks:30,lateral:0.0,corner:None,corner_retry:0,
         });
         for tick in 0..100 {
             hub.input("human",Motion{climb:true,climb_lateral:1.0,
