@@ -6,8 +6,10 @@ use rapier3d::prelude::{RigidBody, Vector};
 use serde::{Deserialize, Serialize};
 
 mod live;
+mod npc_passengers;
 mod seats;
 mod service_stops;
+use npc_passengers::{NpcParty, Phase as NpcPhase, Advance as NpcAdvance};
 mod yacht_clubs;
 pub(crate) use seats::occupant_xz;
 
@@ -42,6 +44,8 @@ struct Trip {
     departed: bool,
     last: [f32; 2],
     remaining: f32,
+    npc: Option<NpcParty>,
+    npc_seats: Vec<&'static str>,
 }
 
 pub(crate) struct Shift {
@@ -96,7 +100,27 @@ impl Shift {
         }).collect()
     }
 
-    pub(crate) fn track(&mut self, body: &RigidBody, grounded: bool, dt: f32) {
+    pub(crate) fn track(&mut self, body: &RigidBody, grounded: bool, dt: f32, safely_stopped: bool) {
+        let Some(trip) = self.active.as_mut() else { return };
+        let p = body.translation();
+        if let Some(npc) = &mut trip.npc {
+            let [x, _, z] = trip.offer.pickup.position;
+            let at_curb = (p.x-x).hypot(p.z-z) <= REACH;
+            match npc.advance(dt, safely_stopped && at_curb) {
+                NpcAdvance::ReadyToRide => {
+                    // Seats are server-owned and are filled only when the
+                    // entire group has completed its boarding transition.
+                    trip.seats.extend_from_slice(&trip.npc_seats);
+                    trip.departed = true;
+                    trip.start_meter([p.x, p.z]);
+                }
+                NpcAdvance::ExitComplete => {
+                    self.finish();
+                    return;
+                }
+                NpcAdvance::NoChange | NpcAdvance::ResetAtCurb => {}
+            }
+        }
         let Some(trip) = self.active.as_mut().filter(|j| !j.seats.is_empty()) else { return };
         let p = body.translation();
         let distance = (p.x - trip.last[0]).hypot(p.z - trip.last[1]);
@@ -175,7 +199,8 @@ fn dropoff_landings(
     trip: &Trip,
     vehicle: &Vehicle,
 ) -> Option<Vec<[f32; 3]>> {
-    if !trip.departed || trip.remaining > 0. || !at(room, vehicle, trip.offer.dropoff.position) {
+    if !trip.departed || trip.remaining > 0. || !at(room, vehicle, trip.offer.dropoff.position)
+        || trip.npc.as_ref().is_some_and(|npc| npc.phase != NpcPhase::Onboard) {
         return None;
     }
     if trip.offer.live { room.live_landings(player, &trip.offer) } else { Some(Vec::new()) }
@@ -227,11 +252,18 @@ pub(super) fn view(room: &WorldRuntime, player: &str, profile: Option<&Profile>,
     let current = active.map(|trip| {
         let vehicle = &room.physics.vehicles[player];
         let aboard = trip.departed;
+        let exiting = trip.npc.as_ref().is_some_and(|npc| npc.phase == NpcPhase::Exiting);
         let at_pickup = !aboard && at(room, vehicle, trip.offer.pickup.position);
-        json!({"id":trip.id,"offer":trip.offer,"phase":if aboard {"onboard"} else {"pickup"},
-            "seats":trip.seats,"boarded":trip.seats.len(),"can_depart":trip.offer.live && !trip.departed && !trip.seats.is_empty() && stopped(room,vehicle),"at_pickup":at_pickup,"can_pickup":ready && at_pickup && !trip.offer.live,
-            "can_cancel":trip.seats.is_empty() || stopped(room,vehicle),
-            "can_dropoff":ready && dropoff_landings(room,player,trip,vehicle).is_some()})
+        let can_pickup = ready && at_pickup && !trip.offer.live
+            && trip.npc.as_ref().is_some_and(|npc| npc.phase == NpcPhase::Waiting);
+        json!({"id":trip.id,"offer":trip.offer,
+            "phase":if exiting {"exiting"} else if aboard {"onboard"} else {"pickup"},
+            "npc":trip.npc,
+            "seats":trip.seats,"boarded":trip.seats.len(),
+            "can_depart":trip.offer.live && !trip.departed && !trip.seats.is_empty() && stopped(room,vehicle),
+            "at_pickup":at_pickup,"can_pickup":can_pickup,
+            "can_cancel":!exiting && (trip.seats.is_empty() || stopped(room,vehicle)),
+            "can_dropoff":!exiting && ready && dropoff_landings(room,player,trip,vehicle).is_some()})
     });
     json!({"eligible":ready,"capacity":capacity,"on_shift":shift.is_some(),"shift_id":shift.map(|s| &s.id),
         "offers":choices,"active":current,"receipt":profile.and_then(|p|p.progression.rideshare_receipt.as_ref())})
@@ -249,6 +281,25 @@ pub(super) fn occupied_cars(room: &WorldRuntime) -> Value {
             })
             .collect(),
     )
+}
+
+/// Public, short-lived presentation only. Does not expose fares, profiles,
+/// trip authority or client-supplied positions. Seated riders use the existing
+/// instanced cabin renderer; walking groups are bounded and read-only.
+pub(super) fn npc_world_parties(room: &WorldRuntime) -> Value {
+    let mut parties: Vec<_> = room.physics.vehicles.iter().filter_map(|(driver, car)| {
+        let trip = car.rideshare.as_ref()?.active.as_ref()?;
+        let npc = trip.npc.as_ref()?;
+        if npc.phase == NpcPhase::Onboard { return None; }
+        Some((driver.as_str(), json!({
+            "driver":driver, "trip":trip.id, "phase":npc.phase,
+            "elapsed":npc.elapsed, "boarded":npc.boarded,
+            "party_size":trip.offer.party_size,
+            "pickup":trip.offer.pickup.position, "exit_origin":npc.exit_origin,
+        })))
+    }).collect();
+    parties.sort_by(|a,b| a.0.cmp(b.0));
+    Value::Array(parties.into_iter().take(24).map(|(_,p)| p).collect())
 }
 
 pub(crate) fn live_driver_available(room: &WorldRuntime, driver: &str) -> bool {
@@ -313,6 +364,15 @@ fn board(room: &mut WorldRuntime, driver: &str, booking: &str, live: bool) -> Re
         room.physics.vehicles.get_mut(driver).unwrap().rideshare.as_mut().unwrap().active.as_mut().unwrap();
     if trip.seats.is_empty() {
         trip.start_meter(last);
+    }
+    if !live {
+        // NPCs approach and board on authoritative physics ticks. Repeated
+        // requests do not fill seats or skip the animation/stop requirement.
+        let trip=room.physics.vehicles.get_mut(driver).unwrap()
+            .rideshare.as_mut().unwrap().active.as_mut().unwrap();
+        trip.npc.as_mut().ok_or("NPC party unavailable.")?
+            .request_pickup().map_err(str::to_owned)?;
+        return Ok(());
     }
     if live {
         // A rider can leave a non-leading seat free. Use the complete cabin
@@ -410,6 +470,14 @@ impl Server {
                 if offer.live {
                     room.live_claim(player, &offer)?;
                 }
+                let npc_seats = if offer.live { Vec::new() } else {
+                    seats::assign(model(&room, player), offer.party_size)
+                        .ok_or("This vehicle cannot seat the NPC group.")?.to_vec()
+                };
+                let npc = if offer.live { None } else {
+                    Some(NpcParty::new(offer.party_size)
+                        .ok_or("Unsupported passenger group size.")?)
+                };
                 room.physics.vehicles.get_mut(player).unwrap().rideshare.as_mut().unwrap().active =
                     Some(Trip {
                         id: id(),
@@ -418,6 +486,7 @@ impl Server {
                         departed: false,
                         last: [0.; 2],
                         remaining: 0.,
+                        npc, npc_seats,
                     });
             }
             _ => {
@@ -438,13 +507,28 @@ impl Server {
                         room.depart_live_party(player)?;
                     }
                     "rideshare_cancel" => {
+                        if trip.npc.as_ref().is_some_and(|npc| npc.phase==NpcPhase::Exiting) {
+                            return Ok(());
+                        }
                         if !trip.seats.is_empty() && !stopped(&room, &room.physics.vehicles[player]) {
                             return Err("Stop safely before letting passengers out.".into());
                         }
                         if offer.live {
                             room.live_cancel(player, &offer);
                         }
-                        room.physics.vehicles.get_mut(player).unwrap().rideshare.as_mut().unwrap().finish();
+                        let location = {
+                            let vehicle = &room.physics.vehicles[player];
+                            let p = room.physics.bodies[vehicle.body].translation();
+                            [p.x, p.y - vehicle.config.nominal_chassis_y(0.), p.z]
+                        };
+                        let trip = room.physics.vehicles.get_mut(player).unwrap()
+                            .rideshare.as_mut().unwrap().active.as_mut().unwrap();
+                        if trip.npc.as_ref().is_some_and(|npc| npc.phase==NpcPhase::Onboard) {
+                            trip.npc.as_mut().unwrap().exit_at(location);
+                            trip.seats.clear();
+                        } else {
+                            room.physics.vehicles.get_mut(player).unwrap().rideshare.as_mut().unwrap().finish();
+                        }
                     }
                     "rideshare_dropoff" => {
                         let landings = dropoff_landings(&room, player, trip, &room.physics.vehicles[player])
@@ -467,7 +551,14 @@ impl Server {
                         // through the wallet transaction. commit only locks social data.
                         self.commit(previous).await?;
                         room.live_dropoff(player, &offer, &landings);
-                        room.physics.vehicles.get_mut(player).unwrap().rideshare.as_mut().unwrap().finish();
+                        let trip = room.physics.vehicles.get_mut(player).unwrap()
+                            .rideshare.as_mut().unwrap().active.as_mut().unwrap();
+                        if let Some(npc) = trip.npc.as_mut() {
+                            npc.exit_at(offer.dropoff.position);
+                            trip.seats.clear();
+                        } else {
+                            room.physics.vehicles.get_mut(player).unwrap().rideshare.as_mut().unwrap().finish();
+                        }
                         drop(room);
                         self.publish().await;
                     }
