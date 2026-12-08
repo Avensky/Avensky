@@ -79,6 +79,7 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
   const grounded = useHubStore(s => s.actors[player]?.grounded ?? false);
   const swimming = useHubStore(s => s.actors[player]?.swimming === true);
   const climbing = useHubStore(s => s.actors[player]?.climbing === true);
+  const hanging = useHubStore(s => s.actors[player]?.climb_mode === "hanging");
   const dead = useHubStore(s => s.actors[player]?.dead === true);
   const health = useHubStore(s => s.actors[player]?.health ?? 100);
   const grip = useHubStore(s => s.actors[player]?.grip_seconds ?? 17);
@@ -126,8 +127,10 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
     <HubQuestHud walking={walking} />
     {walking && touch && !locked && <MoveStick />}
     {dead && <p className="hub-target" role="alert">Fatal fall · Recovering at your last safe ground.</p>}
-    {!dead && climbing && <p className="hub-target" role="status">Climbing · Grip {Math.ceil(grip)}s.
-      Keep holding Jump and moving toward the wall. Release to drop.</p>}
+    {!dead && climbing && <p className="hub-target" role="status">
+      {hanging ? "Hanging from ledge" : "Wall climbing"} · Grip {Math.ceil(grip)}s.
+      Hold Jump. W / S climb up / down, A / D shimmy sideways. Release Jump to drop.
+    </p>}
     {!dead && swimming && !climbing && <p className="hub-target hub-swim-status" role="status">Swimming · Aim for shore.
       Hold Jump and move toward a canal wall to climb. Shift swims faster.</p>}
     {!dead && health<100 && <p className="hub-target" role="status">Human health · {health}/100
@@ -135,8 +138,9 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
     {walking && target && !swimming && !climbing && !dead &&
       <p className="hub-target" aria-live="polite">{target.label}</p>}
     {!touch && <div className="hub-foot-help" aria-label="On-foot controls">
-      <span><ControlGlyph controller="LS" keyboard="W / S" />{device === "controller" ? "Move / turn" : "Forward / back"}</span>
-      {device !== "controller" && <span><ControlGlyph keyboard="A / D" />Turn</span>}
+      <span><ControlGlyph controller="LS" keyboard="W / S" />{climbing ? "Climb up / down" :
+          device === "controller" ? "Move / turn" : "Forward / back"}</span>
+      {device !== "controller" && <span><ControlGlyph keyboard="A / D" />{climbing ? "Shimmy" : "Turn"}</span>}
       <span><ControlGlyph controller="RS" />{device === "controller" ? "Look around" : "Drag to look around"}</span>
     </div>}
     <div className="hub-actions" ref={actions} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
@@ -144,7 +148,7 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
       <button type="button" className="hub-run-action" disabled={locked || dead} aria-pressed={runMode} data-running={runMode || runHeld}
         aria-label={`Run mode ${runMode ? "on" : "off"}. ${device === "keyboard" ? "Hold Shift to run, or activate to toggle." : "Activate to toggle."}`} onClick={toggleHubRun}>
         {!touch && <ControlGlyph controller="LS" keyboard="Shift" />}
-        <span>{swimming ? "Swim faster" : "Run"}<small>{runHeld ? "Shift held" : runMode ? swimming ? "On · tap to tread" : "On · tap to walk" : device === "keyboard" ? "Hold or toggle" : device === "controller" ? "Press to toggle" : swimming ? "Tap for faster strokes" : "Tap to run"}</small></span>
+        <span>{climbing ? "Climb faster" : swimming ? "Swim faster" : "Run"}<small>{runHeld ? "Shift held" : runMode ? swimming ? "On · tap to tread" : "On · tap to walk" : device === "keyboard" ? "Hold or toggle" : device === "controller" ? "Press to toggle" : swimming ? "Tap for faster strokes" : "Tap to run"}</small></span>
       </button>
       <button type="button" className="hub-jump-action" disabled={dead || locked}
         onPointerDown={()=>setHubClimb("touch",true)}
@@ -152,7 +156,7 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
         onPointerCancel={()=>setHubClimb("touch",false)}
         onLostPointerCapture={()=>setHubClimb("touch",false)}
         onClick={jumpInHub}>
-        {!touch && <ControlGlyph controller="A" keyboard="Space" />}{climbing ? "Hold: Climb" :
+        {!touch && <ControlGlyph controller="A" keyboard="Space" />}{hanging ? "Hold: Hang / mantle" : climbing ? "Hold: Climb" :
           swimming ? "Hold: Climb wall" : "Jump / Hold: Climb"}
       </button>
       {preparing ? <button type="button" className="hub-interact-action" onClick={cancelHubTransitionPreparation}>
