@@ -141,6 +141,8 @@ jobs:
           node-version: 24
       - name: Verify district spawns, individual building colliders and the P1 ramp
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml three_cities
+      - name: Verify regional yacht club NPC fares and server-authorized pickup registry
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml yacht_club
       - run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
       - name: Drive the district starts, underground ramps and four-lane viaduct with two players
         env:
