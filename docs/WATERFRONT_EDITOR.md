@@ -36,6 +36,16 @@ This playback is **editor-only**: it creates no persisted actors, changes no aut
 
 Regional passenger movement is an **authoring preview**, not a new NPC transport contract or a claim that the site's original real-world dock alignment was surveyed. Live passenger AI, road-connected ride-share unloading and full coastal-channel clearance remain separate tasks.
 
+### Regional yacht-club Ride Share (server-authorized NPC fares)
+
+A published **San Diego–Baja Regional Practice** or **Mini San Diego** free-drive room can offer Ride Share jobs once it contains **two distinct yacht-club visitor-access districts** with usable ground-level visitor roads. The phone's **Ride Share** app then offers NPC group pickups between registered club curbs. Merely placing a geographic pin, a decorative curb or an isolated parking lot does not qualify.
+
+The server discovers stops from the **admitted room's authored layout**. Each stop must have a parent yacht-club district, the visitor-access group, a fitted pickup curb, the pedestrian link, a road approach and at least eight standard parking bays. Two locations must be at least 45 game metres apart. Trip IDs, destinations, party sizes and fares are generated on the server, not supplied by the player.
+
+The existing Ride Share workflow is reused: choose a compatible car, start a shift, accept an NPC group of a size that fits the passenger seats, arrive within six metres of the curb, stop with the wheels grounded, board the group, drive the physically metered distance, and safely stop at the second club to collect the fare. Back seats fill first. An airborne shortcut, a large teleport, a moving car, or a car lacking enough passenger seats does not complete a paid transfer.
+
+**Scope boundary:** This milestone extends **NPC Ride Share fares**, not regional Harbor Taxi or player-to-player bookings. Harbor Loop's existing taxi fallback, live player boarding, towing and freight remain unchanged and are not enabled by copying a regional map ID. Regional pickup and drop-off are server-validated; pedestrian boarding animations and an NPC taxi fallback for regional worlds remain later milestones. If a map has fewer than two valid clubs, the phone cannot start a regional shift.
+
 ### Club roads, visitor parking and passenger pickup
 
 After the compact regional yacht club has been placed, open **World → San Diego places → Yacht clubs** and choose **Preview visitor access**. This is a separate, optional and undoable addition: a street-connected visitor approach, eight marked parking bays, a side pickup/drop-off curb, an entrance apron and a pedestrian path back to the clubhouse.
