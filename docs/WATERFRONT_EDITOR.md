@@ -5,6 +5,16 @@
 ### Geography-aware club placement (regional drafts)
 
 ### Regional yacht-club guest arrivals
+### Club roads, visitor parking and passenger pickup
+
+After the compact regional yacht club has been placed, open **World → San Diego places → Yacht clubs** and choose **Preview visitor access**. This is a separate, optional and undoable addition: a street-connected visitor approach, eight marked parking bays, a side pickup/drop-off curb, an entrance apron and a pedestrian path back to the clubhouse.
+
+The planner searches for **open ground-level two-way road ends**, not a visual street that merely passes nearby. It refuses high-speed viaducts, tunnels, elevated bridges and dead-end pavement without actual traffic lanes. The generated road is checked for **two-way lane-graph connections** to the existing network before placement can be confirmed; if no valid road end faces the clubhouse, add or extend a suitable street first.
+
+The ordinary World Builder parking kit supplies independently editable parking-bay return positions. The passenger pickup curb is reserved as an authored location for future taxi/ride-share jobs; this release does **not** add a live ride-share NPC driver or active passenger pickup task.
+
+The preview samples dry terrain, grade changes and level visitor-lot ground. It rejects overlapping buildings, shore water, unsafe street paths, blocked walking routes and full live maps. **Add visitor access** commits a new child group under the yacht-club district. **Cancel** never changes the draft, and the single **Undo** action removes the entire access addition. Older yacht-club layouts remain compatible.
+
 
 After placing a compact geographic yacht-club district, reopen its entry in **World → San Diego places → Yacht clubs**. The **Restaurant guest arrivals** controls now offer **Preview yacht arrivals**, **Watch guests unload**, and **Stop arrivals** for that selected club.
 
