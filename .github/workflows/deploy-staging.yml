@@ -109,6 +109,7 @@ jobs:
             echo "Superseded by $tip. This run did not publish a build." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          tar --extract --gzip --file staging.tar.gz --occurrence=1 -- bundle.json asset-release.json
           bash deploy/frontend/ssh-publish.sh "$GITHUB_SHA" staging.tar.gz
           node --input-type=module -e '
             import { writeFileSync } from "node:fs";
@@ -118,6 +119,9 @@ jobs:
         if: steps.publish.outputs.published == 'true'
         with:
           name: staging-published
-          path: published.json
+          path: |
+            published.json
+            bundle.json
+            asset-release.json
           if-no-files-found: error
           retention-days: 7

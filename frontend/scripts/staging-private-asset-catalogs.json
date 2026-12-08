@@ -11,6 +11,7 @@
   "packages/wardrobe-catalog/eye-textures.json",
   "packages/wardrobe-catalog/rook-original-outfits.json",
   "packages/wardrobe-catalog/rook-original-outfit-lods.json",
+  "packages/wardrobe-catalog/rook-medieval-exports.json",
   "frontend/scripts/staging-radio-previews.json",
   "frontend/scripts/staging-world-models.json",
   "frontend/scripts/staging-air-water-models.json",
