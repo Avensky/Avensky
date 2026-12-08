@@ -401,7 +401,11 @@ impl Hub {
             // Grip is held independently of movement, so a player can hang
             // under a lip without drifting, and shimmy along the wall.
             if walker.grip.is_none() && fresh && walker.motion.climb &&
-                walker.motion.climb_vertical>0.25 &&
+                // Older cached clients sent only world-space motion.
+                // Preserve their forward wall grip without trusting a height.
+                (walker.motion.climb_vertical>0.25 ||
+                    (walker.motion.climb_vertical.abs()<0.05 &&
+                        direction.norm_squared()>0.25)) &&
                 walker.grip_reserve>0.0 &&
                 (walker.vertical> -5.0 || walker.swimming) &&
                 direction.norm_squared()>0.25 {
@@ -421,9 +425,12 @@ impl Hub {
                 let held=fresh && walker.motion.climb;
                 let wall=climbing::hand_contact(physics,id,walker.feet,grip.normal);
                 if held && wall && grip.remaining>0.0 {
-                    let up=walker.motion.climb_vertical;
-                    let sideways=walker.motion.climb_lateral;
                     let forward=-grip.normal;
+                    let legacy=direction.dot(&forward);
+                    let up=if walker.motion.climb_vertical.abs()>0.05 {
+                        walker.motion.climb_vertical
+                    } else if legacy.abs()>0.50 {legacy} else {0.0};
+                    let sideways=walker.motion.climb_lateral;
                     let top=climbing::mantle(physics,id,walker.feet,forward,&shape);
                     // Reaching the top first enters a deliberate hanging pose;
                     // sustained forward input may pull up after ~0.37 seconds.
