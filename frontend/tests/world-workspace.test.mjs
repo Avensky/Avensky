@@ -486,6 +486,36 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.deepEqual((await readWorldProject(project)).document.authored_layout,grown);
     });
 
+    await t.test("a yacht club district can rehearse restaurant arrivals without changing the saved draft", async () => {
+      const { useYachtArrivalPreview } = await load("worldBuilder/state/yachtArrivalPreview.ts");
+      const { yachtArrivalSites } = await load("worldBuilder/generation/yachtArrivalRehearsal.ts");
+      await createAPI();
+      const open = async () => { await click(named("Generate")); await click(tile("Marinas & Beaches")); };
+      await open();
+      assert.ok(!named("Preview yacht arrivals"));
+      await click(named("Yacht club restaurant")); await click(named("Create separate project"));
+      const doc = layout.getState().doc, history = layout.getState().past.length;
+      const [site] = yachtArrivalSites(doc);
+      assert.ok(site);
+      await open();
+      layout.setState({wireframe:true});
+      await click(named("Preview yacht arrivals"));
+      assert.equal(layout.getState().wireframe,false);
+      assert.equal(useYachtArrivalPreview.getState().session.doc,doc);
+      assert.equal(layout.getState().selected,site.dock.id);
+      await click(named("Watch guests unload"));
+      assert.equal(layout.getState().selected,site.gate.id);
+      await click(named("Stop arrivals"));
+      assert.equal(useYachtArrivalPreview.getState().session,null);
+      await click(named("Watch guests unload"));
+      assert.ok(useYachtArrivalPreview.getState().session);
+      await click(named("Furnish existing shore"));
+      assert.equal(useYachtArrivalPreview.getState().session,null);
+      assert.equal(layout.getState().doc,doc);
+      assert.equal(layout.getState().past.length,history);
+      assert.deepEqual((await readWorldProject(projects.getState().activeProjectId)).document.authored_layout,doc);
+    });
+
     await t.test("an existing freight pier accepts a second container ship, refuses a third, and supports undo", async () => {
       const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
       await createAPI();

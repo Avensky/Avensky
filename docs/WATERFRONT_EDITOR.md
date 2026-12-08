@@ -6,6 +6,7 @@ Open **Generate → Marinas & Beaches**. Select a style and seed. **Add to this 
 | --- | --- |
 | Yacht basin | Three parallel docks each hold ten boats on each side. Cruisers, sailing catamarans, dinghies, runabouts and center-consoles fill 60 slips. A 60 m superyacht lies alongside the shore-facing walkway. The fairways lead to an opening in the breakwater. |
 | Marina cove | Two double-sided docks hold 40 boats, including one solo and one tandem kayak. The public launch ramp reaches the water separately from the pedestrian gangway. |
+| Yacht club restaurant | A waterfront dining terrace faces a 93 m guest landing. A 60 m superyacht and a 40 m motor yacht share the landing in turn, with two 20-boat member docks flanking the approach. |
 | Dune beach | A gently rolling backdune, marked shore access, coastal grass and scattered windswept pines lead to open water. The sand at the waterline stays clear. |
 | Cruise terminal | The 290 m Celebrity liner and the 204 m Harbor passenger liner occupy opposite sides of the pier. Both have midships landings, with baggage handling and a pickup shelter ashore. |
 | Container terminal | A 160 m container ship lies beside a cargo pier with container stacks, forklift access and a shore-side freight office. |
@@ -25,6 +26,14 @@ To furnish a beach or park that already exists, use **Furnish existing shore** a
 The tool fits the existing park props and trees to the terrain's collision triangles and checks nearby water, paths, roads, structures and player starts. A small or steep patch may have room for only a few props. Repeating a pass with the same seed preserves occupied slots. Each new piece stays with its patch's group so it can be moved or removed individually afterward.
 
 In a nearly full project, the preview shares the remaining piece and collision-shape capacity across the shores. It admits whole groups (such as a bench and its bin) and reports how many proposed pieces fit before you apply them.
+
+## Yacht club restaurant arrivals
+
+In **Generate → Marinas & Beaches**, select **Yacht club restaurant** and add it to the current map or create a separate project. Choose **Preview yacht arrivals** to watch the 60 m yacht come alongside the restaurant. The 40 m yacht waits astern while the first party crosses from the stern deck to the dining terrace. After the berth clears, the second yacht advances to its lower, midships boarding ramp.
+
+**Watch guests unload** moves the camera to the first boarding ramp and skips to the guests crossing it. **Stop arrivals** restores both yachts to their authored positions. The rehearsal runs in the editor and adds no actors or keyframes to the saved layout. The boats, docks, terrace and furnishings are individually editable. Moving the district as a whole carries the rehearsal with it. If a route is obstructed, clear it to resume rehearsal. If a required boarding surface is moved independently, restore its authored placement to use the original sequence.
+
+On the **San Diego–Baja Regional Practice** atlas, choose **San Diego Yacht Club → Visit the modeled waterfront** for the scaled, static version. The restaurant faces the guest dock between the member slips. A visiting yacht is alongside, a second waits offshore, and the public boat launch keeps its own approach.
 
 ### Visitor parking
 

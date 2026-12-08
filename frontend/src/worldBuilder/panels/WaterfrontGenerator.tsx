@@ -9,6 +9,7 @@ import { useBuilderStore } from "../state/builderStore";
 import { useValleyPreview } from "../state/excavationPreview";
 import { useLayoutStore } from "../state/layoutStore";
 import { useWorldEditorNavigation } from "../state/worldEditorNavigation";
+import { YachtArrivalControls } from "./YachtArrivalControls";
 import { PierMooring } from "./PierMooring";
 import { LandscapePlacement } from "./LandscapePlacement";
 
@@ -23,6 +24,7 @@ const descriptions: Record<ShorelineStyle, {district: string; planting: string}>
 };
 
 const harborDescriptions = {
+  "yacht-club-landing":"Visiting yachts unload alongside the restaurant terrace. The central water stays open between the member slips.",
   "cruise-terminal": "Berth two passenger liners on opposite sides of a pier with clear approaches to open water.",
   "cargo-terminal": "Place a container ship alongside a freight quay with a shoreside loading area.",
   "fishing-harbor": "Moor the two fishing boats and the working trawler at piers spaced for their hulls and gear.",
@@ -164,9 +166,10 @@ export function WaterfrontGenerator({base, enter, create}: {
       <WorldButton selected={existing} onPress={() => chooseMode("furnish")}>Furnish existing shore</WorldButton>
       <WorldButton selected={mode === "berth"} onPress={() => chooseMode("berth")}>Moor at a pier</WorldButton>
     </div>;
-  if (mode === "berth") return <>{modes}<PierMooring base={base}/></>;
+  if (mode === "berth") return <>{modes}<PierMooring base={base}/><YachtArrivalControls base={base}/></>;
   const settings = <>
     {modes}
+    {!existing && <YachtArrivalControls base={base}/>}
     <h3>Waterfront style</h3>
     <div className="ww-card-grid">{(Object.keys(existing ? shorelineNames : waterfrontNames) as WaterfrontStyle[]).map(id =>
       <WorldButton key={id} selected={style===id} onPress={() => chooseStyle(id)}>{waterfrontNames[id]}</WorldButton>)}</div>

@@ -247,3 +247,83 @@ test("each new solid waterfront fixture clears the existing physical streets, bu
     }
   }finally{world.free();}
 });
+
+test("restaurant yacht lies broadside to its terrace with a continuous passenger walk through the doorway",async()=>{
+  const place=pose("sd-yacht-club",24), guest=byId("marina-moored-restaurant-sdyc-guest");
+  const waiting=byId("marina-moored-restaurant-sdyc-hold"), gangway=byId("bin-marina-sdyc-guest-gangway");
+  const house=byId("bin-marina-sdyc-shore-house"),quay=byId("bin-marina-sdyc-quay");
+  assert.equal(guest.piece,"stage-marina-stepped-glass-superyacht");
+  assert.equal(waiting.piece,"stage-yacht");
+  proche(guest.size[2],15);proche(waiting.size[2],10);
+  proche(guest.yaw,114);proche(waiting.yaw,-156);
+  const v=-1.6+.16+guest.size[0]/2;
+  for(const [vessel,u,z] of [[guest,1,v],[waiting,-5.8,29]]) {
+    const [px,pz]=place(u,z);
+    proche(vessel.position[0],px);proche(vessel.position[2],pz);
+    const survey=bed.footprint(px,pz,vessel.size[0],vessel.size[2],vessel.yaw);
+    assert.ok(survey.high<vessel.position[1]-.18);
+  }
+  await RAPIER.init();
+  const world=makeWorld({objects:items});
+  try {
+    let prior, encountered=new Set();
+    for(let k=0;k<=100;k++) {
+      // Start on the exposed aft deck. Walk forward from the club terrace into
+      // the dining room. Every sample supports two feet and a standing guest.
+      const localV=v+(-8.7-v)*k/100, heights=[];
+      for(const u of [-5.28,-4.92]) {
+        const [x,z]=place(u,localV);
+        const ray=new RAPIER.Ray({x,y:1.85,z},{x:0,y:-1,z:0});
+        const hit=world.castRay(ray,2,true),id=hit?.collider.parent().userData.id;
+        assert.ok([guest.id,gangway.id,quay.id].includes(id),"lost boarding surface at "+[u,localV]+": "+id);
+        const y=1.85-hit.toi;
+        heights.push(y);encountered.add(id);
+      }
+      const [x,z]=place(-5.1,localV),floor=heights[0];
+      const blocked=world.intersectionWithShape({x,y:floor+.96,z},{x:0,y:0,z:0,w:1},new RAPIER.Capsule(.59,.32));
+      assert.equal(blocked?.parent().userData.id,undefined,"passenger blocked at "+localV);
+      if(prior!==undefined) assert.ok(Math.abs(heights[0]-prior)<.06);
+      proche(heights[0],heights[1]);prior=heights[0];
+    }
+    assert.deepEqual(encountered,new Set([guest.id,gangway.id,quay.id]));
+    assert.ok(house.solid && items.filter(o=>o.piece==="stage-prop-203"&&o.id.includes("sdyc")).length===3);
+  } finally { world.free(); }
+});
+
+test("visiting yachts have a clear holding lane, turn, and broadside approach at the restaurant",async()=>{
+  await RAPIER.init();
+  const world=makeWorld({objects:items}),place=pose("sd-yacht-club",24);
+  const guest=byId("marina-moored-restaurant-sdyc-guest"), waiting=byId("marina-moored-restaurant-sdyc-hold");
+  try {
+    for(const [boat,arriving] of [[guest,false],[waiting,true]]) {
+      const [beam,height,length]=boat.size,radius=arriving?6.8:4.8,centre=1;
+      // A departing vessel eases off the face while still parallel. Turn only
+      // after clearing the wharf. The incoming yacht runs this sequence in reverse.
+      const v=-1.6+.16+beam/2,route=[];
+      for(let step=0;step<=36;step++)route.push([centre,v+(8-v)*step/36,90]);
+      const sign=arriving?-1:1;
+      for(let degree=1;degree<=90;degree++) {
+        const a=degree*Math.PI/180;
+        route.push([centre+sign*radius*Math.sin(a),8+radius*(1-Math.cos(a)),90-sign*degree]);
+      }
+      for(let d=0;d<=68;d++)route.push([centre+sign*radius,8+radius+d,arriving?180:0]);
+      for(const [u,localV,localYaw] of route) {
+        const [cx,cz]=place(u,localV),yaw=24+localYaw,angle=yaw*Math.PI/180;
+        const survey=bed.footprint(cx,cz,beam,length,yaw);
+        assert.ok(survey && survey.high<boat.position[1]-.14,"under-keel clearance at "+[u,localV]);
+        for(const side of [-beam/2,beam/2]) for(const end of [-length/2,length/2])
+          proche(waterSurfaceAt(water,cx+side*Math.cos(angle)+end*Math.sin(angle),cz-side*Math.sin(angle)+end*Math.cos(angle)),0);
+        const hit=world.intersectionWithShape({x:cx,y:boat.position[1]+height/2,z:cz},
+          {x:0,y:Math.sin(angle/2),z:0,w:Math.cos(angle/2)},new RAPIER.Cuboid(beam/2,height/2,length/2),
+          undefined,undefined,undefined,undefined,collider=>{
+            const id=collider.parent().userData.id;
+            // The boarding bridge intentionally meets the guest's hull at the
+            // face. The waiting vessel arrives only after that guest has left.
+            return id!==boat.id && !(localV<1 && id==="bin-marina-sdyc-guest-gangway") &&
+              !(arriving && id===guest.id);
+          });
+        assert.equal(hit?.parent().userData.id,undefined,boat.name+" obstructed at "+[u,localV,localYaw]);
+      }
+    }
+  } finally { world.free(); }
+});

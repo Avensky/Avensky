@@ -8,7 +8,7 @@ import {
   PerspectiveCamera,
   TransformControls,
 } from "@react-three/drei";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Group, MOUSE, TOUCH, Vector3, type PerspectiveCamera as ThreeCamera } from "three";
 import type { OrbitControls as OrbitControlsImpl, TransformControls as TransformControlsImpl } from "three-stdlib";
 import {
@@ -39,6 +39,10 @@ import { useWorldEditorNavigation } from "../state/worldEditorNavigation";
 import { useWorldProjectStore } from "../state/worldProjectStore";
 import { editorFrameSubjects, editorProjectionFraming } from "./editorViewport";
 import { useEditorCameraViewport } from "./useEditorCameraViewport";
+
+import { useYachtArrivalPreview } from "../state/yachtArrivalPreview";
+
+const YachtArrivalPlayback = lazy(() => import("./YachtArrivalPlayback").then(m => ({default:m.YachtArrivalPlayback})));
 
 function layoutFrame(
   objects: LayoutObject[],
@@ -313,7 +317,13 @@ export default function LayoutScene() {
   const excavation = useExcavationPreview(s => s.preview);
   const valley = useValleyPreview(s => s.preview);
   const preview = excavation?.base === doc ? excavation : valley?.base === doc ? valley : null;
-  const selectedObject = preview ? undefined : doc?.objects.find((o) => o.id === selected),
+  const arrivalSession = useYachtArrivalPreview(s => s.session);
+  const arrivals = arrivalSession && arrivalSession.doc === doc && !preview && !placing && !wireframe ? arrivalSession.site : null;
+  useEffect(() => {
+    if (arrivalSession && !arrivals && useYachtArrivalPreview.getState().session === arrivalSession)
+      useYachtArrivalPreview.getState().stop();
+  }, [arrivals, arrivalSession]);
+  const selectedObject = preview || arrivals ? undefined : doc?.objects.find((o) => o.id === selected),
     piece = placing ? pieceById(placing) : undefined;
   const [panorama]=useState(()=>focus==="deck" && doc && selectedObject && [CARRIER,DESTROYER,HAWAII_DOCKED,LOUISIANA_DOCKED].includes(selectedObject.piece) ?
     deckPanorama(selectedObject,doc.objects):null);
@@ -367,6 +377,8 @@ export default function LayoutScene() {
   const fitted=useMemo(()=>withHighwayLamps(railObjects(sources??[])),[sources]);
   const display=useMemo(()=>selectedObject?.piece==="highway-guardrail" && !placing && !preview
     ? fitted.filter(o=>railParent(o.id)!==selectedObject.id) : fitted,[fitted,placing,preview,selectedObject]);
+  const stationary = useMemo(() => arrivals ? display.filter(o => !arrivals.boats.some(b => b.id === o.id)) : display,
+    [display, arrivals]);
   const floor = source?.surface.road_y ?? 0;
   const activePlane = cursor[1];
   // Slightly above the water/road skin, so the active floor remains visible
@@ -441,7 +453,7 @@ export default function LayoutScene() {
           <meshStandardMaterial color={palette.floor} roughness={1} />
         </mesh>
       )}
-      {(placing || selected) && <gridHelper
+      {!arrivals && (placing || selected) && <gridHelper
         args={[gridDivisions * gridStep, gridDivisions, palette.axis, palette.grid]}
         position={[snap(frame.center[0], gridStep), activeGuide + .015, snap(frame.center[2], gridStep)]}
       />}
@@ -460,14 +472,17 @@ export default function LayoutScene() {
         color="#45d9f3" lineWidth={2.5} dashed={false} />}
       {doc && (
         <LayoutInstances
-          objects={display}
+          objects={stationary}
           limitCityScenery={usesCityDetail(doc.map_id)}
-          exclude={placing || preview ? null : selected}
+          exclude={placing || preview || arrivals ? null : selected}
           onSelect={placing || preview ? undefined : select}
           wireframe={wireframe}
           collisionOnly={wireframe || Boolean(preview && preview === excavation)}
         />
       )}
+      {arrivals && <Suspense fallback={<LayoutInstances objects={arrivals.boats}/>}>
+        <YachtArrivalPlayback site={arrivals}/>
+      </Suspense>}
       {preview && preview === excavation && <LayoutInstances objects={excavation.clearance} wireframe />}
       {selectedObject && !placing && (
         <SelectedObject key={selectedObject.id} item={selectedObject} />

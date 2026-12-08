@@ -39,6 +39,12 @@ const {west:x0,east:x1,north:z0,south:z1}=region.bounds;
 const relief=regionalRelief({prefix:"binational",bounds:{x0,x1,z0,z1},xCuts:[],zCuts:[],openings:[],
   waterFromShoreTiles:true,spacing:{x:250,z:250,water:110},roads:[...profiles,...districts],elevation:ground,water:waterAt});
 relief.land=regionalMarinaLand(relief.land);
+// Preserve each water tile's stable editor ID and survey index. A short display
+// label leaves room for physical waterfront facilities in the native editor.
+for(const tile of relief.waters) {
+  const serial=/^binational-water-(\d+)$/.exec(tile.id);
+  if(serial && tile.name===tile.id) tile.name="Water "+serial[1];
+}
 const landmarks=districtObjects(relief.land,[...network.paths,...districts]);
 const layout=parseLayout({...emptyLayout(id),title:"San Diego–Baja Regional Practice",base:"replace",repeat:false,ground:false,
   spawns:network.spawns,objects:[...network.objects,...landmarks,...regionalMarinaObjects(),...siteObjects,...regionalAirportObjects(region.project,fieldElevation),...relief.land,...relief.waters]});

@@ -34,7 +34,7 @@ function frame(site:Basin) {
 
 export const regionalWaterfrontViews: Record<string,{eye:V3;target:V3}> = Object.fromEntries(basins.map(site=>{
   const {at}=frame(site);
-  return [site.id,{eye:at(60,78,54),target:at(0,22,1.4)}];
+  return [site.id,site.short==="sdyc" ? {eye:at(6,42,17),target:at(-2,1,2.1)} : {eye:at(60,78,54),target:at(0,22,1.4)}];
 }));
 
 function offsetDistance(u:number,v:number,[a,b]:Local,[x,z]:Local) {
@@ -117,6 +117,64 @@ function detail(o:LayoutObject,center:V3,size:V3,color:string,solid=false) {
   o.parts.push({shape:"box",position:unit(center),size:unit(size),color,...(solid?{}:{solid:false})});
 }
 
+// The two existing resident docks use playable boat sizes in the compressed atlas.
+// A quarter-size visitor fits the remaining basin and leaves its public launch open.
+function restaurantLanding(site:Basin, quay:LayoutObject, house:LayoutObject) {
+  const {at}=frame(site), edge=-1.6, gate=-5.1, scale=.25;
+  const [w,h]=quay.size;
+  function patch(id:string,name:string,rows:V3[][],color:string) {
+    // Store the grid in the clubhouse frame so that its vertex coordinates
+    // stay compact and the editor can rotate the roof or gangway as one piece.
+    const o=terrainPatch("bin-marina-sdyc-"+id,name,rows,color,"terrain-grid","firm");
+    const [u,y,v]=o.position;
+    o.position=at(u,v,y);o.yaw=site.yaw;
+    return o;
+  }
+  quay.parts=[];
+  // Recess only the middle of the seawall. Both ends still meet the member walks.
+  detail(quay,[0,h/2,(-13+edge)/2+6],[w,h,13+edge],quay.color,true);
+  for(const side of [-1,1])
+    detail(quay,[side*20,h/2,(1+edge)/2+6],[14,h,1-edge],quay.color,true);
+
+  house.name="Yacht club restaurant";
+  house.parts=[];
+  const wall=house.color;
+  detail(house,[0,2.05,-3.42],[21,4.1,.16],wall,true);
+  for(const side of [-1,1]) {
+    detail(house,[side*10.42,2.05,0],[.16,4.1,7],wall,true);
+    // A glazed facade opens through to the terrace at the boarding gate.
+    const lo=side<0 ? -10.5 : gate+3+1.1, hi=side<0 ? gate+3-1.1 : 10.5;
+    detail(house,[(lo+hi)/2,2.05,3.42],[hi-lo,4.1,.16],wall,true);
+    detail(house,[(lo+hi)/2,2.4,3.52],[hi-lo-.5,1.7,.06],"#678e99");
+  }
+  const roof=patch("roof","Clubhouse roof",
+    [-13.25,-9,-4.75].map((v,row)=>[-14.6,-10,4,8.6].map((u,col)=>
+      [u,row===1 && (col===1 || col===2) ? 7.6 : 4.91,v])),
+    "#765740");
+  const furniture:LayoutObject[]=[];
+  for(const [i,u] of [-8.25,.7,5].entries()) {
+    const p=makePieceObject(pieceById("stage-prop-203")!,"bin-marina-sdyc-parasol-"+i,"Parasol "+(i+1),at(u,-3.6,.75),site.yaw);
+    p.color="#26598d";
+    p.parts=[{shape:"box",position:[0,.46,0],size:[.028,.92,.028],color:cream},
+      {shape:"box",position:[0,.9,0],size:[.9,.08,.9],solid:false}];
+    furniture.push(p);
+    const table=makePieceObject(pieceById("harbor-table")!,"bin-marina-sdyc-table-"+i,"Dining table "+(i+1),at(u,-3.6,.75),site.yaw);
+    furniture.push(table);
+  }
+  const vessel="stage-marina-stepped-glass-superyacht";
+  const centreV=edge+.16+harborVesselFit(vessel).beam*scale/2;
+  const [x,,z]=at(1,centreV),[qx,,qz]=at(-5.8,29);
+  const guest=mooredHarborVessel(vessel,"marina-moored-restaurant-sdyc-guest","Unloading yacht",x,z,0,site.yaw+90,scale);
+  const waiting=mooredHarborVessel("stage-yacht","marina-moored-restaurant-sdyc-hold","Next arriving yacht",qx,qz,0,site.yaw+180,scale);
+  const hull=guest.parts[0],deck=guest.position[1]+guest.size[1]*(hull.position[1]+hull.size[1]/2);
+  const lip=centreV-guest.size[0]*hull.size[0]/2+.075;
+  // Meet the exposed stern deck behind the stepped superstructure.
+  const ramp=patch("guest-gangway","Guest gangway",
+    [[edge-.06,.75],[lip,deck]].map(([v,y])=>[gate-.56,gate+.56].map(u=>[u,y,v])),
+    "#c7bca1");
+  return [roof,...furniture,ramp,guest,waiting];
+}
+
 export function regionalMarinaObjects():LayoutObject[] {
   const items:LayoutObject[]=[];
   for(const site of basins) {
@@ -128,14 +186,15 @@ export function regionalMarinaObjects():LayoutObject[] {
     };
     const club=site.short==="sdyc";
     const promenade=box("quay",site.name+" · waterfront walk","sidewalk",0,-6,-2.5,[54,3.25,14], "#cbbda6");
-    detail(promenade,[0,3.27,6.8],[54,.05,.3],cream);
     const house=box("shore-house",club?"San Diego Yacht Club · representative clubhouse":"Marriott marina · representative waterfront office",
       "marina-office",club?-3:5,-9,.75,club?[21,4.1,7]:[14,3.4,7],club?"#eadbbc":"#adbdba");
-    const [width,h,depth]=house.size;
-    detail(house,[0,h*.58,depth/2+.04],[width*.87,h*.47,.14], "#628c99");
-    detail(house,[0,h+.18,.4],[width+2,.42,depth+2],club?"#a9563f":"#efdfc7",true);
-    for(const side of [-1,1])detail(house,[side*(width/2-1.4),h/2,depth/2+.5],[.22,h,.24],cream);
-    if(!club) {
+    if(club) items.push(...restaurantLanding(site,promenade,house));
+    else {
+      detail(promenade,[0,3.27,6.8],[54,.05,.3],cream);
+      const [width,h,depth]=house.size;
+      detail(house,[0,h*.58,depth/2+.04],[width*.87,h*.47,.14], "#628c99");
+      detail(house,[0,h+.18,.4],[width+2,.42,depth+2],"#efdfc7",true);
+      for(const side of [-1,1])detail(house,[side*(width/2-1.4),h/2,depth/2+.5],[.22,h,.24],cream);
       // Two stepped hotel wings distinguish the downtown frontage from the low yacht club.
       for(const [wing,u,v,height] of [["west",-31,-16,12],["east",27,-16,16]] as const) {
         const tower=box("hotel-"+wing,"Marriott waterfront · schematic hotel wing","hotel",u,v,.55,[14,height,6],"#aebfc1");

@@ -44,7 +44,7 @@ function nativeView(p:Point,feature:Feature){
   const study=feature.waterfront && regionalWaterfrontViews[feature.id];
   const eye=study?.eye ?? [x-d,y+d*.67,z+d*.84];
   const target=study?.target ?? [x,y+4,z];
-  const query=new URLSearchParams({map:"binational_practice",eye:eye.join(","),target:target.join(","),time:"270"});
+  const query=new URLSearchParams({map:"binational_practice",eye:eye.join(","),target:target.join(","),time:feature.id==="sd-yacht-club"?"240":"270"});
   return "./geographic-city.html?"+query;
 }
 function download(){

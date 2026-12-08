@@ -8,7 +8,7 @@ import { applyTreeWind } from "../scene/treeWind";
 import { weatherAt } from "../../world/weather";
 import { TIMES_SQUARE_PIECE } from "./timesSquareSource";
 import { isCityScenery, isMooredMarinaBoat, marinaDetailTier, nearScenery, treeWindPlayback } from "./sceneryDetail";
-import { SceneryProxy } from "./SceneryProxy";
+import { MotorYachtProxy, SceneryProxy } from "./SceneryProxy";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
@@ -118,8 +118,9 @@ export function SceneryVisualFromScene({ definition, gltf, live, phase=0, treeSh
 const hullMin = new Vector3(-.5, 0, -.5);
 const hullMax = new Vector3(.5, 1, .5);
 
-export function StagingSceneryMesh({ piece, live = false, low = false, moored = false, fallback }: { piece: string; live?: boolean; low?: boolean; moored?: boolean; fallback: ReactNode }) {
+export function StagingSceneryMesh({ piece, live = false, low = false, moored = false, fallback: suppliedFallback }: { piece: string; live?: boolean; low?: boolean; moored?: boolean; fallback: ReactNode }) {
   const placement = useRef<Group>(null);
+  const fallback = piece === "stage-yacht" ? <MotorYachtProxy/> : suppliedFallback;
   const definition = stagingSceneryFor(piece);
   const [level, setLevel] = useState<number | null>(null);
   const point = useMemo(() => new Vector3(), []);
