@@ -89,7 +89,9 @@ pub(super) fn mantle(physics:&PhysicsWorld,player:&str,
     let filter=if let Some(car)=physics.vehicles.get(player) {
         filter.exclude_rigid_body(car.body)
     } else {filter};
-    for distance in [0.50,0.76,1.03] {
+    // A wall has thickness: check beyond its *back face* as well as the
+    // nearest lip. The landing capsule must be fully clear of both faces.
+    for distance in [0.50,0.76,1.03,1.30,1.60,1.85] {
         let candidate=feet+dir*distance;
         let from=Point::new(candidate.x,feet.y+2.05,candidate.z);
         let Some((_,hit))=physics.query_pipeline.cast_ray_and_get_normal(
@@ -287,6 +289,21 @@ mod tests {
             "a character must stand on the real floor rather than pass through it");
         assert!(walkable_contact(&physics,"walker",feet));
         assert!(feet.y<2.2);
+    }
+
+    #[test]
+    fn mantle_clears_the_actual_back_face_of_a_wall_only_near_the_top() {
+        let mut physics=long_wall();
+        physics.query_pipeline.update(&physics.colliders);
+        let capsule=Capsule::new_y(HALF_SEGMENT,RADIUS);
+        // A full 8-m wall cannot be jumped from its base.
+        assert!(mantle(&physics,"walker",Vector::new(0.0,0.0,0.0),Vector::x(),&capsule).is_none());
+        // Near the real top the landing capsule must be entirely behind the
+        // thickness of the wall. A candidate sitting *inside* it is refused.
+        let ledge=mantle(&physics,"walker",Vector::new(0.0,6.45,0.0),
+            Vector::x(),&capsule);
+        assert!(ledge.is_some(),"reach the solid top only after climbing");
+        assert!(ledge.unwrap().x>=1.40);
     }
 
     #[test]
