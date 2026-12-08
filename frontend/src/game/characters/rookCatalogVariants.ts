@@ -20,7 +20,7 @@ export function visibleRookCatalogVariants(
       || !piece.id.startsWith("dorian-original-")) return true;
     const siblings = pieces.filter(other => other.source === "original" && other.slot === piece.slot
       && other.id.startsWith("dorian-original-"));
-    const canonical = siblings.find(other => other.id === primaryOriginal[piece.slot])?.id ?? siblings[0]?.id;
+    const canonical = siblings.find(other => other.id === primaryOriginal[piece.slot as keyof typeof primaryOriginal])?.id ?? siblings[0]?.id;
     return piece.id === canonical || piece.id === selectedId;
   });
 }
