@@ -12,17 +12,56 @@ impl Server {
         let runtime = self.runtime(player).await?;
         let mut room = runtime.lock().await;
         let world = room.game.room_id;
+        let harbor = room.round.is_none()
+            && room.physics.land_tornado
+            && room.physics.active_map_id() == Some("harbor_loop");
+        let regional = rideshare::regional_available(&room);
         if value["world"].as_u64() != Some(world as u64)
             || !room.game.clients.contains_key(player)
-            || room.round.is_some()
-            || !room.physics.land_tornado
-            || room.physics.active_map_id() != Some("harbor_loop")
+            || (!harbor && !regional)
         {
-            return Err("Dispatch is available in Harbor Loop free drive.".into());
+            return Err("Dispatch requires Harbor Loop or a regional yacht-club Ride Share room.".into());
         }
         let command = value["command"]
             .as_str()
             .ok_or("Choose a dispatch action.")?;
+        if regional && !harbor {
+            // Separate, narrowed command surface: yacht-club rooms allow only
+            // server-authorized NPC Ride Share. They cannot claim Harbor towing,
+            // taxi fallback, city calls or freight through a copied map ID.
+            if !matches!(command, "status" | "rideshare_start" | "rideshare_end"
+                | "rideshare_accept" | "rideshare_pickup" | "rideshare_depart"
+                | "rideshare_dropoff" | "rideshare_cancel") {
+                return Err("Only Ride Share NPC fares are available in this regional world.".into());
+            }
+            if command != "status" {
+                drop(room);
+                self.handle_rideshare(player, value).await?;
+                room = runtime.lock().await;
+            }
+            let data = self.data.lock().await;
+            let clients = self.connections.lock().await;
+            let profile = clients.get(player).filter(|client| client.world_id == Some(world))
+                .and_then(|client| client.profile_id.as_deref())
+                .and_then(|id| data.profiles.get(id));
+            if let Some(profile) = profile {
+                rideshare::reconcile(&mut room, player, profile.career_id());
+            }
+            let fares = rideshare::view(&room, player, profile, &data);
+            let cars = rideshare::occupied_cars(&room);
+            return Ok(json!({
+                "calls":[],"loads":[],"calling":false,"attaching":false,
+                "pulling":false,"can_call":false,"can_rescue":false,
+                "dispatch":null,"helper":null,
+                "yard":{"held":false,"bay":null,"x":0.,"z":0.,
+                    "can_reclaim":false,"can_tow":false,"abandon_in":null},
+                "freight":{"offers":[],"pickup":[0.,0.,0.],
+                    "eligible":false,"active":null,"receipt":null},
+                "transport":{"eligible":false,"candidates":[],"active":null},
+                "taxi":{"available":false,"can_enter_home":false,"active":null},
+                "rideshare":fares,"rideshare_cars":cars
+            }));
+        }
         room.service_transports();
         let mut message = None;
         match command {
