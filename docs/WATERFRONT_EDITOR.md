@@ -4,8 +4,8 @@ Open **Generate → Marinas & Beaches**. Select a style and seed. **Add to this 
 
 | Style | Waterfront layout |
 | --- | --- |
-| Yacht basin | Two stone breakwater arms frame a harbor entrance. Six finger piers serve smaller craft. The superyacht ties alongside the long pontoon. A promenade and a planted park run inland of the slips. |
-| Marina cove | A public launch ramp and a shore gangway reach the water separately. A short finger pier serves a dinghy and two kayaks. The curved sand shore faces a picnic park. |
+| Yacht basin | Smaller boats occupy finger slips on both sides of the main floating dock. The superyacht has a long side berth. Stone breakwaters shelter the entrance, and a promenade runs along the park. |
+| Marina cove | A dinghy and two kayaks lie lengthwise beside short finger piers on both sides of the floating dock. An open fairway leads back to the cove. The public launch ramp and the pedestrian gangway reach the water separately. |
 | Dune beach | A gently rolling backdune, marked shore access, coastal grass and scattered windswept pines lead to open water. The sand at the waterline stays clear. |
 
 To furnish a beach or park that already exists, use **Furnish existing shore** and choose a style. **Preview furnishings** covers the selected sand or grass patch. **Preview all shores in this area** finds shoreline patches across the active area and its nested blocks. The preview shows how many patches actually receive new pieces. Apply the preview once or cancel it. One undo restores the whole area.
@@ -20,7 +20,7 @@ New **Yacht basin** and **Marina cove** districts start with **Include visitor p
 
 For an existing park, choose **Furnish existing shore**, select **Yacht basin** or **Marina cove**, and enable **Include visitor parking**. Preview the selected patch or every shore in the active area. The editor looks for clear, gently graded grass with a suitable street edge. It tries an eight-bay lot and can fit a narrower six-bay version. The area-wide pass looks near the shoreline for each lot. Trees and park furnishings fit around the accepted driveways and aisles.
 
-The preview reports how many new lots and bays fit. Each complete lot must fit the remaining editor capacity. Parks with limited space can still receive smaller furnishings. Apply the preview to add the pieces to their park's group, or use **Undo** to restore the previous layout. Previously exported waterfront recipes replay their original layout. New recipes record the parking choice.
+The preview reports how many new lots and bays fit. Each complete lot must fit the remaining editor capacity. Parks with limited space can still receive smaller furnishings. Apply the preview to add the pieces to their park's group, or use **Undo** to restore the previous layout. Saved projects keep their authored boat and dock placements. Generating a waterfront or importing a chunk plan uses the current slip layout. Older plans omit visitor parking, and new plans record the parking choice.
 
 The seed changes shoreline shape and placement within the selected style. To reproduce a new district, copy the **Reusable chunk plan** from the preview and load it with **Generate → Import chunk plan**. Each marina provides two recreational launch markers in open water for worlds that support vessels. When a map already has team berths, the editor preserves them.
 
@@ -33,6 +33,6 @@ These are original, editable game layouts. The references informed waterfront us
 - Shelter Island combines a long bayside park with a public ramp, sand, paths and fishing access. Its waterside circulation informed the yacht basin. [Port of San Diego, Shelter Island Shoreline Park](https://www.portofsandiego.org/experiences/where-go/shelter-island/shelter-island-shoreline-park)
 - Mission Bay's Bonita Cove combines water access with picnic and barbecue areas. That relation between a sheltered beach and its park informed the marina cove. [City of San Diego, Bonita Cove](https://www.sandiego.gov/park-and-recreation/parks/regional/missionbay/bonitacove)
 - Sweetwater Park's dunes, native meadow and paths informed the quieter backdune treatment. [Port of San Diego, Sweetwater Park](https://www.portofsandiego.org/experiences/where-go/chula-vista-bayfront/sweetwater-park)
-- Tuna Harbor's documented finger lengths provide a local scale reference. The yacht basin uses fingers 15–24 metres long. [Port of San Diego, Commercial Fishing](https://www.portofsandiego.org/maritime/commercial-fishing)
+- Tuna Harbor's documented finger lengths provide a local scale reference for the yacht basin. [Port of San Diego, Commercial Fishing](https://www.portofsandiego.org/maritime/commercial-fishing)
 
 For a site-specific recreation, trace the surveyed shore within its coverage, match terrain and water to the same vertical datum, and verify modern docks and ramp elevations separately. NOAA documents the acquisition date, coverage and estimated positional accuracy of its Port of San Diego shoreline survey. [NOAA coastal mapping survey metadata](https://www.fisheries.noaa.gov/inport/item/67610/full-list)

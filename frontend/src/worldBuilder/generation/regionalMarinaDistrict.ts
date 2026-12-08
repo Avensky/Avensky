@@ -5,6 +5,7 @@ import { colliderBox } from "./excavation.ts";
 import { landSurvey } from "./landSurvey.ts";
 import { sanDiegoWaterfront } from "./sanDiegoWaterfront.ts";
 import marinaAssets from "../../../../avenlab-server/src/assets/staging-marina-layout.json" with {type:"json"};
+import craftProfiles from "../../../../avenlab-server/src/assets/staging-air-water-controls.json" with {type:"json"};
 
 type Local = [number,number];
 type Basin = {id:string; short:string; name:string; yaw:number; channel:Local[]};
@@ -141,11 +142,13 @@ export function regionalMarinaObjects():LayoutObject[] {
           if((j+k+(side+1)/2)%3!==0)continue;
           const sailing=club || (j+k)%2===1;
           const yacht=structuredClone(sailing?sailboat:motorboat), scale=sailing?.78:.19;
+          const profile=craftProfiles.find(craft=>craft.id===yacht.piece)!;
           yacht.id="marina-moored-"+site.short+"-"+j+"-"+k+"-"+(side+1);
-          yacht.position=at(u,v+2,(sailing?-.9:-1.86)*scale);
           yacht.size=yacht.size.map(n=>n*scale) as V3;
-          // The Iolla's long axis is local X. The motor yacht's long axis is local Z.
-          yacht.yaw=site.yaw+(sailing?0:90);
+          // Berth bow-in on each bank, with fender space at the head of the slip.
+          const offset=trunk.size[0]/2+.45+profile.dimensions[2]*scale/2;
+          yacht.position=at(spine+side*offset,v+2,-profile.draft*scale);
+          yacht.yaw=site.yaw-side*90+profile.modelYaw;
           yacht.name=site.name+(sailing?" · Iolla sailboat":" · motor yacht");
           items.push(yacht);
         }
