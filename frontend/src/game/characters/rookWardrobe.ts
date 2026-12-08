@@ -65,7 +65,7 @@ export function previewRookPiece(choice: CharacterChoice, item: RookLayerPiece):
   if (!rookLayerAvailable(item)) return undefined;
   let draft = choice;
   for (const [slot, ids] of Object.entries(item.requires ?? {}) as [RookLayerSlot, string[]][]) {
-    if (ids.includes(rookLayersFor(draft).slots[slot] ?? "")) continue;
+    if (rookLayerRequirementMissing(rookLayersFor(draft).slots, item) !== slot) continue;
     const support = ids.map(getRookLayer).find(row => row && rookLayerAvailable(row));
     const next = support && previewRookPiece(draft, support);
     if (!next) return undefined;
