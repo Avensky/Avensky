@@ -10,7 +10,7 @@ import {coastalTerrain} from '../generation/coastalTerrain.ts';
 import {glassDamage} from './libraryCatalog.ts';
 import { kitAsset, kitPieces } from "../mapKit/catalog.ts";
 import { fencePieces, isFence } from "../fences/catalog.ts";
-import { harborPieces, railDamage } from "../generation/harborPieces.ts";
+import { basculeRailParts, harborPieces, railDamage } from "../generation/harborPieces.ts";
 import { controlPieces } from "../roads/streetControls.ts";
 import { roadProfilePieces } from "../roads/roadProfiles.ts";
 import { streetProps } from "../props/streetPropCatalog.ts";
@@ -374,7 +374,7 @@ export function layoutShapeCount(objects: LayoutObject[], fitted = railCount(obj
   let shapes = fitted;
   for (const item of objects) {
     const {road, model, terrain} = item;
-    shapes += item.parts.length + lampStations(item.piece).length;
+    shapes += item.parts.length + lampStations(item.piece).length + basculeRailParts(item).length;
     if (terrain) shapes += 2 * (terrain.columns - 1) * (terrain.points.length / terrain.columns - 1);
     else if (road) shapes += roadAsset(road.asset)!.colliders.filter(c => roleSolid(c.role, road)).length;
     else if (model) shapes += modelAsset(model.asset)!.colliders.filter(c => modelSolid(c.role, model)).length;

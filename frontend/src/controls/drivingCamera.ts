@@ -26,3 +26,13 @@ export function drivingCameraLabel(view: string): string {
   if (view === "BIRDS_EYE") return "Overhead";
   return "Chase";
 }
+
+
+/** Activate the same visible, enabled recovery action used by a touch player. */
+export function activateWaterReturn(): boolean {
+  if (!canControlRecoveryCamera()) return false;
+  const button = document.querySelector<HTMLButtonElement>('button[data-water-return]:enabled');
+  if (!button) return false;
+  button.click();
+  return true;
+}

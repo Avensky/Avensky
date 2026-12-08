@@ -1,4 +1,4 @@
-/* Combat health is a passive readout; it must never steal driving/aim input. */
+/* Only the water return action accepts pointer input over the driving view. */
 .vehicle-defeated-banner{position:fixed;top:calc(env(safe-area-inset-top,0px) + 76px);left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:10px;text-align:left;width:max-content;max-width:calc(100vw - 24px);padding:7px 12px;box-sizing:border-box;border:1px solid #ffffff24;border-radius:6px;background:#09121ad9;color:var(--app-text,#e7eff8);pointer-events:none;z-index:30;box-shadow:none}
 .vehicle-defeated-banner strong{font-size:13px;color:var(--app-text,#e7eff8);letter-spacing:.02em}
 .vehicle-defeated-banner small{font-size:10px;color:var(--app-muted,#bdc7d4);font-weight:400}
@@ -12,3 +12,6 @@ html[data-reduce-motion=true] .vehicle-damage-flash{display:none}
 .vehicle-recovery-copy .controller-key{width:18px;height:18px;font-size:9px}
 /* Ambient radio captions share this top lane; critical recovery feedback owns it. */
 body:has(.vehicle-defeated-banner) .dialogue-subtitle-region[data-dialogue-context="radio"]{visibility:hidden}
+.vehicle-water-return{display:grid;gap:4px;max-width:12em}
+.vehicle-water-return button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:4px 10px;pointer-events:auto;touch-action:manipulation;border:1px solid #ffffff52;border-radius:5px;background:#183346;color:#eff8ff;font:inherit;font-size:12px}
+.vehicle-water-return button:focus-visible{outline:2px solid currentColor}

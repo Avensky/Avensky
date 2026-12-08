@@ -205,6 +205,17 @@ async function checkSoleContacts(car, t) {
         const toe = new Vector3(), closest = new Vector3();
         const input = { automatic: true, reducedMotion: false, gear: 2, throttle: 0, brake: 0, speedKph: 50, delta: 1 / 60 };
         const step = () => { seat.update(true, 0, input); frame.updateMatrixWorld(true); };
+        const checkSeatedSoles = phase => {
+          frame.updateMatrixWorld(true);
+          let lowest = Infinity;
+          for (let i = 0; i < shoe.geometry.attributes.position.count; i++) {
+            shoe.getVertexPosition(i, toe).applyMatrix4(shoe.matrixWorld);
+            lowest = Math.min(lowest, frame.worldToLocal(toe).y);
+          }
+          assert.ok(lowest > floor, `${id} ${phase}: sole ${lowest.toFixed(4)} m, carpet ${floor.toFixed(4)} m`);
+        };
+        seat.update(false, 0);
+        checkSeatedSoles("cold exterior");
         step();
         const clutch = frame.getObjectByName("brz-pedal-clutch");
         const gas = frame.getObjectByName("brz-pedal-throttle");
@@ -269,6 +280,14 @@ async function checkSoleContacts(car, t) {
           check(rest);
           check(gas);
         }
+        input.brake = 1;
+        for (let i = 0; i < 40; i++) step();
+        seat.update(false, 0);
+        frame.rotation.set(.97, -.48, 2.42);
+        frame.position.set(-22, -6, 31);
+        checkSeatedSoles("rolling wreck");
+        seat.update(true, 0);
+        checkSeatedSoles("returning cockpit before telemetry");
       } finally { seat?.stop(); release?.(); hero.dispose(); }
     });
   } finally { await vite.close(); }

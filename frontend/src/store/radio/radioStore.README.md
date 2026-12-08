@@ -53,6 +53,10 @@ The fixed interleaved review order wraps after one pass. Dashboard votes are sav
 
 Tap the center console's RADIO readout to open the catalog, or choose Browse catalog from the driving HUD source menu. All combines unique broadcast tracks and, on staging, Discovery previews. Filter by Full tracks or Previews and search by title, artist, category or preview number. The catalog lists 24 results per page and fetches no audio until selection. Selecting a song powers on the radio, keeps mute and ratings intact, and continues on its station. Preview numbers use the original stable Discovery order.
 
+## Water recovery
+
+When the server reports that the occupied road vehicle has gone into water, the radio keeps playing the current song. A high-shelf filter softens music and recorded DJ audio underwater. Hardware without an active Web Audio route uses the media volume where supported. Both crossfade decks follow the same mix. Returning to land restores the listening level. Power, mute, station selection and track position remain under the player's control.
+
 ## Station browsing and overlap
 
 Use **All stations** to browse one lineup without changing playback. **Tune in** starts or resumes its rotation. On staging each preview has one editorial station assignment in addition to its permanent Discovery position. Some specialty shows include related styles. Only Discovery keeps sequential order and updates its saved audition number. The 62 full songs stay available outside staging. Soft Landing shares four full recordings, so station totals overlap.

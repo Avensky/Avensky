@@ -2341,3 +2341,53 @@ async fn garage_ride_only_applies_at_first_practice_spawn() {
         cleanup(s).await;
     }
 }
+
+#[tokio::test]
+async fn water_recovery_skips_only_the_current_free_drive_water_timer() {
+    let s = server(3, 8);
+    let (driver, _, _) = client(&s, "Water recovery driver").await;
+    s.spawn(&driver, "road_precision", "brz").await.unwrap();
+    let runtime = s.runtime(&driver).await.unwrap();
+    let (mut request, body) = {
+        let mut room = runtime.lock().await;
+        let body = room.physics.vehicles[&driver].body;
+        room.physics.defeat_from_environment(&driver, "water");
+        let health = &room.physics.vehicle_health[&driver];
+        assert!(health.respawn_remaining_s > 0.);
+        (json!({"action":"water_recovery","world":room.game.room_id,"vehicle":"brz",
+            "damage_seq":health.damage_seq,"deaths":health.deaths}), body)
+    };
+    for (field, stale) in [("world", json!(9999)), ("vehicle", json!("tank")),
+        ("damage_seq", json!(0)), ("deaths", json!(0))] {
+        let mut stale_request = request.clone();
+        stale_request[field] = stale;
+        assert!(s.handle(&driver, stale_request).await.is_err());
+    }
+    {
+        let mut room = runtime.lock().await;
+        room.physics.vehicle_health.get_mut(&driver).unwrap().last_damage_kind = "impact".into();
+    }
+    assert!(s.handle(&driver, request.clone()).await.is_err());
+    {
+        let mut room = runtime.lock().await;
+        room.physics.vehicle_health.get_mut(&driver).unwrap().last_damage_kind = "water".into();
+        room.physics.set_combat_allowed(true);
+    }
+    assert!(s.handle(&driver, request.clone()).await.is_err());
+    runtime.lock().await.physics.set_combat_allowed(false);
+    assert_eq!(s.handle(&driver, request.clone()).await.unwrap()["queued"], true);
+    assert_eq!(s.handle(&driver, request.clone()).await.unwrap()["queued"], true);
+    {
+        let mut room = runtime.lock().await;
+        let h = &room.physics.vehicle_health[&driver];
+        assert!(h.defeated && h.respawn_remaining_s == 0.);
+        room.physics.advance_vehicle_lives(crate::physics::SIMULATION_DT);
+        let h = &room.physics.vehicle_health[&driver];
+        assert!(!h.defeated);
+        assert_eq!((h.deaths, h.stats.respawns), (1, 1));
+        assert_eq!(room.physics.vehicles[&driver].body, body);
+    }
+    request["target"] = json!("another-player");
+    assert!(s.handle(&driver, request).await.is_err());
+    cleanup(s).await;
+}

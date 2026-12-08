@@ -678,6 +678,29 @@ impl Server {
             // These handlers reply directly or publish their own config/gameplay packet.
             "editor_vehicle_get" | "editor_vehicle_apply" | "editor_document_get" => return self.handle_alpha(player, &value).await,
             "career_history" | "career_match" => return self.handle_career(player, &value).await,
+            "water_recovery" => {
+                let runtime = self.runtime(player).await?;
+                let mut room = runtime.lock().await;
+                if room.round.is_some() || room.physics.combat_allowed() {
+                    return Err("Early water recovery is available in free drive.".into());
+                }
+                let entity = room.game.entities.get(player).ok_or("Your vehicle is unavailable.")?;
+                if value["world"].as_u64() != Some(room.game.room_id as u64)
+                    || entity.vehicle_id.is_none() || value["vehicle"].as_str() != entity.vehicle_id.as_deref()
+                    || room.hub_walking(player) {
+                    return Err("Your vehicle or world changed.".into());
+                }
+                let health = room.physics.vehicle_health.get_mut(player).ok_or("Your vehicle is unavailable.")?;
+                if !health.defeated || health.last_damage_kind != "water"
+                    || value["damage_seq"].as_u64() != Some(u64::from(health.damage_seq))
+                    || value["deaths"].as_u64() != Some(u64::from(health.deaths)) {
+                    return Err("This water recovery has ended.".into());
+                }
+                // The next simulation tick checks support, water and occupancy.
+                // An occupied return point leaves the wreck in the water.
+                health.respawn_remaining_s = 0.;
+                return Ok(json!({"queued":true}));
+            }
             "vehicle_revive" => return self.handle_vehicle_revive(player, &value).await,
             // Gameplay snapshots already carry these effects; recasting the social lobby for each shot stalls unrelated peers.
             "vehicle_heal_pack" => return self.handle_vehicle_heal_pack(player, &value).await,

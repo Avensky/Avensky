@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Color, type Group, type Mesh, type MeshBasicMaterial, type MeshStandardMaterial } from "three";
 import { useNetworkStore } from "../../store/session/networkStore";
 import type { LayoutObject } from "../../worldBuilder/document/layoutDocument";
+import { basculeRailParts } from "../../worldBuilder/generation/harborPieces";
 import { basculeGeometry, deckGrain } from "./basculeBridge";
 import { bridgeAngle, bridgeStop } from "./bridgeMotion";
 
@@ -72,9 +73,12 @@ export function BridgeLeaf({item,wireframe,live,collisionOnly,lowDetail,destroye
     </group>}
     {!destroyed && <group ref={hinge}>
       {showSteel?<group scale={scale}><MovingSpan steel={steel} item={item} photo={photo}/></group>:
-        <mesh position={[item.size[0]/2,-item.size[1]/2,0]} scale={item.size}>
-          <boxGeometry/><meshStandardMaterial color={item.color} wireframe={wireframe}/>
-        </mesh>}
+        <group scale={item.size}>
+          {[...item.parts, ...basculeRailParts(item)].filter(part=>!collisionOnly || (item.solid && part.solid!==false)).map((part,i)=>
+            <mesh key={i} position={part.position} scale={part.size}>
+              <boxGeometry/><meshStandardMaterial color={part.color??item.color} wireframe={wireframe}/>
+            </mesh>)}
+        </group>}
     </group>}
   </group>;
 }

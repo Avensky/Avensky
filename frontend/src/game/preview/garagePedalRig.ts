@@ -12,6 +12,13 @@ export const BRZ_PEDAL_LAYOUT: GaragePedalLayout = {
   clutch: { offset: [.111, .040, .137], width: .060, throw: .40 },
 };
 
+const treadInset = .010;
+export function restingPedalContact(origin: Vector3, pedal: Pedal) {
+  const contact = origin.clone().add(new Vector3(...pedal.offset));
+  contact.z -= treadInset;
+  return contact;
+}
+
 export function createGaragePedalRig(car: Object3D, origin: Vector3, layout: GaragePedalLayout, source = car) {
   const faces = layout === BRZ_PEDAL_LAYOUT ? prepareBrzPedalGeometry(source) : undefined;
   const root = new Group();
@@ -26,14 +33,13 @@ export function createGaragePedalRig(car: Object3D, origin: Vector3, layout: Gar
   const armMaterial = new MeshStandardMaterial({ color: 0x22242a, roughness: .86 });
   const geometries: BoxGeometry[] = [];
   const makePedal = (name: PedalName) => {
-    const { offset, width, throw: arc, floorHinged } = layout[name];
-    const center = origin.clone().add(new Vector3(...offset));
+    const { width, throw: arc, floorHinged } = layout[name];
     const lever = new Vector3(0, floorHinged ? .078 : -.125, -.023);
     const hinge = new Group();
     hinge.name = "garage-pedal-" + name;
-    hinge.position.copy(center).sub(lever);
     const contact = lever.clone();
-    contact.z -= .010;
+    contact.z -= treadInset;
+    hinge.position.copy(restingPedalContact(origin, layout[name])).sub(contact);
     let plate: Mesh;
     if (faces) {
       plate = faces[name];

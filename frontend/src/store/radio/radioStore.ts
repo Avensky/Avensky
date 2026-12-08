@@ -7,6 +7,7 @@ import stations from "./stations.json";
 import { assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { REVIEW_ID, REVIEW_KEY, reviewIndex, reviewTracks, isPreview, previewStation } from "./review";
 
+import { releaseRadioMedia } from "../../audio/radioWaterMix";
 import { crossfade, type Deck } from "./crossfade";
 import { broadcastMix } from "./broadcastMix";
 
@@ -34,6 +35,7 @@ type QueueTrack = { local: File } | { broadcast: StationTrack };
 type RadioState = {
   powered: boolean;
   inRange: boolean;
+  submerged: boolean;
   track: string;
   title: string;
   artist: string;
@@ -71,6 +73,7 @@ function savedPower() {
 export const useRadioStore = create<RadioState>(() => ({
   powered: savedPower(),
   inRange: true,
+  submerged: false,
   track: "NO SOURCE",
   title: "",
   artist: "",
@@ -119,7 +122,7 @@ let musicGain = 1;
 const blend = crossfade(() => {
   const state = useRadioStore.getState();
   return state.muted ? 0 : state.volume * musicGain;
-});
+}, () => useRadioStore.getState().submerged);
 function applyVolume(gain = musicGain) {
   musicGain = gain;
   if (audio) blend.apply(audio);
@@ -221,6 +224,7 @@ function prepareTransition() {
 function player(promote?: HTMLAudioElement) {
   if (!audio || promote) {
     if (audio) {
+      releaseRadioMedia(audio);
       audio.onplay = audio.onpause = audio.onended = audio.onerror = audio.ontimeupdate = null;
     }
     audio = promote ?? new Audio();
@@ -275,6 +279,12 @@ function pauseTransport() {
 export function stopRadio() {
   playRequested = false;
   pauseTransport();
+}
+
+export function setRadioSubmerged(submerged: boolean) {
+  if (useRadioStore.getState().submerged === submerged) return;
+  useRadioStore.setState({ submerged });
+  applyVolume();
 }
 
 /** Range is transient and independent of the saved power switch. */

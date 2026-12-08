@@ -115,6 +115,12 @@ Exit evidence: the full campaign reaches an appropriate ending from supported br
 
 Prototype one Vela City neighborhood with a travel handoff, one existing owned car, one local contact and one event. Keep old homes, money, relationships and origin rewards intact. Prove this small transfer before expanding the city or undertaking the Cairnfall and Sundrift concepts.
 
+## Future expansion candidate — Underwater vehicle exits and exploration
+
+Let players leave a sunken vehicle, swim to a bank or dock, and discover objects hidden on the riverbed or seafloor. Start with one crossing where a player can see a landmark from the sinking car, then try reaching it on foot or by swimming. Measure the time from the wreck to a usable shore exit with touch and controller. Keep a quick return to land available to players who want to resume driving.
+
+Before scheduling the expansion, decide how passengers exit an overturned car, where players can climb out of the water, and how the owned vehicle is recovered. Test the driver, passengers and vehicle together across reconnects. Swimming, underwater exits and discoverable objects are future work.
+
 ## Working rules for every increment
 
 Use a focused branch and follow the existing merge and staging workflow. Keep authored story data, server authority and presentation responsibilities distinct. Extend the installed map and asset pipelines; generated world catalogs are outputs, not parallel hand-edited sources. Do not increase map breadth, NPC counts and simulation complexity in the same unmeasured change.

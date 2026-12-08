@@ -49,7 +49,7 @@ import { ExcavatedWaterfall } from '../../world/props/ExcavatedWaterfall';
 import {HarborBuildings, HarborBuildingLods, HarborStreet} from "../../world/props/HarborStructures";
 import { kitAsset } from "../mapKit/catalog";
 import { KitInstances, KitMesh } from "../mapKit/KitMesh";
-import { CARRIER,LIFT } from "../generation/harborPieces";
+import { basculeRailParts, CARRIER, LIFT } from "../generation/harborPieces";
 import {DESTROYER,HAWAII_DOCKED,LOUISIANA_DOCKED} from "../generation/harborPieces";
 import { BridgeLeaf } from "../../world/props/BridgeLeaf";
 import { BigEDocked } from "../../world/props/HarborPieces";
@@ -336,7 +336,9 @@ export const LayoutInstances = memo(function LayoutInstances({
             (!collisionOnly || o.solid || (limitCityScenery && !wireframe && o.piece==="lane-paint")),
         )
         .flatMap((item) => {
-          const raw=tile && parcelIndex(item.piece)!==undefined ? skylineParts(item) : regional && detailed ? paintedParts(item) : item.parts;
+          const raw=tile && parcelIndex(item.piece)!==undefined ? skylineParts(item)
+            : regional && detailed ? paintedParts(item)
+            : item.piece===LIFT ? [...item.parts, ...basculeRailParts(item)] : item.parts;
           const base=wireframe ? raw : freewaySurfaceParts(item,raw);
           return (detailed && (!lowDetail || item.piece===aquariumPiece) ? structureParts(item,base,transit.fittedBore,!!tunnels) : base)
             .filter((part) => (!collisionOnly || part.solid !== false || (limitCityScenery && !wireframe && (item.piece==="lane-paint" || (item.piece==="excavated-road" && isRoadFinish(part))))) &&

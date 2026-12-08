@@ -215,5 +215,43 @@ test('team filters and Heroes respect controller ownership',async t=>{
    await press(4,true);assert.equal(sent.length,2);assert.equal(sent.at(-1).action,'vehicle_revive');assert.equal(input.getState().input.vehicleMask&VehicleFlags.BOOST,0);await reply();await press(4,false);
    await act(async()=>network.setState({snapshot:{tick:11,entities:[{...actor,health:{...actor.health,revive_cooldown_s:20}},target]}}));await press(4,true);assert.equal(sent.length,2,'cooldown blocks a new request');assert.equal(input.getState().input.vehicleMask&VehicleFlags.BOOST,0);await press(4,false);client.setSocialConnection(null);
   });
+  await t.test('water recovery accepts a fresh A or R and leaves orbit, chat and held input available',async()=>{
+   const {VehicleHealthHUD}=await load('combat/VehicleHealthHUD.tsx');
+   const {watchRecoveryCamera}=await load('components/camera/recoveryCamera.ts');
+   const {useWorldStore:world}=await load('store/world/worldStore.ts');
+   const sent=[];
+   client.setSocialConnection({readyState:WebSocket.OPEN,send:body=>sent.push(JSON.parse(body))});
+   const stop=watchRecoveryCamera();
+   const actor={id:'driver',room_id:1,vehicle_id:'brz',position:[0,-2,0],rotation:[0,0,0,1],health:{
+    hp:0,max_hp:500,defeated:true,damage_seq:12,deaths:2,last_damage_kind:'water',respawn_remaining_s:11}};
+   const receipt=()=>network.getState().setSnapshot({tick:20+sent.length,entities:[actor]},performance.now());
+   const key=(code,repeat=false)=>act(async()=>window.dispatchEvent(new window.KeyboardEvent('keydown',{code,repeat,bubbles:true,cancelable:true})));
+   try {
+    await press(0,true);
+    await act(async()=>{
+     world.setState({map:{...world.getState().map,combat_allowed:false,combat_world_id:1}});
+     network.setState({connected:true,playerId:'driver',room_id:1});
+     receipt();
+     root.render(h('div',null,h(GameController),h(Keyboard),h(VehicleHealthHUD)));
+    });
+    await poll();await poll();
+    assert.equal(sent.length,0,'a button held before defeat leaves the wreck on screen');
+    pad.axes[2]=.5; // A works while orbiting the sinking vehicle.
+    await press(0,false);
+    await key('Enter');await key('KeyR',true);
+    assert.equal(sent.length,0,'chat and an autorepeating reset cannot skip the descent');
+    await press(0,true);await poll();
+    assert.equal(sent.length,1);assert.equal(sent[0].action,'water_recovery');
+    await press(0,false);
+    await act(async()=>client.receiveSocialResult({request_id:sent[0].request_id,ok:false,message:'Try again'}));
+    await key('KeyR');
+    assert.equal(sent.length,2);
+    assert.deepEqual({...sent[0],request_id:0},{...sent[1],request_id:0});
+    await act(async()=>client.receiveSocialResult({request_id:sent[1].request_id,ok:true,data:{queued:true}}));
+   }finally{
+    pad.axes.fill(0);
+    await act(async()=>{stop();client.setSocialConnection(null);});
+   }
+  });
  }finally{if(root)await act(async()=>root.unmount());await vite?.close();dom.window.close();for(const[key,value]of old)if(value)Object.defineProperty(globalThis,key,value);else delete globalThis[key];}
 });
