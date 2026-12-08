@@ -50,6 +50,12 @@ function partsTouch(a: SolidPart, b: SolidPart) {
 }
 function solidParts(item: LayoutObject) {
   if (!item.solid) return [] as SolidPart[];
+  // GLB prefabs and road meshes store their detailed solid shapes in the
+  // registered model/road, not in LayoutObject.parts. Use a conservative
+  // world-space envelope rather than letting their empty parts bypass clearance.
+  if ((item.model || item.road) && !item.parts.length)
+    return [{position:[item.position[0],item.position[1]+item.size[1]/2,item.position[2]],
+      size:item.size,yaw:item.yaw*radians}];
   return item.parts.filter(part => part.solid !== false).map(part => partTransform(item,part));
 }
 function inspectExisting(base: WorldLayout, addedPieces: LayoutObject[]) {
