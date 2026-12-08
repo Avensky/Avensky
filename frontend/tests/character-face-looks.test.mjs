@@ -63,7 +63,7 @@ test('native Rook identities preserve authored expressions and seated eyes, lips
     assert.equal(a.mesh.geometry.morphAttributes.normal.length, a.mesh.geometry.morphAttributes.position.length);
     const model = {
       rookDorian: true, materials: new Map(), pieceMaterials: new Map(), hairDyes: new Map(),
-      applyFaceColors() {}, applyFaceLook: face.prepareVillagerFaceLook(a.root),
+      applyFaceColors() {}, applyBrowStyle() {}, applyFaceLook: face.prepareVillagerFaceLook(a.root),
       faceAccessories: { setGlasses() {}, setColors() {} },
     };
     const setLook = id => applyVillagerLook(model, catalog.characterLook({

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { GameButton } from "../../components/GameButton";
 import { ControlGlyph } from "../../components/controller/ControlGlyph";
 import { AngledGameTab } from "../../components/menus/MenuTabButton";
@@ -14,10 +14,10 @@ import { AppearanceHeading } from "../characters/AppearanceHeading";
 import { useRookDorian } from "../characters/rookVisualState";
 import { CHARACTER_STYLES, attitudeName, type CharacterBody } from "../characters/characterStyles";
 import { CreatorColors } from "./CreatorColors";
-import { CreatorAppearanceSections, CreatorEyeDetails, hairFields, eyeFields, fieldLabels, type AppearanceField } from "./CreatorAppearanceSections";
+import { CreatorAppearanceSections, CreatorEyeDetails } from "./CreatorAppearanceSections";
 import { CreatorEyes } from "./CreatorEyes";
 import { CreatorHairstyles } from "./CreatorHairstyles";
-import { creatorSteps, type CreatorStep } from "./creatorSteps";
+import { creatorSteps, hairFields, eyeFields, fieldLabels, type AppearanceField, type CreatorStep } from "./creatorSteps";
 import { nextCreatorControl } from "./creatorNavigation";
 import { CreatorOption } from "./CreatorOption";
 import { PersonalityPoints } from "./PersonalityPoints";
@@ -131,10 +131,12 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
     else if (canSubmit) onSubmit();
   }
 
-  function selectedOption() {
+  const unavailableContour = step === "looks" && contoursUnavailable
+    && Boolean(choice.appearance?.face_shape && choice.appearance.face_shape !== "original");
+  const selectedOption = useCallback(() => {
     // Opening a fallback preview must not focus/pick Original over a saved
     // contour that this actor cannot render. Keep the draft and offer Back.
-    if (step === "looks" && contoursUnavailable && choice.appearance?.face_shape && choice.appearance.face_shape !== "original") {
+    if (unavailableContour) {
       return panel.current?.querySelector<HTMLElement>('[data-creator-option="appearance-back"]') ?? null;
     }
     return panel.current?.querySelector<HTMLElement>("[data-creator-hair-back]") ??
@@ -142,7 +144,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       panel.current?.querySelector<HTMLElement>('[data-creator-option][aria-pressed="true"]') ??
       panel.current?.querySelector<HTMLElement>('[data-creator-option]:not([data-creator-option="appearance-back"])') ??
       panel.current?.querySelector<HTMLElement>("[data-creator-option]") ?? null;
-  }
+  }, [unavailableContour]);
   function beginName(controller: boolean) {
     const input = nameInput.current;
     if (!input) return;
@@ -234,7 +236,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       panel.current?.querySelector<HTMLElement>('[data-build-tile="'+returnTile.current+'"]')?.focus({preventScroll:true});
       returnTile.current = null;
     } else if (!panel.current?.contains(document.activeElement)) selectedOption()?.focus({ preventScroll: true });
-  }, [step, activeField, buildSection, final, inspectedHair]);
+  }, [step, activeField, buildSection, final, inspectedHair, selectedOption]);
   function keyboard(event: KeyboardEvent) {
     if (event.defaultPrevented || event.target === nameInput.current || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
     const key = event.key.toLowerCase();

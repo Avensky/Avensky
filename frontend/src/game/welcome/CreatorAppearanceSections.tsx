@@ -4,13 +4,8 @@ import { CHARACTER_APPEARANCE_OPTIONS, characterAppearance, type CharacterAppear
 import { EYE_EFFECTS } from "../characters/eyeAppearance";
 import { CreatorOption } from "./CreatorOption";
 
-export const hairFields = ["hairstyle", "hair_color"] as const;
-export const eyeFields = ["eye_shape", "eye_type", "eye_color", "brow_style", "brow_color", "eye_effect"] as const;
-export type AppearanceField = typeof hairFields[number] | typeof eyeFields[number];
-export const fieldLabels: Record<AppearanceField, string> = {
-  hairstyle: "Hairstyle", hair_color: "Hair color", eye_shape: "Eye shape", eye_type: "Iris type",
-  eye_color: "Iris color", brow_style: "Eyebrows", brow_color: "Eyebrow color", eye_effect: "Eye effects",
-};
+import { fieldLabels, type AppearanceField } from "./creatorSteps";
+
 const feature = {
   hairstyle: "hairstyle", hair_color: "hair", eye_shape: "eyes", eye_type: "eyes",
   eye_color: "eyes", brow_style: "brows", brow_color: "brows", eye_effect: "eyes",

@@ -183,7 +183,7 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes,
         {!driving && !departure && !roomEditorOpen && <GarageMenuMarkers />}
       </>}
     </> });
-  }, [choice, mode, creatorEmotes, shot, driving, rolling, departure, model, roomEditorOpen, parkingKey, homeVisit]);
+  }, [choice, mode, creatorFrame, creatorEmotes, shot, driving, rolling, departure, model, roomEditorOpen, parkingKey, homeVisit]);
   // Reframe the same actor when switching panels. Release the scene only on leaving this preview.
   useLayoutEffect(() => () => setGaragePreview(null), []);
   useLayoutEffect(() => {
