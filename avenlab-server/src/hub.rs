@@ -596,13 +596,13 @@ mod tests {
                 deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
                 motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
         for tick in 0..60 {
-            hub.input("avatar", Motion { x: 0.0, z: 1.0, run: false, jump: 0, yaw: None }, tick);
+            hub.input("avatar", Motion { x: 0.0, z: 1.0, run: false, jump: 0, climb:false, yaw: None }, tick);
             hub.step(&physics, tick);
         }
         let walked = hub.walkers["avatar"].feet.z;
         assert!(walked > 2.2 && walked < 2.6, "{walked}");
         for tick in 60..120 {
-            hub.input("avatar", Motion { x: 0.0, z: 1.0, run: true, jump: 0, yaw: None }, tick);
+            hub.input("avatar", Motion { x: 0.0, z: 1.0, run: true, jump: 0, climb:false, yaw: None }, tick);
             hub.step(&physics, tick);
         }
         assert!(hub.walkers["avatar"].feet.z - walked > 4.7);
