@@ -1,4 +1,4 @@
-import { getRookLayer, ROOK_LAYER_PIECES, rookOuterwearTop, rookLayerRequirementMissing } from "./rookWardrobeValidation";
+import { getRookLayer, ROOK_LAYER_PIECES, rookOuterwearTop, rookLayerRequirementMissing, rookVisibleWardrobe } from "./rookWardrobeValidation";
 export { getRookLayer, ROOK_LAYER_PIECES };
 import support from "../../../../packages/wardrobe-catalog/rook-layer-support.json";
 import { characterLook, type CharacterChoice } from "./characterCatalog";
@@ -42,7 +42,7 @@ export function rookLayerAvailable(item: RookLayerPiece) {
 
 /** No override means the character still wears their saved complete outfit. */
 export function rookLayersFor(choice: CharacterChoice): RookWardrobe {
-  if (choice.rookWardrobe) return choice.rookWardrobe;
+  if (choice.rookWardrobe) return rookVisibleWardrobe(choice.rookWardrobe);
   const original = ROOK_LAYER_PIECES.filter(item => item.donorOutfit === choice.outfit);
   const preset = original.length ? original : ROOK_LAYER_PIECES.filter(item => item.source === "base");
   const slots: RookWardrobe["slots"] = {}, dyes: NonNullable<RookWardrobe["dyes"]> = {};
