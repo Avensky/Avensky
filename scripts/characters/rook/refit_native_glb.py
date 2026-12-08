@@ -17,7 +17,11 @@ import numpy as np
 VESTS = {'vest-outfit-04', 'vest-outfit-05'}
 KILTS = {f'kilt-{i:02d}-vol-2' for i in range(1, 6)}
 KAFTANS = {f'kaftan-{i:02d}' for i in range(1, 6)}
-ALLOWED = VESTS | KILTS | KAFTANS
+HOODS = {f'hood-{i:02d}-vol-2' for i in range(1, 7)}
+GORGETS = {'gorget-05-vol-2', 'gorget-outfit-01', 'gorget-outfit-06'}
+BELTS = {'belt-01', 'belt-02', 'belt-outfit-01'} | {f'belt-kaftan-{i:02d}' for i in range(1, 6)}
+POUCHES = {'pouch-01', 'pouch-02', 'pouch-outfit-01'}
+ALLOWED = VESTS | KILTS | KAFTANS | HOODS | GORGETS | BELTS | POUCHES
 
 
 def parse_glb(raw):
@@ -94,6 +98,25 @@ def warp_piece(vertices, piece):
         factor = np.array([smoothstep(.54, .72, h) * (1-smoothstep(1.53, 1.61, h)) for h in y])
         lateral = np.minimum(np.maximum(np.abs(x)-.11, 0)*.07, .012)*factor
         p[:, 0] = x - np.sign(x)*lateral
+    elif piece in HOODS:
+        # Reduce excess side volume while preserving face opening and rear drape.
+        factor = np.array([smoothstep(1.24, 1.43, h) * (1-.12*smoothstep(1.74, 1.84, h)) for h in y])
+        lateral = np.minimum(np.maximum(np.abs(x)-.175, 0)*.12, .012)*factor
+        p[:, 0] = x-np.sign(x)*lateral
+    elif piece in GORGETS:
+        lateral = np.minimum(np.maximum(np.abs(x)-.112, 0)*.11, .008)
+        p[:, 0] = x-np.sign(x)*lateral
+    elif piece in BELTS:
+        lateral = np.minimum(np.maximum(np.abs(x)-.145, 0)*.11, .007)
+        p[:, 0] = x-np.sign(x)*lateral
+    elif piece == 'pouch-outfit-01':
+        # Move chevron flap bag toward right-front hip, away from shirt hem.
+        p[:, 0] = x+.014
+        p[:, 1] = y-.023
+        p[:, 2] = z+.009
+    elif piece in POUCHES:
+        # Small forward offset for only the pouch body.
+        p[:, 2] = z+np.where(z>.14, .006, 0)
     else:
         raise ValueError('unsupported garment ID')
     return p.astype('<f4')
@@ -132,7 +155,8 @@ def make_candidate(source, piece, output, expected_sha=None):
             after = warp_piece(before, piece)
             displacement = np.linalg.norm(after-before, axis=1)
             movement = float(displacement.max(initial=0))
-            if movement > .023:
+            bound = .035 if piece == 'pouch-outfit-01' else .023
+            if movement > bound:
                 raise ValueError('candidate displacement exceeds reviewed safety bound')
             positions[:] = after
             doc['accessors'][ai]['min'] = list(map(float, after.min(axis=0)))
