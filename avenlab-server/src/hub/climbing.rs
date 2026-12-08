@@ -483,6 +483,87 @@ mod tests {
         assert!(ledge.unwrap().x>=1.40);
     }
 
+    fn joined_corner(reverse:bool,gap:f32) -> PhysicsWorld {
+        let mut physics=PhysicsWorld::new();
+        physics.colliders.insert(ColliderBuilder::cuboid(0.25,4.0,2.3)
+            .translation(Vector::new(0.95,3.8,0.0)).build());
+        let z=if reverse {2.55} else {-2.55};
+        physics.colliders.insert(ColliderBuilder::cuboid(2.0,4.0,0.25)
+            .translation(Vector::new(2.70+gap,3.8,z)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        physics
+    }
+
+    fn corner_walk(physics:&PhysicsWorld,side:f32) -> Option<(CornerTransfer,Vector<f32>,Vector<f32>)> {
+        let feet=Vector::new(0.0,2.0,if side>0.0 {-2.22} else {2.22});
+        let normal=contact(physics,"person",feet,Vector::x())?;
+        let controller=KinematicCharacterController::default();
+        let capsule=Capsule::new_y(HALF_SEGMENT,RADIUS);
+        let plan=plan_corner(physics,"person",&controller,&capsule,
+            feet,normal,side,GripMode::Hanging)?;
+        let mut at=feet;
+        let mut heading=normal;
+        for i in 0..CORNER_STEPS {
+            let (status,_)=advance_corner(physics,"person",&controller,&capsule,at,plan_at_step(plan,i));
+            match status {
+                CornerStep::Moving(next,facing)=>{
+                    at=next;heading=facing;
+                }
+                CornerStep::Finished(next,normal,mode)=>{
+                    assert_eq!(mode,GripMode::Hanging);
+                    at=next;heading=normal;
+                    break;
+                }
+                CornerStep::Blocked=>panic!("preflighted route unexpectedly became blocked"),
+            }
+        }
+        Some((plan,at,heading))
+    }
+
+    fn plan_at_step(mut plan:CornerTransfer,step:u8)->CornerTransfer {
+        plan.step=step;
+        plan
+    }
+
+    #[test]
+    fn convex_corner_handoffs_work_in_both_directions_with_small_authoritative_steps() {
+        for side in [1.0,-1.0] {
+            let physics=joined_corner(side<0.0,0.0);
+            let (plan,end,heading)=corner_walk(&physics,side)
+                .expect("two adjacent real vertical faces permit cornering");
+            assert_eq!(plan.previous_mode,GripMode::Hanging);
+            assert!((plan.start_normal.dot(&plan.target_normal)).abs()<0.05);
+            assert!(end.x>0.70 && end.x<1.30);
+            assert!(end.z.abs()>2.60 && end.z.abs()<3.35);
+            assert!(heading.dot(&plan.target_normal)>0.99);
+            assert!(hand_contact(&physics,"person",end,plan.target_normal));
+            assert_eq!(CORNER_TURN_SECONDS,CORNER_STEPS as f32*SIMULATION_DT);
+        }
+    }
+
+    #[test]
+    fn unconnected_corner_or_nearby_fake_wall_does_not_enable_gripping_empty_air() {
+        let physics=joined_corner(false,1.0);
+        assert!(corner_walk(&physics,1.0).is_none(),
+            "a detached face cannot become a valid corner destination");
+        let mut physics=PhysicsWorld::new();
+        physics.colliders.insert(ColliderBuilder::cuboid(0.25,4.0,2.3)
+            .translation(Vector::new(0.95,3.8,0.0)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        assert!(corner_walk(&physics,1.0).is_none(),
+            "the end of a single wall must remain an unsupported edge");
+    }
+
+    #[test]
+    fn solid_obstruction_blocks_the_whole_corner_swing_before_it_begins() {
+        let mut physics=joined_corner(false,0.0);
+        physics.colliders.insert(ColliderBuilder::cuboid(0.20,1.0,0.20)
+            .translation(Vector::new(0.30,2.5,-2.68)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        assert!(corner_walk(&physics,1.0).is_none(),
+            "a narrow corner passage cannot phase a person through an obstruction");
+    }
+
     #[test]
     fn high_wall_cannot_be_mantled_from_the_floor() {
         let mut physics=PhysicsWorld::new();
