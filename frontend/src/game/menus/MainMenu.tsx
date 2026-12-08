@@ -17,6 +17,8 @@ import { createGarageStationNavigation } from "./garageStationNavigation";
 import { GarageEntryHeader } from "../welcome/GarageEntryHeader";
 import { MAIN_MENU_ITEMS } from "./menuItems";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
+import { useSocialStore } from "../../store/social/socialStore";
+import { confirmedResume } from "../preview/worldGarageResume";
 import "./garageMainMenu.css";
 
 const GarageEditor = lazy(() => import("../../worldBuilder/garage/GarageEditor"));
@@ -47,6 +49,10 @@ export function MainMenu() {
 
 function GarageStations() {
   const vehicle = useGarageParkingVehicle();
+  const worldView = useSocialStore(state => state.view);
+  const authoritativeWorld = worldView?.worlds.find(world => world.id === worldView.main_world_id);
+  const resumedAt = confirmedResume(worldView?.world_resume, worldView?.main_world_id, authoritativeWorld?.map);
+
   const selectedIndex = useUIStore(state => state.selectedMenuIndexById.main);
   const joining = useUIStore(state => state.mainWorldJoining);
   const error = useUIStore(state => state.mainWorldError);
@@ -192,6 +198,7 @@ function GarageStations() {
         </div>)}
       </div>
     </section>
+    {resumedAt && <p className="garage-menu-notice" role="status">Saved world location: {resumedAt.district_id.replaceAll("_", " ")} · {resumedAt.kind}. Enter World to resume at the server-confirmed location.</p>}
     <ScreenNotice message={joining ? undefined : error} role="alert" />
     {joining && <p className="garage-menu-notice"><MenuLoadingStatus>Entering the Harbor…</MenuLoadingStatus></p>}
     {stationNotice?.index === selectedIndex && <p className="garage-menu-notice">
