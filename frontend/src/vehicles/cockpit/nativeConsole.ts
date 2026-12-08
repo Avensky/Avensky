@@ -7,6 +7,7 @@ import type { Point } from "../../navigation/roadNavigation";
 import { instrumentBrightness } from "../../ui/Dashboard/dashboardModel";
 import { racingGaugeReadings, type RacingGaugeHealth } from "./racingGauges";
 import type { NativeConsoleNavigationView } from "./nativeConsoleNavigation";
+import { sanitizeNativeMapRange, type NativeMapRange } from "./brzMapRange";
 
 export type NativeConsoleTab = "nav" | "radio" | "car";
 export type NativeConsoleOptions = {
@@ -19,6 +20,7 @@ export type NativeConsoleOptions = {
   navigation?: NativeConsoleNavigationView;
   /** Brief station banner on NAV; expires without any timer or added canvas. */
   stationNotice?: string;
+  mapRange?: NativeMapRange;
   rating?: number;
   compactRadio?: boolean;
   radio?: {
@@ -52,7 +54,7 @@ function samePoint(a: Point | null, b: Point | null) {
 const copyPoint = (point: Point | null) => point && { x: point.x, z: point.z };
 type PaintedNavigation = {
   view: NativeConsoleNavigationView; revision: number; units: "mph" | "kmh"; key: string;
-  stationNotice: string;
+  stationNotice: string; mapRange: NativeMapRange;
   destination: Point | null; objective: Point | null;
 };
 type ChartRect = Point & { hx: number; hz: number };
@@ -209,15 +211,16 @@ export function prepareNativeConsole(root: Object3D, capability?: DisplayCapabil
     context!.fillRect(601, 57, 409, 46);
     text(name.toUpperCase(), 805, 80, 30, "#a9f2ff", 380);
   }
-  function navigation(view: NativeConsoleNavigationView | undefined, units: "mph" | "kmh", notice = "") {
+  function navigation(view: NativeConsoleNavigationView | undefined, units: "mph" | "kmh", notice = "",
+    selectedRange: NativeMapRange = 480) {
     if (!gpsReady(view)) {
       text("NAVIGATION", 512, 135, 72);
       text("WAITING FOR GPS", 512, 244, 48, "#9eafba");
       stationBanner(notice);
       return;
     }
-    // More geographic context, on the same authored head-unit mesh.
-    const range = 480, scale = CONTENT_HEIGHT / range;
+    // Scale is a persisted cockpit preference; it never changes world routing.
+    const range = selectedRange, scale = CONTENT_HEIGHT / range;
     const px = (x: number) => WIDTH / 2 + (x - view.x!) * scale;
     const py = (z: number) => CONTENT_HEIGHT / 2 + (z - view.z!) * scale;
     context!.save(); context!.beginPath(); context!.rect(0, 0, WIDTH, CONTENT_HEIGHT); context!.clip();
@@ -259,6 +262,7 @@ export function prepareNativeConsole(root: Object3D, capability?: DisplayCapabil
     context!.fillRect(0, CONTENT_HEIGHT - 42, WIDTH, 42);
     text(view.title.toUpperCase(), 470, 24, 34, "#f3f7fa", 830);
     text("N", 970, 24, 32, "#a5c2d0", 54);
+    text(`${range} M`, 884, 25, 25, "#a5c2d0", 108);
     const distance = view.metres === null ? view.destination ? "NO ROUTE" : "TAP TO SET DESTINATION"
       : view.metres < 8 ? "ARRIVED" : units === "mph" ? view.metres >= 1609.344 ? `${(view.metres / 1609.344).toFixed(1)} MI` : `${Math.round(view.metres * 3.28084)} FT`
       : view.metres >= 1000 ? `${(view.metres / 1000).toFixed(1)} KM` : `${Math.round(view.metres)} M`;
@@ -284,12 +288,13 @@ export function prepareNativeConsole(root: Object3D, capability?: DisplayCapabil
         engine: string; warning: boolean } | undefined;
       let key: readonly unknown[];
       const view = options.navigation, units = options.units ?? "mph";
+      const mapRange = sanitizeNativeMapRange(options.mapRange);
       const waiting = options.tab === "nav" && !gpsReady(view);
       const retain = !!capability?.()?.enabled;
       const stationNotice = options.tab === "nav" ? options.stationNotice ?? "" : "";
       if (options.tab === "nav") key = retain
-        ? waiting ? ["nav-waiting", stationNotice] : ["nav", view, view?.revision, units, stationNotice]
-        : ["nav", view?.revision, units, stationNotice];
+        ? waiting ? ["nav-waiting", stationNotice, mapRange] : ["nav", view, view?.revision, units, stationNotice, mapRange]
+        : ["nav", view?.revision, units, stationNotice, mapRange];
       else if (options.tab === "radio") {
         const radio = options.radio;
         const volume = Math.round(Math.max(0, Math.min(1, radio?.volume ?? 0)) * 100);
@@ -318,14 +323,15 @@ export function prepareNativeConsole(root: Object3D, capability?: DisplayCapabil
       previous = key;
       let paintKey: string;
       if (retain && waiting) {
-        paintKey = "nav-waiting/" + stationNotice;
+        paintKey = "nav-waiting/" + stationNotice + "/" + mapRange;
       } else if (retain && options.tab === "nav" && view) {
         paintKey = lastMap && lastMap.units === units && lastMap.stationNotice === stationNotice &&
+          lastMap.mapRange === mapRange &&
           lastMap.revision === lastMap.view.revision && sameNavigation(lastMap, view)
           ? lastMap.key : String(++revision);
         // Destinations can be resubmitted by reference after their coordinates
         // change. Remember the marker positions that actually reached the canvas.
-        lastMap = { view, revision: view.revision, units, key: paintKey, stationNotice,
+        lastMap = { view, revision: view.revision, units, key: paintKey, stationNotice, mapRange,
           destination: copyPoint(view.destination), objective: copyPoint(view.objective) };
       } else {
         lastMap = undefined;
@@ -335,7 +341,7 @@ export function prepareNativeConsole(root: Object3D, capability?: DisplayCapabil
       if (!paint) return;
       context = paint;
       context.fillStyle = "#080f15"; context.fillRect(0, 0, WIDTH, HEIGHT);
-      if (options.tab === "nav") navigation(options.navigation, options.units ?? "mph", stationNotice);
+      if (options.tab === "nav") navigation(options.navigation, options.units ?? "mph", stationNotice, mapRange);
       else if (radioLines && options.compactRadio) {
         compactRadioFace(radioLines, !!options.radio?.playing);
         return;

@@ -2,6 +2,7 @@ import type { Vector3 } from "three";
 import { radioStations, tuneRadioStation, toggleRadioMute, turnTrack, setRadioPower, setRadioVolume, toggleRadio,
   useRadioStore } from "../../store/radio/radioStore";
 import { adjacentStationId } from "./brzStationTuning";
+import { nextNativeMapRange } from "./brzMapRange";
 import { useCockpitView } from "../../ui/Cockpit/cockpitView";
 import { useUIStore } from "../../store/menus/uiStore";
 import { BRZ_RADIO_KEYS } from "./brzStackHardware";
@@ -23,7 +24,7 @@ type Panel = {
 };
 const keyLabels = {
   previous: "Previous radio station", play: "Play or pause radio", next: "Next radio station",
-  mute: "Mute radio", catalog: "Open radio catalog", nav: "Show navigation on center console",
+  mute: "Mute radio", catalog: "Open radio catalog", nav: "Show navigation or change map zoom",
 };
 const enabled = () => useCockpitView.getState().centerConsole;
 
@@ -87,7 +88,7 @@ export function prepareBrzRadioControls(stack: Panel, centers: Record<Side, Vect
   ];
   BRZ_RADIO_KEYS.forEach(({ id, point }, index) => {
     actions.push({
-      id: `brz-radio-${id}`, label: keyLabels[id], point, radius: .007, enabled,
+      id: `brz-radio-${id}`, label: keyLabels[id], point, radius: .007, minimum: 44, enabled,
       pressed: id === "play" || id === "mute" ? () => {
         const radio = useRadioStore.getState();
         return radio.powered && (id === "play" ? radio.playing : radio.muted);
@@ -95,7 +96,10 @@ export function prepareBrzRadioControls(stack: Panel, centers: Record<Side, Vect
       activate() {
         stack.pressRadioKey(index);
         if (id === "nav") {
-          useCockpitView.setState({ consoleTab: "nav" });
+          const view = useCockpitView.getState();
+          useCockpitView.setState(view.consoleTab === "nav"
+            ? { mapRange: nextNativeMapRange(view.mapRange) }
+            : { consoleTab: "nav" });
           return;
         }
         if (id === "catalog") {

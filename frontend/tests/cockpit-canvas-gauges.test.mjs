@@ -684,6 +684,27 @@ function navScene(revision = 1) {
   };
 }
 
+test("FR-S NAV zoom repaints only its own viewport and retains the legal route", t => {
+  const canvases = canvasDocument(t), fixture = nativeScreen(), rig = prepareNativeConsole(fixture.root);
+  t.after(() => { rig.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
+  const map = navScene(), texture = fixture.mesh.material[1].map;
+  const options = { ...consoleOptions, tab: "nav", navigation: map, mapRange: 480 };
+  const route = () => canvases[0].context.strokes.find(stroke => stroke.color === "#78e4ff")?.path;
+  rig.update(live(), options);
+  const base = texture.version, baseline = route();
+  assert.ok(baseline?.length, "render a real route from the same map");
+  assert.ok(words(canvases[0]).includes("480 M"));
+  rig.update(live(), { ...options, mapRange: 240 });
+  assert.equal(texture.version, base + 1, "closer zoom repaints exactly once");
+  assert.ok(words(canvases[0]).includes("240 M"));
+  assert.notDeepEqual(route(), baseline, "route canvas coordinates scale with map zoom");
+  rig.update(live(), { ...options, mapRange: 240 });
+  assert.equal(texture.version, base + 1, "unchanged zoom reuses the texture");
+  rig.update(live(), { ...options, mapRange: 960 });
+  assert.equal(texture.version, base + 2, "overview zoom repaints only on change");
+  assert.ok(words(canvases[0]).includes("960 M"));
+});
+
 test("FR-S NAV keeps the route and station banner on one screen with cached redraws", t => {
   const canvases = canvasDocument(t), fixture = nativeScreen(), rig = prepareNativeConsole(fixture.root);
   t.after(() => { rig.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
