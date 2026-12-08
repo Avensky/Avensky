@@ -94,6 +94,8 @@ The [world and quest roadmap](docs/WORLD_ROADMAP.md) organizes the next developm
 
 Read [world design](docs/WORLD_DESIGN.md), [the quest-authoring pipeline](docs/QUEST_PIPELINE.md), [character creation and future models](docs/CHARACTER_CREATION_PLAN.md), and [the full story and progression plan](docs/STORY_PROGRESSION.md). These are development plans. The [staging open-world guide](docs/STAGING_OPEN_WORLD.md) distinguishes existing behavior from remaining work.
 
+The [careers and jobs pipeline](docs/CAREER_AND_JOBS_PIPELINE.md) covers repeatable driving work, life-sim careers, promotions, and optional sidequests such as building a race car after work. It includes a contract brief and staging playtest checklist.
+
 [AVENSKY TECH Yard](docs/TECH_YARD.md) introduces the shared three-bay starter business and Uri's voiced delivery offer. His recorded shop-car loan leads into [First Delivery](docs/FIRST_DELIVERY.md): Inez's editable Harbor shop and quay pickup, a shared finite shipment, a bounded public conversation and a one-time 500 AVB reward saved to the character career. Existing delivery careers remain compatible. The rookie race, first vehicle title and complete campaign remain later milestones.
 
 [Dorian original looks](docs/assets/DORIAN_ORIGINAL_LOOKS.md) records seven native outfit assemblies and their private archive limitations. These candidates preserve the fitted [Uri v1](docs/assets/URI_DORIAN_CHARACTER.md) as the default; they do not register new runtime models or change Uri's identity.

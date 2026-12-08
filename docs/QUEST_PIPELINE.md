@@ -4,6 +4,8 @@ Status: proposed general implementation contract, December 1, 2026, with the foc
 
 Read [World Design](WORLD_DESIGN.md) for shared-world rules, [Story and Progression](STORY_PROGRESSION.md) for Borrowed Keys, [Character Creation](CHARACTER_CREATION_PLAN.md) for career entry, and [World Roadmap](WORLD_ROADMAP.md) for delivery order. Borrowed Keys is the vanilla campaign. Future expansions extend the same career and pipeline.
 
+For repeatable shifts, career ladders, and optional work or hobby sidequests, use the [careers and jobs pipeline](CAREER_AND_JOBS_PIPELINE.md) alongside the shared quest rules below.
+
 ## Current boundary
 
 The [staging guide](STAGING_OPEN_WORLD.md) documents shared Harbor Gate admission, vehicle/on-foot continuity, editable roads, and transport-layer checks. Timed races, multiplayer traffic, passenger trolley service, and home ownership remain future work at the inspected baseline, `f69272f79491e07dbc1e5a1006819ee79676b474`.
