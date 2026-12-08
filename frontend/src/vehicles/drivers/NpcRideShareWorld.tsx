@@ -31,9 +31,10 @@ function BoardingParty({party}:{party:NpcWorldParty}) {
     state.seconds=Math.min(12,state.seconds+Math.min(.1,Math.max(0,dt)));
     seconds.current=(party.phase==="waiting" ? 0:state.seconds);
     const car=readVehicle(party.driver);
+    const nearbyOrigin=party.phase==="exiting" ? party.exit_origin ?? party.pickup : party.pickup;
     const nearCamera=Math.hypot(
-      camera.position.x-party.pickup[0],camera.position.y-party.pickup[1],
-      camera.position.z-party.pickup[2])<(lowDetail?65:110);
+      camera.position.x-nearbyOrigin[0],camera.position.y-nearbyOrigin[1],
+      camera.position.z-nearbyOrigin[2])<(lowDetail?65:110);
     for(let i=0;i<party.party_size;i++){
       const group=groups.current[i];
       if(!group)continue;
