@@ -1324,7 +1324,7 @@ mod corner_transfer_tests {
         person.grip=Some(climbing::Grip{
             normal,remaining:climbing::GRIP_SECONDS,
             mode:climbing::GripMode::Hanging,hang_ticks:30,
-            lateral:0.0,corner:None,corner_retry:0,
+            lateral:0.0,corner:None,inner:None,corner_retry:0,
         });
         hub
     }
@@ -1405,7 +1405,7 @@ mod corner_transfer_tests {
             hub.walkers["human"].feet,Vector::x()).unwrap();
         hub.walkers.get_mut("human").unwrap().grip=Some(climbing::Grip{
             normal,remaining:climbing::GRIP_SECONDS,
-            mode:climbing::GripMode::Hanging,hang_ticks:30,lateral:0.0,corner:None,corner_retry:0,
+            mode:climbing::GripMode::Hanging,hang_ticks:30,lateral:0.0,corner:None,inner:None,corner_retry:0,
         });
         for tick in 0..100 {
             hub.input("human",Motion{climb:true,climb_lateral:1.0,
