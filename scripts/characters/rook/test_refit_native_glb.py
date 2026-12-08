@@ -48,12 +48,38 @@ class TrialRefitTests(unittest.TestCase):
     def test_bounded_warps_and_no_inward_rear_depth(self):
         points = np.array([[-.29, 1.1, -.12], [.29, 1.1, .22],
                            [-.28, .75, -.12], [.28, .75, .20]], dtype='<f4')
-        for piece in ('vest-outfit-04', 'vest-outfit-05', 'kilt-01-vol-2', 'kaftan-01'):
+        for piece in ('vest-outfit-04', 'vest-outfit-05', *(f'kilt-{i:02d}-vol-2' for i in range(1, 6)), 'kaftan-01'):
             fitted = warp_piece(points, piece)
             self.assertTrue(np.all(np.abs(fitted-points) < .024))
             self.assertTrue(np.all(fitted[:, 0]*points[:, 0] >= 0), piece)
             self.assertTrue(np.all(fitted[:, 2][points[:, 2] < 0] == points[:, 2][points[:, 2] < 0]), piece)
             self.assertTrue(np.all(np.isfinite(fitted)))
+
+
+
+    def test_all_kilt_shapes_keep_hip_height_and_rear_depth_stable(self):
+        original = self.make_asset()
+        from refit_native_glb import position_array
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / 'source.glb'
+            source.write_bytes(original)
+            src_doc, src_bin = parse_glb(original)
+            src_positions = position_array(src_doc, src_bin, 0)[0].copy()
+            for i in range(1, 6):
+                piece = f'kilt-{i:02d}-vol-2'
+                target = Path(tmp) / (piece + '.trial.glb')
+                result = make_candidate(source, piece, target, hashlib.sha256(original).hexdigest())
+                trial_doc, trial_bin = parse_glb(target.read_bytes())
+                trial_positions = position_array(trial_doc, trial_bin, 0)[0].copy()
+                self.assertEqual(result['positionVertices'], len(src_positions))
+                self.assertGreater(result['modifiedVertices'], 0)
+                self.assertTrue(np.array_equal(src_positions[:, 1:], trial_positions[:, 1:]),
+                    'kilt panels must preserve Y-up height and Z front/rear depth')
+                self.assertTrue(np.all(np.abs(trial_positions[:, 0]-src_positions[:, 0]) <= .01201))
+                self.assertTrue(np.all(np.signbit(trial_positions[:, 0]) == np.signbit(src_positions[:, 0])))
+                self.assertEqual(trial_doc['accessors'][1], src_doc['accessors'][1])
+                self.assertEqual(trial_bin[72:], src_bin[72:])
+                self.assertEqual(trial_doc['nodes'], src_doc['nodes'])
 
 
 if __name__ == '__main__':
