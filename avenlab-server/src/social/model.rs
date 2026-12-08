@@ -455,6 +455,16 @@ impl SocialData {
                 data.authored.classic_fleet_rooms.insert(world.id);
             }
         }
+        // Refuse corrupt or cross-career saved checkpoints at database load.
+        // A stale checkpoint must never decide where a client spawns.
+        for profile in data.profiles.values_mut() {
+            let active = profile.active_character.clone().unwrap_or_else(|| profile.id.clone());
+            profile.world_resumes.retain(|career, checkpoint| {
+                !career.is_empty() && career.len() <= 80 &&
+                (career == &profile.id || profile.characters.contains_key(career) || career == &active) &&
+                checkpoint.valid()
+            });
+        }
         for (world, owners) in &data.parking {
             let mut bays = BTreeSet::new();
             anyhow::ensure!(
@@ -519,6 +529,7 @@ impl SocialData {
                 token_hash: super::security::token_hash(&token),
                 account: None,
                 garage: None,
+                world_resumes: BTreeMap::new(),
                 friends: BTreeSet::new(),
                 progression: Default::default(),
                 rescue_day: None,
