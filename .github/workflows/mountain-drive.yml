@@ -31,7 +31,6 @@ on:
       - 'frontend/src/worldBuilder/generation/regionalDrive.ts'
       - 'frontend/src/worldBuilder/generation/summitTrail.ts'
       - 'frontend/src/navigation/lanes/**'
-      - 'avenlab-server/src/social/model.rs'
       - 'avenlab-server/src/social/authoring.rs'
       - 'avenlab-server/src/server/authoring.rs'
       - 'avenlab-server/src/world/authored_layout.rs'
@@ -39,6 +38,10 @@ on:
       - 'avenlab-server/src/vehicle_forces.rs'
       - 'avenlab-server/src/pavement_seam.rs'
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -53,6 +56,10 @@ jobs:
         with:
           node-version: '24'
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: avenlab-server -> target
+          key: mountain-release
       - run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
       - name: Verify tire contact at the saved Harbor Gardens road seam
         run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml pavement_seam::tests
