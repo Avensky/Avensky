@@ -1,3 +1,4 @@
+import { fitSwimWrap } from "./fittedWardrobe/swimSkirt";
 import { prepareTennisFabric } from "./fittedWardrobe/tennisFabric";
 import { prepareLacedTrouserCoverage, waistLacingSkinVertices, type LacedTrouser } from "./lacedTrouserCoverage";
 import { fitFrontLacing, fitRibbonFlares } from "./trouserFit";
@@ -816,6 +817,8 @@ export function prepareWardrobeGarments(
     hasDress ||= item.slot === "dress";
     skirtNeedsBriefs ||= skirtUsesUnderwear(item.id);
   }
+  const swimWrap = group.getObjectByName("wardrobe-vesper-swim-03-skirt");
+  if (swimWrap && fittedUnderwear.briefs) fittedGarments.push(...fitSwimWrap(swimWrap, fittedUnderwear.briefs));
   let villageTuckedWaist: ReturnType<typeof prepareLacedBodiceVillageWaist> | undefined;
   if (shortSkirtSurfaces.length) corset?.fitSkirt?.(shortSkirtSurfaces);
   else if (fitVillageWaist && corset?.fitSkirt) {
