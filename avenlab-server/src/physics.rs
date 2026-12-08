@@ -1112,7 +1112,7 @@ impl PhysicsWorld {
         let config = vehicle.config;
         let body = self.bodies.get(handle).ok_or("Vehicle body unavailable")?;
         let recheck_berth = config.propulsion == crate::vehicle_state::BoatPropulsion::Paddle
-            || self.active_map_id() == Some("coastal_district");
+            || matches!(self.active_map_id(), Some("coastal_district" | "binational_practice"));
         let pose = if config.is_vessel() && recheck_berth {
             let team = vehicle.team.clone();
             self.district_berth_pose(config, &team, handle)?.0
@@ -1307,7 +1307,17 @@ impl PhysicsWorld {
         team: &str,
         config: VehicleConfig,
     ) -> Result<RigidBodyHandle, String> {
+        self.spawn_vehicle_at_runway(id, vehicle_id, team, config, None)
+    }
+
+    pub(crate) fn spawn_vehicle_at_runway(
+        &mut self, id: String, vehicle_id: &str, team: &str, config: VehicleConfig,
+        runway_id: Option<&str>,
+    ) -> Result<RigidBodyHandle, String> {
         if self.vehicles.contains_key(&id){return Err("Vehicle already spawned".into());}
+        if runway_id.is_some() && !config.is_aircraft() {
+            return Err("Choose an aircraft for this runway.".into());
+        }
         let [hx, hy, hz] = config.chassis_half_extents;
         // A second admission may arrive before the next physics tick. Include
         // the first new body in queries instead of spawning on its stale pose.
@@ -1317,9 +1327,10 @@ impl PhysicsWorld {
         let (spawn_x, spawn_z, spawn_yaw, road_surface_y) = if let Some((pose, top)) = construction_spawn {
             (pose.translation.x, pose.translation.z, std::f32::consts::FRAC_PI_2, top)
         } else if config.is_vessel() {
+            self.validate_vessel_for_region(vehicle_id)?;
             self.naval_spawn_pose(config, team)?
         } else if config.is_aircraft() {
-            self.flight_spawn_pose(config, None)?
+            self.flight_spawn_pose(config, None, runway_id)?
         } else {
             let map = self.active_map
                 .as_ref()
@@ -1488,6 +1499,15 @@ impl PhysicsWorld {
         -> Result<Option<(Isometry<Real>, Real)>, String>
     {
         let Some(vehicle) = self.vehicles.get(player) else { return Ok(None) };
+        if self.active_map_id() == Some("binational_practice") {
+            if !config.is_aircraft() && !config.is_vessel() &&
+                (vehicle.config.is_aircraft() || vehicle.config.is_vessel()) {
+                let handle = vehicle.body;
+                let team = vehicle.team.clone();
+                return self.road_transfer_pose(config,&team,handle).map(Some);
+            }
+            return Ok(None);
+        }
         if self.active_map_id() != Some("coastal_district") || vehicle.config.is_vessel() == config.is_vessel() {
             return Ok(None);
         }
@@ -1532,6 +1552,7 @@ impl PhysicsWorld {
     pub fn change_vehicle_for_player(&mut self, player_id: &str, vehicle_id: &str) -> Result<(), String> {
         let config = config_for_vehicle(vehicle_id)
             .ok_or_else(|| format!("Unknown vehicle id '{vehicle_id}'"))?;
+        if config.is_vessel() { self.validate_vessel_for_region(vehicle_id)?; }
         let transfer = self.coastal_transfer(player_id, config)?;
         let fallen = self.vehicles.get(player_id).and_then(|v| self.bodies.get(v.body)).is_some_and(|body| {
             let at = body.translation();
@@ -1573,18 +1594,19 @@ impl PhysicsWorld {
 
     /// Transfer within the existing room only after validating the new launch.
     pub(crate) fn launch_staging_craft(&mut self, player: &str, id: &str, team: &str,
-        config: VehicleConfig) -> Result<RigidBodyHandle, String> {
+        config: VehicleConfig, runway_id: Option<&str>) -> Result<RigidBodyHandle, String> {
         let Some(handle) = self.vehicles.get(player).map(|vehicle| vehicle.body) else {
-            return self.spawn_vehicle_with_config(player.into(), id, team, config);
+            return self.spawn_vehicle_at_runway(player.into(), id, team, config, runway_id);
         };
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
         self.query_pipeline.update(&self.colliders);
         let transfer = if let Some(pose) = self.construction_spawn_pose(id, handle, config) {
             pose?
         } else if config.is_vessel() {
+            self.validate_vessel_for_region(id)?;
             self.district_berth_pose(config, team, handle)?
         } else if config.is_aircraft() {
-            let (x,z,yaw,top) = self.flight_spawn_pose(config, Some(handle))?;
+            let (x,z,yaw,top) = self.flight_spawn_pose(config, Some(handle), runway_id)?;
             (Isometry::new(vector![x,config.spawn_height(top),z], vector![0.0,yaw,0.0]), top)
         } else {
             self.road_transfer_pose(config,team,handle)?

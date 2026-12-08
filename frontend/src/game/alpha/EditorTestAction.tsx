@@ -14,6 +14,10 @@ import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets
 import { isTestAircraft, stagingTestVehicle, stagingTestVehicles, type TestMotion } from "../../vehicles/stagingTestVehicles";
 import { useMotionView } from "../../store/session/networkViews";
 import { useGameStore } from "../../store/presentation/gameStore";
+import { FlightRunwayFields } from "../../vehicles/FlightRunwayFields";
+import { useFlightRunways } from "../../vehicles/useFlightRunways";
+import { useLayoutStore } from "../../worldBuilder/state/layoutStore";
+import { startFlightPractice } from "../../vehicles/flightPracticeSession";
 import { BoatControlHint } from "../../vehicles/BoatControlHint";
 import { unpoweredBoatPropulsion } from "../../vehicles/boatPropulsion";
 import { StagingFlightHint } from "../../vehicles/StagingFlightHint";
@@ -49,6 +53,8 @@ export function EditorTestAction() {
   const selectedVehicle = testVehicle ?? stagingTestVehicle(currentVehicle)?.id ?? "";
   const selected = stagingTestVehicle(selectedVehicle);
   const flight = isTestAircraft(selected);
+  const layout = useLayoutStore(s => s.doc);
+  const runways = useFlightRunways(layout, flight);
   const propulsion = unpoweredBoatPropulsion(selected?.id);
   const testLabel = flight ? "TEST FLIGHT" : propulsion === "sail" ? "TEST SAIL" : propulsion === "paddle" ? "TEST PADDLE" : "TEST DRIVE";
   const pending = useRef(false);
@@ -75,8 +81,10 @@ export function EditorTestAction() {
         useUIStore.getState().setScreen("mode_select");
         return;
       }
-      await applyEditorDraft(chosen?.id, availableVehicles.length ? selectedVehicle : undefined);
+      const practice = source ? runways.plan(source.map_id,selectedVehicle) : null;
+      const result = await applyEditorDraft(chosen?.id, availableVehicles.length ? selectedVehicle : undefined, practice?.from);
       if (!current()) return;
+      startFlightPractice(practice && typeof result.world_id==="number" ? {...practice,room:result.world_id} : null);
       if (availableVehicles.length && selectedVehicle) useGameStore.setState({ camera: "DEFAULT" });
       if (await closeWorldBuilder()) {
         const ui = useUIStore.getState();
@@ -114,6 +122,7 @@ export function EditorTestAction() {
             <option key={vehicle.id} value={vehicle.id}>{vehicle.label}</option>)}
         </optgroup>)}
       </select></label>}
+      <FlightRunwayFields choices={runways} busy={busy}/>
       {propulsion && <BoatControlHint propulsion={propulsion}/>}
       {flight && selected && <StagingFlightHint motion={selected.motion}/>}
       <button

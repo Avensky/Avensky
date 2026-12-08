@@ -29,7 +29,8 @@ export function ThreeCityStream({layout,showSkyline,children}: {
   const localRange = resolveCityViewDistance(quality, viewDistance);
   const touch = useMemo(() => window.matchMedia?.("(pointer: coarse)")?.matches ?? false, []);
   const { skyline, clip } = threeCityRanges(localRange, viewDistance === "auto", touch, layout.map_id);
-  const surveyed = showSkyline && layout.map_id === "mini_san_diego";
+  const binational = layout.map_id === "binational_practice";
+  const surveyed = showSkyline && (layout.map_id === "mini_san_diego" || binational);
   const district = useMemo(() => surveyed ? { ...layout,
     objects: layout.objects.filter(item => !isRegionalLand(item) && !isRegionalWater(item) && !isGrass(item))
   } : layout, [layout, surveyed]);
@@ -63,8 +64,8 @@ export function ThreeCityStream({layout,showSkyline,children}: {
   }, [farSurface,visible.objects,sector,skyline]);
   useLayoutEffect(() => () => farSurface?.geometry.dispose(), [farSurface]);
   return <group ref={root}>
-    {surveyed && <MiniSanDiegoSurface objects={layout.objects} />}
-    {surveyed && <CoastalPlanting objects={layout.objects} />}
+    {surveyed && <MiniSanDiegoSurface key={layout.map_id} objects={layout.objects} binational={binational} />}
+    {surveyed && !binational && <CoastalPlanting objects={layout.objects} />}
     {grass.filter(tile => sector[0] >= tile.left-1 && sector[0] <= tile.right+1 &&
       sector[1] >= tile.top-1 && sector[1] <= tile.bottom+1).map(tile =>
       <GrassCover key={tile.key} objects={tile.objects} totalPatches={tile.totalPatches}/>)}

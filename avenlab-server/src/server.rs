@@ -61,6 +61,11 @@ impl Server {
                 eprintln!("Garage departure unavailable: {error}");
             }
         }
+        // Populate the same file-version cache used by lobby publication before the
+        // listener opens, so the first player only needs to check for changed maps.
+        let started = std::time::Instant::now();
+        let map_count = available_maps(private_staging).len();
+        println!("[maps] Validated {map_count} installed maps in {:.2?}", started.elapsed());
         let managed_worlds = data
             .worlds
             .iter()
@@ -392,7 +397,7 @@ impl Server {
             // Mode-less rooms are public/shared or player-created Free Drive.
             // Entering one never installs the roof kit remembered from a match.
             // Explicit battle, practice and editor admissions retain their kits.
-            loaded.physics.set_combat_allowed(world.mode.is_some());
+            loaded.physics.set_combat_allowed(world.mode.is_some() && !world.regional_flight_practice());
             if self.private_staging && world.is_staging_marina() {
                 loaded.physics.install_construction_yard();
             }

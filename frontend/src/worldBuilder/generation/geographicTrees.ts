@@ -9,7 +9,7 @@ const waterfrontTree = /^(?:waterfront-gardens-tree|geo-block-\d+-curb|geo-bay-t
 // choice of species, including a replacement with a non-tree piece.
 export function geographicTreeDefinition(item: LayoutObject) {
   if (!isTorreyPine(item.piece) && !waterfrontTree.test(item.id) && !landscapeTree.test(item.id) &&
-      !/^(?:new-)?tree-\d+$/.test(item.id) && !item.id.startsWith("scene-")) return;
+      !/^(?:new-)?tree-\d+$/.test(item.id) && !item.id.startsWith("scene-") && !/-waterfront-slot-\d+-\d+-\d+$/.test(item.id)) return;
   const definition = stagingSceneryFor(item.piece);
   return definition?.kind === "tree" ? definition : undefined;
 }

@@ -29,7 +29,7 @@ export function GeographicCityView({ map, eye, target, fov, shadows = false }: {
         return gl.domElement.toDataURL("image/png");
       },
       cityFrame: () => {
-        const ground = scene.getObjectByName("mini-san-diego-survey") as Mesh | undefined;
+        const ground = (scene.getObjectByName("mini-san-diego-survey") ?? scene.getObjectByName("binational-survey")) as Mesh | undefined;
         const sun = scene.getObjectByName("geographic-sun") as DirectionalLight | undefined;
         return {
           shadowMapSize: sun?.shadow.map?.width ?? 0,

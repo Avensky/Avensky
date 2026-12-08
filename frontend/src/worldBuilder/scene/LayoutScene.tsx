@@ -37,7 +37,7 @@ import { useExcavationPreview, useValleyPreview } from '../state/excavationPrevi
 import { scopeBounds, scopeObjects } from "../document/layoutScopes";
 import { useWorldEditorNavigation } from "../state/worldEditorNavigation";
 import { useWorldProjectStore } from "../state/worldProjectStore";
-import { editorProjectionFraming } from "./editorViewport";
+import { editorFrameSubjects, editorProjectionFraming } from "./editorViewport";
 import { useEditorCameraViewport } from "./useEditorCameraViewport";
 
 function layoutFrame(
@@ -271,17 +271,14 @@ export default function LayoutScene() {
         span: Math.max(18, bounds.max[0] - bounds.min[0], bounds.max[2] - bounds.min[2], bounds.max[1] - bounds.min[1]) * 1.75,
       };
     }
+    const tight = focus === "selected";
+    const subjects = editorFrameSubjects(doc, tight, selected, selectedSpawn);
     return layoutFrame(
-      focus === "selected" && selected
-        ? (doc?.objects.filter((o) => o.id === selected) ?? [])
-        : (doc?.objects ?? []),
-      focus === "selected",
+      subjects.objects, tight,
       (reference || doc?.base === "overlay") && source && focus !== "selected"
         ? source.cell
         : undefined,
-      focus === "selected" && selectedSpawn
-        ? doc?.spawns?.filter((p) => p.id === selectedSpawn)
-        : doc?.spawns,
+      subjects.spawns,
     );
   });
   const defaultPosition = useMemo<V3>(() => camera === "top"

@@ -93,6 +93,8 @@ The old header sorted tools by content. A creator could generate a lake and stil
 
 ## Reusable plans for AI and manual editing
 
+For seeded waterfront districts or furnishing an existing park or sand beach, see [Marinas and beaches in the World Editor](WATERFRONT_EDITOR.md).
+
 Copy the JSON from **Reusable chunk plan** during preview. Paste one plan at a time into **Generate → Import chunk plan → Load plan**. The editor checks the recipe and uses the same preview and confirmation as the controls. No network model call, script execution or unattended writes are involved.
 
 ```json

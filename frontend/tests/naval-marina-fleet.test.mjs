@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { enabledMarinaVite } from "./fixtures/enabled-marina.mjs";
 import { createElement } from "react";
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import marina from "../../avenlab-server/src/assets/staging-marina-layout.json" with { type: "json" };
@@ -75,6 +76,34 @@ test("the Fleet picker can launch and inspect all eight distinct private collect
   }
   view.worlds[0].staging_marina = false;
   assert.equal(render(), "");
+});
+
+test("the regional Fleet picker offers only the Shelter Island RIB and selectable aircraft from all four airports", async t => {
+  const paths = { ...stagingRelease().assets, ...release.paths };
+  const vite = await createServer({ ...enabledMarinaVite, define: { __STAGING_ASSET_RELEASE__: JSON.stringify({ id: "regional", paths }) } });
+  t.after(() => vite.close());
+  const { StagingFleetPicker } = await vite.ssrLoadModule("/src/game/social/StagingFleetPicker.tsx");
+  const { useSocialStore } = await vite.ssrLoadModule("/src/store/social/socialStore.ts");
+  const { useWorldStore } = await vite.ssrLoadModule("/src/store/world/worldStore.ts");
+  const { useNetworkStore } = await vite.ssrLoadModule("/src/store/session/networkStore.ts");
+  const map = JSON.parse(readFileSync(new URL("../../avenlab-server/src/assets/blocks/binational_practice_colliders.json", import.meta.url)));
+  useWorldStore.getInitialState().map = map;
+  useSocialStore.getInitialState().view = { current_world_id: 11, worlds: [{id: 11, map: map.map_id, regional_flight: true}] };
+  const renderFor = vehicle => {
+    useNetworkStore.setState({ playerId: "captain", snapshot: { entities: [{id: "captain", vehicle_id: vehicle}] } });
+    return renderToStaticMarkup(createElement(StagingFleetPicker));
+  };
+  const flight = renderFor("stage-southwest-737");
+  const departures = flight.match(/Departure runway<select[^>]*>(.*?)<\/select>/s)?.[1];
+  assert.deepEqual([...departures.matchAll(/value="regional-runway-([^"]+)"/g)].map(match => match[1]), ["san", "myf", "sdm", "tij"]);
+  assert.match(flight, /Arrival runway/);
+  assert.match(flight, /Start practice flight/);
+  const boat = renderFor("stage-harbor-rib");
+  const boats = boat.match(/<optgroup label="Boats and ships">(.*?)<\/optgroup>/s)?.[1];
+  assert.deepEqual([...boats.matchAll(/value="([^"]+)"/g)].map(match => match[1]), ["stage-harbor-rib"]);
+  assert.match(boat, /Cast off from the Shelter Island marina/);
+  assert.match(boat, /Launch Harbor RIB/);
+  assert.doesNotMatch(boat, /Departure runway|Board kayak bow seat/);
 });
 
 test("sails and paddles have dedicated signed controls, measured cameras, and silent powertrains", () => {

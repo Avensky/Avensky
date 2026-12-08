@@ -7,7 +7,12 @@ import { useMotionView } from "../../store/session/networkViews";
 import { useSocialStore } from "../../store/social/socialStore";
 import { WorldButton } from "../../worldBuilder/components/WorldEditorChrome";
 import { moveWorldFocus, useWorldMenuActions } from "../../worldBuilder/state/worldMenuActions";
-import { availableFleet, availableMarinaPreviews, currentStagingMarina } from "./stagingFleet";
+import { availableFleet, availableMarinaPreviews, currentFleetWorld } from "./stagingFleet";
+import { useWorldStore } from "../../store/world/worldStore";
+import { canOpenVehicleSelection } from "../../store/alpha/matchHeroChange";
+import { FlightRunwayFields } from "../../vehicles/FlightRunwayFields";
+import { useFlightRunways } from "../../vehicles/useFlightRunways";
+import { startFlightPractice } from "../../vehicles/flightPracticeSession";
 import { KayakBoarding } from "./KayakBoarding";
 import { isTestAircraft } from "../../vehicles/stagingTestVehicles";
 import { BoatControlHint } from "../../vehicles/BoatControlHint";
@@ -26,16 +31,21 @@ const groups = [
 ] as const;
 
 export function StagingFleetPicker() {
-  const world = useSocialStore(state => currentStagingMarina(state.view));
+  const world = useSocialStore(state => currentFleetWorld(state.view));
   const worldId = world?.id;
   const current = useMotionView(state => state.getMe()?.vehicle_id);
-  const fleet = availableFleet();
-  const previews = availableMarinaPreviews();
+  const regional = Boolean(world?.regional_flight);
+  const fleet = availableFleet().filter(craft=>!regional || isTestAircraft(craft) || craft.id==="stage-harbor-rib");
+  const map = useWorldStore(s=>s.map);
   const [choice, setChoice] = useState<string>();
-  const selected = choice ?? fleet.find(craft => craft.id === current)?.id ?? fleet[0]?.id ?? "";
+  const selected = fleet.find(craft => craft.id === choice)?.id ?? fleet.find(craft => craft.id === current)?.id ?? fleet[0]?.id ?? "";
   const vehicle = fleet.find(craft => craft.id === selected);
+  const boat = regional && selected==="stage-harbor-rib";
+  const berth = boat && map?.map_id===world?.map && map?.authored_layout?.objects.find(o=>
+    o.id==="regional-public-marina-berth" && o.piece==="naval-berth" && !o.solid);
+  const runways = useFlightRunways(map?.authored_layout,regional && isTestAircraft(vehicle) && map?.map_id===world?.map);
   const propulsion = unpoweredBoatPropulsion(selected);
-  const preview = previews.find(boat => boat.id === selected);
+  const preview = world?.staging_marina ? availableMarinaPreviews().find(boat => boat.id === selected) : undefined;
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const pending = useRef(false);
@@ -53,17 +63,20 @@ export function StagingFleetPicker() {
     if (action === "back") back();
     else if (!pending.current) moveWorldFocus(root.current, action);
   });
+  const practice = world && regional ? runways.plan(world.map,selected) : null;
+  const launchDisabled = regional && !boat ? !practice : selected===current || (boat && !berth);
   const launch = async () => {
-    if (!world || pending.current || selected === current || !fleet.some(craft => craft.id === selected)) return;
+    if (!world || pending.current || launchDisabled || !fleet.some(craft => craft.id === selected)) return;
     pending.current = true;
     setBusy(true);
     setStatus("");
     useInputStore.getState().releaseControls();
     const stillHere = () => useUIStore.getState().overlay === "staging_fleet" &&
-      currentStagingMarina(useSocialStore.getState().view)?.id === world.id;
+      currentFleetWorld(useSocialStore.getState().view)?.id === world.id;
     try {
-      await requestSocial("staging_fleet_select", { world_id: world.id, vehicle: selected });
+      await requestSocial("staging_fleet_select", { world_id: world.id, vehicle: selected, ...(practice?{runway_id:practice.from}:{}) });
       if (stillHere()) {
+        startFlightPractice(practice ? {...practice,room:world.id} : null);
         useGameStore.setState({ camera: "DEFAULT" });
         useUIStore.getState().closeOverlay();
       }
@@ -83,21 +96,25 @@ export function StagingFleetPicker() {
       <label>Vehicle
         <select ref={selector} value={selected} disabled={busy || !fleet.length}
           onChange={event => { setChoice(event.target.value); setStatus(""); }}>
-          {groups.map(group => <optgroup key={group.motion} label={group.name}>
+          {groups.filter(group=>fleet.some(c=>c.motion===group.motion)).map(group => <optgroup key={group.motion} label={group.name}>
             {fleet.filter(craft => craft.motion === group.motion).map(craft =>
               <option key={craft.id} value={craft.id}>{craft.label}{craft.id === current ? " (current)" : ""}</option>)}
           </optgroup>)}
         </select>
       </label>
+      <FlightRunwayFields choices={runways} busy={busy}/>
       {vehicle && (isTestAircraft(vehicle) ? <StagingFlightHint motion={vehicle.motion}/>
-        : propulsion ? <BoatControlHint propulsion={propulsion}/> : <p>{vehicle.motion === "boat" ? "Launch from a marina berth." : "Start in the marina vehicle parking area."}</p>)}
+        : propulsion ? <BoatControlHint propulsion={propulsion}/>
+        : <p>{boat ? "Cast off from the Shelter Island marina." : vehicle.motion === "boat" ? "Launch from a marina berth." : "Start in the marina vehicle parking area."}</p>)}
       {preview && <Suspense fallback={<p role="status">Loading boat preview…</p>}>
         <MarinaBoatPreview key={preview.id} boat={preview} />
       </Suspense>}
-      <WorldButton onPress={() => void launch()} disabled={busy || !vehicle || selected === current}>
-        {busy ? "Launching…" : "Switch vehicle"}
+      <WorldButton onPress={() => void launch()} disabled={busy || !vehicle || launchDisabled}>
+        {busy ? "Launching…" : boat ? "Launch Harbor RIB" : regional ? "Start practice flight" : "Switch vehicle"}
       </WorldButton>
-      <KayakBoarding menu />
+      {regional && canOpenVehicleSelection() && <WorldButton disabled={busy}
+        onPress={()=>{if(canOpenVehicleSelection()) useUIStore.setState({overlay:"vehicle_select"});}}>Choose a road vehicle</WorldButton>}
+      {world.staging_marina && <KayakBoarding menu/>}
       {status && <p role="status">{status}</p>}
     </section>
   </div>;

@@ -111,6 +111,10 @@ World catalogs are generated from installed Rust assets by scripts/sync-world-bu
 
 Run `node --test tests/world-parcels.test.mjs tests/world-workspace.test.mjs` from frontend. The ignored Rust `parking_spiral_exchange_parcels` fixture uses Node 24 to sweep 44 lanes per layout, both diagonal wheel tracks, B2 approach and return, then checks every bay.
 
+## Marinas and beaches
+
+**Generate → Marinas & Beaches** builds a yacht basin, a small-craft cove or a dune beach. Use **Furnish existing shore** to plant and furnish an existing sand or grass patch. The [waterfront guide](../../../docs/WATERFRONT_EDITOR.md) covers placement, previews, reproducible seeds and the San Diego references.
+
 ## Regional Drive
 
 See [Regional Drive and older worlds](../../../docs/REGIONAL_TRAILS.md) for the trail GPS, rail rebuild and driving checks.

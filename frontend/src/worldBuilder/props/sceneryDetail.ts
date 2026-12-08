@@ -8,7 +8,8 @@ export const isCityScenery = (piece: string) =>
 
 // Distance to the rotated footprint keeps the refinery visible at its loading
 // gate even when the camera is hundreds of metres from the model's pivot.
-export const isMooredMarinaBoat = (item: { id?: string }) => item.id?.startsWith("marina-moored-") === true;
+export const isMooredMarinaBoat = (item: { id?: string; piece?: string }) =>
+  item.piece?.startsWith("stage-marina-") === true || item.id?.startsWith("marina-moored-") === true;
 
 // The phone's close view uses the dock mesh. Separate entry and exit distances
 // keep the visible tier stable while a player walks along a berth or follows a wave.
