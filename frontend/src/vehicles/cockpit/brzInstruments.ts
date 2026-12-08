@@ -70,7 +70,8 @@ function needle(ctx: Context, x: number, y: number, angle: number | null, length
   disc(ctx, x, y, 9, "#10131a", "#80362d", 1.2);
 }
 
-function paintScales(ctx: Context, maxSpeed: number, maxRpm: number, redline: number, heat: number) {
+function paintScales(ctx: Context, maxSpeed: number, maxRpm: number, redline: number, heat: number,
+  units: "mph" | "kmh", speedScale: "single" | "dual") {
   ctx.resetTransform();
   ctx.fillStyle = "#080b10"; ctx.fillRect(0, 0, WIDTH, HEIGHT);
   for (const name of ["speed", "auxiliary", "rpm"] as const) {
@@ -81,14 +82,24 @@ function paintScales(ctx: Context, maxSpeed: number, maxRpm: number, redline: nu
 
   view(ctx, "speed");
   const [mph, kmh] = speedTicks(maxSpeed);
-  scale(ctx, mph, 93, 77, 13);
-  arc(ctx, 100, 100, 64, SPEED_START, SPEED_START + SPEED_SWEEP, .5, "#8f9aa6");
-  scale(ctx, kmh, 64, 53, 8);
-  text(ctx, "MPH", 95, 58, 8); text(ctx, "km/h", 95, 70, 7, "#d4dbe2");
+  if (speedScale === "dual") {
+    // Original showroom option retains both physically calibrated scales.
+    scale(ctx, mph, 93, 77, 13);
+    arc(ctx, 100, 100, 64, SPEED_START, SPEED_START + SPEED_SWEEP, .5, "#8f9aa6");
+    scale(ctx, kmh, 64, 53, 8);
+    text(ctx, "MPH", 95, 58, 8); text(ctx, "km/h", 95, 70, 7, "#d4dbe2");
+  } else {
+    // Reuse the full outer ring for the selected physical UNIT setting.
+    scale(ctx, units === "mph" ? mph : kmh, 93, 75, 15);
+    text(ctx, units === "mph" ? "MPH" : "KM/H", 95, 67, 10, "#eef1f4");
+  }
 
   view(ctx, "rpm");
   arc(ctx, 100, 100, 80, RPM_START - .13, RPM_END + .13, 30, "#f1f0e8");
-  arc(ctx, 100, 100, 90, rpmAngle(redline, maxRpm), RPM_END, 7, "#bb2927");
+  // Calibrated redline (stock reference 7,500 RPM): stronger artwork, same limiter.
+  arc(ctx, 100, 100, 89, rpmAngle(redline, maxRpm), RPM_END, 12, "#bb2927");
+  arc(ctx, 100, 100, 78, rpmAngle(redline, maxRpm), RPM_END, 3.2, "#ef3e36");
+  mark(ctx, 100, 100, rpmAngle(redline, maxRpm), 74, 97, 2.8, "#ef3e36");
   scale(ctx, rpmTicks(maxRpm), 94, 76, 15, redline / 1000);
   // Keep the dial center open; the original design has dedicated speed/gear LCDs.
   text(ctx, "RPM×1000", 100, 55, 9, "#cdd4da");
@@ -168,7 +179,8 @@ export function prepareBrzInstruments(root: Object3D) {
     face: { get canvas() { return layers.detailCanvas; }, corners, material, bounds },
     update(data: VehicleTelemetry, options: {
       compact?: boolean;
-      units: "mph" | "kmh"; brightness: number; highContrast: boolean;
+      units: "mph" | "kmh"; speedScale?: "single" | "dual";
+      brightness: number; highContrast: boolean;
       trip?: string; door?: "open" | "locked" | "unlocked" | "moving";
     }) {
       if (disposed) return;
@@ -180,7 +192,10 @@ export function prepareBrzInstruments(root: Object3D) {
       const redline = config.redlineRpm ?? 7500;
       const heat = instrumentFraction(config.overheatC, config.minTempC, config.criticalC) ?? 1;
       const compact = !!options.compact;
-      const scales = [maxSpeed, maxRpm, redline, heat].join("/");
+      // Other direct adapters retain dual as a safe legacy default.
+      const scaleMode = options.speedScale ?? "dual";
+      const scales = [maxSpeed, maxRpm, redline, heat, scaleMode,
+        scaleMode === "single" ? options.units : "dual"].join("/");
       const speed = live && Number.isFinite(data.speedKph) ? data.speedKph : null;
       const value = speed === null ? "—" : String(Math.round(speed / (options.units === "mph" ? MPH_TO_KPH : 1)));
       const rpm = live && Number.isFinite(data.rpm) ? data.rpm : null;
@@ -217,7 +232,7 @@ export function prepareBrzInstruments(root: Object3D) {
       // The printed face is static. Telemetry only repaints the moving parts
       // and readouts, using a single texture and the existing mesh draw.
       if (scales !== previousScales) {
-        paintScales(backing, maxSpeed, maxRpm, redline, heat);
+        paintScales(backing, maxSpeed, maxRpm, redline, heat, options.units, scaleMode);
         layers.markStatic();
         previousScales = scales;
       }
@@ -247,8 +262,17 @@ export function prepareBrzInstruments(root: Object3D) {
           if (flags & bit && !lamp(label, color, 47 + (i % 2) * 37, 59 + Math.floor(i / 2) * 14))
             text(ctx, label, 47 + (i % 2) * 37, 59 + Math.floor(i / 2) * 14, 9, color);
         });
-        if (absOff) text(ctx, "ABS OFF", 65, 129, 9, "#ffb956");
-        if (tracOff) text(ctx, "TRAC OFF", 65, 142, 9, "#ffb956");
+        // Fixed auxiliary telltale bank: warnings do not crowd the tach.
+        const amber = "#ffb956";
+        if (absOff) {
+          const icon = lamp("ABS", amber, 27, 129);
+          text(ctx, icon ? "OFF" : "ABS OFF", 51, 129, 10, amber, false, 59);
+        }
+        if (tracOff) {
+          const icon = lamp("TRAC", amber, 27, 145);
+          text(ctx, icon ? "OFF" : "TRAC OFF", 51, 145, 10, amber, false, 62);
+        }
+        if (sport) text(ctx, "VSC SPORT", 49, 171, 10, sportGreen, false, 75);
 
         view(ctx, "rpm");
         const tachAngle = rpmPaint === null ? null : rpmAngle(rpmPaint, maxRpm);
@@ -257,18 +281,18 @@ export function prepareBrzInstruments(root: Object3D) {
         // The original speed LCD is upper-right; gear/clock is below the hub.
         // These areas must not cover the redline, analog scales or indicator lights.
         ctx.fillStyle = on ? "#211105" : "#120c08";
-        ctx.fillRect(122, 110, 56, 29);
-        ctx.fillRect(62, 150, 88, 30);
-        if (message) text(ctx, message, 96, 142, door ? 10 : trip ? 9 : 10,
+        ctx.fillRect(120, 109, 60, 31);
+        ctx.fillRect(58, 147, 96, 34);
+        if (message) text(ctx, message, 96, 142, door ? 12 : trip ? 11 : 12,
           alert ? "#ff9279" : "#ffca77", false, 105);
-        if (sport) text(ctx, "VSC SPORT", 100, 103, 10, sportGreen, false, 96);
         if (on) {
           const lcd = "#ffbc56";
-          text(ctx, value, 157, 123, 20, "#ffe9b4", false, 48);
-          text(ctx, unit, 134, 134, 7, lcd, false, 25);
-          text(ctx, "GEAR", 84, 158, 7, lcd, false, 31);
-          text(ctx, gear, 132, 165, 19, lcd, false, 24);
-          text(ctx, mode, 84, 171, 7, lcd, false, 31);
+          // Enlarge existing readouts, never create a floating center number.
+          text(ctx, value, 157, 123, 26, "#ffe9b4", false, 52);
+          text(ctx, unit, 134, 135, 8, lcd, false, 29);
+          text(ctx, "GEAR", 84, 157, 8, lcd, false, 34);
+          text(ctx, gear, 132, 165, 24, lcd, false, 27);
+          text(ctx, mode, 84, 172, 8, lcd, false, 34);
           if (!live) text(ctx, "SIGNAL —", 100, 131, 10, "#e5a45d");
         }
       }

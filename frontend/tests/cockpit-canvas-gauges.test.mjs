@@ -540,6 +540,45 @@ test("native resolution reuses the face canvas, follows the camera and yields to
   assert.equal(parent.children.size, 0);
 });
 
+test("FR-S UNIT selects one legible analog scale while classic dual artwork stays optional", t => {
+  const { rig, plate, lcd, staticTexture, liveTexture } = layeredRig(t);
+  const only = units => ({ ...stockOptions, speedScale: "single", units });
+  rig.update(live(), only("mph"));
+  const base = staticTexture.version, dynamic = liveTexture.version;
+  assert.ok(words(plate).includes("MPH") && !words(plate).includes("km/h"));
+  assert.equal(plate.context.strokes.filter(x => x.color === "#f1f5f9").length, 33);
+  assert.equal(at(lcd, 157, 123), "60");
+  rig.update(live(), only("kmh"));
+  assert.equal(staticTexture.version, base + 1, "static face changes once with UNIT");
+  assert.equal(liveTexture.version, dynamic + 1, "LCD changes once with UNIT");
+  assert.ok(words(plate).includes("KM/H") && !words(plate).includes("MPH"));
+  assert.equal(plate.context.strokes.filter(x => x.color === "#f1f5f9").length, 53);
+  assert.equal(at(lcd, 157, 123), "97");
+  const version = staticTexture.version;
+  rig.update(live(), only("kmh"));
+  assert.equal(staticTexture.version, version, "no redundant scale upload");
+  rig.update(live(), { ...stockOptions, speedScale: "dual" });
+  assert.ok(words(plate).includes("MPH") && words(plate).includes("km/h"));
+  assert.equal(plate.context.strokes.filter(x => x.color === "#f1f5f9").length, 86);
+});
+test("FR-S redline is clearly marked at 7500 RPM and larger LCDs stay in their recesses", t => {
+  const { rig, plate, lcd, staticTexture } = layeredRig(t);
+  const config = { ...live().config, maxRpm: 9000, redlineRpm: 7500 };
+  rig.update(live({ config, rpm: 7520 }), { ...stockOptions, speedScale: "single" });
+  const red = plate.context.strokes.find(x => x.color === "#bb2927");
+  assert.ok(red && red.width >= 11);
+  const expected = 3 * Math.PI / 4 + 7500 / 9000 * (2 * Math.PI - Math.PI / 36 - 3 * Math.PI / 4);
+  assert.ok(Math.abs(red.start - expected) < 1e-8);
+  const speed = lcd.context.text.find(x => x.localX === 157 && x.localY === 123);
+  const gear = lcd.context.text.find(x => x.localX === 132 && x.localY === 165);
+  assert.match(speed?.font ?? "", /26px/);
+  assert.match(gear?.font ?? "", /24px/);
+  assert.ok(!lcd.context.text.some(x => x.localX === 100 && x.localY === 82));
+  const base = staticTexture.version;
+  rig.update(live({ config, rpm: 7650 }), { ...stockOptions, speedScale: "single" });
+  assert.equal(staticTexture.version, base, "tach movement never rebuilds printed face");
+});
+
 test("native FR-S face reuses printed scales, tracks unit, clock and scale changes independently", t => {
 const { rig, plate, lcd, staticTexture, liveTexture, fixture } = layeredRig(t);
   let time = new Date(2026, 5, 2, 11, 58).getTime();
@@ -1096,6 +1135,12 @@ test("the three cluster keys reuse device preferences, move on presses only, and
   unit.activate(); update(1.10);
   assert.ok(position.getZ(0) > base + .001);
   assert.notEqual(usePreferencesStore.getState().speedUnit, prefs.speedUnit);
+  assert.equal(typeof unit.activateHeld, "function");
+  unit.activateHeld();
+  assert.equal(usePreferencesStore.getState().frsAnalogScale,
+    prefs.frsAnalogScale === "dual" ? "single" : "dual");
+  unit.activateHeld();
+  assert.equal(usePreferencesStore.getState().frsAnalogScale, prefs.frsAnalogScale);
   update(1.30);
   assert.equal(position.getZ(0), base);
   unit.activate(); update(1.32, true);
