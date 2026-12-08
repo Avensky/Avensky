@@ -2,6 +2,8 @@
 import argparse
 import json
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 from staging_upload import AssetError, read_manifest
@@ -56,4 +58,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except AssetError as error:
+        sys.exit(str(error))
+    except (OSError, subprocess.SubprocessError) as error:
+        sys.exit(f"Vesper delivery failed ({type(error).__name__})")
