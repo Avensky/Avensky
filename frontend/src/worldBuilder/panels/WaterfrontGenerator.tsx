@@ -10,6 +10,7 @@ import { useValleyPreview } from "../state/excavationPreview";
 import { useLayoutStore } from "../state/layoutStore";
 import { useWorldEditorNavigation } from "../state/worldEditorNavigation";
 import { YachtArrivalControls } from "./YachtArrivalControls";
+import { waterfrontWorkflows, stylesForWaterfrontWorkflow, workflowForWaterfrontStyle, type WaterfrontWorkflow } from "../generation/waterfrontWorkflows";
 import { PierMooring } from "./PierMooring";
 import { LandscapePlacement } from "./LandscapePlacement";
 
@@ -145,12 +146,16 @@ function ShoreFurnishings({base, area, style, seed, valid, includeParking, child
   </div>;
 }
 
-export function WaterfrontGenerator({base, enter, create}: {
-  base: WorldLayout; enter: (id:string) => void; create: (style:WaterfrontStyle, seed:number, includeParking:boolean) => void;
+export function WaterfrontGenerator({base, enter, create, initialStyle, referenceSite}: {
+  base: WorldLayout; enter: (id:string) => void;
+  create: (style:WaterfrontStyle, seed:number, includeParking:boolean) => void;
+  initialStyle?: WaterfrontStyle; referenceSite?: string;
 }) {
   const [mode, chooseMode] = useState<"new" | "furnish" | "berth">("new");
   const existing = mode === "furnish";
-  const [selectedStyle, chooseStyle] = useState<WaterfrontStyle>("yacht-basin");
+  const [selectedStyle, chooseStyle] = useState<WaterfrontStyle>(initialStyle ?? "yacht-basin");
+  const [workflow, chooseWorkflow] = useState<WaterfrontWorkflow>(
+    () => workflowForWaterfrontStyle(initialStyle ?? "yacht-basin"));
   const style = existing && isWorkingHarborStyle(selectedStyle) ? "yacht-basin" : selectedStyle;
   const working = isWorkingHarborStyle(style);
   const canAddParking = style === "marina-cove" || style === "yacht-basin";
@@ -160,19 +165,35 @@ export function WaterfrontGenerator({base, enter, create}: {
   const [value, changeSeed] = useState("17");
   const scope = useWorldEditorNavigation(state => state.scopeId);
   const seed = Number(value);
-  const valid = /^\d{1,10}$/.test(value) && seed <= 0xffffffff;
-  const modes = <div className="ww-card-grid">
-      <WorldButton selected={mode === "new"} onPress={() => chooseMode("new")}>New waterfront</WorldButton>
-      <WorldButton selected={existing} onPress={() => chooseMode("furnish")}>Furnish existing shore</WorldButton>
-      <WorldButton selected={mode === "berth"} onPress={() => chooseMode("berth")}>Moor at a pier</WorldButton>
-    </div>;
+  const valid = /^\\d{1,10}$/.test(value) && seed <= 0xffffffff;
+  const available = existing ? Object.keys(shorelineNames) as WaterfrontStyle[] : stylesForWaterfrontWorkflow(workflow);
+  const purpose = waterfrontWorkflows.find(item => item.id === workflow)!;
+  const remaining = Math.max(0, MAX_LAYOUT_OBJECTS - base.objects.length);
+
+  const modes = <div className="ww-card-grid" role="group" aria-label="Waterfront task">
+    <WorldButton selected={mode === "new"} onPress={() => chooseMode("new")}>Build new waterfront</WorldButton>
+    <WorldButton selected={existing} onPress={() => chooseMode("furnish")}>Furnish existing shore</WorldButton>
+    <WorldButton selected={mode === "berth"} onPress={() => chooseMode("berth")}>Moor at a pier</WorldButton>
+  </div>;
   if (mode === "berth") return <>{modes}<PierMooring base={base}/><YachtArrivalControls base={base}/></>;
+
   const settings = <>
     {modes}
-    {!existing && <YachtArrivalControls base={base}/>}
-    <h3>Waterfront style</h3>
-    <div className="ww-card-grid">{(Object.keys(existing ? shorelineNames : waterfrontNames) as WaterfrontStyle[]).map(id =>
-      <WorldButton key={id} selected={style===id} onPress={() => chooseStyle(id)}>{waterfrontNames[id]}</WorldButton>)}</div>
+    {!existing && <>
+      {referenceSite && <p role="status" className="ww-note">Design reference: {referenceSite}. This is a separate editable district, not an automatic replacement of the real-world club or its existing map model.</p>}
+      <h3>1 · Choose waterfront use</h3>
+      <div className="ww-card-grid" role="group" aria-label="Waterfront use">
+        {waterfrontWorkflows.map(item => <WorldButton key={item.id} selected={workflow === item.id}
+          onPress={() => { chooseWorkflow(item.id); chooseStyle(item.styles[0]); }}>{item.label}</WorldButton>)}
+      </div>
+      <p className="ww-note">{purpose.detail}</p>
+      <h3>2 · Choose layout</h3>
+    </>}
+    {existing && <h3>Choose furnishing style</h3>}
+    <div className="ww-card-grid" role="group" aria-label="Waterfront layout">
+      {available.map(id =>
+        <WorldButton key={id} selected={style === id} onPress={() => chooseStyle(id)}>{waterfrontNames[id]}</WorldButton>)}
+    </div>
     <p className="ww-note">{working ? harborDescriptions[style] : descriptions[style][existing ? "planting" : "district"]}</p>
     {canAddParking && <WorldButton selected={includeParking}
       onPress={() => existing ? setShoreParking(!includeParking) : setNewParking(!includeParking)}>Include visitor parking</WorldButton>}
@@ -181,13 +202,19 @@ export function WaterfrontGenerator({base, enter, create}: {
     </label>
     <WorldButton onPress={() => changeSeed(String(valid ? (seed+1)>>>0 : 17))}>Next seed</WorldButton>
     {!valid && <p role="alert">Enter a whole number from 0 to 4294967295.</p>}
+    {!existing && <>
+      <h3>3 · Preview and place</h3>
+      <p className="ww-note">Preview before committing. New waterfront chunks grow beside the active district; selecting a geographic reference never silently moves or overwrites its modeled site.</p>
+      {remaining < 80 && <p role="status" className="ww-note">{remaining.toLocaleString()} free layout piece slots. Consider Create separate project if this regional map is near capacity; existing boats and districts stay intact.</p>}
+    </>}
   </>;
   if (existing && !working) {
     const area = base.groups?.some(group => group.id === scope) ? scope : null;
     return <ShoreFurnishings base={base} area={area} style={style} seed={seed} valid={valid} includeParking={includeParking}>{settings}</ShoreFurnishings>;
   }
-  return <LandscapePlacement base={base} enter={enter} name={waterfrontNames[style]} recipe={{kind:"waterfront",style,seed,...(includeParking && {includeParking})}} disabled={!valid}>
+  return <LandscapePlacement base={base} enter={enter} name={waterfrontNames[style]} recipe={{kind:"waterfront",style,seed,...(includeParking && {includeParking})}} disabled={!valid || remaining === 0} childrenBeforeAction>
     {settings}
     <WorldButton disabled={!valid} onPress={() => create(style, seed, includeParking)}>Create separate project</WorldButton>
+    <YachtArrivalControls base={base}/>
   </LandscapePlacement>;
 }
