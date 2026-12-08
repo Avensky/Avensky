@@ -106,24 +106,27 @@ impl Shift {
         safely_stopped: bool, nominal_offset: f32) {
         let Some(trip) = self.active.as_mut() else { return };
         let p = body.translation();
-        if let Some(npc) = &mut trip.npc {
+        let transition = if let Some(npc) = &mut trip.npc {
             let [x, y, z] = trip.offer.pickup.position;
             let at_curb = (p.x-x).hypot(p.z-z) <= REACH &&
                 (p.y - (y + nominal_offset)).abs() < 0.75;
-            match npc.advance(dt, safely_stopped && at_curb) {
-                NpcAdvance::ReadyToRide => {
-                    // Seats are server-owned and are filled only when the
-                    // entire group has completed its boarding transition.
-                    trip.seats.extend_from_slice(&trip.npc_seats);
-                    trip.departed = true;
-                    trip.start_meter([p.x, p.z]);
-                }
-                NpcAdvance::ExitComplete => {
-                    self.finish();
-                    return;
-                }
-                NpcAdvance::NoChange | NpcAdvance::ResetAtCurb => {}
+            npc.advance(dt, safely_stopped && at_curb)
+        } else {
+            NpcAdvance::NoChange
+        };
+        match transition {
+            NpcAdvance::ReadyToRide => {
+                // Seats are server-owned and are filled only when the
+                // entire group has completed its boarding transition.
+                trip.seats.extend_from_slice(&trip.npc_seats);
+                trip.departed = true;
+                trip.start_meter([p.x, p.z]);
             }
+            NpcAdvance::ExitComplete => {
+                self.finish();
+                return;
+            }
+            NpcAdvance::NoChange | NpcAdvance::ResetAtCurb => {}
         }
         let Some(trip) = self.active.as_mut().filter(|j| !j.seats.is_empty()) else { return };
         let p = body.translation();
