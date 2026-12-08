@@ -13,6 +13,7 @@ import { finishHubTransitionPreparation, hubTransitionLocked, prepareHubTransiti
 type Device = "keyboard" | "gamepad" | "touch";
 const intent = new Map<Device, { x: number; z: number; run: boolean }>();
 const heldRun = new Set<Device>();
+const heldClimb = new Set<Device>();
 let jump = 0;
 let lastMotion = 0;
 let request = 0;
@@ -49,9 +50,14 @@ export function setHubMove(device: Device, x: number, z: number, run = false) {
   if (x || z) intent.set(device, { x, z, run });
   else intent.delete(device);
 }
+export function setHubClimb(device:Device,held:boolean) {
+  if(held && hubMode()==="foot" && canDrive() && !hubTransitionLocked() && !ridingTaxi())
+    heldClimb.add(device);
+  else heldClimb.delete(device);
+}
 export function releaseHubMove(device?: Device) {
-  if (device) { intent.delete(device); heldRun.delete(device); }
-  else { intent.clear(); heldRun.clear(); }
+  if (device) { intent.delete(device); heldRun.delete(device); heldClimb.delete(device); }
+  else { intent.clear(); heldRun.clear(); heldClimb.clear(); }
   updateHeldRun();
 }
 export function resetHubControls() {
@@ -117,7 +123,9 @@ export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: 
   const motion = steerHubMotion(heading.yaw, active?.x ?? 0, active?.z ?? 0, lastMotion ? (now - lastMotion) / 1000 : .05);
   heading.yaw = motion.yaw;
   connection.send(JSON.stringify({ type: "hub_motion", world_id: world, ...motion,
-    run: Boolean(active && (active.run || useHubPaceStore.getState().runMode)), jump: locked ? 0 : jump }));
+    run: Boolean(active && (active.run || useHubPaceStore.getState().runMode)),
+    climb: Boolean(active && heldClimb.size && !locked && !forceNeutral),
+    jump: locked ? 0 : jump }));
   lastMotion = now;
   return true;
 }
