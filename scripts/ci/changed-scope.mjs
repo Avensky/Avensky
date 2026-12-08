@@ -7,18 +7,16 @@ export function normalizePaths(input) {
   return String(input).split(/\r?\n/).map(path => path.trim()).filter(Boolean);
 }
 
-const worldServerPatterns = [
-  /^avenlab-server\//,
-  /^frontend\/src\/worldBuilder\/(?:document|generation|scene|props)\//,
-  /^frontend\/src\/navigation\/lanes\//,
-  /^frontend\/src\/world\//,
-  /^frontend\/tests\/(?:three-cit|three-city|city-service|city-street|world-scene|world-rail|terrain-|road-|geo-|binational-|alpine-|river-valley)/,
-  /^deploy\/staging-access\/(?:three-cities|driver-fixture)/,
-  /^scripts\/(?:build-(?:three-city|binational|driving|highway)|sync-world-builder|world-prop-catalog)/,
-  /^\.github\/workflows\/world-builder-placement\.yml$/,
+// The heavy world-server job is skipped only for known editor UI/docs
+// changes. Every unknown path, new generator or mixed server change runs it.
+const safeWithoutWorldServer = [
+  /^docs\//,
+  /^frontend\/src\/worldBuilder\/(?:panels|components|state)\//,
+  /^frontend\/src\/game\/hub\/(?:HarborPhone\.tsx|harborPhone\.css)$/,
+  /^frontend\/tests\/(?:world-project|world-workspace|ci-changed-scope)/,
 ];
 export function needsWorldServer(paths) {
-  return !paths.length || paths.some(path => worldServerPatterns.some(pattern => pattern.test(path)));
+  return !paths.length || paths.some(path => !safeWithoutWorldServer.some(pattern => pattern.test(path)));
 }
 
 // An allowlist is safer than a denylist: unknown files always retain the full
