@@ -36,7 +36,7 @@ test("character-facing movement keeps steering, camera look and pace independent
     frames.delete(next[0]); next[1](performance.now());
   });
   const button = async (index, pressed) => { pad.buttons[index] = { pressed, value: Number(pressed) }; await poll(); };
-  const key = (type, code) => act(async () => window.dispatchEvent(new window.KeyboardEvent(type, { code, bubbles: true, cancelable: true })));
+  const key = (type, code, repeat = false) => act(async () => window.dispatchEvent(new window.KeyboardEvent(type, { code, repeat, bubbles: true, cancelable: true })));
   const pointer = (target, type, x, y, id = 1) => act(async () => {
     const event = new window.MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true });
     Object.defineProperty(event, "pointerId", { value: id }); target.dispatchEvent(event);
@@ -163,7 +163,7 @@ test("character-facing movement keeps steering, camera look and pace independent
       const climbing=await send();
       assert.equal(climbing.climb,true,"hold Jump while moving into a wall");
       assert.ok(climbing.jump>0,"a fresh Space press still supplies the normal dry jump edge");
-      await key("keydown","Space");
+      await key("keydown","Space",true);
       const repeated=await send();
       assert.equal(repeated.jump,climbing.jump,"key repeats cannot add jump impulses");
       await key("keyup","Space");
