@@ -352,7 +352,7 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     assert.equal(activeStep(), "Voice");
     assertCreatorHeading("Voice");
     assert.equal(previews.at(-1).creatorFrame, "face");
-    assert.equal(document.querySelectorAll('[aria-label="Voice profiles"] [data-creator-option]').length, 10);
+    assert.equal(document.querySelectorAll('[aria-label="Voice profiles"] [data-creator-option]').length, voicesForBody("male").length);
     await act(async () => document.querySelector('[data-creator-option="voice-next-line"]').focus());
     await act(async () => panelAction("down"));
     assert.equal(document.activeElement, next(), "the standalone Voice tab exposes Continue to controller navigation");
@@ -383,7 +383,7 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     const voiceOption = id => document.querySelector(`[data-creator-option="voice-${id}"]`);
     assert.equal(voiceOption("grounded").getAttribute("aria-pressed"), "true", "Stoic suggests a low, steady voice");
     const availableVoices = [...document.querySelectorAll('[aria-label="Voice profiles"] [data-creator-option]')];
-    assert.equal(availableVoices.length, 10);
+    assert.equal(availableVoices.length, voicesForBody("male").length);
     await act(async () => voiceOption("ren").click());
     assert.equal(voiceOption("ren").getAttribute("aria-pressed"), "true");
     assert.equal(voiceOption("bright"), null, "the female voices are hidden on the male rig");
