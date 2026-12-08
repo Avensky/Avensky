@@ -154,6 +154,15 @@ export function previewRegionalYachtClub(base:WorldLayout,map:PlaceMap,siteId:st
   // Simple, editable sign rather than a duplicate city-scale building.
   box("entry-sign","marina-office",site.name+" · entrance",3.8,-5,shoreTop,[1.9,1.2,.2],"#d8ccb5");
 
+  // The map's own physical terrain must support every hull's draft. Water
+  // coverage alone does not imply an open channel over a shallow coastal shelf.
+  const seabed=base.objects.filter(item=>item.terrain && item.solid);
+  for(const hull of pieces.filter(item=>item.id.includes("-yacht") || item.id.includes("-member-"))) {
+    if(!hull.piece.startsWith("stage-")) continue;
+    const level=authoredSurfaceHeight(seabed,hull.position[0],hull.position[2]);
+    if(level===undefined || level>hull.position[1]-.08)
+      throw Error("The surveyed channel is missing or too shallow for "+hull.name+". Shift the berth or grade the harbor bed.");
+  }
   inspectExisting(base,pieces);
   if(base.objects.length+pieces.length>livePieceLimit)
     throw Error("This regional draft has fewer than "+pieces.length+" free live pieces. Use another project or retire duplicate scenery first.");
