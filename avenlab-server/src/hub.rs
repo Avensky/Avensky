@@ -1418,3 +1418,135 @@ mod corner_transfer_tests {
         }
     }
 }
+
+
+#[cfg(test)]
+mod curved_inside_traversal_tests {
+    use super::*;
+
+    fn inner_world(gap:f32) -> PhysicsWorld {
+        let mut physics=PhysicsWorld::new();
+        physics.colliders.insert(ColliderBuilder::cuboid(0.25,4.0,2.5)
+            .translation(Vector::new(0.95,3.8,0.0)).build());
+        physics.colliders.insert(ColliderBuilder::cuboid(2.6,4.0,0.25)
+            .translation(Vector::new(-1.75-gap,3.8,-2.65)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        physics
+    }
+
+    fn gripped(physics:&PhysicsWorld) -> Hub {
+        let mut hub=Hub::default();
+        hub.place_test_walker("human",[0.0,2.0,-1.95],false);
+        let normal=climbing::contact(physics,"human",
+            hub.walkers["human"].feet,Vector::x()).unwrap();
+        hub.walkers.get_mut("human").unwrap().grip=Some(climbing::Grip {
+            normal,remaining:climbing::GRIP_SECONDS,
+            mode:climbing::GripMode::Hanging,hang_ticks:25,lateral:0.0,
+            corner:None,inner:None,corner_retry:0,
+        });
+        hub
+    }
+
+    #[test]
+    fn real_inside_corner_rotates_hands_and_body_without_cutting_through_both_walls() {
+        let physics=inner_world(0.0);
+        let mut hub=gripped(&physics);
+        let start=hub.walkers["human"].feet;
+        let mut saw_pivot=false;
+        let mut finished=false;
+        for tick in 0..80 {
+            hub.input("human",Motion{climb:true,climb_lateral:1.0,
+                ..Motion::default()},tick);
+            hub.step(&physics,tick);
+            let actor=&hub.walkers["human"];
+            saw_pivot|=actor.grip.as_ref().is_some_and(|g|
+                g.mode==climbing::GripMode::Cornering && g.inner.is_some());
+            if saw_pivot && actor.grip.as_ref().is_some_and(|g|
+                g.mode==climbing::GripMode::Hanging &&
+                g.normal.z>0.95 && g.inner.is_none()) {
+                finished=true;
+                break
+            }
+            assert!((actor.feet-start).norm()<0.10,
+                "a dual-wall inner handoff must never teleport through concrete");
+            assert!(actor.health==100 && actor.dead_until.is_none());
+        }
+        assert!(saw_pivot,"both real faces should form a supported inward corner");
+        assert!(finished,"the server should switch to the adjoining wall");
+        let actor=&hub.walkers["human"];
+        assert!(actor.grip.as_ref().is_some_and(|g|g.remaining>0.0));
+        assert!(!actor.grounded && !actor.swimming);
+        let frame:serde_json::Value=serde_json::from_str(
+            &hub.frame(5,80,|_|true).unwrap()).unwrap();
+        assert_eq!(frame["actors"][0]["climb_mode"],"hanging");
+        assert_eq!(frame["actors"][0]["health"],100);
+    }
+
+    #[test]
+    fn letting_go_during_inside_wall_pivot_returns_to_real_gravity() {
+        let physics=inner_world(0.0);
+        let mut hub=gripped(&physics);
+        for tick in 0..7 {
+            hub.input("human",Motion{climb:true,climb_lateral:1.0,
+                ..Motion::default()},tick);
+            hub.step(&physics,tick);
+        }
+        assert!(hub.walkers["human"].grip.as_ref().is_some_and(|g|g.inner.is_some()));
+        let old=hub.walkers["human"].feet;
+        hub.input("human",Motion::default(),7);
+        hub.step(&physics,7);
+        let actor=&hub.walkers["human"];
+        assert!(actor.grip.is_none());
+        assert!(actor.vertical<0.0 && actor.feet.y<old.y);
+    }
+
+    #[test]
+    fn detached_inside_corner_cannot_be_misread_as_a_connected_handhold() {
+        let physics=inner_world(3.0);
+        let mut hub=gripped(&physics);
+        for tick in 0..65 {
+            hub.input("human",Motion{climb:true,climb_lateral:1.0,
+                ..Motion::default()},tick);
+            hub.step(&physics,tick);
+            assert!(!hub.walkers["human"].grip.as_ref().is_some_and(|g|g.inner.is_some()));
+        }
+    }
+
+    #[test]
+    fn curved_round_canal_facade_follows_actual_static_normals_incrementally() {
+        let mut physics=PhysicsWorld::new();
+        physics.colliders.insert(ColliderBuilder::cylinder(4.0,5.0)
+            .translation(Vector::new(5.70,3.8,0.0)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        let mut hub=Hub::default();
+        hub.place_test_walker("human",[0.0,2.0,0.0],false);
+        let initial=climbing::contact(&physics,"human",
+            hub.walkers["human"].feet,Vector::x()).unwrap();
+        hub.walkers.get_mut("human").unwrap().grip=Some(climbing::Grip {
+            normal:initial,remaining:climbing::GRIP_SECONDS,
+            mode:climbing::GripMode::Hanging,hang_ticks:25,lateral:0.0,
+            corner:None,inner:None,corner_retry:0,
+        });
+        let mut previous=initial;
+        let mut largest=0.0_f32;
+        for tick in 0..145 {
+            let before=hub.walkers["human"].feet;
+            hub.input("human",Motion{climb:true,climb_lateral:1.0,
+                ..Motion::default()},tick);
+            hub.step(&physics,tick);
+            let actor=&hub.walkers["human"];
+            largest=largest.max((actor.feet-before).norm());
+            if let Some(grip)=actor.grip {
+                assert!(grip.normal.dot(&previous)>0.92,
+                    "one tick cannot rotate a hand 90 degrees around a curved wall");
+                previous=grip.normal;
+            }
+        }
+        let actor=&hub.walkers["human"];
+        assert!(actor.grip.is_some());
+        assert!(actor.feet.z< -0.7);
+        assert!(previous.dot(&initial)<0.997);
+        assert!(largest<0.09,"curved facade traversal must not teleport");
+        assert_eq!(actor.health,100);
+    }
+}
