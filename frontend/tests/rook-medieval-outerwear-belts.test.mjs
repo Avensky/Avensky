@@ -49,8 +49,15 @@ test("kaftan-family belts interchange without changing the wearer or the other a
     assert.equal(coat.rookWardrobe.slots.belt, undefined);
     assert.equal(coat.rookWardrobe.slots.outer, "dorian-original-03:coat");
     assert.equal(validRookWardrobe(coat.rookWardrobe), true);
-    assert.deepEqual(rookLayersFor(original), original.rookWardrobe,
-      "previews cannot mutate stored choices");
+    assert.deepEqual(rookLayersFor(original).slots, {
+      top: "dorian-original-06:shirt", pants: "dorian-original-06:pants",
+      shoes: "dorian-original-06:shoes", outer: "dorian-original-03:coat",
+    }, "legacy harness is visually hidden under a saved long coat");
+    const { characterLook } = await vite.ssrLoadModule("/src/game/characters/characterCatalog.ts");
+    assert.equal(characterLook(original).rookWardrobe.slots.harness, undefined,
+      "the actual renderer receives the same covered-harness projection");
+    assert.equal(original.rookWardrobe.slots.harness, "dorian-original-06:harness",
+      "legacy save must not be rewritten by the projection");
   } finally { await vite.close(); }
 });
 
