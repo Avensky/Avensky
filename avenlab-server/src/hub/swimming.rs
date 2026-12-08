@@ -34,11 +34,13 @@ pub(super) fn paddle(
 ) -> (Vector<f32>, f32) {
     let speed=if fast { FAST_SWIM_SPEED } else { SWIM_SPEED };
     let vertical=((surface-FLOAT_DEPTH-feet.y)*5.0).clamp(-1.8,2.4);
+    let filter=QueryFilter::default().exclude_sensors();
+    let filter=if let Some(car)=physics.vehicles.get(id) {
+        filter.exclude_rigid_body(car.body)
+    } else {filter};
     let movement=controller.move_shape(dt,&physics.bodies,&physics.colliders,&physics.query_pipeline,
         shape,&Isometry::translation(feet.x,feet.y+CENTER,feet.z),
-        (direction*speed+Vector::y()*vertical)*dt,
-        QueryFilter::default().exclude_sensors().exclude_rigid_body_opt(
-            physics.vehicles.get(id).map(|car|car.body)), |_| {});
+        (direction*speed+Vector::y()*vertical)*dt,filter, |_| {});
     let reached=feet+movement.translation;
     let coast=physics.coast.as_ref().unwrap();
     // Without a confirmed dry landing, do not float beyond the water tile and
