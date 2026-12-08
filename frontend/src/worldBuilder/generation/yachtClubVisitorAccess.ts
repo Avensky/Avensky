@@ -35,7 +35,7 @@ export function previewYachtClubVisitorAccess(base:WorldLayout,siteId:string):Ac
   const dock=get("guest-dock"), cafe=get("cafe"), terrace=get("terrace");
   if (!dock || !cafe || !terrace)
     throw Error("The yacht club entrance or restaurant is incomplete.");
-  const angle=dock.yaw*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+  const heading=dock.yaw, angle=heading*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
   const at=(u:number,v:number,y:number):V3=>
     [dock.position[0]+c*u+s*(v-8),y,dock.position[2]-s*u+c*(v-8)];
   const grass=base.objects.filter(o=>o.solid && o.terrain &&
@@ -52,14 +52,14 @@ export function previewYachtClubVisitorAccess(base:WorldLayout,siteId:string):Ac
   const drop:V3=at(12,-17,dry(12,-17)+.04);
   const lotFloor=grade.footprint(...(():[number,number,number,number,number]=>{
     const [x,,z]=at(27,-24,0);
-    return [x,z,16,18,dock.yaw];
+    return [x,z,16,18,heading];
   })());
   if (!lotFloor || lotFloor.high-lotFloor.low>.32)
     throw Error("No level land for eight visitor spaces next to the club entrance.");
   for(const [u,v] of [[19,-33],[35,-33],[19,-15],[35,-15],[27,-24],[12,-24],[18,-24]] as const)
     dry(u,v);
   const lotY=lotFloor.high+.035;
-  const site:Site={x:at(27,-24,0)[0],z:at(27,-24,0)[2],y:lotY,w:16,d:18,yaw:dock.yaw};
+  const site:Site={x:at(27,-24,0)[0],z:at(27,-24,0)[2],y:lotY,w:16,d:18,yaw:heading};
   const pickup=at(17.1,-17,dry(17.1,-17)+.03);
   const gate=at(4.3,-5.1,dry(4.3,-5.1)+.035);
 
@@ -113,7 +113,7 @@ export function previewYachtClubVisitorAccess(base:WorldLayout,siteId:string):Ac
     // The lot's parking-bay pieces retain standard return poses and editing.
     const parking=laidLot(prefix+"-lot","Yacht club visitor parking",site);
     const curb=colliderBox(prefix+"-pickup-curb","sidewalk",
-      [pickup[0],pickup[1]-.11,pickup[2]],[1.5,.11,7.2],"#c8bda9",dock.yaw);
+      [pickup[0],pickup[1]-.11,pickup[2]],[1.5,.11,7.2],"#c8bda9",heading);
     curb.name="Passenger pickup and drop-off curb";
     // A flush paved apron bridges the small gap between the access road edge
     // and the standard parking-lot apron. It is not a second fake traffic lane.
