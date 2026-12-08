@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { geographicFrame } from "../src/worldBuilder/generation/geographicFrame.ts";
 import { authoredSurfaceHeight } from "../src/worldBuilder/generation/authoredSurfaceHeight.ts";
 import { compassStation, describeStation, readCompass } from "../src/worldBuilder/generation/geographicCamera.ts";
@@ -55,4 +56,38 @@ test("a partial or invalid geographic link is diagnosed and legacy links remain 
   for (const change of [{ lon: -130 }, { lat: 33.1 }, { height: 0 }, { pitch: 90 }, { bearing: NaN }])
     assert.throws(() => compassStation(frame, objects, { ...position, ...change }));
   assert.throws(() => compassStation(frame, [], position), /No terrain/);
+});
+
+test("the geographic preview boots only on its own page when game chunks import its entry", async t => {
+  const { createServer } = await import("vite");
+  const { JSDOM } = await import("jsdom");
+  const dom = new JSDOM('<main id="root">World Projects</main>', { url: "http://localhost/" });
+  t.after(() => dom.window.close());
+  t.mock.method(globalThis, "fetch", async () => ({ ok: false }));
+  for (const [key, value] of Object.entries({
+    document: dom.window.document, window: dom.window, location: dom.window.location,
+    localStorage: dom.window.localStorage,
+  })) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+    t.after(() => original ? Object.defineProperty(globalThis, key, original) : delete globalThis[key]);
+  }
+  const vite = await createServer({
+    root: fileURLToPath(new URL("..", import.meta.url)), appType: "custom", logLevel: "error",
+    server: { middlewareMode: true, hmr: false, ws: false },
+  });
+  t.after(() => vite.close());
+  const entry = "/previews/geographic-city.tsx";
+  await vite.ssrLoadModule(entry + "?game");
+  assert.equal(document.querySelector("main").textContent, "World Projects");
+  assert.equal(fetch.mock.callCount(), 0);
+
+  const html = readFileSync(new URL("../previews/geographic-city.html", import.meta.url), "utf8");
+  document.open();
+  document.write(html);
+  document.close();
+  await vite.ssrLoadModule(entry + "?standalone");
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal(fetch.mock.calls[0].arguments[0], "/world-builder/mini_san_diego_colliders.json");
+  assert.match(document.querySelector("main").textContent, /installed map could not be loaded/);
 });

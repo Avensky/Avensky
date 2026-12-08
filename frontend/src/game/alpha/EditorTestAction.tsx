@@ -38,6 +38,7 @@ export function EditorTestAction() {
   const [status, setStatus] = useState(""),
     [busy, setBusy] = useState(false);
   const worlds = useSocialStore(s => s.view?.worlds);
+  const mainWorldId = useSocialStore(s => s.view?.main_world_id);
   const targets = worlds?.filter(w => w.can_edit && w.map === source?.map_id) ?? [];
   const projectId = useWorldProjectStore(state => state.activeProjectId);
   const savedWorldId = useWorldProjectStore(state => state.activeSavedWorldId);
@@ -45,6 +46,8 @@ export function EditorTestAction() {
   const [destination, setDestination] = useState<{ context: string; id?: number }>();
   const target = destination?.context === context ? destination.id : savedWorldId ?? undefined;
   const chosen = targets.find(w => w.id === target);
+  const editingTown = chosen !== undefined && chosen.id === mainWorldId;
+  const loadTownFirst = editingTown && savedWorldId !== chosen.id;
   const liveEditor = inLiveWorld && active?.mode === "editor";
   const currentVehicle = useMotionView(state => state.getMe()?.vehicle_id);
   const [testVehicle, setTestVehicle] = useState<string>();
@@ -103,7 +106,7 @@ export function EditorTestAction() {
         <label>Save destination<select value={chosen?.id ?? ""} disabled={busy} onChange={e =>
           setDestination({ context, id: e.target.value ? Number(e.target.value) : undefined })}>
           <option value="">Test session only</option>
-          {targets.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+          {targets.map(w => <option key={w.id} value={w.id}>{w.name}{w.id === mainWorldId ? " (shared town)" : ""}</option>)}
         </select></label>
         {chosen && <button type="button" className="le-button" disabled={busy}
           onClick={async () => {
@@ -112,7 +115,8 @@ export function EditorTestAction() {
             try { await loadSavedWorldDraft(chosen.id, chosen.map); if (mounted.current) setStatus("Saved world loaded"); }
             catch (e) { if (mounted.current) setStatus((e as Error).message); }
             finally { if (mounted.current) setBusy(false); pending.current = false; }
-          }}>Load saved world</button>}
+          }}>{editingTown ? "Load shared town" : "Load saved world"}</button>}
+        {loadTownFirst && <p>Load the town’s saved layout to edit its districts. Your current draft stays on this device.</p>}
       </>}
       {availableVehicles.length > 0 && <label>Test vehicle<select value={selectedVehicle} disabled={busy}
         onChange={event => setTestVehicle(event.target.value)}>
@@ -128,7 +132,7 @@ export function EditorTestAction() {
       <button
         type="button"
         className="le-button"
-        disabled={busy || !source || !installed.some((map)=>map.id===source.map_id)}
+        disabled={busy || loadTownFirst || !source || !installed.some((map)=>map.id===source.map_id)}
         onClick={() => void test()}
         title="Validate the current draft, rebuild only your isolated editor physics world, and reset your test vehicle."
       >
