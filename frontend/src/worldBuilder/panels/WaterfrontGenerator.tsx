@@ -165,7 +165,7 @@ export function WaterfrontGenerator({base, enter, create, initialStyle, referenc
   const [value, changeSeed] = useState("17");
   const scope = useWorldEditorNavigation(state => state.scopeId);
   const seed = Number(value);
-  const valid = /^\\d{1,10}$/.test(value) && seed <= 0xffffffff;
+  const valid = /^\d{1,10}$/.test(value) && seed <= 0xffffffff;
   const available = existing ? Object.keys(shorelineNames) as WaterfrontStyle[] : stylesForWaterfrontWorkflow(workflow);
   const purpose = waterfrontWorkflows.find(item => item.id === workflow)!;
   const remaining = Math.max(0, MAX_LAYOUT_OBJECTS - base.objects.length);
