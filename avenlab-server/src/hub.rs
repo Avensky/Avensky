@@ -856,6 +856,84 @@ mod swimming_tests {
     }
 
     #[test]
+    fn canal_swimmer_can_grip_a_real_vertical_wall_and_climb_to_its_top() {
+        let mut physics=open_water(10.0);
+        // The wall is 3.4 m above water, well beyond the ordinary short
+        // 1.05 m shore step; it requires several seconds of deliberate grip.
+        physics.colliders.insert(ColliderBuilder::cuboid(0.5,2.5,8.0)
+            .translation(Vector::new(11.05,0.9,0.0)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        let mut hub=Hub::default();
+        hub.place_test_walker("human",[9.85,-0.79,0.0],false);
+        hub.walkers.get_mut("human").unwrap().swimming=true;
+        let mut climbed=false;
+        for tick in 0..600 {
+            hub.input("human",Motion{
+                x:1.0,climb:true,..Motion::default()},tick);
+            hub.step(&physics,tick);
+            climbed|=hub.walkers["human"].grip.is_some();
+            if hub.walkers["human"].grounded && !hub.walkers["human"].swimming {break}
+        }
+        let walker=&hub.walkers["human"];
+        assert!(climbed,"climbing is a deliberate real-wall grip");
+        assert!(walker.grounded && !walker.swimming);
+        assert!(walker.feet.y>3.35,"a high canal wall must be climbed, not teleported");
+        assert_eq!(walker.health,100);
+    }
+
+    #[test]
+    fn climbing_a_high_building_then_losing_grip_can_kill_and_respawn() {
+        let mut physics=PhysicsWorld::new();
+        physics.colliders.insert(ColliderBuilder::cuboid(45.0,0.2,45.0)
+            .translation(Vector::new(0.0,-0.2,0.0)).build());
+        physics.colliders.insert(ColliderBuilder::cuboid(0.30,20.0,8.0)
+            .translation(Vector::new(0.90,20.0,0.0)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        let mut hub=Hub::default();
+        hub.place_test_walker("climber",[0.0,0.025,0.0],true);
+        let mut high=0.0_f32;
+        for tick in 0..1120 {
+            hub.input("climber",Motion{x:1.0,climb:true,..Motion::default()},tick);
+            hub.step(&physics,tick);
+            high=high.max(hub.walkers["climber"].feet.y);
+        }
+        assert!(high>13.0,"climbing builds real risky height");
+        assert!(hub.walkers["climber"].grip.is_some());
+        let mut fatal=None;
+        for tick in 1120..1490 {
+            hub.input("climber",Motion::default(),tick);
+            hub.step(&physics,tick);
+            if hub.walkers["climber"].dead_until.is_some(){fatal=Some(tick);break}
+        }
+        assert!(fatal.is_some(),"a fatal fall must land on the ground and cause death");
+        assert_eq!(hub.walkers["climber"].health,0);
+        assert_eq!(hub.walkers["climber"].deaths,1);
+        assert!(hub.validate_reach("climber",[0.0,0.0,0.0],&physics,3.0).is_err());
+        let until=fatal.unwrap()+fall_damage::HUMAN_DEATH_TICKS+1;
+        for tick in fatal.unwrap()+1..=until {
+            hub.step(&physics,tick);
+        }
+        let actor=&hub.walkers["climber"];
+        assert!(actor.dead_until.is_none());
+        assert_eq!(actor.health,100);
+        assert_eq!(actor.deaths,1);
+        assert!(actor.grounded && actor.feet.y>=0.0 && actor.feet.y<0.5);
+    }
+
+    #[test]
+    fn lethal_human_ground_fall_does_not_damage_the_vehicle_or_award_a_safe_water_reset() {
+        let physics=open_water(30.0);
+        let mut hub=Hub::default();
+        hub.place_test_walker("diver",[0.0,25.0,0.0],true);
+        for tick in 0..550 {hub.step(&physics,tick);}
+        let swimmer=&hub.walkers["diver"];
+        assert!(swimmer.swimming);
+        assert_eq!(swimmer.health,100);
+        assert_eq!(swimmer.deaths,0);
+        assert!(swimmer.dead_until.is_none());
+    }
+
+    #[test]
     fn dry_world_without_authored_water_retains_original_ground_fall_behavior() {
         let physics=PhysicsWorld::new();
         let mut hub=Hub::default();
