@@ -1630,3 +1630,151 @@ mod curved_inside_traversal_tests {
         assert_eq!(actor.health,100);
     }
 }
+
+
+#[cfg(test)]
+mod ledge_catch_tests {
+    use super::*;
+
+    fn ledge(roof:bool,ground:bool)->PhysicsWorld {
+        let mut physics=PhysicsWorld::new();
+        physics.colliders.insert(ColliderBuilder::cuboid(0.25,4.0,3.0)
+            .translation(Vector::new(0.95,3.8,0.0)).build());
+        if roof {
+            physics.colliders.insert(ColliderBuilder::cuboid(2.0,0.15,3.0)
+                .translation(Vector::new(3.0,7.65,0.0)).build());
+        }
+        if ground {
+            physics.colliders.insert(ColliderBuilder::cuboid(15.0,0.2,15.0)
+                .translation(Vector::new(0.0,-0.2,0.0)).build());
+        }
+        physics.query_pipeline.update(&physics.colliders);
+        physics
+    }
+
+    fn falling()->Hub {
+        let mut hub=Hub::default();
+        hub.place_test_walker("human",[0.0,6.45,0.0],false);
+        let walker=hub.walkers.get_mut("human").unwrap();
+        walker.yaw=std::f32::consts::FRAC_PI_2; // face the real wall (+X)
+        walker.vertical=-3.7;
+        walker.fall_ticks=7;
+        hub
+    }
+
+    #[test]
+    fn assisted_catch_stops_early_fall_only_at_authored_walkable_ledge() {
+        let physics=ledge(true,true);
+        let mut hub=falling();
+        let original=hub.walkers["human"].feet;
+        hub.step(&physics,0);
+        let person=&hub.walkers["human"];
+        assert!(person.grip.is_some(),"supported real ledge triggers catch");
+        assert_eq!(person.grip.unwrap().mode,climbing::GripMode::Hanging);
+        assert_eq!(person.feet,original,"no position teleport upon catching");
+        assert_eq!(person.vertical,0.0);
+        assert!(person.caught_this_fall);
+        assert_eq!(person.grip_reserve,climbing::GRIP_SECONDS-ledge_catch::CATCH_COST);
+        assert_eq!(person.catch_grace_until,Some(ledge_catch::REACTION_TICKS));
+        let frame:serde_json::Value=serde_json::from_str(
+            &hub.frame(7,0,|_|true).unwrap()).unwrap();
+        assert_eq!(frame["actors"][0]["climb_mode"],"hanging");
+        assert!(frame["actors"][0]["catch_seconds"].as_f64().unwrap()>0.50);
+        assert_eq!(frame["actors"][0]["health"],100);
+    }
+
+    #[test]
+    fn holding_jump_during_grace_keeps_hang_and_uses_existing_pull_up_physics() {
+        let physics=ledge(true,true);
+        let mut hub=falling();
+        hub.step(&physics,0);
+        hub.input("human",Motion{climb:true,climb_vertical:0.0,
+            ..Motion::default()},1);
+        for tick in 1..ledge_catch::REACTION_TICKS+15 {
+            hub.input("human",Motion{climb:true,climb_vertical:0.0,
+                ..Motion::default()},tick);
+            hub.step(&physics,tick);
+        }
+        let person=&hub.walkers["human"];
+        assert!(person.grip.is_some(),"a timely held Jump secures the catch");
+        assert_eq!(person.grip.unwrap().mode,climbing::GripMode::Hanging);
+        assert!(person.catch_grace_until.is_none());
+        assert!(!person.grounded);
+        assert!(person.grip_reserve>0.0);
+        assert!(person.grip_reserve<climbing::GRIP_SECONDS-ledge_catch::CATCH_COST);
+        assert_eq!(person.deaths,0);
+    }
+
+    #[test]
+    fn no_grab_input_within_reaction_window_results_in_a_fall_not_a_free_rescue() {
+        let physics=ledge(true,true);
+        let mut hub=falling();
+        hub.step(&physics,0);
+        for tick in 1..ledge_catch::REACTION_TICKS+5 {
+            hub.step(&physics,tick);
+        }
+        let person=&hub.walkers["human"];
+        assert!(person.grip.is_none(),"assisted catch is time-limited");
+        assert!(person.caught_this_fall,"only one automatic catch is allowed per fall");
+        assert_eq!(person.catch_grace_until,None);
+        assert!(person.vertical<0.0);
+        assert!(person.feet.y<6.45);
+    }
+
+    #[test]
+    fn deliberate_grip_release_cannot_be_recaught_in_the_same_airborne_fall() {
+        let physics=ledge(true,true);
+        let mut hub=falling();
+        hub.step(&physics,0);
+        hub.input("human",Motion{climb:true,..Motion::default()},1);
+        hub.step(&physics,1);
+        hub.input("human",Motion::default(),2);
+        hub.step(&physics,2);
+        assert!(hub.walkers["human"].grip.is_none());
+        for tick in 3..24 {
+            hub.input("human",Motion::default(),tick);
+            hub.step(&physics,tick);
+            assert!(hub.walkers["human"].grip.is_none(),"released grip cannot magnetize back");
+            assert!(hub.walkers["human"].caught_this_fall);
+        }
+    }
+
+    #[test]
+    fn long_or_high_speed_roof_fall_and_missing_roof_are_not_saved() {
+        let mut too_fast=falling();
+        too_fast.walkers.get_mut("human").unwrap().vertical=-18.0;
+        too_fast.step(&ledge(true,true),0);
+        assert!(too_fast.walkers["human"].grip.is_none());
+        let mut too_late=falling();
+        too_late.walkers.get_mut("human").unwrap().fall_ticks=
+            ledge_catch::MAX_FALL_TICKS;
+        too_late.step(&ledge(true,true),0);
+        assert!(too_late.walkers["human"].grip.is_none());
+        let mut unsupported=falling();
+        unsupported.step(&ledge(false,true),0);
+        assert!(unsupported.walkers["human"].grip.is_none());
+        let mut exhausted=falling();
+        exhausted.walkers.get_mut("human").unwrap().grip_reserve=2.0;
+        exhausted.step(&ledge(true,true),0);
+        assert!(exhausted.walkers["human"].grip.is_none());
+    }
+
+    #[test]
+    fn stable_safe_ground_is_required_before_another_fall_can_get_assistance() {
+        let physics=ledge(true,true);
+        let mut hub=falling();
+        hub.step(&physics,0);
+        let person=hub.walkers.get_mut("human").unwrap();
+        person.grip=None;
+        person.catch_grace_until=None;
+        person.feet=Vector::new(-4.0,0.025,0.0);
+        person.grounded=true;
+        person.vertical=0.0;
+        for tick in 1..25 {
+            hub.step(&physics,tick);
+        }
+        assert!(!hub.walkers["human"].caught_this_fall,
+            "safe grounded rest resets the one-catch-per-airborne-spell budget");
+        assert_eq!(hub.walkers["human"].fall_ticks,0);
+    }
+}
