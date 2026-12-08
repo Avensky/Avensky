@@ -1,7 +1,9 @@
-import type { WorldLayout, V3 } from "../../worldBuilder/document/layoutDocument.ts";
+import type { WorldLayout } from "../../worldBuilder/document/layoutDocument.ts";
 import type { MapSnapshot } from "../world/worldStore.ts";
+import { authoredMobilityStops, distinctMobilityStops, type MobilityStop } from "./mobilityStopContract.ts";
 
-export type YachtClubRideShareStop = { id: string; label: string; position: V3 };
+/** Legacy name kept for older callers; v1 venues are not yacht-specific. */
+export type YachtClubRideShareStop = MobilityStop;
 const regionalMaps = new Set(["binational_practice", "mini_san_diego"]);
 
 /** UI-side discovery only. The server repeats this inspection on the
@@ -42,7 +44,10 @@ export function regionalYachtRideShareStops(layout: WorldLayout | undefined): Ya
     if(!position.every(v=>Number.isFinite(v)&&Math.abs(v)<=99000))continue;
     stops.push({id:group.id,label:club.name,position});
   }
-  return stops.sort((a,b)=>a.id.localeCompare(b.id)).slice(0,12);
+  // During the map rebuild both the previous yacht access groups and new
+  // venue-agnostic mobility-stop-v1 blocks may be present. Preserve both,
+  // without paying multiple fares at overlapping physical curbs.
+  return distinctMobilityStops([...stops,...authoredMobilityStops(layout)]);
 }
 
 export function regionalRideShareReady(map: MapSnapshot | null | undefined): boolean {
