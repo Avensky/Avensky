@@ -62,6 +62,7 @@ jobs:
           tests/rook-props-wardrobe.test.mjs
           tests/rook-kaftan-selection.test.mjs
           tests/rook-kaftan-belt-pairing.test.mjs
+          tests/rook-medieval-outerwear-belts.test.mjs
           tests/hub-characters.test.mjs
           tests/dressing-room.test.mjs
 
