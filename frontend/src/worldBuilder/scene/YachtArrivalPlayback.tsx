@@ -62,8 +62,9 @@ export function YachtArrivalPlayback({site}:{site:YachtArrivalSite}) {
     {[0,1,2,3].map(i=>{
       if (!(occupancy.mask & (1<<i))) return null;
       const actorId="restaurant-guest-"+site.id+"-"+i;
-      return <group key={actorId} name={actorId} visible={false} ref={group=>{people.current[i]=group;}}>
-        <YachtArrivalGuest slot={i} id={actorId} detailed={i===0 && occupancy.detailed}
+      return <group key={actorId} name={actorId} visible={false} scale={site.scale??1}
+        ref={group=>{people.current[i]=group;}}>
+        <YachtArrivalGuest slot={i} id={actorId} detailed={i===0 && occupancy.detailed && (site.scale??1)===1}
           readActor={()=>actors.current[i]} time={()=>elapsed.current}/>
       </group>;
     })}

@@ -151,6 +151,20 @@ export function previewRegionalYachtClub(base:WorldLayout,map:PlaceMap,siteId:st
   const holding=at(0,33);
   pieces.push(mooredHarborVessel("stage-yacht",id+"-waiting-yacht",
     "Waiting yacht · open-water approach",holding[0],holding[2],bayLevel,frame+90,placeMaps[map].horizontalScale));
+  // Each yacht presents a different deck height. Two narrow fixed landing
+  // ramps serve successive visitors without forcing a passenger to step
+  // through a hull or jump from the boat to the quayside.
+  for (const [index,key,u] of [[0,"high",-.45],[1,"low",.45]] as const) {
+    const boat=pieces.find(piece=>piece.id===id+(index===0?"-guest-yacht":"-waiting-yacht"))!;
+    const hull=boat.parts[0];
+    const deckY=boat.position[1]+boat.size[1]*(hull.position[1]+hull.size[1]/2);
+    if (!Number.isFinite(deckY) || Math.abs(deckY-deck)>1.15)
+      throw Error("This vessel's boarding deck cannot meet the regional guest landing safely.");
+    pieces.push(terrainPatch(id+"-boat-ramp-"+key,"Guest yacht · "+key+" boarding ramp",[
+      [at(u-.3,8.8,deck),at(u+.3,8.8,deck)],
+      [at(u-.3,10.35,deckY),at(u+.3,10.35,deckY)]
+    ],"#c4b49b","terrain-grid","firm"));
+  }
   // Simple, editable sign rather than a duplicate city-scale building.
   box("entry-sign","marina-office",site.name+" · entrance",3.8,-5,shoreTop,[1.9,1.2,.2],"#d8ccb5");
 
