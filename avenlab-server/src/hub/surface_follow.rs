@@ -117,12 +117,15 @@ pub(super) fn follow_curve(physics:&PhysicsWorld,player:&str,
 /// A true inside corner has both walls visible from the *same* safe standing
 /// capsule. Pivot at that location to the perpendicular static face, rather
 /// than stepping through the inner right angle or teleporting around it.
-pub(super) fn plan_inner(physics:&PhysicsWorld,player:&str,
+pub(super) fn plan_inner(physics:&PhysicsWorld,player:&str,capsule:&Capsule,
     feet:Vector<f32>,normal:Vector<f32>,side:f32,
     previous_mode:climbing::GripMode) -> Option<InnerTurn> {
     if side.abs()<0.35 || !climbing::hand_contact(physics,player,feet,normal) {
         return None
     }
+    if physics.query_pipeline.intersection_with_shape(&physics.bodies,&physics.colliders,
+        &Isometry::translation(feet.x,feet.y+CENTER,feet.z),capsule,
+        filter_for(physics,player)).is_some(){return None}
     let sign=side.signum();
     let tangent=Vector::new(-normal.z,0.0,normal.x)*sign;
     let target=-tangent;
@@ -155,9 +158,12 @@ impl InnerTurn {
 
 /// Every frame validates both handholds again. A destroyed/changed wall, early
 /// release or missing collision cannot create an unearned safe position.
-pub(super) fn advance_inner(physics:&PhysicsWorld,player:&str,feet:Vector<f32>,
-    mut turn:InnerTurn) -> (InnerStep,InnerTurn) {
-    if !climbing::hand_contact(physics,player,feet,turn.start) ||
+pub(super) fn advance_inner(physics:&PhysicsWorld,player:&str,capsule:&Capsule,
+    feet:Vector<f32>,mut turn:InnerTurn) -> (InnerStep,InnerTurn) {
+    if physics.query_pipeline.intersection_with_shape(&physics.bodies,&physics.colliders,
+        &Isometry::translation(feet.x,feet.y+CENTER,feet.z),capsule,
+        filter_for(physics,player)).is_some() ||
+       !climbing::hand_contact(physics,player,feet,turn.start) ||
         !climbing::hand_contact(physics,player,feet,turn.target) {
         return (InnerStep::Broken,turn)
     }
@@ -190,7 +196,7 @@ mod tests {
         let physics=inside(0.0);
         let feet=Vector::new(0.0,2.0,-1.95);
         let old=climbing::contact(&physics,"human",feet,Vector::x()).unwrap();
-        let plan=plan_inner(&physics,"human",feet,old,1.0,
+        let plan=plan_inner(&physics,"human",&Capsule::new_y(HALF_SEGMENT,RADIUS),feet,old,1.0,
             climbing::GripMode::Hanging);
         assert!(plan.is_some(),"should find a genuine joined inner wall face");
         let plan=plan.unwrap();
@@ -198,7 +204,7 @@ mod tests {
         let mut turn=plan;
         let mut previous=old;
         for _ in 0..INNER_TURN_TICKS {
-            let (next,updated)=advance_inner(&physics,"human",feet,turn);
+            let (next,updated)=advance_inner(&physics,"human",&Capsule::new_y(HALF_SEGMENT,RADIUS),feet,turn);
             match next {
                 InnerStep::Turning(facing)=>{
                     assert!(facing.dot(&previous)>0.95);
@@ -219,13 +225,13 @@ mod tests {
         let physics=inside(3.0);
         let feet=Vector::new(0.0,2.0,-1.95);
         let normal=climbing::contact(&physics,"human",feet,Vector::x()).unwrap();
-        assert!(plan_inner(&physics,"human",feet,normal,1.0,
+        assert!(plan_inner(&physics,"human",&Capsule::new_y(HALF_SEGMENT,RADIUS),feet,normal,1.0,
             climbing::GripMode::Hanging).is_none());
         let mut lone=PhysicsWorld::new();
         lone.colliders.insert(ColliderBuilder::cuboid(0.25,4.0,2.5)
             .translation(Vector::new(0.95,3.8,0.0)).build());
         lone.query_pipeline.update(&lone.colliders);
-        assert!(plan_inner(&lone,"human",feet,normal,1.0,
+        assert!(plan_inner(&lone,"human",&Capsule::new_y(HALF_SEGMENT,RADIUS),feet,normal,1.0,
             climbing::GripMode::Hanging).is_none());
     }
 
