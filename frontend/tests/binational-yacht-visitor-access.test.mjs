@@ -63,10 +63,11 @@ test("the planner does not fake a road where no drivable, open street endpoint e
     /No nearby open ground-level road end/);
   const base=baseWorld();
   const road=base.objects.find(o=>o.id==="club-neighborhood-street");
-  const reverse={...road,terrain:{...road.terrain,points:road.terrain.points.map(([u,v,w])=>[u,v,-w])}};
+  // A visually paved apron cannot be mistaken for a drivable lane socket.
+  const noTraffic={...road,terrain:{...road.terrain,traffic:"apron"}};
   assert.throws(()=>previewYachtClubVisitorAccess({
-    ...base,objects:base.objects.map(o=>o.id===road.id?reverse:o)
-  },siteId),/No nearby|No safe|would leave|connect|road/);
+    ...base,objects:base.objects.map(o=>o.id===road.id?noTraffic:o)
+  },siteId),/No nearby open ground-level road end/);
 });
 test("previews refuse visitor parking obstructions or invalid supporting terrain",()=>{
   const base=baseWorld();
