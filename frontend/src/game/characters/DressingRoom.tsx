@@ -10,6 +10,7 @@ import { CHARACTER_CAMERAS, focusClothingPiece, useCharacterPreviewStore } from 
 import { UNDERBUST_WARDROBE_SET, WARDROBE_CORSETS, WARDROBE_WAIST_OPTIONS, corsetModelUrl, hasSeparateWardrobeTop, hasTuckedUnderbust, hasUnderbustCut, resolveWardrobe, withWardrobeWaist, type WardrobeChoice } from "./wardrobe";
 import { ClothingColorEntry, ClothingColorToolbar, RookLayerColorToolbar } from "./ClothingColorToolbar";
 import { ROOK_LAYER_PIECES, ROOK_LAYER_LABELS, ROOK_LAYER_FOCUS, getRookLayer, rookLayerAvailable, rookLayerRequirement, previewRookPiece, rookLayersFor, rookMedievalOutfit, withRookLayer, type RookLayerPiece } from "./rookWardrobe";
+import { rookOuterwearTop } from "./rookWardrobeValidation";
 import { braFitsWith, clothingPieceLabel, UNDERWEAR_PIECES, underwearColors, wornClothing, type ClothingPiece, type UnderwearPiece } from "./clothingPieces";
 import { FittingCameraSelect } from "./FittingCameraSelect";
 import { getWardrobeGarment, importedWardrobeItems, setWardrobeGarment, setWardrobeRemoval, wardrobeGarmentModelUrl, villageWardrobeItems, wardrobeRemovalPieces, type WardrobeGarmentSlot, type WardrobeRemoval } from "./wardrobeGarments";
@@ -441,13 +442,19 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
         selected: !current, included: true, emptyRookSlot: true, focus: "Full body",
         choose: current ? () => onTryOn(withRookLayer(choice, slot)) : undefined });
       for (const item of rookCatalogPieces.filter(row => row.slot === slot)) {
+        // These have the historic 'top' save slot but are visually outerwear;
+        // move only their browse location until the source meshes are refit.
+        const outerwear = rookOuterwearTop(item.id);
+        const displayCategory: Category = outerwear ? "outfits" : category;
+        const displayLayer: ClothingLayer = outerwear ? "Overwear" : layer;
+        const displayIcon = outerwear ? CATEGORIES.find(row => row.id === "outfits")!.icon : icon;
         const selected = item.id === current;
         const available = rookLayerAvailable(item);
         const trial = selected ? choice : previewRookPiece(layerChoice, item);
         const unavailable = !available ? "Pack not installed" : !trial ? rookLayerRequirement(layerChoice, item) : undefined;
         const next = trial ?? choice;
         const dyed = item.channels.map(key => rookGear.dyes?.[item.id]?.[key]).filter((color): color is string => Boolean(color));
-        allItems[category].push({ id: item.id, label: item.label, section: item.collection, icon, layer, focus, color: dyed[0], accent: dyed[1],
+        allItems[displayCategory].push({ id: item.id, label: item.label, section: item.collection, icon: displayIcon, layer: displayLayer, focus, color: dyed[0], accent: dyed[1],
           selected, unavailable, included: true, rookLayer: item, pieces: [focus],
           preview: available && !selected && item.source === "medieval" && item.url ? { kind: "garment", modelUrl: item.url }
             : unavailable ? undefined : { kind: "outfit", choice: next, piece: focus },
