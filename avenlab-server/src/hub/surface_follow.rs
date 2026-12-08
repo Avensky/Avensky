@@ -100,6 +100,11 @@ pub(super) fn follow_curve(physics:&PhysicsWorld,player:&str,
             };
             let mismatch=(new_normal-normal).norm();
             let score=mismatch*0.16+correction.abs()+((result.translation-requested).norm());
+            if score<0.004 && correction==0.0 {
+                // Straight and gently curving walls normally finish with the
+                // first two raycasts; avoid a 35-way probe fan per physics tick.
+                return Some((next,new_normal,result.translation.dot(&tangent)/dt))
+            }
             if best.as_ref().is_none_or(|previous| score<previous.3) {
                 best=Some((next,new_normal,
                     result.translation.dot(&tangent)/dt,score));
