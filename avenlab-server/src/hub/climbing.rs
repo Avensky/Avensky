@@ -495,7 +495,7 @@ mod tests {
     }
 
     fn corner_walk(physics:&PhysicsWorld,side:f32) -> Option<(CornerTransfer,Vector<f32>,Vector<f32>)> {
-        let feet=Vector::new(0.0,2.0,if side>0.0 {-2.22} else {2.22});
+        let feet=Vector::new(0.0,2.0,if side>0.0 {-2.73} else {2.73});
         let normal=contact(physics,"person",feet,Vector::x())?;
         let controller=KinematicCharacterController::default();
         let capsule=Capsule::new_y(HALF_SEGMENT,RADIUS);
@@ -534,7 +534,7 @@ mod tests {
             assert_eq!(plan.previous_mode,GripMode::Hanging);
             assert!((plan.start_normal.dot(&plan.target_normal)).abs()<0.05);
             assert!(end.x>0.70 && end.x<1.30);
-            assert!(end.z.abs()>2.60 && end.z.abs()<3.35);
+            assert!(end.z.abs()>3.05 && end.z.abs()<3.95);
             assert!(heading.dot(&plan.target_normal)>0.99);
             assert!(hand_contact(&physics,"person",end,plan.target_normal));
             assert_eq!(CORNER_TURN_SECONDS,CORNER_STEPS as f32*SIMULATION_DT);
@@ -558,7 +558,7 @@ mod tests {
     fn solid_obstruction_blocks_the_whole_corner_swing_before_it_begins() {
         let mut physics=joined_corner(false,0.0);
         physics.colliders.insert(ColliderBuilder::cuboid(0.20,1.0,0.20)
-            .translation(Vector::new(0.30,2.5,-2.68)).build());
+            .translation(Vector::new(0.30,2.5,-3.18)).build());
         physics.query_pipeline.update(&physics.colliders);
         assert!(corner_walk(&physics,1.0).is_none(),
             "a narrow corner passage cannot phase a person through an obstruction");
