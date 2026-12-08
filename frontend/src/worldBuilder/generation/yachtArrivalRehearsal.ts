@@ -259,7 +259,7 @@ export function arrivalSampleAt(site:YachtArrivalSite, seconds:number) {
     const walked=(t-visit.unload-(visit.interval??passengerInterval)*slot)*(visit.walkSpeed??gangwaySpeed);
     if (walked < 0) continue;
     if (walked >= visit.walk.length) { landed++; continue; }
-    guests.push({slot,...pointOn(visit.walk,walked),speed:gangwaySpeed});
+    guests.push({slot,...pointOn(visit.walk,walked),speed:visit.walkSpeed??gangwaySpeed});
   }
   const i=t<site.visits[1].start ? 0 : 1, v=site.visits[i], name=i===0 ? "Superyacht" : "Second yacht";
   const finished=t>=site.duration;
