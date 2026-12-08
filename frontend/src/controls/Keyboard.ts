@@ -36,7 +36,7 @@ import { useNetworkStore } from "../store/session/networkStore";
 import { useVehicleConfigStore } from "../store/session/vehicleConfigStore";
 import { cockpitStatus, unpackCockpit } from "../store/input/protocol/cockpitMasks";
 import { stepManualGear } from "./drivetrainActions";
-import { cycleDrivingCamera } from "./drivingCamera";
+import { activateWaterReturn, cycleDrivingCamera } from "./drivingCamera";
 import {
   canDrive,
   canNavigateMenu,
@@ -176,6 +176,11 @@ export function Keyboard() {
             else await actions.openWorldBuilder();
           }).catch(error => console.error("Could not load world editor controls", error));
         }
+        return;
+      }
+      if (event.code === "KeyR" && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey &&
+          activateWaterReturn()) {
+        event.preventDefault();
         return;
       }
       if ((event.code === "KeyC" || event.code === "F6") &&

@@ -439,6 +439,62 @@ mod tests {
     }
 
     #[test]
+    fn drawbridge_rails_follow_each_leaf_through_the_lift() {
+        let mut world = PhysicsWorld::for_harbor_room(2, VARIANTS[2]).unwrap();
+        let map = world.map_snapshot().unwrap();
+        let layout = map.authored_layout.as_ref().unwrap();
+        let leaves: Vec<_> = layout.objects.iter().enumerate().filter(|(_, o)| o.piece == "canal-lift")
+            .map(|(i, _)| world.bodies.iter().find(|(_, b)| b.user_data == (i+1) as u128).unwrap().0).collect();
+        assert_eq!(leaves.len(), 2);
+        world.bridge_motion.as_mut().unwrap().select(0, RAMP_ANGLE);
+        for tick in [0, 120, 240] {
+            world.move_drawbridges(tick);
+            world.step(crate::physics::SIMULATION_DT);
+            for &leaf in &leaves {
+                let body = &world.bodies[leaf];
+                assert_eq!(body.colliders().len(), 3);
+                for x in [0.08, 16., 31.92] {
+                    for side in [-1., 1.] {
+                        let ray = Ray::new(body.position() * point![x, 0.5, 0.],
+                            body.rotation() * vector![0., 0., side]);
+                        let hit = body.colliders().iter().filter_map(|h| {
+                            let c = &world.colliders[*h];
+                            c.shape().cast_ray(c.position(), &ray, 10., true)
+                        }).min_by(f32::total_cmp).expect("edge rail catches a lateral strike");
+                        assert!((hit - 8.32).abs() < 0.01, "rail intrudes into the driving lane at {hit}");
+                    }
+                }
+            }
+        }
+        assert!((support(&world, 0., 8.39).unwrap() + 60.).abs() < 0.02,
+            "fully raised rails leave the navigation channel clear");
+    }
+
+    #[test]
+    fn brz_stays_on_the_closed_drawbridge_after_striking_either_rail() {
+        for side in [-1., 1.] {
+            let mut world = PhysicsWorld::for_harbor_room(2, VARIANTS[2]).unwrap();
+            let car = world.spawn_vehicle_for_player("driver".into(), [0.; 3], "brz", "blue").unwrap();
+            let body = &mut world.bodies[car];
+            body.set_position(Isometry::translation(side * 16., 1., side * 3.), true);
+            body.set_angvel(Vector::zeros(), true);
+            body.set_linvel(Vector::zeros(), true);
+            world.bodies.propagate_modified_body_positions_to_colliders(&mut world.colliders);
+            world.query_pipeline.update(&world.colliders);
+            for _ in 0..90 { world.step(crate::physics::SIMULATION_DT); }
+            world.bodies[car].set_linvel(vector![0., 0., side * 14.], true);
+            let mut reached = 0_f32;
+            for _ in 0..75 {
+                world.step(crate::physics::SIMULATION_DT);
+                let position = world.bodies[car].translation();
+                reached = reached.max(side * position.z);
+                assert!(position.y > 0. && reached < 8.39, "driver escaped the rail at {position:?}");
+            }
+            assert!(reached > 5.5, "driver never reached the rail: {reached}");
+        }
+    }
+
+    #[test]
     fn bridge_lever_holds_repairs_and_never_removes_both_leaves(){
         let mut w=PhysicsWorld::for_harbor_room(2,VARIANTS[2]).unwrap();
         let car=w.spawn_vehicle_for_player("driver".into(),[0.;3],"brz","blue").unwrap();

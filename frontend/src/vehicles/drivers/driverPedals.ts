@@ -1,7 +1,7 @@
 import { MathUtils, Quaternion, Vector3, type Object3D } from "three";
 import { rookDorianRoot } from "../../game/characters/driverFaceRig";
 import { aimLimb } from "../../game/characters/garageEmotes";
-import { createGaragePedalRig } from "../../game/preview/garagePedalRig";
+import { createGaragePedalRig, restingPedalContact } from "../../game/preview/garagePedalRig";
 import { readBrzPedalSource } from "../cockpit/brzPedalSource";
 import { GARAGE_STATIONS } from "../../game/preview/garageStations";
 import type { createDriverShift } from "./driverShift";
@@ -53,10 +53,27 @@ export function prepareDriverPedals(root: Object3D, frame: Object3D, player: str
   const restore = ({ hip, knee, foot, rest }: typeof legs[number]) => {
     hip.quaternion.copy(rest[0]); knee.quaternion.copy(rest[1]); foot.quaternion.copy(rest[2]);
   };
+  function plantFoot(leg: typeof legs[number], angle: number) {
+    pitch.setFromAxisAngle(axle, angle);
+    ankle.sub(offset.copy(leg.contact).applyQuaternion(pitch));
+    frame.localToWorld(ankle);
+    pole.set(leg.left ? .1 : -.1, .86, .23).applyQuaternion(car);
+    aimLimb(leg.hip, leg.knee, leg.foot, ankle, pole);
+    orientation.copy(leg.orientation).premultiply(pitch).premultiply(car);
+    leg.foot.quaternion.copy(leg.knee.getWorldQuaternion(pitch).invert().multiply(orientation));
+  }
+  // The exterior and recovery cameras show the underbody. Keep the soles in
+  // the calibrated footwell even before the car or its telemetry has arrived.
+  const gasRest = restingPedalContact(origin, layout.throttle);
+  const parked = legs.map(leg => {
+    ankle.copy(leg.left ? footrest : gasRest);
+    plantFoot(leg, leg.left ? fit.rest : fit.gas);
+    return { ...leg, rest: [leg.hip, leg.knee, leg.foot].map(joint => joint.quaternion.clone()) };
+  });
   let engaged = false;
   const release = () => {
     if (source?.release === release) source.release = undefined;
-    if (engaged) legs.forEach(restore);
+    if (engaged) parked.forEach(restore);
     pedals?.dispose();
     pedals = source = undefined;
     engaged = false;
@@ -67,7 +84,7 @@ export function prepareDriverPedals(root: Object3D, frame: Object3D, player: str
       // driver still owns the car. Show the stock mesh and retain the rig.
       if (!active) {
         if (engaged) {
-          legs.forEach(restore);
+          parked.forEach(restore);
           pedals?.setActive(false);
           engaged = false;
         }
@@ -88,7 +105,7 @@ export function prepareDriverPedals(root: Object3D, frame: Object3D, player: str
       lastGas = pose.throttle; lastBrake = pose.brake; lastFoot = pose.brakeFoot; lastClutch = pose.clutch;
       frame.getWorldQuaternion(car);
       for (const leg of legs) {
-        const { hip, knee, foot, left, contact } = leg;
+        const { left } = leg;
         if (!(left ? leftChanged : rightChanged)) continue;
         restore(leg);
         if (left) {
@@ -107,15 +124,9 @@ export function prepareDriverPedals(root: Object3D, frame: Object3D, player: str
         }
         // Keep the heel just above the carpet on the rest. Unroll the
         // ankle as the leg extends, with the toe pinned to the moving pad.
-        pitch.setFromAxisAngle(axle, left
+        plantFoot(leg, left
           ? MathUtils.lerp(fit.rest, fit.pedal, pose.clutchReach) + fit.press * pose.clutch
           : MathUtils.lerp(fit.gas, fit.pedal, pose.brakeFoot) + fit.roll * pose.throttle + fit.press * pose.brake);
-        ankle.sub(offset.copy(contact).applyQuaternion(pitch));
-        frame.localToWorld(ankle);
-        pole.set(left ? .1 : -.1, .86, .23).applyQuaternion(car);
-        aimLimb(hip, knee, foot, ankle, pole);
-        orientation.copy(leg.orientation).premultiply(pitch).premultiply(car);
-        foot.quaternion.copy(knee.getWorldQuaternion(pitch).invert().multiply(orientation));
       }
     },
     dispose: release,

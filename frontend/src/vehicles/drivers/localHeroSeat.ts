@@ -98,12 +98,9 @@ export function prepareLocalHeroSeat(root: Object3D, vehicle: string | null | un
   const wardrobe = steering ? cockpitWardrobe(root, cabin.model) : undefined;
   const rim = station.kind === "wheel" ? new Vector3(...station.rim) : undefined;
   let shift: ReturnType<typeof createDriverShift> | undefined;
-  let pedals: ReturnType<typeof prepareDriverPedals>;
+  const pedals = steering && actorId ? prepareDriverPedals(root, frame, actorId) : undefined;
   const updateSteering = (steer: number, drive?: DriveInput, lift = 0, peek = 0) => {
-    if (drive && steering && actorId && !shift) {
-      shift = createDriverShift();
-      pedals = prepareDriverPedals(root, frame, actorId);
-    }
+    if (drive && steering && actorId && !shift) shift = createDriverShift();
     const sill = actorId && shift ? driverWindow(actorId) : undefined;
     const pose = shift?.(drive, steer, sill?.available, peek);
     if (sill) sill.occupied = Boolean(pose?.windowRest);

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {RepeatWrapping, Vector3} from 'three';
 import {basculeGeometry, deckGrain} from '../src/world/props/basculeBridge.ts';
+import {basculeRailParts} from '../src/worldBuilder/generation/harborPieces.ts';
+import {layoutShapeCount} from '../src/worldBuilder/document/layoutDocument.ts';
 import {bridgeAngle, bridgeStop} from '../src/world/props/bridgeMotion.ts';
 import {harborCanal} from '../src/worldBuilder/generation/harborCanal.ts';
 import {streetFinish} from '../src/worldBuilder/scene/streetSurface.ts';
@@ -42,6 +44,37 @@ test('both bridge detail levels leave the driving lanes and raised shipping chan
     assert.ok(64-2*reach>40.5,'a full opening leaves the vessel corridor unobstructed');
     for(const geometry of Object.values(parts))geometry.dispose();
   }
+});
+
+test('slab-only saved leaves acquire both handrails in the editor collision view and budget',()=>{
+  const leaves=harborCanal('fleet',417).authored_layout.objects.filter(o=>o.piece==='canal-lift');
+  const parts=basculeGeometry(false);
+  const positions=parts.span.attributes.position;
+  const vertices=Array.from({length:positions.count},(_,i)=>new Vector3().fromBufferAttribute(positions,i));
+  for(const leaf of leaves){
+    assert.equal(leaf.parts.length,1,'the save keeps the editable slab');
+    const edges=basculeRailParts(leaf);
+    assert.equal(layoutShapeCount([leaf]),3);
+    assert.equal(edges.length,2);
+    assert.ok(edges[0].position[2]*edges[1].position[2]<0);
+    for(const rail of edges){
+      const [w,h,d]=leaf.size;
+      const [x,y,z]=rail.position, [rw,rh,rd]=rail.size;
+      assert.equal(x-rw/2,0);
+      assert.equal(x+rw/2,1);
+      assert.equal(y-rh/2,0);
+      const top=(y+rh/2)*h;
+      const inside=z*d-Math.sign(z)*rd*d/2;
+      // Compare both ends to actual steel vertices at the top carriageway-facing edge.
+      for(const end of [0,w])assert.ok(vertices.some(vertex=>
+        Math.abs(vertex.x-end)<.04 && Math.abs(vertex.y-top)<.001 && Math.abs(vertex.z-inside)<.001),'collision meets the rendered rail from hinge to center lock');
+    }
+    for(const disabled of [{...leaf,solid:false},{...leaf,parts:leaf.parts.map(part=>({...part,solid:false}))}]){
+      assert.equal(basculeRailParts(disabled).length,0);
+      assert.equal(layoutShapeCount([disabled]),1);
+    }
+  }
+  for(const geometry of Object.values(parts))geometry.dispose();
 });
 
 test('road signals stop at command time and stay red until both leaves can be driven on',()=>{

@@ -11,7 +11,7 @@ import {useScoreboardStore} from "../store/hud/scoreboardStore";
 import { setParkingInput, useGarageParking } from "../game/preview/garageParkingStore";
 import {activeBoatPropulsion} from "../vehicles/activeBoatPropulsion";
 import {controllerDrive} from "./controllerDrive";
-import { cycleDrivingCamera } from "./drivingCamera";
+import { activateWaterReturn, cycleDrivingCamera } from "./drivingCamera";
 import { canControlRecoveryCamera, releaseRecoveryOrbitInput, setRecoveryOrbitInput,
   useRecoveryCameraStore } from "../components/camera/recoveryCamera";
 import {unpackCockpit} from "../store/input/protocol/cockpitMasks";
@@ -395,6 +395,7 @@ export function GameController() {
         release(true);
         const session = useRecoveryCameraStore.getState().session;
         if (session !== recoverySession) { recoverySession = session; recoveryArmed = false; }
+        else if (edges[0]) activateWaterReturn();
         const preferences = usePreferencesStore.getState();
         const yaw = axis(pad.axes[2], preferences.controllerDeadzone);
         const pitch = axis(pad.axes[3], preferences.controllerDeadzone);

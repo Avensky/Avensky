@@ -1,7 +1,9 @@
+import { releaseRadioMedia, setRadioMediaLevel } from "../../audio/radioWaterMix";
+
 // One speculative deck, never a second queue owner. The outgoing media clock
 // controls the blend, so a throttled timer cannot advance the playlist.
 export type Deck = { element: HTMLAudioElement; url: string };
-export function crossfade(volume: () => number) {
+export function crossfade(volume: () => number, submerged: () => boolean) {
   let pending: AbortController | undefined;
   let incoming: Deck | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -11,8 +13,8 @@ export function crossfade(volume: () => number) {
 
   function apply(outgoing: HTMLAudioElement) {
     const level = volume();
-    outgoing.volume = level * Math.cos(progress * Math.PI / 2);
-    if (incoming) incoming.element.volume = level * Math.sin(progress * Math.PI / 2);
+    setRadioMediaLevel(outgoing, level * Math.cos(progress * Math.PI / 2), submerged());
+    if (incoming) setRadioMediaLevel(incoming.element, level * Math.sin(progress * Math.PI / 2), submerged());
   }
 
   function clear(outgoing: HTMLAudioElement, promote = false) {
@@ -27,13 +29,14 @@ export function crossfade(volume: () => number) {
       deck.element.onerror = null;
       if (!keep) {
         deck.element.pause();
+        releaseRadioMedia(deck.element);
         deck.element.removeAttribute("src");
         deck.element.load();
         if (deck.url.startsWith("blob:")) URL.revokeObjectURL(deck.url);
       }
     }
     if (keep) {
-      deck.element.volume = volume();
+      setRadioMediaLevel(deck.element, volume(), submerged());
       return deck;
     }
     apply(outgoing);
@@ -68,6 +71,7 @@ export function crossfade(volume: () => number) {
     if (!incoming || started || remaining > 3 || remaining < .2) return;
     started = true;
     const deck = incoming;
+    apply(outgoing);
     void deck.element.play().then(() => {
       // A late play completion cannot take a discarded deck back on air.
       if (incoming !== deck) { deck.element.pause(); return; }

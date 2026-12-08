@@ -181,6 +181,18 @@ fn identifier(value: &str, max: usize) -> bool {
 fn color_ok(value: &str) -> bool {
     value.len() == 7 && value.starts_with('#') && value.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit)
 }
+impl LayoutObject {
+    // Ground-to-handrail envelopes in normalized hinge space. These are
+    // intrinsic to the moving steelwork, including on legacy slab-only maps.
+    fn bascule_rails(&self) -> &[LayoutPart] {
+        if self.piece != "canal-lift" || !self.solid || !self.parts.iter().any(|p| p.solid) {
+            return &[];
+        }
+        static RAILS: std::sync::LazyLock<Vec<LayoutPart>> = std::sync::LazyLock::new(||
+            serde_json::from_str(include_str!("../assets/models/bascule-rails.json")).expect("valid bascule rails"));
+        &RAILS
+    }
+}
 impl AuthoredLayout {
     pub fn replaces_base(&self) -> bool { self.base == LayoutBase::Replace }
     pub fn validate(&self, map_id: &str) -> anyhow::Result<()> {
@@ -245,7 +257,7 @@ impl AuthoredLayout {
                 continue;
             }
             anyhow::ensure!(!object.parts.is_empty() && object.parts.len() <= 512, "Piece must have 1-512 shapes");
-            count += object.parts.len();
+            count += object.parts.len() + object.bascule_rails().len();
             for part in &object.parts {
                 anyhow::ensure!(vector_ok(&part.position, -2.0, 2.0) && vector_ok(&part.size, 0.001, 4.0), "Invalid authored shape transform");
                 anyhow::ensure!(part.rise.is_none_or(|rise| matches!(part.shape, PartShape::Box) && rise.is_finite() && rise.abs() <= 4.0), "Invalid box incline");
@@ -349,7 +361,7 @@ impl AuthoredLayout {
                     .user_data(tag).build();
                 colliders.insert_with_parent(collider, handle, bodies);
             }
-            for (i, part) in object.parts.iter().enumerate().filter(|(_,p)| p.solid) {
+            for (i, part) in object.parts.iter().chain(object.bascule_rails()).enumerate().filter(|(_,p)| p.solid) {
                 // Imported Downtown blocks group perpendicular streets with their sidewalks.
                 let downtown_slab = object.piece == "road"
                     && ["pavement-", "city-paving-"].iter().any(|prefix| object.id.strip_prefix(prefix)
@@ -584,10 +596,12 @@ mod tests {
             let handles = doc.spawn(&mut bodies, &mut colliders, [0.; 3], InteractionGroups::all());
             let body = &bodies[handles[0]];
             assert_eq!(body.user_data, 1);
-            assert_eq!(body.colliders().len(), 2);
+            assert_eq!(body.colliders().len(), if piece == "canal-lift" { 4 } else { 2 });
             let pavement = !matches!(piece, "highway-guardrail" | "bridge-pier" | "excavated-tunnel-roof");
             assert_eq!(colliders[body.colliders()[0]].user_data == PAVEMENT_TAG, pavement, "{piece}");
-            assert_ne!(colliders[body.colliders()[1]].user_data, PAVEMENT_TAG, "{piece} trim");
+            for h in &body.colliders()[1..] {
+                assert_ne!(colliders[*h].user_data, PAVEMENT_TAG, "{piece} trim");
+            }
         }
     }
     #[test]

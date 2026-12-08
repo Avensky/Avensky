@@ -1,6 +1,7 @@
 import { harborPassengerLiner } from "./harborPassengerLiner.ts";
+import basculeRails from "../../../../avenlab-server/src/assets/models/bascule-rails.json" with {type:"json"};
 import data from "./carrierDeck.json" with {type:"json"};
-import type {Piece, LayoutPart, V3} from "../document/layoutDocument.ts";
+import type {Piece, LayoutObject, LayoutPart, V3} from "../document/layoutDocument.ts";
 import {burkeSize,burkeCollisionParts,burkeKeelY} from "./burkeDeck.ts";
 import {LOUISIANA_SIZE,louisianaCollisionParts} from './navalHullSpecs.ts';
 
@@ -9,6 +10,13 @@ export const DESTROYER="arleigh-burke-docked";
 export const HAWAII_DOCKED='hawaii-rescue-docked';
 export const LOUISIANA_DOCKED='louisiana-docked';
 export const LIFT = "canal-lift";
+// The visible inner rails belong to the leaf, including in older slab-only maps.
+// Keep these derived parts out of saved layouts so round trips never duplicate them.
+const noRails: readonly LayoutPart[] = [];
+export function basculeRailParts(item: LayoutObject): readonly LayoutPart[] {
+  return item.piece === LIFT && item.solid && item.parts.some(part => part.solid !== false)
+    ? basculeRails as LayoutPart[] : noRails;
+}
 // Small enough that a car breaks one panel, rather than removing a whole road edge.
 export const GUARDRAIL_MODULE_METERS = 3.6;
 export const railDamage={enabled:true,hp:5,smallArms:1,cannon:1,bomb:1,rubble:"clear" as const};

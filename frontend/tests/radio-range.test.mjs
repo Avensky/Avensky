@@ -76,6 +76,82 @@ test("radio range follows the local listener independently of the HUD and camera
       expectRange(true, "world ready");
     });
 
+    await t.test("the occupied water wreck keeps its song and clock until dry land", async () => {
+      const station = radio.radioStations[0];
+      await radio.tuneRadioStation(station.id, station.tracks.find(track => !track.id.startsWith("review-")).id);
+      const song = speaker;
+      const state = () => radio.useRadioStore.getState();
+      const wreck = { ...car, health: { defeated: true, last_damage_kind: "water" } };
+      song.currentTime = 47;
+      snapshot(wreck);
+      expectRange(true, "aboard the sinking road car");
+      assert.equal(state().submerged, true);
+      assert.equal(song.paused, false);
+      assert.ok(song.volume > 0 && song.volume < state().volume);
+      radio.toggleRadioMute();
+      assert.equal(song.volume, 0);
+      radio.toggleRadioMute();
+      snapshot(car);
+      assert.equal(state().submerged, false);
+      assert.equal(song.volume, state().volume);
+      assert.equal(speaker, song);
+      assert.equal(song.currentTime, 47);
+      assert.equal(song.paused, false);
+
+      await radio.setRadioPower(false);
+      snapshot(wreck);
+      snapshot(car);
+      assert.equal(song.paused, true);
+      await radio.setRadioPower(true);
+      snapshot(wreck);
+      walk([11, 0, -4.65]);
+      expectRange(false, "a walker cannot listen through a submerged wreck");
+      snapshot(car);
+      walk(null);
+    });
+
+    await t.test("wet and dry mixes reuse each media source and release retired decks", async () => {
+      const shared = await load("audio/sharedAudio.ts");
+      const { setRadioMediaLevel, releaseRadioMedia } = await load("audio/radioWaterMix.ts");
+      const shelves = [], sources = [];
+      const node = properties => ({ connect(to) { return to; }, disconnect() { this.disconnected = true; }, ...properties });
+      const param = () => ({ value: 0, cancelScheduledValues() {}, setValueAtTime() {},
+        setTargetAtTime(target) { this.value = target; } });
+      dom.window.AudioContext = class {
+        state = "running"; currentTime = 0; destination = node();
+        createGain() { return node({ gain: param() }); }
+        createDynamicsCompressor() { return node({ threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() }); }
+        createMediaElementSource(element) { const source = node({ element }); sources.push(source); return source; }
+        createBiquadFilter() {
+          const shelf = node({ context: this, frequency: param(), gain: param() });
+          shelves.push(shelf);
+          return shelf;
+        }
+        async close() { this.state = "closed"; }
+      };
+      try {
+        assert.ok(shared.unlockVehicleAudio());
+        const song = dom.window.document.createElement("audio"), incoming = dom.window.document.createElement("audio");
+        setRadioMediaLevel(song, .6, false);
+        assert.equal(sources.length, 0);
+        setRadioMediaLevel(song, .6, true);
+        setRadioMediaLevel(incoming, .1, true);
+        assert.ok(shelves.every(shelf => shelf.type === "highshelf" && shelf.gain.value < 0));
+        setRadioMediaLevel(song, .6, false);
+        setRadioMediaLevel(incoming, 0, false);
+        assert.deepEqual(sources.map(source => source.element), [song, incoming]);
+        assert.deepEqual(shelves.map(shelf => shelf.gain.value), [0, 0]);
+        assert.equal(song.volume, .6);
+        assert.equal(incoming.volume, 0);
+        releaseRadioMedia(song);
+        releaseRadioMedia(incoming);
+        assert.ok([...sources, ...shelves].every(node => node.disconnected));
+      } finally {
+        shared.disposeSharedVehicleAudio();
+        delete dom.window.AudioContext;
+      }
+    });
+
     await t.test("walking checks both rotated doors, the vertical layer and the parked car's current position", async () => {
       const station = radio.radioStations[0];
       await radio.tuneRadioStation(station.id, station.tracks.find(track => !track.id.startsWith("review-")).id);

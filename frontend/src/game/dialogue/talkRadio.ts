@@ -1,3 +1,4 @@
+import { releaseRadioMedia, setRadioMediaLevel } from "../../audio/radioWaterMix";
 import type { DjCue } from "../../store/radio/djProgram";
 import { beginBroadcast, useRadioStore } from "../../store/radio/radioStore";
 import pack from "../../store/radio/djPack.json";
@@ -23,10 +24,10 @@ export function readBroadcast(line: DjCue, volume: number, done: () => void, spa
   const source = line.speaker === "Lola" && lola.get(line.text);
   if (source && typeof Audio !== "undefined") {
     const audio = new Audio(source);
-    audio.volume = volume;
+    setRadioMediaLevel(audio, volume, useRadioStore.getState().submerged);
     const unsubscribe = useRadioStore.subscribe(s => {
       if (!s.inRange) { active = false; audio.pause(); }
-      else audio.volume = s.muted ? 0 : s.volume;
+      else setRadioMediaLevel(audio, s.muted ? 0 : s.volume, s.submerged);
     });
     audio.onplaying = () => {
       if (active) start();
@@ -39,6 +40,7 @@ export function readBroadcast(line: DjCue, volume: number, done: () => void, spa
       unsubscribe();
       audio.onplaying = audio.onended = audio.onerror = null;
       audio.pause();
+      releaseRadioMedia(audio);
       release?.();
     };
   }

@@ -32,6 +32,48 @@ test('combat HP is confirmed, protected and defeated independently of condition;
   await act(async()=>ui.setState({overlay:'cockpit',cockpitTab:'turret'}));assert.equal(canAimTurret(),false,'cockpit turret testing cannot bypass defeat');await act(async()=>ui.setState({overlay:null}));
   entity.health.respawn_remaining_s=0;await act(async()=>send());assert.equal(document.querySelector('.vehicle-defeated-banner .recovery-countdown').textContent,'…');assert.equal(document.querySelector('[role="timer"]').getAttribute('aria-label'),'Waiting for safe spawn');assert.equal(document.querySelector('.vehicle-recovery-copy strong').textContent,'Waiting for safe return');
   entity.health={...entity.health,hp:1200,defeated:false,spawn_protection_s:2};await act(async()=>send());assert.equal(canDrive(),true);assert.equal(canAimTurret(),true);assert.equal(document.querySelector('.vehicle-defeated-banner'),null,'only a confirmed fresh alive snapshot resumes controls');
+  const {watchRecoveryCamera}=await load('components/camera/recoveryCamera.ts');
+  const {activateWaterReturn}=await load('controls/drivingCamera.ts');
+  const {setSocialConnection,receiveSocialResult}=await load('net/socialClient.ts');
+  const {useWorldStore:world}=await load('store/world/worldStore.ts');
+  const packets=[];
+  let stopCamera;
+  await act(async()=>{
+   setSocialConnection({readyState:WebSocket.OPEN,send:raw=>packets.push(JSON.parse(raw))});
+   stopCamera=watchRecoveryCamera();
+  });
+  try {
+   await act(async()=>{
+    network.setState({room_id:2});
+    entity.health={...entity.health,hp:0,defeated:true,damage_seq:10,deaths:2,last_damage_kind:'water',respawn_remaining_s:11.9};
+    send();
+   });
+   const button=()=>document.querySelector('[data-water-return]');
+   assert.equal(button(),null,'armed rooms keep the match timer');
+   const setRoom=id=>world.setState({map:{...world.getState().map,combat_allowed:false,combat_world_id:id}});
+   await act(async()=>setRoom(3));
+   assert.equal(button(),null,'another room cannot grant early recovery');
+   await act(async()=>setRoom(2));
+   assert.match(button().textContent,/Return to land/);
+   assert.equal(document.querySelector('.vehicle-recovery-copy strong').textContent,'Vehicle in water');
+   assert.equal(packets.length,0,'watching leaves the server timer and wreck untouched');
+   await act(async()=>delaySnapshot());
+   assert.equal(button(),null,'stale water snapshots cannot offer a shortcut');
+   await act(async()=>send());
+   await act(async()=>assert.equal(activateWaterReturn(),true));
+   assert.equal(button().disabled,true);
+   assert.equal(activateWaterReturn(),false);
+   const {request_id,...request}=packets[0];
+   assert.deepEqual(request,{action:'water_recovery',type:'social_request',world:2,vehicle:'tank',damage_seq:10,deaths:2});
+   await act(async()=>receiveSocialResult({request_id,ok:true,data:{queued:true}}));
+   assert.equal(canDrive(),false,'an accepted request is not a confirmed return');
+   await act(async()=>{entity.health.respawn_remaining_s=0;send();});
+   assert.equal(button(),null);
+   assert.equal(document.querySelector('.vehicle-recovery-copy strong').textContent,'Waiting for safe return');
+   await act(async()=>{entity.health={...entity.health,hp:1200,defeated:false};send();});
+   assert.equal(document.querySelector('.vehicle-defeated-banner'),null);
+   assert.equal(canDrive(),true);
+  }finally{await act(async()=>{stopCamera();setSocialConnection(null);});}
   await act(async()=>ui.setState({overlay:'pause'}));assert.equal(document.querySelector('.vehicle-health-hud'),null);await act(async()=>ui.setState({overlay:null}));assert.equal(document.querySelector('.vehicle-health-hud'),null);await act(async()=>delaySnapshot());assert.equal(document.querySelector('.vehicle-health-hud'),null);await act(async()=>network.setState({connected:false}));assert.equal(document.querySelector('.vehicle-defeated-banner'),null);
  }finally{if(root)await act(async()=>root.unmount());await server?.close();dom.window.close();for(const[k,v]of original){if(v)Object.defineProperty(globalThis,k,v);else delete globalThis[k];}}
 });

@@ -840,6 +840,16 @@ test('BRZ pedals keep their GPU resources across recovery and release them with 
     seat = prepareLocalHeroSeat(hero, 'brz', undefined, player);
     const active = () => seat.update(true, 0, { ...input, brake: 1, delta: .1 });
     const rig = () => frame.getObjectByName('garage-drive-pedals');
+    const shoeToe = new Vector3(0, -.038, .077);
+    function checkRestingFeet() {
+      for (const [side, angle, target] of [['l', -.37, [.577, .248, .803]], ['r', -.19, [.244, .208, .637]]]) {
+        const ball = frame.worldToLocal(hero.getObjectByName('ball_' + side).getWorldPosition(new Vector3()));
+        const toe = ball.add(shoeToe.clone().applyAxisAngle(new Vector3(1, 0, 0), angle));
+        assert(toe.distanceTo(new Vector3(...target)) < .001, 'seated toe clears the chassis at its resting tread');
+      }
+    }
+    checkRestingFeet();
+    assert(!rig(), 'cold exterior seating needs no animated pedal geometry');
     function observeDisposals(group) {
       const counts = new Map();
       group.traverse(mesh => {
@@ -859,6 +869,8 @@ test('BRZ pedals keep their GPU resources across recovery and release them with 
     function recover(existing, releases) {
       const drivingFootrest = stock?.geometry;
       for (const firstPerson of [false, false, true]) seat.update(firstPerson, 0); // exterior and a telemetry gap
+      frame.position.set(-18, -4, 8); frame.rotation.set(1.7, .5, 2.1);
+      checkRestingFeet();
       assert(!existing.visible || existing.parent === null, 'inactive pedals are outside the rendered scene');
       if (stock) assert.equal(stock.geometry, original, 'the parked car shows the complete authored pedal geometry');
       releases(0);
