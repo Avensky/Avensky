@@ -1,4 +1,8 @@
-"""Deliver the reviewed Vesper garment collection using the existing wardrobe transport."""
+"""Deliver the Vesper collection. For replacement fits, review the changed URLs in
+pending-swimwear.json and use --pending to issue and send their immutable files.
+Once both copies pass full readback, promote their hashes to swimwear-exports.json
+and remove the pending manifest. Existing characters retain their garment IDs.
+"""
 import argparse
 import json
 import re
@@ -11,11 +15,14 @@ from wardrobe_delivery import REGION, issue, send
 from wardrobe_pack import CATALOG
 
 
-def swimwear_rows(catalog=CATALOG / "swimwear-exports.json"):
+def swimwear_rows(catalog=CATALOG / "swimwear-exports.json", revisions=None):
     expected = {f"vesper-swim-{style:02}-{part}" for style in range(1, 16)
                 for part in (("dress", "bottom") if style == 2 else ("top", "bottom"))}
     expected.update(("vesper-swim-01-belt", "vesper-swim-03-skirt"))
     approved = read_manifest(catalog)
+    replacements = read_manifest(revisions) if revisions is not None else {}
+    if replacements.keys() - approved.keys():
+        raise AssetError("Replacement manifest contains an unregistered swimwear path")
     rows = []
     for item in json.loads(catalog.read_text()):
         ident = item["id"]
@@ -23,7 +30,9 @@ def swimwear_rows(catalog=CATALOG / "swimwear-exports.json"):
         if ident not in expected or url != f"/models/characters/female/wardrobe/swimwear/{ident}.glb":
             raise AssetError("Unexpected or duplicated Vesper garment")
         expected.remove(ident)
-        sha, size = approved[url]
+        if revisions is not None and url not in replacements:
+            continue
+        sha, size = replacements.get(url, approved[url])
         slug = re.sub(r"[^a-z0-9]+", "-", item["label"].lower()).strip("-")
         if not slug:
             raise AssetError("Empty garment label")
@@ -44,8 +53,12 @@ def main():
     deliver.add_argument("pack", type=Path)
     deliver.add_argument("key", type=Path)
     deliver.add_argument("ticket", type=Path)
+    for command in (authorize, deliver):
+        command.add_argument("--pending", action="store_true",
+                             help="Use only the reviewed replacements awaiting private readback")
     args = parser.parse_args()
-    rows = swimwear_rows()
+    pending = CATALOG / "pending-swimwear.json" if args.pending else None
+    rows = swimwear_rows(revisions=pending)
     if args.command == "send":
         send(args.pack, args.key, args.ticket, rows)
     else:

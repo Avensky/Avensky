@@ -8,6 +8,7 @@ on:
       - .github/workflows/wardrobe-swimwear.yml
       - scripts/assets/swimwear-recipient.pem
       - packages/wardrobe-catalog/swimwear-exports.json
+      - packages/wardrobe-catalog/pending-swimwear.json
 permissions: {}
 jobs:
   configuration:
@@ -47,7 +48,12 @@ jobs:
           role-duration-seconds: 1800
           role-session-name: avensky-wardrobe-${{ github.run_id }}
           mask-aws-account-id: true
-      - run: python scripts/assets/vesper_swimwear.py issue scripts/assets/swimwear-recipient.pem "$RUNNER_TEMP/ticket.cms"
+      - name: Authorize reviewed private swimwear files
+        shell: bash
+        run: |
+          mode=()
+          if [[ -f packages/wardrobe-catalog/pending-swimwear.json ]]; then mode+=(--pending); fi
+          python scripts/assets/vesper_swimwear.py issue scripts/assets/swimwear-recipient.pem "$RUNNER_TEMP/ticket.cms" "${mode[@]}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: swimwear-ticket
