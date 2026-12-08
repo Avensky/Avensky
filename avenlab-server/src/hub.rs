@@ -450,7 +450,7 @@ mod tests {
         let mut hub = Hub::default();
         let feet = Vector::new(0.0, 0.025, 0.0);
         hub.walkers.insert("avatar".into(), Walker { feet, grounded_at: feet, yaw: 0.0, vertical: 0.0,
-            speed: 0.0, grounded: true, motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
+            speed: 0.0, grounded: true, swimming:false, motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
         for tick in 0..60 {
             hub.input("avatar", Motion { x: 0.0, z: 1.0, run: false, jump: 0, yaw: None }, tick);
             hub.step(&physics, tick);
