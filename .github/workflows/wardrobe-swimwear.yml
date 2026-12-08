@@ -1,0 +1,55 @@
+name: Authorize private Vesper swimwear
+run-name: Vesper swimwear upload ${{ github.sha }}
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/wardrobe-swimwear.yml
+      - scripts/assets/swimwear-recipient.pem
+      - packages/wardrobe-catalog/swimwear-exports.json
+permissions: {}
+jobs:
+  configuration:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    outputs:
+      role: ${{ steps.configuration.outputs.role }}
+    steps:
+      - id: configuration
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          test -n "$ROLE"
+          echo "role=$ROLE" >> "$GITHUB_OUTPUT"
+  deliver:
+    needs: configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          lfs: false
+          sparse-checkout: |
+            scripts/assets
+            packages/wardrobe-catalog
+      - run: openssl x509 -in scripts/assets/swimwear-recipient.pem -noout -checkend 900
+      - run: python -m pip install --quiet boto3==1.40.76
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.configuration.outputs.role }}
+          role-duration-seconds: 1800
+          mask-aws-account-id: true
+      - run: python scripts/assets/vesper_swimwear.py issue scripts/assets/swimwear-recipient.pem "$RUNNER_TEMP/ticket.cms"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: swimwear-ticket
+          path: ${{ runner.temp }}/ticket.cms
+          if-no-files-found: error
+          retention-days: 1

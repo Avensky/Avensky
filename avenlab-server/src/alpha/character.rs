@@ -122,6 +122,9 @@ static GARMENTS: LazyLock<Vec<Garment>> = LazyLock::new(|| {
     let fitted: Vec<Garment> = serde_json::from_str(include_str!("../../../packages/wardrobe-catalog/fitted-garments.json"))
         .expect("the fitted garment catalog is valid");
     garments.extend(fitted);
+    let swimwear: Vec<Garment> = serde_json::from_str(include_str!("../../../packages/wardrobe-catalog/swimwear-exports.json"))
+        .expect("the fitted swimwear catalog is valid");
+    garments.extend(swimwear);
     garments
 });
 
@@ -477,7 +480,8 @@ impl CharacterChoice {
                 let known_piece = CLOTHING_PIECES.iter().any(|entry| entry.id == piece);
                 let wardrobe_set = WARDROBE.iter().find(|set| set.id == variant);
                 let known_variant = match piece {
-                    "bra" | "briefs" => self.id == "mara-vega" && variant == "underwear",
+                    "bra" | "briefs" => self.id == "mara-vega" && (variant == "underwear"
+                        || GARMENTS.iter().any(|garment| garment.id == variant && garment.slot == piece && garment.piece == piece)),
                     _ => CAST.iter().filter(|entry| entry.id == self.id).any(|entry| entry.outfits.iter().any(|outfit| outfit.id == variant))
                         || (self.id == "mara-vega" && wardrobe_set.is_some())
                         || (self.id == "mara-vega" && GARMENTS.iter().any(|garment| garment.id == variant && garment.piece == piece))
@@ -713,6 +717,19 @@ mod wardrobe_tests {
                 value["garments"].as_object_mut().unwrap().remove(slot);
             }
         }
+    }
+
+    #[test]
+    fn fitted_swimwear_saves_independent_layers_and_only_matching_dyes() {
+        let mut value = json!({"id":"mara-vega","outfit":"dockwear",
+            "garments":{"bra":"vesper-swim-11-top","briefs":"vesper-swim-15-bottom","pants":"pants-01"},
+            "appearance":{"hair":"natural","hair_color":"original","skin":"original","headwear":"hat","color":"original",
+                "item_colors":{"vesper-swim-11-top:bra":{"color":"#664488"},"underwear:briefs":{"color":"#222222"}}}});
+        let saved: CharacterChoice = serde_json::from_value(value.clone()).unwrap();
+        assert!(saved.is_equippable());
+        assert_eq!(serde_json::to_value(saved).unwrap(), value);
+        value["appearance"]["item_colors"]["vesper-swim-15-bottom:bra"] = json!({"color":"#664488"});
+        assert!(!serde_json::from_value::<CharacterChoice>(value).unwrap().is_equippable());
     }
 
     #[test]
