@@ -1877,7 +1877,16 @@ impl PhysicsWorld {
             vehicle.ram.stun_remaining=(vehicle.ram.stun_remaining-dt.min(0.066667)).max(0.0);
             let grounded=self.wheels.get(&vehicle.body).is_some_and(|ws|ws.iter().filter(|w|w.grounded).count()>=2);
             if let Some(shift) = &mut vehicle.rideshare {
-                shift.track(&self.bodies[vehicle.body], grounded && vehicle.tires.request.is_none(), dt);
+                let body=&self.bodies[vehicle.body];
+                let wheels_supported=self.wheels.get(&vehicle.body)
+                    .is_some_and(|w| w.iter().filter(|wheel| wheel.grounded).count()>=4);
+                let safely_stopped = wheels_supported
+                    && vehicle.tires.request.is_none()
+                    && vehicle.throttle.abs()<0.05
+                    && body.linvel().norm()<0.5
+                    && body.angvel().norm()<0.5
+                    && (body.rotation()*Vector::y()).y>=0.9;
+                shift.track(body, grounded && vehicle.tires.request.is_none(), dt, safely_stopped);
             }
             if let Some(job) = vehicle.freight.as_mut().filter(|job| job.loaded) {
                 let rolling = grounded && vehicle.tires.request.is_none();
