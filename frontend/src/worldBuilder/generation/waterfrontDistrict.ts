@@ -5,6 +5,7 @@ import { COASTAL_MAP_ID } from "./coastalMap.ts";
 import { colliderBox } from "./excavation.ts";
 import { landscapeRoad } from "./lakeAster.ts";
 import { landSurvey } from "./landSurvey.ts";
+import { planWaterfrontParking } from "./waterfrontParking.ts";
 import { furnishWaterfront } from "./waterfrontPlanting.ts";
 
 export const waterfrontNames = {
@@ -91,7 +92,26 @@ function access(style: WaterfrontStyle, shore: ReturnType<typeof shoreline>, gro
     // public bathing beach north of this access and away from the dock fingers.
     objects.push(across("waterfront-launch", "Small-craft launch ramp", 17, -75.5, shore(17).x + 9, 6, true));
   }
-  return objects;
+  return { objects, promenade };
+}
+
+function parkingFootpath(apron: LayoutObject, promenade: V3[][], ground: Ground) {
+  // The district's north–south road has room for parking only on the park side.
+  // Meet the open east end of its aisle and share the promenade's actual edge.
+  const [cx, base, cz] = apron.position, x0 = cx + apron.size[0] / 2;
+  const edges = [cz - 1.2, ...stations.filter(z => Math.abs(z - cz) < 1.2), cz + 1.2];
+  const ends = edges.map(z => {
+    const i = stations.findIndex(next => next >= z);
+    const a = promenade[i - 1][0], b = promenade[i][0], t = (z - a[2]) / (b[2] - a[2]);
+    return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), z] as V3;
+  });
+  const steps = Math.max(2, Math.ceil(Math.max(...ends.map(point => point[0] - x0)) / 2));
+  const rows = ends.map(([endX, endY, z]) => Array.from({length: steps + 1}, (_, i): V3 => {
+    const x = x0 + (endX - x0) * i / steps;
+    const y = i === 0 ? base + apron.size[1] : i === steps ? endY : ground(x, z)! + .035;
+    return [x, y, z];
+  }));
+  return terrainPatch("waterfront-parking-walk", "Parking to promenade", rows, "#bdb4a4", "terrain-grid", "firm");
 }
 
 function breakwater() {
@@ -162,22 +182,27 @@ function marina(style: "yacht-basin" | "marina-cove", shore: ReturnType<typeof s
   return objects;
 }
 
-export function waterfrontDistrict(style: WaterfrontStyle, seed: number): WorldLayout {
+export function waterfrontDistrict(style: WaterfrontStyle, seed: number, includeParking = false): WorldLayout {
   if (!Object.hasOwn(waterfrontNames, style) || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff)
     throw Error("Choose a waterfront style and a whole seed from 0 to 4294967295.");
   const shore = shoreline(style, seed), pierZ = style === "marina-cove" ? -49 : 0;
   const land = terrain(style, shore), survey = landSurvey(land);
-  const routes = access(style, shore, survey, pierZ);
+  const { objects: routes, promenade } = access(style, shore, survey, pierZ);
   const docks = style === "dune-beach" ? [] : marina(style, shore, pierZ, survey);
   const spawns = [
     {id:"spawn-red-1",team:"red",position:[-82,0,-72] as V3,yaw:0},
     {id:"spawn-blue-1",team:"blue",position:[-78,0,72] as V3,yaw:180},
   ];
-  const planting = furnishWaterfront([...land,...routes,...docks], style, seed, undefined, spawns.map(s => s.position));
+  const site = [...land, ...routes, ...docks], starts = spawns.map(s => s.position);
+  const parking = includeParking && style !== "dune-beach" ? planWaterfrontParking(site, land[0], seed, starts) : [];
+  const apron = parking.find(item => item.piece === "garage-apron");
+  if (apron) parking.push(parkingFootpath(apron, promenade, survey));
+  const planting = furnishWaterfront([...site, ...parking], style, seed, undefined, starts);
   const groups = [
     {id:"waterfront-shore", name:"Shore and water", pieces:land},
     {id:"waterfront-access", name:"Public waterfront access", pieces:routes},
     {id:"waterfront-slips", name:"Docks and slips", pieces:docks},
+    {id:"waterfront-parking", name:"Visitor parking", pieces:parking},
     {id:"waterfront-furnishings", name:"Park planting and furnishings", pieces:planting},
   ].filter(g => g.pieces.length);
   return parseLayout({...emptyLayout(COASTAL_MAP_ID), title:waterfrontNames[style], repeat:false, ground:false,

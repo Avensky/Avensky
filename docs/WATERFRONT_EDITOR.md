@@ -14,6 +14,14 @@ The tool fits the existing park props and trees to the terrain's collision trian
 
 In a nearly full project, the preview shares the remaining piece and collision-shape capacity across the shores. It admits whole groups (such as a bench and its bin) and reports how many proposed pieces fit before you apply them.
 
+### Visitor parking
+
+New **Yacht basin** and **Marina cove** districts start with **Include visitor parking** enabled. From the waterfront access road, turn into the visitor aisle. A footpath leads from the far end of the aisle to the promenade. The driveway, pavement, marked bays and footpath are in the **Visitor parking** group. Switch parking off before generating if you want more open lawn. **Dune beach** keeps its backdune and trail.
+
+For an existing park, choose **Furnish existing shore**, select **Yacht basin** or **Marina cove**, and enable **Include visitor parking**. Preview the selected patch or every shore in the active area. The editor looks for clear, gently graded grass with a suitable street edge. It tries an eight-bay lot and can fit a narrower six-bay version. The area-wide pass looks near the shoreline for each lot. Trees and park furnishings fit around the accepted driveways and aisles.
+
+The preview reports how many new lots and bays fit. Each complete lot must fit the remaining editor capacity. Parks with limited space can still receive smaller furnishings. Apply the preview to add the pieces to their park's group, or use **Undo** to restore the previous layout. Previously exported waterfront recipes replay their original layout. New recipes record the parking choice.
+
 The seed changes shoreline shape and placement within the selected style. To reproduce a new district, copy the **Reusable chunk plan** from the preview and load it with **Generate → Import chunk plan**. Each marina provides two recreational launch markers in open water for worlds that support vessels. When a map already has team berths, the editor preserves them.
 
 On Harbor Loop, the new shore takes its elevation from the existing ocean. Placement replaces the ambient water and its bed inside the district, leaving sheltered water in the slips and open water beyond the entrance. Undo restores the original tiles.

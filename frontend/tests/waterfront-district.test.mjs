@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import harborMap from "../../avenlab-server/src/assets/blocks/harbor_loop_colliders.json" with {type:"json"};
 import { emptyLayout, footprint, layoutJSON, parseLayoutText, partTransform } from "../src/worldBuilder/document/layoutDocument.ts";
+import { generateChunk, readChunkPlan } from "../src/worldBuilder/generation/chunkPlan.ts";
 import { DOCK_DEPTH } from "../src/worldBuilder/generation/coastalTerrain.ts";
 import { placeLandscape } from "../src/worldBuilder/generation/landscapePlacement.ts";
 import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
 import { checkLiveDistrict } from "../src/worldBuilder/generation/liveDistrict.ts";
+import { footprintObstacle } from "../src/worldBuilder/generation/westRidgeApproach.ts";
 import { isWaterRegion, waterSurfaceAt } from "../src/worldBuilder/generation/waterRegions.ts";
 import { isMooredMarinaBoat } from "../src/worldBuilder/props/sceneryDetail.ts";
 import { waterfrontDistrict } from "../src/worldBuilder/generation/waterfrontDistrict.ts";
@@ -153,6 +155,66 @@ function bounds(item) {
   const points = footprint(item), xs = points.map(p => p[0]), zs = points.map(p => p[1]);
   return {x0:Math.min(...xs), x1:Math.max(...xs), z0:Math.min(...zs), z1:Math.max(...zs)};
 }
+
+test("visitor parking joins the marina road to the promenade and keeps the lawn furnishings clear", () => {
+  for (const style of ["yacht-basin", "marina-cove"]) for (const seed of seeds) {
+    const district = waterfrontDistrict(style, seed, true);
+    const objects = district.objects;
+    const group = objectNamed(district.groups, "waterfront-parking");
+    const pieces = group.objectIds.map(id => objectNamed(objects, id));
+    const apron = pieces.find(piece => piece.piece === "garage-apron");
+    const drive = pieces.find(piece => piece.id.endsWith("-drive"));
+    const path = objectNamed(pieces, "waterfront-parking-walk");
+    assert.ok(apron && drive && pieces.some(item => item.piece === "parking-bay"));
+    assert.ok(pieces.every(item => !item.locked));
+
+    const [cx, base, cz] = apron.position;
+    const roadEdge = bounds(objectNamed(objects, "waterfront-road-0")).x1;
+    const driveSurface = landSurvey([drive]), apronTop = base + apron.size[1];
+    const apronEdge = cx - apron.size[0] / 2;
+    assert.ok(Math.abs(driveSurface(roadEdge, cz)) < .15);
+    assert.ok(Math.abs(driveSurface(apronEdge, cz) - apronTop) < .02);
+
+    const walk = landSurvey([path]), park = landSurvey([objectNamed(objects, "waterfront-park")]);
+    const promenade = landSurvey([objectNamed(objects, "waterfront-promenade")]);
+    const frontage = cx + apron.size[0] / 2;
+    assert.ok(Math.abs(walk(frontage, cz) - apronTop) < 1e-5);
+    for (let i = path.terrain.columns - 1; i < path.terrain.points.length; i += path.terrain.columns) {
+      const [x, y, z] = worldPoint(path, path.terrain.points[i]);
+      // Each mesh rounds its normalized vertices independently. Probe just inside
+      // the promenade at their common edge.
+      assert.ok(x > frontage && Math.abs(promenade(x + .0001, z) - y) < 1e-4, "walk ends at promenade");
+    }
+    const paving = landSurvey([path, drive]), inLot = footprintObstacle(apron);
+    for (const id of objectNamed(district.groups, "waterfront-furnishings").objectIds) {
+      const item = objectNamed(objects, id), [x,,z] = item.position;
+      const [width,,depth] = item.size;
+      assert.equal(paving.footprint(x, z, width, depth, item.yaw), undefined, id);
+      assert.equal(inLot([x,z], [x,z], Math.hypot(width, depth) / 2), false, id);
+    }
+    for (const [x, y, z] of path.terrain.points.map(p => worldPoint(path, p))) {
+      assert.ok(Math.abs(park(x, z) - y) < .4, "walk follows the park");
+    }
+    checkLiveDistrict(district);
+    assert.deepEqual(parseLayoutText(layoutJSON(district)), district);
+  }
+  assert.deepEqual(waterfrontDistrict("dune-beach", 23, true), waterfrontDistrict("dune-beach", 23));
+});
+
+test("replaying a waterfront recipe preserves the choice of visitor parking, including older seed-only plans", () => {
+  const recipe = {kind:"waterfront", style:"yacht-basin", seed:17};
+  const plan = {version:1, recipe, side:"East", anchor:null, connect:true};
+  function replay(options) {
+    const saved = JSON.stringify({...plan, recipe:{...recipe, ...options}});
+    return generateChunk(readChunkPlan(saved).recipe);
+  }
+  const withParking = waterfrontDistrict("yacht-basin", 17, true);
+  assert.deepEqual(replay({includeParking:true}), withParking);
+  const legacy = replay({});
+  assert.deepEqual(replay({includeParking:false}), legacy);
+  assert.ok(legacy.objects.every(item => item.piece !== "parking-bay"));
+  assert.ok(withParking.objects.some(item => item.piece === "parking-bay"));
+});
 
 test("shore paths join the road, promenade and slips at walkable heights; the cove ramp reaches water", () => {
   for (const style of styles) for (const seed of seeds) {

@@ -5,6 +5,7 @@ import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { colliderBox } from "../src/worldBuilder/generation/excavation.ts";
 import { geographicTreeDefinition } from "../src/worldBuilder/generation/geographicTrees.ts";
 import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
+import { landscapeRoad } from "../src/worldBuilder/generation/lakeAster.ts";
 import { furnishWaterfront, isWaterfrontGround, furnishWaterfrontAreas, planWaterfrontAreaFurnishings, planWaterfrontPatchFurnishings, waterfrontAreaSites } from "../src/worldBuilder/generation/waterfrontPlanting.ts";
 
 function parcel(id, surface, cx = 0, elevation = 3) {
@@ -197,4 +198,49 @@ test("coastal furnishings on a valid terrain near the supported coordinate bound
   assert.ok(added.length);
   assert.ok(added.every(o => o.position[0] <= 100000));
   parseLayout({...emptyLayout("test"),objects:[edge,...added]});
+});
+
+test("a full visitor lot shares the park preview budget and cannot be partially admitted", () => {
+  const lawn = parcel("bay-waterfront-park", "grass");
+  const road = landscapeRoad([[-23,3,-89],[-23,3,89]], "park-street", () => "Park access");
+  const original = [lawn, ...road];
+  const propose = objects => planWaterfrontPatchFurnishings(objects, "yacht-basin", 17, lawn.id, [], true);
+  const full = propose(original);
+  const lot = full.sites[0].addedPieces.filter(piece => piece.id.includes("-shore-parking-"));
+  assert.equal(full.parkingLots, 1);
+  assert.ok(lot.some(piece => piece.piece === "parking-bay"));
+  const spare = colliderBox("spare", "floor", [600,0,600], [2,1,2], "#778899");
+  for (const limit of ["objects", "shapes"]) {
+    const objects = [...original];
+    if (limit === "objects") {
+      while (objects.length <= MAX_LAYOUT_OBJECTS - lot.length) objects.push({...spare, id:"spare-" + objects.length});
+    } else {
+      let fill = MAX_LAYOUT_PARTS - layoutShapeCount(objects) - layoutShapeCount(lot) + 1;
+      while (fill > 0) {
+        const count = Math.min(512, fill);
+        objects.push({...spare, id:"spare-" + objects.length, parts:Array(count).fill(spare.parts[0])});
+        fill -= count;
+      }
+    }
+    const result = propose(objects);
+    assert.deepEqual(result.limits, [limit]);
+    assert.equal(result.parkingLots, 0);
+    const additions = result.sites[0].addedPieces;
+    assert.ok(additions.length > 0 && additions.every(piece => !piece.id.includes("-shore-parking-")));
+    parseLayout({...emptyLayout("test"), objects:[...objects, ...additions]});
+  }
+});
+
+test("an area pass keeps an inland road on a broad waterfront parcel free of visitor parking", () => {
+  const rows = [-50,50].map(z => [[-220,3,z],[0,3,z],[100,3,z]]);
+  const lawn = terrainPatch("wide-lawn", "Regional shoreline", rows, "#839369", "terrain-grid", "grass");
+  const sea = colliderBox("bay", "excavated-water", [121,-1,0], [42,1,110], "#578e87", 0, false);
+  const road = landscapeRoad([[-150,3,-50],[-150,3,50]], "inland", () => "Inland access");
+  const base = [lawn, sea, ...road];
+  assert.equal(planWaterfrontPatchFurnishings(base, "marina-cove", 17, lawn.id, [], true).parkingLots, 1);
+  const area = planWaterfrontAreaFurnishings(base, "marina-cove", 17, undefined, [], true);
+  assert.equal(area.sites.length, 1);
+  assert.equal(area.parkingLots, 0);
+  const beach = {...lawn, terrain:{...lawn.terrain,surface:"sand"}};
+  assert.equal(planWaterfrontPatchFurnishings([beach, ...road], "marina-cove", 17, beach.id, [], true).parkingLots, 0);
 });
