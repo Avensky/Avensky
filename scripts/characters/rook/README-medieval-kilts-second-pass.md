@@ -13,10 +13,12 @@ The private staging kit was used to inspect the four remaining original kilt GLB
 
 ## Source and candidate hashes
 
-For exact source SHA-256s, use the repository manifest (the source GLB itself remains private).
-
-```text
-```
+| Piece | Approved source SHA-256 | Private trial SHA-256 |
+| --- | --- | --- |
+| Kilt 02 | `4c78f6eba0f2174928880fab022b8bd71707e863177c91fcc9ff6314161a7563` | `1e9ffb85d027c5785b51afc6d5f1ba1ed3874506b743c82c615e1e9a870816ee` |
+| Kilt 03 | `766dacfc8a1b300b4789f74db05198be3edcfb59af43a0bd8468b07b4c4a4f77` | `5f9378d40143d7dd53b0a362f66ef5bdd31cfcf0fc8ed396208556ae07ebcb31` |
+| Kilt 04 | `474ae263e979e2613c49e1fd9b1b575827b0ab5cc54f6b8d49c53982717943a2` | `4a463ea00229c2fb935b233475d414d7b32da59a53dd4b9d4a442cb8daa6c63c` |
+| Kilt 05 | `b7cbac3e50d47adbea1836b937f96659c9219560bd288a30ce55b2cba0db3607` | `f3dfb23f4b348e8b3aa8616c36cde10f9975620fa3d64c6793038c4e475d411d` |
 
 No garment was scaled globally: the localized X-axis reduction is bounded to 12 mm per side. For each of the four trials, **all Y-up vertical coordinates and all Z front/rear coordinates were verified unchanged**, retaining the original back-panel depth for buttock and hamstring review. Triangle topology and winding were unchanged. The source-preserving fitter checks that skin weights, bind rig, normals, UVs, indices and material/image data remain unmodified.
 
