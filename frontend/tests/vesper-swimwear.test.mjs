@@ -178,13 +178,14 @@ test('matched HD garments share their maps while separate dyes and source textur
   try {
     const { shareSwimwearAtlas } = await vite.ssrLoadModule('/src/game/characters/fittedWardrobe/swimwearAtlas.ts');
     const keyed = catalog.filter(item => item.pbrAtlasSha256);
-    assert.equal(keyed.length, 10);
-    assert.equal(new Set(keyed.map(item => item.pbrAtlasSha256)).size, 5);
-    for (let style = 11; style <= 15; style++) {
-      const pair = keyed.filter(item => item.id.startsWith(`vesper-swim-${style}-`));
-      assert.equal(pair.length, 2);
-      assert.match(pair[0].pbrAtlasSha256, /^[0-9a-f]{64}$/);
-      assert.equal(pair[0].pbrAtlasSha256, pair[1].pbrAtlasSha256);
+    const styles = new Set(keyed.map(item => item.id.split('-')[2]));
+    for (const style of ['01', '02', '03', '04', '05', '06', '07', '11', '12', '13', '14', '15']) assert(styles.has(style));
+    assert.equal(new Set(keyed.map(item => item.pbrAtlasSha256)).size, styles.size);
+    for (const style of styles) {
+      const pieces = catalog.filter(item => item.id.startsWith(`vesper-swim-${style}-`));
+      assert(pieces.length >= 2);
+      assert.match(pieces[0].pbrAtlasSha256, /^[0-9a-f]{64}$/);
+      assert(pieces.every(item => item.pbrAtlasSha256 === pieces[0].pbrAtlasSha256));
     }
     let disposals = 0;
     function source() {
@@ -209,12 +210,23 @@ test('matched HD garments share their maps while separate dyes and source textur
     }
     assert.equal(new Set([top.map, top.normalMap, top.aoMap, matched.map, matched.normalMap, matched.aoMap]).size, 3);
     assert.equal(mixed.map, mixedMap); assert.equal(legacy.map, legacyMap);
+    const opaque = source(), sheer = source(), hardware = source();
+    sheer.transparent = true; sheer.depthWrite = false; sheer.opacity = .62;
+    hardware.metalness = .83;
+    for (const material of [opaque, sheer, hardware]) {
+      shareSwimwearAtlas(atlases, digest('vesper-swim-07-top'), material);
+    }
+    assert.equal(sheer.map, opaque.map); assert.equal(hardware.normalMap, opaque.normalMap);
+    assert.equal(sheer.transparent, true); assert.equal(sheer.depthWrite, false);
+    assert.equal(sheer.opacity, .62); assert.equal(opaque.transparent, false);
+    assert.equal(hardware.metalness, .83); assert.notEqual(opaque.map, mixed.map);
+
     const secondOutfit = originalBottom.clone();
     shareSwimwearAtlas(new Map(), digest('vesper-swim-11-bottom'), secondOutfit);
     assert.equal(secondOutfit.map, originalBottom.map);
     top.color.set('#78396e'); matched.color.set('#23202c');
     assert.notEqual(top.color.getHex(), matched.color.getHex());
-    for (const material of [top, matched, mixed, legacy, secondOutfit]) material.dispose();
+    for (const material of [top, matched, mixed, legacy, secondOutfit, opaque, sheer, hardware]) material.dispose();
     assert.equal(disposals, 0);
   } finally {
     await vite.close();
