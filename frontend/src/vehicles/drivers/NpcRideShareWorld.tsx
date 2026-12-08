@@ -5,10 +5,11 @@ import { useDispatchStore } from "../../store/missions/dispatchStore";
 import { useRenderSettingsStore } from "../../store/presentation/renderSettingsStore";
 import type { NpcWorldParty } from "../../store/missions/dispatchModel";
 import { useFleetPoseReader } from "../../hooks/usePhysicsInterpolator";
+import { npcWalkingPose } from "./npcPassengerMotion";
+
 // Keep the avatar kit out of the normal driving bundle until a real pickup.
 const YachtArrivalGuest = lazy(() => import("../../worldBuilder/scene/YachtArrivalGuests")
   .then(module => ({default:module.YachtArrivalGuest})));
-import { npcWalkingPose } from "./npcPassengerMotion";
 
 const none:readonly NpcWorldParty[]=[];
 
