@@ -35,9 +35,13 @@ jobs:
         run: |
           if [[ -z "$BASE_SHA" || -z "$HEAD_SHA" ]] || ! git cat-file -e "$BASE_SHA^{commit}" || ! git cat-file -e "$HEAD_SHA^{commit}"; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
-          elif git diff --unified=0 "$BASE_SHA" "$HEAD_SHA" -- avenlab-server/src/server/tests/quests/nearby_speech.rs | grep -q '^+'; then
+          elif ! git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- avenlab-server/src/server/tests/quests/nearby_speech.rs; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
-          elif git diff --unified=0 "$BASE_SHA" "$HEAD_SHA" -- avenlab-server/src/social/model.rs | grep '^+' | grep -Eq 'CharacterVoiceProfile|CharacterVoicePace|voice_profile|voice_pace|nearby_speech'; then
+          elif ! git cat-file -e "$BASE_SHA:avenlab-server/src/social/model.rs" || ! git cat-file -e "$HEAD_SHA:avenlab-server/src/social/model.rs"; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          elif ! diff -q \
+              <(git show "$BASE_SHA:avenlab-server/src/social/model.rs" | sed -n '/pub enum CharacterVoiceProfile/,/^impl Profile/p') \
+              <(git show "$HEAD_SHA:avenlab-server/src/social/model.rs" | sed -n '/pub enum CharacterVoiceProfile/,/^impl Profile/p') >/dev/null; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-node@v4
