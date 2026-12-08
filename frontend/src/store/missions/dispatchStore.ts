@@ -30,7 +30,7 @@ function session() {
   if (!net.connected || !net.playerId || net.room_id == null || !net.snapshot || net.snapshot.match_state ||
       ui.screen !== "sandbox" || ui.isModeLoading || !rideShareWorld(map)) return null;
   return JSON.stringify([net.room_id, net.playerId, profile?.id, profile?.active_character_id,
-    map.map_revision, socialConnectionGeneration()]);
+    map?.map_revision, socialConnectionGeneration()]);
 }
 
 let bound: string | null = null;
