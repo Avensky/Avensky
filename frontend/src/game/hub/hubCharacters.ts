@@ -7,6 +7,7 @@ import garments from "../../../../packages/wardrobe-catalog/character-garments.j
 import village from "../../../../packages/wardrobe-catalog/character-village-pieces.json";
 import discovered from "../../../../packages/wardrobe-catalog/discovered-wardrobe-garments.json";
 import fitted from "../../../../packages/wardrobe-catalog/fitted-garments.json";
+import swimwear from "../../../../packages/wardrobe-catalog/swimwear-exports.json";
 import pieces from "../../../../packages/wardrobe-catalog/character-clothing-pieces.json";
 import drivers from "../../../../packages/wardrobe-catalog/vehicle-drivers.json";
 
@@ -18,7 +19,7 @@ const appearanceKeys = [...Object.keys(appearanceOptions), "accent", "item_color
 const requiredAppearance = ["hair", "hair_color", "skin", "headwear", "color"];
 const hairPieces = ["crown", "bangs", "left-side", "right-side", "left-braid", "right-braid", "nape", "bun", "ponytail"];
 const removals = ["top", "corset", "skirt", "shoes", "socks", "hat", "bow", "bonnet-bow", "harness", "bracer", "dress", "sleeves", "belt", "underskirt", "village-skirt", "outer-skirt", "coat"];
-const garmentCatalog: { id: string; slot: string; piece: string; retired?: boolean }[] = [...garments, ...village, ...discovered, ...fitted];
+const garmentCatalog: { id: string; slot: string; piece: string; retired?: boolean }[] = [...garments, ...village, ...discovered, ...fitted, ...swimwear];
 const garmentSlots = [...new Set(garmentCatalog.map(item => item.slot))];
 const paletteKeys = ["base", "roots", "highlights", "tips", "highlightStrength", "tipBlend"];
 const dyeKeys = ["color", "accent", "panel", "lining", "hardware", "laces", "closure", "finish"];
@@ -55,7 +56,8 @@ function itemColors(value: unknown, character: string): boolean {
     const [variant, piece, extra] = key.split(":");
     if (extra !== undefined || !pieces.some(item => item.id === piece)) return false;
     const set = wardrobe.find(item => item.id === variant);
-    const known = ["bra", "briefs"].includes(piece) ? character === "mara-vega" && variant === "underwear"
+    const known = ["bra", "briefs"].includes(piece) ? character === "mara-vega" && (variant === "underwear"
+      || garmentCatalog.some(item => item.id === variant && item.slot === piece && item.piece === piece))
       : characters.find(item => item.id === character)?.outfits.some(item => item.id === variant)
         || (character === "mara-vega" && (set || garmentCatalog.some(item => item.id === variant && item.piece === piece)))
         || (piece === "glasses" && ["round", "aviator"].includes(variant)) || (piece === "bag" && variant === "shop-bag");

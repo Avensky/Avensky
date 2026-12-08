@@ -71,6 +71,7 @@ const OUTFIT_LAYERS: readonly WardrobeRemoval[] = ["dress", "top", "corset", "sk
 type ClothingLayer = typeof LAYERS[number];
 type ApparelEntry = "Outfits" | ClothingLayer;
 const GARMENT_LAYERS: Record<WardrobeGarmentSlot, ClothingLayer> = {
+  bra: "Underwear", briefs: "Underwear",
   top: "Middle", skirt: "Outer", pants: "Outer", coat: "Overwear", dress: "Outer", hat: "Overwear", socks: "Inner", bow: "Overwear", harness: "Overwear", bracer: "Overwear",
   sleeves: "Middle", belt: "Overwear", underskirt: "Inner", shoes: "Overwear",
 };
@@ -105,7 +106,7 @@ function categoryLabel(category: Category, entry: ApparelEntry) {
   if (category === "tops" && entry === "Outer") return "Armor";
   if (category === "bottoms" && entry === "Inner") return "Petticoats";
   if (category === "footwear") return entry === "Inner" ? "Socks" : "Shoes";
-  if (category === "underwear") return "Bras & briefs";
+  if (category === "underwear") return "Bras, briefs & swimwear";
   return CATEGORIES.find(item => item.id === category)!.label;
 }
 
@@ -239,7 +240,7 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
     const cut = current?.set === set ? current.cut : undefined;
     onTryOn({ ...setWardrobeRemoval(setWardrobeRemoval(choice, "top", false), "corset", false), wardrobeTrial: resolveWardrobe({ set, shirt: "none", waist, cut }, { includeRetired: true }),
       wardrobeEase: current?.set === set ? choice.wardrobeEase : undefined,
-      bra: corset?.set === set ? choice.bra : undefined,
+      bra: compatible.bra ? true : corset?.set === set ? choice.bra : undefined,
       garments: Object.keys(compatible).length ? compatible : undefined });
   }
   function underwearChoice(piece: UnderwearPiece) {
@@ -252,7 +253,7 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
     focusDestination.current = "[data-apparel-title]";
     const next = underwearChoice(piece);
     if (next !== choice) onTryOn(next);
-    inspectItem(`underwear-${piece}`);
+    inspectItem(garments?.[piece] ?? `underwear-${piece}`);
     focusClothingPiece(piece);
   }
   function options(field: "glasses" | "headwear", section: string, icon: Icon): Item[] {
@@ -329,12 +330,13 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
     outfits: [...completeOutfits, ...nativeItem("coat", "Coat", "Coats", "outfits", "Overwear")],
     saved: [],
     underwear: female ? UNDERWEAR_PIECES.map((item): Item => {
-      const revealed = pieces.includes(item);
+      const revealed = pieces.includes(item) && !garments?.[item];
       return {
         id: `underwear-${item}`, label: item === "briefs" && appearance.briefs_style === "boxer-briefs" ? "Short boxer briefs" : clothingPieceLabel(item), section: "Underwear", icon: "layers",
         description: item === "bra" ? "Can also be worn under the Gothic Underbust Vest." : undefined,
+        choose: garments?.[item] ? () => onTryOn(setWardrobeGarment(underwearChoice(item), item)) : undefined,
         focus: item, layer: "Underwear", underwear: item, pieces: [item], included: true,
-        preview: { kind: "outfit", choice: underwearChoice(item), piece: item },
+        preview: { kind: "outfit", choice: setWardrobeGarment(underwearChoice(item), item), piece: item },
         selected: revealed, ...underwearColors(look, item),
         clear: revealed || (item === "bra" && choice.bra !== undefined) ? next => {
           const covered = setWardrobeRemoval(next, "dress", false);
@@ -391,7 +393,7 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
     const category = CATEGORIES.find(category => category.id === item.category);
     if (!category) continue;
     const modelUrl = wardrobeGarmentModelUrl(item, "garage");
-    if (item.slot === "pants" && !modelUrl) continue;
+    if ((item.slot === "pants" || item.dye) && !modelUrl) continue;
     const portrait = wardrobeGarmentModelUrl(item, "portrait");
     const selected = garments?.[item.slot] === item.id;
     const clearGarment = (next: CharacterChoice) => {
@@ -400,19 +402,21 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
       return selected && (item.slot === "top" || item.slot === "skirt") ? setWardrobeRemoval(cleared, item.slot, true) : cleared;
     };
     allItems[category.id].push({
-      id: item.id, label: item.label, section: item.section, icon: category.icon,
+      id: item.id, label: item.label, section: item.section, icon: category.icon, ...item.dye,
       preview: modelUrl && portrait ? { kind: "garment", modelUrl: portrait } : undefined,
       selected, focus: item.piece, pieces: [item.piece],
       layer: item.piece === "armor" ? "Outer" : GARMENT_LAYERS[item.slot],
       unavailable: requiresBonnet && item.slot === "hat" ? "Classic Braid includes its bonnet" : modelUrl ? undefined : "Pack not installed",
       description: item.description,
-      choose: modelUrl && !(requiresBonnet && item.slot === "hat") ? () => onTryOn(setWardrobeGarment(choice, item.slot, item.id)) : undefined,
+      choose: modelUrl && !(requiresBonnet && item.slot === "hat") ? () => onTryOn(setWardrobeGarment(
+        item.slot === "bra" || item.slot === "briefs" ? underwearChoice(item.slot) : choice, item.slot, item.id)) : undefined,
       remove: selected ? () => onTryOn(item.slot === "dress" || item.slot === "top" || item.slot === "skirt"
         ? setWardrobeRemoval(choice, item.slot, true) : clearGarment(choice)) : undefined,
       clear: choice.garments?.[item.slot] === item.id && !(requiresBonnet && item.slot === "hat") ? clearGarment : undefined,
     });
   }
   if (female) for (const item of villageWardrobeItems) {
+    if (item.slot === "bra" || item.slot === "briefs") continue;
     const category = CATEGORIES.find(entry => entry.id === item.category)!;
     const removal = item.id === "village-bodice" ? "corset" : item.slot === "pants" ? "skirt" : item.slot;
     const stock = !wardrobe && !(corset && item.slot === "top") && pieces.includes(item.piece) && !garments?.[item.slot];
@@ -458,7 +462,9 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
   const categoryItems = catalogOpen ? entriesFor(category) : [];
   const skirtCatalog = openCategory === "bottoms" && entry === "Outer";
   function collectionFor(id: Category, item: Item) {
-    if (id === "bottoms" && item.layer === "Outer") return item.section === "Gothic skirts" ? "Gothic skirts" : "Classic skirts";
+    if (id === "bottoms" && item.layer === "Outer") {
+      return item.section === "Gothic skirts" || item.section === "Swim cover-ups" ? item.section : "Classic skirts";
+    }
     if (id === "headwear") return item.section;
     if (id === "outfits" && female && !item.layer) return item.section;
   }
@@ -467,7 +473,7 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
   const collectionMenu = skirtCatalog || headwearCatalog;
   const collections = headwearCatalog
     ? [...new Set(categoryItems.filter(item => item.icon !== "remove").map(item => item.section))]
-    : ["Classic skirts", "Gothic skirts"];
+    : ["Classic skirts", "Gothic skirts", ...(categoryItems.some(item => item.section === "Swim cover-ups") ? ["Swim cover-ups"] : [])];
   const sections = collection ? [collection] : [...new Set(items.map(item => item.section))];
   const inspected = categoryItems.find(item => item.id === inspectedId);
   const underwearColor = inspected?.underwear;
@@ -817,12 +823,12 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
             {(underwearColor === "bra" || underbust) && controls("Bra style", ([undefined, "push-up"] as const).map(style =>
               <button key={style ?? "classic"} type="button" className="menu-control" disabled={!canWearBra}
                 aria-pressed={pieces.includes("bra") && appearance.bra_style === style} onClick={() => {
-                  onTryOn({ ...choice, bra: true, appearance: { ...appearance, bra_style: style } });
+                  onTryOn({ ...setWardrobeGarment(choice, "bra"), bra: true, appearance: { ...appearance, bra_style: style } });
                 }}>{style === "push-up" ? "Push-up" : "Classic"}</button>), 2)}
             {underwearColor === "briefs" && controls("Briefs style", (["briefs", "boxer-briefs"] as const).map(style =>
               <button key={style} type="button" className="menu-control"
                 aria-pressed={(appearance.briefs_style ?? "briefs") === style} onClick={() => {
-                  onTryOn({ ...choice, appearance: { ...appearance, briefs_style: style === "briefs" ? undefined : style } });
+                  onTryOn({ ...setWardrobeGarment(choice, "briefs"), appearance: { ...appearance, briefs_style: style === "briefs" ? undefined : style } });
                 }}>{style === "briefs" ? "V-cut briefs" : "Short boxer briefs"}</button>), 2)}
             {inspectedSleeves && <div data-controller-row>{sleeveToggle}</div>}
             {inspected.pieces === "outfit" && itemPieces.length > 0 && controls("Outfit pieces", itemPieces.map(item => <button key={item} type="button" className="menu-control"

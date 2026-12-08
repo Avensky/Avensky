@@ -170,7 +170,9 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
   const missingImport = 'bowtie-13';
   const missingOutfit = 'medieval-03';
   const fitted = JSON.parse(await readFile(new URL('../../packages/wardrobe-catalog/fitted-garments.json', import.meta.url), 'utf8'));
-  const installed = [...inventory, ...fitted].filter(item => item.id !== missingImport && item.id !== missingOutfit);
+  const swimwear = JSON.parse(await readFile(new URL('../../packages/wardrobe-catalog/swimwear-exports.json', import.meta.url), 'utf8'));
+  const mixedLayers = swimwear.filter(item => ['vesper-swim-11-top', 'vesper-swim-15-bottom'].includes(item.id));
+  const installed = [...inventory, ...fitted, ...mixedLayers].filter(item => item.id !== missingImport && item.id !== missingOutfit);
   const revisedImport = 'gothic-skirt-02';
   const dom = new JSDOM('<div id="root" data-controller-rows></div>', { url: 'http://localhost/', pretendToBeVisual: true });
   const original = new Map();
@@ -385,7 +387,20 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     assert.equal(document.activeElement.dataset.category, 'headwear');
     await open('underwear');
     assert.deepEqual([...document.querySelectorAll('[data-wardrobe-item]')].map(button => button.dataset.wardrobeItem),
-      ['underwear-bra', 'underwear-briefs']);
+      ['underwear-bra', 'underwear-briefs', ...mixedLayers.map(item => item.id)]);
+    assert.equal(find('[data-wardrobe-item=vesper-swim-12-top]'), null, 'a missing fit has no tile');
+    await click('[data-wardrobe-item=vesper-swim-11-top]');
+    assert.equal(trials.at(-1).garments.bra, 'vesper-swim-11-top');
+    await click('[data-wardrobe-item=vesper-swim-15-bottom]');
+    assert.deepEqual(trials.at(-1).garments, { pants: 'pants-05', bra: 'vesper-swim-11-top', briefs: 'vesper-swim-15-bottom' });
+    await click('[data-apparel-open-color]');
+    await selectColorChannel('Fabric');
+    await click('[aria-label="Fabric color: White"]');
+    assert.deepEqual(changes.at(-1).appearance.item_colors, { 'vesper-swim-15-bottom:briefs': { color: '#ffffff' } });
+    await back();
+    await click('.dressing-details [data-discard-outfit-preview]');
+    assert.equal(find('[data-wardrobe-item=vesper-swim-15-bottom]').getAttribute('aria-pressed'), 'false');
+    trials.length = changes.length = 0;
     assert.equal(changes.length + trials.length, 0, 'category and camera changes preserve the outfit');
     assert(find('[aria-label="Clear Underwear"]').disabled);
     assert(find('[data-wardrobe-item=underwear-bra] .wardrobe-thumbnail'));

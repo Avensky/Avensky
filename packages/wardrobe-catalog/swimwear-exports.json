@@ -1,0 +1,482 @@
+[
+  {
+    "id": "vesper-swim-01-top",
+    "label": "01 · Garter set · Top",
+    "slot": "bra",
+    "piece": "bra",
+    "category": "underwear",
+    "section": "Fitted tops",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-01-top.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 530752,
+    "sha256": "d98fb6d1bd0425e29716edfbfc164e3c22472215e388913c6cd5c17dd0c7c90d"
+  },
+  {
+    "id": "vesper-swim-01-bottom",
+    "label": "01 · Garter set · Briefs",
+    "slot": "briefs",
+    "piece": "briefs",
+    "category": "underwear",
+    "section": "Fitted briefs",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-01-bottom.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 345856,
+    "sha256": "2d6385ce7216ad11f90f840e9efee785f033ba65b036ae492fe6d4e7f621d373"
+  },
+  {
+    "id": "vesper-swim-01-belt",
+    "label": "01 · Garter set · Garter belt",
+    "slot": "belt",
+    "piece": "belt",
+    "category": "belts",
+    "section": "Garter belts",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-01-belt.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 266332,
+    "sha256": "db99cd392f26e28d380b138e77200d8cfbe10f03bf323edd7904b808bfcd3c2b"
+  },
+  {
+    "id": "vesper-swim-02-dress",
+    "label": "02 · Halter wrap · Cover-up dress",
+    "slot": "dress",
+    "piece": "dress",
+    "category": "outfits",
+    "section": "Swim cover-ups",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-02-dress.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 5113556,
+    "sha256": "6aad78e3ce7463ae43ca09341eb4d3dd967e94b0a60245fd350136f05b831c5c"
+  },
+  {
+    "id": "vesper-swim-02-bottom",
+    "label": "02 · Halter wrap · Briefs",
+    "slot": "briefs",
+    "piece": "briefs",
+    "category": "underwear",
+    "section": "Fitted briefs",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-02-bottom.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 1198516,
+    "sha256": "96870461e4d9fa9ef835abcfa0a914e0a1b5976643b3d1830704c950fde1bb0e"
+  },
+  {
+    "id": "vesper-swim-03-top",
+    "label": "03 · Waist wrap · Top",
+    "slot": "bra",
+    "piece": "bra",
+    "category": "underwear",
+    "section": "Fitted tops",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-03-top.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 671272,
+    "sha256": "294551dbea69588d101831add180f0669a31544437864373e579830b495cbc03"
+  },
+  {
+    "id": "vesper-swim-03-bottom",
+    "label": "03 · Waist wrap · Briefs",
+    "slot": "briefs",
+    "piece": "briefs",
+    "category": "underwear",
+    "section": "Fitted briefs",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-03-bottom.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 445740,
+    "sha256": "b7288220f1844427043edacdde38fe2f6dbed47e3230c2308624659df97bb51f"
+  },
+  {
+    "id": "vesper-swim-03-skirt",
+    "label": "03 · Waist wrap · Wrap skirt",
+    "slot": "skirt",
+    "piece": "skirt",
+    "category": "bottoms",
+    "section": "Swim cover-ups",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-03-skirt.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 1243800,
+    "sha256": "d4bb5d4e490ff6ea6b38867e7f211e7fd55a7d82ba65d436105188236c68ef4b"
+  },
+  {
+    "id": "vesper-swim-04-top",
+    "label": "04 · Cross straps · Top",
+    "slot": "bra",
+    "piece": "bra",
+    "category": "underwear",
+    "section": "Fitted tops",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-04-top.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 784448,
+    "sha256": "a1dbf3a554deb5697ab24ea5de7a30dec1089a38c75fe414028f2763448b3920"
+  },
+  {
+    "id": "vesper-swim-04-bottom",
+    "label": "04 · Cross straps · Briefs",
+    "slot": "briefs",
+    "piece": "briefs",
+    "category": "underwear",
+    "section": "Fitted briefs",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-04-bottom.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 592920,
+    "sha256": "0ac764a0768f38946341d304cdde0c046a2eaacebb5bf8595482164ce854ce0b"
+  },
+  {
+    "id": "vesper-swim-05-top",
+    "label": "05 · Lace band · Top",
+    "slot": "bra",
+    "piece": "bra",
+    "category": "underwear",
+    "section": "Fitted tops",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-05-top.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 1165256,
+    "sha256": "3e80a592657f10007363480dec3e1749660c11aad91656bb0d35550a4bf09716"
+  },
+  {
+    "id": "vesper-swim-05-bottom",
+    "label": "05 · Lace band · Briefs",
+    "slot": "briefs",
+    "piece": "briefs",
+    "category": "underwear",
+    "section": "Fitted briefs",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-05-bottom.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 1087868,
+    "sha256": "bc582c5c85ca3cef4bb7a69ffd23744496acc091b598ae825b10e4de196012fb"
+  },
+  {
+    "id": "vesper-swim-06-top",
+    "label": "06 · Lace triangle · Top",
+    "slot": "bra",
+    "piece": "bra",
+    "category": "underwear",
+    "section": "Fitted tops",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-06-top.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 709500,
+    "sha256": "a84c7532996a107eb2d1fb8b129508c1fb204942664b297173630ff9396b36e5"
+  },
+  {
+    "id": "vesper-swim-06-bottom",
+    "label": "06 · Lace triangle · Briefs",
+    "slot": "briefs",
+    "piece": "briefs",
+    "category": "underwear",
+    "section": "Fitted briefs",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-06-bottom.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 166664,
+    "sha256": "0eb234a7e6df3590d9cb6a4d277d6979d4d464513c94b14ec34ea59c3791444b"
+  },
+  {
+    "id": "vesper-swim-07-top",
+    "label": "07 · Cross waist · Top",
+    "slot": "bra",
+    "piece": "bra",
+    "category": "underwear",
+    "section": "Fitted tops",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-07-top.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 765156,
+    "sha256": "e4c13ce0984e431e492720492fb13eb41fb6a1eba06cf4bd09f57e215bc16db2"
+  },
+  {
+    "id": "vesper-swim-07-bottom",
+    "label": "07 · Cross waist · Briefs",
+    "slot": "briefs",
+    "piece": "briefs",
+    "category": "underwear",
+    "section": "Fitted briefs",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-07-bottom.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 758768,
+    "sha256": "b095956948d97686857a954c3b0d6f10cc123a60838bdf6739c1c5dfe72d827c"
+  },
+  {
+    "id": "vesper-swim-08-top",
+    "label": "08 · Lace panel · Top",
+    "slot": "bra",
+    "piece": "bra",
+    "category": "underwear",
+    "section": "Fitted tops",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-08-top.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 1056092,
+    "sha256": "cadb7be22d04ed021021dedf3f27cc89d134f11e4e70f4c38d1d29fa5beaff4e"
+  },
+  {
+    "id": "vesper-swim-08-bottom",
+    "label": "08 · Lace panel · Briefs",
+    "slot": "briefs",
+    "piece": "briefs",
+    "category": "underwear",
+    "section": "Fitted briefs",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-08-bottom.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 988880,
+    "sha256": "f1c22568e5c87f24fee98a4f791e66a78bfca460be09ce53f8ff10bcc3dc9a6c"
+  },
+  {
+    "id": "vesper-swim-09-top",
+    "label": "09 · Cutout · Top",
+    "slot": "bra",
+    "piece": "bra",
+    "category": "underwear",
+    "section": "Fitted tops",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-09-top.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 902064,
+    "sha256": "309cbff8a6ab3d6cee218f2ac7a259950934862731aeedc82086ee520adf81e1"
+  },
+  {
+    "id": "vesper-swim-09-bottom",
+    "label": "09 · Cutout · Briefs",
+    "slot": "briefs",
+    "piece": "briefs",
+    "category": "underwear",
+    "section": "Fitted briefs",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-09-bottom.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 727736,
+    "sha256": "836c1b253ab7da251ac434ac3c33067c62ac18310b9c69666b1ad63c05dc07b2"
+  },
+  {
+    "id": "vesper-swim-10-top",
+    "label": "10 · Side tie · Top",
+    "slot": "bra",
+    "piece": "bra",
+    "category": "underwear",
+    "section": "Fitted tops",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-10-top.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 429076,
+    "sha256": "f5d1401266087904e5b56c31d7a68729978b81e1859774ab14b21b02f0cc57ff"
+  },
+  {
+    "id": "vesper-swim-10-bottom",
+    "label": "10 · Side tie · Briefs",
+    "slot": "briefs",
+    "piece": "briefs",
+    "category": "underwear",
+    "section": "Fitted briefs",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-10-bottom.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#592c51"
+    },
+    "size": 667348,
+    "sha256": "961465ecb8abb688dabb9c2d4328baa567a5e351aac5c1acf39ebd8611450aa7"
+  },
+  {
+    "id": "vesper-swim-11-top",
+    "label": "11 · Suspender straps · Top",
+    "slot": "bra",
+    "piece": "bra",
+    "category": "underwear",
+    "section": "Fitted tops",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-11-top.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#ffffff"
+    },
+    "size": 2113944,
+    "sha256": "a1a5b41f1be3610df76a29a4373903cbcd3c8e69c69cc75d514b49503731dd8f"
+  },
+  {
+    "id": "vesper-swim-11-bottom",
+    "label": "11 · Suspender straps · Briefs",
+    "slot": "briefs",
+    "piece": "briefs",
+    "category": "underwear",
+    "section": "Fitted briefs",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-11-bottom.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#ffffff"
+    },
+    "size": 1817580,
+    "sha256": "c3d99f820fd52691668bd5827c669b2a10e9863d60d07c2cd3f494e1af5ab2bb"
+  },
+  {
+    "id": "vesper-swim-12-top",
+    "label": "12 · Cross bands · Top",
+    "slot": "bra",
+    "piece": "bra",
+    "category": "underwear",
+    "section": "Fitted tops",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-12-top.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#ffffff"
+    },
+    "size": 2105896,
+    "sha256": "6c70d65eb8c6c6ca3e365d7de82a5178a4b68ba7e8e77e7409654e0b8aec5901"
+  },
+  {
+    "id": "vesper-swim-12-bottom",
+    "label": "12 · Cross bands · Briefs",
+    "slot": "briefs",
+    "piece": "briefs",
+    "category": "underwear",
+    "section": "Fitted briefs",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-12-bottom.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#ffffff"
+    },
+    "size": 1931580,
+    "sha256": "90e68c3a08485b7944c374ddef93c282aa82f14ba6dd9b69a5c522c1a190aa57"
+  },
+  {
+    "id": "vesper-swim-13-top",
+    "label": "13 · Strappy · Top",
+    "slot": "bra",
+    "piece": "bra",
+    "category": "underwear",
+    "section": "Fitted tops",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-13-top.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#ffffff"
+    },
+    "size": 2153748,
+    "sha256": "e2d6ae88f3a0ea06c34dc8cd408e8feaa3f2d48c0a3ea80f38d32fe819956642"
+  },
+  {
+    "id": "vesper-swim-13-bottom",
+    "label": "13 · Strappy · Briefs",
+    "slot": "briefs",
+    "piece": "briefs",
+    "category": "underwear",
+    "section": "Fitted briefs",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-13-bottom.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#ffffff"
+    },
+    "size": 1841816,
+    "sha256": "aac0023155b80df9ae96d2aa1319908bf60128603723c3fa812768729f59cbd4"
+  },
+  {
+    "id": "vesper-swim-14-top",
+    "label": "14 · Double straps · Top",
+    "slot": "bra",
+    "piece": "bra",
+    "category": "underwear",
+    "section": "Fitted tops",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-14-top.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#ffffff"
+    },
+    "size": 2654128,
+    "sha256": "40dff8e681d65f4243235a363b0672fa3eb0e8ec820e8bd8b1a206d60af1caf9"
+  },
+  {
+    "id": "vesper-swim-14-bottom",
+    "label": "14 · Double straps · Briefs",
+    "slot": "briefs",
+    "piece": "briefs",
+    "category": "underwear",
+    "section": "Fitted briefs",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-14-bottom.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#ffffff"
+    },
+    "size": 1713740,
+    "sha256": "70f6e529215bdd1534653fd4a26411847c73be913dae0bda6a473526549be798"
+  },
+  {
+    "id": "vesper-swim-15-top",
+    "label": "15 · Lattice · Top",
+    "slot": "bra",
+    "piece": "bra",
+    "category": "underwear",
+    "section": "Fitted tops",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-15-top.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#ffffff"
+    },
+    "size": 1994580,
+    "sha256": "4d72d9293e6fb8a899d213b04732c1fbd8571324fb6b1ffb964601cf7d8e3185"
+  },
+  {
+    "id": "vesper-swim-15-bottom",
+    "label": "15 · Lattice · Briefs",
+    "slot": "briefs",
+    "piece": "briefs",
+    "category": "underwear",
+    "section": "Fitted briefs",
+    "url": "/models/characters/female/wardrobe/swimwear/vesper-swim-15-bottom.glb",
+    "preserveSkin": true,
+    "dye": {
+      "color": "#ffffff"
+    },
+    "size": 1644972,
+    "sha256": "bc3f931f31e917ac3a46125df1dc6f5e1df99367c1123996b3a39d92a9dc6ca6"
+  }
+]
