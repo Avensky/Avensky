@@ -7,17 +7,18 @@ import { landSurvey } from "./landSurvey.ts";
 import { marinaOuterWaterX, waterfrontMarina } from "./waterfrontMarina.ts";
 import { planWaterfrontParking } from "./waterfrontParking.ts";
 import { furnishWaterfront } from "./waterfrontPlanting.ts";
+import { yachtClubLanding } from "./yachtClubLanding.ts";
 import { workingHarbor, workingHarborNames, type WorkingHarborStyle } from "./workingHarbor.ts";
 
 export const shorelineNames = {
   "yacht-basin": "Yacht basin", "marina-cove": "Marina cove", "dune-beach": "Dune beach",
 } as const;
 export type ShorelineStyle = keyof typeof shorelineNames;
-export const waterfrontNames = {...shorelineNames, ...workingHarborNames};
+export const waterfrontNames = {...shorelineNames, ...workingHarborNames, "yacht-club-landing":"Yacht club restaurant"} as const;
 export type WaterfrontStyle = keyof typeof waterfrontNames;
 
-export function isWorkingHarborStyle(style: WaterfrontStyle): style is WorkingHarborStyle {
-  return Object.hasOwn(workingHarborNames, style);
+export function isWorkingHarborStyle(style: WaterfrontStyle): style is WorkingHarborStyle | "yacht-club-landing" {
+  return style === "yacht-club-landing" || Object.hasOwn(workingHarborNames, style);
 }
 
 const sea = -2;
@@ -124,6 +125,7 @@ function parkingFootpath(apron: LayoutObject, promenade: V3[][], ground: Ground)
 export function waterfrontDistrict(style: WaterfrontStyle, seed: number, includeParking = false): WorldLayout {
   if (!Object.hasOwn(waterfrontNames, style) || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff)
     throw Error("Choose a waterfront style and a whole seed from 0 to 4294967295.");
+  if (style === "yacht-club-landing") return yachtClubLanding(seed);
   if (isWorkingHarborStyle(style)) return workingHarbor(style, seed);
   // Leave a complete 60 m hull length in navigable water beyond the yacht berth.
   const shore = shoreline(style, seed), pierZ = style === "marina-cove" ? -49 : style === "yacht-basin" ? 20 : 0;
