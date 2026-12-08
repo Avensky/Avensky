@@ -64,7 +64,8 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
       (entry.climbing !== undefined && typeof entry.climbing !== "boolean") ||
       (entry.climbing === true && (entry.swimming===true || entry.grounded)) ||
       (entry.climb_mode !== undefined && entry.climb_mode !== null &&
-        (entry.climbing !== true || !["ascending","hanging"].includes(entry.climb_mode))) ||
+        (entry.climbing !== true || typeof entry.climb_mode !== "string" ||
+          !["ascending","hanging"].includes(entry.climb_mode))) ||
       (entry.climb_shift !== undefined && (!Number.isFinite(entry.climb_shift) ||
         Math.abs(entry.climb_shift)>1.5)) ||
       (entry.dead !== undefined && typeof entry.dead !== "boolean") ||
