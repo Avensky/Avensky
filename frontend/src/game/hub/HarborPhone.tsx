@@ -16,7 +16,8 @@ import { useHubStore } from "./hubStore";
 import { useRideShareTab } from "./useRideShareTab";
 import { useTaxiTab } from "./useTaxiTab";
 import { JobsBoard } from "./JobsBoard";
-import type { JobField } from "./jobsModel";
+import type { JobsTab } from "./jobsModel";
+import { useCareerTrial } from "./careerJobsModel";
 import "./harborPhone.css";
 
 const apps = {
@@ -74,7 +75,8 @@ export function HarborPhone() {
   const [page, setPage] = useState<Exclude<App, "missions"> | "home">(() =>
     initial === "taxi" || initial === "jobs" ? initial : "home");
   const selectedApp = useRef<App>(initial === "missions" || initial === "jobs" ? initial : "taxi");
-  const [jobField, setJobField] = useState<JobField>("hauling");
+  const [jobField, setJobField] = useState<JobsTab>(() =>
+    initial === "jobs" && useCareerTrial.getState().trial ? "career" : "hauling");
   const [fromJobs, setFromJobs] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const pressOwner = useMenuPressOwner(".phone-screen");

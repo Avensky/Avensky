@@ -1738,7 +1738,7 @@ async fn real_ctf_capture_completion_archives_careers_once_and_history_survives_
     assert!(s.handle(&outsider,json!({"action":"career_match","match_id":match_id})).await.is_err());
     assert!(s.handle(&outsider,json!({"action":"match_result","winner":"blue","stats":{"kills":999}})).await.is_err());
     let mut reloaded = SocialData::load(&s.path).unwrap();
-    super::matches::recover_archives(&s.path,&mut reloaded,None).unwrap();
+    super::matches::recover_archives(&s.path,&mut reloaded,None,false).unwrap();
     let committed = reloaded.completed_results.clone();
     let page = crate::alpha::career::read_history(&s.path,&red_profile,None,20,&committed).unwrap();
     assert_eq!(page.matches.len(),1);
@@ -1798,8 +1798,8 @@ async fn interrupted_archive_commit_rolls_back_then_recovers_exactly_once() {
     assert_eq!(s.data.lock().await.profiles[&profile].progression.matches,0);
     assert!(s.handle(&player,json!({"action":"career_match","match_id":record.match_id})).await.is_err());
     let mut restarted=baseline;
-    super::matches::recover_archives(&s.path,&mut restarted,None).unwrap();
-    super::matches::recover_archives(&s.path,&mut restarted,None).unwrap();
+    super::matches::recover_archives(&s.path,&mut restarted,None,false).unwrap();
+    super::matches::recover_archives(&s.path,&mut restarted,None,false).unwrap();
     assert_eq!(restarted.completed_results.len(),1);
     assert_eq!(restarted.profiles[&profile].progression.matches,1);
     assert_eq!(restarted.profiles[&profile].progression.career.summary.best.kills,4);
@@ -1891,7 +1891,7 @@ async fn result_capacity_is_preflighted_and_existing_pending_archives_do_not_blo
     assert!(crate::alpha::career::pending_archives(&s.path,&s.data.lock().await.completed_results).unwrap().is_empty(),"logical capacity failure must precede archive creation");
     crate::alpha::career::write_match_archive(&s.path,&record).unwrap();
     let mut data=s.data.lock().await.clone();
-    super::matches::recover_archives(&s.path,&mut data,None).unwrap();
+    super::matches::recover_archives(&s.path,&mut data,None,false).unwrap();
     assert_eq!(data.completed_results.len(),16384);
     assert!(!data.completed_results.contains(&record.match_id));
     cleanup(s).await;

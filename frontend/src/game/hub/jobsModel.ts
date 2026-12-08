@@ -1,6 +1,7 @@
 import offers from "../../../../avenlab-server/src/assets/marina-hauling-contracts.json" with { type: "json" };
 
 export type JobField = "hauling" | "freight" | "rideshare";
+export type JobsTab = JobField | "career" | "daily";
 export type HaulBay = "main" | "bulk";
 export type HaulOrder = {
   id: string;

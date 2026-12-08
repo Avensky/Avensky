@@ -37,6 +37,7 @@
 .jobs-order-actions button { flex: 1 1 10rem; }
 .jobs-error { color: #ffd1be; }
 @media (orientation: landscape) and (min-width: 680px) {
+  .jobs-fields[data-careers] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .jobs-offers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .jobs-offers button { align-self: end; }
 }

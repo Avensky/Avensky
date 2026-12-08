@@ -8,14 +8,16 @@ import { useMotionView } from "../../store/session/networkViews";
 import { currentStagingMarina } from "../social/stagingFleet";
 import { HAUL_TRUCK } from "../../vehicles/construction";
 import { formatAvenBits } from "./hubQuestModel";
-import { bayLabel, haulingOffers, jobFields, jobRank, liters, type JobField } from "./jobsModel";
+import { bayLabel, haulingOffers, jobFields, jobRank, liters, type JobsTab } from "./jobsModel";
+import { CareerJobsPanel } from "./CareerJobsPanel";
+import { stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import "./jobsBoard.css";
 
 const EXCAVATOR = "stage-zbl-excavator";
 
 export function JobsBoard({ field, selectField, dispatch, rideShare, harbor }: {
-  field: JobField;
-  selectField: (field: JobField) => void;
+  field: JobsTab;
+  selectField: (field: JobsTab) => void;
   dispatch: () => void;
   rideShare: () => void;
   harbor: boolean;
@@ -33,7 +35,9 @@ export function JobsBoard({ field, selectField, dispatch, rideShare, harbor }: {
   const last = career?.last_receipt;
   const completed = (field === "hauling" ? career?.completed
     : field === "freight" ? progress?.freight_jobs : progress?.rideshare_jobs) ?? 0;
-  const rank = jobRank(field, completed);
+  const careerTab = field === "career" || field === "daily";
+  const rank = jobRank(careerTab ? "hauling" : field, completed);
+  const tabs = stagingAssetsEnabled ? { ...jobFields, career: { label: "Careers" }, daily: { label: "Daily" } } : jobFields;
   const onMachine = vehicle === EXCAVATOR || vehicle === HAUL_TRUCK;
 
   useLayoutEffect(() => {
@@ -64,13 +68,14 @@ export function JobsBoard({ field, selectField, dispatch, rideShare, harbor }: {
   }
 
   return <section className="phone-app-page jobs-board" aria-label="Jobs board" ref={panel} aria-busy={pending}>
-    <div className="jobs-fields" role="group" aria-label="Job fields">
-      {(Object.keys(jobFields) as JobField[]).map(id => <button type="button" key={id}
+    <div className="jobs-fields" data-careers={stagingAssetsEnabled || undefined} role="group" aria-label="Job fields">
+      {(Object.entries(tabs) as [JobsTab, { label: string }][]).map(([id, tab]) => <button type="button" key={id}
         aria-pressed={field === id} onClick={() => { setError(""); selectField(id); }}>
-        {jobFields[id].label}
+        {tab.label}
       </button>)}
     </div>
-    <div className="jobs-rank">
+    {careerTab && <CareerJobsPanel key={field} daily={field === "daily"}/>}
+    {!careerTab && <><div className="jobs-rank">
       <div><h2>{rank.current.name}</h2><span>{completed} completed</span></div>
       <strong aria-label="AvenBits balance">{formatAvenBits(progress?.cash ?? 0)}</strong>
       {rank.next && <div className="jobs-progress">
@@ -119,6 +124,6 @@ export function JobsBoard({ field, selectField, dispatch, rideShare, harbor }: {
       <button type="button" onClick={field === "freight" ? dispatch : rideShare} disabled={!harbor}>
         {harbor ? (field === "freight" ? "Open Dispatch" : "Open Ride Share") : "Available in Harbor Loop"}
       </button>
-    </article>}
+    </article>}</>}
   </section>;
 }

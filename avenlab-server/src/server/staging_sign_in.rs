@@ -351,6 +351,7 @@ impl Server {
             }
             digest
         };
+        self.record_staging_visit(profile).await.map_err(|_| CloseReason::Transport)?;
         {
             let mut clients = self.connections.lock().await;
             let client = clients.get_mut(player).ok_or(CloseReason::Transport)?;

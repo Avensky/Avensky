@@ -108,7 +108,7 @@ fn merge_max(target: &mut CareerStats, other: &CareerStats) {
     maximum!(kills,deaths,assists,damage_dealt,healing_done,self_healing,gas_burned_liters,
         gas_gained_liters,resurrections,respawns,best_kill_streak);
 }
-fn apply_record(data: &mut SocialData, record: &CareerMatch) -> Result<bool, String> {
+fn apply_record(data: &mut SocialData, record: &CareerMatch, staging: bool) -> Result<bool, String> {
     if data.completed_results.contains(&record.match_id) { return Ok(false); }
     if data.completed_results.len() >= 16384 { return Err("Result ledger needs archival before more matches can be recorded.".into()); }
     record.validate()?;
@@ -119,23 +119,74 @@ fn apply_record(data: &mut SocialData, record: &CareerMatch) -> Result<bool, Str
         if profile.career_id() != person.profile_id && !profile.characters.contains_key(&person.profile_id) {
             continue;
         }
+        let mut daily = profile.daily_jobs.clone();
         let progression = profile.character_progression(&person.profile_id).ok_or("A match character is unavailable.")?;
         progression.career.record(record, &person.profile_id)?;
         if record.progression_eligible && !person.abandoned {
             let won = person.team.as_ref() == record.winner.as_ref() && record.winner.is_some();
             progression.award(record.mode == Mode::Competitive, won);
+            if staging && let Some(daily) = daily.as_mut() {
+                use crate::career_jobs::{DAY_SECONDS, DailyKind};
+                let reward = match record.mode {
+                    Mode::Quickplay => Some(DailyKind::Casual),
+                    Mode::Competitive => Some(DailyKind::Competitive),
+                    _ => None,
+                };
+                if let Some(kind) = reward && let Some((cash, _)) =
+                    daily.award(kind, record.ended_at / DAY_SECONDS, progression.cash)
+                {
+                    progression.cash = cash;
+                }
+            }
         }
+        if staging { profile.daily_jobs = daily; }
     }
     data.completed_results.insert(record.match_id.clone());
     Ok(true)
 }
-pub(super) fn recover_archives(path: &Path, data: &mut SocialData, database: Option<&Path>) -> anyhow::Result<()> {
+
+#[cfg(test)]
+#[test]
+fn career_jobs_match_daily_rewards_use_mode_in_both_formats() {
+    let mut data = SocialData::default();
+    let (profile_id, _) = data.authenticate(None, "Daily Driver").unwrap();
+    let mut daily = crate::career_jobs::Daily::default();
+    daily.visit(20);
+    data.profiles.get_mut(&profile_id).unwrap().daily_jobs = Some(daily);
+    let mut record = CareerMatch {
+        match_id: "first-casual".into(), map: "harbor_gate".into(),
+        team_size: Some(3), progression_eligible: true, ended_at: 20 * crate::career_jobs::DAY_SECONDS,
+        participants: vec![CareerParticipant {
+            profile_id: profile_id.clone(), name: "Daily Driver".into(), hero: "brz".into(),
+            team: Some("blue".into()), ..Default::default()
+        }],
+        ..Default::default()
+    };
+    assert!(apply_record(&mut data, &record, true).unwrap());
+    assert!(!apply_record(&mut data, &record, true).unwrap());
+    assert_eq!(data.profiles[&profile_id].progression.cash, 50);
+    record.team_size = Some(5);
+    record.match_id = "second-casual".into();
+    assert!(apply_record(&mut data, &record, true).unwrap());
+    assert_eq!(data.profiles[&profile_id].progression.cash, 50);
+    record.mode = Mode::Competitive;
+    record.match_id = "abandoned-ranked".into();
+    record.participants[0].abandoned = true;
+    assert!(apply_record(&mut data, &record, true).unwrap());
+    assert_eq!(data.profiles[&profile_id].progression.cash, 50);
+    record.match_id = "finished-ranked".into();
+    record.participants[0].abandoned = false;
+    assert!(apply_record(&mut data, &record, true).unwrap());
+    assert_eq!(data.profiles[&profile_id].progression.cash, 140);
+}
+
+pub(super) fn recover_archives(path: &Path, data: &mut SocialData, database: Option<&Path>, staging: bool) -> anyhow::Result<()> {
     let pending = career::pending_archives(path, &data.completed_results).map_err(anyhow::Error::msg)?;
     if pending.is_empty() { return Ok(()); }
     let mut changed = false;
     for record in pending {
         let mut next = data.clone();
-        if let Err(error) = apply_record(&mut next, &record) {
+        if let Err(error) = apply_record(&mut next, &record, staging) {
             if data.completed_results.len() >= 16384 {
                 eprintln!("[career] Pending match {} retained until ledger capacity is available: {error}", record.match_id);
                 break;
@@ -491,7 +542,7 @@ impl Server {
         if self.data.lock().await.completed_results.contains(&record.match_id) { return Ok(()); }
         let previous = self.data.lock().await.clone();
         let mut next = previous.clone();
-        apply_record(&mut next, record)?;
+        apply_record(&mut next, record, self.private_staging)?;
         if serde_json::to_vec(&next).map_err(|_| "Could not serialize career data.")?.len() > 8 * 1024 * 1024 {
             return Err("The social data budget is full; the match is retained for retry.".into());
         }

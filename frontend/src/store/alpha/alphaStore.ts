@@ -148,6 +148,7 @@ export type Progression = {
   credits: number;
   cash?: number;
   hauling?: import("../../game/hub/jobsModel").HaulCareer;
+  driving_jobs?: import("../../game/hub/careerJobsModel").DrivingCareer;
   freight_jobs?: number;
   rideshare_jobs?: number;
   owned: string[];

@@ -61,6 +61,7 @@ export type WorldInvitation = {
 export type CharacterSlot = { id: string; name: string; style: string; level: number; voice_profile?: CharacterVoiceId | null; voice_pace?: VoicePace; appearance?: CharacterChoice | null };
 export type PlayerProfile = {
   id: string; name: string; account_display_name?: string; progression?: Progression;
+  daily_jobs?: import("../../game/hub/careerJobsModel").DailyJobs;
   active_character_id?: string | null; characters?: CharacterSlot[];
 };
 

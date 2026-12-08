@@ -161,6 +161,8 @@ pub struct Profile {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rescue_day: Option<RescueDay>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) daily_jobs: Option<crate::career_jobs::Daily>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_character: Option<String>,
     /// Empty legacy rosters use the account ID. Once a roster is emptied, the
     /// next character needs a new career ID even if it takes the same name.
@@ -262,6 +264,10 @@ impl Profile {
             "id": self.id, "name": self.display_name(), "account_display_name": self.name,
             "progression": self.progression.view()
         });
+        if let Some(daily) = &self.daily_jobs {
+            view["daily_jobs"] = daily.view(timestamp());
+            view["progression"]["driving_jobs"] = self.progression.driving_jobs.view();
+        }
         if slots_enabled {
             let characters: Vec<_> = self.characters.iter().map(|(id, slot)| {
                 let progression = slot.inactive.as_ref().unwrap_or(&self.progression);
@@ -510,6 +516,7 @@ impl SocialData {
                 friends: BTreeSet::new(),
                 progression: Default::default(),
                 rescue_day: None,
+                daily_jobs: None,
                 active_character: None,
                 next_character_id: None,
                 characters: BTreeMap::new(),

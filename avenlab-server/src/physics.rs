@@ -1224,6 +1224,27 @@ impl PhysicsWorld {
         self.falling_seconds.remove(player_id);
     }
 
+    pub(crate) fn relocate_job_vehicle(&mut self, player: &str, targets: &[[f32; 3]], yaw: f32) -> Result<(), &'static str> {
+        let vehicle = self.vehicles.get(player).ok_or("Get into a road car first.")?;
+        let (handle, config) = (vehicle.body, vehicle.config);
+        self.synchronize_queries();
+        for &[x, surface, z] in targets {
+            let pose = Isometry::new(vector![x, config.spawn_height(surface), z], Vector::y() * yaw);
+            if self.vehicle_pose_clear(handle, config, pose) && self.vehicle_recovery_support(config, pose, surface) {
+                self.relocate_vehicle(player, pose);
+                if let Some(vehicle) = self.vehicles.get_mut(player) {
+                    vehicle.throttle = 0.;
+                    vehicle.steer = 0.;
+                    vehicle.brake = 1.;
+                    vehicle.handbrake = 0.;
+                    vehicle.player_flags = 0;
+                }
+                return Ok(());
+            }
+        }
+        Err("The arrival bays are blocked or unavailable. Try again when clear.")
+    }
+
     fn vehicle_pose_clear(&self,handle:RigidBodyHandle,config:crate::vehicle_state::VehicleConfig,pose:Isometry<Real>)->bool {
         self.vehicle_pose_clear_at(handle, config, pose, None)
     }

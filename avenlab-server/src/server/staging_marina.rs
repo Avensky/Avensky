@@ -50,11 +50,17 @@ impl Server {
                 || (!self.marina_collection_enabled && (installed == 2 || saved
                     .pointer("/authored_layout/objects").and_then(Value::as_array)
                     .is_some_and(|rows| rows.iter().any(collection_mooring))));
-            if !needs_moorings && world.max_players >= 2 { return Ok(()); }
+            let needs_course = crate::career_course::needs_install(saved);
+            if !needs_moorings && !needs_course && world.max_players >= 2 { return Ok(()); }
             let previous = data.clone();
-            if needs_moorings {
+            if needs_moorings || needs_course {
                 let mut updated = saved.clone();
-                install_moorings(&mut updated, &marina_fragment()?, self.marina_collection_enabled)?;
+                if needs_course { crate::career_course::install(&mut updated)?; }
+                if needs_moorings {
+                    install_moorings(&mut updated, &marina_fragment()?, self.marina_collection_enabled)?;
+                } else {
+                    validate_marina(&updated)?;
+                }
                 data.authored.documents.insert(world_id, updated);
             }
             if let Some(world) = data.worlds.get_mut(&world_id) {
@@ -250,11 +256,16 @@ fn install_moorings(map: &mut Value, fragment: &Value, collection_enabled: bool)
             map[HELD_MOORINGS] = Value::Array(paused);
         }
     }
-    let definition = serde_json::from_value(map.clone()).map_err(|error| format!("Invalid staging marina: {error}"))?;
-    crate::world::block_colliders::validate_block_collider_file(definition)
-        .map_err(|error| format!("Invalid staging marina: {error}"))?;
+    validate_marina(map)?;
     map[MOORINGS_KEY] = json!(target);
     Ok(())
+}
+
+fn validate_marina(map: &Value) -> Result<(), String> {
+    let definition = serde_json::from_value(map.clone()).map_err(|error| format!("Invalid staging marina: {error}"))?;
+    crate::world::block_colliders::validate_block_collider_file(definition)
+        .map(|_| ())
+        .map_err(|error| format!("Invalid staging marina: {error}"))
 }
 
 fn marina_document(collection_enabled: bool) -> Result<Value, String> {
@@ -282,6 +293,7 @@ fn marina_document(collection_enabled: bool) -> Result<Value, String> {
             .cloned(),
     );
     layout["title"] = json!(STAGING_MARINA_NAME);
+    crate::career_course::install(&mut map)?;
     install_moorings(&mut map, &fragment, collection_enabled)?;
     Ok(map)
 }

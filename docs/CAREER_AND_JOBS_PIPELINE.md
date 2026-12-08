@@ -25,6 +25,27 @@ flowchart LR
 
 The **Phone → Jobs** board uses the active character's AvenBits balance and field progress. [Marina Fill Run playtest](STAGING_OPEN_WORLD.md#marina-fill-run-at-harbor-flight--marina), [Freight and Ride Share walkthroughs](HARBOR_DISPATCH.md), [Jobs board and ranks](../frontend/src/game/hub/jobsModel.ts).
 
+## Harbor Driving Club pilot
+
+In **Harbor Flight & Marina**, open **Phone → Jobs → Careers**. Use a road car or start without one to receive a session-only BRZ. The board moves the car to the temporary test apron. Follow each mint checkpoint in order. After the first diagnostic lap, stop and choose **Inspect log**. Apply the appropriate filter, then drive the second lap to verify the fix and earn **45 AVB**. That opens **One More Lap**, a **30 AVB** club introduction available to either side gig or an uncommitted character. Return to South Avenue from the phone when finished.
+
+Each character can confirm one side gig. **Coder** earns a 15 AVB bonus on repeat diagnostics. **Racing** unlocks the repeatable **Club Time Trial** after the club introduction. A valid timed lap pays 70 AVB plus the driver's current Racing bonus. Club Rookie pays +15, Race Driver pays +30 after two timed laps, and Team Driver pays +50 after five. The board records the best lap, the current rank, and the last payment. The completed lap earns the bonus for the rank held when the lap finished, before its result advances that rank.
+
+Only the temporary apron and return placement use today's marina coordinates. The course catalog binds the route to the editable `career-club-apron` placement and the street return to a separate road anchor. Ordered checkpoints and grid positions are local to the apron. When street layouts are approved, bind the route to a new location and replay it for clearance, tire support and legibility. The career, sidequest, and reward rules use stable IDs across route moves. [Course catalog](../avenlab-server/src/assets/staging-career-course.json).
+
+## Daily reasons to return
+
+Daily rewards reset at midnight UTC and are limited per account. A reward goes into the character wallet that earned or claimed it. Alternate characters share daily eligibility. Finishing first is optional. The Daily Club Lap runs on the same temporary course and is open to everyone.
+
+| Daily activity | Reward |
+| --- | --- |
+| Sign in and claim the daily check-in | 25, 35, 50, 60, 75, 90, then 120 AVB from the seventh consecutive day. Missing a UTC day restarts the streak. |
+| Finish the Daily Club Lap | 60 AVB once a day, independent of career and side gig |
+| Finish an eligible casual Quickplay match | 50 AVB once a day |
+| Finish an eligible Competitive match | 90 AVB once a day |
+
+Match rewards use the result's existing queue and map format. Both supported team sizes use the same reward rules. Team racing remains a future event format, with group size chosen per course when those races are authored. [Match result storage](../avenlab-server/src/server/matches.rs).
+
 ## Proposed career fields
 
 ### Main career, one side gig, and hobbies
@@ -35,7 +56,7 @@ A doctor with Racing as their side gig can use clinic perks at work and earn rac
 
 ### Career ladders and bonuses
 
-Each row pairs a shift with a distinct career bonus and an optional sidequest. Start with one shift, one promotion that changes the work, and one sidequest that gives the player a reason to return to that place. The proposed perks below include additions for the three existing Jobs fields.
+Each row pairs a shift with a distinct career bonus and an optional sidequest. Start with one shift, one promotion that changes the work, and one sidequest that gives the player a reason to return to that place. The proposed perks below include additions beyond the current Hauling, Freight, Ride Share, Coder, and Racing pilots.
 
 | Career | First shift and its driving connection | Promotion path and signature bonus | Sidequest |
 | --- | --- | --- | --- |
@@ -98,15 +119,15 @@ A Yard Trainee accepts the `marina-fill` offer in Harbor Flight & Marina. The pl
 
 Once the driver finishes two orders, Bulk Fill Order moves them to Bay B and increases the total to 1,000 L at 275 AVB per 1,000 L. Two 550 L trips earn 151 AVB each. The first advances the order and the second counts it as completed. This gives the player a new approach to learn and a reason to plan another trip. [Marina Fill Run staging guide](STAGING_OPEN_WORLD.md#marina-fill-run-at-harbor-flight--marina).
 
-## Sidequest pilot proposal
+## Harbor Driving Club story expansion
 
 ### It Works on My Machine
 
 At AVENSKY TECH Yard, a mechanic notices the shop's speed readout jumping over a rough section of road. The player takes a loaned car over the marked route, replays the faulty section at the garage terminal, and selects the matching test. On a second drive, they confirm that the display stays steady. The terminal messages can carry the jokes. **“Works on my machine. My machine hasn't met this pothole.”**
 
-The first pass earns a modest AvenBits receipt. A Coder at the qualifying rank can keep using the workshop replay viewer for their own runs. An optional **One More Lap** follow-up introduces a local track enthusiast. Borrow a club car when that loan is implemented, run a practice lap, and choose a personal project such as saving for a used race car or restoring one in the garage. Anyone can meet the same club through its regular sign-up. A character who wants paid racing work and its bonuses can pursue Racing as their main career or choose it for their one side-gig slot.
+The temporary pilot uses a short shop log and confirmation of the fix. A future workshop replay viewer could make past runs available to a Coder at a qualifying rank. **One More Lap** can introduce a named track enthusiast and prompt a personal project, such as saving for a used race car or restoring one in the garage. Coder and Racing are available as side gigs in the pilot. Main-career assignment and hobby project tracking remain design work.
 
-Use the existing Quayside Circuit for a route playtest where its span is open. Practice loans, personal race-car goals, club progression, and the campaign rookie race are proposed pieces. Connect to the [Borrowed Keys plan](STORY_PROGRESSION.md#4-the-campaign-timeline) when those pieces are ready. Keep the [Quayside route conditions](STAGING_OPEN_WORLD.md) visible so a closed span sends the player to another practice opportunity.
+Use the existing Quayside Circuit as a candidate for a longer club route where its span is open. Connect the campaign rookie race to the [Borrowed Keys plan](STORY_PROGRESSION.md#4-the-campaign-timeline) when its venue and story are ready. Keep the [Quayside route conditions](STAGING_OPEN_WORLD.md) visible so a closed span sends the player to another practice opportunity.
 
 ## Contract brief template
 

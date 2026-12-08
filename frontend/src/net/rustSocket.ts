@@ -8,6 +8,7 @@ import { receiveHubActors, receiveHubCharacters, receiveNearbySpeech, resetHub }
 import { receiveHubResult, resetHubControls } from "../game/hub/hubControls";
 import { resetHubQuest } from "../game/hub/hubQuestStore";
 import { resetUri } from "../game/hub/uriPrologueStore";
+import { receiveCareerTrial } from "../game/hub/careerJobsModel";
 import {SnapshotDecoder} from './snapshotDecoder';
 import {isDriverAppearance} from '../game/characters/driverAppearance';
 import {SnapshotDelivery, type SnapshotReceipt} from './snapshotDelivery';
@@ -616,6 +617,9 @@ export function connectRustServer(): WebSocket {
       );
     const state = useNetworkStore.getState();
     switch (message.type) {
+      case "career_trial":
+        if (message.world_id === state.room_id) receiveCareerTrial(message.trial, state.room_id);
+        return;
       case "soft_ground": receiveGround(message, state.room_id); return;
       case "nearby_speech":
         receiveNearbySpeech(message, state.room_id, state.playerId);
