@@ -98,6 +98,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - run: node --test frontend/tests/ci-changed-scope.test.mjs
       - name: Classify changes that require a live Rust world server
         id: scope
         env:
