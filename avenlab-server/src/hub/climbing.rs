@@ -78,7 +78,9 @@ pub(super) fn mantle(physics:&PhysicsWorld,player:&str,
     let filter=if let Some(car)=physics.vehicles.get(player) {
         filter.exclude_rigid_body(car.body)
     } else {filter};
-    for distance in [0.50,0.76,1.03] {
+    // A wall has thickness: mantle only when the full standing capsule
+    // clears its back face on an actual walkable roof or platform.
+    for distance in [0.50,0.76,1.03,1.30,1.60,1.85] {
         let candidate=feet+dir*distance;
         let from=Point::new(candidate.x,feet.y+2.05,candidate.z);
         let Some((_,hit))=physics.query_pipeline.cast_ray_and_get_normal(
