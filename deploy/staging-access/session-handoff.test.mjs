@@ -21,6 +21,34 @@ async function listen(server) {
   return server.address().port;
 }
 
+// Subscribe before handing the socket back. A single read may deliver welcome
+// and social_state together, and a rejected duplicate may close immediately.
+function waitForSocket(socket, type, phase, milliseconds, accepts = () => true) {
+  return new Promise((resolve, reject) => {
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    const timer = setTimeout(() => fail(new Error(phase + " timed out after " + milliseconds + " ms")), milliseconds);
+    function cleanup() {
+      clearTimeout(timer);
+      listeners.abort();
+    }
+    function fail(error) {
+      cleanup();
+      reject(error);
+    }
+    socket.addEventListener(type, event => {
+      try {
+        if (!accepts(event)) return;
+        cleanup();
+        resolve(event);
+      } catch (error) { fail(error); }
+    }, { signal });
+    socket.addEventListener("error", () => fail(new Error(phase + " encountered a socket error")), { signal });
+    if (type !== "close") socket.addEventListener("close", event =>
+      fail(new Error(phase + " closed early with code " + event.code)), { signal });
+  });
+}
+
 test("a verified second device can cancel or explicitly transfer the real game", {
   skip: !binary && "Set AVENSKY_TEST_GAME_BIN to a built staging-capable game server",
   timeout: 30_000,
@@ -59,7 +87,7 @@ test("a verified second device can cancel or explicitly transfer the real game",
       method: "POST", headers: { origin, cookie }, body: new URLSearchParams(fields), redirect: "manual",
     });
     const verify = cookie => fetch(gateUrl, { headers: { origin, cookie } });
-    async function connect(cookie) {
+    async function connect(cookie, observe) {
       // Forward exactly the admission headers that the reverse proxy receives.
       const admission = await verify(cookie);
       assert.equal(admission.status, 204);
@@ -68,25 +96,24 @@ test("a verified second device can cancel or explicitly transfer the real game",
         if (key.startsWith("x-avensky-alpha-")) headers[key] = value;
       const socket = new WebSocket(`ws://127.0.0.1:${port}/ws/`, { headers });
       sockets.push(socket);
-      return socket;
+      const event = await observe(socket);
+      return { socket, event };
     }
-    async function waitForProfile(socket, profile) {
-      while (true) {
-        const [event] = await once(socket, "message", { signal: AbortSignal.timeout(4000) });
+    async function connectProfile(cookie, phase, profile) {
+      const { socket } = await connect(cookie, socket => waitForSocket(socket, "message", phase, 4000, event => {
         const message = JSON.parse(event.data);
-        if (message.type === "social_state") {
-          assert.equal(message.data.profile.id, profile);
-          return;
-        }
-      }
+        if (message.type !== "social_state") return false;
+        assert.equal(message.data.profile.id, profile);
+        return true;
+      }));
+      return socket;
     }
     const { code } = accounts.issueInvite(email);
     const enrolled = await post("/__alpha/enroll", { email, password, invite: code });
     assert.equal(enrolled.status, 303);
     const cookieA = enrolled.headers.get("set-cookie").split(";")[0];
     const profile = accounts.viewer(cookieA.split("=")[1]).game_profile;
-    const deviceA = await connect(cookieA);
-    await waitForProfile(deviceA, profile);
+    const deviceA = await connectProfile(cookieA, "Initial device A profile", profile);
     const failed = await post("/sign-in", { email, password: "incorrect" });
     assert.equal(failed.status, 400);
     assert.equal((await verify(cookieA)).status, 204);
@@ -104,18 +131,17 @@ test("a verified second device can cancel or explicitly transfer the real game",
     const approved = await requestTransfer();
     assert.equal((await verify(cookieA)).status, 204);
     assert.equal(deviceA.readyState, WebSocket.OPEN);
-    const displaced = once(deviceA, "close", { signal: AbortSignal.timeout(5000) });
-    const results = await Promise.all([transfer(approved, "continue"), transfer(approved, "continue")]);
+    const displaced = waitForSocket(deviceA, "close", "Displaced device A close", 5000);
+    const [closedA, ...results] = await Promise.all([displaced, transfer(approved, "continue"), transfer(approved, "continue")]);
     assert.deepEqual(results.map(r => r.status).sort(), [303, 409]);
     const signedIn = results.find(r => r.status === 303);
     assert.equal(signedIn.status, 303);
     const cookieB = signedIn.headers.get("set-cookie").split(";")[0];
-    assert.equal((await displaced)[0].code, 4001);
+    assert.equal(closedA.code, 4001);
     assert.equal((await verify(cookieA)).status, 401);
-    const deviceB = await connect(cookieB);
-    await waitForProfile(deviceB, profile);
-    const sameTab = await connect(cookieB);
-    assert.equal((await once(sameTab, "close", { signal: AbortSignal.timeout(4000) }))[0].code, 4002);
+    const deviceB = await connectProfile(cookieB, "Replacement device B profile", profile);
+    const { event: duplicate } = await connect(cookieB, socket => waitForSocket(socket, "close", "Duplicate tab close", 4000));
+    assert.equal(duplicate.code, 4002);
     assert.equal((await post("/__alpha/sign-out", {}, cookieA)).status, 403);
     assert.equal((await verify(cookieB)).status, 204);
     assert.equal(deviceB.readyState, WebSocket.OPEN);

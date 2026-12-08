@@ -61,6 +61,11 @@ impl Server {
                 eprintln!("Garage departure unavailable: {error}");
             }
         }
+        // Populate the same file-version cache used by lobby publication before the
+        // listener opens, so the first player only needs to check for changed maps.
+        let started = std::time::Instant::now();
+        let map_count = available_maps(private_staging).len();
+        println!("[maps] Validated {map_count} installed maps in {:.2?}", started.elapsed());
         let managed_worlds = data
             .worlds
             .iter()
