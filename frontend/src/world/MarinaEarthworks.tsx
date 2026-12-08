@@ -10,7 +10,7 @@ import { HAUL_TRUCK } from "../vehicles/construction";
 import { stagingTestVehicle } from "../vehicles/stagingTestVehicles";
 import { prepareTatraBed, showTatraBed } from "../vehicles/tatraBed";
 
-const { surface, pile, truck, yard, connector, dumpBay, turns } = layout;
+const { surface, pile, truck, yard, connector, dumpBay, bulkBay, turns } = layout;
 const soilColor = "#795339";
 const span = (pile.grid - 1) * pile.spacing;
 const rockOffsets = [
@@ -67,19 +67,7 @@ function ParkedTatra({ url }: { url: string }) {
   </group>;
 }
 
-function AggregateYard() {
-  const arrow = useMemo(() => {
-    const shape = new Shape();
-    shape.moveTo(-0.25, -1.1);
-    shape.lineTo(0.25, -1.1);
-    shape.lineTo(0.25, 0.22);
-    shape.lineTo(0.68, 0.22);
-    shape.lineTo(0, 1.12);
-    shape.lineTo(-0.68, 0.22);
-    shape.lineTo(-0.25, 0.22);
-    shape.closePath();
-    return shape;
-  }, []);
+function YardSign({ label, position, width }: { label: string; position: [number, number, number]; width: number }) {
   const sign = useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 512;
@@ -95,34 +83,53 @@ function AggregateYard() {
       ctx.font = "bold 47px system-ui";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("AGGREGATE YARD", 256, 56, 475);
+      ctx.fillText(label, 256, 56, 475);
     }
     return new CanvasTexture(canvas);
-  }, []);
+  }, [label]);
   useEffect(() => () => sign.dispose(), [sign]);
-  const [x, z] = dumpBay.center;
-  const [w, l] = dumpBay.size;
+  return <sprite position={position} scale={[width, width * 112 / 512, 1]}>
+    <spriteMaterial map={sign} toneMapped={false}/>
+  </sprite>;
+}
+
+function AggregateYard() {
+  const bay = useMotionView(s => s.snapshot?.construction?.earthworks?.haul?.bay);
+  const arrow = useMemo(() => {
+    const shape = new Shape();
+    shape.moveTo(-0.25, -1.1);
+    shape.lineTo(0.25, -1.1);
+    shape.lineTo(0.25, 0.22);
+    shape.lineTo(0.68, 0.22);
+    shape.lineTo(0, 1.12);
+    shape.lineTo(-0.68, 0.22);
+    shape.lineTo(-0.25, 0.22);
+    shape.closePath();
+    return shape;
+  }, []);
   return <>
     {[connector, yard].map(({ center: [x, z], size: [w, l], surface }) =>
       <mesh key={x} position={[x, surface - 0.20, z]} receiveShadow>
         <boxGeometry args={[w, 0.40, l]}/><meshStandardMaterial color="#6b6861" roughness={0.95}/>
       </mesh>)}
-    <sprite position={[-304, 3.2, -249]} scale={[7.8, 1.7, 1]}>
-      <spriteMaterial map={sign} toneMapped={false}/>
-    </sprite>
-    <mesh position={[x, dumpBay.surface + 0.008, z]} rotation-x={-Math.PI / 2} receiveShadow>
-      <planeGeometry args={[w, l]}/><meshStandardMaterial color="#4b4841" roughness={1}/>
-    </mesh>
-    {[-1, 1].map(side => <group key={side}>
-      <mesh position={[x + side * w / 2, dumpBay.surface + 0.02, z]}>
-        <boxGeometry args={[0.18, 0.017, l]}/><meshStandardMaterial color="#efbe60" roughness={0.85}/>
+    <YardSign label="AGGREGATE YARD" position={[-304, 3.2, -249]} width={7.8}/>
+    {[{ ...dumpBay, label: "BAY A", active: bay !== "bulk" },
+      { ...bulkBay, label: "BAY B", active: bay === "bulk" }].map(({ center: [x, z], size: [w, l], surface, label, active }) => <group key={label}>
+      <YardSign label={label} position={[x, 2.4, z + l / 2]} width={4.5}/>
+      <mesh position={[x, surface + 0.008, z]} rotation-x={-Math.PI / 2} receiveShadow>
+        <planeGeometry args={[w, l]}/><meshStandardMaterial color="#4b4841" roughness={1}/>
       </mesh>
-      <mesh position={[x, dumpBay.surface + 0.02, z + side * l / 2]}>
-        <boxGeometry args={[w, 0.017, 0.18]}/><meshStandardMaterial color="#efbe60" roughness={0.85}/>
-      </mesh>
+      {[-1, 1].map(side => <group key={side}>
+        <mesh position={[x + side * w / 2, surface + 0.02, z]}>
+          <boxGeometry args={[0.18, 0.017, l]}/><meshStandardMaterial color={active ? "#efbe60" : "#9a7733"} roughness={0.85}/>
+        </mesh>
+        <mesh position={[x, surface + 0.02, z + side * l / 2]}>
+          <boxGeometry args={[w, 0.017, 0.18]}/><meshStandardMaterial color={active ? "#efbe60" : "#9a7733"} roughness={0.85}/>
+        </mesh>
+      </group>)}
     </group>)}
     {turns.map(([x, z], i) => {
-      const [nextX, nextZ] = turns[i + 1] ?? dumpBay.center;
+      const [nextX, nextZ] = turns[i + 1] ?? (bay === "bulk" ? bulkBay.center : dumpBay.center);
       const height = i === 0 ? connector.surface : i === turns.length - 1 ? yard.surface : 0;
       return <group key={x} position={[x, height + 0.025, z]}
         rotation-y={Math.atan2(nextX - x, nextZ - z) + Math.PI}>

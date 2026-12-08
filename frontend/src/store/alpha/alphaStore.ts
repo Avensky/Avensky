@@ -146,6 +146,10 @@ export type Progression = {
   quickplay_wins: number;
   matches: number;
   credits: number;
+  cash?: number;
+  hauling?: import("../../game/hub/jobsModel").HaulCareer;
+  freight_jobs?: number;
+  rideshare_jobs?: number;
   owned: string[];
   equipped: string;
   color: string;

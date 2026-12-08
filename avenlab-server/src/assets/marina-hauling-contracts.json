@@ -1,0 +1,29 @@
+[
+  {
+    "id": "marina-fill",
+    "title": "Marina Fill Run",
+    "rank": "Yard Trainee",
+    "required": 0,
+    "target_liters": 500,
+    "rate": 200,
+    "bay": "main"
+  },
+  {
+    "id": "aggregate-bulk",
+    "title": "Bulk Fill Order",
+    "rank": "Haul Driver",
+    "required": 2,
+    "target_liters": 1000,
+    "rate": 275,
+    "bay": "bulk"
+  },
+  {
+    "id": "priority-aggregate",
+    "title": "Priority Aggregate",
+    "rank": "Lead Hauler",
+    "required": 5,
+    "target_liters": 1500,
+    "rate": 375,
+    "bay": "bulk"
+  }
+]

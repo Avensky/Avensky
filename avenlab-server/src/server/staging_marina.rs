@@ -117,7 +117,7 @@ impl Server {
         if !self.private_staging {
             return Err("The fleet is available in private staging.".into());
         }
-        self.actor(player).await?;
+        let actor = self.actor(player).await?;
         let connection = self
             .connections
             .lock()
@@ -144,11 +144,13 @@ impl Server {
         if !self.staging_craft_available(requested) {
             return Err("Choose an installed marina craft.".into());
         }
+        let claim = super::marina_hauling::active_claim(self.data.lock().await.profile(&actor)?, player);
         let config = crate::vehicle_setup::staging_fleet_config(requested)
             .ok_or("Choose a truck, aircraft, or vessel from the marina fleet.")?;
         let runtime = self.runtime(player).await?;
         let driver = self.saved_driver(player).await;
         let mut room = runtime.lock().await;
+        room.physics.check_construction_claim(player, requested)?;
         let entity = room
             .game
             .entities
@@ -157,12 +159,18 @@ impl Server {
         if entity.vehicle_id.as_deref() == Some(requested)
             && room.physics.vehicles.contains_key(player)
         {
+            if let Some(claim) = claim { room.physics.claim_haul(claim); }
             return Ok(json!({"world_id":world_id,"vehicle":requested}));
         }
         let team = entity.team;
         let handle = room
             .physics
             .launch_staging_craft(player, requested, team.as_str(), config)?;
+        if let Some(claim) = claim.filter(|_| room.physics.hauling_operator(player)) {
+            room.physics.claim_haul(claim);
+        } else {
+            room.physics.release_haul(player);
+        }
         room.clear_kayak_seat(player);
         connection.input_tx.send_replace(None);
         room.game.attach_body(player, handle);

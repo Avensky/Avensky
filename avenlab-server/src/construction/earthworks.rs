@@ -1,4 +1,5 @@
 use super::{APRON, PhysicsWorld};
+use crate::hauling::{Bay, Claim, Delivery, Order};
 use rapier3d::na::DMatrix;
 use rapier3d::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -163,6 +164,8 @@ struct Layout {
     yard: Pad,
     #[serde(rename = "dumpBay")]
     dump_bay: Pad,
+    #[serde(rename = "bulkBay")]
+    bulk_bay: Pad,
 }
 
 static LAYOUT: LazyLock<Layout> = LazyLock::new(|| {
@@ -203,6 +206,9 @@ struct HaulView {
     bed_angle: f32,
     in_bay: bool,
     delivered: f32,
+    bay: Bay,
+    payable_liters: u32,
+    payment_pending: bool,
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -226,6 +232,8 @@ struct Falling {
     volume: f32,
     recipient: Recipient,
     impact_y: f32,
+    loaded_for: Option<String>,
+    delivery: Option<Delivery>,
 }
 
 #[derive(Copy, Clone, PartialEq)]
@@ -257,6 +265,9 @@ pub(super) struct Earthworks {
     truck_load: f32,
     spills: Vec<Spill>,
     falling: Option<Falling>,
+    claim: Option<Claim>,
+    payable_load: f32,
+    pending_delivery: Option<Delivery>,
 }
 
 impl Earthworks {
@@ -289,6 +300,90 @@ impl Earthworks {
             truck_load: 0.,
             spills: Vec::new(),
             falling: None,
+            claim: None,
+            payable_load: 0.,
+            pending_delivery: None,
+        }
+    }
+
+    pub(super) fn claimed_by_other(&self, player: &str) -> bool {
+        self.claim
+            .as_ref()
+            .is_some_and(|claim| claim.player != player)
+    }
+
+    pub(super) fn claim(&mut self, claim: Claim) {
+        if self
+            .claim
+            .as_ref()
+            .is_none_or(|current| current.order.id != claim.order.id)
+        {
+            self.payable_load = 0.;
+        }
+        self.claim = Some(claim);
+    }
+
+    pub(super) fn reassign_claim(&mut self, previous: &str, player: &str) {
+        if let Some(claim) = self.claim.as_mut().filter(|claim| claim.player == previous) {
+            claim.player = player.into();
+        }
+    }
+
+    pub(super) fn release_claim(&mut self, player: &str) {
+        if self
+            .claim
+            .as_ref()
+            .is_some_and(|claim| claim.player == player)
+        {
+            self.claim = None;
+            self.payable_load = 0.;
+        }
+    }
+
+    pub(super) fn pending_delivery(&self) -> Option<&Delivery> {
+        self.pending_delivery.as_ref()
+    }
+
+    pub(super) fn delivery_committing(&self, order: &str) -> bool {
+        self.pending_delivery
+            .as_ref()
+            .is_some_and(|drop| drop.order == order)
+            || self
+                .falling
+                .as_ref()
+                .and_then(|drop| drop.delivery.as_ref())
+                .is_some_and(|drop| drop.order == order)
+    }
+
+    pub(super) fn acknowledge(&mut self, drop: &Delivery, active: Option<Order>) {
+        if self.pending_delivery.as_ref() != Some(drop) {
+            return;
+        }
+        self.pending_delivery = None;
+        if let Some(claim) = self
+            .claim
+            .as_mut()
+            .filter(|claim| claim.order.id == drop.order)
+        {
+            if let Some(order) = active {
+                claim.order = order;
+            } else {
+                self.claim = None;
+                self.payable_load = 0.;
+            }
+        }
+    }
+
+    fn bay(&self) -> Bay {
+        self.claim
+            .as_ref()
+            .map_or(Bay::Main, |claim| claim.order.bay)
+    }
+
+    fn bay_pad(&self) -> &Pad {
+        match self.bay() {
+            Bay::Main => &LAYOUT.dump_bay,
+            Bay::Bulk => &LAYOUT.bulk_bay,
         }
     }
 
@@ -329,22 +424,30 @@ impl Earthworks {
 
     pub(super) fn truck_discharge(&mut self, bed_to_world: Isometry<Real>) -> Point<Real> {
         let exit = bed_to_world * Point::from(LAYOUT.truck.discharge);
-        self.in_bay =
-            LAYOUT.dump_bay.contains(exit) && (exit.y - LAYOUT.dump_bay.surface).abs() < 3.;
+        let bay = self.bay_pad();
+        self.in_bay = bay.contains(exit) && (exit.y - bay.surface).abs() < 3.;
         exit
     }
 
     pub(super) fn tip_truck(&mut self, outlet: Point<Real>, ground_y: f32) {
-        if self.truck_load <= 0. || self.falling.is_some() {
+        if self.truck_load <= 0. || self.falling.is_some() || self.pending_delivery.is_some() {
             return;
         }
         let volume = std::mem::take(&mut self.truck_load);
+        let liters = (1000. * std::mem::take(&mut self.payable_load).min(volume)).round() as u32;
         let (recipient, surface) = if self.in_bay {
-            (Recipient::Yard, LAYOUT.dump_bay.surface)
+            (Recipient::Yard, self.bay_pad().surface)
         } else {
             (Recipient::Offsite, ground_y)
         };
         self.start_drop(outlet, volume, recipient, surface);
+        if recipient == Recipient::Yard && liters > 0 {
+            let delivery = self.claim.as_ref().and_then(|claim| claim.delivery(liters));
+            self.falling
+                .as_mut()
+                .expect("truck drop just started")
+                .delivery = delivery;
+        }
     }
 
     fn shape(heights: &[f32]) -> SharedShape {
@@ -444,6 +547,12 @@ impl Earthworks {
             volume,
             recipient,
             impact_y: surface,
+            loaded_for: if recipient == Recipient::Truck {
+                self.claim.as_ref().map(|claim| claim.order.id.clone())
+            } else {
+                None
+            },
+            delivery: None,
         });
     }
 
@@ -459,6 +568,9 @@ impl Earthworks {
         if drop.recipient == Recipient::Yard {
             self.delivered += drop.volume;
             self.refill_pile = true;
+            if let Some(delivery) = drop.delivery {
+                self.pending_delivery = Some(delivery);
+            }
             self.spill(drop.origin.x, drop.origin.z, drop.impact_y, drop.volume);
             return Some("Load delivered at the aggregate yard.");
         }
@@ -467,6 +579,13 @@ impl Earthworks {
                 .volume
                 .min((truck.capacity() - self.truck_load).max(0.));
             self.truck_load = (self.truck_load + loaded).min(truck.capacity());
+            if drop.loaded_for.as_ref().is_some_and(|tag| {
+                self.claim
+                    .as_ref()
+                    .is_some_and(|claim| &claim.order.id == tag)
+            }) {
+                self.payable_load += loaded;
+            }
             let remainder = drop.volume - loaded;
             if remainder > 0.00001 {
                 self.spill(
@@ -486,7 +605,8 @@ impl Earthworks {
             self.spill(x, z, drop.impact_y, drop.volume);
         }
         Some(if drop.recipient == Recipient::Offsite {
-            "Load tipped outside the aggregate yard."
+            self.refill_pile = true;
+            "Load tipped outside the assigned unloading bay."
         } else {
             "Dirt spilled. Center the bucket above the truck bed before dumping."
         })
@@ -533,6 +653,9 @@ impl Earthworks {
                 bed_angle: self.bed_angle,
                 in_bay: self.in_bay,
                 delivered: self.delivered,
+                bay: self.bay(),
+                payable_liters: (1000. * self.payable_load).round() as u32,
+                payment_pending: self.pending_delivery.is_some(),
             },
         }
     }

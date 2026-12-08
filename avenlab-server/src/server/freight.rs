@@ -493,6 +493,7 @@ impl Server {
                 let previous = data.clone();
                 let progress = &mut data.profiles.get_mut(&actor).unwrap().progression;
                 progress.cash = cash;
+                progress.freight_jobs = progress.freight_jobs.max(u32::from(progress.freight_receipt.is_some())).saturating_add(1);
                 progress.freight_receipt = Some(Receipt {
                     id: ticket.into(),
                     offer: offer.id.into(),

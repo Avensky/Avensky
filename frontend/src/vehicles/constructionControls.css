@@ -36,6 +36,9 @@
 .construction-controls kbd { color: #ffe09b; }
 .construction-controls p { margin: 5px 3px 0; text-align: center; }
 .construction-controls h2 { margin: 0 0 5px; text-align: center; font: 700 14px/1.2 system-ui, sans-serif; }
+.construction-controls__jobs { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 5px; padding-left: 5px; }
+.construction-controls__jobs h2 { margin: 0; }
+.construction-controls__jobs button { min-width: 54px; min-height: 44px; }
 .construction-controls .construction-controls__handoff { display: block; margin: 5px auto 0; border-color: #e4bc74; }
 .construction-controls__loads { display: flex; justify-content: center; gap: 1.2em; font-variant-numeric: tabular-nums; }
 .construction-controls__loads strong { color: #ffe09b; }

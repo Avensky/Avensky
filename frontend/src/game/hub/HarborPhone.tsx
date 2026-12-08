@@ -15,9 +15,12 @@ import { useDispatchTab } from "./useDispatchTab";
 import { useHubStore } from "./hubStore";
 import { useRideShareTab } from "./useRideShareTab";
 import { useTaxiTab } from "./useTaxiTab";
+import { JobsBoard } from "./JobsBoard";
+import type { JobField } from "./jobsModel";
 import "./harborPhone.css";
 
 const apps = {
+  jobs: { label: "Jobs", icon: "missions" },
   taxi: { label: "Taxi", icon: "taxi" },
   rideshare: { label: "Ride Share", icon: "vehicles" },
   dispatch: { label: "Dispatch", icon: "headset" },
@@ -68,8 +71,11 @@ function MessagesApp() {
 /** One foreground input owner for the handset. Full Mission Log keeps its own reader. */
 export function HarborPhone() {
   const initial = useUIStore(s => s.phoneApp);
-  const [page, setPage] = useState<Exclude<App, "missions"> | "home">(() => initial === "taxi" ? "taxi" : "home");
-  const selectedApp = useRef<App>(initial === "missions" ? "missions" : "taxi");
+  const [page, setPage] = useState<Exclude<App, "missions"> | "home">(() =>
+    initial === "taxi" || initial === "jobs" ? initial : "home");
+  const selectedApp = useRef<App>(initial === "missions" || initial === "jobs" ? initial : "taxi");
+  const [jobField, setJobField] = useState<JobField>("hauling");
+  const fromJobs = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const pressOwner = useMenuPressOwner(".phone-screen");
   const map = useWorldStore(s => s.map);
@@ -80,15 +86,23 @@ export function HarborPhone() {
   const harbor = map?.map_id === "harbor_loop" && !!map.land_tornado && !match;
   const taxi = harbor && walking;
   const back = useCallback(() => {
-    if (page !== "home") {
+    if ((page === "dispatch" || page === "rideshare") && fromJobs.current) {
+      fromJobs.current = false;
+      setPage("jobs");
+      return;
+    }
+    if (page !== "home" && !(page === "jobs" && initial === "jobs")) {
       setPage("home");
       return;
     }
     useUIStore.getState().backToParentMenu();
     window.requestAnimationFrame(() => {
-      if (useUIStore.getState().overlay === null) document.querySelector<HTMLElement>("[data-phone-launcher]")?.focus({ preventScroll: true });
+      if (useUIStore.getState().overlay === null) {
+        document.querySelector<HTMLElement>(initial === "jobs" ? "[data-jobs-launcher]" : "[data-phone-launcher]")
+          ?.focus({ preventScroll: true });
+      }
     });
-  }, [page]);
+  }, [initial, page]);
 
   useLayoutEffect(() => {
     if (page !== "home") return;
@@ -118,6 +132,7 @@ export function HarborPhone() {
 
   function open(app: App) {
     selectedApp.current = app;
+    fromJobs.current = false;
     if (app === "missions") {
       useUIStore.setState({ phoneApp: "missions" });
       useUIStore.getState().setOverlay("missions");
@@ -130,7 +145,8 @@ export function HarborPhone() {
     <div ref={root} className="phone-shell" data-phone-shell role="dialog" aria-modal="true" aria-label="Avensky phone"
       onKeyDown={trapMenuFocus}>
       <header className="phone-header">
-        <button type="button" className="phone-back" aria-label={page === "home" ? "Close phone" : "Back to phone home"} onClick={back}>
+        <button type="button" className="phone-back"
+          aria-label={page === "home" || (page === "jobs" && initial === "jobs") ? "Close phone" : fromJobs.current ? "Back to Jobs" : "Back to phone home"} onClick={back}>
           <MenuIcon name="back" /><ControlGlyph controller="B" keyboard="Esc" />
         </button>
         <h1>{title}</h1>
@@ -151,6 +167,9 @@ export function HarborPhone() {
           })}
         </div>}
         {page === "taxi" && (taxi ? <TaxiApp /> : <p className="phone-app-status">Step out on foot in Harbor Loop to call a taxi.</p>)}
+        {page === "jobs" && <JobsBoard field={jobField} selectField={setJobField} harbor={harbor}
+          dispatch={() => { fromJobs.current = true; setPage("dispatch"); }}
+          rideShare={() => { fromJobs.current = true; setPage("rideshare"); }}/>}
         {page === "rideshare" && (harbor ? <RideShareApp /> : <p className="phone-app-status">Ride Share is available in Harbor Loop.</p>)}
         {page === "dispatch" && (harbor ? <DispatchApp /> : <p className="phone-app-status">Dispatch is available in Harbor Loop.</p>)}
         {page === "messages" && <MessagesApp />}

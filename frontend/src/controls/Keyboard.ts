@@ -1,4 +1,4 @@
-import { equipmentBinding, equipmentBindings } from "../vehicles/construction";
+import { activeConstructionVehicle, equipmentBinding, equipmentBindings } from "../vehicles/construction";
 import { useMotionView } from "../store/session/networkViews";
 import { openTactical } from "../ui/Tactical/tacticalStore";
 import { useGarageParking } from "../game/preview/garageParkingStore";
@@ -338,9 +338,8 @@ export function Keyboard() {
       }
       const store = useInputStore.getState();
       const network = useNetworkStore.getState();
-      const activeEquipment = network.snapshot?.construction?.equipment;
-      const equipmentKey = activeEquipment?.vehicle === network.getMe()?.vehicle_id
-        ? equipmentBinding(activeEquipment?.vehicle, event.code) : undefined;
+      const activeEquipment = activeConstructionVehicle(network.snapshot?.construction?.equipment, network.playerId, network.getMe()?.vehicle_id);
+      const equipmentKey = equipmentBinding(activeEquipment, event.code);
       if (equipmentKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
         event.preventDefault();
         if (!event.repeat) store.setHeldPlayerFlag("keyboard", equipmentKey.flag, true);

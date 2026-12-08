@@ -57,6 +57,7 @@ mod social;
 mod world_sessions;
 mod hub;
 mod harbor_delivery;
+mod hauling;
 mod uri;
 mod world_scheduler;
 
@@ -87,6 +88,7 @@ async fn main() -> anyhow::Result<()> {
             admission.maintain_alpha().await;
             admission.maintain_quests().await;
             admission.maintain_rescue_rewards().await;
+            admission.maintain_marina_hauling().await;
         }
     });
     let mut ticker = interval(Duration::from_secs_f64(1.0 / SIMULATION_HZ));

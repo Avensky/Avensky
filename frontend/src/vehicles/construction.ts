@@ -10,15 +10,34 @@ export interface EarthworksView {
   truckCapacity: number;
   spills: { x: number; z: number; y?: number; volume: number }[];
   falling: { origin: [number, number, number]; height: number; volume: number } | null;
-  haul?: { driving: boolean; bedAngle: number; inBay: boolean; delivered: number };
+  haul?: {
+    driving: boolean;
+    bedAngle: number;
+    inBay: boolean;
+    delivered: number;
+    bay?: "main" | "bulk";
+    payableLiters?: number;
+    paymentPending?: boolean;
+  };
 }
 
 export type ConstructionVehicle = "stage-forklift" | "stage-zbl-excavator" | typeof HAUL_TRUCK;
+
+export function activeConstructionVehicle(
+  equipment: ConstructionView["equipment"] | undefined,
+  player: string | null | undefined,
+  vehicle: string | null | undefined,
+) {
+  if (equipment && equipment.vehicle === vehicle && (!equipment.player || equipment.player === player)) {
+    return equipment.vehicle;
+  }
+}
 
 export interface ConstructionView {
   cargo: { id: number; position: [number, number, number]; rotation: [number, number, number, number] }[];
   equipment: {
     vehicle: ConstructionVehicle;
+    player?: string;
     lift: number;
     boom: number;
     stick: number;
@@ -70,7 +89,10 @@ function amount(value: unknown, max: number): value is number {
 
 function isHaul(value: unknown) {
   return record(value) && typeof value.driving === "boolean" && typeof value.inBay === "boolean" &&
-    amount(value.bedAngle, 0.8) && amount(value.delivered, 100000);
+    amount(value.bedAngle, 0.8) && amount(value.delivered, 100000) &&
+    (value.bay === undefined || value.bay === "main" || value.bay === "bulk") &&
+    (value.payableLiters === undefined || (amount(value.payableLiters, 20000) && Number.isInteger(value.payableLiters))) &&
+    (value.paymentPending === undefined || typeof value.paymentPending === "boolean");
 }
 
 function isEarthworks(value: unknown): value is EarthworksView {
@@ -99,6 +121,7 @@ export function isConstructionView(value: unknown): value is ConstructionView {
   }
   const tool = value.equipment;
   return tool === null || (record(tool) && (tool.vehicle === "stage-forklift" || tool.vehicle === "stage-zbl-excavator" || tool.vehicle === HAUL_TRUCK)
+    && (tool.player === undefined || (typeof tool.player === "string" && tool.player.length <= 128))
     && [tool.lift, tool.boom, tool.stick, tool.bucket].every(x => typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= 2)
     && (tool.swing === undefined || (typeof tool.swing === "number" && amount(Math.abs(tool.swing), 1.36)))
     && (tool.bucketSoil === undefined || amount(tool.bucketSoil, 0.56))
