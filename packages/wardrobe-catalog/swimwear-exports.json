@@ -11,8 +11,8 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 530752,
-    "sha256": "d98fb6d1bd0425e29716edfbfc164e3c22472215e388913c6cd5c17dd0c7c90d"
+    "size": 2091320,
+    "sha256": "fea4133efa0c938dbd97bd3c8b27141f6d08a7bb4735d4007f7be0347d288f9f"
   },
   {
     "id": "vesper-swim-01-bottom",
@@ -26,8 +26,8 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 345856,
-    "sha256": "2d6385ce7216ad11f90f840e9efee785f033ba65b036ae492fe6d4e7f621d373"
+    "size": 1886084,
+    "sha256": "7690c4333c4631c15836a3ae7500db397c39fc7d5e146e7357f92ff0b688fcf9"
   },
   {
     "id": "vesper-swim-01-belt",
@@ -41,8 +41,8 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 266332,
-    "sha256": "db99cd392f26e28d380b138e77200d8cfbe10f03bf323edd7904b808bfcd3c2b"
+    "size": 801872,
+    "sha256": "e4e57020da845bbb331ae6d98de2aa510530b6ed45be152ed4f4f57d99b96c21"
   },
   {
     "id": "vesper-swim-02-dress",
@@ -56,8 +56,8 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 5113556,
-    "sha256": "6aad78e3ce7463ae43ca09341eb4d3dd967e94b0a60245fd350136f05b831c5c"
+    "size": 5114024,
+    "sha256": "3e3a6920c568d700a6008d048a58dde9f4d53ae104b5436cd7f1ad21e5d6d1c3"
   },
   {
     "id": "vesper-swim-02-bottom",
@@ -86,8 +86,8 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 671272,
-    "sha256": "294551dbea69588d101831add180f0669a31544437864373e579830b495cbc03"
+    "size": 671268,
+    "sha256": "22db10b840c0be3523e7c07d45e02261a3a8bdcfdbb973a9a97735ac8871ee1b"
   },
   {
     "id": "vesper-swim-03-bottom",
@@ -131,8 +131,8 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 784448,
-    "sha256": "a1dbf3a554deb5697ab24ea5de7a30dec1089a38c75fe414028f2763448b3920"
+    "size": 2555692,
+    "sha256": "70bc0668000fdf88b7810e32592d6428b3599c6a025944c2467bd86e5a224c84"
   },
   {
     "id": "vesper-swim-04-bottom",
@@ -146,8 +146,8 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 592920,
-    "sha256": "0ac764a0768f38946341d304cdde0c046a2eaacebb5bf8595482164ce854ce0b"
+    "size": 2385604,
+    "sha256": "73fffc5d1ffc80ece007b9000bd393e56b4f8c5240265f55b4c23ec769cbaef2"
   },
   {
     "id": "vesper-swim-05-top",
@@ -161,8 +161,8 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 1165256,
-    "sha256": "3e80a592657f10007363480dec3e1749660c11aad91656bb0d35550a4bf09716"
+    "size": 1878320,
+    "sha256": "ae033700c8857a5ceb084bd1d62c4804756d1c3d5d8808e0798be3f9cb1d7f43"
   },
   {
     "id": "vesper-swim-05-bottom",
@@ -176,8 +176,8 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 1087868,
-    "sha256": "bc582c5c85ca3cef4bb7a69ffd23744496acc091b598ae825b10e4de196012fb"
+    "size": 2412076,
+    "sha256": "6586b48da57a84a24af30a9ef72caa84e4330662845c54410e70448efc3b0ab5"
   },
   {
     "id": "vesper-swim-06-top",
@@ -191,8 +191,8 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 709500,
-    "sha256": "a84c7532996a107eb2d1fb8b129508c1fb204942664b297173630ff9396b36e5"
+    "size": 2319192,
+    "sha256": "5262dddc1eddb6bd6a9dffdd789ef928322d93ba2839a6d01ab8a3e89ba0ac5e"
   },
   {
     "id": "vesper-swim-06-bottom",
@@ -206,8 +206,8 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 166664,
-    "sha256": "0eb234a7e6df3590d9cb6a4d277d6979d4d464513c94b14ec34ea59c3791444b"
+    "size": 1731980,
+    "sha256": "1cf4c066ab8e7fffbf7996c8a37f087ee49dd6cc9a212b3ab4133da304c2bc31"
   },
   {
     "id": "vesper-swim-07-top",
@@ -221,8 +221,8 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 765156,
-    "sha256": "e4c13ce0984e431e492720492fb13eb41fb6a1eba06cf4bd09f57e215bc16db2"
+    "size": 1379080,
+    "sha256": "4bd77c8d61126dbde932e5ec0a5a58d9c4fd7c805cbe92e172732e40e6d1af87"
   },
   {
     "id": "vesper-swim-07-bottom",
@@ -236,8 +236,8 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 758768,
-    "sha256": "b095956948d97686857a954c3b0d6f10cc123a60838bdf6739c1c5dfe72d827c"
+    "size": 2049552,
+    "sha256": "43b2a0a6b09db36952f6481f251949a8da7e7a9c819c608da58db0b4f14640b5"
   },
   {
     "id": "vesper-swim-08-top",
@@ -251,8 +251,8 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 1056092,
-    "sha256": "cadb7be22d04ed021021dedf3f27cc89d134f11e4e70f4c38d1d29fa5beaff4e"
+    "size": 1827668,
+    "sha256": "f035044fd798df3a71cb3a01ec63828f89bc349c8a6fcea4d1d62be2ae4f07e8"
   },
   {
     "id": "vesper-swim-08-bottom",
@@ -266,8 +266,8 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 988880,
-    "sha256": "f1c22568e5c87f24fee98a4f791e66a78bfca460be09ce53f8ff10bcc3dc9a6c"
+    "size": 1371592,
+    "sha256": "76f5a46d054b1e813811703837cef0c08a0686cecb1b83fc720d058d54726fc3"
   },
   {
     "id": "vesper-swim-09-top",
@@ -281,8 +281,8 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 902064,
-    "sha256": "309cbff8a6ab3d6cee218f2ac7a259950934862731aeedc82086ee520adf81e1"
+    "size": 2322424,
+    "sha256": "63a129c2f8b78972f6c470a60ea61276eeb9bea6e95b68bcc976a43bb36d2eda"
   },
   {
     "id": "vesper-swim-09-bottom",
@@ -296,8 +296,8 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 727736,
-    "sha256": "836c1b253ab7da251ac434ac3c33067c62ac18310b9c69666b1ad63c05dc07b2"
+    "size": 2130120,
+    "sha256": "fc2b1cde283d22b42216a1e00daed5cce9e821d931180086d565c9a4f27b642c"
   },
   {
     "id": "vesper-swim-10-top",
@@ -311,8 +311,8 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 429076,
-    "sha256": "f5d1401266087904e5b56c31d7a68729978b81e1859774ab14b21b02f0cc57ff"
+    "size": 429080,
+    "sha256": "1cd1ceccae5c7a35c827c0df0a70dc79dd4117de9bb4d7e3cbb4ea09601acd55"
   },
   {
     "id": "vesper-swim-10-bottom",
@@ -341,8 +341,9 @@
     "dye": {
       "color": "#ffffff"
     },
-    "size": 2113944,
-    "sha256": "a1a5b41f1be3610df76a29a4373903cbcd3c8e69c69cc75d514b49503731dd8f"
+    "size": 7352148,
+    "sha256": "0a717e275421479ef524fb87e641577ac05b23bc20c2148205c4405855aecbe4",
+    "pbrAtlasSha256": "4a1043cd765f63fb5b0899ffa262024278674cbb075fbc7125800bc0254ff07d"
   },
   {
     "id": "vesper-swim-11-bottom",
@@ -356,8 +357,9 @@
     "dye": {
       "color": "#ffffff"
     },
-    "size": 1817580,
-    "sha256": "c3d99f820fd52691668bd5827c669b2a10e9863d60d07c2cd3f494e1af5ab2bb"
+    "size": 7055788,
+    "sha256": "1201a4c6bbd8be9b3c17c7f45956418920fc910e3025a6da8a2efb5c95a97ca1",
+    "pbrAtlasSha256": "4a1043cd765f63fb5b0899ffa262024278674cbb075fbc7125800bc0254ff07d"
   },
   {
     "id": "vesper-swim-12-top",
@@ -371,8 +373,9 @@
     "dye": {
       "color": "#ffffff"
     },
-    "size": 2105896,
-    "sha256": "6c70d65eb8c6c6ca3e365d7de82a5178a4b68ba7e8e77e7409654e0b8aec5901"
+    "size": 8540664,
+    "sha256": "abc39b7b848b3d4c682de0105a7f2c086edff74a1508f7613a84a159700d9bfb",
+    "pbrAtlasSha256": "43ac614b994f8eea19c9079e4750c04e34e9a41419714a1763bb2530a803b68b"
   },
   {
     "id": "vesper-swim-12-bottom",
@@ -386,8 +389,9 @@
     "dye": {
       "color": "#ffffff"
     },
-    "size": 1931580,
-    "sha256": "90e68c3a08485b7944c374ddef93c282aa82f14ba6dd9b69a5c522c1a190aa57"
+    "size": 8366352,
+    "sha256": "039e9b906b684fdb106fa0059c244e2fba690a77b7d0bbe810aadb5d620c26b5",
+    "pbrAtlasSha256": "43ac614b994f8eea19c9079e4750c04e34e9a41419714a1763bb2530a803b68b"
   },
   {
     "id": "vesper-swim-13-top",
@@ -401,8 +405,9 @@
     "dye": {
       "color": "#ffffff"
     },
-    "size": 2153748,
-    "sha256": "e2d6ae88f3a0ea06c34dc8cd408e8feaa3f2d48c0a3ea80f38d32fe819956642"
+    "size": 8833812,
+    "sha256": "7ebd820f075b1000503351ae2945a282dc0d79a7d22a80f47ef66a53fdabd129",
+    "pbrAtlasSha256": "621d4652daff8f5b98ac644462db23808276e64145c038c4f55b77edf7d2f923"
   },
   {
     "id": "vesper-swim-13-bottom",
@@ -416,8 +421,9 @@
     "dye": {
       "color": "#ffffff"
     },
-    "size": 1841816,
-    "sha256": "aac0023155b80df9ae96d2aa1319908bf60128603723c3fa812768729f59cbd4"
+    "size": 8521876,
+    "sha256": "3064360f8bb1d5c216b0ff6f9dcf909cc2735a90308e51505addca9633b757f8",
+    "pbrAtlasSha256": "621d4652daff8f5b98ac644462db23808276e64145c038c4f55b77edf7d2f923"
   },
   {
     "id": "vesper-swim-14-top",
@@ -431,8 +437,9 @@
     "dye": {
       "color": "#ffffff"
     },
-    "size": 2654128,
-    "sha256": "40dff8e681d65f4243235a363b0672fa3eb0e8ec820e8bd8b1a206d60af1caf9"
+    "size": 7907412,
+    "sha256": "eda76b947212decd1eb3ac139778c0d0c836ee02ed3f8c34d7fe23562c41c02c",
+    "pbrAtlasSha256": "f47883dbab87f36f466356b0bfc8a7352acd519edd57d145d6d23d08cfe082c9"
   },
   {
     "id": "vesper-swim-14-bottom",
@@ -446,8 +453,9 @@
     "dye": {
       "color": "#ffffff"
     },
-    "size": 1713740,
-    "sha256": "70f6e529215bdd1534653fd4a26411847c73be913dae0bda6a473526549be798"
+    "size": 6967028,
+    "sha256": "665a8526ec621b089d300f7c6462df1f0a5074368b7f5161cacb07784871838c",
+    "pbrAtlasSha256": "f47883dbab87f36f466356b0bfc8a7352acd519edd57d145d6d23d08cfe082c9"
   },
   {
     "id": "vesper-swim-15-top",
@@ -461,8 +469,9 @@
     "dye": {
       "color": "#ffffff"
     },
-    "size": 1994580,
-    "sha256": "4d72d9293e6fb8a899d213b04732c1fbd8571324fb6b1ffb964601cf7d8e3185"
+    "size": 8325772,
+    "sha256": "40cfdc51858e368e591e646bba4bee6ff32d68068de33c66ff8069ba8d75a3ea",
+    "pbrAtlasSha256": "048dc1d113a4555eff261d540b09d23b82c98aafc8f8c371f1031b0e453587bc"
   },
   {
     "id": "vesper-swim-15-bottom",
@@ -476,7 +485,8 @@
     "dye": {
       "color": "#ffffff"
     },
-    "size": 1644972,
-    "sha256": "bc3f931f31e917ac3a46125df1dc6f5e1df99367c1123996b3a39d92a9dc6ca6"
+    "size": 7976160,
+    "sha256": "f204299ecef6fa07cce36d39d696f4afb9e4d9f51230e15c716c2b3dfe28b79e",
+    "pbrAtlasSha256": "048dc1d113a4555eff261d540b09d23b82c98aafc8f8c371f1031b0e453587bc"
   }
 ]

@@ -76,6 +76,7 @@ export type WardrobeGarment = {
   id: string; label: string; section: string; category: string; slot: WardrobeGarmentSlot;
   piece: ClothingPiece; url?: string; villageNode?: string; mobileUrl?: string; revisionUrl?: string; retired?: boolean;
   dye?: { color: string; accent?: string };
+  pbrAtlasSha256?: string;
   tucksHair?: boolean;
   scalpCap?: boolean;
   preserveSkin?: boolean;

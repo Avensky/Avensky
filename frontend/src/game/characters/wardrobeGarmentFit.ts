@@ -1,3 +1,5 @@
+import { preparePointedBriefSkin } from "./fittedWardrobe/briefSkin";
+import { shareSwimwearAtlas } from "./fittedWardrobe/swimwearAtlas";
 import { fitSwimWrap } from "./fittedWardrobe/swimSkirt";
 import { prepareTennisFabric } from "./fittedWardrobe/tennisFabric";
 import { prepareLacedTrouserCoverage, waistLacingSkinVertices, type LacedTrouser } from "./lacedTrouserCoverage";
@@ -517,6 +519,7 @@ export function prepareWardrobeGarments(
   const group = new Group();
   group.name = "fitting-room-garments";
   const materials = new Map<ClothingPiece, { base: Color; color: Color; accent: boolean; tennisDye?: { value: number } }[]>();
+  const swimwearAtlases = new Map<string, MeshStandardMaterial>();
   const utilityBeltLeather: { itemId: string; base: Color; color: Color }[] = [];
   const ownedMaterials = new Set<Material>();
   const fittedGarments: BufferGeometry[] = [];
@@ -580,6 +583,7 @@ export function prepareWardrobeGarments(
       if (lining) mesh.userData.wardrobeRole = "shorts";
       const cloneMaterial = (source: Material) => {
         const material = source.clone();
+        shareSwimwearAtlas(swimwearAtlases, item.pbrAtlasSha256, material);
         const channel = tintChannel(source, mesh);
         if (isTailoredDress && !lining) restoreDressMaterial(material, item.id, channel, mesh.geometry.hasAttribute("uv"));
         if (item.id === "skirt-02" && channel === "fabric" && !lining && material instanceof MeshStandardMaterial && !material.map) {
@@ -943,6 +947,8 @@ export function prepareWardrobeGarments(
   const stockBriefs = fittedUnderwear.briefs ? false : briefs;
   const underwear = body && (stockBra || stockBriefs) ? prepareWardrobeUnderwear(body, { bra: stockBra, briefs: stockBriefs }) : undefined;
   if (fittedUnderwear.briefs) fittedUnderwear.briefs.visible = Boolean(body && (briefs || (skirt && !pants)));
+  const restoreBriefSkin = fittedUnderwear.briefs?.visible
+    ? preparePointedBriefSkin(original.material, fittedUnderwear.briefs.name) : undefined;
   const braShapes = new Map<Group, { surfaces: MeshBVH[]; covers: TriangleCoverage }>();
   function underwearSurfaces(piece?: Group) {
     const surfaces: MeshBVH[] = [];
@@ -1097,6 +1103,7 @@ export function prepareWardrobeGarments(
       group.removeFromParent();
       if (coveredBelt) coveredBelt.visible = Boolean(beltWasVisible);
       underwear?.dispose();
+      restoreBriefSkin?.();
       body?.geometry.dispose();
       villageBonnet?.dispose();
       restoreBraid?.();
