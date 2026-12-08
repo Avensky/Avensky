@@ -96,7 +96,12 @@ class TrialRefitTests(unittest.TestCase):
                 result = make_candidate(source, piece, out, hashlib.sha256(original).hexdigest())
                 target_doc, target_bin = parse_glb(out.read_bytes())
                 after = position_array(target_doc, target_bin, 0)[0]
-                self.assertGreater(result['modifiedVertices'], 0, piece)
+                if piece not in HOODS:
+                    self.assertGreater(result['modifiedVertices'], 0, piece)
+                else:
+                    # Fixture starts below the head; the localized hood pass
+                    # must leave those lower coordinates alone.
+                    self.assertEqual(result['modifiedVertices'], 0, piece)
                 self.assertEqual(source_doc['nodes'], target_doc['nodes'])
                 self.assertEqual(source_doc['accessors'][1], target_doc['accessors'][1])
                 self.assertEqual(source_bin[72:], target_bin[72:])
@@ -106,6 +111,12 @@ class TrialRefitTests(unittest.TestCase):
                     self.assertTrue(np.array_equal(src[:, 1:], after[:, 1:]), piece)
                 if piece == 'pouch-outfit-01':
                     self.assertTrue(np.allclose(after-src, [.014, -.023, .009], atol=1e-6))
+            from refit_native_glb import warp_piece
+            hood_vertices = np.array([[-.32, 1.54, .1], [.32, 1.54, .1]], dtype='<f4')
+            moved = warp_piece(hood_vertices, 'hood-02-vol-2')
+            self.assertLess(moved[1, 0], hood_vertices[1, 0])
+            self.assertGreater(moved[0, 0], hood_vertices[0, 0])
+            self.assertTrue(np.array_equal(moved[:, 1:], hood_vertices[:, 1:]))
 
 if __name__ == '__main__':
     unittest.main()
