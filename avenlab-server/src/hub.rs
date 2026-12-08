@@ -966,6 +966,10 @@ mod swimming_tests {
         // 1.05 m shore step; it requires several seconds of deliberate grip.
         physics.colliders.insert(ColliderBuilder::cuboid(0.5,2.5,8.0)
             .translation(Vector::new(11.05,0.9,0.0)).build());
+        // A connected, solid walkway on the far side is required. An
+        // unsupported canal-wall lip alone must never become a landing.
+        physics.colliders.insert(ColliderBuilder::cuboid(2.0,0.15,8.0)
+            .translation(Vector::new(13.5,3.25,0.0)).build());
         physics.query_pipeline.update(&physics.colliders);
         let mut hub=Hub::default();
         hub.place_test_walker("human",[9.85,-0.79,0.0],false);
