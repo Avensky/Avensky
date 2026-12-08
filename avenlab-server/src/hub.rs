@@ -481,7 +481,7 @@ impl Hub {
                     walker.motion.climb_lateral*turn.direction()>0.35 &&
                     grip.remaining>0.0;
                 if held {
-                    let (motion,updated)=surface_follow::advance_inner(physics,id,
+                    let (motion,updated)=surface_follow::advance_inner(physics,id,&shape,
                         walker.feet,turn);
                     match motion {
                         surface_follow::InnerStep::Turning(normal)=>{
@@ -589,7 +589,7 @@ impl Hub {
                         // wall. Start a dual-handhold pivot while both faces
                         // remain reachable, not after the body is too close.
                         let inside=if grip.corner_retry==0 {
-                            surface_follow::plan_inner(physics,id,walker.feet,
+                            surface_follow::plan_inner(physics,id,&shape,walker.feet,
                                 grip.normal,sideways,grip.mode)
                         } else {None};
                         if let Some(inner)=inside {
@@ -619,7 +619,7 @@ impl Hub {
                         walker.speed=velocity.abs();
                         if velocity.abs()<0.05 && grip.corner_retry==0 {
                             grip.corner_retry=20;
-                            if let Some(inner)=surface_follow::plan_inner(physics,id,
+                            if let Some(inner)=surface_follow::plan_inner(physics,id,&shape,
                                 walker.feet,grip.normal,sideways,grip.mode) {
                                 grip.inner=Some(inner);
                                 grip.mode=climbing::GripMode::Cornering;
