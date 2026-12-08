@@ -477,3 +477,52 @@ impl Server {
         Ok(())
     }
 }
+
+
+#[cfg(test)]
+mod yacht_club_fare_tests {
+    use super::*;
+
+    #[test]
+    fn regional_npc_offers_respect_capacity_road_distance_and_one_party_per_car() {
+        let shift = Shift::new("driver-1");
+        let stops = vec![
+            Stop { label: "Club A".into(), position: [10., 1.11, 0.] },
+            Stop { label: "Club B".into(), position: [210., 1.11, 0.] },
+        ];
+        let offers=shift.npc_offers(4,&stops);
+        assert_eq!(offers.len(),4);
+        for (i,offer) in offers.iter().enumerate() {
+            assert_eq!(offer.party_size,i+1);
+            assert!(!offer.live);
+            assert_eq!(offer.members.len(),0);
+            assert_ne!(offer.pickup.label,offer.dropoff.label);
+            assert!(offer.fare>=25);
+        }
+        assert_eq!(shift.npc_offers(1,&stops)[0].id,offers[0].id);
+        assert!(shift.npc_offers(0,&stops).is_empty());
+        assert!(shift.npc_offers(6,&stops[..1]).is_empty());
+    }
+
+    #[test]
+    fn adjacent_curbs_cannot_produce_zero_distance_fares() {
+        let shift=Shift::new("driver-2");
+        let stops=vec![
+            Stop{label:"Club A".into(),position:[0.,0.,0.]},
+            Stop{label:"Club B".into(),position:[44.99,0.,0.]},
+        ];
+        assert!(shift.npc_offers(6,&stops).is_empty());
+    }
+
+    #[test]
+    fn legacy_harbor_npc_stops_still_offer_registered_mooring_routes() {
+        let shift=Shift::new("driver-3");
+        let stops=STOPS.iter().map(|&(label,position)| Stop {
+            label:label.to_owned(),position,
+        }).collect::<Vec<_>>();
+        let offers=shift.npc_offers(2,&stops);
+        assert_eq!(offers.len(),2);
+        assert_eq!(offers[0].pickup.label,"West South Avenue");
+        assert_eq!(offers[0].dropoff.label,"High Bridge approach");
+    }
+}
