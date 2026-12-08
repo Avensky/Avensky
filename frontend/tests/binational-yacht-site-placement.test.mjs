@@ -19,19 +19,27 @@ function draft() {
     [[x-65,1,z-40],[x+65,1,z-40]],
     [[x-65,1,z+1],[x+65,1,z+1]],
   ],"#829569","terrain-grid","grass");
+  const bed=terrainPatch("authored-seabed","Surveyed navigable bed",[
+    [[x-65,-4,z+1],[x+65,-4,z+1]],
+    [[x-65,-4,z+100],[x+65,-4,z+100]],
+  ],"#8b806b","terrain-grid","sand");
   const water=colliderBox("harbor-water","coastal-water-visual",
     [x,-.04,z+57],[180,.04,114],"#497f92",0,false);
   return {...emptyLayout("binational_practice"),ground:false,repeat:false,
-    objects:[land,water],groups:[]};
+    objects:[land,bed,water],groups:[]};
 }
 function rotatedDraft() {
   const land=terrainPatch("authored-shore","Authored shore",[
     [[x-42,1,z-65],[x+2,1,z-65]],
     [[x-42,1,z+65],[x+2,1,z+65]],
   ],"#829569","terrain-grid","grass");
+  const bed=terrainPatch("authored-seabed","Surveyed navigable bed",[
+    [[x+1,-4,z-65],[x+100,-4,z-65]],
+    [[x+1,-4,z+65],[x+100,-4,z+65]],
+  ],"#8b806b","terrain-grid","sand");
   const water=colliderBox("harbor-water","coastal-water-visual",
     [x+57,-.04,z],[114,.04,180],"#497f92",0,false);
-  return {...emptyLayout("binational_practice"),ground:false,repeat:false,objects:[land,water],groups:[]};
+  return {...emptyLayout("binational_practice"),ground:false,repeat:false,objects:[land,bed,water],groups:[]};
 }
 
 test("regional club authoring previews full-size sources at 1:8 scale without modifying the draft",()=>{
@@ -87,6 +95,15 @@ test("shoreline preflight refuses missing water, obstruction and nearly full liv
     ...colliderBox("background-"+i,"coastal-water-visual",[x+3000+i,0,z+3000],[1,.04,1],"#497f92",0,false)
   }))]};
   assert.throws(()=>previewRegionalYachtClub(crowded,"binational_practice",clubId),/free live pieces/);
+});
+test("water depth must clear the native yacht hulls, not merely display ocean water",()=>{
+  const base=draft();
+  const shallow={...base,objects:base.objects.map(o=>o.id==="authored-seabed"
+    ? terrainPatch("authored-seabed","Shallow bar",[
+        [[x-65,-.1,z+1],[x+65,-.1,z+1]],
+        [[x-65,-.1,z+100],[x+65,-.1,z+100]],
+      ],"#8b806b","terrain-grid","sand") : o)};
+  assert.throws(()=>previewRegionalYachtClub(shallow,"binational_practice",clubId),/too shallow/);
 });
 test("editor-supported heading and offset controls stay bounded",()=>{
   assert.deepEqual([...regionalClubHeadings],[0,90,180,270]);
