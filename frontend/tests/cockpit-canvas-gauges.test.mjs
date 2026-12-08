@@ -596,6 +596,28 @@ const canvases = canvasDocument(t), fixture = stockFace(), rig = prepareBrzInstr
   fixture.geometry.dispose(); fixture.material.dispose();
   assert.equal(prepareBrzInstruments(new Group()), undefined);
 });
+// Shared authored screen fixture for the retained native console regression tests.
+function nativeScreen() {
+  const root = new Group(), positions = [];
+  const quad = (x0, y0, x1, y1) => {
+    const z = y => -.4078 - (y - .671834) * .268;
+    positions.push(x0,y0,z(y0), x1,y0,z(y0), x0,y1,z(y1), x1,y0,z(y0), x1,y1,z(y1), x0,y1,z(y1));
+  };
+  quad(-.08, .742, -.006, .748); quad(-.006, .742, .068, .748);
+  for (let row = 0; row < 2; row++) for (let col = 0; col < 3; col++)
+    quad(-.0815363 + col * .1497881 / 3, .671834 + row * .06688 / 2,
+      -.0815363 + (col + 1) * .1497881 / 3, .671834 + (row + 1) * .06688 / 2);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new Float32BufferAttribute(Array.from({length:96},(_,i)=>i%2?.75:.25), 2));
+  const material = new MeshBasicMaterial(), mesh = new Mesh(geometry, material);
+  mesh.name = "Mesh116__Color_B05_1_0";
+  mesh.position.set(-.00028765, 0, -.03913133); mesh.rotation.y = Math.PI;
+  root.add(mesh); root.position.set(6, 7, -12); root.rotation.set(.12, -.6, .08);
+  return { root, mesh, geometry, material };
+}
+const consoleOptions = { tab:"car", brightness:.8, combatAllowed:false };
+
 test("native console textures only the real screen, preserves CD slot and returns matching root-local corners", (t) => {
   const canvases = canvasDocument(t), fixture = nativeScreen();
   const originalPositions = [...fixture.geometry.attributes.position.array], originalUv = [...fixture.geometry.attributes.uv.array];
