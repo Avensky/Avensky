@@ -584,6 +584,21 @@ impl Hub {
                         grip.hang_ticks=0;
                         grip.lateral=0.0;
                     } else if sideways.abs()>0.12 {
+                        // In a narrow inner corner the capsule will hit the
+                        // perpendicular wall *before* its hands lose the old
+                        // wall. Start a dual-handhold pivot while both faces
+                        // remain reachable, not after the body is too close.
+                        let inside=if grip.corner_retry==0 {
+                            surface_follow::plan_inner(physics,id,walker.feet,
+                                grip.normal,sideways,grip.mode)
+                        } else {None};
+                        if let Some(inner)=inside {
+                            grip.inner=Some(inner);
+                            grip.mode=climbing::GripMode::Cornering;
+                            grip.hang_ticks=0;
+                            grip.lateral=sideways.signum()*climbing::SHIMMY_SPEED;
+                            grip.corner_retry=20;
+                        } else {
                         // Gradual normals on a curved facade can change at
                         // every contact point. Prefer real small-angle face
                         // following before trying a hard right-angle corner.
@@ -618,6 +633,7 @@ impl Hub {
                                 grip.hang_ticks=0;
                                 grip.lateral=sideways.signum()*climbing::SHIMMY_SPEED;
                             }
+                        }
                         }
                     } else if up>0.2 && grip.mode==climbing::GripMode::Ascending {
                         if climbing::contact(physics,id,walker.feet,forward).is_some() {
