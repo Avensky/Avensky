@@ -82,5 +82,30 @@ class TrialRefitTests(unittest.TestCase):
                 self.assertEqual(trial_doc['nodes'], src_doc['nodes'])
 
 
+
+    def test_all_accessory_candidates_preserve_source_skin_and_material_contract(self):
+        from refit_native_glb import HOODS, GORGETS, BELTS, POUCHES, position_array
+        original = self.make_asset()
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / 'original.glb'
+            source.write_bytes(original)
+            source_doc, source_bin = parse_glb(original)
+            src = position_array(source_doc, source_bin, 0)[0].copy()
+            for piece in sorted(HOODS | GORGETS | BELTS | POUCHES):
+                out = Path(temp) / (piece + '.trial.glb')
+                result = make_candidate(source, piece, out, hashlib.sha256(original).hexdigest())
+                target_doc, target_bin = parse_glb(out.read_bytes())
+                after = position_array(target_doc, target_bin, 0)[0]
+                self.assertGreater(result['modifiedVertices'], 0, piece)
+                self.assertEqual(source_doc['nodes'], target_doc['nodes'])
+                self.assertEqual(source_doc['accessors'][1], target_doc['accessors'][1])
+                self.assertEqual(source_bin[72:], target_bin[72:])
+                max_shift = np.linalg.norm(after-src, axis=1).max()
+                self.assertLessEqual(max_shift, .03501 if piece == 'pouch-outfit-01' else .01201)
+                if piece in HOODS | GORGETS | BELTS:
+                    self.assertTrue(np.array_equal(src[:, 1:], after[:, 1:]), piece)
+                if piece == 'pouch-outfit-01':
+                    self.assertTrue(np.allclose(after-src, [.014, -.023, .009], atol=1e-6))
+
 if __name__ == '__main__':
     unittest.main()
