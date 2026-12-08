@@ -8,7 +8,7 @@ import { useUIStore } from "../../store/menus/uiStore";
 import { useDispatchStore } from "../../store/missions/dispatchStore";
 import { taxiStopName } from "../../store/missions/dispatchModel";
 import { useNetworkStore } from "../../store/session/networkStore";
-import { interactInHub, jumpInHub, releaseHubMove, setHubMove, toggleHubRun, useHubPaceStore } from "./hubControls";
+import { interactInHub, jumpInHub, releaseHubMove, setHubClimb, setHubMove, toggleHubRun, useHubPaceStore } from "./hubControls";
 import { useHubStore } from "./hubStore";
 import { NearbySpeech } from "./NearbySpeech";
 import { HubQuestHud } from "./HubQuestHud";
@@ -78,6 +78,10 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
   const riding = useHubStore(s => s.actors[player]?.taxi?.stage === "riding");
   const grounded = useHubStore(s => s.actors[player]?.grounded ?? false);
   const swimming = useHubStore(s => s.actors[player]?.swimming === true);
+  const climbing = useHubStore(s => s.actors[player]?.climbing === true);
+  const dead = useHubStore(s => s.actors[player]?.dead === true);
+  const health = useHubStore(s => s.actors[player]?.health ?? 100);
+  const grip = useHubStore(s => s.actors[player]?.grip_seconds ?? 17);
   const target = useHubStore(s => s.selected ?? s.nearby);
   const pending = useHubStore(s => s.pending !== null);
   const locked = useHubTransitionStore(() => hubTransitionLocked(player));
@@ -90,7 +94,7 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
   const touch = device === "touch";
   const contextual = walking && target?.kind === "quest" ? target.id === URI_ANCHOR && uri ? uriAction(uri, handedKeys) : quest ? questAction(quest, target.id, uri?.stage === "meet") : null : null;
   const label = contextual?.label ?? (walking ? `Get in ${target?.kind === "vehicle" && target.id === player ? target.label : "your car"}` : "Get out");
-  const reachable = drivingVehicle || (Boolean(target?.reachable && (contextual ? contextual.action !== null : target.id === player)) && grounded && !swimming);
+  const reachable = drivingVehicle || (Boolean(target?.reachable && (contextual ? contextual.action !== null : target.id === player)) && grounded && !swimming && !climbing && !dead);
   const waiting = questPending || uriPending;
   useLayoutEffect(() => {
     const rail = actions.current, root = rail?.closest<HTMLElement>(".hub-controls"), comms = rail?.querySelector(".hub-comms-slot");
@@ -114,15 +118,22 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
       <HubQuestHud walking={false} />
     </div>
   </div>;
-  return <div className="hub-controls" data-walking={walking} data-swimming={swimming || undefined} data-input-device={device}>
+  return <div className="hub-controls" data-walking={walking} data-swimming={swimming || undefined}
+    data-climbing={climbing || undefined} data-input-device={device}>
     <NearbySpeech />
     {showMissions && <UtilityDock walking />}
     <HubUriHud walking={walking} />
     <HubQuestHud walking={walking} />
     {walking && touch && !locked && <MoveStick />}
-    {swimming && <p className="hub-target hub-swim-status" role="status">Swimming · Aim for shore.
-      Hold Shift or activate Swim faster. Look for a shallow bank to climb out.</p>}
-    {walking && target && !swimming && <p className="hub-target" aria-live="polite">{target.label}</p>}
+    {dead && <p className="hub-target" role="alert">Fatal fall · Recovering at your last safe ground.</p>}
+    {!dead && climbing && <p className="hub-target" role="status">Climbing · Grip {Math.ceil(grip)}s.
+      Keep holding Jump and moving toward the wall. Release to drop.</p>}
+    {!dead && swimming && !climbing && <p className="hub-target hub-swim-status" role="status">Swimming · Aim for shore.
+      Hold Jump and move toward a canal wall to climb. Shift swims faster.</p>}
+    {!dead && health<100 && <p className="hub-target" role="status">Human health · {health}/100
+      {health<35 ? " · Dangerous fall injuries" : ""}</p>}
+    {walking && target && !swimming && !climbing && !dead &&
+      <p className="hub-target" aria-live="polite">{target.label}</p>}
     {!touch && <div className="hub-foot-help" aria-label="On-foot controls">
       <span><ControlGlyph controller="LS" keyboard="W / S" />{device === "controller" ? "Move / turn" : "Forward / back"}</span>
       {device !== "controller" && <span><ControlGlyph keyboard="A / D" />Turn</span>}
@@ -130,19 +141,27 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
     </div>}
     <div className="hub-actions" ref={actions} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
       <div className="hub-comms-slot"><CommsLauncher /></div>
-      <button type="button" className="hub-run-action" disabled={locked} aria-pressed={runMode} data-running={runMode || runHeld}
+      <button type="button" className="hub-run-action" disabled={locked || dead} aria-pressed={runMode} data-running={runMode || runHeld}
         aria-label={`Run mode ${runMode ? "on" : "off"}. ${device === "keyboard" ? "Hold Shift to run, or activate to toggle." : "Activate to toggle."}`} onClick={toggleHubRun}>
         {!touch && <ControlGlyph controller="LS" keyboard="Shift" />}
         <span>{swimming ? "Swim faster" : "Run"}<small>{runHeld ? "Shift held" : runMode ? swimming ? "On · tap to tread" : "On · tap to walk" : device === "keyboard" ? "Hold or toggle" : device === "controller" ? "Press to toggle" : swimming ? "Tap for faster strokes" : "Tap to run"}</small></span>
       </button>
-      <button type="button" className="hub-jump-action" disabled={!grounded || swimming || locked} onClick={jumpInHub}>
-        {!touch && <ControlGlyph controller="A" keyboard="Space" />}{swimming ? "Swim to shore" : "Jump"}
+      <button type="button" className="hub-jump-action" disabled={dead || locked}
+        onPointerDown={()=>setHubClimb("touch",true)}
+        onPointerUp={()=>setHubClimb("touch",false)}
+        onPointerCancel={()=>setHubClimb("touch",false)}
+        onLostPointerCapture={()=>setHubClimb("touch",false)}
+        onClick={jumpInHub}>
+        {!touch && <ControlGlyph controller="A" keyboard="Space" />}{climbing ? "Hold: Climb" :
+          swimming ? "Hold: Climb wall" : "Jump / Hold: Climb"}
       </button>
       {preparing ? <button type="button" className="hub-interact-action" onClick={cancelHubTransitionPreparation}>
         <ControlGlyph controller="B" keyboard="Esc" />Cancel preparation
-      </button> : <button type="button" className="hub-interact-action" disabled={!reachable || pending || waiting || locked} onClick={interactInHub}>
+      </button> : <button type="button" className="hub-interact-action" disabled={!reachable || pending || waiting || locked || dead} onClick={interactInHub}>
         {!touch && <ControlGlyph controller="Y" keyboard="F" />}
-        {swimming ? "Reach safe ground" : locked ? "Getting ready…" : waiting ? "Waiting…" : reachable ? label : contextual ? target?.reachable ? label : "Walk closer to interact" : "Walk to your parked car"}
+        {dead ? "Recovering" : climbing ? "Finish climbing" : swimming ? "Reach safe ground" :
+          locked ? "Getting ready…" : waiting ? "Waiting…" : reachable ? label :
+          contextual ? target?.reachable ? label : "Walk closer to interact" : "Walk to your parked car"}
       </button>}
     </div>
   </div>;
