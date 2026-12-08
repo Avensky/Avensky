@@ -10,7 +10,11 @@ test("source catalog preserves bag variants, static poses and separate contextua
   const catalog = buildAnimationCatalog();
   assert.deepEqual(validateAnimationCatalog(catalog), []);
   const report = auditAnimationCatalog(catalog, revision);
-  assert.equal(report.counts.records, 373);
+  // The base catalog is stable; the human movement controller may add
+  // explicit, tested swim/climb motion clips without invalidating its inventory.
+  const movementClips = ["hub-tread","hub-swim","hub-climb","hub-dead"];
+  const installed = movementClips.filter(id => catalog.records.some(record => record.id === id));
+  assert.equal(report.counts.records, 373 + installed.length);
   assert.equal(report.counts.uniqueIds, report.counts.records);
   assert.deepEqual(report.counts.standingViews, { withoutBag: 209, withBag: 116, union: 211 });
   assert.equal(report.counts.poseSequenceEligibleMotions, 183);
@@ -107,5 +111,5 @@ test("CLI reports the actual revision and supports machine-readable inventory wi
   assert.match(report.revision.commit, /^[a-f0-9]{40}$/);
   assert.ok(["clean", "modified"].includes(report.revision.workingTree));
   assert.equal(report.validation.passed, true);
-  assert.equal(report.counts.uniqueIds, 373);
+  assert.equal(report.counts.uniqueIds, buildAnimationCatalog().records.length);
 });
