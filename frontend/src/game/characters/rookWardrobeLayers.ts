@@ -15,10 +15,29 @@ const coatlessShirts: Record<string, string> = {
 };
 
 /** The coat-specific native tops contain cut torsos and separate cuffs. */
-function sourcePiece(id: string, state: RookWardrobe) {
-  const item = getRookLayer(id);
+/**
+ * Match a selected dress shirt to its original, coat-cut counterpart when a
+ * matching Dorian coat is worn. Dorian 06 is the full, uncropped reference;
+ * Dorian 03/04 are the native assemblies authored with those coats.
+ *
+ * Do not globally scale the shirt: doing so would move its collar and cuffs
+ * away from the actor's native bind and make the leather jacket fit worse.
+ */
+export function rookNativeShirtDonor(id: string, outer?: string): string {
+  if (id === "dorian-original-06:shirt") {
+    if (outer === "dorian-original-03:coat") return "dorian-original-03:shirt";
+    if (outer === "dorian-original-04:coat") return "dorian-original-04:shirt";
+  }
+  if (id === "dorian-original-03:shirt" && outer === "dorian-original-03:coat") return id;
+  if (id === "dorian-original-04:shirt" && outer === "dorian-original-04:coat") return id;
+  // The full 06 shirt remains selected beneath the leather jacket; it must
+  // pass a separate actual-mesh clearance review before declaring that pairing fitted.
   const full = coatlessShirts[id];
-  return full && state.slots.outer !== item?.donorOutfit + ":coat" ? getRookLayer(full) : item;
+  return full && outer !== getRookLayer(id)?.donorOutfit + ":coat" ? full : id;
+}
+
+function sourcePiece(id: string, state: RookWardrobe) {
+  return getRookLayer(rookNativeShirtDonor(id, state.slots.outer));
 }
 
 export function rookWardrobeHasHood(state?: RookWardrobe) {
