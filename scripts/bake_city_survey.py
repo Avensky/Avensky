@@ -93,6 +93,23 @@ def marine_fraction(classes, width, height, edges):
     return coverage * np.isin(components, labels[labels != 0])
 
 
+def fill_offshore_nodata(classes, edges):
+    """WorldCover omits distant open water. Require an ocean edge and a water-only rim."""
+    missing = classes == 0
+    if not missing.any():
+        return
+    labels, count = ndimage.label(missing, np.ones((3, 3)))
+    borders = {"west": labels[:, 0], "east": labels[:, -1],
+               "north": labels[0], "south": labels[-1]}
+    edge_labels = set(np.concatenate([borders[edge] for edge in edges])) if edges else set()
+    for i in range(1, count + 1):
+        patch = labels == i
+        rim = ndimage.binary_dilation(patch, structure=np.ones((3, 3))) & ~patch
+        if i not in edge_labels or not rim.any() or not np.all(classes[rim] == 80):
+            raise ValueError("Unverified WorldCover gap next to land or away from an ocean edge")
+    classes[missing] = 80
+
+
 def rows(array):
     return [base64.b64encode(row.tobytes()).decode("ascii") for row in array]
 
@@ -118,6 +135,8 @@ def survey(layer, bounds, cache, base, target, cover_target=None):
     classes = warp(cover_files, bounds, width * 4, height * 4, "near", dstNodata=0)
     if heights.shape != (height, width) or classes.shape != (height * 4, width * 4):
         raise ValueError("Expected single-band elevation and WorldCover rasters")
+    if layer.get("fillOffshoreNodata"):
+        fill_offshore_nodata(classes, layer["marineEdges"])
     if not np.all(np.isin(classes, [10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100])):
         raise ValueError("Missing or unknown WorldCover classification within the frame")
     marine = marine_fraction(classes, width, height, layer["marineEdges"])

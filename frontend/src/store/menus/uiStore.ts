@@ -4,7 +4,7 @@ import { PAUSE_RESUME_INDEX } from "../../game/menus/menuItems";
 import { useInputStore } from "../input/inputStore";
 import { canOpenVehicleSelection } from "../alpha/matchHeroChange";
 import { PLAYER_ONBOARDING } from "../../game/welcome/config";
-import { currentStagingMarina } from "../../game/social/stagingFleet";
+import { currentFleetWorld } from "../../game/social/stagingFleet";
 import { useSocialStore } from "../social/socialStore";
 
 import { createMenuActions } from "./menuActions";
@@ -71,15 +71,15 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
   vehicleSelectionParent: null,
   openVehicleSelection: () => {
     const state = get();
-    const marina = currentStagingMarina(useSocialStore.getState().view);
+    const fleet = currentFleetWorld(useSocialStore.getState().view);
     if (
       !isDrivingScreen(state.screen) ||
       state.isModeLoading ||
       (state.overlay !== null && state.overlay !== "pause" && state.overlay !== "team_lineup") ||
-      (!marina && !canOpenVehicleSelection())
+      (!fleet && !canOpenVehicleSelection())
     )
       return;
-    set({ overlay: marina ? "staging_fleet" : "vehicle_select", vehicleSelectionParent: state.overlay });
+    set({ overlay: fleet ? "staging_fleet" : "vehicle_select", vehicleSelectionParent: state.overlay });
   },
   setOverlay: (overlay, tab: "log" | "taxi" = "log") => {
     if (overlay === "phone") {

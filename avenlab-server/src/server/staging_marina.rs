@@ -4,6 +4,12 @@ use super::*;
 const HELD_MOORINGS: &str = "staging_marina_unregistered_moorings";
 const MOORINGS_KEY: &str = "staging_marina_moorings_revision";
 
+impl World {
+    pub(super) fn regional_flight_practice(&self) -> bool {
+        self.map == "binational_practice" && self.mode == Some(crate::alpha::Mode::Sandbox)
+    }
+}
+
 pub(super) fn collection_enabled() -> Result<bool, serde_json::Error> {
     #[derive(serde::Deserialize)]
     #[serde(rename_all = "camelCase")]
@@ -129,23 +135,30 @@ impl Server {
             .as_u64()
             .and_then(|id| usize::try_from(id).ok())
             .filter(|id| Some(*id) == connection.world_id)
-            .ok_or("Join Harbor Flight & Marina before choosing a craft.")?;
-        if !self
-            .data
-            .lock()
-            .await
-            .worlds
-            .get(&world_id)
-            .is_some_and(World::is_staging_marina)
-        {
-            return Err("The fleet is available in Harbor Flight & Marina.".into());
-        }
+            .ok_or("Join your fleet world before choosing a craft.")?;
+        let regional = {
+            let data = self.data.lock().await;
+            let world = data.worlds.get(&world_id).ok_or("Fleet world closed.")?;
+            if !world.is_staging_marina() && !world.regional_flight_practice() {
+                return Err("Choose Harbor Flight & Marina or the regional practice world.".into());
+            }
+            world.regional_flight_practice()
+        };
         let requested = request["vehicle"].as_str().ok_or("Choose a fleet craft.")?;
         if !self.staging_craft_available(requested) {
             return Err("Choose an installed marina craft.".into());
         }
         let config = crate::vehicle_setup::staging_fleet_config(requested)
-            .ok_or("Choose a truck, aircraft, or vessel from the marina fleet.")?;
+            .ok_or("Choose an available fleet vehicle.")?;
+        let runway = if regional && requested == crate::naval::REGIONAL_RIB {
+            if request.get("runway_id").is_some() { return Err("Launch the Harbor RIB from its marina berth.".into()); }
+            None
+        } else if regional {
+            if !config.is_aircraft() { return Err("Select a regional aircraft or the Harbor RIB.".into()); }
+            Some(request["runway_id"].as_str().filter(|id| matches!(*id,
+                "regional-runway-san" | "regional-runway-myf" | "regional-runway-sdm" | "regional-runway-tij"))
+                .ok_or("Select a regional departure runway.")?)
+        } else { None };
         let runtime = self.runtime(player).await?;
         let driver = self.saved_driver(player).await;
         let mut room = runtime.lock().await;
@@ -154,7 +167,7 @@ impl Server {
             .entities
             .get(player)
             .ok_or("Join the marina before spawning.")?;
-        if entity.vehicle_id.as_deref() == Some(requested)
+        if runway.is_none() && entity.vehicle_id.as_deref() == Some(requested)
             && room.physics.vehicles.contains_key(player)
         {
             return Ok(json!({"world_id":world_id,"vehicle":requested}));
@@ -162,7 +175,7 @@ impl Server {
         let team = entity.team;
         let handle = room
             .physics
-            .launch_staging_craft(player, requested, team.as_str(), config)?;
+            .launch_staging_craft(player, requested, team.as_str(), config, runway)?;
         room.clear_kayak_seat(player);
         connection.input_tx.send_replace(None);
         room.game.attach_body(player, handle);

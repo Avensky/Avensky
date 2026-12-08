@@ -10,6 +10,8 @@ type ReliefOptions = {
   detail?: Rect & { spacing:number };
   tidalShore?: Rect;
   mergeFlatSeabed?: boolean;
+  waterFromShoreTiles?: boolean;
+  spacing?: { x: number; z: number; water: number };
   roads:Corridor[]; elevation:(x:number,z:number)=>number; water:(x:number,z:number)=>boolean;
 };
 
@@ -121,7 +123,7 @@ export function mergeFlatSeabed(land: LayoutObject[]) {
 export function regionalRelief(o:ReliefOptions) {
   const {bounds:b,openings}=o;
   const ex=openings.flatMap(c=>[c.x0,c.x1]), ez=openings.flatMap(c=>[c.z0,c.z1]);
-  const xs=reliefAxis(b.x0,b.x1,124,[...o.xCuts,...ex]),zs=reliefAxis(b.z0,b.z1,109,[...o.zCuts,...ez]);
+  const xs=reliefAxis(b.x0,b.x1,o.spacing?.x ?? 124,[...o.xCuts,...ex]),zs=reliefAxis(b.z0,b.z1,o.spacing?.z ?? 109,[...o.zCuts,...ez]);
   const rows=zs.map(z=>xs.map(x=>[x,o.elevation(x,z),z] as V3));
   carve(xs,zs,rows,o.roads);
   const land:LayoutObject[]=[];
@@ -184,8 +186,17 @@ export function regionalRelief(o:ReliefOptions) {
     }
     emit(xx,zz,dense,true);
   }
+  // On a broad regional survey the DEM already holds an ocean-connected shelf.
+  // Cut each water plane at the land triangles in the renderer. Adjacent tiles
+  // meet at shared edges and dry ground occludes their inland portion.
+  if (o.waterFromShoreTiles) {
+    const waters = land.filter(tile => tile.position[1] < 0).map((tile,i) =>
+      colliderBox(o.prefix+"-water-"+i, "coastal-water-visual",
+        [tile.position[0],-.12,tile.position[2]], [tile.size[0],.12,tile.size[2]], "#256477",0,false));
+    return { land, waters };
+  }
   // Merge like-sized water runs on consecutive rows, within the engine's 512 m part limit.
-  const wx=reliefAxis(b.x0,b.x1,26), wz=reliefAxis(b.z0,b.z1,26), rects:Rect[]=[];
+  const wx=reliefAxis(b.x0,b.x1,o.spacing?.water ?? 26), wz=reliefAxis(b.z0,b.z1,o.spacing?.water ?? 26), rects:Rect[]=[];
   let active=new Map<string,Rect>();
   for(let j=0;j<wz.length-1;j++){
     const next=new Map<string,Rect>();

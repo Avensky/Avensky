@@ -657,6 +657,13 @@ impl Server {
                 .ok_or("Choose an installed staging test vehicle.")?;
             Some((id, config))
         } else { None };
+        let runway = value.get("runway_id").map(|id| {
+            id.as_str().filter(|id| !id.is_empty() && id.len() <= 96)
+                .ok_or("Choose a runway from this map.")
+        }).transpose()?;
+        if runway.is_some() && !test_vehicle.is_some_and(|(_, config)| config.is_aircraft()) {
+            return Err("Choose an aircraft for this runway.".into());
+        }
         let actor = self.actor(player).await?;
         let target = if let Some(id) = value.get("world_id") {
             let id = id.as_u64().ok_or("Choose a saved world.")? as usize;
@@ -688,6 +695,10 @@ impl Server {
             layout.objects.iter().any(|object| object.piece.starts_with("stage-"))) {
             return Err("These scenery pieces are available in private staging.".into());
         }
+        let regional = file.map_id == "binational_practice"
+            && matches!(file.layout, crate::world::block_colliders::MapLayout::FixedGrid {origin: [0,0], size: [1,1]})
+            && file.authored_layout.as_ref().is_some_and(|layout| layout.replaces_base() && !layout.repeat);
+        let cell_limit = if regional { 32_000.0 } else { 5000.0 };
         if file.schema_version != 2
             || file.visuals.len() > 32
             || file.roads.len() + file.buildings.len() > 512
@@ -782,7 +793,7 @@ impl Server {
         .map_err(|e| e.to_string())?;
         let handle = if let Some((id, config)) = test_vehicle {
             if config.is_aircraft() || config.is_vessel() { physics.set_combat_allowed(false); }
-            physics.spawn_vehicle_with_config(player.into(), id, member.team.as_str(), config)?
+            physics.spawn_vehicle_at_runway(player.into(), id, member.team.as_str(), config, runway)?
         } else {
             physics.spawn_vehicle_for_player(player.into(), [0.0; 3], vehicle, member.team.as_str())?
         };

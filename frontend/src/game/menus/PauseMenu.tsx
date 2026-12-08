@@ -12,7 +12,7 @@ import { GameButton } from "../../components/GameButton";
 import { PAUSE_CHANGE_VEHICLE_INDEX, PAUSE_MENU_ITEMS, PAUSE_PARKING_INDEX, PAUSE_RESUME_INDEX, pauseMenuRails } from "./menuItems";
 import { MenuIcon } from "../../components/menus/MenuIcon";
 import { useParkingMap } from "../../store/world/parkingMap";
-import { currentStagingMarina } from "../social/stagingFleet";
+import { currentFleetWorld } from "../social/stagingFleet";
 import "./pauseMenu.css";
 
 export function PauseMenu() {
@@ -21,9 +21,9 @@ export function PauseMenu() {
   const activate = useUIStore((s) => s.activateActiveMenuSelection);
   const resume = useUIStore((s) => s.closeOverlay);
   const parkingAvailable = Boolean(useParkingMap());
-  const marina = useSocialStore(s => Boolean(currentStagingMarina(s.view)));
+  const fleet = useSocialStore(s => Boolean(currentFleetWorld(s.view)));
   const heroSelectionAvailable = useVehicleSelectionAvailable();
-  const vehicleSelectionAvailable = marina || heroSelectionAvailable;
+  const vehicleSelectionAvailable = fleet || heroSelectionAvailable;
   const match = useSocialStore(s => isMatchMode(s.view?.alpha?.active?.mode ?? ""));
   const inputDevice = useMenuInputDevice();
   const showResumeGlyph = inputDevice === "controller" && selectedIndex === PAUSE_RESUME_INDEX;
@@ -42,7 +42,7 @@ export function PauseMenu() {
 
   const renderAction = (index: number) => {
     const item = PAUSE_MENU_ITEMS[index];
-    const label = item.id === "vehicle_select" ? (marina ? "Fleet" : match ? "Change hero" : item.label) : item.label;
+    const label = item.id === "vehicle_select" ? (fleet ? "Fleet" : match ? "Change hero" : item.label) : item.label;
     const resume = index === PAUSE_RESUME_INDEX;
     return (
       <GameButton

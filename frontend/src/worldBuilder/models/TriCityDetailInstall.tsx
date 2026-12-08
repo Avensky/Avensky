@@ -10,6 +10,7 @@ export function TriCityDetailInstall({ worldId }: { worldId?: string }) {
   const description = useId();
   const { hashes, busy, message } = useCityKitStatus();
   const trees = cityTreeFiles.filter(tree => hashes.has(tree.hash)).length;
+  if (worldId === "binational_practice") return <a className="menu-control" data-selection-action href="/previews/binational-atlas.html" target="_blank" rel="noreferrer">Open regional atlas</a>;
   return (
     <div className="tri-city-detail">
       <button type="button" className="menu-control" data-selection-action disabled={busy}

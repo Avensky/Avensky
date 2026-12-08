@@ -7,6 +7,7 @@ import { buildDrivingMap, hasDrivingSurface, type DrivingMap } from "./drivingLa
 import { summitTiming } from "./summitTrial.ts";
 import type { CircuitTiming } from "./viaductLap.ts";
 import { ridgeTunnelPlaces } from "./ridgeTunnel.ts";
+import { binationalPlaces } from "./binationalPlaces.ts";
 import { bindCityServiceRoutes } from "./cityServiceRoutes.ts";
 import { bindDistrictPlaces, type DistrictPlace } from "./districtPlaces.ts";
 import { bindCircuit, layoutCircuit, type LaneCircuit } from "./quayCircuit.ts";
@@ -102,6 +103,9 @@ export function liveDrivingMap(world: MapSnapshot | null, closed: string, x: num
     if (world.map_id==="mini_san_diego") {
       const trial=summitTiming(objects,unavailable);
       if (trial)summitTrials.set(map,trial);
+    }
+    if (objects.some(o => o.id === "bin-horton-cross-1-1-0" || o.id === "bi-soler-tunnel-0")) {
+      cityPlaces.push(...binationalPlaces(map, objects, unavailable));
     }
     bindDistrictPlaces(map, objects, unavailable, cityPlaces);
     parking.set(map, objects.filter(o => o.piece === "parking-bay" && !o.solid));

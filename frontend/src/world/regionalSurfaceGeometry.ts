@@ -5,14 +5,14 @@ import { geoBounds } from "../worldBuilder/generation/miniSanDiegoProjection.ts"
 
 const roadBank = /^sd-.+-bank--?1-\d+$/;
 export const isRegionalLand = (item: LayoutObject) => item.piece === "terrain-grid" && !!item.terrain &&
-  (item.id.startsWith("sd-land-") || roadBank.test(item.id));
-export const isRegionalWater = (item: LayoutObject) => item.id.startsWith("sd-water-") && item.piece === "coastal-water-visual";
+  (item.id.startsWith("sd-land-") || item.id.startsWith("binational-land-") || roadBank.test(item.id));
+export const isRegionalWater = (item: LayoutObject) => (item.id.startsWith("sd-water-") || item.id.startsWith("binational-water-")) && item.piece === "coastal-water-visual";
 
-export function regionalLandGeometry(tiles: LayoutObject[]) {
+export function regionalLandGeometry(tiles: LayoutObject[], bounds = geoBounds) {
   const geometry = new BufferGeometry();
   const xyz: number[] = [], uv: number[] = [], bank: number[] = [], indices: number[] = [];
   const vertices = new Map<string, number>();
-  const { west, east, south, north } = geoBounds;
+  const { west, east, south, north } = bounds;
   for (const { id, terrain, position, size, yaw } of tiles) {
     const isBank = roadBank.test(id);
     if (!terrain) continue;
@@ -56,9 +56,9 @@ export function regionalLandGeometry(tiles: LayoutObject[]) {
 
 // Only continue the part of each survey edge connected directly to the western sea.
 // The distant continuation is visual and never covers game roads or underground cuts.
-export function oceanHorizon(water: LayoutObject[]) {
+export function oceanHorizon(water: LayoutObject[], bounds = geoBounds) {
   if (!water.length) return [];
-  const { west, east, north, south } = geoBounds;
+  const { west, east, north, south } = bounds;
   const reach = 10000;
   const result = [...water];
   const append = (id: string, x0: number, x1: number, z0: number, z1: number) => {
