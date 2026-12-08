@@ -456,6 +456,13 @@ impl Hub {
                         else if direction.norm_squared()>0.01 {walker.yaw=direction.x.atan2(direction.z);}
                         continue;
                     }
+                    // Treading water rests the arms, so a tired swimmer
+                    // can try the canal wall again instead of being trapped.
+                    // A climber cannot refill stamina by releasing mid-air.
+                    if direction.norm_squared()<0.02 {
+                        walker.grip_reserve=(walker.grip_reserve+dt*2.5)
+                            .min(climbing::GRIP_SECONDS);
+                    }
                     let (feet,speed)=swimming::paddle(physics,id,&controller,&shape,
                         walker.feet,surface,direction,walker.motion.run,dt);
                     walker.feet=feet;
