@@ -19,6 +19,8 @@ pub struct Progression {
     pub harbor_delivery: crate::harbor_delivery::Career,
     #[serde(skip_serializing_if = "crate::hauling::Career::is_empty")]
     pub(crate) hauling: crate::hauling::Career,
+    #[serde(skip_serializing_if = "crate::career_jobs::Career::is_empty")]
+    pub(crate) driving_jobs: crate::career_jobs::Career,
     pub(crate) freight_jobs: u32,
     pub(crate) rideshare_jobs: u32,
     /// Only the last committed freight receipt survives a world exit.
@@ -53,6 +55,7 @@ impl Default for Progression {
             cash: 0,
             harbor_delivery: Default::default(),
             hauling: Default::default(),
+            driving_jobs: Default::default(),
             freight_jobs: 0,
             rideshare_jobs: 0,
             freight_receipt: None,

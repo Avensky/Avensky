@@ -67,6 +67,12 @@ trips. Freight and Ride Share have their own ranks and completed-job counts.
 | Bulk Fill Order | 2 completed hauling contracts | 1,000 L | 275 | Bay B |
 | Priority Aggregate | 5 completed hauling contracts | 1,500 L | 375 | Bay B |
 
+## Harbor Driving Club and Daily Rewards
+
+Use **Phone → Jobs → Careers** in Harbor Flight & Marina. Finish **It Works on My Machine** to unlock **One More Lap**. Confirm Racing as a side gig to earn rank bonuses from repeatable Club Time Trials. Choose Coder to earn the repeat diagnostic bonus. Both sidequests are available before choosing a side gig. **Phone → Jobs → Daily** shows the consecutive sign-in streak, the Daily Club Lap for all characters, and eligible casual and competitive match rewards. The pilot uses an editable temporary test apron and returns drivers to South Avenue. [Career and rewards guide](CAREER_AND_JOBS_PIPELINE.md#harbor-driving-club-pilot).
+
+## Tatra truck credit
+
 The Tatra 815 dump truck model is by **Randonavt** under **CC BY 4.0**. Avensky
 rescaled it, reduced the geometry and textures, and added wheel, bed, and
 tailgate pivots. [Original model](https://sketchfab.com/3d-models/tatra-815-dump-truck-726508572966462d9a065120ef5ec129) ·

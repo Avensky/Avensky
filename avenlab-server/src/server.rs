@@ -54,8 +54,8 @@ impl Server {
         } else {
             SocialData::load(&path)?
         };
-        matches::recover_archives(&path, &mut data, use_database.then_some(database_path.as_path()))?;
         let private_staging = std::env::var("AVENLAB_ENV").as_deref() == Ok("staging");
+        matches::recover_archives(&path, &mut data, use_database.then_some(database_path.as_path()), private_staging)?;
         if private_staging {
             if let Err(error) = data.ensure_garage_hub() {
                 eprintln!("Garage departure unavailable: {error}");
@@ -650,6 +650,10 @@ impl Server {
         if matches!(action, "haul_accept" | "haul_cancel") {
             return self.handle_marina_hauling(player, action, &value).await;
         }
+        if matches!(action, "career_gig_select" | "career_daily_claim" | "career_trial_get"
+            | "career_trial_start" | "career_trial_fix" | "career_trial_exit" | "career_trial_cancel") {
+            return self.handle_career_jobs(player, action, &value).await;
+        }
         if matches!(action, "parking_get" | "parking_reserve" | "parking_return" | "parking_release") {
             return self.handle_parking(player, action, &value).await;
         }
@@ -901,6 +905,7 @@ mod authoring;
 mod garage;
 mod alpha_sessions;
 mod staging_marina;
+mod career_trials;
 mod marina_hauling;
 mod kayak_crew;
 mod characters;

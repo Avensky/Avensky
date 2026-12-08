@@ -36,6 +36,7 @@ pub struct WorldRuntime {
     pub(crate) hub: Option<crate::hub::Hub>,
     pub(crate) transport: crate::server::friend_transport::Service,
     pub(crate) yard: crate::server::yard::Service,
+    pub(crate) club: crate::career_course::Club,
 }
 impl WorldRuntime {
     pub fn new(id: usize, map: &str) -> Result<Self, String> {
@@ -52,7 +53,7 @@ impl WorldRuntime {
     }
     pub fn from_parts(game: SharedGameState, physics: PhysicsWorld) -> Self {
         Self { game, physics, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
-            harbor_intel: Default::default(), hub: None, yard: Default::default(), transport: Default::default() }
+            harbor_intel: Default::default(), hub: None, yard: Default::default(), transport: Default::default(), club: Default::default() }
     }
     pub fn enable_hub(&mut self) { self.hub = Some(crate::hub::Hub::default()); }
     pub fn hub_walking(&self, id: &str) -> bool { self.hub.as_ref().is_some_and(|hub| hub.walking(id)) }
@@ -247,6 +248,9 @@ impl WorldRuntime {
         if !self.game.entities.contains_key(old)||!self.physics.vehicles.contains_key(old){return false;}
         self.leave(new); // Release the temporary admission entity, not the leased body.
         if !self.physics.reassign_player(old,new){return false;}
+        if let Some(trial) = self.club.trials.remove(old) {
+            self.club.trials.insert(new.into(), trial);
+        }
         self.transport.resume(old, new);
         self.yard.resume(old, new);
         if let Some(hub) = &mut self.hub { hub.resume(old, new); }
@@ -256,6 +260,7 @@ impl WorldRuntime {
         self.game.register_client(new.into(),connection.tx.clone(),connection.frame.clone(),connection.input.clone());true
     }
     pub fn leave(&mut self, id: &str) {
+        self.club.trials.remove(id);
         self.clear_kayak_seat(id);
         self.leave_parking_tow(id);
         self.leave_transport(id);
@@ -380,6 +385,7 @@ impl WorldRuntime {
         self.physics.simulation_time_s = self.game.tick as f64 / crate::physics::SIMULATION_HZ;
         self.service_yard();
         self.physics.step(SIMULATION_DT);
+        self.step_career_trials();
         self.service_roadside();
         if self.game.tick % 4 == 0 && let Some(hub) = &mut self.hub {
             hub.refresh_shared_destinations(|id| self.yard.at_overflow(id));

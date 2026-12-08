@@ -8,6 +8,7 @@ import { useNetworkStore } from "../store/session/networkStore";
 import { receiveHubQuest, resetHubQuest, useHubQuestStore } from "../game/hub/hubQuestStore";
 import { receiveUri, resetUri, useUriStore } from "../game/hub/uriPrologueStore";
 import { receiveWalkingVehicles } from "../game/hub/hubStore";
+import { receiveCareerTrial } from "../game/hub/careerJobsModel";
 
 type Identity = { id: string; token: string; name: string };
 type IdentityScope = "device" | "tab";
@@ -78,6 +79,7 @@ export function setSocialConnection(next: WebSocket | null) {
   identityKey = "";
   resetHubQuest();
   resetUri();
+  receiveCareerTrial(null, null);
   receiveWalkingVehicles(undefined);
   useSocialStore.getState().reset();
   useChatStore.getState().reset();
