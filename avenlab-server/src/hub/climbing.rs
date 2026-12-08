@@ -294,12 +294,20 @@ mod tests {
     #[test]
     fn mantle_clears_the_actual_back_face_of_a_wall_only_near_the_top() {
         let mut physics=long_wall();
-        physics.query_pipeline.update(&physics.colliders);
         let capsule=Capsule::new_y(HALF_SEGMENT,RADIUS);
+        // A wall top alone is not a platform: it cannot support a full
+        // standing character behind the parapet.
+        assert!(mantle(&physics,"walker",Vector::new(0.0,6.45,0.0),
+            Vector::x(),&capsule).is_none());
+        // A real connected walkway exists on the far side, at the same height.
+        physics.colliders.insert(ColliderBuilder::cuboid(2.0,0.15,2.3)
+            .translation(Vector::new(3.0,7.65,0.0)).build());
+        physics.query_pipeline.update(&physics.colliders);
         // A full 8-m wall cannot be jumped from its base.
-        assert!(mantle(&physics,"walker",Vector::new(0.0,0.0,0.0),Vector::x(),&capsule).is_none());
+        assert!(mantle(&physics,"walker",Vector::new(0.0,0.0,0.0),
+            Vector::x(),&capsule).is_none());
         // Near the real top the landing capsule must be entirely behind the
-        // thickness of the wall. A candidate sitting *inside* it is refused.
+        // wall thickness. A candidate inside the wall is refused.
         let ledge=mantle(&physics,"walker",Vector::new(0.0,6.45,0.0),
             Vector::x(),&capsule);
         assert!(ledge.is_some(),"reach the solid top only after climbing");
