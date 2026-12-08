@@ -64,6 +64,17 @@ test("regional yacht arrivals share the full-size playback but animate guests at
   assert.equal(finished.guests.length,0);
   assert.equal(layoutJSON(doc),before,"transient arrivals must not write keyframes into the saved world");
 });
+test("visiting yachts remain separated throughout the sequential berth rehearsal",()=>{
+  const [site]=yachtArrivalSites(created());
+  const radii=site.boats.map(b=>Math.hypot(b.size[0],b.size[2])/2);
+  for(let t=0;t<=site.duration;t+=.35) {
+    const {boats,guests}=arrivalSampleAt(site,t);
+    if(boats.every(Boolean))
+      assert.ok(dist(boats[0].position,boats[1].position)>radii[0]+radii[1],
+        "visiting yachts must remain disjoint at t="+t);
+    assert.ok(guests.length<=4 && guests.every(g=>g.position.every(Number.isFinite)));
+  }
+});
 test("regional ramps connect different deck heights, survive save/reopen and have no floating passenger jumps",()=>{
   const doc=created(), reloaded=parseLayoutText(layoutJSON(doc));
   const [site]=yachtArrivalSites(reloaded);
