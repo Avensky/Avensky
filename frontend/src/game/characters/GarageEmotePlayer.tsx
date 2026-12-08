@@ -7,7 +7,7 @@ import { AnimationMixer, LoopOnce, MathUtils, type AnimationAction, type Group, 
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { selectCharacterSlot, useSocialStore } from "../../store/social/socialStore";
 import { GARAGE_REST_SECONDS, automaticGarageEmoteIds, buildEmoteClips, buildGarageEmotes, findGaragePreviewEmote, garageBreathing, type Emote } from "./garageEmotes";
-import { driverFaceTargets } from "./villagerFace";
+import { createAmbientBlink } from "./ambientBlink";
 import { skipHiddenCharacterRaycasts } from "./characterPreviewRaycast";
 import { failCockpitPreview, useCharacterPreviewStore } from "./characterPreviewStore";
 import { DriverBag } from "./DriverBag";
@@ -139,10 +139,6 @@ function previewAction(root: Object3D, current: PreviewActions, preview: NonNull
   return action;
 }
 
-function setBlinkWeight(targets: ReturnType<typeof driverFaceTargets>, weight: number) {
-  for (const { mesh, index } of targets) mesh.morphTargetInfluences![index] = weight;
-}
-
 export function GarageEmotePlayer({ root, bag = false, previewPacks = false, leanFit, mirrorFit, victory, cockpit, personality = "friendly", bagColors, paused = false, rosterEmote, onSelectionEnd }: {
   root: Object3D; personality?: CharacterPersonality; bagColors?: PieceColors; bag?: boolean; previewPacks?: boolean; leanFit?: GarageLeanFit; mirrorFit?: MirrorCheckFit; victory?: VictoryPlayback; cockpit?: GarageCockpit; paused?: boolean; rosterEmote?: Emote; onSelectionEnd?: () => void;
 }) {
@@ -186,6 +182,7 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
   const selection = Boolean(rosterEmote);
   const held = useRef<{ wake: number; ready: boolean; until: number } | null>(null);
   const rosterFrameAt = useRef<number | null>(null);
+  const blinkWake = useRef<number | undefined>(undefined);
   const restSeconds = previewPacks ? 4.5 : GARAGE_REST_SECONDS;
   const player = useRef<CabinState & PropState & {
     mixer: AnimationMixer;
@@ -196,7 +193,8 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
     release: { elapsed: number; weight: number } | null;
     next: number;
     clicked: { id: string } | null;
-    blink: ReturnType<typeof driverFaceTargets>;
+    blink: ReturnType<typeof createAmbientBlink>;
+    lastBlinkFrame: number | null;
     elapsed: number;
   }>(null);
 
@@ -290,11 +288,11 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
     if (!selection) actions.set("001", mixer.clipAction(breathing.clone()).setLoop(LoopOnce, 1));
     const automatic = automaticGarageEmoteIds(bag)
       .flatMap(id => actions.get(id) ?? []);
-    const blink = selection ? [] : driverFaceTargets(root, "blink");
+    const blink = createAmbientBlink(root);
     const active = celebration ? actions.get(celebration.id)!.reset().setEffectiveWeight(0).play() : null;
     const props = new Map<EmoteProp, EmotePropModel>();
     player.current = { mixer, idle, actions, props,
-      automatic, active, release: null, cabin: null, doorOnly: false, driveSeconds: 0, take: null, rest: restSeconds, next: 0, clicked: null, blink, elapsed: 0, preview: null };
+      automatic, active, release: null, cabin: null, doorOnly: false, driveSeconds: 0, take: null, rest: restSeconds, next: 0, clicked: null, blink, lastBlinkFrame: null, elapsed: 0, preview: null };
     const state = player.current;
     const view = useCharacterPreviewStore.getState();
     // StrictMode also rebinds this same rig after effect cleanup. The request
@@ -318,7 +316,7 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
         state.fitFlag?.();
         contextFit.current = JSON.stringify([previewFits.current.mirrorFit, previewFits.current.leanFit]);
         if (heldProp.current) heldProp.current.visible = keepHeldProp(checkpoint.active?.id, checkpoint.request?.id === SIT_IN_CHAIR);
-        setBlinkWeight(blink, checkpoint.blink);
+        blink.apply(checkpoint.blink);
         root.updateMatrixWorld(true);
         invalidate();
       }
@@ -338,16 +336,18 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
           root, owner, request: state.preview, idle: actionSample(idle),
           active: state.active && id ? { id, ...actionSample(state.active) } : null,
           release: state.release && { ...state.release }, rest: state.rest, next: state.next, elapsed: state.elapsed,
-          blink: blink[0]?.mesh.morphTargetInfluences?.[blink[0].index] ?? 0,
+          blink: blink.weight,
         };
         if (pivot) pausedRigHandoffs.set(pivot, pausedPreview.current);
       }
+      window.clearTimeout(blinkWake.current);
+      blinkWake.current = undefined;
       state.cabin?.stop();
       player.current = null;
+      blink.clear();
       mixer.stopAllAction();
       mixer.uncacheRoot(root);
       props.forEach(prop => prop.dispose());
-      setBlinkWeight(blink, 0);
     };
   }, [reducedMotion, root, bag, victory, previewPacks, restSeconds, selection, invalidate]);
 
@@ -356,14 +356,47 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
     rosterFrameAt.current = null;
     invalidate();
     return () => {
+      window.clearTimeout(blinkWake.current);
+      blinkWake.current = undefined;
       if (held.current) window.clearTimeout(held.current.wake);
       held.current = null;
     };
   }, [root, rosterEmote, paused, invalidate]);
 
-  useFrame((_, delta) => {
+  useFrame(({ frameloop }, delta) => {
     const current = player.current;
-    if (paused || !current || (previewPacks && useCharacterPreviewStore.getState().playbackPaused)) return;
+    if (!current) return;
+    if (paused || (previewPacks && useCharacterPreviewStore.getState().playbackPaused)) {
+      current.lastBlinkFrame = null;
+      return;
+    }
+    // Remove only last frame's ambient contribution before any sampler reads
+    // the rig, including action binding, a parked cabin or a held roster pose.
+    current.blink.clear();
+    const now = performance.now();
+    current.elapsed += frameloop === "demand" && current.lastBlinkFrame !== null
+      ? (now - current.lastBlinkFrame) / 1000 : Math.min(delta, .1);
+    current.lastBlinkFrame = now;
+    advancePose(current, delta);
+    const action = current.roster?.active ?? current.active;
+    const until = action?.getClip().userData.authoredLidsUntil;
+    const directed = action && typeof until === "number" && action.time < until;
+    if (current.roster?.blending || directed) return;
+    const nextBlink = current.blink.sample(current.elapsed);
+    if (frameloop === "demand" && (!current.roster?.active || held.current)) {
+      // A held roster pose, neutral rest or parked car can sleep. Wake only the few
+      // frames needed to close and reopen the eyes, then sleep again.
+      if (nextBlink === 0) invalidate();
+      else if (Number.isFinite(nextBlink) && blinkWake.current === undefined) {
+        blinkWake.current = window.setTimeout(() => {
+          blinkWake.current = undefined;
+          invalidate();
+        }, Math.ceil(nextBlink * 1000));
+      }
+    }
+  }, cockpit ? -.5 : -.125);
+
+  function advancePose(current: NonNullable<typeof player.current>, delta: number) {
     const hold = held.current;
     if (hold && !hold.ready) return;
     held.current = null;
@@ -397,13 +430,6 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
         held.current = { wake, until, ready: false };
       } else invalidate();
       return;
-    }
-    if (current.blink.length) {
-      current.elapsed += step;
-      const phase = current.elapsed % 8.2;
-      const age = phase - (phase < 4 ? 2.4 : 6.15);
-      const blink = MathUtils.smoothstep(age, 0, .066) * (1 - MathUtils.smoothstep(age, .075, .19));
-      setBlinkWeight(current.blink, blink);
     }
     const view = useCharacterPreviewStore.getState();
     const drive = useGarageDrive.getState();
@@ -665,7 +691,7 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
     }
     current.mixer.update(step);
     current.fitFlag?.();
-  }, cockpit ? -.5 : -.125);
+  }
 
   if (chairRequested) chairShown.current = true;
   return <group>

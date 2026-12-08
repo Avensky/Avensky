@@ -217,6 +217,14 @@ function PonyMotion({ sway, paused }: { sway: NonNullable<ReturnType<typeof prep
   return null;
 }
 
+/** The effect borrows existing scene frames; it never wakes a sleeping garage. */
+function LiveIrisMist({ sample, paused }: { sample: (seconds: number) => void; paused: boolean }) {
+  const reducedMotion = usePreferencesStore(state => state.reducedMotion);
+  const systemMotion = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);
+  useFrame(({ clock }) => sample(paused || reducedMotion || systemMotion?.matches ? 0 : clock.elapsedTime));
+  return null;
+}
+
 function PreparedVillager({ model, look, bag, previewPacks, leanFit, mirrorFit, victory, cockpit, paused, upright, rosterPreview, creatorEmotes }:
   VillagerPlayback & { model: ReturnType<typeof prepareVillager>; look: CharacterLook }) {
   const invalidate = useThree(s => s.invalidate);
@@ -237,6 +245,7 @@ function PreparedVillager({ model, look, bag, previewPacks, leanFit, mirrorFit, 
   }, [model]);
 
   return <group name="garage-driver" ref={stage} rotation={upright ? [0, 0, 0] : DRIVER_TILT}>
+    {look.appearance.eye_effect === "soft-glow" && <LiveIrisMist sample={model.applyFaceColors.sampleEyeEffect} paused={Boolean(paused)} />}
     {model.detachedCorset?.updateShoulders && <HighCollarMotion update={model.detachedCorset.updateShoulders} />}
     {departing ? <primitive object={model.root} dispose={null} /> : rosterPreview ? <RosterEmotePlayer root={model.root} look={look} bag={bag} paused={paused} creatorEmotes={creatorEmotes} />
       : <GarageEmotePlayer root={model.root} bag={bag} personality={look.appearance.personality} bagColors={clothingColors(look, "bag")} previewPacks={previewPacks} leanFit={leanFit} mirrorFit={mirrorFit} victory={victory} cockpit={cockpit} paused={paused} />}

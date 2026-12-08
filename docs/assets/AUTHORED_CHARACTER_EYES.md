@@ -2,13 +2,12 @@
 
 ## Selection and compatibility
 
-Creation and Wardrobe use the same `CreatorColors` cards and option catalog.
-**Eye type** selects the character's original eyes or one of the 18 complete
+Character Creation and Wardrobe share the iris catalog. Under **Eyes**, choose **Iris type** in Creation or **Eye type** in Wardrobe. The picker offers Character original, Rook’s eyes, Vesper’s eyes, and the 18 complete
 Dorian eyeball maps in `packages/wardrobe-catalog/eye-textures.json`. Crystal,
-star, sigil, mechanical and slit pupils have descriptive labels. **Eye color**
-independently recolors that type; **Original color** restores its authored
-pigment. Changing either choice retains the other. The 13 existing color IDs
-and older saves with a texture ID in `eye_color` remain compatible without
+star, sigil, mechanical and slit pupils have descriptive labels. **Iris color**
+in Creation and **Eye color** in Wardrobe apply an independent tint. **Original color** restores its authored
+pigment. Changing either choice retains the other. All 19 pigments, the original-color setting,
+and older saves with a texture ID in `eye_color` are supported without
 rewriting a save when the editor opens. The texture catalog records original
 filenames, dimensions, SHA-256, byte count and versioned logical URL. Original
 image bytes remain private, outside Git.
@@ -16,7 +15,14 @@ image bytes remain private, outside Git.
 Rook's actual default is the **embedded `Uri_Eyes_Brown` 1024×1024 PNG** in
 `rook-dorian.v1.glb` (641,203 bytes; SHA-256
 `59fdd4d8f839ecba5164e7f98c4a479e6983e1825d5bf6062bda090ab5b015f5`).
-It is separate from the 18 selectable WebP maps. Natural colors recolor this
+Choosing **Rook’s eyes** on Vesper samples the iris disc from that exact PNG.
+The asset gateway supplies bytes 10,145,772–10,786,974 of the registered
+18,382,468-byte v1 GLB. The loader checks the response range and image length.
+A host returning the complete v1 model also works. On HTTPS and localhost the
+loader verifies the PNG digest before decoding. If the model revision changes,
+resolve the iris material’s actual image buffer view and update the range, size
+and digest together. The transport test accepts a private file via
+`AVENLAB_ROOK_ASSET`. The embedded image is separate from the 18 selectable WebP maps. Natural colors recolor this
 original map with a monotonic pigment transfer: black pupil and rim remain
 dark, white catchlights remain white, and the fiber contrast is retained.
 Character default bypasses recoloring and restores the exact original map.
@@ -36,18 +42,40 @@ uses uniform eye centers, radii and front cutoffs so different rigs cannot reuse
 a shader program with another rig's embedded coordinates. Additional rigs need
 their own verified UV or bind-space adapter before adopting this library.
 
+Vesper's native eye draws a dark pupil, radial fibers and an outer ring in the
+live material. Both rigs use the same pigment function for **Vesper’s eyes**.
+Each wearer supplies its own eye position, eyelids, cornea and surrounding
+face. The same named donor on both characters can look different under light.
+
+| Eye type | Rook | Vesper | Changing bodies |
+| --- | --- | --- | --- |
+| Character original (`original`) | Embedded brown iris | Native hazel iris | Follows the new wearer |
+| Rook’s eyes (`rook-native`) | Embedded brown iris | Rook’s original iris disc | Keeps Rook’s pattern and selected tint |
+| Vesper’s eyes (`vesper-native`) | Vesper’s radial iris | Native hazel iris | Keeps Vesper’s pattern and selected tint |
+
 Both currently selectable bodies, Rook and Vesper, expose the same choices.
 Uri's separately authored NPC appearance remains unchanged. “Character default”
 retains each model's existing eye behavior. All 13 previous eye IDs remain
 selectable and valid for saved characters. Opening the picker does not migrate,
 reset or save an appearance.
 
+## Fitting iris pigment and effects
+
+For Dorian v1, the 1024-pixel native eye map centers the pupil at UV (0.5, 0.5). One iris radius is 0.203 in UV space. Use that normalization for the native tint, a borrowed pattern and the pigment preview crop. The tint fades between normalized radii 0.86 and 0.96 to preserve the source’s dark outer ring. When inspecting an import, compare the original and recolored views at the same camera angle, including a bright color that reveals spill. Check both eyes, an oblique view and a fully closed lid.
+
+**Soft glow** adds light to iris detail between the pupil and limbal ring. The mist changes slowly over nine seconds when live motion is enabled. The portrait and reduced-motion views use a fixed phase. Use the existing actor render loop and keep the effect behind the eyelids. For new assets, identify the iris and pupil center from the actual texture and fitted eye surface, and record any atlas transform before adding the asset to the shared picker.
+
+**Eyebrows** offers Natural, Soft arch and Straight. The brow shape follows the existing rig through facial animation. Rook has a dedicated brow material. Vesper’s visible brows are painted into the face color map. Their position and pigment follow her brow cards, which occupy the U > 0.8 island of her combined lash/brow atlas. **Eyebrow color** includes Match hair and 18 pigments. Silver Fox, Black Cherry, Midnight Teal, Icy Blue, Violet Dusk and Rose Quartz share their hair preset’s base pigment with the iris and brow pickers.
+
 ## Loading and ownership
 
 Static picker thumbnails crop the actual iris image and require no additional
 WebGL canvas. Rook's natural-color cards use a cached 128-pixel crop of the eye
 map from the actor already loaded in memory, with the same pigment transfer as
-the live shader. There is no extra GLB download or renderer for these cards.
+the live shader. On Vesper, a visible Rook’s eyes tile obtains the same verified PNG range as
+the live material, even in a standalone picker. The tile shows Rook’s reference
+photograph until its own crop is ready. Actors and visible cards share the
+decoder, and the cached thumbnail is only 128 pixels square.
 All 18 texture choices remain visible; a missing active-release entry disables
 its card with an Unavailable label. A saved selection remains selected even
 when unavailable. Loading and preview failures are explicit rather than
@@ -253,3 +281,29 @@ onto `ad5dfaafe4315da1c07afc9dfddf1cd3d857fbed`, and
 `npm --prefix frontend run typecheck` passed on that integrated revision.
 Private texture and model bytes were not modified; the published catalog and
 verified storage objects remain the same.
+
+### Iris alignment and Soft glow
+
+Rook’s native PNG places the pupil at UV (0.5, 0.5) on each eyeball. Its dark rim
+ends near UV radius 0.195. Use the texture coordinates for the pigment,
+borrowed pattern and effect. On the registered mesh, a mask taken from the
+socket midpoint missed the actual pupil vertically by about 1 mm and
+horizontally by up to 1.4 mm. Tints now taper between normalized iris radii
+0.86 and 0.96. The outer dark edge stays part of the original eye texture
+across gaze, lid and face-shape changes. Vesper’s shared face atlas still uses
+her measured surface projection, with that same projected center for the
+original pigment, donor sample, rim and effect.
+
+The optional `eye_effect` save field accepts `none` and `soft-glow`. An absent
+field selects the original material response. Soft glow adds light to the iris
+between its pupil and dark outer rim. It uses the original artwork’s luminance
+to retain dark noncircular pupil markings and bright catchlights. The live
+garage and world sample a nine-second change in haze on frames they already
+draw. A still portrait, paused garage or reduced-motion setting uses the
+stationary phase. The effect adds no geometry, texture download or render loop.
+
+For new full-eye textures, request the full chart plus a neutral front
+reference with the pupil center and limbal radius in pixels. Check both eyes
+with a saturated dye and inspect a closed blink with Soft glow enabled. The
+source iris, pupil, lashes, eyelids and effect should stay registered through
+the complete motion.

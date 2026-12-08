@@ -58,6 +58,8 @@ The creator took the fitting room’s visual choices and gave each decision its 
 
 Gender uses two equally sized portrait cards that together fill the creator inspector’s width on desktop. Looks offers three rendered choices for each starter body: the original face, a softer contour and a more defined contour, shown as Look 1–3. These are supported face changes on the existing rigs and retain the character’s saved identity, expression controls and selected colors.
 
+In Character Creation, **Hair** opens **Hairstyle** and **Hair color**. **Eyes** opens **Eye shape**, **Iris type**, **Iris color**, **Eyebrows**, **Eyebrow color** and **Eye effects**. Back returns to the same group and restores focus to the field just edited. Keep the current outfit, hair and face visible throughout these edits. Frame Eyes from outside the head on the character’s forward side, including after an orbit from behind.
+
 ### Wardrobe inspectors
 
 Keep Apparel, Body, Accessories, Emotes, Poses and Settings frameless over the garage. Use one compact `AppearanceHeading` above the content with an italic accent title and a 44 px Back target on the left. Use the same one-level navigation and focus restoration as controller Back. Keep the tile grid within 3 px of the heading. Give the collection its own scroll area and reserve space for Equip and Discard. Use three category columns on phones where labels fit. Verify portrait and landscape with the last label fully reachable, safe areas clear and no preview on a scroll gesture.

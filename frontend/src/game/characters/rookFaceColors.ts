@@ -162,5 +162,5 @@ export function prepareRookFaceColors(root: Object3D, fit: Readonly<RookMakeupFi
     // multiplier so pigment is applied once; reset keeps the exact authored RGB.
     for (const { material, authored } of brows) material.color.copy(authored);
   };
-  return Object.assign(apply, { ready: eyes.ready, dispose: eyes.dispose });
+  return Object.assign(apply, { ready: eyes.ready, dispose: eyes.dispose, sampleEyeEffect: eyes.sampleEyeEffect });
 }

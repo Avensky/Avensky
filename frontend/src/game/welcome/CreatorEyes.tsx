@@ -6,26 +6,34 @@ import type { MenuAction } from "../../controls/inputRouting";
 import { useTextKeyboardStore } from "../../store/text/keyboardStore";
 import { characterAppearance, type CharacterAppearance, type CharacterChoice } from "../characters/characterCatalog";
 import { authoredEye } from "../characters/authoredEyes";
+import { ROOK_IRIS_MODEL } from "../characters/rookIrisImage";
 import { EyeAppearancePreview } from "../characters/EyeAppearancePreview";
 import { EYE_COLORS, EYE_TYPES, eyeAppearancePatch, resolveEyeAppearance, type EyeChannel } from "../characters/eyeAppearance";
 import { CreatorOption } from "./CreatorOption";
 import "./creatorColors.css";
 import "./creatorEyes.css";
 
+function eyeTypeAvailable(type: string) {
+  const path = type === "rook-native" ? ROOK_IRIS_MODEL : authoredEye(type)?.url;
+  return !path || assetAvailable(path);
+}
+
 const channels = ["eye_type", "eye_color"] as const;
 const labels = { eye_type: "Eye type", eye_color: "Eye color" };
 
 /** Shared by creation and Wardrobe: changing one eye channel retains the other. */
-export function CreatorEyes({ choice, onChoice, busy = false, onContinue, wardrobe = false }: {
+export function CreatorEyes({ choice, onChoice, busy = false, onContinue, wardrobe = false, field }: {
   choice: CharacterChoice; onChoice: (next: CharacterChoice, change: Partial<CharacterAppearance>) => void;
-  busy?: boolean; onContinue?: () => void; wardrobe?: boolean;
+  busy?: boolean; onContinue?: () => void; wardrobe?: boolean; field?: EyeChannel;
 }) {
-  const [channel, setChannel] = useState<EyeChannel>("eye_type");
+  const [tab, setChannel] = useState<EyeChannel>("eye_type");
+  const channel = field ?? tab;
   const id = useId();
   const group = useRef<HTMLDivElement>(null);
   const restoringFocus = useRef(false);
   const appearance = characterAppearance(choice);
   const current = resolveEyeAppearance(appearance);
+  const channelLabel = field ? (field === "eye_type" ? "Iris type" : "Iris color") : labels[channel];
   const values = channel === "eye_type" ? EYE_TYPES : EYE_COLORS;
   const active = channel === "eye_type" ? current.type : current.color;
   const typeLabel = EYE_TYPES.find(option => option.id === current.type)?.label;
@@ -53,37 +61,36 @@ export function CreatorEyes({ choice, onChoice, busy = false, onContinue, wardro
   useEffect(() => {
     // Wardrobe reserves triggers for moving between toolbars and reaches these
     // tabs with arrows; creator forwards trigger/1/3 actions here once.
-    if (wardrobe) return;
+    if (wardrobe || field) return;
     window.addEventListener("avenlab:panel-action", cycle);
     return () => window.removeEventListener("avenlab:panel-action", cycle);
-  }, [wardrobe]);
+  }, [wardrobe, field]);
 
   function pick(value: string) {
-    const type = authoredEye(channel === "eye_type" ? value : current.type);
-    if (busy || (type && !assetAvailable(type.url)) || active === value) return;
+    const type = channel === "eye_type" ? value : current.type;
+    if (busy || !eyeTypeAvailable(type) || active === value) return;
     const patch = eyeAppearancePatch(appearance, channel, value);
     onChoice({ ...choice, appearance: { ...(choice.appearance ?? appearance), ...patch } }, patch);
   }
   function confirm() {
-    if (channel === "eye_type") openChannel("eye_color");
+    if (!field && channel === "eye_type") openChannel("eye_color");
     else onContinue?.();
   }
 
   return <>
-    <SecondaryTabRow navigation={wardrobe ? "arrows" : "triggers"}
+    {!field && <SecondaryTabRow navigation={wardrobe ? "arrows" : "triggers"}
       className="creator-color-channels creator-eye-channels" aria-label="Eye settings">
       {channels.map(key => <GameButton key={key} variant="custom" role="tab" data-creator-channel={key}
         id={id + key} aria-selected={channel === key} aria-controls={id + "-eyes"} disabled={busy}
         onPress={() => openChannel(key)}>{labels[key]}</GameButton>)}
-    </SecondaryTabRow>
+    </SecondaryTabRow>}
     <div id={id + "-eyes"} className="creator-preview-field creator-eye-field" data-color-field={channel}
-      role="tabpanel" aria-labelledby={id + channel}>
+      role={field ? "group" : "tabpanel"} aria-label={field ? channelLabel : undefined} aria-labelledby={field ? undefined : id + channel}>
       <div ref={group} key={channel} className="creator-options creator-color-options creator-appearance-options creator-eye-options"
-        data-controller-row data-controller-columns="auto" role="group" aria-label={labels[channel] + " options"}>
+        data-controller-row data-controller-columns="auto" role="group" aria-label={channelLabel + " options"}>
         {values.map(option => {
           const preview = { ...appearance, ...eyeAppearancePatch(appearance, channel, option.id) };
-          const type = authoredEye(resolveEyeAppearance(preview).type);
-          const unavailable = Boolean(type && !assetAvailable(type.url));
+          const unavailable = !eyeTypeAvailable(resolveEyeAppearance(preview).type);
           const color = "color" in option && typeof option.color === "string" ? option.color : undefined;
           return <CreatorOption key={option.id} id={option.id} label={option.label} selected={active === option.id}
             className="creator-appearance-card" hideTooltip busy={busy || unavailable}

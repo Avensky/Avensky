@@ -10,10 +10,10 @@ test("source catalog preserves bag variants, static poses and separate contextua
   const catalog = buildAnimationCatalog();
   assert.deepEqual(validateAnimationCatalog(catalog), []);
   const report = auditAnimationCatalog(catalog, revision);
-  assert.equal(report.counts.records, 367);
+  assert.equal(report.counts.records, 373);
   assert.equal(report.counts.uniqueIds, report.counts.records);
-  assert.deepEqual(report.counts.standingViews, { withoutBag: 203, withBag: 110, union: 205 });
-  assert.equal(report.counts.poseSequenceEligibleMotions, 177);
+  assert.deepEqual(report.counts.standingViews, { withoutBag: 209, withBag: 116, union: 211 });
+  assert.equal(report.counts.poseSequenceEligibleMotions, 183);
   const breathing = catalog.records.find(entry => entry.id === "001");
   assert.equal(breathing.authored.length, 2);
   assert.notDeepEqual(breathing.authored[0].emote.keys, breathing.authored[1].emote.keys, "bag adaptation must not be lost by ID deduplication");
@@ -26,6 +26,18 @@ test("source catalog preserves bag variants, static poses and separate contextua
   assert.equal(catalog.records.find(entry => entry.id === "051").playback.layerReview, "unknown", "Expressions are not automatically additive overlays");
   assert.equal(catalog.records.filter(entry => entry.provenance.origin === "imported-static-bvh").length, 117);
   assert.ok(catalog.records.every(entry => entry.playback.rigFitReview === "not-audited" && entry.provenance.licenseReview === "not-audited"));
+});
+
+test("facial gestures are searchable, playable with either loadout and eligible for pose sequences", () => {
+  const { records, references } = buildAnimationCatalog();
+  for (const id of ["201", "202", "203", "204", "205", "206"]) {
+    const entry = records.find(record => record.id === id);
+    assert.deepEqual(entry.collections, ["Expressions"]);
+    assert.deepEqual(entry.contexts, ["standing-without-bag", "standing-with-bag"]);
+    assert.ok(entry.finder.actions.length > 0);
+    assert.ok(references.some(ref => ref.targetId === id && ref.relation === "pose-sequence-motion"));
+    assert.ok(entry.authored.every(variant => variant.emote.thumbnail === "face"));
+  }
 });
 
 test("validation exposes duplicate IDs and source contexts instead of silently overwriting", () => {
@@ -95,5 +107,5 @@ test("CLI reports the actual revision and supports machine-readable inventory wi
   assert.match(report.revision.commit, /^[a-f0-9]{40}$/);
   assert.ok(["clean", "modified"].includes(report.revision.workingTree));
   assert.equal(report.validation.passed, true);
-  assert.equal(report.counts.uniqueIds, 367);
+  assert.equal(report.counts.uniqueIds, 373);
 });

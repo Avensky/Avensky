@@ -18,3 +18,8 @@
 }
 .wardrobe-feature-preview.authored-eye-preview { background: radial-gradient(ellipse, #e5e4de, #9b9b96); }
 .wardrobe-feature-preview .authored-eye-disc { width: 50%; }
+
+.native-eye-photo-caption {
+  position: absolute; bottom: 0; padding: 2px 4px;
+  background: #17212e; color: #e6edf6; font-size: 9px;
+}

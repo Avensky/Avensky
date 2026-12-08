@@ -69,12 +69,14 @@ type Pose = {
   elbowsBack?: boolean;
   face?: readonly [smile: number, brow: number];
   blink?: number;
+  /** Independent eyelid closure, character left then right. 0 is open, 1 is closed. */
+  lids?: readonly [left: number, right: number];
   wetEyes?: number;
   // Prop coordinates are meters from the shoulder midpoint or the head.
   prop?: { offset: XYZ; angles?: XYZ; fold?: number; show?: number; atHead?: true | "lips" | "eyes"; grip?: boolean; ripple?: number };
   thumbs?: readonly [left: number, right: number];
 };
-export type Emote = { id: string; name: string; duration: number; prop?: EmoteProp; keys: readonly (readonly [time: number, pose: Pose])[] };
+export type Emote = { id: string; name: string; duration: number; thumbnail?: "face"; prop?: EmoteProp; keys: readonly (readonly [time: number, pose: Pose])[] };
 
 // Arm targets are model-space directions. Positive Z is forward. The same
 // poses are retargeted to the imported skeleton and the built-in driver rigs.
@@ -349,7 +351,9 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
   const up = new Vector3(0, 1, 0);
   const across = new Vector3(1, 0, 0);
   const faceTargets = (["smile", "brow"] as const).map(shape => driverFaceTargets(root, shape));
-  const blinkTargets = emotes.some(emote => emote.keys.some(([, pose]) => pose.blink)) ? driverFaceTargets(root, "blink") : [];
+  const blinkTargets = emotes.some(emote => emote.keys.some(([, pose]) => pose.blink !== undefined)) ? driverFaceTargets(root, "blink") : [];
+  const lidTargets = emotes.some(emote => emote.keys.some(([, pose]) => pose.lids))
+    ? [driverFaceTargets(root, "blinkLeft"), driverFaceTargets(root, "blinkRight")] : [];
   const tears = root.getObjectByName("villager-tearline");
   const tilt = (joint: Object3D | undefined, angles: XYZ | undefined) => {
     if (!joint || !angles) return;
@@ -411,6 +415,7 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
     const prop = emote.prop && props?.get(emote.prop);
     const tuckElbow = fitted && !emote.prop;
     const animated = grips || keys.some(([, pose]) => pose.fingers) ? joints : body;
+    const independentLids = keys.some(([, pose]) => pose.lids);
     const times = keys.map(([time]) => time * emote.duration);
     const rotations = animated.map((): number[] => []);
     const positions: number[] = [];
@@ -599,13 +604,16 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
       animated.forEach((joint, index) => rotations[index].push(...joint.quaternion.toArray()));
       positions.push(...root.position.toArray());
     }
-    return new AnimationClip(emote.id + " " + emote.name, emote.duration, [
+    const clip = new AnimationClip(emote.id + " " + emote.name, emote.duration, [
       ...animated.map((joint, index) => new QuaternionKeyframeTrack(joint.uuid + ".quaternion", times, rotations[index])),
       new VectorKeyframeTrack(root.uuid + ".position", times, positions),
       ...faceTargets.flatMap((targets, channel) => targets.map(({ mesh, index }) =>
         new NumberKeyframeTrack(mesh.uuid + ".morphTargetInfluences[" + index + "]", times,
           keys.map(([, pose]) => pose.face?.[channel] ?? 0)))),
-      ...(keys.some(([, pose]) => pose.blink) ? blinkTargets.map(({ mesh, index }) =>
+      ...(independentLids ? lidTargets.flatMap((targets, side) => targets.map(({ mesh, index }) =>
+        new NumberKeyframeTrack(mesh.uuid + ".morphTargetInfluences[" + index + "]", times,
+          keys.map(([, pose]) => pose.lids?.[side] ?? pose.blink ?? 0))))
+        : keys.some(([, pose]) => pose.blink !== undefined) ? blinkTargets.map(({ mesh, index }) =>
         new NumberKeyframeTrack(mesh.uuid + ".morphTargetInfluences[" + index + "]", times, keys.map(([, pose]) => pose.blink ?? 0))) : []),
       ...(prop && propPositions.length === times.length * 3 ? [
         new VectorKeyframeTrack(prop.root.uuid + ".position", times, propPositions),
@@ -621,6 +629,16 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
       ...(tears && keys.some(([, pose]) => pose.wetEyes) ? [new NumberKeyframeTrack(tears.uuid + ".material.opacity", times,
         keys.map(([, pose]) => pose.wetEyes ?? 0))] : []),
     ]);
+    const lastClosure = keys.reduce((previous, [, pose], index) => {
+      const closed = pose.lids ? pose.lids.some(weight => weight > 0) : (pose.blink ?? 0) > 0;
+      return closed ? index : previous;
+    }, -1);
+    if (lastClosure >= 0) {
+      // A composed take can clamp indefinitely on its final pose. Resume the
+      // ambient clock once the authored lids have actually returned to open.
+      clip.userData.authoredLidsUntil = lastClosure === keys.length - 1 ? emote.duration + 1 : times[lastClosure + 1];
+    }
+    return clip;
   });
   joints.forEach((joint, index) => joint.quaternion.copy(rest[index]));
   root.position.copy(basePosition);

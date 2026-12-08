@@ -346,7 +346,9 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await playEmote('.character-emotes .character-emote-row:last-child [data-emote-id]');
     assert.equal(preview.getState().emote.id, '050');
     await chooseEmoteGroup('Expressions');
-    assert.equal(document.querySelectorAll('.character-emotes [data-emote-id]').length, 10);
+    assert.equal(document.querySelectorAll('.character-emotes [data-emote-id]').length, 16);
+    await playEmote('[data-emote-id="202"]');
+    assert.equal(preview.getState().emote.id, '202');
     await playEmote('.character-emotes .character-emote-row:first-child [data-emote-id]');
     assert.equal(preview.getState().emote.id, '051');
     await chooseEmoteGroup('Roadside');

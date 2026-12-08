@@ -179,7 +179,7 @@ test("partial saved top dyes agree across native materials, controls and legacy 
   source.dispose(); material.dispose();
 });
 
-test("native iris pigment uses the bind surface instead of morph-expanded culling bounds", () => {
+test("native pigment follows the texture iris under morphs, independent of socket and culling bounds", () => {
   const root = actor(), eye = root.getObjectByName("iris");
   root.userData.rookFaceFit = { x: .028, y: 1.6685, z: .1323, radius: .0066, lip: 1.607 };
   eye.geometry.setAttribute("position", new Float32BufferAttribute([
@@ -192,14 +192,31 @@ test("native iris pigment uses the bind surface instead of morph-expanded cullin
   const apply = native.prepareRookIrisColors(root);
   const shader = { uniforms: {}, vertexShader: "#include <begin_vertex>", fragmentShader: "#include <map_fragment>" };
   eye.material.onBeforeCompile(shader);
-  const cutoff = Number(shader.fragmentShader.match(/step\(([\d.]+), vRookEyeBind\.z\)/)[1]);
-  assert(cutoff < .1323 && cutoff > .1066, "mask admits the front iris and excludes the back of the eye");
+  assert.match(shader.fragmentShader, /vMapUv - vec2\(0.5\)/);
+  assert.match(shader.fragmentShader, /irisTintCoverage\(radial\)/);
+  assert.doesNotMatch(shader.fragmentShader, /vRookEyeBind\.[yz]/, "neither the bulb bounds nor the socket position drives the pigment mask");
   assert(eye.geometry.boundingBox.equals(bounds), "shared geometry keeps its conservative morph bounds");
   apply(catalog.characterLook(rookChoice({ eye_color: "blue" })));
   assert.equal(shader.uniforms.rookIrisStrength.value, 1);
   assert.equal(shader.uniforms.rookIrisColor.value.getHexString(), "4c8db8");
   apply(catalog.characterLook(rookChoice({ eye_color: "original" })));
   assert.equal(shader.uniforms.rookIrisStrength.value, 0, "original restores authored iris pigment");
+});
+
+test("Rook's eye glow follows each final eyelid weight, including paused winks", () => {
+  const root = actor(), face = root.getObjectByName("face"), eye = root.getObjectByName("iris");
+  face.material.name = "Rook_SkinFace";
+  const apply = native.prepareRookIrisColors(root);
+  const shader = { uniforms: {}, vertexShader: "#include <begin_vertex>", fragmentShader: "#include <map_fragment>" };
+  eye.material.onBeforeCompile(shader);
+  apply(catalog.characterLook(rookChoice({ eye_effect: "soft-glow" })));
+  for (const [left, right] of [[1, 0], [0, 1], [1, 1], [0, 0]]) {
+    face.morphTargetInfluences[0] = left;
+    face.morphTargetInfluences[1] = right;
+    eye.material.onBeforeRender();
+    assert.deepEqual(shader.uniforms.eyeOpen.value.toArray(), [1 - left, 1 - right]);
+  }
+  apply.dispose();
 });
 
 test("gameplay retains the previous actor until a complete replacement or fallback is ready", () => {

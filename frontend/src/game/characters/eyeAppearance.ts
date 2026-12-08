@@ -5,6 +5,7 @@ import type { CharacterAppearance } from "./characterCatalog";
 export type EyeAppearance = { type: string; color: string };
 export type EyeChannel = "eye_type" | "eye_color";
 
+export const EYE_EFFECTS = appearanceOptions.eye_effect;
 export const EYE_TYPES = appearanceOptions.eye_type;
 // Texture IDs remain valid in eye_color for existing saves, but are presented
 // as types in the shared editor. Opening the editor never rewrites the save.
@@ -33,5 +34,7 @@ export function eyePigmentColor(appearance: Pick<CharacterAppearance, "eye_type"
   const eyes = resolveEyeAppearance(appearance);
   const color = EYE_COLORS.find(option => option.id === eyes.color);
   if (color && "color" in color && color.color) return color.color;
+  if (eyes.type === "rook-native") return "#68422b";
+  if (eyes.type === "vesper-native") return "#8a7347";
   return textures.find(texture => texture.id === eyes.type)?.color ?? (female ? "#8a7347" : "#68422b");
 }

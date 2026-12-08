@@ -78,8 +78,19 @@
     { "id": "none", "label": "None" },
     { "id": "hat", "label": "Hat" }
   ],
+  "eye_effect": [
+    {"id": "none", "label": "None"},
+    {"id": "soft-glow", "label": "Soft glow"}
+  ],
+  "eye_shape": [
+    { "id": "original", "label": "Natural" },
+    { "id": "round", "label": "Round" },
+    { "id": "hooded", "label": "Hooded" }
+  ],
   "eye_type": [
     {"id": "original", "label": "Character original"},
+    {"id": "rook-native", "label": "Rook’s eyes"},
+    {"id": "vesper-native", "label": "Vesper’s eyes"},
     {"id": "dorian-eye-02", "label": "Natural gray"},
     {"id": "dorian-eye-16", "label": "Natural amber"},
     {"id": "dorian-eye-09", "label": "Bright silver"},
@@ -114,6 +125,12 @@
     {"id": "pine", "label": "Deep pine", "color": "#293d2b"},
     {"id": "midnight", "label": "Midnight blue", "color": "#243550"},
     {"id": "plum", "label": "Black plum", "color": "#403040"},
+    {"id": "silver-fox", "label": "Silver Fox", "color": "#8e929c"},
+    {"id": "black-cherry", "label": "Black Cherry", "color": "#651c31"},
+    {"id": "midnight-teal", "label": "Midnight Teal", "color": "#23616b"},
+    {"id": "icy-blue", "label": "Icy Blue", "color": "#5987b3"},
+    {"id": "violet-dusk", "label": "Violet Dusk", "color": "#633c80"},
+    {"id": "rose-quartz", "label": "Rose Quartz", "color": "#b76888"},
     {"id": "dorian-eye-02", "label": "Natural gray", "color": "#8d9293"},
     {"id": "dorian-eye-16", "label": "Natural amber", "color": "#b6933d"},
     {"id": "dorian-eye-09", "label": "Bright silver", "color": "#bcc7cd"},
@@ -133,12 +150,31 @@
     {"id": "dorian-eye-17", "label": "Ember slit", "color": "#d85a16"},
     {"id": "dorian-eye-18", "label": "Silver slit", "color": "#a0a5a8"}
   ],
+  "brow_style": [
+    {"id": "original", "label": "Natural"},
+    {"id": "arched", "label": "Soft arch"},
+    {"id": "straight", "label": "Straight"}
+  ],
   "brow_color": [
     { "id": "original", "label": "Match hair" },
     { "id": "espresso", "label": "Espresso", "color": "#34231e" },
     { "id": "copper", "label": "Copper", "color": "#965032" },
     { "id": "ash", "label": "Ash", "color": "#82736d" },
-    { "id": "blond", "label": "Blond", "color": "#ad8b60" }
+    { "id": "blond", "label": "Blond", "color": "#ad8b60" },
+    {"id": "black", "label": "Black", "color": "#000000"},
+    {"id": "soft-black", "label": "Soft black", "color": "#211d23"},
+    {"id": "dark-auburn", "label": "Dark auburn", "color": "#582f26"},
+    {"id": "dirty-blonde", "label": "Dirty blonde", "color": "#897657"},
+    {"id": "red", "label": "Red", "color": "#a32733"},
+    {"id": "warm-chestnut", "label": "Warm Chestnut", "color": "#654231"},
+    {"id": "honey-blonde", "label": "Honey Blonde", "color": "#af844f"},
+    {"id": "platinum-smoke", "label": "Platinum Smoke", "color": "#cbc7c2"},
+    {"id": "silver-fox", "label": "Silver Fox", "color": "#8e929c"},
+    {"id": "black-cherry", "label": "Black Cherry", "color": "#651c31"},
+    {"id": "midnight-teal", "label": "Midnight Teal", "color": "#23616b"},
+    {"id": "icy-blue", "label": "Icy Blue", "color": "#5987b3"},
+    {"id": "violet-dusk", "label": "Violet Dusk", "color": "#633c80"},
+    {"id": "rose-quartz", "label": "Rose Quartz", "color": "#b76888"}
   ],
   "glasses": [
     { "id": "none", "label": "None" },

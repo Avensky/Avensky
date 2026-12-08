@@ -22,7 +22,7 @@ function scheduleSample() {
     scheduled = false;
     if (!source || !context || !canvas) return;
     const [key, color] = next;
-    const data = color ? tintNativeIrisPixels(source.data, color) : source.data;
+    const data = color ? tintNativeIrisPixels(source.data, color, source.width) : source.data;
     const pixels = context.createImageData(source.width, source.height);
     pixels.data.set(data);
     context.putImageData(pixels, 0, 0);
@@ -32,7 +32,9 @@ function scheduleSample() {
   }, 0);
 }
 
-/** Called once when a native Rook actor exposes its embedded original eye map. */
+export const hasNativeIrisImage = () => Boolean(source);
+
+/** Called when Rook or a donor selection exposes the embedded original eye map. */
 export function publishNativeIrisImage(image: unknown) {
   if (source || !image || typeof image !== "object" || typeof document === "undefined") return;
   const dimensions = image as { width?: unknown; height?: unknown; naturalWidth?: unknown; naturalHeight?: unknown };

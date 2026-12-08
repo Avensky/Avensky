@@ -9,6 +9,7 @@ import { fittedHairAsset, type CharacterLook } from "../characters/characterCata
 import packTops from "../../../../packages/wardrobe-catalog/pack7-top-exports.json";
 import { localHairUrl, restoreHairFile, subscribeHairFiles } from "../characters/previewHairFile";
 import { useCommittedResource } from "../characters/useCommittedResource";
+import { createAmbientBlink } from "../characters/ambientBlink";
 import { applyVillagerLook, prepareVillager, villagerModelUrl } from "../characters/villagerModel";
 import type { WardrobeRemoval } from "../characters/wardrobeGarments";
 import { resolveRetainedWardrobePreview, resolveWardrobePreview, type WardrobeAssetSources, type WardrobePreview } from "../characters/wardrobePreviewAssets";
@@ -67,6 +68,7 @@ function HeroStatus({ actorId, failed = false }: { actorId: string; failed?: boo
 
 function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gesture, local, kayak }: Playback & { preview: WardrobePreview; canPrepare: boolean; local: boolean }) {
   const { scene, look, hairSource, garments, garmentBody, corsetScene, corsetSet } = preview;
+  const systemMotion = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);
   const removedKey = look.removedClothing.join("|");
   const removedClothing = useMemo(() => removedKey ? removedKey.split("|") as WardrobeRemoval[] : [], [removedKey]);
   const fitted = usesFittedAnimation(look);
@@ -94,7 +96,8 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
       const head = model.root.getObjectByName("head") ?? model.root;
       const presentation = { feet: [0, 0, 0] as [number, number, number], yaw: 0 };
       const presentedActor = { speed: 0, grounded: true, presentation };
-      return { model,
+      const blink = createAmbientBlink(model.root);
+      return { model, blink,
         applyLook(nextLook: CharacterLook) {
           applyVillagerLook(model, nextLook);
           // The catalog keeps Vesper's bonnet. Authored NPC/legacy looks opt
@@ -167,6 +170,7 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
           model.detachedCorset?.updateShoulders?.();
         },
         dispose() {
+          blink.clear();
           faceMask?.restore();
           paddler?.stop();
           if (kayak) model.root.visible = originalVisibility;
@@ -186,7 +190,15 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
   }, [resources, preparing, canPrepare, actorId]);
   useFrame((state, delta) => {
     const actor = readActor();
+    resources?.blink?.clear();
     resources?.update(delta, actor, gesture, readVehicle?.(), state.clock.elapsedTime, state.camera);
+    if (resources?.model?.root.visible && look.appearance.eye_effect === "soft-glow") {
+      const still = usePreferencesStore.getState().reducedMotion || systemMotion?.matches;
+      resources.model.applyFaceColors.sampleEyeEffect(still ? 0 : state.clock.elapsedTime);
+    }
+    if (resources?.model?.root.visible && !usePreferencesStore.getState().reducedMotion) {
+      resources.blink.sample(state.clock.elapsedTime);
+    }
   }, -10);
   return resources?.model ? <primitive object={resources.model.root} dispose={null} /> : null;
 }
