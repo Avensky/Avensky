@@ -7,7 +7,7 @@ Open **Generate → Marinas & Beaches**. Select a style and seed. **Add to this 
 | Yacht basin | Three parallel docks each hold ten boats on each side. Cruisers, sailing catamarans, dinghies, runabouts and center-consoles fill 60 slips. A 60 m superyacht lies alongside the shore-facing walkway. The fairways lead to an opening in the breakwater. |
 | Marina cove | Two double-sided docks hold 40 boats, including one solo and one tandem kayak. The public launch ramp reaches the water separately from the pedestrian gangway. |
 | Dune beach | A gently rolling backdune, marked shore access, coastal grass and scattered windswept pines lead to open water. The sand at the waterline stays clear. |
-| Cruise terminal | A 290 m Celebrity liner lies alongside the passenger pier, with baggage handling, a pickup shelter and a midships boarding ramp. |
+| Cruise terminal | The 290 m Celebrity liner and the 204 m Harbor passenger liner occupy opposite sides of the pier. Both have midships landings, with baggage handling and a pickup shelter ashore. |
 | Container terminal | A 160 m container ship lies beside a cargo pier with container stacks, forklift access and a shore-side freight office. |
 | Fishing harbor | The green fishing boat, wooden fishing boat and BOA trawler share two service piers. The spacing includes the trawler’s outboard gear. |
 | Superyacht quay | The 60 m stepped-glass superyacht, 40 m motor yacht, 38 m Frickies yacht and 15 m flybridge cruiser share two piers. |

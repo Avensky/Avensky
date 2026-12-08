@@ -75,3 +75,29 @@ test("the green fishing boat keeps clearance for gear across a beam three times 
   assert.ok(hull.size[0]<boat.size[0]);
   assert.throws(()=>previewPierMooring({...base,objects:base.objects.map(o=>o.id===pier.id?{...o,size:[10,2,6]}:o)},pier.id,fisher),/at least/);
 });
+
+test("water coverage uses the same first authored surface as the live water query", () => {
+  const {base,pier,box}=site();
+  const lower=box("ocean","coastal-water-visual",0,-8.04,0,500,.04,180,false);
+  const covering={...base,objects:[...base.objects,lower]};
+  assert.equal(previewPierMooring(covering,pier.id,cargo).addedPieces[0].position[1],-5.04);
+  const exposed={...base,objects:[pier,base.objects[3],box("center","excavated-water",0,-.04,0,170,.04,180,false),lower]};
+  assert.throws(()=>previewPierMooring(exposed,pier.id,cargo),/continuous water/);
+});
+
+test("model colliders, modular quay obstructions and elevated road decks participate in the survey", async () => {
+  const {readFile}=await import("node:fs/promises");
+  const map=JSON.parse(await readFile(new URL("../../avenlab-server/src/assets/blocks/harbor_gate_colliders.json",import.meta.url),"utf8"));
+  const fuel=map.authored_layout.objects.find(o=>o.id==="harbor-218");
+  const kit=map.authored_layout.objects.find(o=>o.id==="harbor-211");
+  const {base,pier}=site();
+  const sides=item=>[...base.objects,...[-1,1].map((s,i)=>({...item,id:"obstacle-"+i,position:[0,0,s*17.294]}))];
+  assert.equal(fuel.parts.length,0);
+  assert.equal(kit.parts.length,0);
+  for(const item of [fuel,kit]) assert.throws(()=>previewPierMooring({...base,objects:sides(item)},pier.id,cargo),/obstructed/);
+  const deck=(y,piece)=>terrainPatch("viaduct","Viaduct",[[[-245,y,-70],[245,y,-70]],[[-245,y,70],[245,y,70]]],"#667788",piece,"firm");
+  for (const piece of ["terrain-grid","tunnel-lining"]) {
+    assert.throws(()=>previewPierMooring({...base,objects:[...base.objects,deck(11,piece)]},pier.id,cargo),/obstructed/);
+    assert.ok(previewPierMooring({...base,objects:[...base.objects,deck(48,piece)]},pier.id,cargo));
+  }
+});

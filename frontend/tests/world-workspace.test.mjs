@@ -502,6 +502,10 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
         });
       }
       await select("Pier or quay", "harbor-pier-1");
+      await select("Vessel", "harbor-liner");
+      await click(named("Preview berth"));
+      assert.match(document.querySelector('[role="alert"]').textContent, /straight pier/);
+      assert.equal(layout.getState().doc, before);
       await select("Vessel", "stage-container-ship");
       await click(named("Preview berth"));
       assert.ok(useValleyPreview.getState().preview);

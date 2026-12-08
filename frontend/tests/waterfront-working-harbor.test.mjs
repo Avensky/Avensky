@@ -12,13 +12,19 @@ import controls from "../../avenlab-server/src/assets/staging-air-water-controls
 import harbor from "../../avenlab-server/src/assets/blocks/harbor_loop_colliders.json" with { type: "json" };
 
 const fleets = {
-  "cruise-terminal": ["stage-celebrity-cruise"],
+  "cruise-terminal": ["stage-celebrity-cruise", "harbor-liner"],
   "cargo-terminal": ["stage-container-ship"],
   "fishing-harbor": ["stage-fishing-boat-fbx", "stage-fishing-boat-glb", "stage-boa-activity-trawler"],
   "superyacht-quay": ["stage-marina-stepped-glass-superyacht", "stage-frickies-yacht", "stage-yacht", "stage-marina-flybridge-cruiser"],
 };
+// The hull must fit past loading arms. A ship’s full visual silhouette may overhang them.
 const profiles = new Map(controls.filter(craft => craft.motion === "boat").map(craft => [craft.id, craft]));
 const catalog = new Map(stagingCraftModels.map(model => [model.placement.id, model.placement]));
+// The native Harbor Loop liner is static scenery with its own geometry and stepped hull.
+const passengerLiner = harbor.authored_layout.objects.find(item => item.piece === "harbor-liner");
+catalog.set(passengerLiner.piece, passengerLiner);
+const nativeBeam = Math.max(...passengerLiner.parts.filter(p => p.solid !== false).map(p => p.size[0] * passengerLiner.size[0]));
+profiles.set(passengerLiner.piece, { dimensions:[34,56,204], boardingBeam:nativeBeam, draft:6, modelYaw:0 });
 const seeds = [0, 17, 0xffffffff];
 const vessels = layout => layout.objects.filter(item => profiles.has(item.piece));
 const close = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < .001, label + ": " + actual + " vs " + expected);
@@ -52,6 +58,13 @@ test("working harbor presets preserve the catalog ships, authored art scale and 
   for (const [style, expected] of Object.entries(fleets)) for (const seed of seeds) {
     const doc = workingHarbor(style, seed), boats = vessels(doc);
     for (const piece of expected) assert.equal(boats.filter(o => o.piece === piece).length, 1, style + " " + piece);
+    if (style === "cruise-terminal") {
+      const pier = doc.objects.find(o => o.id === "harbor-pier-1");
+      const installed = boats.find(o => o.piece === passengerLiner.piece);
+      assert.deepEqual(installed.parts, passengerLiner.parts, "retain the nine native hull and deck collision sections");
+      const sides = boats.map(o => Math.sign(o.position[2] - pier.position[2]));
+      assert.deepEqual(sides.sort(), [-1,1], "one full-size liner on each side");
+    }
     for (const [otherStyle, otherFleet] of Object.entries(fleets)) {
       if (otherStyle !== style) assert.ok(boats.every(boat => !otherFleet.includes(boat.piece)), style + " fleet mix");
     }
@@ -99,7 +112,9 @@ test("the entire side-tied ship clears its berth and a full ship length of depar
         if (boat === other) continue;
         assert.ok(!overlaps(departure, bounds(other)) && !overlaps(turning, bounds(other)), boat.id + " obstructed by " + other.id);
       }
-      const [beam,,length] = profiles.get(boat.piece).dimensions;
+      const profile = profiles.get(boat.piece);
+      const [hullWidth,,length] = profile.dimensions;
+      const beam = profile.boardingBeam ?? hullWidth;
       const hullLane = {x0:boat.position[0]-length/2, x1:boat.position[0]+length*1.5,
         z0:boat.position[2]-beam/2, z1:boat.position[2]+beam/2};
       const landings = doc.objects.filter(o => owner.objectIds.includes(o.id) && o.id.startsWith("harbor-landing-"));

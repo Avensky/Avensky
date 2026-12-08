@@ -1,3 +1,4 @@
+import { harborPassengerLiner, passengerLinerDraft } from "./harborPassengerLiner.ts";
 import profiles from "../../../../avenlab-server/src/assets/staging-air-water-controls.json" with {type:"json"};
 import marina from "../../../../avenlab-server/src/assets/staging-marina-layout.json" with {type:"json"};
 import { registeredMarinaMoorings } from "../../vehicles/marinaCollection.ts";
@@ -6,7 +7,7 @@ import { degrees, makePieceObject, pieceById, type LayoutObject, type LayoutPart
 export const cargoQuayFreeboard = 2.3;
 
 export const harborFleets = {
-  "cruise-terminal":["stage-celebrity-cruise"],
+  "cruise-terminal":["stage-celebrity-cruise","harbor-liner"],
   "cargo-terminal":["stage-container-ship"],
   "fishing-harbor":["stage-boa-activity-trawler","stage-fishing-boat-fbx","stage-fishing-boat-glb"],
   "superyacht-quay":["stage-marina-stepped-glass-superyacht","stage-yacht","stage-frickies-yacht","stage-marina-flybridge-cruiser"],
@@ -16,7 +17,10 @@ const profilesById = new Map(profiles.filter(p => p.motion === "boat").map(p => 
 const moorings = [...marina.mooredObjects, ...registeredMarinaMoorings];
 
 export function harborVesselFit(id: string) {
-  const profile = profilesById.get(id), model = pieceById(id);
+  const model = pieceById(id);
+  const profile = id===harborPassengerLiner.id
+    ? {dimensions:harborPassengerLiner.size, draft:passengerLinerDraft, modelYaw:0}
+    : profilesById.get(id);
   if (!profile || !model) throw Error("Missing registered harbor vessel " + id);
   const across = Math.abs(profile.modelYaw) === 90;
   return {profile, model, length:model.size[across ? 0 : 2], beam:model.size[across ? 2 : 0]};
@@ -73,7 +77,8 @@ export function mooredHarborVessel(piece:string, id:string, name:string, centerX
   const item=makePieceObject(fit.model,id,name,[centerX,waterY-fit.profile.draft*scale,centerZ],
     degrees(heading+fit.profile.modelYaw));
   const existing=moorings.find(o=>o.piece===piece);
-  item.parts=existing ? structuredClone(existing.parts) as LayoutPart[] : workshipParts(piece,fit);
+  if (existing) item.parts=structuredClone(existing.parts) as LayoutPart[];
+  else if (!item.solid) item.parts=workshipParts(piece,fit);
   item.solid=true;
   if (existing) item.color=existing.color;
   item.size=item.size.map(v=>v*scale) as V3;

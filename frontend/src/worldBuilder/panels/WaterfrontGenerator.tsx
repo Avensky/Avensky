@@ -23,7 +23,7 @@ const descriptions: Record<ShorelineStyle, {district: string; planting: string}>
 };
 
 const harborDescriptions = {
-  "cruise-terminal": "Berth a cruise liner alongside a passenger pier with a clear approach to open water.",
+  "cruise-terminal": "Berth two passenger liners on opposite sides of a pier with clear approaches to open water.",
   "cargo-terminal": "Place a container ship alongside a freight quay with a shoreside loading area.",
   "fishing-harbor": "Moor the two fishing boats and the working trawler at piers spaced for their hulls and gear.",
   "superyacht-quay": "Give each yacht a quayside berth sized to its length and beam.",

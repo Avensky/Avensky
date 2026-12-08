@@ -1,4 +1,8 @@
 import { degrees, parseLayout, partTransform, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
+import { terrainIndices } from "../document/terrainGrid.ts";
+import { modelAsset, modelSolid } from "../models/modelCatalog.ts";
+import { localBounds } from "../roads/layoutSnapping.ts";
+import { roadAsset, roleSolid } from "../roads/roadCatalog.ts";
 import { isMooredMarinaBoat } from "../props/sceneryDetail.ts";
 import { harborFleets, harborVesselFit, mooredHarborVessel } from "./harborVessel.ts";
 import { landSurvey } from "./landSurvey.ts";
@@ -36,8 +40,10 @@ function coveredByWater(sweep:V3[], waters:LayoutObject[], level:number) {
   for (const tile of waters) {
     const [x,,z] = tile.position, frame = {x,z,yaw:tile.yaw};
     const w = tile.size[0]/2, d = tile.size[2]/2;
+    if (remaining.length === 0) return true;
     if (Math.abs(tile.position[1]+tile.size[1]-level) > .02) {
-      if (area(clipFootprint(transform(sweep,frame,true),-w,w,-d,d)) > .00001) return false;
+      // Water queries return the first matching tile, including over lower water.
+      if (remaining.some(p => area(clipFootprint(transform(p,frame,true),-w,w,-d,d)) > .00001)) return false;
       continue;
     }
     remaining = remaining.flatMap(polygon => {
@@ -52,14 +58,52 @@ function coveredByWater(sweep:V3[], waters:LayoutObject[], level:number) {
   return remaining.length === 0;
 }
 
-function blocksSweep(item:LayoutObject, sweep:V3[], bottom:number, top:number) {
+type Sweep = Frame & {w:number; d:number; polygon:V3[]; bottom:number; top:number};
+// Soil and sand define the bottom. Paved decks, suspended parapets and tunnel
+// linings can have navigable water underneath their collision triangles.
+const surveyedBed = (o:LayoutObject) => o.piece === "terrain-grid" &&
+  (o.terrain?.surface === "sand" || o.terrain?.surface === "grass" || o.terrain?.surface === "dirt");
+
+function blocksSweep(item:LayoutObject, sweep:Sweep) {
+  const {bottom,top} = sweep;
   const overlaps = (p:V3, size:V3, low:number, high:number) =>
-    low <= top && high >= bottom && area(clipFootprint(transform(sweep,{x:p[0],z:p[2],yaw:item.yaw},true),
+    low <= top && high >= bottom && area(clipFootprint(transform(sweep.polygon,{x:p[0],z:p[2],yaw:item.yaw},true),
       -size[0]/2,size[0]/2,-size[2]/2,size[2]/2)) > .00001;
   // Outriggers, masts and the upper decks of an existing mooring need clearance
   // even where its driving collider deliberately represents only the hull.
   if (isMooredMarinaBoat(item)) return overlaps(item.position,item.size,item.position[1],item.position[1]+item.size[1]);
-  if (!item.solid || (item.terrain && item.piece === "terrain-grid")) return false;
+  if (!item.solid || surveyedBed(item)) return false;
+  if (!item.parts.length) {
+    // Prefabs, road kits and terrain carry their collisions outside the parts
+    // array. Catalog bounds include the offset from each mesh's native origin.
+    const bounds=localBounds(item), [ox,oy,oz]=item.position;
+    const objectFrame={x:ox,z:oz,yaw:item.yaw};
+    const [[cx,,cz]]=transform([[(bounds.min[0]+bounds.max[0])/2,0,(bounds.min[2]+bounds.max[2])/2]],objectFrame);
+    const size=bounds.max.map((v,i)=>v-bounds.min[i]) as V3;
+    if (!overlaps([cx,oy,cz],size,oy+bounds.min[1],oy+bounds.max[1])) return false;
+
+    const hits = (vertices:V3[], indices:number[], nominalSize:V3) => {
+      const points=vertices.map(v=>v.map((n,i)=>n*item.size[i]/nominalSize[i]) as V3);
+      const local=transform(transform(points,objectFrame),sweep,true);
+      for(let i=0;i<indices.length;i+=3) {
+        const face=[local[indices[i]],local[indices[i+1]],local[indices[i+2]]];
+        const cut=clipFootprint(face,-sweep.w/2,sweep.w/2,-sweep.d/2,sweep.d/2);
+        if (cut.some(p=>oy+p[1]>=bottom) && cut.some(p=>oy+p[1]<=top)) return true;
+      }
+      return false;
+    };
+    if (item.terrain) return hits(item.terrain.points,terrainIndices(item.terrain),[1,1,1]);
+    if (item.model) {
+      const m=item.model, asset=modelAsset(m.asset)!;
+      return asset.colliders.some(mesh=>modelSolid(mesh.role,m) && hits(mesh.vertices,mesh.indices.flat(),asset.size));
+    }
+    if (item.road) {
+      const road=item.road, asset=roadAsset(road.asset)!;
+      return asset.colliders.some(mesh=>roleSolid(mesh.role,road) && hits(mesh.vertices,mesh.indices.flat(),asset.size));
+    }
+    // Modular map-kit pieces stream their fine surfaces separately.
+    return true;
+  }
   return item.parts.some(part => {
     if (part.solid === false) return false;
     const {position,size} = partTransform(item,part);
@@ -81,9 +125,15 @@ export function previewPierMooring(base:WorldLayout, pierId:string, piece:string
   if (room < 0) throw Error(model.label+" needs at least "+Math.ceil(length+2*endMargin)+" m of straight pier.");
   const frame = {x:pier.position[0],z:pier.position[2],yaw:pier.yaw+(alongX?90:0)};
   const reach = span/2 + length*1.5 + width/2 + beam + 2;
-  const nearby = base.objects.filter(o => Math.hypot(o.position[0]-frame.x,o.position[2]-frame.z)
-    <= reach + Math.hypot(o.size[0],o.size[2])/2);
-  const waters = nearby.filter(isWaterRegion), ground = landSurvey(nearby);
+  const nearby = base.objects.filter(o => {
+    // Imported meshes may have an offset origin. Authored box parts may also
+    // extend outside their enclosing editor object.
+    const b=localBounds(o);
+    const radius=o.parts.length ? Math.hypot(o.size[0],o.size[2])*4 :
+      Math.hypot(Math.max(-b.min[0],b.max[0]),Math.max(-b.min[2],b.max[2]));
+    return Math.hypot(o.position[0]-frame.x,o.position[2]-frame.z) <= reach+radius;
+  });
+  const waters = nearby.filter(isWaterRegion), ground = landSurvey(nearby.filter(surveyedBed));
   const obstacles = nearby.filter(o => !isWaterRegion(o));
   const fender = Math.max(.5,profile.dimensions[0]*.045);
   const offsets = [0];
@@ -107,7 +157,8 @@ export function previewPierMooring(base:WorldLayout, pierId:string, piece:string
       const terrain = ground.footprint(x,z,beam,2*length,frame.yaw);
       if (Math.max(terrain?.high ?? -Infinity,base.ground === false ? -Infinity : roadY) > bottom-.3) continue;
       deep = true;
-      if (obstacles.some(o => blocksSweep(o,sweep,bottom-.3,bottom+model.size[1]))) continue;
+      const clearance={x,z,yaw:frame.yaw,w:beam,d:2*length,polygon:sweep,bottom:bottom-.3,top:bottom+model.size[1]};
+      if (obstacles.some(o => blocksSweep(o,clearance))) continue;
       const taken = new Set([...base.objects,...(base.groups??[])].map(o=>o.id));
       let index = 1;
       while (taken.has("marina-moored-pier-"+index)) index++;

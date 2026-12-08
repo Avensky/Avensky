@@ -2,6 +2,7 @@ import { emptyLayout, makePieceObject, parseLayout, pieceById, type LayoutObject
 import { terrainPatch } from "../document/terrainGrid.ts";
 import { COASTAL_MAP_ID } from "./coastalMap.ts";
 import { colliderBox } from "./excavation.ts";
+import { harborPassengerLiner } from "./harborPassengerLiner.ts";
 import { cargoQuayFreeboard, harborFleets, harborVesselFit, mooredHarborVessel } from "./harborVessel.ts";
 
 export const workingHarborNames = {
@@ -55,12 +56,17 @@ function shoreAndWater(east:number, halfWidth:number, depth:number, deck:number)
 // narrower hull alongside. Its end stays clear of the full gameplay beam.
 function boardingAccess(boat:LayoutObject, zFace:number, side:number, deck:number, industrial:boolean) {
   const {profile}=harborVesselFit(boat.piece);
-  const tip=boat.position[2]-side*(profile.dimensions[0]/2+.45);
+  // The procedural liner collides through its original stepped hull sections.
+  // Use the midship section at the waterline for its boarding deck and face.
+  const liner=boat.piece===harborPassengerLiner.id;
+  const hull=liner ? boat.parts.find(part=>Math.abs(part.position[2])<part.size[2]/2 &&
+    part.position[1]-part.size[1]/2<profile.draft/boat.size[1])! : boat.parts[0];
+  const boardingBeam=liner ? hull.size[0]*boat.size[0] : profile.dimensions[0];
+  const tip=boat.position[2]-side*(boardingBeam/2+.45);
   const start=zFace-side*.4;
   const x=boat.position[0], width=industrial ? 3.2 : 1.5;
-  const hull=boat.parts[0];
   const height=boat.position[1]+(hull.position[1]+hull.size[1]/2)*boat.size[1];
-  const suffix=boat.piece.slice(6);
+  const suffix=boat.piece.replace(/^stage-/,"");
   const landing=colliderBox("harbor-landing-"+suffix,"gangway",[x,height-.22,(start+tip)/2],
     [width,.22,Math.abs(tip-start)],"#b8b9b2");
   landing.name="Midships landing · "+harborVesselFit(boat.piece).model.label;
@@ -113,10 +119,10 @@ export function workingHarbor(style:WorkingHarborStyle, seed:number):WorldLayout
       const side=(k===0?1:-1)*seedSide, fit=harborVesselFit(id);
       const x=setback+fit.length/2, face=z+side*width/2;
       const gap=industrial ? 1.6 : .95;
-      const boat=mooredHarborVessel(id,"marina-moored-"+id.slice(6),name+" · "+fit.model.label,
+      const boat=mooredHarborVessel(id,"marina-moored-"+id.replace(/^stage-/,""),name+" · "+fit.model.label,
         x,face+side*(gap+fit.beam/2),sea,90);
       pieces.push(boat,...boardingAccess(boat,face,side,deck,industrial));
-      for (const end of [-1,1]) pieces.push(fixture("harbor-tie-"+id.slice(6)+"-"+(end<0?"aft":"fore"),
+      for (const end of [-1,1]) pieces.push(fixture("harbor-tie-"+id.replace(/^stage-/,"")+"-"+(end<0?"aft":"fore"),
         "stage-prop-133","Mooring bollard",x+end*fit.length*.42,deck,face-side*.68,90));
     }
     groups.push({id:"harbor-wharf-"+number,name,pieces});
