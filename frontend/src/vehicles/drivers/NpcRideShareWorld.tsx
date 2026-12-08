@@ -58,7 +58,7 @@ function BoardingParty({party}:{party:NpcWorldParty}) {
 export function NpcRideShareWorld() {
   const parties=useDispatchStore(s=>s.board?.npc_parties??none);
   return <group name="live-npc-ride-share-passengers">
-    {parties.filter(p=>p.phase!=="onboard").map(p=>
+    {parties.map(p=>
       <BoardingParty key={p.trip} party={p}/>)}
   </group>;
 }
