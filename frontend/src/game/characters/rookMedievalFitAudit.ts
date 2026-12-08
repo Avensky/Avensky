@@ -64,13 +64,10 @@ export type RookMedievalFitRow = {
 export function inspectRookMedievalFit(root: Object3D, wardrobe: RookWardrobe): RookMedievalFitRow[] {
   root.updateWorldMatrix(true, true);
   const rootInverse = root.matrixWorld.clone().invert();
-  let head: Bone | undefined, spine: Bone | undefined;
+  const bones = new Map<string, Bone>();
   const body: SkinnedMesh[] = [], byPiece = new Map<string, SkinnedMesh[]>();
   root.traverse(node => {
-    if (node instanceof Bone) {
-      if (node.name === "head") head = node;
-      if (node.name === "spine_02") spine = node;
-    }
+    if (node instanceof Bone) bones.set(node.name, node);
     if (!(node instanceof SkinnedMesh)) return;
     if (node.userData.bodyPart) body.push(node);
     const id = node.userData.rookLayerId;
@@ -80,6 +77,7 @@ export function inspectRookMedievalFit(root: Object3D, wardrobe: RookWardrobe): 
       byPiece.set(id, meshes);
     }
   });
+  const head = bones.get("head"), spine = bones.get("spine_02");
   if (!head || !spine || !body.length) throw new Error("Rook native body and head/spine bones are required for fit audit");
   const headY = head.getWorldPosition(new Vector3()).applyMatrix4(rootInverse).y;
   const chestY = spine.getWorldPosition(new Vector3()).applyMatrix4(rootInverse).y;
