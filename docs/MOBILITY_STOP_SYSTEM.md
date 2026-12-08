@@ -43,6 +43,18 @@ Existing `geo-yacht-...-access` blocks remain recognized as legacy yacht-club st
 
 The server continues to enforce the existing seat manifest (rear seats first), active driver vehicle, six-metre pickup reach, stopped and grounded wheels, NPC party size not exceeding capacity, metered physical travel, safe destination handoff and career-linked AvenBits settlement. Harbor Taxi, freight, towing and player-to-player booking are **not** granted to regional worlds.
 
+## Authoritative NPC passenger lifecycle
+
+NPC Ride Share parties are server-side state machines rather than instant seat assignments. When a driver accepts a group, the group **waits at the registered curb**. The driver must arrive in a compatible passenger car, stop within 6 m, remain on four grounded wheels and select **Pick up**. The server then advances the party through **approaching → boarding → onboard** in bounded time. Boarding seats are assigned in the existing manifest order only once the entire group has finished boarding; walking animation cannot grant seats or start the meter.
+
+Leaving the curb, moving, losing wheel contact or crossing elevation levels while guests are boarding **resets the unboarded group** to the waiting curb. The player may stop and retry, or cancel the ticket; this cannot earn a fare. Once boarded, the normal server-metered route, rear-seat preference, payment checks and dispatch interactions remain unchanged.
+
+At a valid stop, a confirmed drop-off settles the same server-owned fare as before and begins a brief **exiting** transition; the player cannot claim another fare until the passengers finish leaving. Canceling after boarding likewise requires a safely stopped car and lets the group exit **without payment**. At a canceled stop, the exit location is captured when the driver stops, not recalculated from a moving vehicle.
+
+For the 3D world, the server's dispatch board now supplies a bounded, read-only list of transient NPC groups (no career IDs, personal records or fare authority). A lightweight model reuses the existing passenger silhouettes; models are loaded only for an active pickup, with distance and low-detail culling. Waiting, walking, entering and exiting are **presentation-only**; they do not create persistent world objects, teleport player vehicles or grant client-side payments.
+
+**Current limits:** the NPC walk from curb to the stopped vehicle is a short procedural presentation, not full navmesh/pathfinding. Safe real-world pedestrian routing and adaptive avoidance around moving objects require a future navigation milestone. The player's movement and trusted stop/vehicle checks remain server-authoritative. Harbor Loop's existing live-player taxi/ride bookings continue using their separate boarding path.
+
 ## Future system work (without map editing)
 
 1. Add service roles (`taxi`, `shuttle`, `bus`, `rideshare`) as server-validated capabilities rather than encoding provider names into geographic IDs.
