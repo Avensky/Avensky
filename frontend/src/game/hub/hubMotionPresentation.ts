@@ -1,7 +1,7 @@
 import type { HubActor } from "./hubStore";
 
 export type HubMotionPresentation = { feet: readonly [number, number, number]; yaw: number };
-export type HubMotionActor = Pick<HubActor, "speed" | "grounded"> & {
+export type HubMotionActor = Pick<HubActor, "speed" | "grounded" | "swimming"> & {
   feet?: readonly [number, number, number]; yaw?: number; presentation?: HubMotionPresentation;
 };
 
@@ -11,7 +11,7 @@ export type HubMotionActor = Pick<HubActor, "speed" | "grounded"> & {
 export function createHubMotionPresentation() {
   let hasPrevious = false, x = 0, z = 0;
   const feet: [number, number, number] = [0, 0, 0];
-  const frame: HubMotionActor = { speed: 0, grounded: true, feet, yaw: 0 };
+  const frame: HubMotionActor = { speed: 0, grounded: true, swimming:false, feet, yaw: 0 };
   return {
     reset() { hasPrevious = false; },
     sample(delta: number, actor: HubMotionActor): HubMotionActor {
@@ -28,7 +28,7 @@ export function createHubMotionPresentation() {
         ? Math.min(8, distance / dt) : 0;
       x = shown.feet[0]; z = shown.feet[2]; hasPrevious = true;
       feet[0] = x; feet[1] = shown.feet[1]; feet[2] = z;
-      frame.yaw = shown.yaw; frame.grounded = actor.grounded;
+      frame.yaw = shown.yaw; frame.grounded = actor.grounded; frame.swimming = actor.swimming === true;
       return frame;
     },
   };

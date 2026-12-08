@@ -8,7 +8,7 @@ import { decodeHubTransition, finishHubTransitionPreparation, receiveHubTransiti
 
 import { decodeTaxiPickup, type TaxiPickup } from "./taxiPickup";
 
-export type HubActor = { id: string; feet: [number, number, number]; yaw: number; speed: number; grounded: boolean; transition?: HubVehicleTransition; taxi?: TaxiPickup };
+export type HubActor = { id: string; feet: [number, number, number]; yaw: number; speed: number; grounded: boolean; swimming?: boolean; transition?: HubVehicleTransition; taxi?: TaxiPickup };
 export type HubTarget = { id: string; label: string; kind: "vehicle" | "object" | "quest"; reachable: boolean };
 type NearbyLine = { id: number; speaker: string; name: string; intent: SocialIntent; language: SpeechLanguage; voice?: CharacterVoiceId; expiresAt: number };
 type HubState = {
@@ -54,12 +54,15 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
   for (const entry of actors) {
     if (!entry || !hubActorId(entry.id) || !Array.isArray(entry.feet) || entry.feet.length !== 3 ||
       !entry.feet.every(Number.isFinite) || !Number.isFinite(entry.yaw) || !Number.isFinite(entry.speed) ||
-      typeof entry.grounded !== "boolean" || Object.hasOwn(rows, entry.id)) return;
+      typeof entry.grounded !== "boolean" ||
+      (entry.swimming !== undefined && typeof entry.swimming !== "boolean") ||
+      (entry.swimming === true && entry.grounded) || Object.hasOwn(rows, entry.id)) return;
     const transition = entry.transition === undefined ? undefined : decodeHubTransition(entry.transition, tick);
     if (entry.transition !== undefined && !transition) return;
     const taxi = decodeTaxiPickup(entry.taxi);
     rows[entry.id] = { id: entry.id, feet: [...entry.feet] as [number, number, number], yaw: entry.yaw,
-      speed: entry.speed, grounded: entry.grounded, ...(transition ? { transition } : {}), ...(taxi ? { taxi } : {}) };
+      speed: entry.speed, grounded: entry.grounded, swimming: entry.swimming === true,
+      ...(transition ? { transition } : {}), ...(taxi ? { taxi } : {}) };
     if (transition) transitions[entry.id] = transition;
   }
   receiveHubTransitions(world, tick, transitions);

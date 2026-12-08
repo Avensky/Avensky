@@ -1,5 +1,6 @@
 //! Staging free-drive rooms retain a parked road car and move its driver on foot.
 pub(crate) mod taxi;
+mod swimming;
 use crate::physics::{PhysicsWorld, SIMULATION_DT};
 use rapier3d::{control::KinematicCharacterController, prelude::*};
 use rapier3d::na::{Quaternion, UnitQuaternion};
@@ -15,8 +16,8 @@ const CENTER: f32 = RADIUS + HALF_SEGMENT;
 const WALK: f32 = 2.45;
 const RUN: f32 = 5.15;
 const INPUT_TICKS: u64 = 18;
-const EXIT_TICKS: u64 = 348; // 3.75 s exit, 1.8 s exterior close, .25 s settle.
-const ENTER_TICKS: u64 = 342; // .65 s approach, 4.85 s entry/close, .20 s settle.
+const EXIT_TICKS: u64 = 348; // 3.75 s exit, 1.8 s exterior close, 0.25 s settle.
+const ENTER_TICKS: u64 = 342; // 0.65 s approach, 4.85 s entry/close, 0.20 s settle.
 pub const ANIMATED_VEHICLES: [&str; 2] = ["brz", "camaro"];
 
 /// Advertised through social_state so controls and authority share one list.
@@ -64,6 +65,7 @@ struct Walker {
     vertical: f32,
     speed: f32,
     grounded: bool,
+    swimming: bool,
     motion: Motion,
     last_input: Option<u64>,
     jump: u32,
@@ -78,6 +80,7 @@ struct Actor<'a> {
     yaw: f32,
     speed: f32,
     grounded: bool,
+    swimming: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     transition: Option<&'a VehicleTransition>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -148,7 +151,7 @@ fn transition_valid(physics: &PhysicsWorld, player: &str, transition: &VehicleTr
 impl Hub {
     pub fn walking(&self, id: &str) -> bool { self.walkers.contains_key(id) }
     pub(crate) fn ready_for_kayak(&self, id: &str) -> bool {
-        self.walkers.get(id).is_none_or(|actor| actor.grounded && actor.transition.is_none() && actor.taxi.is_none())
+        self.walkers.get(id).is_none_or(|actor| actor.grounded && !actor.swimming && actor.transition.is_none() && actor.taxi.is_none())
     }
     pub fn feet(&self, id: &str) -> Option<[f32; 3]> {
         self.walkers.get(id).map(|actor| [actor.feet.x, actor.feet.y, actor.feet.z])
@@ -158,7 +161,7 @@ impl Hub {
     pub fn validate_reach(&self, id: &str, target: [f32; 3], physics: &PhysicsWorld, reach: f32) -> Result<(), &'static str> {
         let actor = self.walkers.get(id).ok_or("Step out of your car to interact.")?;
         if actor.transition.is_some() { return Err("Finish getting in or out of your car first."); }
-        if !actor.grounded || physics.is_defeated(id) { return Err("Stand on safe ground to interact."); }
+        if !actor.grounded || actor.swimming || physics.is_defeated(id) { return Err("Stand on safe ground to interact."); }
         Self::reach_from(actor.feet, id, target, physics, reach)
     }
 
@@ -191,7 +194,7 @@ impl Hub {
     pub(crate) fn place_test_walker(&mut self, id: &str, feet: [f32; 3], grounded: bool) {
         let feet = Vector::from(feet);
         self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw: 0.0, vertical: 0.0,
-            speed: 0.0, grounded, motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
+            speed: 0.0, grounded, swimming:false, motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
     }
     pub fn remove(&mut self, id: &str) { self.walkers.remove(id); }
     pub fn suspend(&mut self, id: &str) {
@@ -268,7 +271,7 @@ impl Hub {
                 }
                 true
             });
-            if !actor.grounded || !nearby { return Err("Stand beside your car door."); }
+            if !actor.grounded || actor.swimming || !nearby { return Err("Stand beside your car door."); }
             if !animated { self.remove(id); }
         } else {
             chosen = [1.0, -1.0].into_iter().find_map(|side| supported_exit(physics, id, side, animated)
@@ -277,7 +280,7 @@ impl Hub {
                 .map(|(feet, yaw)| (side, feet, yaw)));
             let (side, feet, yaw) = chosen.ok_or("No clear ground beside your car door.")?;
             self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw, vertical: 0.0,
-                speed: 0.0, grounded: true, motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
+                speed: 0.0, grounded: true, swimming:false, motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
             if animated { self.walkers.get_mut(id).unwrap().yaw = yaw - side * 0.59; }
         }
         if animated {
@@ -322,9 +325,38 @@ impl Hub {
                 let intent = Vector::new(walker.motion.x, 0.0, walker.motion.z);
                 intent / intent.norm().max(1.0)
             } else { Vector::zeros() };
+            // Water is an authored, non-solid region. If the capsule reaches
+            // it, switch to buoyant human movement instead of the 18 m fall
+            // reset that would repeatedly drop the player from the same edge.
+            if walker.swimming {
+                if let Some(surface)=swimming::wet_surface(physics,walker.feet) {
+                    if let Some(land)=swimming::shore_exit(physics,id,walker.feet,direction,surface,&shape) {
+                        walker.feet=land;
+                        walker.grounded_at=land;
+                        walker.swimming=false;
+                        walker.grounded=true;
+                        walker.vertical=0.;
+                        walker.speed=0.;
+                        if fresh && let Some(yaw)=walker.motion.yaw { walker.yaw=yaw; }
+                        else if direction.norm_squared()>0.01 {walker.yaw=direction.x.atan2(direction.z);}
+                        continue;
+                    }
+                    let (feet,speed)=swimming::paddle(physics,id,&controller,&shape,
+                        walker.feet,surface,direction,walker.motion.run,dt);
+                    walker.feet=feet;
+                    walker.grounded=false;
+                    walker.vertical=0.;
+                    walker.speed=speed;
+                    if fresh && let Some(yaw)=walker.motion.yaw { walker.yaw=yaw; }
+                    else if direction.norm_squared()>0.01 {walker.yaw=direction.x.atan2(direction.z);}
+                    continue;
+                }
+                walker.swimming=false;
+                walker.vertical=0.;
+            }
             if walker.motion.jump != walker.jump {
                 walker.jump = walker.motion.jump;
-                if fresh && walker.grounded { walker.vertical = 5.15; walker.grounded = false; }
+                if fresh && walker.grounded && !walker.swimming { walker.vertical = 5.15; walker.grounded = false; }
             }
             walker.vertical = (walker.vertical - 14.5 * dt).max(-24.0);
             let pace = if walker.motion.run { RUN } else { WALK };
@@ -342,9 +374,16 @@ impl Hub {
                 walker.vertical = 0.0;
             }
             walker.speed = movement.translation.x.hypot(movement.translation.z) / dt;
+            if !walker.grounded && swimming::wet_surface(physics,walker.feet).is_some() {
+                walker.swimming=true;
+                walker.vertical=0.; // buoyancy takes over from falling
+            }
             if fresh && let Some(yaw) = walker.motion.yaw { walker.yaw = yaw; }
             else if direction.norm_squared() > 0.01 { walker.yaw = direction.x.atan2(direction.z); }
-            if walker.feet.y < walker.grounded_at.y - 18.0 {
+            if walker.feet.y < walker.grounded_at.y - 18.0
+                && !swimming::water_below(physics,walker.feet) {
+                // Only true world falls use the existing neutral recovery.
+                // Open water never sends a person back to the same cliff edge.
                 walker.feet = walker.grounded_at;
                 walker.vertical = 0.0;
             }
@@ -355,7 +394,7 @@ impl Hub {
     pub fn frame(&mut self, world: usize, tick: u64, connected: impl Fn(&str) -> bool) -> Option<String> {
         let actors: Vec<_> = self.walkers.iter().filter(|(id, _)| connected(id)).map(|(id, actor)| Actor {
             id, feet: [actor.feet.x, actor.feet.y, actor.feet.z], yaw: actor.yaw, speed: actor.speed, grounded: actor.grounded,
-            transition: actor.transition.as_ref(), taxi: actor.taxi.as_ref().and_then(taxi::Ride::cab_view),
+            swimming: actor.swimming, transition: actor.transition.as_ref(), taxi: actor.taxi.as_ref().and_then(taxi::Ride::cab_view),
         }).collect();
         if actors.is_empty() && self.sent_empty_frame { return None; }
         self.sent_empty_frame = actors.is_empty();
@@ -411,7 +450,7 @@ mod tests {
         let mut hub = Hub::default();
         let feet = Vector::new(0.0, 0.025, 0.0);
         hub.walkers.insert("avatar".into(), Walker { feet, grounded_at: feet, yaw: 0.0, vertical: 0.0,
-            speed: 0.0, grounded: true, motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
+            speed: 0.0, grounded: true, swimming:false, motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
         for tick in 0..60 {
             hub.input("avatar", Motion { x: 0.0, z: 1.0, run: false, jump: 0, yaw: None }, tick);
             hub.step(&physics, tick);
@@ -572,5 +611,114 @@ mod tests {
         assert!(!hub.walking("owner"));
         let frame: serde_json::Value = serde_json::from_str(&hub.frame(1, 402, |_| true).unwrap()).unwrap();
         assert!(frame["actors"].as_array().unwrap().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod swimming_tests {
+    use super::*;
+    use crate::world::block_colliders::{BlockColliderFile, MapLayout};
+
+    /// A tiny water rectangle in the existing server-owned map schema.
+    /// Neither the installed map nor any of its saved objects is changed.
+    fn open_water(half_width: f32) -> PhysicsWorld {
+        let mut map: BlockColliderFile =
+            serde_json::from_str(include_str!("assets/blocks/harbor_loop_colliders.json")).unwrap();
+        let origin=match map.layout {
+            MapLayout::FixedGrid {origin,..} => origin,
+            _ => panic!("expected a fixed-grid water lab"),
+        };
+        let layout=map.authored_layout.as_mut().unwrap();
+        let mut water=layout.objects.iter().find(|o|
+            o.piece=="coastal-water-visual").unwrap().clone();
+        water.position=[-origin[0] as f32*map.cell[0],-1.,
+            -origin[1] as f32*map.cell[1]];
+        water.size=[half_width*2.,1.,30.];
+        water.yaw=0.;
+        water.solid=false;
+        water.destruction=None;
+        layout.repeat=false;
+        layout.objects=vec![water];
+        let mut physics=PhysicsWorld::new();
+        physics.coast=crate::harbor::Coast::from_map(&map);
+        assert_eq!(physics.coast.as_ref().unwrap().water_surface_at(0.,0.),Some(0.));
+        physics
+    }
+
+    #[test]
+    fn falling_from_a_high_pier_enters_open_water_without_repeating_respawn() {
+        let physics=open_water(80.);
+        let mut hub=Hub::default();
+        hub.place_test_walker("human",[0.,22.,0.],true);
+        let mut min_y=22_f32;
+        for tick in 0..650 {
+            hub.step(&physics,tick);
+            min_y=min_y.min(hub.walkers["human"].feet.y);
+            assert!(hub.walkers["human"].feet.y<23.,
+                "water fall must not teleport back onto the pier");
+        }
+        let avatar=&hub.walkers["human"];
+        assert!(avatar.swimming);
+        assert!(!avatar.grounded);
+        assert!(avatar.feet.y> -1.9 && avatar.feet.y < -0.4,
+            "water must support the human near the surface, not at the seabed");
+        assert!(min_y> -2.0,"the swimmer cannot loop through a deep fall reset");
+        assert_eq!(avatar.grounded_at.y,22.,"water does not invent a dry spawn");
+        let frame:serde_json::Value=serde_json::from_str(&hub.frame(5,650,|_|true).unwrap()).unwrap();
+        assert_eq!(frame["actors"][0]["swimming"],true);
+        assert_eq!(frame["actors"][0]["grounded"],false);
+        assert!(hub.validate_reach("human",[0.,0.,0.],&physics,3.).is_err());
+    }
+
+    #[test]
+    fn swimmer_moves_to_shore_and_exits_on_real_collision_supported_bank() {
+        let mut physics=open_water(10.);
+        physics.colliders.insert(ColliderBuilder::cuboid(3.,0.25,16.)
+            .translation(Vector::new(13.3,-0.25,0.)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        let mut hub=Hub::default();
+        hub.place_test_walker("human",[8.4,-0.79,0.],false);
+        hub.walkers.get_mut("human").unwrap().swimming=true;
+        let mut dry=false;
+        for tick in 0..250 {
+            hub.input("human",Motion{x:1.,run:true,..Motion::default()},tick);
+            hub.step(&physics,tick);
+            if !hub.walkers["human"].swimming {dry=true;break}
+        }
+        let human=&hub.walkers["human"];
+        assert!(dry,"swimming toward a safe bank should not trap the player");
+        assert!(human.grounded && human.feet.x>9.5);
+        assert!(human.feet.y>=0.);
+        assert!(human.grounded_at.x>9.5);
+    }
+
+    #[test]
+    fn sheer_wall_cannot_be_climbed_and_open_water_never_resets_to_car() {
+        let mut physics=open_water(10.);
+        physics.colliders.insert(ColliderBuilder::cuboid(3.,0.3,16.)
+            .translation(Vector::new(13.3,2.7,0.)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        let mut hub=Hub::default();
+        hub.place_test_walker("human",[8.4,-0.79,0.],false);
+        hub.walkers.get_mut("human").unwrap().swimming=true;
+        for tick in 0..450 {
+            hub.input("human",Motion{x:1.,z:0.,run:true,..Motion::default()},tick);
+            hub.step(&physics,tick);
+        }
+        let person=&hub.walkers["human"];
+        assert!(person.swimming);
+        assert!(person.feet.y<0.2);
+        assert!(person.feet.x<10.5,"cannot swim off the finite water surface into void");
+    }
+
+    #[test]
+    fn dry_world_without_authored_water_retains_original_ground_fall_behavior() {
+        let physics=PhysicsWorld::new();
+        let mut hub=Hub::default();
+        hub.place_test_walker("human",[0.,0.,0.],true);
+        for tick in 0..200 { hub.step(&physics,tick); }
+        let person=&hub.walkers["human"];
+        assert!(!person.swimming);
+        assert!(person.feet.y> -18.5,"ordinary out-of-bounds fall retains recovery behavior");
     }
 }
