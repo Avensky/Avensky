@@ -164,11 +164,15 @@ function isNpcParty(v:unknown):v is NpcPartyState {
     (v.phase!=="exiting" || point(v.exit_origin));
 }
 function isNpcWorldParty(v:unknown):v is NpcWorldParty {
-  return record(v) && text(v.driver) && text(v.trip) && isNpcParty(v) &&
-    v.phase!=="onboard" && Number.isSafeInteger(v.party_size) &&
-    amount(v.party_size) && v.party_size>=1 && v.party_size<=6 &&
-    v.boarded<=v.party_size && point(v.pickup) &&
-    (v.exit_origin===null || point(v.exit_origin));
+  if (!record(v)) return false;
+  // Preserve the public envelope before narrowing v to the smaller NPC
+  // phase-state type; the latter deliberately lacks dispatch identity fields.
+  const {driver,trip,party_size,pickup} = v;
+  if (!isNpcParty(v)) return false;
+  return text(driver) && text(trip) && v.phase!=="onboard" &&
+    amount(party_size) && Number.isSafeInteger(party_size) &&
+    party_size>=1 && party_size<=6 && v.boarded<=party_size &&
+    point(pickup) && (v.exit_origin===null || point(v.exit_origin));
 }
 
 function isRideShare(v: unknown): v is RideShare {
