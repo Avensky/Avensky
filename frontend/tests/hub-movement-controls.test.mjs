@@ -50,7 +50,7 @@ test("character-facing movement keeps steering, camera look and pace independent
     const { HubHud } = await load("game/hub/HubHud.tsx");
     const controls = await load("game/hub/hubControls.ts"), movement = await load("game/hub/hubMovement.ts");
     const transition = await load("game/hub/hubTransitionStore.ts");
-    const { useHubStore: hub, resetHub } = await load("game/hub/hubStore.ts");
+    const { useHubStore: hub, resetHub, receiveHubActors } = await load("game/hub/hubStore.ts");
     const { useUIStore: ui } = await load("store/menus/uiStore.ts"), { useGameStore: game } = await load("store/presentation/gameStore.ts");
     const { useNetworkStore: network } = await load("store/session/networkStore.ts"), { useInputStore: input } = await load("store/input/inputStore.ts");
     const { usePreferencesStore: preferences } = await load("store/preferences/preferencesStore.ts");
@@ -141,7 +141,8 @@ test("character-facing movement keeps steering, camera look and pace independent
       await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
         grounded:false,swimming:true,feet:[0,-.8,0]}}}));
       assert.match(document.querySelector(".hub-swim-status")?.textContent??"",/Aim for shore/);
-      assert.equal(document.querySelector(".hub-jump-action").disabled,true);
+      assert.equal(document.querySelector(".hub-jump-action").disabled,false,
+        "the jump button is reused for deliberate canal wall grips");
       assert.equal(document.querySelector(".hub-interact-action").disabled,true);
       await key("keydown","KeyW");
       const normal=await send();
@@ -156,6 +157,35 @@ test("character-facing movement keeps steering, camera look and pace independent
         swimming:false,grounded:true,feet:[0,0,0]}}}));
       assert.equal(document.querySelector(".hub-jump-action").disabled,false);
       assert.equal(document.querySelector(".hub-swim-status"),null);
+    });
+    await check("automatic catches display the short hold-Jump window and enforce snapshot bounds", async () => {
+      const actor={...hub.getState().actors.me,grounded:false,swimming:false,
+        climbing:true,climb_mode:"hanging",grip_seconds:11.5,catch_seconds:.45,
+        health:100,dead:false};
+      await act(async () => hub.setState({actors:{me:actor}}));
+      assert.match(document.body.textContent,/Ledge caught!/);
+      assert.match(document.body.textContent,/Hold Jump now/);
+      await key("keydown","Space");
+      assert.equal((await send()).climb,true,"hold to secure the server-owned catch");
+      await key("keyup","Space");
+      assert.equal((await send()).climb,false,"releasing grip permits real fall physics");
+      const original=hub.getState().tick;
+      receiveHubActors({world_id:4,tick:original+1,actors:[{
+        id:"me",feet:[0,4,0],yaw:0,speed:0,grounded:false,
+        swimming:false,climbing:true,climb_mode:"hanging",
+        climb_shift:0,health:100,dead:false,deaths:0,
+        grip_seconds:11.5,catch_seconds:0.4,
+      }]},4);
+      assert.equal(hub.getState().actors.me.catch_seconds,0.4);
+      const tick=hub.getState().tick;
+      receiveHubActors({world_id:4,tick:tick+1,actors:[{
+        id:"me",feet:[0,4,0],yaw:0,speed:0,grounded:false,
+        swimming:false,climbing:true,climb_mode:"hanging",
+        climb_shift:0,health:100,dead:false,deaths:0,
+        grip_seconds:11.5,catch_seconds:7,
+      }]},4);
+      assert.equal(hub.getState().tick,tick,
+        "client must reject forged or impossible catch-reaction times");
     });
     await check("held Space plus forward movement grips walls and releases without repeating jumps", async () => {
       await key("keydown","KeyW");
