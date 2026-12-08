@@ -266,7 +266,38 @@ impl Server {
         match action {
             "parking_get" => {}
             "parking_reserve" => {
-                let (id, _) = room.checked_parking_pose(player, None)?;
+                let (id, parked_pose) = room.checked_parking_pose(player, None)?;
+                // A valid parking reservation is a safe, server-confirmed
+                // checkpoint. Store it only for the configured main world.
+                // Coordinates remain read-only until the resume spawn path has
+                // a collision-checked restore implementation.
+                if data.authored.main_world == Some(world) {
+                    let map_id = data.worlds.get(&world).map(|w| w.map.clone());
+                    if let Some(map_id) = map_id {
+                        let career = data.profile(&actor)?.career_id().to_owned();
+                        let pos = parked_pose.translation.vector;
+                        let yaw = parked_pose.rotation.euler_angles().1;
+                        let profile = data.profiles.get(&actor).ok_or("Profile unavailable.")?;
+                        let revision = profile.world_resumes.get(&career)
+                            .map_or(Some(1), |v| v.revision.checked_add(1));
+                        if let Some(revision) = revision {
+                            let next = crate::social::world_resume::WorldResume {
+                                world_id: world, world_map: map_id,
+                                // District boundaries are not yet georeferenced.
+                                district_id: "world".into(),
+                                position: [pos.x, pos.y, pos.z],
+                                yaw, garage_id: None,
+                                kind: crate::social::world_resume::ResumeKind::Parking,
+                                revision,
+                            };
+                            if next.valid() {
+                                if previous.is_none() { previous = Some(data.clone()); }
+                                data.profiles.get_mut(&actor).unwrap()
+                                    .world_resumes.insert(career, next);
+                            }
+                        }
+                    }
+                }
                 if data
                     .authored
                     .documents
