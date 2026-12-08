@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "target_world": {
+    "id": "binational_practice",
+    "display_name": "Avensky · San Diego–Baja",
+    "status": "candidate_existing_host_not_yet_unified",
+    "note": "Retain original IDs until runtime, spawn, persistence, coordinate and multiplayer migration are verified."
+  },
+  "migration_policy": {
+    "hide_old_maps_after_unified_validation": true,
+    "archive_before_delete": true,
+    "delete_runtime_maps": false,
+    "preserve_purchased_sources_in_private_storage": true,
+    "preserve_authored_ids": true,
+    "shared_world_test_drive_goal": true
+  },
+  "sources": [
+    {
+      "id": "mini_san_diego",
+      "status": "migration_candidate",
+      "district": "downtown_la_jolla"
+    },
+    {
+      "id": "american_three_cities",
+      "status": "migration_candidate",
+      "district": "downtown_city_blocks"
+    },
+    {
+      "id": "regional_drive",
+      "status": "migration_candidate",
+      "district": "regional_roads"
+    },
+    {
+      "id": "coastal_district",
+      "status": "migration_candidate",
+      "district": "coast"
+    },
+    {
+      "id": "lake_aster",
+      "status": "migration_candidate",
+      "district": "lake_aster"
+    },
+    {
+      "id": "alpine_circuit",
+      "status": "migration_candidate",
+      "district": "mountain_racing"
+    },
+    {
+      "id": "summit_crossing",
+      "status": "migration_candidate",
+      "district": "mountain_crossings"
+    },
+    {
+      "id": "west_ridge_waterfront",
+      "status": "migration_candidate",
+      "district": "waterfront"
+    },
+    {
+      "id": "harbor_loop",
+      "status": "replace_with_real_route",
+      "district": "coronado_bridge_silver_strand_i5_loop"
+    },
+    {
+      "id": "harbor_canal_blue",
+      "status": "archive_ctf_geometry_then_rebuild",
+      "district": "san_diego_bay_ctf"
+    },
+    {
+      "id": "harbor_canal_red",
+      "status": "archive_ctf_geometry_then_rebuild",
+      "district": "san_diego_bay_ctf"
+    },
+    {
+      "id": "harbor_canal_fleet",
+      "status": "archive_ctf_geometry_then_rebuild",
+      "district": "san_diego_bay_ctf"
+    },
+    {
+      "id": "harbor_gate",
+      "status": "migration_candidate",
+      "district": "starter_garage"
+    },
+    {
+      "id": "harbor_exchange",
+      "status": "migration_candidate",
+      "district": "port_industry"
+    },
+    {
+      "id": "road_precision",
+      "status": "archive_as_internal_test",
+      "district": "internal_tests"
+    },
+    {
+      "id": "road_jump_lab",
+      "status": "archive_as_internal_test",
+      "district": "internal_tests"
+    },
+    {
+      "id": "workshop_yard",
+      "status": "archive_as_internal_test",
+      "district": "internal_tests"
+    },
+    {
+      "id": "streaming_endless_city",
+      "status": "archive_as_internal_test",
+      "district": "internal_tests"
+    },
+    {
+      "id": "times_square",
+      "status": "archive_as_internal_test",
+      "district": "internal_tests"
+    }
+  ],
+  "shared_routes": [
+    {
+      "id": "bay_loop",
+      "status": "planned",
+      "sequence": [
+        "downtown_san_diego",
+        "coronado_bridge",
+        "coronado",
+        "silver_strand_sr75",
+        "imperial_beach",
+        "i5",
+        "downtown_san_diego"
+      ]
+    },
+    {
+      "id": "lake_aster_road",
+      "status": "planned",
+      "from": "regional_roads",
+      "to": "lake_aster"
+    },
+    {
+      "id": "highland_downhill",
+      "status": "local_trial_only",
+      "from": "highland_summit",
+      "to": "highland_lake_loop"
+    },
+    {
+      "id": "baja_corridor",
+      "status": "existing_practice_verify_continuity",
+      "sequence": [
+        "san_diego",
+        "san_ysidro_border",
+        "tijuana",
+        "tecate",
+        "ensenada"
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "animated_trees",
+      "source": "frontend/src/worldBuilder/props/stagingScenery.ts",
+      "status": "existing_catalog_verify_runtime_urls_lod"
+    },
+    {
+      "id": "torrey_pines",
+      "source": "frontend/src/worldBuilder/props/torreyPines.ts",
+      "status": "existing_procedural"
+    },
+    {
+      "id": "guardrails",
+      "source": "frontend/src/worldBuilder/generation/harborPieces.ts",
+      "status": "generic_colliders_replace_visuals_after_kit_audit"
+    },
+    {
+      "id": "river_valley",
+      "source": "frontend/src/worldBuilder/generation/riverValley.ts",
+      "status": "existing_procedural_generator"
+    },
+    {
+      "id": "river_mountains_scene",
+      "source": "private River Mountain Scene / Scene 91.blend",
+      "status": "private_asset_requires_glb_conversion_and_license_review"
+    },
+    {
+      "id": "highland_lake",
+      "source": "private Highland Terrain pack / local Pass 7",
+      "status": "local_trial_requires_multiplayer_performance_validation"
+    }
+  ],
+  "lake_race_candidates": [
+    {
+      "id": "hodges",
+      "kind": "reservoir_inspired_engineered_game_circuit",
+      "priority": 1,
+      "status": "design_only"
+    },
+    {
+      "id": "san_vicente",
+      "kind": "reservoir_inspired_long_hillside_drive",
+      "priority": 2,
+      "status": "design_only"
+    },
+    {
+      "id": "lower_otay",
+      "kind": "reservoir_inspired_south_bay_race_route",
+      "priority": 3,
+      "status": "design_only"
+    },
+    {
+      "id": "el_capitan",
+      "kind": "reservoir_inspired_switchback_and_tunnel",
+      "priority": 4,
+      "status": "design_only"
+    },
+    {
+      "id": "cuyamaca",
+      "kind": "reservoir_inspired_mountain_loop",
+      "priority": 5,
+      "status": "local_reference_draft_exists"
+    },
+    {
+      "id": "lake_aster",
+      "kind": "fictional_in_world_destination",
+      "priority": 6,
+      "status": "generator_exists_connect_to_main_world"
+    }
+  ],
+  "acceptance_gates": [
+    "Archive snapshots of each source map including spawns and object identifiers",
+    "Confirm selected main world and coordinate transform",
+    "Build contiguous bay bridge Silver Strand I-5 drivable route, not teleport links",
+    "Rebuild CTF arena inside San Diego Bay and relocate obstructing ship to valid berth",
+    "Integrate Lake Aster and Highland through drivable road corridors",
+    "Verify detailed rail and tree assets are available privately and licensing retained",
+    "Validate river, basin, mountain collision and multiplayer streaming",
+    "Provide one-click test drive and persistent shared world access",
+    "Hide legacy map choices only after validation; do not delete them in first release"
+  ]
+}
