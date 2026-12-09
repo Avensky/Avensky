@@ -1,0 +1,111 @@
+# San Diego–Baja road network, service roads and Mount Soledad descent
+
+**Branch:** `feature/sd-baja-highway-soledad-design` (intentionally separate from one-world migration PR #520 and CI optimization PR #540).  
+**Status:** Road design tooling and GIS provenance intake only. No live map, materialized road geometry or staging deployment has changed.
+
+## Existing systems audited
+
+- `frontend/src/worldBuilder/roads/binationalRoads.ts`: reconstructs parts of San Diego I-5 and SR-905 from geographic alignments, along with Tijuana corridors, bridge and tunnel geometry.
+- `frontend/src/worldBuilder/generation/binationalGeo.ts`: samples the current regional terrain survey; `binationalFrame.json` deliberately compresses real horizontal distances to **12.5%** and elevation to **28%**. A road's game-grade therefore needs evaluation after scaling, not just copying real elevations.
+- `frontend/src/worldBuilder/generation/binationalDistricts.ts`: includes downtown frontage, Barrio Logan, Hillcrest, North Park, Imperial Beach Palm Avenue, paved lots, storefronts and parking-adjacent examples.
+- `frontend/src/worldBuilder/generation/regionalRelief.ts`: carves regional ground beneath existing roads but is not yet a comprehensive highway ramp or mountain retaining-wall generator.
+- `frontend/src/worldBuilder/generation/roadEdges.ts`: independent breakable rails, but terminals and hillside supports need independent collision tests.
+- `scripts/build-binational-practice.mjs`: existing single map generator has a strict 1MB-ish editor payload and 2048-object limit. Do not naively expand a single giant JSON; stream regions under one world ID.
+
+## Authoritative source intake (not yet downloaded)
+
+1. **SanGIS / SANDAG Roads_All**: official road centerline inventory, including active and inactive/private/record-only road segments. https://data.sandiego.gov/datasets/gis-roads-all/
+2. **SanGIS Roads_Freeway:** freeway centerlines. https://geo.sandag.org/server/rest/services/hosted/Roads_Freeway/FeatureServer
+3. **SanGIS Roads_Freeway_Ramp:** segment class 9 ramp centerlines. https://geo.sandag.org/server/rest/services/hosted/Roads_Freeway_Ramp/FeatureServer
+4. **USGS 3DEP:** high-resolution terrain DEM products (1m where available), plus spot elevation point query. https://apps.nationalmap.gov/downloader/ and https://apps.nationalmap.gov/epqs/
+5. **INEGI Mexico:** CEM / MDE elevation products for Baja, including available higher-resolution sources; verify geographic grids and vertical datum. https://www.inegi.org.mx/app/geo2/elevacionesmex/
+6. **OpenStreetMap (optional supplement):** turn restrictions, `oneway`, `motorway_link`, `service=alley`, `noexit`, `turning_circle`, destination and access information. Attribute and comply with ODbL if used.
+
+GIS centerlines are **not** authoritative legal turning permissions; check constructed status and road signs. Road surface heights must come from DEM or physical survey, not flattened source line Z or guesswork. The coordinate transform and source record must remain attached to each generated link.
+
+## Road assets and junction types to implement
+
+| Class | Functional geometry | Gameplay QA |
+|---|---|---|
+| 2–8 lane motorway | Divided carriageways, concrete median, shoulders | Continuous through routes, separated directions, guardrail collisions |
+| On-ramp | One-way merge lane, acceleration taper, gore and sign | No wrong-way routing, never connects over a grade-separated crossing |
+| Off-ramp | Diverge lane, deceleration taper, curb or exit terminal | Correct exit direction, collision-checked end |
+| Collector/arterial | Two, four, six-lane streets | 3-/4-way intersections, signals, stop signs, crosswalks |
+| Residential | Curved, narrow neighborhood street | Sidewalks, driveways, parked cars, safe U-turn or cul-de-sac |
+| Dead-end / cul-de-sac | End bulb or hammerhead, not magically through-connected | Truck/rideshare turnaround and usable driveway access |
+| Alleys | Narrow two-way or signed one-way service link | Dumpster/garage access, NPC delivery and garbage truck clearance |
+| Shopping center access | Surface lots, curb aisles, deliveries, entrances | Driveable parking spaces and accessible pedestrian entrance |
+| Multi-story parking | Ramps, stacked floor colliders, end barriers | Cars don't pass between floors; recover from ramps and prevent spawning under deck |
+| U-turns | Legal median openings, intersection movements, turnaround | Reject unsafe freeway U-turns; separate turn permission from geometry |
+| Hillside / mountain | Smooth grade transitions, cut-and-fill, retaining walls | Stable wheel contact, no driveway access through race lane |
+| Road tunnel | Cut portal, lined ceiling/walls, drainage, lights, exits | All vehicle clearances, tunnel geometry collision, underground streaming |
+
+**Do not infer traffic permission merely because two roads touch in x/z.** A flyover is not an intersection. Every node must carry grade and legal turn directions. The first module, `regionalRoadNetwork.ts`, models nodes, directed links, property access and key audit errors. It is not yet hooked to existing traffic AI or generated map rendering.
+
+## Mount Soledad hillside circuit
+
+Actual **Mount Soledad** and its connected roads provide a strong higher-elevation alternative to the earlier lakeside circuit. The summit memorial describes its vantage at ~822 feet above sea level; elevation at each road point still requires detailed DEM sampling. See https://www.soledadmemorial.org/
+
+Survey **Via Capri, Hidden Valley Road, Soledad Mountain Road and La Jolla Scenic Drive South**. Preserve residential access and property driveways. One-way permissions on specific existing streets must be measured from official routing/OSM signage; do not assert the real street is one-way or a legal race circuit.
+
+Create a **fictional one-way downhill course inspired by the hillside**, branching from the accessible road system and rejoining at the bottom. Design:
+
+- Hilltop panorama and small parking lookout; residential mansions placed with distinct driveways/retaining-wall foundations
+- Tight downhill curves, greater vertical relief than Highland Lake, banked road shoulders, continuous double-height rails where warranted
+- A separate race spur that does not redirect through traffic into private streets
+- Optional short tunnel bored through a hillside where source terrain offers believable overburden, with 5.5m design clearance, portal grading, drainage, ventilation, and lighting
+- Upper garage pit and lower tow/repair pull-off; home garages and lots on local streets instead of race shoulder
+- Wet storm test, vehicle overheating/fuel, road-to-ground contact and truck rescue turnaround checks
+
+**Important scaling caveat:** The current regional map uses unequal 0.125 horizontal and 0.28 vertical scales. Unchanged contours are amplified in gameplay grade by ~2.24x. Reprofile mountain roads and terrain together; do not simply increase Y values until the car climbs a square road lip.
+
+## Implementable milestones
+
+- **R01**: Ingest small representative SanGIS ramp and road GeoJSON clips into a provenance-stamped review file
+- **R02**: Retrieve USGS high-resolution DEM tiles covering Mount Soledad and project to the existing coordinate frame
+- **R03**: Reconcile Baja INEGI grid with US terrain seam (units, datum and projected slope)
+- **R04**: Validate directed node intersections and ensure flyovers do not become junctions
+- **R05**: Build I-5 and I-805 paired directions, cross links and signage
+- **R06**: Construct actual entry/exit ramps with shoulder tapers and route logic
+- **R07**: Convert existing downtown arterials into 2/4/6-lane street hierarchy with signals
+- **R08**: Add median turn-bays, controlled U-turns and road-end turnaround geometry
+- **R09**: Add alleys, loading docks, service lanes and truck route restrictions
+- **R10**: Build shop-center lots with walkways, marked stalls and delivery loading bays
+- **R11**: Build stackable parking garage floors with separated colliders and ventilation
+- **R12**: Import Soledad road topology and height contours; preserve driveway/property access
+- **R13**: Create fictional Soledad Skyline Descent, connected to the shared road network
+- **R14**: Add the optional hillside tunnel with roadbed and excavation/portal mesh
+- **R15**: Put structural rail anchors, guardrail posts and safe ends along drop-offs
+- **R16**: Run wet/dry single car and 18-wheeler tests on real elevations, fix road-lip transitions
+- **R17**: Place garage, tow, fuel and repair service locations with persistent ownership
+- **R18**: Add human/NPC wayfinding and dispatch shortest drivable road route, no teleport
+- **R19**: Expose in-world site authoring and nearby test start gates
+- **R20**: Verify one-world loop, whole-map streaming, checkpoint recovery, and hide old worlds only after archive
+
+## Validation gates for any real geometry release
+
+- No disconnected public streets, incorrect oneway ramp, phantom intersections on viaducts, or illegal motorway U-turns
+- Every shopping entrance, parking structure and residence has an accessible road graph node
+- 2/4/6 local road lane widths and 2–8 motorway lane counts remain coherent after map scale conversion
+- Rail and paved surface colliders match visible meshes; no vehicle can drop through the drawbridge
+- No unbounded grade discontinuities, especially tunnel portals, downhill bridges and parking ramps
+- All highway ramps can be driven end-to-end in both wet and clear weather with a normal sports car
+- Map provenance is documented and original raw GIS/elevation source files remain outside public source as appropriate
+- Tests occur inside the single multiplayer world, not by selecting a new standalone map
+
+## How to use the current intake script
+
+After downloading GeoJSON *in WGS84 latitude/longitude*, run:
+
+```sh
+node scripts/gis/prepare-road-centerlines.mjs roads.geojson /tmp/sd-ramp-review.json sangis_ramps
+```
+
+The output is a **review file** with raw WGS84 coordinates and game-frame elevation samples from the **existing** terrain; it is not a fully surveyed 3DEP height profile or installed road. USGS/INEGI DEM integration and legally correct one-way turns remain separate steps. Never publish paid or restricted input data without a licensing review.
+
+## Boundaries of this branch
+
+- No legacy map deletion; keep PR #520 isolated.
+- No deployment, world selection change, multiplayer server persistence or merge to main.
+- No claim that independent maps are already merged.
+- No fake traffic signs or placeholder roads over real surveyed road data without validation.
