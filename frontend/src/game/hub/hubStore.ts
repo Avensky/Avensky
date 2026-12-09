@@ -10,6 +10,8 @@ import { decodeTaxiPickup, type TaxiPickup } from "./taxiPickup";
 
 export type HubActor = { id: string; feet: [number, number, number]; yaw: number; speed: number; grounded: boolean;
   swimming?: boolean; climbing?: boolean; grip_seconds?: number;
+  /** Read-only signed free-air Y velocity supplied by the human server. */
+  vertical_speed?: number;
   vaulting?: boolean; vault_progress?: number;
   /** Collision-derived rail top and front-face distance. */
   vault_height?: number; vault_front?: number;
@@ -69,6 +71,10 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
       (entry.climbing !== undefined && typeof entry.climbing !== "boolean") ||
       (entry.climbing === true && (entry.swimming===true || entry.grounded)) ||
       (entry.vaulting !== undefined && typeof entry.vaulting !== "boolean") ||
+      (entry.vertical_speed !== undefined && (!Number.isFinite(entry.vertical_speed) ||
+        entry.vertical_speed < -24.01 || entry.vertical_speed > 5.16 ||
+        ((entry.grounded || entry.swimming===true || entry.climbing===true ||
+          entry.vaulting===true || entry.dead===true) && entry.vertical_speed !== 0))) ||
       (entry.vaulting === true && (entry.grounded || entry.swimming || entry.climbing || entry.dead)) ||
       (entry.vault_progress !== undefined && (!Number.isFinite(entry.vault_progress) ||
         entry.vault_progress<0 || entry.vault_progress>1 ||
@@ -101,6 +107,8 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
     const taxi = decodeTaxiPickup(entry.taxi);
     rows[entry.id] = { id: entry.id, feet: [...entry.feet] as [number, number, number], yaw: entry.yaw,
       speed: entry.speed, grounded: entry.grounded, swimming: entry.swimming === true,
+      // Missing legacy fields leave the fall clip in its original safe pose.
+      vertical_speed: typeof entry.vertical_speed === "number" ? entry.vertical_speed : undefined,
       climbing: entry.climbing === true, dead: entry.dead === true,
       vaulting: entry.vaulting === true,
       vault_progress: typeof entry.vault_progress === "number" ? entry.vault_progress : 0,
