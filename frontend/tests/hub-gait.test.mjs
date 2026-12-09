@@ -96,7 +96,7 @@ test('actual hero bones keep hands outside leg capsules and the posed stock skir
     const { prepareVillager, applyVillagerLook } = await vite.ssrLoadModule('/src/game/characters/villagerModel.ts');
     const { characterLook } = await vite.ssrLoadModule('/src/game/characters/characterCatalog.ts');
     const { buildEmoteClips } = await vite.ssrLoadModule('/src/game/characters/garageEmotes.ts');
-    const { createHubCharacterEmotes, measureHubGait } = await vite.ssrLoadModule('/src/game/hub/hubCharacterMotion.ts');
+    const { createHubCharacterEmotes, measureHubGait, measureHubVaultRig } = await vite.ssrLoadModule('/src/game/hub/hubCharacterMotion.ts');
     for (const female of [true, false]) await t.test(female ? 'Vesper stock skirt' : 'Rook stock trousers', async t => {
       const path = female ? 'public/models/characters/villagers/villager-female/villager-female.portrait.glb' : 'public/models/characters/villagers/villager-male/villager-male.glb';
       const bytes = await readFile(path);
@@ -104,7 +104,8 @@ test('actual hero bones keep hands outside leg capsules and the posed stock skir
       const scene = await loadWardrobeGeometry(bytes), model = prepareVillager(scene, { female, fitted: !female });
       applyVillagerLook(model, characterLook({ id: female ? 'mara-vega' : 'jules-okafor', outfit: female ? 'shop-crew' : 'race-crew' }));
       const root = model.root, rig = measureHubGait(root);
-      const clips = buildEmoteClips(root, createHubCharacterEmotes(rig)), mixer = new AnimationMixer(root);
+      const clips = buildEmoteClips(root, createHubCharacterEmotes(rig, measureHubVaultRig(root))),
+        mixer = new AnimationMixer(root);
       const point = name => root.getObjectByName(name).getWorldPosition(new Vector3());
       const skin = [];
       root.getObjectByName('CLOTH_BOTTOM_SKIRT')?.traverse(object => { if (object.isMesh && object.visible) skin.push(object); });
@@ -170,6 +171,55 @@ test('actual hero bones keep hands outside leg capsules and the posed stock skir
           action.time = HUB_GAITS[gait].contact * .96; mixer.update(0); root.updateMatrixWorld(true);
           const ball = root.getObjectByName('ball_l').getWorldQuaternion(new Quaternion()).normalize();
           assert.ok(ball.angleTo(ballRest) < .035, 'toe-off bends the ball joint to keep the forefoot approximately flat');
+          action.stop();
+        }
+        // Supplemental *dressed* QA only runs when the actual official GLB
+        // is available. The lightweight fixture has no clothing triangles.
+        // Keep this cheap by sampling just three meaningful phases per clip.
+        // Diagnostics identify garment/hand intersections for visual review;
+        // don't mislabel skeleton-only evidence as passed garment clearance.
+        for (const kind of ['jumpTakeoff','jumpApex','jumpFall','jumpLand','vault','vaultHighFar']) {
+          const clip = clips.find(item => item.name === `hub-${kind} ${kind}`);
+          assert.ok(clip, `${kind} fits the loaded ${female ? 'female' : 'male'} avatar`);
+          const action = mixer.clipAction(clip);
+          action.play(); action.paused = true;
+          let legGap = Infinity, skirtGap = Infinity, minForefoot = Infinity, maxForefoot = -Infinity;
+          let overlap = null;
+          for (const phase of [.16,.51,.86]) {
+            action.time = phase * clip.duration;
+            mixer.update(0); root.updateMatrixWorld(true);
+            const surfaces = female ? skin.map(posedSurface) : [];
+            for (const side of ['l','r']) {
+              const wrist = point(`hand_${side}`), finger = point(`middle_03_${side}`);
+              const toe = point(`ball_${side}`);
+              minForefoot = Math.min(minForefoot, toe.y);
+              maxForefoot = Math.max(maxForefoot, toe.y);
+              assert.ok([...wrist.toArray(),...finger.toArray(),...toe.toArray()].every(Number.isFinite),
+                `${kind}: fitted wrists and ankles must have finite world positions`);
+              for (const leg of ['l','r']) {
+                const hip = point(`thigh_${leg}`), knee = point(`calf_${leg}`), ankle = point(`foot_${leg}`);
+                legGap = Math.min(legGap,
+                  segmentDistance(wrist, finger, hip, knee) - .035 - (female ? .075 : .085),
+                  segmentDistance(wrist, finger, knee, ankle) - .035 - (female ? .055 : .065));
+              }
+              for (const surface of surfaces) {
+                for (const alpha of [0,.5,1]) {
+                  const closest = surface.closestPointToPoint(wrist.clone().lerp(finger, alpha));
+                  if (closest.distance - .035 < skirtGap) {
+                    skirtGap = closest.distance - .035;
+                    overlap = { phase, side, surface: closest.point.toArray() };
+                  }
+                }
+              }
+            }
+            surfaces.forEach(surface => surface.geometry.dispose());
+          }
+          t.diagnostic(JSON.stringify({
+            dressedMotion:kind, legGap:+legGap.toFixed(4),
+            skirtGap:female ? +skirtGap.toFixed(4) : null,
+            forefootRange:[+minForefoot.toFixed(4),+maxForefoot.toFixed(4)],
+            ...(skirtGap<0 ? { garmentOverlap: overlap } : {}),
+          }));
           action.stop();
         }
       } finally { mixer.stopAllAction(); mixer.uncacheRoot(root); model.dispose(); disposeSource(scene); }
