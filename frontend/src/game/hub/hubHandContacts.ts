@@ -61,18 +61,19 @@ export function createHubHandContacts(root: Object3D) {
       if (!contact && !vault && !weight) return;
       const progress = actor.vault_progress ?? 0;
       let tick = progress * VAULT_DURATION * 60;
-      let front = vault ? actor.vault_front : contact?.front;
-      let height = vault && actor.vault_height
+      const distance = vault ? actor.vault_front : contact?.front;
+      const top = vault && actor.vault_height
         ? actor.vault_height - (actor.vault_height + .17) * Math.min(1, progress / VAULT_ASCEND_END)
         : contact?.height;
       // HubAvatars eases the visible feet toward the latest snapshot. Keep
       // the surface fixed in world space while the avatar catches up.
-      if (front !== undefined && actor.feet && actor.presentation && (vault || contact)) {
+      let forwardOffset = 0, riseOffset = 0;
+      if (distance !== undefined && actor.feet && actor.presentation) {
         const { feet, yaw } = actor.presentation;
         const dx = actor.feet[0] - feet[0], dy = actor.feet[1] - feet[1], dz = actor.feet[2] - feet[2];
         if (dx * dx + dy * dy + dz * dz < .25 && Number.isFinite(yaw)) {
-          front += dx * Math.sin(yaw) + dz * Math.cos(yaw);
-          if (height !== undefined) height += dy;
+          forwardOffset = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+          riseOffset = dy;
           // The hub publishes every fourth simulation tick. During the linear
           // ascent, derive brace timing from the displayed rise between packets.
           if (vault && actor.vault_height && progress < VAULT_ASCEND_END) {
@@ -80,8 +81,10 @@ export function createHubHandContacts(root: Object3D) {
           }
         }
       }
+      const front = (distance ?? 0) + forwardOffset;
+      const height = top === undefined ? undefined : top + riseOffset;
       const brace = vault && height !== undefined && tick < 16;
-      const active = !actor.dead && front !== undefined && front > .1 && (brace || !!contact);
+      const active = !actor.dead && front > .1 && (brace || !!contact);
       const prior = weight;
       weight = active ? (brace ? MathUtils.smoothstep(tick + 1, 0, 6) * (1 - MathUtils.smoothstep(tick, 7, 16))
         : Math.min(1, prior + dt * 7.5)) : Math.max(0, prior - dt * 8);
