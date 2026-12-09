@@ -203,6 +203,10 @@ on:
       - ".github/workflows/environment-isolation.yml"
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -214,6 +218,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - name: Verify environment-specific WebSocket routing
         run: node --test frontend/tests/deployment-environment.test.mjs
       - name: Verify the occupied-driver appearance contract
@@ -268,65 +274,37 @@ jobs:
 
   server-environment:
     runs-on: ubuntu-latest
+    # These ephemeral runners do not reuse workspace incremental or debug data.
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: avenlab-server
+          cache-bin: false
+          shared-key: avensky-linux-dev
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - name: Verify persistent data paths are isolated
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml deployment_env::tests
-      - name: Verify account migration and outfit recovery
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml account_survives_a_restart
-      - name: Verify the occupied-driver palette matches the browser
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml gameplay_palette_matches_the_browser_without_fitting_assets
-      - name: Verify installed map validation follows file changes
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml installed_map_validation_is_reused_and_tracks_live_replacements
-      - name: Verify shared delivery claims, persistence and map revisions
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml server::tests::quests
-      - name: Verify staging admission and active-session replacement
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml staging_
-      - name: Verify terrain grid validation and Rapier contact
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml terrain_grid_matches_rendered_grade
-      - name: Drive the measured Times Square asphalt and verify facade contacts and world elevations
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml times_square_
+      # The full suite includes the former filtered runs. Ignored scenarios need explicit runs.
+      - name: Verify all standard server tests
+        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml
       - name: Check spiral ramps, city and airfield laps, and reserved bays
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_spiral -- --ignored
       - name: Verify the generated channel, bridge and under-bed road
-        run: |
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml water_crossings -- --ignored
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml bridge_traffic
+        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml water_crossings -- --ignored
       - name: Verify geographic district lanes and both team spawns on hills and in a valley
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml geo_district -- --ignored
-      - name: Verify trolley clearance under the viaduct and through the east bluff
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml harbor_exchange_has_drivable_bores
-      - name: Verify gear selection, downshift protection and assisted clutch engagement
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml -- cockpit::tests powertrain::tests
-      - name: Verify wheel support, traction control and loose terrain in the driving simulation
-        run: |
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml vehicle_forces::skid_effect_tests
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml physics::tests:: -- --nocapture
       - name: Measure loaded flatbed braking after a sustained descent
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml flatbed_descends_and_recovers_service_braking -- --ignored --nocapture
-      - name: Verify vessel handling, grounding and wheel contact on a moving deck
-        run: |
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml weather::
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml harbor::tests
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml naval::tests
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml vehicle_tuning::tests
-      - name: Verify starter car impacts and protected structural barriers
-        run: |
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml -- impact_tests world::highway_lamps world::rails
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml combat_structure_tests
       - name: Switch devices with the sign-in portal and live game
         run: |
           cargo build --locked --manifest-path avenlab-server/Cargo.toml
           AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test deploy/staging-access/session-handoff.test.mjs
       - name: Test two drivers in the shared yard and across a broken rail
         run: AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test --test-concurrency=1 deploy/staging-access/tech-yard.test.mjs deploy/staging-access/rail-drive.test.mjs
-      - name: Verify game master permissions and world selection
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml game_master_
-      - name: Verify character customization and server regressions
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml
       - name: Validate isolated staging Docker Compose file
         run: docker compose -f compose.staging.yaml config --quiet
