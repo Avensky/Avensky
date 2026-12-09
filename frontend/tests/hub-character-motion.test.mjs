@@ -27,7 +27,7 @@ test("hub locomotion retargets the shipped male and female bone axes without mov
           assert.ok(Math.abs(positions.values[index] - base.x) < 1e-6);
           assert.ok(Math.abs(positions.values[index + 2] - base.z) < 1e-6, `${clip.name} has no horizontal root travel`);
         }
-        if (["idle", "walk", "brisk", "run", "backWalk", "backRun", "talk"].some(name => clip.name === `hub-${name} ${name}`)) {
+        if (["idle", "walk", "brisk", "run", "backWalk", "backRun", "tread", "swim", "talk"].some(name => clip.name === `hub-${name} ${name}`)) {
           for (const track of clip.tracks) {
             const size = track.getValueSize();
             for (let channel = 0; channel < size; ++channel) assert.ok(Math.abs(track.values[channel] - track.values.at(channel - size)) < 1e-6,
@@ -85,6 +85,22 @@ test("hub locomotion retargets the shipped male and female bone axes without mov
       for (let index = 0; index < 80; ++index) motion.update(1 / 60, { speed: 0, grounded: true });
       feet.forEach((joint, side) => assert.ok(local(joint).distanceTo(restFeet[side]) < .002, "landing returns the shoes to their rest baseline"));
       hands.forEach((joint, side) => assert.ok(local(joint).distanceTo(restHands[side]) < .02));
+      const head = root.getObjectByName("head"), pelvis = root.getObjectByName("pelvis");
+      const relative = joint => outer.worldToLocal(joint.getWorldPosition(new Vector3()));
+      for (const speed of [0, 1.7, 0]) {
+        for (let i = 0; i < 120; ++i) {
+          motion.update(1 / 60, { speed, swimming: true, grounded: false });
+          const face = relative(head);
+          assert.ok(face.y > .79, "the head stays above water while the stroke blends");
+          if (i < 45) continue;
+          const hips = relative(pelvis);
+          assert.ok(hips.y < .79, "swimming keeps the hips below water");
+          if (speed) assert.ok(face.z > hips.z + .36 && feet.every(foot => relative(foot).z < hips.z - .45),
+            "the swimmer leads with the head and kicks behind the hips");
+          else assert.ok(Math.abs(face.z - hips.z) < .25, "the swimmer treads upright");
+        }
+      }
+      assert.deepEqual(outer.position.toArray(), [14, 6, -22], "floating never moves the network frame");
       for (const [speed, direction] of [[2.45, 1], [5.15, 1], [1.35, -1], [2.45, -1], [2.8, -1], [5.15, -1]]) {
         outer.position.set(0, 0, 0); outer.rotation.y = 0; outer.updateMatrixWorld(true); motion.reset();
         const standing = feet.map(joint => joint.getWorldPosition(new Vector3()));

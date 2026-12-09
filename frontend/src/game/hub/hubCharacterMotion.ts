@@ -81,6 +81,35 @@ const loop = (id: Motion, duration: number, pose: (phase: number) => Pose, sampl
   keys: Array.from({ length: samples + 1 }, (_, index) => [index / samples, pose(index === samples ? 0 : index / samples * Math.PI * 2)] as const),
 });
 
+// The server floats the actor with its feet .79 m below the surface. Only
+// offset the local mesh, keeping the body and the kick relative to that plane.
+function waterPose(rig: GaitRig, phase: number, swimming: boolean): Pose {
+  const stroke = Math.sin(phase), sweep = Math.cos(phase);
+  const kick = swimming ? Math.sin(2 * phase) : stroke;
+  const hipY = (swimming ? .58 : .32) + .015 * Math.cos(2 * phase);
+  const foot = (leg: GaitFootRig, sign: number) => {
+    const beat = sign * kick;
+    return swimming
+      ? [0, hipY - .22 + .12 * beat - leg.ankle[1], -.87 * leg.length, 0, 2.38 + .14 * beat] as const
+      : [.06 * sign, hipY - .70 * leg.length - leg.ankle[1], .13 * beat, 0, .45 + .16 * beat] as const;
+  };
+  const arm = (side: number) => swimming ? [
+    [side * (.38 - .17 * side * stroke), -.25 + side * .19 * sweep, .36 + side * .52 * stroke],
+    [-side * .18, -.28 + side * .22 * sweep, .86 + side * .18 * stroke],
+  ] as const : [
+    [.75 * side, -.5, .15], [.48 * side * sweep, -.15 + .1 * stroke, .68],
+  ] as const;
+  return {
+    rise: hipY - (rig.feet.l.hip[1] + rig.feet.r.hip[1]) / 2,
+    pelvis: [swimming ? 1.14 : .13, 0, 0],
+    torso: swimming ? [-.18, .025 * stroke, .10 * sweep] : [.025 * sweep, .03 * stroke, 0],
+    head: swimming ? [-.78, .06 * stroke, -.06 * sweep] : [-.12, 0, 0],
+    left: arm(1), right: arm(-1), fingers: ["open", "open"],
+    feet: { l: foot(rig.feet.l, 1), r: foot(rig.feet.r, -1) },
+    knees: swimming ? { l: [.08, -1, .2], r: [-.08, -1, .2] } : undefined,
+  };
+}
+
 /** These clips never use the garage's circular walking root motion. Bone axes
  * are fitted by the same IK retargeter used for the shipped hero animations.
  */
@@ -100,25 +129,8 @@ export const createHubCharacterEmotes = (
     left: [[.32, -.85, .3], [.05, -.55, .7]], right: [[-.32, -.85, .3], [-.05, -.55, .7]],
     feet: { l: [0, .18, .05], r: [0, .27, -.09] },
   }] as const) },
-  // In water, a stationary character sculls and kicks rather than freezing
-  // in the airborne pose. Faster strokes lean into the water and alternate
-  // the arms; neither clip changes the character's authoritative feet.
-  loop("tread", 2.0, phase => ({
-    torso: [-.10 + .02*Math.sin(phase*2), .025*Math.sin(phase), 0],
-    head: [.075, 0, 0],
-    left: [[.48, -.36, .48], [.54, -.70 + .08*Math.sin(phase), .22]],
-    right: [[-.48, -.36, .48], [-.54, -.70 - .08*Math.sin(phase), .22]],
-    feet: { l:[0,.12,.10*Math.sin(phase)], r:[0,.12,-.10*Math.sin(phase)] },
-  }), 32),
-  loop("swim", 1.2, phase => ({
-    torso: [-.34 + .04*Math.sin(phase*2), .035*Math.sin(phase), 0],
-    head: [.14, .08*Math.sin(phase), 0],
-    left: [[.32, -.18 + .40*Math.sin(phase), .74],
-      [.23, -.35 + .24*Math.sin(phase+.7), .92]],
-    right: [[-.32, -.18 - .40*Math.sin(phase), .74],
-      [-.23, -.35 - .24*Math.sin(phase+.7), .92]],
-    feet: { l:[0,.15,.12*Math.sin(phase*2)], r:[0,.15,-.12*Math.sin(phase*2)] },
-  }), 32),
+  loop("tread", 2.0, phase => waterPose(rig, phase, false), 32),
+  loop("swim", 1.2, phase => waterPose(rig, phase, true), 32),
   loop("climb", 1.55, phase => ({
     torso: [-.16,.06*Math.sin(phase),0], head: [.06,0,0],
     left: [[.34,-.12+.48*Math.sin(phase),.65],[.27,.32+.34*Math.sin(phase),.82]],

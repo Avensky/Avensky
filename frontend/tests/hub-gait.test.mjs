@@ -212,6 +212,19 @@ test('dressed rigs keep hands clear of legs and stock garments throughout traver
             action.time = phase * clip.duration;
             mixer.update(0); root.updateMatrixWorld(true);
             checkJoints();
+            if (kind === 'swim' || kind === 'tread') {
+              // Same distance from the server's feet anchor as FLOAT_DEPTH in swimming.rs.
+              const water = .79, head = point('head'), hips = point('pelvis');
+              assert.ok(head.y > water + .045 && head.y < water + .32 && hips.y < water,
+                `${kind}: head must clear the surface with hips submerged (head ${head.y}, hips ${hips.y})`);
+              if (kind === 'swim') {
+                assert.ok(head.z > hips.z + .36, 'stroke leans into the direction of travel');
+                for (const side of ['l', 'r']) {
+                  const ankle = point(`foot_${side}`);
+                  assert.ok(ankle.z < hips.z - .45 && ankle.y < water, 'kick trails the hips underwater');
+                }
+              } else assert.ok(Math.abs(head.z - hips.z) < .25, 'treading stays upright');
+            }
             const surfaces = skin.map(posedSurface);
             for (const side of ['l','r']) {
               const wrist = point(`hand_${side}`), finger = point(`middle_03_${side}`);
