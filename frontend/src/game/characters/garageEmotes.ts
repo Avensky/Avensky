@@ -511,11 +511,14 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
         if (!shape && !independent) return;
         const rig = handRigs[side];
         if (!rig) return;
+        // A per-digit curl without a named gesture still has a neutral
+        // reference. Never pass null/undefined to the shape comparisons.
+        const baseShape = shape ?? "open";
         for (const { joint, axis, name, segment } of rig.fingers) {
-          const extended = shape === "open" || (name === "index" && ["point", "peace", "three", "finger-gun", "frame"].includes(shape))
-            || (name === "thumb" && ["finger-gun", "thumb-up", "frame", "shaka"].includes(shape))
-            || (name === "middle" && (shape === "peace" || shape === "three")) || (name === "ring" && shape === "three")
-            || (name === "pinky" && shape === "shaka");
+          const extended = baseShape === "open" || (name === "index" && ["point", "peace", "three", "finger-gun", "frame"].includes(baseShape))
+            || (name === "thumb" && ["finger-gun", "thumb-up", "frame", "shaka"].includes(baseShape))
+            || (name === "middle" && (baseShape === "peace" || baseShape === "three")) || (name === "ring" && baseShape === "three")
+            || (name === "pinky" && baseShape === "shaka");
           const curved = (shape === "heart" && (name === "index" || name === "thumb"))
             || ((shape === "finger-heart" || shape === "pinch") && name === "index");
           const bend = extended ? -.16 : curved ? .39 : shape === "paw" ? .66 : .96;
