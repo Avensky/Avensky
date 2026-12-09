@@ -11,6 +11,8 @@ import { decodeTaxiPickup, type TaxiPickup } from "./taxiPickup";
 export type HubActor = { id: string; feet: [number, number, number]; yaw: number; speed: number; grounded: boolean;
   swimming?: boolean; climbing?: boolean; grip_seconds?: number;
   vaulting?: boolean; vault_progress?: number;
+  /** Collision-derived rail top and front-face distance. */
+  vault_height?: number; vault_front?: number;
   /** Short server-owned post-catch window to hold Jump before gravity returns. */
   catch_seconds?: number;
   climb_mode?: "ascending" | "hanging" | "cornering"; climb_shift?: number;
@@ -71,6 +73,15 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
       (entry.vault_progress !== undefined && (!Number.isFinite(entry.vault_progress) ||
         entry.vault_progress<0 || entry.vault_progress>1 ||
         (entry.vaulting!==true && entry.vault_progress!==0))) ||
+      ((entry.vault_height === undefined) !== (entry.vault_front === undefined)) ||
+      (entry.vault_height !== undefined && (!Number.isFinite(entry.vault_height) ||
+        (entry.vaulting === true
+          ? entry.vault_height < .475 || entry.vault_height > 1.185
+          : entry.vault_height !== 0))) ||
+      (entry.vault_front !== undefined && (!Number.isFinite(entry.vault_front) ||
+        (entry.vaulting === true
+          ? entry.vault_front < .335 || entry.vault_front > .835
+          : entry.vault_front !== 0))) ||
       (entry.climb_mode !== undefined && entry.climb_mode !== null &&
         (entry.climbing !== true || typeof entry.climb_mode !== "string" ||
           !["ascending","hanging","cornering"].includes(entry.climb_mode))) ||
@@ -93,6 +104,9 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
       climbing: entry.climbing === true, dead: entry.dead === true,
       vaulting: entry.vaulting === true,
       vault_progress: typeof entry.vault_progress === "number" ? entry.vault_progress : 0,
+      // Snapshot compatibility for an older server while a vault is active.
+      vault_height: entry.vaulting === true ? (typeof entry.vault_height === "number" ? entry.vault_height : .86) : 0,
+      vault_front: entry.vaulting === true ? (typeof entry.vault_front === "number" ? entry.vault_front : .56) : 0,
       climb_mode: entry.climb_mode === "hanging" ? "hanging" :
         entry.climb_mode === "ascending" ? "ascending" :
         entry.climb_mode === "cornering" ? "cornering" : undefined,
