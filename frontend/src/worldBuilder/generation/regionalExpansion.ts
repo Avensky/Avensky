@@ -53,6 +53,17 @@ export function regionalExpansion(existing:Path[]) {
   const paths:Run[]=[], objects:LayoutObject[]=[];
   function run(id:string,name:string,p:V3[],width:number,surface:Run["surface"]="firm",rise=0) {
     const points=graded(smooth(p,rise?13:23),surface==="firm"?.10:.16,rise);
+    if(id==="north-sand"){
+      // Both mouths overlap the I-5 turnaround. Hold its grade through the
+      // entire paved width before blending into the descending sand wash.
+      for(const point of points){
+        const d=distance(point,p[0]);
+        if(d>=50)continue;
+        const t=Math.min(1,Math.max(0,(d-20)/30));
+        const apron=p[0][1]+.012*Math.min(1,d/8);
+        point[1]=apron+(point[1]-apron)*t*t*(3-2*t);
+      }
+    }
     if(surface!=="firm" && points.some(([x,,z])=>waterAt(x,z))) throw Error(id+" meets water");
     paths.push({id,name,points,width,surface,elevated:!!rise});
   }

@@ -39,8 +39,8 @@ test("one normal starting world with original files still recoverable",()=>{
   delete view.regional_world_id;
   assert.equal(currentOpenWorld(view).id,3);
 });
+const loop=["bin-horton-avenue-2-1","bin-barrio-approach","bay-bridge","bay-village","bay-strand","-bin-ib-palm","i5-2","-bin-downtown-feeder"];
 test("Bay Loop closes through real shared sockets and all new lanes have a return to downtown",()=>{
-  const loop=["bin-horton-avenue-2-1","bin-barrio-approach","bay-bridge","bay-village","bay-strand","-bin-ib-palm","i5-2","-bin-downtown-feeder"];
   const legs=loop.map(id=>id.startsWith("-")?[end(id.slice(1)),start(id.slice(1))]:[start(id),end(id)]);
   legs.forEach(([,to],i)=>assert.deepEqual(to,legs[(i+1)%legs.length][0],loop[i]));
   const home=graph.lanes.findIndex(l=>l.road==="bin-horton-cross-1-1-0");
@@ -55,15 +55,19 @@ test("Bay Loop closes through real shared sockets and all new lanes have a retur
     }
   }
 });
-test("Rapier finds wheel support along both sides of the new roads and trails",async t=>{
+test("Rapier finds wheel support on both sides of the full Bay Loop, new roads and trails",async t=>{
   await RAPIER.init();
   const world=makeWorld(doc.authored_layout);
   let samples=0;
   try{
-    for(const path of paths)for(let i=1;i<path.points.length;i++){
+    const corridors=new Set([...paths,...loop.map(id=>road(id.replace(/^-/, "")))]);
+    for(const path of corridors)for(let i=1;i<path.points.length;i++){
       const a=path.points[i-1], b=path.points[i], length=Math.hypot(b[0]-a[0],b[2]-a[2]);
-      assert.ok(Math.abs(b[1]-a[1])/length<=(path.surface==="firm"?.10001:.16001));
-      for(const u of [.15,.5,.85])for(const lane of [-1,1])for(const wheel of [-.82,.82]){
+      assert.ok(Math.abs(b[1]-a[1])/length<=(path.surface==="sand" || path.surface==="dirt" ? .16001 : .10001));
+      // Sample long segments at least every 4 m, including both tire tracks.
+      const n=Math.max(3,Math.ceil(length/4));
+      for(let j=0;j<n;j++)for(const lane of [-1,1])for(const wheel of [-.82,.82]){
+        const u=(j+.5)/n;
         const shift=lane*Math.min(2.3,path.width/4)+wheel;
         const x=a[0]+(b[0]-a[0])*u-(b[2]-a[2])/length*shift;
         const z=a[2]+(b[2]-a[2])*u+(b[0]-a[0])/length*shift;
@@ -72,6 +76,22 @@ test("Rapier finds wheel support along both sides of the new roads and trails",a
         const item=hit?.collider.parent().userData;
         assert.ok(hit && hit.normal.y>.8 && (item.terrain?.traffic||item.terrain?.trail||item.piece==="excavated-road"),
           JSON.stringify({id:path.id,i,u,x,z,y,surface:item?.id}));
+        samples++;
+      }
+    }
+    // A valid surface on either side of the pavement edge can still hide
+    // a drop. Trace each tire across the overlap in both trail directions.
+    const sand=road("north-sand").points;
+    for(const [a,b] of [sand,sand.toReversed()])for(const wheel of [-.82,.82]){
+      const yaw=Math.atan2(b[0]-a[0],b[2]-a[2]);
+      let previous;
+      for(let d=.5;d<=23;d+=.25){
+        const x=a[0]+Math.sin(yaw)*d+Math.cos(yaw)*wheel;
+        const z=a[2]+Math.cos(yaw)*d-Math.sin(yaw)*wheel;
+        const hit=world.castRay(new RAPIER.Ray({x,y:a[1]+1,z},{x:0,y:-1,z:0}),2,true);
+        assert.ok(Number.isFinite(hit?.toi));
+        if(previous!=null)assert.ok(Math.abs(hit.toi-previous)<.03,"step at I-5 wash "+d);
+        previous=hit.toi;
         samples++;
       }
     }

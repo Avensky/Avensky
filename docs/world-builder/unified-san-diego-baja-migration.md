@@ -76,8 +76,10 @@ no spawn or routing authority.
 
 - Run `node scripts/prepare-unified-world-sectors.mjs --check` and
   `node --test frontend/tests/unified-*.test.mjs frontend/tests/geo-coastal-scrub.test.mjs`.
-- Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- regional_land regional_entry horton_signal world_resume parking_is_exclusive` for controls, terrain delivery, persistence and isolation.
+- Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- regional_land regional_entry regional_rally_frs horton_signal world_resume parking_is_exclusive` for controls, terrain delivery, persistence and isolation.
 - Build the server and run `AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test --test-concurrency=1 deploy/staging-access/regional-land.test.mjs deploy/staging-access/regional-crossing.test.mjs`.
+- The route checks trace 8,500 wheel positions across the entire loop, the new streets and the two trails. At the sand junction they check each tire every 25 cm for a discontinuity where the asphalt ends. The earlier downhill profile dropped 32 cm at the pavement edge. Both mouths now follow the turnaround through its width before easing onto sand.
+- The Rust trail test places the Rally FR-S 6 m into each trail, settles it, then starts a rolling approach at 8 m/s and drives at 55% throttle for at least 32 m. It checks lateral drift, survival and four-wheel contact on at least 95% of steps. This isolates the entrances. It does not measure a full trail lap or establish a fastest vehicle.
 - Two local WebSocket clients joined the same regional room with 1,432 streamed and 1,976 full objects, matching collider lists and shared signal state. Both observed the Rally FR-S with a 20 mm lift and softer spring setting relative to the stock BRZ. Each car settled on four wheels.
 - In the separate boundary test two BRZs drove 98.04 m from Matadero toward El Soler and 104.74 m on Internacional. Both kept four grounded wheels at every sample. The eastward crossing added 21 land tiles. These are headless simulations. A full driven bay circuit, trail handling, camera transitions, long-distance reconnect and physical phone performance remain unverified.
 
