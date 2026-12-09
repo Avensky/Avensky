@@ -112,6 +112,9 @@ struct Actor<'a> {
     yaw: f32,
     speed: f32,
     grounded: bool,
+    /// Signed Y speed of a free airborne actor, in m/s. Zero during
+    /// walking, swimming, wall climbing, vaulting, or vehicle transitions.
+    vertical_speed: f32,
     swimming: bool,
     climbing: bool,
     vaulting: bool,
@@ -945,6 +948,13 @@ impl Hub {
     pub fn frame(&mut self, world: usize, tick: u64, connected: impl Fn(&str) -> bool) -> Option<String> {
         let actors: Vec<_> = self.walkers.iter().filter(|(id, _)| connected(id)).map(|(id, actor)| Actor {
             id, feet: [actor.feet.x, actor.feet.y, actor.feet.z], yaw: actor.yaw, speed: actor.speed, grounded: actor.grounded,
+            vertical_speed: if actor.grounded || actor.swimming || actor.grip.is_some() ||
+                actor.vault.is_some() || actor.dead_until.is_some() ||
+                actor.transition.is_some() || actor.taxi.as_ref().is_some_and(taxi::Ride::riding) {
+                0.0
+            } else {
+                actor.vertical.clamp(-24.0, 5.15)
+            },
             swimming: actor.swimming, climbing: actor.grip.is_some(),
             vaulting:actor.vault.is_some(),
             vault_progress:actor.vault.as_ref().map_or(0.0,|v|v.progress()),
@@ -1963,6 +1973,41 @@ mod human_vault_tests {
                 "unsupported barrier or missing far-side floor does not enable a teleport vault");
             assert!(avatar.vertical>4.0,"normal Jump stays functional");
         }
+    }
+
+    #[test]
+    fn ordinary_jump_reports_signed_server_velocity_and_clears_it_on_landing() {
+        let physics=fenced_floor(1.65,true);
+        let mut hub=Hub::default();
+        hub.place_test_walker("walker",[0.0,0.025,-1.2],true);
+        hub.input("walker",Motion{jump:1,..Motion::default()},0);
+        hub.step(&physics,0);
+        let takeoff:serde_json::Value=serde_json::from_str(
+            &hub.frame(9,0,|_|true).unwrap()).unwrap();
+        assert_eq!(takeoff["actors"][0]["grounded"],false);
+        assert!(takeoff["actors"][0]["vertical_speed"].as_f64().unwrap()>4.7,
+            "normal jumping exposes upward server Y motion");
+        assert_eq!(takeoff["actors"][0]["vaulting"],false);
+        let mut falling=false;
+        let mut landed=false;
+        for tick in 1..100 {
+            hub.step(&physics,tick);
+            let status:serde_json::Value=serde_json::from_str(
+                &hub.frame(9,tick,|_|true).unwrap()).unwrap();
+            let row=&status["actors"][0];
+            if !row["grounded"].as_bool().unwrap() &&
+                row["vertical_speed"].as_f64().unwrap() < -1.0 {
+                falling=true;
+            }
+            if row["grounded"].as_bool().unwrap() {
+                assert_eq!(row["vertical_speed"],0.0,
+                    "the landing animation must not inherit stale falling velocity");
+                landed=true;
+                break;
+            }
+        }
+        assert!(falling,"the jumping arc must pass through a descending phase");
+        assert!(landed,"the server must report a supported landing");
     }
 
     #[test]
