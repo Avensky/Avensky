@@ -17,11 +17,11 @@ const result = await build({
     load(id) {
       if (id !== '\0' + entry) return;
       return `
-        import { BufferGeometry, Float32BufferAttribute, Group, HemisphereLight, Matrix4, Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+        import { BufferGeometry, Float32BufferAttribute, Group, HemisphereLight, Matrix4, Mesh, PerspectiveCamera, Scene, ShaderLib, Vector3, WebGLRenderer } from 'three';
         import { prepareBrzInstruments } from '/src/vehicles/cockpit/brzInstruments';
         import { prepareBrzInstrumentDetail } from '/src/vehicles/cockpit/brzInstrumentDetail';
         import { prepareRacingGauges } from '/src/vehicles/cockpit/racingGauges';
-        window.parts = { BufferGeometry, Float32BufferAttribute, Group, HemisphereLight, Matrix4, Mesh, PerspectiveCamera, Scene,
+        window.parts = { BufferGeometry, Float32BufferAttribute, Group, HemisphereLight, Matrix4, Mesh, PerspectiveCamera, Scene, ShaderLib,
           Vector3, WebGLRenderer, prepareBrzInstruments, prepareBrzInstrumentDetail, prepareRacingGauges };
       `;
     },
@@ -57,9 +57,12 @@ try {
       assert.equal(counts.outsideFrames, 51);
       assert.equal(counts.returns, 1); // The asymmetric driving view fully loses the cluster on one side.
     }
-    assert.ok(counts.placementsShown > 0 && counts.mipmaps === counts.uploads + counts.podUploads);
+    assert.ok(counts.placementsShown > 0 && counts.mipmaps === counts.printUploads + counts.uploads + counts.podUploads);
     if (scenario.startsWith('pods-')) assert.ok(counts.podUploads && counts.podDraws && counts.podTriangles);
-    else assert.ok(counts.uploads > 0);
+    else {
+      assert.ok(counts.uploads > 0, 'no live readings reached the GPU');
+      assert.equal(counts.printUploads, 1, 'constant calibration must upload the printed face only once');
+    }
     // At extreme yaw Chromium rounds the perspective terms on CSS readback.
     // Also verify the full precision values actually sent to the browser.
     assert.ok(counts.maxLayoutErrorPx < .1, 'browser bounds mismatch ' + counts.maxLayoutErrorPx);
@@ -75,7 +78,7 @@ try {
 // Count assignments separately from browser layout. Check the actual texture
 // traffic via Three's normal initialization path without drawing the world.
 function replay(scenario) {
-  const { BufferGeometry, Float32BufferAttribute, Group, HemisphereLight, Matrix4, Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer,
+  const { BufferGeometry, Float32BufferAttribute, Group, HemisphereLight, Matrix4, Mesh, PerspectiveCamera, Scene, ShaderLib, Vector3, WebGLRenderer,
     prepareBrzInstruments, prepareBrzInstrumentDetail, prepareRacingGauges } = window.parts;
   Date.now = () => Date.UTC(2026, 0, 1, 12, 30);
   const model = new Group(), geometry = new BufferGeometry(), positions = [];
@@ -90,7 +93,7 @@ function replay(scenario) {
   scene.add(model, new HemisphereLight(0xffffff, 0x999999, 2));
   mesh.visible = !drawPods;
   const faces = [cluster.face, ...pods.faces], counts = { frames: 180, projections: 0, corners: 0, pointTransforms: 0,
-    matrixProducts: 0, styles: 0, uploads: 0, mipmaps: 0, placementsShown: 0, paints: 0,
+    matrixProducts: 0, styles: 0, printUploads: 0, uploads: 0, mipmaps: 0, placementsShown: 0, paints: 0,
     sizeWrites: 0, clipWrites: 0, maxLayoutErrorPx: 0,
     podDraws: 0, podTriangles: 0, podUploads: 0, podPaints: 0, hiddenPodPaints: 0, hiddenPodFrames: 0,
     outsideFrames: 0, outsidePaints: 0, outsideUploads: 0, returns: 0, meshDraws: 0 };
@@ -140,12 +143,18 @@ function replay(scenario) {
   const detail = prepareBrzInstrumentDetail(cluster.face, pods.faces);
   const renderer = new WebGLRenderer(), gl = renderer.getContext();
   if (drawPods) renderer.setSize(844, 390);
+  // The CSS composite is never uploaded. Track both textures used in the
+  // physical draw, including replacement of the live sampler on density changes.
+  const shader = { fragmentShader: ShaderLib.basic.fragmentShader, uniforms: {} };
+  mesh.material.onBeforeCompile(shader, renderer);
+  const live = shader.uniforms.brzLive;
   const podCanvases = new Set(pods.faces.map(pod => pod.canvas));
   for (const method of ['texImage2D', 'texSubImage2D', 'generateMipmap']) {
     const original = gl[method].bind(gl);
     gl[method] = (...args) => {
       if (method === 'generateMipmap') counts.mipmaps++;
-      else if (args.at(-1) === cluster.face.canvas) counts.uploads++;
+      else if (args.at(-1) === mesh.material.map.image) counts.printUploads++;
+      else if (args.at(-1) === live.value.image) counts.uploads++;
       else if (podCanvases.has(args.at(-1))) counts.podUploads++;
       return original(...args);
     };
@@ -225,7 +234,7 @@ function replay(scenario) {
       }
     }
     const outside = outsideCamera(camera);
-    const texture = mesh.material.map, version = texture.version, uploads = counts.uploads;
+    const texture = live.value, version = texture.version, uploads = counts.uploads;
     if (detail.clusterInView !== false) cluster.update(data, options);
     else if (!outside) throw Error('Skipped a potentially visible face at frame ' + i);
     detail.show?.(document.body, eye, steer, .051);
@@ -234,11 +243,15 @@ function replay(scenario) {
     if (scenario === 'mirrors-render') {
       renderer.render(mesh, camera);
       counts.meshDraws += renderer.info.render.calls;
-    } else if (!drawPods) renderer.initTexture(texture);
-    counts.paints += texture.version - version;
+    } else if (!drawPods) {
+      renderer.initTexture(mesh.material.map);
+      renderer.initTexture(live.value);
+    }
+    const painted = live.value !== texture || live.value.version !== version;
+    if (painted) counts.paints++;
     if (outside) {
       counts.outsideFrames++;
-      counts.outsidePaints += texture.version - version;
+      if (painted) counts.outsidePaints++;
       counts.outsideUploads += counts.uploads - uploads;
     } else {
       if (wasOutside) counts.returns++;
