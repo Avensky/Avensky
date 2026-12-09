@@ -1,0 +1,94 @@
+name: Audit private Rainy City scene
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/audit-rainy-city.yml']
+permissions: {}
+jobs:
+  configuration:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    outputs:
+      role: ${{ steps.role.outputs.arn }}
+    steps:
+      - id: role
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          [[ "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$ ]]
+          printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
+  inspect:
+    needs: configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      id-token: write
+    steps:
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.configuration.outputs.role }}
+          role-duration-seconds: 900
+          mask-aws-account-id: true
+          inline-session-policy: >-
+            {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"s3:GetObject","Resource":"arn:aws:s3:::caring-vegan/staging/objects/Rainy Urban City.zip"}]}
+      - name: Download and inspect without extracting the archive
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          archive="$(mktemp)"
+          trap 'rm -f -- "$archive"' EXIT
+          aws s3api get-object --bucket caring-vegan --key 'staging/objects/Rainy Urban City.zip' "$archive" >/dev/null
+          python3 - "$archive" <<'PY'
+          import collections
+          import hashlib
+          import json
+          import pathlib
+          import struct
+          import sys
+          import zipfile
+
+          path = pathlib.Path(sys.argv[1])
+          with path.open('rb') as stream:
+              digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+          with zipfile.ZipFile(path) as archive:
+              files = [entry for entry in archive.infolist() if not entry.is_dir()]
+              counts = collections.Counter(pathlib.PurePosixPath(entry.filename).suffix.lower() for entry in files)
+              scenes = []
+              for entry in files:
+                  kind = pathlib.PurePosixPath(entry.filename).suffix.lower()
+                  if kind not in {'.gltf', '.glb', '.blend', '.fbx'}:
+                      continue
+                  scene = {'format': kind, 'bytes': entry.file_size}
+                  if kind in {'.gltf', '.glb'}:
+                      with archive.open(entry) as stream:
+                          if kind == '.glb':
+                              magic, version, _, size, chunk_type = struct.unpack('<4sIIII', stream.read(20))
+                              if (magic, version, chunk_type) != (b'glTF', 2, 0x4E4F534A):
+                                  raise ValueError('Invalid GLB scene header')
+                          else:
+                              size = entry.file_size
+                          if size <= 32 * 1024 * 1024:
+                              model = json.loads(stream.read(size))
+                              nodes = model.get('nodes', [])
+                              scene.update(
+                                  meshes=len(model.get('meshes', [])),
+                                  mesh_instances=sum('mesh' in node for node in nodes),
+                                  materials=len(model.get('materials', [])),
+                                  animations=len(model.get('animations', [])),
+                                  collider_named_nodes=sum(
+                                      any(word in node.get('name', '').lower() for word in ('collider', 'collision', 'ucx_'))
+                                      for node in nodes
+                                  ),
+                              )
+                          else:
+                              scene['inspection'] = 'scene JSON exceeds inspection limit'
+                  scenes.append(scene)
+              print(json.dumps({
+                  'bytes': path.stat().st_size, 'sha256': digest,
+                  'entries_by_extension': dict(counts), 'scenes': scenes,
+              }, ensure_ascii=True, indent=2))
+          PY
