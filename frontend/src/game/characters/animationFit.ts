@@ -1,6 +1,13 @@
-import { MathUtils } from "three";
+import { MathUtils, type Object3D } from "three";
 import type { CharacterLook } from "./characterCatalog";
 import type { XYZ } from "./garageEmotes";
+
+/** Check the bound layer because a requested item may still be loading. */
+export function hasFlaredRookVest(root: Object3D) {
+  return root.children.some(child => child.visible &&
+    (child.userData.rookLayerId === "rook-medieval:vest-outfit-04" ||
+     child.userData.rookLayerId === "rook-medieval:vest-outfit-05"));
+}
 
 export function usesFittedAnimation(look: CharacterLook) {
   const separates = look.garments?.top || look.garments?.skirt || look.garments?.pants || look.garments?.dress || look.selectedSkirt;

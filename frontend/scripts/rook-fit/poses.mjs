@@ -33,7 +33,7 @@ export function reachSample(root, handle, tick) {
   };
 }
 
-export function* samplePoses(root, rig, checkPanel) {
+export function* samplePoses(root, rig, checkTransition) {
   const parent = root.parent;
   const gait = createHubCharacterEmotes(measureHubGait(root)).filter((e) =>
     ["hub-idle", "hub-walk", "hub-run"].includes(e.id),
@@ -101,7 +101,8 @@ export function* samplePoses(root, rig, checkPanel) {
       playback.sample(tick / 60, 1 / 60);
       if (kind === "enter" && tick >= 39 && tick <= 114) trace.push(reachSample(root, rig.door(1).handle, tick));
       // The glass can pass through a cuff between two garment samples.
-      if (kind === "enter" ? tick >= 59 && tick <= 110 : tick >= 256 && tick <= 308) checkPanel?.(tick);
+      const nearDoor = kind === "enter" ? tick >= 59 && tick <= 110 : tick >= 256 && tick <= 308;
+      checkTransition?.(tick, nearDoor);
       if (tick % 12 === 0 || tick === Math.round(duration * 60)) yield [kind, tick / 60, trace.splice(0)];
     }
     playback.stop();

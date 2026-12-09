@@ -65,7 +65,30 @@ def inputs(private, objects, trials):
     return files
 
 
-def validate_samples(rows):
+def validate_skin_trace(rows):
+    """Each 60 Hz skin trace must agree with the independent garment samples."""
+    for kind, last in (("enter", 342), ("exit", 348)):
+        next_tick = 0
+        for row in rows:
+            if row["kind"] != kind:
+                continue
+            end = round(row["t"] * 60)
+            frames = row.get("skin", [])
+            if not frames or [f["tick"] for f in frames] != list(range(next_tick, end + 1)):
+                raise ValueError(f"Incomplete {kind} skin trace")
+            for tag in ("source", "trial"):
+                if any(type(f.get(tag)) is not int or f[tag] < 0 for f in frames):
+                    raise ValueError(f"Invalid {tag} skin count")
+                counts = [v for key, v in row["pairs"].items()
+                          if key.startswith(tag + "|") and key.endswith("|Rook_BODY_Visible")]
+                if not counts or sum(counts) != frames[-1][tag]:
+                    raise ValueError(f"Inconsistent {tag} skin count")
+            next_tick = end + 1
+        if next_tick != last + 1:
+            raise ValueError(f"Missing {kind} skin endpoint")
+
+
+def validate_samples(rows, *, vest_trial=False):
     counts = {"idle": 1, "walk": 16, "run": 16, "crouch-probe": 8,
               "sit": 1, "steer": 17, "enter": 30, "exit": 30}
     if Counter(row["kind"] for row in rows) != counts:
@@ -80,6 +103,8 @@ def validate_samples(rows):
             raise ValueError(f"Incomplete {kind} {field} trace")
         if field == "door" and any(not isinstance(frame.get("pairs"), dict) for frame in frames):
             raise ValueError(f"Missing {kind} door measurement")
+    if vest_trial:
+        validate_skin_trace(rows)
     return samples
 
 
@@ -124,7 +149,7 @@ def run(args):
                     out / (label+"-"+Path(name).name+".jpg")).write_bytes(base64.b64decode(data.split(",")[1])))
                 rows = page.evaluate("""async params => (await import('/audit.js')).review(...params)""",
                                      [number, suffix, correct, not args.no_images])
-                samples = validate_samples(rows)
+                samples = validate_samples(rows, vest_trial=not correct and number in (4, 5))
                 if not correct:
                     baseline = samples
                 elif samples != baseline:

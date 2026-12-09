@@ -224,10 +224,15 @@ test("world driver entry keeps the left-hand grip when sampled late and releases
     const { createHubVehicleRig } = await vite.ssrLoadModule("/src/game/hub/hubVehicleRig.ts");
     const { createHubVehiclePerformance, HUB_ENTRY_APPROACH_SECONDS } = await vite.ssrLoadModule("/src/game/hub/hubVehiclePerformance.ts");
     const { createHubCharacterMotion } = await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
-    const prepare = async (model, gender, atOrigin = false) => {
+    const prepare = async (model, gender, atOrigin = false, vest = null) => {
       const rig = createHubVehicleRig(carSource(model), model), door = rig.door(1);
       const world = new Group(), car = new Group(), avatar = new Group();
       const { scene: hero } = await new GLTFLoader().parseAsync(await readFile(`tests/fixtures/villager-${gender}-rig.json`, "utf8"), "");
+      if (vest) {
+        const layer = new Group();
+        layer.userData.rookLayerId = "rook-medieval:vest-outfit-" + vest;
+        hero.add(layer);
+      }
       world.add(car, avatar);
       if (!atOrigin) { car.position.set(8, 0, -4); car.rotation.y = .5; }
       car.add(rig.root);
@@ -246,14 +251,17 @@ test("world driver entry keeps the left-hand grip when sampled late and releases
       const pose = () => ["head", "upperarm_l", "lowerarm_l", "middle_01_l", "middle_01_r", "foot_l", "foot_r"].map(position);
       return { hero, rig, door, playback, pose, position, palm, rest, dispose() { playback.stop(); motion.dispose(); rig.dispose(); } };
     };
-    for (const model of ["brz", "camaro"]) for (const gender of ["female", "male"]) {
-      const sequential = await prepare(model, gender);
+    for (const [model, gender, vest] of [
+      ["brz", "female"], ["brz", "male"], ["camaro", "female"], ["camaro", "male"],
+      ["brz", "male", "04"], ["brz", "male", "05"],
+    ]) {
+      const sequential = await prepare(model, gender, false, vest);
       let late;
       try {
         for (const seconds of [0, .3, HUB_ENTRY_APPROACH_SECONDS])
           sequential.playback.sample(seconds, 1 / 60);
         for (const phase of [.31, .74, .98]) {
-          late?.dispose(); late = await prepare(model, gender);
+          late?.dispose(); late = await prepare(model, gender, false, vest);
           const elapsed = HUB_ENTRY_APPROACH_SECONDS + phase;
           sequential.playback.sample(elapsed, 1 / 60); late.playback.sample(elapsed, 0);
           assert(Math.abs(sequential.door.angle - late.door.angle) < .000001, "a late observer samples the same door phase");
@@ -302,7 +310,7 @@ test("world driver entry keeps the left-hand grip when sampled late and releases
           assert(peak < .075, `${gender}: bound wrist travel per 60 Hz frame (${peak})`);
           assert(slip < .001, `${gender}: feet stay planted through the pull and release (${slip})`);
           assert(worstGap < .01, `${gender}: stay within 1 cm of the moving grip (${worstGap})`);
-          const origin = await prepare(model, gender, true);
+          const origin = await prepare(model, gender, true, vest);
           try {
             for (const tick of [60, 72, 85, 126, 140, 156, 168, 180, 192]) {
               playback.sample(tick / 60, 1 / 60);

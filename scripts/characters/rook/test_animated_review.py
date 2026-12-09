@@ -1,6 +1,6 @@
 import unittest
 
-from animated_review import validate_samples
+from animated_review import validate_samples, validate_skin_trace
 
 
 class AnimatedReviewTests(unittest.TestCase):
@@ -21,3 +21,26 @@ class AnimatedReviewTests(unittest.TestCase):
         entry["door"].pop(20)
         with self.assertRaisesRegex(ValueError, "Incomplete enter door trace"):
             validate_samples(rows)
+
+    def test_skin_trace_catches_a_single_frame_gap_or_stale_measurement(self):
+        rows = []
+        for kind, last in (("enter", 342), ("exit", 348)):
+            first = 0
+            for end in [*range(0, last, 12), last]:
+                rows.append({"kind": kind, "t": end / 60,
+                             "pairs": {"source|vest|Rook_BODY_Visible": 1, "trial|vest|Rook_BODY_Visible": 0},
+                             "skin": [{"tick": t, "source": 1, "trial": 0} for t in range(first, end + 1)]})
+                first = end + 1
+        validate_skin_trace(rows)
+        with self.assertRaisesRegex(ValueError, "Missing exit skin endpoint"):
+            validate_skin_trace(rows[:-1])
+        rows[1]["skin"][1]["trial"] = -1
+        with self.assertRaisesRegex(ValueError, "Invalid trial skin count"):
+            validate_skin_trace(rows)
+        rows[1]["skin"][1]["trial"] = 0
+        rows[-1]["skin"][-1]["source"] = 2
+        with self.assertRaisesRegex(ValueError, "Inconsistent source skin count"):
+            validate_skin_trace(rows)
+        rows[1]["skin"].pop(3)
+        with self.assertRaisesRegex(ValueError, "Incomplete enter skin trace"):
+            validate_skin_trace(rows)

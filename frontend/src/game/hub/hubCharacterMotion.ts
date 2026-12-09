@@ -1,5 +1,6 @@
 import { AnimationMixer, MathUtils, Vector3, type Object3D } from "three";
 import { buildEmoteClips, type Emote } from "../characters/garageEmotes";
+import { hasFlaredRookVest } from "../characters/animationFit";
 import type { HubActor } from "./hubStore";
 import { DEFAULT_GAIT_RIG, gaitCycleDistance, gaitPhase, sampleHubGait, type GaitFootRig, type GaitRig } from "./hubGait";
 import { createHubMotionPresentation, type HubMotionActor } from "./hubMotionPresentation";
@@ -19,7 +20,9 @@ const createMotionState = (): MotionState => ({
 // fade instead of evaluating invisible gait/gesture tracks indefinitely.
 const FINISHED_FADE_WEIGHT = 1e-6;
 
-export function measureHubGait(root: Object3D): GaitRig {
+type MotionRig = GaitRig & { flaredVest?: boolean };
+
+export function measureHubGait(root: Object3D): MotionRig {
   root.updateWorldMatrix(true, true);
   const feet = { ...DEFAULT_GAIT_RIG.feet };
   for (const side of ["l", "r"] as const) {
@@ -31,12 +34,14 @@ export function measureHubGait(root: Object3D): GaitRig {
       toe: toe.sub(ankle).toArray(), heel: [0, -Math.max(.05, ankle.y + root.position.y), -.07 * length / .81],
     } satisfies GaitFootRig;
   }
-  return { scale: (feet.l.length + feet.r.length) / 1.62, feet };
+  // The BRZ transition also starts from this standing pose.
+  const flaredVest = hasFlaredRookVest(root);
+  return { scale: (feet.l.length + feet.r.length) / 1.62, feet, flaredVest };
 }
 
-const idlePose = (phase: number): Pose => ({
+const idlePose = (phase: number, spread: number): Pose => ({
   torso: [Math.sin(phase) * .009, 0, 0], head: [-Math.sin(phase) * .006, 0, 0],
-  left: [[.24, -1, 0], [.30, -1, .18]], right: [[-.24, -1, 0], [-.30, -1, .18]],
+  left: [[.24, -1, 0], [spread, -1, .18]], right: [[-.24, -1, 0], [-spread, -1, .18]],
   fingers: ["cup", "cup"],
 });
 const loop = (id: Motion, duration: number, pose: (phase: number) => Pose, samples = 16): Emote => ({
@@ -47,8 +52,8 @@ const loop = (id: Motion, duration: number, pose: (phase: number) => Pose, sampl
 /** These clips never use the garage's circular walking root motion. Bone axes
  * are fitted by the same IK retargeter used for the shipped hero animations.
  */
-export const createHubCharacterEmotes = (rig: GaitRig = DEFAULT_GAIT_RIG): readonly Emote[] => [
-  loop("idle", 4.6, idlePose),
+export const createHubCharacterEmotes = (rig: MotionRig = DEFAULT_GAIT_RIG): readonly Emote[] => [
+  loop("idle", 4.6, phase => idlePose(phase, rig.flaredVest ? .58 : .30)),
   ...(["walk", "brisk", "run"] as const).map(kind => loop(kind, 1, phase => sampleHubGait(phase / (Math.PI * 2), kind, rig), 64)),
   loop("backRun", 1, phase => sampleHubGait(phase / (Math.PI * 2), "run", rig, true), 64),
   { id: "hub-air", name: "air", duration: 1, keys: [0, 1].map(time => [time, {

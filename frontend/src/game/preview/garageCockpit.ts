@@ -8,6 +8,7 @@ import { GARAGE_STATIONS, garageControlTargets, garageStationCamera, type Garage
 
 import { createGarageShifter } from "./garageShifter";
 import { createGaragePedalRig } from "./garagePedalRig";
+import { hasFlaredRookVest } from "../characters/animationFit";
 import { cockpitWardrobe } from "../characters/cockpitWardrobe";
 import { createGarageHorn } from "../../audio/garageHorn";
 
@@ -260,6 +261,7 @@ export function prepareGarageCockpit(
     const leftDriverEntry = road && !passengerSeat && seat.x > 0 && doorSide > 0;
     const handleHand = closedHandle && (leftDriverEntry ? 1 : closedHandle.z < standingHip.z ? -doorSide : doorSide);
     const hubDriver = hubTransition === "brz-driver" && leftDriverEntry && !!closedHandle;
+    const flaredVest = hubDriver && hasFlaredRookVest(driver);
     const approachHip = standingHip.clone();
     const gripOffset = new Vector3();
 
@@ -564,7 +566,12 @@ export function prepareGarageCockpit(
             const normal = new Vector3(-doorSide, 0, 0).applyQuaternion(door.pivot.getWorldQuaternion(new Quaternion()));
             // Angle the wrist away from the painted panel while retaining
             // the middle knuckle on the moving handle.
-            if (followDoor) fingers.addScaledVector(normal, .95).normalize();
+            if (followDoor) {
+              // Leave room for the loose cuff at the closed door. Ease back
+              // to the regular grip as the door swings away from the body.
+              const angle = flaredVest ? MathUtils.lerp(1.55, .95, pull) : .95;
+              fingers.addScaledVector(normal, angle).normalize();
+            }
             const wrist = hand.getWorldPosition(reach).clone();
             const target = door.handle.getWorldPosition(new Vector3()).addScaledVector(fingers, -palmReach * scale);
             wrist.lerp(target, gripDoor);

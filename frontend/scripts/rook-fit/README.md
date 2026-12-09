@@ -2,6 +2,27 @@
 
 **Hold all three revisions.** This offline experiment follows #538, #533 and #529 for #512. The independent flap bag in #532 is outside the fitting change. The game uses the revised BRZ transition. The offline cloth field stays in the reviewer. All catalog entries, garment URLs, active GLBs and server movement rules are unchanged.
 
+## Hand clearance on the conservative vests
+
+Rook now holds his wrists about 49 mm farther out at rest when Vest 04 or Vest 05 is bound and visible. The hub BRZ driver also angles his wrist away from the closed panel, then relaxes it during the pull. The change leaves finger curls, gait clips, other outfits, source geometry and textures intact. The normal and conservative vests both use this animation. No offline cloth adjustment is needed for the following skin result.
+
+The private replay used the Rook and BRZ meshes at 60 Hz. Each cell counts frames with at least one exposed-body intersection. The previous pose uses the arm directions from 12a0752 on the same #538 garments.
+
+| Conservative vest | Motion | Samples | Previous pose | Revised pose |
+| --- | --- | ---: | ---: | ---: |
+| 04 | Entry | 343 | 15 | 0 |
+| 04 | Exit | 349 | 11 | 0 |
+| 05 | Entry | 343 | 74 | 0 |
+| 05 | Exit | 349 | 151 | 0 |
+
+The approved source vests also cleared these frames with the revised pose. Each trial transition row contains a `skin` array covering the ticks since the previous row, including the current tick. Its `source` and `trial` fields count intersecting triangle pairs with `Rook_BODY_Visible`. The validator checks consecutive ticks, endpoints, integer counts and agreement with the wider garment scan. A valid trace can still contain clipping. Inspect nonzero counts before approving any candidate.
+
+- Across 18 full-grip samples the middle knuckle stayed within 0.1 mm of the moving handle. The left wrist stayed at least 326 mm from the spine axis over the 76 reach samples. These measurements do not establish fingertip clearance from the paint.
+- The matching shirts still met the door in 20 of 52 opening frames for Vest 04 and 3 for Vest 05. The 53 closing frames were clear. The cuffs and long ties require visual review.
+- Neither vest intersected exposed skin during the sampled walk, run, sitting or steering. Vest 05 still touched skin in four of eight crouch probes. The rear panels, thigh slits, shoulder edges, harness, belt and Chevron hair overlap remain open. Keep all three revisions private.
+
+Run `node --test tests/hub-character-motion.test.mjs tests/hub-vehicle-transition.test.mjs` from the frontend directory for the public movement checks. The fixture layers test pose selection, planted feet, grip, cancellation and parked transforms. The private replay below is necessary to measure actual clothing.
+
 ## BRZ driver animation follow-up
 
 The world entry used to turn through the forward driving direction while reaching to the side. In the original 60 Hz Rook trace the wrist passed within 16 mm of the vertical axis through the lower spine. The knuckle missed the moving handle by up to 226 mm during full grip.
@@ -57,7 +78,7 @@ Keep the output private. It contains input hashes, a new collar GLB, contact JSO
 
 ## Measurement and limits
 
-The runner uses the prepared Rook actor, the matching medieval presets, measured hub gait clips, driver seat, steering and BRZ door rig. It samples idle once, walk and run 16 times each, a 36 cm planted-foot crouch probe eight times, sitting once, steering 17 times from −1 to +1, and each transition 30 times. Door motion advances at 60 Hz with contact samples every 0.2 seconds plus the endpoint. This branch lacks a standalone crouch clip. The probe uses the game pose compiler and does not establish gameplay crouch clearance.
+The runner uses the prepared Rook actor, the matching medieval presets, measured hub gait clips, driver seat, steering and BRZ door rig. It samples idle once, walk and run 16 times each, a 36 cm planted-foot crouch probe eight times, sitting once, steering 17 times from −1 to +1, and each transition 30 times. The full garment comparison samples every 0.2 seconds plus the endpoint. The two vest skin traces cover every 60 Hz transition tick. Panel and reach traces use the shorter windows described above. This branch lacks a standalone crouch clip. The probe uses the game pose compiler and does not establish gameplay crouch clearance.
 
 For each sample, the runner skins the vertices into world coordinates, refits triangle trees and measures surface intersections. It compares the approved source on the same skeleton with the trial. In a separate pass the preview deforms copies of the vest and matching shirt around the upper arms, lap and hands. These corrections depend on pose and cannot be baked into a single static vest. Preview display copies use recomputed normals. Authored models, textures, weights and animations stay intact.
 

@@ -95,8 +95,27 @@ export async function review(number, version, correct = false, pictures = false)
     mesh.userData.rookLayerId || ["Rook_Head", "Rook_Hair_Coat", "Rook_Pants", "Rook_BODY_Visible"].includes(mesh.name),
   );
   const doorTrace = [];
-  const poses = samplePoses(root, rig, (tick) => {
+  const skinTrace = [];
+  const skin = against.find((s) => s.mesh.name === "Rook_BODY_Visible");
+  const scanVest = !correct && number !== 1;
+  const skinContacts = (surfaces) => {
+    let count = 0;
+    for (const s of surfaces) {
+      s.update();
+      count += contacts(s, skin).length;
+    }
+    return count;
+  };
+  const poses = samplePoses(root, rig, (tick, nearDoor) => {
+    if (!scanVest && !nearDoor) return;
     scene.updateMatrixWorld(true);
+    // A fingertip can pass through a side slit in a single frame. Compare
+    // the two unchanged GLBs before applying any preview displacement.
+    if (scanVest) {
+      skin.update();
+      skinTrace.push({ tick, source: skinContacts(baseline), trial: skinContacts(layers) });
+    }
+    if (!nearDoor) return;
     const field = correct && number !== 1 ? poseField(root) : null;
     for (const panel of panels) panel.update();
     const pairs = {};
@@ -133,6 +152,7 @@ export async function review(number, version, correct = false, pictures = false)
     rows.push({
       kind, t, pairs,
       ...(reach?.length ? { reach } : {}),
+      ...(skinTrace.length ? { skin: skinTrace.splice(0) } : {}),
       ...(doorTrace.length ? { door: doorTrace.splice(0) } : {}),
     });
     const extra =
