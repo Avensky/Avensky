@@ -27,7 +27,7 @@ test("classifies local centerlines without inventing verified one-way direction"
     project:(lon,lat)=>({x:lon*1000,z:lat*1000}),elevation:()=>24});
   assert.equal(result.imported,1);
   assert.equal(result.features[0].road_class,"motorway_link");
-  assert.equal(result.features[0].on_way_verified,false);
+  assert.equal(result.features[0].one_way_verified,false);
   assert.deepEqual(result.features[0].raw_wgs84,[[-117.25,32.84],[-117.245,32.839]]);
   assert.equal(result.features[0].game_frame_profile[0][1],24);
   assert.equal(result.output_kind,"survey_reference_only");
