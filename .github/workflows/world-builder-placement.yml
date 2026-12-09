@@ -2,6 +2,7 @@ name: World Builder placement
 on:
   pull_request:
     paths:
+      - '.github/actions/server-cache/**'
       - 'frontend/src/worldBuilder/**'
       - 'avenlab-server/src/hub.rs'
       - 'avenlab-server/src/hub/**'
@@ -84,6 +85,11 @@ on:
       - 'frontend/tests/inland-water.test.mjs'
       - 'frontend/tests/river-valley.test.mjs'
       - '.github/workflows/world-builder-placement.yml'
+# A newer commit supersedes only the previous checks for the same PR.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 jobs:
@@ -141,29 +147,19 @@ jobs:
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/server-cache
+        with:
+          profile: release
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Verify district spawns, individual building colliders and the P1 ramp
-        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml three_cities
-      - name: Verify regional yacht club NPC fares and server-authorized pickup registry
-        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml yacht_club
-      - name: Verify map-independent mobility stop contract and invalid site rejection
-        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml mobility_stop
-      - name: Verify authoritative NPC Ride Share boarding, interruption and exit cleanup
-        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml npc_
-      - name: Verify human open-water buoyancy and shore recovery
-        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml swimming
-      - name: Verify short-window assisted ledge catches and anti-regrab rules
-        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml ledge_catch
-      - name: Verify low railing/fence vaults require a solid barrier and supported far-side landing
-        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml human_vault
-      - name: Verify collision-swept vault trajectory and blocked rail crossings
-        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml vaulting::tests
-      - name: Verify human wall climbing, fall damage and death recovery
-        run: 'cargo test --release --locked --manifest-path avenlab-server/Cargo.toml hub::'
-      - name: Verify existing Ride Share payment, idempotent tickets and resume behavior
-        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml rideshare_
+      # Rust's test harness takes the union of these filters, so overlapping
+      # mobility, swimming, ledge-catch and vault cases each run once.
+      - name: Verify district spawns, mobility, NPCs and human traversal in release mode
+        run: >-
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --
+          three_cities yacht_club mobility_stop npc_ swimming ledge_catch
+          human_vault vaulting::tests hub:: rideshare_
       - run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
       - name: Drive the district starts, underground ramps and four-lane viaduct with two players
         env:

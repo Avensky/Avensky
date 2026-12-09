@@ -1,0 +1,36 @@
+name: Cache server dependencies
+description: Reuse Cargo downloads and compiled dependencies for a specific toolchain and profile.
+inputs:
+  profile:
+    description: Cargo target directory (debug or release)
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Identify the compiler and build profile
+      id: compiler
+      shell: bash
+      run: |
+        fingerprint=$(
+          {
+            rustc -vV
+            cargo -V
+            env | grep -E '^(CARGO_PROFILE_|RUSTFLAGS=|CARGO_INCREMENTAL=)' | sort || true
+          } | sha256sum | cut -c1-24
+        )
+        echo "id=$fingerprint" >> "$GITHUB_OUTPUT"
+    # Keep the project itself out of the cache, including Cargo's newer
+    # per-crate build layout. Every run builds and tests the checked-out code.
+    - uses: actions/cache@v4
+      with:
+        key: server-deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.profile }}-${{ steps.compiler.outputs.id }}-${{ hashFiles('avenlab-server/Cargo.lock', 'avenlab-server/Cargo.toml', '.github/actions/server-cache/action.yml') }}
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+          avenlab-server/target/${{ inputs.profile }}/build
+          avenlab-server/target/${{ inputs.profile }}/deps
+          avenlab-server/target/${{ inputs.profile }}/.fingerprint
+          !avenlab-server/target/${{ inputs.profile }}/build/avenlab-server*
+          !avenlab-server/target/${{ inputs.profile }}/deps/avenlab_server-*
+          !avenlab-server/target/${{ inputs.profile }}/.fingerprint/avenlab-server-*

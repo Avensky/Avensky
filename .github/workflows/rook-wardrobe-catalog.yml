@@ -3,6 +3,7 @@ name: Rook wardrobe catalog
 on:
   pull_request:
     paths:
+      - '.github/actions/server-cache/**'
       - '.github/workflows/rook-wardrobe-catalog.yml'
       - 'packages/wardrobe-catalog/**'
       - 'frontend/src/game/characters/**'
@@ -21,6 +22,11 @@ on:
       - 'avenlab-server/src/server/tests.rs'
   workflow_dispatch:
 
+# A newer commit supersedes only the previous checks for the same PR.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -38,6 +44,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - name: Type-check Rook's catalog, rendering and saved choices
         run: |
@@ -70,6 +78,9 @@ jobs:
         with:
           lfs: false
           persist-credentials: false
+      - uses: ./.github/actions/server-cache
+        with:
+          profile: debug
       - name: Exercise equip, named save, reload and clear on the server
         run: |
           test_name='server::tests::rook_layer_loadouts_equip_save_reload_and_clear_without_replacing_legacy_saves'

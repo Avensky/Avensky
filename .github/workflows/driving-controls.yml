@@ -181,6 +181,11 @@ on:
       - "frontend/tests/tank-weapons.test.mjs"
       - ".github/workflows/driving-controls.yml"
 
+# A newer commit supersedes only the previous checks for the same PR.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -192,6 +197,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci
       - name: Verify human ledge hang, shimmy, controlled descent and controls
         working-directory: frontend
