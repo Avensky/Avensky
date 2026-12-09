@@ -3,7 +3,8 @@ import test from "node:test";
 import {
   HUB_GAITS,gaitCycleDistance,sampleGaitFoot,sampleHubGait,
   hubMotionWeights,createHubCharacterEmotes,applyReverseGait,
-  createHubMotionPresentation,
+  createHubMotionPresentation,createHubVaultEmotes,vaultBlend,VAULT_MOTIONS,
+  VAULT_ASCEND_END,VAULT_CROSS_END,DEFAULT_VAULT_RIG,
 } from "./support/hub-motion-modules.mjs";
 
 const grounded = (speed) => ({
@@ -120,4 +121,72 @@ test("a server-authorized vault takes precedence over running and jumping",()=>{
   const landed=sampler.sample(1/60,actor);
   assert.equal(landed.vaulting,false);
   assert.equal(landed.vault_progress,0);
+});
+
+test("rail contact follows real obstacle height and near/far collider distance",()=>{
+  const variants=createHubVaultEmotes();
+  assert.deepEqual(variants.map(v=>v.name),VAULT_MOTIONS);
+  const [lowNear,lowFar,highNear,highFar]=variants;
+  const key=(v,p)=>v.keys.find(([at])=>at===p)?.[1];
+  assert.ok(variants.every(v=>v.duration>1.15&&v.duration<1.19));
+  assert.ok(variants.every(v=>key(v,VAULT_ASCEND_END)&&key(v,VAULT_CROSS_END)),
+    "contact, crossing and descent share the authoritative physics timing");
+  assert.ok(key(highNear,.075).leftHand[1]>key(lowNear,.075).leftHand[1],
+    "tall rail requires higher hand contact");
+  assert.ok(key(lowFar,.075).leftHand[2]>key(lowNear,.075).leftHand[2],
+    "far rail requires greater forward reach");
+  assert.ok(key(highFar,.075).leftHand[2]>key(highNear,.075).leftHand[2]);
+  assert.ok(key(highNear,VAULT_ASCEND_END).feet.l[1]>
+    key(lowNear,VAULT_ASCEND_END).feet.l[1],"taller rails tuck the leading leg higher");
+  assert.ok(key(highNear,.49).feet.r[1]>key(lowNear,.49).feet.r[1],
+    "trailing leg must clear the bar before landing");
+  for(const variant of variants)for(const [,pose]of variant.keys){
+    for(const field of ["position","travel","translation","rise"])
+      assert.ok(!Object.hasOwn(pose,field),"animation cannot alter server physics position");
+    for(const hand of [pose.leftHand,pose.rightHand])if(hand){
+      assert.ok(hand.every(Number.isFinite));
+      assert.ok(Math.hypot(hand[1],hand[2])<=1.041,
+        "no impossible wrist extension beyond the measured arm reach");
+    }
+  }
+  assert.ok(DEFAULT_VAULT_RIG.armReach>.4);
+});
+
+test("bounded vault pose blending has no jumps or nonfinite weights",()=>{
+  const corners=[
+    [.48,.34,"vault"],[.48,.83,"vaultLowFar"],
+    [1.18,.34,"vaultHighNear"],[1.18,.83,"vaultHighFar"],
+  ];
+  for(const [height,front,name] of corners){
+    const weights=vaultBlend(height,front);
+    assert.ok(Math.abs(weights[name]-1)<1e-12);
+    assert.ok(Math.abs(Object.values(weights).reduce((a,b)=>a+b,0)-1)<1e-12);
+  }
+  for(const [height,front] of [[.86,.56],[NaN,Infinity],[-Infinity,-Infinity],[0,9]]){
+    const weights=Object.values(vaultBlend(height,front));
+    assert.ok(weights.every(w=>Number.isFinite(w)&&w>=0&&w<=1));
+    assert.ok(Math.abs(weights.reduce((a,b)=>a+b,0)-1)<1e-12);
+  }
+  const clips=createHubCharacterEmotes();
+  assert.equal(clips.filter(c=>VAULT_MOTIONS.includes(c.name)).length,4,
+    "only four precompiled clips, no per-frame mesh generation");
+});
+
+test("presentation retains server rail geometry and clears it after landing",()=>{
+  const sampler=createHubMotionPresentation();
+  const actor={...grounded(2),grounded:false,vaulting:true,vault_progress:.18,
+    vault_height:1.12,vault_front:.77,presentation:{feet:[0,.2,0],yaw:0}};
+  let shown=sampler.sample(1/60,actor);
+  assert.equal(shown.vault_height,1.12);
+  assert.equal(shown.vault_front,.77);
+  actor.presentation.feet=[0,.6,.4];
+  actor.vault_progress=.55;
+  shown=sampler.sample(1/60,actor);
+  assert.equal(shown.vault_progress,.55);
+  assert.equal(shown.vault_height,1.12);
+  actor.vaulting=false;actor.vault_progress=0;actor.vault_height=0;
+  actor.vault_front=0;actor.grounded=true;
+  shown=sampler.sample(1/60,actor);
+  assert.equal(shown.vault_height,0);
+  assert.equal(shown.vault_front,0);
 });

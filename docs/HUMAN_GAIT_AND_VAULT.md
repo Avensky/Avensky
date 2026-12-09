@@ -27,10 +27,28 @@ Vaulting takes roughly **1.17 seconds**, and uses the same control across keyboa
 
 The dedicated **vault** sequence times crouch, hand placement, leg tuck and foot recovery against the server's normalized progress rather than extrapolating player position. Its animation tracks **never translate the actor**. It reuses existing human skinning and plays only when an actual vault is active. The new backWalk gait similarly reuses the existing measured hero skeleton without adding characters, scenes, or model assets.
 
+## Rail geometry-aware hand contact and leg tuck
+
+The server now replicates read-only `vault_height` (0.48–1.18 meters above
+takeoff feet) and `vault_front` (0.34–0.83 meters from the player's forward
+collision probe) from the same fixed Rapier collider that approves the vault.
+Both measurements are zero outside the vault. The frontend bounds-checks the
+pair, rejects malformed/stale snapshots, and supplies safe fallback pose values
+only if an older active-vault packet lacks both fields.
+
+Four small precompiled near/far × low/high clips are retargeted to each
+character's measured shoulder and arm length, then blended smoothly according
+to the server-measured geometry. An unreachable wrist target is kept within the
+skeletal reach instead of stretching the arm. Keyframes line up with the
+server's 22-tick ascent, 25-tick crossing and 23-tick descent: brace on the
+bar, lift the leading knee, clear the trailing leg, release the bar, and
+extend the feet for landing. Animation never owns actor translation,
+trajectory authority, collision overrides, or player-selected obstacle data.
+
 ## Verification
 
 Rust tests cover solid and thin-bar low rail vaulting, refusing tall walls/curbs/water/unsupported landings, collision-safe trajectory, mid-vault obstruction, safe landing, no repeat Jump, and preservation of normal backward motion. Frontend tests check walk/run stance slip, reverse backWalk contact, animation ownership/weight blending, the vault's arm/leg clips, invalid server progress rejection, mounted Jump/interaction gating and safe landings.
 
-The World Builder workflow explicitly runs the human vault unit and integration tests in addition to the inherited server traversal suite; Driving Controls runs the new motion and input tests. Existing hero surface-clearance tests also fit the backWalk rig when real GLB donor files are available.
+The World Builder workflow explicitly runs the human vault unit and integration tests in addition to the inherited server traversal suite; Driving Controls runs the new motion and input tests. Existing hero surface-clearance tests also fit the backWalk rig when real GLB donor files are available. Rail-geometry tests validate measured wire fields, reset after landing, distance/height corner blending, arm reach limits, staggered foot clearance, and preservation of the displayed progress.
 
 **Release dependency:** PR #541 is stacked after #537 → #534 → #531 → #528 → #527. This change is on the **same PR #541 branch**, with no separate pull request. Do not claim staging/live verification before its latest CI succeeds and the stacked branches have actually merged/deployed.

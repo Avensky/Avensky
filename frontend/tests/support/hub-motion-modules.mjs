@@ -16,5 +16,8 @@ const motion = await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
 const presentation = await vite.ssrLoadModule("/src/game/hub/hubMotionPresentation.ts");
 export const { hubMotionWeights, createHubCharacterEmotes, applyReverseGait } = motion;
 export const { createHubMotionPresentation } = presentation;
+export const { createHubVaultEmotes, vaultBlend, VAULT_MOTIONS,
+  VAULT_ASCEND_END, VAULT_CROSS_END, DEFAULT_VAULT_RIG } =
+  await vite.ssrLoadModule("/src/game/hub/hubVaultMotion.ts");
 export const { HUB_GAITS, gaitCycleDistance, sampleHubGait, sampleGaitFoot } =
   await vite.ssrLoadModule("/src/game/hub/hubGait.ts");

@@ -158,6 +158,22 @@ test("character-facing movement keeps steering, camera look and pace independent
       receiveHubActors({world_id:4,tick:original+1,actors:[actor]},4);
       assert.equal(hub.getState().tick,original,
         "an impossible or forged vault progress must be ignored");
+      const valid={...actor,vault_progress:.44,vault_height:.91,vault_front:.62};
+      receiveHubActors({world_id:4,tick:original+1,actors:[valid]},4);
+      assert.equal(hub.getState().tick,original+1);
+      assert.equal(hub.getState().actors.me.vault_height,.91);
+      assert.equal(hub.getState().actors.me.vault_front,.62);
+      for(const bad of [
+        {...valid,vault_height:1.8},
+        {...valid,vault_front:NaN},
+        {...valid,vault_front:1.2},
+        {...valid,vault_front:undefined},
+        {...valid,vaulting:false,vault_progress:0},
+      ]){
+        receiveHubActors({world_id:4,tick:original+2,actors:[bad]},4);
+        assert.equal(hub.getState().tick,original+1,
+          "invalid, missing or stale rail geometry cannot replace actor snapshots");
+      }
       await key("keyup","Space");
       await key("keyup","KeyW");
       await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
