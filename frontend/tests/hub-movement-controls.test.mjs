@@ -137,6 +137,31 @@ test("character-facing movement keeps steering, camera look and pace independent
       await act(async () => ui.setState({ overlay: null })); await poll(); near((await send()).z, 0, "held stick stays disarmed");
       pad.axes[1] = 0; await poll(); pad.axes[1] = -1; await poll(); assert.ok((await send()).z > .9);
     });
+    await check("airborne snapshots reject impossible jump speeds without changing input or collision", async () => {
+      const tick=hub.getState().tick;
+      const flying={id:"me",feet:[0,.6,.2],yaw:0,speed:1,
+        grounded:false,swimming:false,climbing:false,vaulting:false,
+        vault_progress:0,vertical_speed:4.4,dead:false,health:100,deaths:0,
+        grip_seconds:17,climb_shift:0};
+      receiveHubActors({world_id:4,tick:tick+1,actors:[flying]},4);
+      assert.equal(hub.getState().tick,tick+1);
+      assert.equal(hub.getState().actors.me.vertical_speed,4.4);
+      for (const forged of [
+        {...flying,vertical_speed:Infinity},
+        {...flying,vertical_speed:-40},
+        {...flying,vertical_speed:12},
+        {...flying,grounded:true,vertical_speed:4.4},
+        {...flying,swimming:true,vertical_speed:4.4},
+        {...flying,vaulting:true,vertical_speed:4.4},
+      ]) {
+        receiveHubActors({world_id:4,tick:tick+2,actors:[forged]},4);
+        assert.equal(hub.getState().tick,tick+1,"bad vertical velocity must reject snapshot");
+      }
+      receiveHubActors({world_id:4,tick:tick+2,actors:[
+        {...flying,grounded:true,vertical_speed:0,feet:[0,0,.2]}]},4);
+      assert.equal(hub.getState().actors.me.vertical_speed,0);
+      assert.equal(hub.getState().actors.me.grounded,true);
+    });
     await check("low fence vault locks repeat jumps and vehicle entry until a safe landing", async () => {
       await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
         feet:[0,.75,.9],grounded:false,swimming:false,climbing:false,

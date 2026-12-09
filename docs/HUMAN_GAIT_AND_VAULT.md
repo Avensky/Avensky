@@ -45,10 +45,34 @@ bar, lift the leading knee, clear the trailing leg, release the bar, and
 extend the feet for landing. Animation never owns actor translation,
 trajectory authority, collision overrides, or player-selected obstacle data.
 
+## Jump takeoff, apex, falling and impact recovery
+
+Ordinary Jump now has an independent visual sequence instead of freezing in
+one airborne pose. The server replicates `vertical_speed` only as a signed,
+bounded presentation value: positive during ascent, near zero at the apex,
+negative while falling and zero on supported dry ground. The client validates
+this field, maintains the original fallback when an older server omits it,
+and blends takeoff, rise, tucked apex, braced falling and grounded recovery
+using only existing skeletal joints.
+
+The first airborne edge triggers a **0.15-second takeoff** (knee load and
+arm swing). After the apex the character extends their legs toward the floor.
+A genuine free-air-to-ground impact triggers a **0.36-second landing**
+cushion/recovery scaled by recent downward velocity, blended with regular
+walking/running without disabling any movement buttons. Starting a vault,
+swimming, entering a vehicle, gripping a wall or dying bypasses these
+ordinary-jump overlays. No clip writes the world actor transform; the
+existing Rapier capsule, gravity, stamina, collisions and fall-damage/death
+pipeline remain authoritative.
+
+The requested MP4 preview is an **illustrative procedural animation study**,
+not actual game capture or evidence of staging deployment; it uses the
+authored pose choreography as guidance and clearly labels that limitation.
+
 ## Verification
 
 Rust tests cover solid and thin-bar low rail vaulting, refusing tall walls/curbs/water/unsupported landings, collision-safe trajectory, mid-vault obstruction, safe landing, no repeat Jump, and preservation of normal backward motion. Frontend tests check walk/run stance slip, reverse backWalk contact, animation ownership/weight blending, the vault's arm/leg clips, invalid server progress rejection, mounted Jump/interaction gating and safe landings.
 
-The World Builder workflow explicitly runs the human vault unit and integration tests in addition to the inherited server traversal suite; Driving Controls runs the new motion and input tests. Existing hero surface-clearance tests also fit the backWalk rig when real GLB donor files are available. Rail-geometry tests validate measured wire fields, reset after landing, distance/height corner blending, arm reach limits, staggered foot clearance, and preservation of the displayed progress.
+The World Builder workflow explicitly runs the human vault unit and integration tests in addition to the inherited server traversal suite; Driving Controls runs the new motion and input tests. Existing hero surface-clearance tests also fit the backWalk rig when real GLB donor files are available. Rail-geometry tests validate measured wire fields, reset after landing, distance/height corner blending, arm reach limits, staggered foot clearance, and preservation of the displayed progress. Jump tests additionally check rise/apex/fall weighting, safe takeoff/landing timings, server velocity rejection, impact-scaled recovery and absence of animation root motion.
 
 **Release dependency:** PR #541 is stacked after #537 → #534 → #531 → #528 → #527. This change is on the **same PR #541 branch**, with no separate pull request. Do not claim staging/live verification before its latest CI succeeds and the stacked branches have actually merged/deployed.

@@ -5,6 +5,8 @@ import {
   hubMotionWeights,createHubCharacterEmotes,applyReverseGait,
   createHubMotionPresentation,createHubVaultEmotes,vaultBlend,VAULT_MOTIONS,
   VAULT_ASCEND_END,VAULT_CROSS_END,DEFAULT_VAULT_RIG,
+  createHubJumpEmotes,sampleJumpAirWeights,sampleJumpTransitionWeights,
+  HUB_JUMP_MOTIONS,JUMP_LAUNCH_SECONDS,JUMP_LAND_SECONDS,
 } from "./support/hub-motion-modules.mjs";
 
 const grounded = (speed) => ({
@@ -189,4 +191,89 @@ test("presentation retains server rail geometry and clears it after landing",()=
   shown=sampler.sample(1/60,actor);
   assert.equal(shown.vault_height,0);
   assert.equal(shown.vault_front,0);
+});
+
+test("jump stages vary with the server's actual signed upward and downward velocity",()=>{
+  const up=sampleJumpAirWeights(4.9);
+  assert.ok(up.rise>.99 && up.apex<.01 && up.fall===0);
+  const nearPeak=sampleJumpAirWeights(0);
+  assert.ok(nearPeak.apex>.9 && nearPeak.rise<.1);
+  const down=sampleJumpAirWeights(-5.1);
+  assert.equal(down.fall,1);
+  assert.equal(down.rise,0);
+  for(const speed of [-24,-12,-2,-1,-.5,0,1,3,5.15,Infinity,NaN,undefined]){
+    const weights=sampleJumpAirWeights(speed);
+    const values=Object.values(weights);
+    assert.ok(values.every(value=>Number.isFinite(value)&&value>=0&&value<=1));
+    assert.ok(Math.abs(values.reduce((a,b)=>a+b,0)-1)<1e-12,
+      "rise/apex/fall/legacy clips have normalized total weight");
+  }
+  assert.equal(sampleJumpAirWeights(undefined).legacy,1,
+    "older servers preserve the original air pose instead of misclassifying a fall");
+  const airborne={...grounded(1.4),grounded:false,vertical_speed:4.9};
+  const ascent=hubMotionWeights(airborne).weights;
+  assert.ok(ascent.jumpRise>.99);
+  assert.equal(ascent.air,0);
+  const descent=hubMotionWeights({...airborne,vertical_speed:-6}).weights;
+  assert.equal(descent.jumpFall,1);
+  assert.equal(descent.jumpRise,0);
+  for(const alternative of [
+    {...airborne,grounded:true,vertical_speed:0},
+    {...airborne,swimming:true,vertical_speed:0},
+    {...airborne,climbing:true,vertical_speed:0},
+    {...airborne,vaulting:true,vertical_speed:0},
+    {...airborne,dead:true,vertical_speed:0},
+  ]) {
+    const weights=hubMotionWeights(alternative).weights;
+    assert.equal(weights.jumpRise+weights.jumpApex+weights.jumpFall,0,
+      "jump animation must yield to grounded, swimming, climbing, vault or death");
+  }
+});
+
+test("takeoff and landing have staggered knee/arm poses but never move the physics actor",()=>{
+  const clips=createHubJumpEmotes();
+  assert.deepEqual(clips.map(clip=>clip.name),HUB_JUMP_MOTIONS);
+  assert.deepEqual(createHubCharacterEmotes().filter(c=>HUB_JUMP_MOTIONS.includes(c.name))
+    .map(c=>c.name),HUB_JUMP_MOTIONS);
+  assert.equal(clips[0].duration,JUMP_LAUNCH_SECONDS);
+  assert.equal(clips.at(-1).duration,JUMP_LAND_SECONDS);
+  for(const clip of clips) {
+    const times=clip.keys.map(([p])=>p);
+    assert.equal(times[0],0);
+    assert.equal(times.at(-1),1);
+    assert.ok(times.every((t,i)=>i===0||t>times[i-1]));
+    assert.ok(clip.keys.every(([,pose])=>!["position","rise","travel","translation"]
+      .some(prop=>Object.hasOwn(pose,prop))),"visual-only clips never translate the actor");
+    assert.ok(clip.keys.some(([,pose])=>Boolean(pose.feet?.l&&pose.feet.r)),
+      "every jump stage has a grounded-foot/knee target");
+  }
+  const launch=clips[0].keys;
+  assert.ok(launch[0][1].torso[0]>launch.at(-1)[1].torso[0],
+    "takeoff starts with weight loaded over the knees");
+  assert.ok(clips[2].keys[0][1].feet.l[1]>clips[3].keys[0][1].feet.l[1],
+    "apex tuck differs from extended landing-ready feet");
+  assert.ok(clips[4].keys.some(([p,pose])=>p>.1&&p<.5&&pose.torso[0]>.25),
+    "landing cushions impact before recovering");
+  const immediate=sampleJumpTransitionWeights(0,Infinity,0);
+  assert.equal(immediate.launch,1);assert.equal(immediate.land,0);
+  const started=sampleJumpTransitionWeights(JUMP_LAUNCH_SECONDS,0,7);
+  assert.equal(started.launch,0);assert.equal(started.land,1);
+  assert.equal(sampleJumpTransitionWeights(Infinity,JUMP_LAND_SECONDS,7).land,0);
+  assert.equal(sampleJumpTransitionWeights(Infinity,0,2.1).land,.3,
+    "low impacts produce softer recoveries");
+});
+
+test("signed vertical velocity survives presentation sampling without moving world feet",()=>{
+  const presentation=createHubMotionPresentation();
+  const actor={...grounded(1),grounded:false,vertical_speed:3.8,
+    presentation:{feet:[.2,.15,.1],yaw:.4}};
+  const first=presentation.sample(1/60,actor);
+  assert.equal(first.vertical_speed,3.8);
+  actor.vertical_speed=-2.7;
+  actor.presentation.feet=[.2,.24,.1];
+  const later=presentation.sample(1/60,actor);
+  assert.equal(later.vertical_speed,-2.7);
+  assert.deepEqual(later.feet,[.2,.24,.1]);
+  actor.grounded=true;actor.vertical_speed=0;
+  assert.equal(presentation.sample(1/60,actor).vertical_speed,0);
 });
