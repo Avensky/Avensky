@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - "frontend/**"
+      - "scripts/ci/character-checks*.mjs"
       - "packages/wardrobe-catalog/**"
       - "deploy/staging-assets/**"
       - "scripts/build-*-colliders.mjs"
@@ -12,12 +13,17 @@ on:
       - ".github/workflows/cloud-assets.yml"
   workflow_dispatch:
 
+# A newer commit supersedes only this PR's checks. Manual runs stay independent.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
 jobs:
-  # Fail fast on TS/Vite errors instead of waiting for the long GLB/wardrobe
-  # integration suite. This is a build check, not an asset approval gate.
+  # Build once and inspect that exact output for private payloads. The integration
+  # suite runs in parallel and retains its existing status-check name.
   quick-ui-build:
     runs-on: ubuntu-latest
     env:
@@ -30,51 +36,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - run: npm --prefix frontend ci
-      - run: npm --prefix frontend run build -- --mode staging
-        env:
-          VITE_DEPLOY_ENV: staging
-          VITE_RUST_WS_URL: wss://api-staging.avensky.com/ws/
-
-  staging-pointer-build:
-    runs-on: ubuntu-latest
-    env:
-      GIT_LFS_SKIP_SMUDGE: "1"
-      VITE_PLAYER_ONBOARDING: "1"
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          lfs: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-      - run: npm --prefix frontend ci
-      - run: node --test frontend/tests/cloud-assets.test.mjs frontend/tests/deployment-environment.test.mjs frontend/tests/rook-model-paths.test.mjs
-      - run: node --test deploy/staging-access/portal.test.mjs
-      # Vite test servers restart on wardrobe catalog updates. Run suite files sequentially
-      # to avoid overlapping dependency scanners and intermittent CI-only failures.
-      - run: node --test --test-concurrency=1 tests/player-onboarding.test.mjs tests/creator-appearance-parity.test.mjs tests/character-workshop.test.mjs tests/wardrobe-preview.test.mjs tests/village-braid.test.mjs
-        working-directory: frontend
-      - name: Verify hairstyle fitting and portrait caches
-        run: node --test --test-concurrency=1 tests/settled-hair.test.mjs tests/mia-ponytail.test.mjs tests/crown-braid-fit.test.mjs tests/hair-fit-refresh.test.mjs tests/catalog-hair-image.test.mjs tests/character-portrait-cadence.test.mjs
-        working-directory: frontend
-      - name: Verify kaftan contour, front panels, fabric and sleeve fitting
-        run: node --test --test-concurrency=1 tests/kaftan-contour.test.mjs tests/kaftan-surfaces.test.mjs tests/kaftan-sleeves.test.mjs tests/kaftan-front-panels.test.mjs tests/kaftan-materials.test.mjs tests/kaftan-integration.test.mjs
-        working-directory: frontend
-      - name: Verify armor contour, torso anchors and model selection
-        run: |
-          node --test --test-concurrency=1 tests/armor-fit.test.mjs tests/armor-skin.test.mjs tests/armor-integration.test.mjs
-          node --test --test-name-pattern='each loose female garment' tests/wardrobe-garment-assets.test.mjs
-        working-directory: frontend
-      - name: Verify character resource ownership and animation work
-        run: node --test --test-concurrency=1 tests/character-skeletons.test.mjs tests/shared-face-geometry.test.mjs tests/character-face-looks.test.mjs tests/hub-motion-work.test.mjs tests/prepared-hero-react.test.mjs tests/rook-dorian.test.mjs tests/rook-original-outfits.test.mjs tests/rook-face-colors.test.mjs tests/authored-eyes.test.mjs tests/native-iris-pigment.test.mjs tests/eye-preview.test.mjs tests/eye-type-color.test.mjs tests/native-eye-failure.test.mjs tests/rook-shirt-fit.test.mjs tests/rook-props-wardrobe.test.mjs tests/rook-native-props.test.mjs
-        working-directory: frontend
-      - name: Verify animation catalog, drawings and Wardrobe navigation
-        run: |
-          node --test --test-concurrency=1 tests/animation-catalog.test.mjs tests/animation-thumbnails.test.mjs tests/wardrobe-motion-navigation.test.mjs tests/fitting-stage.test.mjs tests/accessory-inspection-orbit.test.mjs tests/paused-preview-fit.test.mjs
-          node --test --test-name-pattern='Character station|Wardrobe cycles|Wardrobe gives|spatial garage|device character|equipping a device' tests/character-page.test.mjs
-          npm run check:animation-thumbnails
-        working-directory: frontend
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci --prefer-offline
       - run: npm --prefix frontend run build -- --mode staging
         env:
           VITE_DEPLOY_ENV: staging
@@ -94,3 +58,60 @@ jobs:
           test -z "$(find frontend/dist-staging -type f -iname '*.glb' -print -quit)"
           test -s frontend/dist-staging/images/purple-sunflare-loop.mp4
           test -z "$(find frontend/dist-staging -type f \( -iname '*.mp4' -o -iname '*.webm' \) ! -path 'frontend/dist-staging/images/purple-sunflare-loop.mp4' -print -quit)"
+
+  staging-pointer-build:
+    runs-on: ubuntu-latest
+    env:
+      GIT_LFS_SKIP_SMUDGE: "1"
+      VITE_PLAYER_ONBOARDING: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci --prefer-offline
+      - run: node --test frontend/tests/cloud-assets.test.mjs frontend/tests/deployment-environment.test.mjs frontend/tests/rook-model-paths.test.mjs
+      - run: node --test deploy/staging-access/portal.test.mjs
+      - name: Check which suites apply to this change
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          node --test scripts/ci/character-checks.test.mjs
+          node scripts/ci/character-checks.mjs >> "$GITHUB_OUTPUT"
+      # Vite test servers restart on wardrobe catalog updates. Run suite files sequentially
+      # to avoid overlapping dependency scanners and intermittent CI-only failures.
+      - if: steps.scope.outputs.characters != 'false'
+        run: node --test --test-concurrency=1 tests/player-onboarding.test.mjs tests/creator-appearance-parity.test.mjs tests/character-workshop.test.mjs tests/wardrobe-preview.test.mjs tests/village-braid.test.mjs
+        working-directory: frontend
+      - name: Verify hairstyle fitting and portrait caches
+        if: steps.scope.outputs.characters != 'false'
+        run: node --test --test-concurrency=1 tests/settled-hair.test.mjs tests/mia-ponytail.test.mjs tests/crown-braid-fit.test.mjs tests/hair-fit-refresh.test.mjs tests/catalog-hair-image.test.mjs tests/character-portrait-cadence.test.mjs
+        working-directory: frontend
+      - name: Verify kaftan contour, front panels, fabric and sleeve fitting
+        if: steps.scope.outputs.characters != 'false'
+        run: node --test --test-concurrency=1 tests/kaftan-contour.test.mjs tests/kaftan-surfaces.test.mjs tests/kaftan-sleeves.test.mjs tests/kaftan-front-panels.test.mjs tests/kaftan-materials.test.mjs tests/kaftan-integration.test.mjs
+        working-directory: frontend
+      - name: Verify armor contour, torso anchors and model selection
+        if: steps.scope.outputs.characters != 'false'
+        run: |
+          node --test --test-concurrency=1 tests/armor-fit.test.mjs tests/armor-skin.test.mjs tests/armor-integration.test.mjs
+          node --test --test-name-pattern='each loose female garment' tests/wardrobe-garment-assets.test.mjs
+        working-directory: frontend
+      - name: Verify character resource ownership and animation work
+        if: steps.scope.outputs.characters != 'false'
+        run: node --test --test-concurrency=1 tests/character-skeletons.test.mjs tests/shared-face-geometry.test.mjs tests/character-face-looks.test.mjs tests/hub-motion-work.test.mjs tests/prepared-hero-react.test.mjs tests/rook-dorian.test.mjs tests/rook-original-outfits.test.mjs tests/rook-face-colors.test.mjs tests/authored-eyes.test.mjs tests/native-iris-pigment.test.mjs tests/eye-preview.test.mjs tests/eye-type-color.test.mjs tests/native-eye-failure.test.mjs tests/rook-shirt-fit.test.mjs tests/rook-props-wardrobe.test.mjs tests/rook-native-props.test.mjs
+        working-directory: frontend
+      - name: Verify animation catalog, drawings and Wardrobe navigation
+        if: steps.scope.outputs.characters != 'false'
+        run: |
+          node --test --test-concurrency=1 tests/animation-catalog.test.mjs tests/animation-thumbnails.test.mjs tests/wardrobe-motion-navigation.test.mjs tests/fitting-stage.test.mjs tests/accessory-inspection-orbit.test.mjs tests/paused-preview-fit.test.mjs
+          node --test --test-name-pattern='Character station|Wardrobe cycles|Wardrobe gives|spatial garage|device character|equipping a device' tests/character-page.test.mjs
+          npm run check:animation-thumbnails
+        working-directory: frontend

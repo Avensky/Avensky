@@ -79,6 +79,11 @@ on:
       - 'frontend/tests/inland-water.test.mjs'
       - 'frontend/tests/river-valley.test.mjs'
       - '.github/workflows/world-builder-placement.yml'
+# A newer commit supersedes only this PR's checks. Manual runs stay independent.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 jobs:
@@ -94,7 +99,7 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm --prefix frontend ci
+      - run: npm --prefix frontend ci --prefer-offline
       - run: node scripts/build-three-city-properties.mjs --check
       - run: node scripts/build-binational-practice.mjs --check
       - run: node scripts/build-driving-map.mjs binational_practice --check
@@ -139,6 +144,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Identify Rust compiler
+        id: rust
+        run: echo "id=$(rustc -vV | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Reuse registry downloads and compiled dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            avenlab-server/target/release/deps
+            avenlab-server/target/release/build
+            avenlab-server/target/release/.fingerprint
+            !avenlab-server/target/release/deps/*avenlab*
+            !avenlab-server/target/release/.fingerprint/avenlab-*
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-release-${{ steps.rust.outputs.id }}-${{ hashFiles('avenlab-server/Cargo.lock', 'avenlab-server/Cargo.toml') }}
       - name: Verify district spawns, individual building colliders and the P1 ramp
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml three_cities
       - run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
