@@ -3,16 +3,17 @@ import { buildEmoteClips, type Emote } from "../characters/garageEmotes";
 import type { HubActor } from "./hubStore";
 import { DEFAULT_GAIT_RIG, gaitCycleDistance, gaitPhase, sampleHubGait, type GaitFootRig, type GaitRig } from "./hubGait";
 import { createHubMotionPresentation, type HubMotionActor } from "./hubMotionPresentation";
+import { createHubVaultEmotes, vaultBlend, VAULT_MOTIONS, DEFAULT_VAULT_RIG, type VaultRig, type VaultMotion } from "./hubVaultMotion";
 
 export type { HubMotionPresentation } from "./hubMotionPresentation";
 
 export type HubGesture = { kind: "talk" | "toss" | "catch"; startedAt: number };
 type Pose = Emote["keys"][number][1];
-type Motion = "idle" | "walk" | "brisk" | "run" | "backRun" | "backWalk" | "vault" | "air" | "tread" | "swim" | "climb" | "hang" | "shimmy" | "corner" | "dead" | HubGesture["kind"];
-const motions: readonly Motion[] = ["idle", "walk", "brisk", "run", "backRun", "backWalk", "vault", "air", "tread", "swim", "climb", "hang", "shimmy", "corner", "dead", "talk", "toss", "catch"];
+type Motion = "idle" | "walk" | "brisk" | "run" | "backRun" | "backWalk" | VaultMotion | "air" | "tread" | "swim" | "climb" | "hang" | "shimmy" | "corner" | "dead" | HubGesture["kind"];
+const motions: readonly Motion[] = ["idle", "walk", "brisk", "run", "backRun", "backWalk", ...VAULT_MOTIONS, "air", "tread", "swim", "climb", "hang", "shimmy", "corner", "dead", "talk", "toss", "catch"];
 type MotionState = { weights: Record<Motion, number>; speed: number; gestureTime: number };
 const createMotionState = (): MotionState => ({
-  weights: { idle: 1, walk: 0, brisk: 0, run: 0, backRun: 0, backWalk: 0, vault: 0, air: 0, tread: 0, swim: 0, climb: 0, hang: 0, shimmy: 0, corner: 0, dead: 0, talk: 0, toss: 0, catch: 0 },
+  weights: { idle: 1, walk: 0, brisk: 0, run: 0, backRun: 0, backWalk: 0, vault: 0, vaultLowFar: 0, vaultHighNear: 0, vaultHighFar: 0, air: 0, tread: 0, swim: 0, climb: 0, hang: 0, shimmy: 0, corner: 0, dead: 0, talk: 0, toss: 0, catch: 0 },
   speed: 0, gestureTime: 0,
 });
 // Three evaluates every track for any positive action weight. End a completed
@@ -34,6 +35,34 @@ export function measureHubGait(root: Object3D): GaitRig {
   return { scale: (feet.l.length + feet.r.length) / 1.62, feet };
 }
 
+/** Fit this character's two original arms to collision-derived rail contact
+ * targets once at rig creation, without new models or per-frame allocations.
+ */
+export function measureHubVaultRig(root: Object3D): VaultRig {
+  root.updateWorldMatrix(true, true);
+  const measures = (["l", "r"] as const).flatMap(side => {
+    const shoulder = root.getObjectByName(`upperarm_${side}`);
+    const elbow = root.getObjectByName(`lowerarm_${side}`);
+    const wrist = root.getObjectByName(`hand_${side}`);
+    if (!shoulder || !elbow || !wrist) return [];
+    const a = root.worldToLocal(shoulder.getWorldPosition(new Vector3()));
+    const b = root.worldToLocal(elbow.getWorldPosition(new Vector3()));
+    const c = root.worldToLocal(wrist.getWorldPosition(new Vector3()));
+    const reach = a.distanceTo(b) + b.distanceTo(c);
+    return reach > .25 && reach < 1.5 ? [{ height: a.y, depth: a.z, reach }] : [];
+  });
+  if (!measures.length) return DEFAULT_VAULT_RIG;
+  const average = (get: (item: typeof measures[number]) => number) =>
+    measures.reduce((sum, item) => sum + get(item), 0) / measures.length;
+  const armReach = average(item => item.reach);
+  return {
+    shoulderHeight: average(item => item.height),
+    shoulderDepth: average(item => item.depth),
+    armReach,
+    scale: Math.min(1.5, Math.max(.7, armReach / DEFAULT_VAULT_RIG.armReach)),
+  };
+}
+
 const idlePose = (phase: number): Pose => ({
   torso: [Math.sin(phase) * .009, 0, 0], head: [-Math.sin(phase) * .006, 0, 0],
   left: [[.24, -1, 0], [.30, -1, .18]], right: [[-.24, -1, 0], [-.30, -1, .18]],
@@ -47,39 +76,16 @@ const loop = (id: Motion, duration: number, pose: (phase: number) => Pose, sampl
 /** These clips never use the garage's circular walking root motion. Bone axes
  * are fitted by the same IK retargeter used for the shipped hero animations.
  */
-export const createHubCharacterEmotes = (rig: GaitRig = DEFAULT_GAIT_RIG): readonly Emote[] => [
+export const createHubCharacterEmotes = (
+  rig: GaitRig = DEFAULT_GAIT_RIG, vaultRig: VaultRig = DEFAULT_VAULT_RIG,
+): readonly Emote[] => [
   loop("idle", 4.6, idlePose),
   ...(["walk", "brisk", "run"] as const).map(kind => loop(kind, 1, phase => sampleHubGait(phase / (Math.PI * 2), kind, rig), 64)),
   loop("backRun", 1, phase => sampleHubGait(phase / (Math.PI * 2), "run", rig, true), 64),
   loop("backWalk", 1, phase => sampleHubGait(phase / (Math.PI * 2), "backWalk", rig, true), 64),
-  // Low fence/rail vault. This moves *only limbs*: server authoritative feet
-  // lift, traverse and descend under capsule collision, not animation root.
-  { id:"hub-vault",name:"vault",duration:1.17,keys:[
-    [0, {torso:[.16,0,0],head:[.03,0,0],
-      left:[[.32,-.8,.25],[.34,-.9,.35]],
-      right:[[-.32,-.8,.25],[-.34,-.9,.35]],
-      feet:{l:[0,0,-.02],r:[0,0,.02]}}],
-    [.18,{torso:[.38,0,0],head:[-.02,0,0],
-      left:[[.35,.14,.76],[.36,-.25,.88]],
-      right:[[-.35,.14,.76],[-.36,-.25,.88]],
-      feet:{l:[0,.20,-.08],r:[0,.17,.03]}}],
-    [.38,{torso:[.30,0,0],head:[-.05,0,0],
-      left:[[.40,.04,.80],[.40,-.22,.92]],
-      right:[[-.40,.04,.80],[-.40,-.22,.92]],
-      feet:{l:[0,.37,.28],r:[0,.30,-.16]}}],
-    [.60,{torso:[.24,0,0],head:[-.01,0,0],
-      left:[[.38,.08,.76],[.41,-.16,.90]],
-      right:[[-.38,.08,.76],[-.41,-.16,.90]],
-      feet:{l:[0,.33,.34],r:[0,.34,.25]}}],
-    [.80,{torso:[.20,0,0],head:[0,0,0],
-      left:[[.32,-.45,.42],[.35,-.74,.55]],
-      right:[[-.32,-.45,.42],[-.35,-.74,.55]],
-      feet:{l:[0,.14,.25],r:[0,.12,.15]}}],
-    [1,{torso:[.06,0,0],head:[0,0,0],
-      left:[[.28,-.95,.13],[.33,-.98,.21]],
-      right:[[-.28,-.95,.13],[-.33,-.98,.21]],
-      feet:{l:[0,0,0],r:[0,0,0]}}],
-  ] },
+  // Four precompiled variants fit server-owned rail geometry; animation
+  // tracks contain no translation of the physics character.
+  ...createHubVaultEmotes(vaultRig),
   { id: "hub-air", name: "air", duration: 1, keys: [0, 1].map(time => [time, {
     torso: [.075, 0, 0], head: [-.04, 0, 0],
     left: [[.32, -.85, .3], [.05, -.55, .7]], right: [[-.32, -.85, .3], [-.05, -.55, .7]],
@@ -169,6 +175,7 @@ function sampleMotionWeights(actor: Pick<HubActor, "speed" | "grounded" | "swimm
   weights.brisk = actor.grounded ? movement * brisk * (1 - run) : 0;
   weights.run = actor.grounded ? movement * run : 0;
   weights.backRun = 0; weights.backWalk = 0; weights.vault = 0;
+  weights.vaultLowFar = weights.vaultHighNear = weights.vaultHighFar = 0;
   weights.air = actor.grounded ? 0 : 1;
   weights.tread = 0; weights.swim = 0; weights.climb = 0;
   weights.hang = 0; weights.shimmy = 0; weights.corner = 0; weights.dead = 0;
@@ -238,11 +245,12 @@ export function hubMotionWeights(actor: Pick<HubActor, "speed" | "grounded" | "s
 export function createHubCharacterMotion(root: Object3D) {
   root.updateMatrixWorld(true);
   const rig = measureHubGait(root);
+  const vaultRig = measureHubVaultRig(root);
   const walkDistance = gaitCycleDistance("walk", rig.scale);
   const briskDistance = gaitCycleDistance("brisk", rig.scale);
   const runDistance = gaitCycleDistance("run", rig.scale);
   const backWalkDistance = gaitCycleDistance("backWalk", rig.scale);
-  const clips = buildEmoteClips(root, createHubCharacterEmotes(rig));
+  const clips = buildEmoteClips(root, createHubCharacterEmotes(rig, vaultRig));
   const mixer = new AnimationMixer(root);
   const actions = clips.map(clip => {
     const action = mixer.clipAction(clip); action.play(); action.paused = true; return action;
@@ -287,8 +295,11 @@ export function createHubCharacterMotion(root: Object3D) {
       // reversed forward-walk blend.
       applyReverseGait(state.weights,direction < 0 && !actor.vaulting,state.speed);
       const blend = 1 - Math.exp(-dt * 14);
+      const corners = vaultBlend(shown.vault_height || .86, shown.vault_front || .56);
       for (const motion of motions) {
-        const target = state.weights[motion];
+        const target = VAULT_MOTIONS.includes(motion as VaultMotion)
+          ? state.weights.vault * corners[motion as VaultMotion]
+          : state.weights[motion];
         const next = weights[motion] + (target - weights[motion]) * blend;
         weights[motion] = target === 0 && next < FINISHED_FADE_WEIGHT ? 0 : next;
       }
@@ -307,7 +318,7 @@ export function createHubCharacterMotion(root: Object3D) {
         action.setEffectiveWeight(weights[motion]);
         action.time = motion === "walk" || motion === "brisk" || motion === "run" ||
             motion === "backRun" || motion === "backWalk" ? phase
-          : motion === "vault" ? MathUtils.clamp(shown.vault_progress ?? 0,0,.999)*clips[index].duration
+          : VAULT_MOTIONS.includes(motion as VaultMotion) ? MathUtils.clamp(shown.vault_progress ?? 0,0,.999)*clips[index].duration
           : motion === "air" ? .5
           : motion === "toss" || motion === "catch" ? MathUtils.clamp(state.gestureTime, 0, clips[index].duration)
           : (motion === "talk" && gesture?.kind === "talk" ? state.gestureTime : time) % clips[index].duration;
