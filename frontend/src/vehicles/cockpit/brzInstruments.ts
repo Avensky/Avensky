@@ -52,10 +52,15 @@ function mark(ctx: Context, x: number, y: number, angle: number, inner: number, 
 }
 function scale(ctx: Context, ticks: readonly DialTick[], radius: number, label: number, size: number, redline?: number) {
   const ink = redline === undefined ? "#f1f5f9" : "#171a20";
+  // Evenly spaced majors start at zero. Reserve room for italic overhang
+  // between three-digit labels at the top of the arc without shrinking their height.
+  const next = ticks.find(tick => tick.major && tick.value > 0);
+  const spacing = next && 2 * label * Math.sin((next.angle - ticks[0].angle) / 2);
+  const maxWidth = spacing === undefined ? undefined : spacing * .78;
   for (const { value, angle, major, medium } of ticks) {
     const color = redline !== undefined && value >= redline ? "#b51b20" : ink;
     mark(ctx, 100, 100, angle, radius - (major ? 8 : medium ? 5 : 3), radius, major ? 2.2 : medium ? 1.45 : .85, color);
-    if (major) text(ctx, String(value), 100 + label * Math.cos(angle), 100 + label * Math.sin(angle), size, color, true);
+    if (major) text(ctx, String(value), 100 + label * Math.cos(angle), 100 + label * Math.sin(angle), size, color, true, maxWidth);
   }
 }
 function needle(ctx: Context, x: number, y: number, angle: number | null, length: number) {

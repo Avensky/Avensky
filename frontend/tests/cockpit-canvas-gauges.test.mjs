@@ -592,6 +592,22 @@ test("FR-S UNIT selects one legible analog scale while classic dual artwork stay
   assert.ok(words(plate).includes("MPH") && words(plate).includes("km/h"));
   assert.equal(plate.context.strokes.filter(x => x.color === "#f1f5f9").length, 86);
 });
+test("metric speed labels leave space between adjacent three-digit readings on the original arc", t => {
+  const { rig, plate } = layeredRig(t);
+  for (const speedMaxKph of [240, 260, 300]) {
+    rig.update(live({ config: { ...live().config, speedMaxKph } }), { ...stockOptions, speedScale: "single", units: "kmh" });
+    const labels = plate.context.text.filter(item => item.x < 340 && /^\d+$/.test(item.value));
+    assert.deepEqual(labels.map(item => Number(item.value)), Array.from({ length: speedMaxKph / 20 + 1 }, (_, i) => i * 20));
+    for (const [i, current] of labels.entries()) {
+      assert.match(current.font, /15px/);
+      const prev = labels[i - 1];
+      if (!prev || Math.abs(current.localY - prev.localY) >= 13) continue;
+      const gap = Math.abs(current.localX - prev.localX) - (current.maxWidth + prev.maxWidth) / 2;
+      assert.ok(gap >= 1, `leave a gap between ${prev.value} and ${current.value} at ${speedMaxKph} km/h`);
+    }
+  }
+});
+
 test("FR-S redline is clearly marked at 7500 RPM and larger LCDs stay in their recesses", t => {
   const { rig, plate, lcd, staticTexture } = layeredRig(t);
   const config = { ...live().config, maxRpm: 9000, redlineRpm: 7500 };
