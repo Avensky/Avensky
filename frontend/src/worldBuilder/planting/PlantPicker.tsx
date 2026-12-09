@@ -16,7 +16,7 @@ export function PlantPicker({value,change}:{value:string;change:(value:string)=>
       }}/>
     </label>
     {error && <p role="alert">{error}</p>}
-    {installed && count<plants.length && <p className="ww-note">Choose the 111-model ZIP to enable HeliosVegetation Vol. 3 street palms.</p>}
+    {installed && count<plants.length && <p className="ww-note">Choose the {plants.length}-model ZIP for all 12 textured Helios palms.</p>}
     {value==="Hedges" && <p className="ww-note">Use Continuous hedge for a row. Adjust its length with the Z size.</p>}
     {!installed && <p className="ww-note">Unavailable models use simplified plants. The ZIP stays on this device.</p>}
   </>;

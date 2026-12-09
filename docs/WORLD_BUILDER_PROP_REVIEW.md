@@ -1,6 +1,6 @@
 # World Builder planting and park props
 
-Reviewed on 9 December 2026 against the roundabout branch at `988a593`. Keep existing object IDs so saved districts still open. Exclude mismatched silhouettes from automatic placement before removing any source assets.
+Reviewed on 9 December 2026 on the roundabout branch. Keep existing object IDs so saved districts still open. Exclude mismatched silhouettes from automatic placement before removing any source assets.
 
 | Object or family | Automatic use | Reason and alternative |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ Reviewed on 9 December 2026 against the roundabout branch at `988a593`. Keep exi
 | `stage-prop-5` Plants | Manual only in these kits | A 69 m strip. Keep for wide setbacks and existing saves. Use individual shrubs or Mixed verge on smaller lots. |
 | `stage-prop-4` kids | Manual only in these kits | The 74 m collection needs an open site. Neighborhood parks supplies independent bars, slide and striped pavilion with collisions. |
 | `stage-prop-10` and `stage-prop-166` | Park fountain and benches | Use the installed art when available. Built-in shapes stand in when the collection is unavailable. Keep `stage-prop-24` Park Gym for longer recreation sites. |
-| `plant-Gardenp06_1`, `p12_1`, `p13_1` | Low palms in beds | The meshes have shrub proportions. Color remains provisional. Use the wind-animated `coastal-feather-palm` for avenue height. |
+| Helios 06–09, 12 and 13 | Palm shrubs and clusters | Use 12 and 13 in smaller beds and allow nearly 9 m of width for 09. For avenue height choose `coastal-feather-palm`. |
 | Garden 9 and 110 | Individually placed shrubs and park perimeter planting | Four shapes per volume. Volume 9 uses the supplied OBJ with leaf opacity masks and opaque bark. The matching Volume 110 FBX restores the bark and leaf slots lost in the gray OBJ export. |
 | Garden 191 | Provisional color | Still needs the original matching texture set. Keep separate from 9 and 110. |
 | Garden 164, 166 and 193 | Approximate materials | Review against original material assignments before close-up use. |
@@ -17,7 +17,9 @@ Reviewed on 9 December 2026 against the roundabout branch at `988a593`. Keep exi
 
 ## Installation and review
 
-Choose the complete private Planting ZIP in Generate → Planting. The original 100 models keep their original hashes. The expanded ZIP includes those same files and eight shrubs, each made of 18 angled cutout planes (36 triangles) with baked color and opacity. Normal maps remain source art. Look for layering at very close range. Neither archive belongs in the public repository.
+Choose the entire private **Avensky-Planting-117.zip** under Generate → Planting. The six street models use curved fronds and simplified trunks fitted to Helios geometry. The six garden models use two sets of nine angled planes with the source color and opacity baked in. Both retain one material per model. Normal, translucency and roughness files stay in the source archive. Check alpha edges at driving distance and where the camera gets close to the foliage.
+
+The original 100-, 108- and 111-model installers keep their own file sizes and SHA-256 checksums. Replacing an old pack updates palm instances and portrait cache keys while retaining authored positions and IDs. Keep the private ZIP and the original models out of the public repository.
 
 Use Parks and lake drives in the scene kit selector on clear, level ground. The two 56 × 40 m park layouts include a fountain court, paths, six benches and a perimeter garden. The lake kit needs 210 × 170 m. Its shallow decorative water, level promenade and hilly two-way road form an isolated scene. It does not cut an existing hillside, create a swimming basin or automatically connect to the district.
 
@@ -29,7 +31,7 @@ Open **Kits → Parks and lake drives** on level ground. Pick **Community park w
 
 The plaza has banks, ledges, rails and a City skate section. The basketball court has two hoops and the two doubles courts have nets and backstops. The pieces are editable scenery with simplified collisions. There is no skating controller or ball simulation yet.
 
-- Install **Avensky-Planting-111.zip** under **Generate → Planting** for three Helios Vol. 3 avenue variants. The lightweight models follow the source trunks and fronds and use provisional materials. Saved palm placements automatically select a variant by height and stable ID. With the original 100 or 108 plants, avenue palms retain their built-in wind animation and shape.
+- With 117 models installed, streets select Helios 01, 02 or 03 from 19 m up, and 04, 05 or 15 below that height. Selection is stable for the same object ID. The 111-model pack keeps its three earlier shapes with provisional colors. The 100- and 108-model packs use the built-in animated street palm.
 - Legacy scenic pine placements use branching foliage even in distant batches. Their saved IDs and trunk collisions remain intact. Clipped hedge sections stay in borders. Use the manual filter to find retired City alternatives.
 - Import **Avensky-Industry.glb** in the prop or kit panel for the City details, skate section and industrial models. Install both private packs on each review device. Keep commercial files out of source control.
 - Other kits place a cargo terminal, refinery, warehouse yard, retail frontage or hospital helipad. The warehouse ladder leads to a deck. The server checks approach direction and clearance while climbing. Cooling vapor is decorative. The regional crossing bell follows the animated crossing state. A loose City crossing prop remains static.

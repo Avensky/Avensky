@@ -2,7 +2,7 @@ import { CoolingVapor } from "../industry/CoolingVapor";
 import { useWorksMeshes } from "../industry/privateIndustry";
 import { SiteModels } from "../industry/Industry";
 import { usePlantPack } from "../planting/privatePlants";
-import { plants as plantCatalog, streetPalm } from "../planting/catalog";
+import { firstStreetPack, streetPalm } from "../planting/catalog";
 import {BoulevardArrows} from "./BoulevardArrows";
 import {streetPlanting,isScenicRoad} from "../roads/scenicBoulevard";
 import { RegionalTransit } from "./RegionalTransit";
@@ -342,8 +342,8 @@ export const LayoutInstances = memo(function LayoutInstances({
   const pines = useVisibleObjects(scenerySources.pines, hiddenIds);
   const palms = useVisibleObjects(scenerySources.palms, hiddenIds);
   const {count:plantCount}=usePlantPack(palms.length>0);
-  const helios=useMemo(()=>plantCount===plantCatalog.length ? palms.map(o=>({
-    ...o,piece:streetPalm(o.id,o.size[1]).id,
+  const helios=useMemo(()=>plantCount>=firstStreetPack ? palms.map(o=>({
+    ...o,piece:streetPalm(o.id,o.size[1],plantCount).id,
   })) : [],[palms,plantCount]);
   const trees = useVisibleObjects(scenerySources.trees, hiddenIds);
   const rocks = useVisibleObjects(scenerySources.rocks, hiddenIds);

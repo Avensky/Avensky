@@ -1,3 +1,4 @@
+import oldPalmFiles from "./legacyPalmHashes.json" with { type: "json" };
 import records from "./plants.json" with { type: "json" };
 import type { Piece, V3 } from "../document/layoutDocument.ts";
 
@@ -29,18 +30,30 @@ export const plantingPieces:Piece[]=[
     p.group+" · "+p.finish,p.path)),
 ];
 
-// Append-only generations keep both older private downloads usable offline.
-export const heliosPalms=plants.filter(p=>p.id.startsWith("plant-Helios3_"));
-export const shrubPack=plants.slice(0,plants.length-heliosPalms.length);
+
+// Earlier downloads used provisional palm files. Preserve their
+// exact digests so an upgrade never invalidates an offline installation.
+const oldFiles=new Map(Object.entries(oldPalmFiles));
+const legacy=plants.slice(0,111).map(p=>oldFiles.has(p.id) ? {...p,...oldFiles.get(p.id)} : p);
+export const shrubPack=legacy.slice(0,108);
 export const originalPlants=shrubPack.filter(p=>!/^plant-Garden(9|110)_/.test(p.id));
-export const versions=[originalPlants,shrubPack,plants];
+export const versions=[originalPlants,shrubPack,legacy,plants];
 const required=new Map<string,number>();
 for(const version of versions)for(const model of version)if(!required.has(model.id))required.set(model.id,version.length);
 export const requiredCount=(p:PlantModel)=>required.get(p.id)!;
 export const installedPlant=(p:PlantModel,count:number)=>count>=requiredCount(p);
-export function streetPalm(id:string,height:number) {
-  // Keep a street's saved scale and trunk collision. Vary crowns without a new random seed per frame.
+export const plantDigest=(p:PlantModel,count:number)=>count && count<=legacy.length ?
+  oldFiles.get(p.id)?.sha256??p.sha256 : p.sha256;
+
+export const heliosPalms=plants.filter(p=>p.id.startsWith("plant-Helios3_"));
+export const firstStreetPack=legacy.length;
+const high=heliosPalms.filter(p=>p.size[1]>=19);
+const medium=heliosPalms.filter(p=>p.size[1]<19);
+export function streetPalm(id:string,height:number,count=plants.length) {
+  // Preserve the first pack's selection. New variants use the same trunk collision.
   let hash=0;
   for(const ch of id)hash=Math.imul(31,hash)+ch.charCodeAt(0);
-  return heliosPalms[height>=19?2:hash&1];
+  if(count===firstStreetPack)return heliosPalms[height>=19?2:hash&1];
+  const options=height>=19?high:medium;
+  return options[(hash>>>0)%options.length];
 }

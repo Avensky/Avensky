@@ -1,4 +1,4 @@
-import { installedPlant, plantModel } from "../planting/catalog";
+import { installedPlant, plantDigest, plantModel } from "../planting/catalog";
 import { hasPlant, readPlant, usePlantPack } from "../planting/privatePlants";
 import { FencePortrait } from "../fences/FenceLibrary";
 import { useFenceKit } from "../fences/privateKit";
@@ -26,7 +26,7 @@ export function PrefabPortrait({ piece, transportFile }: { piece: Piece; transpo
         if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
         const model = piece.model;
-        const picture = plant ? objectPortrait(plant.sha256,async()=>{
+        const picture = plant ? objectPortrait(plantDigest(plant,count),async()=>{
           const {releaseLocalScene}=await import("../scene/releaseLocalScene");
           const object=await readPlant(plant,installed);
           return {object,dispose:()=>releaseLocalScene(object)};
@@ -48,7 +48,7 @@ export function PrefabPortrait({ piece, transportFile }: { piece: Piece; transpo
     );
     observer.observe(holder.current);
     return () => { active = false; observer.disconnect(); };
-  }, [piece, hasModel, transportFile, plant, installed]);
+  }, [piece, hasModel, transportFile, plant, installed, count]);
   if (fence) return <FencePortrait piece={piece} geometry={fence}/>;
   return (
     <span className="le-portrait" ref={holder}>

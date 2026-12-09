@@ -4,7 +4,7 @@ import type { LayoutObject } from "../document/layoutDocument";
 import { geographicTreeCanopy } from "../scene/geographicTreeCanopy";
 import { useFoliageAtlas } from "../scene/foliageAtlas";
 import { coastalPlantGeometry } from "../../world/coastalPlantGeometry";
-import { installedPlant, type PlantModel } from "./catalog";
+import { installedPlant, plantDigest, type PlantModel } from "./catalog";
 import { usePlantScene, usePlantPack } from "./privatePlants";
 import { specimens, type Specimen } from "./verges";
 
@@ -40,8 +40,12 @@ function Batch({plants,model,installed,onSelect,local}:Options & {plants:Specime
     });
     batch.instanceMatrix.needsUpdate=true;
     batch.computeBoundingSphere();
-    return ()=>{batch.dispose();};
   },[plants,local,mesh,model]);
+  // Keep the instance buffer alive when just its transforms change.
+  useLayoutEffect(()=>{
+    const batch=ref.current!;
+    return ()=>{batch.dispose();};
+  },[mesh,proxy,plants.length]);
   return <instancedMesh ref={ref} name={model.id} args={[mesh?.geometry??proxy,mesh?.material,plants.length]}
     receiveShadow castShadow={woody || model.group==="Palms"}
     onClick={onSelect?e=>{
@@ -61,6 +65,6 @@ export function PlantInstances({objects,low=false,network,...options}:Options & 
     }
     return Array.from(byModel);
   },[objects,low,network]);
-  return <>{groups.map(([model,plants])=><Batch key={model.id+String(installedPlant(model,count))} {...options}
+  return <>{groups.map(([model,plants])=><Batch key={model.id+plantDigest(model,count)+String(installedPlant(model,count))} {...options}
     plants={plants} model={model} installed={installedPlant(model,count)}/>)}</>;
 }

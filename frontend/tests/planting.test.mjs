@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { zipSync } from "fflate";
-import { streetPalm, installedPlant, originalPlants, plants, plantTypes, plantingPieces, plantType, plantModel } from "../src/worldBuilder/planting/catalog.ts";
+import { versions, plantDigest, streetPalm, installedPlant, originalPlants, plants, plantTypes, plantingPieces, plantType, plantModel } from "../src/worldBuilder/planting/catalog.ts";
 import { readPlantPack } from "../src/worldBuilder/planting/readPlantPack.ts";
 import { specimens } from "../src/worldBuilder/planting/verges.ts";
 import { pieceById, makePieceObject, emptyLayout, layoutJSON, parseLayoutText } from "../src/worldBuilder/document/layoutDocument.ts";
@@ -15,14 +15,14 @@ import { plantingGround } from "../src/worldBuilder/generation/coastalPlanting.t
 const make=(id,i=0)=>makePieceObject(pieceById(id),id+"-"+i,id,[i*15,0,0],37);
 const ground=terrainPatch("soil","Soil",[-140,140].map(z=>[-140,140].map(x=>[x,-.09,z])),"#627237","terrain-grid","grass");
 test("Distinct verified models, two river ground surfaces and lake trees are searchable and survive a save",()=>{
-  assert.equal(plants.length,111);
+  assert.equal(plants.length,117);
   assert.equal(originalPlants.length,100);
   assert.equal(plants.filter(p=>installedPlant(p,100)).length,100);
   assert.equal(plants.filter(p=>installedPlant(p,108)).length,108);
-  assert.equal(streetPalm("avenue",24).id,"plant-Helios3_01");
-  assert.ok(plants.every(p=>installedPlant(p,111) && !installedPlant(p,0)));
-  assert.equal(new Set(plants.map(p=>p.sha256)).size,111);
-  assert.equal(new Set(plants.map(p=>p.path)).size,111);
+  assert.equal(streetPalm("avenue",24,111).id,"plant-Helios3_01");
+  assert.ok(plants.every(p=>installedPlant(p,117) && !installedPlant(p,0)));
+  assert.equal(new Set(plants.map(p=>p.sha256)).size,117);
+  assert.equal(new Set(plants.map(p=>p.path)).size,117);
   assert.deepEqual(new Set(plants.map(p=>p.group)),new Set(plantTypes));
   for(const p of plants){
     assert.match(p.sha256,/^[a-f0-9]{64}$/);
@@ -107,5 +107,26 @@ test("Continuous hedges fill the rotated footprint with overlap and keep one own
       end=t+p.size[2]/2;
     }
     assert.ok(Math.abs(end-length/2)<1e-5);
+  }
+});
+test("Helios pack upgrades preserve all earlier revisions and select palms by height",()=>{
+  assert.deepEqual(versions.map(v=>v.length),[100,108,111,117]);
+  for(const pack of versions){
+    assert.equal(plants.filter(p=>installedPlant(p,pack.length)).length,pack.length);
+    for(const p of pack)assert.equal(plantDigest(plantModel(p.id),pack.length),p.sha256);
+  }
+  const old=versions[2];
+  assert.equal(old.filter(p=>plantModel(p.id).sha256!==p.sha256).length,6);
+  assert.equal(plants.filter(p=>p.group==="Palms").length,12);
+  for(const h of [13,25]){
+    const picked=new Set();
+    for(let i=0;i<80;i++){
+      const id="row-"+i, palm=streetPalm(id,h);
+      assert.equal(palm.size[1]>=19,h>=19);
+      assert.equal(streetPalm(id,h),palm);
+      assert.ok(installedPlant(streetPalm(id,h,111),111));
+      picked.add(palm.id);
+    }
+    assert.equal(picked.size,3);
   }
 });
