@@ -82,7 +82,7 @@ function prepareCockpit(model: Object3D, player: string, renderer: WebGLRenderer
   const glass = bindWindshieldSurface(player, model, Boolean(hardware.wipers));
   const projection = bindDriverCockpit(player, { wheel: Boolean(steering), instruments: Boolean(instruments),
     stalks: Boolean(column), console: Boolean(console) });
-  return { detail, lift, doors, actions, stack, clusterButtons, steering, instruments, column, hardware, gauges, console, navigation, mirror, sides, lever, forward, keepout,
+  return { detail, lift, doors, actions, stack, radio, clusterButtons, steering, instruments, column, hardware, gauges, console, navigation, mirror, sides, lever, forward, keepout,
     gaugeKeepout, consoleKeepout, gaugePerimeter, consolePerimeter, mirrorEye, eye, projection,
     dispose() { renderer.domElement.removeEventListener("webglcontextrestored", restoreCapability);
       detail.dispose(); keepout.dispose(); gaugeKeepout.dispose(); consoleKeepout.dispose(); projection.dispose(); glass();
