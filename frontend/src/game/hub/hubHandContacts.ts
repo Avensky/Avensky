@@ -107,6 +107,10 @@ export function createHubHandContacts(root: Object3D) {
         const wall = height === undefined;
         // Lean at the waist until the target is inside the arm's reach.
         // Keep some elbow flex and let the limb solver cap impossible reaches.
+        // The bent skirt moves forward when the knees tuck. Give close
+        // braces lateral clearance and reclaim reach on distant rails.
+        const skirt = root.userData.skirtHandRoom ?? 0;
+        const braceWidth = .265 + Math.min(.115, skirt * 1.65) * (1 - MathUtils.smoothstep(front, .59, VAULT_MAX_FRONT));
         const depth = front - (wall ? .025 : .055) - reach * .84 - pivot.z;
         let lean = Math.asin(MathUtils.clamp(depth / shoulder.length(), -.15, .79));
         if (brace && actor.vault_height !== undefined) {
@@ -127,7 +131,7 @@ export function createHubHandContacts(root: Object3D) {
             s.foot.getWorldQuaternion(s.facing);
           }
           local(left.shoulder, shoulder);
-          const across = Math.hypot(shoulder.x - .265, front + .032 - left.palmLength - shoulder.z);
+          const across = Math.hypot(shoulder.x - braceWidth, front + .032 - left.palmLength - shoulder.z);
           const vertical = Math.sqrt(Math.max(0, (.97 * reach) ** 2 - across ** 2));
           const drop = MathUtils.clamp(shoulder.y - height - .04 - Math.min(.84 * reach, vertical), 0, .35);
           pelvis.parent!.getWorldPosition(goal);
@@ -144,7 +148,7 @@ export function createHubHandContacts(root: Object3D) {
           const lift = wall ? Math.max(0, s.sign * Math.cos(phase)) : 0;
           const y = height === undefined ? shoulder.y + .17 * s.sign * Math.sin(phase) : height + .032;
           const z = wall ? front - .036 - .085 * lift : front + .032 - s.palmLength;
-          goal.set(s.sign * (brace ? .265 : .205), y, z).applyQuaternion(rotation).add(origin);
+          goal.set(s.sign * (brace ? braceWidth : .205), y, z).applyQuaternion(rotation).add(origin);
           pole.set(s.sign * .75, -.8, -.6).applyQuaternion(rotation);
           aimLimb(s.shoulder, s.elbow, s.hand, goal, pole);
           axis.set(0, wall ? 1 : 0, wall ? -.025 : 1).normalize().applyQuaternion(rotation);

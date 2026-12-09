@@ -96,7 +96,7 @@ test('both dressed heroes keep hands clear of legs and stock garments throughout
     const { prepareVillager, applyVillagerLook } = await vite.ssrLoadModule('/src/game/characters/villagerModel.ts');
     const { characterLook } = await vite.ssrLoadModule('/src/game/characters/characterCatalog.ts');
     const { buildEmoteClips } = await vite.ssrLoadModule('/src/game/characters/garageEmotes.ts');
-    const { createHubCharacterEmotes, measureHubGait, measureHubVaultRig } = await vite.ssrLoadModule('/src/game/hub/hubCharacterMotion.ts');
+    const { createHubCharacterMotion, createHubCharacterEmotes, measureHubGait, measureHubVaultRig } = await vite.ssrLoadModule('/src/game/hub/hubCharacterMotion.ts');
     for (const female of [true, false]) await t.test(female ? 'Vesper stock skirt' : 'Rook stock trousers', async t => {
       const path = female ? 'public/models/characters/villagers/villager-female/villager-female.portrait.glb' : 'public/models/characters/villagers/villager-male/villager-male.glb';
       const bytes = await readFile(path);
@@ -246,6 +246,36 @@ test('both dressed heroes keep hands clear of legs and stock garments throughout
           assert.ok(garmentGap >= .005, `${kind}: hand intersects garment clearance (${garmentGap})`);
           action.stop();
         }
+        // The final hand solve runs after clip blending. Sample its release
+        // against the deformed garment at the hub's four-tick packet cadence.
+        const motion = createHubCharacterMotion(root);
+        try {
+          for (const [height, front] of [[.835, .56], [.89, .59]]) {
+            motion.reset();
+            const check = continuity('vault brace');
+            let shown = 0, gap = Infinity;
+            for (let i = 0; i <= 20; ++i) {
+              const tick = i - i % 4, rise = (height + .17) * tick / 22;
+              shown += (rise - shown) * (1 - Math.exp(-16 / 60));
+              motion.update(1 / 60, { grounded: false, speed: 0, feet: [0, rise, 0], yaw: 0,
+                presentation: { feet: [0, shown, 0], yaw: 0 }, vaulting: true,
+                vault_progress: tick / 70, vault_height: height, vault_front: front });
+              check();
+              for (const mesh of skin) {
+                const surface = posedSurface(mesh);
+                for (const side of ['l', 'r']) {
+                  const wrist = point('hand_' + side), finger = point('middle_03_' + side);
+                  for (let k = 0; k <= 6; ++k) {
+                    const sample = wrist.clone().lerp(finger, k / 6);
+                    gap = Math.min(gap, surface.closestPointToPoint(sample).distance - .035);
+                  }
+                }
+                surface.geometry.dispose();
+              }
+            }
+            assert.ok(gap >= .005, `vault at ${front} m intersects the posed garment (${gap})`);
+          }
+        } finally { motion.dispose(); }
       } finally { mixer.stopAllAction(); mixer.uncacheRoot(root); model.dispose(); disposeSource(scene); }
     });
   } finally { await vite.close(); }
