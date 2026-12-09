@@ -19,10 +19,31 @@ export const controlPieces:Piece[]=controls.map((id,i)=>({
   parts:[{shape:"box",position:[.205,.43,0],size:[.025,.86,.32],solid:true},
     {shape:"box",position:[-.225,.86,0],size:[.89,.028,.32],solid:true}]
 }));
+// The mast stands one metre outside the outer lane. Keep its phase group
+// attached to the kit when the whole circle rotates or is saved and reopened.
+export const meterPieces:Piece[]=["main","side"].map(axis=>({
+  id:"circle-meter-"+axis,label:"Roundabout entry meter · "+axis,category:"city-props",collection:"Street junctions",
+  description:"Timed three-lane queue signal before the yield line.",size:[10,6,.5],color:"#868d8a",
+  parts:[{shape:"box",position:[0,.46,0],size:[.019,.92,.38],solid:true},
+    {shape:"box",position:[-.485,.91,0],size:[.99,.025,.32],solid:true}]
+}));
+export const circleYieldSigns = [yieldSignPiece,...[2,3].map(n=>({
+  ...yieldSignPiece,id:"circle-yield-"+n,label:"Yield sign · "+n+" lanes"
+}))];
+export const circleYieldOffset=(n:number)=>yieldSignOffset+(n-1)*3.35/2;
+controlPieces.push(...meterPieces,...circleYieldSigns.slice(1));
 controlPieces.push(yieldSignPiece, {id:"regional-stop",label:"Stop sign",category:"city-props",collection:"Street junctions",
   description:"Near-right stop sign for a marked inbound approach.",size:[1.2,2.9,.18],color:"#a1a5a6",
   parts:[{shape:"box",position:[0,.44,0],size:[.085,.88,.6],solid:true}]});
 export function streetControls(item:LayoutObject):StreetControl[] {
+  const meter=meterPieces.findIndex(p=>p.id===item.piece);
+  if(meter>=0) {
+    const [x,y,z]=item.position, facing=item.yaw*Math.PI/180, s=Math.sin(facing), c=Math.cos(facing);
+    const pitch=3.35, offset=1+pitch/2;
+    return [{rule:"signal",group:meter as 0|1,facing,inbound:[-s,-c],laneCount:3,pitch,
+      anchor:[x-offset*c,y+5.2,z+offset*s],
+      stopLine:[x+3*s-(offset+pitch)*c,y,z+3*c+(offset+pitch)*s]}];
+  }
   if(item.piece==="regional-stop"){
     const [x,y,z]=item.position,facing=item.yaw*Math.PI/180,s=Math.sin(facing),c=Math.cos(facing);
     return [{rule:"stop",group:0,facing,anchor:[x+.09*s,y+2.25,z+.09*c],inbound:[-s,-c],
@@ -45,10 +66,12 @@ export function streetControls(item:LayoutObject):StreetControl[] {
         stopLine:profilePoint(item,profile,[dx*at+dz*shift,profile.pavement,dz*at-dx*shift])}];
     });
   }
-  if(item.piece===yieldSignPiece.id){
+  const yielding=circleYieldSigns.findIndex(p=>p.id===item.piece);
+  if(yielding>=0){
+    const offset=circleYieldOffset(yielding+1);
     const [x,y,z]=item.position, facing=item.yaw*Math.PI/180, sx=Math.sin(facing),sz=Math.cos(facing);
     return [{anchor:[x,y+item.size[1]*.805,z],facing,group:0,rule:"yield",inbound:[-sx,-sz],
-      stopLine:[x-yieldSignOffset*sz,y,z+yieldSignOffset*sx]}];
+      stopLine:[x-offset*sz,y,z+offset*sx]}];
   }
   const which=controls.findIndex(id=>id===item.piece);
   if(which<0)return [];

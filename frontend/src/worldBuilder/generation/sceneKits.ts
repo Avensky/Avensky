@@ -1,6 +1,7 @@
 import { cargoQuayFreeboard, harborVesselFit, mooredHarborVessel } from "./harborVessel.ts";
 import { isWaterRegion, waterSurfaceAt } from "./waterRegions.ts";
 import { snapKitSockets } from "../mapKit/sockets.ts";
+import { circleKits, fourArmRoundabout } from "./roundabouts.ts";
 import { turningStreet, turningStreetTemplates } from "./turningStreets.ts";
 import { degrees, makePieceObject, parseLayout, pieceById, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { scopeChildKind, selectionBounds } from "../document/layoutScopes.ts";
@@ -105,6 +106,9 @@ export function reusableSceneGroups(base: WorldLayout) {
 }
 
 export function sceneTemplate(base: WorldLayout, kitId: string) {
+  const circle=circleKits.find(entry=>entry.id===kitId);
+  if(circle) return {name:circle.name,use:circle.use,objects:fourArmRoundabout(circle.lanes),
+    prefix:"scene-"+circle.id,sourceId:null};
   const road=turningStreetTemplates.find(entry=>entry.id===kitId);
   if(road) return {name:road.name,use:road.use,objects:turningStreet(road.id,"turn",[0,0,0],0,8.5,true).objects,
     prefix:"scene-"+road.id,sourceId:null};
@@ -157,12 +161,17 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
   };
   if (magnetRadius > 0) {
     let best: {distance:number; yaw:number; origin:V3} | undefined;
-    for (const member of template.objects.filter(o => o.terrain?.traffic === "street-approach")) {
+    const circle=circleKits.some(entry=>entry.id===kitId);
+    for (const member of template.objects.filter(o => o.terrain?.traffic === "street-approach" ||
+        (circle && o.piece.startsWith("section-street-")))) {
       const offset = rotate(member.position,yaw);
       const desired = origin.map((v,i) => v+offset[i]) as V3;
       const hit = snapKitSockets({...member,yaw:yaw+member.yaw}, desired, base.objects, magnetRadius);
-      if (!hit || (best && hit.distance >= best.distance)) continue;
+      // The inner (-Z) end of each profile is already connected to the splitter.
+      if (!hit || (circle && hit.lock.moving!==1) || (best && hit.distance >= best.distance)) continue;
       const groupYaw = hit.yaw - member.yaw;
+      // A reversed match would move the entire circle across the existing street.
+      if (circle && Math.cos((groupYaw-yaw)*Math.PI/180)<=0) continue;
       const attached = rotate(member.position,groupYaw);
       best = {distance:hit.distance, yaw:groupYaw, origin:hit.position.map((v,i)=>v-attached[i]) as V3};
     }
