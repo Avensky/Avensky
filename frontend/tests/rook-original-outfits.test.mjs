@@ -404,3 +404,34 @@ test('every layer can be tried from the starter, with fitted supports and indepe
   assert.equal(unchanged.dyes['rook-base:shirt'].color, '#4b79a4');
   assert.equal(unchanged.dyes['rook-base:belt'].color, '#990011');
 });
+
+test('Shirt 05 keeps wrist skin under both cuffs and fits copies without disturbing the torso', async () => {
+  const { coverRookSkin, fitStuddedCuffs } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeCoverage.ts');
+  const points = [.42, -.42, .05].flatMap(x => [x,1.08,.119, x,1.09,.119, x,1.08,.129]);
+  for (const top of ['rook-medieval:outfit-05', 'rook-medieval:outfit-04']) {
+    const root = actor(), skin = root.getObjectByName('body-shirt');
+    const source = skin.geometry.setAttribute('position', new Float32BufferAttribute(points, 3))
+      .setIndex([0,1,2,3,4,5,6,7,8]);
+    source.computeVertexNormals();
+    const release = coverRookSkin(root, { slots: { top } }, new Map());
+    assert.equal(skin.visible, top.endsWith('05'));
+    if (skin.visible) {
+      assert.deepEqual([...skin.geometry.index.array], [0,1,2,3,4,5]);
+      const before = source.attributes.position.array.slice();
+      const fitted = fitStuddedCuffs(source);
+      const p = fitted.attributes.position;
+      assert(p.getX(0) < .41 && p.getX(0) === -p.getX(3));
+      assert.equal(p.getY(0), p.getY(3));
+      assert.equal(p.getZ(0), p.getZ(3));
+      assert.deepEqual(p.array.slice(18), before.slice(18));
+      assert.deepEqual(source.attributes.position.array, before);
+      assert.deepEqual(fitted.index.array, source.index.array);
+      assert(fitted.attributes.normal.array.every(Number.isFinite));
+      fitted.dispose();
+    }
+    assert.equal(source.index.count, 9);
+    release();
+    if (source !== skin.geometry) source.dispose();
+    disposeSources(root);
+  }
+});

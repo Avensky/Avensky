@@ -1,5 +1,6 @@
-import { BufferGeometry, Matrix4, SkinnedMesh, Vector3, type Object3D } from "three";
+import { BufferGeometry, MathUtils, Matrix4, SkinnedMesh, Vector3, type Object3D } from "three";
 import { MeshBVH, type HitPointInfo } from "three-mesh-bvh";
+import { warpWardrobeGeometry } from "./warpWardrobeGeometry";
 import type { RookWardrobe } from "./rookWardrobe";
 import { getRookLayer } from "./rookWardrobe";
 
@@ -23,12 +24,34 @@ function cutSurface(scene?: Object3D) {
   return surface;
 }
 
+// Projection from the native wrist seam towards the elbow in bind metres.
+// Mirroring X keeps the same cut and cuff displacement on both arms.
+function wristDepth(x: number, y: number, z: number) {
+  return (.42 - Math.abs(x)) * .35 + (y - 1.08) * .68 + (.119 - z) * .64;
+}
+
+// Shift Shirt 05 fabric, ties and studs together. Fade before the elbow.
+// The warp returns an actor-owned copy and preserves split normals and UVs.
+export const fitStuddedCuffs = warpWardrobeGeometry((x, y, z, point) => {
+  const depth = wristDepth(x, y, z);
+  const weight = MathUtils.smoothstep(Math.abs(x), .26, .34) * (1 - MathUtils.smoothstep(depth, .045, .15));
+  // Give the opening 6% more room about its centre line before shifting it.
+  const xOffset = Math.abs(x) - (.434 - .35 * depth);
+  const yOffset = y - (1.084 + .68 * depth);
+  const zOffset = z - (.116 - .64 * depth);
+  return point.set(x + Math.sign(x) * (.06 * xOffset - .018) * weight,
+    y + (.06 * yOffset + .003) * weight, z + (.06 * zOffset - .015) * weight);
+});
+
 function upperSkin(key: string, point: Vector3) {
   const short = key.includes("-vol-2") || key === "jacket-01" || key === "outfit-06";
   const open = ["kaftan-03", "jacket-01", "shirt-01"].includes(key);
   // The offline Rook fit uses these precise bind-space triangle-centre masks
   // for exposed arms and open collars. They act only within the shirt region.
-  return (short && Math.abs(point.x) > .211 && point.y < 1.325)
+  // Shirt 05 ends above the starter cut. Retain both wrists underneath
+  // its open cuffs in the same metre-scale bind frame as the other masks.
+  const wrist = key === "outfit-05" && Math.abs(point.x) > .34 && wristDepth(point.x, point.y, point.z) < .053;
+  return wrist || (short && Math.abs(point.x) > .211 && point.y < 1.325)
     || (open && Math.abs(point.x) < .102 && point.z > .046 && point.y > 1.05);
 }
 

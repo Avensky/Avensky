@@ -10,6 +10,17 @@ on:
       - 'scripts/characters/rook/test_review_medieval_contact.py'
       - 'scripts/characters/rook/smooth_clearance_vertex_deformation.py'
       - 'scripts/characters/rook/test_smooth_clearance_vertex_deformation.py'
+      - 'scripts/characters/rook/animated_review.py'
+      - 'scripts/characters/rook/test_animated_review.py'
+      - 'frontend/scripts/rook-fit/**'
+      - 'frontend/tests/rook-animated-fit.test.mjs'
+      - 'frontend/src/game/characters/animationFit.ts'
+      - 'frontend/src/game/characters/garageInteractions.ts'
+      - 'frontend/src/game/hub/hubCharacterMotion.ts'
+      - 'frontend/tests/hub-character-motion.test.mjs'
+      - 'frontend/src/game/hub/hubVehiclePerformance.ts'
+      - 'frontend/src/game/preview/garageCockpit.ts'
+      - 'frontend/tests/hub-vehicle-transition.test.mjs'
   workflow_dispatch:
 
 permissions:
@@ -31,9 +42,20 @@ jobs:
       - name: Check source syntax and in-place GLB byte contract
         run: |
           python -m py_compile scripts/characters/rook/refit_native_glb.py
+          python -m unittest discover -s scripts/characters/rook -p 'test_animated_review.py' -v
           python -m unittest discover -s scripts/characters/rook -p 'test_refit_native_glb.py' -v
           python -m unittest discover -s scripts/characters/rook -p 'test_review_medieval_contact.py' -v
           python -m unittest discover -s scripts/characters/rook -p 'test_smooth_clearance_vertex_deformation.py' -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Exercise animated contact and lap fixtures without commercial assets
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          node --test tests/rook-animated-fit.test.mjs tests/hub-character-motion.test.mjs tests/hub-vehicle-transition.test.mjs tests/garage-entry.test.mjs
+          node scripts/rook-fit/build.mjs > /dev/null
+          python -m py_compile ../scripts/characters/rook/animated_review.py
       - name: Confirm private commercial GLBs are not included
         run: |
           test ! -f scripts/characters/rook/vest-outfit-04.glb

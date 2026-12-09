@@ -2,7 +2,7 @@ import { Bone, Matrix4, MeshStandardMaterial, Object3D, Skeleton, SkinnedMesh } 
 import { isCompleteRookDorian, ROOK_STARTER_PIECES } from "./rookDorian";
 import { hasBindableRookOriginalOutfit } from "./rookOriginalOutfits";
 import { getWardrobeGarment } from "./wardrobeGarments";
-import { coverRookSkin } from "./rookWardrobeCoverage";
+import { coverRookSkin, fitStuddedCuffs } from "./rookWardrobeCoverage";
 import { getRookLayer, ROOK_LAYER_FOCUS, rookLayerModelUrl, ROOK_TUCKED_HAIR_URL, type RookLayerPiece, type RookWardrobe } from "./rookWardrobe";
 
 export type RookLayerSource = { id: string; scene: Object3D };
@@ -139,11 +139,19 @@ export function prepareRookLayers(root: Object3D, state: RookWardrobe, sources: 
     if (id) record(id, mesh);
   });
   const releaseCoverage = coverRookSkin(root, state, donors);
+  const cuffs: SkinnedMesh["geometry"][] = [];
   const attach = (id: string, scene: Object3D, item?: RookLayerPiece) => {
     scene.updateWorldMatrix(true, true);
     const frame = scene.matrixWorld.clone().invert();
     for (const original of layerMeshes(scene, item, id === tuckedHair)) {
       const mesh = original.clone(false);
+      if (id === "rook-medieval:outfit-05") {
+        const fitted = fitStuddedCuffs(original.geometry);
+        if (fitted) {
+          mesh.geometry = fitted;
+          cuffs.push(fitted);
+        }
+      }
       let palette = palettes.get(original.skeleton);
       if (!palette) {
         palette = new Skeleton(original.skeleton.bones.map(bone => bones.get(bone.name)!),
@@ -165,7 +173,10 @@ export function prepareRookLayers(root: Object3D, state: RookWardrobe, sources: 
     if (originalHair) originalHair.visible = false;
     attach(tuckedHair, donors.get(tuckedHair)!);
   }
-  return { hasHood, dispose: releaseCoverage, applyDyes(next?: RookWardrobe) {
+  return { hasHood, dispose() {
+    releaseCoverage();
+    cuffs.forEach(geometry => geometry.dispose());
+  }, applyDyes(next?: RookWardrobe) {
     for (const { id, mesh, original } of dyeMeshes) {
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (let i = 0; i < materials.length; i++) {

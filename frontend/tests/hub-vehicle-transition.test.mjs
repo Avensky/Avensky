@@ -191,7 +191,22 @@ test("both real-panel bindings move windows/mirrors and full hero poses finish o
       const grip = rig.closingGrip(side).getWorldPosition(new Vector3());
       const handGap = Math.min(...["l", "r"].map(hand => hero.getObjectByName(`middle_01_${hand}`).getWorldPosition(new Vector3()).distanceTo(grip)));
       assert(handGap < .20, `${model}/${side}/${gender} hand follows the actual upper door surface (${handGap})`);
-      for (let frame = 226; frame <= 348; frame++) playback.sample(frame / 60, 1 / 60);
+      for (let frame = 226; frame <= 348; frame++) {
+        playback.sample(frame / 60, 1 / 60);
+        if (model !== "brz" || side !== 1) continue;
+        for (const [index, foot] of feet.entries()) {
+          const slip = foot.getWorldPosition(new Vector3()).distanceTo(planted[index]);
+          assert(slip < .001, `${gender} foot ${index} moved ${slip} m during close at ${frame}`);
+        }
+        if (frame === 278) {
+          const panel = rig.closingGrip(side).getWorldPosition(new Vector3());
+          const gap = Math.min(...["l", "r"].map(hand =>
+            hero.getObjectByName("middle_01_" + hand).getWorldPosition(new Vector3()).distanceTo(panel)));
+          assert(gap > .18, "release the glass before the swing reaches the sleeve");
+        }
+        if (frame === 292) assert(hero.position.z < -.12, "hips shift back over the feet as the panel passes");
+        if (frame === 335) assert(hero.position.length() < .0001, "return to the standing stance before handoff");
+      }
       assert(Math.abs(door.angle - door.closed) < .0001);
       assert.equal(opposite.angle, opposite.closed);
       for (let index = 0; index < feet.length; index++) assert(feet[index].getWorldPosition(new Vector3()).distanceTo(planted[index]) < .04, "closing preserves planted shoes");
@@ -209,14 +224,24 @@ test("world driver entry keeps the left-hand grip when sampled late and releases
     const { createHubVehicleRig } = await vite.ssrLoadModule("/src/game/hub/hubVehicleRig.ts");
     const { createHubVehiclePerformance, HUB_ENTRY_APPROACH_SECONDS } = await vite.ssrLoadModule("/src/game/hub/hubVehiclePerformance.ts");
     const { createHubCharacterMotion } = await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
-    const prepare = async (model, gender) => {
+    const prepare = async (model, gender, atOrigin = false, vest = null, native = false) => {
       const rig = createHubVehicleRig(carSource(model), model), door = rig.door(1);
       const world = new Group(), car = new Group(), avatar = new Group();
       const { scene: hero } = await new GLTFLoader().parseAsync(await readFile(`tests/fixtures/villager-${gender}-rig.json`, "utf8"), "");
-      world.add(car, avatar); car.position.set(8, 0, -4); car.rotation.y = .5; car.add(rig.root);
+      if (native) hero.userData.avenskyRig = "rook-dorian-v1";
+      if (vest) {
+        const layer = new Group();
+        layer.userData.rookLayerId = "rook-medieval:vest-outfit-" + vest;
+        const shirt = new Group();
+        shirt.userData.rookLayerId = "rook-medieval:outfit-" + vest;
+        hero.add(layer, shirt);
+      }
+      world.add(car, avatar);
+      if (!atOrigin) { car.position.set(8, 0, -4); car.rotation.y = .5; }
+      car.add(rig.root);
       const stance = new Vector3(model === "brz" ? 1.44 : 1.60, .025, -.65)
-        .applyAxisAngle(new Vector3(0, 1, 0), .5).add(car.position);
-      avatar.position.copy(stance); avatar.rotation.y = .5 - .59; avatar.add(hero); world.updateMatrixWorld(true);
+        .applyAxisAngle(new Vector3(0, 1, 0), car.rotation.y).add(car.position);
+      avatar.position.copy(stance); avatar.rotation.y = car.rotation.y - .59; avatar.add(hero); world.updateMatrixWorld(true);
       const motion = createHubCharacterMotion(hero);
       const actor = { id: "owner", feet: stance.toArray(), yaw: avatar.rotation.y, speed: 0, grounded: true };
       const event = { ...descriptor("enter"), vehicle: model, position: car.position.toArray(), rotation: car.quaternion.toArray(),
@@ -229,14 +254,17 @@ test("world driver entry keeps the left-hand grip when sampled late and releases
       const pose = () => ["head", "upperarm_l", "lowerarm_l", "middle_01_l", "middle_01_r", "foot_l", "foot_r"].map(position);
       return { hero, rig, door, playback, pose, position, palm, rest, dispose() { playback.stop(); motion.dispose(); rig.dispose(); } };
     };
-    for (const model of ["brz", "camaro"]) for (const gender of ["female", "male"]) {
-      const sequential = await prepare(model, gender);
+    for (const [model, gender, vest] of [
+      ["brz", "female"], ["brz", "male"], ["camaro", "female"], ["camaro", "male"],
+      ["brz", "male", "04"], ["brz", "male", "05"],
+    ]) {
+      const sequential = await prepare(model, gender, false, vest);
       let late;
       try {
         for (const seconds of [0, .3, HUB_ENTRY_APPROACH_SECONDS])
           sequential.playback.sample(seconds, 1 / 60);
         for (const phase of [.31, .74, .98]) {
-          late?.dispose(); late = await prepare(model, gender);
+          late?.dispose(); late = await prepare(model, gender, false, vest);
           const elapsed = HUB_ENTRY_APPROACH_SECONDS + phase;
           sequential.playback.sample(elapsed, 1 / 60); late.playback.sample(elapsed, 0);
           assert(Math.abs(sequential.door.angle - late.door.angle) < .000001, "a late observer samples the same door phase");
@@ -258,6 +286,64 @@ test("world driver entry keeps the left-hand grip when sampled late and releases
           assert(gap <= baseline[model][gender] + .00001, `${model}/${gender}: full grip never regresses from the measured baseline`);
           assert(sequential.position("middle_01_r").distanceTo(target) > .20, "the right hand stays out of the opening grip");
         }
+        if (model === "brz") {
+          // Exercise every frame of the exterior reach in a translated, rotated world.
+          // A direct wrist lerp used to take the forearm through the lower ribs.
+          const { hero, playback, position, door } = sequential;
+          const local = name => hero.worldToLocal(position(name));
+          const feet = ["foot_l", "foot_r"];
+          let planted, previous, peak = 0, closest = Infinity, worstGap = 0, slip = 0;
+          let lastForearm, peakRoll = 0, lastElbow, peakElbow = 0;
+          for (let tick = 39; tick <= 114; tick++) {
+            playback.sample(tick / 60, 1 / 60);
+            const wrist = local("hand_l"), elbow = local("lowerarm_l"), spine = local("spine_02");
+            for (const joint of [wrist, elbow, elbow.clone().lerp(wrist, .5), local("middle_01_l")])
+              closest = Math.min(closest, Math.hypot(joint.x - spine.x, joint.z - spine.z));
+            const forearm = hero.getObjectByName("lowerarm_l").getWorldQuaternion(new Quaternion());
+            if (lastForearm) peakRoll = Math.max(peakRoll, lastForearm.angleTo(forearm));
+            if (lastElbow) peakElbow = Math.max(peakElbow, lastElbow.distanceTo(elbow));
+            lastForearm = forearm;
+            lastElbow = elbow;
+            const world = position("hand_l");
+            if (previous) peak = Math.max(peak, previous.distanceTo(world));
+            previous = world;
+            if (tick < 68) continue;
+            planted ??= feet.map(position);
+            feet.forEach((name, index) => { slip = Math.max(slip, planted[index].distanceTo(position(name))); });
+            if (tick <= 85) {
+              const gap = position("middle_01_l").distanceTo(door.handle.getWorldPosition(new Vector3()));
+              worstGap = Math.max(worstGap, gap);
+            }
+          }
+          assert(closest > .18, `${gender}: keep the left arm outside the spine guard (${closest})`);
+          if (vest) {
+            assert(peakRoll < .55, `Outfit ${vest}: bound forearm rotation at grip boundaries (${peakRoll})`);
+            assert(peakElbow < .06, `Outfit ${vest}: bound elbow travel at grip boundaries (${peakElbow})`);
+          }
+          assert(peak < .075, `${gender}: bound wrist travel per 60 Hz frame (${peak})`);
+          assert(slip < .001, `${gender}: feet stay planted through the pull and release (${slip})`);
+          assert(worstGap < .01, `${gender}: stay within 1 cm of the moving grip (${worstGap})`);
+          const origin = await prepare(model, gender, true, vest);
+          try {
+            for (const tick of [49, 60, 72, 85, 87, 91, 105, 126, 140, 156, 168, 180, 192]) {
+              playback.sample(tick / 60, 1 / 60);
+              origin.playback.sample(tick / 60, 1 / 60);
+              for (const name of ["hand_l", "hand_r", "lowerarm_l", "foot_l", "foot_r"]) {
+                const other = origin.hero.worldToLocal(origin.position(name));
+                assert(local(name).distanceTo(other) < .0001, `${name}: independent of parked position and yaw at ${tick}`);
+              }
+            }
+          } finally { origin.dispose(); }
+          for (const tick of [126, 140, 156, 168, 180, 192]) {
+            playback.sample(tick / 60, 1 / 60);
+            const spine = local("spine_02");
+            for (const [side, sign] of [["l", 1], ["r", -1]]) {
+              const wrist = local("hand_" + side);
+              assert((wrist.x - spine.x) * sign > .07, `${gender}/${side}: wrist crossed the body at ${tick}`);
+              assert(Math.hypot(wrist.x - spine.x, wrist.z - spine.z) > .20, "clear of the torso at the sill");
+            }
+          }
+        }
         const rotation = late.hero.quaternion.clone();
         late.playback.stop();
         assert(late.hero.position.distanceTo(late.rest.position) < .000001, "cancellation restores the standing root");
@@ -270,6 +356,37 @@ test("world driver entry keeps the left-hand grip when sampled late and releases
         late.playback.sample(3, 1 / 60);
         late.pose().forEach((point, index) => assert(point.distanceTo(stopped[index]) < .000001, "cancelled entry cannot resume its hand motion"));
       } finally { sequential.dispose(); late?.dispose(); }
+    }
+    // The fixture checks the calibrated target and continuity. Only the
+    // private triangle replay can establish clearance at the fingertips.
+    for (const vest of [null, "04", "05"]) {
+      const entry = await prepare("brz", "male", false, vest, true);
+      const late = await prepare("brz", "male", true, vest, true);
+      try {
+        const { hero, playback, position, door } = entry;
+        let previous;
+        for (let tick = 39; tick <= 114; tick++) {
+          playback.sample(tick / 60, 1 / 60);
+          const wrist = position("hand_l"), elbow = position("lowerarm_l");
+          const rotation = hero.getObjectByName("lowerarm_l").getWorldQuaternion(new Quaternion());
+          if (previous) {
+            assert(wrist.distanceTo(previous.wrist) < .075, `wrist at ${tick}`);
+            assert(elbow.distanceTo(previous.elbow) < .06, `elbow at ${tick}`);
+            assert(rotation.angleTo(previous.rotation) < .55, `forearm at ${tick}`);
+          }
+          previous = { wrist, elbow, rotation };
+          if (tick < 68 || tick > 85) continue;
+          const offset = position("middle_01_l").sub(door.handle.getWorldPosition(new Vector3()))
+            .applyQuaternion(door.pivot.getWorldQuaternion(new Quaternion()).invert());
+          assert(offset.distanceTo(new Vector3(.069, 0, .005)) < .0001, `moving handle at ${tick}: ${offset.toArray()}`);
+          if (tick === 78) {
+            late.playback.sample(tick / 60, 0);
+            assert(hero.worldToLocal(wrist.clone()).distanceTo(late.hero.worldToLocal(late.position("hand_l"))) < .0001);
+            late.playback.stop();
+            assert.equal(late.door.angle, late.door.closed);
+          }
+        }
+      } finally { entry.dispose(); late.dispose(); }
     }
   } finally { await vite.close(); }
 });

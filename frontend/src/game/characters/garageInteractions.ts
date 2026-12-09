@@ -38,7 +38,7 @@ export const GaragePanelTarget = createContext<{
 
 export function preparePanelOpening(root: Object3D, hinge: VehiclePartHinge, inspectEngine = false, fittedReach = false,
   clearanceOutward?: (target: Vector3) => Vector3, actionId?: string,
-  doorPose?: { grip?: Object3D; hand?: "l" | "r"; lean?: number; maxCrouch?: number }) {
+  doorPose?: { grip?: Object3D; hand?: "l" | "r"; lean?: number; maxCrouch?: number; brzDriverClose?: boolean }) {
   const grip = doorPose?.grip ?? hinge.handle;
   const prop = fittedReach && hinge.part === "hood" ? hinge.hoodProp : undefined;
   const safetyCatch = fittedReach ? hinge.latchGrip : undefined;
@@ -112,8 +112,10 @@ export function preparePanelOpening(root: Object3D, hinge: VehiclePartHinge, ins
         hinge.support?.(hinge.angle / hinge.open);
         if (hinge.latch) hinge.latch.rotation[axis] = Math.sign(hinge.open) * .48 * (safetyCatch
           ? MathUtils.smoothstep(seconds, .48, .59) : MathUtils.smoothstep(seconds, .28, .46));
-        lead.weight = MathUtils.smoothstep(seconds, .08, .43) *
-          (1 - MathUtils.smoothstep(seconds, shuttingDoor ? .89 : safetyCatch ? 1.42 : 1.22, shuttingDoor ? 1.12 : 1.78));
+        // Let go after the first push, before the window crosses the forearm.
+        const release = doorPose?.brzDriverClose ? MathUtils.smoothstep(seconds, .59, .81)
+          : MathUtils.smoothstep(seconds, shuttingDoor ? .89 : safetyCatch ? 1.42 : 1.22, shuttingDoor ? 1.12 : 1.78);
+        lead.weight = MathUtils.smoothstep(seconds, .08, .43) * (1 - release);
         leftToLip = MathUtils.smoothstep(seconds, .58, .74);
         lean = fittedReach ? (shuttingDoor ? doorPose?.lean ?? .53 : safetyCatch && seconds < .74 ? .44 : .37) * lead.weight : 0;
       }
@@ -178,11 +180,21 @@ export function preparePanelOpening(root: Object3D, hinge: VehiclePartHinge, ins
         const vertical = Math.sqrt(Math.max(.015, (armLength * .94) ** 2 - horizontal ** 2));
         low = Math.max(low, (shoulder.y - arm.goal.y - vertical) * arm.weight);
       }
-      if (legs.length && (low > 0 || work?.lean)) {
+      const weightShift = (doorPose?.brzDriverClose ? .15 : 0) * MathUtils.smoothstep(seconds, .74, 1.06)
+        * (1 - MathUtils.smoothstep(seconds, 1.23, 1.66));
+      if (legs.length && (low > 0 || work?.lean || weightShift)) {
         root.parent?.getWorldScale(scale);
         if (!work || !clearanceOutward) for (const leg of legs) {
           leg.foot.getWorldPosition(leg.anchor);
           leg.foot.getWorldQuaternion(leg.facing);
+        }
+        if (weightShift && root.parent) {
+          // Transfer weight back over the heels as the door swings past the hips.
+          root.getWorldQuaternion(rotation);
+          root.parent.getWorldQuaternion(parentRotation).invert();
+          outward.set(0, 0, -1).applyQuaternion(rotation).applyQuaternion(parentRotation);
+          root.position.addScaledVector(outward, weightShift / (scale.z || 1));
+          low = Math.max(low, weightShift * .18);
         }
         root.position.y -= MathUtils.clamp(low / (scale.y || 1), 0, doorPose?.maxCrouch ?? (safetyCatch ? .46 : .36));
         root.getWorldQuaternion(rotation);

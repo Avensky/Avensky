@@ -151,3 +151,49 @@ test("hub locomotion retargets the shipped male and female bone axes without mov
     await vite.close();
   }
 });
+
+test("the two flared Rook vests give idle fingers room without changing gait or unloaded outfits", async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
+  try {
+    const { createHubCharacterMotion, createHubCharacterEmotes, measureHubGait } =
+      await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
+    const { prepareVillager } = await vite.ssrLoadModule("/src/game/characters/villagerModel.ts");
+    const { scene } = await new GLTFLoader().parseAsync(await readFile("tests/fixtures/villager-male-rig.json", "utf8"), "");
+    const model = prepareVillager(scene, { female: false, fitted: true });
+    const { root } = model;
+    const clips = () => createHubCharacterEmotes(measureHubGait(root));
+    const sample = () => {
+      const motion = createHubCharacterMotion(root);
+      try {
+        motion.update(1 / 60, { speed: 2.5, grounded: true });
+        motion.reset();
+        return ["l", "r"].map(side => {
+          const local = joint => root.worldToLocal(root.getObjectByName(joint + "_" + side).getWorldPosition(new Vector3()));
+          return { wrist: local("hand"), finger: local("middle_03"), foot: local("foot") };
+        });
+      } finally { motion.dispose(); }
+    };
+    const baseline = clips(), resting = sample();
+    const layer = new Group();
+    root.add(layer);
+    for (const id of ["vest-outfit-04", "vest-outfit-05"]) {
+      layer.userData.rookLayerId = "rook-medieval:" + id;
+      layer.visible = false;
+      assert.deepEqual(clips(), baseline);
+      layer.visible = true;
+      assert.deepEqual(clips().slice(1), baseline.slice(1), "only idle changes");
+      for (const [i, pose] of sample().entries()) {
+        const sign = i === 0 ? 1 : -1;
+        const extra = (pose.wrist.x - resting[i].wrist.x) * sign;
+        assert(extra > .035 && extra < .065, id + " keeps a small outward wrist adjustment");
+        assert((pose.finger.x - resting[i].finger.x) * sign > .03, "fingers clear the side panels");
+        assert(pose.foot.distanceTo(resting[i].foot) < 1e-6, "foot placement stays fixed");
+      }
+    }
+    layer.userData.rookLayerId = "rook-medieval:gorget-outfit-01";
+    assert.deepEqual(clips(), baseline);
+    layer.removeFromParent();
+    assert.deepEqual(clips(), baseline);
+    model.dispose();
+  } finally { await vite.close(); }
+});
