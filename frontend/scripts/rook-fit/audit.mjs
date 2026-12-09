@@ -38,7 +38,6 @@ export async function review(number, version, correct = false, pictures = false)
   const rig = createHubVehicleRig(await load("brz"), "brz");
   scene.add(parent, rig.root);
   scene.updateMatrixWorld(true);
-  const poses = samplePoses(root, rig);
   const meshes = [];
   root.traverse((m) => {
     if (m.isSkinnedMesh) meshes.push(m);
@@ -85,6 +84,32 @@ export async function review(number, version, correct = false, pictures = false)
   const layers = targets.map(surface);
   const baseline = source.map(surface);
   const against = others.map(surface);
+  const panels = [];
+  rig.door(1)?.pivot.traverse((m) => {
+    if (m.isMesh && m.geometry.index) panels.push(surface(m));
+  });
+  for (const name of ["WINDOW_LEFT", "Mesh140_body_0"]) {
+    if (!panels.some((s) => s.mesh.name === name)) throw Error("Missing BRZ door surface " + name);
+  }
+  const worn = against.filter(({ mesh }) =>
+    mesh.userData.rookLayerId || ["Rook_Head", "Rook_Hair_Coat", "Rook_Pants", "Rook_BODY_Visible"].includes(mesh.name),
+  );
+  const doorTrace = [];
+  const poses = samplePoses(root, rig, (tick) => {
+    scene.updateMatrixWorld(true);
+    const field = correct && number !== 1 ? poseField(root) : null;
+    for (const panel of panels) panel.update();
+    const pairs = {};
+    for (const s of [...layers, ...worn]) {
+      const layer = s.mesh.userData.rookLayerId;
+      s.update(layer === key || layer === state.slots.top ? field : null, layer === key ? "vest" : "shirt");
+      for (const panel of panels) {
+        const count = contacts(s, panel).length;
+        if (count) pairs[s.mesh.name + "|" + panel.mesh.name] = count;
+      }
+    }
+    doorTrace.push({ tick, pairs });
+  });
   const checks = { idle: 0, walk: 0.25, run: 0.1875, "crouch-probe": 0.5, sit: 0, steer: 0.625, enter: 2.8, exit: 2.4 };
   const shot = pictures && makeCamera(scene, root, rig, number);
   const rows = [];
@@ -105,9 +130,13 @@ export async function review(number, version, correct = false, pictures = false)
     };
     if (!correct) measure("source", baseline);
     measure(correct ? "preview" : "trial", layers);
-    rows.push({ kind, t, pairs, ...(reach?.length ? { reach } : {}) });
+    rows.push({
+      kind, t, pairs,
+      ...(reach?.length ? { reach } : {}),
+      ...(doorTrace.length ? { door: doorTrace.splice(0) } : {}),
+    });
     const extra =
-      (kind === "enter" && [1, 1.2, 1.4, 2, 2.4].includes(t)) || (kind === "exit" && [3.4, 4.2].includes(t));
+      (kind === "enter" && [1, 1.2, 1.4, 2, 2.4].includes(t)) || (kind === "exit" && [3.4, 4.2, 4.4, 4.6, 4.8, 5].includes(t));
     if (shot && (checks[kind] === t || extra)) {
       const label = extra ? kind + "-" + t : kind;
       // Only the display copies receive new positions and geometric normals.
@@ -123,6 +152,7 @@ export async function review(number, version, correct = false, pictures = false)
           s.mesh.visible = false;
         }
       if (kind === "enter" && [1.2, 1.4, 2.4].includes(t)) await globalThis.snapshot(label + "-car", shot(0.74, true));
+      if (kind === "exit" && [4.4, 4.6, 4.8, 5].includes(t)) await globalThis.snapshot(label + "-car", shot(2.18, true));
       for (const [side, angle] of [
         ["front", 0.22],
         ["rear", 3.38],

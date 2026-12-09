@@ -108,7 +108,8 @@ export function createHubVehiclePerformance(root: Object3D, rig: HubVehicleRig, 
           const hand = distance("l") < distance("r") ? "l" : "r";
           closer = preparePanelOpening(root, door, false, true, undefined,
             transition.side > 0 ? CLOSE_DRIVER_DOOR : CLOSE_PASSENGER_DOOR,
-            { grip, hand, lean: .16, maxCrouch: .08 });
+            { grip, hand, lean: .16, maxCrouch: .08,
+              brzDriverClose: transition.vehicle === "brz" && transition.side === 1 });
         }
         closer?.sample(Math.min(1.8, elapsed - BRZ_EXIT_SECONDS));
       }

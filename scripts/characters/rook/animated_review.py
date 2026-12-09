@@ -73,6 +73,13 @@ def validate_samples(rows):
     samples = [(row["kind"], row["t"]) for row in rows]
     if len(set(samples)) != len(samples) or any(not row["pairs"] for row in rows):
         raise ValueError("Duplicate pose or empty comparison")
+    for kind, field, start, end in (("enter", "reach", 39, 114), ("enter", "door", 59, 110),
+                                    ("exit", "door", 256, 308)):
+        frames = [frame for row in rows if row["kind"] == kind for frame in row.get(field, [])]
+        if [frame["tick"] for frame in frames] != list(range(start, end+1)):
+            raise ValueError(f"Incomplete {kind} {field} trace")
+        if field == "door" and any(not isinstance(frame.get("pairs"), dict) for frame in frames):
+            raise ValueError(f"Missing {kind} door measurement")
     return samples
 
 

@@ -432,7 +432,9 @@ export function prepareGarageCockpit(
           standingAtDoor.x += shift;
           standingAtDoor.y = MathUtils.lerp(standingAtDoor.y, standingHip.y - .13, pull * (1 - gripDoor));
         }
-        const bend = followDoor ? .72 * gripDoor : 0;
+        // Stand back up as the window sweeps past the head. The shoulder
+        // pivot preserves the hand target while the torso straightens.
+        const bend = followDoor ? (.72 - .21 * MathUtils.smoothstep(pull, .10, .68)) * gripDoor : 0;
         if (enter < 1) {
           const turn = MathUtils.smoothstep(enter, .02, .52);
           const acrossSill = MathUtils.smoothstep(enter, .10, .85);
@@ -560,6 +562,9 @@ export function prepareGarageCockpit(
           if (gripDoor > 0 && side === handleHand && door?.handle) {
             const fingers = new Vector3(0, 0, doorSide).applyQuaternion(door.pivot.getWorldQuaternion(new Quaternion()));
             const normal = new Vector3(-doorSide, 0, 0).applyQuaternion(door.pivot.getWorldQuaternion(new Quaternion()));
+            // Angle the wrist away from the painted panel while retaining
+            // the middle knuckle on the moving handle.
+            if (followDoor) fingers.addScaledVector(normal, .95).normalize();
             const wrist = hand.getWorldPosition(reach).clone();
             const target = door.handle.getWorldPosition(new Vector3()).addScaledVector(fingers, -palmReach * scale);
             wrist.lerp(target, gripDoor);
@@ -568,6 +573,7 @@ export function prepareGarageCockpit(
               : new Vector3(doorSide * .25, -1, side * .4).applyQuaternion(carRotation);
             if (followDoor) {
               const arc = 4 * gripDoor * (1 - gripDoor);
+              wrist.addScaledVector(normal, -.18 * scale * Math.sqrt(arc) * pull);
               wrist.addScaledVector(localAxis.set(.072, .065, .142).applyQuaternion(rootWorldRotation), scale * arc);
             }
             aimLimb(shoulder, elbow, hand, wrist, pole, shoulder instanceof Bone ? ELBOW_HINGE : undefined);

@@ -191,7 +191,22 @@ test("both real-panel bindings move windows/mirrors and full hero poses finish o
       const grip = rig.closingGrip(side).getWorldPosition(new Vector3());
       const handGap = Math.min(...["l", "r"].map(hand => hero.getObjectByName(`middle_01_${hand}`).getWorldPosition(new Vector3()).distanceTo(grip)));
       assert(handGap < .20, `${model}/${side}/${gender} hand follows the actual upper door surface (${handGap})`);
-      for (let frame = 226; frame <= 348; frame++) playback.sample(frame / 60, 1 / 60);
+      for (let frame = 226; frame <= 348; frame++) {
+        playback.sample(frame / 60, 1 / 60);
+        if (model !== "brz" || side !== 1) continue;
+        for (const [index, foot] of feet.entries()) {
+          const slip = foot.getWorldPosition(new Vector3()).distanceTo(planted[index]);
+          assert(slip < .001, `${gender} foot ${index} moved ${slip} m during close at ${frame}`);
+        }
+        if (frame === 278) {
+          const panel = rig.closingGrip(side).getWorldPosition(new Vector3());
+          const gap = Math.min(...["l", "r"].map(hand =>
+            hero.getObjectByName("middle_01_" + hand).getWorldPosition(new Vector3()).distanceTo(panel)));
+          assert(gap > .18, "release the glass before the swing reaches the sleeve");
+        }
+        if (frame === 292) assert(hero.position.z < -.12, "hips shift back over the feet as the panel passes");
+        if (frame === 335) assert(hero.position.length() < .0001, "return to the standing stance before handoff");
+      }
       assert(Math.abs(door.angle - door.closed) < .0001);
       assert.equal(opposite.angle, opposite.closed);
       for (let index = 0; index < feet.length; index++) assert(feet[index].getWorldPosition(new Vector3()).distanceTo(planted[index]) < .04, "closing preserves planted shoes");

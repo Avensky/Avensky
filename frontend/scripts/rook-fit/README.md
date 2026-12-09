@@ -10,6 +10,10 @@ The hub BRZ driver now turns directly toward the exterior handle, bends about th
 
 The private runner records 76 exterior reach samples at 60 Hz in the entry rows. Each sample includes the knuckle-to-handle distance, horizontal distance to the spine axis, and world-space foot positions. Check ticks 68–85 for full grip and 68–114 for foot movement. A joint distance is only a guard against gross crossings. Review the actual cloth separately, including the back of the collar and the slits over the thighs. The car is visible in additional entry views at 1.2, 1.4 and 2.4 seconds.
 
+During the opening pull the driver raises his head as the window passes and angles his wrist away from the panel. On exit he releases the glass after the first push and shifts his weight back over the planted feet while the trailing edge of the door passes his hips. Only the hub BRZ driver uses these adjustments. The public regression checks the release, maximum foot movement of 1 mm during the close and the return to the standing stance.
+
+The private reviewer also samples the actual indexed meshes under the driver door pivot at 60 Hz during opening (ticks 59–110) and closing (256–308). Each transition row stores the intervening frames under `door`. Each frame lists only nonzero triangle counts by worn surface and moving panel. An empty `pairs` object means the tested surfaces were clear at that tick. Intentional hand contact with the handle still counts. The test excludes the hidden body, optional harness and spare base belt. Check the raw trial and the offline preview separately. Neither window covers the full opening or closing sequence.
+
 The public regression replays both fixture rigs with the car at the origin and again translated and rotated. It checks at least 18 cm of horizontal arm clearance from the spine axis, less than 1 cm of grip error, less than 1 mm of supporting foot movement, hand laterality during seating, and cancellation. Run it from the frontend directory with `node --test tests/hub-vehicle-transition.test.mjs tests/garage-entry.test.mjs`.
 
 ## Earlier fit baseline at daa8b28
