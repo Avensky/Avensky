@@ -4,16 +4,19 @@ import type { HubActor } from "./hubStore";
 import { DEFAULT_GAIT_RIG, gaitCycleDistance, gaitPhase, sampleHubGait, type GaitFootRig, type GaitRig } from "./hubGait";
 import { createHubMotionPresentation, type HubMotionActor } from "./hubMotionPresentation";
 import { createHubVaultEmotes, vaultBlend, VAULT_MOTIONS, DEFAULT_VAULT_RIG, type VaultRig, type VaultMotion } from "./hubVaultMotion";
+import { createHubJumpEmotes, sampleJumpAirWeights, sampleJumpTransitionWeights,
+  HUB_JUMP_MOTIONS, JUMP_LAUNCH_SECONDS, JUMP_LAND_SECONDS, type HubJumpMotion } from "./hubJumpMotion";
 
 export type { HubMotionPresentation } from "./hubMotionPresentation";
 
 export type HubGesture = { kind: "talk" | "toss" | "catch"; startedAt: number };
 type Pose = Emote["keys"][number][1];
-type Motion = "idle" | "walk" | "brisk" | "run" | "backRun" | "backWalk" | VaultMotion | "air" | "tread" | "swim" | "climb" | "hang" | "shimmy" | "corner" | "dead" | HubGesture["kind"];
-const motions: readonly Motion[] = ["idle", "walk", "brisk", "run", "backRun", "backWalk", ...VAULT_MOTIONS, "air", "tread", "swim", "climb", "hang", "shimmy", "corner", "dead", "talk", "toss", "catch"];
+type Motion = "idle" | "walk" | "brisk" | "run" | "backRun" | "backWalk" | VaultMotion | HubJumpMotion | "air" | "tread" | "swim" | "climb" | "hang" | "shimmy" | "corner" | "dead" | HubGesture["kind"];
+const motions: readonly Motion[] = ["idle", "walk", "brisk", "run", "backRun", "backWalk", ...VAULT_MOTIONS, ...HUB_JUMP_MOTIONS, "air", "tread", "swim", "climb", "hang", "shimmy", "corner", "dead", "talk", "toss", "catch"];
 type MotionState = { weights: Record<Motion, number>; speed: number; gestureTime: number };
 const createMotionState = (): MotionState => ({
-  weights: { idle: 1, walk: 0, brisk: 0, run: 0, backRun: 0, backWalk: 0, vault: 0, vaultLowFar: 0, vaultHighNear: 0, vaultHighFar: 0, air: 0, tread: 0, swim: 0, climb: 0, hang: 0, shimmy: 0, corner: 0, dead: 0, talk: 0, toss: 0, catch: 0 },
+  weights: { idle: 1, walk: 0, brisk: 0, run: 0, backRun: 0, backWalk: 0, vault: 0, vaultLowFar: 0, vaultHighNear: 0, vaultHighFar: 0,
+    jumpTakeoff: 0, jumpRise: 0, jumpApex: 0, jumpFall: 0, jumpLand: 0, air: 0, tread: 0, swim: 0, climb: 0, hang: 0, shimmy: 0, corner: 0, dead: 0, talk: 0, toss: 0, catch: 0 },
   speed: 0, gestureTime: 0,
 });
 // Three evaluates every track for any positive action weight. End a completed
@@ -86,6 +89,7 @@ export const createHubCharacterEmotes = (
   // Four precompiled variants fit server-owned rail geometry; animation
   // tracks contain no translation of the physics character.
   ...createHubVaultEmotes(vaultRig),
+  ...createHubJumpEmotes(),
   { id: "hub-air", name: "air", duration: 1, keys: [0, 1].map(time => [time, {
     torso: [.075, 0, 0], head: [-.04, 0, 0],
     left: [[.32, -.85, .3], [.05, -.55, .7]], right: [[-.32, -.85, .3], [-.05, -.55, .7]],
@@ -164,7 +168,7 @@ export const createHubCharacterEmotes = (
 ];
 export const HUB_CHARACTER_EMOTES = createHubCharacterEmotes();
 
-function sampleMotionWeights(actor: Pick<HubActor, "speed" | "grounded" | "swimming" | "climbing" | "climb_mode" | "climb_shift" | "vaulting" | "vault_progress" | "dead">, gesture: HubGesture | undefined, now: number, state: MotionState) {
+function sampleMotionWeights(actor: Pick<HubActor, "speed" | "grounded" | "swimming" | "climbing" | "climb_mode" | "climb_shift" | "vaulting" | "vault_progress" | "vertical_speed" | "dead">, gesture: HubGesture | undefined, now: number, state: MotionState) {
   const speed = MathUtils.clamp(Number.isFinite(actor.speed) ? actor.speed : 0, 0, 8);
   const movement = speed < .035 ? 0 : MathUtils.clamp(speed / .75, 0, 1);
   const brisk = MathUtils.smoothstep(speed, 1.05, 2.45);
@@ -177,18 +181,29 @@ function sampleMotionWeights(actor: Pick<HubActor, "speed" | "grounded" | "swimm
   weights.backRun = 0; weights.backWalk = 0; weights.vault = 0;
   weights.vaultLowFar = weights.vaultHighNear = weights.vaultHighFar = 0;
   weights.air = actor.grounded ? 0 : 1;
+  weights.jumpTakeoff = weights.jumpRise = weights.jumpApex = weights.jumpFall = weights.jumpLand = 0;
+  // Keep the old air pose for peers whose server lacks vertical velocity.
+  if (!actor.grounded && !actor.swimming && !actor.climbing && !actor.vaulting && !actor.dead) {
+    const air = sampleJumpAirWeights(actor.vertical_speed);
+    weights.jumpRise = air.rise;
+    weights.jumpApex = air.apex;
+    weights.jumpFall = air.fall;
+    weights.air = air.legacy;
+  }
   weights.tread = 0; weights.swim = 0; weights.climb = 0;
   weights.hang = 0; weights.shimmy = 0; weights.corner = 0; weights.dead = 0;
   weights.talk = 0; weights.toss = 0; weights.catch = 0;
   if (actor.swimming) {
     const stroke = MathUtils.smoothstep(speed, .08, .7);
     weights.idle = weights.walk = weights.brisk = weights.run = weights.air = 0;
+    weights.jumpRise = weights.jumpApex = weights.jumpFall = 0;
     weights.tread = 1 - stroke;
     weights.swim = stroke;
   }
   if (actor.climbing) {
     weights.idle = weights.walk = weights.brisk = weights.run = weights.air =
-      weights.tread = weights.swim = 0;
+      weights.tread = weights.swim =
+      weights.jumpRise = weights.jumpApex = weights.jumpFall = 0;
     if(actor.climb_mode==="cornering")weights.corner=1;
     else if(Math.abs(actor.climb_shift??0)>.06)weights.shimmy=1;
     else if(actor.climb_mode==="hanging")weights.hang=1;
@@ -197,13 +212,15 @@ function sampleMotionWeights(actor: Pick<HubActor, "speed" | "grounded" | "swimm
   if (actor.vaulting) {
     weights.idle = weights.walk = weights.brisk = weights.run = weights.backRun =
       weights.backWalk = weights.air = weights.climb = weights.hang =
-      weights.shimmy = weights.corner = weights.swim = weights.tread = 0;
+      weights.shimmy = weights.corner = weights.swim = weights.tread =
+      weights.jumpRise = weights.jumpApex = weights.jumpFall = 0;
     weights.vault = 1;
   }
   if (actor.dead) {
     weights.idle = weights.walk = weights.brisk = weights.run = weights.air =
       weights.tread = weights.swim = weights.climb = weights.hang = weights.shimmy =
-        weights.corner = weights.backWalk = weights.vault = weights.backRun = 0;
+        weights.corner = weights.backWalk = weights.vault = weights.backRun =
+        weights.jumpRise = weights.jumpApex = weights.jumpFall = 0;
     weights.dead = 1;
   }
   const elapsed = gesture ? Math.max(0, (now - gesture.startedAt) / 1000) : 0;
@@ -235,7 +252,7 @@ export function applyReverseGait(weights: Record<Motion, number>, backward: bool
 /** Standalone callers receive an independent result. The live controller below
  * owns and reuses its sampler state, without sharing mutable weights with peers.
  */
-export function hubMotionWeights(actor: Pick<HubActor, "speed" | "grounded" | "swimming" | "climbing" | "climb_mode" | "climb_shift" | "vaulting" | "vault_progress" | "dead">, gesture?: HubGesture, now = performance.now()) {
+export function hubMotionWeights(actor: Pick<HubActor, "speed" | "grounded" | "swimming" | "climbing" | "climb_mode" | "climb_shift" | "vaulting" | "vault_progress" | "vertical_speed" | "dead">, gesture?: HubGesture, now = performance.now()) {
   return sampleMotionWeights(actor, gesture, now, createMotionState());
 }
 
@@ -261,9 +278,16 @@ export function createHubCharacterMotion(root: Object3D) {
   const presentation = createHubMotionPresentation();
   let hasFeet = false, direction = 1;
   let time = 0, phase = 0, disposed = false;
+  // Edge-triggered visual takeoff/landing; never delays controller input.
+  let knownContact = false, wasGrounded = false, wasFreeAir = false;
+  let previousAirSpeed = 0, impactSpeed = 0;
+  let launchElapsed = Infinity, landingElapsed = Infinity;
   function reset() {
     if (disposed) return;
     time = 0; phase = 0; hasFeet = false; direction = 1; priorFeet.set(0, 0, 0);
+    knownContact = false; wasGrounded = false; wasFreeAir = false;
+    previousAirSpeed = 0; impactSpeed = 0;
+    launchElapsed = Infinity; landingElapsed = Infinity;
     presentation.reset();
     motions.forEach((motion, index) => {
       weights[motion] = motion === "idle" ? 1 : 0;
@@ -280,6 +304,37 @@ export function createHubCharacterMotion(root: Object3D) {
       const shown = presentation.sample(delta, actor);
       const state = sampleMotionWeights(shown, gesture, now, sampled);
       time += dt;
+      const freeAir = !shown.grounded && !shown.swimming &&
+        !shown.climbing && !shown.vaulting && !shown.dead;
+      const supportedGround = shown.grounded && !shown.swimming &&
+        !shown.climbing && !shown.vaulting && !shown.dead;
+      const serverY = shown.vertical_speed;
+      if (knownContact) {
+        if (freeAir && wasGrounded && typeof serverY === "number" && serverY > .45) {
+          launchElapsed = 0; landingElapsed = Infinity;
+        } else if (supportedGround && wasFreeAir && previousAirSpeed < -1) {
+          landingElapsed = 0; impactSpeed = -previousAirSpeed; launchElapsed = Infinity;
+        }
+      }
+      if (!freeAir) launchElapsed = Infinity;
+      if (!supportedGround) landingElapsed = Infinity;
+      if (freeAir && typeof serverY === "number" && serverY < 0)
+        previousAirSpeed = serverY;
+      if (supportedGround) previousAirSpeed = 0;
+      knownContact = true; wasGrounded = supportedGround; wasFreeAir = freeAir;
+      const transitions = sampleJumpTransitionWeights(launchElapsed, landingElapsed, impactSpeed);
+      if (freeAir && transitions.launch > 0) {
+        state.weights.jumpTakeoff = transitions.launch;
+        const remainder = 1 - transitions.launch;
+        state.weights.air *= remainder;
+        state.weights.jumpRise *= remainder;
+        state.weights.jumpApex *= remainder;
+        state.weights.jumpFall *= remainder;
+      } else if (supportedGround && transitions.land > 0) {
+        state.weights.jumpLand = transitions.land;
+        for (const kind of ["idle", "walk", "brisk", "run", "backWalk", "backRun"] as const)
+          state.weights[kind] *= 1 - transitions.land;
+      }
       if (shown.feet && Number.isFinite(shown.yaw)) {
         const dx = shown.feet[0] - priorFeet.x, dz = shown.feet[2] - priorFeet.z;
         const distance = Math.hypot(dx, dz);
@@ -319,12 +374,16 @@ export function createHubCharacterMotion(root: Object3D) {
         action.time = motion === "walk" || motion === "brisk" || motion === "run" ||
             motion === "backRun" || motion === "backWalk" ? phase
           : VAULT_MOTIONS.includes(motion as VaultMotion) ? MathUtils.clamp(shown.vault_progress ?? 0,0,.999)*clips[index].duration
-          : motion === "air" ? .5
+          : motion === "jumpTakeoff" ? Math.min(launchElapsed, clips[index].duration * .999)
+          : motion === "jumpLand" ? Math.min(landingElapsed, clips[index].duration * .999)
+          : motion === "jumpRise" || motion === "jumpApex" || motion === "jumpFall" || motion === "air" ? .5
           : motion === "toss" || motion === "catch" ? MathUtils.clamp(state.gestureTime, 0, clips[index].duration)
           : (motion === "talk" && gesture?.kind === "talk" ? state.gestureTime : time) % clips[index].duration;
       }
       mixer.update(0);
       root.updateMatrixWorld(true);
+      if (launchElapsed !== Infinity) launchElapsed = Math.min(JUMP_LAUNCH_SECONDS, launchElapsed + dt);
+      if (landingElapsed !== Infinity) landingElapsed = Math.min(JUMP_LAND_SECONDS, landingElapsed + dt);
     },
     dispose() {
       if (disposed) return;
