@@ -20,6 +20,10 @@ const HALF_SEGMENT: f32 = 0.52;
 const CENTER: f32 = RADIUS + HALF_SEGMENT;
 const WALK: f32 = 2.45;
 const RUN: f32 = 5.15;
+// Slower backward steps are a deliberate human movement mode, not forward
+// walking with a negative animation clock. They keep the body facing forward.
+const BACK_WALK: f32 = 1.35;
+const BACK_RUN: f32 = 2.80;
 const INPUT_TICKS: u64 = 18;
 const EXIT_TICKS: u64 = 348; // 3.75 s exit, 1.8 s exterior close, 0.25 s settle.
 const ENTER_TICKS: u64 = 342; // 0.65 s approach, 4.85 s entry/close, 0.20 s settle.
@@ -855,7 +859,12 @@ impl Hub {
                 }
             }
             walker.vertical = (walker.vertical - 14.5 * dt).max(-24.0);
-            let pace = if walker.motion.run { RUN } else { WALK };
+            let facing=Vector::new(walker.yaw.sin(),0.0,walker.yaw.cos());
+            let backwards=direction.norm_squared()>0.20 &&
+                direction.dot(&facing)<-0.65;
+            let pace=if backwards {
+                if walker.motion.run {BACK_RUN} else {BACK_WALK}
+            } else if walker.motion.run {RUN} else {WALK};
             let prior = walker.feet;
             let position = Isometry::translation(prior.x, prior.y + CENTER, prior.z);
             let fall_speed=(-walker.vertical).max(0.0);
@@ -1082,7 +1091,10 @@ mod tests {
         }
         let actor = &hub.walkers["walker"];
         assert!((actor.yaw - yaw).abs() < 0.001);
-        assert!(actor.feet.x < -1.4 && actor.feet.z < -1.7, "backward displacement retains forward facing");
+        assert!(actor.feet.x < -0.70 && actor.feet.z < -0.85,
+            "short backward steps retain the forward-facing body");
+        assert!(BACK_WALK<WALK && BACK_RUN<RUN,
+            "backpedaling must be slower than traveling forward");
         hub.input("walker", Motion { yaw: Some(f32::NAN), x: 1.0, ..Motion::default() }, 61);
         assert_eq!(hub.walkers["walker"].last_input, Some(60), "invalid yaw rejects the whole input");
         hub.input("walker", Motion { x: 1.0, ..Motion::default() }, 62);
