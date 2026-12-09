@@ -27,6 +27,14 @@ The 14 signal poles and nine STOP posts carry the name of the crossing road. Nor
 - Signal poles, lamps and heads reuse Downtown_Roadworks.glb. The lamp follows the same weather, night and nearby-light budget as the other outdoor lamps. Signal colors remain independent of the lamp.
 - In World Builder, place a signalized T or four-way junction and rotate it. Inspect one, two or three heads per inbound approach on two-, four- and six-lane streets respectively. The four-lane version uses a 7.65 m mast with 1.6 m of extra lamp reach. The six-lane version uses 8 m and 2.7 m. Both place the bottom of the head 5.1 m above pavement. The extra heads share their approach phase and belong to the junction. They add no saved objects or detectors. The installed pilot intersections retain their original lane counts and sensor zones.
 
+### Mirrored signal mast
+
+The shaft stands on the approaching driver’s right. The braced arm extends left across the inbound lanes and the yellow housings hang below it. The original Downtown lamp, blades, visors and walk housings supply the shapes. The renderer adjusts the lamp sweep and mounting clips and adds the overhead truss. Signs, arrows and pedestrian symbols retain their own facing. The new parts are visual and leave the saved shaft collision, sensors and stop bars unchanged.
+
+In World Builder, name a signalized junction `F St & 5th Ave` to label its two roads. The first road runs along the piece’s local X axis, the second along Z. Each driver sees the name of the street they are crossing, including after rotation. Generic junction names leave the arm bare. Existing regional poles continue to use their own labels.
+
+On the current regional layout 23 walk displays attach to a nearby mast at the same junction. The other five retain their own supports. Check both sides of the road from the sidewalk and watch the adjacent signal change independently.
+
 ### Turn arrows and pedestrian signals
 
 Choose **Street junctions → Four-way junction · left, straight and right arrows · 6 lanes** to place the dedicated-turn variant. Rotate the junction and snap one six-lane street to each open end. From the driver’s seat the inside lane turns left, the center lane goes straight and the curb lane turns right. The routing graph and approach query use the same three lane positions. The original six-lane piece still allows through traffic in all three lanes.
@@ -35,7 +43,7 @@ The short return bracket on a shared pole carries a fourth housing toward the ad
 
 - **Regional multiplayer.** Both ends of all 14 signalized crosswalks use the single housing PedestrianTrafficLights.001 from Downtown Objects. The renderer reads its 9,008-byte compressed range once and keeps working faces on a basic housing if unavailable. After two vehicle phases (three at Barrio Logan), all directions remain red for a 7-second WALK, 12-second flashing hand countdown and 2-second steady hand. The countdown advances with server simulation time. Each site keeps its own requests, and a queued car can request service during the crossing. Legacy packets without crossing data and expired updates show the steady hand. Ordinary all-red clearance never grants WALK by itself.
 - **World Builder.** The new six-lane example uses a timed cycle. Each axis gets straight and right, followed later by its own protected left. The pedestrian countdown allows one second per game metre of road width rounded up, plus two seconds. The installed streets keep their existing widths. No six-lane conversion, pedestrian AI, push buttons or player braking is included.
-- **Checks.** Run `node --test frontend/tests/unified-turn-signals.test.mjs frontend/tests/unified-downtown-fixtures.test.mjs frontend/tests/unified-junctions.test.mjs` and `cargo test --locked --manifest-path avenlab-server/Cargo.toml horton_signal`. Set `AVENSKY_TEST_GAME_BIN` to the freshly built server for `node --test deploy/staging-access/regional-land.test.mjs`. Review the repeaters from both streets, the countdown at pedestrian height and the sidewalk approaches on a phone before release.
+- **Checks.** Run `node --test frontend/tests/unified-signal-mast.test.mjs frontend/tests/unified-turn-signals.test.mjs frontend/tests/unified-downtown-fixtures.test.mjs frontend/tests/unified-junctions.test.mjs` and `cargo test --locked --manifest-path avenlab-server/Cargo.toml horton_signal`. Set `AVENSKY_TEST_GAME_BIN` to the freshly built server for `node --test deploy/staging-access/regional-land.test.mjs`. Review the repeaters from both streets, the countdown at pedestrian height and the sidewalk approaches on a phone before release.
 
 ### Next district work
 

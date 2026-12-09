@@ -65,7 +65,7 @@ export function PedestrianSignals({faces,live,onSelect}:{
     return ()=>{mounted=false;};
   },[]);
   const screens=useMemo(()=>{
-    const parts=faces.map(f=>new PlaneGeometry(.68,.57).translate(0,height,.16)
+    const parts=faces.map(f=>new PlaneGeometry(.56,.49).translate(.064,height,.16)
       .rotateY(f.yaw).translate(...f.position));
     const geometry=mergeGeometries(parts);
     parts.forEach(p=>p.dispose());
@@ -76,11 +76,21 @@ export function PedestrianSignals({faces,live,onSelect}:{
     const pose=new Object3D();
     faces.forEach((f,i)=>{
       pose.position.fromArray(f.position);
-      pose.rotation.y=f.yaw;
-      pose.position.y+=height/2;
-      pose.scale.set(.102,height,.102);pose.updateMatrix();
+      pose.rotation.set(0,f.yaw,0);
+      pose.position.y+=height;
+      if(f.arm){
+        pose.translateX(-f.arm/2);
+        pose.rotateZ(Math.PI/2);
+        pose.scale.set(.093,Math.abs(f.arm),.093);
+      }else{
+        pose.position.y-=height/2;
+        pose.scale.set(.102,height,.102);
+      }
+      pose.updateMatrix();
       supports.current!.setMatrixAt(i,pose.matrix);
-      pose.position.y+=height/2;
+      pose.rotation.set(0,f.yaw,0);
+      pose.position.fromArray(f.position);
+      pose.position.y+=height;
       pose.scale.set(.78,.69,.30);pose.updateMatrix();
       boxes.current!.setMatrixAt(i,pose.matrix);
     });
@@ -113,7 +123,7 @@ export function PedestrianSignals({faces,live,onSelect}:{
       <cylinderGeometry args={[.5,.5,1,10]}/><meshStandardMaterial color="#939995"/>
     </instancedMesh>
     <instancedMesh ref={boxes} args={[housing,undefined,faces.length]} onClick={select}>
-      <meshStandardMaterial color="#363938" roughness={.6}/>
+      <meshStandardMaterial color="#eea821" roughness={.6}/>
     </instancedMesh>
     <mesh name="crosswalk-displays" geometry={screens.geometry} onClick={select}>
       <meshBasicMaterial map={texture} toneMapped={false}/>

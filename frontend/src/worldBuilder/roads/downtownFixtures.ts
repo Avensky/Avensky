@@ -41,6 +41,9 @@ export function signalAssembly(id:string, angle:number, mount:(reach:number,y:nu
 export function profileSignals(item:LayoutObject):SignalPart[] {
   const spec=roadProfile(item.piece);
   if(spec?.control!=="signal")return [];
+  // World Builder can name the two local axes as "East St & North Ave".
+  // Only explicit pairs produce signage, never the generic piece label.
+  const streets=item.name.split(" & ").map(name=>name.trim());
   return spec.arms.flatMap(([x,z],slot)=>{
     const {base}=controlFixture([x,z],spec.width,spec.piece.size[2],"signal");
     const angle=item.yaw+Math.atan2(x,z)*180/Math.PI;
@@ -52,6 +55,7 @@ export function profileSignals(item:LayoutObject):SignalPart[] {
       scale*(1.05+spec.shoulder+spec.laneWidth*(i+.5)));
     const program=streetProgram(item,spec);
     const [post,...heads]=signalAssembly("profile-head-"+slot,angle,mount,insets,spec.lanes,x?0:1);
+    if(streets.length===2 && streets.every(Boolean))post.name="Signal · "+streets[x?1:0];
     const movements=["right","through","left"] as const;
     const parts:SignalPart[]=[post,...heads.map((head,i)=>({...head,program,
       movement:program.dedicated?movements[i]:undefined}))];
@@ -100,7 +104,7 @@ export function regionalRepeaters(items:LayoutObject[],network:LayoutObject[]=it
   });
 }
 
-export type WalkFace={id:string; position:V3; yaw:number; site?:NonNullable<ReturnType<typeof regionalHead>>; program?:StreetProgram};
+export type WalkFace={arm?:number; id:string; position:V3; yaw:number; site?:NonNullable<ReturnType<typeof regionalHead>>; program?:StreetProgram};
 export function walkFaces(item:LayoutObject):WalkFace[] {
   const spec=roadProfile(item.piece);
   if(spec?.control==="signal"){

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BoxGeometry, CanvasTexture, DoubleSide, Matrix4, PlaneGeometry, SRGBColorSpace } from "three";
 import type { LayoutObject, V3 } from "../document/layoutDocument";
 import { partTransform } from "../document/layoutDocument";
+import { mastHardware } from "../roads/signalMast";
 import { downtownSigns } from "./downtownSignKit";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
@@ -15,9 +16,10 @@ function plateFor(o:LayoutObject):Plate[] {
   if(!o.name.startsWith(prefix))return [];
   const text=o.name.slice(prefix.length).trim();
   if(!text)return [];
-  const width=stop?1.95:2.85, height=stop?.42:.59;
+  const arm=stop?undefined:mastHardware(o);
+  const width=stop?1.95:arm?.width??2.85, height=stop?.42:arm?.height??.59;
   const local:V3=stop?[0,3.12/o.size[1],.072/o.size[2]]:
-    [-.443+(width/2-.12)/o.size[0],.907,-.14/o.size[2]];
+    arm?.plate??[-.443+(width/2-.12)/o.size[0],.907,-.14/o.size[2]];
   const {position,yaw}=partTransform(o,{shape:"box",position:local,size:[1,1,1]});
   return [{id:o.id,text,position,width,height,yaw:stop?yaw:yaw+Math.PI}];
 }

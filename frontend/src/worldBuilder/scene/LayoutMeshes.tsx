@@ -64,6 +64,7 @@ import { stagingSceneryFor } from "../props/stagingScenery";
 import { isMooredMarinaBoat } from "../props/sceneryDetail";
 import { StagingSceneryMesh, StagingSceneryPlacements } from "../props/StagingSceneryMeshes";
 import { DowntownSigns } from "../props/DowntownSigns";
+import { mountWalkFaces } from "../roads/signalMast";
 import { PedestrianSignals } from "../props/PedestrianSignals";
 import { profileSignals, regionalRepeaters, walkFaces } from "../roads/downtownFixtures";
 import { roadProfile } from "../roads/roadProfiles";
@@ -240,14 +241,19 @@ export const LayoutInstances = memo(function LayoutInstances({
 }) {
   const visibleObjects = useVisibleObjects(objects, hiddenIds);
   const controls=useMemo(()=>visibleObjects.filter(o=>o.id!==exclude),[visibleObjects,exclude]);
-  const signs=useMemo(()=>controls.filter(o=>o.piece==="regional-stop" ||
-    (o.piece==="downtown-signal-post" && o.name.startsWith("Signal · "))),[controls]);
   const map = useWorldStore(s => s.map);
   const network=live && map?.map_id==="binational_practice"?map.authored_layout?.objects:undefined;
-  const crossings=useMemo(()=>collisionOnly || wireframe ? [] : controls.flatMap(walkFaces),
-    [controls,collisionOnly,wireframe]);
   const assemblies=useMemo(()=>collisionOnly || wireframe ? [] : controls.flatMap(profileSignals),
     [controls,collisionOnly,wireframe]);
+  const signs=useMemo(()=>[...controls.filter(o=>o.piece==="regional-stop" ||
+    (o.piece==="downtown-signal-post" && o.name.startsWith("Signal · "))),
+    ...assemblies.filter(o=>o.piece==="downtown-signal-post" && o.name.startsWith("Signal · "))],
+    [controls,assemblies]);
+  const crossings=useMemo(()=>{
+    if(collisionOnly || wireframe)return [];
+    const faces=controls.flatMap(walkFaces);
+    return faces.length ? mountWalkFaces(faces,[...(network??controls),...assemblies]) : [];
+  },[controls,network,assemblies,collisionOnly,wireframe]);
   const props=useMemo(()=>collisionOnly || wireframe ? [] :
     [...controls.filter(o=>streetProp(o.piece)),...assemblies,...regionalRepeaters(controls,network)],[controls,assemblies,collisionOnly,wireframe,network]);
   const fixtures=useMemo(()=>assemblies.length?[...objects,...assemblies]:objects,[objects,assemblies]);
