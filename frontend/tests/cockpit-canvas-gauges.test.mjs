@@ -35,7 +35,17 @@ function canvasDocument(t) {
       assert.equal(tag, "canvas");
       let sx = 1, sy = 1, tx = 0, ty = 0;
       const position = (x, y) => [x * sx + tx, y * sy + ty];
+      const gradients = [];
+      function gradient(kind) {
+        const stops = [];
+        const paint = { kind, stops, addColorStop(offset, color) { stops.push([offset, color]); } };
+        gradients.push(paint);
+        return paint;
+      }
       const context = {
+        gradients,
+        createLinearGradient() { return gradient("linear"); },
+        createRadialGradient() { return gradient("radial"); },
         text: [], strokes: [], fills: [], path: [], arcPath: null,
         clears: 0,
         clearRect() { this.clears++; this.text = []; this.strokes = []; this.fills = []; },
@@ -569,6 +579,39 @@ test("native resolution reuses the face canvas, follows the camera and yields to
   assert.equal(pod.canvas.style.display, "none");
   detail.dispose();
   assert.equal(parent.children.size, 0);
+});
+
+test("FR-S hardware is painted once while moving needles and the two LCDs stay independent", t => {
+  const { rig, plate, lcd, staticTexture, sampler } = layeredRig(t);
+  const options = { ...stockOptions, speedScale: "single", compact: true };
+  rig.update(live({ rpm: 0 }), options);
+  const finish = plate.context.gradients.length, printed = staticTexture.version;
+  assert.ok(plate.context.gradients.filter(g => g.kind === "radial").length >= 3);
+  assert.ok(plate.context.gradients.every(g => g.stops.length >= 2));
+  for (const rpm of [800, 3800, 7500, 9000]) {
+    const before = sampler.value.version;
+    rig.update(live({ rpm, gear: 4, speedKph: 96.56064 }), options);
+    assert.equal(sampler.value.version, before + 1);
+    assert.equal(at(lcd, 157, 123), "60");
+    assert.equal(at(lcd, 132, 165), "4");
+    assert.equal(lcd.context.gradients.length, 0, "no material gradients in the telemetry paint");
+    assert.equal(plate.context.gradients.length, finish);
+    assert.equal(staticTexture.version, printed);
+  }
+});
+
+test("all three pod finishes are reused when their readings change", t => {
+  const canvases = canvasDocument(t), rig = prepareRacingGauges(new Group());
+  t.after(() => rig.dispose());
+  rig.update(live(), gaugeOptions);
+  const finishes = canvases.map(canvas => canvas.context.gradients.slice());
+  rig.update(live({ boostFraction: .93, ultimateFraction: .38 }), { ...gaugeOptions, health: { hp: 90, max: 100 } });
+  assert.equal(canvases.length, 3);
+  canvases.forEach((canvas, i) => {
+    assert.deepEqual(canvas.context.gradients, finishes[i]);
+    assert.ok(canvas.context.gradients.some(g => g.kind === "radial"));
+    assert.ok(canvas.context.strokes.some(s => s.color === "#f3f7fa" && s.path.length === 10));
+  });
 });
 
 test("FR-S UNIT selects one legible analog scale while classic dual artwork stays optional", t => {
@@ -1121,7 +1164,11 @@ test("both native displays keep mipmaps, sharpen their seated view and enlarge t
 test("a local door alert temporarily replaces the trip on the BRZ LCD and remains legible with ignition off", t => {
 const { rig, lcd, fixture, sampler } = layeredRig(t);
   const options = { ...stockOptions, trip: "TRIP 1.23 MI" };
-  const value = () => at(lcd, 96, 142);
+  const value = () => {
+    const line = lcd.context.text.find(item => item.localX === 106 && item.localY === 142);
+    assert.ok(line && line.maxWidth <= 68, "message stays inside the chamfered lower window");
+    return line.value;
+  };
   rig.update(live(), options);
   assert.equal(value(), options.trip);
   for (const [door, alert] of [["open", "DOOR OPEN"], ["locked", "LOCKED"], ["unlocked", "UNLOCKED"], ["moving", "STOP FIRST"]]) {

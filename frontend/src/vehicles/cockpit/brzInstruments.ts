@@ -1,6 +1,7 @@
 import { Float32BufferAttribute, Mesh, Vector3, type Object3D } from "three";
 import type { VehicleTelemetry } from "../../store/telemetry/vehicleTelemetryStore";
 import { prepareBrzInstrumentLayers } from "./brzInstrumentLayers";
+import { fillReadouts, paintDialWell, paintLcdHousing, paintPivot, tachometerEnamel } from "./brzDialFinish";
 import { createBrzLampAtlas } from "./brzLampAtlas";
 import { displayPower, instrumentBrightness } from "../../ui/Dashboard/dashboardModel";
 import { ClusterFlags } from "../../store/telemetry/clusterMasks";
@@ -34,14 +35,10 @@ function view(ctx: Context, name: keyof typeof dials) {
 }
 function text(ctx: Context, value: string, x: number, y: number, size: number, color = "#eef1f4", italic = false, maxWidth?: number) {
   ctx.fillStyle = color;
-  ctx.font = `${italic ? "italic " : ""}700 ${size}px ui-monospace, monospace`;
+  ctx.font = italic ? `italic 700 ${size}px Arial, sans-serif` : `700 ${size}px ui-monospace, monospace`;
   ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(value, x, y, maxWidth);
 }
-function disc(ctx: Context, x: number, y: number, radius: number, fill: string, stroke: string, width: number) {
-  ctx.beginPath(); ctx.arc(x, y, radius, 0, 2 * Math.PI);
-  ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.stroke();
-}
-function arc(ctx: Context, x: number, y: number, radius: number, start: number, end: number, width: number, color: string) {
+function arc(ctx: Context, x: number, y: number, radius: number, start: number, end: number, width: number, color: string | CanvasGradient) {
   ctx.beginPath(); ctx.arc(x, y, radius, start, end);
   ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
 }
@@ -58,21 +55,30 @@ function scale(ctx: Context, ticks: readonly DialTick[], radius: number, label: 
   const spacing = next && 2 * label * Math.sin((next.angle - ticks[0].angle) / 2);
   const maxWidth = spacing === undefined ? undefined : spacing * .78;
   for (const { value, angle, major, medium } of ticks) {
-    const color = redline !== undefined && value >= redline ? "#b51b20" : ink;
-    mark(ctx, 100, 100, angle, radius - (major ? 8 : medium ? 5 : 3), radius, major ? 2.2 : medium ? 1.45 : .85, color);
+    const hot = redline !== undefined && value >= redline;
+    const color = hot ? "#b51b20" : ink;
+    mark(ctx, 100, 100, angle, radius - (major ? 9 : medium ? 6 : 3.7), radius,
+      major ? 2.65 : medium ? 1.7 : 1.05, hot ? "#fff5e7" : color);
     if (major) text(ctx, String(value), 100 + label * Math.cos(angle), 100 + label * Math.sin(angle), size, color, true, maxWidth);
   }
 }
+const mainHub = 10.5, auxiliaryHub = 7.5;
 function needle(ctx: Context, x: number, y: number, angle: number | null, length: number) {
-  if (angle !== null) {
-    const dx = Math.cos(angle), dy = Math.sin(angle);
-    ctx.beginPath(); ctx.moveTo(x + length * dx, y + length * dy);
-    ctx.lineTo(x - 12 * dx + 2.4 * dy, y - 12 * dy - 2.4 * dx);
-    ctx.lineTo(x - 12 * dx - 2.4 * dy, y - 12 * dy + 2.4 * dx);
-    ctx.closePath(); ctx.fillStyle = "#e65132"; ctx.fill();
-    ctx.strokeStyle = "#ffb25e"; ctx.lineWidth = .7; ctx.stroke();
-  }
-  disc(ctx, x, y, 9, "#10131a", "#80362d", 1.2);
+  if (angle === null) return;
+  const small = length < 70;
+  const hub = small ? auxiliaryHub : mainHub;
+  const dx = Math.cos(angle), dy = Math.sin(angle);
+  const half = small ? 1.65 : 2.4;
+  // A dark edge keeps the illuminated blade distinct on white enamel.
+  ctx.beginPath();
+  ctx.moveTo(x + length * dx - .7 * dy, y + length * dy + .7 * dx);
+  ctx.lineTo(x + length * dx + .7 * dy, y + length * dy - .7 * dx);
+  ctx.lineTo(x + hub * dx + half * dy, y + hub * dy - half * dx);
+  ctx.lineTo(x + hub * dx - half * dy, y + hub * dy + half * dx);
+  ctx.closePath();
+  ctx.strokeStyle = "#5a100d"; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.fillStyle = "#ff4423"; ctx.fill();
+  mark(ctx, x, y, angle, hub, length - 1, small ? .8 : 1.2, "#ffb25e");
 }
 
 function paintScales(ctx: Context, maxSpeed: number, maxRpm: number, redline: number, heat: number,
@@ -81,8 +87,8 @@ function paintScales(ctx: Context, maxSpeed: number, maxRpm: number, redline: nu
   ctx.fillStyle = "#080b10"; ctx.fillRect(0, 0, WIDTH, HEIGHT);
   for (const name of ["speed", "auxiliary", "rpm"] as const) {
     view(ctx, name);
-    disc(ctx, 100, 100, 97, "#080b10", "#82909e", 1.8);
-    disc(ctx, 100, 100, 95, "#0a0d13", "#283039", 1);
+    paintDialWell(ctx, name !== "auxiliary");
+    if (name !== "auxiliary") paintPivot(ctx, 100, 100, mainHub);
   }
 
   view(ctx, "speed");
@@ -100,16 +106,26 @@ function paintScales(ctx: Context, maxSpeed: number, maxRpm: number, redline: nu
   }
 
   view(ctx, "rpm");
-  arc(ctx, 100, 100, 80, RPM_START - .13, RPM_END + .13, 30, "#f1f0e8");
-  // Calibrated redline (stock reference 7,500 RPM): stronger artwork, same limiter.
-  arc(ctx, 100, 100, 89, rpmAngle(redline, maxRpm), RPM_END, 12, "#bb2927");
-  arc(ctx, 100, 100, 78, rpmAngle(redline, maxRpm), RPM_END, 3.2, "#ef3e36");
-  mark(ctx, 100, 100, rpmAngle(redline, maxRpm), 74, 97, 2.8, "#ef3e36");
+  arc(ctx, 100, 100, 79, RPM_START - .14, RPM_END + .08, 30, tachometerEnamel(ctx));
+  // The red enamel and index line share the calibrated needle angle.
+  const limit = rpmAngle(redline, maxRpm);
+  arc(ctx, 100, 100, 88, limit, RPM_END + .08, 12, "#bb2927");
+  arc(ctx, 100, 100, 64, limit, RPM_END + .08, 2.4, "#ef3e36");
+  mark(ctx, 100, 100, limit, 74, 94, 2.8, "#ef3e36");
   scale(ctx, rpmTicks(maxRpm), 94, 76, 15, redline / 1000);
   // Keep the dial center open; the original design has dedicated speed/gear LCDs.
   text(ctx, "RPM×1000", 100, 55, 9, "#cdd4da");
 
+  paintLcdHousing(ctx);
+
   view(ctx, "auxiliary");
+  for (const y of [79, 121]) {
+    const start = y === 79 ? -Math.PI / 2 : 0;
+    paintPivot(ctx, 121, y, auxiliaryHub);
+    arc(ctx, 121, y, 60, start, start + Math.PI / 2, 7, "#35424e");
+  }
+  arc(ctx, 121, 79, 60, -Math.PI / 16, 0, 7, "#c02b31");
+  arc(ctx, 121, 121, 60, Math.PI * .42, Math.PI / 2, 7, "#397cb0");
   arc(ctx, 121, 121, 61, 0, (1 - heat) * Math.PI / 2, 5, "#b91c35");
   for (const y of [79, 121]) {
     const start = y === 79 ? -Math.PI / 2 : 0;
@@ -119,7 +135,8 @@ function paintScales(ctx: Context, maxSpeed: number, maxRpm: number, redline: nu
   }
   text(ctx, "F", 113, 29, 12); text(ctx, "E", 178, 89, 12);
   text(ctx, "C", 113, 171, 12); text(ctx, "H", 178, 111, 12);
-  text(ctx, "FUEL", 87, 42, 9, "#d4dbe2"); text(ctx, "TEMP", 87, 158, 9, "#d4dbe2");
+  text(ctx, "FUEL", 87, 41, 10, "#e1e8ee"); text(ctx, "TEMP", 87, 156, 10, "#e1e8ee");
+  ctx.fillStyle = "#52616a"; ctx.fillRect(110, 99, 63, .8);
 }
 
 const speedLamps = [
@@ -283,14 +300,14 @@ export function prepareBrzInstruments(root: Object3D) {
         view(ctx, "rpm");
         const tachAngle = rpmPaint === null ? null : rpmAngle(rpmPaint, maxRpm);
         needle(ctx, 100, 100, tachAngle, 90);
-        if (tachAngle !== null) mark(ctx, 100, 100, tachAngle, 65, 90, 3.2, "#ea3b1f");
         // The original speed LCD is upper-right; gear/clock is below the hub.
         // These areas must not cover the redline, analog scales or indicator lights.
-        ctx.fillStyle = on ? "#211105" : "#120c08";
-        ctx.fillRect(120, 109, 60, 31);
-        ctx.fillRect(58, 147, 96, 34);
-        if (message) text(ctx, message, 96, 142, door ? 12 : trip ? 11 : 12,
-          alert ? "#ff9279" : "#ffca77", false, 105);
+        if (!on) {
+          ctx.fillStyle = "#120c08";
+          fillReadouts(ctx);
+        }
+        if (message) text(ctx, message, door || trip ? 106 : 96, 142, trip && !door ? 11 : 12,
+          alert ? "#ff9279" : "#ffca77", false, 68);
         if (on) {
           const lcd = "#ffbc56";
           // Enlarge existing readouts, never create a floating center number.
