@@ -71,7 +71,12 @@ export function resetHubControls() {
   heading = undefined;
   useHubPaceStore.setState({ runMode: false, held: false });
 }
-export function jumpInHub() { if (hubMode() === "foot" && canDrive() && !hubTransitionLocked() && !ridingTaxi()) jump = (jump + 1) >>> 0; }
+export function jumpInHub() {
+  const player=useNetworkStore.getState().playerId;
+  if (hubMode()==="foot" && canDrive() && !hubTransitionLocked() &&
+      !ridingTaxi() && !useHubStore.getState().actors[player]?.vaulting)
+    jump=(jump+1)>>>0;
+}
 export function toggleHubRun() {
   if (hubMode() === "foot" && canDrive() && !hubTransitionLocked() && !ridingTaxi()) useHubPaceStore.setState(state => ({ runMode: !state.runMode }));
 }
@@ -119,13 +124,15 @@ export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: 
   const locked = hubTransitionLocked(player);
   if (!heading || heading.player !== player || heading.world !== world || locked)
     heading = { player, world, yaw: actor.yaw };
-  const active = forceNeutral || !canDrive() || locked || document.visibilityState === "hidden" ? undefined : [...intent.values()].at(-1);
+  const active = forceNeutral || !canDrive() || locked || actor.vaulting === true ||
+    document.visibilityState === "hidden" ? undefined : [...intent.values()].at(-1);
   const onWall = actor.climbing === true;
   const motion = steerHubMotion(onWall ? actor.yaw : heading.yaw,
     onWall ? 0 : active?.x ?? 0, active?.z ?? 0,
     lastMotion ? (now - lastMotion) / 1000 : .05);
   heading.yaw = motion.yaw;
-  const climbing = Boolean(heldClimb.size && !locked && !forceNeutral && canDrive());
+  const climbing = Boolean(heldClimb.size && !locked && !forceNeutral &&
+    actor.vaulting !== true && canDrive());
   connection.send(JSON.stringify({ type: "hub_motion", world_id: world, ...motion,
     run: Boolean(active && (active.run || useHubPaceStore.getState().runMode)),
     climb: climbing,
@@ -140,6 +147,7 @@ export function interactInHub() {
   const mode = hubMode();
   const hub = useHubStore.getState();
   if (!mode || !canDrive() || ridingTaxi() || hub.pending !== null || hubTransitionLocked() || !socket || socket.readyState !== WebSocket.OPEN) return;
+  if (useHubStore.getState().actors[useNetworkStore.getState().playerId]?.vaulting) return;
   const target = hub.selected ?? hub.nearby;
   const player = useNetworkStore.getState().playerId;
   if (mode === "foot" && target?.kind === "quest") {
