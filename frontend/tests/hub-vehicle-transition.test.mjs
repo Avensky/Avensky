@@ -209,14 +209,16 @@ test("world driver entry keeps the left-hand grip when sampled late and releases
     const { createHubVehicleRig } = await vite.ssrLoadModule("/src/game/hub/hubVehicleRig.ts");
     const { createHubVehiclePerformance, HUB_ENTRY_APPROACH_SECONDS } = await vite.ssrLoadModule("/src/game/hub/hubVehiclePerformance.ts");
     const { createHubCharacterMotion } = await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
-    const prepare = async (model, gender) => {
+    const prepare = async (model, gender, atOrigin = false) => {
       const rig = createHubVehicleRig(carSource(model), model), door = rig.door(1);
       const world = new Group(), car = new Group(), avatar = new Group();
       const { scene: hero } = await new GLTFLoader().parseAsync(await readFile(`tests/fixtures/villager-${gender}-rig.json`, "utf8"), "");
-      world.add(car, avatar); car.position.set(8, 0, -4); car.rotation.y = .5; car.add(rig.root);
+      world.add(car, avatar);
+      if (!atOrigin) { car.position.set(8, 0, -4); car.rotation.y = .5; }
+      car.add(rig.root);
       const stance = new Vector3(model === "brz" ? 1.44 : 1.60, .025, -.65)
-        .applyAxisAngle(new Vector3(0, 1, 0), .5).add(car.position);
-      avatar.position.copy(stance); avatar.rotation.y = .5 - .59; avatar.add(hero); world.updateMatrixWorld(true);
+        .applyAxisAngle(new Vector3(0, 1, 0), car.rotation.y).add(car.position);
+      avatar.position.copy(stance); avatar.rotation.y = car.rotation.y - .59; avatar.add(hero); world.updateMatrixWorld(true);
       const motion = createHubCharacterMotion(hero);
       const actor = { id: "owner", feet: stance.toArray(), yaw: avatar.rotation.y, speed: 0, grounded: true };
       const event = { ...descriptor("enter"), vehicle: model, position: car.position.toArray(), rotation: car.quaternion.toArray(),
@@ -257,6 +259,54 @@ test("world driver entry keeps the left-hand grip when sampled late and releases
           const baseline = { brz: { female: 0, male: .00947935 }, camaro: { female: .04021553, male: .08965404 } };
           assert(gap <= baseline[model][gender] + .00001, `${model}/${gender}: full grip never regresses from the measured baseline`);
           assert(sequential.position("middle_01_r").distanceTo(target) > .20, "the right hand stays out of the opening grip");
+        }
+        if (model === "brz") {
+          // Exercise every frame of the exterior reach in a translated, rotated world.
+          // A direct wrist lerp used to take the forearm through the lower ribs.
+          const { hero, playback, position, door } = sequential;
+          const local = name => hero.worldToLocal(position(name));
+          const feet = ["foot_l", "foot_r"];
+          let planted, previous, peak = 0, closest = Infinity, worstGap = 0, slip = 0;
+          for (let tick = 39; tick <= 114; tick++) {
+            playback.sample(tick / 60, 1 / 60);
+            const wrist = local("hand_l"), elbow = local("lowerarm_l"), spine = local("spine_02");
+            for (const joint of [wrist, elbow, elbow.clone().lerp(wrist, .5), local("middle_01_l")])
+              closest = Math.min(closest, Math.hypot(joint.x - spine.x, joint.z - spine.z));
+            const world = position("hand_l");
+            if (previous) peak = Math.max(peak, previous.distanceTo(world));
+            previous = world;
+            if (tick < 68) continue;
+            planted ??= feet.map(position);
+            feet.forEach((name, index) => { slip = Math.max(slip, planted[index].distanceTo(position(name))); });
+            if (tick <= 85) {
+              const gap = position("middle_01_l").distanceTo(door.handle.getWorldPosition(new Vector3()));
+              worstGap = Math.max(worstGap, gap);
+            }
+          }
+          assert(closest > .18, `${gender}: keep the left arm outside the spine guard (${closest})`);
+          assert(peak < .075, `${gender}: bound wrist travel per 60 Hz frame (${peak})`);
+          assert(slip < .001, `${gender}: feet stay planted through the pull and release (${slip})`);
+          assert(worstGap < .01, `${gender}: stay within 1 cm of the moving grip (${worstGap})`);
+          const origin = await prepare(model, gender, true);
+          try {
+            for (const tick of [60, 72, 85, 126, 140, 156, 168, 180, 192]) {
+              playback.sample(tick / 60, 1 / 60);
+              origin.playback.sample(tick / 60, 1 / 60);
+              for (const name of ["hand_l", "hand_r", "lowerarm_l", "foot_l", "foot_r"]) {
+                const other = origin.hero.worldToLocal(origin.position(name));
+                assert(local(name).distanceTo(other) < .0001, `${name}: independent of parked position and yaw at ${tick}`);
+              }
+            }
+          } finally { origin.dispose(); }
+          for (const tick of [126, 140, 156, 168, 180, 192]) {
+            playback.sample(tick / 60, 1 / 60);
+            const spine = local("spine_02");
+            for (const [side, sign] of [["l", 1], ["r", -1]]) {
+              const wrist = local("hand_" + side);
+              assert((wrist.x - spine.x) * sign > .07, `${gender}/${side}: wrist crossed the body at ${tick}`);
+              assert(Math.hypot(wrist.x - spine.x, wrist.z - spine.z) > .20, "clear of the torso at the sill");
+            }
+          }
         }
         const rotation = late.hero.quaternion.clone();
         late.playback.stop();

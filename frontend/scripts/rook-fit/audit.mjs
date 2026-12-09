@@ -88,7 +88,7 @@ export async function review(number, version, correct = false, pictures = false)
   const checks = { idle: 0, walk: 0.25, run: 0.1875, "crouch-probe": 0.5, sit: 0, steer: 0.625, enter: 2.8, exit: 2.4 };
   const shot = pictures && makeCamera(scene, root, rig, number);
   const rows = [];
-  for (const [kind, t] of poses) {
+  for (const [kind, t, reach] of poses) {
     scene.updateMatrixWorld(true);
     const field = correct && number !== 1 ? poseField(root) : null;
     for (const s of layers) s.update(field, number === 1 ? "gorget" : "vest");
@@ -105,8 +105,9 @@ export async function review(number, version, correct = false, pictures = false)
     };
     if (!correct) measure("source", baseline);
     measure(correct ? "preview" : "trial", layers);
-    rows.push({ kind, t, pairs });
-    const extra = (kind === "enter" && [1, 2].includes(t)) || (kind === "exit" && [3.4, 4.2].includes(t));
+    rows.push({ kind, t, pairs, ...(reach?.length ? { reach } : {}) });
+    const extra =
+      (kind === "enter" && [1, 1.2, 1.4, 2, 2.4].includes(t)) || (kind === "exit" && [3.4, 4.2].includes(t));
     if (shot && (checks[kind] === t || extra)) {
       const label = extra ? kind + "-" + t : kind;
       // Only the display copies receive new positions and geometric normals.
@@ -121,6 +122,7 @@ export async function review(number, version, correct = false, pictures = false)
           copies.push([s.mesh, clone]);
           s.mesh.visible = false;
         }
+      if (kind === "enter" && [1.2, 1.4, 2.4].includes(t)) await globalThis.snapshot(label + "-car", shot(0.74, true));
       for (const [side, angle] of [
         ["front", 0.22],
         ["rear", 3.38],

@@ -13,6 +13,9 @@ on:
       - 'scripts/characters/rook/animated_review.py'
       - 'frontend/scripts/rook-fit/**'
       - 'frontend/tests/rook-animated-fit.test.mjs'
+      - 'frontend/src/game/hub/hubVehiclePerformance.ts'
+      - 'frontend/src/game/preview/garageCockpit.ts'
+      - 'frontend/tests/hub-vehicle-transition.test.mjs'
   workflow_dispatch:
 
 permissions:
@@ -44,7 +47,7 @@ jobs:
         working-directory: frontend
         run: |
           npm ci --no-audit --no-fund
-          node --test tests/rook-animated-fit.test.mjs
+          node --test tests/rook-animated-fit.test.mjs tests/hub-vehicle-transition.test.mjs tests/garage-entry.test.mjs
           node scripts/rook-fit/build.mjs > /dev/null
           python -m py_compile ../scripts/characters/rook/animated_review.py
       - name: Confirm private commercial GLBs are not included

@@ -53,7 +53,8 @@ export function createHubVehiclePerformance(root: Object3D, rig: HubVehicleRig, 
     stand(stance, transition.yaw);
     door.angle = door.closed; door.pivot.rotation[door.axis] = door.closed;
     rig.root.updateWorldMatrix(true, true);
-    cockpit = prepareGarageCockpit(rig.root, [], door, station, passenger)(root, dummyMotion, true);
+    cockpit = prepareGarageCockpit(rig.root, [], door, station, passenger,
+      transition.vehicle === "brz" && transition.side === 1 ? "brz-driver" : undefined)(root, dummyMotion, true);
   };
   const acrossCabin = (amount: number) => {
     if (!passenger || amount <= 0) return;

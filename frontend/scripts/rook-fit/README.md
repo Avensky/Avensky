@@ -1,8 +1,20 @@
 # Animated Rook fitting review
 
-**Hold all three revisions.** This offline experiment follows #538, #533 and #529 for #512. The independent flap bag in #532 is outside the fitting change. The game imports none of this code. No catalog entry, garment URL, gameplay animation or active GLB changes.
+**Hold all three revisions.** This offline experiment follows #538, #533 and #529 for #512. The independent flap bag in #532 is outside the fitting change. The game uses the revised BRZ transition. The offline cloth field stays in the reviewer. All catalog entries, garment URLs, active GLBs and server movement rules are unchanged.
 
-## Results
+## BRZ driver animation follow-up
+
+The world entry used to turn through the forward driving direction while reaching to the side. In the original 60 Hz Rook trace the wrist passed within 16 mm of the vertical axis through the lower spine. The knuckle missed the moving handle by up to 226 mm during full grip.
+
+The hub BRZ driver now turns directly toward the exterior handle, bends about the reaching shoulder and follows the panel with planted feet through the pull. The wrist moves on an outward arc. The handoff to and from the wheel uses two actor-local targets before the rim comes within reach. Shared cockpit placement now converts a copy of the car-local hip point into parent coordinates so later tuck calculations retain their original frame.
+
+The private runner records 76 exterior reach samples at 60 Hz in the entry rows. Each sample includes the knuckle-to-handle distance, horizontal distance to the spine axis, and world-space foot positions. Check ticks 68–85 for full grip and 68–114 for foot movement. A joint distance is only a guard against gross crossings. Review the actual cloth separately, including the back of the collar and the slits over the thighs. The car is visible in additional entry views at 1.2, 1.4 and 2.4 seconds.
+
+The public regression replays both fixture rigs with the car at the origin and again translated and rotated. It checks at least 18 cm of horizontal arm clearance from the spine axis, less than 1 cm of grip error, less than 1 mm of supporting foot movement, hand laterality during seating, and cancellation. Run it from the frontend directory with `node --test tests/hub-vehicle-transition.test.mjs tests/garage-entry.test.mjs`.
+
+## Earlier fit baseline at daa8b28
+
+The following figures and visual observations precede the driver animation correction. They remain here for comparison.
 
 The original, #538 trial and experimental preview each used the same 119 sampled poses per piece. The table sums intersecting triangle pairs across poses. A touch counts, a pair can recur and the checks include transparent cards and intended seams. These values do not measure depth, defect count or the fraction of frames that look correct.
 
@@ -47,4 +59,4 @@ For each sample, the runner skins the vertices into world coordinates, refits tr
 
 The new private gorget only shortens the raised portion above 1.55 m by 30% of the excess height (maximum movement about 18.2 mm). The reimported GLB preserved all non-position binary ranges and had no newly flipped or degenerate faces across 4,789 triangles. Position bounds are updated. Its original normals still need material review.
 
-Selected directional-light views hide the car to expose the clothing. Before release, correct the remaining breaks, test the actual crouch when available, inspect continuous motion and intermediate steering, check the visible BRZ seat, wheel and door, and repeat under garage lighting on physical devices. Recheck alternate hair and layer combinations. No release or staging activation is authorized by these results.
+The original directional-light views hide the car to expose the clothing. Before release, correct the remaining breaks, test the actual crouch when available, inspect continuous motion and intermediate steering, check the visible BRZ seat, wheel and door, and repeat under garage lighting on physical devices. Recheck alternate hair and layer combinations. No release or staging activation is authorized by these results.

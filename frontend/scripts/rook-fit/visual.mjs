@@ -24,10 +24,14 @@ export function makeCamera(scene, root, rig, number) {
     const target = hip.lerp(head, number === 1 ? 0.82 : 0.43);
     if (number !== 1) target.y -= 0.015;
     const dir = new T.Vector3(Math.sin(angle), 0.115, Math.cos(angle));
-    dir.applyQuaternion(root.getWorldQuaternion(new T.Quaternion()));
+    if (car) {
+      // Keep the car camera fixed during the approach, grip and step over the sill.
+      target.set(1.16, 0.87, -0.48);
+      dir.y = 0.29;
+    } else dir.applyQuaternion(root.getWorldQuaternion(new T.Quaternion()));
     camera.position.copy(target).addScaledVector(dir, 3.3);
     camera.lookAt(target);
-    camera.zoom = number === 1 ? 1.57 : 1;
+    camera.zoom = car ? 0.53 : number === 1 ? 1.57 : 1;
     camera.updateProjectionMatrix();
     rig.root.visible = car;
     renderer.render(scene, camera);

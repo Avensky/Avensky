@@ -1,5 +1,5 @@
 // Offline only. Use the same prepared actor, gait compiler and vehicle IK as the game.
-import { AnimationMixer } from "three";
+import { AnimationMixer, Vector3 } from "three";
 import {
   createHubCharacterEmotes,
   createHubCharacterMotion,
@@ -12,6 +12,26 @@ import {
   HUB_EXIT_SECONDS,
 } from "../../src/game/hub/hubVehiclePerformance";
 import { prepareLocalHeroSeat } from "../../src/vehicles/drivers/localHeroSeat";
+
+// Measure before any offline cloth correction. These are joint distances,
+// independent of hidden body masks and of which vest is being reviewed.
+export function reachSample(root, handle, tick) {
+  const local = (node) => root.worldToLocal(node.getWorldPosition(new Vector3()));
+  const joint = (name) => local(root.getObjectByName(name));
+  const spine = joint("spine_02"),
+    wrist = joint("hand_l"),
+    elbow = joint("lowerarm_l");
+  const knuckle = joint("middle_01_l");
+  return {
+    tick,
+    gripGapM: knuckle.distanceTo(local(handle)),
+    wristAxisM: Math.hypot(wrist.x - spine.x, wrist.z - spine.z),
+    armAxisM: Math.min(
+      ...[elbow, wrist, knuckle, elbow.clone().lerp(wrist, 0.5)].map((p) => Math.hypot(p.x - spine.x, p.z - spine.z)),
+    ),
+    feetWorld: ["foot_l", "foot_r"].map((name) => root.getObjectByName(name).getWorldPosition(new Vector3()).toArray()),
+  };
+}
 
 export function* samplePoses(root, rig) {
   const parent = root.parent;
@@ -75,10 +95,12 @@ export function* samplePoses(root, rig) {
     const actor = { id: "fit", feet: stance, yaw, speed: 0, grounded: true };
     const playback = createHubVehiclePerformance(root, rig, transition, actor, motion);
     if (!playback || !rig.door(1)?.handle || !rig.door(1)?.interiorHandle) throw Error("Incomplete BRZ door");
+    const trace = [];
     const duration = kind === "enter" ? HUB_ENTER_SECONDS : HUB_EXIT_SECONDS;
     for (let tick = 0; tick <= Math.round(duration * 60); tick++) {
       playback.sample(tick / 60, 1 / 60);
-      if (tick % 12 === 0 || tick === Math.round(duration * 60)) yield [kind, tick / 60];
+      if (kind === "enter" && tick >= 39 && tick <= 114) trace.push(reachSample(root, rig.door(1).handle, tick));
+      if (tick % 12 === 0 || tick === Math.round(duration * 60)) yield [kind, tick / 60, trace.splice(0)];
     }
     playback.stop();
   }
