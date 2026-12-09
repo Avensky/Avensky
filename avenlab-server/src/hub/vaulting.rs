@@ -55,7 +55,7 @@ pub(super) enum VaultStep {
     Blocked,
 }
 
-fn without_car(physics:&PhysicsWorld,id:&str)->QueryFilter {
+fn without_car(physics:&PhysicsWorld,id:&str)->QueryFilter<'static> {
     let filter=QueryFilter::default().exclude_sensors();
     if let Some(vehicle)=physics.vehicles.get(id) {
         filter.exclude_rigid_body(vehicle.body)
