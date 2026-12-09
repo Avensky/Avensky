@@ -64,7 +64,14 @@ test("both actual hero rigs animate each finger, wrist, ankle and toe joint in h
       checkMoved("run","hand_r");
       for(const name of targets){
         const emote=emotes.find(e=>e.name===name);
-        assert.ok(emote.keys.every(([,pose])=>!["travel","rise","translation","position"]
+        // Grounded gait has an intentional bounded visual pelvis bob ('rise'),
+        // but never supplies horizontal/world travel. Jump/vault clips have no
+        // root displacement channels at all.
+        const forbidden=["travel","translation","position",
+          ...(["walk","brisk","run","backWalk","jumpTakeoff","jumpRise",
+            "jumpApex","jumpFall","jumpLand","vault"].includes(name) && 
+             !["walk","brisk","run","backWalk"].includes(name) ? ["rise"] : [])];
+        assert.ok(emote.keys.every(([,pose])=>!forbidden
           .some(key=>Object.hasOwn(pose,key))),
           `${name} detailed bone motion never shifts the actor's server position`);
       }
