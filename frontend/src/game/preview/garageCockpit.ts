@@ -93,6 +93,27 @@ export function sampleCockpitMotion(id: TakeId | null, phase: number) {
     gesture, closeShot: parked || id === "077" || id === "101" || id === "102" || phase < ROLL_START };
 }
 
+// Both the wide sleeve and its ties are weighted to the forearm. Roll it
+// around the wrist axis, then undo that roll on the hand to keep the grip.
+function aimCuffedReach(shoulder: Object3D, elbow: Object3D, hand: Object3D, wrist: Vector3,
+  pole: Vector3, grip: number, pull: number) {
+  const blend = MathUtils.smoothstep(grip, 0, .5);
+  const shoulderRest = shoulder.quaternion.clone(), elbowRest = elbow.quaternion.clone();
+  const direction = wrist.clone().sub(shoulder.getWorldPosition(new Vector3()));
+  aimLimb(shoulder, elbow, hand, wrist, pole, ELBOW_HINGE);
+  if (blend < 1) {
+    // Ease the hinge constraint in and out to avoid snapping to a new
+    // elbow plane at the first or last frame of a partial grip.
+    shoulder.quaternion.slerp(shoulderRest, 1 - blend);
+    elbow.quaternion.slerp(elbowRest, 1 - blend);
+    aimDriverJoint(shoulder, hand, direction);
+  }
+  const roll = MathUtils.lerp(-.5, .8, MathUtils.smoothstep(pull, 0, .78)) * grip;
+  const axis = hand.position.clone().normalize();
+  elbow.rotateOnAxis(axis, roll);
+  hand.quaternion.premultiply(new Quaternion().setFromAxisAngle(axis, -roll));
+}
+
 function localRest(object: Object3D) {
   return { object, position: object.position.clone(), rotation: object.quaternion.clone() };
 }
@@ -262,6 +283,8 @@ export function prepareGarageCockpit(
     const handleHand = closedHandle && (leftDriverEntry ? 1 : closedHandle.z < standingHip.z ? -doorSide : doorSide);
     const hubDriver = hubTransition === "brz-driver" && leftDriverEntry && !!closedHandle;
     const flaredVest = hubDriver && hasFlaredRookVest(driver);
+    const looseCuffs = flaredVest && driver.children.some(child => child.visible &&
+      (child.userData.rookLayerId === "rook-medieval:outfit-04" || child.userData.rookLayerId === "rook-medieval:outfit-05"));
     const approachHip = standingHip.clone();
     const gripOffset = new Vector3();
 
@@ -562,8 +585,10 @@ export function prepareGarageCockpit(
             continue;
           }
           if (gripDoor > 0 && side === handleHand && door?.handle) {
-            const fingers = new Vector3(0, 0, doorSide).applyQuaternion(door.pivot.getWorldQuaternion(new Quaternion()));
-            const normal = new Vector3(-doorSide, 0, 0).applyQuaternion(door.pivot.getWorldQuaternion(new Quaternion()));
+            const panel = door.pivot.getWorldQuaternion(new Quaternion());
+            const fingers = new Vector3(0, 0, doorSide).applyQuaternion(panel);
+            const normal = new Vector3(-doorSide, 0, 0).applyQuaternion(panel);
+            const cuffed = followDoor && looseCuffs && shoulder instanceof Bone && hand.parent === elbow;
             // Angle the wrist away from the painted panel while retaining
             // the middle knuckle on the moving handle.
             if (followDoor) {
@@ -580,10 +605,14 @@ export function prepareGarageCockpit(
               : new Vector3(doorSide * .25, -1, side * .4).applyQuaternion(carRotation);
             if (followDoor) {
               const arc = 4 * gripDoor * (1 - gripDoor);
-              wrist.addScaledVector(normal, -.18 * scale * Math.sqrt(arc) * pull);
+              const release = scale * Math.sqrt(arc) * pull;
+              wrist.addScaledVector(normal, -.18 * release);
+              // Lead the cuff past the trailing edge in the moving door frame.
+              if (cuffed) wrist.addScaledVector(localAxis.set(0, 0, -1).applyQuaternion(panel), .11 * release);
               wrist.addScaledVector(localAxis.set(.072, .065, .142).applyQuaternion(rootWorldRotation), scale * arc);
             }
-            aimLimb(shoulder, elbow, hand, wrist, pole, shoulder instanceof Bone ? ELBOW_HINGE : undefined);
+            if (cuffed) aimCuffedReach(shoulder, elbow, hand, wrist, pole, gripDoor, pull);
+            else aimLimb(shoulder, elbow, hand, wrist, pole, shoulder instanceof Bone ? ELBOW_HINGE : undefined);
             if (rig) {
               const relaxed = hand.quaternion.clone();
               aimDriverJoint(hand, rig.middle, fingers.clone());

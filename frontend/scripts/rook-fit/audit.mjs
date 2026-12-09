@@ -94,6 +94,16 @@ export async function review(number, version, correct = false, pictures = false)
   const worn = against.filter(({ mesh }) =>
     mesh.userData.rookLayerId || ["Rook_Head", "Rook_Hair_Coat", "Rook_Pants", "Rook_BODY_Visible"].includes(mesh.name),
   );
+  const doorSurfaces = [...layers, ...worn];
+  const doorCoverage = {
+    layers: Object.fromEntries(doorSurfaces.map(({ mesh }) => [mesh.name, mesh.userData.rookLayerId || mesh.name])),
+    panels: panels.map(({ mesh }) => mesh.name),
+  };
+  // A missing shirt or duplicate mesh key would make zero hits ambiguous.
+  if (Object.keys(doorCoverage.layers).length !== doorSurfaces.length ||
+      new Set(doorCoverage.panels).size !== panels.length ||
+      !Object.values(doorCoverage.layers).includes(state.slots.top))
+    throw Error("Incomplete or ambiguous door coverage");
   const doorTrace = [];
   const skinTrace = [];
   const skin = against.find((s) => s.mesh.name === "Rook_BODY_Visible");
@@ -119,7 +129,7 @@ export async function review(number, version, correct = false, pictures = false)
     const field = correct && number !== 1 ? poseField(root) : null;
     for (const panel of panels) panel.update();
     const pairs = {};
-    for (const s of [...layers, ...worn]) {
+    for (const s of doorSurfaces) {
       const layer = s.mesh.userData.rookLayerId;
       s.update(layer === key || layer === state.slots.top ? field : null, layer === key ? "vest" : "shirt");
       for (const panel of panels) {
@@ -153,6 +163,7 @@ export async function review(number, version, correct = false, pictures = false)
       kind, t, pairs,
       ...(reach?.length ? { reach } : {}),
       ...(skinTrace.length ? { skin: skinTrace.splice(0) } : {}),
+      ...(kind === "idle" ? { doorCoverage } : {}),
       ...(doorTrace.length ? { door: doorTrace.splice(0) } : {}),
     });
     const extra =

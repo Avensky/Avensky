@@ -231,7 +231,9 @@ test("world driver entry keeps the left-hand grip when sampled late and releases
       if (vest) {
         const layer = new Group();
         layer.userData.rookLayerId = "rook-medieval:vest-outfit-" + vest;
-        hero.add(layer);
+        const shirt = new Group();
+        shirt.userData.rookLayerId = "rook-medieval:outfit-" + vest;
+        hero.add(layer, shirt);
       }
       world.add(car, avatar);
       if (!atOrigin) { car.position.set(8, 0, -4); car.rotation.y = .5; }
@@ -290,11 +292,17 @@ test("world driver entry keeps the left-hand grip when sampled late and releases
           const local = name => hero.worldToLocal(position(name));
           const feet = ["foot_l", "foot_r"];
           let planted, previous, peak = 0, closest = Infinity, worstGap = 0, slip = 0;
+          let lastForearm, peakRoll = 0, lastElbow, peakElbow = 0;
           for (let tick = 39; tick <= 114; tick++) {
             playback.sample(tick / 60, 1 / 60);
             const wrist = local("hand_l"), elbow = local("lowerarm_l"), spine = local("spine_02");
             for (const joint of [wrist, elbow, elbow.clone().lerp(wrist, .5), local("middle_01_l")])
               closest = Math.min(closest, Math.hypot(joint.x - spine.x, joint.z - spine.z));
+            const forearm = hero.getObjectByName("lowerarm_l").getWorldQuaternion(new Quaternion());
+            if (lastForearm) peakRoll = Math.max(peakRoll, lastForearm.angleTo(forearm));
+            if (lastElbow) peakElbow = Math.max(peakElbow, lastElbow.distanceTo(elbow));
+            lastForearm = forearm;
+            lastElbow = elbow;
             const world = position("hand_l");
             if (previous) peak = Math.max(peak, previous.distanceTo(world));
             previous = world;
@@ -307,12 +315,16 @@ test("world driver entry keeps the left-hand grip when sampled late and releases
             }
           }
           assert(closest > .18, `${gender}: keep the left arm outside the spine guard (${closest})`);
+          if (vest) {
+            assert(peakRoll < .55, `Outfit ${vest}: bound forearm rotation at grip boundaries (${peakRoll})`);
+            assert(peakElbow < .06, `Outfit ${vest}: bound elbow travel at grip boundaries (${peakElbow})`);
+          }
           assert(peak < .075, `${gender}: bound wrist travel per 60 Hz frame (${peak})`);
           assert(slip < .001, `${gender}: feet stay planted through the pull and release (${slip})`);
           assert(worstGap < .01, `${gender}: stay within 1 cm of the moving grip (${worstGap})`);
           const origin = await prepare(model, gender, true, vest);
           try {
-            for (const tick of [60, 72, 85, 126, 140, 156, 168, 180, 192]) {
+            for (const tick of [49, 60, 72, 85, 87, 91, 105, 126, 140, 156, 168, 180, 192]) {
               playback.sample(tick / 60, 1 / 60);
               origin.playback.sample(tick / 60, 1 / 60);
               for (const name of ["hand_l", "hand_r", "lowerarm_l", "foot_l", "foot_r"]) {

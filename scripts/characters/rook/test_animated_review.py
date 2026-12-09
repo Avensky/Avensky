@@ -1,6 +1,6 @@
 import unittest
 
-from animated_review import validate_samples, validate_skin_trace
+from animated_review import summarize_door, validate_samples, validate_skin_trace
 
 
 class AnimatedReviewTests(unittest.TestCase):
@@ -44,3 +44,28 @@ class AnimatedReviewTests(unittest.TestCase):
         rows[1]["skin"].pop(3)
         with self.assertRaisesRegex(ValueError, "Incomplete enter skin trace"):
             validate_skin_trace(rows)
+
+    def test_door_report_counts_frames_once_per_layer_and_keeps_clear_surfaces(self):
+        rows = [{"kind": kind, "door": [{"tick": i, "pairs": {}} for i in ticks]}
+                for kind, ticks in [("enter", range(59, 111)), ("exit", range(256, 309))]]
+        with self.assertRaisesRegex(ValueError, "Missing door coverage"):
+            summarize_door(rows)
+        rows[0]["doorCoverage"] = {"layers": {"tie": "top", "cuff": "top", "skin": "skin", "vest": "outer"},
+                                   "panels": ["paint", "trim"]}
+        frames = rows[0]["door"]
+        frames[0]["pairs"] = {"tie|paint": 4, "cuff|trim": 5, "skin|paint": 30}
+        frames[1]["pairs"] = {"tie|paint": 2}
+        frames[3]["pairs"] = {"cuff|paint": 1}
+        summary = summarize_door(rows)
+        self.assertEqual(summary["enter"]["layers"]["top"],
+                         {"contactFrames": 3, "ranges": [[59, 60], [62, 62]], "peakPairs": 9, "peakTick": 59})
+        self.assertEqual(summary["enter"]["layers"]["skin"]["contactFrames"], 1)
+        self.assertEqual(summary["enter"]["layers"]["outer"]["contactFrames"], 0)
+        self.assertIsNone(summary["exit"]["layers"]["top"]["peakTick"])
+        for invalid in ({"unbound|trim": 2}, {"tie|roof": 2}, {"tie|trim": -1}, {"tie|trim": True}):
+            frames[0]["pairs"] = invalid
+            with self.assertRaisesRegex(ValueError, "Invalid enter door pair"):
+                summarize_door(rows)
+        frames.pop()
+        with self.assertRaisesRegex(ValueError, "Incomplete enter door trace"):
+            summarize_door(rows)

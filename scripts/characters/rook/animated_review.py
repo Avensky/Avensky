@@ -88,6 +88,41 @@ def validate_skin_trace(rows):
             raise ValueError(f"Missing {kind} skin endpoint")
 
 
+def summarize_door(rows):
+    """Group validated panel hits by worn layer. Ranges use inclusive 60 Hz ticks."""
+    coverage = next((row["doorCoverage"] for row in rows if "doorCoverage" in row), None)
+    if not coverage or not coverage.get("layers") or not coverage.get("panels"):
+        raise ValueError("Missing door coverage")
+    layers = coverage["layers"]
+    panels = set(coverage["panels"])
+    result = {}
+    for kind, start, end in (("enter", 59, 110), ("exit", 256, 308)):
+        frames = [frame for row in rows if row["kind"] == kind for frame in row.get("door", [])]
+        if [frame["tick"] for frame in frames] != list(range(start, end + 1)):
+            raise ValueError(f"Incomplete {kind} door trace")
+        counts = {layer: Counter() for layer in sorted(set(layers.values()))}
+        for frame in frames:
+            for pair, value in frame["pairs"].items():
+                mesh, _, panel = pair.partition("|")
+                if mesh not in layers or panel not in panels or type(value) is not int or value < 0:
+                    raise ValueError(f"Invalid {kind} door pair")
+                if value:
+                    counts[layers[mesh]][frame["tick"]] += value
+        summary = {}
+        for layer, ticks in counts.items():
+            ranges = []
+            for tick in ticks:
+                if ranges and ranges[-1][1] + 1 == tick:
+                    ranges[-1][1] = tick
+                else:
+                    ranges.append([tick, tick])
+            summary[layer] = {"contactFrames": len(ticks), "ranges": ranges,
+                              "peakPairs": max(ticks.values(), default=0),
+                              "peakTick": max(ticks, key=ticks.get, default=None)}
+        result[kind] = {"sampledTicks": [start, end], "layers": summary}
+    return result
+
+
 def validate_samples(rows, *, vest_trial=False):
     counts = {"idle": 1, "walk": 16, "run": 16, "crouch-probe": 8,
               "sit": 1, "steer": 17, "enter": 30, "exit": 30}
@@ -154,6 +189,8 @@ def run(args):
                     baseline = samples
                 elif samples != baseline:
                     raise ValueError("Preview and trial pose order differs")
+                findings = summarize_door(rows)
+                (out/(label+".door.json")).write_text(json.dumps(findings, indent=2))
                 (out/(label+".json")).write_text(json.dumps(rows, indent=2))
                 page.close()
                 print(label, len(rows), "samples, visual review required", flush=True)

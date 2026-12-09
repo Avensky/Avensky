@@ -2,7 +2,13 @@
 
 **Hold all three revisions.** This offline experiment follows #538, #533 and #529 for #512. The independent flap bag in #532 is outside the fitting change. The game uses the revised BRZ transition. The offline cloth field stays in the reviewer. All catalog entries, garment URLs, active GLBs and server movement rules are unchanged.
 
-## Hand clearance on the conservative vests
+## Sleeve and cuff follow-up
+
+See the [wardrobe import log](../../../docs/assets/WARDROBE_FIT_LESSONS.md) for the measured results and a template for incoming assets. The hub BRZ driver adjusts forearm roll and the release path for the bound flared vest and loose shirt combinations. Full grip stays fixed. The shirt tie and sleeve clear the tested door windows. The hand still intersects the panel near the handle.
+
+Each private run writes a `*.door.json` summary alongside the detailed pose JSON. For each layer, `contactFrames` counts a frame once even if several meshes touch multiple panels. The inclusive 60 Hz `ranges` locate each burst. `peakTick` is the first frame with the highest combined triangle count. A measured clear layer has zero contact frames and a null peak tick. The idle row stores the measured mesh-to-layer map and panel names in `doorCoverage`. Original surface pairs remain in the detailed trace for diagnosis.
+
+## Hand clearance on the conservative vests at 757b65e
 
 Rook now holds his wrists about 49 mm farther out at rest when Vest 04 or Vest 05 is bound and visible. The hub BRZ driver also angles his wrist away from the closed panel, then relaxes it during the pull. The change leaves finger curls, gait clips, other outfits, source geometry and textures intact. The normal and conservative vests both use this animation. No offline cloth adjustment is needed for the following skin result.
 

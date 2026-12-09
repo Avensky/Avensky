@@ -4,6 +4,7 @@ Avensky is the canonical public game repository. This directory tracks source-sa
 
 ## Start here
 
+- [Wardrobe import and animated fit log](WARDROBE_FIT_LESSONS.md) collects tested fixes, rejected approaches and a record template for incoming clothing.
 - [Alpha asset readiness](ALPHA_ASSET_READINESS.md): user sign-off, integration state and release checks. Approval of one garment is not approval of every layered combination.
 - [Curly hair set audit](CURLY_SET_AUDIT.md): inspection of three source FBXs and texture atlas families; adaptation and LOD plan.
 - [Dorian original looks](DORIAN_ORIGINAL_LOOKS.md): seven native outfit assemblies, source hashes, reconstructed-material caveats and full-weight archive candidates. The fitted [Uri v1](URI_DORIAN_CHARACTER.md) remains the runtime default.

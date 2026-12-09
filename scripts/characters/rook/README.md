@@ -4,6 +4,8 @@ This directory contains source code and input provenance only. The character is 
 
 ## Private authoring inputs
 
+For new clothing, start with the [wardrobe import checklist and fit log](../../../docs/assets/WARDROBE_FIT_LESSONS.md).
+
 `approved_inputs.json` pins the SHA-256 digest and size of every accepted input. None of these licensed inputs belongs in Git:
 
 | Argument | Required private input | Purpose |
