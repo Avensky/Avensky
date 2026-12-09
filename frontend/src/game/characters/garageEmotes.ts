@@ -31,6 +31,10 @@ import { WALK_EMOTES } from "./walkingEmotes";
 export type XYZ = readonly [number, number, number];
 type Arm = readonly [upper: XYZ, lower: XYZ];
 type HandShape = "fist" | "peace" | "heart" | "open" | "paw" | "cup" | "point" | "three" | "finger-heart" | "finger-gun" | "thumb-up" | "pinch" | "frame" | "shaka" | "pole-grip";
+/** Curl strength from 0 (fully released) to 1 (firmly curled), independent
+ * for thumb, index, middle, ring and pinky. Uses the rig's 3-bone chains.
+ */
+export type FingerCurls = readonly [thumb: number, index: number, middle: number, ring: number, pinky: number];
 export type Palm = readonly [fingerDirection: XYZ, normal: XYZ];
 type HandOptions = { elbowPole?: XYZ; behindBack?: boolean; articulated?: boolean; contact?: Vector3; tuckElbow?: boolean };
 // Offsets from the resting ankle in stage meters, with optional toe yaw.
@@ -54,6 +58,10 @@ type Pose = {
   fingers?: readonly [HandShape | null, HandShape | null];
   wristLeft?: number;
   wrist?: number;
+  /** Optional full 3-axis hand/wrist rotations. Legacy wrist roll is retained. */
+  wrists?: { l?: XYZ; r?: XYZ };
+  /** Independent digit curls, layered over existing hand-shape presets. */
+  fingerCurls?: { l?: FingerCurls; r?: FingerCurls };
   turn?: number;
   rise?: number;
   sway?: number;
@@ -310,7 +318,7 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
   const body = [root, pelvis, torso, head, left?.shoulder, left?.elbow, left?.hand,
     right?.shoulder, right?.elbow, right?.hand, ...legs.flatMap(({ thigh, calf, foot }) => [thigh, calf, foot]), ...toes.map(toe => toe.joint)]
     .filter((joint): joint is Object3D => !!joint);
-  const handRigs = emotes.some(emote => emote.prop || emote.keys.some(([, pose]) => pose.fingers || pose.leftPalm || pose.rightPalm))
+  const handRigs = emotes.some(emote => emote.prop || emote.keys.some(([, pose]) => pose.fingers || pose.fingerCurls || pose.leftPalm || pose.rightPalm))
     ? [driverHand(root, "l"), driverHand(root, "r")] : [];
   const joints = [...body, ...handRigs.flatMap(hand => hand?.fingers.map(finger => finger.joint) ?? [])];
   const rest = joints.map(joint => joint.quaternion.clone());
@@ -414,7 +422,7 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
     const grips = emote.prop && EMOTE_PROP_GRIPS[emote.prop];
     const prop = emote.prop && props?.get(emote.prop);
     const tuckElbow = fitted && !emote.prop;
-    const animated = grips || keys.some(([, pose]) => pose.fingers) ? joints : body;
+    const animated = grips || keys.some(([, pose]) => pose.fingers || pose.fingerCurls) ? joints : body;
     const independentLids = keys.some(([, pose]) => pose.lids);
     const times = keys.map(([time]) => time * emote.duration);
     const rotations = animated.map((): number[] => []);
@@ -492,12 +500,15 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
           orientPalm(handRigs[side], grip.palm, palmRotation.clone().multiply(gripHinge), arm.elbow);
         });
       }
-      tilt(left?.hand, pose.wristLeft === undefined ? undefined : [0, 0, pose.wristLeft]);
-      tilt(right?.hand, pose.wrist === undefined ? undefined : [0, 0, pose.wrist]);
+      tilt(left?.hand, pose.wrists?.l ?? (pose.wristLeft === undefined ? undefined : [0, 0, pose.wristLeft]));
+      tilt(right?.hand, pose.wrists?.r ?? (pose.wrist === undefined ? undefined : [0, 0, pose.wrist]));
       const propFingers: Pose["fingers"] = pose.prop && pose.prop.grip !== false && grips
         ? [grips[0] ? "cup" : null, grips[1] ? (emote.prop === "flag" ? "pole-grip" : "cup") : null] : undefined;
-      (pose.fingers ?? propFingers)?.forEach((shape, side) => {
-        if (!shape) return;
+      const shapes = pose.fingers ?? propFingers;
+      ([0, 1] as const).forEach(side => {
+        const shape = shapes?.[side];
+        const independent = side === 0 ? pose.fingerCurls?.l : pose.fingerCurls?.r;
+        if (!shape && !independent) return;
         const rig = handRigs[side];
         if (!rig) return;
         for (const { joint, axis, name, segment } of rig.fingers) {
@@ -508,12 +519,20 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
           const curved = (shape === "heart" && (name === "index" || name === "thumb"))
             || ((shape === "finger-heart" || shape === "pinch") && name === "index");
           const bend = extended ? -.16 : curved ? .39 : shape === "paw" ? .66 : .96;
-          const curl = shape === "thumb-up" && name !== "thumb" ? [1.04, 1.34, .67][segment]
+          const digit = name === "thumb" ? 0 : name === "index" ? 1 : name === "middle" ? 2 : name === "ring" ? 3 : 4;
+          const strength = independent?.[digit];
+          if (!shape && strength === undefined) continue;
+          const curl = strength !== undefined
+            ? Math.max(0, Math.min(1, Number.isFinite(strength) ? strength : 0)) * [.98, 1.22, .76][segment]
+            : shape === "thumb-up" && name !== "thumb" ? [1.04, 1.34, .67][segment]
             : shape === "pole-grip" ? [.83, 1.29, .84][segment]
             : shape === "cup" ? [.49, .85, .51][segment]
             : bend * [1, .95, .57][segment];
           joint.rotateOnAxis(axis, name === "thumb" ? curl * .36 + (pose.thumbs?.[side] ?? (shape === "pole-grip" ? .22 : 0)) : curl);
         }
+        // Shape-specific fingertip gestures remain intact; independent curls
+        // affect only their own digits and never change wrist IK.
+        if (!shape) return;
         if ((shape === "finger-heart" || shape === "pinch") && rig.thumb && rig.index) {
           const { thumb, index: [indexBase, middleIndex, endIndex] } = rig;
           const mid = middleIndex.getWorldPosition(new Vector3());
