@@ -137,6 +137,35 @@ test("character-facing movement keeps steering, camera look and pace independent
       await act(async () => ui.setState({ overlay: null })); await poll(); near((await send()).z, 0, "held stick stays disarmed");
       pad.axes[1] = 0; await poll(); pad.axes[1] = -1; await poll(); assert.ok((await send()).z > .9);
     });
+    await check("low fence vault locks repeat jumps and vehicle entry until a safe landing", async () => {
+      await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
+        feet:[0,.75,.9],grounded:false,swimming:false,climbing:false,
+        vaulting:true,vault_progress:.44,dead:false}}}));
+      assert.match(document.body.textContent,/Vaulting a low fence or rail/);
+      assert.equal(document.querySelector(".hub-jump-action").disabled,true);
+      assert.equal(document.querySelector(".hub-interact-action").disabled,true);
+      await key("keydown","KeyW");
+      await key("keydown","Space");
+      let row=await send();
+      near(row.z,0,"vault ignores new movement input");
+      near(row.x,0,"vault ignores turning");
+      assert.equal(row.climb,false);
+      assert.equal(row.jump,0,"cannot queue another Jump while vaulting");
+      const original=hub.getState().tick;
+      const actor={id:"me",feet:[0,.75,.9],yaw:0,speed:0,grounded:false,
+        swimming:false,climbing:false,vaulting:true,vault_progress:3,
+        climb_shift:0,health:100,deaths:0,dead:false,grip_seconds:17};
+      receiveHubActors({world_id:4,tick:original+1,actors:[actor]},4);
+      assert.equal(hub.getState().tick,original,
+        "an impossible or forged vault progress must be ignored");
+      await key("keyup","Space");
+      await key("keyup","KeyW");
+      await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
+        feet:[0,0,1.6],grounded:true,vaulting:false,vault_progress:0}}}));
+      assert.equal(document.querySelector(".hub-jump-action").disabled,false);
+      assert.equal(document.querySelector(".hub-interact-action").disabled,false);
+      assert.equal(document.querySelector('[data-vaulting="true"]'),null);
+    });
     await check("swimmers retain human movement, faster strokes and cannot jump or enter a car", async () => {
       await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
         grounded:false,swimming:true,feet:[0,-.8,0]}}}));
