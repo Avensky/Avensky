@@ -19,16 +19,20 @@ export function prepareBrzInstrumentLayers(width = 1024, height = 512) {
   if (!staticContext || !liveContext || !detailContext) return null;
 
   const { material, texture: staticTexture } = brzDisplayMaterial(staticCanvas);
-  const liveTexture = new CanvasTexture(liveCanvas);
-  liveTexture.colorSpace = SRGBColorSpace;
-  liveTexture.anisotropy = 4;
+  function makeLiveTexture() {
+    const texture = new CanvasTexture(liveCanvas);
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = 4;
+    return texture;
+  }
+  const liveSampler = { value: makeLiveTexture() };
   // Both layers use the authored face UVs. Keep the printed mip bias and
   // the live layer's normal filtering. Blend in the target color space, as
   // the former transparent draw did, without submitting a second mesh.
   const compileFace = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     compileFace.call(material, shader, renderer);
-    shader.uniforms.brzLive = { value: liveTexture };
+    shader.uniforms.brzLive = liveSampler;
     shader.fragmentShader = "uniform sampler2D brzLive;\n" + shader.fragmentShader.replace(
       "#include <colorspace_fragment>",
       `#include <colorspace_fragment>
@@ -61,8 +65,12 @@ export function prepareBrzInstrumentLayers(width = 1024, height = 512) {
       const targetWidth = compact ? Math.floor(width / 2) : width;
       const targetHeight = compact ? Math.floor(height / 2) : height;
       if (liveCanvas.width === targetWidth && liveCanvas.height === targetHeight) return false;
+      // WebGL allocates immutable mip storage on upload. A new density
+      // needs fresh storage, including when returning to compact mode.
+      liveSampler.value.dispose();
       liveCanvas.width = targetWidth;
       liveCanvas.height = targetHeight;
+      liveSampler.value = makeLiveTexture();
       revision++;
       return true;
     },
@@ -71,9 +79,9 @@ export function prepareBrzInstrumentLayers(width = 1024, height = 512) {
       liveContext.clearRect(0, 0, liveCanvas.width, liveCanvas.height);
     },
     markStatic() { staticTexture.needsUpdate = true; revision++; },
-    finishLive() { liveTexture.needsUpdate = true; revision++; },
+    finishLive() { liveSampler.value.needsUpdate = true; revision++; },
     dispose() {
-      staticTexture.dispose(); liveTexture.dispose();
+      staticTexture.dispose(); liveSampler.value.dispose();
       material.dispose();
       staticCanvas.width = staticCanvas.height = 1;
       liveCanvas.width = liveCanvas.height = 1;

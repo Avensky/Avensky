@@ -360,19 +360,40 @@ function instrumentSampler(mesh) {
   assert.match(shader.fragmentShader, /texture2D\(brzLive, vMapUv\)/);
   assert.match(shader.fragmentShader, /mix\(gl_FragColor.rgb, litReading, reading.a\)/);
   assert.equal(mesh.children.length, 0, "one depth-tested draw on the original face");
-  return shader.uniforms.brzLive.value;
+  return shader.uniforms.brzLive;
 }
 function layeredRig(t) {
   const canvases = canvasDocument(t), fixture = stockFace(), rig = prepareBrzInstruments(fixture.root);
   assert.ok(rig);
   const [plate, lcd] = canvases;
   const staticTexture = fixture.mesh.material.map;
-  const liveTexture = instrumentSampler(fixture.mesh);
-  assert.equal(liveTexture.image, lcd);
+  const sampler = instrumentSampler(fixture.mesh);
+  assert.equal(sampler.value.image, lcd);
   assert.equal(staticTexture.image, plate);
   t.after(() => { rig.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
-  return { canvases, fixture, rig, plate, lcd, staticTexture, liveTexture };
+  return { canvases, fixture, rig, plate, lcd, staticTexture, sampler };
 }
+
+test("seated → close-up → seated replaces only the live GPU storage and keeps the compiled sampler", t => {
+  const { rig, fixture, sampler, staticTexture } = layeredRig(t);
+  let retired = 0;
+  for (const [compact, width] of [[true, 512], [false, 1024], [true, 512]]) {
+    const previous = sampler.value;
+    const resized = previous.image.width !== width;
+    if (resized) previous.addEventListener("dispose", () => retired++);
+    rig.update(live(), { ...stockOptions, compact });
+    assert.equal(sampler, instrumentSampler(fixture.mesh), "all shader variants see the same uniform");
+    assert.equal(sampler.value.image.width, width);
+    assert.equal(sampler.value.image.height, width / 2);
+    assert.equal(sampler.value !== previous, resized);
+    const allocated = sampler.value, version = allocated.version, printed = staticTexture.version;
+    rig.update(live({ rpm: 7500 }), { ...stockOptions, compact });
+    assert.equal(sampler.value, allocated);
+    assert.equal(allocated.version, version + 1);
+    assert.equal(staticTexture.version, printed);
+  }
+  assert.equal(retired, 2);
+});
 
 // Sparse, conservative calibration bounds of the actual source face, in the
 // 1024x512 texture frame. These measurements do not embed licensed mesh data.
@@ -432,49 +453,49 @@ const { rig, lcd } = layeredRig(t);
   }
 });
 test("VSC SPORT repaints in green on confirmed assist changes alone in both views", t => {
-const { rig, lcd, liveTexture } = layeredRig(t);
+const { rig, lcd, sampler } = layeredRig(t);
   for (const compact of [false, true]) {
     const options = { ...stockOptions, compact };
     rig.update(live(), options);
     assert.ok(!words(lcd).includes("VSC SPORT"));
-    const version = liveTexture.version;
+    const version = sampler.value.version;
     rig.update(live({ cockpitMask: 192 | 16 }), options);
-    assert.equal(liveTexture.version, version + 1);
+    assert.equal(sampler.value.version, version + 1);
     assert.equal(lcd.context.text.find(x => x.value === "VSC SPORT")?.color, "#54f58e");
     rig.update(live({ cockpitMask: 192 | 16 }), options);
-    assert.equal(liveTexture.version, version + 1);
+    assert.equal(sampler.value.version, version + 1);
     rig.update(live(), options);
     assert.ok(!words(lcd).includes("VSC SPORT"));
   }
 });
 test("20 Hz speed samples redraw the compact face only when the displayed integer changes", t => {
-const { rig, lcd, liveTexture, staticTexture } = layeredRig(t);
+const { rig, lcd, sampler, staticTexture } = layeredRig(t);
   t.mock.method(Date, "now", () => 1720000000000);
   const changes = [];
   for (const compact of [true, false]) {
     rig.update(live({ speedKph: 90 }), { ...stockOptions, compact });
-    const baseline = liveTexture.version, scales = staticTexture.version;
+    const baseline = sampler.value.version, scales = staticTexture.version;
     for (let frame = 0; frame < 300; frame++) {
       const speedKph = 90 + (Math.floor(frame / 3) % 10) / 10;
       rig.update(live({ speedKph }), { ...stockOptions, compact });
       assert.equal(at(lcd, 157, 123), "56");
     }
     assert.equal(staticTexture.version, scales, "unchanged calibration never reuploads printed art");
-    changes.push(liveTexture.version - baseline);
+    changes.push(sampler.value.version - baseline);
   }
   assert.ok(changes[0] > 0 && changes[0] < 100, "small seated needles ignore subpixel changes");
   assert.ok(changes[1] > changes[0], "close-up needle retains finer response");
 });
 test("only visible arrows, warning lamps and clock changes invalidate the cluster", t => {
-const { rig, lcd, liveTexture, staticTexture } = layeredRig(t);
+const { rig, lcd, sampler, staticTexture } = layeredRig(t);
   const { BLINKER_LEFT: left, BLINKER_RIGHT: right, HAZARDS: hazards } = VehicleFlags;
   let time = new Date(2026, 5, 2, 11, 58).getTime();
   t.mock.method(Date, "now", () => time);
   const update = patch => rig.update(live(patch), { ...stockOptions, compact: true });
   update({ vehicleMask: hazards });
-  const version = liveTexture.version, scales = staticTexture.version;
+  const version = sampler.value.version, scales = staticTexture.version;
   update({ vehicleMask: hazards | left });
-  assert.equal(liveTexture.version, version);
+  assert.equal(sampler.value.version, version);
   assert.ok(words(lcd).includes("◀") && words(lcd).includes("▶"));
   update({ vehicleMask: right });
   assert.ok(!words(lcd).includes("◀") && words(lcd).includes("▶"));
@@ -551,16 +572,16 @@ test("native resolution reuses the face canvas, follows the camera and yields to
 });
 
 test("FR-S UNIT selects one legible analog scale while classic dual artwork stays optional", t => {
-  const { rig, plate, lcd, staticTexture, liveTexture } = layeredRig(t);
+  const { rig, plate, lcd, staticTexture, sampler } = layeredRig(t);
   const only = units => ({ ...stockOptions, speedScale: "single", units });
   rig.update(live(), only("mph"));
-  const base = staticTexture.version, dynamic = liveTexture.version;
+  const base = staticTexture.version, dynamic = sampler.value.version;
   assert.ok(words(plate).includes("MPH") && !words(plate).includes("km/h"));
   assert.equal(plate.context.strokes.filter(x => x.color === "#f1f5f9").length, 33);
   assert.equal(at(lcd, 157, 123), "60");
   rig.update(live(), only("kmh"));
   assert.equal(staticTexture.version, base + 1, "static face changes once with UNIT");
-  assert.equal(liveTexture.version, dynamic + 1, "LCD changes once with UNIT");
+  assert.equal(sampler.value.version, dynamic + 1, "LCD changes once with UNIT");
   assert.ok(words(plate).includes("KM/H") && !words(plate).includes("MPH"));
   assert.equal(plate.context.strokes.filter(x => x.color === "#f1f5f9").length, 53);
   assert.equal(at(lcd, 157, 123), "97");
@@ -590,16 +611,16 @@ test("FR-S redline is clearly marked at 7500 RPM and larger LCDs stay in their r
 });
 
 test("native FR-S face reuses printed scales, tracks unit, clock and scale changes independently", t => {
-const { rig, plate, lcd, staticTexture, liveTexture, fixture } = layeredRig(t);
+const { rig, plate, lcd, staticTexture, sampler, fixture } = layeredRig(t);
   let time = new Date(2026, 5, 2, 11, 58).getTime();
   t.mock.method(Date, "now", () => time);
   rig.update(live(), stockOptions);
   const redline = () => plate.context.strokes.find(x => x.color === "#bb2927")?.start;
-  const before = redline(), version = staticTexture.version, liveVersion = liveTexture.version;
+  const before = redline(), version = staticTexture.version, liveVersion = sampler.value.version;
   assert.equal(at(lcd, 96, 142), "11:58");
   rig.update(live(), { ...stockOptions, brightness: .5 });
   assert.equal(staticTexture.version, version);
-  assert.equal(liveTexture.version, liveVersion);
+  assert.equal(sampler.value.version, liveVersion);
   assert.equal(fixture.mesh.material.color.r, .5);
   time += 60000;
   rig.update(live(), stockOptions);
@@ -615,8 +636,9 @@ const { rig, plate, lcd, staticTexture, liveTexture, fixture } = layeredRig(t);
 });
 test("stock FR-S instruments suppress stale/unknown needles and restore owned resources", t => {
 const canvases = canvasDocument(t), fixture = stockFace(), rig = prepareBrzInstruments(fixture.root);
+  rig.update(live(), stockOptions);
   const resources = { geometry: fixture.mesh.geometry, material: fixture.mesh.material,
-    texture: fixture.mesh.material.map, liveTexture: instrumentSampler(fixture.mesh) };
+    texture: fixture.mesh.material.map, liveTexture: instrumentSampler(fixture.mesh).value };
   const disposed = Object.fromEntries(Object.keys(resources).map(x => [x, 0]));
   for (const [k, v] of Object.entries(resources)) v.addEventListener("dispose", () => disposed[k]++);
   rig.update(live(), stockOptions);
@@ -1081,7 +1103,7 @@ test("both native displays keep mipmaps, sharpen their seated view and enlarge t
 });
 
 test("a local door alert temporarily replaces the trip on the BRZ LCD and remains legible with ignition off", t => {
-const { rig, lcd, fixture, liveTexture } = layeredRig(t);
+const { rig, lcd, fixture, sampler } = layeredRig(t);
   const options = { ...stockOptions, trip: "TRIP 1.23 MI" };
   const value = () => at(lcd, 96, 142);
   rig.update(live(), options);
@@ -1094,9 +1116,9 @@ const { rig, lcd, fixture, liveTexture } = layeredRig(t);
   }
   rig.update(live(), options);
   assert.equal(value(), options.trip);
-  const version = liveTexture.version;
+  const version = sampler.value.version;
   rig.update(live(), options);
-  assert.equal(liveTexture.version, version);
+  assert.equal(sampler.value.version, version);
 });
 test("trip records real distance in either unit, ignores stale gaps and teleport steps, then freezes and clears", () => {
   const trip = createBrzTrip();
