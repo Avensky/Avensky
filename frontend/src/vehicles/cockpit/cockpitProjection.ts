@@ -76,10 +76,11 @@ export function bindCockpitTarget(target: CockpitTarget, element: HTMLDivElement
   else elements.delete(target);
 }
 
-// All three bottom tabs must offer at least a 44px target. Compact screens
-// use one large tap target and reserve the entire radio face for the readout.
+// The V2 tab strip is 16% of the physical screen. Render its individual
+// clickable buttons only when each still has >=44 CSS px of projected height;
+// otherwise the physical NAV key and full-screen action remain usable.
 export function detailedConsole(rect?: CockpitRect) {
-  return Boolean(rect?.visible && rect.width >= 132 && rect.height >= 44 / .24);
+  return Boolean(rect?.visible && rect.width >= 132 && rect.height >= 44 / .16);
 }
 
 /** Replacement ownership belongs to the prepared local rig, never its projected

@@ -210,6 +210,10 @@ test('console ownership survives changing projection while only a sufficiently l
     assert.equal(useDriverCockpit.getState().consoleReadout, false);
     targets.console = { x: 500, y: 400, width: 220, height: 200, visible: true };
     owner.update(true, targets);
+    assert.equal(useDriverCockpit.getState().consoleReadout, false,
+      'a 16% strip cannot host 44px tab targets within a 200px screen');
+    targets.console.height = 300;
+    owner.update(true, targets);
     assert.equal(useDriverCockpit.getState().consoleReadout, true);
     targets.console.visible = false;
     owner.update(true, targets);
