@@ -1,0 +1,36 @@
+# Human Ground Locomotion and Low-Obstacle Vault System
+
+This milestone improves the **existing human movement and animation system** on the same separate branch as PR #541 (assisted ledge catches). It does **not** modify the San Diego–Baja map, place fences, change roads, or alter any authored geometry. The independent map-building chat owns the actual fences, canals, railings, props and collision meshes.
+
+## Walking, running, and slow backward stepping
+
+- Walking and brisk walking retain the accurate foot-contact model, but use slightly more natural shoulder/hip counter-rotation, improved arm reach, leg recovery and heel/toe transitions. Running retains its real short flight phase and uses fitted forward weight transfer, tighter elbows and smoother head stabilization.
+- A dedicated **backWalk** gait is introduced for **slow backward movement**. It uses shorter strides, smaller arm counter-swing, a cautious backward weight shift, bent knees, visible foot lift and a forward-facing head. Slow backward walking no longer blends ordinary forward walk clips while simply reversing the playback clock.
+- Forward and reverse clips use the same displayed avatar displacement to drive cadence. Backward detection is based on the actual signed movement projected onto the character's facing, **not** camera orientation or a guessed input key. Turning in place does not become a backpedal; reversing direction never rewrites world feet or server yaw.
+- Fast reverse motion still transitions to the pre-existing backRun gait. Idle, gait changes, wall climbing, swimming, corner swinging, car-entry motion and fatal-fall clips keep their own ownership and priorities.
+- All movements are fitted to the existing hero rig. The animation system remains paused/weight-driven and uses no expensive new avatar models or new network pose channels for backing.
+
+## Vaulting existing low fences and rails
+
+Press normal **Jump** while grounded and moving toward an actual, solid low rail or fence. If the barrier and landing are validated, a short physical vault is performed; otherwise the original jump/climb behavior continues.
+
+The server requires:
+- A fixed, physically colliding barrier with a near-vertical front face **34–83 cm** ahead, at shin height. Painted or uncollidable fences never count.
+- The barrier's *same collider* must have a walkable horizontal top **48–118 cm** above the avatar's feet. A tall wall still uses the separate hand-climbing system; a small curb is not forcibly vaulted.
+- Real clear headroom, no overhead roof or second obstacle, and an actual fixed, dry walkable landing at roughly the starting elevation, around **1.62 m** beyond the start. Several nearby ground support probes must agree on the height; water/voids are not valid guaranteed landings.
+- A full **70-step** preflight of the entire lift-over-cross-descend Rapier capsule path, before the character begins. Each live server tick uses the same collision-swept motion and cannot exceed a small physical displacement.
+- If something blocks the path or the far-side ground disappears mid-vault, the action is interrupted and ordinary gravity resumes. It cannot teleport a player through concrete or override ground/water injury and death systems.
+
+Vaulting takes roughly **1.17 seconds**, and uses the same control across keyboard, controller and touch. The Jump button is temporarily unavailable during the handoff and the client sends neutral walking/climbing intent; a second click cannot start an extra jump. Vehicle entry and other on-foot interactions are disabled until the character reaches the verified landing.
+
+### Animation and efficiency
+
+The dedicated **vault** sequence times crouch, hand placement, leg tuck and foot recovery against the server's normalized progress rather than extrapolating player position. Its animation tracks **never translate the actor**. It reuses existing human skinning and plays only when an actual vault is active. The new backWalk gait similarly reuses the existing measured hero skeleton without adding characters, scenes, or model assets.
+
+## Verification
+
+Rust tests cover real low rail vaulting, refusing tall walls/curbs/water/unsupported landings, collision-safe trajectory, mid-vault obstruction, safe landing, no repeat Jump, and preservation of normal backward motion. Frontend tests check walk/run stance slip, reverse backWalk contact, animation ownership/weight blending, the vault's arm/leg clips, invalid server progress rejection, mounted Jump/interaction gating and safe landings.
+
+The World Builder workflow explicitly runs the human vault unit and integration tests in addition to the inherited server traversal suite; Driving Controls runs the new motion and input tests. Existing hero surface-clearance tests also fit the backWalk rig when real GLB donor files are available.
+
+**Release dependency:** PR #541 is stacked after #537 → #534 → #531 → #528 → #527. This change is on the **same PR #541 branch**, with no separate pull request. Do not claim staging/live verification before its latest CI succeeds and the stacked branches have actually merged/deployed.
