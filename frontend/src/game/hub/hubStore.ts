@@ -17,6 +17,7 @@ export type HubActor = { id: string; feet: [number, number, number]; yaw: number
   vault_height?: number; vault_front?: number;
   /** Short server-owned post-catch window to hold Jump before gravity returns. */
   catch_seconds?: number;
+  climb_contact?: { front: number; height?: number };
   climb_mode?: "ascending" | "hanging" | "cornering"; climb_shift?: number;
   health?: number; deaths?: number; dead?: boolean;
   transition?: HubVehicleTransition; taxi?: TaxiPickup };
@@ -91,6 +92,13 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
       (entry.climb_mode !== undefined && entry.climb_mode !== null &&
         (entry.climbing !== true || typeof entry.climb_mode !== "string" ||
           !["ascending","hanging","cornering"].includes(entry.climb_mode))) ||
+      (entry.climb_contact !== undefined && (
+        !entry.climb_contact || typeof entry.climb_contact !== "object" || Array.isArray(entry.climb_contact) ||
+        entry.dead === true || (entry.climb_mode !== "ascending" && entry.climb_mode !== "hanging") ||
+        !Number.isFinite(entry.climb_contact.front) || entry.climb_contact.front < 0 || entry.climb_contact.front > .851 ||
+        (entry.climb_contact.height !== undefined && (entry.climb_mode !== "hanging" ||
+          !Number.isFinite(entry.climb_contact.height) ||
+          entry.climb_contact.height < .249 || entry.climb_contact.height > 1.551)))) ||
       (entry.climb_shift !== undefined && (!Number.isFinite(entry.climb_shift) ||
         Math.abs(entry.climb_shift)>1.5)) ||
       (entry.dead !== undefined && typeof entry.dead !== "boolean") ||
@@ -115,6 +123,7 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
       // Snapshot compatibility for an older server while a vault is active.
       vault_height: entry.vaulting === true ? (typeof entry.vault_height === "number" ? entry.vault_height : .86) : 0,
       vault_front: entry.vaulting === true ? (typeof entry.vault_front === "number" ? entry.vault_front : .56) : 0,
+      climb_contact: entry.climb_contact && { front: entry.climb_contact.front, height: entry.climb_contact.height },
       climb_mode: entry.climb_mode === "hanging" ? "hanging" :
         entry.climb_mode === "ascending" ? "ascending" :
         entry.climb_mode === "cornering" ? "cornering" : undefined,

@@ -31,7 +31,7 @@ fn collider_filter(physics: &PhysicsWorld, player: &str) -> QueryFilter<'static>
 /// player packet. The actor remains at the same physical position if caught:
 /// only a stationary hand grip replaces the vertical fall velocity.
 pub(super) fn nearby_ledge(physics:&PhysicsWorld,player:&str,
-    feet:Vector<f32>,facing:Vector<f32>,capsule:&Capsule) -> Option<Vector<f32>> {
+    feet:Vector<f32>,facing:Vector<f32>,capsule:&Capsule) -> Option<(Vector<f32>, climbing::Handhold)> {
     let flat=Vector::new(facing.x,0.0,facing.z);
     let norm=flat.norm();
     if norm<0.45{return None}
@@ -60,9 +60,7 @@ pub(super) fn nearby_ledge(physics:&PhysicsWorld,player:&str,
         normal=Some(hit.normal);
     }
     let normal=normal?;
-    if !climbing::hand_contact(physics,player,feet,normal) {
-        return None
-    }
+    let front = climbing::hand_distance(physics, player, feet, normal)?;
     // First prove a real walkable roof/shore surface behind the wall, free
     // capsule clearance and a clear upper body path; an endless sheer wall
     // cannot grant a free hang or cancel a lethal fall.
@@ -85,7 +83,7 @@ pub(super) fn nearby_ledge(physics:&PhysicsWorld,player:&str,
         &Isometry::translation(feet.x,feet.y+CENTER,feet.z),capsule,filter).is_some() {
         return None
     }
-    Some(normal)
+    Some((normal, climbing::Handhold::measured(front, Some(landing), feet)))
 }
 
 #[cfg(test)]
@@ -126,7 +124,7 @@ mod tests {
         let capsule=Capsule::new_y(HALF_SEGMENT,RADIUS);
         let normal=nearby_ledge(&yes,"human",feet,Vector::x(),&capsule);
         assert!(normal.is_some());
-        assert!(normal.unwrap().x< -0.97);
+        assert!(normal.unwrap().0.x< -0.97);
         assert!(nearby_ledge(&ledge(false),"human",feet,Vector::x(),&capsule).is_none());
         assert!(nearby_ledge(&yes,"human",feet,-Vector::x(),&capsule).is_none());
         assert!(nearby_ledge(&yes,"human",feet,Vector::zeros(),&capsule).is_none());

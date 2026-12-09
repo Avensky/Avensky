@@ -98,9 +98,9 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
       let switchGrip = 0;
       const head = model.root.getObjectByName("head") ?? model.root;
       const presentation = { feet: [0, 0, 0] as [number, number, number], yaw: 0 };
-      const presentedActor = { speed: 0, grounded: true, swimming: false,
+      const presentedActor = { feet: undefined as HubActor["feet"] | undefined, speed: 0, grounded: true, swimming: false,
         climbing: false, climb_mode:undefined as "ascending" | "hanging" | "cornering" | undefined,
-        climb_shift:0, vaulting:false, vault_progress:0, vault_height:0, vault_front:0,
+        climb_contact: undefined as HubActor["climb_contact"], climb_shift:0, vaulting:false, vault_progress:0, vault_height:0, vault_front:0,
         vertical_speed:undefined as number | undefined, dead: false, presentation };
       const blink = createAmbientBlink(model.root);
       return { model, blink,
@@ -142,9 +142,11 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
           } else if (!transition && actor) {
             const parent = model.root.parent;
             if (parent) { parent.position.toArray(presentation.feet); presentation.yaw = parent.rotation.y; }
+            presentedActor.feet = actor.feet;
             presentedActor.speed = actor.speed; presentedActor.grounded = actor.grounded;
             presentedActor.swimming = actor.swimming === true;
             presentedActor.climbing = actor.climbing === true;
+            presentedActor.climb_contact = actor.climb_contact;
             presentedActor.climb_mode = actor.climb_mode;
             presentedActor.climb_shift = actor.climb_shift ?? 0;
             presentedActor.vaulting = actor.vaulting === true;

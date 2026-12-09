@@ -1,3 +1,4 @@
+import { createHubHandContacts } from "./hubHandContacts";
 import { AnimationMixer, MathUtils, Vector3, type Object3D } from "three";
 import { buildEmoteClips, type Emote } from "../characters/garageEmotes";
 import type { HubActor } from "./hubStore";
@@ -266,6 +267,7 @@ export function createHubCharacterMotion(root: Object3D) {
   root.updateMatrixWorld(true);
   const rig = measureHubGait(root);
   const vaultRig = measureHubVaultRig(root);
+  const contacts = createHubHandContacts(root);
   const walkDistance = gaitCycleDistance("walk", rig.scale);
   const briskDistance = gaitCycleDistance("brisk", rig.scale);
   const runDistance = gaitCycleDistance("run", rig.scale);
@@ -291,6 +293,7 @@ export function createHubCharacterMotion(root: Object3D) {
     knownContact = false; wasGrounded = false; wasFreeAir = false;
     previousAirSpeed = 0; impactSpeed = 0;
     launchElapsed = Infinity; landingElapsed = Infinity;
+    contacts?.reset();
     presentation.reset();
     motions.forEach((motion, index) => {
       weights[motion] = motion === "idle" ? 1 : 0;
@@ -383,14 +386,17 @@ export function createHubCharacterMotion(root: Object3D) {
           : motion === "toss" || motion === "catch" ? MathUtils.clamp(state.gestureTime, 0, clips[index].duration)
           : (motion === "talk" && gesture?.kind === "talk" ? state.gestureTime : time) % clips[index].duration;
       }
+      contacts?.restore();
       mixer.update(0);
       root.updateMatrixWorld(true);
+      contacts?.apply(actor, dt, time);
       if (launchElapsed !== Infinity) launchElapsed = Math.min(JUMP_LAUNCH_SECONDS, launchElapsed + dt);
       if (landingElapsed !== Infinity) landingElapsed = Math.min(JUMP_LAND_SECONDS, landingElapsed + dt);
     },
     dispose() {
       if (disposed) return;
       disposed = true;
+      contacts?.reset();
       mixer.stopAllAction();
       mixer.uncacheRoot(root);
     },

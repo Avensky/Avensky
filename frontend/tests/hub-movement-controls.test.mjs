@@ -250,9 +250,21 @@ test("character-facing movement keeps steering, camera look and pace independent
         id:"me",feet:[0,4,0],yaw:0,speed:0,grounded:false,
         swimming:false,climbing:true,climb_mode:"hanging",
         climb_shift:0,health:100,dead:false,deaths:0,
-        grip_seconds:11.5,catch_seconds:0.4,
+        grip_seconds:11.5,catch_seconds:0.4,climb_contact:{front:.70,height:1.35},
       }]},4);
       assert.equal(hub.getState().actors.me.catch_seconds,0.4);
+      const held = hub.getState().actors.me;
+      assert.deepEqual(held.climb_contact, {front:.70,height:1.35});
+      assert.equal(Object.hasOwn(await send(), "climb_contact"), false);
+      for (const invalid of [null, [], {front:NaN}, {front:-.1}, {front:.86},
+        {front:.6,height:2}, {front:.6,height:null}, {front:.6,height:Infinity}]) {
+        receiveHubActors({world_id:4,tick:original+2,actors:[{...held,climb_contact:invalid}]},4);
+        assert.equal(hub.getState().tick,original+1,"invalid surface must reject the snapshot");
+      }
+      for (const mode of ["ascending","cornering",undefined]) {
+        receiveHubActors({world_id:4,tick:original+2,actors:[{...held,climb_mode:mode}]},4);
+        assert.equal(hub.getState().tick,original+1,"only hanging has a top surface");
+      }
       const tick=hub.getState().tick;
       receiveHubActors({world_id:4,tick:tick+1,actors:[{
         id:"me",feet:[0,4,0],yaw:0,speed:0,grounded:false,

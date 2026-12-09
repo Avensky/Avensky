@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { AnimationMixer } from "three";
+import { AnimationMixer, Group, Vector3 } from "three";
 import { createServer } from "vite";
 
 const named = (root, name) => {
@@ -145,5 +145,74 @@ test("independent finger curls stay bounded and preserve existing hand-shape pre
         }
       }
     }
+  } finally {await vite.close();}
+});
+
+test("hand contacts follow the measured surface through display smoothing and release", async t => {
+  const vite = await createServer({server:{middlewareMode:true,hmr:false,ws:false},
+    appType:"custom",logLevel:"error",optimizeDeps:{noDiscovery:true,include:[]}});
+  try {
+    const {createHubCharacterMotion} = await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
+    const {prepareVillager} = await vite.ssrLoadModule("/src/game/characters/villagerModel.ts");
+    for (const female of [true,false]) await t.test(female ? "Vesper" : "Rook", async () => {
+      const path = new URL(`./fixtures/villager-${female ? "female" : "male"}-rig.json`,import.meta.url);
+      const {scene} = await new GLTFLoader().parseAsync(await readFile(path,"utf8"),"");
+      const model = prepareVillager(scene, {female, fitted:!female});
+      const parent = new Group(), root = model.root;
+      parent.add(root);
+      parent.rotation.y = Math.PI/2;
+      parent.position.set(11,3,-7);
+      const motion = createHubCharacterMotion(root);
+      const point = name => parent.worldToLocal(named(root,name).getWorldPosition(new Vector3()));
+      const idle = point("hand_l"), hip = named(root,"pelvis").position.clone();
+      const base = {grounded:false, speed:0, feet:[11,3,-7], yaw:Math.PI/2,
+        presentation:{feet:[11,3,-7],yaw:Math.PI/2}};
+      const held = {...base, climbing:true, climb_mode:"hanging", climb_contact:{front:.70,height:1.35}};
+      const atop = (front,height) => {
+        for (const side of ["l","r"]) {
+          const palm = point("middle_01_"+side);
+          assert.ok(palm.z > front && palm.z < front+.055, "palm crosses the front edge");
+          assert.ok(palm.y > height && palm.y < height+.045, "palm rests above the top");
+          for (const digit of ["index","middle","ring","pinky","thumb"]) {
+            const tip = point(digit+"_03_"+side);
+            assert.ok(tip.y >= height-.003 && tip.y < height+.045, digit+" stays near the surface");
+          }
+        }
+      };
+      try {
+        for (let i=0;i<45;i++) motion.update(1/60,held);
+        atop(.70,1.35);
+        const wrist = named(root,"hand_l").quaternion.clone();
+        motion.update(1/60,base);
+        assert.ok(wrist.angleTo(named(root,"hand_l").quaternion)<.5,"no release snap");
+        for (let i=0;i<60;i++) motion.update(1/60,base);
+        assert.ok(point("middle_01_l").z < .6, "release clears the handhold");
+        motion.reset();
+        for (let i=0;i<95;i++) {
+          motion.update(1/60,{...base,climbing:true,climb_mode:"ascending",climb_contact:{front:.55}});
+          if (i<12) continue;
+          const z = ["l","r"].flatMap(side => ["index_03","middle_03","thumb_03"]
+            .map(name => point(name+"_"+side).z));
+          assert.ok(Math.max(...z) > .52 && Math.max(...z) <= .551, "one hand stays at the wall");
+        }
+        for (const [height,front,interval] of [[.835,.56,1],[.89,.59,4]]) {
+          motion.reset();
+          let y=0;
+          for (let tick=0;tick<=11;tick++) {
+            const snapshot=tick-tick%interval;
+            const rise=(height+.17)*snapshot/22;
+            y+=(rise-y)*(1-Math.exp(-16/60));
+            parent.position.y=3+y;
+            motion.update(1/60,{...base,feet:[11,3+rise,-7],presentation:{feet:[11,3+y,-7],yaw:Math.PI/2},
+              vaulting:true,vault_progress:snapshot/70,vault_height:height,vault_front:front});
+            if (tick===9 || tick===10) atop(front,height-y);
+            assert.deepEqual(parent.position.toArray(),[11,3+y,-7]);
+          }
+          motion.reset();
+          assert.ok(point("hand_l").distanceTo(idle)<.0001);
+          assert.ok(named(root,"pelvis").position.distanceTo(hip)<.0001);
+        }
+      } finally {motion.dispose(); model.dispose();}
+    });
   } finally {await vite.close();}
 });

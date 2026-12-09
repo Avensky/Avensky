@@ -125,6 +125,8 @@ struct Actor<'a> {
     vault_front: f32,
     #[serde(skip_serializing_if = "Option::is_none")]
     climb_mode: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    climb_contact: Option<climbing::Handhold>,
     climb_shift: f32,
     health: u8,
     dead: bool,
@@ -509,7 +511,7 @@ impl Hub {
                     } else {
                         Vector::new(walker.yaw.sin(),0.0,walker.yaw.cos())
                     };
-                    if let Some(normal)=ledge_catch::nearby_ledge(physics,id,
+                    if let Some((normal, handhold))=ledge_catch::nearby_ledge(physics,id,
                         walker.feet,forward,&shape) {
                         walker.grip_reserve=(walker.grip_reserve-
                             ledge_catch::CATCH_COST).max(0.0);
@@ -517,7 +519,7 @@ impl Hub {
                             normal,remaining:walker.grip_reserve,
                             mode:climbing::GripMode::Hanging,
                             hang_ticks:0,lateral:0.0,corner:None,inner:None,
-                            corner_retry:0,
+                            corner_retry:0,handhold:Some(handhold),
                         });
                         walker.catch_grace_until=Some(tick.saturating_add(
                             ledge_catch::REACTION_TICKS));
@@ -554,7 +556,7 @@ impl Hub {
                     walker.grip=Some(climbing::Grip {
                         normal, remaining:walker.grip_reserve,
                         mode:climbing::GripMode::Ascending,hang_ticks:0,lateral:0.0,
-                        corner:None,inner:None,corner_retry:0,
+                        corner:None,inner:None,corner_retry:0,handhold:None,
                     });
                     walker.swimming=false;
                     walker.grounded=false;
@@ -672,8 +674,10 @@ impl Hub {
                 let held=fresh && walker.motion.climb;
                 if held {walker.catch_grace_until=None;}
                 let assisted=walker.catch_grace_until.is_some_and(|until|tick<=until);
-                let wall=climbing::hand_contact(physics,id,walker.feet,grip.normal);
-                if (held || assisted) && wall && grip.remaining>0.0 {
+                if (held || assisted) && grip.remaining>0.0 &&
+                    let Some(front) = climbing::hand_distance(physics, id, walker.feet, grip.normal) {
+                    let prior_feet = walker.feet;
+                    let prior_normal = grip.normal;
                     let forward=-grip.normal;
                     let legacy=direction.dot(&forward);
                     let up=if walker.motion.climb_vertical.abs()>0.05 {
@@ -802,6 +806,15 @@ impl Hub {
                         walker.speed=0.0;
                     }
                     if grip.remaining>0.0 {
+                        grip.handhold = match grip.mode {
+                            climbing::GripMode::Cornering => None,
+                            _ => {
+                                // Reuse the measured plane during this tick's tiny swept step.
+                                let distance = front + (walker.feet - prior_feet).dot(&prior_normal);
+                                let landing = top.filter(|_| grip.mode == climbing::GripMode::Hanging);
+                                Some(climbing::Handhold::measured(distance.clamp(0.0, 0.85), landing, walker.feet))
+                            }
+                        };
                         walker.grip=Some(grip);
                         walker.grounded=false;
                         walker.vertical=0.0;
@@ -980,6 +993,7 @@ impl Hub {
             vault_front:actor.vault.as_ref().map_or(0.0,|v|v.front),
             catch_seconds:actor.catch_grace_until.map_or(0.0,|until|
                 until.saturating_sub(tick) as f32*SIMULATION_DT),
+            climb_contact: actor.grip.and_then(|g| g.handhold),
             climb_mode: actor.grip.map(|g| match g.mode {
                 climbing::GripMode::Ascending => "ascending",
                 climbing::GripMode::Hanging => "hanging",
@@ -1534,7 +1548,7 @@ mod corner_transfer_tests {
         person.grip=Some(climbing::Grip{
             normal,remaining:climbing::GRIP_SECONDS,
             mode:climbing::GripMode::Hanging,hang_ticks:30,
-            lateral:0.0,corner:None,inner:None,corner_retry:0,
+            lateral:0.0,corner:None,inner:None,corner_retry:0,handhold:None,
         });
         hub
     }
@@ -1615,7 +1629,7 @@ mod corner_transfer_tests {
             hub.walkers["human"].feet,Vector::x()).unwrap();
         hub.walkers.get_mut("human").unwrap().grip=Some(climbing::Grip{
             normal,remaining:climbing::GRIP_SECONDS,
-            mode:climbing::GripMode::Hanging,hang_ticks:30,lateral:0.0,corner:None,inner:None,corner_retry:0,
+            mode:climbing::GripMode::Hanging,hang_ticks:30,lateral:0.0,corner:None,inner:None,corner_retry:0,handhold:None,
         });
         for tick in 0..100 {
             hub.input("human",Motion{climb:true,climb_lateral:1.0,
@@ -1652,7 +1666,7 @@ mod curved_inside_traversal_tests {
         hub.walkers.get_mut("human").unwrap().grip=Some(climbing::Grip {
             normal,remaining:climbing::GRIP_SECONDS,
             mode:climbing::GripMode::Hanging,hang_ticks:25,lateral:0.0,
-            corner:None,inner:None,corner_retry:0,
+            corner:None,inner:None,corner_retry:0,handhold:None,
         });
         hub
     }
@@ -1735,7 +1749,7 @@ mod curved_inside_traversal_tests {
         hub.walkers.get_mut("human").unwrap().grip=Some(climbing::Grip {
             normal:initial,remaining:climbing::GRIP_SECONDS,
             mode:climbing::GripMode::Hanging,hang_ticks:25,lateral:0.0,
-            corner:None,inner:None,corner_retry:0,
+            corner:None,inner:None,corner_retry:0,handhold:None,
         });
         let mut previous=initial;
         let mut largest=0.0_f32;
@@ -1809,6 +1823,9 @@ mod ledge_catch_tests {
         let frame:serde_json::Value=serde_json::from_str(
             &hub.frame(7,0,|_|true).unwrap()).unwrap();
         assert_eq!(frame["actors"][0]["climb_mode"],"hanging");
+        let contact = &frame["actors"][0]["climb_contact"];
+        assert!((contact["front"].as_f64().unwrap() - 0.70).abs() < 0.001);
+        assert!((contact["height"].as_f64().unwrap() - 1.35).abs() < 0.001);
         assert!(frame["actors"][0]["catch_seconds"].as_f64().unwrap()>0.50);
         assert_eq!(frame["actors"][0]["health"],100);
     }
@@ -1849,6 +1866,9 @@ mod ledge_catch_tests {
         assert_eq!(person.catch_grace_until,None);
         assert!(person.vertical<0.0);
         assert!(person.feet.y<6.45);
+        let frame: serde_json::Value = serde_json::from_str(
+            &hub.frame(7, ledge_catch::REACTION_TICKS + 5, |_| true).unwrap()).unwrap();
+        assert!(frame["actors"][0].get("climb_contact").is_none());
     }
 
     #[test]

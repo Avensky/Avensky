@@ -1,0 +1,164 @@
+import { MathUtils, Quaternion, Vector3, type Object3D } from "three";
+import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from "../characters/garageEmotes";
+import type { HubMotionActor } from "./hubMotionPresentation";
+import { VAULT_ASCEND_END, VAULT_DURATION } from "./hubVaultMotion";
+
+function measureSide(root: Object3D, side: "l" | "r") {
+  const arm = driverArm(root, side), palm = driverHand(root, side);
+  const thigh = root.getObjectByName("thigh_" + side), calf = root.getObjectByName("calf_" + side);
+  const foot = root.getObjectByName("foot_" + side);
+  if (!arm || !palm || !thigh || !calf || !foot) return;
+  const wrist = arm.hand.getWorldPosition(new Vector3());
+  const elbow = arm.elbow.getWorldPosition(new Vector3());
+  return { ...arm, ...palm, thigh, calf, foot, sign: side === "l" ? 1 : -1,
+    reach: elbow.distanceTo(arm.shoulder.getWorldPosition(new Vector3())) + elbow.distanceTo(wrist),
+    palmLength: wrist.distanceTo(palm.middle.getWorldPosition(new Vector3())),
+    digits: palm.fingers.map(f => ({ ...f, rest: f.joint.quaternion.clone() })),
+    ankle: new Vector3(), facing: new Quaternion() };
+}
+
+/** Constrain the rendered skeleton after clip blending. All targets are in
+ * metres relative to the actor's feet, independent of world position and yaw. */
+export function createHubHandContacts(root: Object3D) {
+  const pelvis = root.getObjectByName("pelvis"), spine = root.getObjectByName("spine_01");
+  const neck = root.getObjectByName("neck_01");
+  const left = measureSide(root, "l"), right = measureSide(root, "r");
+  if (!pelvis || !spine || !neck || !left || !right) return;
+  const sides = [left, right];
+  const joints = [spine, neck, ...sides.flatMap(s => [s.shoulder, s.elbow, s.hand, s.thigh,
+    s.calf, s.foot, ...s.digits.map(f => f.joint)])].map(bone => ({
+      bone, original: new Quaternion(), previous: new Quaternion(),
+    }));
+  const originalHip = new Vector3(), previousHip = new Vector3();
+  const origin = new Vector3(), rotation = new Quaternion(), inverse = new Quaternion();
+  const goal = new Vector3(), pole = new Vector3(), axis = new Vector3(), normal = new Vector3();
+  const pivot = new Vector3(), shoulder = new Vector3(), other = new Vector3();
+  const parent = new Quaternion(), turn = new Quaternion();
+  let applied = false, weight = 0;
+
+  // A paused Three action can leave unchanged tracks untouched on the next
+  // sample. Always put the original mixer result back before sampling again.
+  function restore() {
+    if (!applied) return;
+    for (const j of joints) j.bone.quaternion.copy(j.original);
+    pelvis!.position.copy(originalHip);
+    applied = false;
+  }
+  function pitch(joint: Object3D, angle: number) {
+    joint.parent!.getWorldQuaternion(parent).invert();
+    axis.set(1, 0, 0).applyQuaternion(rotation).applyQuaternion(parent);
+    joint.quaternion.premultiply(turn.setFromAxisAngle(axis, angle));
+  }
+  function local(joint: Object3D, out: Vector3) {
+    return joint.getWorldPosition(out).sub(origin).applyQuaternion(inverse);
+  }
+  return {
+    restore,
+    reset() { restore(); weight = 0; },
+    apply(actor: HubMotionActor, dt: number, time: number) {
+      const contact = actor.climbing ? actor.climb_contact : undefined;
+      const vault = actor.vaulting === true;
+      if (!contact && !vault && !weight) return;
+      const progress = actor.vault_progress ?? 0;
+      let tick = progress * VAULT_DURATION * 60;
+      let front = vault ? actor.vault_front : contact?.front;
+      let height = vault && actor.vault_height
+        ? actor.vault_height - (actor.vault_height + .17) * Math.min(1, progress / VAULT_ASCEND_END)
+        : contact?.height;
+      // HubAvatars eases the visible feet toward the latest snapshot. Keep
+      // the surface fixed in world space while the avatar catches up.
+      if (front !== undefined && actor.feet && actor.presentation && (vault || contact)) {
+        const { feet, yaw } = actor.presentation;
+        const dx = actor.feet[0] - feet[0], dy = actor.feet[1] - feet[1], dz = actor.feet[2] - feet[2];
+        if (dx * dx + dy * dy + dz * dz < .25 && Number.isFinite(yaw)) {
+          front += dx * Math.sin(yaw) + dz * Math.cos(yaw);
+          if (height !== undefined) height += dy;
+          // The hub publishes every fourth simulation tick. During the linear
+          // ascent, derive brace timing from the displayed rise between packets.
+          if (vault && actor.vault_height && progress < VAULT_ASCEND_END) {
+            tick -= dy * VAULT_ASCEND_END * VAULT_DURATION * 60 / (actor.vault_height + .17);
+          }
+        }
+      }
+      const brace = vault && height !== undefined && tick < 16;
+      const active = !actor.dead && front !== undefined && front > .1 && (brace || !!contact);
+      const prior = weight;
+      weight = active ? (brace ? MathUtils.smoothstep(tick + 1, 0, 6) * (1 - MathUtils.smoothstep(tick, 7, 16))
+        : Math.min(1, prior + dt * 7.5)) : Math.max(0, prior - dt * 8);
+      if (weight === 0) return;
+      originalHip.copy(pelvis.position);
+      for (const j of joints) {
+        j.original.copy(j.bone.quaternion);
+        if (!prior) j.previous.copy(j.original);
+      }
+      applied = true;
+      if (active) {
+        if (root.parent) {
+          root.parent.getWorldPosition(origin);
+          root.parent.getWorldQuaternion(rotation);
+        } else { origin.set(0, 0, 0); rotation.identity(); }
+        inverse.copy(rotation).invert();
+        local(spine, pivot);
+        local(left.shoulder, shoulder).lerp(local(right.shoulder, other), .5).sub(pivot);
+        const reach = Math.min(left.reach, right.reach);
+        const wall = height === undefined;
+        // Lean at the waist until the target is inside the arm's reach.
+        // Keep some elbow flex and let the limb solver cap impossible reaches.
+        const depth = front - (wall ? .025 : .055) - reach * .84 - pivot.z;
+        const lean = brace ? 1.26 : Math.asin(MathUtils.clamp(depth / shoulder.length(), -.15, .79));
+        const bend = lean - Math.atan2(shoulder.z, shoulder.y);
+        pitch(spine, bend);
+        pitch(neck, -.68 * bend);
+        if (brace) {
+          // Flex the knees on low rails without dragging the shoes with the hips.
+          for (const s of sides) {
+            s.foot.getWorldPosition(s.ankle);
+            s.foot.getWorldQuaternion(s.facing);
+          }
+          const drop = MathUtils.clamp(local(left.shoulder, shoulder).y - height - .04 - .84 * reach, 0, .31);
+          pelvis.parent!.getWorldPosition(goal);
+          goal.add(axis.set(0, -drop, 0).applyQuaternion(rotation));
+          pelvis.position.add(pelvis.parent!.worldToLocal(goal));
+          for (const s of sides) {
+            aimLimb(s.thigh, s.calf, s.foot, s.ankle, pole.set(s.sign * .22, 0, 1).applyQuaternion(rotation));
+            s.foot.quaternion.copy(s.calf.getWorldQuaternion(parent).invert()).multiply(s.facing);
+          }
+        }
+        const phase = time * 2 * Math.PI / 1.55;
+        for (const s of sides) {
+          local(s.shoulder, shoulder);
+          const lift = wall ? Math.max(0, s.sign * Math.cos(phase)) : 0;
+          const y = height === undefined ? shoulder.y + .17 * s.sign * Math.sin(phase) : height + .032;
+          const z = wall ? front - .036 - .085 * lift : front + .032 - s.palmLength;
+          goal.set(s.sign * (brace ? .265 : .205), y, z).applyQuaternion(rotation).add(origin);
+          pole.set(s.sign * .75, -.8, -.6).applyQuaternion(rotation);
+          aimLimb(s.shoulder, s.elbow, s.hand, goal, pole);
+          axis.set(0, wall ? 1 : 0, wall ? -.025 : 1).normalize().applyQuaternion(rotation);
+          aimDriverJoint(s.hand, s.middle, axis);
+          normal.set(0, wall ? 0 : -1, wall ? 1 : 0).applyQuaternion(rotation);
+          alignJointNormal(s.hand, axis, s.palm, normal);
+          for (const f of s.digits) {
+            const curl = f.name === "thumb" ? .17 : (wall ? .035 : .06) * (f.segment === 1 ? 1.3 : 1);
+            f.joint.quaternion.copy(f.rest).multiply(turn.setFromAxisAngle(f.axis, curl));
+          }
+          // Keep the opposed thumb beside the palm, clear of the solid face.
+          if (s.thumb) aimDriverJoint(s.thumb[0], s.thumb[1],
+            axis.set(-s.sign, wall ? .65 : .15, wall ? -.15 : .65).applyQuaternion(rotation));
+        }
+        pelvis.position.lerp(originalHip, 1 - weight);
+        for (const j of joints) {
+          j.bone.quaternion.slerp(j.original, 1 - weight);
+          j.bone.quaternion.copy(j.previous.rotateTowards(j.bone.quaternion, dt * 27));
+        }
+      } else {
+        // Release from the last displayed pose if the grip ends abruptly.
+        const remaining = weight / prior;
+        pelvis.position.lerp(previousHip, remaining);
+        for (const j of joints) j.bone.quaternion.slerp(j.previous, remaining);
+      }
+      previousHip.copy(pelvis.position);
+      for (const j of joints) j.previous.copy(j.bone.quaternion);
+      pelvis.updateWorldMatrix(true, true);
+    },
+  };
+}

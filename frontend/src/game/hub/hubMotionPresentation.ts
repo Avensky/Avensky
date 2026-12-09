@@ -1,7 +1,7 @@
 import type { HubActor } from "./hubStore";
 
 export type HubMotionPresentation = { feet: readonly [number, number, number]; yaw: number };
-export type HubMotionActor = Pick<HubActor, "speed" | "grounded" | "swimming" | "climbing" | "climb_mode" | "climb_shift" | "vaulting" | "vault_progress" | "vault_height" | "vault_front" | "vertical_speed" | "dead"> & {
+export type HubMotionActor = Pick<HubActor, "speed" | "grounded" | "swimming" | "climbing" | "climb_mode" | "climb_contact" | "climb_shift" | "vaulting" | "vault_progress" | "vault_height" | "vault_front" | "vertical_speed" | "dead"> & {
   feet?: readonly [number, number, number]; yaw?: number; presentation?: HubMotionPresentation;
 };
 
@@ -31,6 +31,7 @@ export function createHubMotionPresentation() {
       feet[0] = x; feet[1] = shown.feet[1]; feet[2] = z;
       frame.yaw = shown.yaw; frame.grounded = actor.grounded; frame.swimming = actor.swimming === true;
       frame.climbing = actor.climbing === true;
+      frame.climb_contact = actor.climb_contact;
       frame.climb_mode = actor.climb_mode;
       frame.climb_shift = actor.climb_shift ?? 0;
       frame.vaulting = actor.vaulting === true;
