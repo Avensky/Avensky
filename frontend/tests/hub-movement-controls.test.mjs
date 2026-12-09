@@ -204,7 +204,13 @@ test("character-facing movement keeps steering, camera look and pace independent
       await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
         feet:[0,0,1.6],grounded:true,vaulting:false,vault_progress:0}}}));
       assert.equal(document.querySelector(".hub-jump-action").disabled,false);
-      assert.equal(document.querySelector(".hub-interact-action").disabled,false);
+      assert.equal(document.querySelector(".hub-interact-action").disabled,true,
+        "landing alone must not make an unknown car reachable");
+      await act(async () => hub.setState({nearby:{
+        id:"me",label:"Your BRZ",kind:"vehicle",reachable:true,
+      }}));
+      assert.equal(document.querySelector(".hub-interact-action").disabled,false,
+        "confirmed nearby car can be entered once the real vault finishes");
       assert.equal(document.querySelector('[data-vaulting="true"]'),null);
     });
     await check("swimmers retain human movement, faster strokes and cannot jump or enter a car", async () => {

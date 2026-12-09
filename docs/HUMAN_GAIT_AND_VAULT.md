@@ -69,6 +69,34 @@ The requested MP4 preview is an **illustrative procedural animation study**,
 not actual game capture or evidence of staging deployment; it uses the
 authored pose choreography as guidance and clearly labels that limitation.
 
+## Full hand and foot joint articulation
+
+Both existing 88-skin-joint hero fixtures (male and female) expose `foot_l/r`
+as ankle/foot orientation bones, `ball_l/r` as toe/forefoot bend bones,
+`hand_l/r` for wrist rotation, and five three-segment finger chains per hand.
+There are no separate `ankle_l/r` or `wrist_l/r` bone names in these fixtures,
+so animation targets the joints actually shipped, not imaginary bones.
+
+The shared emote retargeter now supports optional 3-axis `wrists` and
+independent `fingerCurls` (thumb, index, middle, ring, pinky). Existing
+one-axis `wristLeft`/`wrist` and hand-shape presets remain backward
+compatible. All 30 finger joints per pair of hands continue using the real
+local bend axes; values are bounded to normal curl strength. These controls
+are rig-local animation keyframes, never network movement authority.
+
+Jumping uses staged ankle rotation, separate forefoot flex, individually
+opening fingers and wrist bracing during takeoff, apex, fall and impact.
+Fence vaulting adds a measured handrail palm orientation, curled individual
+rail grips, wrist push-off, midair ankle/toe tuck and a supported two-foot
+landing. Walking, running and careful backward walking gain relaxed finger
+curls and opposing wrist rolls without changing the established planted-foot
+cadence and ground physics.
+
+The dedicated real-rig fixture tests compile these authored clips against
+both male and female skeletons and verify wrist, foot, toe and all-digit
+quaternion tracks. Real dressed-character collision/cloth clearance still
+requires a staging review with the GLB meshes, not just rig fixtures.
+
 ## Verification
 
 Rust tests cover solid and thin-bar low rail vaulting, refusing tall walls/curbs/water/unsupported landings, collision-safe trajectory, mid-vault obstruction, safe landing, no repeat Jump, and preservation of normal backward motion. Frontend tests check walk/run stance slip, reverse backWalk contact, animation ownership/weight blending, the vault's arm/leg clips, invalid server progress rejection, mounted Jump/interaction gating and safe landings.
