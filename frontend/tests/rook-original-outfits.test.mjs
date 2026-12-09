@@ -460,3 +460,64 @@ test('every ordered pair of Rook styles produces a valid preview, removal and re
   }
   assert.equal(checked, 4900);
 });
+
+test('Dorian coat panels separate for a high step without moving the wearer or a shared donor', async () => {
+  const { prepareRookCoatDrape } = await vite.ssrLoadModule('/src/game/characters/rookCoatDrape.ts');
+  for (const id of ['dorian-original-01', 'dorian-original-04']) {
+    const root = new Group(), bones = [];
+    const joint = (name, x, y, z) => {
+      const bone = new Bone(); bone.name = name; bone.position.set(x, y, z);
+      root.add(bone); bones.push(bone);
+      return bone;
+    };
+    joint('pelvis', 0, .95, .04);
+    for (const side of ['l', 'r']) {
+      const sign = side === 'l' ? 1 : -1;
+      joint('thigh_' + side, .10 * sign, .93, .045);
+      joint('calf_' + side, .12 * sign, .53, .025);
+      joint('foot_' + side, .14 * sign, .10, -.002);
+      for (const panel of ['FR', 'MID', 'Back']) for (const strip of [1, 2]) for (let i = 1; i <= 7; i++)
+        joint(`coat_0${strip}_${panel}_${side.toUpperCase()}_0${i}`, .10 * sign, 1.18 - i * .12, .18);
+    }
+    root.updateMatrixWorld(true);
+    const donor = new Skeleton(bones), texture = new Texture();
+    const coat = addPart(root, donor, 'coat', 'coat', texture, { clothingPiece: 'coat', originalOutfitId: id });
+    const jeans = addPart(root, donor, 'jeans', 'pants', texture, { clothingPiece: 'pants', originalOutfitId: id });
+    const index = bones.findIndex(b => b.name === 'coat_01_FR_L_07');
+    const geometry = coat.geometry;
+    geometry.attributes.skinIndex.setX(0, index);
+    const vertex = () => {
+      root.updateMatrixWorld(true);
+      return root.worldToLocal(coat.getVertexPosition(0, new Vector3()).applyMatrix4(coat.matrixWorld));
+    };
+    const bind = vertex(), dispose = prepareRookCoatDrape(root);
+    assert(dispose);
+    const fitted = coat.skeleton;
+    assert.notEqual(fitted, donor);
+    assert.equal(jeans.skeleton, donor);
+    assert.equal(coat.geometry, geometry);
+    assert.equal(coat.material.map, texture);
+    assert(vertex().distanceTo(bind) < 1e-6);
+    const knee = root.getObjectByName('calf_l'), foot = root.getObjectByName('foot_l');
+    knee.position.set(.13, .86, .44);
+    foot.position.set(.15, .45, .35);
+    const raised = vertex();
+    assert(raised.x > bind.x + .15, 'the left front edge clears the raised thigh');
+    assert.equal(bones[index].position.x, .1);
+    assert.equal(fitted.bones[0], donor.bones[0]);
+    assert.notEqual(fitted.bones[index], donor.bones[index]);
+    root.position.set(3, .27, -7); root.rotation.y = 1.32; root.scale.setScalar(.88);
+    assert(vertex().distanceTo(raised) < 1e-6, 'world placement does not change the fit');
+    knee.position.set(.12, .53, .025); foot.position.set(.14, .10, -.002);
+    assert(vertex().distanceTo(bind) < 1e-6, 'a released pose returns to the original hem');
+    dispose(); dispose();
+    assert.equal(coat.skeleton, donor);
+    assert.equal(root.getObjectByName('Rook coat drape'), undefined);
+    coat.userData.originalOutfitId = 'rook-leather-jacket';
+    assert.equal(prepareRookCoatDrape(root), undefined);
+    coat.userData.originalOutfitId = id;
+    donor.bones[index].name = 'absent';
+    assert.equal(prepareRookCoatDrape(root), undefined, 'an incomplete chain leaves the native palette alone');
+    disposeSources(root);
+  }
+});

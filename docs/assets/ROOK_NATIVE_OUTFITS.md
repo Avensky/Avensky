@@ -269,3 +269,35 @@ choices have their own group.
    and add aliases only after reviewing differences. The 55 medieval GLBs
    matched their registered sizes and digests and had 55 distinct complete
    indexed mesh payloads in this audit.
+
+### Dynamic clearance on the two Dorian coats
+
+The native coats have six strips per side with seven joints per strip. The
+panels originally stayed with the torso during leg motion. The layered picker
+and complete outfits now give each native coat its own skeleton palette.
+The front opens with the nearer thigh. The side strips follow the knee and
+ankle. The rear seam makes room for either heel when the feet cross. All
+offsets use the pelvis bind frame, so the actor's world position, scale and
+heading do not determine the fit. A partial rig keeps the stock palette.
+The leather jacket, saved IDs, source weights, textures, jeans and actor bones
+are unchanged.
+
+Private diagnostic runs used Rook, Dorian 01 and 04 source geometry adapted
+to the exporter's bind frame, the native jeans and shoes, and the BRZ rig.
+Each entry below counts sampled poses with at least one intersecting triangle
+pair, including contact. The two coats were measured separately.
+
+| Per coat | Samples | Jeans before | Jeans after | Shoes before, long / short | Shoes after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| All sampled poses | 119 | 104 | 13 | 20 / 12 | 0 |
+| BRZ entry | 30 | 26 | 10 | 9 / 3 | 0 |
+| BRZ exit | 30 | 21 | 3 | 0 / 0 | 0 |
+
+A separate denser sweep found no coat contact with jeans or shoes in 64
+walk, 64 run and 32 crouch-probe samples per coat. The crouch is a synthetic
+stress pose. Seated and 17 steering samples also cleared both garments.
+The remaining transition contacts include sleeves and upper panels near the
+raised knees. More hem flare cannot correct a sleeve. Review the arm and knee
+paths at full frame rate, along with seat, door, belt, hand and self-contact,
+before accepting either coat. Check the shipped exports and phone rendering
+separately. The private Vest 03 experiment remains outside the picker.
