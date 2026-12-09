@@ -271,7 +271,7 @@ export function createHubCharacterMotion(root: Object3D) {
         // Reverse stance phase cancels actual backward world travel.
         // A short backWalk replaces forward walking (instead of moonwalking)
         // while faster reverse movement retains the older backRun transition.
-        state.weights.backWalk = state.weights.walk + state.weights.brisk*(1 - state.weights.run);
+        state.weights.backWalk = state.weights.walk + state.weights.brisk;
         state.weights.backRun = state.weights.run;
         state.weights.walk = state.weights.brisk = state.weights.run = 0;
       }
