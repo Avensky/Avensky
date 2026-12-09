@@ -2,13 +2,18 @@ import type { Emote } from "../characters/garageEmotes";
 
 type Pose = Emote["keys"][number][1];
 type Point = readonly [number, number, number];
-export type GaitKind = "walk" | "brisk" | "run";
+export type GaitKind = "walk" | "brisk" | "run" | "backWalk";
 export type GaitFootRig = { hip: Point; ankle: Point; length: number; toe: Point; heel: Point };
 export type GaitRig = { scale: number; feet: { l: GaitFootRig; r: GaitFootRig } };
 export const HUB_GAITS = {
-  walk: { stroke: .62, contact: .62, lift: .095, arm: .35, elbow: .24, roll: .026, twist: .045 },
-  brisk: { stroke: .78, contact: .54, lift: .125, arm: .52, elbow: .32, roll: .035, twist: .065 },
-  run: { stroke: .82, contact: .32, lift: .31, arm: .72, elbow: 1.85, roll: .025, twist: .085 },
+  // Contact times and stride length stay consistent with resolved ground
+  // travel. Improving the gait should not re-introduce planted-foot skating.
+  walk: { stroke: .62, contact: .62, lift: .105, arm: .34, elbow: .28, roll: .023, twist: .050 },
+  brisk: { stroke: .78, contact: .54, lift: .145, arm: .49, elbow: .37, roll: .030, twist: .067 },
+  run: { stroke: .82, contact: .32, lift: .31, arm: .69, elbow: 1.66, roll: .025, twist: .085 },
+  // A short, cautious back step with a small arm counter-swing and foot
+  // clearance. The *cycle direction* reverses with actual backward travel.
+  backWalk: { stroke: .44, contact: .64, lift: .075, arm: .18, elbow: .34, roll: .014, twist: .026 },
 } as const;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -87,10 +92,18 @@ export function sampleHubGait(phase: number, kind: GaitKind, rig: GaitRig = DEFA
   return {
     rise: Math.min(height, reachCeiling),
     pelvis: [0, -Math.cos(angle) * gait.twist, Math.sin(angle) * gait.roll],
-    torso: [kind === "run" ? (reverse ? -.035 : .11) : .025, Math.cos(angle) * gait.twist * 1.35, -Math.sin(angle) * gait.roll * .8],
-    head: [kind === "run" ? (reverse ? .015 : -.045) : -.012, -Math.cos(angle) * gait.twist * .25, 0],
+    // Gentle forward weight transfer while walking, stronger counter-hip
+    // rotation when running; cautious backward stepping keeps the eyes up and
+    // weight over the support leg rather than moonwalking.
+    torso: [kind === "run" ? (reverse ? -.035 : .105) :
+      kind === "backWalk" ? -.035 : kind === "brisk" ? .055 : .022,
+      Math.cos(angle) * gait.twist * 1.35,-Math.sin(angle) * gait.roll * .8],
+    head: [kind === "run" ? (reverse ? .015 : -.040) :
+      kind === "backWalk" ? .040 : -.012,
+      -Math.cos(angle) * gait.twist * .25, 0],
     left: arm(1, swing), right: arm(-1, -swing),
     ...(kind === "run" ? { fingers: ["fist", "fist"] as const } : {}),
-    knees: { l: [.08, 0, 1], r: [-.08, 0, 1] }, feet, toes,
+    knees: { l: [kind==="backWalk" ? .11 : .08, 0, 1],
+      r: [kind==="backWalk" ? -.11 : -.08, 0, 1] }, feet, toes,
   };
 }
