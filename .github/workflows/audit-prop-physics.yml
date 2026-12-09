@@ -1,0 +1,84 @@
+name: World Builder server collision audit
+on:
+  push:
+    branches: [audit/individual-world-prop-checks]
+    paths: ['.github/workflows/audit-prop-physics.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Save each placement at two transforms
+        run: |
+          node --input-type=module <<'JS'
+          import {PIECES, addPiece, emptyLayout, layoutJSON, updatePiece} from "./frontend/src/worldBuilder/document/layoutDocument.ts";
+          import {writeFileSync} from "node:fs";
+          const samples = PIECES.map(({id}) => {
+            const original = addPiece(emptyLayout("prop_check"), id, [0,0,0]);
+            const moved = updatePiece(original, original.objects[0].id, {position:[17,3,-11],yaw:37});
+            return [original, moved].map(layout => JSON.parse(layoutJSON(layout)));
+          });
+          writeFileSync(process.env.RUNNER_TEMP+"/placements.json", JSON.stringify(samples));
+          JS
+      - name: Spawn, validate and compare the server shapes
+        env:
+          CARGO_PROFILE_TEST_DEBUG: "0"
+        run: |
+          cat >> avenlab-server/src/world/authored_layout.rs <<'RS'
+
+          #[cfg(test)]
+          #[test]
+          fn audit_prop_transforms() {
+              let samples: Vec<[AuthoredLayout; 2]> = serde_json::from_slice(
+                  &std::fs::read(std::env::var("RUNNER_TEMP").unwrap() + "/placements.json").unwrap()
+              ).unwrap();
+              let mut failed = 0;
+              for [original, moved] in samples {
+                  let id = &original.objects[0].piece;
+                  let solid = original.objects[0].solid;
+                  let result = std::panic::catch_unwind(|| {
+                      let mut reference = Vec::new();
+                      for (index, layout) in [&original, &moved].into_iter().enumerate() {
+                          layout.validate("prop_check").unwrap();
+                          let mut bodies = RigidBodySet::new();
+                          let mut colliders = ColliderSet::new();
+                          layout.spawn(&mut bodies, &mut colliders, [0.; 3], InteractionGroups::all());
+                          assert_eq!(!colliders.is_empty(), solid);
+                          let mut poses = Vec::new();
+                          for (_, collider) in colliders.iter() {
+                              let bounds = collider.compute_aabb();
+                              assert!(bounds.mins.iter().chain(bounds.maxs.iter()).all(|x| x.is_finite()));
+                              poses.push(*collider.position());
+                          }
+                          if index == 0 {
+                              reference = poses;
+                              continue;
+                          }
+                          assert_eq!(reference.len(), poses.len());
+                          let transform = Isometry::new(vector![17., 3., -11.], vector![0., 37_f32.to_radians(), 0.]);
+                          for (initial, actual) in reference.iter().zip(poses) {
+                              let expected = transform * initial;
+                              assert!((expected.translation.vector - actual.translation.vector).norm() < 0.002);
+                              assert!(expected.rotation.angle_to(&actual.rotation) < 0.001);
+                          }
+                      }
+                      reference.len()
+                  });
+                  match result {
+                      Ok(count) => println!("WORLD_CHECK {id} {count}"),
+                      Err(_) => { failed += 1; println!("WORLD_CHECK {id} FAILED"); }
+                  }
+              }
+              assert_eq!(failed, 0);
+          }
+          RS
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml audit_prop_transforms -- --nocapture
