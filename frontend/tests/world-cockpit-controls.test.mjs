@@ -11,6 +11,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
   const old = new Map();
   for (const [key, value] of Object.entries({
+    Audio: class { pause() {} },
     window: dom.window, document: dom.window.document, navigator: dom.window.navigator,
     HTMLElement: dom.window.HTMLElement, Element: dom.window.Element,
     Event: dom.window.Event, CustomEvent: dom.window.CustomEvent, localStorage: dom.window.localStorage,
@@ -148,7 +149,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       input.getState().setInput({ vehicleMask: entity.vehicle_mask });
       ui.setState({ screen: 'sandbox', overlay: null, isModeLoading: false });
       network.setState({room_id:0});
-      cockpitView.setState({ integrated: true, gaugeDisplay: 'auto', centerConsole: true, consoleTab: 'nav', gaugePlacement: 'console' });
+      cockpitView.setState({ integrated: true, gaugeDisplay: 'auto', centerConsole: true, consoleTab: 'nav', mapRange: 480, gaugePlacement: 'console' });
       game.setState({ editor: false, camera: 'FIRST_PERSON' });
       prefs.getState().update({ ...DEFAULT_PREFERENCES, steeringTravel: 1, researchHud: true,
         hudGroups: { ...Object.fromEntries(Object.keys(DEFAULT_HUD_GROUPS).map(key => [key, false])),
@@ -437,7 +438,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
 
     await t.test('large physical face selects native tabs and opens full controls only on explicit confirmation', async () => {
       await render();
-      const projected = {...targets(),console:{x:500,y:350,width:300,height:200,visible:true},racingGauges:{x:500,y:290,width:200,height:44,visible:true}};
+      const projected = {...targets(),console:{x:500,y:350,width:420,height:275,visible:true},racingGauges:{x:500,y:290,width:200,height:44,visible:true}};
       await act(async () => owner.update(true,projected));
       const nav = by('Select center console navigation');
       await act(async () => nav.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true})));
@@ -446,7 +447,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       assert.equal(document.querySelector('.native-console-controls').textContent,'','visible screen content belongs to the 3D material');
       assert.equal(ui.getState().overlay,null,'tab selection does not open a menu');
       const radio = by('Select center console radio');
-      assert.equal(radio.style.top,'76%'); assert.equal(radio.style.height,'24%');
+      assert.equal(radio.style.top,'84%'); assert.equal(radio.style.height,'16%');
       await tap(radio);
       assert.equal(cockpitView.getState().consoleTab,'radio');
       assert.equal(ui.getState().overlay,null,'first deliberate tap selects the native page');
@@ -464,7 +465,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
 
     await t.test('hover and focus on physical instruments, stalks and screen never open a HUD menu', async () => {
       await render();
-      await act(async () => owner.update(true,{...targets(),console:{x:500,y:350,width:300,height:200,visible:true},racingGauges:{x:500,y:290,width:200,height:44,visible:true}}));
+      await act(async () => owner.update(true,{...targets(),console:{x:500,y:350,width:420,height:275,visible:true},racingGauges:{x:500,y:290,width:200,height:44,visible:true}}));
       const controls = [...document.querySelectorAll('.world-cockpit-target button')];
       assert.ok(controls.length >= 9);
       for (const control of controls) {
@@ -519,7 +520,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
         assert.equal(radio.getState().powered,true);
         await tap(button);
         assert.equal(radio.getState().powered,false);
-        assert.equal(cockpitView.getState().consoleTab,'radio');
+        assert.equal(cockpitView.getState().consoleTab,'nav','turning and pressing the volume knob retain GPS');
         assert.equal(radio.getState().volume,.7);
         assert.equal(radio.getState().muted,false);
         assert.equal(pulses.filter(a=>a[2]).length,1);
@@ -538,10 +539,12 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       const { bindBrzActions } = await load('vehicles/cockpit/brzActions.ts');
       const { prepareBrzRadioControls } = await load('vehicles/cockpit/brzRadioControls.ts');
       const { BRZ_RADIO_KNOBS } = await load('vehicles/cockpit/brzStackHardware.ts');
-      const { useRadioStore: radio } = await load('store/radio/radioStore.ts');
+      const { useRadioStore: radio, radioStations } = await load('store/radio/radioStore.ts');
       const { Group, PerspectiveCamera } = await import('three');
       const model = new Group(), camera = new PerspectiveCamera(60, 2, .05, 10);
       camera.position.set(0,.70,1); camera.updateMatrixWorld(true);
+      const stations = radioStations.filter(station => station.tracks.length);
+      assert.ok(stations.length >= 2);
       const presses = [], panel = prepareBrzRadioControls({
         setRadioKnob: () => {}, pressRadioKey: index => presses.push(index),
       }, BRZ_RADIO_KNOBS);
@@ -550,7 +553,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       try {
         await render();
         await act(async () => {
-          radio.setState({powered:true,muted:false,playing:false});
+          radio.setState({powered:true,muted:false,playing:false,stationId:stations[0].id});
           binding = bindBrzActions(panel.actions);
         });
         project();
@@ -560,12 +563,22 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
         await tap(mute); project();
         assert.equal(radio.getState().muted,true);
         assert.equal(mute.getAttribute('aria-pressed'),'true');
-        assert.equal(cockpitView.getState().consoleTab,'radio');
-        await tap(by('Show navigation on center console'));
+        assert.equal(cockpitView.getState().consoleTab,'nav','mute retains the map');
+        const nav = by('Show navigation or change map zoom');
+        await tap(nav);
+        assert.equal(cockpitView.getState().mapRange,240);
         assert.equal(cockpitView.getState().consoleTab,'nav');
         assert.equal(ui.getState().overlay,null);
         await act(async () => radio.setState({powered:false}));
-        for (const label of ['Previous radio track','Play or pause radio','Next radio track','Mute radio']) await tap(by(label));
+        await tap(by('Previous radio station'));
+        assert.equal(radio.getState().stationId,stations.at(-1).id);
+        assert.equal(panel.stationNotice(),stations.at(-1).name);
+        await tap(by('Play or pause radio'));
+        await tap(by('Next radio station'));
+        assert.equal(radio.getState().stationId,stations[0].id);
+        assert.equal(panel.stationNotice(),stations[0].name);
+        await tap(mute);
+        assert.equal(cockpitView.getState().consoleTab,'nav');
         assert.equal(radio.getState().powered,false);
         assert.equal(radio.getState().playing,false);
         assert.equal(radio.getState().muted,true);
@@ -574,6 +587,11 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
         assert.equal(ui.getState().overlay,'cockpit');
         assert.equal(ui.getState().cockpitTab,'radio');
         assert.equal(presses.at(-1),4);
+        assert.equal(cockpitView.getState().consoleTab,'radio');
+        await act(async () => ui.setState({overlay:null}));
+        await tap(nav);
+        assert.equal(cockpitView.getState().consoleTab,'nav');
+        assert.equal(cockpitView.getState().mapRange,240,'returning from radio preserves zoom');
         assert.equal(input.getState().input.steer,0);
         assert.equal(cameraEvents,0);
       } finally {

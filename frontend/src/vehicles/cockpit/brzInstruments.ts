@@ -166,7 +166,7 @@ export function prepareBrzInstruments(root: Object3D) {
   // with a millimeter of margin at the viewport edge.
   const toModel = root.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
   const bounds = geometry.boundingBox!.clone().applyMatrix4(toModel).expandByScalar(.001);
-  const layers = prepareBrzInstrumentLayers(mesh, geometry, WIDTH, HEIGHT);
+  const layers = prepareBrzInstrumentLayers(WIDTH, HEIGHT);
   if (!layers) { geometry.dispose(); return; }
   const { material, liveContext: ctx, staticContext: backing } = layers;
   mesh.geometry = geometry; mesh.material = material;
@@ -214,7 +214,8 @@ export function prepareBrzInstruments(root: Object3D) {
       if (options.door === "open") flags |= ClusterFlags.DOOR_OPEN;
       const door = options.door ?? (flags & ClusterFlags.DOOR_OPEN ? "open" : undefined);
       const trip = on ? options.trip : undefined;
-      const clockVisible = on && !door && !trip && (!compact || (live && !flags && !absOff && !tracOff));
+      // Telltales have their own bank. They never replace the LCD clock.
+      const clockVisible = on && !door && !trip;
       const minute = clockVisible ? Math.floor(Date.now() / 60000) : 0;
       // The compact speed readout is digital. Only the close-up speed needle
       // moves between integer readings. All other analog inputs stay precise.
@@ -230,7 +231,7 @@ export function prepareBrzInstruments(root: Object3D) {
       previous = key;
 
       // The printed face is static. Telemetry only repaints the moving parts
-      // and readouts, using a single texture and the existing mesh draw.
+      // and readouts, using the live texture and the existing mesh draw.
       if (scales !== previousScales) {
         paintScales(backing, maxSpeed, maxRpm, redline, heat, options.units, scaleMode);
         layers.markStatic();

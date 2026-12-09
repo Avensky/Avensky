@@ -1,4 +1,4 @@
-import { CanvasTexture, Mesh, MeshBasicMaterial, SRGBColorSpace, type BufferGeometry } from "three";
+import { CanvasTexture, SRGBColorSpace } from "three";
 import { brzDisplayMaterial } from "./brzDisplayMaterial";
 
 /**
@@ -6,8 +6,7 @@ import { brzDisplayMaterial } from "./brzDisplayMaterial";
  * The moving needles, digital LCDs and telltales share a smaller transparent
  * layer at the driver's normal seating distance. No extra scene render pass.
  */
-export function prepareBrzInstrumentLayers(mesh: Mesh, geometry: BufferGeometry,
-  width = 1024, height = 512) {
+export function prepareBrzInstrumentLayers(width = 1024, height = 512) {
   const staticCanvas = document.createElement("canvas");
   staticCanvas.width = width; staticCanvas.height = height;
   const liveCanvas = document.createElement("canvas");
@@ -23,19 +22,22 @@ export function prepareBrzInstrumentLayers(mesh: Mesh, geometry: BufferGeometry,
   const liveTexture = new CanvasTexture(liveCanvas);
   liveTexture.colorSpace = SRGBColorSpace;
   liveTexture.anisotropy = 4;
-  const liveMaterial = new MeshBasicMaterial({
-    map: liveTexture, transparent: true, depthWrite: false,
-    toneMapped: false, fog: false, polygonOffset: true,
-    polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-  });
-  const liveMesh = new Mesh(geometry, liveMaterial);
-  liveMesh.name = "FRS_Instrument_Live";
-  liveMesh.userData.dynamic = true;
-  liveMesh.frustumCulled = mesh.frustumCulled;
-  liveMesh.renderOrder = mesh.renderOrder + 1;
-  // The gauge face geometry already matches the installed model. As a child,
-  // this pass uses that same mesh-local transform and follows cockpit motion.
-  mesh.add(liveMesh);
+  // Both layers use the authored face UVs. Keep the printed mip bias and
+  // the live layer's normal filtering. Blend in the target color space, as
+  // the former transparent draw did, without submitting a second mesh.
+  const compileFace = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    compileFace.call(material, shader, renderer);
+    shader.uniforms.brzLive = { value: liveTexture };
+    shader.fragmentShader = "uniform sampler2D brzLive;\n" + shader.fragmentShader.replace(
+      "#include <colorspace_fragment>",
+      `#include <colorspace_fragment>
+       vec4 reading = texture2D(brzLive, vMapUv);
+       vec3 litReading = linearToOutputTexel(vec4(reading.rgb * diffuse, 1.0)).rgb;
+       gl_FragColor.rgb = mix(gl_FragColor.rgb, litReading, reading.a);`,
+    );
+  };
+  material.customProgramCacheKey = () => "brz-layered-instruments-v1";
   let revision = 1, detailRevision = -1;
   return {
     material,
@@ -53,7 +55,6 @@ export function prepareBrzInstrumentLayers(mesh: Mesh, geometry: BufferGeometry,
     },
     setBrightness(value: number) {
       material.color.setScalar(value);
-      liveMaterial.color.setScalar(value);
     },
     // Compact selects layer pixel density, never a rearranged gauge design.
     resizeLive(compact: boolean) {
@@ -72,9 +73,8 @@ export function prepareBrzInstrumentLayers(mesh: Mesh, geometry: BufferGeometry,
     markStatic() { staticTexture.needsUpdate = true; revision++; },
     finishLive() { liveTexture.needsUpdate = true; revision++; },
     dispose() {
-      liveMesh.removeFromParent();
       staticTexture.dispose(); liveTexture.dispose();
-      material.dispose(); liveMaterial.dispose();
+      material.dispose();
       staticCanvas.width = staticCanvas.height = 1;
       liveCanvas.width = liveCanvas.height = 1;
       detailCanvas.width = detailCanvas.height = 1;

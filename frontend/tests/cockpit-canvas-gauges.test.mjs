@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import path from "node:path";
-import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, TorusGeometry, Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, ShaderLib, TorusGeometry, Vector3 } from "three";
 import { VehicleFlags } from "../src/store/input/protocol/inputMasks.ts";
 import { ClusterFlags } from "../src/store/telemetry/clusterMasks.ts";
 
@@ -353,16 +353,25 @@ function stockFace() {
 }
 const stockOptions = { units: "mph", brightness: .8, highContrast: false };
 const at = (canvas, x, y) => canvas.context.text.find(item => item.localX === x && item.localY === y)?.value;
+function instrumentSampler(mesh) {
+  const shader = { fragmentShader: ShaderLib.basic.fragmentShader, uniforms: {} };
+  mesh.material.onBeforeCompile(shader);
+  assert.match(shader.fragmentShader, /texture2D\(map, vMapUv, -0\.65\)/);
+  assert.match(shader.fragmentShader, /texture2D\(brzLive, vMapUv\)/);
+  assert.match(shader.fragmentShader, /mix\(gl_FragColor.rgb, litReading, reading.a\)/);
+  assert.equal(mesh.children.length, 0, "one depth-tested draw on the original face");
+  return shader.uniforms.brzLive.value;
+}
 function layeredRig(t) {
   const canvases = canvasDocument(t), fixture = stockFace(), rig = prepareBrzInstruments(fixture.root);
   assert.ok(rig);
   const [plate, lcd] = canvases;
   const staticTexture = fixture.mesh.material.map;
-  const liveMesh = fixture.mesh.children.find(child => child.name === "FRS_Instrument_Live");
-  assert.ok(liveMesh, "live instrumentation shares the exact authored face");
-  const liveTexture = liveMesh.material.map;
+  const liveTexture = instrumentSampler(fixture.mesh);
+  assert.equal(liveTexture.image, lcd);
+  assert.equal(staticTexture.image, plate);
   t.after(() => { rig.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
-  return { canvases, fixture, rig, plate, lcd, liveMesh, staticTexture, liveTexture };
+  return { canvases, fixture, rig, plate, lcd, staticTexture, liveTexture };
 }
 
 // Sparse, conservative calibration bounds of the actual source face, in the
@@ -403,10 +412,10 @@ const { rig, lcd, fixture } = layeredRig(t);
   rig.update(live({ cockpitMask: 64 | (8 << 7), gear: 0 }), stockOptions);
   assert.equal(at(lcd, 157, 123), "60");
   assert.equal(at(lcd, 132, 165), "P");
-  assert.equal(at(lcd, 84, 171), "AUTO");
+  assert.equal(at(lcd, 84, 172), "AUTO");
   rig.update(live({ cockpitMask: 8 << 7, gear: 0 }), stockOptions);
   assert.equal(at(lcd, 132, 165), "N");
-  assert.equal(at(lcd, 84, 171), "MAN");
+  assert.equal(at(lcd, 84, 172), "MAN");
   rig.update(live({ gear: -1 }), { ...stockOptions, units: "kmh" });
   assert.equal(at(lcd, 157, 123), "97");
   assert.equal(at(lcd, 132, 165), "R");
@@ -417,7 +426,7 @@ const { rig, lcd } = layeredRig(t);
     rig.update(live({ speedKph: 195, rpm, gear: 5, cockpitMask: 0 }), stockOptions);
     assert.equal(at(lcd, 157, 123), "121", "digital speed retains original upper-right screen");
     assert.equal(at(lcd, 132, 165), "5", "gear retains original lower screen");
-    assert.equal(at(lcd, 84, 171), "MAN");
+    assert.equal(at(lcd, 84, 172), "MAN");
     assert.equal(at(lcd, 100, 82), undefined, "no large central number covers dial");
     assert.ok(lcd.context.strokes.some(x => x.color === "#ffb25e"), "needle stays independent");
   }
@@ -471,6 +480,7 @@ const { rig, lcd, liveTexture, staticTexture } = layeredRig(t);
   assert.ok(!words(lcd).includes("◀") && words(lcd).includes("▶"));
   update({ clusterMask: ClusterFlags.LOW_OIL, absEnabled: false, tcsEnabled: false });
   for (const label of ["OIL", "ABS OFF", "TRAC OFF"]) assert.ok(words(lcd).includes(label));
+  assert.equal(at(lcd, 96, 142), "11:58", "warnings cannot reset the compact clock to the Unix epoch");
   update({});
   for (const label of ["OIL", "ABS OFF", "TRAC OFF"]) assert.ok(!words(lcd).includes(label));
   time += 60000;
@@ -491,7 +501,7 @@ const { rig, lcd, plate } = layeredRig(t);
   rig.update(live({ gear: 0, cockpitMask: 64 | (8 << 7) }), { ...options, units: "kmh" });
   assert.equal(at(lcd, 157, 123), "97");
   assert.equal(at(lcd, 132, 165), "P");
-  assert.equal(at(lcd, 84, 171), "AUTO");
+  assert.equal(at(lcd, 84, 172), "AUTO");
 });
 test("native resolution reuses the face canvas, follows the camera and yields to steering occlusion", () => {
   const root = new Group(), camera = new PerspectiveCamera(60, 2, .01, 10);
@@ -595,7 +605,7 @@ const { rig, plate, lcd, staticTexture, liveTexture, fixture } = layeredRig(t);
   rig.update(live(), stockOptions);
   assert.equal(at(lcd, 96, 142), "11:59");
   rig.update(live(), { ...stockOptions, units: "kmh" });
-  assert.equal(at(lcd, 134, 134), "KM/H");
+  assert.equal(at(lcd, 134, 135), "KM/H");
   assert.equal(staticTexture.version, version);
   const config = { ...live().config, speedMaxKph: 200, maxRpm: 7000, redlineRpm: 6000 };
   rig.update(live({ config }), stockOptions);
@@ -605,9 +615,8 @@ const { rig, plate, lcd, staticTexture, liveTexture, fixture } = layeredRig(t);
 });
 test("stock FR-S instruments suppress stale/unknown needles and restore owned resources", t => {
 const canvases = canvasDocument(t), fixture = stockFace(), rig = prepareBrzInstruments(fixture.root);
-  const liveMesh = fixture.mesh.children.find(x => x.name === "FRS_Instrument_Live");
   const resources = { geometry: fixture.mesh.geometry, material: fixture.mesh.material,
-    texture: fixture.mesh.material.map, liveMaterial: liveMesh.material, liveTexture: liveMesh.material.map };
+    texture: fixture.mesh.material.map, liveTexture: instrumentSampler(fixture.mesh) };
   const disposed = Object.fromEntries(Object.keys(resources).map(x => [x, 0]));
   for (const [k, v] of Object.entries(resources)) v.addEventListener("dispose", () => disposed[k]++);
   rig.update(live(), stockOptions);
@@ -630,8 +639,8 @@ const canvases = canvasDocument(t), fixture = stockFace(), rig = prepareBrzInstr
   assert.ok(canvases.every(c => c.width === 1 && c.height === 1));
   assert.equal(fixture.mesh.geometry, fixture.geometry);
   assert.equal(fixture.mesh.material, fixture.material);
-  assert.ok(!fixture.mesh.children.includes(liveMesh));
-  assert.deepEqual(disposed, { geometry: 1, material: 1, texture: 1, liveMaterial: 1, liveTexture: 1 });
+  assert.equal(fixture.mesh.children.length, 0);
+  assert.deepEqual(disposed, { geometry: 1, material: 1, texture: 1, liveTexture: 1 });
   fixture.geometry.dispose(); fixture.material.dispose();
   assert.equal(prepareBrzInstruments(new Group()), undefined);
 });
@@ -1049,11 +1058,11 @@ test("both native displays keep mipmaps, sharpen their seated view and enlarge t
     for (const item of [stock, screen]) { item.geometry.dispose(); item.material.dispose(); }
   });
   const face = stock.mesh.material, stereo = screen.mesh.material[1];
-  assert.equal(face.customProgramCacheKey(), stereo.customProgramCacheKey());
+  assert.notEqual(face.customProgramCacheKey(), stereo.customProgramCacheKey(), "only the instrument shader binds a live sampler");
   for (const material of [face, stereo]) {
     assert.equal(material.fog, false);
     assert.equal(material.map.generateMipmaps, true, "head turns retain filtered text");
-    const shader = { fragmentShader: "#include <map_fragment>" };
+    const shader = { fragmentShader: ShaderLib.basic.fragmentShader, uniforms: {} };
     material.onBeforeCompile(shader);
     assert.match(shader.fragmentShader, /texture2D\(map, vMapUv, -0\.65\)/);
   }
