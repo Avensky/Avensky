@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "status": "source_registry_only_no_gis_payload_imported",
+  "projection_contract": {
+    "horizontal": "WGS84 geographic input reproject to Avensky binationalFrame local metric coordinates",
+    "game_frame": "frontend/src/worldBuilder/generation/binationalFrame.json",
+    "horizontal_scale": 0.125,
+    "vertical_scale": 0.28,
+    "warning": "This is deliberately compressed game geography; do not label game coordinates as full-scale survey measurements. Preserve raw WGS84 and elevations in metadata.",
+    "vertical_datum": "must explicitly reconcile NAVD88, orthometric and Mexico national height datums before stitching"
+  },
+  "sources": [
+    {
+      "id": "sangis_all",
+      "jurisdiction": "San Diego County, California, USA",
+      "use": "street centerlines, alleys, driveways, local road records",
+      "url": "https://data.sandiego.gov/datasets/gis-roads-all/",
+      "priority": "reference",
+      "status": "verified_catalog_not_downloaded",
+      "review": "May include unbuilt/public/private records: cross-check constructed route and permissions."
+    },
+    {
+      "id": "sangis_freeway",
+      "jurisdiction": "San Diego County, California, USA",
+      "use": "motorway centerline",
+      "url": "https://geo.sandag.org/server/rest/services/hosted/Roads_Freeway/FeatureServer/0",
+      "priority": "high",
+      "status": "verified_catalog_not_downloaded",
+      "review": "Source centerlines may not specify every carriageway or lane geometry."
+    },
+    {
+      "id": "sangis_ramps",
+      "jurisdiction": "San Diego County, California, USA",
+      "use": "on-ramps, off-ramps, interchanges",
+      "url": "https://geo.sandag.org/server/rest/services/hosted/Roads_Freeway_Ramp/FeatureServer/0",
+      "priority": "high",
+      "status": "verified_catalog_not_downloaded",
+      "review": "Segment class 9 ramps, verify one-way direction and connected approaches."
+    },
+    {
+      "id": "usgs_3dep",
+      "jurisdiction": "United States",
+      "use": "terrain elevation and 1m/3m/10m coverage depending on available datasets",
+      "url": "https://apps.nationalmap.gov/downloader/",
+      "priority": "high",
+      "status": "verified_catalog_not_downloaded",
+      "review": "Retain data provenance, grid resolution, datum and sampling error."
+    },
+    {
+      "id": "usgs_epqs",
+      "jurisdiction": "United States",
+      "use": "spot check summit and road gradient profiles",
+      "url": "https://apps.nationalmap.gov/epqs/",
+      "priority": "high",
+      "status": "verified_service_not_queried",
+      "review": "Spot elevations alone cannot replace a road-corridor DEM."
+    },
+    {
+      "id": "inegi_mde",
+      "jurisdiction": "Baja California, Mexico",
+      "use": "terrain / elevation datasets, CEM and local high resolution where available",
+      "url": "https://www.inegi.org.mx/app/geo2/elevacionesmex/",
+      "priority": "high",
+      "status": "verified_catalog_not_downloaded",
+      "review": "Check license, grid coverage, vertical datum and cross-border seam."
+    },
+    {
+      "id": "osm_roads",
+      "jurisdiction": "San Diego and Baja California",
+      "use": "oneway, highway type, turnarounds, dead ends, access, alleys, service roads, tunnel tags",
+      "url": "https://www.openstreetmap.org/",
+      "priority": "supplemental",
+      "status": "not_imported",
+      "review": "Check ODbL obligations and contributor attribution before distributing derived maps."
+    }
+  ],
+  "intake_gates": [
+    "Save source license and version, timestamp, projection and EPSG when available",
+    "Reject impossible geographic coordinates and invalid centerlines",
+    "Preserve feature IDs and append provenance per converted road object",
+    "Detect constructed vs record-only centerlines and private access",
+    "Reproject horizontal positions before generating collision geometry",
+    "Reconcile elevation datums before terrain blending",
+    "Verify one-way flow and turning restrictions from source, not invented direction",
+    "Protect game-specific racing additions with clearly fictional flags"
+  ]
+}
