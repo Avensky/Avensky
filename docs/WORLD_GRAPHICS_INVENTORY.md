@@ -40,3 +40,13 @@ The goal is high visual detail at low runtime cost. Keep close-range detail wher
 Use the same urban portal, hillside road and rail crossing fixtures across the packs where applicable. Record lane and socket alignment, portal fit, vehicle clearance, collision seams, terrain cutouts and appearance. Keep eligibility scoped to the situations each pack passes. Choose which packs to ship after comparing the results.
 
 Start the catalog reconciliation with the 44 Lowrise Commercial and standalone Skyscraper packs. Use one shop row and one tower for the initial Downtown texture-sharing and streaming test.
+
+## Placement-readiness snapshot
+
+| Catalog | Placement and collision evidence | Graphics evidence and open checks |
+| --- | --- | --- |
+| Low-rise commercial | All 44 model records map to individual `prefab-commercial-*` entries. All 44 have indexed collision. | All 44 Git LFS pointers match the registered SHA-256. They declare 73,231,804 bytes total and one render level per asset. Texture reuse, visual fit, generator selection and phone cost still need verification. |
+| Tri-city | All 46 model records map to individual prefabs and have indexed collision. | One render level each. The catalog's primary GLB paths are absent from the checked-in frontend public tree. Deployment delivery and fallback rendering need separate verification. The two tri-city tower entries do not establish coverage of the standalone skyscraper pack. |
+| Transport | 145 registered private-pack pieces. 85 are solid with indexed collision and 60 are flagged non-solid. | 130 distinct LOD0 digests across 145 entries. Retain placement IDs and review shared art separately from gameplay roles. Actual private-pack installation and rendered performance need verification. |
+
+Counts cover these three model manifests. Other World Builder assets, including authored prefabs, street props and road-kit pieces, need their own delivery and performance audit. A matching digest establishes source identity. Placement registration and collision data establish editor availability, while the live placement test and measured performance determine release readiness.
