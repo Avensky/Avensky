@@ -19,3 +19,33 @@ export const signalLenses = [
   { indication: "amber", y: .514, color: "#ffb52b" },
   { indication: "green", y: .253, color: "#39ed89" },
 ] as const;
+
+export type Movement="left"|"through"|"right";
+export type WalkState="wait"|"walk"|number;
+export type StreetProgram={dedicated:boolean; clearance:number};
+
+// One walk interval for every marked crossing, with a steady hand before
+// the first vehicle release. A numeric indication is a flashing hand.
+export function crossingState(elapsed:number,clearance:number):WalkState {
+  if(elapsed<0 || elapsed>=7+clearance)return "wait";
+  return elapsed<7?"walk":Math.ceil(7+clearance-elapsed);
+}
+function phase(program:StreetProgram,seconds:number){
+  const vehicles=program.dedicated?80:56;
+  const cycle=vehicles+7+program.clearance+2;
+  const time=((seconds%cycle)+cycle)%cycle;
+  return {time,vehicles};
+}
+export function profileWalk(program:StreetProgram,seconds:number){
+  const {time,vehicles}=phase(program,seconds);
+  return crossingState(time-vehicles,program.clearance);
+}
+export function movementIndication(group:0|1,seconds:number,program?:StreetProgram,movement?:Movement){
+  if(!program)return signalIndication(group,seconds);
+  const {time}=phase(program,seconds);
+  if(program.dedicated && movement==="left"){
+    const turn=time-56-12*group;
+    return turn<0 || turn>=10?"red":turn<7?"green":"amber";
+  }
+  return time<56?signalIndication(group,time):"red";
+}

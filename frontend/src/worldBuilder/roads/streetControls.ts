@@ -1,9 +1,9 @@
 import type { LayoutObject, Piece, V3 } from "../document/layoutDocument.ts";
-import { armRegulation, controlFixture, profilePoint, roadProfile } from "./roadProfiles.ts";
-import { signalIndication } from "../props/trafficSignal.ts";
+import { armRegulation, controlFixture, profilePoint, roadProfile, streetProgram } from "./roadProfiles.ts";
+import { movementIndication, type Movement, type StreetProgram } from "../props/trafficSignal.ts";
 
 type Regulation="stop"|"signal"|"yield";
-export type StreetControl = { anchor:V3; facing:number; group:0|1; rule:Regulation; stopLine:V3; inbound:[number,number] };
+export type StreetControl = { program?:StreetProgram; movement?:Movement; pitch?:number; anchor:V3; facing:number; group:0|1; rule:Regulation; stopLine:V3; inbound:[number,number] };
 const controls=["parkway-signal-main","parkway-signal-side"] as const;
 export const yieldSignOffset=3.6;
 export const yieldSignPiece:Piece={id:"roundabout-yield-sign",label:"Yield sign",category:"city-props",collection:"Street junctions",
@@ -38,6 +38,8 @@ export function streetControls(item:LayoutObject):StreetControl[] {
       const shift=profile.median/2+profile.laneWidth*profile.lanes/4;
       const facing=item.yaw*Math.PI/180+Math.atan2(dx,dz);
       return [{anchor:profilePoint(item,profile,[sign.head[0],top,sign.head[1]]),facing,
+        program:rule==="signal"?streetProgram(item,profile):undefined,
+        pitch:profile.laneWidth*item.size[dx?2:0]/profile.piece.size[dx?2:0],
         group:dx?0:1,rule,inbound:[-Math.sin(facing),-Math.cos(facing)],
         stopLine:profilePoint(item,profile,[dx*at+dz*shift,profile.pavement,dz*at-dx*shift])}];
     });
@@ -64,9 +66,9 @@ export function controlFaces(item:LayoutObject, fitted=false):StreetControl[] {
   if(fitted && spec?.control==="signal")return [];
   return streetControls(item).flatMap(h=>{
     if(h.rule!=="signal")return [h];
-    const axis=h.group===0?2:0;
-    const pitch=spec?spec.laneWidth*item.size[axis]/spec.piece.size[axis]:3.1;
+    const pitch=h.pitch??3.1;
     return Array.from({length:spec?spec.lanes/2:2},(_,i)=>({...h,
+      movement:h.program?.dedicated?(["right","through","left"] as const)[i]:undefined,
       anchor:[h.anchor[0]-i*pitch*Math.cos(h.facing),h.anchor[1],h.anchor[2]+i*pitch*Math.sin(h.facing)] as V3}));
   });
 }
@@ -76,10 +78,12 @@ export function controlledApproach(controls:StreetControl[],at:V3,direction:[num
   let nearest: {distance:number;control:StreetControl;indication:"stop"|"yield"|"red"|"amber"|"green"}|undefined;
   for(const control of controls){
     const [dx,dz]=control.inbound, x=control.stopLine[0]-at[0], z=control.stopLine[2]-at[2];
-    const distance=x*dx+z*dz;
+    const distance=x*dx+z*dz, offset=x*dz-z*dx;
+    const pitch=control.program?.dedicated?control.pitch:undefined;
+    const movement=pitch?(offset< -pitch/2?"left":offset>pitch/2?"right":"through"):undefined;
     if (dx*direction[0]+dz*direction[1]<.77 || Math.abs(at[1]-control.stopLine[1])>3 ||
-        Math.abs(x*dz-z*dx)>5 || distance<-.1 || distance>36 || nearest && nearest.distance<distance) continue;
-    nearest={control,distance,indication:control.rule==="signal"?signalIndication(control.group,seconds):control.rule};
+        Math.abs(offset)>(pitch?1.5*pitch:5) || distance<-.1 || distance>36 || nearest && nearest.distance<distance) continue;
+    nearest={control,distance,indication:control.rule==="signal"?movementIndication(control.group,seconds,control.program,movement):control.rule};
   }
   return nearest;
 }

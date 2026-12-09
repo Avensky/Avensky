@@ -93,7 +93,7 @@ export function StreetPropInstances({objects,onSelect,renderFallback,live}:{
     const fallback=renderFallback(groups.flat());
     // The imported pole includes its lamp. Render the two authored signal
     // brackets with it. The proxy already includes these parts while loading.
-    const brackets=groups.filter(batch=>batch[0].piece==="downtown-signal-post").flat().filter(o=>o.parts?.length>1)
+    const brackets=groups.flat().filter((o:SignalPart)=>(o.piece==="downtown-signal-post" || o.repeater) && o.parts?.length>1)
       .map(o=>({...o,parts:o.parts.slice(1)}));
     return <group key={source}>
       <AssetBoundary fallback={fallback}><Suspense fallback={fallback}>

@@ -5,7 +5,7 @@ import { vehiclePresentationSeconds } from "../../hooks/usePhysicsInterpolator";
 import { useNetworkStore } from "../../store/session/networkStore";
 import type { LayoutObject } from "../document/layoutDocument";
 import { controlFaces, type StreetControl } from "../roads/streetControls";
-import { signalIndication, signalLenses } from "./trafficSignal";
+import { movementIndication, signalLenses } from "./trafficSignal";
 
 function stopTexture() {
   const canvas=document.createElement("canvas"); canvas.width=canvas.height=128;
@@ -37,7 +37,7 @@ function Signal({control,live}:{control:StreetControl;live:boolean}) {
   const materials=useRef<(MeshBasicMaterial|null)[]>([]);
   useFrame(()=>{
     const time=live?vehiclePresentationSeconds(useNetworkStore.getState().snapshot):0;
-    const phase=signalIndication(control.group,time);
+    const phase=movementIndication(control.group,time,control.program,control.movement);
     signalLenses.forEach((lens,i)=>materials.current[i]?.color.set(phase===lens.indication?lens.color:"#291f17"));
   });
   return <group position={control.anchor} rotation-y={control.facing}>

@@ -48,6 +48,9 @@ test("stock BRZ and Rally FR-S share the regional world with different land sett
   assert.deepEqual(left.colors,left.junctions.horton);
   assert.deepEqual(Object.keys(left.junctions).sort(),["barrio","east","horton","park"]);
   for(const [name,phases] of Object.entries(left.junctions)){
+    const walk=left.pedestrians[name];
+    assert.ok(walk==="wait" || walk==="walk" || (Number.isInteger(walk) && walk>=1 && walk<=12));
+    if(walk!=="wait")assert.ok(phases.every(c=>c==="red"));
     assert.equal(phases.length,name==="barrio"?3:2);
     assert.ok(phases.every(c=>["red","amber","green"].includes(c)));
     assert.ok(phases.filter(c=>c!=="red").length<=1);

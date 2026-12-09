@@ -52,6 +52,9 @@ enum Phase {
     Green,
     Amber,
     Clear,
+    Walk,
+    FinishCrossing,
+    Hold,
 }
 
 struct Junction {
@@ -62,6 +65,7 @@ struct Junction {
     elapsed: u16,
     phase: Phase,
     waiting: [bool; 3],
+    vehicle_turns: usize,
 }
 impl Junction {
     fn new(arms: Vec<Approach>) -> Option<Self> {
@@ -86,6 +90,7 @@ impl Junction {
             elapsed: 0,
             phase: Phase::Green,
             waiting: [false; 3],
+            vehicle_turns: 0,
         })
     }
 
@@ -110,7 +115,19 @@ impl Junction {
                 Phase::Amber
             }
             Phase::Amber if self.elapsed >= 40 => Phase::Clear,
-            Phase::Clear if self.elapsed >= 20 => {
+            // Count serviced turns instead of looking for a particular group.
+            // A detector may skip a group, but must never starve pedestrians.
+            Phase::Clear if self.elapsed >= 20 && self.vehicle_turns + 1 >= self.groups => {
+                self.vehicle_turns = 0;
+                Phase::Walk
+            }
+            Phase::Walk if self.elapsed >= 70 => Phase::FinishCrossing,
+            Phase::FinishCrossing if self.elapsed >= 120 => Phase::Hold,
+            Phase::FinishCrossing => return self.elapsed % 10 == 0,
+            Phase::Clear | Phase::Hold if self.elapsed >= 20 => {
+                if self.phase == Phase::Clear {
+                    self.vehicle_turns += 1;
+                }
                 self.active = self.next;
                 self.waiting[self.active] = false;
                 Phase::Green
@@ -121,12 +138,22 @@ impl Junction {
         true
     }
 
+    // All 14 installed crossings are at most 10.8 game metres wide.
+    // The countdown is simulation time, even when the server is running slowly.
+    fn pedestrian(&self) -> serde_json::Value {
+        match self.phase {
+            Phase::Walk => json!("walk"),
+            Phase::FinishCrossing => json!(12 - self.elapsed / 10),
+            _ => json!("wait"),
+        }
+    }
+
     fn colors(&self) -> Vec<&'static str> {
         let mut colors = vec!["red"; self.groups];
         colors[self.active] = match self.phase {
             Phase::Green => "green",
             Phase::Amber => "amber",
-            Phase::Clear => "red",
+            Phase::Clear | Phase::Walk | Phase::FinishCrossing | Phase::Hold => "red",
         };
         colors
     }
@@ -218,8 +245,13 @@ impl WorldRuntime {
             .iter()
             .map(|(key, j)| (key.as_str(), j.colors()))
             .collect();
+        let pedestrians: BTreeMap<_, _> = signal
+            .junctions
+            .iter()
+            .map(|(key, j)| (key.as_str(), j.pedestrian()))
+            .collect();
         let packet = json!({"type":"horton_signal","world_id":self.game.room_id,
-            "map_revision":signal.revision,"colors":states["horton"],"junctions":states})
+            "map_revision":signal.revision,"colors":states["horton"],"junctions":states,"pedestrians":pedestrians})
         .to_string();
         for peer in self.game.clients.values() {
             let _ = peer.send(packet.clone());
@@ -276,6 +308,43 @@ mod tests {
             }
             assert!(site.advance([false; 3]));
             assert_eq!(site.colors()[1], "green");
+        }
+    }
+
+    #[test]
+    fn horton_signal_gives_each_site_a_protected_crossing_and_preserves_queued_calls() {
+        let room = WorldRuntime::new(42, "binational_practice").unwrap();
+        for (_, mut site) in room.horton.unwrap().junctions {
+            assert!(site.arms.iter().all(|a| a.width * 2. <= 10.81));
+            for _ in 0..(site.groups * 280 - 1) {
+                site.advance([true; 3]);
+                assert_eq!(site.pedestrian(), json!("wait"));
+            }
+            assert!(site.advance([false; 3]));
+            let queued = (site.next + 1) % site.groups;
+            site.waiting = [false; 3];
+            for tick in 0..210 {
+                assert!(site.colors().iter().all(|c| *c == "red"));
+                let expected = match tick {
+                    0..=69 => json!("walk"),
+                    70..=189 => json!(12 - (tick - 70) / 10),
+                    _ => json!("wait"),
+                };
+                assert_eq!(site.pedestrian(), expected);
+                let mut demand = [false; 3];
+                demand[queued] = tick == 75;
+                let sent = site.advance(demand);
+                assert_eq!(
+                    sent,
+                    tick == 209 || (69..=189).contains(&tick) && tick % 10 == 9
+                );
+            }
+            assert_eq!(site.colors()[site.active], "green");
+            assert!(site.waiting[queued]);
+            for _ in 0..140 {
+                site.advance([false; 3]);
+            }
+            assert_eq!(site.colors()[queued], "green");
         }
     }
 

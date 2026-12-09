@@ -15,7 +15,7 @@ for(const lanes of [2,4,6])test(lanes+" lanes on rotated T and four-way streets 
   for(const kind of ["tee","cross"]){
     const spec=roadProfile("junction-"+kind+"-signal-"+lanes);
     const parent=makePieceObject(pieceById(spec.piece.id),"junction","Test",[40,2,16],57);
-    const parts=profileSignals(parent), n=lanes/2, batch=1+n;
+    const parts=profileSignals(parent).filter(p=>!p.repeater), n=lanes/2, batch=1+n;
     assert.equal(parts.length,batch*spec.arms.length);
     assert.equal(streetControls(parent).length,spec.arms.length);
     assert.deepEqual(controlFaces(parent,true),[]);

@@ -64,7 +64,8 @@ import { stagingSceneryFor } from "../props/stagingScenery";
 import { isMooredMarinaBoat } from "../props/sceneryDetail";
 import { StagingSceneryMesh, StagingSceneryPlacements } from "../props/StagingSceneryMeshes";
 import { DowntownSigns } from "../props/DowntownSigns";
-import { profileSignals } from "../roads/downtownFixtures";
+import { PedestrianSignals } from "../props/PedestrianSignals";
+import { profileSignals, regionalRepeaters, walkFaces } from "../roads/downtownFixtures";
 import { roadProfile } from "../roads/roadProfiles";
 import { StreetControlFaces } from "../props/StreetControlFaces";
 import { TrafficSignalLenses } from "../props/TrafficSignalLenses";
@@ -241,10 +242,14 @@ export const LayoutInstances = memo(function LayoutInstances({
   const controls=useMemo(()=>visibleObjects.filter(o=>o.id!==exclude),[visibleObjects,exclude]);
   const signs=useMemo(()=>controls.filter(o=>o.piece==="regional-stop" ||
     (o.piece==="downtown-signal-post" && o.name.startsWith("Signal · "))),[controls]);
+  const map = useWorldStore(s => s.map);
+  const network=live && map?.map_id==="binational_practice"?map.authored_layout?.objects:undefined;
+  const crossings=useMemo(()=>collisionOnly || wireframe ? [] : controls.flatMap(walkFaces),
+    [controls,collisionOnly,wireframe]);
   const assemblies=useMemo(()=>collisionOnly || wireframe ? [] : controls.flatMap(profileSignals),
     [controls,collisionOnly,wireframe]);
   const props=useMemo(()=>collisionOnly || wireframe ? [] :
-    [...controls.filter(o=>streetProp(o.piece)),...assemblies],[controls,assemblies,collisionOnly,wireframe]);
+    [...controls.filter(o=>streetProp(o.piece)),...assemblies,...regionalRepeaters(controls,network)],[controls,assemblies,collisionOnly,wireframe,network]);
   const fixtures=useMemo(()=>assemblies.length?[...objects,...assemblies]:objects,[objects,assemblies]);
   const geometrySignals=useMemo(()=>limitCityScenery && live && collisionOnly && !wireframe
     ? visibleObjects.filter(o=>o.id!==exclude && o.piece==="downtown-signal-head") : [],
@@ -358,7 +363,6 @@ export const LayoutInstances = memo(function LayoutInstances({
         }),
     [objects, exclude, collisionOnly, wireframe, limitCityScenery, live, detailed, lowDetail, fences, tunnels, regional, block, showParcels, parcelFiles, tile, transit.replaced, transit.fittedBore,boatBanks],
   );
-  const map = useWorldStore(s => s.map);
   const [boxes, pavement, asphalt, wetAsphalt, walks, banks, facades, inlandWater] = useMemo(() => {
     const asphalt:Instance[]=[],wetAsphalt:Instance[]=[],walks:Instance[]=[],banks:Instance[]=[];
     const facades: Record<WaterfrontFinish, Instance[]> = { glass: [], brick: [], stone: [] };
@@ -520,6 +524,7 @@ export const LayoutInstances = memo(function LayoutInstances({
         </group>)}
       {buildingMeshes}
       {!wireframe && <StreetControlFaces items={controls} live={!!live} fitted={detailed}/>}
+      {!!crossings.length && <PedestrianSignals faces={crossings} live={live} onSelect={onSelect}/>}
       {detailed && signs.length>0 && <DowntownSigns items={signs} onSelect={onSelect}/>}
       {!!geometrySignals.length && <TrafficSignalLenses items={geometrySignals} live/>}
       <StreetPropInstances live={live} objects={props} onSelect={onSelect} renderFallback={items=><ShapeInstances items={items.flatMap(item=>item.parts.map(part=>({item,part})))} rearBoxes={live && detailed} shape="box" wireframe={false} onSelect={onSelect}/>}/>

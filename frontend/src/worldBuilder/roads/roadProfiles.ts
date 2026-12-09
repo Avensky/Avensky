@@ -16,6 +16,11 @@ export function armRegulation(control: Control, [dx]: Axis) {
   return control === "minor-stop" ? dx === 0 ? "stop" : "through" : control;
 }
 export const signalMastHeight=(lanes:number)=>lanes===6?8:lanes===4?7.65:7;
+export const turnJunction="junction-cross-arrows-6";
+export function streetProgram(item:LayoutObject,spec:RoadProfile) {
+  const scale=Math.max(item.size[0]/spec.piece.size[0],item.size[2]/spec.piece.size[2]);
+  return {dedicated:item.piece===turnJunction,clearance:Math.ceil(spec.width*scale)+2};
+}
 function profile(family: Family, lanes: number, arms: Axis[], control: Control, id: string, label: string) {
   const street=family==="street", intersection=control!=="through" || arms[0]===west;
   const laneWidth=street ? 3.35 : 3.65, shoulder=street ? .45 : 1.45;
@@ -129,6 +134,9 @@ for(const lanes of [2,4,6]) {
     for(const control of ["stop","signal"] as const) profile("street",lanes,[...arms],control,
       `junction-${key}-${control}-${lanes}`,`${key==="bend"?"Two-road turn":key==="tee"?"T-junction":"Four-way junction"} · ${control==="stop"?"all-way stop":"signals"} · ${lanes} lanes`);
 }
+// Existing six-lane saves retain their shared through lanes.
+profile("street",6,[west,east,north,south],"signal",turnJunction,
+  "Four-way junction · left, straight and right arrows · 6 lanes");
 /** A stop sign stands near-right of its own stop line. A signal is visible on the far side,
  * before the driver enters the intersection. All offsets are relative to the approach. */
 export function controlFixture([dx,dz]:Axis,width:number,span:number,control:Control) {
@@ -165,6 +173,7 @@ export function profileLanePaths(item:LayoutObject,spec:RoadProfile) {
       for(let i=0;i<incoming;i++) {
         // A left turn departs the innermost lane; a right turn departs the outside lane.
         if(cross>0 && i!==0 || cross<0 && i!==incoming-1)continue;
+        if(item.piece===turnJunction && cross===0 && i!==1)continue;
         const a=laneEnd(arm,true,i), b=laneEnd(exit,false,i);
         const local=[a];
         if(cross!==0) {
