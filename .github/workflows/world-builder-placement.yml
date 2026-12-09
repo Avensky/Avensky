@@ -156,6 +156,10 @@ jobs:
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml swimming
       - name: Verify short-window assisted ledge catches and anti-regrab rules
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml ledge_catch
+      - name: Verify low railing/fence vaults require a solid barrier and supported far-side landing
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml human_vault
+      - name: Verify collision-swept vault trajectory and blocked rail crossings
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml vaulting::tests
       - name: Verify human wall climbing, fall damage and death recovery
         run: 'cargo test --release --locked --manifest-path avenlab-server/Cargo.toml hub::'
       - name: Verify existing Ride Share payment, idempotent tickets and resume behavior
