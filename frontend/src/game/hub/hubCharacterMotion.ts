@@ -213,10 +213,15 @@ function sampleMotionWeights(actor: Pick<HubActor, "speed" | "grounded" | "swimm
 /** Keep reverse stepping separate from heading: the avatar keeps looking
  * forward, but both planted feet travel in the opposite stance direction.
  * Used only for real backward displacement, never for a camera rotation. */
-export function applyReverseGait(weights: Record<Motion, number>, backward: boolean) {
+export function applyReverseGait(weights: Record<Motion, number>, backward: boolean,
+  speed: number) {
   if (!backward) return;
-  weights.backWalk = weights.walk + weights.brisk;
-  weights.backRun = weights.run;
+  // Reverse pace is slower than forward running. Decide its own transition
+  // point from actual reverse speed, not the forward sprint's 4.6 m/s limit.
+  const quick = MathUtils.smoothstep(Number.isFinite(speed) ? speed : 0,1.85,2.75);
+  const movement = weights.walk + weights.brisk + weights.run;
+  weights.backWalk = movement * (1-quick);
+  weights.backRun = movement * quick;
   weights.walk = weights.brisk = weights.run = 0;
 }
 
@@ -280,7 +285,7 @@ export function createHubCharacterMotion(root: Object3D) {
       // Phase direction reverses only when the body actually moves back.
       // A slow backpedal gets a short dedicated stride rather than a
       // reversed forward-walk blend.
-      applyReverseGait(state.weights,direction < 0 && !actor.vaulting);
+      applyReverseGait(state.weights,direction < 0 && !actor.vaulting,state.speed);
       const blend = 1 - Math.exp(-dt * 14);
       for (const motion of motions) {
         const target = state.weights[motion];
