@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { AnimationMixer } from "three";
 import { createServer } from "vite";
 
 const named = (root, name) => {
@@ -24,11 +25,17 @@ test("both actual hero rigs animate each finger, wrist, ankle and toe joint in h
   });
   try {
     const {buildEmoteClips}=await vite.ssrLoadModule("/src/game/characters/garageEmotes.ts");
-    const {createHubCharacterEmotes}=await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
+    const {createHubCharacterEmotes,measureHubGait,measureHubVaultRig}=
+      await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
     for(const gender of ["female","male"]) await t.test(gender+" rig",async()=>{
       const path=new URL(`./fixtures/villager-${gender}-rig.json`,import.meta.url);
       const {scene}=await new GLTFLoader().parseAsync(await readFile(path,"utf8"),"");
-      const emotes=createHubCharacterEmotes();
+      const gaitRig=measureHubGait(scene), vaultRig=measureHubVaultRig(scene);
+      assert.ok(Number.isFinite(gaitRig.scale) && gaitRig.scale>.6 && gaitRig.scale<1.5,
+        `${gender} gait must use actual leg/ankle proportions`);
+      assert.ok(vaultRig.armReach>.28 && vaultRig.armReach<1.3,
+        `${gender} railing contact uses actual shoulder/elbow/hand length`);
+      const emotes=createHubCharacterEmotes(gaitRig,vaultRig);
       const clips=buildEmoteClips(scene,emotes);
       const targets=["walk","brisk","run","backWalk","jumpTakeoff","jumpRise",
         "jumpApex","jumpFall","jumpLand","vault"];
@@ -62,6 +69,43 @@ test("both actual hero rigs animate each finger, wrist, ankle and toe joint in h
       checkMoved("vault","foot_r");
       checkMoved("walk","hand_l");
       checkMoved("run","hand_r");
+      // Exercise evaluated avatar bones: authored tracks existing is not
+      // proof that a real rig bends correctly, or that a pose has no root
+      // translation. Sample all critical limb joints throughout each motion.
+      const mixer=new AnimationMixer(scene);
+      const origin=scene.position.clone();
+      const names=["hand_l","hand_r","foot_l","foot_r","ball_l","ball_r",
+        ...["l","r"].flatMap(side=>fingerNames.flatMap(digit=>
+          [1,2,3].map(part=>`${digit}_0${part}_${side}`)))];
+      const sampledJoints=names.map(name=>named(scene,name));
+      try{
+        for(const motion of targets){
+          const clip=clips.find(c=>c.name===`hub-${motion} ${motion}`);
+          const action=mixer.clipAction(clip);
+          action.play();action.paused=true;
+          const preceding=new Map();
+          for(let frame=0;frame<24;frame++){
+            action.time=clip.duration*frame/24;
+            mixer.update(0);scene.updateMatrixWorld(true);
+            assert.ok(Math.abs(scene.position.x-origin.x)<.00001 &&
+              Math.abs(scene.position.z-origin.z)<.00001,
+              `${gender} ${motion} must never author world X/Z`);
+            if(["jumpTakeoff","jumpRise","jumpApex","jumpFall","jumpLand","vault"].includes(motion))
+              assert.ok(Math.abs(scene.position.y-origin.y)<.00001,
+                `${gender} ${motion} must not lift the physics actor`);
+            for(const joint of sampledJoints){
+              const q=joint.quaternion;
+              assert.ok(Number.isFinite(q.lengthSq()) && Math.abs(q.lengthSq()-1)<.015,
+                `${gender} ${motion} ${joint.name}: invalid rotation`);
+              const prev=preceding.get(joint.name);
+              if(prev)assert.ok(prev.angleTo(q)<1.9,
+                `${gender} ${motion} ${joint.name}: abrupt frame-to-frame snap`);
+              preceding.set(joint.name,q.clone());
+            }
+          }
+          action.stop();mixer.update(0);
+        }
+      } finally {mixer.stopAllAction();mixer.uncacheRoot(scene);}
       for(const name of targets){
         const emote=emotes.find(e=>e.name===name);
         // Grounded gait has an intentional bounded visual pelvis bob ('rise'),
