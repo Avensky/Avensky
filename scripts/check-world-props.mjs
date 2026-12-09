@@ -84,7 +84,7 @@ function commercial(lod, id) {
 for (const piece of PIECES) {
   const {id} = piece;
   const prop = worldProp(id);
-  const row = {id, collection: prop.collection, lod: prop.lodCount, delivery: prop.delivery, collision: prop.collision};
+  const row = {id, label: piece.label, size: piece.size, solid: piece.solid !== false, collection: prop.collection, lod: prop.lodCount, delivery: prop.delivery, collision: prop.collision};
   try {
     place(id);
     row.placed = true;
@@ -110,9 +110,21 @@ for (const piece of PIECES) {
     }
   }
   results.push(row);
-  console.log("PROP " + JSON.stringify(row));
+
 }
 const textures = [...images.values()];
+const byId = new Map(results.map(row => [row.id, row]));
+let groupId = 0;
+for (const item of textures) {
+  const owners = [...new Set(item.refs)];
+  if (owners.length < 2) continue;
+  groupId++;
+  for (const id of owners) {
+    const row = byId.get(id);
+    (row.shared ??= []).push({group: groupId, bytes: item.bytes});
+  }
+}
+for (const row of results) console.log("PROP " + JSON.stringify(row));
 const summary = {
   total: results.length, placed: results.filter(row => row.placed).length,
   colliderErrors: results.filter(row => row.colliderError).length,
