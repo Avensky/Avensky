@@ -56,6 +56,7 @@ pub(crate) fn install(map: &mut BlockColliderFile) -> anyhow::Result<()> {
         };
         let paved = matches!(key.as_str(), "apron" | "access" | "pump-delivery-apron");
         layout.objects.push(LayoutObject {
+            trolley: None,
             id,
             name,
             position,

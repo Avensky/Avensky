@@ -18,6 +18,8 @@ export function streetFinish(o:LayoutObject):Finish|undefined {
   // The excavation tool and tunnel fitter share the "-floor" socket convention.
   // Keep their portable floors in the original batch unless the district already specifies asphalt.
   if (o.piece === "excavated-road" && !o.id.endsWith("-floor")) return "asphalt";
+  if (o.id==="mts-parking" || o.id==="mts-drive") return "asphalt";
+  if (o.id==="mts-path") return "concrete";
   if (o.piece === "sidewalk") return "concrete";
   if(o.piece==="canal-lift" || districtAsphalt(o))return "asphalt";
   if(o.id.startsWith("cross-street-") && o.piece==="road")return "asphalt";

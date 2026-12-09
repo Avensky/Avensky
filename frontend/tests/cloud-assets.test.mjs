@@ -149,13 +149,13 @@ test("the seven departure clips resolve through the private release gateway", ()
   }
 });
 
-test("the 95 World Builder evaluation models are addressable in the private staging release", () => {
+test("the 96 World Builder evaluation models are addressable in the private staging release", () => {
   const release = stagingRelease();
   const catalog = JSON.parse(readFileSync(new URL("../scripts/staging-world-models.json", import.meta.url), "utf8"));
   const prefix = "/models/staging-evaluation/";
   const runtime = { id: release.id, paths: release.assets };
-  assert.equal(catalog.length, 95);
-  assert.equal(new Set(catalog.map(item => item.url)).size, 95);
+  assert.equal(catalog.length, 96);
+  assert.equal(new Set(catalog.map(item => item.url)).size, 96);
   assert.deepEqual(
     Object.keys(release.assets).filter(url => url.startsWith(prefix)).sort(),
     catalog.map(item => item.url).sort(),

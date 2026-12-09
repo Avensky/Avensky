@@ -53,7 +53,9 @@ export type LayoutPart = {
   color?: string;
   solid?: boolean;
 };
+export type TrolleyLivery = { paint:string; wrap:"plain"|"stripe"|"coast" };
 export type LayoutObject = {
+  trolley?: TrolleyLivery;
   id: string;
   name: string;
   piece: string;
@@ -452,6 +454,11 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
         .length > 1
     )
       throw Error("Choose one asset type per piece");
+    if(item.trolley!==undefined){
+      const livery=object(item.trolley);
+      if(item.piece!=="sidewalk" || !color(livery.paint) || !["plain","stripe","coast"].includes(String(livery.wrap)) || typeof livery.wrap!=="string")
+        throw Error("Invalid trolley livery");
+    }
     if (item.terrain !== undefined) {
       if (!["terrain-grid", "tunnel-lining"].includes(String(item.piece))) throw Error("Invalid terrain piece");
       validateTerrain(item.terrain);
@@ -592,6 +599,7 @@ export function updatePiece(
       LayoutObject,
       | "name"
       | "piece"
+      | "trolley"
       | "parts"
       | "position"
       | "size"

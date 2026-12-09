@@ -1,3 +1,5 @@
+import { RegionalTransit } from "./RegionalTransit";
+import { isAutomaticGate } from "./trolleyService";
 import { GridDetails } from "./GridDetails";
 import { isBikeLink, isGridReturn } from "./gridDetailGeometry";
 import { CityRoadMarkings } from "./CityRoadMarkings";
@@ -264,7 +266,7 @@ export const LayoutInstances = memo(function LayoutInstances({
     [limitCityScenery,live,collisionOnly,wireframe,visibleObjects,exclude]);
   const detailed=!wireframe && !collisionOnly;
   const stagedScenery = useVisibleObjects(useMemo(() => detailed
-    ? objects.filter(item => item.id !== exclude && stagingSceneryFor(item.piece) && !geographicTreeDefinition(item))
+    ? objects.filter(item => item.id !== exclude && !isAutomaticGate(item) && stagingSceneryFor(item.piece) && !geographicTreeDefinition(item))
     : [], [objects, exclude, detailed]), hiddenIds);
   const boatBanks = useMemo(() => {
     const rows: LayoutObject[] = [], hullsByRow = new Map<string, LayoutObject[]>(), owners = new Map<string, string>();
@@ -532,6 +534,7 @@ export const LayoutInstances = memo(function LayoutInstances({
           <HarborStreet item={o} live={live}/>
         </group>)}
       {buildingMeshes}
+      {detailed && <RegionalTransit items={controls} network={network} live={!!live} low={!!lowDetail} onSelect={onSelect}/>}
       {detailed && <GridDetails items={controls} network={network} low={!!lowDetail} onSelect={onSelect}/>}
       {!wireframe && <StreetControlFaces items={controls} live={!!live} fitted={detailed}/>}
       {!!crossings.length && <PedestrianSignals faces={crossings} live={live} onSelect={onSelect}/>}

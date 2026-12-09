@@ -1,3 +1,4 @@
+import {regionalTransit} from "../frontend/src/worldBuilder/generation/regionalTransit.ts";
 import {regionalExpansion} from "../frontend/src/worldBuilder/generation/regionalExpansion.ts";
 import {readFileSync, writeFileSync} from "node:fs";
 import {emptyLayout, parseLayout} from "../frontend/src/worldBuilder/document/layoutDocument.ts";
@@ -12,6 +13,7 @@ import {colliderBox} from "../frontend/src/worldBuilder/generation/excavation.ts
 
 const id="binational_practice";
 const network=binationalRoads(), districts=districtRoads(), airports=regionalAirportSites(region.project);
+const transit=regionalTransit(districts);
 const expansion=regionalExpansion([...network.paths,...districts]);
 const profiles=network.paths.map(path=>({
   ...path, elevated:false,
@@ -39,8 +41,10 @@ for(const {airport,x,z,yaw,length,width} of airports){
 }
 const {west:x0,east:x1,north:z0,south:z1}=region.bounds;
 const relief=regionalRelief({prefix:"binational",bounds:{x0,x1,z0,z1},xCuts:[],zCuts:[],openings:[],
-  waterFromShoreTiles:true,spacing:{x:250,z:250,water:110},roads:[...profiles,...districts,...expansion.paths.map(p=>({...p,elevated:false}))],elevation:ground,water:waterAt});
+  waterFromShoreTiles:true,spacing:{x:250,z:250,water:110},roads:[transit.profile,...profiles,...districts,...expansion.paths.map(p=>({...p,elevated:false}))],elevation:ground,water:waterAt});
 relief.land=regionalMarinaLand(relief.land);
+// Reclaim repeated label bytes for transit without changing any terrain IDs.
+for(const tile of relief.land) if(tile.name==="Regional relief")tile.name="Relief";
 // Preserve each water tile's stable editor ID and survey index. A short display
 // label leaves room for physical waterfront facilities in the native editor.
 for(const tile of relief.waters) {
@@ -49,7 +53,7 @@ for(const tile of relief.waters) {
 }
 const landmarks=districtObjects(relief.land,[...network.paths,...districts,...expansion.paths]);
 const layout=parseLayout({...emptyLayout(id),title:"San Diego–Baja",base:"replace",repeat:false,ground:false,
-  spawns:network.spawns,objects:[...network.objects,...expansion.objects,...landmarks,...regionalMarinaObjects(),...siteObjects,...regionalAirportObjects(region.project,fieldElevation),...relief.land,...relief.waters]});
+  spawns:network.spawns,objects:[...network.objects,...expansion.objects,...landmarks,...transit.objects,...regionalMarinaObjects(),...siteObjects,...regionalAirportObjects(region.project,fieldElevation),...relief.land,...relief.waters]});
 const doc=parseMapDocument(withLayoutMap({schema_version:2,map_id:id,sky:"foggy_day",
   coordinate_system:{units:"meters",up_axis:"y",forward_axis:"+z"},cell:[1000,1000],surface:{road_y:0},
   layout:{kind:"fixed_grid",origin:[0,0],size:[1,1]},visuals:[],roads:[],buildings:[],

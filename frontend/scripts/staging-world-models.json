@@ -747,5 +747,12 @@
     "family": "Animated trees",
     "label": "Sycamore",
     "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/vehicles/transit/skoda39t.glb",
+    "sha256": "9d26ce3c73a8abc8b483893cc7b9a14d620cd6d0520c09e2ba8fe3e23e9f5f7e",
+    "size": 11370992,
+    "family": "Vehicles",
+    "label": "Škoda 39T · articulated trolley"
   }
 ]
