@@ -210,6 +210,16 @@ function sampleMotionWeights(actor: Pick<HubActor, "speed" | "grounded" | "swimm
   return state;
 }
 
+/** Keep reverse stepping separate from heading: the avatar keeps looking
+ * forward, but both planted feet travel in the opposite stance direction.
+ * Used only for real backward displacement, never for a camera rotation. */
+export function applyReverseGait(weights: Record<Motion, number>, backward: boolean) {
+  if (!backward) return;
+  weights.backWalk = weights.walk + weights.brisk;
+  weights.backRun = weights.run;
+  weights.walk = weights.brisk = weights.run = 0;
+}
+
 /** Standalone callers receive an independent result. The live controller below
  * owns and reuses its sampler state, without sharing mutable weights with peers.
  */
@@ -267,14 +277,10 @@ export function createHubCharacterMotion(root: Object3D) {
         priorFeet.fromArray(shown.feet); hasFeet = true;
       }
       if (state.speed < .035) direction = 1;
-      if (direction < 0 && !actor.vaulting) {
-        // Reverse stance phase cancels actual backward world travel.
-        // A short backWalk replaces forward walking (instead of moonwalking)
-        // while faster reverse movement retains the older backRun transition.
-        state.weights.backWalk = state.weights.walk + state.weights.brisk;
-        state.weights.backRun = state.weights.run;
-        state.weights.walk = state.weights.brisk = state.weights.run = 0;
-      }
+      // Phase direction reverses only when the body actually moves back.
+      // A slow backpedal gets a short dedicated stride rather than a
+      // reversed forward-walk blend.
+      applyReverseGait(state.weights,direction < 0 && !actor.vaulting);
       const blend = 1 - Math.exp(-dt * 14);
       for (const motion of motions) {
         const target = state.weights[motion];
