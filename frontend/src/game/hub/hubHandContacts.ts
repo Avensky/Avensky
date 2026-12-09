@@ -1,7 +1,7 @@
 import { MathUtils, Quaternion, Vector3, type Object3D } from "three";
 import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from "../characters/garageEmotes";
 import type { HubMotionActor } from "./hubMotionPresentation";
-import { VAULT_ASCEND_END, VAULT_DURATION } from "./hubVaultMotion";
+import { VAULT_ASCEND_END, VAULT_DURATION, VAULT_MIN_FRONT, VAULT_MAX_FRONT, VAULT_MIN_HEIGHT, VAULT_MAX_HEIGHT } from "./hubVaultMotion";
 
 function measureSide(root: Object3D, side: "l" | "r") {
   const arm = driverArm(root, side), palm = driverHand(root, side);
@@ -108,7 +108,15 @@ export function createHubHandContacts(root: Object3D) {
         // Lean at the waist until the target is inside the arm's reach.
         // Keep some elbow flex and let the limb solver cap impossible reaches.
         const depth = front - (wall ? .025 : .055) - reach * .84 - pivot.z;
-        const lean = brace ? 1.26 : Math.asin(MathUtils.clamp(depth / shoulder.length(), -.15, .79));
+        let lean = Math.asin(MathUtils.clamp(depth / shoulder.length(), -.15, .79));
+        if (brace && actor.vault_height !== undefined) {
+          // On high, close obstacles the shoulders must stay behind the
+          // wrists. Low, distant rails call for a deeper forward fold.
+          const high = MathUtils.smoothstep(actor.vault_height, .84, VAULT_MAX_HEIGHT);
+          const low = 1 - MathUtils.smoothstep(actor.vault_height, VAULT_MIN_HEIGHT, .83);
+          lean = 1.26 - .81 * high * (1 - MathUtils.smoothstep(front, VAULT_MIN_FRONT, .56))
+            + .29 * low * MathUtils.smoothstep(front, .59, VAULT_MAX_FRONT);
+        }
         const bend = lean - Math.atan2(shoulder.z, shoulder.y);
         pitch(spine, bend);
         pitch(neck, -.68 * bend);
@@ -118,7 +126,10 @@ export function createHubHandContacts(root: Object3D) {
             s.foot.getWorldPosition(s.ankle);
             s.foot.getWorldQuaternion(s.facing);
           }
-          const drop = MathUtils.clamp(local(left.shoulder, shoulder).y - height - .04 - .84 * reach, 0, .31);
+          local(left.shoulder, shoulder);
+          const across = Math.hypot(shoulder.x - .265, front + .032 - left.palmLength - shoulder.z);
+          const vertical = Math.sqrt(Math.max(0, (.97 * reach) ** 2 - across ** 2));
+          const drop = MathUtils.clamp(shoulder.y - height - .04 - Math.min(.84 * reach, vertical), 0, .35);
           pelvis.parent!.getWorldPosition(goal);
           goal.add(axis.set(0, -drop, 0).applyQuaternion(rotation));
           pelvis.position.add(pelvis.parent!.worldToLocal(goal));

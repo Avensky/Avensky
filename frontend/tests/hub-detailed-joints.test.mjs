@@ -195,7 +195,9 @@ test("hand contacts follow the measured surface through display smoothing and re
             .map(name => point(name+"_"+side).z));
           assert.ok(Math.max(...z) > .52 && Math.max(...z) <= .551, "one hand stays at the wall");
         }
-        for (const [height,front,interval] of [[.835,.56,1],[.89,.59,4]]) {
+        // Include the four extreme height/distance pairs accepted by the server.
+        for (const [height,front,interval] of [[.835,.56,1],[.89,.59,4],
+          [.48,.34,4],[.48,.83,4],[1.18,.34,4],[1.18,.83,4]]) {
           motion.reset();
           let y=0;
           for (let tick=0;tick<=11;tick++) {
