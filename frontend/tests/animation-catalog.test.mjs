@@ -13,7 +13,7 @@ test("source catalog preserves bag variants, static poses and separate contextua
   // The base catalog is stable; the human movement controller may add
   // explicit, tested swim/climb motion clips without invalidating its inventory.
   const movementClips = ["hub-tread","hub-swim","hub-climb","hub-hang","hub-shimmy","hub-corner",
-    "hub-backWalk","hub-vault","hub-dead"];
+    "hub-backWalk","hub-vault","hub-vaultLowFar","hub-vaultHighNear","hub-vaultHighFar","hub-dead"];
   const installed = movementClips.filter(id => catalog.records.some(record => record.id === id));
   assert.equal(report.counts.records, 373 + installed.length);
   assert.equal(report.counts.uniqueIds, report.counts.records);

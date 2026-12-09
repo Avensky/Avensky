@@ -1919,7 +1919,8 @@ mod human_vault_tests {
         assert!(frame["actors"][0]["vault_progress"].as_f64().unwrap()<=0.01);
         let height=frame["actors"][0]["vault_height"].as_f64().unwrap();
         let front=frame["actors"][0]["vault_front"].as_f64().unwrap();
-        assert!((height-0.86).abs()<0.02,"rail top must be measured by the server");
+        assert!((height-0.835).abs()<0.02,
+            "rail height is measured above the initial feet, not the world origin");
         assert!((0.34..=0.83).contains(&front),"front face must be a real collision hit");
         let mut peak=first.y;
         let mut largest=0.0_f32;
