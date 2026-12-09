@@ -1,3 +1,8 @@
+import { districtKits } from "../generation/districtKits";
+import { resourceSites } from "../industry/resources";
+import { industrialModel } from "../industry/catalog";
+import { useIndustry } from "../industry/privateIndustry";
+import { IndustryInstaller } from "../industry/Industry";
 import { parkKits } from "../generation/parkKits";
 import { circleKits } from "../generation/roundabouts";
 import { turningStreetTemplates } from "../generation/turningStreets";
@@ -30,7 +35,11 @@ export function SceneKitPlacement({ base, parentId, enter }: {
   const currentKit = kitId.startsWith("group:") && !samples.some(s => "group:" + s.id === kitId) ? sceneKits[0].id : kitId;
   const kit = useMemo(() => sceneTemplate(base, currentKit), [base, currentKit]);
   const bounds = useMemo(() => selectionBounds({ ...base, objects: kit.objects }, kit.objects.map(o => o.id))!, [base, kit]);
+  const services=useMemo(()=>[...new Set(resourceSites(kit.objects).map(s=>s.service))],[kit]);
+  const usesPack=kit.objects.some(o=>industrialModel(o.piece));
+  const art=useIndustry(usesPack);
   const detailedArtMissing = kit.objects.some(member => {
+    if(industrialModel(member.piece)&&art.file)return false;
     const staged = stagingSceneryFor(member.piece);
     return staged && (!stagingAssetsEnabled || !staged.urls.some(assetAvailable));
   });
@@ -97,7 +106,9 @@ export function SceneKitPlacement({ base, parentId, enter }: {
       <select value={currentKit} disabled={!!review} onChange={e => { setKitId(e.target.value); setError(""); }}>
         <optgroup label="Street junctions">{[...turningStreetTemplates,...circleKits].map(entry =>
           <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
-        <optgroup label="Parks and lake drives">{parkKits.map(entry =>
+        <optgroup label="Freight, industry and city services">{districtKits.filter(k=>!k.id.startsWith("park-")).map(entry =>
+          <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
+        <optgroup label="Parks and lake drives">{[...districtKits.filter(k=>k.id.startsWith("park-")),...parkKits].map(entry =>
           <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
         <optgroup label="Scene kits">{sceneKits.map(entry =>
           <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
@@ -105,6 +116,8 @@ export function SceneKitPlacement({ base, parentId, enter }: {
           <option key={group.id} value={"group:" + group.id}>{group.name} · {group.objectIds.length} pieces ({group.id})</option>)}</optgroup>}
       </select>
     </label>
+    {!!services.length && <p className="ww-route-note">Resource sites · {services.join(" · ")}</p>}
+    {usesPack && <IndustryInstaller/>}
     <WorldGeometryPicture objects={kit.objects} label={kit.name + " arrangement"}/>
     <div className="ww-route-summary"><strong>{kit.objects.length} editable pieces</strong>
       <span>{Math.ceil(bounds.max[0] - bounds.min[0])} × {Math.ceil(bounds.max[2] - bounds.min[2])} m</span></div>

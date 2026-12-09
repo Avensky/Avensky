@@ -1,3 +1,4 @@
+import { industryPieces, ladder } from "../industry/catalog.ts";
 import { parkPieces } from "../props/parkPieces.ts";
 import { CLASSIC_FLEET_MAP, installedMapId } from "../../store/selection/worldCatalogCore.ts";
 import {currentRidgePavement} from "../generation/westRidgePavement.ts";
@@ -158,6 +159,7 @@ const RAW_PIECES: Piece[] = [
   ...stagingSceneryPieces,
   ...plantingPieces,
   ...parkPieces,
+  ...industryPieces, ladder,
   guideMarker,
   ...fencePieces,
   ...VEHICLE_ASSETS.map((a) => ({

@@ -1,5 +1,6 @@
 //! Staging free-drive rooms retain a parked road car and move its driver on foot.
 pub(crate) mod taxi;
+pub(crate) mod ladder;
 use crate::physics::{PhysicsWorld, SIMULATION_DT};
 use rapier3d::{control::KinematicCharacterController, prelude::*};
 use rapier3d::na::{Quaternion, UnitQuaternion};
@@ -327,11 +328,13 @@ impl Hub {
                 if fresh && walker.grounded { walker.vertical = 5.15; walker.grounded = false; }
             }
             walker.vertical = (walker.vertical - 14.5 * dt).max(-24.0);
+            let climbing = ladder::ascent(physics, walker.feet, direction);
+            if climbing { walker.vertical = 1.75; }
             let pace = if walker.motion.run { RUN } else { WALK };
             let prior = walker.feet;
             let position = Isometry::translation(prior.x, prior.y + CENTER, prior.z);
             let movement = controller.move_shape(dt, &physics.bodies, &physics.colliders, &physics.query_pipeline,
-                &shape, &position, (direction * pace + Vector::y() * walker.vertical) * dt,
+                &shape, &position, (direction * (if climbing { 0.42 } else { pace }) + Vector::y() * walker.vertical) * dt,
                 QueryFilter::default().exclude_sensors(), |_| {});
             walker.feet += movement.translation;
             walker.grounded = movement.grounded;

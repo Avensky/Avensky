@@ -1,3 +1,4 @@
+import { districtKit, districtKits } from "./districtKits.ts";
 import { parkKit, parkKits } from "./parkKits.ts";
 import { cargoQuayFreeboard, harborVesselFit, mooredHarborVessel } from "./harborVessel.ts";
 import { isWaterRegion, waterSurfaceAt } from "./waterRegions.ts";
@@ -107,6 +108,8 @@ export function reusableSceneGroups(base: WorldLayout) {
 }
 
 export function sceneTemplate(base: WorldLayout, kitId: string) {
+  const district=districtKits.find(entry=>entry.id===kitId);
+  if(district)return {name:district.name,use:district.use,objects:districtKit(district.id),prefix:"scene-"+district.id,sourceId:null};
   const park=parkKits.find(entry=>entry.id===kitId);
   if(park) return {name:park.name,use:park.use,objects:parkKit(park.id),prefix:"scene-"+park.id,sourceId:null};
   const circle=circleKits.find(entry=>entry.id===kitId);

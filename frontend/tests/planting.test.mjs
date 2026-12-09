@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { zipSync } from "fflate";
-import { installedPlant, originalPlants, plants, plantTypes, plantingPieces, plantType, plantModel } from "../src/worldBuilder/planting/catalog.ts";
+import { streetPalm, installedPlant, originalPlants, plants, plantTypes, plantingPieces, plantType, plantModel } from "../src/worldBuilder/planting/catalog.ts";
 import { readPlantPack } from "../src/worldBuilder/planting/readPlantPack.ts";
 import { specimens } from "../src/worldBuilder/planting/verges.ts";
 import { pieceById, makePieceObject, emptyLayout, layoutJSON, parseLayoutText } from "../src/worldBuilder/document/layoutDocument.ts";
@@ -15,12 +15,14 @@ import { plantingGround } from "../src/worldBuilder/generation/coastalPlanting.t
 const make=(id,i=0)=>makePieceObject(pieceById(id),id+"-"+i,id,[i*15,0,0],37);
 const ground=terrainPatch("soil","Soil",[-140,140].map(z=>[-140,140].map(x=>[x,-.09,z])),"#627237","terrain-grid","grass");
 test("Distinct verified models, two river ground surfaces and lake trees are searchable and survive a save",()=>{
-  assert.equal(plants.length,108);
+  assert.equal(plants.length,111);
   assert.equal(originalPlants.length,100);
   assert.equal(plants.filter(p=>installedPlant(p,100)).length,100);
-  assert.ok(plants.every(p=>installedPlant(p,108) && !installedPlant(p,0)));
-  assert.equal(new Set(plants.map(p=>p.sha256)).size,108);
-  assert.equal(new Set(plants.map(p=>p.path)).size,108);
+  assert.equal(plants.filter(p=>installedPlant(p,108)).length,108);
+  assert.equal(streetPalm("avenue",24).id,"plant-Helios3_01");
+  assert.ok(plants.every(p=>installedPlant(p,111) && !installedPlant(p,0)));
+  assert.equal(new Set(plants.map(p=>p.sha256)).size,111);
+  assert.equal(new Set(plants.map(p=>p.path)).size,111);
   assert.deepEqual(new Set(plants.map(p=>p.group)),new Set(plantTypes));
   for(const p of plants){
     assert.match(p.sha256,/^[a-f0-9]{64}$/);

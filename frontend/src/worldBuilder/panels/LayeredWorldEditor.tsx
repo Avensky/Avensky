@@ -69,6 +69,10 @@ import "../worldWorkspace.css";
 
 import { useInstalledTransportPieces } from "../models/transportArt";
 import { PieceCatalogPage } from "./PieceCatalogPage";
+import { propUses } from "../props/cityCuration";
+import { works } from "../industry/catalog";
+import { useIndustry } from "../industry/privateIndustry";
+import { IndustryInstaller } from "../industry/Industry";
 import { PropAlternatives } from "./PropAlternatives";
 import { searchWorldProps, worldProp } from "../props/worldPropCatalog";
 import { plantType } from "../planting/catalog";
@@ -96,7 +100,7 @@ function download(name: string, contents: string) {
 const palettePieces = new Map(PIECES.map(piece => [piece.id, piece]));
 function paletteAvailable(id: string) {
   const stage = stagingSceneryFor(id);
-  return !stage || stage.kind==="tree" || (stagingAssetsEnabled && assetAvailable(stage.urls[0]));
+  return id.startsWith("stage-prop-") || !stage || stage.kind==="tree" || (stagingAssetsEnabled && assetAvailable(stage.urls[0]));
 }
 function catalogMatches(piece: Piece, category: Catalog) {
   const text = (piece.id + " " + piece.label + " " + piece.collection).toLowerCase();
@@ -157,12 +161,17 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
   const path = useMemo(() => doc ? scopePath(doc, validScope) : [], [doc, validScope]);
   const item = doc?.objects.find(object => object.id === s.selected);
   const kind = doc ? scopeChildKind(doc, validScope) : null;
-  const installed = useInstalledTransportPieces();
+  const transport = useInstalledTransportPieces();
+  const pack=useIndustry(panel==="catalog"&&catalog==="props");
+  const installed=useMemo(()=>pack.file?new Set([...transport,...works.models.map(m=>m.id)]):transport,[transport,pack.file]);
+  const [useFilter,setUseFilter]=useState("");
+  const [allVersions,setAllVersions]=useState(false);
   const [plantFilter,setPlantFilter]=useState("");
   const library = useMemo(() => panel !== "catalog" ? [] : searchWorldProps(search, {
     installed, include: entry => paletteAvailable(entry.id) && catalogMatches(palettePieces.get(entry.id)!, catalog) &&
+      (catalog!=="props" || ((!useFilter || entry.use===useFilter) && (allVersions || !!search.trim() || entry.status==="Preferred"))) &&
       (catalog!=="greenery" || !plantFilter || plantType(entry.id)===plantFilter),
-  }).map(entry => palettePieces.get(entry.id)!), [panel, catalog, search, installed, plantFilter]);
+  }).map(entry => palettePieces.get(entry.id)!), [panel, catalog, search, installed, plantFilter,useFilter,allVersions]);
   const cancelImport = useCallback(() => { importSequence.current++; }, []);
   useEffect(() => {
     const generation = persistenceGeneration;
@@ -547,9 +556,18 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
         {panel === "catalog" && !s.placing && catalog !== "tunnels" && <>
           {["parking","transport","bridges"].includes(catalog) && <TransportInstaller/>}
           {catalog==="road-rails" && <FenceInstaller/>}
+          {catalog==="props" && <>
+            <IndustryInstaller/>
+            <label className="ww-field">Prop use<select value={useFilter} onChange={e=>setUseFilter(e.target.value)}>
+              <option value="">All uses</option>{propUses.map(use=><option key={use}>{use}</option>)}
+            </select></label>
+            <label className="ww-field"><input type="checkbox" checked={allVersions} onChange={e=>setAllVersions(e.target.checked)}/>
+              Include variants and manual props</label>
+            {search.trim()&&<p className="ww-note">Search includes every version.</p>}
+          </>}
           {catalog==="greenery" && <PlantPicker value={plantFilter} change={setPlantFilter}/>}
           <label className="ww-field"><span>Find a piece</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search…" aria-label="Search world pieces"/></label>
-          <PieceCatalogPage key={JSON.stringify([catalog, search,plantFilter])} pieces={library}>{piece => <WorldTile key={piece.id} title={piece.label} detail={catalog==="greenery" || piece.model?.asset.startsWith("wb-") ? piece.collection : undefined} selected={s.placing === piece.id} onPress={() => choose(piece)}><PrefabPortrait piece={piece}/></WorldTile>}</PieceCatalogPage>
+          <PieceCatalogPage key={JSON.stringify([catalog, search,plantFilter,useFilter,allVersions])} pieces={library}>{piece => <WorldTile key={piece.id} title={piece.label} detail={catalog==="props" ? worldProp(piece.id)?.use : catalog==="greenery" || piece.model?.asset.startsWith("wb-") ? piece.collection : undefined} selected={s.placing === piece.id} onPress={() => choose(piece)}><PrefabPortrait piece={piece}/></WorldTile>}</PieceCatalogPage>
           {!library.length && <p className="ww-note">No pieces match.</p>}
         </>}
         {s.placing && panel === "catalog" && <div className="ww-placement-controls">

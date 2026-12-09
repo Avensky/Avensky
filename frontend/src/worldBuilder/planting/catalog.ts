@@ -19,7 +19,7 @@ function plant(id:string,label:string,size:V3,collection:string,description:stri
 }
 
 export const plantingPieces:Piece[]=[
-  plant("scenic-pine","Valley pine",[4,11,4],"River Crossing","River Valley, shore and bluff pine"),
+  plant("scenic-pine","Valley pine · branched canopy",[4,11,4],"River Crossing","Pine with layered sprays for valley slopes and shores"),
   plant("street-tree","Promenade shade tree",[6,9,6],"River Crossing","Quayside street tree"),
   plant("scenic-grass-floor-lush","Quayside lawn",[10,.15,10],"River Crossing","Grass ground cover on flat land"),
   plant("scenic-grass-grid-lush","Riverbank lawn",[10,.15,10],"River Crossing","Grass following the terrain grid"),
@@ -29,8 +29,18 @@ export const plantingPieces:Piece[]=[
     p.group+" · "+p.finish,p.path)),
 ];
 
-// The original download remains installable and its saved IDs stay valid.
-export const isShrubExpansion=(p:PlantModel)=>/^plant-Garden(9|110)_/.test(p.id);
-export const originalPlants=plants.filter(p=>!isShrubExpansion(p));
-export const installedPlant=(p:PlantModel,count:number)=>count===plants.length ||
-  (count===originalPlants.length && !isShrubExpansion(p));
+// Append-only generations keep both older private downloads usable offline.
+export const heliosPalms=plants.filter(p=>p.id.startsWith("plant-Helios3_"));
+export const shrubPack=plants.slice(0,plants.length-heliosPalms.length);
+export const originalPlants=shrubPack.filter(p=>!/^plant-Garden(9|110)_/.test(p.id));
+export const versions=[originalPlants,shrubPack,plants];
+const required=new Map<string,number>();
+for(const version of versions)for(const model of version)if(!required.has(model.id))required.set(model.id,version.length);
+export const requiredCount=(p:PlantModel)=>required.get(p.id)!;
+export const installedPlant=(p:PlantModel,count:number)=>count>=requiredCount(p);
+export function streetPalm(id:string,height:number) {
+  // Keep a street's saved scale and trunk collision. Vary crowns without a new random seed per frame.
+  let hash=0;
+  for(const ch of id)hash=Math.imul(31,hash)+ch.charCodeAt(0);
+  return heliosPalms[height>=19?2:hash&1];
+}

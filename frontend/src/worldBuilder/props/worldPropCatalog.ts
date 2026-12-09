@@ -1,3 +1,5 @@
+import { propUse } from "./cityCuration.ts";
+import { industrialModel, works } from "../industry/catalog.ts";
 import { plantModel } from "../planting/catalog.ts";
 import { roadProfile } from "../roads/roadProfiles.ts";
 import { PIECES, type Piece } from "../document/layoutDocument.ts";
@@ -35,6 +37,7 @@ function sourceOf(piece: Piece): Source {
     collision: piece.solid !== false && piece.parts.some(part => part.solid !== false) ? "authored-parts" : "none",
     roadWidthsM: [], socketCount: 0,
   };
+  if(!piece.id.startsWith("stage-prop-")&&industrialModel(piece.id))return {...authored,artId:"sha256:"+works.sha256+"#"+piece.id,delivery:"local-pack",lodCount:1};
   const plant=plantModel(piece.id);
   if(plant)return {...authored,artId:"sha256:"+plant.sha256,delivery:"local-pack",lodCount:1};
   const profile=roadProfile(piece.id);
@@ -68,13 +71,17 @@ function sourceOf(piece: Piece): Source {
 }
 
 function describe(piece: Piece) {
-  const {family, role, terms, usedIn} = worldPropRole(piece);
+  const base=worldPropRole(piece);
+  const policy=propUse(piece.id);
+  const {family,role}=policy.family??base;
+  const terms=[...base.terms,...words(policy.aliases)];
+  const usedIn=base.usedIn;
   const source = sourceOf(piece);
   const stageNode = stagingSceneryFor(piece.id)?.node;
   const name = role.toLowerCase() === piece.label.toLowerCase() ? piece.label : role + " · " + piece.label;
-  const label = name + " · " + piece.collection + (stageNode === undefined ? "" : " · Node " + stageNode);
+  const label = name + " · " + (piece.id.startsWith("city-")&&industrialModel(piece.id)?"City · ":"") + piece.collection + (stageNode === undefined ? "" : " · Node " + stageNode);
   return { id: piece.id, label, sourceLabel: piece.label, collection: piece.collection!, category: piece.category,
-    role, family, terms, description: piece.description, sizeM: piece.size,
+    role, family, terms, ...(policy.use?{use:policy.use}:{}), status:policy.status, ...(policy.note?{note:policy.note}:{}), description: piece.description, sizeM: piece.size,
     ...(usedIn ? {usedIn} : {}), ...source };
 }
 type Definition = ReturnType<typeof describe>;
@@ -109,7 +116,7 @@ function quality(prop: WorldProp, installed?: ReadonlySet<string>) {
   // The CLI can inspect the catalog without a device. A known inventory lets the
   // editor prefer a fitted model over a local-pack piece currently shown as a proxy.
   const localArt = prop.delivery === "local-pack" && installed ? (installed.has(prop.id) ? 8 : -14) : 0;
-  return (prop.usedIn ? 12 : 0) + (prop.delivery === "authored-prefab" ? 0 : 8)
+  return (prop.status==="Manual only"?-40:prop.status==="Variant"?-6:0) + (prop.usedIn ? 12 : 0) + (prop.delivery === "authored-prefab" ? 0 : 8)
     + (prop.collision === "measured-mesh" ? 4 : 0) + (prop.roadWidthsM.length || prop.socketCount ? 3 : 0)
     + Math.min(2, Math.max(0, prop.lodCount - 1)) + localArt;
 }
@@ -125,7 +132,7 @@ function searchTerms(record: WorldProp) {
     }
     main.add("m");
   }
-  const additional = words([record.id, record.collection, record.description, record.usedIn ?? ""].join(" "));
+  const additional = words([record.use??"",record.id, record.collection, record.description, record.usedIn ?? ""].join(" "));
   return {record, main, all: new Set([...main, ...additional])};
 }
 

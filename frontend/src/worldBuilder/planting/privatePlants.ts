@@ -6,11 +6,10 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { embeddedTextureImages } from "../../assets/embeddedTextureImages";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { artTransaction, localArt } from "../state/localArt";
-import { originalPlants, plants, type PlantModel } from "./catalog.ts";
+import { versions, type PlantModel } from "./catalog.ts";
 
 const key="plant-pack-v1";
-const originalRevision=originalPlants.map(p=>p.sha256).join("");
-const revision=plants.map(p=>p.sha256).join("");
+const revisions=new Map(versions.map(v=>[v.length,v.map(p=>p.sha256).join("")]));
 const store=create<{installed:boolean;count:number;busy:boolean;error:string}>(()=>({installed:false,count:0,busy:false,error:""}));
 let started=false;
 export function usePlantPack(active=true) {
@@ -20,8 +19,7 @@ export function usePlantPack(active=true) {
     started=true;
     void localArt<string>(key).then(id=>{
       if(store.getState().installed)return;
-      if(id===revision) store.setState({installed:true,count:plants.length});
-      else if(id===originalRevision)store.setState({installed:true,count:originalPlants.length});
+      for(const [count,revision] of revisions)if(id===revision)store.setState({installed:true,count});
     }).catch(()=>{ /* The built-in planting stays available without storage. */ });
   },[active]);
   return state;
@@ -36,7 +34,7 @@ export async function installPlants(file:File) {
     // Update the completion marker and every model in one atomic write.
     await artTransaction("readwrite",db=>{
       for(const [id,blob] of blobs) db.put(blob,key+"/"+id);
-      db.put(blobs.size===plants.length?revision:originalRevision,key);
+      db.put(revisions.get(blobs.size)!,key);
       return ()=>undefined;
     });
     store.setState({installed:true,count:blobs.size});

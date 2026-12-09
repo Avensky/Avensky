@@ -14,7 +14,6 @@ import { pineBatches, uploadInstances } from "./pineLod";
 import { stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { NearbyTrees } from "./NearbyTrees";
 import { treeModels } from "./treeDetail";
-import { pineGeometry, pineSpray } from "./pineGeometry";
 import { coastalPalm } from "./coastalPalm";
 import { geographicTreeCanopy } from "./geographicTreeCanopy";
 import { useFoliageAtlas } from "./foliageAtlas";
@@ -73,10 +72,13 @@ export function ScenicProps({ items, pine, onSelect, live = false, local = false
   // Interactive editor instances keep their stable source indices and full mesh.
   const split = adaptive && pine && live && !local && !onSelect && items.length>=32;
   const palm = species === "coastal-feather-palm";
-  const distant = useMemo(()=>split ? (palm ? coastalPalm(true) : broadleaf?geographicTreeCanopy(species ?? "street-tree","coarse"):pineGeometry(true,true)) : null,[split,palm,broadleaf,species]);
-  const geometry = useMemo(() => palm ? coastalPalm(!adaptive) : broadleaf ? geographicTreeCanopy(species ?? "street-tree",adaptive ? "middle" : "coarse") : pine ? pineGeometry(live) : rockGeometry(), [pine,live,palm,broadleaf,adaptive,species]);
-  const spray = useMemo(()=>pine && !broadleaf && !palm && detailed ? pineSpray() : null,[pine,broadleaf,palm,detailed]);
-  useEffect(()=>()=>spray?.dispose(),[spray]);
+  // Legacy Valley pine slots keep their footprint and wind. Every distance
+  // now uses actual branches and cutout sprays, including low-detail previews.
+  const leafy = pine && !palm;
+  const crown = !species || species==="scenic-pine" ? (broadleaf?"street-tree":"stage-tree-pine-2") : species;
+  const distant = useMemo(()=>split ? (palm ? coastalPalm(true) : geographicTreeCanopy(crown,"coarse")) : null,[split,palm,crown]);
+  const geometry = useMemo(() => palm ? coastalPalm(!adaptive) : leafy ?
+    geographicTreeCanopy(crown,adaptive&&detailed ? "middle" : "coarse") : rockGeometry(), [leafy,palm,adaptive,detailed,crown]);
   const modelsEnabled = !palm && stagingAssetsEnabled && live && pine && adaptive && detailed && !local && !onSelect;
   const models = useMemo(()=>modelsEnabled ? treeModels() : null,[modelsEnabled]);
   const palmClock = useRef({ value: 0 });
@@ -135,24 +137,24 @@ export function ScenicProps({ items, pine, onSelect, live = false, local = false
       transform.updateMatrix();
       mesh.setMatrixAt(i,transform.matrix);
       // The atlas already contains bark and foliage colors.
-      mesh.setColorAt(i,color.set(broadleaf ? "#ffffff" : item.color));
+      mesh.setColorAt(i,color.set(leafy ? "#ffffff" : item.color));
     });
     uploadInstances(mesh.instanceMatrix,mesh.count);
     if (mesh.instanceColor) uploadInstances(mesh.instanceColor,mesh.count);
     batches.current = far.current ? pineBatches(items,mesh,far.current) : null;
     if (!batches.current) mesh.computeBoundingSphere();
     last.current = -Infinity;
-  }, [items,local,distant,geometry,models,broadleaf]);
+  }, [items,local,distant,geometry,models,leafy]);
   return <><instancedMesh ref={ref} args={[geometry,undefined,items.length]} customDepthMaterial={palmDepth} castShadow receiveShadow
     onClick={onSelect ? e => {
       if (e.button === 0 && e.delta < 5 && e.instanceId !== undefined) {
         e.stopPropagation(); onSelect(items[e.instanceId].id);
       }
     } : undefined}>
-    {broadleaf ? <StreetLeaves/> : <meshStandardMaterial onBeforeCompile={palmWind} roughness={.97} map={spray} alphaTest={spray ? .52 : 0} vertexColors={pine} side={DoubleSide}/>}
+    {leafy ? <StreetLeaves/> : <meshStandardMaterial onBeforeCompile={palmWind} roughness={.97} vertexColors={pine} side={DoubleSide}/>}
   </instancedMesh>
   {distant && <instancedMesh ref={far} args={[distant,undefined,items.length]} customDepthMaterial={palmDepth} castShadow receiveShadow>
-    {broadleaf ? <StreetLeaves/> : <meshStandardMaterial onBeforeCompile={palmWind} roughness={.97} vertexColors side={DoubleSide}/>}
+    {leafy ? <StreetLeaves/> : <meshStandardMaterial onBeforeCompile={palmWind} roughness={.97} vertexColors side={DoubleSide}/>}
   </instancedMesh>}
   {models && <NearbyTrees items={items} broadleaf={broadleaf} ready={models.ready}/>}</>;
 }

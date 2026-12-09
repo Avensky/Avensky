@@ -376,7 +376,8 @@ impl AuthoredLayout {
                         .is_some_and(|suffix| suffix.parse::<usize>().is_ok()))
                     && part.color.as_deref().unwrap_or(&object.color) == "#505457";
                 let pavement = (i == 0 || downtown_slab) && part.is_pavement(&object.piece);
-                let tag = if pavement { crate::weather::pavement::PAVEMENT_TAG } else { surface as u128 };
+                let tag = if crate::hub::ladder::is_ladder(&object.piece) { crate::hub::ladder::TAG }
+                    else if pavement { crate::weather::pavement::PAVEMENT_TAG } else { surface as u128 };
                 let shape = part.collider(object).expect("authored layout validated before spawning")
                     .translation(vector![part.position[0] * object.size[0], part.position[1] * object.size[1], part.position[2] * object.size[2]])
                     .user_data(tag).collision_groups(groups).friction(1.2).restitution(0.0).build();
