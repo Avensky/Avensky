@@ -2,6 +2,7 @@ name: Deployment environment isolation
 on:
   pull_request:
     paths:
+      - "scripts/ci/development-scope*.mjs"
       - "frontend/src/combat/navalDeckHold.ts"
       - "frontend/tests/naval-*.test.mjs"
       - "frontend/src/net/deploymentEnvironment.ts"
@@ -277,14 +278,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - name: Check for presentation-only changes
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ci/development-scope.mjs >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.scope.outputs.server != 'false'
       - name: Identify Rust compiler
+        if: steps.scope.outputs.server != 'false'
         id: rust
         run: echo "id=$(rustc -vV | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Reuse registry downloads and compiled dependencies
+        if: steps.scope.outputs.server != 'false'
         uses: actions/cache@v4
         with:
           path: |
@@ -293,24 +305,29 @@ jobs:
             avenlab-server/target/debug/deps
             avenlab-server/target/debug/build
             avenlab-server/target/debug/.fingerprint
+            !avenlab-server/target/debug/build/avenlab-server*
             !avenlab-server/target/debug/deps/*avenlab*
             !avenlab-server/target/debug/.fingerprint/avenlab-*
           key: cargo-${{ runner.os }}-${{ runner.arch }}-debug-${{ steps.rust.outputs.id }}-${{ hashFiles('avenlab-server/Cargo.lock', 'avenlab-server/Cargo.toml') }}
       # The unfiltered run includes the ordinary account, physics, vehicle,
       # map, admission and permission tests. The four opt-in scenarios stay explicit.
       - name: Verify all server regressions
+        if: steps.scope.outputs.server != 'false'
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml
       - name: Exercise opt-in map and sustained braking scenarios
+        if: steps.scope.outputs.server != 'false'
         run: |
           cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_spiral -- --ignored
           cargo test --locked --manifest-path avenlab-server/Cargo.toml water_crossings -- --ignored
           cargo test --locked --manifest-path avenlab-server/Cargo.toml geo_district -- --ignored
           cargo test --locked --manifest-path avenlab-server/Cargo.toml flatbed_descends_and_recovers_service_braking -- --ignored --nocapture
       - name: Switch devices with the sign-in portal and live game
+        if: steps.scope.outputs.server != 'false'
         run: |
           cargo build --locked --manifest-path avenlab-server/Cargo.toml
           AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test deploy/staging-access/session-handoff.test.mjs
       - name: Test two drivers in the shared yard and across a broken rail
+        if: steps.scope.outputs.server != 'false'
         run: AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test --test-concurrency=1 deploy/staging-access/tech-yard.test.mjs deploy/staging-access/rail-drive.test.mjs
       - name: Validate isolated staging Docker Compose file
         run: docker compose -f compose.staging.yaml config --quiet

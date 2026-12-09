@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - "frontend/**"
-      - "scripts/ci/character-checks*.mjs"
+      - "scripts/ci/development-scope*.mjs"
       - "packages/wardrobe-catalog/**"
       - "deploy/staging-assets/**"
       - "scripts/build-*-colliders.mjs"
@@ -83,8 +83,8 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          node --test scripts/ci/character-checks.test.mjs
-          node scripts/ci/character-checks.mjs >> "$GITHUB_OUTPUT"
+          node --test scripts/ci/development-scope.test.mjs
+          node scripts/ci/development-scope.mjs >> "$GITHUB_OUTPUT"
       # Vite test servers restart on wardrobe catalog updates. Run suite files sequentially
       # to avoid overlapping dependency scanners and intermittent CI-only failures.
       - if: steps.scope.outputs.characters != 'false'

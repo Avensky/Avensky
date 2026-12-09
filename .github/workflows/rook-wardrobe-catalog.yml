@@ -89,6 +89,7 @@ jobs:
             avenlab-server/target/debug/deps
             avenlab-server/target/debug/build
             avenlab-server/target/debug/.fingerprint
+            !avenlab-server/target/debug/build/avenlab-server*
             !avenlab-server/target/debug/deps/*avenlab*
             !avenlab-server/target/debug/.fingerprint/avenlab-*
           key: cargo-${{ runner.os }}-${{ runner.arch }}-debug-${{ steps.rust.outputs.id }}-${{ hashFiles('avenlab-server/Cargo.lock', 'avenlab-server/Cargo.toml') }}

@@ -2,6 +2,7 @@ name: World Builder placement
 on:
   pull_request:
     paths:
+      - "scripts/ci/development-scope*.mjs"
       - 'frontend/src/worldBuilder/**'
       - 'frontend/src/world/*hreeCity*.ts*'
       - 'frontend/src/world/CityScene.tsx'
@@ -139,15 +140,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: "24"
+      - name: Check for presentation-only changes
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ci/development-scope.mjs >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.scope.outputs.server != 'false'
       - name: Identify Rust compiler
+        if: steps.scope.outputs.server != 'false'
         id: rust
         run: echo "id=$(rustc -vV | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Reuse registry downloads and compiled dependencies
+        if: steps.scope.outputs.server != 'false'
         uses: actions/cache@v4
         with:
           path: |
@@ -156,13 +166,17 @@ jobs:
             avenlab-server/target/release/deps
             avenlab-server/target/release/build
             avenlab-server/target/release/.fingerprint
+            !avenlab-server/target/release/build/avenlab-server*
             !avenlab-server/target/release/deps/*avenlab*
             !avenlab-server/target/release/.fingerprint/avenlab-*
           key: cargo-${{ runner.os }}-${{ runner.arch }}-release-${{ steps.rust.outputs.id }}-${{ hashFiles('avenlab-server/Cargo.lock', 'avenlab-server/Cargo.toml') }}
       - name: Verify district spawns, individual building colliders and the P1 ramp
+        if: steps.scope.outputs.server != 'false'
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml three_cities
-      - run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
+      - if: steps.scope.outputs.server != 'false'
+        run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
       - name: Drive the district starts, underground ramps and four-lane viaduct with two players
+        if: steps.scope.outputs.server != 'false'
         env:
           AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
         run: node --test --test-concurrency=1 deploy/staging-access/three-cities-drive.test.mjs deploy/staging-access/three-cities-basement-drive.test.mjs deploy/staging-access/three-cities-viaduct-drive.test.mjs

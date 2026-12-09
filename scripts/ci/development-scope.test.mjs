@@ -4,7 +4,9 @@ import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { checkPullRequest, needsCharacters } from './character-checks.mjs';
+import { changedPaths, needsCharacters, needsServer } from './development-scope.mjs';
+
+const checkPullRequest = (base, cwd) => needsCharacters(changedPaths(base, cwd));
 
 test('isolated map and instrument changes can skip the extended character suite', () => {
   assert.equal(needsCharacters(['frontend/src/worldBuilder/roads.ts', 'frontend/tests/world-editor-curves.test.mjs',
@@ -42,4 +44,18 @@ test('the merge diff treats a move out of the wardrobe as a character change', (
     assert.equal(checkPullRequest(second, cwd), true);
     assert.equal(checkPullRequest(first, cwd), true);
   } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('only isolated presentation changes can omit server runs', () => {
+  const art = ['frontend/src/worldBuilder/worldEditor.css', 'frontend/src/worldBuilder/components/PrefabPortrait.tsx',
+    'frontend/src/world/WorldRain.tsx', 'frontend/src/game/hub/HubCamera.tsx', 'docs/weather.md'];
+  assert.equal(needsServer(art), false);
+  for (const file of ['frontend/src/worldBuilder/props/stagingScenery.json', 'frontend/src/worldBuilder/document/mapDocument.ts',
+    'frontend/tests/fixtures/compact-snapshot-v3.json', 'frontend/src/world/weather.ts', 'frontend/src/net/rustSocket.ts',
+    'frontend/src/game/hub/hubCharacterMotion.ts', 'frontend/src/worldBuilder/generation/parking.ts',
+    'avenlab-server/src/server.rs', 'packages/wardrobe-catalog/character-appearance.json', 'unknown']) {
+    assert.equal(needsServer([...art, file]), true, file);
+  }
+  assert.equal(needsServer([]), true);
+  assert.equal(needsServer(changedPaths('invalid')), true);
 });
