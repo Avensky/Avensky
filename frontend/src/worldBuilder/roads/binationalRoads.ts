@@ -136,7 +136,7 @@ function sampleRoute(s:Alignment) {
 
 // At a two-arm joint, supply the neighboring tangent on the other side of the shared mouth.
 // Multi-arm intersections use overlapping end mouths and a physical asphalt apron.
-function crossSections(points:V3[], before?:V3, after?:V3) {
+export function crossSections(points:V3[], before?:V3, after?:V3) {
   const normal=(a:V3,b:V3)=>{const d=gap(a,b);return [-(b[2]-a[2])/d,(b[0]-a[0])/d];};
   return points.map((p,i)=>{
     const a=i?normal(points[i-1],p):before?normal(before,p):normal(p,points[1]);

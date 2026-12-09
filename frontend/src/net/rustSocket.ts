@@ -805,6 +805,18 @@ export function connectRustServer(): WebSocket {
           useWorldStore.setState({sectorChart:message.sectors});
         }
         return;
+      case "horton_signal": {
+        const { map, hortonSignal } = useWorldStore.getState();
+        const colors = message.colors;
+        if (map?.map_id === "binational_practice" && message.world_id === state.room_id &&
+            message.world_id === map.combat_world_id && map.map_revision && message.map_revision === map.map_revision &&
+            Array.isArray(colors) && colors.length === 2 && colors.includes("red") &&
+            colors.every((v: unknown) => v === "red" || v === "amber" || v === "green") &&
+            (colors[0] !== hortonSignal?.[0] || colors[1] !== hortonSignal?.[1])) {
+          useWorldStore.setState({hortonSignal:[colors[0],colors[1]]});
+        }
+        return;
+      }
       case "regional_land": {
         if (message.world_id !== state.room_id) return;
         const world = useWorldStore.getState();

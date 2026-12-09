@@ -27,7 +27,7 @@ const StagingModelLibrary = import.meta.env.MODE === "staging"
   ? lazy(() => import("./StagingModelLibrary")) : null;
 
 const regionalCovers: Record<string, {image:string; detail:string}> = {
-  binational_practice: {image:new URL("../../assets/worlds/binational-satellite.webp",import.meta.url).href, detail:"Regional coast, border crossings and destinations from San Diego to Baja."},
+  binational_practice: {image:new URL("../../assets/worlds/san-diego-baja.webp",import.meta.url).href, detail:"Harbor Loop · Coronado · Silver Strand · Tijuana · Tecate · Ensenada · Concept art"},
   mini_san_diego: {image:new URL("../../assets/worlds/mini-san-diego-satellite.webp",import.meta.url).href, detail:"City-scale streets, bay bridge and La Jolla coastline."},
 };
 const mapCover = (mapId:string) => mapId === HARBOR_LOOP_ID || mapId === STAGING_FLIGHT_TEMPLATE
@@ -51,7 +51,8 @@ export function WorldProjectsPanel() {
   const maps = useWorldCatalog(s => s.maps), catalogStatus = useWorldCatalog(s => s.status);
   const project = projects.find(p => p.id === selected);
   const groups = worldTemplateGroups([harborTemplate, ...maps.filter(map => map.id !== HARBOR_LOOP_ID)]);
-  const testGroup = groups.find(group => group.label === "Test maps");
+  const testGroup = groups.find(group => group.label === "Test maps" || group.label === "Archive");
+  const archive = testGroup?.label === "Archive";
   const visibleGroups = groups.filter(group => group !== testGroup || showTestMaps);
   const flightTemplate = stagingAssetsEnabled && template === STAGING_FLIGHT_TEMPLATE;
   const templateMap = flightTemplate ? flightTemplateMap
@@ -167,7 +168,7 @@ export function WorldProjectsPanel() {
           <p className="ww-note">Drafts are saved on this device. Open a draft and choose Test &amp; Save to try it on a server.</p>
         </>}
         {page === "list" && tab === "Districts" && <>
-          <p className="ww-note">One-world district atlas · development plan. These locations do not yet have working in-world teleports or separate world instances.</p>
+          <p className="ww-note">One regional world. Choose a district to inspect its survey and planned connections.</p>
           <div className="ww-card-grid" aria-label="San Diego–Baja districts">
             {districtAtlas.districts.map(entry => <WorldButton key={entry.id}
               onPress={() => setDistrictId(entry.id)}>{districtId === entry.id ? "● " : ""}{entry.label}</WorldButton>)}
@@ -185,6 +186,10 @@ export function WorldProjectsPanel() {
             </>}
             <h3>Places to build</h3>
             <ul>{district.places.map(place => <li key={place}>{place}</li>)}</ul>
+            <h3>Planned streets and access</h3>
+            <ul>{district.roads.map(road => <li key={road}>{road}</li>)}</ul>
+            <h3>Build checks</h3>
+            <ul>{district.needs.map(need => <li key={need}>{need}</li>)}</ul>
             <h3>Road connections</h3>
             <div className="ww-action-row">
               {district.connections.map(id => {
@@ -204,7 +209,7 @@ export function WorldProjectsPanel() {
                 : <WorldButton key={map.id} onPress={() => newProject(map)}>{map.name}</WorldButton>)}
             </div>
           </section>)}
-          {hasTestMaps && <WorldButton expanded={showTestMaps} onPress={toggleTestMaps}>{showTestMaps ? "Hide test maps" : "Show test maps"}</WorldButton>}
+          {hasTestMaps && <WorldButton expanded={showTestMaps} onPress={toggleTestMaps}>{archive ? (showTestMaps ? "Hide archive" : "Show archive") : (showTestMaps ? "Hide test maps" : "Show test maps")}</WorldButton>}
           {showTestMaps && stagingAssetsEnabled && <WorldButton onPress={() => newProject(flightTemplateMap)}>{STAGING_FLIGHT_NAME}</WorldButton>}
           {StagingModelLibrary && stagingAssetsEnabled && <WorldButton id="world-staging-models" onPress={() => setModelsOpen(true)}>Staging models</WorldButton>}
           {!maps.length && <p className="ww-note">{catalogStatus || "Discovering installed templates…"}</p>}
@@ -217,7 +222,7 @@ export function WorldProjectsPanel() {
             </optgroup>)}
             {showTestMaps && stagingAssetsEnabled && <optgroup label="Staging"><option value={STAGING_FLIGHT_TEMPLATE}>{STAGING_FLIGHT_NAME}</option></optgroup>}
           </select></label>
-          {hasTestMaps && <WorldButton expanded={showTestMaps} onPress={toggleTestMaps}>{showTestMaps ? "Hide test maps" : "Show test maps"}</WorldButton>}
+          {hasTestMaps && <WorldButton expanded={showTestMaps} onPress={toggleTestMaps}>{archive ? (showTestMaps ? "Hide archive" : "Show archive") : (showTestMaps ? "Hide test maps" : "Show test maps")}</WorldButton>}
           {template === HARBOR_LOOP_ID || flightTemplate
             ? <img className="ww-cover" src={HARBOR_LOOP_COVER} alt="Harbor Loop concept artwork"/>
             : templateMap && <WorldPortraitCard map={templateMap}/>}

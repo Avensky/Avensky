@@ -37,7 +37,7 @@ export function MainMenu() {
     if (useUIStore.getState().screen !== "main") useGarageEditor.setState({ page: null });
   }, []);
   if (departure) return <section className="game-ui garage-drive-hud" aria-label="Leaving the Garage">
-    {departure === "outside" && <div className="garage-drive-status" role="status">Entering the Harbor…</div>}
+    {departure === "outside" && <div className="garage-drive-status" role="status">Entering the world…</div>}
     {!committing && <div className="garage-drive-actions"><GameButton variant="custom" className="garage-drive-action chamfered-frame"
       aria-label="Cancel departure" onPress={() => useGarageParking.getState().cancelDeparture()}>
       <ControlGlyph controller="B" keyboard="Esc" />Cancel
@@ -50,7 +50,7 @@ export function MainMenu() {
 function GarageStations() {
   const vehicle = useGarageParkingVehicle();
   const resumedAt = useSocialStore(({ view }) => {
-    if (!view?.world_resume || !view.main_world_id) return null;
+    if (!view?.world_resume || !view.main_world_id || (view.regional_world_id != null && view.regional_world_id !== view.main_world_id)) return null;
     const current = view.worlds?.find(world => world.id === view.main_world_id);
     return confirmedResume(view.world_resume, view.main_world_id, current?.map);
   });

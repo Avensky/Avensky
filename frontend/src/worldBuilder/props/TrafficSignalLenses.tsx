@@ -2,6 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { Color, InstancedMesh, Object3D } from "three";
 import { vehiclePresentationSeconds } from "../../hooks/usePhysicsInterpolator";
+import { useWorldStore } from "../../store/world/worldStore";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { partTransform, type LayoutObject } from "../document/layoutDocument";
 import { signalApproach, signalIndication, signalLenses } from "./trafficSignal";
@@ -19,19 +20,21 @@ export function TrafficSignalLenses({items, live}: {items: LayoutObject[]; live?
     if (!target) return;
     let changed = false;
     for (const approach of [0, 1] as const) {
-      const indication = signalIndication(approach, seconds);
-      if (displayed.current[approach] === indication) continue;
-      displayed.current[approach] = indication;
+      const timed = signalIndication(approach, seconds);
+      const shared = live && useWorldStore.getState().hortonSignal;
       approaches.forEach((value, i) => {
         if (value !== approach) return;
+        const indication = shared && items[i].id.startsWith("bin-horton-signal-head-") ? shared[approach] : timed;
+        if (displayed.current[i] === indication) return;
+        displayed.current[i] = indication;
+        changed = true;
         signalLenses.forEach((lens, j) => {
           target.setColorAt(3 * i + j, lens.indication === indication ? bright[j] : unlit);
         });
       });
-      changed = true;
     }
     if (changed && target.instanceColor) target.instanceColor.needsUpdate = true;
-  }, [approaches]);
+  }, [approaches,items,live]);
   useLayoutEffect(() => {
     const target = mesh.current!;
     const pose = new Object3D();

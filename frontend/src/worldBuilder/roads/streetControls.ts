@@ -18,8 +18,15 @@ export const controlPieces:Piece[]=controls.map((id,i)=>({
   parts:[{shape:"box",position:[.205,.43,0],size:[.025,.86,.32],solid:true},
     {shape:"box",position:[-.225,.86,0],size:[.89,.028,.32],solid:true}]
 }));
-controlPieces.push(yieldSignPiece);
+controlPieces.push(yieldSignPiece, {id:"regional-stop",label:"Stop sign",category:"city-props",collection:"Street junctions",
+  description:"Near-right stop sign for a marked inbound approach.",size:[1.2,2.9,.18],color:"#a1a5a6",
+  parts:[{shape:"box",position:[0,.44,0],size:[.085,.88,.6],solid:true}]});
 export function streetControls(item:LayoutObject):StreetControl[] {
+  if(item.piece==="regional-stop"){
+    const [x,y,z]=item.position,facing=item.yaw*Math.PI/180,s=Math.sin(facing),c=Math.cos(facing);
+    return [{rule:"stop",group:0,facing,anchor:[x+.09*s,y+2.25,z+.09*c],inbound:[-s,-c],
+      stopLine:[x-3.6*c-.12*s,y-.08,z+3.6*s-.12*c]}];
+  }
   const profile=roadProfile(item.piece);
   if(profile && profile.control!=="through") {
     return profile.arms.flatMap(([dx,dz]):StreetControl[]=>{

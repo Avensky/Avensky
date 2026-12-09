@@ -2,15 +2,33 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {binary, spawnGroundedPair, withDrivers} from "./driver-fixture.mjs";
 
-test("streaming and legacy BRZ drivers share the installed regional world", {
+test("stock BRZ and Rally FR-S share the regional world with different land settings", {
   skip: !binary && "Set AVENSKY_TEST_GAME_BIN to the game server",
   timeout: 150000,
 }, t => withDrivers(async connect => {
   const a = await connect("RegionA", "male"), b = await connect("RegionB", "female");
   a.send({type:"snapshot_format",version:0,regional_land:1});
   const map = "binational_practice";
-  const {world_id} = await a.ok("world_create", {name:"Regional terrain trial",map,listed:true});
-  await spawnGroundedPair([a,b],world_id,map);
+  const world_id = a.latest.get("social_state").data.regional_world_id;
+  assert.ok(Number.isSafeInteger(world_id));
+  assert.equal(world_id,b.latest.get("social_state").data.regional_world_id);
+  assert.notEqual(world_id,a.latest.get("social_state").data.garage_world_id);
+  // Mirror the garage Rally preset. Observe the authoritative configuration
+  // on the other client as well as waiting for four-wheel contact on both.
+  const ride = {height:2,spring:-2,compression:-1,rebound:1,front:-1,rear:-1};
+  let stock;
+  const configs = Promise.all([a,b].map(driver => driver.wait(p => {
+    if(p.type!=="vehicle_config") return false;
+    if(p.data.player_id===a.self()) stock=p.data.config;
+    return p.data.player_id===b.self() && stock && p.data.config.suspension_sag>stock.suspension_sag;
+  }, 45000)));
+  const [tuned] = await Promise.all([configs,
+    spawnGroundedPair([a,b],world_id,map,new Map([[b,{vehicle:"frs",ride}]]))]);
+  assert.deepEqual(tuned[0].data,tuned[1].data);
+  const config=tuned[0].data.config;
+  const height=c=>c.suspension_rest_length+c.suspension_max_length-c.suspension_sag;
+  assert.ok(Math.abs(height(config)-height(stock)-.02)<1e-5);
+  assert.ok(Math.abs(config.suspension_sag*.8-stock.suspension_sag)<1e-5);
   const stream = a.latest.get("map_snapshot"), full = b.latest.get("map_snapshot");
   assert.equal(stream.world_id,world_id);
   assert.equal(full.world_id,world_id);
@@ -23,5 +41,10 @@ test("streaming and legacy BRZ drivers share the installed regional world", {
   assert.deepEqual(objects(stream).filter(o=>!isLand(o)),objects(full).filter(o=>!isLand(o)));
   assert.equal(objects(stream).filter(isLand).length,stream.regional_land.count);
   assert.ok(stream.regional_land.count>0 && objects(stream).length<objects(full).length);
+  const [left,right] = await Promise.all([a,b].map(driver=>
+    driver.wait(p=>p.type==="horton_signal" && p.world_id===world_id,30000)));
+  assert.deepEqual(left,right);
+  assert.equal(left.map_revision,stream.data.map_revision);
+  assert.ok(left.colors.includes("red"));
   t.diagnostic(JSON.stringify({world_id,streamed:objects(stream).length,full:objects(full).length}));
 }, 75000));

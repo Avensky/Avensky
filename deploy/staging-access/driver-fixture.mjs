@@ -151,11 +151,12 @@ export async function withDrivers(run, startupMs = 15000) {
   }
 }
 
-export async function spawnGroundedPair(drivers, world_id, map) {
+export async function spawnGroundedPair(drivers, world_id, map, setups = new Map()) {
   for(const driver of drivers){
     await driver.ok("world_join",{world_id});
     const result=driver.wait(p=>["spawn_ready","spawn_error"].includes(p.type));
-    driver.send({type:"spawn_request",map,vehicle:"brz",mode:"sandbox"});
+    const {vehicle = "brz", ride} = setups.get(driver) ?? {};
+    driver.send({type:"spawn_request",map,vehicle,mode:"sandbox",ride});
     const ready=await result;
     assert.equal(ready.type,"spawn_ready",ready.message);
     await driver.wait(p=>p.type==="snapshot" && driver.vehicle());

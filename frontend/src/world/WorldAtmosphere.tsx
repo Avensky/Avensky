@@ -86,8 +86,12 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   const shadowFollow = useRef({
     side: new Vector3(), up: new Vector3(), ahead: new Vector3(), lastEye: new Vector3(), next: -Infinity,
   });
+  const distance = resolveCityViewDistance(quality, viewDistance);
+  const auto = viewDistance === "auto";
   const skyline = usesCityDetail(map?.map_id)
-    ? threeCityRanges(resolveCityViewDistance(quality, viewDistance), viewDistance === "auto", touch,map?.map_id).skyline : undefined;
+    ? threeCityRanges(distance,auto,touch,map?.map_id,false,!!map?.regionalLand).skyline : undefined;
+  const aerialRange = map?.map_id==="binational_practice" && auto
+    ? threeCityRanges(distance,auto,touch,map.map_id,true,!!map.regionalLand).skyline : undefined;
   const layoutObjects = map?.authored_layout?.objects;
   const localFlash = useRef(new StormFlash());
   const flash = useContext(StormFlashContext) ?? localFlash;
@@ -218,8 +222,9 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
       scene.fog.color.copy(underwaterColor);
     }
     if (!submerged) {
+      const reach = skyline && aerialRange ? skyline + (aerialRange-skyline)*Math.min(1,Math.max(0,(camera.position.y-320)/130)) : skyline;
       visibility.current = visibilityAt(camera.position.y, datum, weather,
-        skyline ? skyline * .24 : blend(sky.fogNear, afterDark.fogNear), skyline ?? blend(sky.fogFar, afterDark.fogFar), weather.basin,
+        reach ? reach * .24 : blend(sky.fogNear, afterDark.fogNear), reach ?? blend(sky.fogFar, afterDark.fogFar), weather.basin,
         waterfallMist(fall, x, camera.position.y, z, weather));
       scene.fog.near = visibility.current.near;
       scene.fog.far = visibility.current.far;

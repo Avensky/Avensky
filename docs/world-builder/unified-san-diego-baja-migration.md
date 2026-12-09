@@ -1,16 +1,32 @@
-# One Avensky world: San Diego–Baja consolidation (migration start)
+# San Diego–Baja shared world
 
-This change records a **non-destructive migration inventory**, not a completed map merge. No runtime map IDs, player saves, world spawns, private meshes, or public world-picker options change in this PR. Machine-readable source: `frontend/src/worldBuilder/generation/unifiedWorldMigration.json`.
+## Development build
 
-## Goal and first route
+**Drive** and the shared lobby use the same listed, unlocked regional room on servers with the installed `binational_practice` map. The server reuses a designated regional main world or provisions a persistent system room. Its numeric ID is assigned per installation. The original garage and main world IDs remain available to older clients. Old checkpoints stay tied to their original rooms. The starting area is still in Tijuana. The new shared cover is concept art.
 
-One persistent multiplayer world with editable/streamed districts. Current `binational_practice` is the **candidate host**, not yet proven to be the final save/persistence ID. Retain all existing maps as rollback sources until the coordinate systems, server map loading, and vehicle respawn behavior are verified.
+Open **World Projects → Districts** to inspect the 27-district plan. Survey markers, future road connections and build checks are planning aids. **Templates → Show archive** reveals legacy templates that were previously selectable. **Show archived rooms** reveals older non-match rooms. The three retired canal variants remain excluded from new drafts. Existing project data stays intact.
 
-Rebuild the Harbor Loop as **Downtown San Diego → Coronado Bay Bridge → Coronado → Silver Strand / SR-75 → Imperial Beach → I-5 → Downtown**. The Coronado Bridge is not a short local loop; use matching approach roads, elevation, lane direction and collision. Do not route cars onto the Bayshore Bikeway. If full-scale route length exceeds current editor limits, stream tiles under the same world ID rather than shrinking a cell until bridges overlap.
+The 19 original legacy map files remain in git. The inventory in `frontend/src/worldBuilder/generation/unifiedWorldMigration.json` records their paths, sizes and SHA-256 digests, plus those of the pre-expansion regional source. Use `git show fd2db8c85723e493688b2f8cd91d4d291beef5f2:<path>` to read the archived version. Keep the corresponding navigation and catalog revision together when testing rollback in a separate checkout. Server databases and private meshes require their own backups.
 
-## Harbor capture the flag
+### Roads in the installed map
 
-Archive `harbor_canal_blue`, `harbor_canal_red`, and `harbor_canal_fleet` before retiring them from player selection. Rebuild a **San Diego Bay** CTF district with land-side team bases, navigable bridges and marina approaches. The ship that previously obstructed the middle must be placed in a **valid deep-water berth** outside driveable corridors and CTF lanes. Do not move any live shared-session object until validated. Preserve gameplay/team spawning and player-safe collision; verify boat-to-shore distance, ship hull waterline, bridge clearance and flag-route fairness.
+- The 5.22 km game-scale Harbor Loop connects Horton Plaza, Barrio Logan, Coronado Bridge, Coronado Village, Silver Strand, Imperial Beach, Palm Avenue and I-5. The island block has a second route via the park and shops. The bridge has collision parapets and piers. Marine clearance and a complete driven lap still need review.
+- The fictional 1.03 km Tecate foothill dirt trail leaves and rejoins MEX-3. The 0.88 km North County sand wash returns before the end of I-5. GPS destinations include both trails, Coronado Village and Silver Strand. Three barrier lines mark the outer I-5, SR-905 west and Ensenada port terminals.
+- The four Horton blocks have 24 painted inbound approaches. Use each road's local grade for the stop bar, striped crossing and bike strip. Leave the junction clear. Twenty approaches have roadside stop signs. Four use the central signal, with no duplicate stop signs.
+- The central signal samples inbound vehicles at 10 Hz, 7–30 m from the junction. Height, approach side and heading exclude cross traffic and elevated roads. The active direction gets 8–22 seconds of green, followed by 4 seconds of amber and 2 seconds of all red. Other signals retain their existing timing. Signs and paint do not enforce player behavior.
+- Automatic skyline range increases from 5.6 to 8.8 km on desktop and 2 to 3.2 km on touch devices. The camera switches to aerial detail at 320 m and returns below 240 m. Streamed views cap the skyline at 4.3 km. Check fog, missing ground and frame times on real devices before extending the range.
+
+### Next district work
+
+| Area | What to rebuild and verify |
+| --- | --- |
+| Downtown and Barrio Logan | Reuse Three Cities blocks, Harbor Gate garage and Harbor Exchange yards. Check the parking ramp with a low coupe. Test a separate loading-dock climb, adjacent roofs and stairs back down on foot. |
+| Coronado and the bay | Fit the coastal and waterfront assets to the new loop. Check berths, bridge clearance, vessel approaches and returning traffic. Keep all game modes on hold. |
+| Otay Mesa and Tecate | Give the proposed dirt jump a closed landing yard, runoff and level truck bypass. Compare stock, Rally and truck handling over both trail surfaces before adjusting grip. |
+| La Jolla and the mountain corridor | Rebuild the northern coastal blocks, Regional Drive links, Summit Crossing, Alpine, Lake Aster and Highland in the regional projection. Fit terrain, landmark views and animated vegetation to each corridor. |
+| Test layouts | Keep the workshop, road labs, streaming city and Times Square as references. Reuse validated parts where they fit district roads. |
+
+Build with `node scripts/build-binational-practice.mjs`, `node scripts/build-driving-map.mjs binational_practice` and `node scripts/sync-world-builder-map.mjs` in order. Longitudinal road markings are rendered from the surface to keep the layout at 1,976 of 2,048 objects. Check the serialized byte limit as well as the object budget. Further district expansion needs more efficient packaging before adding large batches of props.
 
 ## Scenic libraries
 
@@ -24,38 +40,15 @@ Archive `harbor_canal_blue`, `harbor_canal_red`, and `harbor_canal_fleet` before
 
 Prioritize Lake Hodges, San Vicente, Lower Otay, El Capitan, and Lake Cuyamaca; Lake Aster remains fictional. Use a reservoir's geographical setting as inspiration, but build an **engineered game circuit** with smooth spline curvature, appropriate banking, vertical easements, retained drainage and safe guardrails. Race roads are invented; do not misrepresent real reservoir access roads or water facilities as actual raceways.
 
-## Order of operations
-
-1. Capture immutable source map snapshots, spawn IDs and asset manifest; compare authoring and server assets.
-2. Pick the authoritative single-world ID and regional coordinate projection; migrate one low-risk district as a proof.
-3. Connect Downtown, Coronado, Silver Strand, Imperial Beach and I-5 into a continuous road graph.
-4. Move CTF logic into a playable bay district, with stationary vessels berthed clear of gameplay lanes.
-5. Connect Lake Aster and Highland; add reservoir-inspired races as district routes, not new worlds.
-6. Fit rails, animated trees, River Valley and approved private River Mountain Scene models.
-7. Stream sectors with shared multiplayer state; build a single-button Test Drive workflow for selected district.
-8. Hide old worlds from the public picker **only after** saved content and gameplay tests pass. Archive sources rather than deleting.
-
 ## Required acceptance checks
 
 - Vehicles can complete the Bay Loop without map changes, teleports, invisible road lips, or session restart.
-- Multiplayer users see the same world, weather, flags, CTF objects, parked cars and boats.
+- Multiplayer users see the same world, weather, signal state, parked cars and boats.
 - Vehicle spawn/respawn, fuel, tow, garages and recovery work across district boundaries.
-- No vessel intersects a bridge, navigation lane, race road or capture route.
+- No vessel intersects a bridge, navigation lane or road.
 - No road shoulder/rail collision mismatch and no tyre penetration at banked transitions.
 - Public source contains **no** privately licensed asset binaries or storage credentials.
 - Editor offers **one world**, **district selection** and **Test Drive**; legacy prototypes remain recoverable.
-
-## Sources inspected
-
-- `frontend/src/store/selection/generated/maps.json`
-- `frontend/src/store/selection/worldCatalog.ts` and `worldCatalogCore.ts`
-- `frontend/src/worldBuilder/generation/riverValley.ts`
-- `frontend/src/worldBuilder/generation/lakeAster.ts`
-- `frontend/src/worldBuilder/generation/harborPieces.ts`
-- `frontend/src/worldBuilder/props/stagingScenery.ts`, `torreyPines.ts`
-- `frontend/src/worldBuilder/document/mapDocument.ts`
-
-These are implementation notes and archive labels; actual backups and server-side migrations are separate verified operations.
 
 ## Regional terrain delivery trial
 
@@ -83,25 +76,9 @@ no spawn or routing authority.
 
 - Run `node scripts/prepare-unified-world-sectors.mjs --check` and
   `node --test frontend/tests/unified-*.test.mjs frontend/tests/geo-coastal-scrub.test.mjs`.
-- Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- regional_land world_resume parking_is_exclusive --nocapture`.
-  With the 2,046-object source, the red team's setup measured 1,248,728 bytes
-  versus 1,517,967 unfiltered. Moving its body east one cell sent 21,958 bytes.
-  The test moves bodies directly and checks return ordering and peer isolation.
-- Build the server and run `AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test deploy/staging-access/regional-land.test.mjs`.
-  Local WebSocket clients received 1,502 and 2,046 objects in the same room
-  with identical collider lists. Both BRZs established four-wheel contact.
-- Run `AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test deploy/staging-access/regional-crossing.test.mjs`.
-  Two local WebSocket drivers used normal steering, throttle and brake inputs.
-  The streaming BRZ drove 98.03 m from Matadero onto the El Soler approach
-  while its full-map peer drove 104.73 m on Internacional. Both clients reported
-  four grounded wheels on both cars at each observation. Maximum observed
-  offsets from the pilot paths were 0.19 m and 0.08 m respectively. The eastward
-  crossing at x = 1,024 m added 21 tiles. The resulting 399-tile window matched
-  the expected slice of the peer’s complete layout, in order. This debug run
-  used automated drivers without a renderer. It does not measure real-time
-  performance, mobile frame times or visual seams.
+- Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- regional_land regional_entry horton_signal world_resume parking_is_exclusive` for controls, terrain delivery, persistence and isolation.
+- Build the server and run `AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test --test-concurrency=1 deploy/staging-access/regional-land.test.mjs deploy/staging-access/regional-crossing.test.mjs`.
+- Two local WebSocket clients joined the same regional room with 1,432 streamed and 1,976 full objects, matching collider lists and shared signal state. Both observed the Rally FR-S with a 20 mm lift and softer spring setting relative to the stock BRZ. Each car settled on four wheels.
+- In the separate boundary test two BRZs drove 98.04 m from Matadero toward El Soler and 104.74 m on Internacional. Both kept four grounded wheels at every sample. The eastward crossing added 21 land tiles. These are headless simulations. A full driven bay circuit, trail handling, camera transitions, long-distance reconnect and physical phone performance remain unverified.
 
-Keep this trial off by default pending high-speed returns, remote cameras,
-extended flight views, reconnect at distance,
-client mesh rebuild and server tick timings, and physical phone review. The
-Bay Loop, garage restore and legacy map transforms remain separate work.
+Keep terrain delivery opt-in pending those checks. Hold game modes until the world is playable.

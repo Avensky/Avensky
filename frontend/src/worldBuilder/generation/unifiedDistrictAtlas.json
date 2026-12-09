@@ -43,13 +43,15 @@
       "roads": [
         "4-lane urban arterial",
         "one-way downtown streets",
-        "6-lane interchange approaches"
+        "6-lane interchange approaches",
+        "Portside parking deck service ramp with a return lane"
       ],
       "needs": [
         "continuous building facade/walls",
         "traffic lights, signs, curbs, pedestrian zones",
         "under/above ground parking",
-        "lanes and turn markings"
+        "lanes and turn markings",
+        "Check sedan clearance on the ramp. Provide stairs down from the roof and protect the walking edge."
       ]
     },
     {
@@ -247,11 +249,13 @@
       ],
       "roads": [
         "port truck routes",
-        "viaduct connections"
+        "viaduct connections",
+        "Warehouse yard with a loading dock and rooftop footpath"
       ],
       "needs": [
         "separate truck maneuvering radius",
-        "functional container yards"
+        "functional container yards",
+        "Keep the approach inside the yard. Check both ledges, roof collisions and a way down before opening the climb."
       ]
     },
     {
@@ -650,10 +654,12 @@
       ],
       "roads": [
         "truck roads",
-        "highway connectors"
+        "highway connectors",
+        "Dirt ramp and landing area inside the freight training yard"
       ],
       "needs": [
-        "semi-truck turning and loading"
+        "semi-truck turning and loading",
+        "Give trucks a level bypass. Keep the landing and runout clear of the road, fences and freight lanes."
       ]
     },
     {
@@ -728,10 +734,12 @@
         "Services"
       ],
       "roads": [
-        "curving mountain highway"
+        "curving mountain highway",
+        "Foothill trail service turnout"
       ],
       "needs": [
-        "driveable hills and safe pull-offs"
+        "driveable hills and safe pull-offs",
+        "Compare the stock coupe, Rally suspension and truck on loose dirt. Check the return to MEX-3 in both directions."
       ]
     },
     {

@@ -29,9 +29,10 @@ export function ThreeCityStream({layout,showSkyline,children}: {
   const viewDistance = useRenderSettingsStore(s => s.cityViewDistance);
   const localRange = resolveCityViewDistance(quality, viewDistance);
   const touch = useMemo(() => window.matchMedia?.("(pointer: coarse)")?.matches ?? false, []);
-  const { skyline, clip } = threeCityRanges(localRange, viewDistance === "auto", touch, layout.map_id);
+  const [aerial,setAerial] = useState(false);
   const regionalTrial = useWorldStore(s => !!s.map?.regionalLand);
   const binational = layout.map_id === "binational_practice";
+  const { skyline, clip } = threeCityRanges(localRange, viewDistance === "auto", touch, layout.map_id,aerial,regionalTrial);
   const surveyed = showSkyline && (layout.map_id === "mini_san_diego" || binational);
   const district = useMemo(() => surveyed ? { ...layout,
     objects: layout.objects.filter(item => !isRegionalLand(item) && !isRegionalWater(item) && !isGrass(item))
@@ -49,7 +50,12 @@ export function ThreeCityStream({layout,showSkyline,children}: {
     return () => setFarPlane(camera,original);
   }, [camera, clip, showSkyline]);
   useFrame(() => {
-    if ((!grass.length && !Number.isFinite(localRange)) || !root.current) return;
+    if (!root.current) return;
+    if (binational && viewDistance==="auto") {
+      const high = camera.getWorldPosition(point).y > (aerial ? 240 : 320);
+      if(high!==aerial) setAerial(high);
+    }
+    if (!grass.length && !Number.isFinite(localRange)) return;
     const local = root.current.worldToLocal(camera.getWorldPosition(point));
     const col = sectorAt(local.x), row = sectorAt(local.z);
     if (col !== sector[0] || row !== sector[1]) setSector([col, row]);
@@ -67,8 +73,8 @@ export function ThreeCityStream({layout,showSkyline,children}: {
   useLayoutEffect(() => () => farSurface?.geometry.dispose(), [farSurface]);
   return <group ref={root}>
     {surveyed && <MiniSanDiegoSurface key={layout.map_id} objects={layout.objects} binational={binational} />}
-    {surveyed && (!binational || regionalTrial) && <CoastalPlanting objects={layout.objects} regional={binational} />}
-    {grass.filter(tile => sector[0] >= tile.left-1 && sector[0] <= tile.right+1 &&
+    {surveyed && !aerial && <CoastalPlanting objects={layout.objects} regional={binational} />}
+    {!aerial && grass.filter(tile => sector[0] >= tile.left-1 && sector[0] <= tile.right+1 &&
       sector[1] >= tile.top-1 && sector[1] <= tile.bottom+1).map(tile =>
       <GrassCover key={tile.key} objects={tile.objects} totalPatches={tile.totalPatches}/>)}
     {farSurface && <mesh geometry={farSurface.geometry} name="district-distant-ground">

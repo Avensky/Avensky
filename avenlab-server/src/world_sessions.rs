@@ -1,6 +1,7 @@
 //! One immutable map and one isolated Rapier world per occupied game world.
 //! The server's existing 60 Hz scheduler ticks all worlds; idle worlds are dropped.
 mod regional;
+mod horton_signal;
 use crate::{
     physics::{PhysicsWorld, SIMULATION_DT},
     spawn::Team,
@@ -28,6 +29,7 @@ pub struct CompletedRound {
 }
 pub struct WorldRuntime {
     regional: Option<regional::RegionalStream>,
+    horton: Option<horton_signal::Signal>,
     pub game: SharedGameState,
     pub physics: PhysicsWorld,
     pub round: Option<crate::ctf::CtfRound>,
@@ -53,10 +55,11 @@ impl WorldRuntime {
         game.room_id = id;
         let mut room = Self::from_parts(game, physics);
         room.regional = regional::RegionalStream::installed(&room.physics);
+        room.horton = horton_signal::Signal::installed(&room.physics);
         Ok(room)
     }
     pub fn from_parts(game: SharedGameState, physics: PhysicsWorld) -> Self {
-        Self { game, physics, regional: None, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
+        Self { game, physics, regional: None, horton: None, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
             harbor_intel: Default::default(), hub: None, yard: Default::default(), transport: Default::default(), club: Default::default() }
     }
     pub fn enable_hub(&mut self) { self.hub = Some(crate::hub::Hub::default()); }
@@ -405,7 +408,7 @@ impl WorldRuntime {
         self.physics.simulation_time_s = self.game.tick as f64 / crate::physics::SIMULATION_HZ;
         self.service_yard();
         self.physics.step(SIMULATION_DT);
-        if self.game.tick % 6 == 0 { self.stream_regional_land(); }
+        if self.game.tick % 6 == 0 { self.stream_regional_land(); self.update_horton(); }
         self.step_career_trials();
         self.service_roadside();
         if self.game.tick % 4 == 0 && let Some(hub) = &mut self.hub {

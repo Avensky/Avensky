@@ -25,7 +25,11 @@ function roadSegments(objects: LayoutObject[]) {
         length,width:(width(a)+width(b))/2});
       station+=length;
     }
-    if(districtAsphalt(o)) {
+    // The regional survey used to serialize a separate non-solid grid
+    // per centerline. Derive those stripes from the resident pavement.
+    const regional = o.terrain?.traffic === "two-way" && /^(?:bi-|bay-)/.test(o.id) &&
+      !/^bi-(matadero-bridge|soler-cut|soler-tunnel|internacional-approach|internacional-deck|aeropuerto-deck|aeropuerto-approach)-/.test(o.id);
+    if(districtAsphalt(o) || regional) {
       const points=o.terrain!.points, scale=(p: V3)=>world(p[0]*o.size[0],p[1]*o.size[1],p[2]*o.size[2]);
       const style=o.id.includes("-gateway-") ? "ramp" : o.id.includes("-street-") ? "street" : "avenue";
       for(let i=0;i+3<points.length;i+=2) add([scale(points[i]),scale(points[i+1])],

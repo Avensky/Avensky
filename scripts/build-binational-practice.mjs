@@ -1,3 +1,4 @@
+import {regionalExpansion} from "../frontend/src/worldBuilder/generation/regionalExpansion.ts";
 import {readFileSync, writeFileSync} from "node:fs";
 import {emptyLayout, parseLayout} from "../frontend/src/worldBuilder/document/layoutDocument.ts";
 import {parseMapDocument, withLayoutMap} from "../frontend/src/worldBuilder/document/mapDocument.ts";
@@ -11,6 +12,7 @@ import {colliderBox} from "../frontend/src/worldBuilder/generation/excavation.ts
 
 const id="binational_practice";
 const network=binationalRoads(), districts=districtRoads(), airports=regionalAirportSites(region.project);
+const expansion=regionalExpansion([...network.paths,...districts]);
 const profiles=network.paths.map(path=>({
   ...path, elevated:false,
   points:path.points.map(([x,y,z])=>[x,y-(path.clearanceBelow ?? 0),z]),
@@ -37,7 +39,7 @@ for(const {airport,x,z,yaw,length,width} of airports){
 }
 const {west:x0,east:x1,north:z0,south:z1}=region.bounds;
 const relief=regionalRelief({prefix:"binational",bounds:{x0,x1,z0,z1},xCuts:[],zCuts:[],openings:[],
-  waterFromShoreTiles:true,spacing:{x:250,z:250,water:110},roads:[...profiles,...districts],elevation:ground,water:waterAt});
+  waterFromShoreTiles:true,spacing:{x:250,z:250,water:110},roads:[...profiles,...districts,...expansion.paths.map(p=>({...p,elevated:false}))],elevation:ground,water:waterAt});
 relief.land=regionalMarinaLand(relief.land);
 // Preserve each water tile's stable editor ID and survey index. A short display
 // label leaves room for physical waterfront facilities in the native editor.
@@ -45,13 +47,13 @@ for(const tile of relief.waters) {
   const serial=/^binational-water-(\d+)$/.exec(tile.id);
   if(serial && tile.name===tile.id) tile.name="Water "+serial[1];
 }
-const landmarks=districtObjects(relief.land,[...network.paths,...districts]);
-const layout=parseLayout({...emptyLayout(id),title:"San Diego–Baja Regional Practice",base:"replace",repeat:false,ground:false,
-  spawns:network.spawns,objects:[...network.objects,...landmarks,...regionalMarinaObjects(),...siteObjects,...regionalAirportObjects(region.project,fieldElevation),...relief.land,...relief.waters]});
+const landmarks=districtObjects(relief.land,[...network.paths,...districts,...expansion.paths]);
+const layout=parseLayout({...emptyLayout(id),title:"San Diego–Baja",base:"replace",repeat:false,ground:false,
+  spawns:network.spawns,objects:[...network.objects.filter(o=>!o.id.endsWith("-axis")),...expansion.objects,...landmarks,...regionalMarinaObjects(),...siteObjects,...regionalAirportObjects(region.project,fieldElevation),...relief.land,...relief.waters]});
 const doc=parseMapDocument(withLayoutMap({schema_version:2,map_id:id,sky:"foggy_day",
   coordinate_system:{units:"meters",up_axis:"y",forward_axis:"+z"},cell:[1000,1000],surface:{road_y:0},
   layout:{kind:"fixed_grid",origin:[0,0],size:[1,1]},visuals:[],roads:[],buildings:[],
-  metadata:{name:layout.title,description:"Launch a small boat at Shelter Island, fly between four airfields, or drive from San Diego through Tijuana to the Baja coast and inland hills."}},layout));
+  metadata:{name:layout.title,description:"Drive Harbor Loop over Coronado Bridge and Silver Strand, then head south through Tijuana to Tecate and Ensenada."}},layout));
 // Round only world transforms to ten micrometres. Keep normalized terrain
 // grids at the existing terrainPatch precision so adjacent triangles still meet.
 for (const object of doc.authored_layout.objects) {

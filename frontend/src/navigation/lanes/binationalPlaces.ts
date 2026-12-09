@@ -7,6 +7,10 @@ import { locateLane } from "./laneRoute.ts";
 // hides the stop until its own lane returns. The gallery's map-label pins are
 // independently approximate and do not participate in the driving graph.
 const stops = [
+  { id:"coronado-village", name:"Coronado Village", category:"Neighborhood", road:"bay-village-0", end:true },
+  { id:"silver-strand", name:"Silver Strand", category:"Coast", road:"bay-strand-1", end:true },
+  { id:"tecate-trail", name:"Tecate · foothill trail", category:"Off-road", road:"tecate-dirt-0", end:true },
+  { id:"north-wash", name:"North County · sand wash", category:"Off-road", road:"north-sand-0", end:true },
   { id:"imperial-beach-pier", name:"Imperial Beach Pier", category:"Coast", road:"bin-ib-seacoast-1", end:true },
   { id:"downtown-san-diego", name:"Downtown San Diego", category:"Neighborhood", road:"bin-horton-cross-1-1-0", end:false },
   { id:"north-park", name:"North Park · 30th and University", category:"Neighborhood", road:"bin-university-avenue-6", end:true },

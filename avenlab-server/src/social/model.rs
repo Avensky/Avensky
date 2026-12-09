@@ -370,6 +370,11 @@ impl World {
         map_visible(&self.map, staging) && (staging || !self.is_staging_marina())
     }
 
+    pub fn is_regional_hub(&self) -> bool {
+        self.map == "binational_practice" && self.owner_id.is_none() && self.mode.is_none()
+            && self.listed && self.password_hash.is_none() && self.name == "San Diego–Baja"
+    }
+
     pub fn is_garage_hub(&self) -> bool {
         self.map == HARBOR_GATE && self.owner_id.is_none() && self.mode.is_none()
             && self.listed && self.password_hash.is_none()
@@ -377,6 +382,28 @@ impl World {
 }
 
 impl SocialData {
+    // Never change an old room's map or reinterpret its saved coordinates.
+    pub fn regional_entry(&self) -> Option<usize> {
+        self.authored.main_world.and_then(|id| self.worlds.get(&id))
+            .filter(|w| w.map == "binational_practice" && w.mode.is_none() && w.listed && w.password_hash.is_none())
+            .or_else(|| self.worlds.values().find(|w| w.is_regional_hub())).map(|w| w.id)
+    }
+
+    pub fn ensure_regional_entry(&mut self) -> anyhow::Result<()> {
+        if self.regional_entry().is_some() { return Ok(()); }
+        anyhow::ensure!(self.worlds.len() < 256 && !self.worlds.contains_key(&self.next_world),
+            "No free room slot for San Diego–Baja");
+        let room = self.next_world;
+        self.next_world += 1;
+        self.worlds.insert(room, World {
+            id: room, name: "San Diego–Baja".into(), map: "binational_practice".into(),
+            owner_id: None, mode: None, listed: true, password_hash: None,
+            max_players: MAX_WORLD_PLAYERS, invite_code: id(),
+            tire_thermals: crate::tire_thermals::server_default(),
+        });
+        Ok(())
+    }
+
     /// Room metadata is cheap. Physics starts on admission under the usual capacity limits.
     pub fn ensure_garage_hub(&mut self) -> anyhow::Result<()> {
         if self.worlds.values().any(World::is_garage_hub) { return Ok(()); }
@@ -608,5 +635,29 @@ mod map_catalog_tests {
         fs::write(&b, serde_json::to_vec(&load_fixture("bravo")).unwrap()).unwrap();
         assert_eq!(maps.list(&dir, false, false), ["bravo"]);
         fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod regional_entry_tests {
+    use super::*;
+
+    #[test]
+    fn regional_entry_preserves_legacy_rooms_and_reuses_the_same_destination() {
+        let mut data = SocialData::default();
+        data.ensure_garage_hub().unwrap();
+        let legacy = data.worlds.values().next().unwrap().id;
+        data.authored.main_world = Some(legacy);
+        data.ensure_regional_entry().unwrap();
+        let entry = data.regional_entry().unwrap();
+        assert_ne!(entry, legacy);
+        assert!(data.worlds[&legacy].is_garage_hub());
+        assert_eq!(data.authored.main_world, Some(legacy));
+        let mut saved: SocialData = serde_json::from_slice(&serde_json::to_vec(&data).unwrap()).unwrap();
+        saved.ensure_regional_entry().unwrap();
+        assert_eq!(saved.worlds.len(), 2);
+        assert_eq!(saved.regional_entry(), Some(entry));
+        saved.worlds.get_mut(&entry).unwrap().listed = false;
+        assert_eq!(saved.regional_entry(), None);
     }
 }

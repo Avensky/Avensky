@@ -193,20 +193,21 @@ test("the standalone project picker saves drafts independently of WebGL and prev
       await act(async () => { await refreshInstalledWorlds(); });
       await click(named("Templates"));
       assert.ok(named("San Diego–Baja Regional Practice"));
-      assert.ok(named("Harbor Canal · fleet"));
+      assert.equal(named("Harbor Canal · fleet"),undefined);
+      assert.equal(named("Mini San Diego"),undefined);
       assert.equal(named("Road precision test"),undefined);
-      await click(named("Show test maps"));
+      await click(named("Show archive"));
       for (const [id,name] of entries) assert.equal(Boolean(named(name)),![
         "harbor_canal_blue", "harbor_canal_red", "harbor_canal_fleet_classic",
       ].includes(id));
-      await click(named("Hide test maps")); await click(named("Projects")); await click(named("Create local draft"));
+      await click(named("Hide archive")); await click(named("Projects")); await click(named("Create local draft"));
       const field = document.querySelector("form select"), input=document.querySelector("form input");
       const choose = async id => { await act(async () => {field.value=id; field.dispatchEvent(new dom.window.Event("change",{bubbles:true}));}); };
       assert.equal(field.value,"binational_practice");
       assert.equal(input.value,"San Diego–Baja Regional Practice");
-      assert.deepEqual([...field.options].slice(0,2).map(o=>o.value),["binational_practice","mini_san_diego"]);
-      assert.ok(![...field.options].some(o=>o.value==="road_precision"));
-      await click(named("Show test maps"));
+      assert.deepEqual([...field.options].map(o=>o.value),["binational_practice"]);
+      assert.ok(document.querySelector("form img[alt*='Harbor Loop bridge']"));
+      await click(named("Show archive"));
       assert.ok([...field.options].some(o=>o.value==="road_precision"));
       assert.ok(![...field.options].some(o=>o.value==="harbor_canal_blue"));
       await choose("mini_san_diego"); assert.equal(input.value,"Mini San Diego");

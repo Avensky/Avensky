@@ -201,10 +201,10 @@ export function districtObjects(land:LayoutObject[], roads:RoadShape[]):LayoutOb
     // The published signal post has a 2.36 m mast. Its matching head hangs
     // on that mast rather than at the nominal long-arm design position.
     const {base}=controls, right=[arm[1],-arm[0]];
-    const x=center[0]+base[0],z=center[2]+base[1],y=surface(x,z)+.09;
+    const x=center[0]+base[0],z=center[2]+base[1],y=center[1]+.09;
     objects.push(model("bin-horton-signal-post-"+i,"downtown-signal-post","Downtown · traffic signal",[x,y,z],yaw+90));
     objects.push(model("bin-horton-signal-head-"+i,"downtown-signal-head","Downtown · signal head",
-      [x-right[0]*1.75,y+5.55,z-right[1]*1.75],yaw));
+      [x-right[0]*1.75,y+5.55,z-right[1]*1.75],yaw+90));
   }
   const shore=paths.find(r=>r.id==="bin-ib-seacoast")!.points.at(-1)!;
   objects.push(...pier(shore,surface));
