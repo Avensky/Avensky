@@ -15,7 +15,7 @@ This milestone improves the **existing human movement and animation system** on 
 Press normal **Jump** while grounded and moving toward an actual, solid low rail or fence. If the barrier and landing are validated, a short physical vault is performed; otherwise the original jump/climb behavior continues.
 
 The server requires:
-- A fixed, physically colliding barrier with a near-vertical front face **34–83 cm** ahead, at shin height. Painted or uncollidable fences never count.
+- A fixed, physically colliding barrier with a near-vertical front face **34–83 cm** ahead. Shin-to-chest-height collision probes also recognize thin horizontal railings without a solid lower panel. Painted or uncollidable fences never count.
 - The barrier's *same collider* must have a walkable horizontal top **48–118 cm** above the avatar's feet. A tall wall still uses the separate hand-climbing system; a small curb is not forcibly vaulted.
 - Real clear headroom, no overhead roof or second obstacle, and an actual fixed, dry walkable landing at roughly the starting elevation, around **1.62 m** beyond the start. Several nearby ground support probes must agree on the height; water/voids are not valid guaranteed landings.
 - A full **70-step** preflight of the entire lift-over-cross-descend Rapier capsule path, before the character begins. Each live server tick uses the same collision-swept motion and cannot exceed a small physical displacement.
@@ -29,7 +29,7 @@ The dedicated **vault** sequence times crouch, hand placement, leg tuck and foot
 
 ## Verification
 
-Rust tests cover real low rail vaulting, refusing tall walls/curbs/water/unsupported landings, collision-safe trajectory, mid-vault obstruction, safe landing, no repeat Jump, and preservation of normal backward motion. Frontend tests check walk/run stance slip, reverse backWalk contact, animation ownership/weight blending, the vault's arm/leg clips, invalid server progress rejection, mounted Jump/interaction gating and safe landings.
+Rust tests cover solid and thin-bar low rail vaulting, refusing tall walls/curbs/water/unsupported landings, collision-safe trajectory, mid-vault obstruction, safe landing, no repeat Jump, and preservation of normal backward motion. Frontend tests check walk/run stance slip, reverse backWalk contact, animation ownership/weight blending, the vault's arm/leg clips, invalid server progress rejection, mounted Jump/interaction gating and safe landings.
 
 The World Builder workflow explicitly runs the human vault unit and integration tests in addition to the inherited server traversal suite; Driving Controls runs the new motion and input tests. Existing hero surface-clearance tests also fit the backWalk rig when real GLB donor files are available.
 

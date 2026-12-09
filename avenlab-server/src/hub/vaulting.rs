@@ -73,32 +73,39 @@ fn fixed(physics:&PhysicsWorld,handle:ColliderHandle)->bool {
 fn obstacle_top(physics:&PhysicsWorld,id:&str,
     feet:Vector<f32>,dir:Vector<f32>)->Option<f32> {
     let filter=without_car(physics,id);
-    let origin=Point::from(feet+Vector::y()*0.55);
-    let (barrier,hit)=physics.query_pipeline.cast_ray_and_get_normal(
-        &physics.bodies,&physics.colliders,
-        &Ray::new(origin,dir),MAX_FRONT,true,filter)?;
-    if !fixed(physics,barrier) ||
-        !(MIN_FRONT..=MAX_FRONT).contains(&hit.time_of_impact) ||
-        hit.normal.dot(&dir)>-0.7 || hit.normal.y.abs()>0.3 {
-        return None
-    }
-    let upper=Ray::new(Point::from(feet+Vector::y()*1.46),dir);
-    if physics.query_pipeline.cast_ray(&physics.bodies,&physics.colliders,
-        &upper,hit.time_of_impact+0.4,true,filter).is_some() {
-        return None
-    }
-    // Strike the top slightly inside the same barrier. A skinny detached
-    // decorative cap or a second unrelated floor cannot invent a vault.
-    for penetration in [0.05,0.09,0.13] {
-        let across=feet+dir*(hit.time_of_impact+penetration);
-        let drop=Point::new(across.x,feet.y+1.62,across.z);
-        if let Some((top,impact))=physics.query_pipeline.cast_ray_and_get_normal(
+    // A thin horizontal rail can have no solid panel at shin height.
+    // Scan from shin to chest height, while retaining the same-collider top
+    // requirement, clear headroom and the complete capsule-swept crossing.
+    // This scan runs only for a grounded Jump attempt, never per frame.
+    for probe_height in [0.55,0.60,0.65,0.70,0.75,0.80,0.85,
+                         0.90,0.95,1.00,1.05,1.10,1.15] {
+        let origin=Point::from(feet+Vector::y()*probe_height);
+        let Some((barrier,hit))=physics.query_pipeline.cast_ray_and_get_normal(
             &physics.bodies,&physics.colliders,
-            &Ray::new(drop,-Vector::y()),1.75,true,filter) {
-            let rise=drop.y-impact.time_of_impact-feet.y;
-            if top==barrier && fixed(physics,top) &&
-                impact.normal.y>=0.70 && (MIN_TOP..=MAX_TOP).contains(&rise) {
-                return Some(feet.y+rise)
+            &Ray::new(origin,dir),MAX_FRONT,true,filter) else {continue};
+        if !fixed(physics,barrier) ||
+            !(MIN_FRONT..=MAX_FRONT).contains(&hit.time_of_impact) ||
+            hit.normal.dot(&dir)>-0.7 || hit.normal.y.abs()>0.3 {
+            continue
+        }
+        let upper=Ray::new(Point::from(feet+Vector::y()*1.46),dir);
+        if physics.query_pipeline.cast_ray(&physics.bodies,&physics.colliders,
+            &upper,hit.time_of_impact+0.4,true,filter).is_some() {
+            continue
+        }
+        // Strike the top slightly inside the very same barrier. A thin
+        // disconnected decoration or a second floor cannot invent a vault.
+        for penetration in [0.05,0.09,0.13] {
+            let across=feet+dir*(hit.time_of_impact+penetration);
+            let drop=Point::new(across.x,feet.y+1.62,across.z);
+            if let Some((top,impact))=physics.query_pipeline.cast_ray_and_get_normal(
+                &physics.bodies,&physics.colliders,
+                &Ray::new(drop,-Vector::y()),1.75,true,filter) {
+                let rise=drop.y-impact.time_of_impact-feet.y;
+                if top==barrier && fixed(physics,top) &&
+                    impact.normal.y>=0.70 && (MIN_TOP..=MAX_TOP).contains(&rise) {
+                    return Some(feet.y+rise)
+                }
             }
         }
     }
@@ -215,6 +222,20 @@ mod tests {
         physics
     }
 
+    fn thin_rail_arena(ground:bool)->PhysicsWorld {
+        let mut physics=PhysicsWorld::new();
+        if ground {
+            physics.colliders.insert(ColliderBuilder::cuboid(6.0,0.25,6.0)
+                .translation(Vector::new(0.0,-0.25,0.0)).build());
+        }
+        // A handrail with only a narrow top bar, no knee-high solid panel.
+        // Prior shin-height-only casts did not see this common railing shape.
+        physics.colliders.insert(ColliderBuilder::cuboid(1.60,0.035,0.06)
+            .translation(Vector::new(0.0,0.88,0.65)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        physics
+    }
+
     fn try_plan(physics:&PhysicsWorld)->Option<Vault> {
         preview(physics,"human",&KinematicCharacterController::default(),
             &Capsule::new_y(HALF_SEGMENT,RADIUS),
@@ -233,6 +254,15 @@ mod tests {
             "cannot vault a low barrier across unsupported empty space");
         assert!(try_plan(&arena(0.86,true,true)).is_none(),
             "a balcony/ceiling obstructing the full capsule must refuse the vault");
+    }
+
+    #[test]
+    fn thin_horizontal_rails_are_detected_without_inventing_a_solid_fence() {
+        let with_floor=thin_rail_arena(true);
+        let plan=try_plan(&with_floor).expect("a colliding, reachable thin rail can be vaulted");
+        assert!(plan.peak_y>0.90 && plan.peak_y<1.2);
+        assert!(try_plan(&thin_rail_arena(false)).is_none(),
+            "thin rails must still have stable far-side ground");
     }
 
     #[test]
