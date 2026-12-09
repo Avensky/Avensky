@@ -32,11 +32,27 @@ The [static trials](../../scripts/characters/rook/README-medieval-smooth-clearan
 | Vest 05 against visible skin | 225 / 692 | 0 / 692 | Same transitions and reference |
 | Shirt 04 against opening door | 20 / 52 | 0 / 52 | Reference 757b65e, ticks 65–78 and 86–91 |
 | Shirt 05 against opening door | 3 / 52 | 0 / 52 | Reference 757b65e, ticks 87–89 |
-| Exposed skin against opening door | 32 / 52 | 31 / 52 | Includes the grip. Inspect the fingers against the paint. |
+| Exposed skin against paint, Chevron | 32 / 52 | 0 / 52 | Reference 1a1fa57, opening ticks 59–110 |
+| Exposed skin against paint, each vest | 31 / 52 | 0 / 52 | Same opening window and reference |
+| Exposed skin against handle, each outfit | 28 / 52 | 0 / 52 | Same window. Check proximity separately. |
 
 The idle pose moved the wrists about 49 mm outward for these flared vests. The opening gesture then rolled the forearm while preserving hand orientation and led the cuff past the door edge. Both shirts also cleared 51 intervening half-ticks from tick 59 to 110. Peak forearm rotation between 60 Hz frames fell from 1.342 to 0.413 radians. Maximum wrist travel increased from 67 to 72 mm per frame, within the existing 75 mm guard. These are measurements for this combination only.
 
-**Hold.** Vest 05 still touches fingers in four of eight simulated crouch poses. No native squat clip was available. Resolve the finger and door contact, stiff tie motion, shoulder and rear-panel breaks, harness and belt conflicts and Chevron hair contact. Full-resolution garage review, continuous motion and physical-device checks remain open. No geometry or texture changes were needed for the hand and sleeve corrections.
+### BRZ handle review
+
+The middle knuckle tracked the handle to within 0.1 mm at 1a1fa57, while the fingers went through the painted panel. For the native Rook driver, move the knuckle target 69 mm out and 5 mm along the door in the rotating panel frame. Bow the approach away from the handle and lead the release past the edge. Keep the authored finger curls. The nearest skin triangle was weighted most strongly to the left middle fingertip on all 18 full-grip ticks per outfit. The handle gap was 0.42 mm and paint clearance was at least 18.64 mm. Peak 60 Hz wrist and elbow steps were 68.4 and 46 mm. Peak forearm rotation was 0.329 radians or less.
+
+For new props, locate the modeled contact surface, check that there is room behind it, and measure the moving surface against the skinned hand. Record the nearest bone and the range of unsigned gaps along with intersections against both the intended contact and surrounding surfaces. A gap alone cannot distinguish a touch from a crossing. A clear panel can also hide a hand floating away from the handle. View the approach, first contact, pull, release and follow-through from the side, along the edge and overhead. This pull looks like a fingertip touch. A convincing wrap still needs review.
+
+### Shirt 05 wrist coverage
+
+Looking along the door edge exposed a gap between the hand and the short cuff. Restoring a broad strip of hidden skin alone exposed skin through the sleeve. The revised Shirt 05 retains a narrower strip and moves cloth, ties and studs together on an actor-owned copy. No new reversed or degenerate faces appeared in the bind-space check of 14,948 triangles. The source buffers, texture maps and rig stay intact.
+
+On the revised reach with the original cuff, Shirt 05 met the permanently exposed skin at 126 of 343 entry ticks and 104 of 349 exit ticks. The revised cuff against **all** visible body sections had 42 of 343 entry ticks and 0 of 349 exit ticks with contact. Inspect entry ticks 86–95, 232–244 and 250–268. Tick 87 had the most pairs (251). Counts include touches. The conservative Vest 05 itself clears the visible wrist in steering. The separate offline drape preview touches it at steering inputs −0.75 and −0.625. Keep that preview out of the game.
+
+For future imports, review the skin cut from inside the sleeve. Include every visible part of any normally hidden body region in the measurement. Test shirt against skin and vest against shirt independently. The two tests can disagree even when the hand clears the car.
+
+**Hold.** Vest 05 still touches fingers in four of eight simulated crouch poses. No native squat clip was available. Resolve the wrist and cuff fit, stiff tie motion, shoulder and rear-panel breaks, harness and belt conflicts and Chevron hair contact. Full-resolution garage review, continuous motion and physical-device checks remain open. No geometry or texture changes were needed for the hand and sleeve corrections.
 
 ## Copy into each private import record
 

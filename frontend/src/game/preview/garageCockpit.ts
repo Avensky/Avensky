@@ -1,6 +1,7 @@
 import { Bone, Box3, Group, MathUtils, Mesh, Object3D, Quaternion, Vector3, type MeshPhysicalMaterial } from "three";
 import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from "../characters/garageEmotes";
 import type { CockpitTake } from "../characters/cockpitEmotes";
+import { rookDorianRoot } from "../characters/driverFaceRig";
 import { driverFaceTargets } from "../characters/villagerFace";
 import type { BrzExitPose, DriveOutPose } from "./garageDriveMotion";
 import type { VehiclePartHinge } from "./vehiclePartRig";
@@ -282,6 +283,9 @@ export function prepareGarageCockpit(
     const leftDriverEntry = road && !passengerSeat && seat.x > 0 && doorSide > 0;
     const handleHand = closedHandle && (leftDriverEntry ? 1 : closedHandle.z < standingHip.z ? -doorSide : doorSide);
     const hubDriver = hubTransition === "brz-driver" && leftDriverEntry && !!closedHandle;
+    // The native Rook hand has a measured finger reach. Other rigs and
+    // passenger entries retain their existing knuckle target.
+    const rookGrip = hubDriver && !!rookDorianRoot(driver);
     const flaredVest = hubDriver && hasFlaredRookVest(driver);
     const looseCuffs = flaredVest && driver.children.some(child => child.visible &&
       (child.userData.rookLayerId === "rook-medieval:outfit-04" || child.userData.rookLayerId === "rook-medieval:outfit-05"));
@@ -588,17 +592,21 @@ export function prepareGarageCockpit(
             const panel = door.pivot.getWorldQuaternion(new Quaternion());
             const fingers = new Vector3(0, 0, doorSide).applyQuaternion(panel);
             const normal = new Vector3(-doorSide, 0, 0).applyQuaternion(panel);
-            const cuffed = followDoor && looseCuffs && shoulder instanceof Bone && hand.parent === elbow;
-            // Angle the wrist away from the painted panel while retaining
-            // the middle knuckle on the moving handle.
+            const nativeGrip = followDoor && rookGrip && !!rig?.fingertip;
+            const cuffed = followDoor && (nativeGrip || looseCuffs) && shoulder instanceof Bone && hand.parent === elbow;
+            // Keep the palm angle constant relative to the moving handle
+            // while the native finger pads are in contact.
             if (followDoor) {
               // Leave room for the loose cuff at the closed door. Ease back
               // to the regular grip as the door swings away from the body.
-              const angle = flaredVest ? MathUtils.lerp(1.55, .95, pull) : .95;
+              const angle = nativeGrip ? 1.5 : flaredVest ? MathUtils.lerp(1.55, .95, pull) : .95;
               fingers.addScaledVector(normal, angle).normalize();
             }
             const wrist = hand.getWorldPosition(reach).clone();
             const target = door.handle.getWorldPosition(new Vector3()).addScaledVector(fingers, -palmReach * scale);
+            // The door anchor is on the handle surface. Offset the middle
+            // knuckle by the curled fingers' reach in door-local metres.
+            if (nativeGrip) target.addScaledVector(localAxis.set(.069, 0, .005).applyQuaternion(panel), scale);
             wrist.lerp(target, gripDoor);
             const pole = followDoor
               ? new Vector3(.94, -.55, -.25).applyQuaternion(rootWorldRotation)
@@ -607,8 +615,10 @@ export function prepareGarageCockpit(
               const arc = 4 * gripDoor * (1 - gripDoor);
               const release = scale * Math.sqrt(arc) * pull;
               wrist.addScaledVector(normal, -.18 * release);
-              // Lead the cuff past the trailing edge in the moving door frame.
-              if (cuffed) wrist.addScaledVector(localAxis.set(0, 0, -1).applyQuaternion(panel), .11 * release);
+              // Clear the lip on approach and the trailing edge on release.
+              // Both offsets vanish at full grip.
+              if (nativeGrip) wrist.addScaledVector(normal, -.04 * scale * arc);
+              if (cuffed) wrist.addScaledVector(localAxis.set(0, 0, -1).applyQuaternion(panel), (nativeGrip ? .15 : .11) * release);
               wrist.addScaledVector(localAxis.set(.072, .065, .142).applyQuaternion(rootWorldRotation), scale * arc);
             }
             if (cuffed) aimCuffedReach(shoulder, elbow, hand, wrist, pole, gripDoor, pull);

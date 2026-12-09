@@ -2,9 +2,21 @@
 
 **Hold all three revisions.** This offline experiment follows #538, #533 and #529 for #512. The independent flap bag in #532 is outside the fitting change. The game uses the revised BRZ transition. The offline cloth field stays in the reviewer. All catalog entries, garment URLs, active GLBs and server movement rules are unchanged.
 
-## Sleeve and cuff follow-up
+## Exterior handle and wrist
 
-See the [wardrobe import log](../../../docs/assets/WARDROBE_FIT_LESSONS.md) for the measured results and a template for incoming assets. The hub BRZ driver adjusts forearm roll and the release path for the bound flared vest and loose shirt combinations. Full grip stays fixed. The shirt tie and sleeve clear the tested door windows. The hand still intersects the panel near the handle.
+The native Rook hub driver uses a moving fingertip target on the left BRZ door. The original `reach[].gripGapM` is still the middle **knuckle** distance, now about 69.18 mm. The private replay measures the actual skin separately from this joint. During ticks 68–85 each door frame includes `grip.handleGapM`, `grip.paintGapM` and `grip.nearestBone`. Gaps are unsigned triangle distances in world metres. The bone is the strongest summed influence on the closest skin face. Treat this as an attribution aid when several fingers are close together.
+
+Inspect `fullGrip` in the door summary for extrema, bone counts and the number of frames with skin contacts on the handle and paint. Zero distance can indicate a crossing. Check `pairs` and the images together. On the three private trials the finger stayed about 0.42 mm from the handle and at least 18.64 mm from the paint. All tested door pairs were clear at 60 Hz in the two windows. The reference at 1a1fa57 had 32 opening frames with paint contact on Chevron and 31 on each vest. The release and wrist opening still need visual review.
+
+### Short cuff on Shirt 05
+
+The original cut left a visible break at the wrist. The Shirt 05 fit retains 505 wrist triangles under the two cuffs. It shifts the cloth, ties and studs on actor-owned copies, with a 6% radial expansion at the opening and a smooth fade before the elbow. The maximum bind displacement was 27.41 mm. Body coverage for other shirts is unchanged.
+
+The door and vest checks include all visible body sections recorded in `doorCoverage`. For Outfit 05, inspect `skin[].shirtSkin` separately. This counts intersections of the shirt with exposed skin, including the newly visible wrists. The current trial has 42 affected entry ticks (86–95, 232–244, 250–268) and no affected exit ticks. Check the release at tick 87 and the longer reach inside the vehicle. The offline drape preview brings the vest into contact with the wrist at steering inputs −0.75 and −0.625. The conservative trial clears those poses.
+
+## Sleeve and cuff follow-up at 1a1fa57
+
+See the [wardrobe import log](../../../docs/assets/WARDROBE_FIT_LESSONS.md) for the measured results and a template for incoming assets. The hub BRZ driver adjusts forearm roll and the release path for the bound flared vest and loose shirt combinations. Full grip stays fixed. The shirt tie and sleeve clear the tested door windows. At that revision the hand still intersected the panel near the handle.
 
 Each private run writes a `*.door.json` summary alongside the detailed pose JSON. For each layer, `contactFrames` counts a frame once even if several meshes touch multiple panels. The inclusive 60 Hz `ranges` locate each burst. `peakTick` is the first frame with the highest combined triangle count. A measured clear layer has zero contact frames and a null peak tick. The idle row stores the measured mesh-to-layer map and panel names in `doorCoverage`. Original surface pairs remain in the detailed trace for diagnosis.
 
@@ -21,7 +33,7 @@ The private replay used the Rook and BRZ meshes at 60 Hz. Each cell counts frame
 | 05 | Entry | 343 | 74 | 0 |
 | 05 | Exit | 349 | 151 | 0 |
 
-The approved source vests also cleared these frames with the revised pose. Each trial transition row contains a `skin` array covering the ticks since the previous row, including the current tick. Its `source` and `trial` fields count intersecting triangle pairs with `Rook_BODY_Visible`. The validator checks consecutive ticks, endpoints, integer counts and agreement with the wider garment scan. A valid trace can still contain clipping. Inspect nonzero counts before approving any candidate.
+The approved source vests also cleared these frames with the revised pose. Each trial transition row contains a `skin` array covering the ticks since the previous row, including the current tick. Its `source` and `trial` fields count intersecting triangle pairs with all exposed skin sections, including `Rook_BODY_Visible`. The validator checks consecutive ticks, endpoints, integer counts and agreement with the wider garment scan. A valid trace can still contain clipping. Inspect nonzero counts before approving any candidate.
 
 - Across 18 full-grip samples the middle knuckle stayed within 0.1 mm of the moving handle. The left wrist stayed at least 326 mm from the spine axis over the 76 reach samples. These measurements do not establish fingertip clearance from the paint.
 - The matching shirts still met the door in 20 of 52 opening frames for Vest 04 and 3 for Vest 05. The 53 closing frames were clear. The cuffs and long ties require visual review.

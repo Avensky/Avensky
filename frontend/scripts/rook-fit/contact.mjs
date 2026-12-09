@@ -1,4 +1,4 @@
-import { BufferGeometry, BufferAttribute, Matrix4, Vector3 } from "three";
+import { Box3, BufferGeometry, BufferAttribute, Matrix4, Vector3 } from "three";
 import { MeshBVH } from "three-mesh-bvh";
 
 const identity = new Matrix4();
@@ -47,4 +47,33 @@ export function contacts(a, b) {
     },
   });
   return hits;
+}
+
+// Both surfaces have already been skinned into the same world frame.
+// A refit updates the BVH, but the geometry's cached bounds can be stale.
+export function nearestSurface(a, b) {
+  b.geometry.boundsTree = b.tree;
+  b.geometry.boundingBox = b.tree.getBoundingBox(b.geometry.boundingBox ?? new Box3());
+  const other = {};
+  const hit = a.tree.closestPointToGeometry(b.geometry, identity, {}, other);
+  if (!Number.isFinite(hit?.distance)) throw Error("Missing surface distance");
+  return { distance: hit.distance, face: b.tree.resolveTriangleIndex(other.faceIndex) };
+}
+
+// Attribute the nearest triangle by its summed skin weights. This is a
+// diagnostic for which finger is closest, independent of the IK target.
+export function dominantBone(mesh, face) {
+  const { skinWeight, skinIndex } = mesh.geometry.attributes;
+  const weights = new Map();
+  for (let i = 0; i < 3; i++) {
+    const vertex = mesh.geometry.index.getX(3 * face + i);
+    for (let j = 0; j < 4; j++) {
+      const weight = skinWeight.getComponent(vertex, j);
+      if (weight <= 0) continue;
+      const name = mesh.skeleton.bones[skinIndex.getComponent(vertex, j)].name;
+      weights.set(name, (weights.get(name) ?? 0) + weight);
+    }
+  }
+  if (!weights.size) throw Error("Unweighted grip triangle");
+  return [...weights].sort((a, b) => b[1] - a[1])[0][0];
 }

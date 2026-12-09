@@ -1,6 +1,6 @@
 import { makeCamera } from "./visual.mjs";
 import { poseField } from "./drape.mjs";
-import { surface, contacts } from "./contact.mjs";
+import { surface, contacts, nearestSurface, dominantBone } from "./contact.mjs";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
@@ -88,11 +88,19 @@ export async function review(number, version, correct = false, pictures = false)
   rig.door(1)?.pivot.traverse((m) => {
     if (m.isMesh && m.geometry.index) panels.push(surface(m));
   });
-  for (const name of ["WINDOW_LEFT", "Mesh140_body_0"]) {
+  for (const name of ["WINDOW_LEFT", "Mesh140_body_0", "Mesh141_body_0"]) {
     if (!panels.some((s) => s.mesh.name === name)) throw Error("Missing BRZ door surface " + name);
   }
+  const handle = panels.find((s) => s.mesh.name === "Mesh141_body_0");
+  const paint = panels.find((s) => s.mesh.name === "Mesh140_body_0");
+  // A shorter sleeve can expose part of the normally covered shirt region.
+  const skin = against.filter(({ mesh }) => mesh.userData.bodyPart && mesh.visible);
+  if (!skin.some((s) => s.mesh.name === "Rook_BODY_Visible") ||
+      (number === 5 && !skin.some((s) => s.mesh.name === "Rook_BODY_Shirt")))
+    throw Error("Missing visible hand or wrist surface");
   const worn = against.filter(({ mesh }) =>
-    mesh.userData.rookLayerId || ["Rook_Head", "Rook_Hair_Coat", "Rook_Pants", "Rook_BODY_Visible"].includes(mesh.name),
+    mesh.userData.rookLayerId || ["Rook_Head", "Rook_Hair_Coat", "Rook_Pants"].includes(mesh.name) ||
+    (mesh.userData.bodyPart && mesh.visible),
   );
   const doorSurfaces = [...layers, ...worn];
   const doorCoverage = {
@@ -106,13 +114,12 @@ export async function review(number, version, correct = false, pictures = false)
     throw Error("Incomplete or ambiguous door coverage");
   const doorTrace = [];
   const skinTrace = [];
-  const skin = against.find((s) => s.mesh.name === "Rook_BODY_Visible");
   const scanVest = !correct && number !== 1;
   const skinContacts = (surfaces) => {
     let count = 0;
     for (const s of surfaces) {
       s.update();
-      count += contacts(s, skin).length;
+      for (const part of skin) count += contacts(s, part).length;
     }
     return count;
   };
@@ -122,8 +129,13 @@ export async function review(number, version, correct = false, pictures = false)
     // A fingertip can pass through a side slit in a single frame. Compare
     // the two unchanged GLBs before applying any preview displacement.
     if (scanVest) {
-      skin.update();
-      skinTrace.push({ tick, source: skinContacts(baseline), trial: skinContacts(layers) });
+      for (const part of skin) part.update();
+      const frame = { tick, source: skinContacts(baseline), trial: skinContacts(layers) };
+      if (number === 5) {
+        const shirt = against.filter((s) => s.mesh.userData.rookLayerId === state.slots.top);
+        frame.shirtSkin = skinContacts(shirt);
+      }
+      skinTrace.push(frame);
     }
     if (!nearDoor) return;
     const field = correct && number !== 1 ? poseField(root) : null;
@@ -137,7 +149,17 @@ export async function review(number, version, correct = false, pictures = false)
         if (count) pairs[s.mesh.name + "|" + panel.mesh.name] = count;
       }
     }
-    doorTrace.push({ tick, pairs });
+    const frame = { tick, pairs };
+    if (tick >= 68 && tick <= 85) {
+      const nearest = skin.map((part) => ({ part, ...nearestSurface(handle, part) }))
+        .sort((a, b) => a.distance - b.distance)[0];
+      frame.grip = {
+        handleGapM: nearest.distance,
+        paintGapM: Math.min(...skin.map((part) => nearestSurface(paint, part).distance)),
+        nearestBone: dominantBone(nearest.part.mesh, nearest.face),
+      };
+    }
+    doorTrace.push(frame);
   });
   const checks = { idle: 0, walk: 0.25, run: 0.1875, "crouch-probe": 0.5, sit: 0, steer: 0.625, enter: 2.8, exit: 2.4 };
   const shot = pictures && makeCamera(scene, root, rig, number);

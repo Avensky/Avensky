@@ -4,6 +4,7 @@ import base64
 from collections import Counter
 from hashlib import sha256
 import json
+import math
 from pathlib import Path
 import subprocess
 
@@ -67,6 +68,9 @@ def inputs(private, objects, trials):
 
 def validate_skin_trace(rows):
     """Each 60 Hz skin trace must agree with the independent garment samples."""
+    coverage = next((row["doorCoverage"] for row in rows if "doorCoverage" in row), {})
+    exposed = {name for name in coverage.get("layers", {}) if name.startswith("Rook_BODY_")}
+    exposed.add("Rook_BODY_Visible")
     for kind, last in (("enter", 342), ("exit", 348)):
         next_tick = 0
         for row in rows:
@@ -76,12 +80,18 @@ def validate_skin_trace(rows):
             frames = row.get("skin", [])
             if not frames or [f["tick"] for f in frames] != list(range(next_tick, end + 1)):
                 raise ValueError(f"Incomplete {kind} skin trace")
+            if "Rook_BODY_Shirt" in exposed and any(
+                    type(f.get("shirtSkin")) is not int or f["shirtSkin"] < 0 for f in frames):
+                raise ValueError("Missing wrist comparison")
             for tag in ("source", "trial"):
                 if any(type(f.get(tag)) is not int or f[tag] < 0 for f in frames):
                     raise ValueError(f"Invalid {tag} skin count")
-                counts = [v for key, v in row["pairs"].items()
-                          if key.startswith(tag + "|") and key.endswith("|Rook_BODY_Visible")]
-                if not counts or sum(counts) != frames[-1][tag]:
+                counts = Counter()
+                for key, value in row["pairs"].items():
+                    part = key.rsplit("|", 1)[-1]
+                    if key.startswith(tag + "|") and part in exposed:
+                        counts[part] += value
+                if counts.keys() != exposed or sum(counts.values()) != frames[-1][tag]:
                     raise ValueError(f"Inconsistent {tag} skin count")
             next_tick = end + 1
         if next_tick != last + 1:
@@ -121,6 +131,35 @@ def summarize_door(rows):
                               "peakTick": max(ticks, key=ticks.get, default=None)}
         result[kind] = {"sampledTicks": [start, end], "layers": summary}
     return result
+
+
+def summarize_grip(rows):
+    """Keep skin intersections separate from unsigned nearest-surface distances."""
+    frames = [f for row in rows if row["kind"] == "enter" for f in row.get("door", []) if 68 <= f["tick"] <= 85]
+    if [f["tick"] for f in frames] != list(range(68, 86)):
+        raise ValueError("Incomplete full grip")
+    samples = [f.get("grip") for f in frames]
+    for sample in samples:
+        if not isinstance(sample, dict) or not isinstance(sample.get("nearestBone"), str) or not sample["nearestBone"].strip():
+            raise ValueError("Missing grip attribution")
+        for key in ("handleGapM", "paintGapM"):
+            gap = sample.get(key)
+            if type(gap) not in (int, float) or not math.isfinite(gap) or gap < 0:
+                raise ValueError(f"Invalid {key}")
+
+    def skin_hits(panel):
+        return sum(any(pair.startswith("Rook_BODY_") and pair.endswith("|" + panel) and count > 0
+                       for pair, count in f["pairs"].items()) for f in frames)
+
+    return {
+        "sampledTicks": [68, 85],
+        "minHandleGapM": min(s["handleGapM"] for s in samples),
+        "maxHandleGapM": max(s["handleGapM"] for s in samples),
+        "minPaintGapM": min(s["paintGapM"] for s in samples),
+        "nearestBones": dict(Counter(s["nearestBone"] for s in samples)),
+        "handleContactFrames": skin_hits("Mesh141_body_0"),
+        "paintContactFrames": skin_hits("Mesh140_body_0"),
+    }
 
 
 def validate_samples(rows, *, vest_trial=False):
@@ -190,6 +229,7 @@ def run(args):
                 elif samples != baseline:
                     raise ValueError("Preview and trial pose order differs")
                 findings = summarize_door(rows)
+                findings["fullGrip"] = summarize_grip(rows)
                 (out/(label+".door.json")).write_text(json.dumps(findings, indent=2))
                 (out/(label+".json")).write_text(json.dumps(rows, indent=2))
                 page.close()

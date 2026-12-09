@@ -11,7 +11,7 @@ import {
   Uint16BufferAttribute,
   Vector3,
 } from "three";
-import { contacts, surface } from "../scripts/rook-fit/contact.mjs";
+import { contacts, dominantBone, nearestSurface, surface } from "../scripts/rook-fit/contact.mjs";
 import { poseField } from "../scripts/rook-fit/drape.mjs";
 
 function triangle(points) {
@@ -28,6 +28,7 @@ test("skinned triangle crosses a face between vertices and clears after the next
   g.setAttribute("skinWeight", new Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], 4));
   const bone = new Bone(),
     cloth = new SkinnedMesh(g);
+  bone.name = "middle_03_l";
   cloth.add(bone);
   cloth.bind(new Skeleton([bone]));
   const before = g.attributes.position.array.slice();
@@ -36,11 +37,16 @@ test("skinned triangle crosses a face between vertices and clears after the next
   a.update();
   b.update();
   assert.deepEqual(contacts(a, b), [[0, 0]]);
+  assert.equal(nearestSurface(a, b).distance, 0);
   bone.position.z = 2;
   cloth.updateMatrixWorld(true);
   b.update();
   assert.deepEqual(contacts(a, b), []);
+  const nearest = nearestSurface(a, b);
+  assert.equal(nearest.distance, 1);
+  assert.equal(dominantBone(cloth, nearest.face), "middle_03_l");
   b.update((p) => (p.z -= 2), "vest");
+  assert.equal(nearestSurface(a, b).distance, 0);
   assert.deepEqual(contacts(a, b), [[0, 0]]);
   assert.deepEqual(g.attributes.position.array, before);
   assert.throws(() => b.update((p) => (p.x = NaN)), /Nonfinite/);

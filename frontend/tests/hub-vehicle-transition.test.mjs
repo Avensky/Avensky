@@ -224,10 +224,11 @@ test("world driver entry keeps the left-hand grip when sampled late and releases
     const { createHubVehicleRig } = await vite.ssrLoadModule("/src/game/hub/hubVehicleRig.ts");
     const { createHubVehiclePerformance, HUB_ENTRY_APPROACH_SECONDS } = await vite.ssrLoadModule("/src/game/hub/hubVehiclePerformance.ts");
     const { createHubCharacterMotion } = await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
-    const prepare = async (model, gender, atOrigin = false, vest = null) => {
+    const prepare = async (model, gender, atOrigin = false, vest = null, native = false) => {
       const rig = createHubVehicleRig(carSource(model), model), door = rig.door(1);
       const world = new Group(), car = new Group(), avatar = new Group();
       const { scene: hero } = await new GLTFLoader().parseAsync(await readFile(`tests/fixtures/villager-${gender}-rig.json`, "utf8"), "");
+      if (native) hero.userData.avenskyRig = "rook-dorian-v1";
       if (vest) {
         const layer = new Group();
         layer.userData.rookLayerId = "rook-medieval:vest-outfit-" + vest;
@@ -355,6 +356,37 @@ test("world driver entry keeps the left-hand grip when sampled late and releases
         late.playback.sample(3, 1 / 60);
         late.pose().forEach((point, index) => assert(point.distanceTo(stopped[index]) < .000001, "cancelled entry cannot resume its hand motion"));
       } finally { sequential.dispose(); late?.dispose(); }
+    }
+    // The fixture checks the calibrated target and continuity. Only the
+    // private triangle replay can establish clearance at the fingertips.
+    for (const vest of [null, "04", "05"]) {
+      const entry = await prepare("brz", "male", false, vest, true);
+      const late = await prepare("brz", "male", true, vest, true);
+      try {
+        const { hero, playback, position, door } = entry;
+        let previous;
+        for (let tick = 39; tick <= 114; tick++) {
+          playback.sample(tick / 60, 1 / 60);
+          const wrist = position("hand_l"), elbow = position("lowerarm_l");
+          const rotation = hero.getObjectByName("lowerarm_l").getWorldQuaternion(new Quaternion());
+          if (previous) {
+            assert(wrist.distanceTo(previous.wrist) < .075, `wrist at ${tick}`);
+            assert(elbow.distanceTo(previous.elbow) < .06, `elbow at ${tick}`);
+            assert(rotation.angleTo(previous.rotation) < .55, `forearm at ${tick}`);
+          }
+          previous = { wrist, elbow, rotation };
+          if (tick < 68 || tick > 85) continue;
+          const offset = position("middle_01_l").sub(door.handle.getWorldPosition(new Vector3()))
+            .applyQuaternion(door.pivot.getWorldQuaternion(new Quaternion()).invert());
+          assert(offset.distanceTo(new Vector3(.069, 0, .005)) < .0001, `moving handle at ${tick}: ${offset.toArray()}`);
+          if (tick === 78) {
+            late.playback.sample(tick / 60, 0);
+            assert(hero.worldToLocal(wrist.clone()).distanceTo(late.hero.worldToLocal(late.position("hand_l"))) < .0001);
+            late.playback.stop();
+            assert.equal(late.door.angle, late.door.closed);
+          }
+        }
+      } finally { entry.dispose(); late.dispose(); }
     }
   } finally { await vite.close(); }
 });
