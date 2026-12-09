@@ -1,3 +1,4 @@
+import { gridCorner, gridCorners } from "./gridCorners.ts";
 import { signalAssembly } from "./downtownFixtures.ts";
 import { bayWidth, hasCurbParking } from "./regionalCurbs.ts";
 import { signalPlans as plans } from "./regionalSignals.ts";
@@ -32,7 +33,7 @@ function corner(arm:Arm,arms:Arm[]) {
   return depth;
 }
 
-function crossing(id:string,arm:Arm,at:V3,angle:number) {
+function crossing(id:string,arm:Arm,at:V3,angle:number,grid:boolean) {
   // The stop bar is the local origin and the server's detector reference.
   // Local +X points out of the junction, -Z toward the inbound curb.
   const width=arm.road.width;
@@ -44,8 +45,10 @@ function crossing(id:string,arm:Arm,at:V3,angle:number) {
       size:[length/6,.012,breadth/width],solid:false});
   }
   strip(0,.36,width/4,width/2-.4);
-  const count=Math.floor((width-.5)/1.35), spacing=(width-.5)/count;
-  for(let k=0;k<count;k++)strip(-1.85,1.8,(k+.5-count/2)*spacing,spacing*.53);
+  const count=Math.floor((width-.5)/(grid?1.04:1.35)), spacing=(width-.5)/count;
+  const depth=grid?gridCorner.far-gridCorner.near:1.8;
+  const mid=grid?(gridCorner.far+gridCorner.near)/2-gridCorner.bar:-1.85;
+  for(let k=0;k<count;k++)strip(mid,depth,(k+.5-count/2)*spacing,spacing*.53);
   return paint;
 }
 
@@ -91,6 +94,7 @@ export function regionalJunctions(roads:Road[]) {
     site.arms.push(approach(road,end));
     sites.set(k,site);
   }
+  const corners=new Set<string>();
   const stops=new Map<string,LayoutObject>();
   const controls:LayoutObject[]=[], trims=new Map<string,number>(), built=new Set<string>();
   for(const {center,arms} of sites.values()){
@@ -99,22 +103,29 @@ export function regionalJunctions(roads:Road[]) {
       p.paths.every(path=>arms.some(a=>a.road.id==="bin-"+path)));
     if(!plan && !arms.every(a=>a.road.id.startsWith("bin-horton-")))continue;
     if(plan)built.add(plan.id);
+    const grid=arms.every(a=>a.road.id.startsWith("bin-horton-") && a.road.width===arms[0].road.width
+      && Math.abs(a.direction[0]*a.direction[1])<1e-8);
+    if(grid){
+      const id=arms[0].road.id.slice("bin-horton-".length)+"-"+arms[0].end;
+      controls.push(...gridCorners(id,center,arms[0].road.width,arms.map(a=>a.direction)));
+    }
     for(const a of arms){
       const [dx,dz]=a.direction, angle=Math.atan2(dx,dz)*degrees;
-      const line=corner(a,arms)+3.55;
+      const line=corner(a,arms)+(grid?gridCorner.bar:3.55);
       if(line+3>=a.run)throw Error("Approach too short for crossing at "+a.road.id);
       const at=(d:number,w:number,h=0):V3=>[center[0]+dx*d+dz*w,center[1]+h,center[2]+dz*d-dx*w];
       const tag=a.road.id+"-"+a.end;
       trims.set(tag,line+.48);
+      if(grid)corners.add(tag);
       if(plan){
         const slot=plan.paths.indexOf(a.road.id.slice(4));
         const prefix="bin-"+plan.id+"-signal-";
-        controls.push(crossing(prefix+"line-"+slot+"-"+plan.groups[slot],a,at(line,0),angle),
+        controls.push(crossing(prefix+"line-"+slot+"-"+plan.groups[slot],a,at(line,0),angle,grid),
           ...lights(prefix+"head-"+slot,a,arms,center,angle));
       }else{
         // Stop signs need no separate sensor object. Batch their paint into
         // the adjoining graded road so World Builder can move both together.
-        stops.set(tag,crossing(tag+"-paint",a,at(line,0),angle));
+        stops.set(tag,crossing(tag+"-paint",a,at(line,0),angle,grid));
         controls.push(makePieceObject(pieceById("regional-stop")!,tag+"-stop","Stop · "+crossStreet(a,arms),at(line+.12,half(a)+1.05,.08),angle));
       }
     }
@@ -178,7 +189,7 @@ export function regionalJunctions(roads:Road[]) {
       stripe(side*edge,.12,"#e3e3d9");
       if(bike)stripe(side*(edge+.74),1.32,"#3a8976");
     }
-    return {start,end};
+    return {start,end,gridStart:!!from && corners.has(road.id+"-0"),gridEnd:!!to && corners.has(road.id+"-1")};
   }
   return {controls,finish};
 }

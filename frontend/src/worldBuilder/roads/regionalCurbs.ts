@@ -1,3 +1,4 @@
+import {gridCorner} from "./gridCorners.ts";
 import type {LayoutObject, V3} from "../document/layoutDocument.ts";
 import {colliderBox} from "../generation/excavation.ts";
 
@@ -12,7 +13,7 @@ export const hasCurbParking=(id:string)=>parkingBlocks.has(id);
 const round=(v:number)=>Number(v.toFixed(6));
 const degrees=180/Math.PI;
 
-export function streetEdges(id:string,a:V3,b:V3,width:number,{start,end}:{start:number;end:number}) {
+export function streetEdges(id:string,a:V3,b:V3,width:number,{start,end,gridStart,gridEnd}:{start:number;end:number;gridStart?:boolean;gridEnd?:boolean}) {
   const district=parkingBlocks.get(id);
   if(!district && !id.startsWith("bin-horton-"))return [];
   const result:LayoutObject[]=[];
@@ -38,8 +39,8 @@ export function streetEdges(id:string,a:V3,b:V3,width:number,{start,end}:{start:
       const rise=round((high-low)/scale);
       walk.parts.push({shape:"box",position:[round(mid/run),round((top-.11)/scale),round(-side*cut/4.4)],
         size:[round(span/run),round(.22/scale),round(1-cut/2.2)],rise,solid:true});
-      // A contrasting, non-colliding nosing follows the same slope.
-      if(!cut)walk.parts.push({shape:"box",position:[round(mid/run),round((top+.004)/scale),round(side*(1.1-.09)/2.2)],
+      // In Horton the renderer batches this trim directly from the ramp.
+      if(district && !cut)walk.parts.push({shape:"box",position:[round(mid/run),round((top+.004)/scale),round(side*(1.1-.09)/2.2)],
         size:[round(span/run),round(.008/scale),round(.18/2.2)],rise,solid:false,color:"#dfd8c9"});
     };
     const left=start?start-(length-run)/2:4.7;
@@ -48,6 +49,15 @@ export function streetEdges(id:string,a:V3,b:V3,width:number,{start,end}:{start:
     for(const end of [false,true]){
       const section=(x:number,y:number,h:number,k:number,cut=0)=>
         end?panel(run-y,run-x,k,h,cut):panel(x,y,h,k,cut);
+      if(end?gridEnd:gridStart){
+        const {radius,near,far,height,lip}=gridCorner;
+        // This object's original envelope begins 5 cm after the curb line.
+        // Stop precisely at the adjacent corner piece and share its elevation.
+        section(radius-.05,near-.05,height,lip);
+        section(near-.05,far-.05,lip,lip);
+        section(far-.05,end?right:left,lip,height);
+        continue;
+      }
       // Two short setbacks turn the curb away from the swept corner.
       section(0,.3,.012,.012,.46);
       section(.3,.7,.012,.012,.12);

@@ -103,7 +103,9 @@ test("controlled downtown approaches, painted bike strips, closures and aerial r
   assert.equal(stops.length,9);
   for(const s of stops) assert.equal(streetControls(s)[0].rule,"stop");
   const paint=objects.filter(o=>o.id.startsWith("bin-")&&o.piece==="lane-paint");
-  assert.equal(paint.length,14);
+  assert.equal(paint.filter(p=>p.id.includes("-signal-line-")).length,14);
+  assert.equal(paint.filter(p=>p.id.startsWith("bin-horton-bike-")).length,4);
+  assert.equal(paint.length,18);
   for(const p of paint)assert.ok(!p.solid && p.parts.every(m=>!m.solid));
   const bikeStreets=objects.filter(o=>o.id.startsWith("bin-horton-")&&o.piece==="excavated-road");
   assert.equal(bikeStreets.length,12);

@@ -135,8 +135,11 @@ export function walkFaces(item:LayoutObject):WalkFace[] {
   const site=line && regionalHead(line[1]+"-head-"+line[2]);
   if(!site)return [];
   const yaw=item.yaw*Math.PI/180;
+  // The wider Horton landings moved the stop bar farther from the mast.
+  // Keep the display on the corner side of the ramp, even without its pole.
+  const inset=site.key==="horton"?3.6:1;
   return [-1,1].map(side=>{
-    const {position}=partTransform(item,{shape:"box",position:[-1/item.size[0],0,-side*(.5+1.05/item.size[2])],size:[1,1,1]});
+    const {position}=partTransform(item,{shape:"box",position:[-inset/item.size[0],0,-side*(.5+1.05/item.size[2])],size:[1,1,1]});
     return {id:item.id,site,position,yaw:yaw+(side===1?0:Math.PI)};
   });
 }

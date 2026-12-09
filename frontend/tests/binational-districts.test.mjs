@@ -40,8 +40,11 @@ test("Downtown, Hillcrest, Imperial Beach and Centro local streets meet actual h
 
 test("the four blocks carry sidewalks and traffic signals, and their parcels resolve to the existing city assets", () => {
   assert.equal(local.filter(r=>r.id.startsWith("bin-horton-")).length,12);
-  assert.equal(built.filter(o=>o.piece==="sidewalk"&&o.id.startsWith("bin-horton-")).length,24);
-  assert.equal(built.filter(o=>o.piece==="sidewalk").length,28);
+  const walks=built.filter(o=>o.piece==="sidewalk"&&o.id.includes("-walk-"));
+  assert.equal(walks.filter(o=>o.id.startsWith("bin-horton-")).length,24);
+  assert.equal(walks.length,28);
+  const junctions=built.filter(o=>/^bin-horton-(return|back|bike)-/.test(o.id));
+  assert.equal(junctions.length,17);
   assert.equal(built.filter(o=>o.piece==="parking-bay").length,20);
   assert.equal(built.filter(o=>o.piece==="downtown-signal-head").length,14);
   assert.equal(built.filter(o=>o.id.startsWith("bin-horton-shop-")&&o.model).length,24);
@@ -51,8 +54,8 @@ test("the four blocks carry sidewalks and traffic signals, and their parcels res
   assert.ok(!built.some(o=>o.id.includes("penasquitos-canyon")));
   const shapes = built.reduce((sum,o)=>sum+o.parts.length+(o.model?modelAsset(o.model.asset).colliders.filter(c=>modelSolid(c.role,o.model)).length:0),0);
   assert.ok(shapes<1200);
-  // Keep the original parcel budget separate from the two new curb blocks.
-  assert.ok(built.filter(o=>o.piece!=="parking-bay" && !(o.piece==="sidewalk"&&!o.id.startsWith("bin-horton-"))).length<230);
+  // Keep the original parcel budget separate from curb parking and the four junctions.
+  assert.ok(built.filter(o=>!junctions.includes(o) && o.piece!=="parking-bay" && !(o.piece==="sidewalk"&&!o.id.startsWith("bin-horton-"))).length<230);
   assert.equal(parseLayout({...emptyLayout("coastal_drive"),objects:built}).objects.length,built.length);
 });
 

@@ -111,7 +111,10 @@ test("curb approaches descend to the crossing grade and parallel bays leave room
       for(const end of [-1,1]){
         const part=walk.parts[0], run=walk.size[0];
         const limit=run*(.5-end*part.position[0]-part.size[0]/2);
-        for(const [dist,h] of [[1.65,.012],[(2.85+limit)/2,.081],[5,.15]])
+        const grid=walk.parts.some(p=>p.solid && Math.sign(p.position[0])===end && Math.abs(p.size[0]*run-2)<.001);
+        const samples=grid?[[2.875,.081],[4.6,.012],[(5.6+limit)/2,.081],[7.5,.15]]
+          :[[1.65,.012],[(2.85+limit)/2,.081],[5,.15]];
+        for(const [dist,h] of samples)
           ramp.push([end*(run/2-dist),h]);
       }
       for(const [s,height] of ramp){

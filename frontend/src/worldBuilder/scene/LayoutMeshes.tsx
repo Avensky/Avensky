@@ -1,3 +1,5 @@
+import { GridDetails } from "./GridDetails";
+import { isBikeLink, isGridReturn } from "./gridDetailGeometry";
 import { CityRoadMarkings } from "./CityRoadMarkings";
 import { cityAsphaltTerrain, downtownAsphalt } from "../roads/threeCityStreet";
 import { glazedShell, structureParts } from "./structureTrim";
@@ -348,6 +350,7 @@ export const LayoutInstances = memo(function LayoutInstances({
             !(o.piece===LIFT && (live || detailed)) &&
             !(live && (o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && (o.piece==='excavated-waterfall' || o.piece==='coastal-water-visual')))) &&
             (collisionOnly || wireframe || (o.piece !== "harbor-liner" && o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && !stagingSceneryFor(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road")) &&
+            !(detailed && (isGridReturn(o) || isBikeLink(o))) &&
             !(detailed && o.piece==="regional-stop") &&
             !(detailed && (scenicProp(o) || isGrass(o))) && !fences?.shapes.has(o.piece) && !tunnels?.hidden.has(o.id) &&
             !o.road &&
@@ -529,6 +532,7 @@ export const LayoutInstances = memo(function LayoutInstances({
           <HarborStreet item={o} live={live}/>
         </group>)}
       {buildingMeshes}
+      {detailed && <GridDetails items={controls} network={network} low={!!lowDetail} onSelect={onSelect}/>}
       {!wireframe && <StreetControlFaces items={controls} live={!!live} fitted={detailed}/>}
       {!!crossings.length && <PedestrianSignals faces={crossings} live={live} onSelect={onSelect}/>}
       {detailed && signs.length>0 && <DowntownSigns items={signs} onSelect={onSelect}/>}
