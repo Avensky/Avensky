@@ -88,19 +88,25 @@ jobs:
                       return [material_value(item) for item in value]
                   if not isinstance(value, dict):
                       return value
-                  if 'extensions' in value:
-                      raise ValueError('Material extensions need separate review')
                   result = {key: material_value(item) for key, item in value.items() if key not in ('name', 'extras')}
                   for key, item in value.items():
                       if key.endswith('Texture') and isinstance(item, dict) and 'index' in item:
                           texture = model['textures'][item['index']]
-                          if 'extensions' in texture or 'source' not in texture:
-                              raise ValueError('Texture extensions need separate review')
-                          image = model['images'][texture['source']]
-                          if 'bufferView' not in image:
-                              raise ValueError('External image needs separate review')
+                          sources = {'core': texture['source']} if 'source' in texture else {}
+                          for extension, settings in texture.get('extensions', {}).items():
+                              if extension not in {'KHR_texture_basisu', 'EXT_texture_webp', 'EXT_texture_avif', 'MSFT_texture_dds'} or set(settings) != {'source'}:
+                                  raise ValueError('Unsupported texture extension')
+                              sources[extension] = settings['source']
+                          if not sources:
+                              raise ValueError('Texture has no image source')
+                          images = {}
+                          for source, image_index in sources.items():
+                              image = model['images'][image_index]
+                              if 'bufferView' not in image:
+                                  raise ValueError('External image needs separate review')
+                              images[source] = [image['mimeType'], digest(view_bytes(image['bufferView']))]
                           sampler = model['samplers'][texture['sampler']] if 'sampler' in texture else {}
-                          result[key]['index'] = [image['mimeType'], digest(view_bytes(image['bufferView'])), material_value(sampler)]
+                          result[key]['index'] = [images, material_value(sampler)]
                   return result
           
               geometry, materials = [], []
