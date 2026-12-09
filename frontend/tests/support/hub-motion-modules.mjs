@@ -14,5 +14,7 @@ const vite = await createServer({
 after(async () => { await vite.close(); });
 const motion = await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
 const presentation = await vite.ssrLoadModule("/src/game/hub/hubMotionPresentation.ts");
-export const { hubMotionWeights, createHubCharacterEmotes } = motion;
+export const { hubMotionWeights, createHubCharacterEmotes, applyReverseGait } = motion;
 export const { createHubMotionPresentation } = presentation;
+export const { HUB_GAITS, gaitCycleDistance, sampleHubGait, sampleGaitFoot } =
+  await vite.ssrLoadModule("/src/game/hub/hubGait.ts");
