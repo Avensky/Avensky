@@ -2,24 +2,68 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import doc from "../../avenlab-server/src/assets/blocks/binational_practice_colliders.json" with {type:"json"};
 import {makePieceObject, partTransform, pieceById} from "../src/worldBuilder/document/layoutDocument.ts";
-import {profileSignals,walkFaces} from "../src/worldBuilder/roads/downtownFixtures.ts";
+import {curbRepeaters,profileSignals,regionalRepeaters,walkFaces} from "../src/worldBuilder/roads/downtownFixtures.ts";
 import {mastHardware,mountWalkFaces} from "../src/worldBuilder/roads/signalMast.ts";
 
-test("the truss runs left from the driver's right curb, over every lane with no low rail",()=>{
+import {californiaHead,californiaMast} from "../src/worldBuilder/props/californiaSignalGeometry.ts";
+import {fixturePlan} from "../src/worldBuilder/scene/fixtureLighting.ts";
+import {movementIndication} from "../src/worldBuilder/props/trafficSignal.ts";
+
+test("the curved arm spans the lanes with a hanging blade clear of the nearest head",()=>{
   for(const lanes of [2,4,6])for(const kind of ["tee","cross"]){
-    const obj=makePieceObject(pieceById("junction-"+kind+"-signal-"+lanes),"test","Test",[10,5,7],37);
+    const obj=makePieceObject(pieceById("junction-"+kind+"-signal-"+lanes),"test","Palm & 5th Ave",[10,5,7],37);
     const items=profileSignals(obj).filter(p=>!p.repeater);
     for(let i=0;i<items.length;i+=1+lanes/2){
       const post=items[i],end=items[i+lanes/2], shaft=partTransform(post,post.parts[0]).position;
       const hardware=mastHardware(post);
-      const {position,size}=partTransform(post,hardware.parts[0]);
+      const {length,elevation,hangers,top,plate,width,height}=hardware;
       const yaw=(end.yaw-90)*Math.PI/180;
       const left=(p)=>(shaft[0]-p[0])*Math.cos(yaw)+(p[2]-shaft[2])*Math.sin(yaw);
-      assert.ok(Math.abs(left(position)-size[0]/2)<1e-6);
-      assert.ok(size[0]>left(end.position) && size[0]<left(end.position)+.2);
-      assert.ok(hardware.parts.length>=6 && hardware.parts.every(p=>p.solid===false));
-      assert.ok(position[1]>end.position[1]+.95*end.size[1]);
-      assert.ok(hardware.plate[2]<0 && hardware.width<size[0]);
+      assert.ok(length>left(end.position) && length<left(end.position)+.2);
+      assert.ok(elevation(0)<elevation(length/2) && elevation(length/2)<elevation(length));
+      assert.ok(elevation(length/2)>(elevation(0)+elevation(length))/2);
+      const center=(plate[0]+.443)*post.size[0];
+      assert.ok(center-width/2>0 && center+width/2<left(items[i+1].position)-.18);
+      assert.ok(top-height>4.7);
+      assert.ok(hangers.length===2 && hangers.every(x=>Math.abs(x-center)<width/2 && elevation(x)>top));
+      const [lamp]=fixturePlan([post]);
+      assert.ok(Math.abs(left(lamp.position)-hardware.lampReach)<1e-6);
+      assert.ok(Math.abs(lamp.position[1]-post.position[1]-hardware.lampHeight)<1e-6);
+      const mesh=californiaMast(post);
+      assert.ok(mesh.attributes.position.array.every(Number.isFinite));
+      mesh.dispose();
+    }
+  }
+  for(const curb of [true,false]){
+    const mesh=californiaHead(curb);
+    assert.ok(mesh.attributes.normal.array.every(Number.isFinite));
+    mesh.dispose();
+  }
+});
+
+test("curb lights repeat through traffic and retain independent cross-street indications",()=>{
+  const items=doc.authored_layout.objects;
+  const near=curbRepeaters(items),cross=regionalRepeaters(items);
+  assert.equal(near.length,14);
+  assert.equal(cross.length,12);
+  for(const head of near){
+    const main=items.find(o=>o.id===head.adjacentId);
+    assert.equal(main.piece,"downtown-signal-head");
+    assert.ok(Math.abs(main.yaw-head.yaw)<1e-6);
+    assert.ok(head.position[1]<main.position[1]);
+    const side=cross.find(o=>o.id===head.id);
+    if(side)assert.notEqual(side.adjacentId,head.adjacentId);
+  }
+  const assembly=profileSignals(makePieceObject(pieceById("junction-cross-arrows-6"),"test","Palm & Fifth",[0,0,0],21));
+  const repeats=curbRepeaters(assembly);
+  assert.equal(repeats.length,4);
+  for(const [i,head] of repeats.entries()){
+    const through=assembly.filter(item=>item.movement==="through" && !item.repeater)[i];
+    assert.equal(head.program,through.program);
+    assert.ok(Math.abs(head.yaw-through.yaw)<1e-6);
+    for(let t=0;t<120;t++){
+      assert.equal(movementIndication(head.signalGroup,t,head.program,head.movement),
+        movementIndication(through.signalGroup,t,through.program,through.movement));
     }
   }
 });

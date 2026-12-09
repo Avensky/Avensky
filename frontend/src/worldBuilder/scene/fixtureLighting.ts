@@ -1,3 +1,4 @@
+import { mastHardware } from "../roads/signalMast.ts";
 import type { SignalPart } from "../roads/downtownFixtures.ts";
 import { partTransform, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
 import { fixtureDamage, fixtureFeed } from "../generation/fixturePieces.ts";
@@ -6,7 +7,12 @@ import { streetProp } from "../props/streetPropCatalog.ts";
 
 function lens(item: SignalPart) {
   if(item.piece==="downtown-signal-post"){
-    // Underside of the original Downtown luminaire, measured in kit space.
+    const mast=mastHardware(item);
+    if(mast){
+      const [w,h,d]=item.size;
+      return {...partTransform(item,{shape:"box",position:[mast.lampReach/w-.443,mast.lampHeight/h,0],
+        size:[.48/w,.034/h,.22/d]}),color:"#ffedc8"};
+    }
     const x=.37+(item.lampExtension??0)/item.size[0];
     return {...partTransform(item,{shape:"box",position:[x,.974,0],size:[.18,.005,.56]}),color:"#ffe6ab"};
   }

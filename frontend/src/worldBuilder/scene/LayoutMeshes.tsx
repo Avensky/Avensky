@@ -247,7 +247,7 @@ export const LayoutInstances = memo(function LayoutInstances({
     [controls,collisionOnly,wireframe]);
   const signs=useMemo(()=>[...controls.filter(o=>o.piece==="regional-stop" ||
     (o.piece==="downtown-signal-post" && o.name.startsWith("Signal · "))),
-    ...assemblies.filter(o=>o.piece==="downtown-signal-post" && o.name.startsWith("Signal · "))],
+    ...assemblies.filter(o=>o.piece==="downtown-signal-post" && (o.program?.dedicated || o.name.startsWith("Signal · ")))],
     [controls,assemblies]);
   const crossings=useMemo(()=>{
     if(collisionOnly || wireframe)return [];

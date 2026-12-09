@@ -15,7 +15,7 @@ arrow.moveTo(0,1);arrow.lineTo(.92,.06);arrow.lineTo(.58,-.24);arrow.lineTo(.235
 arrow.lineTo(.235,-.88);arrow.lineTo(-.235,-.88);arrow.lineTo(-.235,.12);
 arrow.lineTo(-.58,-.24);arrow.lineTo(-.92,.06);arrow.closePath();
 const bright = signalLenses.map(lens => new Color(lens.color));
-const unlit = new Color("#241e1a");
+const unlit = new Color("#11161a");
 
 export function TrafficSignalLenses({items, live}: {items: SignalPart[]; live?: boolean}) {
   const mesh = useRef<InstancedMesh>(null);
@@ -53,7 +53,9 @@ export function TrafficSignalLenses({items, live}: {items: SignalPart[]; live?: 
       const transform = partTransform(item, {shape:"box", position:[-.11, lens.y, -.189], size:[1, 1, 1]});
       pose.position.fromArray(transform.position);
       pose.rotation.set(0,transform.yaw-Math.PI/2,0);
-      pose.scale.set(item.size[2] * .18, item.size[1] * .08, 1);
+      const radius=item.repeater || item.program || item.id.startsWith("bin-") ? .101 : .08;
+      pose.scale.setScalar(radius*item.size[1]);
+      pose.scale.z=1;
       pose.updateMatrix();
       target.setMatrixAt(3 * i + j, pose.matrix);
       if(arrows.current){
@@ -80,7 +82,7 @@ export function TrafficSignalLenses({items, live}: {items: SignalPart[]; live?: 
   });
   return <><instancedMesh name="traffic-signal-lenses" ref={mesh} args={[undefined, undefined, items.length * 3]}
     raycast={() => {}}>
-    <circleGeometry args={[1, 12]}/>
+    <circleGeometry args={[1, 28]}/>
     <meshBasicMaterial toneMapped={false}/>
   </instancedMesh>
     {directional && <instancedMesh name="lane-direction-arrows" ref={arrows}

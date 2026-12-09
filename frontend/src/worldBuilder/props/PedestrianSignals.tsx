@@ -120,10 +120,10 @@ export function PedestrianSignals({faces,live,onSelect}:{
   }:undefined;
   return <group name={housing===proxy?"pedestrian-standins":"downtown-pedestrian-signals"}>
     <instancedMesh ref={supports} args={[undefined,undefined,faces.length]} onClick={select}>
-      <cylinderGeometry args={[.5,.5,1,10]}/><meshStandardMaterial color="#939995"/>
+      <cylinderGeometry args={[.5,.5,1,10]}/><meshStandardMaterial color="#747e82"/>
     </instancedMesh>
     <instancedMesh ref={boxes} args={[housing,undefined,faces.length]} onClick={select}>
-      <meshStandardMaterial color="#eea821" roughness={.6}/>
+      <meshStandardMaterial color="#24292c" roughness={.6}/>
     </instancedMesh>
     <mesh name="crosswalk-displays" geometry={screens.geometry} onClick={select}>
       <meshBasicMaterial map={texture} toneMapped={false}/>

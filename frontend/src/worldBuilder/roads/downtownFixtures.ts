@@ -26,8 +26,8 @@ export function signalAssembly(id:string, angle:number, mount:(reach:number,y:nu
     return head;
   });
   const [w,h,d]=pole.size, head=heads[0];
-  // A shared pair of rails supports all heads. The tip meets the clip on
-  // the innermost housing. No extra collision boxes hang in the travel path.
+  // The saved wireframe rails define the arm span and head clearance.
+  // The detailed mesh follows these anchors without adding collision.
   const reach=Math.max(...insets)-head.size[2]*.44;
   for(const level of [.02,.98]){
     pole.parts.push({shape:"box",solid:false,
@@ -55,6 +55,8 @@ export function profileSignals(item:LayoutObject):SignalPart[] {
       scale*(1.05+spec.shoulder+spec.laneWidth*(i+.5)));
     const program=streetProgram(item,spec);
     const [post,...heads]=signalAssembly("profile-head-"+slot,angle,mount,insets,spec.lanes,x?0:1);
+    post.program=program;
+    post.signalGroup=x?0:1;
     if(streets.length===2 && streets.every(Boolean))post.name="Signal · "+streets[x?1:0];
     const movements=["right","through","left"] as const;
     const parts:SignalPart[]=[post,...heads.map((head,i)=>({...head,program,
@@ -73,19 +75,31 @@ export function profileSignals(item:LayoutObject):SignalPart[] {
 // It belongs to the mast in the editor, but reads the adjacent approach.
 function sideHead(pole:LayoutObject,facing:number,wide:boolean):SignalPart {
   const [x,,z]=partTransform(pole,pole.parts[0]).position;
-  const yaw=facing+90, a=yaw*Math.PI/180, reach=.68;
+  const yaw=facing+90, a=yaw*Math.PI/180;
   const head:SignalPart=makePieceObject(pieceById("downtown-signal-head")!,pole.id,"Cross-street signal",
-    [x,pole.position[1]+(wide?5.1:4.85),z],yaw);
+    [x,pole.position[1]+3.15,z],yaw);
   head.repeater=true;
-  head.size=head.size.map(v=>v*(wide?1.65:1.45)) as V3;
-  const [w,h,d]=head.size;
-  head.position[0]+=Math.sin(a)*reach-Math.cos(a)*.16*w;
-  head.position[2]+=Math.cos(a)*reach+Math.sin(a)*.16*w;
-  head.parts=[{shape:"box",position:[.16,.5,-.16],size:[.48,1,.66],solid:false}];
-  for(const y of [.02,.98]){
-    head.parts.push({shape:"box",position:[.16,y,-reach/(2*d)-.1],size:[.08/w,.075/h,reach/d-.2],solid:false});
-  }
+  head.size=head.size.map(v=>v*(wide?1.57:1.45)) as V3;
+  const [w,,d]=head.size;
+  // Each backplate faces away from the shaft. Local -X is the optical axis.
+  const offset=.33+.16*w;
+  head.position[0]+=-Math.cos(a)*offset+Math.sin(a)*.189*d;
+  head.position[2]+= Math.sin(a)*offset+Math.cos(a)*.189*d;
+  head.parts=[{shape:"box",position:[.16,.5,-.189],size:[.48,1,.66],solid:false}];
   return head;
+}
+
+// Render-only duplicate of the main through indication. Never create a new
+// detector, movement, network identity or separate vehicle phase.
+export function curbRepeaters(items:readonly SignalPart[]):SignalPart[] {
+  return items.flatMap(pole=>{
+    if(pole.piece!=="downtown-signal-post" || !pole.parts?.[2])return [];
+    const id=pole.id.replace("-post-","-head-");
+    if(!pole.program && !regionalHead(id))return [];
+    const head=sideHead(pole,pole.yaw-180,!!pole.lampExtension);
+    return [{...head,name:"Curbside through signal",program:pole.program,signalGroup:pole.signalGroup,
+      adjacentId:pole.program?undefined:id}];
+  });
 }
 
 export function regionalRepeaters(items:LayoutObject[],network:LayoutObject[]=items):SignalPart[] {
