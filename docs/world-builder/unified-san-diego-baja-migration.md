@@ -90,8 +90,18 @@ no spawn or routing authority.
 - Build the server and run `AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test deploy/staging-access/regional-land.test.mjs`.
   Local WebSocket clients received 1,502 and 2,046 objects in the same room
   with identical collider lists. Both BRZs established four-wheel contact.
+- Run `AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test deploy/staging-access/regional-crossing.test.mjs`.
+  Two local WebSocket drivers used normal steering, throttle and brake inputs.
+  The streaming BRZ drove 98.03 m from Matadero onto the El Soler approach
+  while its full-map peer drove 104.73 m on Internacional. Both clients reported
+  four grounded wheels on both cars at each observation. Maximum observed
+  offsets from the pilot paths were 0.19 m and 0.08 m respectively. The eastward
+  crossing at x = 1,024 m added 21 tiles. The resulting 399-tile window matched
+  the expected slice of the peer’s complete layout, in order. This debug run
+  used automated drivers without a renderer. It does not measure real-time
+  performance, mobile frame times or visual seams.
 
-Keep this trial off by default pending a continuous two-driver road crossing,
-high-speed returns, remote cameras, extended flight views, reconnect at distance,
+Keep this trial off by default pending high-speed returns, remote cameras,
+extended flight views, reconnect at distance,
 client mesh rebuild and server tick timings, and physical phone review. The
 Bay Loop, garage restore and legacy map transforms remain separate work.

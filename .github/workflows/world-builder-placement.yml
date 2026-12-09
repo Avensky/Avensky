@@ -7,6 +7,7 @@ on:
       - 'frontend/src/net/regionalLand.ts'
       - 'frontend/tests/unified-*.test.mjs'
       - 'deploy/staging-access/regional-land.test.mjs'
+      - 'deploy/staging-access/regional-crossing.test.mjs'
       - 'scripts/prepare-unified-world-sectors.mjs'
       - 'frontend/src/world/*hreeCity*.ts*'
       - 'frontend/src/world/CityScene.tsx'
@@ -153,7 +154,7 @@ jobs:
       - name: Verify mixed regional terrain clients in a shared room
         env:
           AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
-        run: node --test deploy/staging-access/regional-land.test.mjs
+        run: node --test --test-concurrency=1 deploy/staging-access/regional-land.test.mjs deploy/staging-access/regional-crossing.test.mjs
       - name: Drive the district starts, underground ramps and four-lane viaduct with two players
         env:
           AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
