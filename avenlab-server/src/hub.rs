@@ -1863,3 +1863,93 @@ mod ledge_catch_tests {
         assert_eq!(hub.walkers["human"].fall_ticks,0);
     }
 }
+
+
+#[cfg(test)]
+mod human_vault_tests {
+    use super::*;
+
+    fn fenced_floor(height:f32,landing:bool)->PhysicsWorld {
+        let mut physics=PhysicsWorld::new();
+        if landing {
+            physics.colliders.insert(ColliderBuilder::cuboid(8.0,0.25,8.0)
+                .translation(Vector::new(0.0,-0.25,0.0)).build());
+        } else {
+            physics.colliders.insert(ColliderBuilder::cuboid(8.0,0.25,0.70)
+                .translation(Vector::new(0.0,-0.25,-0.50)).build());
+        }
+        physics.colliders.insert(ColliderBuilder::cuboid(1.8,height*0.5,0.09)
+            .translation(Vector::new(0.0,height*0.5,0.65)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        physics
+    }
+
+    #[test]
+    fn human_jump_vaults_low_rail_and_finishes_on_supported_ground() {
+        let physics=fenced_floor(0.86,true);
+        let mut hub=Hub::default();
+        hub.place_test_walker("walker",[0.0,0.025,0.0],true);
+        hub.input("walker",Motion{z:1.0,jump:1,..Motion::default()},0);
+        hub.step(&physics,0);
+        assert!(hub.walkers["walker"].vault.is_some(),
+            "a grounded forward Jump should vault the real waist-height rail");
+        assert!(!hub.walkers["walker"].grounded);
+        let first=hub.walkers["walker"].feet;
+        let frame:serde_json::Value=serde_json::from_str(
+            &hub.frame(9,0,|_|true).unwrap()).unwrap();
+        assert_eq!(frame["actors"][0]["vaulting"],true);
+        assert!(frame["actors"][0]["vault_progress"].as_f64().unwrap()<=0.01);
+        let mut peak=first.y;
+        let mut largest=0.0_f32;
+        for tick in 1..=vaulting::VAULT_TICKS as u64 {
+            // A second Jump edge or movement packet cannot accelerate this
+            // server-authored vault once it has started.
+            hub.input("walker",Motion{z:1.0,jump:2,..Motion::default()},tick);
+            hub.step(&physics,tick);
+            let p=&hub.walkers["walker"];
+            largest=largest.max((p.feet-first).norm());
+            peak=peak.max(p.feet.y);
+        }
+        let person=&hub.walkers["walker"];
+        assert!(person.vault.is_none());
+        assert!(person.grounded);
+        assert!(person.feet.z>1.55 && person.feet.z<1.72);
+        assert!(person.feet.y>=0.0 && person.feet.y<0.12);
+        assert!(peak>0.95,"vault must physically lift the capsule over the railing");
+        assert_eq!(person.health,100);
+        assert_eq!(person.deaths,0);
+        assert!(largest>1.5,"vault crossed a real ground distance");
+        assert_eq!(person.jump,1,"queued Jump does not start a new vault");
+    }
+
+    #[test]
+    fn tall_wall_and_missing_far_side_ground_keep_normal_jumping() {
+        for (height,landing) in [(1.65,true),(0.86,false)] {
+            let physics=fenced_floor(height,landing);
+            let mut hub=Hub::default();
+            hub.place_test_walker("walker",[0.0,0.025,0.0],true);
+            hub.input("walker",Motion{z:1.0,jump:1,..Motion::default()},0);
+            hub.step(&physics,0);
+            let avatar=&hub.walkers["walker"];
+            assert!(avatar.vault.is_none(),
+                "unsupported barrier or missing far-side floor does not enable a teleport vault");
+            assert!(avatar.vertical>4.0,"normal Jump stays functional");
+        }
+    }
+
+    #[test]
+    fn backwards_movement_preserves_forward_facing_without_fence_vaults() {
+        let physics=fenced_floor(0.86,true);
+        let mut hub=Hub::default();
+        hub.place_test_walker("walker",[0.0,0.025,0.0],true);
+        for tick in 0..45 {
+            hub.input("walker",Motion{z:-1.0,..Motion::default()},tick);
+            hub.step(&physics,tick);
+        }
+        let person=&hub.walkers["walker"];
+        assert!(person.feet.z< -0.85);
+        assert!(person.yaw.abs()<0.02,"backpedal does not turn the human around");
+        assert!(person.grounded);
+        assert!(person.vault.is_none());
+    }
+}
