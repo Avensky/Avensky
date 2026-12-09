@@ -1,4 +1,4 @@
-import type { Emote } from "../characters/garageEmotes";
+import type { Emote, FingerCurls } from "../characters/garageEmotes";
 
 // The server owns vertical velocity, collision and fall damage. All of these
 // authored clips adjust only the skeleton. They never change actor position.
@@ -40,8 +40,53 @@ export function sampleJumpTransitionWeights(
   return { launch, land };
 }
 
+type Pose = Emote["keys"][number][1];
+
+/** Feet are IK ankle targets and ball joints are separate forefoot flexion.
+ * Each of the ten digits receives independent curling, not a rigid mitten.
+ * Every value is local to the skeleton; no world translation is authored.
+ */
+export function detailJumpPose(kind: string, phase: number, pose: Pose): Pose {
+  const p = Math.min(1, Math.max(0, phase));
+  const takeoff = kind === "jumpTakeoff";
+  const landing = kind === "jumpLand";
+  const rise = kind === "jumpRise";
+  const apex = kind === "jumpApex";
+  const falling = kind === "jumpFall";
+  const ankle = takeoff ? (p < .4 ? .13 + .28 * (p / .4) : .41 - .55 * ((p - .4) / .6))
+    : landing ? (p < .23 ? -.12 + .30 * (p / .23) : .18 * (1 - (p - .23) / .77))
+    : rise ? -.19 : apex ? -.04 : falling ? -.12 : 0;
+  const forefoot = takeoff ? (p < .4 ? -.08 - .24 * p / .4 : -.32 + .38 * (p - .4) / .6)
+    : landing ? (p < .23 ? .055 - .19 * p / .23 : -.135 * (1 - (p - .23) / .77))
+    : rise ? .08 : apex ? .03 : falling ? .025 : 0;
+  const handOpen = landing ? .44 + .46 * p : takeoff ? .35 + .50 * p
+    : rise || apex ? .85 : falling ? .90 : .50;
+  const curls: FingerCurls = [
+    .35 * (1 - handOpen), .68 * (1 - handOpen),
+    .72 * (1 - handOpen), .76 * (1 - handOpen), .83 * (1 - handOpen),
+  ];
+  const turn = landing ? -.10 * (1 - p) : takeoff ? .13 * (1 - p)
+    : rise ? .12 : apex ? -.045 : falling ? -.09 : 0;
+  const roll = landing ? .10 * (1 - p) : takeoff ? -.06 * (1 - p)
+    : falling ? .15 : apex ? .11 : .05;
+  const foot = (side: "l" | "r") => {
+    const offset = pose.feet?.[side] ?? [0, 0, 0] as const;
+    return [offset[0], offset[1], offset[2], offset[3] ?? 0, ankle] as const;
+  };
+  return {
+    ...pose,
+    feet: { l: foot("l"), r: foot("r") },
+    // Symmetric, small lateral ankle roll helps staggered landing feet.
+    footFacing: { l: [ankle, 0, roll * .32], r: [ankle, 0, -roll * .32] },
+    toes: { l: forefoot, r: forefoot * .94 },
+    wrists: { l: [turn, .04, roll], r: [turn, -.04, -roll] },
+    fingers: ["cup", "cup"],
+    fingerCurls: { l: curls, r: curls },
+  };
+}
+
 export function createHubJumpEmotes(): readonly Emote[] {
-  return [
+  const clips: readonly Emote[] = [
     { id: "hub-jumpTakeoff", name: "jumpTakeoff", duration: JUMP_LAUNCH_SECONDS,
       keys: [
         [0, { torso: [.24, 0, 0], head: [-.08, 0, 0],
@@ -121,4 +166,8 @@ export function createHubJumpEmotes(): readonly Emote[] {
           feet: { l: [0, 0, 0], r: [0, 0, 0] } }],
       ] },
   ];
+  return clips.map(clip => ({
+    ...clip, keys: clip.keys.map(([phase, pose]) =>
+      [phase, detailJumpPose(clip.name, phase, pose)] as const),
+  }));
 }

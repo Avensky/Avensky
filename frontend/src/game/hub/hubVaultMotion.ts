@@ -1,4 +1,4 @@
-import type { Emote } from "../characters/garageEmotes";
+import type { Emote, FingerCurls } from "../characters/garageEmotes";
 
 // These dimensions are copied from the server's approved Rapier obstacle.
 // They are presentation-only, never inputs to collision or world movement.
@@ -52,6 +52,46 @@ function handsOnRail(height: number, front: number, progress: number, rig: Vault
   return { leftHand: [.94, y, z], rightHand: [-.94, y, z] };
 }
 
+/** Bar contact opens the palm, wraps each finger segment around the rail,
+ * then releases into a tucked two-foot crossing. Ankle and toe rotation
+ * complement the server-owned capsule sweep; visual joints cannot vault
+ * otherwise invalid obstacles.
+ */
+export function detailVaultPose(phase: number, pose: Pose): Pose {
+  const p = clamp(phase, 0, 1);
+  const bracing = p >= .075 && p <= .17;
+  const crossing = p > .17 && p < VAULT_CROSS_END;
+  const recovery = p >= VAULT_CROSS_END;
+  const ankle = bracing ? .24 : crossing ? -.27
+    : recovery ? .16 * (1 - p) - .06 : .10;
+  const forefoot = bracing ? -.21 : crossing ? .075
+    : recovery ? -.10 * (1 - p) : -.05;
+  const fingers: FingerCurls = bracing
+    ? [.82, .95, .91, .87, .82]
+    : crossing ? [.34, .34, .36, .39, .45]
+    : recovery ? [.30, .37, .41, .44, .47]
+    : [.40, .50, .55, .59, .62];
+  const pitch = bracing ? .18 : crossing ? -.12 : recovery ? .12 * (1 - p) : -.045;
+  const yaw = bracing ? .085 : 0;
+  const roll = bracing ? .12 : crossing ? -.07 : .03;
+  const foot = (side: "l" | "r") => {
+    const offset = pose.feet?.[side] ?? [0, 0, 0] as const;
+    return [offset[0], offset[1], offset[2], offset[3] ?? 0, ankle] as const;
+  };
+  return {
+    ...pose,
+    feet: { l: foot("l"), r: foot("r") },
+    footFacing: { l: [ankle, 0, -.055], r: [ankle, 0, .055] },
+    toes: { l: forefoot, r: forefoot * .93 },
+    wrists: { l: [pitch, yaw, roll], r: [pitch, -yaw, -roll] },
+    fingers: [bracing ? "pole-grip" : recovery ? "cup" : "open",
+      bracing ? "pole-grip" : recovery ? "cup" : "open"],
+    fingerCurls: { l: fingers, r: fingers },
+    ...(bracing ? { leftPalm: [[0, -.45, .90], [0, -.92, -.38]],
+      rightPalm: [[0, -.45, .90], [0, -.92, -.38]] } : {}),
+  };
+}
+
 /** Compiled ONCE per character rig; the animation mixer interpolates corners.
  * Both feet remain server-owned. These clips never contain world root motion.
  */
@@ -101,6 +141,7 @@ export function createHubVaultEmotes(rig: VaultRig = DEFAULT_VAULT_RIG): readonl
         right: [[-.28, -.94, .14], [-.32, -.98, .22]],
         feet: { l: [0, 0, 0], r: [0, 0, 0] } }],
     ];
-    return { id: `hub-${name}`, name, duration: VAULT_DURATION, keys };
+    return { id: `hub-${name}`, name, duration: VAULT_DURATION,
+      keys: keys.map(([phase, pose]) => [phase, detailVaultPose(phase, pose)] as const) };
   });
 }

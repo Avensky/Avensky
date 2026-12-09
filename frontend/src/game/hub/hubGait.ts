@@ -102,7 +102,19 @@ export function sampleHubGait(phase: number, kind: GaitKind, rig: GaitRig = DEFA
       kind === "backWalk" ? .040 : -.012,
       -Math.cos(angle) * gait.twist * .25, 0],
     left: arm(1, swing), right: arm(-1, -swing),
-    ...(kind === "run" ? { fingers: ["fist", "fist"] as const } : {}),
+    // Relaxed hands, independently curled fingers and opposing wrist rolls
+    // keep walking/running from looking like rigid mannequin hands.
+    fingers: ["cup", "cup"] as const,
+    fingerCurls: {
+      l: kind === "run" ? [.29,.53,.57,.60,.63] as const
+        : [.18,.31,.34,.38,.41] as const,
+      r: kind === "run" ? [.29,.53,.57,.60,.63] as const
+        : [.18,.31,.34,.38,.41] as const,
+    },
+    wrists: {
+      l: [.018, .025, .060 * Math.sin(angle)],
+      r: [.018, -.025, -.060 * Math.sin(angle)],
+    },
     knees: { l: [kind==="backWalk" ? .11 : .08, 0, 1],
       r: [kind==="backWalk" ? -.11 : -.08, 0, 1] }, feet, toes,
   };
