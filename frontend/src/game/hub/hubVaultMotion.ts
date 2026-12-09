@@ -100,12 +100,14 @@ export function detailVaultPose(phase: number, pose: Pose): Pose {
 /** Compiled ONCE per character rig; the animation mixer interpolates corners.
  * Both feet remain server-owned. These clips never contain world root motion.
  */
-export function createHubVaultEmotes(rig: VaultRig = DEFAULT_VAULT_RIG): readonly Emote[] {
+export function createHubVaultEmotes(rig: VaultRig = DEFAULT_VAULT_RIG, legScale = rig.scale): readonly Emote[] {
   return VAULT_MOTIONS.map((name, index): Emote => {
     const height = index >= 2 ? VAULT_MAX_HEIGHT : VAULT_MIN_HEIGHT;
     const front = index % 2 === 1 ? VAULT_MAX_FRONT : VAULT_MIN_FRONT;
     const tall = (height - VAULT_MIN_HEIGHT) / (VAULT_MAX_HEIGHT - VAULT_MIN_HEIGHT);
-    const scale = clamp(safe(rig.scale, 1), .7, 1.5);
+    // Bar hand contacts use this avatar's arm reach; knee tuck and
+    // leg-clearance distances instead follow its measured leg proportions.
+    const scale = clamp(safe(legScale, 1), .7, 1.5);
     const tuck = (.27 + .20 * tall) * scale;
     const brace = handsOnRail(height, front, .075, rig);
     const push = handsOnRail(height, front, .17, rig);

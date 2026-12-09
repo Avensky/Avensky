@@ -46,8 +46,9 @@ type Pose = Emote["keys"][number][1];
  * Each of the ten digits receives independent curling, not a rigid mitten.
  * Every value is local to the skeleton; no world translation is authored.
  */
-export function detailJumpPose(kind: string, phase: number, pose: Pose): Pose {
+export function detailJumpPose(kind: string, phase: number, pose: Pose, legScale = 1): Pose {
   const p = Math.min(1, Math.max(0, phase));
+  const fit = clamp(Number.isFinite(legScale) ? legScale : 1, .75, 1.35);
   const takeoff = kind === "jumpTakeoff";
   const landing = kind === "jumpLand";
   const rise = kind === "jumpRise";
@@ -74,7 +75,9 @@ export function detailJumpPose(kind: string, phase: number, pose: Pose): Pose {
     : falling ? .15 : apex ? .11 : .05;
   const foot = (side: "l" | "r") => {
     const offset = pose.feet?.[side] ?? [0, 0, 0] as const;
-    return [offset[0], offset[1], offset[2], offset[3] ?? 0, ankle] as const;
+    // Lift/stride distances follow the actual two-leg rig length; angular
+    // ankle and toe limits remain in radians and do not scale with height.
+    return [offset[0] * fit, offset[1] * fit, offset[2] * fit, offset[3] ?? 0, ankle] as const;
   };
   return {
     ...pose,
@@ -88,7 +91,7 @@ export function detailJumpPose(kind: string, phase: number, pose: Pose): Pose {
   };
 }
 
-export function createHubJumpEmotes(): readonly Emote[] {
+export function createHubJumpEmotes(legScale = 1): readonly Emote[] {
   const clips: readonly Emote[] = [
     { id: "hub-jumpTakeoff", name: "jumpTakeoff", duration: JUMP_LAUNCH_SECONDS,
       keys: [
@@ -171,6 +174,6 @@ export function createHubJumpEmotes(): readonly Emote[] {
   ];
   return clips.map(clip => ({
     ...clip, keys: clip.keys.map(([phase, pose]) =>
-      [phase, detailJumpPose(clip.name, phase, pose)] as const),
+      [phase, detailJumpPose(clip.name, phase, pose, legScale)] as const),
   }));
 }

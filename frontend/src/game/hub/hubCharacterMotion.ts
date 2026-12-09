@@ -88,8 +88,8 @@ export const createHubCharacterEmotes = (
   loop("backWalk", 1, phase => sampleHubGait(phase / (Math.PI * 2), "backWalk", rig, true), 64),
   // Four precompiled variants fit server-owned rail geometry; animation
   // tracks contain no translation of the physics character.
-  ...createHubVaultEmotes(vaultRig),
-  ...createHubJumpEmotes(),
+  ...createHubVaultEmotes(vaultRig, rig.scale),
+  ...createHubJumpEmotes(rig.scale),
   { id: "hub-air", name: "air", duration: 1, keys: [0, 1].map(time => [time, {
     torso: [.075, 0, 0], head: [-.04, 0, 0],
     left: [[.32, -.85, .3], [.05, -.55, .7]], right: [[-.32, -.85, .3], [-.05, -.55, .7]],
