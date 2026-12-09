@@ -12,9 +12,9 @@ Use this inventory to reconcile art sources with the World Builder catalog. Coun
 | Industrial | Count pending | Record buildings, yard props and freight interfaces. |
 | Prop mega set 1 | Count pending | Check geometry and material matches across both sets and the district packs. |
 | Prop mega set 2 | Count pending | Track placement tags and collider readiness for each distinct prop. |
-| Railroad | Count pending | Record track, junction and crossing pieces with socket and clearance data. |
+| Rail pieces within the prop sets | Count pending | Record available track and crossing pieces under their parent prop packs. Revisit dedicated rail sourcing when the world needs it. |
 | Tunnel packs | About 5 packs | Keep every pack in the candidate inventory and bring each into the same World Builder evaluation layout as its files are identified. |
-| Roads | Multiple sources | Record each kit and surface material independently of its lane and collision definitions. |
+| Roads and related props | About 6 sources, per owner | Record each kit and surface material independently of its lane and collision definitions. Use the current curve and intersection creator’s selected assets as the quality benchmark for additional kits. |
 | Sidewalks | Multiple sources | Record each kit, curb and corner module and its material dependencies. |
 
 Rainy Urban City's [private archive audit](https://github.com/Avensky/Avensky/actions/runs/48375651382) verified matching vertex and index data, materials and embedded textures for the 12 pairs. It did not identify each mesh visually or install the assets.
@@ -26,6 +26,8 @@ For each asset, record its source pack, source revision, stable source object ID
 Keep separate prefab IDs, local pivots and collider shapes for buildings that use the same graphics. Produce the inventory from pack scans and the existing authored catalogs, then flag missing files, unresolved aliases, duplicate IDs and unregistered assets. Report confirmed duplicate bytes separately from candidates that need visual inspection.
 
 ## Share compatible graphics
+
+The goal is high visual detail at low runtime cost. Keep close-range detail where players see it and measure texture memory, uploads and frame times alongside visual quality.
 
 - Fingerprint image bytes across packs and record all references. Image names and dimensions are hints only.
 - Use content-addressed image payloads. At runtime, share compatible texture objects using the color space, sampler, mip policy and format as part of their identity. Preserve per-material factors and UV transforms.
