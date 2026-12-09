@@ -1,0 +1,138 @@
+"""Local source vs #538 vs pose correction. No listening socket or asset publication."""
+import argparse
+import base64
+from collections import Counter
+from hashlib import sha256
+import json
+from pathlib import Path
+import subprocess
+
+import numpy as np
+
+from refit_native_glb import parse_glb, position_array, write_glb
+
+REPO = Path(__file__).resolve().parents[3]
+FRONT = REPO / "frontend"
+CATALOG = REPO / "packages/wardrobe-catalog"
+TRIALS = {
+    1: ("gorget-outfit-01", ".fit.smoothed", "687fc771b0a4e49099573eb65967e63ba5d58c8c9a66ef2d28b4fa566827c2cd"),
+    4: ("vest-outfit-04", ".conservative.smoothed", "af6f148ff0204516f9d07b6b2133b068a4a3bec9ccc0309e567c929427508187"),
+    5: ("vest-outfit-05", ".conservative.smoothed", "effbc1d519c596258a6c25a6a2ec4abdae1b7128fff5fda7c4cf01bcde68e359"),
+}
+ACTORS = {
+    "brz.glb": "3f6b5f2ebd6c5bbf7f1badfcc6d4d04e4b97d229dcbfe578516a1df0ece06f9d",
+    "dorian-original-06-native.glb": "830d5c6a11a7de2a4e323cec843113a30e5f00675a5cac0edc7e855615eb66e8",
+    "rook-dorian.v1.glb": "7d861d0898b603142fcb61c706d65895e1226aaff623f2e1bf9c658b414241ed",
+}
+NAPE_SHA = "ada8d2179fc76f6b7f07eaf2f5b1e141a50e0598ad7314ba5c752a8d4302dace"
+
+
+def verify(data, expected):
+    if sha256(data).hexdigest() != expected:
+        raise ValueError(f"Incorrect asset, expected SHA-256 {expected}")
+    return data
+
+
+def nape_candidate(data):
+    """Shorten only the raised collar. Pin input and output to the audited pair."""
+    doc, binary = parse_glb(verify(data, TRIALS[1][2]))
+
+    for primitive in doc["meshes"][0]["primitives"]:
+        aid = primitive["attributes"]["POSITION"]
+        points, _, _ = position_array(doc, binary, aid)
+        y = points[:, 1].astype(np.float64)
+        points[:, 1] = y - .30*np.maximum(y-1.55, 0)
+        doc["accessors"][aid].update(min=points.min(0).tolist(), max=points.max(0).tolist())
+    return verify(write_glb(doc, binary), NAPE_SHA)
+
+
+def inputs(private, objects, trials):
+    files = {name: verify((private/name).read_bytes(), digest) for name, digest in ACTORS.items()}
+    catalog = json.loads((CATALOG/"rook-medieval-exports.json").read_text())
+    hashes = {Path(k).stem: v["sha256"] for k, v in catalog.items()}
+    for number, (key, suffix, digest) in TRIALS.items():
+        top = f"outfit-{number:02d}"
+        report = json.loads((trials/f"{key}{suffix}.report.json").read_text())
+        if (report["piece"], report["sourceSha256"], report["companion"], report["companionSourceSha256"],
+                report["candidateSha256"]) != (key, hashes[key], top, hashes[top], digest):
+            raise ValueError(f"Trial report mismatch for {key}")
+        name = key+suffix+".glb"
+        files[name] = verify((trials/name).read_bytes(), digest)
+        if number == 1:
+            files[key+".nape.glb"] = nape_candidate(files[name])
+        for piece in [key, top] + (["belt-outfit-01", "pouch-outfit-01"] if number == 1 else []):
+            files[piece+".glb"] = verify((objects/hashes[piece]).read_bytes(), hashes[piece])
+    return files
+
+
+def validate_samples(rows):
+    counts = {"idle": 1, "walk": 16, "run": 16, "crouch-probe": 8,
+              "sit": 1, "steer": 17, "enter": 30, "exit": 30}
+    if Counter(row["kind"] for row in rows) != counts:
+        raise ValueError("Incomplete pose matrix")
+    samples = [(row["kind"], row["t"]) for row in rows]
+    if len(set(samples)) != len(samples) or any(not row["pairs"] for row in rows):
+        raise ValueError("Duplicate pose or empty comparison")
+    return samples
+
+
+def run(args):
+    from playwright.sync_api import sync_playwright
+
+    out = args.output.resolve()
+    if out.is_relative_to(REPO):
+        raise ValueError("Private review output must be outside the repository")
+    files = inputs(args.private, args.objects, args.trials)
+    out.mkdir(mode=0o700, parents=True, exist_ok=False)
+    (out/"gorget-outfit-01.nape.glb").write_bytes(files["gorget-outfit-01.nape.glb"])
+    (out/"hashes.json").write_text(json.dumps({k: sha256(v).hexdigest() for k, v in files.items()}, indent=2))
+    bundle = subprocess.check_output(["node", "scripts/rook-fit/build.mjs"], cwd=FRONT)
+    routes = {"/private/"+k: ("model/gltf-binary", v) for k, v in files.items()}
+    routes["/"] = ("text/html", b"<!doctype html><title>Local Rook review</title>")
+    routes["/audit.js"] = ("text/javascript", bundle)
+    decoder = FRONT/"node_modules/three/examples/jsm/libs/draco/gltf"
+    for name in ["draco_wasm_wrapper.js", "draco_decoder.js", "draco_decoder.wasm"]:
+        routes["/draco/"+name] = ("application/wasm" if name.endswith(".wasm") else "text/javascript",
+                                  (decoder/name).read_bytes())
+    origin = "https://rook.invalid"
+
+    def local_only(route):
+        url = route.request.url
+        if not url.startswith(origin+"/") or url[len(origin):] not in routes:
+            return route.abort()
+        mime, data = routes[url[len(origin):]]
+        route.fulfill(content_type=mime, body=data)
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=args.chromium, args=["--enable-unsafe-swiftshader"])
+        for number in args.pieces:
+            for correct in [False, True]:
+                variant = "preview" if correct else "trial"
+                label = f"{number:02d}-{variant}"
+                page = browser.new_page(service_workers="block")
+                page.route("**/*", local_only)
+                page.goto(origin+"/")
+                suffix = ".nape" if correct and number == 1 else TRIALS[number][1]
+                page.expose_function("snapshot", lambda name, data: (
+                    out / (label+"-"+Path(name).name+".jpg")).write_bytes(base64.b64decode(data.split(",")[1])))
+                rows = page.evaluate("""async params => (await import('/audit.js')).review(...params)""",
+                                     [number, suffix, correct, not args.no_images])
+                samples = validate_samples(rows)
+                if not correct:
+                    baseline = samples
+                elif samples != baseline:
+                    raise ValueError("Preview and trial pose order differs")
+                (out/(label+".json")).write_text(json.dumps(rows, indent=2))
+                page.close()
+                print(label, len(rows), "samples, visual review required", flush=True)
+        browser.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for key in ("private", "objects", "trials", "output"):
+        parser.add_argument("--"+key, type=Path, required=True)
+    parser.add_argument("--chromium")
+    parser.add_argument("--no-images", action="store_true")
+    parser.add_argument("--pieces", nargs="+", type=int, choices=TRIALS, default=list(TRIALS))
+    run(parser.parse_args())

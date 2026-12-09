@@ -1,0 +1,153 @@
+import { makeCamera } from "./visual.mjs";
+import { poseField } from "./drape.mjs";
+import { surface, contacts } from "./contact.mjs";
+import * as T from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { prepareVillager } from "../../src/game/characters/villagerModel";
+import { rookMedievalOutfit } from "../../src/game/characters/rookWardrobe";
+import { createHubVehicleRig } from "../../src/game/hub/hubVehicleRig";
+import { samplePoses } from "./poses.mjs";
+const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("./draco/"));
+async function load(name) {
+  return (await loader.loadAsync("./private/" + name + ".glb")).scene;
+}
+export async function review(number, version, correct = false, pictures = false) {
+  if (![1, 4, 5].includes(number)) throw Error("Unsupported outfit");
+  const state = rookMedievalOutfit({ id: "jules-okafor", rookWardrobe: { slots: {} } }, number).rookWardrobe;
+  const key = state.slots.outer ?? state.slots.mantle;
+  const sources = await Promise.all(
+    Object.values(state.slots)
+      .filter((id) => id.startsWith("rook-medieval:"))
+      .map(async (id) => ({
+        id,
+        scene: await load(id.split(":")[1] + (id === key ? version : "")),
+      })),
+  );
+  const model = prepareVillager(await load("rook-dorian.v1"), {
+    female: false,
+    fitted: true,
+    rookWardrobe: state,
+    rookLayers: sources,
+  });
+  if (!model.layers) throw Error("Rook binding rejected");
+  const root = model.root,
+    scene = new T.Scene(),
+    parent = new T.Group();
+  parent.add(root);
+  const rig = createHubVehicleRig(await load("brz"), "brz");
+  scene.add(parent, rig.root);
+  scene.updateMatrixWorld(true);
+  const poses = samplePoses(root, rig);
+  const meshes = [];
+  root.traverse((m) => {
+    if (m.isSkinnedMesh) meshes.push(m);
+  });
+  const targets = meshes.filter((m) => m.userData.rookLayerId === key);
+  if (!targets.length) throw Error("Missing target");
+  const original = await load(key.split(":")[1]);
+  const source = targets.map((m) => {
+    const other = original.getObjectByName(m.name);
+    if (!other || other.geometry.index.count !== m.geometry.index.count) throw Error("Source topology mismatch");
+    const ref = m.clone(false);
+    ref.geometry = other.geometry;
+    ref.visible = false;
+    root.add(ref);
+    return ref;
+  });
+  // Native harness and base belt are compatibility probes only. Keep them out of the preset.
+  const donor = await load("dorian-original-06-native");
+  donor.updateMatrixWorld(true);
+  const strap = donor.getObjectByName("EXPORT_SKM_SPYMAN_BELTS_Tshirt");
+  if (!strap?.isSkinnedMesh) throw Error("Missing Dorian harness");
+  const bones = strap.skeleton.bones.map((b) => {
+    const bone = root.getObjectByName(b.name);
+    if (!bone?.isBone) throw Error("Unmatched harness joint " + b.name);
+    return bone;
+  });
+  const harness = strap.clone(false);
+  harness.name = "Dorian06_harness";
+  harness.bind(new T.Skeleton(bones, strap.skeleton.boneInverses), strap.bindMatrix);
+  root.add(harness);
+  harness.visible = false;
+  const others = meshes.filter(
+    (m) =>
+      !targets.includes(m) &&
+      (m.userData.rookLayerId ||
+        m.userData.bodyPart ||
+        ["Rook_Pants", "Rook_Belt", "Rook_Head", "Rook_Hair_Coat"].includes(m.name)),
+  );
+  others.push(harness);
+
+  for (const required of ["Rook_Pants", "Rook_Head", "Rook_Hair_Coat", "Rook_BODY_Visible", "Rook_Belt"]) {
+    if (!others.some((m) => m.name === required)) throw Error("Missing comparison surface " + required);
+  }
+  const layers = targets.map(surface);
+  const baseline = source.map(surface);
+  const against = others.map(surface);
+  const checks = { idle: 0, walk: 0.25, run: 0.1875, "crouch-probe": 0.5, sit: 0, steer: 0.625, enter: 2.8, exit: 2.4 };
+  const shot = pictures && makeCamera(scene, root, rig, number);
+  const rows = [];
+  for (const [kind, t] of poses) {
+    scene.updateMatrixWorld(true);
+    const field = correct && number !== 1 ? poseField(root) : null;
+    for (const s of layers) s.update(field, number === 1 ? "gorget" : "vest");
+    for (const s of against) s.update(s.mesh.userData.rookLayerId === state.slots.top ? field : null, "shirt");
+    if (!correct) for (const s of baseline) s.update();
+    const pairs = {};
+    const measure = (tag, surfaces) => {
+      for (const outer of surfaces)
+        for (const other of against) {
+          const hits = contacts(outer, other);
+          const name = [tag, outer.mesh.name, other.mesh.name].join("|");
+          pairs[name] = hits.length;
+        }
+    };
+    if (!correct) measure("source", baseline);
+    measure(correct ? "preview" : "trial", layers);
+    rows.push({ kind, t, pairs });
+    const extra = (kind === "enter" && [1, 2].includes(t)) || (kind === "exit" && [3.4, 4.2].includes(t));
+    if (shot && (checks[kind] === t || extra)) {
+      const label = extra ? kind + "-" + t : kind;
+      // Only the display copies receive new positions and geometric normals.
+      const copies = [];
+      if (field)
+        for (const s of [...layers, ...against.filter((o) => o.mesh.userData.rookLayerId === state.slots.top)]) {
+          const clone = new T.Mesh(s.mesh.geometry.clone(), s.mesh.material.clone());
+          clone.geometry.setAttribute("position", s.geometry.attributes.position);
+          clone.geometry.computeVertexNormals();
+          clone.frustumCulled = false;
+          scene.add(clone);
+          copies.push([s.mesh, clone]);
+          s.mesh.visible = false;
+        }
+      for (const [side, angle] of [
+        ["front", 0.22],
+        ["rear", 3.38],
+        ["side", 1.48],
+      ]) {
+        await globalThis.snapshot(label + "-" + side, shot(angle));
+        if (!correct && kind === "idle" && side !== "side") {
+          harness.visible = true;
+          await globalThis.snapshot("harness-" + side, shot(angle));
+          harness.visible = false;
+        }
+        if (!correct) {
+          for (const m of targets) m.visible = false;
+          for (const m of source) m.visible = true;
+          await globalThis.snapshot(label + "-" + side + "-source", shot(angle));
+          for (const m of targets) m.visible = true;
+          for (const m of source) m.visible = false;
+        }
+      }
+      for (const [m, clone] of copies) {
+        m.visible = true;
+        clone.removeFromParent();
+        clone.geometry.dispose();
+        clone.material.dispose();
+      }
+    }
+    if (rows.length % 10 === 1) console.log(kind, t, rows.length);
+  }
+  return rows;
+}
