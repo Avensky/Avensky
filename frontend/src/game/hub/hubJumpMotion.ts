@@ -96,8 +96,8 @@ export function createHubJumpEmotes(legScale = 1): readonly Emote[] {
     { id: "hub-jumpTakeoff", name: "jumpTakeoff", duration: JUMP_LAUNCH_SECONDS,
       keys: [
         [0, { torso: [.24, 0, 0], head: [-.08, 0, 0],
-          left: [[.31, -.87, -.25], [.35, -.82, -.42]],
-          right: [[-.31, -.87, -.25], [-.35, -.82, -.42]],
+          left: [[.31, -.87, -.25], [.44, -.82, -.42]],
+          right: [[-.31, -.87, -.25], [-.44, -.82, -.42]],
           knees: { l: [.18, 0, 1], r: [-.18, 0, 1] },
           feet: { l: [0, 0, -.05], r: [0, 0, .01] } }],
         [.38, { torso: [.17, 0, 0], head: [-.04, 0, 0],

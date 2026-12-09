@@ -406,6 +406,18 @@ impl Hub {
                     walker.dead_until=Some(tick.saturating_add(60));
                     continue;
                 };
+                // Checkpoints include a small clearance above the floor.
+                // Settle it with the normal capsule sweep before publishing
+                // grounded, so the next tick cannot synthesize a second fall.
+                let settle = controller.move_shape(dt, &physics.bodies, &physics.colliders,
+                    &physics.query_pipeline, &shape,
+                    &Isometry::translation(home.x, home.y + CENTER, home.z),
+                    -Vector::y() * 0.22, QueryFilter::default().exclude_sensors(), |_| {});
+                if !settle.grounded {
+                    walker.dead_until = Some(tick.saturating_add(60));
+                    continue;
+                }
+                let home = home + settle.translation;
                 walker.feet=home;
                 walker.grounded_at=home;
                 walker.checkpoint=home;
@@ -1336,7 +1348,10 @@ mod swimming_tests {
         let mut hub=Hub::default();
         hub.place_test_walker("climber",[0.0,0.025,0.0],true);
         let mut high=0.0_f32;
-        for tick in 0..1120 {
+        // Release while the 17-second grip is still active. Waiting 1120
+        // ticks at 60 Hz would already have exhausted the climber.
+        let release_tick = (14.0 / SIMULATION_DT) as u64;
+        for tick in 0..release_tick {
             hub.input("climber",Motion{x:1.0,climb:true,climb_vertical:1.0,..Motion::default()},tick);
             hub.step(&physics,tick);
             high=high.max(hub.walkers["climber"].feet.y);
@@ -1344,7 +1359,7 @@ mod swimming_tests {
         assert!(high>13.0,"climbing builds real risky height");
         assert!(hub.walkers["climber"].grip.is_some());
         let mut fatal=None;
-        for tick in 1120..1490 {
+        for tick in release_tick..release_tick + 370 {
             hub.input("climber",Motion::default(),tick);
             hub.step(&physics,tick);
             if hub.walkers["climber"].dead_until.is_some(){fatal=Some(tick);break}
@@ -1361,7 +1376,8 @@ mod swimming_tests {
         assert!(actor.dead_until.is_none());
         assert_eq!(actor.health,100);
         assert_eq!(actor.deaths,1);
-        assert!(actor.grounded && actor.feet.y>=0.0 && actor.feet.y<0.5);
+        assert!(actor.grounded && actor.feet.y>=0.0 && actor.feet.y<0.5,
+            "respawn must stay grounded at the checkpoint: {:?}, {}", actor.feet, actor.grounded);
     }
 
     #[test]

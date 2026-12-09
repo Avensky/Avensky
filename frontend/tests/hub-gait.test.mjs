@@ -90,7 +90,7 @@ test('opt-in pelvis and ball-joint tracks preserve every legacy emote track when
   } finally { await vite.close(); }
 });
 
-test('actual hero bones keep hands outside leg capsules and the posed stock skirt through all grounded gaits', async t => {
+test('both dressed heroes keep hands clear of legs and stock garments throughout traversal', async t => {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
   try {
     const { prepareVillager, applyVillagerLook } = await vite.ssrLoadModule('/src/game/characters/villagerModel.ts');
@@ -108,18 +108,38 @@ test('actual hero bones keep hands outside leg capsules and the posed stock skir
         mixer = new AnimationMixer(root);
       const point = name => root.getObjectByName(name).getWorldPosition(new Vector3());
       const skin = [];
-      root.getObjectByName('CLOTH_BOTTOM_SKIRT')?.traverse(object => { if (object.isMesh && object.visible) skin.push(object); });
-      if (female) assert.ok(skin.length > 0, 'surface clearance uses the actual stock skirt mesh');
+      root.getObjectByName(female ? 'CLOTH_BOTTOM_SKIRT' : 'CLOTH_BOTTOM_TROUSERS')?.traverse(object => { if (object.isMesh && object.visible) skin.push(object); });
+      assert.ok(skin.length > 0, 'surface clearance uses the actual stock garment mesh');
+      const detailed = ['l', 'r'].flatMap(side => [
+        'hand', 'foot', 'ball',
+        ...['thumb', 'index', 'middle', 'ring', 'pinky'].flatMap(digit =>
+          [1, 2, 3].map(part => `${digit}_0${part}`)),
+      ].map(name => root.getObjectByName(`${name}_${side}`)));
+      assert.ok(detailed.every(joint => joint?.isBone), 'all 36 distal joints exist on the dressed rig');
+      const continuity = kind => {
+        const previous = detailed.map(() => new Quaternion());
+        let first = true;
+        return () => {
+          for (const [i, joint] of detailed.entries()) {
+            const q = joint.quaternion;
+            assert.ok(Math.abs(q.lengthSq() - 1) < .015, `${kind} ${joint.name} rotation is finite and normalized`);
+            if (!first) assert.ok(previous[i].angleTo(q) < 1, `${kind} ${joint.name} snaps between samples`);
+            previous[i].copy(q);
+          }
+          first = false;
+        };
+      };
       const ballRest = root.getObjectByName('ball_l').getWorldQuaternion(new Quaternion()).normalize();
       try {
         for (const kind of ['idle', 'walk', 'brisk', 'run', 'backWalk', 'backRun']) {
           const action = mixer.clipAction(clips.find(clip => clip.name === `hub-${kind} ${kind}`));
           action.play(); action.paused = true;
-          let legGap = Infinity, skirtGap = Infinity, handSpan = 0, kneeFlex = 0, opposition = 0, skirtContact;
-          const handsZ = [], feetZ = [];
+          let legGap = Infinity, garmentGap = Infinity, handSpan = 0, kneeFlex = 0, opposition = 0, garmentContact;
+          const handsZ = [], feetZ = [], checkJoints = continuity(kind);
           for (let frame = 0; frame < 48; ++frame) {
             action.time = frame / 48 * (kind === 'idle' ? 4.6 : 1); mixer.update(0); root.updateMatrixWorld(true);
-            const surfaces = female ? skin.map(posedSurface) : [];
+            checkJoints();
+            const surfaces = skin.map(posedSurface);
             for (const side of ['l', 'r']) {
               const wrist = point(`hand_${side}`), finger = point(`middle_03_${side}`);
               handSpan = Math.max(handSpan, Math.abs(wrist.x), Math.abs(finger.x));
@@ -132,8 +152,8 @@ test('actual hero bones keep hands outside leg capsules and the posed stock skir
               }
               for (const surface of surfaces) for (let sample = 0; sample <= 6; ++sample) {
                 const closest = surface.closestPointToPoint(wrist.clone().lerp(finger, sample / 6));
-                if (closest.distance - .035 < skirtGap) skirtContact = { frame, side, wrist: wrist.toArray(), finger: finger.toArray(), surface: closest.point.toArray() };
-                skirtGap = Math.min(skirtGap, closest.distance - .035);
+                if (closest.distance - .035 < garmentGap) garmentContact = { frame, side, wrist: wrist.toArray(), finger: finger.toArray(), surface: closest.point.toArray() };
+                garmentGap = Math.min(garmentGap, closest.distance - .035);
               }
             }
             handsZ.push(point('hand_l').z); feetZ.push(point('foot_l').z);
@@ -143,9 +163,9 @@ test('actual hero bones keep hands outside leg capsules and the posed stock skir
           const handMean = avg(handsZ), footMean = avg(feetZ);
           opposition = handsZ.reduce((sum, value, i) => sum + (value - handMean) * (feetZ[i] - footMean), 0) / handsZ.length;
           if (kind === 'idle') {
-            t.diagnostic(JSON.stringify({ kind, legGap: +legGap.toFixed(4), skirtGap: female ? +skirtGap.toFixed(4) : null, maxHandAcross: +handSpan.toFixed(4) }));
+            t.diagnostic(JSON.stringify({ kind, legGap: +legGap.toFixed(4), garmentGap: +garmentGap.toFixed(4), maxHandAcross: +handSpan.toFixed(4) }));
             assert.ok(legGap >= .01, `standing hands stay clear of the leg capsules (${legGap})`);
-            if (female) assert.ok(skirtGap >= .005, `standing hand capsule clears the stock skirt (${skirtGap})`);
+            assert.ok(garmentGap >= .005, `standing hand capsule clears the stock garment (${garmentGap})`);
             assert.ok(handSpan < .44, 'the standing pose keeps a bounded arm span');
             action.stop(); continue;
           }
@@ -160,10 +180,10 @@ test('actual hero bones keep hands outside leg capsules and the posed stock skir
             contacts.push(point('foot_l').z + speed * phase / cadence);
           }
           const slip = Math.max(...contacts) - Math.min(...contacts);
-          t.diagnostic(JSON.stringify({ kind, legGap: +legGap.toFixed(4), skirtGap: female ? +skirtGap.toFixed(4) : null,
-            maxHandAcross: +handSpan.toFixed(4), kneeFlex: +kneeFlex.toFixed(3), contactSlip: +slip.toFixed(4), opposition: +opposition.toFixed(4), ...(skirtGap < 0 ? { skirtContact } : {}) }));
+          t.diagnostic(JSON.stringify({ kind, legGap: +legGap.toFixed(4), garmentGap: +garmentGap.toFixed(4),
+            maxHandAcross: +handSpan.toFixed(4), kneeFlex: +kneeFlex.toFixed(3), contactSlip: +slip.toFixed(4), opposition: +opposition.toFixed(4), ...(garmentGap < 0 ? { garmentContact } : {}) }));
           assert.ok(legGap >= .01, `${kind} hand capsule clears both leg capsules by at least 1 cm (${legGap})`);
-          if (female) assert.ok(skirtGap >= .005, `${kind} hand capsule clears the posed stock skirt (${skirtGap})`);
+          assert.ok(garmentGap >= .005, `${kind} hand capsule clears the posed stock garment (${garmentGap})`);
           assert.ok(handSpan < .44, `${kind} does not achieve clearance with oversized sideways wings`);
           assert.ok(kneeFlex > (gait === 'run' ? .9 : .55), `${kind} has knee flexion in recovery`);
           assert.ok(opposition < -.005, `${kind} arms oppose the same-side foot`);
@@ -173,22 +193,24 @@ test('actual hero bones keep hands outside leg capsules and the posed stock skir
           assert.ok(ball.angleTo(ballRest) < .035, 'toe-off bends the ball joint to keep the forefoot approximately flat');
           action.stop();
         }
-        // Supplemental *dressed* QA only runs when the actual official GLB
-        // is available. The lightweight fixture has no clothing triangles.
-        // Keep this cheap by sampling just three meaningful phases per clip.
-        // Diagnostics identify garment/hand intersections for visual review;
-        // don't mislabel skeleton-only evidence as passed garment clearance.
-        for (const kind of ['jumpTakeoff','jumpApex','jumpFall','jumpLand','vault','vaultHighFar']) {
+        // Sample the whole traversal, including the brief brace and recovery
+        // where sparse midpoint checks missed hand penetration.
+        for (const kind of ['jumpTakeoff', 'jumpRise', 'jumpApex', 'jumpFall', 'jumpLand',
+          'vault', 'vaultLowFar', 'vaultHighNear', 'vaultHighFar',
+          'climb', 'hang', 'shimmy', 'corner', 'swim', 'tread']) {
           const clip = clips.find(item => item.name === `hub-${kind} ${kind}`);
           assert.ok(clip, `${kind} fits the loaded ${female ? 'female' : 'male'} avatar`);
           const action = mixer.clipAction(clip);
           action.play(); action.paused = true;
-          let legGap = Infinity, skirtGap = Infinity, minForefoot = Infinity, maxForefoot = -Infinity;
+          let legGap = Infinity, garmentGap = Infinity, minForefoot = Infinity, maxForefoot = -Infinity;
           let overlap = null;
-          for (const phase of [.16,.51,.86]) {
+          const checkJoints = continuity(kind);
+          for (let frame = 0; frame <= 48; ++frame) {
+            const phase = frame / 48;
             action.time = phase * clip.duration;
             mixer.update(0); root.updateMatrixWorld(true);
-            const surfaces = female ? skin.map(posedSurface) : [];
+            checkJoints();
+            const surfaces = skin.map(posedSurface);
             for (const side of ['l','r']) {
               const wrist = point(`hand_${side}`), finger = point(`middle_03_${side}`);
               const toe = point(`ball_${side}`);
@@ -203,10 +225,10 @@ test('actual hero bones keep hands outside leg capsules and the posed stock skir
                   segmentDistance(wrist, finger, knee, ankle) - .035 - (female ? .055 : .065));
               }
               for (const surface of surfaces) {
-                for (const alpha of [0,.5,1]) {
-                  const closest = surface.closestPointToPoint(wrist.clone().lerp(finger, alpha));
-                  if (closest.distance - .035 < skirtGap) {
-                    skirtGap = closest.distance - .035;
+                for (let sample = 0; sample <= 6; ++sample) {
+                  const closest = surface.closestPointToPoint(wrist.clone().lerp(finger, sample / 6));
+                  if (closest.distance - .035 < garmentGap) {
+                    garmentGap = closest.distance - .035;
                     overlap = { phase, side, surface: closest.point.toArray() };
                   }
                 }
@@ -216,10 +238,12 @@ test('actual hero bones keep hands outside leg capsules and the posed stock skir
           }
           t.diagnostic(JSON.stringify({
             dressedMotion:kind, legGap:+legGap.toFixed(4),
-            skirtGap:female ? +skirtGap.toFixed(4) : null,
+            garmentGap:+garmentGap.toFixed(4),
             forefootRange:[+minForefoot.toFixed(4),+maxForefoot.toFixed(4)],
-            ...(skirtGap<0 ? { garmentOverlap: overlap } : {}),
+            ...(garmentGap<0 ? { garmentOverlap: overlap } : {}),
           }));
+          assert.ok(legGap >= .01, `${kind}: hand intersects leg clearance (${legGap})`);
+          assert.ok(garmentGap >= .005, `${kind}: hand intersects garment clearance (${garmentGap})`);
           action.stop();
         }
       } finally { mixer.stopAllAction(); mixer.uncacheRoot(root); model.dispose(); disposeSource(scene); }

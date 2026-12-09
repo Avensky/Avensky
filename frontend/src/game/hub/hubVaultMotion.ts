@@ -13,7 +13,7 @@ export const VAULT_CROSS_END = 47 / 70;
 export const VAULT_DURATION = 70 / 60;
 export const VAULT_MOTIONS = ["vault", "vaultLowFar", "vaultHighNear", "vaultHighFar"] as const;
 export type VaultMotion = typeof VAULT_MOTIONS[number];
-export type VaultRig = { shoulderHeight: number; shoulderDepth: number; armReach: number; scale: number };
+export type VaultRig = { skirtRoom?: number; shoulderHeight: number; shoulderDepth: number; armReach: number; scale: number };
 export const DEFAULT_VAULT_RIG: VaultRig = {
   shoulderHeight: 1.36, shoulderDepth: 0, armReach: .69, scale: 1,
 };
@@ -49,7 +49,9 @@ function handsOnRail(height: number, front: number, progress: number, rig: Vault
   const factor = length > 1.04 ? 1.04 / length : 1;
   y = clamp(y * factor, -1.04, 1.04);
   z = clamp(z * factor, -.15, 1.04);
-  return { leftHand: [.94, y, z], rightHand: [-.94, y, z] };
+  // A close, low brace passes beside the raised knees and skirt.
+  const across = rig.skirtRoom === undefined ? .94 : 2.65;
+  return { leftHand: [across, y, z], rightHand: [-across, y, z] };
 }
 
 /** Bar contact opens the palm, wraps each finger segment around the rail,
@@ -134,8 +136,8 @@ export function createHubVaultEmotes(rig: VaultRig = DEFAULT_VAULT_RIG, legScale
         feet: { l: [0, (.24 + .12 * tall) * scale, .37],
           r: [0, tuck, .18] } }],
       [VAULT_CROSS_END, { torso: [.19, 0, 0], head: [0, 0, 0],
-        left: [[.35, -.39, .53], [.37, -.70, .60]],
-        right: [[-.35, -.39, .53], [-.37, -.70, .60]],
+        left: [[.35, -.39, .53], [.50, -.70, .60]],
+        right: [[-.35, -.39, .53], [-.50, -.70, .60]],
         knees: { l: [.17, 0, 1], r: [-.18, 0, 1] },
         feet: { l: [0, (.14 + .10 * tall) * scale, .27],
           r: [0, (.19 + .12 * tall) * scale, .20] } }],

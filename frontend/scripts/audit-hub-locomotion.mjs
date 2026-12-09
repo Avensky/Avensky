@@ -3,7 +3,8 @@
 // AVENSKY_LOCAL_HUB_PREVIEW=1 node scripts/audit-hub-locomotion.mjs --output report.json
 // Add --baseline REF to sample those motion sources on the same existing hero assets.
 // Optional --screenshots /tmp/private-hero-review writes local licensed-asset renders;
-// never commit or publish that directory. Reports contain only source-safe metrics.
+// Use --capture traversal for the walking, jump, wall, water and vault sequence.
+// Never commit or publish that directory. Reports contain only source-safe metrics.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -17,7 +18,8 @@ const frontend = fileURLToPath(new URL('../', import.meta.url)), repo = resolve(
 const option = name => { const at = process.argv.indexOf(name); return at < 0 ? undefined : process.argv[at + 1]; };
 const output = option('--output'), screenshots = option('--screenshots'), baseline = option('--baseline'), capture = option('--capture');
 const hash = value => createHash('sha256').update(value).digest('hex');
-const sources = ['frontend/src/game/hub/hubGait.ts', 'frontend/src/game/hub/hubCharacterMotion.ts', 'frontend/src/game/characters/walkingEmotes.ts'];
+const sources = ['frontend/src/game/hub/hubGait.ts', 'frontend/src/game/hub/hubCharacterMotion.ts', 'frontend/src/game/characters/walkingEmotes.ts',
+  'frontend/src/game/hub/hubJumpMotion.ts', 'frontend/src/game/hub/hubVaultMotion.ts'];
 const sourceText = Object.fromEntries(await Promise.all(sources.map(async path => [path, baseline
   ? execFileSync('git', ['show', `${baseline}:${path}`], { cwd: repo, encoding: 'utf8' })
   : await readFile(resolve(repo, path), 'utf8')])));
@@ -57,7 +59,16 @@ try {
     const directory = resolve(screenshots);
     assert.ok(!directory.startsWith(repo + '/'), 'Private model renders must be stored outside the repository');
     await mkdir(directory, { recursive: true });
-    const cases = capture === 'garage' ? [['garage-casual', [.065, .1, .16, .2], 'side']] : [
+    const cases = capture === 'traversal' ? [
+      ['walk', [.08, .33], 'three-quarter'], ['brisk', [.12], 'side'], ['run', [.12, .38], 'side'],
+      ['backWalk', [.14, .62], 'three-quarter'], ['backRun', [.25], 'side'],
+      ['jumpTakeoff', [.125, .38], 'three-quarter'], ['jumpRise', [.5], 'side'],
+      ['jumpApex', [.5], 'three-quarter'], ['jumpFall', [.5], 'side'], ['jumpLand', [.23, .99], 'three-quarter'],
+      ['climb', [.25, .75], 'side'], ['hang', [.35], 'three-quarter'], ['shimmy', [.25], 'front'],
+      ['corner', [.5], 'three-quarter'], ['swim', [.25, .75], 'side'], ['tread', [.3], 'front'],
+      ['vault', [.075, .17, .49, .86], 'three-quarter'], ['vaultLowFar', [.17], 'side'],
+      ['vaultHighNear', [.17, .49, .67], 'three-quarter'], ['vaultHighFar', [.17, .49], 'side'],
+    ] : capture === 'garage' ? [['garage-casual', [.065, .1, .16, .2], 'side']] : [
       ['run', [.296875, .3125, .328125, .34375], 'side'], ['brisk', [0, .125, .25, .375], 'three-quarter'],
       ['garage-casual', [.065, .1, .16, .2], 'side'],
     ];

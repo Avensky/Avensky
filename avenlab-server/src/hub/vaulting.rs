@@ -81,7 +81,7 @@ fn obstacle_top(physics:&PhysicsWorld,id:&str,
     // Scan from shin to chest height, while retaining the same-collider top
     // requirement, clear headroom and the complete capsule-swept crossing.
     // This scan runs only for a grounded Jump attempt, never per frame.
-    for probe_height in [0.55,0.60,0.65,0.70,0.75,0.80,0.85,
+    for probe_height in [0.45,0.50,0.55,0.60,0.65,0.70,0.75,0.80,0.85,
                          0.90,0.95,1.00,1.05,1.10,1.15] {
         let origin=Point::from(feet+Vector::y()*probe_height);
         let Some((barrier,hit))=physics.query_pipeline.cast_ray_and_get_normal(
@@ -251,6 +251,8 @@ mod tests {
     fn only_real_low_collision_rails_with_a_dry_floor_can_be_vaulted() {
         assert!(try_plan(&arena(0.86,true,false)).is_some(),
             "a low, solid railing and clear far-side landing allow a controlled vault");
+        assert!(try_plan(&arena(0.52,true,false)).is_some(),
+            "a fence just above the minimum height still has a detectable face");
         assert!(try_plan(&arena(0.30,true,false)).is_none(),
             "a negligible curb is walked/stepped, not forced into a vault");
         assert!(try_plan(&arena(1.65,true,false)).is_none(),

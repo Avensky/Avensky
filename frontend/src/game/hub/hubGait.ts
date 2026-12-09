@@ -4,7 +4,7 @@ type Pose = Emote["keys"][number][1];
 type Point = readonly [number, number, number];
 export type GaitKind = "walk" | "brisk" | "run" | "backWalk";
 export type GaitFootRig = { hip: Point; ankle: Point; length: number; toe: Point; heel: Point };
-export type GaitRig = { scale: number; feet: { l: GaitFootRig; r: GaitFootRig } };
+export type GaitRig = { scale: number; skirtRoom?: number; feet: { l: GaitFootRig; r: GaitFootRig } };
 export const HUB_GAITS = {
   // Contact times and stride length stay consistent with resolved ground
   // travel. Improving the gait should not re-introduce planted-foot skating.
@@ -83,11 +83,17 @@ export function sampleHubGait(phase: number, kind: GaitKind, rig: GaitRig = DEFA
     : -.065 + .03 * flight / gait.contact * Math.sin((half - gait.contact) / flight * Math.PI);
   const height = kind === "run" ? runHeight * rig.scale : -.012 * rig.scale;
   const swing = -Math.cos(angle) * gait.arm;
+  // Keep clearance through the backswing too. The general gesture fitter
+  // intentionally leaves rearward reaches alone, which would cause a jump
+  // as the forearm crosses the hip on every walking stride.
+  const across = (pitch: number) => {
+    if (rig.skirtRoom === undefined) return kind === "run" ? .44 : .32;
+    if (kind === "run") return .53;
+    return Math.max(.32, (.64 + 4 * rig.skirtRoom) * Math.cos(pitch + gait.elbow) / .96);
+  };
   const arm = (side: number, pitch: number): NonNullable<Pose["left"]> => [
     [side * .28, -Math.cos(pitch), Math.sin(pitch)],
-    // A nonzero outward forearm is essential: the old zero-X direction
-    // bypassed the shared stock-skirt clearance rule.
-    [side * (kind === "run" ? .44 : .32), -Math.cos(pitch + gait.elbow), Math.sin(pitch + gait.elbow)],
+    [side * across(pitch), -Math.cos(pitch + gait.elbow), Math.sin(pitch + gait.elbow)],
   ];
   return {
     rise: Math.min(height, reachCeiling),

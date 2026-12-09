@@ -35,7 +35,7 @@ export function measureHubGait(root: Object3D): GaitRig {
       toe: toe.sub(ankle).toArray(), heel: [0, -Math.max(.05, ankle.y + root.position.y), -.07 * length / .81],
     } satisfies GaitFootRig;
   }
-  return { scale: (feet.l.length + feet.r.length) / 1.62, feet };
+  return { scale: (feet.l.length + feet.r.length) / 1.62, feet, skirtRoom: root.userData.skirtHandRoom };
 }
 
 /** Fit this character's two original arms to collision-derived rail contact
@@ -59,6 +59,7 @@ export function measureHubVaultRig(root: Object3D): VaultRig {
     measures.reduce((sum, item) => sum + get(item), 0) / measures.length;
   const armReach = average(item => item.reach);
   return {
+    skirtRoom: root.userData.skirtHandRoom,
     shoulderHeight: average(item => item.height),
     shoulderDepth: average(item => item.depth),
     armReach,
@@ -242,7 +243,9 @@ export function applyReverseGait(weights: Record<Motion, number>, backward: bool
   if (!backward) return;
   // Reverse pace is slower than forward running. Decide its own transition
   // point from actual reverse speed, not the forward sprint's 4.6 m/s limit.
-  const quick = MathUtils.smoothstep(Number.isFinite(speed) ? speed : 0,1.85,2.75);
+  // Finish before brisk travel. Blending the short step with the running
+  // flight phase at that speed leaves neither foot planted.
+  const quick = MathUtils.smoothstep(Number.isFinite(speed) ? speed : 0, 1.5, 2.4);
   const movement = weights.walk + weights.brisk + weights.run;
   weights.backWalk = movement * (1-quick);
   weights.backRun = movement * quick;

@@ -5,7 +5,7 @@ import { applyVillagerLook, prepareVillager } from "../src/game/characters/villa
 import { characterLook } from "../src/game/characters/characterCatalog";
 import { buildEmoteClips } from "../src/game/characters/garageEmotes";
 import { SIDEWAYS_CHECK, WALK_EMOTES, WALK_TO_MARK } from "../src/game/characters/walkingEmotes";
-import { createHubCharacterEmotes, measureHubGait } from "../src/game/hub/hubCharacterMotion";
+import { createHubCharacterEmotes, measureHubGait, measureHubVaultRig } from "../src/game/hub/hubCharacterMotion";
 import { HUB_GAITS, sampleHubGait } from "../src/game/hub/hubGait";
 
 // Offline, deterministic real-asset pose inspection. No socket or saved state.
@@ -28,7 +28,7 @@ async function load(female: boolean) {
   const source = await loader.loadAsync(url), model = prepareVillager(source.scene, { female, fitted: !female });
   applyVillagerLook(model, characterLook({ id: female ? "mara-vega" : "jules-okafor", outfit: female ? "shop-crew" : "race-crew" })!);
   const rig = measureHubGait(model.root);
-  const clips = buildEmoteClips(model.root, [...createHubCharacterEmotes(rig), ...WALK_EMOTES, WALK_TO_MARK, SIDEWAYS_CHECK]);
+  const clips = buildEmoteClips(model.root, [...createHubCharacterEmotes(rig, measureHubVaultRig(model.root)), ...WALK_EMOTES, WALK_TO_MARK, SIDEWAYS_CHECK]);
   const mixer = new AnimationMixer(model.root);
   model.root.visible = false; scene.add(model.root);
   return { model, rig, clips, mixer };
@@ -37,7 +37,7 @@ async function load(female: boolean) {
 try {
   const heroes = { Vesper: await load(true), Rook: await load(false) };
   const point = new Vector3();
-  type Kind = "idle" | "walk" | "brisk" | "run" | "garage-casual" | "garage-mark" | "garage-sideways";
+  type Kind = "idle" | "walk" | "brisk" | "run" | "backWalk" | "backRun" | "jumpTakeoff" | "jumpRise" | "jumpApex" | "jumpFall" | "jumpLand" | "climb" | "hang" | "shimmy" | "corner" | "swim" | "tread" | "vault" | "vaultLowFar" | "vaultHighNear" | "vaultHighFar" | "garage-casual" | "garage-mark" | "garage-sideways";
   const garageNames = { "garage-casual": "walk-casual Casual walk", "garage-mark": "171 Walk to the mark", "garage-sideways": "042 Sideways check" };
   const sample = (hero: keyof typeof heroes, kind: Kind, phase: number, view: "side" | "front" | "three-quarter" = "side", render = true) => {
     for (const state of Object.values(heroes)) { state.mixer.stopAllAction(); state.model.root.visible = false; }

@@ -27,7 +27,7 @@ test("hub locomotion retargets the shipped male and female bone axes without mov
           assert.ok(Math.abs(positions.values[index] - base.x) < 1e-6);
           assert.ok(Math.abs(positions.values[index + 2] - base.z) < 1e-6, `${clip.name} has no horizontal root travel`);
         }
-        if (["idle", "walk", "brisk", "run", "backRun", "talk"].some(name => clip.name === `hub-${name} ${name}`)) {
+        if (["idle", "walk", "brisk", "run", "backWalk", "backRun", "talk"].some(name => clip.name === `hub-${name} ${name}`)) {
           for (const track of clip.tracks) {
             const size = track.getValueSize();
             for (let channel = 0; channel < size; ++channel) assert.ok(Math.abs(track.values[channel] - track.values.at(channel - size)) < 1e-6,
@@ -85,7 +85,7 @@ test("hub locomotion retargets the shipped male and female bone axes without mov
       for (let index = 0; index < 80; ++index) motion.update(1 / 60, { speed: 0, grounded: true });
       feet.forEach((joint, side) => assert.ok(local(joint).distanceTo(restFeet[side]) < .002, "landing returns the shoes to their rest baseline"));
       hands.forEach((joint, side) => assert.ok(local(joint).distanceTo(restHands[side]) < .02));
-      for (const [speed, direction] of [[2.45, 1], [2.45, -1], [5.15, 1], [5.15, -1]]) {
+      for (const [speed, direction] of [[2.45, 1], [5.15, 1], [1.35, -1], [2.45, -1], [2.8, -1], [5.15, -1]]) {
         outer.position.set(0, 0, 0); outer.rotation.y = 0; outer.updateMatrixWorld(true); motion.reset();
         const standing = feet.map(joint => joint.getWorldPosition(new Vector3()));
         const facing = feet.map(joint => joint.getWorldQuaternion(new Quaternion()).normalize());
@@ -105,7 +105,7 @@ test("hub locomotion retargets the shipped male and female bone axes without mov
           });
           previous = samples;
         }
-        assert.ok(velocities.length > 35, "both directions retain observable planted-foot intervals");
+        assert.ok(velocities.length > 35, `speed ${speed}, direction ${direction}: only ${velocities.length} consecutive planted samples`);
         velocities.sort((a, b) => a - b);
         const typicalSlip = velocities[Math.floor(velocities.length * .95)];
         assert.ok(typicalSlip < .18, `grounded ${speed} m/s direction ${direction} keeps95% of planted samples below0.18 m/s slip (${typicalSlip})`);
