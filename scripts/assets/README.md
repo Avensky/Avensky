@@ -542,3 +542,38 @@ world handoff. Check engine/master mute, hidden tabs, back or failed admission,
 stale/disconnected sessions and a second attempt. Exact source identity is
 covered in `frontend/tests/garage-audio-continuity.test.mjs`; listening with the
 installed private recordings is still needed to tune the mix.
+
+## World Builder delivery and original ZIP backup
+
+[World asset delivery](../../.github/workflows/world-delivery.yml) checks the model manifest on pull requests. On matching main changes it reads all registered private World Builder GLBs, including referenced LODs and fallbacks, with exact-key GitHub OIDC sessions. A separate report tracks storage availability without delaying unrelated frontend releases. A push with `[check-sources]` in its commit message or a manual run also checks the Rainy Urban City source ZIP and looks for a reviewed city package if necessary. No ZIP contents go into the public report.
+
+The check tries the SHA-256 object and both named paths in gateway order, falling back only after 403 or 404. A 403 might mean either missing data or restricted access. A corrupt first response blocks fallback. The check reports storage bytes as seen by the publisher. Verify the authenticated staging route separately, particularly for releases with pinned layouts. Tracked files and user-installed local packs have separate delivery paths.
+
+To repair Three Cities, place the approved Avensky-TriCity.zip or Avensky-American-Cities.zip in the private archive using the sender below, or under its exact name in `staging/objects/`. Run World asset delivery manually on main and enable **repair**. The job matches the complete source to a reviewed digest, checks selected members against the active catalog and creates immutable runtime objects only for unresolved entries. No arbitrary ZIP is executed or extracted. The job verifies new objects by full download. Existing objects are never replaced.
+
+### Back up original assets before leaving a sync provider
+
+Use a dedicated, fully downloaded game ZIP folder. Include every volume of split downloads. The tool handles files ending in .zip up to 5,000,000,000 bytes each. Other file types, cloud-only items outside that folder and multipart formats like .z01 need separate coverage. Archive byte verification preserves the selected files and does not certify that a vendor pack is complete.
+
+From the main checkout on the computer holding the files, use Python 3.11+, GitHub CLI authenticated to github.com with workflow dispatch access, and OpenSSL 3. On Windows substitute `py -3` for `python3`.
+
+```sh
+python3 scripts/assets/original_archives.py --source "/path/to/game-zips" --show-files
+python3 scripts/assets/archive_tickets.py publish "/path/to/game-zips"
+```
+
+The first command inventories locally. The second requests short-lived encrypted grants and sends data directly to private storage. Only hashes, byte counts, file kinds, a public certificate and a request ID enter the ticket workflow. A retry verifies existing ZIPs and skips their upload. Save the final index ID separately. If a transfer stalls, retry with a new grant or use the operator route. Keep private filenames out of public job logs.
+
+| Private key under staging/objects/ | Use |
+| --- | --- |
+| `<sha256>` | Runtime model |
+| `originals/sha256/<sha256>.zip` | One immutable copy per unique ZIP |
+| `originals/indexes/<sha256>.json` | Verified relative paths, byte lengths and archive digests for one backup |
+
+For an operator with existing AWS CLI v2 access, use `python3 scripts/assets/original_archives.py --source "/path/to/game-zips" --upload` instead. Verify and restore with the operator identity into an empty directory with enough room for the downloads and the restored files.
+
+```sh
+python3 scripts/assets/original_archives.py --verify-index "$INDEX_SHA" --restore "/private/restore-test"
+```
+
+Compare the restored file list to the provider inventory, check multipart sets and open representative projects before retiring any source. Keep an independent copy. The backup performs no deletes, permission changes on existing objects or changes to game database records.
