@@ -116,6 +116,10 @@ struct Actor<'a> {
     climbing: bool,
     vaulting: bool,
     vault_progress: f32,
+    /// Real obstacle-top height above the initial feet; zero when not vaulting.
+    vault_height: f32,
+    /// Forward distance to the front collider face; zero when not vaulting.
+    vault_front: f32,
     #[serde(skip_serializing_if = "Option::is_none")]
     climb_mode: Option<&'static str>,
     climb_shift: f32,
@@ -944,6 +948,8 @@ impl Hub {
             swimming: actor.swimming, climbing: actor.grip.is_some(),
             vaulting:actor.vault.is_some(),
             vault_progress:actor.vault.as_ref().map_or(0.0,|v|v.progress()),
+            vault_height:actor.vault.as_ref().map_or(0.0,|v|v.height),
+            vault_front:actor.vault.as_ref().map_or(0.0,|v|v.front),
             catch_seconds:actor.catch_grace_until.map_or(0.0,|until|
                 until.saturating_sub(tick) as f32*SIMULATION_DT),
             climb_mode: actor.grip.map(|g| match g.mode {
@@ -1911,6 +1917,10 @@ mod human_vault_tests {
             &hub.frame(9,0,|_|true).unwrap()).unwrap();
         assert_eq!(frame["actors"][0]["vaulting"],true);
         assert!(frame["actors"][0]["vault_progress"].as_f64().unwrap()<=0.01);
+        let height=frame["actors"][0]["vault_height"].as_f64().unwrap();
+        let front=frame["actors"][0]["vault_front"].as_f64().unwrap();
+        assert!((height-0.86).abs()<0.02,"rail top must be measured by the server");
+        assert!((0.34..=0.83).contains(&front),"front face must be a real collision hit");
         let mut peak=first.y;
         let mut largest=0.0_f32;
         for tick in 1..=vaulting::VAULT_TICKS as u64 {
@@ -1932,6 +1942,11 @@ mod human_vault_tests {
         assert_eq!(person.deaths,0);
         assert!(largest>1.5,"vault crossed a real ground distance");
         assert_eq!(person.jump,1,"queued Jump does not start a new vault");
+        let landed:serde_json::Value=serde_json::from_str(
+            &hub.frame(9,vaulting::VAULT_TICKS as u64,|_|true).unwrap()).unwrap();
+        assert_eq!(landed["actors"][0]["vault_height"],0.0);
+        assert_eq!(landed["actors"][0]["vault_front"],0.0);
+        assert_eq!(landed["actors"][0]["vault_progress"],0.0);
     }
 
     #[test]

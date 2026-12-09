@@ -19,6 +19,10 @@ pub(super) struct Vault {
     start: Vector<f32>,
     peak_y: f32,
     landing: Vector<f32>,
+    /// Normalized geometry metadata for visual pose fitting only. The
+    /// animation cannot change the server-owned swept capsule trajectory.
+    pub(super) height: f32,
+    pub(super) front: f32,
     /// Actual ground-to-ground traversal direction. Neither this nor the
     /// destination are accepted in player network packets.
     direction: Vector<f32>,
@@ -71,7 +75,7 @@ fn fixed(physics:&PhysicsWorld,handle:ColliderHandle)->bool {
 /// horizontal top, and leave full standing headroom above it. Raycasts reject
 /// decorative rails with no collider or any chest-height/tall building wall.
 fn obstacle_top(physics:&PhysicsWorld,id:&str,
-    feet:Vector<f32>,dir:Vector<f32>)->Option<f32> {
+    feet:Vector<f32>,dir:Vector<f32>)->Option<(f32,f32)> {
     let filter=without_car(physics,id);
     // A thin horizontal rail can have no solid panel at shin height.
     // Scan from shin to chest height, while retaining the same-collider top
@@ -104,7 +108,7 @@ fn obstacle_top(physics:&PhysicsWorld,id:&str,
                 let rise=drop.y-impact.time_of_impact-feet.y;
                 if top==barrier && fixed(physics,top) &&
                     impact.normal.y>=0.70 && (MIN_TOP..=MAX_TOP).contains(&rise) {
-                    return Some(feet.y+rise)
+                    return Some((feet.y+rise,hit.time_of_impact))
                 }
             }
         }
@@ -165,10 +169,11 @@ pub(super) fn preview(physics:&PhysicsWorld,id:&str,
     let horizontal=Vector::new(forward.x,0.0,forward.z);
     if horizontal.norm()<0.75{return None}
     let direction=horizontal.normalize();
-    let top=obstacle_top(physics,id,feet,direction)?;
+    let (top,front)=obstacle_top(physics,id,feet,direction)?;
     let landing=dry_landing(physics,id,feet,direction,capsule)?;
     let vault=Vault{
-        start:feet,peak_y:top+0.17,landing,direction,step:0,
+        start:feet,peak_y:top+0.17,landing,
+        height:top-feet.y,front,direction,step:0,
     };
     let mut at=feet;
     for step in 1..=VAULT_TICKS {
@@ -261,6 +266,9 @@ mod tests {
         let with_floor=thin_rail_arena(true);
         let plan=try_plan(&with_floor).expect("a colliding, reachable thin rail can be vaulted");
         assert!(plan.peak_y>0.90 && plan.peak_y<1.2);
+        assert!(plan.height>0.83 && plan.height<0.95,
+            "the thin horizontal rail height must come from its real collision top");
+        assert!((MIN_FRONT..=MAX_FRONT).contains(&plan.front));
         assert!(try_plan(&thin_rail_arena(false)).is_none(),
             "thin rails must still have stable far-side ground");
     }
