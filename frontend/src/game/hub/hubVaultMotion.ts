@@ -87,8 +87,10 @@ export function detailVaultPose(phase: number, pose: Pose): Pose {
     fingers: [bracing ? "pole-grip" : recovery ? "cup" : "open",
       bracing ? "pole-grip" : recovery ? "cup" : "open"],
     fingerCurls: { l: fingers, r: fingers },
-    ...(bracing ? { leftPalm: [[0, -.45, .90], [0, -.92, -.38]],
-      rightPalm: [[0, -.45, .90], [0, -.92, -.38]] } : {}),
+    ...(bracing ? {
+      leftPalm: [[0, -.45, .90], [0, -.92, -.38]] as const,
+      rightPalm: [[0, -.45, .90], [0, -.92, -.38]] as const,
+    } : {}),
   };
 }
 
