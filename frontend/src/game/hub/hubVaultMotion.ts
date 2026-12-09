@@ -62,18 +62,20 @@ export function detailVaultPose(phase: number, pose: Pose): Pose {
   const bracing = p >= .075 && p <= .17;
   const crossing = p > .17 && p < VAULT_CROSS_END;
   const recovery = p >= VAULT_CROSS_END;
+  // Level shoes at both ground-contact endpoints. The active bar lift may
+  // flex toes and pitch the ankles, but the final landing must settle flat.
   const ankle = bracing ? .24 : crossing ? -.27
-    : recovery ? .16 * (1 - p) - .06 : .10;
+    : recovery ? .16 * (1 - p) : 0;
   const forefoot = bracing ? -.21 : crossing ? .075
-    : recovery ? -.10 * (1 - p) : -.05;
+    : recovery ? -.10 * (1 - p) : 0;
   const fingers: FingerCurls = bracing
     ? [.82, .95, .91, .87, .82]
     : crossing ? [.34, .34, .36, .39, .45]
     : recovery ? [.30, .37, .41, .44, .47]
     : [.40, .50, .55, .59, .62];
-  const pitch = bracing ? .18 : crossing ? -.12 : recovery ? .12 * (1 - p) : -.045;
+  const pitch = bracing ? .18 : crossing ? -.12 : recovery ? .12 * (1 - p) : 0;
   const yaw = bracing ? .085 : 0;
-  const roll = bracing ? .12 : crossing ? -.07 : .03;
+  const roll = bracing ? .12 : crossing ? -.07 : recovery ? .03 * (1 - p) : 0;
   const foot = (side: "l" | "r") => {
     const offset = pose.feet?.[side] ?? [0, 0, 0] as const;
     return [offset[0], offset[1], offset[2], offset[3] ?? 0, ankle] as const;
@@ -81,7 +83,8 @@ export function detailVaultPose(phase: number, pose: Pose): Pose {
   return {
     ...pose,
     feet: { l: foot("l"), r: foot("r") },
-    footFacing: { l: [ankle, 0, -.055], r: [ankle, 0, .055] },
+    footFacing: { l: [ankle, 0, bracing ? -.055 : crossing ? -.04 : 0],
+      r: [ankle, 0, bracing ? .055 : crossing ? .04 : 0] },
     toes: { l: forefoot, r: forefoot * .93 },
     wrists: { l: [pitch, yaw, roll], r: [pitch, -yaw, -roll] },
     fingers: [bracing ? "pole-grip" : recovery ? "cup" : "open",

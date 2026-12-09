@@ -53,10 +53,13 @@ export function detailJumpPose(kind: string, phase: number, pose: Pose): Pose {
   const rise = kind === "jumpRise";
   const apex = kind === "jumpApex";
   const falling = kind === "jumpFall";
-  const ankle = takeoff ? (p < .4 ? .13 + .28 * (p / .4) : .41 - .55 * ((p - .4) / .6))
+  // At the takeoff key's first frame, both ankles and forefeet remain
+  // planted. Pitch builds only as the server lifts the capsule. This avoids
+  // pushing a stationary shoe into the ground before the first airborne tick.
+  const ankle = takeoff ? (p < .4 ? .41 * (p / .4) : .41 - .55 * ((p - .4) / .6))
     : landing ? (p < .23 ? -.12 + .30 * (p / .23) : .18 * (1 - (p - .23) / .77))
     : rise ? -.19 : apex ? -.04 : falling ? -.12 : 0;
-  const forefoot = takeoff ? (p < .4 ? -.08 - .24 * p / .4 : -.32 + .38 * (p - .4) / .6)
+  const forefoot = takeoff ? (p < .4 ? -.32 * p / .4 : -.32 + .38 * (p - .4) / .6)
     : landing ? (p < .23 ? .055 - .19 * p / .23 : -.135 * (1 - (p - .23) / .77))
     : rise ? .08 : apex ? .03 : falling ? .025 : 0;
   const handOpen = landing ? .44 + .46 * p : takeoff ? .35 + .50 * p
