@@ -892,7 +892,13 @@ impl Hub {
                 &shape, &position, (direction * pace + Vector::y() * walker.vertical) * dt,
                 QueryFilter::default().exclude_sensors(), |_| {});
             walker.feet += movement.translation;
-            walker.grounded = movement.grounded;
+            // The controller can briefly lose contact on level ground or at
+            // vault touchdown. Its default skin is 1% of capsule height.
+            // Confirm support at the soles without moving the actor or
+            // granting a new ground contact to an airborne player.
+            let soles = walker.feet - Vector::y() * (0.01 * 2.0 * CENTER);
+            walker.grounded = movement.grounded || (was_grounded && walker.vertical <= 0.0 &&
+                climbing::walkable_contact(physics, id, soles));
             let in_water=swimming::wet_surface(physics,walker.feet).is_some();
             if in_water {
                 walker.swimming=true;
@@ -1974,6 +1980,33 @@ mod human_vault_tests {
         assert_eq!(landed["actors"][0]["vault_height"],0.0);
         assert_eq!(landed["actors"][0]["vault_front"],0.0);
         assert_eq!(landed["actors"][0]["vault_progress"],0.0);
+        for tick in 1..=12 {
+            hub.step(&physics,vaulting::VAULT_TICKS as u64+tick);
+            assert!(hub.walkers["walker"].grounded, "lost floor after landing at +{tick}");
+        }
+    }
+
+    #[test]
+    fn dry_ground_is_continuous_in_both_directions_but_never_invented() {
+        let mut physics=PhysicsWorld::new();
+        physics.colliders.insert(ColliderBuilder::cuboid(36.0,0.25,36.0)
+            .translation(Vector::new(0.0,-0.25,0.0)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        let void=PhysicsWorld::new();
+        for (z,run) in [(1.0,false),(1.0,true),(-1.0,false),(-1.0,true)] {
+            let mut hub=Hub::default();
+            hub.place_test_walker("walker",[0.0,0.025,0.0],true);
+            for tick in 0..165 {
+                hub.input("walker",Motion{z,run,yaw:Some(0.0),..Motion::default()},tick);
+                hub.step(&physics,tick);
+                let person=&hub.walkers["walker"];
+                assert!(person.grounded, "lost floor at {tick}, z={z}, run={run}, feet={:?}",person.feet);
+                assert_eq!(person.vertical,0.0);
+            }
+            hub.step(&void,165);
+            let person=&hub.walkers["walker"];
+            assert!(!person.grounded && person.vertical<0.0, "lost support must start a real fall");
+        }
     }
 
     #[test]
