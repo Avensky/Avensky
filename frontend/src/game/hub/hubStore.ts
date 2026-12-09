@@ -10,6 +10,7 @@ import { decodeTaxiPickup, type TaxiPickup } from "./taxiPickup";
 
 export type HubActor = { id: string; feet: [number, number, number]; yaw: number; speed: number; grounded: boolean;
   swimming?: boolean; climbing?: boolean; grip_seconds?: number;
+  vaulting?: boolean; vault_progress?: number;
   /** Short server-owned post-catch window to hold Jump before gravity returns. */
   catch_seconds?: number;
   climb_mode?: "ascending" | "hanging" | "cornering"; climb_shift?: number;
@@ -65,6 +66,11 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
       (entry.swimming === true && entry.grounded) ||
       (entry.climbing !== undefined && typeof entry.climbing !== "boolean") ||
       (entry.climbing === true && (entry.swimming===true || entry.grounded)) ||
+      (entry.vaulting !== undefined && typeof entry.vaulting !== "boolean") ||
+      (entry.vaulting === true && (entry.grounded || entry.swimming || entry.climbing || entry.dead)) ||
+      (entry.vault_progress !== undefined && (!Number.isFinite(entry.vault_progress) ||
+        entry.vault_progress<0 || entry.vault_progress>1 ||
+        (entry.vaulting!==true && entry.vault_progress!==0))) ||
       (entry.climb_mode !== undefined && entry.climb_mode !== null &&
         (entry.climbing !== true || typeof entry.climb_mode !== "string" ||
           !["ascending","hanging","cornering"].includes(entry.climb_mode))) ||
@@ -85,6 +91,8 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
     rows[entry.id] = { id: entry.id, feet: [...entry.feet] as [number, number, number], yaw: entry.yaw,
       speed: entry.speed, grounded: entry.grounded, swimming: entry.swimming === true,
       climbing: entry.climbing === true, dead: entry.dead === true,
+      vaulting: entry.vaulting === true,
+      vault_progress: typeof entry.vault_progress === "number" ? entry.vault_progress : 0,
       climb_mode: entry.climb_mode === "hanging" ? "hanging" :
         entry.climb_mode === "ascending" ? "ascending" :
         entry.climb_mode === "cornering" ? "cornering" : undefined,
