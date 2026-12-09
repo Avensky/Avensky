@@ -111,7 +111,7 @@ test('actual hero bones keep hands outside leg capsules and the posed stock skir
       if (female) assert.ok(skin.length > 0, 'surface clearance uses the actual stock skirt mesh');
       const ballRest = root.getObjectByName('ball_l').getWorldQuaternion(new Quaternion()).normalize();
       try {
-        for (const kind of ['idle', 'walk', 'brisk', 'run', 'backRun']) {
+        for (const kind of ['idle', 'walk', 'brisk', 'run', 'backWalk', 'backRun']) {
           const action = mixer.clipAction(clips.find(clip => clip.name === `hub-${kind} ${kind}`));
           action.play(); action.paused = true;
           let legGap = Infinity, skirtGap = Infinity, handSpan = 0, kneeFlex = 0, opposition = 0, skirtContact;
@@ -149,7 +149,8 @@ test('actual hero bones keep hands outside leg capsules and the posed stock skir
             action.stop(); continue;
           }
           const gait = kind === 'backRun' ? 'run' : kind;
-          const speed = gait === 'run' ? 5.15 : gait === 'brisk' ? 2.45 : 1.2;
+          const speed = gait === 'run' ? 5.15 : gait === 'brisk' ? 2.45 :
+            gait === 'backWalk' ? 1.5 : 1.2;
           const cadence = speed / gaitCycleDistance(gait, rig.scale);
           const contacts = [];
           for (let index = 0; index <= 16; ++index) {
