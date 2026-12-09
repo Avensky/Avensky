@@ -11,6 +11,10 @@ on:
       - "frontend/tests/hub-wall-climbing.test.mjs"
       - "frontend/tests/hub-swimming.test.mjs"
       - "frontend/tests/hub-movement-controls.test.mjs"
+      - "frontend/tests/hub-locomotion-vault.test.mjs"
+      - "frontend/src/game/hub/hubGait.ts"
+      - "frontend/src/game/hub/hubCharacterMotion.ts"
+      - "frontend/src/game/hub/hubMotionPresentation.ts"
       - ".github/workflows/driving-controls.yml"
       - "frontend/src/audio/radioRange.ts"
       - "frontend/src/store/radio/**"
@@ -194,6 +198,7 @@ jobs:
           node --test --test-concurrency=1
           tests/hub-ledge-hang.test.mjs tests/hub-corner-transfer.test.mjs
           tests/hub-surface-follow.test.mjs tests/hub-wall-climbing.test.mjs
+          tests/hub-locomotion-vault.test.mjs
           tests/hub-swimming.test.mjs tests/hub-motion-presentation.test.mjs
           tests/hub-movement-controls.test.mjs
       - name: Verify input ownership, vehicle entry and contextual actions
