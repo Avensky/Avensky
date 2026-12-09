@@ -121,7 +121,7 @@ fn dry_landing(physics:&PhysicsWorld,id:&str,feet:Vector<f32>,
     let far=feet+dir*CROSS_DISTANCE;
     let filter=without_car(physics,id);
     let tangent=Vector::new(-dir.z,0.0,dir.x);
-    let mut floor=None;
+    let mut floor: Option<f32> = None;
     for (side,ahead) in [(0.0,0.0),(-0.18,0.0),(0.18,0.0),(0.0,0.20)] {
         let target=far+tangent*side+dir*ahead;
         let from=Point::new(target.x,feet.y+1.35,target.z);

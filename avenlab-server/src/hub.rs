@@ -868,7 +868,7 @@ impl Hub {
             walker.vertical = (walker.vertical - 14.5 * dt).max(-24.0);
             let facing=Vector::new(walker.yaw.sin(),0.0,walker.yaw.cos());
             let backwards=direction.norm_squared()>0.20 &&
-                direction.dot(&facing)<-0.65;
+                direction.dot(&facing) < -0.65;
             let pace=if backwards {
                 if walker.motion.run {BACK_RUN} else {BACK_WALK}
             } else if walker.motion.run {RUN} else {WALK};

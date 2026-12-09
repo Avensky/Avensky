@@ -20,7 +20,7 @@ pub(super) fn eligible(speed: f32, falling_ticks: u16, stamina: f32,
         stamina>=REQUIRED_GRIP && !already_used && !locked
 }
 
-fn collider_filter(physics:&PhysicsWorld,player:&str)->QueryFilter {
+fn collider_filter(physics: &PhysicsWorld, player: &str) -> QueryFilter<'static> {
     let filter=QueryFilter::default().exclude_sensors();
     if let Some(car)=physics.vehicles.get(player) {
         filter.exclude_rigid_body(car.body)
