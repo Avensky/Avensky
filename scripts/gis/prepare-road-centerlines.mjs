@@ -45,7 +45,7 @@ export function prepareRoadCenterlines(geojson,{sourceId,project,elevation,bound
       const raw=feature.properties??{},id=cleanId(raw.ROADSEGID??raw.roadsegid??feature.id,`feature_${i}`);
       features.push({
         id:`${sourceId}_${id}_${part}`,name:String(raw.RD20NAME??raw.rd20name??raw.name??"Unnamed road").slice(0,96),
-        road_class:roadKind(raw),on_way_verified:false,
+        road_class:roadKind(raw),one_way_verified:false,
         design_status:"survey_reference_only_not_drivable",
         source_id:sourceId,source_feature_id:String(raw.ROADSEGID??raw.roadsegid??feature.id??i),
         raw_wgs84:coords.map(p=>[p[0],p[1]]),game_frame_profile:points
