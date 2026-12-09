@@ -404,3 +404,59 @@ test('every layer can be tried from the starter, with fitted supports and indepe
   assert.equal(unchanged.dyes['rook-base:shirt'].color, '#4b79a4');
   assert.equal(unchanged.dyes['rook-base:belt'].color, '#990011');
 });
+
+test('Rook shows one tile per style while retaining every saved donor and dye', async () => {
+  const { rookStyleChoices, rookStyleSource } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeStyles.ts');
+  const { rookLayerAssetRequests } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeLayers.ts');
+  const all = () => true;
+  const choices = rookStyleChoices({ slots: {} }, all);
+  assert.equal(choices.length, 70);
+  assert.equal(choices.filter(row => row.source === 'medieval').length, 55);
+  assert.equal(choices.filter(row => row.slot === 'pants').length, 2);
+  assert.equal(choices.filter(row => row.slot === 'shoes').length, 2);
+  assert.equal(choices.filter(row => row.slot === 'tie').length, 1);
+  assert.equal(choices.filter(row => row.slot === 'harness').length, 2);
+  for (const item of layerRows) {
+    const state = { slots: { [item.slot]: item.id }, dyes: { [item.id]: { [item.channels[0]]: '#123456' } } };
+    const before = structuredClone(state);
+    const visible = rookStyleChoices(state, all);
+    assert.equal(visible.filter(row => row.id === item.id).length, 1, item.id);
+    assert.equal(visible.length, 70);
+    assert.deepEqual(state, before);
+  }
+  const pants = 'dorian-original-02:pants';
+  assert(rookStyleChoices({ slots: {} }, row => row.id === pants).some(row => row.id === pants));
+  assert(rookStyleChoices({ slots: {}, dyes: { [pants]: { color: '#112233' } } }, all).some(row => row.id === pants));
+  for (const [shirt, coat, donor] of [[6, 1, 3], [7, 3, 1], [2, 1, 5], [6, 4, 4], [4, 5, 3], [3, null, 6], [1, 4, 7]]) {
+    const top = `dorian-original-0${shirt}:shirt`;
+    const slots = coat ? { top, outer: `dorian-original-0${coat}:coat` } : { top };
+    const request = rookLayerAssetRequests({ slots }, 'garage').find(r => r.id === top);
+    assert(request.url.includes(`dorian-original-0${donor}.`), request.url);
+  }
+  const top = 'dorian-original-06:shirt';
+  assert.equal(rookStyleSource(top, { slots: { top, outer: 'dorian-original-01:coat' } }, () => false).id, top);
+});
+
+test('every ordered pair of Rook styles produces a valid preview, removal and reload', async () => {
+  const { rookStyleChoices } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeStyles.ts');
+  const { previewRookPiece, withRookLayer, rookLayerAvailable } = await vite.ssrLoadModule('/src/game/characters/rookWardrobe.ts');
+  const { validRookWardrobe } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeValidation.ts');
+  const initial = { id: 'jules-okafor', rookWardrobe: { slots: {} } };
+  let checked = 0;
+  for (const first of rookStyleChoices(initial.rookWardrobe, rookLayerAvailable)) {
+    const worn = previewRookPiece(initial, first);
+    const before = structuredClone(worn);
+    for (const next of rookStyleChoices(worn.rookWardrobe, rookLayerAvailable)) {
+      const draft = previewRookPiece(worn, next);
+      const state = JSON.parse(JSON.stringify(draft.rookWardrobe));
+      assert(validRookWardrobe(state), first.id + ' then ' + next.id);
+      assert.equal(state.slots[next.slot], next.id);
+      const removed = withRookLayer(draft, next.slot);
+      assert.equal(removed.rookWardrobe.slots[next.slot], undefined);
+      assert(validRookWardrobe(removed.rookWardrobe));
+      checked++;
+    }
+    assert.deepEqual(worn, before);
+  }
+  assert.equal(checked, 4900);
+});

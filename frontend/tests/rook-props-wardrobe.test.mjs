@@ -150,7 +150,11 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     for (const [category, layer, slots] of slotMenus) {
       await open(category, layer);
       const displayed = [...document.querySelectorAll('.dressing-catalog [data-wardrobe-item]')].map(node => node.dataset.wardrobeItem);
-      const expected = [...layerCatalog.filter(item => slots.includes(item.slot)).map(item => item.id),
+      const originals = ["01:coat", "04:coat", "01:shirt", "02:shirt", "06:shirt", "06:pants",
+        "06:shoes", "06:collar", "02:harness", "06:harness"].map(id => "dorian-original-" + id);
+      originals.push("rook-leather-jacket:coat");
+      const expected = [...layerCatalog.filter(item => slots.includes(item.slot) &&
+        (item.source !== "original" || originals.includes(item.id))).map(item => item.id),
         ...slots.map(slot => "rook-empty:" + slot)];
       assert.deepEqual(displayed.sort(), expected.sort(), category);
     }
@@ -270,6 +274,8 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     await click('[data-wardrobe-item="rook-medieval:outfit-07"]');
     assert.equal(current().rookWardrobe.slots.leftArm, undefined, "changing the supporting tunic releases its fitted arm band");
     await open("bracers");
+    const armCard = document.querySelector('[data-wardrobe-item="rook-medieval:armband-06-left"]');
+    assert.equal(armCard.closest("section").getAttribute("aria-label"), "Changes other layers");
     await click('[data-wardrobe-item="rook-medieval:armband-06-left"]');
     assert.equal(current().rookWardrobe.slots.top, "rook-medieval:outfit-06", "the arm band previews its required quilted tunic");
     assert.match(document.querySelector(".dressing-details").textContent, /Also in this preview.*Quilted tunic/);
