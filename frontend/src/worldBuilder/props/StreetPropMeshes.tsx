@@ -1,4 +1,5 @@
-import { Suspense, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import type { SignalPart } from "../roads/downtownFixtures";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { InstancedMesh, MathUtils, Mesh, Object3D } from "three";
 import type { LayoutObject } from "../document/layoutDocument";
@@ -14,8 +15,23 @@ function usePropMesh(piece:string) {
   return mesh;
 }
 
-function PropBatch({items,onSelect,live}:{live?:boolean;items:LayoutObject[];onSelect?:(id:string)=>void}) {
+function PropBatch({items,onSelect,live}:{live?:boolean;items:SignalPart[];onSelect?:(id:string)=>void}) {
   const source=usePropMesh(items[0].piece), ref=useRef<InstancedMesh>(null);
+  const extension=items[0].lampExtension??0;
+  const geometry=useMemo(()=>{
+    if(!extension)return source.geometry;
+    // Lengthen only the sweep above the pole, preserving the base, shade
+    // and bulb dimensions. Coordinates in the Roadworks GLB are normalized.
+    const geo=source.geometry.clone(), pos=geo.getAttribute("position");
+    const extra=extension/streetProp("downtown-signal-post")!.size[0];
+    for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i);
+      pos.setX(i,x+extra*MathUtils.clamp((x+.38)/.59,0,1));
+    }
+    geo.computeVertexNormals();geo.computeBoundingBox();geo.computeBoundingSphere();
+    return geo;
+  },[source,extension]);
+  useEffect(()=>()=>{if(extension)geometry.dispose();},[extension,geometry]);
   useLayoutEffect(()=>{
     const mesh=ref.current!;
     const pose=new Object3D();
@@ -30,7 +46,7 @@ function PropBatch({items,onSelect,live}:{live?:boolean;items:LayoutObject[];onS
     mesh.computeBoundingSphere();
   },[items]);
   const tip=streetProp(items[0].piece)?.tip;
-  return <><instancedMesh ref={ref} args={[source.geometry,source.material,items.length]}
+  return <><instancedMesh ref={ref} args={[geometry,source.material,items.length]}
     onClick={onSelect ? e=>{if(e.button===0 && e.delta<5 && e.instanceId!==undefined){e.stopPropagation();onSelect(items[e.instanceId].id);}} : undefined}/>{!live && tip && <LampFaces items={items} tip={tip}/>}
     </>;
 }
@@ -53,16 +69,17 @@ function LampFaces({items,tip}:{items:LayoutObject[];tip:number[]}) {
 }
 
 /** Each source is loaded independently. A missing GLB only needs colliders for its own placements. */
-function streetPropKits(objects: readonly LayoutObject[]) {
+function streetPropKits(objects: readonly SignalPart[]) {
   const kits = new Map<string, Map<string, LayoutObject[]>>();
   for (const item of objects) {
     const source = streetProp(item.piece)?.source;
     if (!source) continue;
     let kit = kits.get(source);
     if (!kit) kits.set(source, kit = new Map());
-    const batch = kit.get(item.piece);
+    const key=item.lampExtension?item.piece+"-"+item.lampExtension:item.piece;
+    const batch = kit.get(key);
     if (batch) batch.push(item);
-    else kit.set(item.piece, [item]);
+    else kit.set(key, [item]);
   }
   return kits;
 }
@@ -76,12 +93,12 @@ export function StreetPropInstances({objects,onSelect,renderFallback,live}:{
     const fallback=renderFallback(groups.flat());
     // The imported pole includes its lamp. Render the two authored signal
     // brackets with it. The proxy already includes these parts while loading.
-    const brackets=kit.get("downtown-signal-post")?.filter(o=>o.parts?.length>1)
+    const brackets=groups.filter(batch=>batch[0].piece==="downtown-signal-post").flat().filter(o=>o.parts?.length>1)
       .map(o=>({...o,parts:o.parts.slice(1)}));
     return <group key={source}>
       <AssetBoundary fallback={fallback}><Suspense fallback={fallback}>
         {!!brackets?.length && renderFallback(brackets)}
-        {groups.map(items=><PropBatch live={live} key={items[0].piece} items={items} onSelect={onSelect}/>)}
+        {Array.from(kit,([key,items])=><PropBatch live={live} key={key} items={items} onSelect={onSelect}/>)}
       </Suspense></AssetBoundary>
       {heads && <TrafficSignalLenses items={heads} live={live}/>}
     </group>;

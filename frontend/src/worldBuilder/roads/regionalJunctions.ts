@@ -1,3 +1,4 @@
+import { signalAssembly } from "./downtownFixtures.ts";
 import { bayWidth, hasCurbParking } from "./regionalCurbs.ts";
 import { signalPlans as plans } from "./regionalSignals.ts";
 import { makePieceObject, pieceById, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
@@ -48,6 +49,21 @@ function crossing(id:string,arm:Arm,at:V3,angle:number) {
   return paint;
 }
 
+// Labels for the compressed game grid. Opposite street segments share
+// one name. At a T, read the through street from the terminating arm.
+function crossStreet(arm:Arm,arms:Arm[]) {
+  const [x,z]=arm.direction;
+  const dot=(a:Arm)=>Math.abs(x*a.direction[0]+z*a.direction[1]);
+  const other=arms.filter(a=>a!==arm).sort((a,b)=>dot(a)-dot(b))[0];
+  const id=other.road.id;
+  const grid=/^bin-horton-(avenue|cross)-(\d)-/.exec(id);
+  const name=grid?(grid[1]==="avenue"?["4th Ave","5th Ave","6th Ave"]:["Broadway","F St","Market St"])[Number(grid[2])]
+    :({"bin-university-avenue":"University Ave","bin-mid-city":"University Ave","bin-el-cajon-link":"30th St",
+      "bin-downtown-feeder":"F St","bin-barrio-approach":"Logan Ave"} as Record<string,string>)[id];
+  if(!name)throw Error("Missing cross street for "+id);
+  return name;
+}
+
 function lights(id:string,arm:Arm,arms:Arm[],center:V3,angle:number) {
   const [dx,dz]=arm.direction;
   // Search the far-right corner, keeping the physical pole off every lane.
@@ -60,24 +76,9 @@ function lights(id:string,arm:Arm,arms:Arm[],center:V3,angle:number) {
     }))continue;
     const y=center[1]+.09;
     const mount=(inset:number,rise:number):V3=>[center[0]+x-dz*inset,y+rise,center[2]+z+dx*inset];
-    const post=pieceById("downtown-signal-post")!;
-    // The pole is at local -X. Aim its arm across the lane, independently
-    // of the lantern, whose illuminated face is also on local -X.
-    const pole=makePieceObject(post,id.replace("-head-","-post-"),"Traffic signal",mount(.443*post.size[0],0),angle+180);
-    const inset=2.8, bottom=4.85;
-    const head=makePieceObject(pieceById("downtown-signal-head")!,id,"Signal head",mount(inset,bottom),angle+90);
-    head.size=head.size.map(v=>v*1.45) as V3;
-    // The Roadworks GLB's curved upper arm holds a street lamp. Its signal
-    // is a separate mesh with two short brackets at local Z = +0.50.
-    const reach=inset-head.size[2]*.44;
-    for(const h of [.02,.98]){
-      pole.parts.push({shape:"box",solid:false,
-        position:[reach/2/post.size[0]-.443,(bottom+h*head.size[1])/post.size[1],.16*head.size[0]/post.size[2]],
-        size:[reach/post.size[0],.072/post.size[1],.078/post.size[2]]});
-    }
-    // Keep the kit's bright lenses in front of the proxy during asset loading.
-    head.parts=[{shape:"box",position:[.16,.5,-.16],size:[.48,1,.66],solid:false}];
-    return [pole,head];
+    const assembly=signalAssembly(id,angle,mount,[2.8]);
+    assembly[0].name="Signal · "+crossStreet(arm,arms);
+    return assembly;
   }
   throw Error("No clear far-side pole at "+id);
 }
@@ -114,7 +115,7 @@ export function regionalJunctions(roads:Road[]) {
         // Stop signs need no separate sensor object. Batch their paint into
         // the adjoining graded road so World Builder can move both together.
         stops.set(tag,crossing(tag+"-paint",a,at(line,0),angle));
-        controls.push(makePieceObject(pieceById("regional-stop")!,tag+"-stop","Horton · stop",at(line+.12,half(a)+1.05,.08),angle));
+        controls.push(makePieceObject(pieceById("regional-stop")!,tag+"-stop","Stop · "+crossStreet(a,arms),at(line+.12,half(a)+1.05,.08),angle));
       }
     }
   }

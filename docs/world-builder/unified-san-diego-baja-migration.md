@@ -19,6 +19,14 @@ The 19 original legacy map files remain in git. The inventory in `frontend/src/w
 - The server checks the inbound lane up to 21 m behind each signal stop bar at 10 Hz. Vehicles facing away or on a different deck do not count. A queued car can request a green even while stationary. Each junction runs independently with 8–22 seconds of green, 4 seconds of amber and 2 seconds of all red. Live lenses turn red after 3.5 seconds without an update. Offline previews use a timed cycle. Traffic controls do not brake vehicles or enforce player behavior.
 - Automatic skyline range increases from 5.6 to 8.8 km on desktop and 2 to 3.2 km on touch devices. The camera switches to aerial detail at 320 m and returns below 240 m. Streamed views cap the skyline at 4.3 km. Check fog, missing ground and frame times on real devices before extending the range.
 
+### Downtown street hardware
+
+The 14 signal poles and nine STOP posts carry the name of the crossing road. North Park uses University Ave and 30th St. The Downtown grid names are provisional game labels. To change a label in a local draft, keep the “Signal · ” or “Stop · ” prefix on the pole and edit the name after it. The server still identifies the signal by its original object ID.
+
+- The Downtown Objects scene repeats many fixtures at different angles. Four rounded street plates share the same shape. The renderer reads only the adjacent TrafficLights_016 plate and TrafficLights_017 post from the existing DowntownObj_Props.glb (6,064 bytes via HTTP range). The loader checks the range and the payload digest when Web Crypto is available. A readable local sign stays visible if that request fails. We could not confirm an octagonal STOP mesh, so the short post carries the existing red octagon and white lettering.
+- Signal poles, lamps and heads reuse Downtown_Roadworks.glb. The lamp follows the same weather, night and nearby-light budget as the other outdoor lamps. Signal colors remain independent of the lamp.
+- In World Builder, place a signalized T or four-way junction and rotate it. Inspect one, two or three heads per inbound approach on two-, four- and six-lane streets respectively. The four-lane version uses a 7.65 m mast with 1.6 m of extra lamp reach. The six-lane version uses 8 m and 2.7 m. Both place the bottom of the head 5.1 m above pavement. The extra heads share their approach phase and belong to the junction. They add no saved objects or detectors. The installed pilot intersections retain their original lane counts and sensor zones.
+
 ### Next district work
 
 | Area | What to rebuild and verify |

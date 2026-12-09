@@ -1,3 +1,4 @@
+import type { SignalPart } from "../roads/downtownFixtures";
 import { regionalHead, regionalIndication } from "../roads/regionalSignals";
 import { useFrame } from "@react-three/fiber";
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
@@ -5,15 +6,15 @@ import { Color, InstancedMesh, Object3D } from "three";
 import { vehiclePresentationSeconds } from "../../hooks/usePhysicsInterpolator";
 import { useWorldStore } from "../../store/world/worldStore";
 import { useNetworkStore } from "../../store/session/networkStore";
-import { partTransform, type LayoutObject } from "../document/layoutDocument";
+import { partTransform } from "../document/layoutDocument";
 import { signalApproach, signalIndication, signalLenses } from "./trafficSignal";
 
 const bright = signalLenses.map(lens => new Color(lens.color));
 const unlit = new Color("#241e1a");
 
-export function TrafficSignalLenses({items, live}: {items: LayoutObject[]; live?: boolean}) {
+export function TrafficSignalLenses({items, live}: {items: SignalPart[]; live?: boolean}) {
   const mesh = useRef<InstancedMesh>(null);
-  const approaches = useMemo(() => items.map(item => regionalHead(item.id) ?? signalApproach(item.yaw)), [items]);
+  const approaches = useMemo(() => items.map(item => item.signalGroup ?? regionalHead(item.id) ?? signalApproach(item.yaw)), [items]);
   const displayed = useRef<string[]>([]);
 
   const update = useCallback((seconds: number) => {

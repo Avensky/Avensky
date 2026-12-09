@@ -15,6 +15,7 @@ const specs=new Map<string,RoadProfile>();
 export function armRegulation(control: Control, [dx]: Axis) {
   return control === "minor-stop" ? dx === 0 ? "stop" : "through" : control;
 }
+export const signalMastHeight=(lanes:number)=>lanes===6?8:lanes===4?7.65:7;
 function profile(family: Family, lanes: number, arms: Axis[], control: Control, id: string, label: string) {
   const street=family==="street", intersection=control!=="through" || arms[0]===west;
   const laneWidth=street ? 3.35 : 3.65, shoulder=street ? .45 : 1.45;
@@ -22,6 +23,7 @@ function profile(family: Family, lanes: number, arms: Axis[], control: Control, 
   const width=lanes*laneWidth+2*shoulder+median;
   const span=intersection ? width+12 : 36;
   const pavement=family==="viaduct" ? 8.4 : .34;
+  // Keep the saved vertical scale reference stable for existing pavement and sockets.
   const size: V3=[intersection ? span : width,pavement+(control==="signal" ? 5.8 : control==="stop" || control==="minor-stop" ? 3.1 : 1.2),span];
   const parts: LayoutPart[]=[];
   function box(x:number,y:number,z:number,w:number,h:number,d:number,color:string,solid=true) {
@@ -64,12 +66,13 @@ function profile(family: Family, lanes: number, arms: Axis[], control: Control, 
       const rule=armRegulation(control,[dx,dz]);
       if(rule!=="through") {
         const fixture=controlFixture([dx,dz],width,span,rule);
-        const poleHeight=control==="signal" ? 5.1 : 2.6;
+        const poleHeight=control==="signal" ? signalMastHeight(lanes) : 2.6;
         box(fixture.base[0],pavement+poleHeight/2,fixture.base[1],.16,poleHeight,.16,"#929a95");
         if(control==="signal") {
-          const x=(fixture.base[0]+fixture.head[0]-dz*3.1)/2,z=(fixture.base[1]+fixture.head[1]+dx*3.1)/2;
-          box(x,pavement+4.99,z,Math.max(.15,Math.abs(fixture.head[0]-dz*3.1-fixture.base[0])),.15,
-            Math.max(.15,Math.abs(fixture.head[1]+dx*3.1-fixture.base[1])),"#8d9591");
+          const reach=1.05+shoulder+laneWidth*(lanes/2-.5);
+          const x=fixture.base[0]-dz*reach/2,z=fixture.base[1]+dx*reach/2;
+          box(x,pavement+(lanes>2?6.3:5.9),z,Math.max(.15,Math.abs(dz)*reach),.1,
+            Math.max(.15,Math.abs(dx)*reach),"#8d9591",false);
         }
       }
       const stopAt=span/2-1.35;
@@ -130,7 +133,7 @@ for(const lanes of [2,4,6]) {
  * before the driver enters the intersection. All offsets are relative to the approach. */
 export function controlFixture([dx,dz]:Axis,width:number,span:number,control:Control) {
   const along=control==="signal" ? -width/2-1.4 : span/2-1;
-  const verge=width/2+1.05, headOffset=control==="signal" ? width/2-1.45 : verge;
+  const verge=width/2+1.05, headOffset=control==="signal" ? width/2-.45-3.35/2 : verge;
   // Mount the back of the octagon on the driver-facing side of the 16 cm post.
   const face=control==="stop" ? along+.08+.045/2 : along;
   return {base:[dx*along+dz*verge,dz*along-dx*verge] as const,

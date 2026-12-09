@@ -33,7 +33,7 @@ export function streetControls(item:LayoutObject):StreetControl[] {
       const rule=armRegulation(profile.control,[dx,dz]);
       if(rule==="through")return [];
       const sign=controlFixture([dx,dz],profile.width,profile.piece.size[2],rule);
-      const top=profile.pavement+(profile.control==="signal"?4.55:2.2);
+      const top=profile.pavement+(profile.control==="signal"?(profile.lanes>2?5.71:5.39):2.2);
       const at=profile.piece.size[2]/2-1.35;
       const shift=profile.median/2+profile.laneWidth*profile.lanes/4;
       const facing=item.yaw*Math.PI/180+Math.atan2(dx,dz);
@@ -56,6 +56,19 @@ export function streetControls(item:LayoutObject):StreetControl[] {
   const lateral=which===0 ? -7.1 : -12.3;
   return [{anchor,facing,group:which as 0|1,rule:"signal",inbound:[-sx,-sz],
     stopLine:[item.position[0]+back*sx+lateral*sz,item.position[1],item.position[2]+back*sz-lateral*sx]}];
+}
+
+// The detector remains one per approach. Only repeat the visual housings.
+export function controlFaces(item:LayoutObject, fitted=false):StreetControl[] {
+  const spec=roadProfile(item.piece);
+  if(fitted && spec?.control==="signal")return [];
+  return streetControls(item).flatMap(h=>{
+    if(h.rule!=="signal")return [h];
+    const axis=h.group===0?2:0;
+    const pitch=spec?spec.laneWidth*item.size[axis]/spec.piece.size[axis]:3.1;
+    return Array.from({length:spec?spec.lanes/2:2},(_,i)=>({...h,
+      anchor:[h.anchor[0]-i*pitch*Math.cos(h.facing),h.anchor[1],h.anchor[2]+i*pitch*Math.sin(h.facing)] as V3}));
+  });
 }
 
 /** Signed distance from an approaching vehicle's front bumper. Excludes parallel traffic and other decks. */
