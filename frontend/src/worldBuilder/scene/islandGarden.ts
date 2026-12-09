@@ -69,6 +69,25 @@ export function islandGarden(item:LayoutObject,low:boolean,tri:Triangle) {
       tri(color,u,[x,y+.45*size*w,z],v);
     }
   }
+  if(item.piece==="circle-garden-cove"){
+    drum(.84,0,.004,"#755337","#896347");
+    drum(.175,.004,.068,"#897460","#dcc4a5");
+    // Stagger three folded bronze fins. A pair of pale waves crosses their faces.
+    for(let j=-1;j<=1;j++){
+      const x=j*.044*w, top=(.96-.17*Math.abs(j)+.07*j)*h;
+      for(const side of [-1,1]){
+        const z=side*d*.056;
+        quad(side<0?"#7e4225":"#b46a38",[x,top,0],[x,.068*h,0],
+          [x+.021*w,.068*h,z],[x+.021*w,top-.18*h,z]);
+      }
+    }
+    for(const side of [-1,1])for(const y of [.33,.44]){
+      const wave=(i:number,lift:number):V3=>[(i/20-.5)*.27*w,h*(y+lift+.042*Math.sin(i*.57)),side*.062*d];
+      for(let i=0;i<20;i++)quad("#f3ede0",wave(i,0),wave(i+1,0),wave(i+1,.052),wave(i,.052));
+    }
+    for(let i=0;i<29;i++)mound(i*2.4,.25+.51*seed(i*3),.034+.048*seed(i),["#c6ac8b","#e2d5bb","#ab9a8b"][i%3],.004);
+    return;
+  }
   const swirls=palms?2:pool?4:3;
   for(let k=0;k<swirls;k++){
     const center=(t:number)=>k*tau/swirls+(palms?3.8:1.55)*t;

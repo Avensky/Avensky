@@ -13,10 +13,11 @@ import { applyTreeWind } from "./treeWind";
 import { pineBatches, uploadInstances } from "./pineLod";
 import { stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { NearbyTrees } from "./NearbyTrees";
-import { treeModels, treeSeed } from "./treeDetail";
+import { treeModels } from "./treeDetail";
 import { pineGeometry, pineSpray } from "./pineGeometry";
 import { coastalPalm } from "./coastalPalm";
-import { streetTree } from "./streetTree";
+import { geographicTreeCanopy } from "./geographicTreeCanopy";
+import { useFoliageAtlas } from "./foliageAtlas";
 import { pavementFinish } from "../../world/props/pavementWeather";
 import { surfaceShader } from "./streetSurface";
 import type { DataTexture, MeshStandardMaterial } from "three";
@@ -59,6 +60,11 @@ function rockGeometry() {
   return mesh;
 }
 
+function StreetLeaves() {
+  const atlas = useFoliageAtlas();
+  return <meshStandardMaterial map={atlas} alphaTest={.36} roughness={.97} vertexColors side={DoubleSide}/>;
+}
+
 export function ScenicProps({ items, pine, onSelect, live = false, local = false, adaptive = true, broadleaf=false, detailed=true, species }: {
   items: LayoutObject[]; pine: boolean; live?: boolean; adaptive?: boolean; detailed?:boolean; species?:string; broadleaf?:boolean; onSelect?: (id:string) => void; local?: boolean;
 }) {
@@ -67,8 +73,8 @@ export function ScenicProps({ items, pine, onSelect, live = false, local = false
   // Interactive editor instances keep their stable source indices and full mesh.
   const split = adaptive && pine && live && !local && !onSelect && items.length>=32;
   const palm = species === "coastal-feather-palm";
-  const distant = useMemo(()=>split ? (palm ? coastalPalm(true) : broadleaf?streetTree(true):pineGeometry(true,true)) : null,[split,palm,broadleaf]);
-  const geometry = useMemo(() => palm ? coastalPalm(!adaptive) : broadleaf ? streetTree(!adaptive, species ? treeSeed(species) : undefined) : pine ? pineGeometry(live) : rockGeometry(), [pine,live,palm,broadleaf,adaptive,species]);
+  const distant = useMemo(()=>split ? (palm ? coastalPalm(true) : broadleaf?geographicTreeCanopy(species ?? "street-tree","coarse"):pineGeometry(true,true)) : null,[split,palm,broadleaf,species]);
+  const geometry = useMemo(() => palm ? coastalPalm(!adaptive) : broadleaf ? geographicTreeCanopy(species ?? "street-tree",adaptive ? "middle" : "coarse") : pine ? pineGeometry(live) : rockGeometry(), [pine,live,palm,broadleaf,adaptive,species]);
   const spray = useMemo(()=>pine && !broadleaf && !palm && detailed ? pineSpray() : null,[pine,broadleaf,palm,detailed]);
   useEffect(()=>()=>spray?.dispose(),[spray]);
   const modelsEnabled = !palm && stagingAssetsEnabled && live && pine && adaptive && detailed && !local && !onSelect;
@@ -128,24 +134,25 @@ export function ScenicProps({ items, pine, onSelect, live = false, local = false
       }
       transform.updateMatrix();
       mesh.setMatrixAt(i,transform.matrix);
-      mesh.setColorAt(i,color.set(item.color));
+      // The atlas already contains bark and foliage colors.
+      mesh.setColorAt(i,color.set(broadleaf ? "#ffffff" : item.color));
     });
     uploadInstances(mesh.instanceMatrix,mesh.count);
     if (mesh.instanceColor) uploadInstances(mesh.instanceColor,mesh.count);
     batches.current = far.current ? pineBatches(items,mesh,far.current) : null;
     if (!batches.current) mesh.computeBoundingSphere();
     last.current = -Infinity;
-  }, [items,local,distant,geometry,models]);
+  }, [items,local,distant,geometry,models,broadleaf]);
   return <><instancedMesh ref={ref} args={[geometry,undefined,items.length]} customDepthMaterial={palmDepth} castShadow receiveShadow
     onClick={onSelect ? e => {
       if (e.button === 0 && e.delta < 5 && e.instanceId !== undefined) {
         e.stopPropagation(); onSelect(items[e.instanceId].id);
       }
     } : undefined}>
-    <meshStandardMaterial onBeforeCompile={palmWind} roughness={.97} map={spray} alphaTest={spray ? .52 : 0} vertexColors={pine} side={DoubleSide}/>
+    {broadleaf ? <StreetLeaves/> : <meshStandardMaterial onBeforeCompile={palmWind} roughness={.97} map={spray} alphaTest={spray ? .52 : 0} vertexColors={pine} side={DoubleSide}/>}
   </instancedMesh>
   {distant && <instancedMesh ref={far} args={[distant,undefined,items.length]} customDepthMaterial={palmDepth} castShadow receiveShadow>
-    <meshStandardMaterial onBeforeCompile={palmWind} roughness={.97} vertexColors side={DoubleSide}/>
+    {broadleaf ? <StreetLeaves/> : <meshStandardMaterial onBeforeCompile={palmWind} roughness={.97} vertexColors side={DoubleSide}/>}
   </instancedMesh>}
   {models && <NearbyTrees items={items} broadleaf={broadleaf} ready={models.ready}/>}</>;
 }

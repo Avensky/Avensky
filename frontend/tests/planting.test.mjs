@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { zipSync } from "fflate";
-import { plants, plantTypes, plantingPieces, plantType, plantModel } from "../src/worldBuilder/planting/catalog.ts";
+import { installedPlant, originalPlants, plants, plantTypes, plantingPieces, plantType, plantModel } from "../src/worldBuilder/planting/catalog.ts";
 import { readPlantPack } from "../src/worldBuilder/planting/readPlantPack.ts";
 import { specimens } from "../src/worldBuilder/planting/verges.ts";
 import { pieceById, makePieceObject, emptyLayout, layoutJSON, parseLayoutText } from "../src/worldBuilder/document/layoutDocument.ts";
@@ -15,9 +15,12 @@ import { plantingGround } from "../src/worldBuilder/generation/coastalPlanting.t
 const make=(id,i=0)=>makePieceObject(pieceById(id),id+"-"+i,id,[i*15,0,0],37);
 const ground=terrainPatch("soil","Soil",[-140,140].map(z=>[-140,140].map(x=>[x,-.09,z])),"#627237","terrain-grid","grass");
 test("Distinct verified models, two river ground surfaces and lake trees are searchable and survive a save",()=>{
-  assert.equal(plants.length,100);
-  assert.equal(new Set(plants.map(p=>p.sha256)).size,100);
-  assert.equal(new Set(plants.map(p=>p.path)).size,100);
+  assert.equal(plants.length,108);
+  assert.equal(originalPlants.length,100);
+  assert.equal(plants.filter(p=>installedPlant(p,100)).length,100);
+  assert.ok(plants.every(p=>installedPlant(p,108) && !installedPlant(p,0)));
+  assert.equal(new Set(plants.map(p=>p.sha256)).size,108);
+  assert.equal(new Set(plants.map(p=>p.path)).size,108);
   assert.deepEqual(new Set(plants.map(p=>p.group)),new Set(plantTypes));
   for(const p of plants){
     assert.match(p.sha256,/^[a-f0-9]{64}$/);
@@ -49,6 +52,7 @@ test("Mixed verges respect rotated pavement, solid props, open water and low det
   assert.ok(batch.length>900 && batch.length<=3600);
   assert.ok(specimens(list,true).length<=900);
   assert.equal(new Set(batch.map(p=>p.model.id)).size,5);
+  assert.ok(batch.every(p=>p.model.group!=="Hedges"));
   assert.ok(batch.some(p=>p.id===road.id));
   for(const {position:[x,y,z],size:[w,h,d]} of batch){
     assert.ok(Math.abs(y+.045*h+.09)<.001);
@@ -64,7 +68,16 @@ test("All roundabouts support surrounding plants without protruding into paved a
     const field=plantingGround(objects,true);
     const batch=specimens(objects,true);
     assert.ok(batch.some(p=>p.id.startsWith("verge-")),kit.id);
-    for(const {position:[x,,z],size:[w,,d]} of batch)assert.ok(!field.blocked(x,-.09,z,Math.hypot(w,d)/2));
+    const owners=new Map(objects.map(o=>[o.id,o.piece]));
+    for(const {id,position:[x,,z],size:[w,,d],model} of batch){
+      const r=Math.hypot(w,d)/2;
+      if(owners.get(id)==="circle-garden-cove"){
+        assert.ok(Math.hypot(x,z)+r<9.5 && Math.hypot(x,z)-r>1.4);
+      } else if(owners.get(id)==="plant-hedge-row"){
+        assert.equal(model.group,"Hedges");
+        assert.ok(Math.hypot(x,z)-r>34);
+      } else assert.ok(!field.blocked(x,-.09,z,r));
+    }
   }
 });
 test("Incomplete, compressed and modified plant packs fail before installation",async()=>{
@@ -73,4 +86,24 @@ test("Incomplete, compressed and modified plant packs fail before installation",
   await assert.rejects(readPlantPack(pack({})),/Missing/);
   await assert.rejects(readPlantPack(pack({[name]:new Uint8Array(first.bytes)},6)),/Missing/);
   await assert.rejects(readPlantPack(pack({[name]:new Uint8Array(first.bytes)})),/verification/);
+});
+test("Continuous hedges fill the rotated footprint with overlap and keep one owner",()=>{
+  const row=make("plant-hedge-row",2);
+  for(const low of [false,true])for(const length of [.55,12.5,29,300]){
+    row.size=[.82,1.2,length];
+    const tiles=specimens([row],low);
+    assert.ok(tiles.length && tiles.length<=(low?96:240));
+    const a=row.yaw*Math.PI/180;
+    let end=-length/2;
+    for(const [i,p] of tiles.entries()){
+      const x=p.position[0]-row.position[0],z=p.position[2]-row.position[2];
+      const t=x*Math.sin(a)+z*Math.cos(a);
+      assert.equal(p.id,row.id);
+      assert.equal(p.yaw,row.yaw);
+      assert.ok(Math.abs(x*Math.cos(a)-z*Math.sin(a))<1e-5);
+      assert.ok(i?t-p.size[2]/2<end:Math.abs(t-p.size[2]/2-end)<1e-5);
+      end=t+p.size[2]/2;
+    }
+    assert.ok(Math.abs(end-length/2)<1e-5);
+  }
 });

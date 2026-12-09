@@ -1,4 +1,4 @@
-import { plantModel } from "../planting/catalog";
+import { installedPlant, plantModel } from "../planting/catalog";
 import { hasPlant, readPlant, usePlantPack } from "../planting/privatePlants";
 import { FencePortrait } from "../fences/FenceLibrary";
 import { useFenceKit } from "../fences/privateKit";
@@ -15,7 +15,8 @@ export function PrefabPortrait({ piece, transportFile }: { piece: Piece; transpo
   const [portrait, setPortrait] = useState<{ image: string; file?: Blob }>();
   const image = portrait?.file === transportFile ? portrait?.image : undefined;
   const plant=plantModel(piece.id);
-  const {installed}=usePlantPack(!!plant);
+  const {count}=usePlantPack(!!plant);
+  const installed=!!plant && installedPlant(plant,count);
   const hasModel = Boolean(transportFile || portraitSource(piece) || (plant && hasPlant(plant,installed)));
   useEffect(() => {
     if (!hasModel || !holder.current) return;

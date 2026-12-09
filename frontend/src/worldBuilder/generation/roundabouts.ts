@@ -21,7 +21,7 @@ export const circleKits = [
   {id:"circle-1", lanes:1, bearings:cross, garden:"grove", name:"Residential circle · 1 lane", use:"Four two-lane streets. Yield at the planted island."},
   {id:"circle-2", lanes:2, bearings:cross, garden:"palms", name:"District roundabout · 2 lanes", use:"Four four-lane streets. Stay in your lane through the circle."},
   {id:"circle-3", lanes:3, bearings:cross, garden:"sails", name:"Tijuana glorieta · 3 lanes", use:"Four six-lane streets. Signals meter entry. Yield to circulating vehicles."},
-  {id:"circle-t", lanes:1, bearings:[0,90,180], garden:"grove", name:"Canyon T · 3 roads", use:"A side street joins a through road. Continuous sidewalk along the closed side."},
+  {id:"circle-t", lanes:1, bearings:[0,90,180], garden:"cove", name:"Canyon T · 3 roads", use:"A side street joins a through road. A wave sculpture, palms and continuous sidewalk mark the closed side."},
   {id:"circle-y", lanes:1, bearings:[15,90,232.5], garden:"palms", name:"Coastal fork · 3 roads", use:"Uneven Y with a palm garden and three two-lane approaches."},
   {id:"circle-skew", lanes:2, bearings:[7.5,90,195,270], garden:"pool", name:"Market square · 4 roads", use:"Offset four-lane boulevards meet around a stepped fountain."},
   {id:"circle-five", lanes:2, bearings:[15,90,157.5,232.5,300], garden:"sails", name:"Civic glorieta · 5 roads", use:"Five angled four-lane streets meet at a sail sculpture. Two circulating lanes."},
@@ -57,14 +57,15 @@ export function roundabout({lanes:count,bearings,garden}:Design) {
   grid("Planted central island",Array.from({length:steps/2},(_,i) =>
     [point((i+1)*360/steps,bed,0,.26),point(-i*360/steps,bed,0,.26)]),"#728459");
   grid("Garden edging",band(bed,.24,.26,.15),"#e1d6bd");
-  grid("Circular island walk",band(bed+.24,1.96,.15,.15),garden==="grove"?"#d5c6ab":"#bf8064");
+  grid("Circular island walk",band(bed+.24,1.96,.15,.15),(garden==="grove" || garden==="cove")?"#d5c6ab":"#bf8064");
   grid("Mountable island curb",band(inner-.3,.3,.15),"#e2daca");
-  const gardenSize=2*bed, monument=garden==="pool" || garden==="sails";
+  const gardenSize=2*bed, monument=garden==="pool" || garden==="sails" || garden==="cove";
   const feature=colliderBox("garden","circle-garden-"+garden,[0,.26,0],[gardenSize,monument?bed*.48:1,gardenSize],"#afa28e");
-  feature.name=({pool:"Market fountain",sails:"Pacific sails",grove:"Canyon rock garden",palms:"Coastal spiral"})[garden];
+  feature.name=({cove:"Canyon tide garden",pool:"Market fountain",sails:"Pacific sails",grove:"Canyon rock garden",palms:"Coastal spiral"})[garden];
   // Keep a solid base beneath the batched ornamental detail.
-  feature.parts[0].size=monument?[.23,.08,.23]:[.08,.35,.08];
+  feature.parts[0].size=garden==="cove"?[.185,.88,.185]:monument?[.23,.08,.23]:[.08,.35,.08];
   feature.parts[0].position=[0,feature.parts[0].size[1]/2,0];
+  if(garden==="cove") feature.yaw=62;
   objects.push(feature);
   function plant(angle:number,r:number,palm:boolean,h:number,base:number) {
     const position=point(angle,r,0,base), id="tree-"+objects.length;
@@ -132,6 +133,15 @@ export function roundabout({lanes:count,bearings,garden}:Design) {
       const verge=makePieceObject(pieceById("plant-bed")!,"verge-"+objects.length,"Mixed verge",point(angle,outer+10),90+angle);
       verge.size=[Math.min(14,Math.max(6,(gap-60)*.45)),.57,12];
       objects.push(verge);
+    }
+    if(garden==="cove"){
+      // Keep sight lines open at the crossing and leave a break for a path.
+      for(const d of [7.5,23]){
+        const row=makePieceObject(pieceById("plant-hedge-row")!,"hedge-"+objects.length,
+          "Curb hedge",point(bearing,fork+d,-width-3.52),bearing+90);
+        row.size=[.82,1.16,12.5];
+        objects.push(row);
+      }
     }
     for(const side of [-1,1]) for(const step of [6,19,32]){
       const d=fork+step, offset=width+5.4;

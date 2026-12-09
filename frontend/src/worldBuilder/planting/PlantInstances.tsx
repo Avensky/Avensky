@@ -4,7 +4,7 @@ import type { LayoutObject } from "../document/layoutDocument";
 import { geographicTreeCanopy } from "../scene/geographicTreeCanopy";
 import { useFoliageAtlas } from "../scene/foliageAtlas";
 import { coastalPlantGeometry } from "../../world/coastalPlantGeometry";
-import { type PlantModel } from "./catalog";
+import { installedPlant, type PlantModel } from "./catalog";
 import { usePlantScene, usePlantPack } from "./privatePlants";
 import { specimens, type Specimen } from "./verges";
 
@@ -52,7 +52,7 @@ function Batch({plants,model,installed,onSelect,local}:Options & {plants:Specime
 }
 
 export function PlantInstances({objects,low=false,network,...options}:Options & {objects:LayoutObject[];low?:boolean;network?:LayoutObject[]}) {
-  const {installed}=usePlantPack();
+  const {count}=usePlantPack();
   const groups=useMemo(()=>{
     const byModel=new Map<PlantModel,Specimen[]>();
     for(const p of specimens(objects,low,network)){
@@ -61,6 +61,6 @@ export function PlantInstances({objects,low=false,network,...options}:Options & 
     }
     return Array.from(byModel);
   },[objects,low,network]);
-  return <>{groups.map(([model,plants])=><Batch key={model.id+String(installed)} {...options}
-    plants={plants} model={model} installed={installed}/>)}</>;
+  return <>{groups.map(([model,plants])=><Batch key={model.id+String(installedPlant(model,count))} {...options}
+    plants={plants} model={model} installed={installedPlant(model,count)}/>)}</>;
 }

@@ -6,11 +6,12 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { embeddedTextureImages } from "../../assets/embeddedTextureImages";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { artTransaction, localArt } from "../state/localArt";
-import { plants, type PlantModel } from "./catalog.ts";
+import { originalPlants, plants, type PlantModel } from "./catalog.ts";
 
 const key="plant-pack-v1";
+const originalRevision=originalPlants.map(p=>p.sha256).join("");
 const revision=plants.map(p=>p.sha256).join("");
-const store=create<{installed:boolean;busy:boolean;error:string}>(()=>({installed:false,busy:false,error:""}));
+const store=create<{installed:boolean;count:number;busy:boolean;error:string}>(()=>({installed:false,count:0,busy:false,error:""}));
 let started=false;
 export function usePlantPack(active=true) {
   const state=store();
@@ -18,7 +19,9 @@ export function usePlantPack(active=true) {
     if(!active || started || typeof indexedDB==="undefined")return;
     started=true;
     void localArt<string>(key).then(id=>{
-      if(id===revision) store.setState({installed:true});
+      if(store.getState().installed)return;
+      if(id===revision) store.setState({installed:true,count:plants.length});
+      else if(id===originalRevision)store.setState({installed:true,count:originalPlants.length});
     }).catch(()=>{ /* The built-in planting stays available without storage. */ });
   },[active]);
   return state;
@@ -33,10 +36,10 @@ export async function installPlants(file:File) {
     // Update the completion marker and every model in one atomic write.
     await artTransaction("readwrite",db=>{
       for(const [id,blob] of blobs) db.put(blob,key+"/"+id);
-      db.put(revision,key);
+      db.put(blobs.size===plants.length?revision:originalRevision,key);
       return ()=>undefined;
     });
-    store.setState({installed:true});
+    store.setState({installed:true,count:blobs.size});
   } catch(e) {
     store.setState({error:e instanceof Error?e.message:"Could not install plants on this device."});
   } finally { store.setState({busy:false}); }

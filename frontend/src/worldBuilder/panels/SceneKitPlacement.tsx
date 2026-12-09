@@ -1,3 +1,4 @@
+import { parkKits } from "../generation/parkKits";
 import { circleKits } from "../generation/roundabouts";
 import { turningStreetTemplates } from "../generation/turningStreets";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -95,6 +96,8 @@ export function SceneKitPlacement({ base, parentId, enter }: {
     <label className="ww-route-field">Scene
       <select value={currentKit} disabled={!!review} onChange={e => { setKitId(e.target.value); setError(""); }}>
         <optgroup label="Street junctions">{[...turningStreetTemplates,...circleKits].map(entry =>
+          <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
+        <optgroup label="Parks and lake drives">{parkKits.map(entry =>
           <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
         <optgroup label="Scene kits">{sceneKits.map(entry =>
           <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
