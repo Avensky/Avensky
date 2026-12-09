@@ -276,6 +276,15 @@ jobs:
 
   server-environment:
     runs-on: ubuntu-latest
+    # The full physics suite simulates long drives and flights. Test inherits
+    # dev, so the integration binary can also reuse the optimized dependencies.
+    env:
+      CARGO_PROFILE_DEV_OPT_LEVEL: "2"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_DEV_CODEGEN_UNITS: "1"
+      CARGO_PROFILE_DEV_INCREMENTAL: "false"
+      CARGO_PROFILE_DEV_DEBUG_ASSERTIONS: "true"
+      CARGO_PROFILE_DEV_OVERFLOW_CHECKS: "true"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -308,7 +317,7 @@ jobs:
             !avenlab-server/target/debug/build/avenlab-server*
             !avenlab-server/target/debug/deps/*avenlab*
             !avenlab-server/target/debug/.fingerprint/avenlab-*
-          key: cargo-${{ runner.os }}-${{ runner.arch }}-debug-${{ steps.rust.outputs.id }}-${{ hashFiles('avenlab-server/Cargo.lock', 'avenlab-server/Cargo.toml') }}
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-dev-opt2-checked-${{ steps.rust.outputs.id }}-${{ hashFiles('avenlab-server/Cargo.lock', 'avenlab-server/Cargo.toml') }}
       # The unfiltered run includes the ordinary account, physics, vehicle,
       # map, admission and permission tests. The four opt-in scenarios stay explicit.
       - name: Verify all server regressions
