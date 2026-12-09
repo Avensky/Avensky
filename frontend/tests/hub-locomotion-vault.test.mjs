@@ -18,15 +18,19 @@ test("slow backing uses its own short forward-facing foot and arm sequence",()=>
   assert.ok(back.arm<HUB_GAITS.walk.arm);
   assert.ok(back.lift>0.05);
   const slow=hubMotionWeights(grounded(1.25)).weights;
-  applyReverseGait(slow,true);
+  applyReverseGait(slow,true,1.25);
   assert.ok(slow.backWalk>0.85);
   assert.equal(slow.walk,0);
   assert.equal(slow.run,0);
   const sprint=hubMotionWeights(grounded(4.3)).weights;
-  applyReverseGait(sprint,true);
+  applyReverseGait(sprint,true,4.3);
   assert.ok(sprint.backRun>sprint.backWalk);
+  const walkingFast=hubMotionWeights(grounded(2.8)).weights;
+  applyReverseGait(walkingFast,true,2.8);
+  assert.ok(walkingFast.backRun>0.99,
+    "the slower backwards run must start before forward sprint speed");
   const forward=hubMotionWeights(grounded(1.25)).weights;
-  applyReverseGait(forward,false);
+  applyReverseGait(forward,false,1.25);
   assert.equal(forward.backWalk,0);
   assert.ok(forward.walk>0);
   const backPose=sampleHubGait(.18,"backWalk");
