@@ -47,6 +47,7 @@ jobs:
           import hashlib
           import json
           import pathlib
+          import re
           import struct
           import sys
           import zipfile
@@ -74,6 +75,40 @@ jobs:
                           if size <= 32 * 1024 * 1024:
                               model = json.loads(stream.read(size))
                               nodes = model.get('nodes', [])
+                              meshes = model.get('meshes', [])
+                              accessors = model.get('accessors', [])
+                              placements = collections.Counter(node['mesh'] for node in nodes if 'mesh' in node)
+                              categories = {
+                                  'building': r'building|facade|roof|apartment|storefront|house|skyscraper',
+                                  'street_prop': r'bench|bollard|traffic|sign|lamp|hydrant|trash|barrier|fence|curb|streetlight',
+                                  'vegetation': r'tree|palm|plant|bush|shrub|leaf|leaves|grass|foliage',
+                              }
+                              def tags(name):
+                                  return [label for label, pattern in categories.items() if re.search(pattern, name, re.I)]
+                              scene['material_name_hints'] = dict(collections.Counter(
+                                  label for material in model.get('materials', [])
+                                  for label in tags(material.get('name', ''))
+                              ))
+                              scene['geometry'] = []
+                              for mesh_id, mesh in enumerate(meshes):
+                                  names = [mesh.get('name', '')]
+                                  names.extend(node.get('name', '') for node in nodes if node.get('mesh') == mesh_id)
+                                  primitives = mesh['primitives']
+                                  positions = [accessors[p['attributes']['POSITION']] for p in primitives if 'POSITION' in p['attributes']]
+                                  bounded = [a for a in positions if 'min' in a and 'max' in a]
+                                  dimensions = None
+                                  if bounded and len(bounded) == len(positions):
+                                      dimensions = [round(max(a['max'][i] for a in bounded) - min(a['min'][i] for a in bounded), 3) for i in range(3)]
+                                  triangles = sum(
+                                      accessors[p['indices'] if 'indices' in p else p['attributes']['POSITION']]['count'] // 3
+                                      for p in primitives if p.get('mode', 4) == 4 and 'POSITION' in p['attributes']
+                                  )
+                                  scene['geometry'].append({
+                                      'id': mesh_id, 'placements': placements[mesh_id],
+                                      'primitives': len(primitives), 'triangle_list_faces': triangles,
+                                      'local_dimensions_m_xyz': dimensions,
+                                      'name_hints': tags(' '.join(names)),
+                                  })
                               scene.update(
                                   meshes=len(model.get('meshes', [])),
                                   mesh_instances=sum('mesh' in node for node in nodes),
