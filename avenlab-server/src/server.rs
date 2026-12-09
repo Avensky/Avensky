@@ -659,7 +659,7 @@ impl Server {
             | "career_trial_start" | "career_trial_fix" | "career_trial_exit" | "career_trial_cancel") {
             return self.handle_career_jobs(player, action, &value).await;
         }
-        if matches!(action, "team_race_get" | "team_race_join" | "team_race_leave") {
+        if matches!(action, "team_race_get" | "team_race_join" | "team_race_leave" | "rookie_cup_join") {
             return self.handle_team_race(player, action, &value).await;
         }
         if matches!(action, "parking_get" | "parking_reserve" | "parking_return" | "parking_release") {

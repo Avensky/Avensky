@@ -83,7 +83,7 @@ Exit evidence: the competing requests produce one valid claim, the losing attemp
 
 ### W2 — Borrowed Keys opening chapter
 
-The current entry increment is **A Place to Start** at AVENSKY TECH Yard: Uri's introduction, synthetic voice/subtitles, a short shared keys handoff and a loan record for the selected road car. It connects to the existing Inez job while preserving legacy delivery careers. A loan does not implement first ownership; keep the following race/title milestone explicit.
+**A Place to Start** at AVENSKY TECH Yard introduces Uri with voice and subtitles, a shared keys handoff and a loan record. It connects to the existing Inez job and supports legacy delivery careers. The [Rookie Cup pilot](CAREER_AND_JOBS_PIPELINE.md#borrowed-keys--rookie-cup-pilot) exercises a head-to-head race and the first title transaction on the temporary apron.
 
 Implement Q01–Q05: Nico's borrowed car, a novice race, route-aware first ownership, Inez's legitimate paid work, and a relationship introduction. Make ordinary travel, work and social beats shared. Specify the race's event membership, course occupancy, credit and retry behavior; a public event does not acquire different physics or difficulty for different entrants.
 
