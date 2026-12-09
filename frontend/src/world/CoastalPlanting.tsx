@@ -18,7 +18,9 @@ import { meadowCell, meadowModels, meadowPath, nearMeadow } from "../worldBuilde
 import { RegionalMeadow } from "./RegionalMeadow";
 import { weatherAt } from "./weather";
 
-const meadowEnabled = (stagingAssetsEnabled ||
+import { usePlantPack } from '../worldBuilder/planting/privatePlants';
+
+const publishedMeadow = (stagingAssetsEnabled ||
   (import.meta.env.DEV && import.meta.env.VITE_LOCAL_MEADOW === "1")) &&
   meadowModels.every(model=>assetAvailable(meadowPath(model)));
 
@@ -79,6 +81,8 @@ export function CoastalPlanting({objects,regional=false}:{objects:LayoutObject[]
   const fx=(field[0]+.5)*meadowCell, fz=(field[1]+.5)*meadowCell;
   const touch=useMemo(()=>window.matchMedia?.("(pointer: coarse)").matches ?? false,[]);
   const reduced=useMemo(()=>window.matchMedia?.("(prefers-reduced-motion: reduce)"),[]);
+  const {installed}=usePlantPack(regional);
+  const meadowEnabled=publishedMeadow || installed;
   const ground=useMemo(()=>plantingGround(objects,regional),[objects,regional]);
   const all=useMemo(()=>regional ? [] : coastalPlanting(objects,ground),[objects,ground,regional]);
   const collectScrub=useMemo(()=>coastalScrub(ground,all,regional ? regionalSurvey : undefined),[ground,all,regional]);

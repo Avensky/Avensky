@@ -1,3 +1,4 @@
+import { plantModel } from "../planting/catalog.ts";
 import { roadProfile } from "../roads/roadProfiles.ts";
 import { PIECES, type Piece } from "../document/layoutDocument.ts";
 import { kitAsset } from "../mapKit/catalog.ts";
@@ -34,6 +35,8 @@ function sourceOf(piece: Piece): Source {
     collision: piece.solid !== false && piece.parts.some(part => part.solid !== false) ? "authored-parts" : "none",
     roadWidthsM: [], socketCount: 0,
   };
+  const plant=plantModel(piece.id);
+  if(plant)return {...authored,artId:"sha256:"+plant.sha256,delivery:"local-pack",lodCount:1};
   const profile=roadProfile(piece.id);
   if(profile) return {...authored,roadWidthsM:[profile.width],socketCount:profile.sockets.length};
   const model = piece.model && modelAsset(piece.model.asset);

@@ -26,6 +26,8 @@ import { useParcelPack } from "./parcelPack";
 import { ExchangeBlock, ParcelBuildings, RegionalDetail } from "./RegionalDetail";
 import { freewaySurfaceParts, isRoadFinish } from "../generation/freewayPaint";
 import { paintedParts } from "../generation/regionDetail";
+import { PlantInstances } from "../planting/PlantInstances";
+import { hasPlanting } from "../planting/verges";
 import { GrassCover } from "./GrassCover";
 import { isGrass } from "../generation/grass";
 import { FixtureLights } from "./PassLights";
@@ -246,6 +248,7 @@ export const LayoutInstances = memo(function LayoutInstances({
   hiddenIds?: ReadonlySet<string>;
 }) {
   const visibleObjects = useVisibleObjects(objects, hiddenIds);
+  const plantingObjects=useMemo(()=>visibleObjects.filter(o=>o.id!==exclude || o.piece==="plant-bed"),[visibleObjects,exclude]);
   const controls=useMemo(()=>visibleObjects.filter(o=>o.id!==exclude),[visibleObjects,exclude]);
   const map = useWorldStore(s => s.map);
   const network=live && map?.map_id==="binational_practice"?map.authored_layout?.objects:undefined;
@@ -357,7 +360,7 @@ export const LayoutInstances = memo(function LayoutInstances({
             (collisionOnly || wireframe || (o.piece !== "harbor-liner" && o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && !stagingSceneryFor(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road")) &&
             !(detailed && (isGridReturn(o) || isBikeLink(o))) &&
             !(detailed && o.piece==="regional-stop") &&
-            !(detailed && (scenicProp(o) || isGrass(o))) && !fences?.shapes.has(o.piece) && !tunnels?.hidden.has(o.id) &&
+            !(detailed && (scenicProp(o) || isGrass(o) || o.piece.startsWith("plant-"))) && !fences?.shapes.has(o.piece) && !tunnels?.hidden.has(o.id) &&
             !o.road &&
             !o.model &&
             !o.vehicle &&
@@ -455,6 +458,7 @@ export const LayoutInstances = memo(function LayoutInstances({
         <TerrainSurface item={item} field={field} wireframe={wireframe} asphalt={cityAsphaltTerrain(item)?tile:null} rain={cityAsphaltTerrain(item)?roadRain:undefined} photo={transit.photo} neighbours={item.terrain?.trail && field ? terrain : undefined}
           concrete={item.terrain?.points.length===4 && streetFinish(item)==="concrete"?tile:null}/>
       </group>)}
+      {detailed && plantingObjects.some(hasPlanting) && <PlantInstances objects={plantingObjects} low={lowDetail} network={network} onSelect={onSelect}/>}
       {detailed && visibleObjects.some(isGrass) && <GrassCover objects={visibleObjects} onSelect={onSelect}/>}
       {!!geographicTrees.length && <GeographicTrees items={geographicTrees} low={lowDetail} live={live} onSelect={onSelect}/>}
       {!!palms.length && <ScenicProps items={palms} pine species="coastal-feather-palm" adaptive={!lowDetail} live={live} onSelect={onSelect}/>}
@@ -679,7 +683,8 @@ export function PieceModel({
       {fences ? <FenceModel kit={fences} item={item} ghost={ghost}/> : item.terrain && (!collisionOnly || item.solid) ? <TerrainSurface item={item} field={field} wireframe={wireframe}/> :
        bank ? <StagingSceneryPlacements items={bank} live={false} low={detail==="low"} limitCityScenery={false}
          renderFallback={boat=><SceneryProxy item={boat}/>}/> :
-       selected && isGrass(item) && !wireframe ? null :
+       item.piece.startsWith("plant-") && item.piece!=="plant-bed" && !wireframe && !collisionOnly ? <PlantInstances objects={[item]} local/> :
+       selected && (isGrass(item)||item.piece==="plant-bed") && !wireframe ? null :
        geographicTree && !ghost && !wireframe && !collisionOnly ? <GeographicTreePreview item={item} definition={geographicTree} low={detail === "low" && !forceDetail}/> :
        scenicProp(item) && !wireframe && !collisionOnly ? <ScenicProps items={[item]} local pine={item.piece!=="scenic-rock"} species={item.piece} broadleaf={item.piece==="street-tree"}/> :
        item.piece === "harbor-liner" && !wireframe && !collisionOnly && !ghost ?

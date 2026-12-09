@@ -1,3 +1,5 @@
+import { plantModel } from "../planting/catalog";
+import { hasPlant, readPlant, usePlantPack } from "../planting/privatePlants";
 import { FencePortrait } from "../fences/FenceLibrary";
 import { useFenceKit } from "../fences/privateKit";
 import { isFence } from "../fences/catalog";
@@ -12,7 +14,9 @@ export function PrefabPortrait({ piece, transportFile }: { piece: Piece; transpo
   const holder = useRef<HTMLSpanElement>(null);
   const [portrait, setPortrait] = useState<{ image: string; file?: Blob }>();
   const image = portrait?.file === transportFile ? portrait?.image : undefined;
-  const hasModel = Boolean(transportFile || portraitSource(piece));
+  const plant=plantModel(piece.id);
+  const {installed}=usePlantPack(!!plant);
+  const hasModel = Boolean(transportFile || portraitSource(piece) || (plant && hasPlant(plant,installed)));
   useEffect(() => {
     if (!hasModel || !holder.current) return;
     let active = true;
@@ -21,7 +25,11 @@ export function PrefabPortrait({ piece, transportFile }: { piece: Piece; transpo
         if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
         const model = piece.model;
-        const picture = transportFile && model
+        const picture = plant ? objectPortrait(plant.sha256,async()=>{
+          const {releaseLocalScene}=await import("../scene/releaseLocalScene");
+          const object=await readPlant(plant,installed);
+          return {object,dispose:()=>releaseLocalScene(object)};
+        }) : transportFile && model
           ? objectPortrait("transport-" + model.asset + "-" + model.source_sha256, async () => {
             const [{ readTransportScene }, { releaseLocalScene }] = await Promise.all([
               import("../models/transportArt"), import("../scene/releaseLocalScene"),
@@ -39,7 +47,7 @@ export function PrefabPortrait({ piece, transportFile }: { piece: Piece; transpo
     );
     observer.observe(holder.current);
     return () => { active = false; observer.disconnect(); };
-  }, [piece, hasModel, transportFile]);
+  }, [piece, hasModel, transportFile, plant, installed]);
   if (fence) return <FencePortrait piece={piece} geometry={fence}/>;
   return (
     <span className="le-portrait" ref={holder}>

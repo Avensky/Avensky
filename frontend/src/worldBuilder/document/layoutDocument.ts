@@ -38,6 +38,7 @@ import {
   validateVehicle,
   type VehiclePlacement,
 } from "../vehicles/vehicleCatalog.ts";
+import { plantingPieces } from "../planting/catalog.ts";
 import { EXTRA_PIECES, isServiceGarage } from "./libraryCatalog.ts";
 import { validateSpawns, type LayoutSpawn } from "./spawnDocument.ts";
 import { validateLayoutGroups } from "./layoutScopes.ts";
@@ -154,6 +155,7 @@ const RAW_PIECES: Piece[] = [
   ...roadProfilePieces,
   ...controlPieces,
   ...stagingSceneryPieces,
+  ...plantingPieces,
   guideMarker,
   ...fencePieces,
   ...VEHICLE_ASSETS.map((a) => ({

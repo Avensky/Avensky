@@ -52,7 +52,7 @@ export const stagingSceneryPieces: Piece[] = sceneryPieces.map(definition => {
     source: definition.urls[0],
     category: kind === "tree" ? "greenery" : (kind === "industrial" || kind === "backdrop") ? "structures" : kind === "boat" ? "boats" : "props",
     collection: definition.urls.length ? collections[kind] : "Coastal trees",
-    description: kind === "backdrop" ? "Decorative city streets and skyline · no road or building collision"
+    description: (id==="stage-tree-pine-2" || id==="stage-tree-spruce-2") ? "Lake Aster ridge tree" : kind === "backdrop" ? "Decorative city streets and skyline · no road or building collision"
       : kind === "tree" ? "Animated tree with a prototype trunk collider"
       : solid ? "Staging model with simplified collisions" : "Decorative staging model",
     color: kind === "tree" ? "#54794c" : "#788899",

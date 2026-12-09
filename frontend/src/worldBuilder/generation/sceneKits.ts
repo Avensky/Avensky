@@ -1,7 +1,7 @@
 import { cargoQuayFreeboard, harborVesselFit, mooredHarborVessel } from "./harborVessel.ts";
 import { isWaterRegion, waterSurfaceAt } from "./waterRegions.ts";
 import { snapKitSockets } from "../mapKit/sockets.ts";
-import { circleKits, fourArmRoundabout } from "./roundabouts.ts";
+import { circleKits, roundabout } from "./roundabouts.ts";
 import { turningStreet, turningStreetTemplates } from "./turningStreets.ts";
 import { degrees, makePieceObject, parseLayout, pieceById, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { scopeChildKind, selectionBounds } from "../document/layoutScopes.ts";
@@ -107,7 +107,7 @@ export function reusableSceneGroups(base: WorldLayout) {
 
 export function sceneTemplate(base: WorldLayout, kitId: string) {
   const circle=circleKits.find(entry=>entry.id===kitId);
-  if(circle) return {name:circle.name,use:circle.use,objects:fourArmRoundabout(circle.lanes),
+  if(circle) return {name:circle.name,use:circle.use,objects:roundabout(circle),
     prefix:"scene-"+circle.id,sourceId:null};
   const road=turningStreetTemplates.find(entry=>entry.id===kitId);
   if(road) return {name:road.name,use:road.use,objects:turningStreet(road.id,"turn",[0,0,0],0,8.5,true).objects,
