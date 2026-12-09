@@ -1,3 +1,4 @@
+import {pairedTrack,trackOffset} from "../../worldBuilder/generation/railCrossings.ts";
 import { bayWidth, hasCurbParking } from "../../worldBuilder/roads/regionalCurbs.ts";
 import { laneCenters, regionalSection } from "../../worldBuilder/roads/regionalSections.ts";
 import { roadProfile, profileLanePaths } from "../../worldBuilder/roads/roadProfiles.ts";
@@ -264,6 +265,8 @@ export function drivingCorridors(item: LayoutObject): Corridor[] {
     if (!run)
       return [];
     const { a, b, width } = run;
+    if(item.piece==="trolley-track" && item.id.startsWith("mts-track-") && pairedTrack(width))
+      return [{road:item.id,a:point(a),b:point(b),width,flow:"both",mode:"trolley",centers:[trackOffset]}];
     const throughWidth = hasCurbParking(item.id) ? (item.parts[0].rise ? d : w) - 2 * bayWidth : width;
     return [{ road: item.id, a: point(a), b: point(b), width: throughWidth, flow: freewayRampId(item.id) ? "forward" : "both",
       divided: item.parts.some(p=>p.solid!==false && p.color==="#a9a69e"), mode: item.piece === "trolley-track" ? "trolley" : "road",

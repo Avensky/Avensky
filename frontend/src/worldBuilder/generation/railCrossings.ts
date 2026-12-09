@@ -10,7 +10,7 @@ export function projectAlong(a:V3,b:V3,x:number,z:number){
 
 // XZ overlap alone would place gates on viaducts. Compare the two grades
 // and leave space for a gate on each approach, clear of either road end.
-export function atGradeCrossings(rail:V3[],roads:Street[]){
+export function atGradeCrossings(rail:V3[],roads:Street[],trackOffset=0){
   const hits:{road:string;point:V3;along:number;dx:number;dz:number;offset:number;side:number}[]=[];
   let distance=0;
   for(let i=1;i<rail.length;i++){
@@ -27,7 +27,7 @@ export function atGradeCrossings(rail:V3[],roads:Street[]){
         const x=c[0]-a[0],z=c[2]-a[2],s=(x*rz-z*rx)/det,t=(x*dz-z*dx)/det;
         if(t<0||t>span)continue;
         const side=road.width/2+1.3;
-        const offset=(3.45+side*Math.abs(dx*rx+dz*rz))/Math.abs(det);
+        const offset=(3.45+trackOffset+side*Math.abs(dx*rx+dz*rz))/Math.abs(det);
         if(Math.min(s,length-s)<offset+1)continue;
         const point=lerp(a,b,s/length);
         if(Math.abs(point[1]-lerp(c,d,t/span)[1])>.12||hits.some(h=>lengthXZ(h.point,point)<1))continue;
@@ -63,4 +63,43 @@ export function trackRuns(items:LayoutObject[]){
       const run=excavationRun(o);
       return run?[{...run,id:o.id}]:[];
     });
+}
+
+// The deck is the alignment, shared by both directions. Intersect offset
+// tangents at each bend so steel, sleepers and bogies share the same seam.
+export const trackOffset=2.5;
+export const twinBedWidth=6.5;
+export const pairedTrack=(width:number)=>Math.abs(width-twinBedWidth)<.01;
+export function offsetTrack(runs:ReturnType<typeof trackRuns>,offset:number){
+  const normals=runs.map(({a,b})=>{
+    const length=lengthXZ(a,b);
+    return [(a[2]-b[2])/length,(b[0]-a[0])/length];
+  });
+  function joint(p:V3,i:number):V3{
+    const [x,z]=normals[Math.max(0,i-1)], [u,v]=normals[Math.min(i,runs.length-1)];
+    const scale=offset/Math.max(.5,1+x*u+z*v);
+    return [p[0]+scale*(x+u),p[1],p[2]+scale*(z+v)];
+  }
+  return runs.map((s,i)=>({...s,a:joint(s.a,i),b:joint(s.b,i+1)}));
+}
+
+// The fitted 39T pantograph reaches 5.525 m above its pivot. Both the rail
+// and the overhead alignment use the same offsets, including at grade breaks.
+export const contactHeight=5.525+.071;
+export function wireSupports(runs:ReturnType<typeof trackRuns>,crossings:number[]){
+  let along=0,previous=-Infinity;
+  return runs.flatMap(({a,b,id},index)=>{
+    const span=lengthXZ(a,b),count=Math.ceil(span/26),start=along;
+    along+=span;
+    const supports:{id:string;p:V3;yaw:number;along:number}[]=[];
+    for(let j=0;j<count+(index===runs.length-1?1:0);j++){
+      // Leave the end walk clear between the buffer and the first mast.
+      const t=index===0&&j===0?Math.min(.5,7/span):j/count;
+      const at=start+span*t;
+      if(at-previous<13||crossings.some(d=>Math.abs(d-at)<14))continue;
+      supports.push({id,p:lerp(a,b,t),yaw:Math.atan2(b[0]-a[0],b[2]-a[2]),along:at});
+      previous=at;
+    }
+    return supports;
+  });
 }

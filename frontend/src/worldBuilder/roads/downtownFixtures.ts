@@ -1,4 +1,5 @@
-import type { Movement, StreetProgram } from "../props/trafficSignal.ts";
+import {scenicJunction,scenicWalk} from "./scenicBoulevard.ts";
+import { dedicatedMovement, type Movement, type StreetProgram } from "../props/trafficSignal.ts";
 import { regionalHead } from "./regionalSignals.ts";
 import { partTransform, makePieceObject, pieceById, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
 import { controlFixture, profilePoint, roadProfile, signalMastHeight, streetProgram } from "./roadProfiles.ts";
@@ -58,9 +59,8 @@ export function profileSignals(item:LayoutObject):SignalPart[] {
     post.program=program;
     post.signalGroup=x?0:1;
     if(streets.length===2 && streets.every(Boolean))post.name="Signal · "+streets[x?1:0];
-    const movements=["right","through","left"] as const;
-    const parts:SignalPart[]=[post,...heads.map((head,i)=>({...head,program,
-      movement:program.dedicated?movements[i]:undefined}))];
+    const parts:SignalPart[]=[post,...heads.map((head,i):SignalPart=>({...head,program,
+      movement:program.dedicated?dedicatedMovement(i,heads.length):undefined}))];
     // A return on the same pole faces the street on the driver's left.
     // At a T, never show a light toward the missing fourth arm.
     if(spec.lanes>=4 && spec.arms.some(([u,v])=>u===-z && v===x)){
@@ -123,7 +123,7 @@ export function walkFaces(item:LayoutObject):WalkFace[] {
   const spec=roadProfile(item.piece);
   if(spec?.control==="signal"){
     const program=streetProgram(item,spec);
-    const d=spec.piece.size[2]/2-1.65;
+    const d=item.piece===scenicJunction?scenicWalk:spec.piece.size[2]/2-1.65;
     return spec.arms.flatMap(([x,z])=>[-1,1].map(side=>{
       const k=side*(spec.width/2+1.2);
       return {id:item.id,program,position:profilePoint(item,spec,[d*x+z*k,spec.pavement,d*z-x*k]),

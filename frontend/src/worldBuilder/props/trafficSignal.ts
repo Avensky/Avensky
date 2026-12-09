@@ -21,6 +21,10 @@ export const signalLenses = [
 ] as const;
 
 export type Movement="left"|"through"|"right";
+// Mast heads are numbered from the curb towards the centre divider.
+export function dedicatedMovement(index:number,heads:number):Movement {
+  return index===0?"right":index===heads-1?"left":"through";
+}
 export type WalkState="wait"|"walk"|number;
 export type StreetProgram={dedicated:boolean; clearance:number};
 

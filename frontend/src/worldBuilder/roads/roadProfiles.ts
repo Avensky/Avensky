@@ -1,3 +1,4 @@
+import {boulevardParts, isScenicRoad, scenicJunction, scenicStreet} from "./scenicBoulevard.ts";
 import type { LayoutObject, LayoutPart, Piece, V3 } from "../document/layoutDocument.ts";
 import type { Socket } from "../mapKit/catalog.ts";
 
@@ -15,18 +16,19 @@ const specs=new Map<string,RoadProfile>();
 export function armRegulation(control: Control, [dx]: Axis) {
   return control === "minor-stop" ? dx === 0 ? "stop" : "through" : control;
 }
-export const signalMastHeight=(lanes:number)=>lanes===6?8:lanes===4?7.65:7;
+export const signalMastHeight=(lanes:number)=>lanes>=6?8:lanes===4?7.65:7;
 export const turnJunction="junction-cross-arrows-6";
 export function streetProgram(item:LayoutObject,spec:RoadProfile) {
   const scale=Math.max(item.size[0]/spec.piece.size[0],item.size[2]/spec.piece.size[2]);
-  return {dedicated:item.piece===turnJunction,clearance:Math.ceil(spec.width*scale)+2};
+  return {dedicated:item.piece===turnJunction||item.piece===scenicJunction,clearance:Math.ceil(spec.width*scale)+2};
 }
 function profile(family: Family, lanes: number, arms: Axis[], control: Control, id: string, label: string) {
   const street=family==="street", intersection=control!=="through" || arms[0]===west;
-  const laneWidth=street ? 3.35 : 3.65, shoulder=street ? .45 : 1.45;
+  const scenic=isScenicRoad(id);
+  const laneWidth=street ? 3.35 : 3.65, shoulder=scenic ? 2.8 : street ? .45 : 1.45;
   const median=street ? lanes===2 ? .32 : 2.8 : 1.6;
-  const width=lanes*laneWidth+2*shoulder+median;
-  const span=intersection ? width+12 : 36;
+  const width=(scenic?10:lanes)*laneWidth+2*shoulder+median;
+  const span=scenic ? (intersection?150:42) : intersection ? width+12 : 36;
   const pavement=family==="viaduct" ? 8.4 : .34;
   // Keep the saved vertical scale reference stable for existing pavement and sockets.
   const size: V3=[intersection ? span : width,pavement+(control==="signal" ? 5.8 : control==="stop" || control==="minor-stop" ? 3.1 : 1.2),span];
@@ -35,11 +37,12 @@ function profile(family: Family, lanes: number, arms: Axis[], control: Control, 
     parts.push({shape:"box",position:[x/size[0],y/size[1],z/size[2]],size:[w/size[0],h/size[1],d/size[2]],color,solid});
   }
   const thickness=family==="viaduct" ? .65 : .34;
-  box(0,pavement-thickness/2,0,size[0],thickness,span,"#44484a");
+  if(!scenic)box(0,pavement-thickness/2,0,size[0],thickness,span,"#44484a");
   // To local +Z the right-hand carriageway lies on the -X side.
   const negative=Math.ceil(lanes/2), positive=lanes-negative;
   const split=(negative-positive)*laneWidth/2;
-  if (!intersection) {
+  if(scenic)boulevardParts(box,arms,intersection,span/2,width/2,pavement);
+  else if (!intersection) {
     for (const side of [-1,1]) {
       const count=side<0 ? negative : positive;
       const paint=(x:number,z:number,length:number,color:string)=>box(x,pavement+.013,z,.12,.025,length,color,false);
@@ -98,7 +101,11 @@ function profile(family: Family, lanes: number, arms: Axis[], control: Control, 
     // Recess the inside corner of each sidewalk for the swept width of a car.
     // Three stepped curb returns use ordinary solid boxes in the saved piece.
     const half = span/2, edge = width/2, radius = Math.min(3.4, half-edge);
-    for(const sx of [-1,1]) for(const sz of [-1,1]) {
+    // A T has just two turning corners. Keep the opposite curb continuous
+    // across the entire through street instead of paving a fourth stub.
+    const tee=arms.length===3 && !arms.includes(south);
+    if(tee)box(0,pavement+.075,(half+edge)/2,span,.15,half-edge,"#c5bfaf");
+    for(const sx of [-1,1]) for(const sz of tee?[-1]:[-1,1]) {
       for (let i=0;i<4;i++) {
         const start = edge+radius*i/3, end = i===3 ? half : edge+radius*(i+1)/3;
         const setback = radius*(1-Math.sqrt(1-(1-i/3)**2));
@@ -106,16 +113,16 @@ function profile(family: Family, lanes: number, arms: Axis[], control: Control, 
         box(sx*(half+inner)/2,pavement+.075,sz*(start+end)/2,half-inner,.15,end-start,"#c5bfaf");
       }
     }
-    for(const side of [north,east,south,west]) if(!arms.includes(side))
+    for(const side of [north,east,south,west]) if(!tee && !arms.includes(side))
       box(side[0]*(span/2-.4),pavement+.095,side[1]*(span/2-.4),side[0] ? .8 : width,.19,side[1] ? .8 : width,"#bfb9a9");
   }
   const sockets=arms.map(([x,z]):TrafficSocket=>{
     const inbound = z===-1 ? Math.ceil(lanes/2) : Math.floor(lanes/2);
     return { position:[x*span/2,pavement,z*span/2], forwardXZ:[x,z], widthM:width,
-      traffic:{inbound,outbound:lanes-inbound} };
+      traffic:scenic?{inbound:3,outbound:3}:{inbound,outbound:lanes-inbound} };
   });
   const piece:Piece={id,label,category:"roads",collection:intersection?"Street junctions":"Road cross sections",size,parts,
-    color:"#44484a",description:intersection ? "Right-hand traffic with sockets at the open approaches." :
+    color:"#44484a",description:scenic ? "Palm median, cycle tracks, curb parking and three through lanes each way." : intersection ? "Right-hand traffic with sockets at the open approaches." :
       lanes+" total traffic lanes with matching pavement sockets."};
   const value={piece,family,lanes,width,laneWidth,median,shoulder,pavement,arms,sockets,control};
   specs.set(id,value);
@@ -137,11 +144,13 @@ for(const lanes of [2,4,6]) {
 // Existing six-lane saves retain their shared through lanes.
 profile("street",6,[west,east,north,south],"signal",turnJunction,
   "Four-way junction · left, straight and right arrows · 6 lanes");
+profile("street",10,[west,east,north,south],"signal",scenicJunction,"Scenic boulevard · 6 lanes + left and right pockets");
+profile("street",6,[north,south],"through",scenicStreet,"Scenic boulevard · 6 lanes + curb parking");
 /** A stop sign stands near-right of its own stop line. A signal is visible on the far side,
  * before the driver enters the intersection. All offsets are relative to the approach. */
-export function controlFixture([dx,dz]:Axis,width:number,span:number,control:Control) {
+export function controlFixture([dx,dz]:Axis,width:number,span:number,control:Control,shoulder=.45) {
   const along=control==="signal" ? -width/2-1.4 : span/2-1;
-  const verge=width/2+1.05, headOffset=control==="signal" ? width/2-.45-3.35/2 : verge;
+  const verge=width/2+1.05, headOffset=control==="signal" ? width/2-shoulder-3.35/2 : verge;
   // Mount the back of the octagon on the driver-facing side of the 16 cm post.
   const face=control==="stop" ? along+.08+.045/2 : along;
   return {base:[dx*along+dz*verge,dz*along-dx*verge] as const,
@@ -161,7 +170,8 @@ export function profileLanePaths(item:LayoutObject,spec:RoadProfile) {
   function laneEnd(arm:Axis,inbound:boolean,index:number):V3 {
     const [x,z]=arm;
     const extra=lanes%2 ? laneWidth/2 : 0;
-    const k=(inbound?1:-1)*(median/2+laneWidth*(index+.5));
+    const offset=item.piece===scenicStreet?1:0;
+    const k=(inbound?1:-1)*(median/2+laneWidth*(index+offset+.5));
     return [x*span/2+z*k+extra,pavement,z*span/2-x*k];
   }
   const straight=arms.length===2 && arms[0]===north;
@@ -174,8 +184,18 @@ export function profileLanePaths(item:LayoutObject,spec:RoadProfile) {
         // A left turn departs the innermost lane; a right turn departs the outside lane.
         if(cross>0 && i!==0 || cross<0 && i!==incoming-1)continue;
         if(item.piece===turnJunction && cross===0 && i!==1)continue;
-        const a=laneEnd(arm,true,i), b=laneEnd(exit,false,i);
-        const local=[a];
+        const boulevard=item.piece===scenicJunction;
+        if(boulevard && !cross && (i===0||i===incoming-1))continue;
+        const through=boulevard?Math.min(3,Math.max(1,i)):i;
+        const entry=laneEnd(arm,true,through),end=laneEnd(exit,false,through);
+        const local=[entry];
+        let a=entry,b=end;
+        if(boulevard&&cross){
+          const at=(p:V3,[x,z]:Axis,d:number):V3=>[p[0]+x*(d-span/2),p[1],p[2]+z*(d-span/2)];
+          const pocket=laneEnd(arm,true,i);
+          a=at(pocket,arm,24); b=at(end,exit,24);
+          local.push(at(entry,arm,62),at(pocket,arm,47),a);
+        }
         if(cross!==0) {
           // Control is the intersection of the entry and exit tangents.
           const cx=arm[0] ? b[0] : a[0], cz=arm[1] ? b[2] : a[2];
@@ -184,7 +204,8 @@ export function profileLanePaths(item:LayoutObject,spec:RoadProfile) {
             local.push([u*u*a[0]+2*u*t*cx+t*t*b[0],pavement,u*u*a[2]+2*u*t*cz+t*t*b[2]]);
           }
         }
-        local.push(b); result.push(local.map(p=>profilePoint(item,spec,p)));
+        if(b!==end)local.push(b);
+        local.push(end); result.push(local.map(p=>profilePoint(item,spec,p)));
       }
     }
   }

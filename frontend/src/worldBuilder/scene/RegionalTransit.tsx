@@ -5,8 +5,8 @@ import {Vector3,CanvasTexture,Color,SRGBColorSpace,Object3D,type Group,type Inst
 import {vehiclePresentationSeconds} from "../../hooks/usePhysicsInterpolator";
 import {useNetworkStore} from "../../store/session/networkStore";
 import type {LayoutObject,V3} from "../document/layoutDocument";
-import {trackRuns,lengthXZ,lerp} from "../generation/railCrossings";
-import {gatePhase,isAutomaticGate,trolleyService} from "./trolleyService";
+import {lengthXZ,lerp,wireSupports,contactHeight} from "../generation/railCrossings";
+import {carPitch,runningTracks,isAutomaticGate,trolleyService} from "./trolleyService";
 
 type Box=[V3,V3,string,number?,number?];
 type Service=NonNullable<ReturnType<typeof trolleyService>>;
@@ -56,7 +56,7 @@ function Gate({item,service,live,onSelect}:{item:LayoutObject;service?:Service;l
   },[reach]);
   useFrame(({clock})=>{
     const t=clockSeconds(live,clock.elapsedTime);
-    const phase=service&&crossing?gatePhase(t,crossing.along,service.state(t)):{angle:Math.PI*.48,lamp:-1};
+    const phase=service&&crossing?service.crossing(t,crossing.along):{angle:Math.PI*.48,lamp:-1};
     boom.current!.rotation.z=-phase.angle;
     left.current!.color.setHex(phase.lamp===0?0xff1722:0x410e12);
     right.current!.color.setHex(phase.lamp===1?0xff1722:0x410e12);
@@ -78,11 +78,28 @@ function Gate({item,service,live,onSelect}:{item:LayoutObject;service?:Service;l
   </group>;
 }
 
-function rails(items:LayoutObject[],low:boolean){
+function rails(items:LayoutObject[],low:boolean,network:LayoutObject[],service?:Service){
   const boxes:Box[]=[];
-  for(const {a,b} of trackRuns(items)){
+  if(!items.some(o=>o.piece==="trolley-track"))return boxes;
+  const ids=new Set(items.map(o=>o.id));
+  const tracks=service?.tracks??runningTracks(network);
+  if(service && tracks.length===2){
+    const crossings=Array.from(service.gates.values(),g=>g.along);
+    for(const {id,p:[x,y,z],yaw} of wireSupports(service.segments,crossings)){
+      if(!ids.has(id))continue;
+      boxes.push([[x,y+3.41,z],[.18,6.82,.18],"#697174",yaw],
+        [[x,y+6.37,z],[6.1,.14,.16],"#677174",yaw]);
+      for(const d of [-2.5,2.5])boxes.push([[x+d*Math.cos(yaw),y+5.98,z-d*Math.sin(yaw)],[.078,.77,.078],"#383f43",yaw]);
+    }
+  }
+  for(const {a,b,id} of tracks.flat()){
+    if(!ids.has(id))continue;
     const span=lengthXZ(a,b),yaw=Math.atan2(b[0]-a[0],b[2]-a[2]),slope=Math.atan2(b[1]-a[1],span);
     const [x,y,z]=lerp(a,b,.5);
+    if(service&&tracks.length===2){
+      boxes.push([[x,y+contactHeight,z],[.042,.042,span/Math.cos(slope)+.03],"#383d43",yaw,slope]);
+      if(!low)boxes.push([[x,y+6.37,z],[.036,.036,span/Math.cos(slope)+.03],"#414549",yaw,slope]);
+    }
     for(const d of [-.74,.74]){
       boxes.push([[x+d*Math.cos(yaw),y+.047,z-d*Math.sin(yaw)],[.105,.055,span/Math.cos(slope)+.3],"#c1c6c7",yaw,slope]);
     }
@@ -111,31 +128,40 @@ for(const d of [-1,1]){
   }
 }
 const standard={paint:"#c91c29",wrap:"plain"} as const;
-function Shuttle({service,live,visible,low}:{service:Service;live:boolean;visible:Set<string>;low:boolean}){
+function Shuttle({service,live,visible,low,line,carOffset}:{line:number;carOffset:number;service:Service;live:boolean;visible:Set<string>;low:boolean}){
   const front=useRef<Group>(null),back=useRef<Group>(null);
   const [near,setNear]=useState(false),eye=useMemo(()=>new Vector3(),[]);
   const livery=service.livery??standard;
   const shell=useMemo(()=>car.map(([p,size,c]):Box=>[p,size,c==="#bd222c"||c==="#bb212c"?livery.paint:c]),[livery]);
+  const link=useRef<Group>(null);
+  const next=carOffset+(line===0?carPitch:-carPitch);
+  const coupled=service.cars.includes(next);
   useFrame(({clock,camera})=>{
-    const {position}=service.state(clockSeconds(live,clock.elapsedTime));
-    const joint=service.sample(position);
+    const t=clockSeconds(live,clock.elapsedTime);
+    const pose=service.carPose(t,line,carOffset),joint=pose.joint;
     const show=visible.has(joint.id);
     camera.getWorldPosition(eye);
     front.current!.parent!.worldToLocal(eye);
     const distance=Math.hypot(eye.x-joint.p[0],eye.y-joint.p[1],eye.z-joint.p[2]);
     const detailed=show&&!low&&distance<(near?130:105);
     if(detailed!==near)setNear(detailed);
-    for(const side of [-1,1]){
-      const group=side===1?front.current!:back.current!;
+    for(const [group,section] of [[front.current!,pose.front],[back.current!,pose.rear]] as const){
       group.visible=show;
-      // Aim each rigid section from the common joint to its outer bogie.
-      const bogie=service.sample(position+(side===1?6.62:-9.26)).p;
-      const a=side===1?joint.p:bogie,b=side===1?bogie:joint.p;
       group.position.fromArray(joint.p);group.position.y+=.071;
-      group.rotation.set(-Math.atan2(b[1]-a[1],lengthXZ(a,b)),Math.atan2(b[0]-a[0],b[2]-a[2]),0,"YXZ");
+      group.rotation.set(-section.pitch,section.yaw,0,"YXZ");
+    }
+    if(link.current){
+      const adjacent=service.carPose(t,line,next);
+      const a=pose.front.tip,b=adjacent.rear.tip;
+      link.current.visible=show&&visible.has(adjacent.joint.id);
+      link.current.position.fromArray(lerp(a,b,.5));
+      link.current.position.y+=.71;
+      link.current.scale.z=Math.hypot(lengthXZ(a,b),b[1]-a[1])+.52;
+      link.current.rotation.set(-Math.atan2(b[1]-a[1],lengthXZ(a,b)),Math.atan2(b[0]-a[0],b[2]-a[2]),0,"YXZ");
     }
   });
   return <group name="blue-line-shuttle">
+    {coupled&&<group ref={link}><mesh><boxGeometry args={[.36,.27,1]}/><meshStandardMaterial color="#343739"/></mesh></group>}
     <group ref={front}><TrolleySection name="Front" livery={livery} near={near}
       fallback={<group position-z={6} scale-z={2}><Boxes boxes={shell}/></group>}/></group>
     <group ref={back}><TrolleySection name="Rear" livery={livery} near={near}
@@ -148,6 +174,14 @@ for(const d of [-1,1]){
   for(let i=0;i<=2;i++)markings.push([[d*(1.8+i*2.85),.012,2.2],[.105,.024,4.9],"#f7f2dc"]);
   for(let i=0;i<2;i++)markings.push([[d*(3.225+i*2.85),.09,4.1],[1.8,.18,.2],"#cca945"]);
 }
+const parkRide:Box[]=[];
+for(const side of [-1,1])for(const row of [-1,1]){
+  for(let j=0;j<=9;j++)
+    parkRide.push([[side*(3.4+j*2.72),.012,row*5.7],[.105,.024,4.95],"#f7f2dc"]);
+  for(let j=0;j<9;j++)
+    parkRide.push([[side*(3.4+(j+.5)*2.72),.09,row*7.55],[1.65,.18,.19],"#eca73e"]);
+}
+for(let j=0;j<6;j++)parkRide.push([[0,.013,3.7+j*.78],[2.65,.023,.41],"#f7f2dc"]);
 const edge:Box[]=[[[0,.01,2.79],[29.9,.02,.43],"#f5be39"],[[0,.016,2.42],[29.9,.02,.105],"#fff9eb"]];
 export function RegionalTransit({items,network,live,low,onSelect}:{
   items:LayoutObject[];network?:LayoutObject[];live:boolean;low:boolean;
@@ -155,17 +189,19 @@ export function RegionalTransit({items,network,live,low,onSelect}:{
   const local=useMemo(()=>items.filter(o=>o.id.startsWith("mts-")),[items]);
   const service=useMemo(()=>local.length?trolleyService(network??local):undefined,[local,network]);
   const visible=useMemo(()=>new Set(local.map(o=>o.id)),[local]);
-  const steel=useMemo(()=>rails(local,low),[local,low]);
+  const steel=useMemo(()=>rails(local,low,network??local,service),[local,low,network,service]);
   if(!local.length)return null;
   return <group name="regional-transit">
     {steel.length>0&&<Boxes boxes={steel}/>}
-    {steel.length>0&&service&&<Shuttle service={service} visible={visible} live={live} low={low}/>}
+    {steel.length>0&&service&&service.tracks.map((_,line)=>service.cars.map(offset=>
+      <Shuttle key={line+"/"+offset} line={line} carOffset={offset} service={service} visible={visible} live={live} low={low}/>))}
     {local.map(o=>{
       if(isAutomaticGate(o))return <Gate key={o.id} item={o} service={service} live={live} onSelect={onSelect}/>;
-      const lot=o.id==="mts-parking",platform=o.id==="mts-platform",bus=o.id.startsWith("mts-bus-");
-      if(!lot&&!platform&&!bus&&o.id!=="mts-canopy")return null;
+      const lot=o.id==="mts-parking",platform=o.id==="mts-platform"||o.id==="mts-platform-opposite",bus=o.id.startsWith("mts-bus-");
+      if(!lot&&!platform&&!bus&&!o.id.startsWith("mts-canopy"))return null;
       return <group key={o.id} position={o.position} rotation-y={o.yaw*rad}>
-        {lot||platform?<group position-y={o.size[1]}><Boxes boxes={lot?markings:edge}/></group>:
+        {lot||platform?<group position-y={o.size[1]}>{lot?<Boxes boxes={o.size[0]>50?parkRide:markings}/>:
+          <group scale={[o.size[0]/30,1,o.size[2]/6.2]}><Boxes boxes={edge}/></group>}</group>:
           <Sign label={bus?o.name:"Blue Line  ·  Barrio Logan"} width={4.48} position={[0,2.75,.9]}/>}
       </group>;
     })}

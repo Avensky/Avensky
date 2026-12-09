@@ -1,3 +1,4 @@
+import {liveEditorBudget} from "./regional-test-budget.mjs";
 import {regionalTransit} from "../frontend/src/worldBuilder/generation/regionalTransit.ts";
 import {regionalExpansion} from "../frontend/src/worldBuilder/generation/regionalExpansion.ts";
 import {readFileSync, writeFileSync} from "node:fs";
@@ -51,7 +52,8 @@ for(const tile of relief.waters) {
   const serial=/^binational-water-(\d+)$/.exec(tile.id);
   if(serial && tile.name===tile.id) tile.name="Water "+serial[1];
 }
-const landmarks=districtObjects(relief.land,[...network.paths,...districts,...expansion.paths]);
+const landmarks=districtObjects(relief.land,[...network.paths,...districts,...expansion.paths],
+  transit.objects.filter(o=>o.piece==="parcel-foundation"||o.id.startsWith("mts-platform")));
 const layout=parseLayout({...emptyLayout(id),title:"San Diego–Baja",base:"replace",repeat:false,ground:false,
   spawns:network.spawns,objects:[...network.objects,...expansion.objects,...landmarks,...transit.objects,...regionalMarinaObjects(),...siteObjects,...regionalAirportObjects(region.project,fieldElevation),...relief.land,...relief.waters]});
 const doc=parseMapDocument(withLayoutMap({schema_version:2,map_id:id,sky:"foggy_day",
@@ -66,7 +68,7 @@ for (const object of doc.authored_layout.objects) {
 }
 const bytes=JSON.stringify(doc)+"\n";
 // The server's authenticated editor test has a tighter limit than an installed world.
-if(Buffer.byteLength(bytes)>1024*1024-2048 || layout.objects.length>2048)throw Error("Regional world exceeds live editor test budget: "+Buffer.byteLength(bytes)+" bytes / "+layout.objects.length+" objects");
+if(Buffer.byteLength(bytes)>liveEditorBudget.bytes || layout.objects.length>liveEditorBudget.objects)throw Error("Regional world exceeds live editor test budget: "+Buffer.byteLength(bytes)+" bytes / "+layout.objects.length+" objects");
 const path=new URL("../avenlab-server/src/assets/blocks/"+id+"_colliders.json",import.meta.url);
 const sections=new URL("../frontend/src/worldBuilder/roads/regionalSections.json",import.meta.url);
 const profilesJSON=JSON.stringify(network.sections,null,2)+"\n";

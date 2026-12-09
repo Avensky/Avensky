@@ -134,7 +134,7 @@ function pier(shore:V3, surface:Ground) {
   return items;
 }
 
-export function districtObjects(land:LayoutObject[], roads:RoadShape[]):LayoutObject[] {
+export function districtObjects(land:LayoutObject[], roads:RoadShape[],reserved:LayoutObject[]=[]):LayoutObject[] {
   const paths=districtRoads(), objects:LayoutObject[]=[];
   const junctions=regionalJunctions(paths);
   for(const p of paths){
@@ -156,6 +156,8 @@ export function districtObjects(land:LayoutObject[], roads:RoadShape[]):LayoutOb
     Math.abs(o.position[0]-x)<o.size[0]/2+175&&Math.abs(o.position[2]-z)<o.size[2]/2+175)));
   const surface:Ground=(x,z)=>terrain(x,z)??ground(x,z);
   const occupied=streetSites(roads);
+  for(const {position:[x,,z],size:[w,,d],yaw} of reserved)
+    occupied.push({x,z,w,d,yaw});
   occupied.push(...regionalAirportSites(region.project).map(s=>({
     x:s.x,z:s.z,w:240,d:s.length+14,yaw:s.yaw,
   })));
@@ -206,7 +208,7 @@ export function districtObjects(land:LayoutObject[], roads:RoadShape[]):LayoutOb
     const location=sd?region.project(sd.lon,sd.lat):region.project(...bajaDistricts.find(d=>d.id===cluster.id)!.point);
     for(const [i,asset] of cluster.assets.entries()){
       const a=cluster.yaw/degrees, along=(i-(cluster.assets.length-1)/2)*25;
-      for (const offset of [-20,20,-36,36,-55,55]) {
+      for (const offset of (reserved.length && cluster.id==="sd-barrio-logan" ? [-20,20,-36,36,-55,55,-72,72,-90,90] : [-20,20,-36,36,-55,55])) {
         const x=location.x+Math.cos(a)*along+Math.sin(a)*offset,z=location.z-Math.sin(a)*along+Math.cos(a)*offset;
         if(cluster.side===1&&x<location.x+8)continue;
         if(place("bin-"+cluster.id+"-front-"+i,asset,cluster.name+" · "+pieceById("prefab-tricities-"+asset)!.label,

@@ -1,3 +1,5 @@
+import {BoulevardArrows} from "./BoulevardArrows";
+import {streetPlanting,isScenicRoad} from "../roads/scenicBoulevard";
 import { RegionalTransit } from "./RegionalTransit";
 import { isAutomaticGate } from "./trolleyService";
 import { GridDetails } from "./GridDetails";
@@ -319,6 +321,7 @@ export const LayoutInstances = memo(function LayoutInstances({
     const geographic = detailed ? visible.filter(item => geographicTreeDefinition(item)) : [];
     const owned = new Set(geographic);
     const decorative = detailed ? visible.filter(item => scenicProp(item) && !owned.has(item)) : [];
+    if(detailed)decorative.push(...visible.flatMap(streetPlanting));
     return { geographic, terrain: visible.filter(o => o.terrain), pines: decorative.filter(o => o.piece === "scenic-pine"),
       trees: decorative.filter(o=>o.piece==="street-tree"), palms: decorative.filter(o=>o.piece==="coastal-feather-palm"),
       rocks: decorative.filter(o => o.piece === "scenic-rock") };
@@ -368,7 +371,7 @@ export const LayoutInstances = memo(function LayoutInstances({
           const base=wireframe ? raw : freewaySurfaceParts(item,raw);
           return (detailed && (!lowDetail || item.piece===aquariumPiece) ? structureParts(item,base,transit.fittedBore,!!tunnels) : base)
             .filter(part=>!(detailed && (part.color==="#929a95" || part.color==="#8d9591") && roadProfile(item.piece)?.control==="signal"))
-            .filter((part) => (!collisionOnly || part.solid !== false || (limitCityScenery && !wireframe && (item.piece==="lane-paint" || item.piece==="parking-bay" || item.piece==="downtown-signal-head" || item.piece==="downtown-signal-post" || (item.piece==="excavated-road" && isRoadFinish(part))))) &&
+            .filter((part) => (!collisionOnly || part.solid !== false || (limitCityScenery && !wireframe && (isScenicRoad(item.piece) || item.piece==="lane-paint" || item.piece==="parking-bay" || item.piece==="downtown-signal-head" || item.piece==="downtown-signal-post" || (item.piece==="excavated-road" && isRoadFinish(part))))) &&
               !(live && detailed && (item.piece==="lamp" || item.piece==="pass-marker") && part===item.parts.at(-1)))
             .map((part) => ({ item, part }));
         }),
@@ -534,6 +537,7 @@ export const LayoutInstances = memo(function LayoutInstances({
           <HarborStreet item={o} live={live}/>
         </group>)}
       {buildingMeshes}
+      {detailed && <BoulevardArrows items={controls}/>}
       {detailed && <RegionalTransit items={controls} network={network} live={!!live} low={!!lowDetail} onSelect={onSelect}/>}
       {detailed && <GridDetails items={controls} network={network} low={!!lowDetail} onSelect={onSelect}/>}
       {!wireframe && <StreetControlFaces items={controls} live={!!live} fitted={detailed}/>}

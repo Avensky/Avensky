@@ -1,5 +1,5 @@
 import type { plantingGround } from "./coastalPlanting.ts";
-import { landCoverAt, region, waterAt } from "./binationalGeo.ts";
+import { geoGrid, landCoverAt, region, waterAt } from "./binationalGeo.ts";
 
 export const meadowModels = ["SwampGrass02", "GrassBigDetail01", "WormwoodFlowerDetail01"] as const;
 export type MeadowModel = typeof meadowModels[number];
@@ -7,11 +7,16 @@ export const meadowPath = (name: MeadowModel) => "/models/nature/swamp-forest/" 
 export const meadowCell = 8;
 export type MeadowPlant = { x:number; y:number; z:number; yaw:number; size:number; straw:number; model:MeadowModel };
 
-// Limit this palette to the open grassland around Rancho Peñasquitos.
-// The survey still owns the boundary between housing, scrub and grass.
-const nw = region.project(-117.19, 33.00), se = region.project(-117.08, 32.92);
+// Test just the WorldCover cells touched by the view. Most urban windows
+// can skip the private models and the entire fine-grained planting pass.
 export function nearMeadow(x:number, z:number, reach:number) {
-  return x+reach >= nw.x && x-reach <= se.x && z+reach >= nw.z && z-reach <= se.z;
+  const {west,north}=region.bounds,{dx,dz,columns,rows}=geoGrid;
+  const right=Math.min(columns-1,Math.floor((x+reach-west)/dx));
+  const bottom=Math.min(rows-1,Math.floor((z+reach-north)/dz));
+  for(let i=Math.max(0,Math.floor((x-reach-west)/dx));i<=right;i++)
+    for(let j=Math.max(0,Math.floor((z-reach-north)/dz));j<=bottom;j++)
+      if(landCoverAt(west+(i+.5)*dx,north+(j+.5)*dz)===30)return true;
+  return false;
 }
 
 function sample(i:number,j:number,salt:number) {
@@ -27,7 +32,7 @@ export function regionalMeadow(ground: Pick<ReturnType<typeof plantingGround>, "
     const divisions=9, step=meadowCell/divisions;
     for(let i=col*divisions;i<(col+1)*divisions;i++) for(let j=row*divisions;j<(row+1)*divisions;j++){
       const x=(i+.12+.76*sample(i,j,17))*step, z=(j+.12+.76*sample(i,j,917))*step;
-      if(!nearMeadow(x,z,0) || landCoverAt(x,z)!==30 || waterAt(x,z)) continue;
+      if(!nearMeadow(x,z,0) || waterAt(x,z)) continue;
       const patch=.5+.25*Math.sin(.21*x+.28*z)+.25*Math.sin(.55*z-.16*x);
       if(sample(i,j,523)>.28+.7*patch) continue;
       const y=ground.surface(x,z);

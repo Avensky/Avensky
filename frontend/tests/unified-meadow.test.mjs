@@ -46,3 +46,16 @@ test("housing, paving and missing ground stay bare, incomplete releases omit the
   }
   assert.ok(meadowModels.every(m=>hasAssetUrl(meadowPath(m),release)));
 });
+
+test("grassland windows also populate both mountain districts and Baja",()=>{
+  const collect=regionalMeadow(ground);
+  for(const [x,z] of [[-1170,-1697],[2114,-546],[2190,3010]]){
+    assert.ok(nearMeadow(x,z,30));
+    const plants=finish(collect(x,z,30,300));
+    assert.ok(plants.length>0 && plants.length<=300,"empty window at "+[x,z]);
+    for(const p of plants){
+      assert.equal(landCoverAt(p.x,p.z),30);
+      assert.equal(waterAt(p.x,p.z),false);
+    }
+  }
+});
