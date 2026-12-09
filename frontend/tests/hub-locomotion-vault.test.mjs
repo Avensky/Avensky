@@ -5,7 +5,8 @@ import {
   hubMotionWeights,createHubCharacterEmotes,applyReverseGait,
   createHubMotionPresentation,createHubVaultEmotes,vaultBlend,VAULT_MOTIONS,
   VAULT_ASCEND_END,VAULT_CROSS_END,DEFAULT_VAULT_RIG,
-  createHubJumpEmotes,sampleJumpAirWeights,sampleJumpTransitionWeights,
+  createHubJumpEmotes,detailJumpPose,detailVaultPose,
+  sampleJumpAirWeights,sampleJumpTransitionWeights,
   HUB_JUMP_MOTIONS,JUMP_LAUNCH_SECONDS,JUMP_LAND_SECONDS,
 } from "./support/hub-motion-modules.mjs";
 
@@ -276,4 +277,53 @@ test("signed vertical velocity survives presentation sampling without moving wor
   assert.deepEqual(later.feet,[.2,.24,.1]);
   actor.grounded=true;actor.vertical_speed=0;
   assert.equal(presentation.sample(1/60,actor).vertical_speed,0);
+});
+
+test("measured leg length scales airborne feet without scaling ankle angles",()=>{
+  const compact=createHubJumpEmotes(.85),tall=createHubJumpEmotes(1.20);
+  const foot=(clips,name,time)=>clips.find(c=>c.name===name).keys.find(([p])=>p===time)[1].feet.l;
+  const compactRise=foot(compact,"jumpRise",0),tallRise=foot(tall,"jumpRise",0);
+  assert.ok(tallRise[1]>compactRise[1]+.075,"taller rig uses a larger fitted knee lift");
+  assert.ok(tallRise[2]>compactRise[2],"forward foot reach follows actual leg length");
+  assert.equal(tallRise[4],compactRise[4],"ankle pitch remains an anatomical angle");
+
+  const shortVault=createHubVaultEmotes(DEFAULT_VAULT_RIG,.85);
+  const tallVault=createHubVaultEmotes(DEFAULT_VAULT_RIG,1.20);
+  const crossing=VAULT_ASCEND_END;
+  const shortTuck=shortVault[2].keys.find(([p])=>p===crossing)[1].feet.l;
+  const tallTuck=tallVault[2].keys.find(([p])=>p===crossing)[1].feet.l;
+  assert.ok(tallTuck[1]>shortTuck[1]+.10,
+    "vault knee clearance uses the character's leg length rather than the hand reach");
+  assert.equal(tallTuck[4],shortTuck[4],"toe/ankle angle never scales with body size");
+});
+
+test("jump and vault ankle/forefoot contacts return to level without root displacement",()=>{
+  const jump=createHubJumpEmotes();
+  const takeoff=jump.find(c=>c.name==="jumpTakeoff").keys[0][1];
+  const landing=jump.find(c=>c.name==="jumpLand").keys.at(-1)[1];
+  for(const pose of [takeoff,landing]){
+    for(const side of ["l","r"]){
+      assert.ok(Math.abs(pose.feet[side][4])<1e-8,"neutral ankle at dry-ground contact");
+      assert.ok(Math.abs(pose.toes[side])<1e-8,"neutral forefoot at dry-ground contact");
+    }
+  }
+  const rails=createHubVaultEmotes();
+  for(const rail of rails){
+    for(const pose of [rail.keys[0][1],rail.keys.at(-1)[1]]){
+      for(const side of ["l","r"]){
+        assert.ok(Math.abs(pose.footFacing[side][0])<1e-8,
+          "rail vault begins and finishes with a level ankle");
+        assert.ok(Math.abs(pose.footFacing[side][2])<1e-8,
+          "no lateral ankle roll remains on the landing foot");
+        assert.ok(Math.abs(pose.toes[side])<1e-8,
+          "forefoot bends during the vault but relaxes on ground");
+      }
+    }
+    assert.ok(rail.keys.every(([,pose])=>!["rise","travel","translation","position"]
+      .some(x=>Object.hasOwn(pose,x))),"rail limb animation never changes server position");
+  }
+  assert.ok(detailVaultPose(.10,{}).fingerCurls.l[1]>.8,
+    "real rail brace curls index finger around the bar");
+  assert.ok(detailJumpPose("jumpTakeoff",.38,{}).toes.l<-.2,
+    "toe joint visibly pushes away during launch");
 });

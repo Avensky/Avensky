@@ -97,6 +97,22 @@ both male and female skeletons and verify wrist, foot, toe and all-digit
 quaternion tracks. Real dressed-character collision/cloth clearance still
 requires a staging review with the GLB meshes, not just rig fixtures.
 
+## Rig-specific landing and fitted-pose quality
+
+The follow-up replaces default-size foot arcs with real two-leg measurements
+from each character's existing rig, retaining separate shoulder/arm reach for
+the handrail contact. Foot lift and forward reach scale with leg length while
+ankle/wrist angle limits remain unchanged. Both feet start and finish ordinary
+jumps and low-rail vaults level, so the visual animation does not leave shoes
+permanently pitched or rolled after landing.
+
+The male/female fixture tests now compile *fitted* clips, sample their actual
+quaternions over the duration of each movement and check for non-finite bones,
+large frame-to-frame snaps and unintended actor root movement. Additional
+tests compare differently scaled characters and check level foot/toe contact.
+Actual dressed GLB collision visuals remain separate from the rig-fixture
+checks: the fixture skeletons do not contain the complete clothing surfaces.
+
 ## Verification
 
 Rust tests cover solid and thin-bar low rail vaulting, refusing tall walls/curbs/water/unsupported landings, collision-safe trajectory, mid-vault obstruction, safe landing, no repeat Jump, and preservation of normal backward motion. Frontend tests check walk/run stance slip, reverse backWalk contact, animation ownership/weight blending, the vault's arm/leg clips, invalid server progress rejection, mounted Jump/interaction gating and safe landings.
