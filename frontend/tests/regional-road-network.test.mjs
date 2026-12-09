@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {createServer} from "vite";
+import {auditRoadNetwork,graphReachable,pathProfile} from "../src/worldBuilder/roads/regionalRoadNetwork.ts";
 
-test("road auditor covers freeway ramps, U-turns, mountain grades, dead ends, alleys and parking", async () => {
-  const vite=await createServer({appType:"custom",logLevel:"error",server:{middlewareMode:true,hmr:false,ws:false}});
-  try {
-    const {auditRoadNetwork,graphReachable,pathProfile}=await vite.ssrLoadModule("/src/worldBuilder/roads/regionalRoadNetwork.ts");
+test("road auditor covers freeway ramps, U-turns, mountain grades, dead ends, alleys and parking", () => {
     const n=(id,kind,x,z,y=0)=>({id,kind,position:[x,y,z]});
     const nodes=[n("interchange","junction",0,0),n("ramp_end","merge",100,0),
       n("avenue","junction",0,100),n("shopping_entrance","parking_access",0,200),
@@ -36,5 +33,4 @@ test("road auditor covers freeway ramps, U-turns, mountain grades, dead ends, al
     assert.ok(codes({nodes:nodes.map(x=>x.id==="culdesac"?{...x,kind:"parking_access"}:x)}).every(x=>x!=="invalid_dead_end"));
     assert.ok(codes({nodes:[...nodes,{...nodes[0]}]}).includes("invalid_or_duplicate_node"));
     assert.ok(codes({links:[{...links[0],path:[[1,0,0],[100,0,0]]},...links.slice(1)]}).includes("detached_endpoint"));
-  } finally {await vite.close();}
 });

@@ -1,3 +1,4 @@
+import {reviewRamps} from "../../scripts/gis/ramp-terrain-review.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {prepareRoadCenterlines,roadKind} from "../../scripts/gis/prepare-road-centerlines.mjs";
@@ -35,4 +36,30 @@ test("classifies local centerlines without inventing verified one-way direction"
     type:"LineString",coordinates:[[6200000,2000000],[-117.2,32.8]]}}]},
     {sourceId:"sangis_ramps",bounds:[-117.43,31.795,-116.475,33.255],
       project:()=>({x:0,z:0}),elevation:()=>0}),/Invalid WGS84/);
+});
+
+
+test("3DEP matches coordinates regardless of response order and screens grades after compression",()=>{
+  const pair=[[-117.075,32.565],[-117.075,32.566]];
+  const roads={type:"FeatureCollection",features:[{type:"Feature",
+    properties:{roadsegid:17,segclass:"9",fnode:7,tnode:8,oneway:"F",f_level:1,t_level:2},
+    geometry:{type:"LineString",coordinates:pair}}]};
+  const samples=pair.map(([x,y],i)=>({location:{x,y,spatialReference:{wkid:4326}},value:String(20+i*7),
+    resolution:1,rasterId:5})).reverse();
+  const receipt={source:"https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer",
+    fetched:"2026-12-09T00:00:00Z",samples};
+  const r=reviewRamps(roads,receipt), f=r.features[0];
+  assert.equal(r.datum_reconciled,false);
+  assert.deepEqual(f.samples.map(s=>s.elevation),[20,27]);
+  assert.equal(f.one_way_verified,false);
+  assert.equal(f.source_topology.to_level,2);
+  assert.equal(f.source_topology.oneway,"F");
+  assert.ok(Math.abs(f.scaled_terrain_profile.maxGrade/f.source_terrain_profile.maxGrade-2.24)<.001);
+  assert.ok(f.source_terrain_profile.maxGrade<.12 && f.exceeds_ramp_review_grade);
+  assert.equal(f.deck_elevation_verified,false);
+  for(const invalid of [[],[...samples,samples[0]],[{...samples[0],value:"NoData"}],
+      [{...samples[0],value:null}],[{...samples[0],resolution:0}]]){
+    assert.throws(()=>reviewRamps(roads,{...receipt,samples:invalid}),/3DEP/);
+  }
+  assert.throws(()=>reviewRamps({...roads,features:[...roads.features,...roads.features]},receipt),/Duplicate/);
 });

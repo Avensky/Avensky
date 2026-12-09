@@ -24,10 +24,13 @@ const cleanId = (v,fallback)=>String(v??fallback).replace(/[^a-zA-Z0-9_-]/g,"_")
 export function prepareRoadCenterlines(geojson,{sourceId,project,elevation,bounds,maxFeatures=10000}){
   if(!geojson||geojson.type!=="FeatureCollection"||!Array.isArray(geojson.features))
     throw Error("Expected GeoJSON FeatureCollection in WGS84 longitude/latitude.");
-  if(!/^[a-z0-9_-]{2,80}$/.test(sourceId)||!Array.isArray(bounds)||bounds.length!==4)
+  if(typeof sourceId!=="string" || !/^[a-z0-9_-]{2,80}$/.test(sourceId) || !Array.isArray(bounds) ||
+    bounds.length!==4 || !bounds.every(Number.isFinite) || bounds[0]>=bounds[2] || bounds[1]>=bounds[3] ||
+    !Number.isSafeInteger(maxFeatures) || maxFeatures<1 || maxFeatures>10000)
     throw Error("Provide an approved source ID and a WGS84 bounding box.");
   if(geojson.features.length>maxFeatures) throw Error("Source file exceeds reviewable feature limit.");
-  const features=[];
+  const features=[], ids=new Set();
+  let vertices=0;
   for(const [i,feature] of geojson.features.entries()){
     const geometry=feature.geometry;
     if(!geometry || !["LineString","MultiLineString"].includes(geometry.type))continue;
@@ -35,17 +38,27 @@ export function prepareRoadCenterlines(geojson,{sourceId,project,elevation,bound
     for(const [part,coords] of lines.entries()){
       if(!Array.isArray(coords)||coords.length<2||coords.some(p=>!validPair(p)))
         throw Error(`Invalid WGS84 road coordinates at feature ${i}`);
+      vertices+=coords.length;
+      if(vertices>250000 || features.length>=maxFeatures)throw Error("Source exceeds line or vertex limit");
       if(!coords.some(p=>inRegion(p,bounds)))continue;
+      if(!coords.every(p=>inRegion(p,bounds)))throw Error("Clip road to the survey frame before sampling");
       // Sampling actual elevation must use a separate datum-controlled DEM.
       // Existing in-game terrain heights are temporary and must not be called source elevations.
       const points=coords.map(([lon,lat])=>{
         const {x,z}=project(lon,lat);
-        return [Number(x.toFixed(4)),Number(elevation(x,z).toFixed(4)),Number(z.toFixed(4))];
+        const y=elevation(x,z,lon,lat);
+        if(![x,y,z].every(Number.isFinite)) throw Error("Invalid projected road sample");
+        return [Number(x.toFixed(4)),Number(y.toFixed(4)),Number(z.toFixed(4))];
       });
       const raw=feature.properties??{},id=cleanId(raw.ROADSEGID??raw.roadsegid??feature.id,`feature_${i}`);
+      const key=sourceId+"_"+id+"_"+part;
+      if(ids.has(key))throw Error("Duplicate source segment ID");
+      ids.add(key);
       features.push({
-        id:`${sourceId}_${id}_${part}`,name:String(raw.RD20NAME??raw.rd20name??raw.name??"Unnamed road").slice(0,96),
+        id:key,name:String(raw.RD20NAME??raw.rd20name??raw.name??"Unnamed road").slice(0,96),
         road_class:roadKind(raw),one_way_verified:false,
+        source_topology:{from:raw.fnode??null,to:raw.tnode??null,from_level:raw.f_level??null,
+          to_level:raw.t_level??null,oneway:raw.oneway??null,status:raw.segstat??null},
         design_status:"survey_reference_only_not_drivable",
         source_id:sourceId,source_feature_id:String(raw.ROADSEGID??raw.roadsegid??feature.id??i),
         raw_wgs84:coords.map(p=>[p[0],p[1]]),game_frame_profile:points

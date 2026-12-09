@@ -12,7 +12,7 @@
 - `frontend/src/worldBuilder/generation/roadEdges.ts`: independent breakable rails, but terminals and hillside supports need independent collision tests.
 - `scripts/build-binational-practice.mjs`: existing single map generator has a strict 1MB-ish editor payload and 2048-object limit. Do not naively expand a single giant JSON; stream regions under one world ID.
 
-## Authoritative source intake (not yet downloaded)
+## Authoritative source intake
 
 1. **SanGIS / SANDAG Roads_All**: official road centerline inventory, including active and inactive/private/record-only road segments. https://data.sandiego.gov/datasets/gis-roads-all/
 2. **SanGIS Roads_Freeway:** freeway centerlines. https://geo.sandag.org/server/rest/services/hosted/Roads_Freeway/FeatureServer
@@ -109,3 +109,34 @@ The output is a **review file** with raw WGS84 coordinates and game-frame elevat
 - No deployment, world selection change, multiplayer server persistence or merge to main.
 - No claim that independent maps are already merged.
 - No fake traffic signs or placeholder roads over real surveyed road data without validation.
+
+## I-5 and SR 905 terrain screen
+
+The December 8 development run queried the [SanGIS ramp layer](https://geo.sandag.org/server/rest/services/hosted/Roads_Freeway_Ramp/FeatureServer/0)
+and the [USGS 3DEP bare-earth service](https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer).
+It returned six line segments and 54 unique vertex locations. The query
+rectangle can include nearby ramps and omit connecting segments. No external
+payload is checked in. To repeat the bounded review in an empty directory:
+
+```sh
+python3 scripts/gis/sample-ramp-survey.py /tmp/avensky-ramp-survey
+node scripts/gis/ramp-terrain-review.mjs /tmp/avensky-ramp-survey /tmp/avensky-ramp-review.json
+node --test frontend/tests/regional-road-network.test.mjs frontend/tests/gis-centerline-intake.test.mjs
+```
+
+| SanGIS segment | Maximum sampled terrain grade | After projection |
+| --- | ---: | ---: |
+| 132570 | 2.54% | 5.70% |
+| 131115 | 1.07% | 2.40% |
+| 132586 | 2.01% | 4.50% |
+| 132569 | 3.90% | 8.73% |
+| 132584 | 2.77% | 6.21% |
+| 132587 | 0.38% | 0.84% |
+
+The 0.28 vertical and 0.125 horizontal scales multiply grades by 2.24.
+None of these vertex-to-vertex samples exceeds the 12% design review trigger.
+The sample points follow the input vertices and can miss grade changes between
+them. Terrain underneath a bridge cannot establish its deck grade. Before
+building geometry, verify direction codes, layer levels, complete interchange
+connectivity, denser profiles, deck elevations, datum and redistribution terms.
+The current game connector and other maps remain unchanged.
