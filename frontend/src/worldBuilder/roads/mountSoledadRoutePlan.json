@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "id": "mount_soledad_mansion_descent",
+  "district": "la_jolla",
+  "status": "concept_not_installed",
+  "real_world_anchor": {
+    "name": "Mt. Soledad National Veterans Memorial",
+    "address": "6905 La Jolla Scenic Drive South, La Jolla, CA, USA",
+    "reference_summit_elevation_m_approx": 250.5,
+    "reference": "https://www.soledadmemorial.org/",
+    "notes": "Summit elevation is contextual; do not treat it as a surveyed game heightmap or grade."
+  },
+  "physical_roads_to_survey": [
+    "Soledad Mountain Road",
+    "Via Capri",
+    "La Jolla Scenic Drive South",
+    "Hidden Valley Road",
+    "La Jolla Parkway"
+  ],
+  "race_design": {
+    "name": "Soledad Skyline Descent",
+    "fictional_race_spur": true,
+    "require_signed_one_way_race_section": true,
+    "not_real_road_closed_to_traffic": true,
+    "flow": "uphill_public_connector_then_one_way_fictional_race_spur_then_public_collector",
+    "intent": "Steeper and more exciting than Highland lake course, but connected to the same world through ordinary roads.",
+    "elements": [
+      "Switchback downhill with downhill grade easing",
+      "Hilltop 360-degree viewpoint and safe public parking",
+      "Mansion switchback residential lane and separated private driveways",
+      "One-way technical descent with safe runouts",
+      "Optional bored hillside tunnel with two portal ramps",
+      "Guardrails with reliable collider and endcaps",
+      "Emergency vehicle pull-off and tow recovery bay",
+      "Small upper garage / pit point",
+      "Below-grade service parking on hillside"
+    ],
+    "rules": {
+      "target_average_descent_grade_percent": [
+        5,
+        10
+      ],
+      "review_max_segment_grade_percent": 16,
+      "tunnel_usable_height_m": 5.5,
+      "rail_terminal_requires_endcap": true,
+      "curve_bank_degrees_max": 6,
+      "no_direct_highway_uturn": true,
+      "private_driveway_not_through_route": true,
+      "vertical_curve_and_crashbarrier_qa": true,
+      "wet_full_lap_qa": true
+    },
+    "height_policy": "Sample USGS 3DEP DEM and terrain with source metadata. Build vertical easements from selected actual survey points. Scale with same unified frame; no invented source elevation profiles.",
+    "milestones": [
+      "Survey Mount Soledad road centerlines/DEM/oneway tags",
+      "Create candidate terrain tile with continuous roads",
+      "Design hillside home lots and separate garage access",
+      "Build one-way fictional downhill race corridor",
+      "Drill tunnel only after DEM and collision clearance pass",
+      "Place realistic rail + emergency staging",
+      "Test FR-S and trucks in dry/wet conditions",
+      "Open shared-world race marker and restore parking"
+    ]
+  },
+  "qa": {
+    "publish_status": "not_deployed",
+    "real_dem_imported": false,
+    "real_road_geometries_imported": false,
+    "source_license_reviewed": false,
+    "game_road_built": false
+  }
+}
