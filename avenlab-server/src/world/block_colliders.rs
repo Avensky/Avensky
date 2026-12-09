@@ -112,6 +112,10 @@ pub struct QuickplayEligibility { pub objective: String }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct BlockColliderFile {
+    /// Optional regional derivation contract. Legacy maps keep their serialized
+    /// shape and revision; a present contract is checked before installation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regional_manifest: Option<super::regional_manifest::RegionalManifest>,
     /// Recomputed on validation. Never trusted from a document or saved with it.
     #[serde(skip)]
     pub(crate) tornado_route: Option<crate::weather::TornadoRoute>,
@@ -194,6 +198,8 @@ pub struct ChunkColliderSnapshot {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct MapSnapshot {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub regional_manifest: Option<super::regional_manifest::RegionalManifest>,
     /// Runtime admission capability; authored map files cannot grant it.
     pub combat_allowed: bool,
     /// Runtime-only capability. An editor copy may have the installed map's ID.
@@ -300,6 +306,7 @@ impl BlockColliderFile {
         ).collect();
         collider_chunks.sort_by_key(|chunk| (chunk.z, chunk.x));
         MapSnapshot {
+            regional_manifest: self.regional_manifest.clone(),
             combat_allowed: true,
             land_tornado: None,
             tornado_route: self.tornado_route,
@@ -453,6 +460,9 @@ pub fn validate_block_collider_file(mut file: BlockColliderFile) -> anyhow::Resu
     }
 
     file.tornado_route = crate::weather::TornadoRoute::validate(&file)?;
+    if let Some(manifest) = &file.regional_manifest {
+        manifest.validate(&file)?;
+    }
     Ok(file)
 }
 

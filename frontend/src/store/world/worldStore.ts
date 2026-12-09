@@ -4,6 +4,7 @@ import { useNavigationStore } from "./navigationStore";
 import type { WorldLayout } from "../../worldBuilder/document/layoutDocument";
 import type { Quaternion, Vec3 } from "../session/types";
 import { DebugFlags, toggleDebugFlag } from "./debugMasks";
+import type { RegionalManifest } from "../../world/regionalManifest";
 
 export type StructureState = "intact" | "damaged" | "destroyed" | "removed";
 export type ColliderKind = "box";
@@ -83,6 +84,8 @@ export type MapSnapshot = {
   combat_world_id?: number;
   /** Hash of the installed server bundle, used to bind shared quest anchors. */
   map_revision?: string;
+  /** Optional source contract already verified by authoritative map admission. */
+  regional_manifest?: RegionalManifest;
   /** Set by the server only for the installed off-road weather test route. */
   land_tornado?: boolean;
   /** Server-admitted World Builder track in world XZ metres and ground elevation. */
