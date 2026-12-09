@@ -49,9 +49,11 @@ export function MainMenu() {
 
 function GarageStations() {
   const vehicle = useGarageParkingVehicle();
-  const worldView = useSocialStore(state => state.view);
-  const authoritativeWorld = worldView?.worlds.find(world => world.id === worldView.main_world_id);
-  const resumedAt = confirmedResume(worldView?.world_resume, worldView?.main_world_id, authoritativeWorld?.map);
+  const resumedAt = useSocialStore(({ view }) => {
+    if (!view?.world_resume || !view.main_world_id) return null;
+    const current = view.worlds?.find(world => world.id === view.main_world_id);
+    return confirmedResume(view.world_resume, view.main_world_id, current?.map);
+  });
 
   const selectedIndex = useUIStore(state => state.selectedMenuIndexById.main);
   const joining = useUIStore(state => state.mainWorldJoining);
@@ -198,7 +200,8 @@ function GarageStations() {
         </div>)}
       </div>
     </section>
-    {resumedAt && <p className="garage-menu-notice" role="status">Saved world location: {resumedAt.district_id.replaceAll("_", " ")} · {resumedAt.kind}. Last server-reported checkpoint; the server controls your Enter World spawn.</p>}
+    {resumedAt && !joining && !error && stationNotice?.index !== selectedIndex &&
+      <p className="garage-menu-notice" role="status">Saved checkpoint · {resumedAt.district_id.replaceAll("_", " ")} · {resumedAt.kind}. Your arrival point may differ.</p>}
     <ScreenNotice message={joining ? undefined : error} role="alert" />
     {joining && <p className="garage-menu-notice"><MenuLoadingStatus>Entering the Harbor…</MenuLoadingStatus></p>}
     {stationNotice?.index === selectedIndex && <p className="garage-menu-notice">
