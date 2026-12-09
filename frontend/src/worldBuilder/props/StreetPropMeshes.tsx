@@ -74,8 +74,13 @@ export function StreetPropInstances({objects,onSelect,renderFallback,live}:{
   return <>{Array.from(kits, ([source, kit])=>{
     const groups=[...kit.values()], heads=kit.get("downtown-signal-head");
     const fallback=renderFallback(groups.flat());
+    // The imported pole includes its lamp. Render the two authored signal
+    // brackets with it. The proxy already includes these parts while loading.
+    const brackets=kit.get("downtown-signal-post")?.filter(o=>o.parts?.length>1)
+      .map(o=>({...o,parts:o.parts.slice(1)}));
     return <group key={source}>
       <AssetBoundary fallback={fallback}><Suspense fallback={fallback}>
+        {!!brackets?.length && renderFallback(brackets)}
         {groups.map(items=><PropBatch live={live} key={items[0].piece} items={items} onSelect={onSelect}/>)}
       </Suspense></AssetBoundary>
       {heads && <TrafficSignalLenses items={heads} live={live}/>}

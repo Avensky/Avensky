@@ -1,6 +1,6 @@
 import { makePieceObject, pieceById, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
 import { bajaCorridors, bajaDistricts } from "../roads/bajaCaliforniaCorridors.ts";
-import { controlFixture } from "../roads/roadProfiles.ts";
+import { regionalJunctions } from "../roads/regionalJunctions.ts";
 import { region, ground, waterAt } from "./binationalGeo.ts";
 import { hortonBlockPlan } from "./cityPlanningBlocks.ts";
 import { colliderBox } from "./excavation.ts";
@@ -145,11 +145,13 @@ function pier(shore:V3, surface:Ground) {
 
 export function districtObjects(land:LayoutObject[], roads:RoadShape[]):LayoutObject[] {
   const paths=districtRoads(), objects:LayoutObject[]=[];
+  const junctions=regionalJunctions(paths);
   for(const p of paths){
     for(let i=1;i<p.points.length;i++){
       const a=p.points[i-1],b=p.points[i], id=p.id+"-"+(i-1);
       // makeDeck includes shoulders outside its marked lane width.
       const deck=makeDeck(id,a,b,(p.width-2)*Math.cos(Math.PI/6));
+      junctions.finish(deck,p,i-1);
       deck.name=p.name; objects.push(deck);
       if (p.id.startsWith("bin-horton")) for(const side of [-1,1]) objects.push(walk(id+"-walk-"+(side+1),a,b,side,p.width));
     }
@@ -194,18 +196,7 @@ export function districtObjects(land:LayoutObject[], roads:RoadShape[]):LayoutOb
     place("bin-horton-shop-"+i,shops[(Math.floor(i/2)*3+Math.floor(i/12))%shops.length],
       "Horton study · street frontage",origin.x+p.x,origin.z+(p.z+q.z)/2,side*90,p.depth*2-1.3,p.width-1.5);
   }
-  const center=gridPoint([0,0]);
-  for(const [i,arm] of ([[0,-1],[1,0],[0,1],[-1,0]] as [number,number][]).entries()){
-    const controls=controlFixture(arm,gridWidth,gridWidth+8,"signal");
-    const yaw=Math.atan2(arm[0],arm[1])*degrees;
-    // The published signal post has a 2.36 m mast. Its matching head hangs
-    // on that mast rather than at the nominal long-arm design position.
-    const {base}=controls, right=[arm[1],-arm[0]];
-    const x=center[0]+base[0],z=center[2]+base[1],y=center[1]+.09;
-    objects.push(model("bin-horton-signal-post-"+i,"downtown-signal-post","Downtown · traffic signal",[x,y,z],yaw+90));
-    objects.push(model("bin-horton-signal-head-"+i,"downtown-signal-head","Downtown · signal head",
-      [x-right[0]*1.75,y+5.55,z-right[1]*1.75],yaw+90));
-  }
+  objects.push(...junctions.controls);
   const shore=paths.find(r=>r.id==="bin-ib-seacoast")!.points.at(-1)!;
   objects.push(...pier(shore,surface));
   // Deterministic local offsets represent street frontage in each district.

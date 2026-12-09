@@ -147,35 +147,5 @@ export function regionalExpansion(existing:Path[]) {
         "Route ends · turn back",[p[0]+dx*.35+dz*across,p[1]-.06,p[2]+dz*.35-dx*across],yaw*180/Math.PI));
     }
   }
-  // Each gridded street supplies its own sloping paint and inbound control.
-  // The central intersection already has four physical signal poles.
-  for(const path of existing.filter(p=>p.id.startsWith("bin-horton-"))){
-    for(const side of [0,1]){
-      const a=path.points[side], b=path.points[1-side], length=distance(a,b);
-      const dx=(b[0]-a[0])/length,dz=(b[2]-a[2])/length;
-      const at=(along:number,lateral:number,up=0):V3=>[a[0]+dx*along+dz*lateral,
-        a[1]+(b[1]-a[1])*along/length+up,a[2]+dz*along-dx*lateral];
-      const center=find("bin-horton-cross-1-1").points[0];
-      if(distance(a,center)>.1) {
-        const item=makePieceObject(pieceById("regional-stop")!,path.id+"-stop-"+side,
-          "Horton · stop",at(9,6.05,.08),Math.atan2(dx,dz)*180/Math.PI);
-        objects.push(item);
-      }
-      const marks=colliderBox(path.id+"-paint-"+side,"lane-paint",at(length/2,0),[length,Math.max(1,Math.abs(b[1]-a[1])),path.width],
-        "#ededdf",-Math.atan2(dz,dx)*180/Math.PI,false);
-      marks.parts=[];
-      const stripe=(lo:number,hi:number,inner:number,outer:number,color:string)=>{
-        const grade=(b[1]-a[1])/length;
-        // Local +X points outward from the junction and local +Z to the left.
-        marks.parts.push({shape:"box",position:[(lo+hi)/2/length-.5,(grade*((lo+hi-length)/2)+.035)/marks.size[1],-(inner+outer)/2/path.width],
-          size:[(hi-lo)/length,.014/marks.size[1],(outer-inner)/path.width],rise:grade*(hi-lo)/marks.size[1],color,solid:false});
-      };
-      stripe(8.7,9.05,.2,4.95,"#f3f1db");
-      for(let k=0;k<6;k++)stripe(6,7.85,-4.65+1.6*k,-3.85+1.6*k,"#efeede");
-      stripe(9.4,length-9.4,3.60,4.89,"#3a8976");
-      stripe(9.4,length-9.4,3.48,3.60,"#f1eee1");
-      objects.push(marks);
-    }
-  }
   return {paths,objects};
 }

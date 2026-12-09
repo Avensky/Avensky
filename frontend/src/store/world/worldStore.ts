@@ -1,3 +1,4 @@
+import type { RegionalSignals } from "../../worldBuilder/roads/regionalSignals";
 //  worldStore.ts     ← map/render/block state
 import { create } from "zustand";
 import { useNavigationStore } from "./navigationStore";
@@ -143,7 +144,7 @@ interface WorldState {
   setActiveBlock: (block: BlockColliderFile | null) => void;
 
   sectorChart:string;
-  hortonSignal: ["red"|"amber"|"green","red"|"amber"|"green"] | null;
+  regionalSignals: RegionalSignals | null;
   map: MapSnapshot | null;
   setMap: (map: MapSnapshot | null) => void;
 }
@@ -179,7 +180,7 @@ export const useWorldStore = create<WorldState>((set, get) => ({
   setActiveBlock: (block) => set({ activeBlock: block }),
 
   map: null,
-  hortonSignal: null,
+  regionalSignals: null,
   sectorChart:"0000000000000000",
   setMap: (map) => {
     const previous = get().map;
@@ -190,6 +191,6 @@ export const useWorldStore = create<WorldState>((set, get) => ({
     }
     const same = map && previous && map.map_id===previous.map_id &&
       map.map_revision===previous.map_revision && map.combat_world_id===previous.combat_world_id;
-    set({ map, hortonSignal:same ? get().hortonSignal : null, sectorChart: map && map.map_id === previous?.map_id ? get().sectorChart : "0000000000000000" });
+    set({ map, regionalSignals:same ? get().regionalSignals : null, sectorChart: map && map.map_id === previous?.map_id ? get().sectorChart : "0000000000000000" });
   },
 }));

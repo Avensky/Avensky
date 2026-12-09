@@ -55,11 +55,12 @@ impl WorldRuntime {
         game.room_id = id;
         let mut room = Self::from_parts(game, physics);
         room.regional = regional::RegionalStream::installed(&room.physics);
-        room.horton = horton_signal::Signal::installed(&room.physics);
         Ok(room)
     }
     pub fn from_parts(game: SharedGameState, physics: PhysicsWorld) -> Self {
-        Self { game, physics, regional: None, horton: None, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
+        // Editor Test Drive uses the same authored approaches as a shared room.
+        let horton = horton_signal::Signal::installed(&physics);
+        Self { game, physics, regional: None, horton, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
             harbor_intel: Default::default(), hub: None, yard: Default::default(), transport: Default::default(), club: Default::default() }
     }
     pub fn enable_hub(&mut self) { self.hub = Some(crate::hub::Hub::default()); }

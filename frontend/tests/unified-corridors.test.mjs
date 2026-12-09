@@ -100,14 +100,14 @@ test("Rapier finds wheel support on both sides of the full Bay Loop, new roads a
 });
 test("controlled downtown approaches, painted bike strips, closures and aerial ranges",()=>{
   const stops=objects.filter(o=>o.piece==="regional-stop");
-  assert.equal(stops.length,20);
+  assert.equal(stops.length,9);
   for(const s of stops) assert.equal(streetControls(s)[0].rule,"stop");
-  const paint=objects.filter(o=>o.id.startsWith("bin-horton-")&&o.piece==="lane-paint");
-  assert.equal(paint.length,24);
-  for(const p of paint){
-    assert.ok(!p.solid && p.parts.every(m=>!m.solid));
-    assert.ok(p.parts.some(m=>m.color==="#3a8976"));
-  }
+  const paint=objects.filter(o=>o.id.startsWith("bin-")&&o.piece==="lane-paint");
+  assert.equal(paint.length,14);
+  for(const p of paint)assert.ok(!p.solid && p.parts.every(m=>!m.solid));
+  const bikeStreets=objects.filter(o=>o.id.startsWith("bin-horton-")&&o.piece==="excavated-road");
+  assert.equal(bikeStreets.length,12);
+  for(const road of bikeStreets)assert.equal(road.parts.filter(m=>m.color==="#3a8976"&&!m.solid).length,2);
   for(const id of ["i5-4","1-port","sr905-west"])
     assert.ok(objects.some(o=>o.id.startsWith("end-"+id+"-") && o.solid));
   assert.ok(cityRoadPaint(objects.filter(o=>o.id.startsWith("bay-bridge-"))).yellow.length>0);

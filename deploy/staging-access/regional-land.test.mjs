@@ -45,6 +45,12 @@ test("stock BRZ and Rally FR-S share the regional world with different land sett
     driver.wait(p=>p.type==="horton_signal" && p.world_id===world_id,30000)));
   assert.deepEqual(left,right);
   assert.equal(left.map_revision,stream.data.map_revision);
-  assert.ok(left.colors.includes("red"));
+  assert.deepEqual(left.colors,left.junctions.horton);
+  assert.deepEqual(Object.keys(left.junctions).sort(),["barrio","east","horton","park"]);
+  for(const [name,phases] of Object.entries(left.junctions)){
+    assert.equal(phases.length,name==="barrio"?3:2);
+    assert.ok(phases.every(c=>["red","amber","green"].includes(c)));
+    assert.ok(phases.filter(c=>c!=="red").length<=1);
+  }
   t.diagnostic(JSON.stringify({world_id,streamed:objects(stream).length,full:objects(full).length}));
 }, 75000));

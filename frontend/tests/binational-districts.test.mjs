@@ -36,7 +36,7 @@ test("Downtown, Hillcrest, Imperial Beach and Centro local streets meet actual h
 test("the four blocks carry sidewalks and traffic signals, and their parcels resolve to the existing city assets", () => {
   assert.equal(local.filter(r=>r.id.startsWith("bin-horton-")).length,12);
   assert.equal(built.filter(o=>o.piece==="sidewalk").length,24);
-  assert.equal(built.filter(o=>o.piece==="downtown-signal-head").length,4);
+  assert.equal(built.filter(o=>o.piece==="downtown-signal-head").length,14);
   assert.equal(built.filter(o=>o.id.startsWith("bin-horton-shop-")&&o.model).length,24);
   for (const id of ["sd-barrio-logan", "sd-hillcrest", "sd-north-park", "sd-otay-mesa", "zona-rio", "zona-centro", "sd-imperial-beach"]) {
     assert.ok(built.some(o=>o.id.startsWith("bin-"+id+"-front-")&&o.model),id);

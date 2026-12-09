@@ -1,3 +1,4 @@
+import { regionalHead, regionalIndication } from "../roads/regionalSignals";
 import { useFrame } from "@react-three/fiber";
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { Color, InstancedMesh, Object3D } from "three";
@@ -12,29 +13,28 @@ const unlit = new Color("#241e1a");
 
 export function TrafficSignalLenses({items, live}: {items: LayoutObject[]; live?: boolean}) {
   const mesh = useRef<InstancedMesh>(null);
-  const approaches = useMemo(() => items.map(item => signalApproach(item.yaw)), [items]);
+  const approaches = useMemo(() => items.map(item => regionalHead(item.id) ?? signalApproach(item.yaw)), [items]);
   const displayed = useRef<string[]>([]);
 
   const update = useCallback((seconds: number) => {
     const target = mesh.current;
     if (!target) return;
     let changed = false;
-    for (const approach of [0, 1] as const) {
-      const timed = signalIndication(approach, seconds);
-      const shared = live && useWorldStore.getState().hortonSignal;
-      approaches.forEach((value, i) => {
-        if (value !== approach) return;
-        const indication = shared && items[i].id.startsWith("bin-horton-signal-head-") ? shared[approach] : timed;
-        if (displayed.current[i] === indication) return;
-        displayed.current[i] = indication;
-        changed = true;
-        signalLenses.forEach((lens, j) => {
-          target.setColorAt(3 * i + j, lens.indication === indication ? bright[j] : unlit);
-        });
+    const {map,regionalSignals}=useWorldStore.getState();
+    const controlled=!!live && map?.map_id==="binational_practice" && map.combat_world_id!=null;
+    const now=performance.now();
+    approaches.forEach((approach,i)=>{
+      const indication=typeof approach==="number" ? signalIndication(approach,seconds)
+        : regionalIndication(approach,regionalSignals,now,controlled);
+      if (displayed.current[i] === indication) return;
+      displayed.current[i] = indication;
+      changed = true;
+      signalLenses.forEach((lens, j) => {
+        target.setColorAt(3 * i + j, lens.indication === indication ? bright[j] : unlit);
       });
-    }
+    });
     if (changed && target.instanceColor) target.instanceColor.needsUpdate = true;
-  }, [approaches,items,live]);
+  }, [approaches,live]);
   useLayoutEffect(() => {
     const target = mesh.current!;
     const pose = new Object3D();
@@ -52,7 +52,7 @@ export function TrafficSignalLenses({items, live}: {items: LayoutObject[]; live?
     update(live ? vehiclePresentationSeconds(useNetworkStore.getState().snapshot) : 0);
   }, [items, live, update]);
   useFrame(() => {
-    if (live) update(vehiclePresentationSeconds(useNetworkStore.getState().snapshot));
+    update(live ? vehiclePresentationSeconds(useNetworkStore.getState().snapshot) : 0);
   });
   return <instancedMesh name="traffic-signal-lenses" ref={mesh} args={[undefined, undefined, items.length * 3]}
     raycast={() => {}}>
