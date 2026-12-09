@@ -815,6 +815,14 @@ fn check_routes(physics: &crate::physics::PhysicsWorld, routes: &[Vec<[f32; 3]>]
     }
 }
 
+#[tokio::test]
+async fn regional_curb_parking_returns_a_grounded_brz_to_every_space() {
+    let map = serde_json::from_str(include_str!(
+        "../../assets/blocks/binational_practice_colliders.json"
+    )).unwrap();
+    check_all_brz_bays(map, 20).await;
+}
+
 async fn check_all_brz_bays(map: Value, expected: usize) {
     let bays: Vec<_> = map["authored_layout"]["objects"]
         .as_array()
@@ -835,11 +843,12 @@ async fn check_all_brz_bays(map: Value, expected: usize) {
         .unwrap()["world_id"]
         .as_u64()
         .unwrap() as usize;
+    let map_id = map["map_id"].as_str().unwrap().to_owned();
     s.data.lock().await.authored.documents.insert(id, map);
     s.handle(&p, json!({"action":"world_join","world_id":id}))
         .await
         .unwrap();
-    s.spawn(&p, "coastal_district", "brz").await.unwrap();
+    s.spawn(&p, &map_id, "brz").await.unwrap();
     let runtime = s.runtime(&p).await.unwrap();
     let revision = runtime
         .lock()

@@ -52,6 +52,13 @@ impl Zones {
                 _ => continue,
             };
             let frame = Isometry::new(Vector::from(obj.position) + origin, Vector::y() * obj.yaw.to_radians());
+            // End stripes are decorative. Match the same full bay and
+            // pivot the reservation service uses for a parked chassis.
+            if super::parking::eligible_marker(obj) {
+                zones.push(Zone { kind: Use::Parking, pose:frame,
+                    half_x:obj.size[0]*0.5, half_z:obj.size[2]*0.5, rise_per_x:0. });
+                continue;
+            }
             let Some(part) = obj.parts.first() else { continue; };
             let [sx, sy, sz] = obj.size;
             let [width, height, length] = part.size;
@@ -112,6 +119,28 @@ impl Zones {
 mod tests {
     use super::*;
     use crate::physics::PhysicsWorld;
+    #[test]
+    fn regional_curb_parking_respects_the_whole_bay_and_adjacent_lane() {
+        let mut w = PhysicsWorld::new();
+        w.select_map("binational_practice").unwrap();
+        w.spawn_vehicle_for_player("owner".into(), [0.;3], "brz", "blue").unwrap();
+        let config = w.vehicles["owner"].config;
+        let map = w.active_map_definition().unwrap();
+        let zones = Zones::from_map(map);
+        let mut n = 0;
+        for bay in map.authored_layout.as_ref().unwrap().objects.iter()
+            .filter(|o| o.id.starts_with("curb-park-")) {
+            let [x,y,z] = bay.position;
+            let pose = Isometry::new(vector![x,config.nominal_chassis_y(y),z],
+                Vector::y()*bay.yaw.to_radians());
+            assert_eq!(zones.reason(&pose, config, false), None, "{}", bay.id);
+            let encroaching = pose * Isometry::translation(1.25,0.,0.);
+            assert_eq!(zones.reason(&encroaching, config, false), Some(Reason::Traffic), "{}", bay.id);
+            n += 1;
+        }
+        assert_eq!(n, 20);
+    }
+
     #[test]
     fn installed_harbor_distinguishes_parking_traffic_red_curbs_hydrants_and_breakdowns_by_level() {
         let mut w = PhysicsWorld::new();

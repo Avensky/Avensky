@@ -1,6 +1,6 @@
 import california from './sanDiegoFreeways.json' with { type: 'json' };
 import { bajaCorridors, type BajaPoint, type BajaStructure } from './bajaCaliforniaCorridors.ts';
-import { roadProfile } from './roadProfiles.ts';
+import { regionalDimensions, roadProfile } from './roadProfiles.ts';
 import { colliderBox } from '../generation/excavation.ts';
 import { ground, region } from '../generation/binationalGeo.ts';
 import { terrainPatch } from '../document/terrainGrid.ts';
@@ -71,7 +71,7 @@ function sampleRoute(s:Alignment) {
   append(controls.at(-1)!);
   const stations=[0]; for(let i=1;i<result.length;i++) stations.push(stations[i-1]+gap(result[i],result[i-1]));
   const length=stations.at(-1)!;
-  const landing = 11;
+  const landing = 12;
   if(s.from==='chaparral' || s.to==='chaparral') {
     const marker=s.from==='chaparral'?landing:length-landing;
     const i=stations.findIndex(v=>v>=marker);
@@ -148,58 +148,6 @@ export function crossSections(points:V3[], before?:V3, after?:V3) {
 type Row = ReturnType<typeof crossSections>[number];
 const at=(r:Row, across:number, up=0):V3=>[r.p[0]+r.nx*across,r.p[1]+up,r.p[2]+r.nz*across];
 
-/** Pack each straight run into one decorative editor object. Local X follows the road and
- * part.rise sets each stripe's slope; end miters on an offset lane still lie on that chord. */
-function viaductMarkings(section: Alignment, rows: Row[], half: number, laneOffset: number) {
-  const objects: LayoutObject[] = [];
-  const round = (x: number) => Number(x.toFixed(6));
-  let station = 0;
-  for (let start = 0; start < rows.length - 1;) {
-    const a = rows[start].p, b = rows[start + 1].p, distance = gap(a, b);
-    const dx = (b[0] - a[0]) / distance, dz = (b[2] - a[2]) / distance;
-    let end = start + 1;
-    while (end < rows.length - 1) {
-      const p = rows[end + 1].p, length = gap(a, p);
-      if (length > 360 || Math.abs((p[0] - a[0]) * dz - (p[2] - a[2]) * dx) > .0001 ||
-          (p[0] - rows[end].p[0]) * dx + (p[2] - rows[end].p[2]) * dz <= 0) break;
-      end++;
-    }
-    const sections = rows.slice(start, end + 1);
-    const length = gap(a, rows[end].p), minY = Math.min(...sections.map(r => r.p[1]));
-    const h = Math.max(.3, Math.max(...sections.map(r => r.p[1])) - minY + .15);
-    const body = colliderBox(`bi-${section.id}-paint-${start}`, 'road-markings',
-      [a[0] + dx * length / 2, minY, a[2] + dz * length / 2],
-      [length, h, half * 2], '#e6e9df', -Math.atan2(dz, dx) * 180 / Math.PI, false);
-    body.name = 'Viaduct centerline, shoulders and lane markings';
-    body.parts = [];
-    for (let i = start + 1; i <= end; i++) {
-      const left = rows[i - 1], right = rows[i], span = gap(left.p, right.p);
-      const stripe = (offset: number, u: number, v: number, width: number, color?: string) => {
-        const p = mix(at(left, offset), at(right, offset), u), q = mix(at(left, offset), at(right, offset), v);
-        const lo = (p[0] - a[0]) * dx + (p[2] - a[2]) * dz;
-        const hi = (q[0] - a[0]) * dx + (q[2] - a[2]) * dz;
-        if (hi - lo < Math.max(.1, length * .0011)) return;
-        body.parts.push({ shape: 'box', position: [round((lo + hi) / (2 * length) - .5),
-          round(((p[1] + q[1]) / 2 - minY + .045) / h), round(offset / (half * 2))],
-          size: [round((hi - lo) / length), round(.025 / h), round(width / (half * 2))],
-          ...(Math.abs(q[1] - p[1]) > .0001 && {rise: round((q[1] - p[1]) / h)}), ...(color && {color}) });
-      };
-      stripe(0, 0, 1, .24, '#efbd58');
-      for (const side of [-1, 1]) {
-        stripe(side * (half - 1.05), 0, 1, .16);
-        // Carry a partially completed four-metre dash across survey stations.
-        for (let mark = Math.floor(station / 14) * 14; mark < station + span; mark += 14) {
-          const begin = Math.max(0, mark - station), finish = Math.min(span, mark + 4 - station);
-          if (finish > begin) stripe(side * laneOffset, begin / span, finish / span, .17);
-        }
-      }
-      station += span;
-    }
-    objects.push(body); start = end;
-  }
-  return objects;
-}
-
 function viaductLights(rows: Row[], half: number) {
   const fixture = streetProp('harbor-lamp')!;
   const lights: LayoutObject[] = [];
@@ -271,6 +219,8 @@ function builtStructures(section:Alignment,rows:Row[],half:number,objects:Layout
 }
 
 export function binationalRoads() {
+  const endStations=new Map<string,number>();
+  const sections:Record<string,ReturnType<typeof regionalDimensions>&{starts:number[];begin:number;end:number}>={};
   const roads:Alignment[]=[...bajaCorridors.flatMap(c=>c.sections),...californiaSections()];
   const objects:LayoutObject[]=[],paths:BinationalRoadPath[]=[],spawns:LayoutSpawn[]=[];
   const sampled=roads.map(s=>sampleRoute(s));
@@ -282,29 +232,36 @@ export function binationalRoads() {
     }
   });
   roads.forEach((s,index)=>{
-    const points=sampled[index], profile=roadProfile(s.profile)!, half=profile.width/2;
+    const points=sampled[index], profile=regionalDimensions(roadProfile(s.profile)!), half=profile.width/2;
+    const starts:number[]=[];
+    let station=endStations.get(s.from)??0;
     const elevated=s.structure==='bridge'||s.structure==='viaduct';
     paths.push({id:s.id,name:s.name,points,width:profile.width,elevated,clearanceBelow:elevated?7:0});
     const neighbor=(key:string)=>{const arms=mouths.get(key)!;return arms.length===2?arms.find(a=>a.index!==index)?.adjacent:undefined;};
     const rows=crossSections(points,neighbor(s.from),neighbor(s.to));
-    const focus=viaductIds.has(s.id);
     // Each chunk remains an independently editable two-column navigation and Rapier ribbon.
     for(let start=0,chunk=0;start<rows.length-1;chunk++) {
       let end=start+1, length=gap(rows[start].p,rows[end].p);
       while(end<rows.length-1 && length+gap(rows[end].p,rows[end+1].p)<388) {
         length+=gap(rows[end].p,rows[end+1].p); end++;
       }
+      starts.push(Number(station.toFixed(4)));
+      station+=length;
       const group=rows.slice(start,end+1), base=`bi-${s.id}-${chunk}`;
-      const ribbon=(key:string,name:string,right:number,left:number,color:string,paint=false)=>{
-        const mesh=terrainPatch(key,name,group.map(r=>[at(r,right,paint ? .045 : 0),at(r,left,paint ? .045 : 0)]),color,'terrain-grid','firm');
-        if(paint)mesh.solid=false;else mesh.terrain!.traffic='two-way';
-        objects.push(mesh);
-      };
-      ribbon(base,s.name,half,-half,'#474c4d');
-      if(!focus) ribbon(base+'-axis','Yellow centerline',.12,-.12,'#efbd58',true);
+      const mesh=terrainPatch(base,s.name,group.map(r=>[at(r,half),at(r,-half)]),"#474c4d","terrain-grid","firm");
+      mesh.terrain!.traffic="two-way";
+      objects.push(mesh);
       start=end;
     }
-    if(focus) objects.push(...viaductMarkings(s,rows,half,profile.median/2+profile.laneWidth));
+    // Keep the full landing clear even when the other arms are unloaded.
+    const margin=(node:string)=>{
+      const arms=mouths.get(node)!;
+      return arms.length<3 ? 0 : Math.max(...arms.map(a=>
+        regionalDimensions(roadProfile(roads[a.index].profile)!).width/2))+.6;
+    };
+    sections["bi-"+s.id]={...profile,starts,begin:Number((starts[0]+margin(s.from)).toFixed(4)),
+      end:Number((station-margin(s.to)).toFixed(4))};
+    endStations.set(s.to,station);
     if(s.id==='internacional-deck') objects.push(...viaductLights(rows,half));
     builtStructures(s,rows,half,objects);
     if(s.id==='internacional-deck'||s.id==='matadero-bridge'||s.id==='i5-2') {
@@ -322,5 +279,5 @@ export function binationalRoads() {
     object.yaw = Number(object.yaw.toFixed(5));
     if (object.terrain) object.terrain.points = object.terrain.points.map(p => p.map(n => Number(n.toFixed(5))) as V3);
   }
-  return {objects,paths,spawns};
+  return {objects,paths,spawns,sections};
 }

@@ -1,3 +1,4 @@
+import { streetEdges } from "../roads/regionalCurbs.ts";
 import { makePieceObject, pieceById, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
 import { bajaCorridors, bajaDistricts } from "../roads/bajaCaliforniaCorridors.ts";
 import { regionalJunctions } from "../roads/regionalJunctions.ts";
@@ -113,16 +114,6 @@ function streetSites(roads:RoadShape[]):Footprint[] {
       yaw:Math.atan2(b[0]-a[0],b[2]-a[2])*degrees};
   }));
 }
-function walk(id:string,a:V3,b:V3,side:number,width:number) {
-  const length=cross(a,b), dx=(b[0]-a[0])/length,dz=(b[2]-a[2])/length;
-  const curb=side*(width/2+1.1), run=length-width-.5, slope=(b[1]-a[1])/length;
-  const h=Math.max(.35,Math.abs(run*slope)/3.8);
-  const sidewalk=colliderBox(id,"sidewalk",[(a[0]+b[0])/2+dz*curb,(a[1]+b[1])/2+.095-h,(a[2]+b[2])/2-dx*curb],
-    [run,h,2.2],"#b8afa2",-Math.atan2(dz,dx)*degrees);
-  sidewalk.name="Downtown · parcel sidewalk";
-  sidewalk.parts[0].rise=run*slope/h;
-  return sidewalk;
-}
 function pier(shore:V3, surface:Ground) {
   const length=imperialBeachPier.length, endX=shore[0]-length, y=shore[1]+.06;
   const deck=colliderBox("bin-ib-wood-pier","pier",[shore[0]-length/2,y-.35,shore[2]],[length,1,4],"#a78662");
@@ -151,9 +142,9 @@ export function districtObjects(land:LayoutObject[], roads:RoadShape[]):LayoutOb
       const a=p.points[i-1],b=p.points[i], id=p.id+"-"+(i-1);
       // makeDeck includes shoulders outside its marked lane width.
       const deck=makeDeck(id,a,b,(p.width-2)*Math.cos(Math.PI/6));
-      junctions.finish(deck,p,i-1);
+      const grade=junctions.finish(deck,p,i-1);
       deck.name=p.name; objects.push(deck);
-      if (p.id.startsWith("bin-horton")) for(const side of [-1,1]) objects.push(walk(id+"-walk-"+(side+1),a,b,side,p.width));
+      if(grade)objects.push(...streetEdges(id,a,b,p.width,grade));
     }
   }
   const surveyAnchors=[origin,pierAnchor,...["sd-barrio-logan","sd-hillcrest","sd-north-park","sd-otay-mesa"].map(id=>{

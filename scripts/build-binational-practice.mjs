@@ -49,7 +49,7 @@ for(const tile of relief.waters) {
 }
 const landmarks=districtObjects(relief.land,[...network.paths,...districts,...expansion.paths]);
 const layout=parseLayout({...emptyLayout(id),title:"San Diego–Baja",base:"replace",repeat:false,ground:false,
-  spawns:network.spawns,objects:[...network.objects.filter(o=>!o.id.endsWith("-axis")),...expansion.objects,...landmarks,...regionalMarinaObjects(),...siteObjects,...regionalAirportObjects(region.project,fieldElevation),...relief.land,...relief.waters]});
+  spawns:network.spawns,objects:[...network.objects,...expansion.objects,...landmarks,...regionalMarinaObjects(),...siteObjects,...regionalAirportObjects(region.project,fieldElevation),...relief.land,...relief.waters]});
 const doc=parseMapDocument(withLayoutMap({schema_version:2,map_id:id,sky:"foggy_day",
   coordinate_system:{units:"meters",up_axis:"y",forward_axis:"+z"},cell:[1000,1000],surface:{road_y:0},
   layout:{kind:"fixed_grid",origin:[0,0],size:[1,1]},visuals:[],roads:[],buildings:[],
@@ -64,7 +64,10 @@ const bytes=JSON.stringify(doc)+"\n";
 // The server's authenticated editor test has a tighter limit than an installed world.
 if(Buffer.byteLength(bytes)>1024*1024-2048 || layout.objects.length>2048)throw Error("Regional world exceeds live editor test budget: "+Buffer.byteLength(bytes)+" bytes / "+layout.objects.length+" objects");
 const path=new URL("../avenlab-server/src/assets/blocks/"+id+"_colliders.json",import.meta.url);
+const sections=new URL("../frontend/src/worldBuilder/roads/regionalSections.json",import.meta.url);
+const profilesJSON=JSON.stringify(network.sections,null,2)+"\n";
 if(process.argv.includes("--check")){
+  if(readFileSync(sections,"utf8")!==profilesJSON)throw Error("Rebuild the regional lane profiles");
   if(readFileSync(path,"utf8")!==bytes)throw Error("Rebuild the regional practice map");
-}else writeFileSync(path,bytes);
+}else { writeFileSync(path,bytes); writeFileSync(sections,profilesJSON); }
 console.log(layout.title,{objects:layout.objects.length,land:relief.land.length,water:relief.waters.length,roads:network.paths.length,airports:airports.length,bytes:Buffer.byteLength(bytes)});

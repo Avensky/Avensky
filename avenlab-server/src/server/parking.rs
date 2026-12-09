@@ -23,7 +23,7 @@ impl Bay<'_> {
     }
 }
 
-fn eligible_marker(o: &LayoutObject) -> bool {
+pub(super) fn eligible_marker(o: &LayoutObject) -> bool {
     o.piece == "parking-bay"
         && !o.solid
         && (2.0..=4.0).contains(&o.size[0])

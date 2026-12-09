@@ -333,7 +333,7 @@ export const LayoutInstances = memo(function LayoutInstances({
             !o.model &&
             !o.vehicle &&
             o.id !== exclude &&
-            (!collisionOnly || o.solid || (limitCityScenery && !wireframe && (o.piece==="lane-paint" || o.piece==="downtown-signal-head"))),
+            (!collisionOnly || o.solid || (limitCityScenery && !wireframe && (o.piece==="lane-paint" || o.piece==="parking-bay" || o.piece==="downtown-signal-head"))),
         )
         .flatMap((item) => {
           const raw=tile && parcelIndex(item.piece)!==undefined ? skylineParts(item)
@@ -341,7 +341,7 @@ export const LayoutInstances = memo(function LayoutInstances({
             : item.piece===LIFT ? [...item.parts, ...basculeRailParts(item)] : item.parts;
           const base=wireframe ? raw : freewaySurfaceParts(item,raw);
           return (detailed && (!lowDetail || item.piece===aquariumPiece) ? structureParts(item,base,transit.fittedBore,!!tunnels) : base)
-            .filter((part) => (!collisionOnly || part.solid !== false || (limitCityScenery && !wireframe && (item.piece==="lane-paint" || item.piece==="downtown-signal-head" || item.piece==="downtown-signal-post" || (item.piece==="excavated-road" && isRoadFinish(part))))) &&
+            .filter((part) => (!collisionOnly || part.solid !== false || (limitCityScenery && !wireframe && (item.piece==="lane-paint" || item.piece==="parking-bay" || item.piece==="downtown-signal-head" || item.piece==="downtown-signal-post" || (item.piece==="excavated-road" && isRoadFinish(part))))) &&
               !(live && detailed && (item.piece==="lamp" || item.piece==="pass-marker") && part===item.parts.at(-1)))
             .map((part) => ({ item, part }));
         }),
@@ -363,7 +363,7 @@ export const LayoutInstances = memo(function LayoutInstances({
       if (facade) { facades[facade].push(entry); continue; }
       if(field && item.piece==="crossing-bank" && part===item.parts[0]){banks.push(entry);continue;}
       const downtownDeck = downtownAsphalt(item,part);
-      const finish=tile && (downtownDeck ? "asphalt" : part===item.parts[0] && streetFinish(item));
+      const finish=tile && (downtownDeck ? "asphalt" : (part===item.parts[0] || ((item.piece==="sidewalk" || (item.piece==="excavated-road" && item.id.startsWith("bin-"))) && part.solid!==false)) && streetFinish(item));
       if(finish==="concrete"){walks.push(entry);continue;}
       if (covered && (downtownDeck || (part === item.parts[0] && pavedSlabs.has(item.piece)))) {
         const { position: [x, y, z], size } = partTransform(item, part);

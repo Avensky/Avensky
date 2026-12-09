@@ -70,7 +70,7 @@ test("all 14 heads face their actual lanes, sit on brackets and clear the paveme
       }
       // The two yellow lines and all edge/bike stripes stop before the bar.
       const deck=object(path.id+"-"+(start?0:path.points.length-2));
-      for(const stripe of deck.parts.slice(1).filter(p=>p.color!=="#f3f1db")){
+      for(const stripe of deck.parts.slice(1).filter(p=>p.solid===false && p.color!=="#f3f1db")){
         const {position:[u,,v],size}=partTransform(deck,stripe);
         near(dot(u-bar.position[0],v-bar.position[2],x,z)-Math.max(size[0],size[2])/2,.48);
       }
@@ -78,7 +78,7 @@ test("all 14 heads face their actual lanes, sit on brackets and clear the paveme
   }
 });
 
-test("sloped crosswalks and bars stay on the road, with no controls on bends",async t=>{
+test("level crosswalks and bars stay on the road, with no controls on bends",async t=>{
   await RAPIER.init();
   const world=makeWorld(doc.authored_layout);
   let bars=0, samples=0;

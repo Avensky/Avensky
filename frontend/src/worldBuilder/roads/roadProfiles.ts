@@ -178,3 +178,11 @@ export function profileLanePaths(item:LayoutObject,spec:RoadProfile) {
   }
   return result;
 }
+
+// Game metres. Keep the shoulder outside the through lanes, including the
+// 17 cm intruding parapet lip. Narrow two-lane connectors keep their verge.
+export function regionalDimensions(profile: RoadProfile) {
+  const {lanes,laneWidth,median}=profile;
+  const shoulder=profile.family!=="street" && lanes>=4 ? 3.35 : profile.shoulder;
+  return {lanes,laneWidth,median,shoulder,width:lanes*laneWidth+median+2*shoulder};
+}

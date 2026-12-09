@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'frontend/src/worldBuilder/**'
+      - 'avenlab-server/src/server/parking*.rs'
+      - 'avenlab-server/src/server/tests/parking.rs'
       - 'avenlab-server/src/world_sessions/regional.rs'
       - 'avenlab-server/src/world_sessions/horton_signal.rs'
       - 'frontend/src/net/regionalLand.ts'
@@ -150,7 +152,7 @@ jobs:
           node-version: 24
       - name: Verify district spawns, individual building colliders and the P1 ramp
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml three_cities
-      - run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml -- regional_land regional_entry regional_rally_frs horton_signal world_resume parking_is_exclusive
+      - run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml -- regional_land regional_entry regional_rally_frs horton_signal world_resume parking_is_exclusive regional_curb_parking parking_rules
       - run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
       - name: Verify mixed regional terrain clients in a shared room
         env:
