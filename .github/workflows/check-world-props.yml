@@ -1,0 +1,21 @@
+name: Individual World Builder prop checks
+on:
+  push:
+    branches: [audit/individual-world-prop-checks]
+    paths: ['scripts/check-world-props.mjs', '.github/workflows/check-world-props.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Retrieve commercial buildings only
+        run: git lfs pull --include="frontend/public/models/buildings/commercial/**" --exclude=""
+        continue-on-error: true
+      - run: npm --prefix frontend ci --ignore-scripts
+      - run: node scripts/check-world-props.mjs
