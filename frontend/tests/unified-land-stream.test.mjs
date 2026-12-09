@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {applyRegionalLand} from "../src/net/regionalLand.ts";
+import source from "../../avenlab-server/src/assets/blocks/binational_practice_colliders.json" with {type:"json"};
+
+const layout=source.authored_layout;
+const land=layout.objects.filter(o=>o.id.startsWith("binational-land-"));
+const [a,b,c]=land;
+const [road,water]=[layout.objects[0],layout.objects.at(-1)];
+const map={map_id:source.map_id,map_revision:"revision",combat_world_id:5,
+  regionalLand:{start:1,count:2,sequence:0},authored_layout:{...layout,objects:[road,a,b,water]}};
+const d={world_id:5,map_revision:"revision",sequence:1,order:[b.id,c.id],added:[c]};
+
+test("a crossing preserves the shared road, water, tile identities and authored order",()=>{
+  const next=applyRegionalLand(map,d);
+  assert.deepEqual(next.authored_layout.objects,[road,b,c,water]);
+  assert.equal(next.authored_layout.objects[1],b);
+  assert.deepEqual(map.authored_layout.objects,[road,a,b,water]);
+  assert.equal(applyRegionalLand(next,d),next);
+  const empty=applyRegionalLand(next,{...d,sequence:2,order:[],added:[]});
+  assert.deepEqual(empty.authored_layout.objects,[road,water]);
+  const back=applyRegionalLand(empty,{...d,sequence:3,order:[a.id,b.id],added:[a,b]});
+  assert.deepEqual(back.authored_layout,map.authored_layout);
+});
+test("late rooms and revisions are ignored, incomplete or repeated terrain forces resync",()=>{
+  for (const diff of [{world_id:6},{map_revision:"old"},{sequence:0}])
+    assert.equal(applyRegionalLand(map,{...d,...diff}),map);
+  for (const diff of [{sequence:2},{added:[]},{added:[b]},{added:[road]},{order:[b.id,b.id]},
+    {order:[a.id,b.id]},{order:[water.id]},{order:undefined}])
+    assert.equal(applyRegionalLand(map,{...d,...diff}),null);
+  const legacy={...map,regionalLand:undefined};
+  assert.equal(applyRegionalLand(legacy,d),legacy);
+});

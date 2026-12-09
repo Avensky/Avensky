@@ -19,6 +19,7 @@ import { parseMapText, type MapDocument } from "../document/mapDocument";
 import { HARBOR_LOOP_COVER, WorldEditorHeader, WorldTile, WorldButton, WorldInputHints } from "../components/WorldEditorChrome";
 import { moveWorldFocus, useWorldMenuActions } from "../state/worldMenuActions";
 import { Icon } from "../components/EditorArtwork";
+import { districtSurvey } from "../generation/unifiedSurvey";
 import districtAtlas from "../generation/unifiedDistrictAtlas.json";
 import "../worldWorkspace.css";
 
@@ -46,6 +47,7 @@ export function WorldProjectsPanel() {
   const [refreshing, setRefreshing] = useState(true), [busyLabel, setBusyLabel] = useState("Opening world…");
   const projects = useWorldProjectStore(s => s.projects), projectStatus = useWorldProjectStore(s => s.status);
   const district = districtAtlas.districts.find(entry => entry.id === districtId) ?? districtAtlas.districts[0];
+  const references = tab === "Districts" ? districtSurvey(district.id) : [];
   const maps = useWorldCatalog(s => s.maps), catalogStatus = useWorldCatalog(s => s.status);
   const project = projects.find(p => p.id === selected);
   const groups = worldTemplateGroups([harborTemplate, ...maps.filter(map => map.id !== HARBOR_LOOP_ID)]);
@@ -103,7 +105,8 @@ export function WorldProjectsPanel() {
     if (action === "back") back();
     else if (action === "previous_tab" || action === "next_tab") {
       if (page !== "list") return;
-      change(tab === "Projects" ? "Districts" : tab === "Districts" ? "Templates" : "Projects");
+      const tabs = ["Projects", "Districts", "Templates"];
+      change(tabs[(tabs.indexOf(tab) + (action === "previous_tab" ? 2 : 1)) % tabs.length]);
     } else moveWorldFocus(root.current, action);
   });
   const run = async (work: (current: () => boolean) => Promise<unknown>, label = "Opening world…") => {
@@ -151,7 +154,7 @@ export function WorldProjectsPanel() {
       {regionalCovers[featuredId] && <p>{regionalCovers[featuredId].detail}</p>}
     </section>}
     <aside className="ww-panel" id="world-work-panel" role="tabpanel" aria-labelledby={"world-tab-" + tab.toLowerCase()} aria-busy={busy}>
-      <header className="ww-panel-heading"><small>WORLD EDITOR</small><h2>{page === "create" ? "Create local draft" : page === "manage" ? "World Details" : page === "delete" ? "Delete draft?" : tab === "Projects" ? "World Projects" : "Map templates"}</h2></header>
+      <header className="ww-panel-heading"><small>WORLD EDITOR</small><h2>{page === "create" ? "Create local draft" : page === "manage" ? "World Details" : page === "delete" ? "Delete draft?" : tab === "Projects" ? "World Projects" : tab === "Districts" ? "District atlas" : "Map templates"}</h2></header>
       <div className="ww-panel-scroll" inert={busy}>
         {page === "list" && tab === "Projects" && <>
           <div className="ww-card-grid">
@@ -172,6 +175,14 @@ export function WorldProjectsPanel() {
           <section aria-label="Selected district details">
             <h3>{district.label}</h3>
             <p className="ww-note">Build phase {district.milestone} · {district.zone.replaceAll("_", " ")}</p>
+            {references.length > 0 && <>
+              <h3>Survey references</h3>
+              <p className="ww-note">Approximate locations in the regional survey. Heights use game scale and can differ from edited roads.</p>
+              <ul>{references.map(site => <li key={site.id}>
+                <strong>{site.name}</strong> · sector {site.sector.join(", ")} · {site.cover}
+                {site.y !== null && <> · {site.y.toFixed(1)} m</>}
+              </li>)}</ul>
+            </>}
             <h3>Places to build</h3>
             <ul>{district.places.map(place => <li key={place}>{place}</li>)}</ul>
             <h3>Road connections</h3>
@@ -181,7 +192,7 @@ export function WorldProjectsPanel() {
                 return destination ? <WorldButton key={id} onPress={() => setDistrictId(id)}>{destination.label}</WorldButton> : null;
               })}
             </div>
-            <p className="ww-note">The map is a planning reference. Open an existing project in Projects to edit geometry; Test Drive still requires the isolated editor test session.</p>
+            <p className="ww-note">Open a draft in Projects to edit geometry. Test Drive runs in an isolated editor session.</p>
           </section>
         </>}
         {page === "list" && tab === "Templates" && <>

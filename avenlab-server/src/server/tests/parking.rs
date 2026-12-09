@@ -73,6 +73,7 @@ async fn fixture() -> (Server, String, Value, usize, Value) {
 async fn parking_is_exclusive_per_world_and_survives_rejoin_and_sqlite_restart() {
     let (s, a, identity, id, revision) = fixture().await;
     let command = |action: &str| json!({"action":action,"world_id":id,"revision":revision});
+    s.data.lock().await.authored.main_world = Some(id);
     park(&s, &a, 12., 4.).await;
     let mut forged = command("parking_reserve");
     forged["id"] = json!("lower");
@@ -80,6 +81,13 @@ async fn parking_is_exclusive_per_world_and_survives_rejoin_and_sqlite_restart()
     let saved = s.handle(&a, forged).await.unwrap();
     assert_eq!(saved["parking"]["bay"]["id"], "upper");
     assert_eq!(saved["parking"]["bay"]["yaw"], 90.);
+    let checkpoints = || async {
+        let data = s.data.lock().await;
+        data.profiles.values().flat_map(|p| p.world_resumes.values().cloned()).collect::<Vec<_>>()
+    };
+    let saved_positions = checkpoints().await;
+    assert_eq!(saved_positions.len(), 1);
+    assert_eq!(saved_positions[0].world_id, id);
     let (b, _, _) = client(&s, "Driver B").await;
     join(&s, &b, id).await;
     assert!(s.handle(&b, command("parking_get")).await.unwrap()["parking"]["bay"].is_null());
@@ -91,6 +99,7 @@ async fn parking_is_exclusive_per_world_and_survives_rejoin_and_sqlite_restart()
         .await
         .unwrap_err()
         .contains("reserved"));
+    assert_eq!(checkpoints().await, saved_positions, "denied claims cannot advance a checkpoint");
     assert!(s
         .handle(&a, command("parking_return"))
         .await

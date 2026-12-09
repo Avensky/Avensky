@@ -1,12 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createServer } from "vite";
+import {advanceTransport,validateTransportRequest,transportNeedsPickup} from "../src/game/hub/worldTransportRequests.ts";
 
-test("single-world transport requests guard garage taxi, delivery and roadside rescue", async () => {
-  const server = await createServer({appType:"custom",logLevel:"error",server:{middlewareMode:true,hmr:false,ws:false}});
-  try {
-    const {advanceTransport,validateTransportRequest,transportNeedsPickup} =
-      await server.ssrLoadModule("/src/game/hub/worldTransportRequests.ts");
+test("single-world transport requests guard garage taxi, delivery and roadside rescue", () => {
     const point = (districtId) => ({worldId:9,districtId,position:[15,1,23]});
     const taxi = {id:"ride-1",ownerId:"player-1",service:"taxi",origin:point("downtown"),
       destination:point("highland"),phase:"requested"};
@@ -27,5 +23,4 @@ test("single-world transport requests guard garage taxi, delivery and roadside r
     }
     assert.throws(()=>advanceTransport(taxi,"assigned"),/Dispatch must confirm/);
     assert.throws(()=>validateTransportRequest({...taxi,origin:point("bad space")}),/valid owner/);
-  } finally { await server.close(); }
 });

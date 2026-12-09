@@ -1,5 +1,6 @@
 //! One immutable map and one isolated Rapier world per occupied game world.
 //! The server's existing 60 Hz scheduler ticks all worlds; idle worlds are dropped.
+mod regional;
 use crate::{
     physics::{PhysicsWorld, SIMULATION_DT},
     spawn::Team,
@@ -26,6 +27,7 @@ pub struct CompletedRound {
     pub players: Vec<RoundPlayerSnapshot>,
 }
 pub struct WorldRuntime {
+    regional: Option<regional::RegionalStream>,
     pub game: SharedGameState,
     pub physics: PhysicsWorld,
     pub round: Option<crate::ctf::CtfRound>,
@@ -49,10 +51,12 @@ impl WorldRuntime {
         };
         let mut game = SharedGameState::new();
         game.room_id = id;
-        Ok(Self::from_parts(game, physics))
+        let mut room = Self::from_parts(game, physics);
+        room.regional = regional::RegionalStream::installed(&room.physics);
+        Ok(room)
     }
     pub fn from_parts(game: SharedGameState, physics: PhysicsWorld) -> Self {
-        Self { game, physics, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
+        Self { game, physics, regional: None, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
             harbor_intel: Default::default(), hub: None, yard: Default::default(), transport: Default::default(), club: Default::default() }
     }
     pub fn enable_hub(&mut self) { self.hub = Some(crate::hub::Hub::default()); }
@@ -233,6 +237,7 @@ impl WorldRuntime {
     }
     /// No transport remains for a leased practice body. Clear all held intent.
     pub fn detach(&mut self,id:&str){
+        if let Some(stream) = &mut self.regional { stream.forget(id); }
         if self.club.team_race.as_ref().is_some_and(|heat| heat.holds_grid(id)) {
             self.withdraw_team_racer(id);
         }
@@ -249,7 +254,10 @@ impl WorldRuntime {
     }
     pub fn resume(&mut self,old:&str,new:&str,connection:&crate::server::Connection)->bool{
         if !self.game.entities.contains_key(old)||!self.physics.vehicles.contains_key(old){return false;}
+        // Keep the replacement socket's freshly admitted terrain window.
+        let regional = self.regional.take();
         self.leave(new); // Release the temporary admission entity, not the leased body.
+        self.regional = regional;
         if !self.physics.reassign_player(old,new){return false;}
         if let Some(trial) = self.club.trials.remove(old) {
             self.club.trials.insert(new.into(), trial);
@@ -264,6 +272,7 @@ impl WorldRuntime {
         self.game.register_client(new.into(),connection.tx.clone(),connection.frame.clone(),connection.input.clone());true
     }
     pub fn leave(&mut self, id: &str) {
+        if let Some(stream) = &mut self.regional { stream.forget(id); }
         self.withdraw_team_racer(id);
         self.club.trials.remove(id);
         self.clear_kayak_seat(id);
@@ -396,6 +405,7 @@ impl WorldRuntime {
         self.physics.simulation_time_s = self.game.tick as f64 / crate::physics::SIMULATION_HZ;
         self.service_yard();
         self.physics.step(SIMULATION_DT);
+        if self.game.tick % 6 == 0 { self.stream_regional_land(); }
         self.step_career_trials();
         self.service_roadside();
         if self.game.tick % 4 == 0 && let Some(hub) = &mut self.hub {

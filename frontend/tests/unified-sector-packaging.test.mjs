@@ -51,3 +51,11 @@ test("real installed regional world partitions without loss or unsafe claims",()
   const restored=restoreOriginalWorld(manifest,parts.sectors);
   assert.deepEqual(restored,doc,"round trip preserves sky, spawns, groups, order and authored geometry");
 });
+test("a rotated deck reaches neighbouring sectors along its world-space axis",()=>{
+  const deck={...object("deck",480,200,4,180),yaw:90};
+  const data=partitionWorldObjects([deck]);
+  assert.ok(data.coverage.find(c=>c.id==="s_1_0")?.load_sectors.includes("s_0_0"));
+  assert.throws(()=>partitionWorldObjects([{...deck,yaw:Infinity}]),/yaw/);
+  assert.throws(()=>partitionWorldObjects([object("overflow",1e30,0)]),/coverage/);
+  assert.match(buildUnifiedSectorPackage({check:true}).source_map_sha256,/^[a-f0-9]{64}$/);
+});

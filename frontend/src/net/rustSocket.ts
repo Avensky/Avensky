@@ -1,3 +1,4 @@
+import { applyRegionalLand } from "./regionalLand";
 import { validSmallCraftFields } from "./smallCraftSnapshot";
 import { receiveGround } from "../world/softGround";
 import { ridePayload } from "./rideSetup";
@@ -656,7 +657,9 @@ export function connectRustServer(): WebSocket {
         if (message.packed_input_version === 1) packedInputPeers.add(connection);
         if ([1,2,3].includes(message.compact_snapshot_version)) {
           snapshotVersion=message.compact_snapshot_version;
-          connection.send(JSON.stringify({type:'snapshot_format',version:message.compact_snapshot_version}));
+          const regional = new URLSearchParams(window.location.search).get("regionalStream") === "1";
+          connection.send(JSON.stringify({type:'snapshot_format',version:message.compact_snapshot_version,
+            ...(regional ? {regional_land: 1} : {})}));
         }
         state.setPlayerId(message.player_id);
         useNetworkStore.setState({
@@ -802,11 +805,21 @@ export function connectRustServer(): WebSocket {
           useWorldStore.setState({sectorChart:message.sectors});
         }
         return;
+      case "regional_land": {
+        if (message.world_id !== state.room_id) return;
+        const world = useWorldStore.getState();
+        const next = applyRegionalLand(world.map, message);
+        if (next !== world.map) {
+          if (next) world.setMap(next);
+          else retrySocket();
+        }
+        return;
+      }
       case "map_snapshot": {
         if(message.world_id!==undefined&&message.world_id!==state.room_id)return;
         const map = message.data as MapSnapshot | undefined;
         if (map && Array.isArray(map.chunks) && Array.isArray(map.visuals)) {
-          useWorldStore.getState().setMap({ ...map, combat_world_id: message.world_id });
+          useWorldStore.getState().setMap({ ...map, combat_world_id: message.world_id, regionalLand: message.regional_land });
           resumeDeployment();
         }
         return;

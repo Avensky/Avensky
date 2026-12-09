@@ -1,3 +1,4 @@
+import { useWorldStore } from "../store/world/worldStore";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DoubleSide, Group, Vector3, type PerspectiveCamera, type OrthographicCamera } from "three";
@@ -29,6 +30,7 @@ export function ThreeCityStream({layout,showSkyline,children}: {
   const localRange = resolveCityViewDistance(quality, viewDistance);
   const touch = useMemo(() => window.matchMedia?.("(pointer: coarse)")?.matches ?? false, []);
   const { skyline, clip } = threeCityRanges(localRange, viewDistance === "auto", touch, layout.map_id);
+  const regionalTrial = useWorldStore(s => !!s.map?.regionalLand);
   const binational = layout.map_id === "binational_practice";
   const surveyed = showSkyline && (layout.map_id === "mini_san_diego" || binational);
   const district = useMemo(() => surveyed ? { ...layout,
@@ -65,7 +67,7 @@ export function ThreeCityStream({layout,showSkyline,children}: {
   useLayoutEffect(() => () => farSurface?.geometry.dispose(), [farSurface]);
   return <group ref={root}>
     {surveyed && <MiniSanDiegoSurface key={layout.map_id} objects={layout.objects} binational={binational} />}
-    {surveyed && !binational && <CoastalPlanting objects={layout.objects} />}
+    {surveyed && (!binational || regionalTrial) && <CoastalPlanting objects={layout.objects} regional={binational} />}
     {grass.filter(tile => sector[0] >= tile.left-1 && sector[0] <= tile.right+1 &&
       sector[1] >= tile.top-1 && sector[1] <= tile.bottom+1).map(tile =>
       <GrassCover key={tile.key} objects={tile.objects} totalPatches={tile.totalPatches}/>)}

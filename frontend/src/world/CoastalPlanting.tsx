@@ -1,3 +1,4 @@
+import * as regionalSurvey from "../worldBuilder/generation/binationalGeo";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DoubleSide, Group, InstancedMesh, MeshLambertMaterial, Object3D, Vector3 } from "three";
@@ -60,7 +61,7 @@ function ShrubBeds({plants,base}:{plants:ShrubPlant[];base:MeshLambertMaterial})
     <FlowerBed kind="laurel-sumac" plants={batches.sumac} material={material}/></>;
 }
 
-export function CoastalPlanting({objects}:{objects:LayoutObject[]}) {
+export function CoastalPlanting({objects,regional=false}:{objects:LayoutObject[];regional?:boolean}) {
   const root=useRef<Group>(null);
   const point=useMemo(()=>new Vector3(),[]);
   const camera=useThree(s=>s.camera);
@@ -69,9 +70,9 @@ export function CoastalPlanting({objects}:{objects:LayoutObject[]}) {
   const [focus,setFocus]=useState([cx,cz]);
   const touch=useMemo(()=>window.matchMedia?.("(pointer: coarse)").matches ?? false,[]);
   const reduced=useMemo(()=>window.matchMedia?.("(prefers-reduced-motion: reduce)"),[]);
-  const ground=useMemo(()=>plantingGround(objects),[objects]);
-  const all=useMemo(()=>coastalPlanting(objects,ground),[objects,ground]);
-  const collectScrub=useMemo(()=>coastalScrub(ground,all),[ground,all]);
+  const ground=useMemo(()=>plantingGround(objects,regional),[objects,regional]);
+  const all=useMemo(()=>regional ? [] : coastalPlanting(objects,ground),[objects,ground,regional]);
+  const collectScrub=useMemo(()=>coastalScrub(ground,all,regional ? regionalSurvey : undefined),[ground,all,regional]);
   const shrubs=useMemo(()=>{
     const fast=touch || quality==="fast";
     return collectScrub((focus[0]+.5)*plantingTileSize,(focus[1]+.5)*plantingTileSize,

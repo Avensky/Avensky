@@ -267,6 +267,18 @@ impl Server {
             "parking_get" => {}
             "parking_reserve" => {
                 let (id, parked_pose) = room.checked_parking_pose(player, None)?;
+                if data
+                    .authored
+                    .documents
+                    .get(&world)
+                    .is_some_and(|doc| !saved_marker_exists(doc, &id))
+                {
+                    return Err("The space was removed. Rejoin the updated world.".into());
+                }
+                let changed = saved != Some(&id);
+                if changed && owners.is_some_and(|owners| owners.values().any(|b| b == &id)) {
+                    return Err("Another player reserved this space.".into());
+                }
                 // A valid parking reservation is a safe, server-confirmed
                 // checkpoint. Store it only for the configured main world.
                 // Coordinates remain read-only until the resume spawn path has
@@ -276,7 +288,8 @@ impl Server {
                     if let Some(map_id) = map_id {
                         let career = data.profile(&actor)?.career_id().to_owned();
                         let pos = parked_pose.translation.vector;
-                        let yaw = parked_pose.rotation.euler_angles().1;
+                        let forward = parked_pose.rotation * Vector::z();
+                        let yaw = forward.x.atan2(forward.z);
                         let profile = data.profiles.get(&actor).ok_or("Profile unavailable.")?;
                         let revision = profile.world_resumes.get(&career)
                             .map_or(Some(1), |v| v.revision.checked_add(1));
@@ -291,26 +304,15 @@ impl Server {
                                 revision,
                             };
                             if next.valid() {
-                                if previous.is_none() { previous = Some(data.clone()); }
+                                previous = Some(data.clone());
                                 data.profiles.get_mut(&actor).unwrap()
                                     .world_resumes.insert(career, next);
                             }
                         }
                     }
                 }
-                if data
-                    .authored
-                    .documents
-                    .get(&world)
-                    .is_some_and(|doc| !saved_marker_exists(doc, &id))
-                {
-                    return Err("The space was removed. Rejoin the updated world.".into());
-                }
-                if saved != Some(&id) {
-                    if owners.is_some_and(|owners| owners.values().any(|b| b == &id)) {
-                        return Err("Another player reserved this space.".into());
-                    }
-                    previous = Some(data.clone());
+                if changed {
+                    previous.get_or_insert_with(|| data.clone());
                     data.parking
                         .entry(world)
                         .or_default()

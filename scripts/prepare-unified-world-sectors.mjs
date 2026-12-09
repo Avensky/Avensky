@@ -7,6 +7,7 @@
  * Usage: node scripts/prepare-unified-world-sectors.mjs --out /tmp/avensky-sectors
  *        node scripts/prepare-unified-world-sectors.mjs --check
  */
+import {createHash} from "node:crypto";
 import {readFileSync, writeFileSync, mkdirSync} from "node:fs";
 import {resolve, dirname, join} from "node:path";
 import {fileURLToPath} from "node:url";
@@ -19,7 +20,7 @@ const activeMap="binational_practice";
 const cellSize=512;
 const coords=point=>Array.isArray(point)&&point.length===3&&point.every(Number.isFinite);
 const sectorKey=(x,z)=>"s_"+x+"_"+z;
-const at=n=>Math.floor(n/cellSize);
+
 
 /** An object is stored exactly once but indexed by every sector overlapping its
  * horizontal axis-aligned footprint. Neighbour loading must use coverage keys,
@@ -40,9 +41,13 @@ export function partitionWorldObjects(objects, {mapId=activeMap,cell=cellSize}={
     let sector=sectors.get(key);
     if(!sector){sector={id:key,x,z,objects:[]};sectors.set(key,sector)}
     sector.objects.push(object); // no mutation of object data or IDs
-    const width=object.size[0]/2,depth=object.size[2]/2;
+    if(!Number.isFinite(object.yaw)) throw Error("Invalid authored yaw");
+    const angle=object.yaw*Math.PI/180, c=Math.abs(Math.cos(angle)), s=Math.abs(Math.sin(angle));
+    const width=(object.size[0]*c+object.size[2]*s)/2,depth=(object.size[0]*s+object.size[2]*c)/2;
     const loX=Math.floor((object.position[0]-width)/cell),hiX=Math.floor((object.position[0]+width)/cell);
     const loZ=Math.floor((object.position[2]-depth)/cell),hiZ=Math.floor((object.position[2]+depth)/cell);
+    if (![loX,hiX,loZ,hiZ].every(Number.isSafeInteger) || (hiX-loX+1)*(hiZ-loZ+1)>65536)
+      throw Error("Invalid authored coverage");
     for(let a=loX;a<=hiX;a++)for(let b=loZ;b<=hiZ;b++){
       const overlap=sectorKey(a,b);
       const ids=coverage.get(overlap)??new Set();
@@ -131,7 +136,7 @@ export function buildUnifiedSectorPackage({out,check=false}={}){
     world_header:worldHeader,layout_header:layoutHeader,
     original_object_order:originalObjects.map(object=>object.id),
     note:"Offline build preparation only; no multiplayer loader or map merging is installed.",
-    world_map:activeMap,source_map_sha256:null,source_object_count:sectors.object_count,
+    world_map:activeMap,source_map_sha256:createHash("sha256").update(current).digest("hex"),source_object_count:sectors.object_count,
     cell_m:sectors.cell_m,sector_count:sectors.sectors.length,
     sectors:sectors.sectors.map(s=>({id:s.id,file:"sectors/"+s.id+".json",
       object_count:s.objects.length,bounds_m:[s.x*sectors.cell_m,s.z*sectors.cell_m,(s.x+1)*sectors.cell_m,(s.z+1)*sectors.cell_m]})),

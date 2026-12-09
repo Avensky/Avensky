@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - 'frontend/src/worldBuilder/**'
+      - 'avenlab-server/src/world_sessions/regional.rs'
+      - 'frontend/src/net/regionalLand.ts'
+      - 'frontend/tests/unified-*.test.mjs'
+      - 'deploy/staging-access/regional-land.test.mjs'
+      - 'scripts/prepare-unified-world-sectors.mjs'
       - 'frontend/src/world/*hreeCity*.ts*'
       - 'frontend/src/world/CityScene.tsx'
       - 'frontend/src/store/presentation/renderSettingsStore.ts'
@@ -98,7 +103,7 @@ jobs:
       - run: node scripts/build-three-city-properties.mjs --check
       - run: node scripts/build-binational-practice.mjs --check
       - run: node scripts/prepare-unified-world-sectors.mjs --check
-      - run: node --test frontend/tests/unified-sector-packaging.test.mjs
+      - run: node --test frontend/tests/unified-*.test.mjs frontend/tests/world-garage-resume.test.mjs frontend/tests/world-transport-requests.test.mjs frontend/tests/regional-tow-yards.test.mjs
       - run: node scripts/build-driving-map.mjs binational_practice --check
       - run: node --test frontend/tests/binational-*.test.mjs frontend/tests/baja-california-corridors.test.mjs frontend/tests/city-planning-blocks.test.mjs frontend/tests/san-diego-districts.test.mjs
       - run: node scripts/sync-world-builder-map.mjs
@@ -143,7 +148,12 @@ jobs:
           node-version: 24
       - name: Verify district spawns, individual building colliders and the P1 ramp
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml three_cities
+      - run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml -- regional_land world_resume parking_is_exclusive
       - run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
+      - name: Verify mixed regional terrain clients in a shared room
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
+        run: node --test deploy/staging-access/regional-land.test.mjs
       - name: Drive the district starts, underground ramps and four-lane viaduct with two players
         env:
           AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server

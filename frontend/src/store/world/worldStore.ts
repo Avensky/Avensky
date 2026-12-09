@@ -90,6 +90,7 @@ export type MapSnapshot = {
   sky?: WorldSkyPreset;
   team_spawns?: { red: MapSpawnPoint[]; blue: MapSpawnPoint[] };
   authored_layout?: WorldLayout;
+  regionalLand?: import("../../net/regionalLand").LandWindow;
   schema_version: number;
   map_id: string;
 

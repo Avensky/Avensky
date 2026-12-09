@@ -56,3 +56,42 @@ Prioritize Lake Hodges, San Vicente, Lower Otay, El Capitan, and Lake Cuyamaca; 
 - `frontend/src/worldBuilder/document/mapDocument.ts`
 
 These are implementation notes and archive labels; actual backups and server-side migrations are separate verified operations.
+
+## Regional terrain delivery trial
+
+Use a development client with `?regionalStream=1` and join an installed
+`binational_practice` room. The client asks for regional land version 1 during
+snapshot negotiation. A normal URL, older peer, edited map or unsupported
+survey layout uses the complete setup. A room can host both kinds of client.
+
+The server keeps all collision and gameplay objects. It sends each opted-in
+driver the terrain overlapping a 19 × 19 window of 512 m cells, initially at the
+team pad. At 10 Hz it checks the authoritative car position. A cell change sends
+the ordered list of visible tile IDs and only the newly required land geometry
+on the reliable queue. The client swaps the land slice atomically, preserving
+the full road graph, airport data, water, object order and map revision. A
+missing dependency triggers recovery. A stale room or map packet is ignored.
+The offline sector manifest remains a separate migration tool. Its source-file
+hash is not the server's normalized map revision.
+
+The opt-in renderer uses regional land cover and ground triangles to place
+nearby shrubs. Districts in World Builder now show matching surveyed locations,
+sector coordinates, ground height and cover where available. These pins have
+no spawn or routing authority.
+
+### Repeatable checks
+
+- Run `node scripts/prepare-unified-world-sectors.mjs --check` and
+  `node --test frontend/tests/unified-*.test.mjs frontend/tests/geo-coastal-scrub.test.mjs`.
+- Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- regional_land world_resume parking_is_exclusive --nocapture`.
+  With the 2,046-object source, the red team's setup measured 1,248,728 bytes
+  versus 1,517,967 unfiltered. Moving its body east one cell sent 21,958 bytes.
+  The test moves bodies directly and checks return ordering and peer isolation.
+- Build the server and run `AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test deploy/staging-access/regional-land.test.mjs`.
+  Local WebSocket clients received 1,502 and 2,046 objects in the same room
+  with identical collider lists. Both BRZs established four-wheel contact.
+
+Keep this trial off by default pending a continuous two-driver road crossing,
+high-speed returns, remote cameras, extended flight views, reconnect at distance,
+client mesh rebuild and server tick timings, and physical phone review. The
+Bay Loop, garage restore and legacy map transforms remain separate work.

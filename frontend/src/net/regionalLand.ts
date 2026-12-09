@@ -1,0 +1,41 @@
+import type { MapSnapshot } from "../store/world/worldStore";
+import type { LayoutObject } from "../worldBuilder/document/layoutDocument";
+
+export type LandWindow = { start: number; count: number; sequence: number };
+type Delta = {
+  world_id: number; map_revision: string; sequence: number; order: string[]; added: LayoutObject[];
+};
+const tile = (o: LayoutObject) => o?.piece === "terrain-grid" && typeof o.id === "string"
+  && o.id.startsWith("binational-land-") && Array.isArray(o.terrain?.points);
+
+/** Ordered, reliable socket. Ignore stale deliveries. A missing dependency
+ * requires a fresh admission before replacing any part of the existing map. */
+export function applyRegionalLand(map: MapSnapshot | null, delta: Delta): MapSnapshot | null {
+  const window = map?.regionalLand, layout = map?.authored_layout;
+  if (!map || !window || !layout || map.map_id !== "binational_practice" ||
+      map.combat_world_id !== delta.world_id || !map.map_revision || map.map_revision !== delta.map_revision ||
+      delta.sequence <= window.sequence) return map;
+  const { start, count, sequence } = window;
+  if (delta.sequence !== sequence + 1 || !Number.isSafeInteger(start) || start < 0 ||
+      !Number.isSafeInteger(count) || count < 0 || start + count > layout.objects.length ||
+      !Array.isArray(delta.order) || !Array.isArray(delta.added) ||
+      delta.order.length > 2048 || delta.added.length > delta.order.length) return null;
+  const previous = layout.objects.slice(start, start + count);
+  if (!previous.every(tile)) return null;
+  const available = new Map(previous.map(o => [o.id, o]));
+  for (const o of delta.added) {
+    if (!tile(o) || available.has(o.id)) return null;
+    available.set(o.id, o);
+  }
+  const next: LayoutObject[] = [];
+  for (const id of delta.order) {
+    const object = available.get(id);
+    if (!object) return null;
+    next.push(object);
+    available.delete(id);
+  }
+  if (delta.added.some(o => available.has(o.id))) return null;
+  const objects = [...layout.objects.slice(0, start), ...next, ...layout.objects.slice(start + count)];
+  return { ...map, regionalLand: { start, count: next.length, sequence: delta.sequence },
+    authored_layout: { ...layout, objects } };
+}
