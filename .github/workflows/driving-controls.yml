@@ -168,6 +168,10 @@ on:
       - "frontend/tests/tank-weapons.test.mjs"
       - ".github/workflows/driving-controls.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -179,6 +183,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci
       - name: Verify input ownership, vehicle entry and contextual actions
         working-directory: frontend
