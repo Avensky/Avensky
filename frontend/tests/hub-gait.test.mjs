@@ -5,7 +5,8 @@ import { AnimationMixer, BufferGeometry, Float32BufferAttribute, Quaternion, Vec
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshBVH } from 'three-mesh-bvh';
 import { createServer } from 'vite';
-import { loadWardrobeGeometry } from '../scripts/load-wardrobe-geometry.mjs';
+import { hubAuditRigs } from '../scripts/hub-audit-rigs.ts';
+import { dressedRig } from './support/hub-dressed-rig.mjs';
 import { HUB_GAITS, gaitCycleDistance, sampleGaitFoot, sampleHubGait } from '../src/game/hub/hubGait.ts';
 
 const clamp = value => Math.max(0, Math.min(1, value));
@@ -90,25 +91,26 @@ test('opt-in pelvis and ball-joint tracks preserve every legacy emote track when
   } finally { await vite.close(); }
 });
 
-test('both dressed heroes keep hands clear of legs and stock garments throughout traversal', async t => {
+test('dressed rigs keep hands clear of legs and stock garments throughout traversal', async t => {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
   try {
     const { prepareVillager, applyVillagerLook } = await vite.ssrLoadModule('/src/game/characters/villagerModel.ts');
     const { characterLook } = await vite.ssrLoadModule('/src/game/characters/characterCatalog.ts');
     const { buildEmoteClips } = await vite.ssrLoadModule('/src/game/characters/garageEmotes.ts');
     const { createHubCharacterMotion, createHubCharacterEmotes, measureHubGait, measureHubVaultRig } = await vite.ssrLoadModule('/src/game/hub/hubCharacterMotion.ts');
-    for (const female of [true, false]) await t.test(female ? 'Vesper stock skirt' : 'Rook stock trousers', async t => {
-      const path = female ? 'public/models/characters/villagers/villager-female/villager-female.portrait.glb' : 'public/models/characters/villagers/villager-male/villager-male.glb';
-      const bytes = await readFile(path);
-      if (bytes.subarray(0, 4).toString() !== 'glTF') return t.skip('Real hero asset is an LFS pointer; materialize the existing official GLB for surface clearance evidence.');
-      const scene = await loadWardrobeGeometry(bytes), model = prepareVillager(scene, { female, fitted: !female });
+    for (const asset of hubAuditRigs) await t.test(asset.name + ' dressed mesh', async t => {
+      const scene = await dressedRig(t, asset);
+      if (!scene) return;
+      const female = asset.name === 'Vesper';
+      const model = prepareVillager(scene, { female, fitted: !female });
+      assert.equal(model.root.userData.animationRigName, asset.name);
       applyVillagerLook(model, characterLook({ id: female ? 'mara-vega' : 'jules-okafor', outfit: female ? 'shop-crew' : 'race-crew' }));
       const root = model.root, rig = measureHubGait(root);
       const clips = buildEmoteClips(root, createHubCharacterEmotes(rig, measureHubVaultRig(root))),
         mixer = new AnimationMixer(root);
       const point = name => root.getObjectByName(name).getWorldPosition(new Vector3());
       const skin = [];
-      root.getObjectByName(female ? 'CLOTH_BOTTOM_SKIRT' : 'CLOTH_BOTTOM_TROUSERS')?.traverse(object => { if (object.isMesh && object.visible) skin.push(object); });
+      root.getObjectByName(asset.bottom)?.traverse(object => { if (object.isMesh && object.visible) skin.push(object); });
       assert.ok(skin.length > 0, 'surface clearance uses the actual stock garment mesh');
       const detailed = ['l', 'r'].flatMap(side => [
         'hand', 'foot', 'ball',

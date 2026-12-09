@@ -2,6 +2,8 @@ import { AnimationMixer, Color, DirectionalLight, GridHelper, HemisphereLight, M
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "meshoptimizer";
 import { applyVillagerLook, prepareVillager } from "../src/game/characters/villagerModel";
+import { isCompleteRookDorian } from "../src/game/characters/rookDorian";
+import { selectAuditRigs, type hubAuditRigs } from "../scripts/hub-audit-rigs";
 import { characterLook } from "../src/game/characters/characterCatalog";
 import { buildEmoteClips } from "../src/game/characters/garageEmotes";
 import { SIDEWAYS_CHECK, WALK_EMOTES, WALK_TO_MARK } from "../src/game/characters/walkingEmotes";
@@ -22,10 +24,13 @@ floor.rotation.x = -Math.PI / 2; scene.add(floor);
 const grid = new GridHelper(20, 80, "#9aa99c", "#647970"); grid.position.y = .002; scene.add(grid);
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
-async function load(female: boolean) {
-  const url = female ? "/models/characters/villagers/villager-female/villager-female.portrait.glb"
-    : "/models/characters/villagers/villager-male/villager-male.glb";
-  const source = await loader.loadAsync(url), model = prepareVillager(source.scene, { female, fitted: !female });
+async function load({ name, url }: typeof hubAuditRigs[number]) {
+  const female = name === "Vesper";
+  const source = await loader.loadAsync(url);
+  if ((name === "Dorian") !== isCompleteRookDorian(source.scene))
+    throw new Error(`Expected ${name} at ${url}. Check the installed rig before recording.`);
+  const model = prepareVillager(source.scene, { female, fitted: !female });
+  if (model.root.userData.animationRigName !== name) throw new Error(`Unexpected rig for ${name}`);
   applyVillagerLook(model, characterLook({ id: female ? "mara-vega" : "jules-okafor", outfit: female ? "shop-crew" : "race-crew" })!);
   const rig = measureHubGait(model.root);
   const clips = buildEmoteClips(model.root, [...createHubCharacterEmotes(rig, measureHubVaultRig(model.root)), ...WALK_EMOTES, WALK_TO_MARK, SIDEWAYS_CHECK]);
@@ -35,7 +40,9 @@ async function load(female: boolean) {
 }
 
 try {
-  const heroes = { Vesper: await load(true), Rook: await load(false) };
+  const requested = selectAuditRigs(new URLSearchParams(location.search).get("rig") ?? undefined);
+  const heroes: Record<string, Awaited<ReturnType<typeof load>>> = {};
+  for (const rig of requested) heroes[rig.name] = await load(rig);
   const point = new Vector3();
   type Kind = "idle" | "walk" | "brisk" | "run" | "backWalk" | "backRun" | "jumpTakeoff" | "jumpRise" | "jumpApex" | "jumpFall" | "jumpLand" | "climb" | "hang" | "shimmy" | "corner" | "swim" | "tread" | "vault" | "vaultLowFar" | "vaultHighNear" | "vaultHighFar" | "garage-casual" | "garage-mark" | "garage-sideways";
   const garageNames = { "garage-casual": "walk-casual Casual walk", "garage-mark": "171 Walk to the mark", "garage-sideways": "042 Sideways check" };
@@ -69,7 +76,7 @@ try {
     })) }];
   }));
   Object.assign(window, { hubLocomotionAudit: { sample, measure, renderer: renderer.getContext().getParameter(renderer.getContext().RENDERER) } });
-  sample("Vesper", "run", .3125);
+  sample(requested[0].name, "run", .3125);
 } catch (error) {
   Object.assign(window, { hubLocomotionAuditError: String(error) });
   document.getElementById("label")!.textContent = String(error);

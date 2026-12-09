@@ -13,7 +13,7 @@ export const VAULT_CROSS_END = 47 / 70;
 export const VAULT_DURATION = 70 / 60;
 export const VAULT_MOTIONS = ["vault", "vaultLowFar", "vaultHighNear", "vaultHighFar"] as const;
 export type VaultMotion = typeof VAULT_MOTIONS[number];
-export type VaultRig = { skirtRoom?: number; shoulderHeight: number; shoulderDepth: number; armReach: number; scale: number };
+export type VaultRig = { braceSpread?: number; skirtRoom?: number; shoulderHeight: number; shoulderDepth: number; armReach: number; scale: number };
 export const DEFAULT_VAULT_RIG: VaultRig = {
   shoulderHeight: 1.36, shoulderDepth: 0, armReach: .69, scale: 1,
 };
@@ -50,7 +50,7 @@ function handsOnRail(height: number, front: number, progress: number, rig: Vault
   y = clamp(y * factor, -1.04, 1.04);
   z = clamp(z * factor, -.15, 1.04);
   // A close, low brace passes beside the raised knees and skirt.
-  const across = rig.skirtRoom === undefined ? .94 : 2.65;
+  const across = rig.skirtRoom === undefined ? (rig.braceSpread ?? .94) : 2.65;
   return { leftHand: [across, y, z], rightHand: [-across, y, z] };
 }
 

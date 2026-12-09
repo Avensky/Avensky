@@ -60,6 +60,9 @@ export function measureHubVaultRig(root: Object3D): VaultRig {
     measures.reduce((sum, item) => sum + get(item), 0) / measures.length;
   const armReach = average(item => item.reach);
   return {
+    // Dorian's shorter forearms pass inside his raised knees at the
+    // village rig's narrow brace. Targets are in half-shoulder widths.
+    braceSpread: root.userData.animationRigName === "Dorian" ? 1.72 : undefined,
     skirtRoom: root.userData.skirtHandRoom,
     shoulderHeight: average(item => item.height),
     shoulderDepth: average(item => item.depth),

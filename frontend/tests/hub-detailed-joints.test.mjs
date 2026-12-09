@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { AnimationMixer, Group, Vector3 } from "three";
+import { hubAuditRigs, selectAuditRigs } from "../scripts/hub-audit-rigs.ts";
+import { dressedRig } from "./support/hub-dressed-rig.mjs";
 import { createServer } from "vite";
 
 const named = (root, name) => {
@@ -18,7 +20,14 @@ const moved = track => {
   return false;
 };
 
-test("both actual hero rigs animate each finger, wrist, ankle and toe joint in human motion", async t=>{
+test("the playable male audit cannot silently select the village fallback", () => {
+  assert.deepEqual(selectAuditRigs().map(rig => rig.name), ["Dorian"]);
+  assert.equal(selectAuditRigs("Rook")[0].url.endsWith("/villager-male.glb"), true);
+  assert.notEqual(selectAuditRigs("Rook")[0].url, selectAuditRigs("Dorian")[0].url);
+  assert.throws(() => selectAuditRigs("male"));
+});
+
+test("the public Vesper and Rook skeletons animate each finger, wrist, ankle and toe joint in human motion", async t=>{
   const vite=await createServer({
     mode:"staging",server:{middlewareMode:true,hmr:false,ws:false},
     appType:"custom",logLevel:"error",optimizeDeps:{noDiscovery:true,include:[]},
@@ -27,7 +36,7 @@ test("both actual hero rigs animate each finger, wrist, ankle and toe joint in h
     const {buildEmoteClips}=await vite.ssrLoadModule("/src/game/characters/garageEmotes.ts");
     const {createHubCharacterEmotes,measureHubGait,measureHubVaultRig}=
       await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
-    for(const gender of ["female","male"]) await t.test(gender+" rig",async()=>{
+    for(const gender of ["female","male"]) await t.test(gender==="male" ? "Rook" : "Vesper",async()=>{
       const path=new URL(`./fixtures/villager-${gender}-rig.json`,import.meta.url);
       const {scene}=await new GLTFLoader().parseAsync(await readFile(path,"utf8"),"");
       const gaitRig=measureHubGait(scene), vaultRig=measureHubVaultRig(scene);
@@ -154,10 +163,16 @@ test("hand contacts follow the measured surface through display smoothing and re
   try {
     const {createHubCharacterMotion} = await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
     const {prepareVillager} = await vite.ssrLoadModule("/src/game/characters/villagerModel.ts");
-    for (const female of [true,false]) await t.test(female ? "Vesper" : "Rook", async () => {
+    const {isCompleteRookDorian} = await vite.ssrLoadModule("/src/game/characters/rookDorian.ts");
+    for (const asset of hubAuditRigs) await t.test(asset.name, async t => {
+      const female = asset.name === "Vesper";
       const path = new URL(`./fixtures/villager-${female ? "female" : "male"}-rig.json`,import.meta.url);
-      const {scene} = await new GLTFLoader().parseAsync(await readFile(path,"utf8"),"");
+      const scene = asset.name === "Dorian" ? await dressedRig(t, asset)
+        : (await new GLTFLoader().parseAsync(await readFile(path,"utf8"),"")).scene;
+      if (!scene) return;
+      assert.equal(isCompleteRookDorian(scene), asset.name === "Dorian");
       const model = prepareVillager(scene, {female, fitted:!female});
+      assert.equal(model.root.userData.animationRigName, asset.name);
       const parent = new Group(), root = model.root;
       parent.add(root);
       parent.rotation.y = Math.PI/2;

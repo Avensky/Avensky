@@ -9,6 +9,30 @@ Night run and Race crew outfits and in the base actor used during loading.
 This visual revision does not create a character slot, restart a career, grant
 another starter vehicle, or change Uri's separate NPC identity.
 
+## Animation rig names
+
+Use **Dorian** for the playable 209-joint model, **Rook** for the older
+village fallback, and **Vesper** for the female rig in motion captures.
+The two male models represent the same saved career ID, `jules-okafor`.
+Uri is a separate NPC. Read `model.root.userData.animationRigName` on the
+prepared actor to identify which skeleton actually loaded.
+
+Run these commands from `frontend/` with the private Dorian export installed
+at the path below. The browser audit needs Playwright and Chromium. It
+defaults to Dorian and verifies the private asset digest before capture.
+Use `--rig Rook`, `--rig Vesper` or `--rig all` to explicitly select other rigs.
+Keep captured images and private GLBs outside version control.
+
+```sh
+AVENSKY_REQUIRE_DORIAN=1 node --test --test-concurrency=1 tests/hub-detailed-joints.test.mjs tests/hub-gait.test.mjs
+node scripts/audit-hub-locomotion.mjs --rig Dorian --capture traversal --screenshots /tmp/dorian-motion
+```
+
+The browser audit samples animation clips. The tests also run the final
+contact solve with interpolated feet and check the posed trousers. Without
+the private export, public runs mark the Dorian checks as skipped. Setting
+`AVENSKY_REQUIRE_DORIAN=1` makes a missing export a test failure.
+
 ## Activation and fallback
 
 The preferred logical path is

@@ -25,6 +25,9 @@ export function createHubHandContacts(root: Object3D) {
   const left = measureSide(root, "l"), right = measureSide(root, "r");
   if (!pelvis || !spine || !neck || !left || !right) return;
   const sides = [left, right];
+  // The longer-legged Dorian rig needs more knee flexion at the bottom
+  // of the vault range. The ankle targets stay at their sampled positions.
+  const maxDrop = root.userData.animationRigName === "Dorian" ? .47 : .35;
   const joints = [spine, neck, ...sides.flatMap(s => [s.shoulder, s.elbow, s.hand, s.thigh,
     s.calf, s.foot, ...s.digits.map(f => f.joint)])].map(bone => ({
       bone, original: new Quaternion(), previous: new Quaternion(),
@@ -133,7 +136,7 @@ export function createHubHandContacts(root: Object3D) {
           local(left.shoulder, shoulder);
           const across = Math.hypot(shoulder.x - braceWidth, front + .032 - left.palmLength - shoulder.z);
           const vertical = Math.sqrt(Math.max(0, (.97 * reach) ** 2 - across ** 2));
-          const drop = MathUtils.clamp(shoulder.y - height - .04 - Math.min(.84 * reach, vertical), 0, .35);
+          const drop = MathUtils.clamp(shoulder.y - height - .04 - Math.min(.84 * reach, vertical), 0, maxDrop);
           pelvis.parent!.getWorldPosition(goal);
           goal.add(axis.set(0, -drop, 0).applyQuaternion(rotation));
           pelvis.position.add(pelvis.parent!.worldToLocal(goal));
