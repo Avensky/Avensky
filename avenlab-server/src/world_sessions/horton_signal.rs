@@ -4,10 +4,12 @@ use super::WorldRuntime;
 use crate::{physics::PhysicsWorld, world::authored_layout::LayoutObject};
 use serde_json::json;
 use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
 
 pub(super) struct Signal {
     junctions: BTreeMap<String, Junction>,
     revision: String,
+    last_sent: Option<Instant>,
 }
 
 struct Approach {
@@ -165,6 +167,7 @@ impl Signal {
         Some(Self {
             junctions,
             revision: physics.map_revision()?.into(),
+            last_sent: None,
         })
     }
 }
@@ -199,9 +202,17 @@ impl WorldRuntime {
             }
             changed |= junction.advance(demand);
         }
-        if !changed && self.game.tick % 60 != 0 {
+        // Phase timing follows physics. Client freshness follows wall time.
+        // Sixty ticks can take longer than the lens timeout on a busy server.
+        let now = Instant::now();
+        if !changed
+            && signal
+                .last_sent
+                .is_some_and(|t| now.duration_since(t) < Duration::from_secs(1))
+        {
             return;
         }
+        signal.last_sent = Some(now);
         let states: BTreeMap<_, _> = signal
             .junctions
             .iter()
@@ -266,6 +277,28 @@ mod tests {
             assert!(site.advance([false; 3]));
             assert_eq!(site.colors()[1], "green");
         }
+    }
+
+    #[test]
+    fn horton_signal_refreshes_during_slow_physics_without_skipping_phases() {
+        let mut room = WorldRuntime::new(42, "binational_practice").unwrap();
+        let (tx, mut rx) = crate::outbox::channel();
+        let (frames, _) = watch::channel(None);
+        let (_, inputs) = watch::channel(None);
+        room.join("driver", tx, frames, inputs, Some(Team::Red), 8);
+        while rx.try_recv().is_ok() {}
+        room.game.tick = 6;
+        room.update_horton();
+        let first = rx.try_recv().unwrap();
+        assert!(first.contains("horton_signal"));
+        room.game.tick = 12;
+        room.update_horton();
+        assert!(rx.try_recv().is_err());
+        room.horton.as_mut().unwrap().last_sent = Some(Instant::now() - Duration::from_secs(2));
+        room.game.tick = 18;
+        room.update_horton();
+        assert_eq!(rx.try_recv().unwrap(), first);
+        assert_eq!(room.horton.as_ref().unwrap().junctions["barrio"].elapsed, 3);
     }
 
     #[test]
