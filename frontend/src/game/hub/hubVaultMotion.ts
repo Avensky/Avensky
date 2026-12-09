@@ -1,0 +1,106 @@
+import type { Emote } from "../characters/garageEmotes";
+
+// These dimensions are copied from the server's approved Rapier obstacle.
+// They are presentation-only, never inputs to collision or world movement.
+export const VAULT_MIN_HEIGHT = .48;
+export const VAULT_MAX_HEIGHT = 1.18;
+export const VAULT_MIN_FRONT = .34;
+export const VAULT_MAX_FRONT = .83;
+export const DEFAULT_VAULT_HEIGHT = .86;
+export const DEFAULT_VAULT_FRONT = .56;
+export const VAULT_ASCEND_END = 22 / 70;
+export const VAULT_CROSS_END = 47 / 70;
+export const VAULT_DURATION = 70 / 60;
+export const VAULT_MOTIONS = ["vault", "vaultLowFar", "vaultHighNear", "vaultHighFar"] as const;
+export type VaultMotion = typeof VAULT_MOTIONS[number];
+export type VaultRig = { shoulderHeight: number; shoulderDepth: number; armReach: number; scale: number };
+export const DEFAULT_VAULT_RIG: VaultRig = {
+  shoulderHeight: 1.36, shoulderDepth: 0, armReach: .69, scale: 1,
+};
+type Pose = Emote["keys"][number][1];
+const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+const safe = (x: number, fallback: number) => Number.isFinite(x) ? x : fallback;
+
+/** Bilinear weights over fixed-low/high and near/far handrail poses. */
+export function vaultBlend(height: number, front: number): Record<VaultMotion, number> {
+  const h = clamp((safe(height, DEFAULT_VAULT_HEIGHT) - VAULT_MIN_HEIGHT) /
+    (VAULT_MAX_HEIGHT - VAULT_MIN_HEIGHT), 0, 1);
+  const d = clamp((safe(front, DEFAULT_VAULT_FRONT) - VAULT_MIN_FRONT) /
+    (VAULT_MAX_FRONT - VAULT_MIN_FRONT), 0, 1);
+  return {
+    vault: (1 - h) * (1 - d),
+    vaultLowFar: (1 - h) * d,
+    vaultHighNear: h * (1 - d),
+    vaultHighFar: h * d,
+  };
+}
+
+/** Solve contact in the existing animation system's shoulder-width / arm-reach
+ * coordinates. The authoritative capsule rises during the 22-tick ascent.
+ * A short hand push braces on the actual rail, then releases for leg clearance.
+ * Unreachable hand targets are shortened instead of stretching the elbows.
+ */
+function handsOnRail(height: number, front: number, progress: number, rig: VaultRig): Pose {
+  const ascent = (height + .17) * clamp(progress / VAULT_ASCEND_END, 0, 1);
+  const reach = Math.max(.35, rig.armReach);
+  let y = (height - ascent - rig.shoulderHeight) / reach;
+  let z = (front + .035 - rig.shoulderDepth) / reach;
+  const length = Math.hypot(y, z);
+  const factor = length > 1.04 ? 1.04 / length : 1;
+  y = clamp(y * factor, -1.04, 1.04);
+  z = clamp(z * factor, -.15, 1.04);
+  return { leftHand: [.94, y, z], rightHand: [-.94, y, z] };
+}
+
+/** Compiled ONCE per character rig; the animation mixer interpolates corners.
+ * Both feet remain server-owned. These clips never contain world root motion.
+ */
+export function createHubVaultEmotes(rig: VaultRig = DEFAULT_VAULT_RIG): readonly Emote[] {
+  return VAULT_MOTIONS.map((name, index): Emote => {
+    const height = index >= 2 ? VAULT_MAX_HEIGHT : VAULT_MIN_HEIGHT;
+    const front = index % 2 === 1 ? VAULT_MAX_FRONT : VAULT_MIN_FRONT;
+    const tall = (height - VAULT_MIN_HEIGHT) / (VAULT_MAX_HEIGHT - VAULT_MIN_HEIGHT);
+    const scale = clamp(safe(rig.scale, 1), .7, 1.5);
+    const tuck = (.27 + .20 * tall) * scale;
+    const brace = handsOnRail(height, front, .075, rig);
+    const push = handsOnRail(height, front, .17, rig);
+    const keys: readonly (readonly [number, Pose])[] = [
+      [0, { torso: [.14, 0, 0], head: [.02, 0, 0],
+        left: [[.32, -.82, .26], [.36, -.84, .40]],
+        right: [[-.32, -.82, .26], [-.36, -.84, .40]],
+        feet: { l: [0, 0, -.02], r: [0, 0, .02] } }],
+      [.075, { torso: [.36 - .07 * tall, 0, 0], head: [.04, 0, 0],
+        ...brace, knees: { l: [.18, 0, 1], r: [-.18, 0, 1] },
+        feet: { l: [0, .10 * scale, -.06], r: [0, .07 * scale, .02] } }],
+      [.17, { torso: [.32, 0, 0], head: [-.02, 0, 0],
+        ...push, knees: { l: [.21, 0, 1], r: [-.21, 0, 1] },
+        feet: { l: [0, .19 * scale, .05], r: [0, .17 * scale, -.06] } }],
+      [VAULT_ASCEND_END, { torso: [.29, 0, 0], head: [-.05, 0, 0],
+        left: [[.39, .16, .75], [.40, -.18, .93]],
+        right: [[-.39, .16, .75], [-.40, -.18, .93]],
+        knees: { l: [.28, 0, 1], r: [-.25, 0, 1] },
+        feet: { l: [0, tuck, .27], r: [0, (.18 + .17 * tall) * scale, -.14] } }],
+      [.49, { torso: [.26, 0, 0], head: [-.03, 0, 0],
+        left: [[.36, .10, .85], [.42, -.25, .92]],
+        right: [[-.36, .10, .85], [-.42, -.25, .92]],
+        knees: { l: [.31, 0, 1], r: [-.31, 0, 1] },
+        feet: { l: [0, (.24 + .12 * tall) * scale, .37],
+          r: [0, tuck, .18] } }],
+      [VAULT_CROSS_END, { torso: [.19, 0, 0], head: [0, 0, 0],
+        left: [[.35, -.39, .53], [.37, -.70, .60]],
+        right: [[-.35, -.39, .53], [-.37, -.70, .60]],
+        knees: { l: [.17, 0, 1], r: [-.18, 0, 1] },
+        feet: { l: [0, (.14 + .10 * tall) * scale, .27],
+          r: [0, (.19 + .12 * tall) * scale, .20] } }],
+      [.86, { torso: [.10, 0, 0], head: [0, 0, 0],
+        left: [[.30, -.73, .29], [.34, -.90, .39]],
+        right: [[-.30, -.73, .29], [-.34, -.90, .39]],
+        feet: { l: [0, .04 * scale, .13], r: [0, .07 * scale, .04] } }],
+      [1, { torso: [.03, 0, 0], head: [0, 0, 0],
+        left: [[.28, -.94, .14], [.32, -.98, .22]],
+        right: [[-.28, -.94, .14], [-.32, -.98, .22]],
+        feet: { l: [0, 0, 0], r: [0, 0, 0] } }],
+    ];
+    return { id: `hub-${name}`, name, duration: VAULT_DURATION, keys };
+  });
+}
