@@ -13,7 +13,14 @@ import { geographicTreeCanopy } from "../worldBuilder/scene/geographicTreeCanopy
 import { useFoliageAtlas } from "../worldBuilder/scene/foliageAtlas";
 import { AssetBoundary } from "../components/debugger/AssetBoundary";
 import { coastalPlantGeometry } from "./coastalPlantGeometry";
+import { assetAvailable, stagingAssetsEnabled } from "../assets/runtimeAssets";
+import { meadowCell, meadowModels, meadowPath, nearMeadow } from "../worldBuilder/generation/regionalMeadow";
+import { RegionalMeadow } from "./RegionalMeadow";
 import { weatherAt } from "./weather";
+
+const meadowEnabled = (stagingAssetsEnabled ||
+  (import.meta.env.DEV && import.meta.env.VITE_LOCAL_MEADOW === "1")) &&
+  meadowModels.every(model=>assetAvailable(meadowPath(model)));
 
 const species: CoastalPlant[] = ["agave","sage","buckwheat","poppy","rush"];
 const cell = (v:number) => Math.floor(v/plantingTileSize);
@@ -68,6 +75,8 @@ export function CoastalPlanting({objects,regional=false}:{objects:LayoutObject[]
   const quality=useRenderSettingsStore(s=>s.cityQuality);
   const [cx,cz]=[cell(camera.position.x),cell(camera.position.z)];
   const [focus,setFocus]=useState([cx,cz]);
+  const [field,setField]=useState(()=>[Math.floor(camera.position.x/meadowCell),Math.floor(camera.position.z/meadowCell)]);
+  const fx=(field[0]+.5)*meadowCell, fz=(field[1]+.5)*meadowCell;
   const touch=useMemo(()=>window.matchMedia?.("(pointer: coarse)").matches ?? false,[]);
   const reduced=useMemo(()=>window.matchMedia?.("(prefers-reduced-motion: reduce)"),[]);
   const ground=useMemo(()=>plantingGround(objects,regional),[objects,regional]);
@@ -108,6 +117,11 @@ export function CoastalPlanting({objects,regional=false}:{objects:LayoutObject[]
     root.current.worldToLocal(camera.getWorldPosition(point));
     const x=cell(point.x),z=cell(point.z);
     if (x!==focus[0] || z!==focus[1]) setFocus([x,z]);
+    if(regional && meadowEnabled){
+      const col=Math.floor(point.x/meadowCell), row=Math.floor(point.z/meadowCell);
+      if((col!==field[0] || row!==field[1]) && (nearMeadow(fx,fz,34) || nearMeadow((col+.5)*meadowCell,(row+.5)*meadowCell,34)))
+        setField([col,row]);
+    }
     const still=reduced?.matches || usePreferencesStore.getState().reducedMotion;
     if (still) {motion.set(0,0,0);return;}
     const seconds=vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
@@ -116,6 +130,10 @@ export function CoastalPlanting({objects,regional=false}:{objects:LayoutObject[]
     motion.set(weather.windX*bend,weather.windZ*bend,clock.elapsedTime);
   });
   return <group ref={root} name="Coastal roadside gardens">
+    {regional && meadowEnabled && nearMeadow(fx,fz,34) &&
+      <AssetBoundary resetKey="regional-meadow" fallback={null}>
+        <Suspense fallback={null}><RegionalMeadow ground={ground} x={fx} z={fz} base={material} fast={touch || quality==="fast"}/></Suspense>
+      </AssetBoundary>}
     <AssetBoundary resetKey="coastal-scrub-atlas" fallback={null}>
       <Suspense fallback={null}><ShrubBeds plants={shrubs} base={material}/></Suspense>
     </AssetBoundary>
