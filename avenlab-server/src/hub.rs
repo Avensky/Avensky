@@ -1943,7 +1943,7 @@ mod human_vault_tests {
         let mut hub=Hub::default();
         hub.place_test_walker("walker",[0.0,0.025,0.0],true);
         for tick in 0..45 {
-            hub.input("walker",Motion{z:-1.0,..Motion::default()},tick);
+            hub.input("walker",Motion{z:-1.0,yaw:Some(0.0),..Motion::default()},tick);
             hub.step(&physics,tick);
         }
         let person=&hub.walkers["walker"];
