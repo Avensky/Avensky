@@ -82,6 +82,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
     const { useVehicleEditorStore: vehicleEditor, DEFAULT_DRIVER } = await load('worldBuilder/vehicleEditor/vehicleEditorStore.ts');
     const { useSocialStore: social } = await load('store/social/socialStore.ts');
     const { useInputStore: input } = await load('store/input/inputStore.ts');
+    const { useHudPanelsStore: panels } = await load('store/hud/hudPanelsStore.ts');
     const { useUIStore: ui } = await load('store/menus/uiStore.ts');
     const { useNetworkStore: network } = await load('store/session/networkStore.ts');
     const { useGameStore: game } = await load('store/presentation/gameStore.ts');
@@ -147,6 +148,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       root.render(null); owner?.dispose(); owner = bindDriverCockpit('driver', {wheel:true,instruments:true,stalks:true,console:true});
       input.getState().resetWorldControls();
       input.getState().setInput({ vehicleMask: entity.vehicle_mask });
+      panels.setState({displayTab:"radio"});
       ui.setState({ screen: 'sandbox', overlay: null, isModeLoading: false });
       network.setState({room_id:0});
       cockpitView.setState({ integrated: true, gaugeDisplay: 'auto', centerConsole: true, consoleTab: 'nav', mapRange: 480, gaugePlacement: 'console' });
@@ -410,7 +412,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       const projected = { ...targets(), console:{x:500,y:350,width:85,height:37,visible:true} };
       await act(async () => owner.update(true,projected));
       assert.equal(document.querySelector('[data-floating-radio="true"]'),null);
-      assert.ok(document.querySelector('[data-mission-access="true"]'));
+      assert.equal(document.querySelector('[data-mission-access="true"]'), null);
       assert.equal(document.querySelector('.utility-climate'),null);
       assert.equal(document.querySelector('.center-console-display'),null,'no floating console artwork');
       assert.equal(document.querySelector('[data-console-map]'),null,'navigation is drawn by the vehicle material');
@@ -421,8 +423,13 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
         await act(async () => ui.setState({overlay:null}));
         await pointer(wheel(),'pointerdown',11);
         await tap(by(`Open center console ${label}`),22);
-        assert.equal(ui.getState().overlay,'cockpit');
-        assert.equal(ui.getState().cockpitTab,page);
+        if (selected === 'nav') {
+          assert.equal(ui.getState().overlay,'phone');
+          assert.equal(ui.getState().phoneApp,'map');
+        } else {
+          assert.equal(ui.getState().overlay,'cockpit');
+          assert.equal(ui.getState().cockpitTab,page);
+        }
         assert.equal(input.getState().input.steer,0,'full controls release driving input');
         assert.equal(cameraEvents,0);
       }
@@ -436,23 +443,21 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       assert.equal(prefs.getState().hudGroups.climate,true,'view changes never overwrite saved visibility');
     });
 
-    await t.test('large physical face selects native tabs and opens full controls only on explicit confirmation', async () => {
+    await t.test('large physical face selects pages with the keyboard and opens full controls only on explicit confirmation', async () => {
       await render();
       const projected = {...targets(),console:{x:500,y:350,width:420,height:275,visible:true},racingGauges:{x:500,y:290,width:200,height:44,visible:true}};
       await act(async () => owner.update(true,projected));
-      const nav = by('Select center console navigation');
-      await act(async () => nav.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true})));
+      const nav = by('Open center console navigation');
+      const key = key => act(async () => nav.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true})));
+      assert.equal(nav.style.height, '100%');
+      assert.equal(document.querySelector('.native-console-tabs'), null);
+      await key('End');
       assert.equal(cockpitView.getState().consoleTab,'car');
-      assert.equal(document.activeElement.getAttribute('data-console-tab'),'car');
-      assert.equal(document.querySelector('.native-console-controls').textContent,'','visible screen content belongs to the 3D material');
-      assert.equal(ui.getState().overlay,null,'tab selection does not open a menu');
-      const radio = by('Select center console radio');
-      assert.equal(radio.style.top,'84%'); assert.equal(radio.style.height,'16%');
-      await tap(radio);
+      await key('ArrowLeft');
       assert.equal(cockpitView.getState().consoleTab,'radio');
-      assert.equal(ui.getState().overlay,null,'first deliberate tap selects the native page');
-      await tap(by('Select center console radio'));
-      assert.equal(ui.getState().cockpitTab,'radio','confirming the selected tab opens full controls');
+      assert.equal(ui.getState().overlay,null);
+      await tap(by('Open center console radio'));
+      assert.equal(ui.getState().cockpitTab,'radio');
       await act(async () => ui.setState({overlay:null}));
       await act(async () => by('Open center console radio').dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})));
       assert.equal(ui.getState().overlay,'cockpit');
@@ -467,7 +472,8 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       await render();
       await act(async () => owner.update(true,{...targets(),console:{x:500,y:350,width:420,height:275,visible:true},racingGauges:{x:500,y:290,width:200,height:44,visible:true}}));
       const controls = [...document.querySelectorAll('.world-cockpit-target button')];
-      assert.ok(controls.length >= 9);
+      assert.ok(controls.length >= 6);
+      assert.equal(document.querySelectorAll(".world-cockpit-console button").length,1);
       for (const control of controls) {
         await act(async () => {
           control.dispatchEvent(new Event('pointerover',{bubbles:true}));
@@ -841,6 +847,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       let stopReadiness=()=>{};
       try {
         mirror.update({x:850,y:20,width:150,height:90,visible:true});
+        await act(async()=>panels.setState({displayTab:'missions'}));
         await render();
         const utility=document.querySelector('.hud-utilities');assert.ok(utility);
         Object.defineProperty(utility,'scrollHeight',{configurable:true,get(){reads++;return 150;}});
@@ -894,6 +901,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       try{
         mirror.update({x:800,y:0,width:224,height:100,visible:true});
         gauges.update({x:780,y:140,width:244,height:600,visible:true});
+        await act(async()=>panels.setState({displayTab:'missions'}));
         await render();
         const utility=document.querySelector('.hud-utilities');
         Object.defineProperty(utility,'scrollHeight',{configurable:true,get(){reads++;return 44;}});

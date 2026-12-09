@@ -14,7 +14,10 @@ const tabs: { id: CenterConsoleTab; label: string; page: CockpitTab }[] = [
   { id: "car", label: "car controls", page: "vehicle" },
 ];
 const open = (page: CockpitTab) => {
-  if (useUIStore.getState().overlay === null) useUIStore.getState().openCockpit(page);
+  const ui = useUIStore.getState();
+  if (ui.overlay !== null) return;
+  if (page === "navigation") ui.setOverlay("phone", "map");
+  else ui.openCockpit(page);
 };
 const regionStyle = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }): CSSProperties => ({
   left: `${x * 100}%`, top: `${y * 100}%`, width: `${width * 100}%`, height: `${height * 100}%`,
@@ -39,13 +42,7 @@ export const CenterConsoleDisplay = memo(function CenterConsoleDisplay() {
   const tab = useCockpitView(s => s.consoleTab);
   const detailed = useDriverCockpit(s => s.consoleReadout);
   const current = tabs.find(item => item.id === tab) ?? tabs[0];
-  if (!detailed) return <CockpitAction className="native-console-screen-action"
-    aria-label={`Open center console ${current.label}`} onActivate={() => open(current.page)} />;
-  return <div className="native-console-controls" aria-label="Controls on the center console screen">
-    <CockpitAction className="native-console-readout-action" aria-label={`Open center console ${current.label}`}
-      style={regionStyle(NATIVE_CONSOLE_REGIONS.readout)} onActivate={() => open(current.page)} />
-    {tab === "radio" && <RadioActions />}
-    <nav className="native-console-tabs" role="tablist" aria-label="Center console pages" onKeyDown={event => {
+  return <div className="native-console-controls" onKeyDown={event => {
       if (!canDrive()) return;
       const index = tabs.findIndex(item => item.id === tab);
       const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 :
@@ -53,15 +50,9 @@ export const CenterConsoleDisplay = memo(function CenterConsoleDisplay() {
       if (next < 0) return;
       event.preventDefault(); event.stopPropagation();
       useCockpitView.setState({ consoleTab: tabs[next].id });
-      event.currentTarget.querySelector<HTMLButtonElement>(`[data-console-tab="${tabs[next].id}"]`)?.focus();
     }}>
-      {tabs.map(item => <CockpitAction key={item.id} data-console-tab={item.id} role="tab"
-        aria-label={`Select center console ${item.label}`} aria-selected={tab === item.id} tabIndex={tab === item.id ? 0 : -1}
-        style={regionStyle(NATIVE_CONSOLE_REGIONS[item.id])}
-        onActivate={() => {
-          if (tab === item.id) open(item.page);
-          else useCockpitView.setState({ consoleTab: item.id });
-        }} />)}
-    </nav>
+    <CockpitAction className="native-console-readout-action" aria-label={`Open center console ${current.label}`}
+      style={regionStyle(NATIVE_CONSOLE_REGIONS.readout)} onActivate={() => open(current.page)} />
+    {detailed && tab === "radio" && <RadioActions />}
   </div>;
 });

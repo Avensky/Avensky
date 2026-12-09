@@ -4,14 +4,6 @@ import { useCabinTime } from "../../store/telemetry/cabinClock";
 export function CabinClock() {
   return <time className="cabin-clock">{useCabinTime()}</time>;
 }
-export function GearClock({ lit }: { lit: boolean }) {
-  const time = useCabinTime();
-  return (
-    <text x="84" y="173" className="gauge-lcd-clock" aria-label="Local time">
-      {lit ? time : ""}
-    </text>
-  );
-}
 // The server owns the CTF clock; legacy match_clock remains compatible.
 export function MatchClock() {
   const remaining = useMotionView((s) => {

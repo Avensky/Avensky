@@ -3,7 +3,7 @@ import type { VehicleTelemetry } from "../../store/telemetry/vehicleTelemetrySto
 import { prepareBrzInstrumentLayers } from "./brzInstrumentLayers";
 import { fillReadouts, paintDialWell, paintLcdHousing, paintPivot, tachometerEnamel } from "./brzDialFinish";
 import { createBrzLampAtlas } from "./brzLampAtlas";
-import { displayPower, instrumentBrightness } from "../../ui/Dashboard/dashboardModel";
+import { COLD_BAND, RESERVE, GaugeAlert, gaugeAlerts, displayPower, instrumentBrightness } from "../../ui/Dashboard/dashboardModel";
 import { ClusterFlags } from "../../store/telemetry/clusterMasks";
 import { ResourceFlags } from "../../store/telemetry/resourceMasks";
 import { VehicleFlags } from "../../store/input/protocol/inputMasks";
@@ -54,10 +54,11 @@ function scale(ctx: Context, ticks: readonly DialTick[], radius: number, label: 
   const next = ticks.find(tick => tick.major && tick.value > 0);
   const spacing = next && 2 * label * Math.sin((next.angle - ticks[0].angle) / 2);
   const maxWidth = spacing === undefined ? undefined : spacing * .78;
+  const speed = redline === undefined && radius > 70;
   for (const { value, angle, major, medium } of ticks) {
     const hot = redline !== undefined && value >= redline;
     const color = hot ? "#b51b20" : ink;
-    mark(ctx, 100, 100, angle, radius - (major ? 9 : medium ? 6 : 3.7), radius,
+    mark(ctx, 100, 100, angle, radius - (speed ? (major ? 13 : medium ? 9 : 5) : (major ? 9 : medium ? 6 : 3.7)), radius,
       major ? 2.65 : medium ? 1.7 : 1.05, hot ? "#fff5e7" : color);
     if (major) text(ctx, String(value), 100 + label * Math.cos(angle), 100 + label * Math.sin(angle), size, color, true, maxWidth);
   }
@@ -95,14 +96,14 @@ function paintScales(ctx: Context, maxSpeed: number, maxRpm: number, redline: nu
   const [mph, kmh] = speedTicks(maxSpeed);
   if (speedScale === "dual") {
     // Original showroom option retains both physically calibrated scales.
-    scale(ctx, mph, 93, 77, 13);
-    arc(ctx, 100, 100, 64, SPEED_START, SPEED_START + SPEED_SWEEP, .5, "#8f9aa6");
-    scale(ctx, kmh, 64, 53, 8);
+    scale(ctx, mph, 93, 73, 14);
+    arc(ctx, 100, 100, 60, SPEED_START, SPEED_START + SPEED_SWEEP, .5, "#8f9aa6");
+    scale(ctx, kmh, 60, 49, 8);
     text(ctx, "MPH", 95, 58, 8); text(ctx, "km/h", 95, 70, 7, "#d4dbe2");
   } else {
     // Reuse the full outer ring for the selected physical UNIT setting.
-    scale(ctx, units === "mph" ? mph : kmh, 93, 75, 15);
-    text(ctx, units === "mph" ? "MPH" : "KM/H", 95, 67, 10, "#eef1f4");
+    scale(ctx, units === "mph" ? mph : kmh, 93, 71.5, 18);
+    text(ctx, units === "mph" ? "MPH" : "KM/H", 95, 67, 12, "#eef1f4");
   }
 
   view(ctx, "rpm");
@@ -124,18 +125,18 @@ function paintScales(ctx: Context, maxSpeed: number, maxRpm: number, redline: nu
     paintPivot(ctx, 121, y, auxiliaryHub);
     arc(ctx, 121, y, 60, start, start + Math.PI / 2, 7, "#35424e");
   }
-  arc(ctx, 121, 79, 60, -Math.PI / 16, 0, 7, "#c02b31");
-  arc(ctx, 121, 121, 60, Math.PI * .42, Math.PI / 2, 7, "#397cb0");
+  arc(ctx, 121, 79, 60, -RESERVE * Math.PI / 2, 0, 7, "#c02b31");
+  arc(ctx, 121, 121, 60, (1 - COLD_BAND) * Math.PI / 2, Math.PI / 2, 7, "#397cb0");
   arc(ctx, 121, 121, 61, 0, (1 - heat) * Math.PI / 2, 5, "#b91c35");
   for (const y of [79, 121]) {
     const start = y === 79 ? -Math.PI / 2 : 0;
     arc(ctx, 121, y, 64, start, start + Math.PI / 2, 1, "#dce6ef");
-    for (let i = 0; i <= 4; i++) mark(ctx, 121, y, start + i * Math.PI / 8, 56, 64, i % 2 ? 1 : 2,
+    for (let i = 0; i <= 4; i++) mark(ctx, 121, y, start + i * Math.PI / 8, i % 2 ? 53 : 48, 64, i % 2 ? 1.6 : 2.8,
       i === 4 && y === 79 ? "#e9634f" : "#dce6ef");
   }
-  text(ctx, "F", 113, 29, 12); text(ctx, "E", 178, 89, 12);
-  text(ctx, "C", 113, 171, 12); text(ctx, "H", 178, 111, 12);
-  text(ctx, "FUEL", 87, 41, 10, "#e1e8ee"); text(ctx, "TEMP", 87, 156, 10, "#e1e8ee");
+  text(ctx, "F", 111, 27, 15); text(ctx, "E", 175, 90, 15);
+  text(ctx, "C", 111, 173, 15); text(ctx, "H", 175, 110, 15);
+  text(ctx, "FUEL", 86, 41, 12, "#e1e8ee"); text(ctx, "TEMP", 86, 156, 12, "#e1e8ee");
   ctx.fillStyle = "#52616a"; ctx.fillRect(110, 99, 63, .8);
 }
 
@@ -193,14 +194,14 @@ export function prepareBrzInstruments(root: Object3D) {
   const { material, liveContext: ctx, staticContext: backing } = layers;
   mesh.geometry = geometry; mesh.material = material;
   mesh.userData.dynamic = true;
-  let previousScales = "", previous = "", disposed = false, lastMinute = -1, clock = "";
+  let previousScales = "", previous = "", disposed = false;
   const icons = createBrzLampAtlas(() => { previous = ""; });
   const lamp = (label: string, color: string, x: number, y: number) => icons.draw(ctx, label, color, x, y);
 
   return {
     face: { get canvas() { return layers.detailCanvas; }, corners, material, bounds },
     update(data: VehicleTelemetry, options: {
-      compact?: boolean;
+      compact?: boolean; reducedMotion?: boolean;
       units: "mph" | "kmh"; speedScale?: "single" | "dual";
       brightness: number; highContrast: boolean;
       trip?: string; door?: "open" | "locked" | "unlocked" | "moving";
@@ -232,13 +233,9 @@ export function prepareBrzInstruments(root: Object3D) {
       const sport = selector?.assist === 1;
       const gear = !live ? "—" : selector?.automatic && selector.gear === 8 ? "P" :
         data.gear === null || !Number.isInteger(data.gear) ? "—" : data.gear === -1 ? "R" : data.gear === 0 ? "N" : String(data.gear);
-      const mode = !selector ? "GEAR" : selector.automatic ? "AUTO" : "MAN";
       if (options.door === "open") flags |= ClusterFlags.DOOR_OPEN;
       const door = options.door ?? (flags & ClusterFlags.DOOR_OPEN ? "open" : undefined);
       const trip = on ? options.trip : undefined;
-      // Telltales have their own bank. They never replace the LCD clock.
-      const clockVisible = on && !door && !trip;
-      const minute = clockVisible ? Math.floor(Date.now() / 60000) : 0;
       // The compact speed readout is digital. Only the close-up speed needle
       // moves between integer readings. All other analog inputs stay precise.
       // Skip subpixel changes at a normal driving distance; no change to
@@ -247,7 +244,10 @@ export function prepareBrzInstruments(root: Object3D) {
       const rpmPaint = rpm === null ? null : compact ? Math.round(rpm / 32) * 32 : rpm;
       const fuelPaint = fuel === null ? null : compact ? Math.round(fuel * 128) / 128 : fuel;
       const tempPaint = temp === null ? null : compact ? Math.round(temp * 128) / 128 : temp;
-      const key = [scales, compact, on, live, value, speedPaint, rpmPaint, gear, mode, sport, minute, door,
+      const alerts = live ? gaugeAlerts(fuel, data.tempC, config.minTempC, config.overheatC, config.criticalC,
+        flags, data.resourceMask) : 0;
+      const bright = alerts && (options.reducedMotion || Date.now() % 1000 < 500);
+      const key = [scales, alerts, bright, compact, on, live, value, speedPaint, rpmPaint, gear, sport, door,
         door ? undefined : trip, fuelPaint, tempPaint, flags, turn, absOff, tracOff, on ? options.units : undefined].join("/");
       if (key === previous) return;
       previous = key;
@@ -263,13 +263,8 @@ export function prepareBrzInstruments(root: Object3D) {
       layers.beginLive();
       const unit = options.units === "mph" ? "MPH" : "KM/H";
       const alert = door === "open" || door === "moving";
-      if (minute !== lastMinute) {
-        lastMinute = minute;
-        const now = new Date(minute * 60000);
-        clock = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-      }
       const message = door ? { open: "DOOR OPEN", moving: "STOP FIRST", locked: "LOCKED", unlocked: "UNLOCKED" }[door]
-        : trip ?? (on ? clock : "");
+        : trip;
       {
         view(ctx, "speed");
         needle(ctx, 100, 100, speedPaint === null ? null : speedAngle(Math.max(0, Math.min(maxSpeed, speedPaint)), maxSpeed), 90);
@@ -279,6 +274,12 @@ export function prepareBrzInstruments(root: Object3D) {
             text(ctx, label, 151, 73 + i * 18, 9, color);
         });
         view(ctx, "auxiliary");
+        if (alerts & GaugeAlert.reserve)
+          arc(ctx, 121, 79, 43, -Math.PI / 2, 0, 5, bright ? "#ffbe42" : "#a56921");
+        if (alerts & GaugeAlert.hot)
+          arc(ctx, 121, 121, 43, 0, Math.PI / 2, 5, bright ? "#ff5036" : "#a63729");
+        else if (alerts & GaugeAlert.cold)
+          arc(ctx, 121, 121, 43, 0, Math.PI / 2, 5, bright ? "#58cbff" : "#337aab");
         needle(ctx, 121, 79, fuelPaint === null ? null : -fuelPaint * Math.PI / 2, 60);
         needle(ctx, 121, 121, tempPaint === null ? null : (1 - tempPaint) * Math.PI / 2, 60);
         auxiliaryLamps.forEach(([label, bit, color], i) => {
@@ -300,24 +301,17 @@ export function prepareBrzInstruments(root: Object3D) {
         view(ctx, "rpm");
         const tachAngle = rpmPaint === null ? null : rpmAngle(rpmPaint, maxRpm);
         needle(ctx, 100, 100, tachAngle, 90);
-        // The original speed LCD is upper-right; gear/clock is below the hub.
-        // These areas must not cover the redline, analog scales or indicator lights.
         if (!on) {
           ctx.fillStyle = "#120c08";
           fillReadouts(ctx);
+        } else {
+          text(ctx, gear, 150, 127, 33, "#ffbc56", false, 53);
+          if (scaleMode === "dual") {
+            text(ctx, value, 92, 160, 33, "#ffbc56", false, 54);
+            text(ctx, unit, 131, 162, 9, "#ffbc56", false, 20);
+          } else text(ctx, value, 103, 160, 33, "#ffbc56", false, 71);
         }
-        if (message) text(ctx, message, door || trip ? 106 : 96, 142, trip && !door ? 11 : 12,
-          alert ? "#ff9279" : "#ffca77", false, 68);
-        if (on) {
-          const lcd = "#ffbc56";
-          // Enlarge existing readouts, never create a floating center number.
-          text(ctx, value, 157, 123, 26, "#ffe9b4", false, 52);
-          text(ctx, unit, 134, 135, 8, lcd, false, 29);
-          text(ctx, "GEAR", 84, 157, 8, lcd, false, 34);
-          text(ctx, gear, 132, 165, 24, lcd, false, 27);
-          text(ctx, mode, 84, 172, 8, lcd, false, 34);
-          if (!live) text(ctx, "SIGNAL —", 100, 131, 10, "#e5a45d");
-        }
+        if (message) text(ctx, message, 16, 184, door ? 10 : 9, alert ? "#ff9279" : "#ffca77", false, 67);
       }
       view(ctx, "rpm");
       if (turn & VehicleFlags.BLINKER_LEFT) text(ctx, "◀", 6, 33, 19, "#76e892");

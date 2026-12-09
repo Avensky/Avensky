@@ -3,18 +3,18 @@ import { canReachHubCar } from "../game/hub/hubTargeting";
 import { useGarageParking } from "../game/preview/garageParkingStore";
 import { useUIStore } from "../store/menus/uiStore";
 import { useGameStore } from "../store/presentation/gameStore";
-import { setRadioInRange, setRadioSubmerged, stopRadio, useRadioStore } from "../store/radio/radioStore";
+import { boardRadio, setRadioInRange, setRadioSubmerged, stopRadio, useRadioStore } from "../store/radio/radioStore";
 import { useNetworkStore } from "../store/session/networkStore";
 import { vehicleSystems } from "../vehicles/vehicleSystems";
 
-function radioLocation(): "away" | "near" | "underwater" {
+function radioLocation(): "away" | "near" | "aboard" | "underwater" {
   const ui = useUIStore.getState();
   if (ui.overlay === "world_builder" || useGameStore.getState().editor) return "away";
   const garage = useGarageParking.getState();
   if (ui.screen === "main" || (ui.screen === "sandbox" && garage.committingDeparture)) {
     const aboard = !garage.vehicleLoadFailed && (garage.driving || garage.departurePhase === "rolling" ||
       garage.departurePhase === "outside");
-    return aboard ? "near" : "away";
+    return aboard ? "aboard" : "away";
   }
   if (ui.screen !== "sandbox" || ui.isModeLoading || ui.overlay === "team_lineup" ||
       ui.overlay === "match_results" || ui.overlay === "vehicle_select") return "away";
@@ -34,17 +34,21 @@ function radioLocation(): "away" | "near" | "underwater" {
   if (car.health?.defeated) {
     return !walker && car.health.last_damage_kind === "water" ? "underwater" : "away";
   }
-  return !walker || canReachHubCar(walker.feet, car) ? "near" : "away";
+  return !walker ? "aboard" : canReachHubCar(walker.feet, car) ? "near" : "away";
 }
 
 /** Follow the listener even when the HUD is hidden or the driving view
  * unmounts. Snapshot updates never schedule a React render here. */
 export function installRadioRange() {
+  let seated = false;
   const update = () => {
     const location = radioLocation();
+    const entering = !seated && location === "aboard";
+    seated = location === "aboard" || location === "underwater";
     setRadioSubmerged(location === "underwater");
     const inRange = location !== "away";
     if (useRadioStore.getState().inRange !== inRange) void setRadioInRange(inRange);
+    if (entering) void boardRadio();
   };
   const subscriptions = [
     useUIStore.subscribe((ui, last) => {
