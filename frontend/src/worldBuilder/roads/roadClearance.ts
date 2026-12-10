@@ -6,11 +6,18 @@ export type DistrictLink = RoadLink & {
   fromLevel: number;
   toLevel: number;
   deckDepthM?: number;
+  /** Straight mainline sharing this right-hand ramp's planar apron. */
+  taperBeside?: string;
 };
 
 type Point = { x: number; z: number };
 type Strip = ReturnType<typeof strip>;
 const epsilon = 1e-8;
+
+function bounds(corners: Point[]) {
+  const xs = corners.map(p => p.x), zs = corners.map(p => p.z);
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
+}
 
 function strip(link: DistrictLink, i: number) {
   const a = link.path[i], b = link.path[i + 1];
@@ -21,16 +28,66 @@ function strip(link: DistrictLink, i: number) {
   const height = (p: Point) => a[1] + (b[1] - a[1]) * along(p) / run;
   const corner = (v: RoadV3, side: number) => ({ x: v[0] - uz * side, z: v[2] + ux * side });
   const corners = [corner(a, half), corner(b, half), corner(b, -half), corner(a, -half)];
-  const xs = corners.map(p => p.x), zs = corners.map(p => p.z);
   return {
-    link, i, corners, along, across, height, half, run,
-    minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs),
+    link, i, corners, along, across, height, half, run, ux, uz,
+    outer: (p: Point) => half - across(p),
+    inner: (p: Point) => half + across(p),
+    ...bounds(corners),
     start: i === 0 ? link.from : undefined,
     end: i === link.path.length - 2 ? link.to : undefined,
   };
 }
 
-// Clip the pavement rectangle against each half-plane of its neighbour.
+// A ramp centerline starts or ends inside the through pavement. Count only
+// the additional shoulder-to-shoulder area. Stations and heights follow the
+// mainline plane, not the normal of each turning GPS chord.
+export class InvalidTaper extends Error {
+  readonly linkId: string;
+  constructor(linkId: string) {
+    super("Check the right-hand taper against its through lane, plane and levels");
+    this.linkId = linkId;
+  }
+}
+
+function taperStrips(link: DistrictLink, main?: DistrictLink): Strip[] {
+  const invalid = () => new InvalidTaper(link.id);
+  if (!main || main.kind !== "motorway" || main.path.length !== 2 || main.taperBeside !== undefined ||
+      link.kind !== "motorway_link" || link.direction !== "one_way" || main.direction !== "one_way" ||
+      link.lanes !== 1 || main.lanes !== 1 || !Number.isSafeInteger(main.fromLevel) ||
+      link.widthM !== main.widthM || link.deckDepthM !== main.deckDepthM ||
+      link.fromLevel !== main.fromLevel || link.toLevel !== main.toLevel || main.fromLevel !== main.toLevel ||
+      (link.from === main.from) === (link.to === main.to)) throw invalid();
+  const frame = strip(main, 0);
+  if (frame.run <= epsilon) throw invalid();
+  const diverge = link.from === main.from;
+  const stations = link.path.map(([x,y,z]) => {
+    const p = {x,z};
+    if (Math.abs(y-frame.height(p)) > 1e-5) throw invalid();
+    return { at:frame.along(p), offset:frame.across(p), p };
+  });
+  const first = stations[0], last = stations[stations.length-1];
+  if (Math.abs(first.at) > 1e-5 || Math.abs(last.at-frame.run) > 1e-5 ||
+      Math.abs(diverge ? first.offset : last.offset) > 1e-5 ||
+      Math.abs((diverge ? last.offset : first.offset)-main.widthM) > 1e-5) throw invalid();
+
+  const edge = (p: Point, shift: number) => ({x:p.x-frame.uz*shift, z:p.z+frame.ux*shift});
+  return stations.slice(1).map((b,i) => {
+    const a = stations[i], run = b.at-a.at, delta = b.offset-a.offset;
+    if (run <= epsilon || (diverge ? delta : -delta) < -epsilon) throw invalid();
+    const along = (p: Point) => frame.along(p)-a.at;
+    const inner = (p: Point) => frame.across(p)-frame.half;
+    const outer = (p: Point) => a.offset + delta*along(p)/run - inner(p);
+    const corners = [edge(a.p,frame.half), edge(b.p,frame.half),
+      edge(b.p,frame.half-b.offset), edge(a.p,frame.half-a.offset)];
+    return {
+      ...frame, link, i, corners, along, run, inner, outer,
+      ...bounds(corners),
+      start:i === 0 ? link.from : undefined, end:i === stations.length-2 ? link.to : undefined,
+    };
+  });
+}
+
+// Clip the pavement polygon against each half-plane of its neighbour.
 // The vertical gap is affine, so its extrema lie on vertices of the overlap.
 function clip(polygon: Point[], distance: (p: Point) => number) {
   const output: Point[] = [];
@@ -50,8 +107,8 @@ function clip(polygon: Point[], distance: (p: Point) => number) {
 function overlap(a: Strip, b: Strip) {
   let poly = clip(a.corners, b.along);
   poly = clip(poly, p => b.run - b.along(p));
-  poly = clip(poly, p => b.half - b.across(p));
-  poly = clip(poly, p => b.half + b.across(p));
+  poly = clip(poly, b.outer);
+  poly = clip(poly, b.inner);
   // Shared boundaries alone have no area. Translate to avoid large-coordinate cancellation.
   let area = 0;
   for (let i = 2; i < poly.length; i++) {
@@ -73,7 +130,10 @@ export type Crossing = {
 
 /** Straight, unbanked spans only. The caller validates profiles and dimensions first. */
 export function pavementCrossings(links: readonly DistrictLink[]): Crossing[] {
-  const strips = links.flatMap(link => link.path.slice(1).map((_, i) => strip(link, i)));
+  const byId = new Map(links.map(link => [link.id,link]));
+  const strips = links.flatMap(link => link.taperBeside === undefined
+    ? link.path.slice(1).map((_, i) => strip(link, i))
+    : taperStrips(link, byId.get(link.taperBeside)));
   strips.sort((a, b) => a.minX - b.minX);
   const found: Crossing[] = [];
   for (let i = 0; i < strips.length; i++) {

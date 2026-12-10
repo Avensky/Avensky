@@ -400,3 +400,29 @@ Next, verify joins to separate through and branch pavements at the wide
 end, including the transition from shoulder panels to independent rails.
 Keep installed layouts unchanged. Server wheel contact, braking, wet
 handling and two-player recovery are unverified for these fixtures.
+
+### R06 · District clearance for a shared apron · parent `d532b6cd287046c213675504c290f41ba1c97cd7`
+
+Running the district review on the 36 m trials exposed 11 false crossings
+per direction. The independent rectangular strips treated the two GPS
+paths as stacked pavement. Reproduce with the two commands above, now
+47 + 8 tests passing. The negative control omits the apron declaration.
+
+On a single-lane right-hand ramp, `taperBeside` names the straight
+one-way through link. The two share one plane, width, structural depth,
+level and exactly one directed endpoint. Stationing must advance along
+the through link and the offset must change monotonically between zero
+and a full pavement width. The through strip covers its original width.
+The ramp adds only the widening polygon at each station. Invalid references
+or geometry block review with `invalid_taper`. Ordinary links keep their
+existing rectangular checks. Do not use this field for banking, curved
+mainlines or a ramp that has begun changing level.
+
+Both synthetic mouths now produce zero internal crossings. An independent
+overhang outside the through strip still fails at 4.16 m for a 4.5 m probe,
+including after rotation and translation. Lowering it across the apron
+reports a surface conflict. Moving it clear removes the conflict. The
+district modules passed strict TypeScript locally. GitHub's frontend type
+check passed on the parent. No change to source permissions, real survey
+evidence or runtime placement. Next, continue the wide-end seam and rail
+transition checks above.

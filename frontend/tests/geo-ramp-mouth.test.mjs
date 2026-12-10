@@ -6,6 +6,7 @@ import { buildDrivingMap, laneTurn } from "../src/navigation/lanes/drivingLanes.
 import { locateLane, lanePath } from "../src/navigation/lanes/laneRoute.ts";
 import { validateTerrain } from "../src/worldBuilder/document/terrainGrid.ts";
 import { syntheticRampMouth } from "../src/worldBuilder/roads/rampMouth.ts";
+import { reviewRoadDistrict } from "../src/worldBuilder/roads/districtRoadReview.ts";
 import { pavementCrossings } from "../src/worldBuilder/roads/roadClearance.ts";
 import { graphReachable, pathProfile } from "../src/worldBuilder/roads/regionalRoadNetwork.ts";
 import { makeWorld } from "./fixtures/threeCityCollisionWorld.mjs";
@@ -188,5 +189,66 @@ test("stacked synthetic mouths keep GPS, closures and pavement hits on their own
     }
   } finally {
     world.free();
+  }
+});
+
+const probe = {wheelbaseM:2.7, groundClearanceM:.1, requiredHeadroomM:4.5};
+
+test("the district checks one taper footprint and retains crossings on its widening edge", () => {
+  for (const movement of ["merge","diverge"]) {
+    const {network} = syntheticRampMouth({...design,movement});
+    const ramp = network.links[2];
+    assert.deepEqual(reviewRoadDistrict(network,probe).issues, []);
+    // Reproduce treating overlapping navigation paths as separate decks.
+    const independent = structuredClone(network);
+    delete independent.links[2].taperBeside;
+    assert.equal(reviewRoadDistrict(independent,probe).crossings.length, 11);
+
+    // Overhang is outside the straight through pavement. The low edge at
+    // z=21 has 5.8 - 0.8 - 0.04*21 = 4.16 m of vertical clearance.
+    const x = movement === "merge" ? 5 : -5;
+    const path = [[x,5.8,15],[x,5.8,21]];
+    network.nodes.push(...path.map((position,i) => ({id:"u"+i,kind:"district_gateway",position})));
+    const upper = {id:"flyover", from:"u0",to:"u1",fromLevel:2,toLevel:2,kind:"service",
+      direction:"one_way",lanes:1,widthM:1,deckDepthM:.8,path};
+    network.links.push(upper);
+    for (const links of [network.links, [...network.links].reverse()]) {
+      const {issues,crossings} = reviewRoadDistrict({...network,links},probe);
+      assert.ok(issues.length && issues.every(i => i.code === "low_headroom"));
+      assert.ok(crossings.every(c => c.lower === ramp.id && c.upper === upper.id));
+      assert.ok(Math.abs(Math.min(...crossings.map(c => c.headroomM))-4.16) < 1e-6);
+    }
+    // Rotate and translate the whole case, including shared node positions.
+    const points = new Set([...network.nodes.map(n => n.position), ...network.links.flatMap(l => l.path)]);
+    for (const p of points) {
+      const [x,,z] = p;
+      p[0] = 36200 + .6*x + .8*z;
+      p[2] = -15400 + .6*z - .8*x;
+    }
+    const rotated = reviewRoadDistrict(network,probe);
+    assert.ok(Math.abs(Math.min(...rotated.crossings.map(c => c.headroomM))-4.16) < 1e-6);
+    for (const p of path) p[1] = .72;
+    assert.ok(reviewRoadDistrict(network,probe).issues.some(i => i.code === "surface_conflict"));
+    // Move outside both pavement edges.
+    for (const p of path) p[0] += 50;
+    assert.deepEqual(reviewRoadDistrict(network,probe).issues, []);
+  }
+});
+
+test("invalid shared apron declarations fail closed", () => {
+  for (const mutate of [
+    ramp => ramp.taperBeside = "missing",
+    ramp => ramp.path[4][1] += .01,
+    ramp => ramp.path[3][0] = .2,
+    ramp => ramp.widthM += .1,
+    ramp => ramp.lanes = 2,
+    ramp => ramp.deckDepthM = .6,
+    ramp => ramp.toLevel = 2,
+    ramp => { ramp.path[5][2] = 11.5; ramp.path[5][1] = 11.5 * design.gradeAlongZ; }
+  ]) {
+    const {network} = syntheticRampMouth(design);
+    mutate(network.links[2]);
+    const codes = reviewRoadDistrict(network,probe).issues.map(i => i.code);
+    assert.ok(codes.includes("invalid_taper"), JSON.stringify(codes));
   }
 });

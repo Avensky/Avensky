@@ -66,6 +66,8 @@ export function syntheticRampMouth(design: MouthDesign) {
     arm("main", "fork", "through", [fork, through]),
     arm("ramp", "fork", "branch", ramp)
   ];
+  const [, main, branch] = links;
+  branch.taperBeside = main.id;
   const network = { nodes, links, destinations: [] };
   const issues = auditRoadNetwork(network);
   if (issues.length) throw Error(issues[0].code + " " + issues[0].detail);

@@ -1,5 +1,5 @@
 import { auditRoadNetwork, graphReachable, type RoadNetwork, type RoadV3 } from "./regionalRoadNetwork.ts";
-import { crestIntrusion, pavementCrossings, type Crossing, type DistrictLink } from "./roadClearance.ts";
+import { InvalidTaper, crestIntrusion, pavementCrossings, type Crossing, type DistrictLink } from "./roadClearance.ts";
 
 export type RoadDistrict = Omit<RoadNetwork, "links"> & { links: readonly DistrictLink[] };
 export type ClearanceProbe = { wheelbaseM: number; groundClearanceM: number; requiredHeadroomM: number };
@@ -68,8 +68,14 @@ export function reviewRoadDistrict(net: RoadDistrict, probe: ClearanceProbe) {
     if (!outbound.has(node.id)) issue("no_exit", node.id, "No directed path back to a district gateway");
   }
 
-  for (const crossing of pavementCrossings(net.links)) {
-    crossings.push(crossing);
+  try {
+    result.crossings = pavementCrossings(net.links);
+  } catch (error) {
+    if (!(error instanceof InvalidTaper)) throw error;
+    issue("invalid_taper", error.linkId, error.message);
+    return result;
+  }
+  for (const crossing of result.crossings) {
     const { upper, lower, surfaceGapM, headroomM } = crossing;
     const id = upper + "/" + lower;
     if (surfaceGapM < 1e-5)
