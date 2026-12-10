@@ -141,9 +141,13 @@ export function reviewWiderEdges(study: ReturnType<typeof studyTieIns>, ground: 
         continue;
       }
       checked++;
-      const {unknownM,worst,conflict} = inspect(start,end);
-      if (!worst || unknownM>1e-9 || conflict || Math.abs(worst.excessM)>1e-5)
-        issues.push({...span,kind:"tie-in-review" as const,unknownM,worst,conflict});
+      const {unknownM,worst,conflict,gaps} = inspect(start,end);
+      if (!worst || unknownM>1e-9 || conflict || Math.abs(worst.excessM)>1e-5) {
+        // Station follows the centerline. A tapered edge has its own plan length.
+        const station=(t:number)=>a.stationM+t*(b.stationM-a.stationM);
+        const missing=gaps.map(({lo,hi,lengthM})=>({fromM:station(lo),toM:station(hi),lengthM}));
+        issues.push({...span,kind:"tie-in-review" as const,unknownM,worst,conflict,missing});
+      }
     }
   }
   return {kind:issues.length ? "review" : "edges-clear",checked,issues} as const;

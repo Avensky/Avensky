@@ -504,3 +504,18 @@ collision strips and datum-verified Soledad observations remain open.
 The same five suites passed 87 tests without skips on Node 24.22.3.
 Changed-file ESLint and strict TypeScript on the mountain modules
 passed. These checks cover offline design and collision geometry only.
+
+## A5.1 / A5.4 between-station gaps · parent `06477c0808041a61c2f8d9a2203d6c8bd357af9f`
+
+For an `edge-review` block, #542 can now inspect each outer span's side
+and `missing` intervals. Each `fromM` and `toM` is a centerline station.
+The plan length along the edge is `lengthM`. On a synthetic Highland gap
+between 4.25 and 4.75 m, the straight side lacked 0.500 m of coverage and
+the widening side lacked 0.5025 m. Both endpoints passed point sampling.
+The tool withholds quantities and preserves disjoint gaps separately.
+
+Node 24.22.3 passed 88 tests without skips using the five suites above.
+Strict TypeScript on the mountain modules and changed-file ESLint passed.
+Offline only. Next, carry the same interval evidence into proposed
+retaining wall runs. Highland collision strips and verified Soledad
+ground observations are still needed before site review.

@@ -181,3 +181,22 @@ test("a width cap on the negative shoulder reports the retained wall rather than
   assert.equal(study.reason,"wall-review");
   assert.deepEqual(study.location,{stationM:9,signedOffsetM:-5});
 });
+
+test("an unsampled hole retains separate centerline stations and tapered edge length",()=>{
+  const patch=(id,xs)=>terrainPatch(id,id,[-9,-3,3,9].map(z=>
+    xs.map(x=>[x,z>0 ? .2+.02*x : 0,z])),"#888888");
+  const terrain=[patch("before",[0,4.25]),patch("after",[4.75,10])];
+  const [result]=reviewTapers(flat,terrain,controls,limits,[.1],budget);
+  assert.equal(result.kind,"blocked");
+  assert.equal(result.reason,"edge-review");
+  assert.equal(result.issues.length,2);
+  for (const issue of result.issues) {
+    assert.equal(issue.missing.length,1);
+    const [gap]=issue.missing;
+    near(gap.fromM,4.25);
+    near(gap.toM,4.75);
+    near(gap.lengthM,issue.side===1 ? Math.hypot(.5,.05) : .5);
+    near(issue.unknownM,gap.lengthM);
+  }
+  assert.ok(!("values" in result));
+});

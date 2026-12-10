@@ -186,10 +186,15 @@ export function terrainEdgeReview(ground: LayoutObject[], exclude?: string) {
         if (!worst || Math.abs(excessM)>Math.abs(worst.excessM)) worst = sample;
       }
     }
-    let end = 0, missing = 0;
+    const lengthM=Math.hypot(b[0]-a[0],b[2]-a[2]);
+    const gaps: {lo:number; hi:number; lengthM:number}[]=[];
+    function gap(lo:number,hi:number) {
+      if (hi>lo) gaps.push({lo,hi,lengthM:(hi-lo)*lengthM});
+    }
+    let end = 0;
     let covering: GroundFace | undefined, conflict = false;
     for (const {lo,hi,face} of intervals.sort((u,v) => u.lo-v.lo)) {
-      missing += Math.max(0,lo-end);
+      gap(end,lo);
       // Compare against the face reaching furthest so far. Coincident
       // triangle edges are common and harmless when their heights agree.
       if (covering && lo <= end) {
@@ -201,8 +206,9 @@ export function terrainEdgeReview(ground: LayoutObject[], exclude?: string) {
       }
       if (hi > end) { end = hi; covering = face; }
     }
-    const unknownM = (missing+(1-end))*Math.hypot(b[0]-a[0],b[2]-a[2]);
-    return {unknownM,low,high,worst,conflict};
+    gap(end,1);
+    const unknownM=gaps.reduce((sum,g)=>sum+g.lengthM,0);
+    return {unknownM,gaps,low,high,worst,conflict};
   };
 }
 

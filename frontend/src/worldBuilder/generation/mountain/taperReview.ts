@@ -21,6 +21,8 @@ export function reviewTapers(profile: Inputs[0], ground: LayoutObject[],
   return Array.from(taperSeries(profile,survey,available,rates),({rate,study})=>{
     if (!study.alternative) return {rate,kind:"blocked",reason:study.reason,...(study.location && {location:study.location})} as const;
     const result=widerSculptTiles(study,ground,maxRows);
+    if (result.kind==="edge-review" && result.edges.kind==="review")
+      return {rate,kind:"blocked",reason:result.kind,issues:result.edges.issues} as const;
     if (result.kind!=="tiles") return {rate,kind:"blocked",reason:result.kind} as const;
     if (!result.earthwork) return {rate,kind:"blocked",reason:"ambiguous-earthwork"} as const;
     const {slopes}=result;

@@ -563,7 +563,20 @@ test("widened outer spans expose hidden ridges, holes and conflicting collision 
   assert.equal(check(base,ridge).issues[0].conflict,true);
   const gaps=check(patch("west",[0,4.3],level),patch("east",[4.5,10],level));
   assert.equal(gaps.issues.length,2);
-  for (const gap of gaps.issues) near(gap.unknownM,.2);
+  for (const gap of gaps.issues) {
+    near(gap.unknownM,.2);
+    assert.equal(gap.missing.length,1);
+    near(gap.missing[0].fromM,4.3);
+    near(gap.missing[0].toM,4.5);
+    near(gap.missing[0].lengthM,.2);
+  }
+  const partial=check(patch("island",[4.25,4.75],level));
+  const open=partial.issues.find(i=>i.fromM===4);
+  assert.deepEqual(open.missing,[
+    {fromM:4,toM:4.25,lengthM:.25},{fromM:4.75,toM:5,lengthM:.25},
+  ]);
+  assert.deepEqual(partial.issues[0].missing,[{fromM:0,toM:1,lengthM:1}]);
+  assert.deepEqual(issue.missing,[]);
 });
 
 test("a lone residual wall blocks both neighboring tie-ins and a refused study stays blocked",()=>{
