@@ -86,8 +86,9 @@ const source = `
     useWorldStore.setState({ map: fixture });
     useNetworkStore.setState({ snapshot:{simulation_time_s:${time}, tick:${Math.round(time*60)}, tick_dt_s:1/60, entities:[]} });
     useRenderSettingsStore.setState({ cityQuality:${JSON.stringify(quality)}, environmentMode:"glb", lowDetail:false, shadows:${shadows} });
-    await root.configure({ gl: renderer, camera, scene, size: { width:1280, height:720, top:0, left:0 },
+    await root.configure({ gl: renderer, camera, scene, shadows:${shadows}, size: { width:1280, height:720, top:0, left:0 },
       dpr:1, frameloop:"never" });
+    require(renderer.shadowMap.enabled===${shadows},"Capture shadow setting was not applied");
     const renderLayout = layout => root.render(React.createElement(React.Fragment, null,
       React.createElement(WorldAtmosphere, { preset:fixture.sky, shadows:${shadows}, detailedReflections:true }),
       React.createElement(RegionalModelContext.Provider, { value:models },
@@ -128,7 +129,7 @@ const source = `
       const sun=scene.getObjectByName("geographic-sun")??scene.getObjectByName("world-sun"), flares=[];
       scene.traverse(object=>{if(object.userData?.sunFlare)flares.push({name:object.name,visible:object.visible,state:object.userData.sunFlare});});
       return { id, name:view.name, position:view.position, target:view.target,
-        drawCalls:renderer.info.render.calls, triangles:renderer.info.render.triangles,
+        drawCalls:renderer.info.render.calls, triangles:renderer.info.render.triangles,effectiveShadows:renderer.shadowMap.enabled,
         geometries:renderer.info.memory.geometries, textures:renderer.info.memory.textures, scenePixels,
         foliage:scene.getObjectByName("coastal-route-foliage")?.userData,
         sun:sun?{position:sun.position.toArray(),target:sun.target.position.toArray(),castShadow:sun.castShadow,

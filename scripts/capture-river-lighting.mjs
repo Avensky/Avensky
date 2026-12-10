@@ -28,6 +28,7 @@ const entry = "virtual:river-lighting-review";
 const source = `
   import React from "react";
   import * as THREE from "three";
+  import { Lensflare } from "three/examples/jsm/objects/Lensflare.js";
   import { createRoot, extend, advance } from "@react-three/fiber";
   import { AuthoredWorld } from "/src/world/AuthoredWorld.tsx";
   import { WorldAtmosphere } from "/src/world/WorldAtmosphere.tsx";
@@ -66,7 +67,8 @@ const source = `
     useRenderSettingsStore.setState({cityQuality:"balanced",environmentMode:"glb",lowDetail:false,shadows:${shadows}});
     const setTime = time => useNetworkStore.setState({ snapshot:{simulation_time_s:time,tick:Math.round(time*60),tick_dt_s:1/60,entities:[]} });
     setTime(480);
-    await root.configure({gl:renderer,camera,scene,dpr:1,frameloop:"never",size:{width:1280,height:720,top:0,left:0}});
+    await root.configure({gl:renderer,camera,scene,dpr:1,shadows:${shadows},frameloop:"never",size:{width:1280,height:720,top:0,left:0}});
+    require(renderer.shadowMap.enabled===${shadows},"Capture shadow setting was not applied");
     root.render(React.createElement(React.Fragment,null,
       React.createElement(WorldAtmosphere,{preset:map.sky,shadows:${shadows},detailedReflections:true}),
       React.createElement(AuthoredWorld,{layout,tileX:0,tileZ:0,mode:"glb",cell:map.cell,surface:map.surface.road_y})
@@ -83,7 +85,7 @@ const source = `
     const metrics = () => {
       const sun=scene.getObjectByName("geographic-sun")??scene.getObjectByName("world-sun");
       const flares=[];scene.traverse(o=>{if(o.userData?.sunFlare) flares.push({name:o.name,visible:o.visible,state:o.userData.sunFlare});});
-      return {drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+      return {drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,effectiveShadows:renderer.shadowMap.enabled,
         geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,
         sun:sun?{position:sun.position.toArray(),target:sun.target.position.toArray(),castShadow:sun.castShadow,
           shadowSize:sun.shadow.mapSize.toArray(),color:sun.color.toArray(),intensity:sun.intensity}:null,
@@ -105,16 +107,22 @@ const source = `
       return canvas.toDataURL("image/png").split(",")[1];
     };
     globalThis.__riverCleanup = async () => {
-      const resources=new Set(),released=new Set();
+      const resources=new Set(),released=new Set(),shared=new Set();
       scene.traverse(o=>{
-        if(o.geometry)resources.add(o.geometry);
+        // The installed addon owns one immutable quad shared by every flare.
+        // Its instance teardown deliberately retains that module-level geometry.
+        if(o.geometry===Lensflare.Geometry)shared.add(o.geometry);
+        else if(o.geometry)resources.add(o.geometry);
         for(const material of [o.material,o.customDepthMaterial].flat())if(material?.dispose)resources.add(material);
       });
       for(const r of resources)r.addEventListener("dispose",()=>released.add(r));
       root.unmount();await new Promise(resolve=>setTimeout(resolve,650));
       const remaining=scene.children.filter(o=>o.name!=="").map(o=>o.name);
+      require(released.size===resources.size,"Scene retained an instance-owned geometry or material");
+      require(remaining.length===0,"Scene retained a named object after teardown");
       renderer.dispose();
-      return {trackedResources:resources.size,releasedResources:released.size,remainingNamedObjects:remaining};
+      return {trackedResources:resources.size,releasedResources:released.size,
+        sharedAddonGeometries:shared.size,remainingNamedObjects:remaining};
     };
     return {views:views.map(v=>v.id),objects:layout.objects.length,waterKinds:[...new Set(waters.map(o=>o.piece))],
       waterSamples:[0,60,145,480,1200].map(seconds=>({seconds,height:waterSurfaceAt(waters,rows[36].x,rows[36].z,seconds)})),
