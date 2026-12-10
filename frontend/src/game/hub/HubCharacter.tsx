@@ -100,6 +100,7 @@ function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicl
       const head = model.root.getObjectByName("head") ?? model.root;
       const presentation = { pullUp: undefined as PullUpFrame | undefined, feet: [0, 0, 0] as [number, number, number], yaw: 0 };
       const presentedActor = { feet: undefined as HubActor["feet"] | undefined, speed: 0, grounded: true, swimming: false,
+        parkour: undefined as HubActor["parkour"],
         climbing: false, climb_mode:undefined as "ascending" | "hanging" | "cornering" | undefined,
         climb_contact: undefined as HubActor["climb_contact"], climb_shift:0, vaulting:false, vault_progress:0, vault_height:0, vault_front:0,
         vertical_speed:undefined as number | undefined, dead: false, presentation };
@@ -145,6 +146,7 @@ function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicl
             if (parent) { parent.position.toArray(presentation.feet); presentation.yaw = parent.rotation.y; }
             presentation.pullUp = pullUp?.active ? pullUp.frame : undefined;
             presentedActor.feet = actor.feet;
+            presentedActor.parkour = actor.parkour;
             presentedActor.speed = actor.speed; presentedActor.grounded = actor.grounded;
             presentedActor.swimming = actor.swimming === true;
             presentedActor.climbing = actor.climbing === true;

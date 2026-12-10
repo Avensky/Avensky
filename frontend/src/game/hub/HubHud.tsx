@@ -79,6 +79,7 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
   const grounded = useHubStore(s => s.actors[player]?.grounded ?? false);
   const swimming = useHubStore(s => s.actors[player]?.swimming === true);
   const climbing = useHubStore(s => s.actors[player]?.climbing === true);
+  const parkour = useHubStore(s => s.actors[player]?.parkour?.kind);
   const vaulting = useHubStore(s => s.actors[player]?.vaulting === true);
   const hanging = useHubStore(s => s.actors[player]?.climb_mode === "hanging");
   const cornering = useHubStore(s => s.actors[player]?.climb_mode === "cornering");
@@ -138,13 +139,18 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
         cornering ? "Turning a wall corner" : hanging ? "Hanging from ledge" : "Wall climbing"} · Grip {Math.ceil(grip)}s.
       {catchWindow>0 ? `Hold Jump now · ${catchWindow.toFixed(1)}s to secure your grip. Then W pulls up.` :
         cornering ? "Keep holding Jump and the same sideways direction. Release to fall." :
+        hanging ? "Hold Jump and move sideways to shimmy. Add Run to jump a gap. Forward pulls up." :
         "Hold Jump. W / S climb up / down, A / D shimmy sideways. Release Jump to drop."}
+    </p>}
+    {parkour && <p className="hub-target" role="status">
+      {parkour === "wall_run" ? "Wall run · Jump again to push off" :
+        parkour === "ledge_leap" ? "Hold Jump to catch the next ledge" : "Wall kick"}
     </p>}
     {!dead && swimming && !climbing && <p className="hub-target hub-swim-status" role="status">Swimming · Aim for shore.
       Hold Jump and move toward a canal wall to climb. Shift swims faster.</p>}
     {!dead && health<100 && <p className="hub-target" role="status">Human health · {health}/100
       {health<35 ? " · Dangerous fall injuries" : ""}</p>}
-    {walking && target && !swimming && !climbing && !vaulting && !dead &&
+    {walking && target && !parkour && !swimming && !climbing && !vaulting && !dead &&
       <p className="hub-target" aria-live="polite">{target.label}</p>}
     {!touch && <div className="hub-foot-help" aria-label="On-foot controls">
       <span><ControlGlyph controller="LS" keyboard="W / S" />{climbing ? "Climb up / down" :
@@ -165,7 +171,8 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
         onPointerCancel={()=>setHubClimb("touch",false)}
         onLostPointerCapture={()=>setHubClimb("touch",false)}
         onClick={jumpInHub}>
-        {!touch && <ControlGlyph controller="A" keyboard="Space" />}{hanging ? "Hold: Hang / mantle" : climbing ? "Hold: Climb" :
+        {!touch && <ControlGlyph controller="A" keyboard="Space" />}{parkour === "wall_run" ? "Kick off" :
+          parkour === "ledge_leap" ? "Hold to catch" : hanging ? "Hold: Hang / mantle" : climbing ? "Hold: Climb" :
           swimming ? "Hold: Climb wall" : "Jump / Hold: Climb"}
       </button>
       {preparing ? <button type="button" className="hub-interact-action" onClick={cancelHubTransitionPreparation}>

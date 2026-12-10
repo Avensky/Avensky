@@ -126,7 +126,7 @@ export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: 
     heading = { player, world, yaw: actor.yaw };
   const active = forceNeutral || !canDrive() || locked || actor.vaulting === true ||
     document.visibilityState === "hidden" ? undefined : [...intent.values()].at(-1);
-  const onWall = actor.climbing === true;
+  const onWall = actor.climbing === true || actor.parkour?.kind === "ledge_leap";
   const motion = steerHubMotion(onWall ? actor.yaw : heading.yaw,
     onWall ? 0 : active?.x ?? 0, active?.z ?? 0,
     lastMotion ? (now - lastMotion) / 1000 : .05);

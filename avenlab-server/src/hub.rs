@@ -6,6 +6,7 @@ mod fall_damage;
 mod surface_follow;
 mod ledge_catch;
 mod vaulting;
+mod parkour;
 use crate::physics::{PhysicsWorld, SIMULATION_DT};
 use rapier3d::{control::KinematicCharacterController, prelude::*};
 use rapier3d::na::{Quaternion, UnitQuaternion};
@@ -87,6 +88,7 @@ struct Walker {
     /// Short supported traversal over a physically low obstacle. Never
     /// entered on a client-supplied world position.
     vault: Option<vaulting::Vault>,
+    parkour: Option<parkour::Action>,
     grip_reserve: f32,
     /// Consecutive early-fall frames, never a client-supplied value.
     fall_ticks: u16,
@@ -117,6 +119,8 @@ struct Actor<'a> {
     vertical_speed: f32,
     swimming: bool,
     climbing: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    parkour: Option<parkour::Frame>,
     vaulting: bool,
     vault_progress: f32,
     /// Real obstacle-top height above the initial feet; zero when not vaulting.
@@ -251,7 +255,7 @@ impl Hub {
     pub(crate) fn place_test_walker(&mut self, id: &str, feet: [f32; 3], grounded: bool) {
         let feet = Vector::from(feet);
         self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw: 0.0, vertical: 0.0,
-            speed: 0.0, grounded, swimming:false, grip:None, vault:None, grip_reserve:climbing::GRIP_SECONDS,
+            speed: 0.0, grounded, swimming:false, grip:None, vault:None, parkour:None, grip_reserve:climbing::GRIP_SECONDS,
             fall_ticks:0,caught_this_fall:false,catch_grace_until:None,catch_lockout_until:0,
                 health:fall_damage::HUMAN_MAX_HEALTH,
             deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
@@ -262,6 +266,7 @@ impl Hub {
         if let Some(walker) = self.walkers.get_mut(id) {
             walker.last_input = None;
             walker.motion = Motion::default();
+            walker.parkour = None;
             if walker.vault.take().is_some() {
                 walker.grounded=false;
                 walker.vertical=-0.15;
@@ -274,6 +279,7 @@ impl Hub {
             walker.last_input = None;
             walker.motion = Motion::default();
             walker.jump = 0;
+            walker.parkour = None;
             if walker.vault.take().is_some() {
                 walker.grounded=false;
                 walker.vertical=-0.15;
@@ -358,7 +364,7 @@ impl Hub {
                 .map(|(feet, yaw)| (side, feet, yaw)));
             let (side, feet, yaw) = chosen.ok_or("No clear ground beside your car door.")?;
             self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw, vertical: 0.0,
-                speed: 0.0, grounded: true, swimming:false, grip:None, vault:None, grip_reserve:climbing::GRIP_SECONDS,
+                speed: 0.0, grounded: true, swimming:false, grip:None, vault:None, parkour:None, grip_reserve:climbing::GRIP_SECONDS,
                 fall_ticks:0,caught_this_fall:false,catch_grace_until:None,catch_lockout_until:0,
                 health:fall_damage::HUMAN_MAX_HEALTH,
                 deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
@@ -427,6 +433,7 @@ impl Hub {
                 walker.swimming=false;
                 walker.grip=None;
                 walker.vault=None;
+                walker.parkour=None;
                 walker.grip_reserve=climbing::GRIP_SECONDS;
                 walker.fall_ticks=0;
                 walker.caught_this_fall=false;
@@ -499,7 +506,7 @@ impl Hub {
             // moments of an actual fall. It requires a real static wall AND a
             // fully supported roof within hand reach. A cliff-height drop,
             // deliberate release, exhaustion, or recent respawn is not saved.
-            if !walker.grounded && !walker.swimming && walker.grip.is_none() &&
+            if !walker.grounded && !walker.swimming && walker.grip.is_none() && walker.parkour.is_none() &&
                 walker.vertical <= -ledge_catch::MIN_CATCH_SPEED {
                 walker.fall_ticks=walker.fall_ticks.saturating_add(1);
                 let falling_speed=-walker.vertical;
@@ -539,7 +546,7 @@ impl Hub {
             }
             // Grip is held independently of movement, so a player can hang
             // under a lip without drifting, and shimmy along the wall.
-            if walker.grip.is_none() && fresh && walker.motion.climb &&
+            if walker.grip.is_none() && walker.parkour.is_none() && fresh && walker.motion.climb &&
                 // Older cached clients sent only world-space motion.
                 // Preserve their forward wall grip without trusting a height.
                 (walker.motion.climb_vertical>0.25 ||
@@ -668,6 +675,9 @@ impl Hub {
                 walker.caught_this_fall=true;
                 walker.catch_lockout_until=tick.saturating_add(ledge_catch::RELEASE_LOCKOUT_TICKS);
                 walker.vertical=-0.15;
+            }
+            if fresh && walker.grip.is_some() && tick % 3 == 0 {
+                parkour::try_leap(walker, physics, id, &shape, &controller);
             }
             if let Some(mut grip)=walker.grip {
                 grip.corner_retry=grip.corner_retry.saturating_sub(1);
@@ -869,6 +879,7 @@ impl Hub {
                 walker.swimming=false;
                 walker.vertical=0.;
             }
+            let jump_edge = fresh && walker.motion.jump != walker.jump;
             if walker.motion.jump != walker.jump {
                 walker.jump=walker.motion.jump;
                 if fresh && walker.grounded && !walker.swimming {
@@ -886,23 +897,28 @@ impl Hub {
                             continue;
                         }
                     }
+                    parkour::takeoff(walker, physics, id, direction);
                     walker.vertical=5.15;
                     walker.grounded=false;
                 }
             }
-            walker.vertical = (walker.vertical - 14.5 * dt).max(-24.0);
+
             let facing=Vector::new(walker.yaw.sin(),0.0,walker.yaw.cos());
             let backwards=direction.norm_squared()>0.20 &&
                 direction.dot(&facing) < -0.65;
             let pace=if backwards {
                 if walker.motion.run {BACK_RUN} else {BACK_WALK}
             } else if walker.motion.run {RUN} else {WALK};
+            let (velocity, gravity) = parkour::advance(walker, physics, id, fresh,
+                jump_edge, direction).unwrap_or((direction * pace, parkour::GRAVITY));
+            walker.vertical = (walker.vertical - gravity * dt).max(-24.0);
+            let wanted = (velocity + Vector::y() * walker.vertical) * dt;
             let prior = walker.feet;
             let position = Isometry::translation(prior.x, prior.y + CENTER, prior.z);
             let fall_speed=(-walker.vertical).max(0.0);
             let was_grounded=walker.grounded;
             let movement = controller.move_shape(dt, &physics.bodies, &physics.colliders, &physics.query_pipeline,
-                &shape, &position, (direction * pace + Vector::y() * walker.vertical) * dt,
+                &shape, &position, wanted,
                 QueryFilter::default().exclude_sensors(), |_| {});
             walker.feet += movement.translation;
             // The controller can briefly lose contact on level ground or at
@@ -964,11 +980,13 @@ impl Hub {
             walker.speed=movement.translation.x.hypot(movement.translation.z)/dt;
             if fresh && let Some(yaw) = walker.motion.yaw { walker.yaw = yaw; }
             else if direction.norm_squared() > 0.01 { walker.yaw = direction.x.atan2(direction.z); }
+            parkour::finish_step(walker, physics, id, &shape, movement.translation, wanted);
             if walker.feet.y < walker.grounded_at.y - 18.0 &&
                 !swimming::water_below(physics,walker.feet) &&
                 !fall_damage::ground_below(physics,id,walker.feet) {
                 // Only true world falls use the existing neutral recovery.
                 // Open water never sends a person back to the same cliff edge.
+                walker.parkour = None;
                 walker.feet = walker.grounded_at;
                 walker.vertical = 0.0;
             }
@@ -987,6 +1005,7 @@ impl Hub {
                 actor.vertical.clamp(-24.0, 5.15)
             },
             swimming: actor.swimming, climbing: actor.grip.is_some(),
+            parkour:actor.parkour.map(parkour::Action::frame),
             vaulting:actor.vault.is_some(),
             vault_progress:actor.vault.as_ref().map_or(0.0,|v|v.progress()),
             vault_height:actor.vault.as_ref().map_or(0.0,|v|v.height),
@@ -1059,7 +1078,7 @@ mod tests {
         let mut hub = Hub::default();
         let feet = Vector::new(0.0, 0.025, 0.0);
         hub.walkers.insert("avatar".into(), Walker { feet, grounded_at: feet, yaw: 0.0, vertical: 0.0,
-            speed: 0.0, grounded: true, swimming:false, grip:None, vault:None, grip_reserve:climbing::GRIP_SECONDS,
+            speed: 0.0, grounded: true, swimming:false, grip:None, vault:None, parkour:None, grip_reserve:climbing::GRIP_SECONDS,
                 fall_ticks:0,caught_this_fall:false,catch_grace_until:None,catch_lockout_until:0,
                 health:fall_damage::HUMAN_MAX_HEALTH,
                 deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,

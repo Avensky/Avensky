@@ -141,6 +141,31 @@ replay 15 Hz packets at 120 Hz with 63, 70 and 85 cm reaches. At the
 widest grip the supporting elbow needs some bend to avoid a brief slip
 when the rotation limit engages during a hand exchange.
 
+## Airborne parkour
+
+The server owns all movement. The existing Jump, Run and movement
+controls work on keyboard, controller and touch.
+
+| Action | How to try it | What stops it |
+| --- | --- | --- |
+| Wall run | Sprint forward beside a solid wall, then jump parallel to it. Keep running. | The run lasts at most half a second. Losing the wall, running into an obstacle or releasing Run ends it. |
+| Kick away | Press Jump again during the run. | Only one kick can follow a wall run. The next jump needs ground support. |
+| Sideways leap | Hold Jump at a ledge, add Run and move sideways toward another supported section. Keep holding Jump to catch. | This first version checks a 1.75 m sideways arc between nearby ledges. Missing support or an obstruction prevents launch. Release in flight to miss the catch. |
+| Wall rest and descent | Hold Jump against the wall, then stop or move down. | Limb cadence follows visible height change. |
+| Drop and hard landing | Release a grip above a dry platform. | Water, a renewed grip and death each take priority. Impact speed determines how deeply the body braces. |
+
+The six left/right airborne clips plus wall hold, downclimb, grip release
+and heavy landing are contextual motions. Saved wardrobe choices and emote
+IDs stay unchanged. An ankle target follows the server's measured wall
+distance. A missed catch never adds a second automatic rescue.
+
+Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml hub::parkour`.
+From `frontend`, run `node --test tests/hub-wall-climbing.test.mjs
+tests/hub-detailed-joints.test.mjs tests/hub-movement-controls.test.mjs
+tests/animation-catalog.test.mjs`. The ankle check samples both sides at
+30, 60 and 120 Hz on the public rigs. Shoe mesh clearance and dressed
+motion still need separate inspection.
+
 ## Next review
 
 Check Dorian in Race Crew and Vesper in both outfits through the entire

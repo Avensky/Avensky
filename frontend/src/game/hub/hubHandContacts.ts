@@ -74,14 +74,16 @@ export function createHubHandContacts(root: Object3D) {
     restore,
     reset() { restore(); weight = held = left.gripOffset = right.gripOffset = 0; },
     apply(actor: HubMotionActor, dt: number, time: number, displayedProgress: number, load?: HubBalance,
-      travel?: LedgeTravel) {
+      travel?: LedgeTravel, airPhase = 0) {
+      const run = actor.parkour?.kind === "wall_run" && !actor.dead && !actor.climbing &&
+        !actor.grounded && !actor.swimming && !actor.vaulting ? actor.parkour : undefined;
       const pull = actor.grounded && !actor.climbing && !actor.swimming && !actor.dead &&
         !actor.vaulting ? actor.presentation?.pullUp : undefined;
       const contact = actor.climbing ? actor.climb_contact : pull && pull.progress < .53 ? pull : undefined;
       const hanging = actor.climbing && actor.climb_mode === "hanging" && contact?.height !== undefined;
       held = hanging ? held + dt : 0;
       const vault = actor.vaulting === true;
-      if (!contact && !vault && !weight && !load) return;
+      if (!contact && !vault && !weight && !load && !run) return;
       const progress = actor.vault_progress ?? 0;
       const tick = displayedProgress * VAULT_DURATION * 60;
       const distance = vault ? actor.vault_front : contact?.front;
@@ -107,19 +109,49 @@ export function createHubHandContacts(root: Object3D) {
       weight = active ? (brace ? MathUtils.smoothstep(tick + 1, 0, 6) * (1 - MathUtils.smoothstep(tick, 7, 16))
         : pull ? 1 - MathUtils.smoothstep(pull.progress, .39, .53)
         : Math.min(1, prior + dt * (hanging ? 10 : 7.5))) : Math.max(0, prior - dt * 8);
-      if (weight === 0 && !load) return;
+      if (weight === 0 && !load && !run) return;
       originalHip.copy(pelvis.position);
       for (const j of joints) {
         j.original.copy(j.bone.quaternion);
         if (!prior) j.previous.copy(j.original);
       }
       applied = true;
-      if (active || load) {
+      if (active || load || run) {
         if (root.parent) {
           root.parent.getWorldPosition(origin);
           root.parent.getWorldQuaternion(rotation);
         } else { origin.set(0, 0, 0); rotation.identity(); }
         inverse.copy(rotation).invert();
+        if (run && run.distance !== undefined && !weight) {
+          // Keep the inside shoe on one patch of wall through the push.
+          // Use the displayed displacement relative to the latest packet,
+          // including its vertical lag. The actor transform remains untouched.
+          const s = run.side === 1 ? left : right;
+          const phase = run.progress;
+          let across = run.distance * s.sign, up = 0, along = 0;
+          if (actor.feet && actor.presentation) {
+            const { feet, yaw } = actor.presentation;
+            const dx = actor.feet[0] - feet[0], dz = actor.feet[2] - feet[2];
+            up = actor.feet[1] - feet[1];
+            if (Math.hypot(dx, up, dz) > .65) return;
+            across += dx * Math.cos(yaw) - dz * Math.sin(yaw);
+            along = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+          }
+          const shown = phase - along / 2.575;
+          const plant = MathUtils.smoothstep(shown, .06, .21) * (1 - MathUtils.smoothstep(shown, .39, .56));
+          const t = phase * .5;
+          const height = t * (5.15 - 4.75 * (t + 1 / 60));
+          s.foot.getWorldPosition(s.ankle);
+          s.foot.getWorldQuaternion(s.facing);
+          goal.set(across - .088 * s.sign, 1.14 - height + up, (.30 - phase) * 2.575 + along)
+            .applyQuaternion(rotation).add(origin);
+          const tuck = MathUtils.smoothstep(airPhase, .5, .85);
+          s.ankle.lerp(goal, plant);
+          aimLimb(s.thigh, s.calf, s.foot, s.ankle, pole.set(-s.sign * (.29 - .12 * tuck), 0, 1).applyQuaternion(rotation));
+          s.foot.quaternion.copy(s.calf.getWorldQuaternion(parent).invert()).multiply(s.facing);
+          pelvis.updateWorldMatrix(true, true);
+          return;
+        }
         if (load && !weight) {
           // Bank toward the turn and look through it. Counter-rotate the
           // neck to keep the horizon steady as the knees absorb a landing.

@@ -162,6 +162,29 @@ test("character-facing movement keeps steering, camera look and pace independent
       assert.equal(hub.getState().actors.me.vertical_speed,0);
       assert.equal(hub.getState().actors.me.grounded,true);
     });
+    await check("parkour comes from confirmed airborne snapshots and never goes back as input", async () => {
+      const tick = hub.getState().tick;
+      const air = {id:"me",feet:[0,1,.2],yaw:0,speed:5.15,grounded:false,vertical_speed:3};
+      const run = {kind:"wall_run",side:1,progress:.2,distance:.42};
+      const receive = (step,actor) => act(async () => receiveHubActors({world_id:4,tick:tick+step,actors:[actor]},4));
+      await receive(1,{...air,parkour:run});
+      assert.deepEqual(hub.getState().actors.me.parkour,run);
+      assert.match(document.body.textContent,/Jump again to push off/);
+      assert.equal(Object.hasOwn(await send(),"parkour"),false);
+      for (const invalid of [null,{}, {...run,kind:"fly"}, {...run,progress:NaN}, {...run,progress:1.1},
+        {...run,side:0}, {...run,distance:1}, {...run,kind:"ledge_leap"}]) {
+        await receive(2,{...air,parkour:invalid});
+        assert.equal(hub.getState().tick,tick+1);
+      }
+      for(const bad of [{grounded:true},{swimming:true},{climbing:true},{vaulting:true},{dead:true}]){
+        await receive(2,{...air,...bad,vertical_speed:0,parkour:run});
+        assert.equal(hub.getState().tick,tick+1);
+      }
+      await receive(2,{...air,parkour:{kind:"ledge_leap",side:-1,progress:.6}});
+      assert.match(document.body.textContent,/Hold Jump to catch/);
+      await receive(3,{...air,grounded:true,vertical_speed:0});
+      assert.equal(hub.getState().actors.me.parkour,undefined);
+    });
     await check("low fence vault locks repeat jumps and vehicle entry until a safe landing", async () => {
       await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
         feet:[0,.75,.9],grounded:false,swimming:false,climbing:false,

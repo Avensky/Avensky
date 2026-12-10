@@ -8,7 +8,13 @@ import { decodeHubTransition, finishHubTransitionPreparation, receiveHubTransiti
 
 import { decodeTaxiPickup, type TaxiPickup } from "./taxiPickup";
 
+export type HubParkour = {
+  kind: "wall_run" | "wall_kick" | "ledge_leap"; side: 1 | -1;
+  progress: number; distance?: number;
+};
+
 export type HubActor = { id: string; feet: [number, number, number]; yaw: number; speed: number; grounded: boolean;
+  parkour?: HubParkour;
   swimming?: boolean; climbing?: boolean; grip_seconds?: number;
   /** Read-only signed free-air Y velocity supplied by the human server. */
   vertical_speed?: number;
@@ -77,6 +83,15 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
         ((entry.grounded || entry.swimming===true || entry.climbing===true ||
           entry.vaulting===true || entry.dead===true) && entry.vertical_speed !== 0))) ||
       (entry.vaulting === true && (entry.grounded || entry.swimming || entry.climbing || entry.dead)) ||
+      (entry.parkour !== undefined && (!entry.parkour || typeof entry.parkour !== "object" ||
+        Array.isArray(entry.parkour) || entry.grounded || entry.climbing || entry.swimming || entry.dead ||
+        entry.vaulting || entry.transition !== undefined || entry.taxi?.stage === "riding" ||
+        !["wall_run","wall_kick","ledge_leap"].includes(entry.parkour.kind) ||
+        ![1,-1].includes(entry.parkour.side) || !Number.isFinite(entry.parkour.progress) ||
+        entry.parkour.progress < 0 || entry.parkour.progress > 1 ||
+        (entry.parkour.kind === "wall_run"
+          ? !Number.isFinite(entry.parkour.distance) || entry.parkour.distance < .289 || entry.parkour.distance > .541
+          : entry.parkour.distance !== undefined))) ||
       (entry.vault_progress !== undefined && (!Number.isFinite(entry.vault_progress) ||
         entry.vault_progress<0 || entry.vault_progress>1 ||
         (entry.vaulting!==true && entry.vault_progress!==0))) ||
@@ -115,6 +130,8 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
     const taxi = decodeTaxiPickup(entry.taxi);
     rows[entry.id] = { id: entry.id, feet: [...entry.feet] as [number, number, number], yaw: entry.yaw,
       speed: entry.speed, grounded: entry.grounded, swimming: entry.swimming === true,
+      parkour: entry.parkour && { kind: entry.parkour.kind, side: entry.parkour.side,
+        progress: entry.parkour.progress, distance: entry.parkour.distance },
       // Missing legacy fields leave the fall clip in its original safe pose.
       vertical_speed: typeof entry.vertical_speed === "number" ? entry.vertical_speed : undefined,
       climbing: entry.climbing === true, dead: entry.dead === true,

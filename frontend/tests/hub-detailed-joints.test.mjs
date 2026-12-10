@@ -48,7 +48,9 @@ test("the public Vesper and Rook skeletons animate each finger, wrist, ankle and
       const emotes=createHubCharacterEmotes(gaitRig,vaultRig);
       const clips=buildEmoteClips(scene,emotes);
       const targets=["walk","brisk","run","backWalk","jumpTakeoff","jumpRise",
-        "jumpApex","jumpFall","jumpLand","vault","shimmy","corner"];
+        "jumpApex","jumpFall","jumpLand","vault","shimmy","corner",
+        "wallRunL","wallRunR","wallKickL","wallKickR","ledgeLeapL","ledgeLeapR",
+        "downClimb","wallHold","releaseGrip","heavyLand"];
       const fingerNames=["thumb","index","middle","ring","pinky"];
       for(const motion of targets){
         const clip=clips.find(c=>c.name===`hub-${motion} ${motion}`);
