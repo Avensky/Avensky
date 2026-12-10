@@ -15,6 +15,8 @@ import { regionalSourceHash, validateRegionalManifestStructure } from "./regiona
 import { observeRegionalRenderedFrame } from "./regionalRenderedFrame";
 import { cityWorkQueue } from "./cityWorkQueue";
 import { regionalPayloadTransport } from "./regionalPayloadTransport";
+import { prepareRegionalModels, type RegionalModelResource } from "./regionalPreparedModels";
+import { RegionalModelContext, regionalModelsCommitted, type RegionalModelCommitments } from "./regionalModelContext";
 
 type RegionalWorldStreamProps = {
   map: MapSnapshot;
@@ -41,7 +43,7 @@ function RegionalWorldSession({ map, layout, visible, children, scope: initialSc
     const listeners = new Set<() => void>();
     const source = { ...map, schema_version: 2, roads: [], buildings: [] } as MapDocument;
     let verified: Promise<void> | undefined;
-    const controller = createRegionalResidency({ manifest: map.regional_manifest!,
+    const controller = createRegionalResidency<RegionalModelResource>({ manifest: map.regional_manifest!,
       changed: () => { for (const listener of listeners) listener(); },
       prepare: async (sector, signal) => {
         // One source verification per installed snapshot; each bounded job
@@ -53,7 +55,10 @@ function RegionalWorldSession({ map, layout, visible, children, scope: initialSc
         })().catch(error => { verified = undefined; throw error; });
         await verified;
         signal.throwIfAborted();
-        if (map.regional_manifest!.version === 2) return regionalPayloadTransport.load(source, sector, signal);
+        if (map.regional_manifest!.version === 2 || map.regional_manifest!.version === 3) {
+          const objects = await regionalPayloadTransport.load(source, sector, signal);
+          return map.regional_manifest!.version === 3 ? prepareRegionalModels(source, objects, signal) : objects;
+        }
         const digest = await cityWorkQueue.enqueue(() => regionalSourceHash(source,
           [...sector.object_ids, ...sector.dependencies]), signal);
         signal.throwIfAborted();
@@ -68,7 +73,9 @@ function RegionalWorldSession({ map, layout, visible, children, scope: initialSc
     };
   });
   const view = useSyncExternalStore(residency.subscribe, residency.snapshot, residency.snapshot);
-  const committed = useRef({ token: -1, visible: false });
+  const modelCommitments = useRef<RegionalModelCommitments>(new Map());
+  const committed = useRef({ token: -1, visible: false, resources: view.residentResources });
+  const models = useMemo(() => ({ resources: view.residentResources, committed: modelCommitments.current }), [view.residentResources]);
   const alive = useRef(false);
   const lifecycle = useRef(0);
   const publishing = useRef(false);
@@ -83,13 +90,13 @@ function RegionalWorldSession({ map, layout, visible, children, scope: initialSc
   }, [residency, scope]);
 
   useLayoutEffect(() => {
-    committed.current = { token: view.mountToken, visible };
+    committed.current = { token: view.mountToken, visible, resources: view.residentResources };
     publishRegionalLocal({ scope, resident: view.residentObjects.map(object => object.id),
       ready: visible ? view.readySectorIds : [], failed: view.failedSectorIds, pending: view.activeJobs + view.queuedJobs, retry });
   }, [scope, view, visible, retry]);
 
   useLayoutEffect(() => observeRegionalRenderedFrame(scene, gl, () => get().camera, () => {
-    if (alive.current && committed.current.visible && currentRegionalScope(scope) &&
+    if (alive.current && committed.current.visible && regionalModelsCommitted(committed.current.resources, modelCommitments.current) && currentRegionalScope(scope) &&
         sameRegionalScope(scope, useRegionalStreamStore.getState().server))
       residency.controller.presented(committed.current.token);
   }), [scene, gl, get, scope, residency]);
@@ -147,7 +154,9 @@ function RegionalWorldSession({ map, layout, visible, children, scope: initialSc
     }).finally(() => { publishing.current = false; });
   });
 
-  return <group name="regional-world-residency" userData={{ regionalEpoch: scope.epoch, residentObjectIds: view.residentObjects.map(object => object.id) }}>
+  return <RegionalModelContext.Provider value={map.regional_manifest!.version === 3 ? models : null}>
+    <group name="regional-world-residency" userData={{ regionalEpoch: scope.epoch, residentObjectIds: view.residentObjects.map(object => object.id) }}>
     {children(resident)}
-  </group>;
+    </group>
+  </RegionalModelContext.Provider>;
 }

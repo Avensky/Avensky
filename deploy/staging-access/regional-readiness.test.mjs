@@ -5,7 +5,9 @@ import { setTimeout as pause } from "node:timers/promises";
 import { reviseCockpit } from "../../frontend/src/store/input/protocol/cockpitMasks.ts";
 import { binary, observedVehicle, spawnGroundedPair, withDrivers } from "./driver-fixture.mjs";
 
-const document = JSON.parse(await readFile(new URL("../../frontend/tests/fixtures/regional-contract.json", import.meta.url), "utf8"));
+for (const fixtureName of ["regional-contract.json", "regional-model-contract.json"]) {
+const document = JSON.parse(await readFile(new URL("../../frontend/tests/fixtures/" + fixtureName, import.meta.url), "utf8"));
+const measuredModels = document.regional_manifest.version === 3;
 const manifest = document.regional_manifest;
 const sectorIds = manifest.sectors.map(sector => sector.id);
 const sourceFor = id => manifest.sectors.find(sector => sector.id === id).source_hash;
@@ -24,10 +26,11 @@ function admittedMap(driver, world) {
   assert.ok(packet.data.map_revision);
   assert.deepEqual(packet.data.regional_manifest, manifest);
   const ids = packet.data.authored_layout.objects.map(object => object.id);
-  assert.equal(ids.length, 8);
+  assert.equal(ids.length, measuredModels ? 10 : 8);
   assert.equal(ids.filter(id => id === "u4-bridge-deck").length, 1);
-  assert.equal(manifest.shared_features[0].owner_sector_id, "u4-west");
-  assert.deepEqual(manifest.shared_features[0].sector_ids, sectorIds);
+  const bridge = manifest.shared_features.find(item => item.object_id === "u4-bridge-deck");
+  assert.equal(bridge.owner_sector_id, sectorIds[0]);
+  assert.deepEqual(bridge.sector_ids, sectorIds);
   return packet.data;
 }
 
@@ -71,7 +74,7 @@ function footprintX(car) {
 // Readiness is deliberately controlled at the real socket boundary here.
 // This proves authoritative admission/holds and replication, not a rendered
 // frame, GPU resource disposal, a streamed upper-deck drive, or phone performance.
-test("Regional readiness holds one supported BRZ while its peer crosses, then retries and reconnects", {
+test((measuredModels ? "Measured model roads: " : "Primitive roads: ") + "regional readiness holds one supported BRZ while its peer crosses, then retries and reconnects", {
   skip: !binary && "Set AVENSKY_TEST_GAME_BIN to the built staging-capable server",
   timeout: 120_000,
 }, t => withDrivers(async connect => {
@@ -99,9 +102,9 @@ test("Regional readiness holds one supported BRZ while its peer crosses, then re
   const westScope = await scopeFor(west), eastScope = await scopeFor(east);
   let publishWest = readiness(west, westScope);
   const publishEast = readiness(east, eastScope);
-  let accepted = await publishWest(["u4-west"]);
+  let accepted = await publishWest([sectorIds[0]]);
   assert.equal(accepted.ok, true, accepted.message);
-  assert.deepEqual(accepted.ready, ["u4-west"]);
+  assert.deepEqual(accepted.ready, [sectorIds[0]]);
   const peerAccepted = await publishEast(sectorIds);
   assert.equal(peerAccepted.ok, true, peerAccepted.message);
   assert.deepEqual(new Set(peerAccepted.ready), new Set(sectorIds));
@@ -118,11 +121,20 @@ test("Regional readiness holds one supported BRZ while its peer crosses, then re
       assert.equal(observer.latest.get("snapshot").world_id, world_id);
       return drivers.map((driver, index) => {
         const car = observedVehicle(observer, driver), [x, y, z] = car.position;
-        const clearance = y - (6 + .04 * x);
+        const clearance = y - (measuredModels ? 6 : 6 + .04 * x);
         assert.equal(car.room_id, world_id);
         assert.ok(Math.abs(z - (index === 0 ? -2 : 2)) < .65, "BRZ left its fixture lane: " + car.position);
         assert.ok(clearance > .65 && clearance < 1.15, "Road clearance: " + clearance + " at " + car.position);
         assert.equal(car.wheels.filter(wheel => wheel.grounded).length, 4, "Lost tire support at " + car.position);
+        if (measuredModels) for (const wheel of car.wheels) {
+          // tire_contact is emitted only for skid marks. Wheel centers always
+          // reflect the final suspension cast, including nonslipping tires.
+          const bottom = wheel.position[1] - wheel.radius;
+          assert.ok(Math.abs(bottom - 6) < .04,
+            "Wheel support must meet measured asphalt above the lower primitive land: " + bottom);
+          if (wheel.tire_contact) assert.ok(Math.abs(wheel.tire_contact[1] - 6) < .03,
+            "A reported skid contact must lie on measured asphalt: " + wheel.tire_contact);
+        }
         return car;
       });
     });
@@ -159,7 +171,7 @@ test("Regional readiness holds one supported BRZ while its peer crosses, then re
         assert.ok(extent <= .025, "An unready sector received part of the BRZ footprint: " + extent);
       }
       const state = west.latest.get("regional_state");
-      if (heldAt === undefined && state.held && state.required.includes("u4-east")) {
+      if (heldAt === undefined && state.held && state.required.includes(sectorIds[1])) {
         heldAt = west.latest.get("snapshot").data.tick;
         peerAtHold = Math.min(...views.map(row => row[1].position[0]));
       }
@@ -170,7 +182,7 @@ test("Regional readiness holds one supported BRZ while its peer crosses, then re
 
   for (const [ids, overrides] of [
     [sectorIds, { map_revision: "stale-" + map.map_revision }],
-    [sectorIds, { ready: sectorIds.map(id => ({ id, source_hash: id === "u4-east" ? "0".repeat(64) : sourceFor(id) })) }],
+    [sectorIds, { ready: sectorIds.map(id => ({ id, source_hash: id === sectorIds[1] ? "0".repeat(64) : sourceFor(id) })) }],
     [[], {}],
   ]) {
     const rejected = await publishWest(ids, overrides);
@@ -245,7 +257,8 @@ test("Regional readiness holds one supported BRZ while its peer crosses, then re
       input(east, 0, 1);
     });
   for (const driver of drivers) admittedMap(driver, world_id);
-  t.diagnostic(JSON.stringify({ world_id, map_revision: map.map_revision, source_hash: manifest.source_hash,
+  t.diagnostic(JSON.stringify({ fixtureName, world_id, map_revision: map.map_revision, source_hash: manifest.source_hash,
     holdTicks, furthestHeldFootprint, peerMetresWhileHeld: peerAtHold - crossing[0][1].position[0],
     restored: restored.reason, finalPositions: finalViews.map(row => row.map(car => car.position)) }));
 }));
+}

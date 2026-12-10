@@ -3,6 +3,7 @@ import type { WorldLayout } from "../document/layoutDocument.ts";
 import { sealRegionalMap, verifyRegionalManifest, type RegionalManifestDraft } from "../../world/regionalManifest.ts";
 import { exportRegionalPayload, verifyRegionalPayload } from "../../world/regionalPayload.ts";
 import { regionalContractFixture, validateRegionalFixtureSeams } from "./regionalContractFixture.ts";
+export { buildRegionalModelContractDocument } from "./regionalModelContractDocument.ts";
 
 /** Export an opt-in editor candidate. The installed road_precision map is not
  * replaced; its identity permits this separate draft to use existing admission. */

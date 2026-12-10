@@ -9,9 +9,15 @@ export type RegionalResidencyOptions = {
   maxConcurrent?: number; loadTimeoutMs?: number; maxAttempts?: number;
   preloadDistance?: number; lookaheadSeconds?: number; retainDistance?: number; releaseDelayMs?: number;
 };
-export type RegionalResidencySnapshot = {
+export type RegionalPreparedSector<Resource = unknown> = {
+  objects: readonly LayoutObject[];
+  resources?: ReadonlyMap<string, Resource>;
+  release: () => void;
+};
+export type RegionalResidencySnapshot<Resource = unknown> = {
   version: number; mountToken: number;
   residentObjects: LayoutObject[];
+  residentResources: ReadonlyMap<string, Resource>;
   preparedSectorIds: string[]; readySectorIds: string[]; desiredSectorIds: string[];
   failedSectorIds: string[]; acceptedSectorIds: string[];
   sectors: Record<string, RegionalSectorPhase>;
@@ -21,6 +27,7 @@ export type RegionalResidencySnapshot = {
 type Slot = {
   sector: RegionalSector; wanted: boolean; prepared: boolean; rendered: boolean;
   attempts: number; error: string | null; retryAt: number; lastWanted: number; priority: number;
+  release?: () => void;
 };
 type Job = { abort: AbortController; start: number; cancelled: boolean; timedOut: boolean };
 
@@ -48,9 +55,9 @@ const bounded = (n: number | undefined, fallback: number, min: number, max: numb
  * after preparation, become ready after an actual draw, and remain pinned
  * until the server acknowledges their removal. Scope/connection fencing belongs
  * to the transport adapter, which creates a new controller for a new scope. */
-export function createRegionalResidency(config: {
+export function createRegionalResidency<Resource = unknown>(config: {
   manifest: RegionalManifest;
-  prepare: (sector: RegionalSector, signal: AbortSignal) => Promise<readonly LayoutObject[]>;
+  prepare: (sector: RegionalSector, signal: AbortSignal) => Promise<readonly LayoutObject[] | RegionalPreparedSector<Resource>>;
   changed?: () => void; now?: () => number; options?: RegionalResidencyOptions;
 }) {
   const options = config.options ?? {};
@@ -69,36 +76,45 @@ export function createRegionalResidency(config: {
   let accepted = new Set<string>();
   const uncertain = new Set<string>();
   const jobs = new Map<string, Job>();
-  const registry = new Map<string, { object: LayoutObject; signature: string; references: number }>();
+  const registry = new Map<string, { object: LayoutObject; signature: string; references: number; resource?: Resource }>();
   const slots = new Map<string, Slot>(config.manifest.sectors.map(sector => [sector.id, {
     sector, wanted: false, prepared: false, rendered: false,
     attempts: 0, error: null, retryAt: 0, lastWanted: time, priority: Infinity,
   }]));
   const stats = { started: 0, completed: 0, released: 0, peakResidentObjects: 0 };
-  let mountKey = "", residentObjects: LayoutObject[] = [], cache: RegionalResidencySnapshot;
+  let mountKey = "", residentObjects: LayoutObject[] = [], residentResources: ReadonlyMap<string, Resource> = new Map();
+  let cache: RegionalResidencySnapshot<Resource>;
 
-  function install(s: Slot, objects: readonly LayoutObject[] | undefined) {
+  type Preparation = readonly LayoutObject[] | RegionalPreparedSector<Resource> | undefined;
+  const owned = (result: Preparation) => result && !Array.isArray(result) ? result as RegionalPreparedSector<Resource> : undefined;
+  function install(s: Slot, result: Preparation) {
+    const lease = owned(result), objects = lease ? lease.objects : result as readonly LayoutObject[] | undefined;
+    const resources = lease?.resources;
     const expected = new Set([...s.sector.object_ids, ...s.sector.dependencies]);
     if (!objects || objects.length !== expected.size || new Set(objects.map(object => object.id)).size !== expected.size ||
         objects.some(object => !expected.has(object.id))) throw Error("The prepared sector object set changed.");
+    if (resources && [...resources.keys()].some(id => !expected.has(id))) throw Error("The prepared sector resource set changed.");
     // Validate the whole transfer before taking references. Equivalent shared
     // records reuse the first fetched object, preserving mounted GPU geometry.
     const records = objects.map(object => ({ object, signature: canonicalRegionalObject(object) }));
     for (const { object, signature } of records) {
       const current = registry.get(object.id);
       if (current && current.signature !== signature) throw Error("A shared regional object changed.");
+      if (current && current.resource !== resources?.get(object.id)) throw Error("A shared regional resource changed.");
     }
     for (const { object, signature } of records) {
       const current = registry.get(object.id);
       if (current) current.references++;
-      else registry.set(object.id, { object, signature, references: 1 });
+      else registry.set(object.id, { object, signature, references: 1, resource: resources?.get(object.id) });
     }
+    s.release = lease?.release;
   }
   function release(s: Slot) {
     for (const id of [...s.sector.object_ids, ...s.sector.dependencies]) {
       const current = registry.get(id);
       if (current && --current.references === 0) registry.delete(id);
     }
+    const dispose = s.release; s.release = undefined; dispose?.();
   }
 
   function pinned(id: string) {
@@ -123,10 +139,11 @@ export function createRegionalResidency(config: {
     if (key !== mountKey) {
       mountKey = key; mountToken++;
       residentObjects = [...registry.values()].map(record => record.object).sort((a, b) => a.id.localeCompare(b.id));
+      residentResources = new Map([...registry].flatMap(([id, record]) => record.resource === undefined ? [] : [[id, record.resource] as const]));
     }
     stats.peakResidentObjects = Math.max(stats.peakResidentObjects, residentObjects.length);
     cache = {
-      version: ++version, mountToken, residentObjects,
+      version: ++version, mountToken, residentObjects, residentResources,
       preparedSectorIds: mounted.map(s => s.sector.id),
       readySectorIds: mounted.filter(s => s.rendered).map(s => s.sector.id),
       desiredSectorIds: values.filter(s => s.wanted).map(s => s.sector.id),
@@ -167,9 +184,12 @@ export function createRegionalResidency(config: {
       Promise.resolve().then(() => {
         if (job.cancelled || disposed) return;
         return config.prepare(s.sector, job.abort.signal);
-      }).then(objects => {
-        if (disposed || job.cancelled || jobs.get(s.sector.id) !== job) return;
-        install(s, objects);
+      }).then(result => {
+        // A parser can complete after cancellation. Its returned ownership
+        // still needs releasing even though its records must never mount.
+        if (disposed || job.cancelled || jobs.get(s.sector.id) !== job) { owned(result)?.release(); return; }
+        try { install(s, result); }
+        catch (error) { owned(result)?.release(); throw error; }
         s.prepared = true; s.rendered = false; s.error = null;
         stats.completed++;
       }).catch(error => {
@@ -269,8 +289,11 @@ export function createRegionalResidency(config: {
       disposed = true;
       for (const job of jobs.values()) { job.cancelled = true; job.abort.abort(); }
       jobs.clear(); accepted.clear(); uncertain.clear(); pending = null;
+      for (const s of slots.values()) {
+        if (s.prepared) release(s);
+        s.prepared = s.rendered = s.wanted = false;
+      }
       registry.clear();
-      for (const s of slots.values()) { s.prepared = s.rendered = s.wanted = false; }
       refresh(false);
     },
   };

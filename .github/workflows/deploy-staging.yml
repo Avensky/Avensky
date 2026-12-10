@@ -183,5 +183,6 @@ jobs:
             bundle.json
             asset-release.json
             regional-payload-publication.json
+            regional-model-smoke.json
           if-no-files-found: error
           retention-days: 7

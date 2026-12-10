@@ -32,7 +32,8 @@ test("regional remote export preserves the original v1 fixture and deterministic
   assert.deepEqual(map.authored_layout, local.authored_layout);
   assert.deepEqual(map.regional_manifest.artifacts, local.regional_manifest.artifacts);
   const catalog = JSON.parse(await readFile(new URL("../scripts/staging-regional-payloads.json", import.meta.url), "utf8"));
-  assert.deepEqual(catalog, payloads.map(({ url, sha256, size }) => ({ url, sha256, size })));
+  assert.deepEqual(catalog.filter(row => row.url.startsWith("/models/regional/avensky-u4-pilot/")),
+    payloads.map(({ url, sha256, size }) => ({ url, sha256, size })));
   const all = [];
   for (const [index, sector] of map.regional_manifest.sectors.entries()) {
     const saved = await payloadBytes(sector), generated = payloads[index];

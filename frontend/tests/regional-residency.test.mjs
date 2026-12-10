@@ -248,3 +248,51 @@ test("preparation must return every owned and borrowed record before mounting", 
   assert.equal(h.c.nextPublication(), null);
   h.c.dispose();
 });
+
+test("owned preparation remains pinned through pending receipts and releases shared resources by sector", async () => {
+  const shared = {}, released = [];
+  const h = setup(async sector => {
+    const wanted = new Set([...sector.object_ids, ...sector.dependencies]);
+    return { objects: source.authored_layout.objects.filter(object => wanted.has(object.id)),
+      resources: new Map([["u4-bridge-deck", shared]]), release: () => released.push(sector.id) };
+  }, { releaseDelayMs: 0 });
+  h.at(-80, 0, [WEST]); await flush(); acknowledge(h.c, h.publish());
+  assert.equal(h.c.snapshot().residentResources.get("u4-bridge-deck"), shared);
+  h.at(80, 100, [EAST]); await flush();
+  const pending = h.publish(); h.at(80, 5000, [EAST]);
+  assert.deepEqual(released, [], "accepted or pending support owns its decoded model lease");
+  acknowledge(h.c, pending);
+  assert.deepEqual(released, [WEST]);
+  assert.equal(h.c.snapshot().residentResources.get("u4-bridge-deck"), shared);
+  h.c.dispose(); h.c.dispose();
+  assert.deepEqual(released, [WEST, EAST]);
+  assert.equal(h.c.snapshot().residentResources.size, 0);
+});
+
+test("failed resource transfers and late cancelled preparation return their owned leases", async () => {
+  const shared = {}, released = [];
+  const h = setup(async sector => {
+    const wanted = new Set([...sector.object_ids, ...sector.dependencies]);
+    return { objects: source.authored_layout.objects.filter(object => wanted.has(object.id)),
+      resources: new Map([["u4-bridge-deck", sector.id === WEST ? shared : {}]]), release: () => released.push(sector.id) };
+  }, { maxAttempts: 1 });
+  h.at(-80, 0, [WEST]); await flush(); acknowledge(h.c, h.publish());
+  h.at(80, 100, [EAST]); await flush();
+  assert.match(h.c.snapshot().error, /shared regional resource changed/);
+  assert.deepEqual(released, [EAST], "a rejected transfer cannot leak resources or acquire partial references");
+  assert.equal(h.c.snapshot().residentResources.get("u4-bridge-deck"), shared);
+  h.c.dispose(); assert.deepEqual(released, [EAST, WEST]);
+
+  let finish, lateReleases = 0;
+  const late = setup(() => new Promise(resolve => { finish = resolve; }));
+  late.at(-80, 0, [WEST]); await flush(); late.c.dispose();
+  finish({ objects: [], release: () => lateReleases++ }); await flush();
+  assert.equal(lateReleases, 1, "an obsolete success still has an ownership obligation");
+  assert.deepEqual(late.c.snapshot().residentObjects, []);
+
+  let failedReleases = 0;
+  const invalid = setup(async () => ({ objects: [], release: () => failedReleases++ }), { maxAttempts: 1 });
+  invalid.at(-80, 0, [WEST]); await flush();
+  assert.equal(failedReleases, 1); assert.match(invalid.c.snapshot().error, /object set changed/);
+  invalid.c.dispose(); assert.equal(failedReleases, 1);
+});
