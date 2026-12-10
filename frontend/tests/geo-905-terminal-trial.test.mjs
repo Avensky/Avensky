@@ -6,7 +6,7 @@ import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { screenTracks } from "../scripts/review-905.mjs";
 import { binationalRoads } from "../src/worldBuilder/roads/binationalRoads.ts";
 import { sharedTrial } from "../scripts/905-shared-trial.mjs";
-import { matchTerminal, terminalTrial } from "../scripts/905-terminal-trial.mjs";
+import { clearApproaches, matchTerminal, terminalTrial } from "../scripts/905-terminal-trial.mjs";
 
 const built = binationalRoads();
 const roads = built.objects.filter(o=>o.terrain?.traffic && o.id.includes("905"));
@@ -95,4 +95,32 @@ test("synthetic signed center and lateral offsets distinguish banking from a mis
   } finally {
     world.free();
   }
+});
+
+test("both synthetic terminal alternatives expose I-5 steps outside the GPS turn", async ()=>{
+  const {trials,ramp}=await terminalTrial(built);
+  const anchored=trials.filter(t=>t.name.endsWith("-anchored"));
+  assert.equal(anchored.length,2);
+  for (const trial of anchored) {
+    const turns=trial.movements.filter(m=>m.join);
+    assert.equal(turns.length,4);
+    assert.equal(new Set(turns.map(m=>m.ids.join())).size,4);
+    assert.equal(clearApproaches(trial),false);
+    for (const {join,ids,owners,steps} of turns) {
+      assert.deepEqual(steps,[]);
+      assert.ok(join.lengthM>160);
+      assert.equal(join.steps.length,1);
+      assert.equal(join.projected.clearance,null);
+      assert.ok(join.gps.clearance.every(c=>c.marginM>0));
+      const [step]=join.steps;
+      assert.deepEqual([step.before.id,step.after.id],owners);
+      assert.deepEqual([step.rapier.before.id,step.rapier.after.id],owners);
+      assert.ok(Math.abs(step.rapier.deltaM-step.riseM)<.0003);
+      const sign=ids[0]===ramp ? -1 : 1;
+      assert.ok(sign*step.riseM>.01 && sign*step.riseM<.314);
+      assert.ok(sign*join.projected.worstGrade>.024 && sign*join.projected.worstGrade<.025);
+      assert.ok(sign*join.gps.worstGrade>0);
+    }
+  }
+  assert.equal(clearApproaches(trials[0]),false);
 });

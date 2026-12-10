@@ -3,12 +3,12 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { makeWorld } from "../tests/fixtures/threeCityCollisionWorld.mjs";
-import { screenTracks } from "./review-905.mjs";
+import { probeStep, screenTracks } from "./review-905.mjs";
 import { binationalRoads } from "../src/worldBuilder/roads/binationalRoads.ts";
 import { terrainPatch, validateTerrain } from "../src/worldBuilder/document/terrainGrid.ts";
 import { buildDrivingMap, laneTurn } from "../src/navigation/lanes/drivingLanes.ts";
 import { reviewFootprint, compareFootprints } from "./905-footprint.mjs";
-import { reviewRampRun } from "./ramp-end-seam.mjs";
+import { compareConnector, reviewRampRun } from "./ramp-end-seam.mjs";
 
 const east = "bi-sr905-0";
 
@@ -78,10 +78,14 @@ function terminalRoutes(objects,ramp,west) {
     for (const j of lane.next) {
       const target = lanes[j], ids = [lane.road,target.road];
       const kind = ids.includes(ramp) ? "turn" : ids.includes(west) && ids.includes(east) ? "through" : null;
-      if (kind) routes.push({kind,ids,points:[lane.end,...laneTurn(lane,target)]});
+      if (kind) {
+        const points=[lane.end,...laneTurn(lane,target)];
+        const i5=kind==="turn" && ids.some(id=>id==="bi-i5-0-1" || id==="bi-i5-1-0");
+        routes.push({kind,ids,points,approach:i5 ? [lane.start,...points,target.end] : undefined});
+      }
     }
   }
-  if (routes.filter(r=>r.kind==="through").length!==2 || routes.filter(r=>r.kind==="turn").length!==8 ||
+  if (routes.filter(r=>r.approach).length!==4 || routes.filter(r=>r.kind==="through").length!==2 || routes.filter(r=>r.kind==="turn").length!==8 ||
       routes.filter(r=>r.kind==="run").length!==2)
     throw Error("Missing SR 905 GPS links");
   return routes;
@@ -98,12 +102,17 @@ export async function terminalTrial({objects}=binationalRoads()) {
     const {commonM2} = compareFootprints(surface(west),surface(east));
     const world = makeWorld({objects:[...pavement.keys()].map(surface)});
     try {
-      const movements = routes.map(({kind,ids,points})=>{
+      const movements = routes.map(({kind,ids,points,approach})=>{
         const owners = [...new Set(ids.map(id=>id===ramp ? west : id))];
         const {tracks} = reviewRampRun(owners.map(surface),points);
         const gapM = tracks.gaps.reduce((sum,g)=>sum+g.lengthM,0);
         const {probes,missing,maxErrorM,worst,maxCoverM,center} = screenTracks(world,points,owners,{compareCenter:true});
-        return {kind,ids,from:points[0],to:points.at(-1),owners,gapM,maxStepM:tracks.maxStepM,gaps:tracks.gaps,steps:tracks.steps,
+        let join;
+        if (approach && name.endsWith("-anchored")) {
+          join=compareConnector(owners.map(surface),approach);
+          for (const step of join.steps) step.rapier=probeStep(world,owners,step);
+        }
+        return {kind,ids,join,from:points[0],to:points.at(-1),owners,gapM,maxStepM:tracks.maxStepM,gaps:tracks.gaps,steps:tracks.steps,
           rapier:{probes,missing,maxErrorM,worst,maxCoverM,center}};
       });
       return {name,seamM,farM,bytesDelta,commonM2,movements};
@@ -119,9 +128,18 @@ export async function terminalTrial({objects}=binationalRoads()) {
   return {basis:"synthetic_common_terminal",ramp,west,east,trials};
 }
 
+export function clearApproaches(trial) {
+  const joins=trial.movements.filter(m=>m.join);
+  return joins.length===4 && joins.every(({join})=>!join.steps.length &&
+    join.projected.clearance?.length===2 && join.projected.clearance.every(c=>c.marginM>0));
+}
+
 if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const report = await terminalTrial();
   console.log(JSON.stringify(report,null,2));
+  // Default screens terminal edges only. Full approaches have a separate gate.
+  const strict=process.argv.includes("--strict-joins");
   if (!report.trials.some(t=>t.name.endsWith("-anchored") && t.seamM<=1e-5 && t.farM<=1e-5 &&
+    (!strict || clearApproaches(t)) &&
     t.movements.every(m=>!m.gaps.length && !m.steps.length && !m.rapier.missing && !m.rapier.center.missing))) process.exitCode = 1;
 }

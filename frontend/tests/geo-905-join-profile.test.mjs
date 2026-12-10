@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { connectorProfile } from "../scripts/ramp-end-seam.mjs";
+import { compareConnector, connectorProfile } from "../scripts/ramp-end-seam.mjs";
 
 // Synthetic unbanked two-column strips with a 16 m normalization box.
 function ribbon(id,start,end,left,right) {
@@ -54,4 +54,22 @@ test("a step, a narrow gap or an unbound surface cannot establish clearance",()=
   assert.throws(()=>connectorProfile([a,a],path),/distinct/);
   assert.throws(()=>connectorProfile([a,{...b,solid:false}],path),/distinct/);
   assert.throws(()=>connectorProfile([a,b],[path[0],path[0]]),/Collapsed/);
+});
+
+test("a vertical step blocks axle margins without polluting either signed face grade",()=>{
+  const a=ribbon("in",0,8,0,.08), b=ribbon("out",8,16,.38,.54);
+  for (const sign of [1,-1]) {
+    const report=sign>0 ? compareConnector([a,b],path) : compareConnector([b,a],[...path].reverse());
+    assert.equal(report.steps.length,1);
+    const [step]=report.steps;
+    near(step.stationM,8);
+    near(step.riseM,sign*.3);
+    near(report.projected.worstGrade,sign*.02);
+    assert.equal(report.projected.clearance,null);
+    near(report.gps.worstGrade,0);
+    near(report.gps.clearance[0].marginM,.1);
+  }
+  const continuous=compareConnector([a,ribbon("out",8,16,.08,.16)],path);
+  assert.deepEqual(continuous.steps,[]);
+  near(continuous.projected.clearance[1].marginM,.3);
 });

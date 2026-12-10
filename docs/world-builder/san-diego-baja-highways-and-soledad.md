@@ -1077,3 +1077,34 @@ two physical owners in travel order and compare worst signed grades and
 minimum margins against the unprojected GPS paths. The trial must report
 unsupported joins explicitly. No installed edits, real turn measurements,
 Rapier rerun, moving vehicle, multiplayer or device results here.
+
+### R06 · Full I-5 approach profiles
+
+Parent `9520a877373bcb1cc687bdb87b2fac5e4b6baf33`, December 10, 2026.
+Extending each GPS turn to include both complete lane runs exposes one
+vertical step per movement in **both synthetic ownership trials**.
+The isolated turns still pass their terminal check. Reproduce with
+`node frontend/scripts/905-terminal-trial.mjs --strict-joins` (exit 1).
+Inspect `trials[].movements[].join` on the two anchored alternatives.
+The default terminal-only gate exits 0 and emits the same JSON.
+
+| Travel relative to connector | Worst signed GPS grade | Keep west step | Keep east step |
+| --- | ---: | ---: | ---: |
+| From bi-i5-0-1 | +6.40% | +296.2 mm | +312.8 mm |
+| From bi-i5-1-0 | +2.59% | +24.1 mm | +14.1 mm |
+| To bi-i5-0-1 | −2.59% | −166.6 mm | −180.4 mm |
+| To bi-i5-1-0 | −3.45% | −145.4 mm | −132.7 mm |
+
+Peak absolute grade within a projected face stayed below 2.46%.
+The solver keeps the jump separate. Static Rapier hits 1 cm either
+side confirmed both owners and all eight signed changes within 0.3 mm.
+The largest switch is at XZ (1064.1521, 2090.5561), from bi-i5-0-1 to
+bi-sr905-west-0. The GPS paths alone gave at least 83.8 mm low-car and
+256.4 mm truck margin. Projected clearance remains unknown at every step.
+
+The previous helper passed Node and ESLint on retry. The R06 focused
+command now passes 75 tests without skips on Node 24.22.3. ESLint
+passed for both scripts and their tests. No installed changes, surveyed
+deck conclusions, server driving or physical-device results. Next, try
+a shared synthetic apron across these four owner switches, preserving
+the I-5 through lanes, then rerun the full profiles and offset tracks.

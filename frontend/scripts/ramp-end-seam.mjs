@@ -295,7 +295,7 @@ export function projectOpenRampTurn(mouths, {from, to, level, closed}, path) {
 // Offline only, for two explicitly bound, non-folded ribbons on the same
 // junction level. GPS supplies plan and travel order, never deck heights.
 // The upper envelope can change owner INSIDE a pair of overlapping faces.
-export function connectorProfile(owners, points) {
+function projectConnector(owners, points) {
   if (owners.length!==2 || owners[0].id===owners[1].id ||
       owners.some(o=>!o.id || !o.solid || o.piece!=="terrain-grid" ||
         o.terrain?.columns!==2 || o.terrain.surface!=="firm" || o.terrain.traffic!=="two-way"))
@@ -304,7 +304,7 @@ export function connectorProfile(owners, points) {
     throw Error("Invalid connector path");
   const faces = [...terrainFaces(owners)];
   const surveys = owners.map(o=>landSurvey([o]));
-  const path = [], spans = [];
+  const path = [], spans = [], steps = [];
   let station = 0;
   for (let i=1; i<points.length; i++) {
     const a=points[i-1], b=points[i], dx=b.x-a.x, dz=b.z-a.z;
@@ -343,10 +343,18 @@ export function connectorProfile(owners, points) {
         const first=at(lo), last=at(hi);
         if (!path.length) path.push(first);
         const prev=path.at(-1);
-        if (Math.abs(prev[1]-first[1])>1e-5) throw Error("Vertical connector step");
+        const riseM=first[1]-prev[1];
+        if (Math.abs(riseM)>1e-5) {
+          const side=(id,p,q)=>{
+            const t=Math.min(.5,.01/Math.hypot(q[0]-p[0],q[2]-p[2]));
+            return {id,y:p[1],probe:{x:p[0]+t*(q[0]-p[0]),z:p[2]+t*(q[2]-p[2])}};
+          };
+          steps.push({stationM:station,x:first[0],z:first[2],riseM,
+            before:side(spans.at(-1).owner,prev,path.at(-2)),after:side(top.id,first,last)});
+        }
         const run=Math.hypot(last[0]-prev[0],last[2]-prev[2]);
         if (!(run>=.001)) throw Error("Unresolved connector interval");
-        spans.push({owner:top.id,fromM:station,toM:station+run,grade:(last[1]-prev[1])/run});
+        spans.push({owner:top.id,fromM:station,toM:station+run,grade:(last[1]-first[1])/run});
         station+=run;
         path.push(last);
         lo=hi;
@@ -356,11 +364,35 @@ export function connectorProfile(owners, points) {
   }
   if (spans[0].owner!==owners[0].id || spans.at(-1).owner!==owners[1].id)
     throw Error("Connector endpoint owner mismatch");
+  return {path,lengthM:station,spans,steps};
+}
+
+function axleMargins(path) {
   const probes = [{wheelbaseM:2.6,groundClearanceM:.1},{wheelbaseM:6,groundClearanceM:.3}];
-  const clearance = probes.map(probe=>{
+  return probes.map(probe=>{
     const crest=crestIntrusion(path,probe.wheelbaseM);
     if (!crest) throw Error("Insufficient connector length");
     return {...probe,...crest,marginM:probe.groundClearanceM-crest.intrusionM};
   });
-  return {lengthM:station,spans,clearance};
+}
+
+export function connectorProfile(owners, points) {
+  const {path,lengthM,spans,steps}=projectConnector(owners,points);
+  if (steps.length) throw Error("Vertical connector step");
+  return {lengthM,spans,clearance:axleMargins(path)};
+}
+
+// Compare the same full lane-turn-lane plan in travel order. Never turn a
+// discontinuity into an invented slope or pass it to the axle chord solver.
+export function compareConnector(owners, points) {
+  const {path,lengthM,spans,steps}=projectConnector(owners,points);
+  const gps=points.map(({x,y,z})=>[x,y,z]);
+  const grades=points.slice(1).map((b,i)=>{
+    const a=points[i];
+    return (b.y-a.y)/Math.hypot(b.x-a.x,b.z-a.z);
+  });
+  const worst=values=>values.reduce((a,b)=>Math.abs(b)>Math.abs(a) ? b : a);
+  return {lengthM,steps,
+    gps:{worstGrade:worst(grades),clearance:axleMargins(gps)},
+    projected:{worstGrade:worst(spans.map(s=>s.grade)),clearance:steps.length ? null : axleMargins(path)}};
 }
