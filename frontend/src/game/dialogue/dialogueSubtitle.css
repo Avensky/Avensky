@@ -66,3 +66,18 @@ html[data-high-contrast="true"] .dialogue-subtitle {
   top: calc(max(8px, env(safe-area-inset-top, 0px)) + 46px);
   bottom: auto;
 }
+
+.radio-song-notice {
+  position: fixed;
+  top: calc(env(safe-area-inset-top,0px) + 48px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(64vw, 34rem);
+  padding: .35rem .75rem;
+  background: #07131dd9;
+  color: #fff5dd;
+  pointer-events: none;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

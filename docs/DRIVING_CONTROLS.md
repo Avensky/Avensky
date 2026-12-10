@@ -16,14 +16,17 @@ speed/RPM cluster follows confirmed car telemetry.
 
 The recessed extra gauges show **Car condition**, **Nitrous**, and, in an armed
 room, **Special**. Condition is mechanical condition, not combat HP. Coolant
-temperature remains a separate engine reading. Tap the gauges or **CAR** for
-larger readable values; unavailable or stale values show a dash.
+temperature remains a separate engine reading. Tap the gauges for larger
+readings. A dash indicates unavailable or stale data.
 
-The center head unit has **NAV**, **RADIO** and **CAR**. On a phone, tap
-the screen to open the selected page. The small radio screen shows the
-station, track title and playback state. Tap it for the full title, artist,
-both knobs and the row of buttons above the catalog. When the screen is
-large enough, the three tabs also work directly on the dash.
+The center screen serves as the first-person minimap. The map turns with
+the car and keeps the driver arrow pointing up. Each new song briefly
+shows its title and artist. Tap the map to open **Phone → Map** at about
+70% of the screen. Drag to pan, tap a road to set the GPS destination,
+or use **Center** to follow the car again. **Full screen** expands the map
+and **Restore** brings it back to phone size. Closing a map opened from the
+dashboard returns directly to driving with the route intact.
+
 Instrument settings retain the integrated-view and center-console switches.
 An explicitly saved camera profile takes priority. To try the current fit,
 open **Pause → Cockpit → Camera**, reset the view, adjust **Framing → Steering wheel height**
@@ -46,8 +49,13 @@ and **Field of view**, then choose **Save view**.
 The passenger dash stays clear for alpha. Use the armrest and door handles
 for the windows and doors. Stop and unlock the doors before opening one.
 
-At driving distance, read RPM on the left, speed in the center and gear on
-the right. The two bars below the gear show fuel and coolant temperature.
+The center tachometer shows gear in the middle-right window and digital
+speed in the bottom-center window. The left dial shows speed and its unit.
+The right dial shows fuel and coolant temperature. An amber arc pulses at
+one-eighth of a tank or on a low-fuel signal. The coolant arc pulses blue
+in the lowest 16% of the gauge and red starting 5 °C before the overheat
+threshold or when the car reports overheating. Reduced motion keeps these
+warnings steady. Trip and door messages appear between the left and center dials.
 The green **VSC SPORT** lamp lights when the car confirms Sport mode.
 Tap the cluster to check the exact readings and the full analog instruments.
 Tap the three pods above the center vents for the expanded vehicle page.
@@ -219,7 +227,9 @@ strip. It does not hide Camera, Comms, Get out, functional pedal labels or
 admission errors, and does not change bindings, braking or the separate
 on-foot help.
 
-Open **Mission Log** with L, its compact Missions entry or Actions. It keeps
+Open **Mission Log** with **L**, **Phone → Mission Log** or Actions.
+The fitted console hides the top-right summary by default. Selecting the
+Missions tab explicitly keeps that summary available. The log keeps
 quest details and completion receipts in the existing reader, with short
 dismissible updates in the compact mission area. An update does not force the
 reader open. Keep the compact option and the single foreground input owner

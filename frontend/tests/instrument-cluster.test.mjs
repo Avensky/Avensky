@@ -395,7 +395,7 @@ test("instrument scales, confirmed warning lamps and display power states", asyn
       },
     );
     await t.test(
-      "RPM has the lowered label and a wider lower gear display in place of the odometer",
+      "RPM has the lowered label and a wider lower speed display in place of the odometer",
       () => {
         assert.equal(
           document.querySelector(".gauge-rpm-unit").textContent,
@@ -404,10 +404,10 @@ test("instrument scales, confirmed warning lamps and display power states", asyn
         const gear = document.querySelector('[data-readout="gear"] rect'),
           speed = document.querySelector('[data-readout="speed"] rect');
         assert.ok(
-          +gear.getAttribute("y") >
-            +speed.getAttribute("y") + +speed.getAttribute("height"),
+          +speed.getAttribute("y") >
+            +gear.getAttribute("y") + +gear.getAttribute("height"),
         );
-        assert.ok(+gear.getAttribute("width") > +speed.getAttribute("width"));
+        assert.ok(+gear.getAttribute("width") < +speed.getAttribute("width"));
         assert.equal(
           document.querySelector(
             '.dashboard-speed [aria-label="Vehicle condition"]',
@@ -667,10 +667,7 @@ test("instrument scales, confirmed warning lamps and display power states", asyn
         assert.ok(
           document.querySelector(".fuel-temp-wrapper .resource-ring-hero"),
         );
-        assert.match(
-          document.querySelector(".gauge-lcd-clock").textContent,
-          /\d{2}:\d{2}/,
-        );
+        assert.equal(document.querySelector(".gauge-lcd-clock"), null);
         await publish({ ...data, condition: 0.1 });
         assert.equal(
           document

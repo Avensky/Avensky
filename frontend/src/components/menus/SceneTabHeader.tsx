@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import type { BackShortcutAction } from "../controller";
 import { APP_BRANDING } from "../../theme/branding";
 import type { MatchTeam } from "../../theme/matchTeamTheme";
@@ -58,8 +58,14 @@ export function SceneTabHeader({
 }) {
   const angled = useAngledMenuHeader();
   const stationHeader = station && angled;
+  const strip = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const row = strip.current;
+    if (!row || angled || row.scrollWidth <= row.clientWidth) return;
+    row.querySelector('[aria-selected="true"]')?.scrollIntoView?.({block:"nearest", inline:"nearest"});
+  }, [angled, activeTab, tabs]);
   const navigation = tabs.length > 0 && (
-    <nav className={`${angled ? "angled-header-tabs" : "classic-header-tabs"} ${tablistClassName}`} role="tablist" aria-label={tablistLabel} data-controller-tab-only>
+    <nav ref={strip} className={`${angled ? "angled-header-tabs" : "classic-header-tabs"} ${tablistClassName}`} role="tablist" aria-label={tablistLabel} data-controller-tab-only>
       {tabs.map(tab => stationHeader ?
         <AngledGameTab key={tab.id} id={idPrefix + "-tab-" + tab.id}
           aria-controls={panelId} aria-label={tab.label} title={tab.description}

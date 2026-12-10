@@ -76,11 +76,9 @@ export function bindCockpitTarget(target: CockpitTarget, element: HTMLDivElement
   else elements.delete(target);
 }
 
-// The V2 tab strip is 16% of the physical screen. Render its individual
-// clickable buttons only when each still has >=44 CSS px of projected height;
-// otherwise the physical NAV key and full-screen action remain usable.
+// Enable the separate rating controls only when both painted targets fit.
 export function detailedConsole(rect?: CockpitRect) {
-  return Boolean(rect?.visible && rect.width >= 132 && rect.height >= 44 / .16);
+  return Boolean(rect?.visible && rect.width * .21 >= 44 && rect.height * .29 >= 44);
 }
 
 /** Replacement ownership belongs to the prepared local rig, never its projected

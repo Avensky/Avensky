@@ -67,13 +67,10 @@ export function tachometerEnamel(ctx: Context) {
 }
 
 export function paintLcdHousing(ctx: Context) {
-  // The lower step leaves the zero mark and the full sweep of the tach clear.
   ctx.beginPath();
-  ctx.moveTo(122, 106); ctx.lineTo(179, 106); ctx.lineTo(183, 110);
-  ctx.lineTo(183, 137); ctx.lineTo(179, 141); ctx.lineTo(151, 141);
-  ctx.lineTo(151, 172); ctx.lineTo(143, 180); ctx.lineTo(62, 180);
-  ctx.lineTo(55, 173); ctx.lineTo(55, 151); ctx.lineTo(72, 134);
-  ctx.lineTo(117, 134); ctx.lineTo(117, 111); ctx.closePath();
+  ctx.moveTo(118,107); ctx.lineTo(182,107); ctx.lineTo(182,141);
+  ctx.lineTo(145,141); ctx.lineTo(145,174); ctx.lineTo(61,174);
+  ctx.lineTo(61,140); ctx.lineTo(118,140); ctx.closePath();
   ctx.lineWidth = 1.8;
   ctx.strokeStyle = ramp(ctx.createLinearGradient(0, 106, 0, 184), [
     [0, "#020407"], [.46, "#36414b"], [.8, "#172028"], [1, "#65717a"],
@@ -84,16 +81,9 @@ export function paintLcdHousing(ctx: Context) {
     [0, "#331e0e"], [.32, "#1c1008"], [.75, "#271707"], [1, "#160d05"],
   ]);
   fillReadouts(ctx);
-  ctx.fillStyle = "#603a1d"; ctx.fillRect(60, 148, 86, .75);
-  ctx.fillRect(105, 151, .7, 23);
 }
 
-/** Shared cutouts for lit and unlit glass. Chamfer the corner nearest the
- * zero-RPM pointer so it stays in the dial, even when the engine stops. */
 export function fillReadouts(ctx: Context) {
-  ctx.fillRect(120, 109, 60, 29);
-  ctx.beginPath();
-  ctx.moveTo(73, 136); ctx.lineTo(148, 136); ctx.lineTo(148, 171);
-  ctx.lineTo(143, 176); ctx.lineTo(63, 176); ctx.lineTo(58, 171);
-  ctx.lineTo(58, 151); ctx.closePath(); ctx.fill();
+  ctx.fillRect(120, 109, 60, 30);
+  ctx.fillRect(63, 142, 80, 30);
 }

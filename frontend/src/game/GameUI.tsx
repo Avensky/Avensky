@@ -56,6 +56,7 @@ import { QueueScreen } from "./alpha/QueueScreen";
 import { calendar, lifeKey } from "./social/harborLives";
 import { useHubQuestStore } from "./hub/hubQuestStore";
 import { RadioDjCaptions } from "./dialogue/RadioDjCaptions";
+import { RadioNowPlaying } from "./dialogue/RadioNowPlaying";
 import { RegionalStreamStatus } from "../world/RegionalStreamStatus";
 import { GarageDialogueLayer } from "./dialogue/GarageDialogueLayer";
 
@@ -150,6 +151,7 @@ export function GameUI() {
       {screen === "sandbox" && <HaulPaymentNotice />}
       {screen === "sandbox" && <CareerCourseReceipt />}
       {screen === "sandbox" && hud && !garageHandoff && <RadioDjCaptions />}
+      {screen === "sandbox" && hud && !garageHandoff && !overlay && <RadioNowPlaying />}
       {screen === "heroes" && <Suspense fallback={<div className="garage-menu-notice">
         <MenuLoadingStatus>Opening {station === "vehicle" ? "Vehicle" : station === "wardrobe" ? "Wardrobe" : station === "character" ? "Character" : "garage"}…</MenuLoadingStatus>
       </div>}>

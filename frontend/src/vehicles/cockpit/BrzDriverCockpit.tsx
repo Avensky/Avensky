@@ -140,7 +140,7 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
       brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast,
       visible: active && preferences.hudGroups.gauges }, gl.xr.isPresenting ? undefined : current.detail);
     if (game.camera === "FIRST_PERSON" && (gl.xr.isPresenting || current.detail.clusterInView)) current.instruments?.update(data, {
-      compact, trip: current.clusterButtons?.trip, door: current.doors?.status,
+      compact, reducedMotion: preferences.reducedMotion, trip: current.clusterButtons?.trip, door: current.doors?.status,
       units: preferences.speedUnit, speedScale: preferences.frsAnalogScale,
       brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast });
     current.detail.show(refine ? gl.domElement.parentElement : null, current.eye, steer, lift);
@@ -179,6 +179,7 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
         highContrast: preferences.highContrast, units: preferences.speedUnit, combatAllowed: armed, health,
         radio, compactRadio, rating: !compactRadio && presentation.consoleTab === "radio" && radio.powered && radio.credits
           ? currentRating(radio.credits.id)?.mine ?? 0 : undefined, navigation: navigationView,
+        songNotice: radio.powered && radio.playing ? radio.songNotice : undefined,
         stationNotice: presentation.consoleTab === "nav" ? current.radio?.stationNotice() : undefined,
         mapRange: presentation.mapRange });
     }

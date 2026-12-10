@@ -73,7 +73,7 @@ test('installed FR-S preserves separate speed and gear LCDs in the seated view',
         (min.z + max.z) / 2,
       ));
     };
-    const upper = facePoint(157, 123), lower = facePoint(132, 165);
+    const upper = facePoint(150, 127), lower = facePoint(103, 160);
     // The driver may look down to read the instruments; neither LCD should
     // require moving the cluster, model or original steering-wheel pivot.
     for (const [width, height] of [[844, 390], [1280, 720]]) {
@@ -87,9 +87,9 @@ test('installed FR-S preserves separate speed and gear LCDs in the seated view',
           `the ${width}x${height} instrument LCD is inside the driver's field of view`);
         return [(ndc.x + 1) * width / 2, (1 - ndc.y) * height / 2];
       };
-      const speed = project(upper), gear = project(lower);
+      const speed = project(lower), gear = project(upper);
       assert.ok(Math.hypot(speed[0] - gear[0], speed[1] - gear[1]) > 3,
-        'upper speed and lower gear remain distinct on the physical dashboard');
+        'upper gear and lower speed remain distinct on the physical dashboard');
     }
   });
 
