@@ -118,3 +118,48 @@ server behavior. Reopening after each removal restored the original set
 of directed cross-road GPS polylines. Node 24.22.3 passed 27 focused tests
 with no skips. Next, check the server collision path for the same closure
 dependencies and compare authoritative wheel contacts where supported.
+
+## Gardens BRZ contact comparison
+
+Tested parent `fb20883f98349204f3083d6a65a333b2b1e20038`. The server
+and client sources match main `38420b5ee913751ba6e0c01e8728171cc805195a`.
+The saved Three Cities map, wheel solver and seam helper match #520
+`b4af677`, #542 `c773260` and #547 `2217e48`. The lane builder and authored
+layout code differ on #520 and #547. Their reconnect and street clearance
+tests and #542's ramp seam checks cover separate cases. No draft was merged.
+
+Run from the root on Linux with Node 24, frontend dependencies and stable Rust.
+The Cargo cache must already contain the locked server dependencies. The
+script uses a temporary manifest and directory links. It runs one test
+against the existing server source without opening sockets or editing maps.
+
+```sh
+node scripts/validation/viaduct-wheel-contact.mjs
+node scripts/validation/viaduct-wheel-contact.mjs --strict
+```
+
+The fixture removes ring-0 from the in-memory GPS graph. Four directed
+ring-1 to Gardens turns remain. It places the BRZ at segment midpoints
+subdivided to at most 25 cm spacing, at nominal chassis height and tangent
+yaw. Both collision worlds use the same 270 poses. The closed copy omits
+ring-0 and its group memberships. Both pass the server's editor validation.
+The server refreshes the actual suspension contact snapshots at each pose.
+
+| Ring-0 | Four grounded | Three grounded | Two grounded |
+| --- | ---: | ---: | ---: |
+| Present | 270 | 0 | 0 |
+| Removed | 234 | 20 | 16 |
+
+All losses occurred on turn index 3 (36 of 90 poses). First loss was the
+front left wheel at (450.2442, 41.8787, 477.2645), yaw −3.12092 radians.
+Review the exit's support after trimming or withdraw it when the adjacent
+deck disappears. The strict command exits 1 for any loss. Default mode
+bounds the known losses and rejects new affected turns. Results include
+the checked-out SHA and saved fixture SHA-256.
+
+The fixed collision index matched the slower full relocation and query
+rebuild at every turn by grounded-count histogram and first loss. All 27
+focused Node tests and 17 Rust authored-layout tests passed. These are
+static pose checks. Next, compare a continuous approach under steering
+and braking with the intact control before inferring a moving vehicle
+failure. Wet handling and network recovery remain separate checks.
