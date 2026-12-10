@@ -7,7 +7,7 @@ import { surveyStrip } from "../src/worldBuilder/generation/mountain/stripSurvey
 import { reviewWiderEdges, studyTieIns } from "../src/worldBuilder/generation/mountain/widerTieIns.ts";
 import { reviewWallSpans, wallRuns } from "../src/worldBuilder/generation/mountain/wallRuns.ts";
 import { reviewPavement, reviewTieIns } from "../src/worldBuilder/generation/mountain/pavementReview.ts";
-import { sculptPreview, sculptTiles } from "../src/worldBuilder/generation/mountain/sculptPreview.ts";
+import { sculptPreview, sculptTiles, widerSculptTiles } from "../src/worldBuilder/generation/mountain/sculptPreview.ts";
 import { wheelTracks } from "../src/worldBuilder/generation/mountain/tracks.ts";
 
 const near = (a,b) => assert.ok(Math.abs(a-b)<1e-6, a+" != "+b);
@@ -574,4 +574,41 @@ test("a lone residual wall blocks both neighboring tie-ins and a refused study s
   assert.deepEqual(report.issues.map(i=>[i.kind,i.side,i.fromM]),[["wall-review",1,4],["wall-review",1,5]]);
   const denied=studyTieIns(flat,survey,{negativeM:2,positiveM:2});
   assert.deepEqual(reviewWiderEdges(denied,[ground]),{kind:"blocked",reason:"width-limit"});
+});
+
+test("variable-width Highland blends tile across the width change without moving pavement",()=>{
+  const patch=terrainPatch("bank","Synthetic",[-9,-3,3,9].map(z=>[0,5,10].map(x=>
+    [x,z>0 ? .2+.02*x : 0,z])),"#888888");
+  const study=studyTieIns(flat,{...controls,read:terrainReader([patch])},{negativeM:2,positiveM:5});
+  const original=structuredClone(study);
+  const result=widerSculptTiles(study,[patch],6);
+  assert.equal(result.kind,"tiles");
+  assert.equal(result.tiles.length,2);
+  assert.equal(result.seams.length,1);
+  assert.ok(result.seams[0].gapM<1e-5);
+  for (const tile of result.tiles) {
+    assert.equal(tile.proposed.terrain.columns,9);
+    assert.equal(tile.after.unknownM2,0);
+    assert.deepEqual(tile.after.cuts,[]);
+  }
+  assert.ok(result.earthwork.cutM3>0);
+  const whole=widerSculptTiles(study,[patch]);
+  assert.equal(whole.tiles.length,1);
+  near(result.earthwork.cutM3,whole.earthwork.cutM3);
+  near(result.earthwork.fillM3,whole.earthwork.fillM3);
+  assert.deepEqual(study,original);
+});
+
+test("clear outer edges cannot hide a hole within a widened shoulder or authorize a wall",()=>{
+  const slab=(id,a,b)=>terrainPatch(id,id,[a,b].map(z=>[0,10].map(x=>[x,.3,z])),"#888888");
+  const ground=[slab("inside",-9,5.3),slab("outside",5.5,9)];
+  const survey={...controls,read:terrainReader(ground)};
+  const study=studyTieIns(flat,survey,{negativeM:4,positiveM:4});
+  assert.equal(reviewWiderEdges(study,ground).kind,"edges-clear");
+  const gap=widerSculptTiles(study,ground);
+  assert.equal(gap.kind,"coverage-gap");
+  near(gap.unknownM2,2);
+  const wall=widerSculptTiles(studyTieIns(flat,survey,{negativeM:2,positiveM:4}),ground);
+  assert.equal(wall.kind,"edge-review");
+  assert.ok(!("tiles" in gap) && !("tiles" in wall));
 });

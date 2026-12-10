@@ -376,3 +376,23 @@ without skips, including both vehicle profiles. The strict TypeScript
 command above passed. Next, check the full variable-width surface against
 collision triangles, retaining independent pavement diagonals and refusing
 any unreviewed wall transition. No new field, server or device results.
+
+## A5.1 / A5.4 variable-width preview · parent `cf8d9bbdb19350050a4e35e9d4575b823af3432c`
+
+For #542, `widerSculptTiles(study, ground, maxRows)` checks the outer
+edges before reusing the disposable sculpt and collision comparison.
+Each side retains all sampled vertices, subdividing straight segments
+to match columns between rows. The pavement remains a single cell across
+the road. Any residual wall or uncovered footprint blocks tile delivery.
+Keep source grids unchanged. Do not install the preview over them.
+
+A synthetic 10 m Highland-style strip with one varying shoulder used nine
+columns. Splitting into two tiles preserved cut and fill within 0.000001 m³
+of one tile and kept the shared row within 0.00001 m. A 0.20 m interior
+gap missed by both boundaries blocked the proposal with 2 m² unknown.
+The four suites above passed 72 tests on Node 24.22.3 without skips and
+the same strict TypeScript command passed. Offline only.
+
+Next, measure longitudinal grade and crossfall changes at shoulder width
+transitions on the actual normalized faces, including across tile joins.
+Real Highland terrain and datum-checked Soledad profiles remain pending.

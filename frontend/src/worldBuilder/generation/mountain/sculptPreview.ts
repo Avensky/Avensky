@@ -1,8 +1,10 @@
 import type { LayoutObject, V3 } from "../../document/layoutDocument.ts";
 import { terrainPatch, validateTerrain } from "../../document/terrainGrid.ts";
 import { terrainFaces } from "../landSurvey.ts";
+import { distance } from "../linkCurves.ts";
 import { terrainReader } from "./corridor.ts";
 import { reviewPavement, reviewTieIns, sculptOverlap } from "./pavementReview.ts";
+import { reviewWiderEdges, type studyTieIns } from "./widerTieIns.ts";
 import { surveyStrip } from "./stripSurvey.ts";
 
 type Profile = Parameters<typeof surveyStrip>[0];
@@ -11,9 +13,14 @@ type Controls = Omit<Parameters<typeof surveyStrip>[1], "read" | "datum">;
 // Build one disposable cross-section grid. The two middle columns carry
 // the physical pavement diagonal. Never install the comparison ribbon too.
 function prepare(profile: Profile, ground: LayoutObject[], controls: Controls, limit: number) {
-  const {sections,missing} = surveyStrip(profile,{...controls,read:terrainReader(ground)});
+  return prepareStrip(surveyStrip(profile,{...controls,read:terrainReader(ground)}),limit);
+}
+
+function prepareStrip({sections,missing}: ReturnType<typeof surveyStrip>, limit: number) {
   if (missing) return {kind:"unsurveyed", missing} as const;
-  const columns = sections[0].shoulders[0].readings.length*2;
+  const counts = [0,1].map(i => sections.reduce((max,row) =>
+    Math.max(max,row.shoulders[i].readings.length),0));
+  const columns = counts[0]+counts[1];
   if (columns > 64 || columns*sections.length > limit)
     throw Error("Split the sculpt preview into smaller terrain grids");
   const rows: V3[][] = [], pavement: V3[][] = [];
@@ -24,9 +31,21 @@ function prepare(profile: Profile, ground: LayoutObject[], controls: Controls, l
       if (decision.kind !== "blend") return {kind:"revise",stationM,side,decision} as const;
       const edge = side > 0 ? samples.at(-1)!.design : samples[0].design;
       const points = decision.section.map(({offsetM,designY}): V3 => {
-        const t = offsetM/controls.halfWidthM;
+        const t = offsetM/samples.at(-1)!.offsetM;
         return [edge[0]+(edge[0]-center[0])*t, designY, edge[2]+(edge[2]-center[2])*t];
       });
+      // Variable shoulders need equal column counts along each side.
+      // Split the longest segment on the sampled line, retaining every
+      // original vertex and leaving the pavement diagonal untouched.
+      while (points.length < counts[side > 0 ? 1 : 0]) {
+        let split = 1, longest = 0;
+        for (let i=1; i<points.length; i++) {
+          const span = distance(points[i],points[i-1]);
+          if (span > longest) { longest = span; split = i; }
+        }
+        const a=points[split-1], b=points[split];
+        points.splice(split,0,[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2]);
+      }
       row.push(...(side > 0 ? points.reverse() : points));
     }
     rows.push(row);
@@ -96,7 +115,19 @@ function endRow(tile: LayoutObject, last: boolean) {
  */
 export function sculptTiles(profile: Profile, ground: LayoutObject[], controls: Controls, maxRows = 2048) {
   if (!Number.isSafeInteger(maxRows) || maxRows < 2) throw Error("Invalid tile row limit");
-  const data = prepare(profile,ground,controls,Infinity);
+  return tileStrip(prepare(profile,ground,controls,Infinity),ground,maxRows);
+}
+
+/** Disposable collision preview only. Never bridge a surviving wall or
+ * produce partial tiles for a failed comparison. */
+export function widerSculptTiles(study: ReturnType<typeof studyTieIns>, ground: LayoutObject[], maxRows = 2048) {
+  if (!Number.isSafeInteger(maxRows) || maxRows < 2) throw Error("Invalid tile row limit");
+  const edges = reviewWiderEdges(study,ground);
+  if (!study.alternative || edges.kind !== "edges-clear") return {kind:"edge-review",edges} as const;
+  return tileStrip(prepareStrip(study.alternative.strip,Infinity),ground,maxRows);
+}
+
+function tileStrip(data: ReturnType<typeof prepareStrip>, ground: LayoutObject[], maxRows: number) {
   if (data.kind !== "ready") return data;
   const stride = Math.min(maxRows,Math.floor(4096/data.columns))-1;
   const tiles = [];
