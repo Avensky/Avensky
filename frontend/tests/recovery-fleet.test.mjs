@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Matrix4, Vector3 } from "three";
 import { buildRecoveryFleet } from "../src/world/recoveryFleet.ts";
-import { patrolContact } from "../scripts/patrol-cable-contact.mjs";
+import { patrolContact, patrolReentry } from "../scripts/patrol-cable-contact.mjs";
 
 const patrol = {
   id: 1, pose: [0,0,0], next: [0,0,0], stopped: true, since: 10, target: [0,.65,-17], pulling: false,
@@ -117,5 +117,33 @@ test("only the assigned patrol intersects the first cable span, until release", 
     // not report a hit against the previous frame's geometry.
     update([other,{...tow,target:null}],[],15,15,false);
     assert.equal(patrolContact(trucks,1,lines),null);
+  } finally { dispose(); }
+});
+
+test("patrol body screen detects later cable entries on synthetic forward pulls", () => {
+  const {update,root,dispose}=buildRecoveryFleet();
+  const trucks=root.getObjectByName("Tow trucks"), lines=root.getObjectByName("Recovery cables");
+  try {
+    for (const pulling of [false,true]) {
+      for (const side of [-1,1]) {
+        const entries=[];
+        // Bearings from rearward, in truck space. These are geometry
+        // probes only, without dispatch or line-of-sight authorization.
+        for (let degrees=0; degrees<=180; degrees+=5) {
+          const angle=degrees*Math.PI/180;
+          const target=[side*16*Math.sin(angle),.88,-3.48-16*Math.cos(angle)];
+          update([{...patrol,pulling,target}],[],15,15,false);
+          const hit=patrolReentry(trucks,0,lines);
+          if (degrees<=90) {
+            assert.ok(patrolContact(trucks,0,lines)>.003);
+            assert.equal(hit,null);
+          }
+          if (hit) entries.push(degrees);
+        }
+        assert.deepEqual(entries,pulling ? [170,175,180] : [160,165,170,175,180]);
+      }
+    }
+    update([],[],16,16,false);
+    assert.throws(()=>patrolReentry(trucks,0,lines),/incomplete cable/);
   } finally { dispose(); }
 });

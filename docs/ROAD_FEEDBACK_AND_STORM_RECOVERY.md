@@ -393,3 +393,24 @@ on the 29-test server rerun. This is a geometric test of the displayed
 line's origin only. No rendered hook, vehicle color in play or physical
 device verification. Next, test the remaining spans for re-entry into the
 patrol body during off-axis recovery. Sierra body gaps remain open.
+
+## TW-01 off-axis body crossings · parent `56b2b6a447979dbd2e3df373bf80b22106781754`
+
+The Harbor patrol replay also cleared all eleven spans after the first
+under slack and tension. The geometry check follows each displayed
+cylinder centerline, including sag. It excludes the cable radius.
+
+To reproduce the separate stress case run
+`node --test frontend/tests/recovery-fleet.test.mjs`. Place synthetic
+targets 16 m horizontally from the boom at y = 0.88 m, every 5° either
+side of straight behind. Through 90° all sampled paths cleared the body
+after leaving the pulley. The first later body entry in this sweep was
+at 160° with slack and 170° under tension on both sides. Those samples
+point forward past the truck. They do not establish which positions
+dispatch or a player can actually reach.
+
+All 28 focused Node tests passed. All three cable traces and 18 skid
+comparisons passed on the same server output. No runtime changes.
+Next, reproduce a forward-side arrival through the server's actual
+patrol selection and obstruction checks before changing placement.
+The Sierra gaps and rendered hook verification remain separate.

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { Matrix4, Vector3 } from "three";
 import { buildRecoveryFleet } from "../src/world/recoveryFleet.ts";
 import { groundAt, receiveGround } from "../src/world/softGround.ts";
-import { patrolContact } from "./patrol-cable-contact.mjs";
+import { patrolContact, patrolReentry } from "./patrol-cable-contact.mjs";
 
 const requireViewer = process.argv.includes("--viewer");
 const pending = new Set(["Patrol", "Sierra"]);
@@ -52,6 +52,7 @@ for (const line of readFileSync(0, "utf8").split("\n")) {
         const unit = state.patrols[index];
         const contact = patrolContact(root.getObjectByName("Tow trucks"), index, lines);
         assert.ok(contact !== null && contact > .003, "first cable span misses the patrol body");
+        assert.equal(patrolReentry(root.getObjectByName("Tow trucks"),index,lines),null);
         contacts.push({time:state.time, pulling:unit.pulling, contact});
         const [x, z, yaw] = unit.pose;
         checkEnd(0, -.5, new Vector3(x - 3.48 * Math.sin(yaw), 2.52, z - 3.48 * Math.cos(yaw)));
