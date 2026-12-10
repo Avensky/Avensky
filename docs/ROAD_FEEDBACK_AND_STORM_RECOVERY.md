@@ -287,3 +287,25 @@ samples do not verify a visible hook mesh, physical controls, live
 multiplayer or off-patrol cancellation when no other scenery is sent.
 Next, exercise rear-facing Sierra winching away from patrols and verify
 that the last cable clears without waiting for the scenery timeout.
+
+## TW-01 last cable release · parent `b4c750fe2d4d4be59ecd7ab1b12682bad26b05f7`
+
+On clean pavement with patrols disabled, the rear-facing Sierra attached
+within 1 mm of its rear chassis limit. Cancelling the only request used to
+leave the target's outbox empty at tick 30. The last client sample could
+stay visible for its full 1.6 s lifetime. Roadside now remembers viewers
+of player lines for one update. In the server fixture both drivers got
+one line at tick 0, an empty snapshot at tick 30 (0.5 s), and no idle
+packet at tick 60. Optional updates can still drop under backpressure.
+
+Run the combined DR replay above with both `AVENSKY_TOW_TRACE=1` and
+`AVENSKY_SKID_TRACE=1`, then feed its log to both packet scripts. The
+specific regression is `last_sierra_cable_clears_without_nearby_patrols_or_tracks`.
+The 28 focused server tests, 24 Node tests (add driver-steering and
+recovery-trailer to the three suites above), two standalone brake tests,
+18 slip comparisons and two Harbor cable replays passed. Steering and
+grip settings are unchanged.
+
+Next, check release when a helper disconnects or a viewer leaves the
+100 m cable radius while a second line is active. No live multiplayer,
+vehicle paint, hook mesh, browser or physical input verification.

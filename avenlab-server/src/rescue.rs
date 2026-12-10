@@ -403,7 +403,13 @@ impl WorldRuntime {
         for id in &requests { self.service_request(id); }
         let harbor = self.patrols_enabled();
         if harbor { self.advance_patrols(); }
-        if self.game.tick % 30 != 0 || (!harbor && requests.is_empty() && self.physics.soil.is_empty()) {return;}
+        if self.game.tick % 30 != 0 { return; }
+        // A viewer outside patrol coverage needs a final empty snapshot when
+        // the last winch line goes away, even on clean pavement.
+        let previous = std::mem::take(&mut self.physics.soil.cable_viewers);
+        if !harbor && requests.is_empty() && self.physics.soil.is_empty() && previous.is_empty() {
+            return;
+        }
         let now = self.physics.simulation_time_s;
         let mut patrols = Vec::new();
         if harbor {
@@ -450,7 +456,10 @@ impl WorldRuntime {
             let local: Vec<_> = patrols.iter().filter(|u|
                 (p.x-u.pose[0]).powi(2)+p.y.powi(2)+(p.z-u.pose[1]).powi(2) < 180.*180.).collect();
             let lines: Vec<_> = cables.iter().filter(|c| (p-Vector::from(c.to)).norm_squared() < 100.*100.).take(8).collect();
-            if !local.is_empty() || !tracks.is_empty() || !lines.is_empty() {
+            if !lines.is_empty() {
+                self.physics.soil.cable_viewers.insert(id.clone());
+            }
+            if !local.is_empty() || !tracks.is_empty() || !lines.is_empty() || previous.contains(id) {
                 tx.send_optional(json!({"type":"soft_ground","world_id":self.game.room_id,"tracks":tracks,
                     "patrols":local,"cables":lines,"time":now}).to_string());
             }
@@ -483,6 +492,49 @@ mod tests {
         w.bodies.propagate_modified_body_positions_to_colliders(&mut w.colliders);
         w.query_pipeline.update(&w.colliders);
         (room,car,rig)
+    }
+
+    #[test]
+    fn last_sierra_cable_clears_without_nearby_patrols_or_tracks() {
+        let (mut room, _, rig) = course();
+        room.physics.land_tornado = false;
+        let w = &mut room.physics;
+        w.bodies[rig].set_rotation(Rotation::from_axis_angle(&Vector::y_axis(), std::f32::consts::PI), true);
+        w.bodies.propagate_modified_body_positions_to_colliders(&mut w.colliders);
+        w.query_pipeline.update(&w.colliders);
+        let mut viewers = ["target", "helper"].map(|id| {
+            let (tx, rx) = crate::outbox::channel();
+            room.game.clients.insert(id.into(), tx);
+            rx
+        });
+        room.roadside("target", "call").unwrap();
+        room.roadside("helper", "assist").unwrap();
+        room.service_roadside();
+        for rx in &mut viewers {
+            let packet: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+            assert_eq!(packet["cables"].as_array().unwrap().len(), 1);
+            let xyz: [f32; 3] = serde_json::from_value(packet["cables"][0]["from"].clone()).unwrap();
+            let local = room.physics.bodies[rig].position().inverse() * Point::from(xyz);
+            let rear = -room.physics.vehicles["helper"].config.chassis_half_extents[2];
+            assert!((local.z - rear).abs() < 0.001);
+        }
+        room.roadside("target", "cancel").unwrap();
+        for tick in [30, 60] {
+            room.game.tick = tick;
+            room.physics.simulation_time_s = tick as f64 / crate::physics::SIMULATION_HZ;
+            room.service_roadside();
+            for rx in &mut viewers {
+                if tick == 30 {
+                    let clear = rx.try_recv().expect("last cable needs one empty update");
+                    let packet: Value = serde_json::from_str(&clear).unwrap();
+                    assert_eq!(packet["cables"], json!([]));
+                    assert_eq!(packet["patrols"], json!([]));
+                    assert_eq!(packet["tracks"], json!([]));
+                } else {
+                    assert!(rx.try_recv().is_err(), "idle room must stop broadcasting");
+                }
+            }
+        }
     }
 
     #[test]
