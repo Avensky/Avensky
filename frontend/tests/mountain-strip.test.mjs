@@ -9,6 +9,7 @@ import { reviewWallSpans, wallRuns } from "../src/worldBuilder/generation/mounta
 import { reviewPavement, reviewTieIns } from "../src/worldBuilder/generation/mountain/pavementReview.ts";
 import { sculptPreview, sculptTiles, widerSculptTiles } from "../src/worldBuilder/generation/mountain/sculptPreview.ts";
 import { wheelTracks } from "../src/worldBuilder/generation/mountain/tracks.ts";
+import { shoulderSlopes } from "../src/worldBuilder/generation/mountain/faceSlopes.ts";
 
 const near = (a,b) => assert.ok(Math.abs(a-b)<1e-6, a+" != "+b);
 const terrain = y => ({kind:"terrain",y});
@@ -596,6 +597,15 @@ test("variable-width Highland blends tile across the width change without moving
   assert.equal(whole.tiles.length,1);
   near(result.earthwork.cutM3,whole.earthwork.cutM3);
   near(result.earthwork.fillM3,whole.earthwork.fillM3);
+  const [level,widened]=result.slopes;
+  assert.equal(level.maxGrade,0);
+  assert.equal(widened.faces,100);
+  near(widened.maxGrade,.0890975);
+  near(widened.maxCrossfall,.134815);
+  near(widened.gradeChange.magnitude,.0990975);
+  near(widened.crossfallChange.magnitude,.08794);
+  near(widened.gradeChange.magnitude,whole.slopes[1].gradeChange.magnitude);
+  near(widened.crossfallChange.magnitude,whole.slopes[1].crossfallChange.magnitude);
   assert.deepEqual(study,original);
 });
 
@@ -611,4 +621,50 @@ test("clear outer edges cannot hide a hole within a widened shoulder or authoriz
   const wall=widerSculptTiles(studyTieIns(flat,survey,{negativeM:2,positiveM:4}),ground);
   assert.equal(wall.kind,"edge-review");
   assert.ok(!("tiles" in gap) && !("tiles" in wall));
+});
+
+test("a synthetic banked descent measures the plane independently of shoulder taper",()=>{
+  // Heading +Z, positive crossfall towards -X. The outer rail moves
+  // sideways by 2 m, so its edge slope differs from longitudinal grade.
+  const strip=terrainPatch("taper","Synthetic",[0,10].map(z=>
+    [4+z/5,3,-3,-5].map(offset=>[-offset,8-.08*z+.04*offset,z])),"#888888");
+  for (const side of shoulderSlopes([strip],1)) {
+    assert.equal(side.faces,2);
+    near(side.maxGrade,.08);
+    near(side.maxCrossfall,.04);
+    near(side.gradeChange.magnitude,0);
+    near(side.crossfallChange.magnitude,0);
+    near(side.gradeChange.from.grade,-.08);
+    near(side.gradeChange.from.crossfall,.04);
+  }
+});
+
+test("a shoulder crest at a normalized tile join survives a change in tile size",()=>{
+  const rows=[0,1,2].map(x=>[5,3,-3,-5].map(z=>[x,x===1 ? .1 : 0,z]));
+  const patch=points=>terrainPatch("crest","Synthetic",points,"#888888");
+  const split=shoulderSlopes([patch(rows.slice(0,2)),patch(rows.slice(1))],1);
+  const whole=shoulderSlopes([patch(rows)],1);
+  for (const [i,side] of split.entries()) {
+    near(side.gradeChange.magnitude,.2);
+    near(side.gradeChange.magnitude,whole[i].gradeChange.magnitude);
+    near(side.crossfallChange.magnitude,0);
+    assert.deepEqual([side.gradeChange.from.tile,side.gradeChange.to.tile],[0,1]);
+    assert.deepEqual([side.gradeChange.from.row,side.gradeChange.to.row],[0,1]);
+  }
+});
+
+test("the two physical triangles reveal a twisted shoulder and its pavement edge",()=>{
+  const patch=terrainPatch("twist","Synthetic",[0,1].map(x=>
+    [5,3,-3,-5].map(z=>[x,z===5 ? .1*x : 0,z])),"#888888");
+  const [negative,positive]=shoulderSlopes([patch],1);
+  near(negative.maxGrade,0);
+  near(positive.gradeChange.magnitude,.1);
+  near(positive.crossfallChange.magnitude,.05);
+  assert.equal(positive.gradeChange.from.triangle,0);
+  assert.equal(positive.gradeChange.to.triangle,1);
+  const edge=terrainPatch("edge","Synthetic",[0,1].map(x=>
+    [5,3,-3,-5].map(z=>[x,z===-5 ? .2 : 0,z])),"#888888");
+  const [slope]=shoulderSlopes([edge],1);
+  near(slope.crossfallChange.magnitude,.1);
+  assert.deepEqual([slope.crossfallChange.from.column,slope.crossfallChange.to.column],[1,2]);
 });

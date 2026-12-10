@@ -396,3 +396,35 @@ the same strict TypeScript command passed. Offline only.
 Next, measure longitudinal grade and crossfall changes at shoulder width
 transitions on the actual normalized faces, including across tile joins.
 Real Highland terrain and datum-checked Soledad profiles remain pending.
+
+## A5.3 / A5.4 shoulder slope changes · parent `2593a3ecd7a861c30a61508c843e3db39e326326`
+
+For #542 (`cdd2199`), read `slopes` on successful sculpt tile sets.
+Each side reports peak absolute grade and crossfall as rise/run and
+the two faces with the largest change in each component. Row indices
+span the full preview. Tile, cell column and triangle indices start at
+zero. The axes follow the horizontal pavement midpoint chord and its
+positive normal (-dz, dx), in projected game metres. Compare both
+triangles, consecutive rows across tile joins and neighboring columns
+including the pavement boundary. Changes on bends use each span's
+local frame. These are design diagnostics without a ride acceptance limit.
+
+The synthetic Highland widening has 100 positive-side faces. Peak grade
+was 8.91% and peak crossfall 13.48%. Grade changed by 9.91 percentage
+points from row 3 to 4 despite matching tile edges. The largest crossfall
+change was 8.79 points. The opposite shoulder stayed flat. An independent
+synthetic taper at 8% descent and 4% bank slope retained both components
+as width changed. A crest split between tiles showed the same 20-point
+grade change as the unsplit version.
+
+From frontend, Node 24.22.3 ran each of mountain-strip, mountain-tools,
+scenic-road and terrain-cuts with
+`node --max-old-space-size=75 --max-semi-space-size=1 --optimize-for-size --test-isolation=none --test tests/<suite>.test.mjs`.
+All 75 passed across isolated runs, including low-car and truck profiles.
+Memory pressure interrupted repeats and strict TypeScript. Parent CI's
+[coastal return](https://github.com/Avensky/Avensky/actions/runs/48608138847/job/149372891832)
+lost four-wheel contact at x = -295.83258 m in a separate server fixture.
+No replay, browser or device validation of the sculpt. Highland collision
+strips and datum-verified Soledad observations remain open. Next, compare
+a gradual widening against the row 3–4 grade change with the same ground,
+pavement and wall constraints.

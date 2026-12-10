@@ -5,6 +5,7 @@ import { distance } from "../linkCurves.ts";
 import { terrainReader } from "./corridor.ts";
 import { reviewPavement, reviewTieIns, sculptOverlap } from "./pavementReview.ts";
 import { reviewWiderEdges, type studyTieIns } from "./widerTieIns.ts";
+import { shoulderSlopes } from "./faceSlopes.ts";
 import { surveyStrip } from "./stripSurvey.ts";
 
 type Profile = Parameters<typeof surveyStrip>[0];
@@ -51,7 +52,7 @@ function prepareStrip({sections,missing}: ReturnType<typeof surveyStrip>, limit:
     rows.push(row);
     pavement.push([samples.at(-1)!.design,samples[0].design]);
   }
-  return {kind:"ready", rows, pavement, columns} as const;
+  return {kind:"ready", rows, pavement, columns, pavementColumn:counts[1]-1} as const;
 }
 
 function preview(rows: V3[][], pavement: V3[][], ground: LayoutObject[], suffix: string) {
@@ -151,11 +152,12 @@ function tileStrip(data: ReturnType<typeof prepareStrip>, ground: LayoutObject[]
   }
   const overlap = sculptOverlap(tiles.map(tile => tile.proposed));
   if (overlap) return {kind:"overlap-review",overlap} as const;
+  const slopes = shoulderSlopes(tiles.map(tile => tile.proposed),data.pavementColumn);
   const earthwork = {cutM3:0,fillM3:0};
   for (const tile of tiles) {
-    if (!tile.earthwork) return {kind:"tiles",tiles,seams,earthwork:null} as const;
+    if (!tile.earthwork) return {kind:"tiles",tiles,seams,slopes,earthwork:null} as const;
     earthwork.cutM3 += tile.earthwork.cutM3;
     earthwork.fillM3 += tile.earthwork.fillM3;
   }
-  return {kind:"tiles",tiles,seams,earthwork} as const;
+  return {kind:"tiles",tiles,seams,slopes,earthwork} as const;
 }
