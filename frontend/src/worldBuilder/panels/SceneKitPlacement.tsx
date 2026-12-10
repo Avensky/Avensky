@@ -19,7 +19,8 @@ import { useLayoutStore } from "../state/layoutStore";
 import { activeWorldProjectId, useWorldProjectStore } from "../state/worldProjectStore";
 import "./excavationTools.css";
 
-type Review = { selectionRevision: number; parentId: string | null; base: WorldLayout; doc: WorldLayout; groupId: string; addedPieces: LayoutObject[]; origin: V3; yaw: number };
+type PlacementContext = { selectionRevision: number; parentId: string | null; base: WorldLayout };
+type Review = PlacementContext & { doc: WorldLayout; groupId: string; addedPieces: LayoutObject[]; origin: V3; yaw: number };
 
 export function SceneKitPlacement({ base, parentId, enter }: {
   base: WorldLayout; parentId: string | null; enter: (id: string) => void;
@@ -31,8 +32,7 @@ export function SceneKitPlacement({ base, parentId, enter }: {
   });
   const [review, setReview] = useState<Review | null>(null);
   const selectionRevision = useWorldProjectStore(s => s.selectionRevision);
-  const [pickRevision, setPickRevision] = useState<number | null>(null);
-  const picking = pickRevision !== null && pickRevision === selectionRevision;
+  const [picking, setPicking] = useState<PlacementContext | null>(null);
   const pickId = useId(), previewId = useId();
   const returnFocus = useRef<string | null>(null);
   useEffect(() => {
@@ -57,8 +57,10 @@ export function SceneKitPlacement({ base, parentId, enter }: {
     return staged && (!stagingAssetsEnabled || !staged.urls.some(assetAvailable));
   });
   const currentBuilding = base.groups?.find(g => g.id === parentId && g.kind === "building");
-  if (review && (base !== review.base || parentId !== review.parentId || selectionRevision !== review.selectionRevision)) {
+  const pending = review ?? picking;
+  if (pending && (base !== pending.base || parentId !== pending.parentId || selectionRevision !== pending.selectionRevision)) {
     setReview(null);
+    setPicking(null);
     setError("The map changed. Preview this placement again.");
   }
   function adjust() {
@@ -83,9 +85,9 @@ export function SceneKitPlacement({ base, parentId, enter }: {
       const [x, z] = (event as CustomEvent<[number, number]>).detail;
       event.preventDefault();
       setCoordinates(values => [String(x), values[1], String(z), values[3]]);
-      returnFocus.current = previewId; setPickRevision(null); setError("");
+      returnFocus.current = previewId; setPicking(null); setError("");
     };
-    const cancel = (e: Event) => { e.preventDefault(); returnFocus.current = pickId; setPickRevision(null); };
+    const cancel = (e: Event) => { e.preventDefault(); returnFocus.current = pickId; setPicking(null); };
     window.addEventListener("avenlab:pick-scene-site", picked);
     window.addEventListener("avenlab:cancel-authoring", cancel);
     return () => {
@@ -157,7 +159,7 @@ export function SceneKitPlacement({ base, parentId, enter }: {
       </div>
     </> : picking ? <>
       <p className="ww-route-note" role="status">Click or tap the plan to set the scene anchor.</p>
-      <WorldButton id={pickId} onPress={() => { returnFocus.current = pickId; setPickRevision(null); }}>Cancel site selection</WorldButton>
+      <WorldButton id={pickId} onPress={() => { returnFocus.current = pickId; setPicking(null); }}>Cancel site selection</WorldButton>
     </> : <>
       <div className="ww-route-curves">{["X (m)", "Y (m)", "Z (m)", "Rotation (°)"].map((label, i) =>
         <label key={label} className="ww-route-field">{label}
@@ -165,7 +167,7 @@ export function SceneKitPlacement({ base, parentId, enter }: {
             onChange={e => editCoordinate(i, e.target.value)}/>
         </label>)}</div>
       <div className="ww-route-actions"><WorldButton id={pickId} onPress={() => {
-        useLayoutStore.setState({ view: "plan", placing: null, navigation: "orbit" }); setPickRevision(selectionRevision);
+        useLayoutStore.setState({ view: "plan", placing: null, navigation: "orbit" }); setPicking({ base, parentId, selectionRevision });
       }}>Pick on plan</WorldButton>
       <WorldButton onPress={() => {
         const cursor: V3 = useLayoutStore.getState().cursor;

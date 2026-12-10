@@ -587,7 +587,12 @@ test("street access rejection, retry and undo preserve a named project after reo
 
 test("street access cannot apply a stale preview while another project on the same map opens", async () => {
   await withEditor(async ({ load, actions, projects, layout, dom }) => {
-    const first = await actions.createWorldProject({ name: "First", source: source() });
+    const base = source();
+    base.authored_layout.groups = [
+      { id: "district", name: "Harbor", kind: "district", parentId: null, objectIds: [] },
+      ...["west", "east"].map(id => ({ id, name: id, kind: "block", parentId: "district", objectIds: [] })),
+    ];
+    const first = await actions.createWorldProject({ name: "First", source: base });
     const other = await projects.persistWorldProject(makeWorldProject({ name: "Second", source: source() }));
     const { doc, past } = layout.getState();
     const { SceneKitPlacement } = await load("worldBuilder/panels/SceneKitPlacement.tsx");
@@ -598,9 +603,10 @@ test("street access cannot apply a stale preview while another project on the sa
     const button = name => [...document.querySelectorAll('[role="button"]')].find(b => b.textContent.trim() === name);
     try {
       layout.setState({ cursor: [-45, 0, 0] });
-      await act(async () => root.render(h(SceneKitPlacement, {
-        base: doc, parentId: null, enter: group => entered.push(group),
+      const show = parentId => act(async () => root.render(h(SceneKitPlacement, {
+        base: doc, parentId, enter: group => entered.push(group),
       })));
+      await show("west");
       const menu = document.querySelector(".ww-scene-kit select");
       await act(async () => {
         menu.value = "street-access-2";
@@ -631,6 +637,20 @@ test("street access cannot apply a stale preview while another project on the sa
       await act(async () => projects.activateWorldProject(first));
       await act(async () => button("Preview on plan").click());
       assert.ok(useValleyPreview.getState().preview, "a fresh review is available on return");
+      await show("east");
+      assert.equal(useValleyPreview.getState().preview, null, "changing block clears the review");
+      await act(async () => button("Pick on plan").click());
+      await show("west");
+      const oldAnchor = new CustomEvent("avenlab:pick-scene-site", { cancelable: true, detail: [0, 0] });
+      await act(async () => { window.dispatchEvent(oldAnchor); });
+      assert.equal(oldAnchor.defaultPrevented, false, "discard the previous block's pending site pick");
+      await act(async () => button("Preview on plan").click());
+      await act(async () => button("Place scene").click());
+      const groups = layout.getState().doc.groups;
+      assert.deepEqual(groups.filter(group => group.parentId === "west").map(group => group.id), entered);
+      assert.equal(entered.length, 1);
+      assert.equal(groups.some(group => group.parentId === "east"), false);
+      assert.equal(layout.getState().past.length, past.length + 1);
     } finally {
       await act(async () => root.unmount());
     }
