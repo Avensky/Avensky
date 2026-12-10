@@ -570,7 +570,11 @@ export function prepareGarageCockpit(
               : control === "shift" && shiftKnob ? shiftKnob.clone() : controls[control].clone();
             if (control === "shift" && !shiftKnob) target.z += pose.actuate * (id === "drive-shift-down" ? -.045 : .045);
             if (control === "handbrake" && !road?.parkingBrake) target.y += pose.actuate * .065;
-            controlDirection = control === "horn" ? up.clone() : new Vector3(0, -.28, .96);
+            // Use the direction of the reaching forearm before backing the
+            // wrist off the control by the driver's measured palm length.
+            controlDirection = control === "horn" ? up.clone().lerp(new Vector3(0, 0, 1), .24).normalize()
+              : control === "handbrake" ? new Vector3(side * .63, -.52, .62).normalize()
+              : new Vector3(0, -.28, .96);
             controlNormal = control === "horn" ? axis.clone().negate() : new Vector3(-side, -.35, 0).normalize();
             if (control === "ignition") {
               controlDirection.applyAxisAngle(AXLE, pose.actuate * .25);
@@ -589,6 +593,9 @@ export function prepareGarageCockpit(
             wrist.lerp(car.localToWorld(reach.copy(entryHip).add(new Vector3(side * .17, .16, .16))), tuck);
           }
           const pole = new Vector3(side * (road ? .19 : .47), -1, road ? .39 : -.16).applyQuaternion(carRotation);
+          // Avoid an elbow flip as the reaching hand passes below the shoulder.
+          if (control === "handbrake" && controlWeight)
+            pole.lerp(new Vector3(side * .32, -1, .05).applyQuaternion(carRotation), controlWeight);
           aimLimb(shoulder, elbow, hand, wrist, pole, shoulder instanceof Bone ? ELBOW_HINGE : undefined);
           if (!rig || sit === 0) continue;
           const standingHand = sit < 1 ? hand.quaternion.clone() : null;

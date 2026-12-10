@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { loadAnimationCatalog } from "../scripts/audit-animation-catalog.mjs";
+import { readFile } from "node:fs/promises";
+import { AnimationClip, AnimationMixer, BooleanKeyframeTrack, Box3, Group, LoopOnce, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { easeGestureTurns } from "../src/game/characters/gestureTiming.ts";
+import { withAnimationSourceImports, loadAnimationCatalog } from "../scripts/audit-animation-catalog.mjs";
 import { CITY_DRIVING_TAKES, cockpitTakesForWheel } from "../src/game/characters/cockpitEmotes.ts";
 import { EVERYDAY_EMOTES } from "../src/game/characters/everydayEmotes.ts";
 import { sampleCityDriving } from "../src/game/preview/cityDrivingMotion.ts";
@@ -165,4 +169,98 @@ test("CLI reports the actual revision and supports machine-readable inventory wi
   assert.ok(["clean", "modified"].includes(report.revision.workingTree));
   assert.equal(report.validation.passed, true);
   assert.equal(report.counts.uniqueIds, buildAnimationCatalog().records.length);
+});
+
+test("reversal easing preserves contact keys, prop timing, sign-equivalent rotations and discrete visibility", () => {
+  const times = [0,.5,1];
+  const arm = new QuaternionKeyframeTrack(".quaternion",times,[0,0,0,1, 0,.6,0,.8, 0,0,0,-1]);
+  const prop = new VectorKeyframeTrack("prop.position",times,[0,0,0, 1,0,0, 0,0,0]);
+  const visible = new BooleanKeyframeTrack("prop.visible",times,[false,true,false]);
+  const clip = new AnimationClip("turn",1,[arm,prop,visible]);
+  easeGestureTurns(clip,1);
+  assert.ok(clip.validate());
+  assert.deepEqual(arm.times,prop.times);
+  assert.deepEqual(Array.from(visible.times),times);
+  assert.equal(arm.times.length,7);
+  assert.ok(prop.values[3] < arm.times[1]*2,"approach begins gently");
+  assert.ok(prop.values[6] > arm.times[2]*2,"approach slows near contact");
+  for (const [j,t] of times.entries()) {
+    const i = arm.times.indexOf(t);
+    assert.ok(i>=0);
+    assert.equal(prop.values[3*i],j===1?1:0);
+    assert.equal(arm.values[i*4+3],Math.fround([1,.8,-1][j]));
+  }
+});
+
+// Skeleton coverage only. Garments, real props, vehicle meshes and server
+// contact targets have additional reviews in CHARACTER_COVERAGE.md.
+test("both public rigs play the whole library with bounded wrists and stable parking brake reaches", async t => {
+  const [garage,hub,cockpit,stations,takes,mirror] = await withAnimationSourceImports(() => Promise.all([
+    import("../src/game/characters/garageEmotes.ts"), import("../src/game/hub/hubCharacterMotion.ts"),
+    import("../src/game/preview/garageCockpit.ts"), import("../src/game/preview/garageStations.ts"),
+    import("../src/game/characters/cockpitEmotes.ts"), import("../src/game/characters/mirrorCheck.ts"),
+  ]));
+  const { records } = buildAnimationCatalog();
+  const station = stations.GARAGE_STATIONS.brz, from = new Vector3(1.35,0,-.19);
+  const bounds = new Box3(new Vector3(-.89,0,-2),new Vector3(.89,1.3,2));
+  const fit = mirror.fitMirrorCheck(from,mirror.nearestSideMirror(new Group(),station,bounds,from),1);
+  for (const [gender,name] of [["female","Vesper"],["male","Rook"]]) {
+    const url = new URL(`./fixtures/villager-${gender}-rig.json`,import.meta.url);
+    const {scene:root} = await new GLTFLoader().parseAsync(await readFile(url,"utf8"),"");
+    const parent = new Group(), mixer = new AnimationMixer(root);
+    parent.add(root);
+    root.userData.animationRigName = name;
+    const arms = ["l","r"].map(side=>({
+      elbow:root.getObjectByName("lowerarm_"+side), hand:root.getObjectByName("hand_"+side),
+      middle:root.getObjectByName("middle_01_"+side), previous:new Vector3(),
+    }));
+    const seen = new Set(), a = new Vector3(), b = new Vector3(), c = new Vector3();
+    let frames=0, peak=0, fastest=0;
+    function sample(id,world,step=0) {
+      world.updateMatrixWorld(true);
+      for (const arm of arms) {
+        a.setFromMatrixPosition(arm.elbow.matrixWorld);
+        b.setFromMatrixPosition(arm.hand.matrixWorld);
+        c.setFromMatrixPosition(arm.middle.matrixWorld);
+        if (step) fastest=Math.max(fastest,a.distanceTo(arm.previous)/step);
+        arm.previous.copy(a);
+        const angle=c.sub(b).angleTo(b.sub(a))*180/Math.PI;
+        assert.ok(angle<85,`${name} ${id} wrist angle ${angle}`);
+        peak=Math.max(peak,angle);
+      }
+      seen.add(id); frames++;
+    }
+    const movement = new Map(hub.createHubCharacterEmotes(hub.measureHubGait(root),hub.measureHubVaultRig(root)).map(e=>[e.id,e]));
+    for (const record of records) {
+      const variants = record.id.startsWith("mirror-") ? [{emote:mirror.makeupPreviewEmote(record.id,fit)}] : record.authored;
+      for (const variant of variants) {
+        const emote=movement.get(record.id) ?? variant.emote;
+        const [clip]=garage.buildEmoteClips(root,[emote]);
+        assert.ok(clip.validate(),record.id);
+        assert.equal(clip.duration,emote.duration);
+        const action=mixer.clipAction(clip).setLoop(LoopOnce,1).play();
+        action.clampWhenFinished=true;
+        const count=record.kind==="held-pose"?2:Math.max(28,Math.min(110,Math.ceil(clip.duration*18)));
+        for (let i=0;i<count;i++) {
+          mixer.setTime(clip.duration*i/(count-1));
+          sample(record.id,parent);
+        }
+        mixer.stopAllAction(); mixer.uncacheClip(clip);
+      }
+    }
+    const car=new Group(), world=new Group(), group=new Group();
+    world.add(parent,car,group);
+    const player=cockpit.prepareGarageCockpit(car,[],undefined,station)(root,group,true);
+    assert.ok(player);
+    try {
+      for (const take of takes.COCKPIT_TAKES) for(let i=0;i<=120;i++) {
+        player.sample(take.id,i/120);
+        const check=i>0 && (take.id==="drive-handbrake" || take.id==="drive-drift");
+        sample(take.id,world,check ? take.duration/120 : 0);
+      }
+    } finally { player.stop(); }
+    assert.ok(fastest<2.7,`${name} elbow jumped at ${fastest} m/s`);
+    assert.deepEqual(records.filter(r=>!seen.has(r.id)).map(r=>r.id),[]);
+    t.diagnostic(`${name} · ${seen.size} motions · ${frames} frames · peak wrist ${peak.toFixed(1)} deg · peak brake/drift elbow ${fastest.toFixed(2)} m/s`);
+  }
 });

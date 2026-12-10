@@ -53,6 +53,26 @@ including 10 Hz snapshots and simulated loss of every fourth 20 Hz update.
 Inspect dressed hands and
 finger intersections separately before approving the fit.
 
+## Library upgrade pass
+
+Run `node --test frontend/tests/animation-catalog.test.mjs` with the frontend dependencies installed.
+The test resolves every ID, samples both public skeletons and reports wrist bend,
+elbow speed and coverage. The limits are regression checks for these fixtures.
+They do not establish the fit of an outfit or a real vehicle.
+
+| Family | First pass | Further review |
+| --- | --- | --- |
+| 223 standing | Ease reversals and release. Soften excessive free wrist bend. Keep contact fingers, prop grips and eye events on their authored keys. | Review each prop with its mesh, fast dances and gestures with a carried bag. |
+| 124 held | Fit extreme free wrist angles. Static holds stay fixed. | Check seated poses against furniture and review skirts. |
+| 29 cockpit | Test every take at the BRZ station. Adjust the horn and parking brake reaches, including drift. | Verify left and right steering, actual handles and elbow clearance for each fitted vehicle. |
+| 6 makeup | Sample the mirror poses and carry the prop and hand on one timing curve. | Verify each brush and facial contact on dressed rigs. |
+| 43 hub | Keep the simulation clock for locomotion and shared contacts. Test paired gestures separately. | Continue the live interaction, boarding and traversal work below. |
+
+The Wardrobe drawings show the authored key pose. Playback adds per-rig wrist
+fitting and eases sparse direction changes. Inspect the moving pose as well as
+its drawing. The two public rigs are Vesper and Rook. Dorian, full clothing,
+physical controls and live multiplayer still require separate validation.
+
 ## Remaining integration and review
 
 | Area | Next acceptance check |

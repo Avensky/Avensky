@@ -5,6 +5,7 @@ import {
   AnimationClip, Bone, BooleanKeyframeTrack, Euler, NumberKeyframeTrack, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack,
   type Object3D,
 } from "three";
+import { easeGestureTurns } from "./gestureTiming";
 import { driverEyeFit, driverFaceTargets } from "./driverFaceRig";
 import { availableVictoryEmotes } from "./victoryEmotes";
 import { availablePlayfulEmotes } from "./playfulEmotes";
@@ -237,6 +238,22 @@ export function aimDriverJoint(joint: Object3D, child: Object3D, direction: Vect
   joint.quaternion.copy(parent.multiply(new Quaternion().setFromUnitVectors(from, direction.normalize())).multiply(world));
 }
 
+/** Correct free-hand bend in the measured forearm plane. A shortest-arc
+ * correction preserves the authored roll and does not move the wrist. */
+function softenWrist(arm: ReturnType<typeof driverArm>, middle?: Object3D) {
+  if (!arm || !middle) return;
+  const wrist = arm.hand.getWorldPosition(new Vector3());
+  const forearm = wrist.clone().sub(arm.elbow.getWorldPosition(new Vector3())).normalize();
+  const fingers = middle.getWorldPosition(new Vector3()).sub(wrist).normalize();
+  if (!forearm.lengthSq() || !fingers.lengthSq()) return;
+  const bend = forearm.angleTo(fingers);
+  const onset = 54 * Math.PI / 180, range = 14 * Math.PI / 180;
+  if (bend <= onset) return;
+  const fitted = onset + range * Math.tanh((bend - onset) / range);
+  const arc = new Quaternion().setFromUnitVectors(forearm, fingers);
+  aimDriverJoint(arm.hand, middle, forearm.applyQuaternion(new Quaternion().slerp(arc, fitted / bend)));
+}
+
 export function alignJointNormal(joint: Object3D, axis: Vector3, localNormal: Vector3, target: Vector3) {
   const world = joint.getWorldQuaternion(new Quaternion());
   const current = localNormal.clone().applyQuaternion(world);
@@ -295,7 +312,8 @@ export function driverHand(root: Object3D, side: "l" | "r") {
   };
 }
 
-export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?: ReadonlyMap<EmoteProp, EmotePropModel>) {
+export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?: ReadonlyMap<EmoteProp, EmotePropModel>,
+  mode: "playback" | "authored" = "playback") {
   const fitted = root.userData.fittedClothing === true;
   const skirtRoom = typeof root.userData.skirtHandRoom === "number" ? root.userData.skirtHandRoom : undefined;
   const torso = root.getObjectByName("spine_02");
@@ -308,6 +326,7 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
   const head = root.getObjectByName("head");
   const left = driverArm(root, "l");
   const right = driverArm(root, "r");
+  const middleLeft = root.getObjectByName("middle_01_l"), middleRight = root.getObjectByName("middle_01_r");
   const legs = (["l", "r"] as const).flatMap(side => {
     const thigh = root.getObjectByName("thigh_" + side);
     const calf = root.getObjectByName("calf_" + side);
@@ -504,6 +523,13 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
       }
       tilt(left?.hand, pose.wrists?.l ?? (pose.wristLeft === undefined ? undefined : [0, 0, pose.wristLeft]));
       tilt(right?.hand, pose.wrists?.r ?? (pose.wrist === undefined ? undefined : [0, 0, pose.wrist]));
+      // Keep contact solvers in charge of props, face touches and joined hands.
+      if (mode === "playback" && !pose.joinIndexTips && !pose.fingers?.includes("heart")) {
+        if (!(pose.prop && pose.prop.grip !== false && grips?.[0]) &&
+            (pose.leftPalm || pose.wrists?.l || pose.wristLeft !== undefined)) softenWrist(left, middleLeft);
+        if (!(pose.prop && pose.prop.grip !== false && grips?.[1]) && !pose.rightAtLips && !pose.rightAtHair &&
+            (pose.rightPalm || pose.wrists?.r || pose.wrist !== undefined)) softenWrist(right, middleRight);
+      }
       const propFingers: Pose["fingers"] = pose.prop && pose.prop.grip !== false && grips
         ? [grips[0] ? "cup" : null, grips[1] ? (emote.prop === "flag" ? "pole-grip" : "cup") : null] : undefined;
       const shapes = pose.fingers ?? propFingers;
@@ -661,6 +687,8 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
       ...(tears && keys.some(([, pose]) => pose.wetEyes) ? [new NumberKeyframeTrack(tears.uuid + ".material.opacity", times,
         keys.map(([, pose]) => pose.wetEyes ?? 0))] : []),
     ]);
+    // Hub movement uses a simulation clock for plants, obstacles and pairs.
+    if (mode === "playback" && !emote.id.startsWith("hub-")) easeGestureTurns(clip, body.length);
     const lastClosure = keys.reduce((previous, [, pose], index) => {
       const closed = pose.lids ? pose.lids.some(weight => weight > 0) : (pose.blink ?? 0) > 0;
       return closed ? index : previous;
