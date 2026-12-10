@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Avensky • Motion comparison</title>
+  <style>
+    *{box-sizing:border-box} body{margin:auto;max-width:1120px;background:#0d1a20;color:#edf5ef;font:16px system-ui;padding:1rem}
+    header,section{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem;margin:.6rem 0}
+    h1{margin:0 auto 0 0;font-size:1.35rem} button,select,input,a{font:inherit;max-width:100%;padding:.58rem;border:1px solid #42626b;color:inherit;background:#192d35;border-radius:5px}
+    a{color:#8bf1cd;text-decoration:none} label{display:flex;align-items:center;gap:.4rem;min-width:0}
+    button:disabled{opacity:.4} canvas{display:block;width:100%;max-height:68vh;object-fit:contain} p{color:#bed3d6}
+  </style>
+</head>
+<body>
+  <header><h1>Avensky · Motion comparison</h1><a href="?hero=Dorian">Dorian</a><a href="?hero=Vesper">Vesper</a></header>
+  <section>
+    <input id="file" type="file" accept=".glb,.fbx" aria-label="Local GLB or FBX">
+    <select id="clip" aria-label="Source animation" disabled></select>
+    <select id="gait" aria-label="Reference gait">
+      <option value="walk">Walk · 1.05 m/s</option><option value="brisk">Brisk · 2.45 m/s</option>
+      <option value="run">Run · 5.15 m/s</option><option value="idle">Idle · stationary</option>
+    </select>
+    <select id="view" aria-label="Camera"><option>Three-quarter</option><option>Side</option><option>Front</option></select>
+  </section>
+  <canvas width="1280" height="720" aria-label="Current animation on the left and imported candidate on the right"></canvas>
+  <section>
+    <button id="play" disabled>Pause</button><label><input type="checkbox" id="slow">Half speed</label>
+    <label><input type="checkbox" id="loop" checked>Loop</label>
+    <input id="time" type="range" min="0" max="1" step="0.001" value="0" aria-label="Seek imported animation">
+    <button id="save" disabled>Export fitted JSON</button>
+  </section>
+  <p role="status" id="status">Loading the selected hero…</p>
+  <script type="module" src="./motion-import.ts"></script>
+</body></html>

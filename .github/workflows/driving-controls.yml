@@ -13,6 +13,8 @@ on:
       - "frontend/tests/hub-movement-controls.test.mjs"
       - "frontend/tests/hub-locomotion-vault.test.mjs"
       - "frontend/tests/hub-detailed-joints.test.mjs"
+      - "frontend/scripts/humanoid-motion.ts"
+      - "frontend/tests/humanoid-motion.test.mjs"
       - "frontend/src/game/hub/hubGait.ts"
       - "frontend/src/game/hub/hubCharacterMotion.ts"
       - "frontend/src/game/hub/hubMotionPresentation.ts"
@@ -206,7 +208,7 @@ jobs:
           node --test --test-concurrency=1
           tests/hub-ledge-hang.test.mjs tests/hub-corner-transfer.test.mjs
           tests/hub-surface-follow.test.mjs tests/hub-wall-climbing.test.mjs
-          tests/hub-locomotion-vault.test.mjs tests/hub-detailed-joints.test.mjs
+          tests/hub-locomotion-vault.test.mjs tests/hub-detailed-joints.test.mjs tests/humanoid-motion.test.mjs
           tests/hub-swimming.test.mjs tests/hub-motion-presentation.test.mjs
           tests/hub-movement-controls.test.mjs
       - name: Verify input ownership, vehicle entry and contextual actions

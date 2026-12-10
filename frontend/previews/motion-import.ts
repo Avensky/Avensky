@@ -1,0 +1,148 @@
+import { AnimationMixer, Color, LoopOnce, DirectionalLight, GridHelper, HemisphereLight, Mesh, MeshStandardMaterial,
+  OrthographicCamera, PlaneGeometry, Scene, WebGLRenderer } from "three";
+import { buildEmoteClips, type Emote } from "../src/game/characters/garageEmotes";
+import { createHubCharacterEmotes, measureHubGait, measureHubVaultRig } from "../src/game/hub/hubCharacterMotion";
+import { gaitCycleDistance } from "../src/game/hub/hubGait";
+import { importMotion, readMotionFile } from "../scripts/humanoid-motion";
+import { selectAuditRigs } from "../scripts/hub-audit-rigs";
+import { loadAuditHero } from "./audit-hero";
+
+const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const status = get("status"), file = get<HTMLInputElement>("file"), clip = get<HTMLSelectElement>("clip");
+const gait = get<HTMLSelectElement>("gait"), view = get<HTMLSelectElement>("view");
+const play = get<HTMLButtonElement>("play"), save = get<HTMLButtonElement>("save");
+const seek = get<HTMLInputElement>("time"), slow = get<HTMLInputElement>("slow"), loop = get<HTMLInputElement>("loop");
+const speeds = { idle: 0, walk: 1.05, brisk: 2.45, run: 5.15 };
+const canvas = document.querySelector("canvas")!;
+const ctx = canvas.getContext("2d")!;
+file.disabled = true;
+
+async function start() {
+  const [hero] = selectAuditRigs(new URLSearchParams(location.search).get("hero") ?? "Dorian");
+  const model = await loadAuditHero(hero);
+  const root = model.root, rig = measureHubGait(root);
+  const motions = createHubCharacterEmotes(rig, measureHubVaultRig(root));
+  const mixer = new AnimationMixer(root);
+  const scene = new Scene();
+  scene.background = new Color("#20333b");
+  const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setSize(612, 540);
+  const camera = new OrthographicCamera(-1.19, 1.19, 1.05, -1.05, .05, 40);
+  scene.add(root, new HemisphereLight("#e6f0ff", "#a7a18f", 2.2));
+  const key = new DirectionalLight("#fff2e0", 3.2);
+  key.position.set(3, 6, 5);
+  const floor = new Mesh(new PlaneGeometry(30, 30), new MeshStandardMaterial({ color: "#41545a", roughness: 1 }));
+  floor.rotation.x = -Math.PI / 2;
+  const grid = new GridHelper(20, 40, "#91abae", "#91abae");
+  grid.position.y = .002;
+  scene.add(key, floor, grid);
+  let source: Awaited<ReturnType<typeof readMotionFile>> | undefined;
+  let candidate: Emote | undefined, clips: ReturnType<typeof buildEmoteClips> = [];
+  let elapsed = 0, paused = true, last = performance.now();
+  const pause = (value: boolean) => { paused = value; play.textContent = value ? "Play" : "Pause"; };
+  const label = (text: string, x: number, y: number, size: number, color = "#f5f7ee", align: CanvasTextAlign = "left") => {
+    ctx.font = "600 " + size + "px Arial, sans-serif";
+    ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(text, x, y, 576);
+  };
+  function render(seconds: number) {
+    if (!candidate) return;
+    const kind = gait.value as keyof typeof speeds;
+    const speed = speeds[kind];
+    const period = kind === "idle" ? clips[0].duration : gaitCycleDistance(kind, rig.scale) / speed;
+    const angle = view.value;
+    camera.position.set(angle === "Side" ? 7 : angle === "Front" ? 0 : 4, 1.48, angle === "Side" ? 0 : 6);
+    camera.lookAt(0, .9, 0);
+    // The same prepared mesh and camera serve both halves. Stop and restore
+    // all bindings between samples so neither pose can bleed into the other.
+    grid.position.z = -((seconds * speed) % .5);
+    ctx.fillStyle = "#0d1a20"; ctx.fillRect(0, 0, 1280, 720);
+    label("AVENSKY     /     MOTION COMPARISON", 24, 34, 17, "#7beac6");
+    label(hero.name + "    /    " + gait.selectedOptions[0].text.split(" · ")[0], 24, 83, 34);
+    label(angle + "     •     " + speed.toFixed(2) + " m/s     •     " + (slow.checked ? "0.5×" : "1×"), 1256, 79, 20, "#b7cccd", "right");
+    for (const [i, motion] of clips.entries()) {
+      const action = mixer.clipAction(motion);
+      action.play(); action.paused = true;
+      action.time = !i ? (seconds % period) / period * motion.duration :
+        loop.checked ? seconds % motion.duration : Math.min(seconds, motion.duration);
+      if (i && !loop.checked) { action.clampWhenFinished = true; action.setLoop(LoopOnce, 1); }
+      mixer.update(0); root.updateMatrixWorld(true); renderer.render(scene, camera);
+      ctx.drawImage(renderer.domElement, 24 + i * 620, 104);
+      action.stop();
+    }
+    ctx.fillStyle = "#80edd0"; ctx.fillRect(24, 645, 612, 4);
+    ctx.fillStyle = "#f6be77"; ctx.fillRect(644, 645, 612, 4);
+    label("CURRENT", 24, 690, 20, "#80edd0");
+    label("Avensky", 154, 690, 22);
+    label("IMPORTED", 644, 690, 20, "#f6be77");
+    label(candidate.name.replace(/_Loop$/i, "").replaceAll("_", " "), 780, 690, 22);
+    seek.valueAsNumber = loop.checked ? (seconds / candidate.duration) % 1 : Math.min(1, seconds / candidate.duration);
+  }
+  function clear() {
+    pause(true);
+    mixer.stopAllAction(); mixer.uncacheRoot(root);
+    candidate = undefined; clips = []; elapsed = 0;
+    play.disabled = save.disabled = true;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+  function fit() {
+    clear();
+    if (!source) return;
+    try {
+      const kind = gait.value as keyof typeof speeds;
+      const original = motions.find(motion => motion.name === kind)!;
+      candidate = importMotion(source.scene, source.animations[clip.selectedIndex], rig, {
+        loop: loop.checked, speed: loop.checked && speeds[kind] ? speeds[kind] : undefined,
+      });
+      clips = buildEmoteClips(root, [original, candidate]);
+      play.disabled = save.disabled = false;
+      status.textContent = hero.name + " · " + candidate.duration.toFixed(2) + " s per imported clip · Local preview only";
+      pause(false); render(0);
+    } catch (error) { clear(); status.textContent = String(error); }
+  }
+  file.onchange = async () => {
+    const input = file.files?.[0];
+    file.value = "";
+    if (!input) return;
+    clear(); clip.replaceChildren(); source = undefined;
+    file.disabled = clip.disabled = true;
+    try {
+      if (input.size > 128 * 1024 * 1024) throw new Error("Export a smaller animation file (128 MiB maximum)");
+      source = await readMotionFile(await input.arrayBuffer(), input.name);
+      if (!source.animations.length) throw new Error("No animations in this file");
+      source.animations.forEach((motion, index) => clip.add(new Option(motion.name || "Clip " + (index + 1), String(index))));
+      clip.selectedIndex = Math.max(0, source.animations.findIndex(animation => /^walk(_loop)?$/i.test(animation.name)));
+      clip.disabled = false; fit();
+    } catch (error) { status.textContent = String(error); }
+    finally { file.disabled = false; }
+  };
+  gait.onchange = clip.onchange = loop.onchange = fit;
+  view.onchange = slow.onchange = () => render(elapsed);
+  seek.oninput = () => { if (candidate) { pause(true); elapsed = seek.valueAsNumber * candidate.duration; render(elapsed); } };
+  play.onclick = () => {
+    if (candidate && elapsed >= candidate.duration && !loop.checked) elapsed = 0;
+    pause(!paused);
+  };
+  save.onclick = () => {
+    if (!candidate) return;
+    const a = document.createElement("a");
+    a.download = hero.name + "-" + candidate.id + ".json";
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(candidate)], { type: "application/json" }));
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  function tick(now: number) {
+    if (candidate && !paused) {
+      elapsed += Math.min(.1, (now - last) / 1000) * (slow.checked ? .5 : 1);
+      if (!loop.checked && elapsed >= candidate.duration) { elapsed = candidate.duration; pause(true); }
+      render(elapsed);
+    }
+    last = now; requestAnimationFrame(tick);
+  }
+  Object.assign(window, { motionComparison: { frame(seconds: number) {
+    if (!candidate) throw new Error(status.textContent ?? "No clip");
+    pause(true); elapsed = seconds; render(seconds);
+  } } });
+  file.disabled = false;
+  status.textContent = hero.name + " ready. Choose a local GLB or FBX with an in-place humanoid walk.";
+  requestAnimationFrame(tick);
+}
+start().catch(error => { status.textContent = String(error); });

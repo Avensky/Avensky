@@ -1,10 +1,6 @@
+import { loadAuditHero } from "./audit-hero";
 import { AnimationMixer, Color, DirectionalLight, GridHelper, HemisphereLight, Mesh, MeshStandardMaterial, OrthographicCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "meshoptimizer";
-import { applyVillagerLook, prepareVillager } from "../src/game/characters/villagerModel";
-import { isCompleteRookDorian } from "../src/game/characters/rookDorian";
 import { selectAuditRigs, type hubAuditRigs } from "../scripts/hub-audit-rigs";
-import { characterLook } from "../src/game/characters/characterCatalog";
 import { buildEmoteClips } from "../src/game/characters/garageEmotes";
 import { SIDEWAYS_CHECK, WALK_EMOTES, WALK_TO_MARK } from "../src/game/characters/walkingEmotes";
 import { createHubCharacterEmotes, measureHubGait, measureHubVaultRig } from "../src/game/hub/hubCharacterMotion";
@@ -22,16 +18,8 @@ const key = new DirectionalLight("#fff0dd", 3); key.position.set(3, 6, 5); scene
 const floor = new Mesh(new PlaneGeometry(30, 30), new MeshStandardMaterial({ color: "#435452", roughness: 1 }));
 floor.rotation.x = -Math.PI / 2; scene.add(floor);
 const grid = new GridHelper(20, 80, "#9aa99c", "#647970"); grid.position.y = .002; scene.add(grid);
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-
-async function load({ name, url }: typeof hubAuditRigs[number]) {
-  const female = name === "Vesper";
-  const source = await loader.loadAsync(url);
-  if ((name === "Dorian") !== isCompleteRookDorian(source.scene))
-    throw new Error(`Expected ${name} at ${url}. Check the installed rig before recording.`);
-  const model = prepareVillager(source.scene, { female, fitted: !female });
-  if (model.root.userData.animationRigName !== name) throw new Error(`Unexpected rig for ${name}`);
-  applyVillagerLook(model, characterLook({ id: female ? "mara-vega" : "jules-okafor", outfit: female ? "shop-crew" : "race-crew" })!);
+async function load(asset: typeof hubAuditRigs[number]) {
+  const model = await loadAuditHero(asset);
   const rig = measureHubGait(model.root);
   const clips = buildEmoteClips(model.root, [...createHubCharacterEmotes(rig, measureHubVaultRig(model.root)), ...WALK_EMOTES, WALK_TO_MARK, SIDEWAYS_CHECK]);
   const mixer = new AnimationMixer(model.root);
