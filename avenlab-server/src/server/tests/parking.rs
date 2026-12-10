@@ -295,6 +295,16 @@ async fn parking_saved_edit_prunes_only_deleted_bays_in_the_target_world() {
     let guest = b["profile_id"].as_str().unwrap();
     {
         let mut data = s.data.lock().await;
+        for (actor, y) in [(owner, 0.), (guest, 4.)] {
+            let profile = data.profiles.get_mut(actor).unwrap();
+            let career = profile.career_id().to_owned();
+            profile.world_resumes.insert(career, crate::social::world_resume::WorldResume {
+                world_id: target, world_map: "road_precision".into(),
+                district_id: "world".into(), position: [12., y, 0.],
+                yaw: 0., garage_id: None, kind: crate::social::world_resume::ResumeKind::Parking,
+                revision: 1,
+            });
+        }
         for id in [target, other] {
             data.authored.documents.insert(id, garage());
             data.parking.insert(
@@ -320,8 +330,14 @@ async fn parking_saved_edit_prunes_only_deleted_bays_in_the_target_world() {
         2,
         "a preview keeps both claims"
     );
+    assert_eq!(s.data.lock().await.profiles[owner].world_resumes.len(), 1);
     let save = |doc: Value| json!({"action":"editor_apply","world_id":target,"document":doc});
     s.handle(&editor, save(edit)).await.unwrap();
+    {
+        let live = s.data.lock().await;
+        assert!(live.profiles[owner].world_resumes.is_empty());
+        assert_eq!(live.profiles[guest].world_resumes.len(), 1);
+    }
     let saved = SocialData::load(&s.path).unwrap();
     assert_eq!(saved.parking[&target].len(), 1);
     assert_eq!(saved.parking[&target][guest], "upper");
@@ -339,6 +355,7 @@ async fn parking_saved_edit_prunes_only_deleted_bays_in_the_target_world() {
     s.handle(&editor, save(no_bays)).await.unwrap();
     let saved = SocialData::load(&s.path).unwrap();
     assert!(!saved.parking.contains_key(&target));
+    assert!(s.data.lock().await.profiles[guest].world_resumes.is_empty());
     assert_eq!(saved.parking[&other].len(), 2);
     cleanup(s).await;
 }
@@ -1024,5 +1041,64 @@ async fn regional_saved_owner_and_guest_reopen_the_same_installed_world() {
         }
         first = reopened;
     }
-    cleanup(first).await;
+
+    // A reservation belongs to the account, but an unrelated career's
+    // garage checkpoint must survive release and another cold restart.
+    let account = identity["profile_id"].as_str().unwrap();
+    let (independent, previous) = {
+        let mut data = first.data.lock().await;
+        let profile = data.profiles.get_mut(account).unwrap();
+        let previous = profile.world_resumes[profile.career_id()].clone();
+        let mut garage = previous.clone();
+        garage.kind = crate::social::world_resume::ResumeKind::Garage;
+        garage.garage_id = Some("home".into());
+        profile.characters.insert("other".into(), serde_json::from_value(json!({
+            "name":"Other driver", "style":"street"
+        })).unwrap());
+        profile.world_resumes.insert("other".into(), garage.clone());
+        (garage, previous)
+    };
+    let mut stale = command("parking_release");
+    stale["revision"] = json!("stale");
+    assert!(first.handle(&owner, stale).await.is_err());
+    assert_eq!(first.data.lock().await.profiles[account].world_resumes.len(), 2);
+    let released = first.handle(&owner, command("parking_release")).await.unwrap();
+    assert!(released["parking"]["bay"].is_null());
+    assert!(first.handle(&owner, command("parking_return")).await.is_err());
+    assert_eq!(first.data.lock().await.profiles[account].world_resumes.len(), 1);
+    let path = first.path.clone();
+    drop(first);
+
+    let mut cold = server(3, 8);
+    cold.accounts = Some(AccountAccess::default());
+    cold.path = path;
+    let mut data = database::load_or_import(&cold.path.with_extension("sqlite3"), &cold.path).unwrap();
+    data.ensure_regional_entry().unwrap();
+    assert_eq!(data.regional_entry(), Some(id));
+    assert!(data.worlds[&fallback].is_regional_hub());
+    assert!(!data.parking.contains_key(&id));
+    assert_eq!(data.profiles[account].world_resumes["other"], independent);
+    *cold.data.lock().await = data;
+    let (player, view, _packets) = test_socket(&cold).await;
+    cold.handle(&player, json!({"action":"identify","token":identity["token"]})).await.unwrap();
+    cold.handle(&player, enter).await.unwrap();
+    cold.spawn(&player, map, "brz").await.unwrap();
+    assert!(cold.handle(&player, command("parking_return")).await.is_err());
+    cold.publish_for(Some(&player)).await;
+    let state: Value = serde_json::from_str(view.borrow().as_ref().unwrap()).unwrap();
+    assert_eq!(state["data"]["current_world_id"], id);
+    assert_eq!(state["data"].get("world_resume"), Some(&Value::Null));
+    assert_eq!(cold.data.lock().await.profiles[account].world_resumes.len(), 1);
+    // Emulate a pre-fix database containing a released location. Recovery
+    // must work on load without requiring another parking action.
+    let mut legacy = cold.data.lock().await.clone();
+    let profile = legacy.profiles.get_mut(account).unwrap();
+    let career = profile.career_id().to_owned();
+    profile.world_resumes.insert(career.clone(), previous);
+    let db = cold.path.with_extension("sqlite3");
+    database::save(&db, &legacy).unwrap();
+    let restored = database::load_or_import(&db, &cold.path).unwrap();
+    assert!(!restored.profiles[account].world_resumes.contains_key(&career));
+    assert_eq!(restored.profiles[account].world_resumes["other"], independent);
+    cleanup(cold).await;
 }

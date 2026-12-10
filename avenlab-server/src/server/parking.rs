@@ -74,7 +74,14 @@ impl WorldRuntime {
     pub(super) fn reconcile_parking(&self, data: &mut SocialData, world: usize) {
         if let Some(owners) = data.parking.get_mut(&world) {
             let bays: HashSet<_> = self.parking_bays().map(|b| b.id).collect();
-            owners.retain(|_, id| bays.contains(id.as_str()));
+            let profiles = &mut data.profiles;
+            owners.retain(|actor, id| {
+                if bays.contains(id.as_str()) { return true; }
+                if let Some(profile) = profiles.get_mut(actor) {
+                    profile.forget_parking_in(world);
+                }
+                false
+            });
             if owners.is_empty() {
                 data.parking.remove(&world);
             }
@@ -335,6 +342,7 @@ impl Server {
                     if owners.is_empty() {
                         data.parking.remove(&world);
                     }
+                    data.profiles.get_mut(&actor).unwrap().forget_parking_in(world);
                 }
             }
             _ => return Err("Unknown parking action.".into()),

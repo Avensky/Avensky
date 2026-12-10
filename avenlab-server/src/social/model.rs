@@ -1,3 +1,4 @@
+use super::world_resume::ResumeKind;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use uuid::Uuid;
@@ -248,6 +249,12 @@ pub struct SavedCharacter {
 }
 
 impl Profile {
+    // The reservation is account-wide, even when a different career releases it.
+    pub(crate) fn forget_parking_in(&mut self, world: usize) {
+        self.world_resumes.retain(|_, point|
+            point.kind != ResumeKind::Parking || point.world_id != world);
+    }
+
     pub fn career_id(&self) -> &str {
         self.active_character.as_deref().or(self.next_character_id.as_deref()).unwrap_or(&self.id)
     }
@@ -491,7 +498,10 @@ impl SocialData {
             profile.world_resumes.retain(|career, checkpoint| {
                 !career.is_empty() && career.len() <= 80 &&
                 (career == &owner || careers.contains(career) || career == &active) &&
-                checkpoint.valid()
+                checkpoint.valid() &&
+                // Older releases removed the bay but left its private resume behind.
+                (checkpoint.kind != ResumeKind::Parking ||
+                    data.parking.get(&checkpoint.world_id).is_some_and(|claims| claims.contains_key(&owner)))
             });
         }
         for (world, owners) in &data.parking {

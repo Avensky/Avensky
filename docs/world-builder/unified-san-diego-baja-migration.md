@@ -539,3 +539,36 @@ a stale first order, checkpoint or bay at the second stop, changed room,
 wrong digest, reversed records and a missing record. Next, test parking
 release before restart for stale checkpoint exposure while preserving
 independent career saves. No changes to runtime or live data.
+
+### Released parking · parent `6c5f142310785d47e156050e099319a11293264a`
+
+Main `38420b5` already handles regional presentation admission. On this
+draft the previous two-stop fixture exposed a persistence error on a
+third SQLite restart. Releasing Imperial Beach Palm denied parking
+return but still published the owner's revision 2 parking position.
+
+Release and saved marker removal now invalidate parking checkpoints for
+that account and room in the reservation transaction. Loading an older
+save also discards parking checkpoints without an account claim there.
+A stale release and an unsaved marker preview keep the claim. The owner
+gets explicit null after restart, a second career's garage record survives,
+and another driver's retained bay keeps its checkpoint. The shared room
+and regional fallback keep their IDs.
+
+Repeat the SQLite replay above to include release. For the wider checks run
+
+```sh
+cargo test --locked --manifest-path avenlab-server/Cargo.toml -- regional_land hub_characters_follow_walkers parking_is_exclusive_per_world parking_old_runtime parking_rejects account_survives_a_restart_with_named_characters profile_credentials_and_saved_worlds only_world_owner_can_switch parking_saved_edit_prunes regional_curb_parking_returns world_resume regional_saved_owner --test-threads=1
+node --test frontend/tests/{unified-sector-packaging,unified-land-stream,world-garage-resume,binational-gps}.test.mjs
+node scripts/prepare-unified-world-sectors.mjs --check
+```
+
+16 focused Rust tests passed offline with 16 server codegen units and
+debug symbols off. All 22 Node tests passed. Both pre-release traces
+matched the parent byte for byte (357 and 378 ordered tiles). Export
+still reports 880 sectors and 19 pending alignments. These are local
+server and archive tests only. No live saves, browser or device run.
+
+Next, exercise switching careers before replacing a bay. Ownership is
+per account while positions are per career, and older parking records
+have no stable bay ID to distinguish a replacement from a retained claim.
