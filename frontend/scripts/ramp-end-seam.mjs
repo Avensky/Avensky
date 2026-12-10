@@ -131,10 +131,9 @@ function faceCuts(faces, a, dx, dz) {
 // segment at each heading change so an unsupported corner cannot disappear.
 // Reuse the same physical owners as the centerline projection. Only a
 // wide-end turn can span two owners, never its sibling or another deck.
-export function reviewRampRun(owners, points) {
+function trackReview(owners) {
   const height = landSurvey(owners), faces = [...terrainFaces(owners)];
-  const gaps = [];
-  let intervals = 0;
+  const tracks = {intervals:0,gaps:[]};
   function check(a,b,lateral) {
     const dx=b.x-a.x, dz=b.z-a.z, length=Math.hypot(dx,dz);
     if (length<1e-6) return;
@@ -144,25 +143,52 @@ export function reviewRampRun(owners, points) {
       const lengthM=(end-start)*length;
       if (lengthM<1e-6) continue;
       const mid=at((start+end)/2);
-      intervals++;
+      tracks.intervals++;
       if (!Number.isFinite(height(mid.x,mid.z)))
-        gaps.push({lateral,from:at(start),to:at(end),lengthM});
+        tracks.gaps.push({lateral,from:at(start),to:at(end),lengthM});
       start=end;
     }
   }
-  for (const lateral of [-.85,.85]) {
+  return {check,tracks};
+}
+
+const trackOffsets = [-.85,.85];
+function offsetChord(a,b,lateral) {
+  const dx=b.x-a.x, dz=b.z-a.z, length=Math.hypot(dx,dz);
+  if (!Number.isFinite(length) || length<1e-6) throw Error("Invalid track chord");
+  const scale=lateral/length;
+  const offset = p => ({x:p.x-dz*scale,z:p.z+dx*scale});
+  return [offset(a),offset(b)];
+}
+
+export function reviewRampRun(owners, points) {
+  const {check,tracks}=trackReview(owners);
+  for (const lateral of trackOffsets) {
     let previous;
     for (let i=1; i<points.length; i++) {
-      const a=points[i-1], b=points[i], dx=b.x-a.x, dz=b.z-a.z;
-      const scale=lateral/Math.hypot(dx,dz);
-      const offset = p => ({x:p.x-dz*scale,z:p.z+dx*scale});
-      const from=offset(a), to=offset(b);
+      const [from,to]=offsetChord(points[i-1],points[i],lateral);
       if (previous) check(previous,from,lateral);
       check(from,to,lateral);
       previous=to;
     }
   }
-  return {points,colliderIds:owners.map(item=>item.id),tracks:{intervals,gaps}};
+  return {points,colliderIds:owners.map(item=>item.id),tracks};
+}
+
+// At a trimmed lane endpoint, only the shared surface owns the change
+// in track heading. Do not borrow the other end of the two-owner turn.
+export function reviewRampJoin(owner, incoming, outgoing) {
+  const shared=incoming.colliderIds.filter(id=>outgoing.colliderIds.includes(id));
+  if (shared.length!==1 || shared[0]!==owner.id) throw Error("Ambiguous track join owner");
+  const [a,b]=incoming.points.slice(-2), [c,d]=outgoing.points;
+  if (!b || !d || !(Math.hypot(b.x-c.x,b.y-c.y,b.z-c.z)<=1e-5))
+    throw Error("Disconnected ramp runs");
+  const {check,tracks}=trackReview([owner]);
+  for (const lateral of trackOffsets) {
+    const [,from]=offsetChord(a,b,lateral), [to]=offsetChord(c,d,lateral);
+    check(from,to,lateral);
+  }
+  return {colliderId:owner.id,tracks};
 }
 
 function projectOnPavement(surfaces, path) {

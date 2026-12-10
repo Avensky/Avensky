@@ -5,6 +5,8 @@ import { makeWorld } from "./fixtures/threeCityCollisionWorld.mjs";
 import { screenTracks } from "../scripts/review-905.mjs";
 import { buildDrivingMap } from "../src/navigation/lanes/drivingLanes.ts";
 import { projectMappedRampTurn, reviewRampPassage } from "../scripts/ramp-gps-turn.mjs";
+import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
+import { reviewRampRun, reviewRampJoin } from "../scripts/ramp-end-seam.mjs";
 import { trial } from "./fixtures/stackedRampMouth.mjs";
 
 for (const movement of ["merge","diverge"]) {
@@ -152,11 +154,16 @@ for (const movement of ["merge","diverge"]) {
     const world=makeWorld({objects:decks.flatMap(d=>[d.pavement,...d.continuations.map(c=>c.arm)])});
     t.after(()=>world.free());
     let probes=0, maxErrorM=0, intervals=0;
-    for (const deck of decks) for (const {request,arm} of deck.continuations) {
-      const {runs}=reviewRampPassage(decks,request,map);
+    for (const deck of decks) for (const {request,arm,link} of deck.continuations) {
+      const {runs,joins}=reviewRampPassage(decks,request,map);
       const owners=[deck.pavement.id,arm.id];
       if (movement==="merge") owners.reverse();
       assert.deepEqual(runs.map(r=>r.colliderIds),[[owners[0]],owners,[owners[1]]]);
+      assert.deepEqual(joins.map(join=>join.colliderId),owners);
+      for (const join of joins) {
+        assert.equal(join.tracks.intervals,link.taperBeside ? 2 : 0);
+        assert.deepEqual(join.tracks.gaps,[]);
+      }
       for (const [i,run] of runs.entries()) {
         if (i) {
           const a=runs[i-1].points.at(-1), b=run.points[0];
@@ -243,4 +250,32 @@ test("fork review locates an edge notch between successful quarter-metre probes"
   assert.ok(Math.abs(gaps[0].lengthM - .001*30/(3.275-.849))<1e-6);
   assert.ok(gaps[0].from.z<.1 && gaps[0].to.z>.1);
   t.diagnostic(JSON.stringify({probes:trace.probes,gaps}));
+});
+
+test("a synthetic notch between runs is invisible to both separate track reviews",()=>{
+  // The outer offset sweeps from (0,-.85) to (.85,0) at this right angle.
+  const xs=[-2,0,.425,.85,2];
+  const pavement=terrainPatch("shared","Corner",[
+    xs.map(x=>[x,0,x===.425 ? -.2 : -1]), xs.map(x=>[x,0,2])
+  ],"#45494a","terrain-grid","firm");
+  const point=(x,z)=>({x,y:0,z});
+  const incoming=reviewRampRun([pavement],[point(-1,0),point(0,0)]);
+  const outgoing=reviewRampRun([pavement],[point(0,0),point(0,1)]);
+  assert.deepEqual(incoming.tracks.gaps,[]);
+  assert.deepEqual(outgoing.tracks.gaps,[]);
+  const join=reviewRampJoin(pavement,incoming,outgoing);
+  assert.equal(join.tracks.gaps.length,1);
+  const [gap]=join.tracks.gaps;
+  assert.equal(gap.lateral,-.85);
+  // Intersect z=x-.85 with each sloping side of the notch.
+  const left=.15/(.8/.425-1), right=1.45/(1+.8/.425);
+  assert.ok(Math.abs(gap.lengthM-Math.SQRT2*(right-left))<1e-6);
+  const reverse=run=>({...run,points:run.points.toReversed()});
+  const back=reviewRampJoin(pavement,reverse(outgoing),reverse(incoming));
+  assert.equal(back.tracks.gaps.length,1);
+  assert.equal(back.tracks.gaps[0].lateral,.85);
+  assert.ok(Math.abs(back.tracks.gaps[0].lengthM-gap.lengthM)<1e-6);
+  assert.throws(()=>reviewRampJoin({...pavement,id:"sibling"},incoming,outgoing),/owner/);
+  outgoing.points[0].y=6;
+  assert.throws(()=>reviewRampJoin(pavement,incoming,outgoing),/disconnected/i);
 });

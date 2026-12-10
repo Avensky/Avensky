@@ -1,7 +1,7 @@
 import { lanePath, routePoints } from "../src/navigation/lanes/laneRoute.ts";
 import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
 import { laneTurn } from "../src/navigation/lanes/drivingLanes.ts";
-import { projectOpenRampTurn, projectRampArm, projectRampFork, reviewRampRun } from "./ramp-end-seam.mjs";
+import { projectOpenRampTurn, projectRampArm, projectRampFork, reviewRampJoin, reviewRampRun } from "./ramp-end-seam.mjs";
 
 // A closure can renumber every following lane. Resolve the directed pair
 // anew on the supplied driving map and require exactly one legal exit.
@@ -96,5 +96,7 @@ export function reviewRampPassage(mouths, request, map) {
   const terminal = merge ? lanes[0] : lanes.at(-1);
   const armRun = reviewRampRun([arm],projectRampArm(arm,terminal));
   const runs = merge ? [armRun,turn,apronRun] : [apronRun,turn,armRun];
-  return {turn,fork,roads,lanes:path.length,runs,yieldTo};
+  const owners = merge ? [arm,mouth.pavement] : [mouth.pavement,arm];
+  const joins = owners.map((owner,i)=>reviewRampJoin(owner,runs[i],runs[i+1]));
+  return {turn,fork,roads,lanes:path.length,runs,joins,yieldTo};
 }

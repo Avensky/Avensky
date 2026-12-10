@@ -816,3 +816,24 @@ failed its four-wheel check on the warm return at [299.68802, 7.899948,
 37.967896] and 12.07 m/s. Reproduce with the regional server fixture and
 `node --test deploy/staging-access/regional-coastal.test.mjs`. That route
 is outside this survey. No new driving or device result.
+
+### R06 · Track continuity between runs
+
+Parent `0927339b6c096767bedb2aec078bbffc362d756b`. Inspect both
+`reviewRampPassage(...).joins` in travel order alongside the three runs.
+Each join checks the straight sweep between the two chord offsets using
+only the shared pavement ID. Mismatched owners and disconnected 3D
+endpoints reject the review. A straight join has no sweep to check.
+
+Both separate runs passed on a synthetic right-angle corner with a notch.
+The new join check found 0.471020 m of unsupported track in each travel
+direction, with the signed offset reversing as expected. The eight
+nominal passages across two levels had 16 joins, 16 nonzero track
+intervals and no join gaps. The 8,572 static Rapier probes still had a
+maximum vertical difference of 4.6 mm. All 91 tests across the same
+13 suites passed on Node 24.22.3. No server or physical-device result.
+
+Next, check vertical steps along both offset tracks across the two
+pavement owners, including where their plan footprints meet but heights
+differ between samples. R05 still needs the southbound exit review and
+independent source, direction, datum and deck evidence.
