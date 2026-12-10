@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 import {createServer} from 'vite';
+import installed from '../../avenlab-server/src/assets/blocks/binational_practice_colliders.json' with {type:'json'};
 
 test('unfinished connections and silent menu sockets recover once; healthy and background peers remain connected', async t => {
   const dom = new JSDOM('', {url:'http://localhost/', pretendToBeVisual:true}), original = new Map();
@@ -78,11 +79,32 @@ test('unfinished connections and silent menu sockets recover once; healthy and b
     // A regional setup uses the same room as the full map that arrived
     // before stream negotiation. A truncated setup must never reach the store.
     const {useWorldStore}=await vite.ssrLoadModule('/src/store/world/worldStore.ts');
-    const full={type:'map_snapshot',world_id:12,data:{map_id:'binational_practice',
-      map_revision:'r1',chunks:[],visuals:[],authored_layout:{objects:[]}}};
+    const [home,neighbor]=installed.authored_layout.objects.filter(o=>o.id.startsWith('binational-land-'));
+    const full={type:'map_snapshot',world_id:12,data:{map_id:installed.map_id,
+      map_revision:'r1',chunks:[],visuals:[],authored_layout:{objects:[home,neighbor]}}};
+    const setup={...full,data:{...full.data,authored_layout:{objects:[home]}},
+      regional_land:{start:0,count:1,sequence:0}};
+    const truncated={...setup,regional_land:{...setup.regional_land,count:2}};
+    const currentMap=()=>useWorldStore.getState().map;
+    function readmit(expired) {
+      assert.equal(expired.readyState,3,'request fresh admission');
+      const previousCount=sockets.length;
+      advance(3);
+      assert.equal(sockets.length,previousCount+1);
+      const peer=transport.connectRustServer();
+      peer.open();
+      peer.receive({type:'welcome',player_id:'returning'});
+      peer.receive({type:'world_changed',world:{id:12,team:'blue'}});
+      peer.receive(full);
+      assert.equal(currentMap().regionalLand,undefined);
+      assert.deepEqual(currentMap().authored_layout.objects,[home,neighbor]);
+      peer.receive(setup);
+      assert.equal(currentMap().regionalLand.sequence,0);
+      assert.deepEqual(currentMap().authored_layout.objects,[home]);
+      return peer;
+    }
     healthy.receive(full);
-    assert.equal(useWorldStore.getState().map?.combat_world_id,12);
-    const truncated={...full,regional_land:{start:0,count:1,sequence:0}};
+    assert.equal(currentMap()?.combat_world_id,12);
     healthy.receive({...truncated,world_id:13});
     assert.equal(healthy.readyState,1,'another room cannot trigger recovery');
     const admitted=[];
@@ -90,21 +112,38 @@ test('unfinished connections and silent menu sockets recover once; healthy and b
     try {
       healthy.receive(truncated);
       assert.ok(!admitted.some(map=>map?.regionalLand),'never publish a damaged window');
-      assert.equal(healthy.readyState,3,'request fresh admission');
-      const previousCount=sockets.length;
-      advance(3);
-      assert.equal(sockets.length,previousCount+1);
-      const replacement=transport.connectRustServer();
-      replacement.open();
-      replacement.receive({type:'welcome',player_id:'returning'});
-      replacement.receive({type:'world_changed',world:{id:12,team:'blue'}});
-      replacement.receive(full);
-      replacement.receive({...full,regional_land:{start:0,count:0,sequence:0}});
-      const restored=useWorldStore.getState().map;
-      assert.equal(restored.regionalLand.sequence,0);
+      const replacement=readmit(healthy);
+      const restored=currentMap();
       healthy.receive(truncated);
-      assert.equal(useWorldStore.getState().map,restored,'expired socket cannot erase the new window');
+      assert.equal(currentMap(),restored,'expired socket cannot erase the new window');
       assert.equal(replacement.readyState,1);
+
+      // Simulate losing the outbound update. The return would look valid
+      // against the starting tile, but cannot be applied across a gap.
+      const outbound={type:'regional_land',world_id:12,map_revision:'r1',sequence:1,
+        order:[home.id,neighbor.id],added:[neighbor]};
+      const back={...outbound,sequence:2,order:[home.id],added:[]};
+      replacement.receive({...back,map_revision:'old'});
+      assert.equal(currentMap(),restored);
+      assert.equal(replacement.readyState,1);
+      replacement.receive(back);
+      assert.ok(!admitted.some(map=>map?.regionalLand?.sequence===2));
+      const reconnected=readmit(replacement);
+      const fresh=currentMap();
+      replacement.receive(outbound);
+      assert.equal(currentMap(),fresh,'late update from the expired peer');
+      reconnected.receive(outbound);
+      const crossed=currentMap();
+      assert.equal(crossed.regionalLand.sequence,1);
+      assert.deepEqual(crossed.authored_layout.objects,[home,neighbor]);
+      assert.equal(crossed.authored_layout.objects[0],fresh.authored_layout.objects[0]);
+      reconnected.receive(outbound);
+      assert.equal(currentMap(),crossed,'duplicate update must not replace the map');
+      reconnected.receive(back);
+      assert.equal(currentMap().regionalLand.sequence,2);
+      assert.deepEqual(currentMap().authored_layout.objects,[home]);
+      assert.equal(currentMap().combat_world_id,12);
+      assert.equal(reconnected.readyState,1);
     } finally {unsubscribe();}
     transport.disconnectRustServer();
     const count = sockets.length; advance(60); assert.equal(sockets.length,count,'explicit disconnect cancels deadlines and retry');

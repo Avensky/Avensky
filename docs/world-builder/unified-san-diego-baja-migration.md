@@ -415,3 +415,26 @@ a rendered client or physical device. Next, test dropping a delta through
 the socket handler after a valid setup and verify that the replacement
 accepts its first real update. Keep the offline Harbor return and the
 Matadero drive distinct.
+
+### Socket recovery after a missing delta · parent `db25285c21217d28857002d23837a1b82a0b44d9`
+
+Main `38420b5` includes the regional manifest, payload and coastal pilots.
+This draft's installed land windows still need separate coverage.
+The JSDOM test now sends two installed grids through the socket handler
+in a small synthetic map. Omitting update 1 made update 2 trigger one
+replacement. It admitted a full map and then a sequence-zero window.
+The first outbound delta retained the original tile reference. A duplicate
+did nothing and the return removed only the added tile in the same room.
+A stale revision and an expired connection could not displace that map.
+
+Run the five Node suites above individually. All 21 tests passed, plus
+ESLint on socket-liveness. The local BRZ and Rally FR-S test passed again
+in 10.5 s (1,503 streamed and 2,047 full objects). The isolated two-BRZ
+repeat on this parent passed in 209 s. After the fixture forced a guest
+reconnect at Matadero, both peers saw four grounded wheels and guest x
+changed from 1033.6283 to 1033.6317 m. The automatic retry was exercised
+only in the socket simulation. No live service or device testing.
+
+Next, test a failed selective Harbor owner load without discarding the
+last complete window or disturbing a second reader. Full rendered Harbor
+travel remains open.
