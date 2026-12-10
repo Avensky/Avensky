@@ -24,6 +24,8 @@ Read [AGENTS.md](../AGENTS.md) first. The newer shared-world direction in these 
 
 [Detachable roadside rails](WORLD_DESIGN.md#detachable-roadside-rails) covers independent impact panels on transport models, generated parking and the fence kit. Verify visual transitions and two-client driving on staging before signing off on mobile performance.
 
+The [connected coastal route pilot](REGIONAL_COASTAL_PILOT.md) joins the verified model approaches to a 649 m curved climb across three streamed sectors. It adds measured pavement joins, physical grades and overhead clearance, a World Editor entry for the original verified course and separate editable drafts, supported turnarounds, and focused two-driver cold/warm acceptance. Fixed production-renderer inspection cameras cover the harbor hillside, shoreline and airborne overview. These are authored local coordinates; surveyed geography, actual sea/air traversal and physical-device performance remain open.
+
 [Breakaway lights](WORLD_DESIGN.md#breakaway-lights) adds individual highway masts, streetlamp impacts and local outages in Summit Crossing. Check damage and recovery across clients.
 
 [Driving routes and reserved parking](WORLD_DESIGN.md#driving-routes-and-reserved-parking) connect the HUD and cockpit GPS to authored decks and live bridge closures. Free Drive now saves one bay per profile per world. The server test returned a BRZ to all 64 generated Summit Crossing bays. Next, check both GPS displays during a lift cycle, then have two drivers contest a bay, reconnect and return on the correct deck. Phone and controller checks remain open.

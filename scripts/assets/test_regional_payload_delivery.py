@@ -95,7 +95,7 @@ class RoutingStore:
 
 
 def copy_sources(root):
-    for relative in (delivery.CATALOG, delivery.FIXTURE, delivery.MODEL_FIXTURE,
+    for relative in (delivery.CATALOG, *(scope[0] for scope in delivery.FIXTURES.values()),
                      delivery.DEPENDENCY_CATALOG, delivery.ROAD_CATALOG, delivery.MODEL_CATALOG,
                      *("frontend/public" + row["url"] for row in delivery.MODEL_SCOPE.values())):
         target = root / relative
@@ -136,8 +136,11 @@ class RegionalPayloadDeliveryTests(unittest.TestCase):
         return receipt, bundle, release
 
     def test_fixed_generated_sources_and_model_read_only_session(self):
-        self.assertEqual({p.sector for p in self.payloads}, delivery.SECTORS | delivery.MODEL_SECTORS)
-        self.assertEqual({p.world for p in self.payloads}, {delivery.WORLD, delivery.MODEL_WORLD})
+        self.assertEqual({p.sector for p in self.payloads},
+                         delivery.SECTORS | delivery.MODEL_SECTORS | delivery.COASTAL_SECTORS)
+        self.assertEqual({p.world for p in self.payloads},
+                         {delivery.WORLD, delivery.MODEL_WORLD, delivery.COASTAL_WORLD})
+        self.assertEqual(len(self.payloads), 7)
         policy = delivery.session_policy(self.payloads, self.dependencies)
         writes, reads = policy["Statement"]
         self.assertEqual(set(writes["Action"]), {"s3:GetObject", "s3:PutObject", "s3:PutObjectAcl"})
@@ -242,6 +245,9 @@ class RegionalPayloadDeliveryTests(unittest.TestCase):
             (delivery.ROAD_CATALOG, lambda doc: doc["assets"][0]["origin"].__setitem__(0, 4)),
             (delivery.MODEL_CATALOG, lambda doc: next(a for a in doc["assets"] if a["id"] == "commercial-cafe-01-3x2").__setitem__("category", "garages")),
             (delivery.MODEL_FIXTURE, lambda doc: doc["regional_manifest"]["asset_dependencies"].pop()),
+            (delivery.COASTAL_FIXTURE, lambda doc: doc["regional_manifest"]["sectors"].pop()),
+            (delivery.COASTAL_FIXTURE, lambda doc: doc["regional_manifest"]["sectors"][0].__setitem__("id", "u4-coastal-unreviewed")),
+            (delivery.COASTAL_FIXTURE, lambda doc: doc["regional_manifest"].__setitem__("world_id", "unreviewed-world")),
         ]
         with TemporaryDirectory() as directory:
             root = Path(directory)
