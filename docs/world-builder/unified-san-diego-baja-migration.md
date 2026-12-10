@@ -368,3 +368,25 @@ grids passed the validator. Focused TypeScript diagnostics passed. The
 full compiler was killed during concurrent runs. Repeat in isolation,
 along with the expanded crossing and missed-delta recovery check. No
 browser, physical-device or live-world tests.
+
+### Missed return update · parent `f27c31eae2d4f76ecdad559b4af1905141b455bc`
+
+Main `38420b5` already carries the coastal and regional manifest pilots.
+This test uses the draft's installed terrain windows. Repeat the local
+two-driver commands above with the same server tree `d27134e`.
+
+The two-BRZ fixture now drives back across x = 1024 m after the owner
+reconnects. One reducer copy omits return sequence 1, while a control
+receives it. The stale copy rejected outbound sequence 2 without mutation.
+The fixture explicitly reconnected the guest. It received the full map
+before opting back in at sequence 0. Its map matched the control's objects
+and order. The room and revision stayed fixed, the old guest ID disappeared
+and both peers saw four grounded wheels after recovery.
+
+The isolated 226 s local socket run passed with x changing from 1033.3542
+to 1033.3591 m across recovery. The same test file and server were reused
+for a repeat that was killed under memory pressure. The mixed full/stream
+test timed out once and passed alone in 10 s. All 19 focused Node tests
+passed file by file. No live service, browser or device was tested.
+Next, protect initial admission against truncated terrain before the
+first update. A full driven Harbor Loop remains open.
