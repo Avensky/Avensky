@@ -75,9 +75,8 @@ export function tunnelCost(assets) {
   return {pieces:assets.length,drivable,paths,triangles,passThrough,samples,gaps};
 }
 
-export function sceneryCost(items, catalog) {
-  const byURL=new Map(), sizes=new Map(), referenced=new Set(), missing=[], passThrough=[];
-  let references=0, trees=0, noReduced=0;
+export function indexInventory(catalog) {
+  const byURL=new Map(), sizes=new Map();
   for (const row of catalog) {
     if (!row.url || byURL.has(row.url) || !/^[a-f0-9]{64}$/.test(row.sha256) ||
         !Number.isSafeInteger(row.size) || row.size<1 ||
@@ -85,6 +84,13 @@ export function sceneryCost(items, catalog) {
     byURL.set(row.url,row);
     sizes.set(row.sha256,row.size);
   }
+  return {byURL, sizes};
+}
+
+export function sceneryCost(items, catalog) {
+  const {byURL, sizes}=indexInventory(catalog);
+  const referenced=new Set(), missing=[], passThrough=[];
+  let references=0, trees=0, noReduced=0;
   for (const item of items) {
     if (!item.parts.some(p=>p.solid!==false)) passThrough.push(item.id);
     if (!item.urls.length) missing.push({id:item.id,slot:null});

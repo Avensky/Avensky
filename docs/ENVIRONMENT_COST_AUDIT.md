@@ -315,3 +315,43 @@ python3 -B scripts/assets/test_cutout_atlas.py
 
 Next, trace the active tunnel LOD files to the delivery inventory and
 count unique declared bytes by route, including failure of a shared file.
+
+### Tunnel detail inventory and shared failures (base 26478442a0bf61be062fd3c885eecdf50b801792)
+
+Run `node scripts/assets/tunnel_delivery.mjs` from the repository root.
+All 13 saved placements reference LOD 0 in the local Structures kit.
+The staging world inventory declares no sizes for those four members.
+The default report lists them under `missingSizes` and returns null for
+incomplete byte totals. This does not indicate a broken network delivery.
+
+For a strict offline check, pass `--inventory metadata.json` with an array
+of public catalog URL, SHA-256 and size records. Each row needs `url`
+(`local:` followed by the transport ID), `sha256` (lowercase hex matching
+LOD 0) and `size` (positive integer bytes). The tool reads metadata only.
+An incomplete inventory returns status 1. Stale revisions, conflicting
+sizes and duplicate URLs fail. Bytes count distinct digests over the
+whole route. A file failure is scoped to a single local member because
+the transport loader shares each installed blob across placements.
+
+| Route | Placements | Members | Structural proxy triangles | Active collision triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Alpine Circuit | 4 | 3 | 602 | 284 |
+| Regional Drive | 4 | 3 | 602 | 284 |
+| Summit Crossing | 5 | 4 | 796 | 478 |
+| Combined | 13 | 4 | 2,000 | 1,046 |
+
+Losing the shared entrance member affects the descent and ascent on all
+three routes. Together their fallback meshes have 1,428 triangles and
+their collision surfaces retain 672. Counts include repeated placements.
+The audit uses the renderer's lining generator and visibility masks.
+It excludes camera selection, draw calls, actual private model bytes,
+embedded textures and GPU or device measurements.
+
+Add `scripts/assets/test_tunnel_delivery.mjs` to the preceding Node
+command. All 70 Node tests and both Python tests passed. Two reports
+matched byte for byte and five earlier reports matched their baselines.
+A synthetic four-member inventory passed. Removing the underpass entry
+failed strict mode while retaining complete costs for the other routes.
+
+Next, probe fallback lining gaps at the measured portal joints. Existing
+socket tests measure deck edges and do not cover the visual shoulders.
