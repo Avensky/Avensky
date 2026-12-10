@@ -31,7 +31,7 @@ function junctionLanes(map) {
   return {entries,local:new Set([...ramps,...entries.flatMap(e=>[lanes[e.incoming],lanes[e.outgoing]])])};
 }
 
-export function localRoutes(map,trial,closed=new Set()) {
+export function bindLocalTurns(map,trial) {
   if (!supportedProjections(trial)) throw Error("Missing static support");
   const {entries,local}=junctionLanes(map);
   const turns=new Map();
@@ -51,14 +51,20 @@ export function localRoutes(map,trial,closed=new Set()) {
       throw Error("Stale GPS plan or level");
     turns.set(key,owners);
   }
+  function allowed(a,b,closed,restrict) {
+    if (!local.has(a) || !local.has(b) || a.to!==b.from) return false;
+    const owners=turns.get([a.road,b.road].join());
+    if (!owners || [a.road,b.road,...owners].some(id=>closed.has(id))) return false;
+    // Exclude only the two observed near-reversals on the shared ribbon.
+    return !restrict || owners.length!==1;
+  }
+  return {entries,allowed};
+}
+
+export function localRoutes(map,trial,closed=new Set()) {
+  const {entries,allowed}=bindLocalTurns(map,trial);
   function search(start,end,restrict) {
-    const path=lanePath(map,{lane:start,t:0},{lane:end,t:1},(a,b)=>{
-      if (!local.has(a) || !local.has(b) || a.to!==b.from) return false;
-      const owners=turns.get([a.road,b.road].join());
-      if (!owners || [a.road,b.road,...owners].some(id=>closed.has(id))) return false;
-      // Exclude only the two observed near-reversals on the shared ribbon.
-      return !restrict || owners.length!==1;
-    });
+    const path=lanePath(map,{lane:start,t:0},{lane:end,t:1},(a,b)=>allowed(a,b,closed,restrict));
     return path?.map(i=>map.lanes[i].road) ?? null;
   }
   const routes=[];

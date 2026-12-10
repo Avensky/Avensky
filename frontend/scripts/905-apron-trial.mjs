@@ -46,6 +46,17 @@ function headingChange(points) {
   return Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle)))*180/Math.PI;
 }
 
+export function apronSurfaces(pavement,west,keepWest,fraction) {
+  const w=pavement.get(west), e=pavement.get(east);
+  const surfaces=new Map(pavement);
+  const {patch}=matchTerminal(w,e,keepWest,"anchored");
+  surfaces.set(patch.id,patch);
+  const get=id=>surfaces.get(id);
+  if (fraction) for (const item of flatApron(get(south),get(north),get(west),fraction))
+    surfaces.set(item.id,item);
+  return surfaces;
+}
+
 export async function apronTrial({objects}=binationalRoads()) {
   await RAPIER.init();
   const {ramp,other:west}=reviewFootprint(objects);
@@ -66,14 +77,9 @@ export async function apronTrial({objects}=binationalRoads()) {
     throw Error("Expected four connector turns and both I-5 continuations");
   if (terminal.length!==6 || new Set(terminal.map(r=>r.roads.join())).size!==6)
     throw Error("Expected four terminal turns and both SR 905 continuations");
-  const w=pavement.get(west), e=pavement.get(east);
   function measure(keepWest,fraction) {
-    const surfaces=new Map(pavement);
-    const {patch}=matchTerminal(w,e,keepWest,"anchored");
-    surfaces.set(patch.id,patch);
+    const surfaces=apronSurfaces(pavement,west,keepWest,fraction);
     const get=id=>surfaces.get(id);
-    if (fraction) for (const item of flatApron(get(south),get(north),get(west),fraction))
-      surfaces.set(item.id,item);
     const overlaps=[south,north].map(id=>compareFootprints(get(west),get(id)));
     const world=makeWorld({objects:[...surfaces.values()]});
     try {
@@ -116,11 +122,14 @@ export function continuousApron({overlaps,movements}) {
 
 // A projected center must match static support to 0.1 mm at report precision.
 // This is a vertical consistency check only, including for reversal candidates.
-export function supportedProjections({projections}) {
-  return projections?.length===12 && projections.every(({tracks,rapier,clearance})=>
-    !tracks.gaps.length && !tracks.steps.length && !rapier.missing && !rapier.maxCoverM &&
+export function supportedProjection({tracks,rapier,clearance}) {
+  return !tracks.gaps.length && !tracks.steps.length && !rapier.missing && !rapier.maxCoverM &&
     !rapier.center.missing && rapier.center.maxErrorM<=.0001 &&
-    clearance.length===2 && clearance.every(c=>c.marginM>0));
+    clearance.length===2 && clearance.every(c=>c.marginM>0);
+}
+
+export function supportedProjections({projections}) {
+  return projections?.length===12 && projections.every(supportedProjection);
 }
 
 if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {

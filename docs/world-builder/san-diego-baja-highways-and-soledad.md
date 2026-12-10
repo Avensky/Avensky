@@ -1234,3 +1234,36 @@ open. No installed graph changes or vehicle evidence.
 Node 24 passed 133 focused tests without skips including an east-facing
 mirror, a level mismatch and attempted exit re-entry. Syntax and test
 ESLint checks passed. Only aggregate survey results are retained.
+
+### R06 · Southbound exit destination and diverge comparison
+
+Parent `28575b89980973178ef53ae22e25d5b75e85b122`, December 10, 2026.
+Run `node frontend/scripts/905-exit-trial.mjs`. The trial splits only the
+southbound approach in a disposable lane graph. A one-way stub ends
+2 game metres before the western lane endpoint on a distinct terminal
+node. This models a possible destination for the Tocayo exit. It does
+not connect to an actual Tocayo street. The other three approaches
+cannot enter the stub. All 12 existing local route decisions stayed
+unchanged, including the missing southbound to westbound mainline path.
+Closing the shared western collider blocks the stub. Closing just the
+original connector lane leaves the stub reachable.
+
+Both 52% apron alternatives used four upstream setbacks and three
+western lane reaches measured from the end of that lane. Across the
+24 synthetic cases, 12,996 projected center probes and 25,992 lateral
+probes found support with no track gaps or steps. At 4 m reach, moving
+the split 8 m upstream reduced the largest GPS chord heading change
+from 30.05° to 10.20°. The minimum three-point radius rose from 2.22 m
+to 7.68 m. Static 2.6 m and 6 m axle clearance margins were 96.6 and
+292.1 mm. Sample radii depend on GPS spacing. Next, check swept vehicle
+width and rear axle off-tracking before choosing a layout.
+
+The R05 native Tocayo query repeated the two exit and two street records,
+three unconfirmed statuses and 1,434 zero Z values. Exit 1 remains
+expected. The service still identifies the SanGIS item linked above.
+Keep publication rights, legal turns, datum and deck elevations open.
+No installed changes, vehicle replay, multiplayer or device verification.
+
+Node 24.22.3 passed 104 tests without skips using the R06 suite above
+plus `frontend/tests/gis-centerline-intake.test.mjs`. Changed-file ESLint
+passed and two exit trial reports matched byte for byte.
