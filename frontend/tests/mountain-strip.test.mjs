@@ -4,8 +4,8 @@ import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { terrainReader } from "../src/worldBuilder/generation/mountain/corridor.ts";
 import { easeProfile } from "../src/worldBuilder/generation/mountain/profile.ts";
 import { surveyStrip } from "../src/worldBuilder/generation/mountain/stripSurvey.ts";
-import { reviewPavement } from "../src/worldBuilder/generation/mountain/pavementReview.ts";
-import { sculptPreview } from "../src/worldBuilder/generation/mountain/sculptPreview.ts";
+import { reviewPavement, reviewTieIns } from "../src/worldBuilder/generation/mountain/pavementReview.ts";
+import { sculptPreview, sculptTiles } from "../src/worldBuilder/generation/mountain/sculptPreview.ts";
 import { wheelTracks } from "../src/worldBuilder/generation/mountain/tracks.ts";
 
 const near = (a,b) => assert.ok(Math.abs(a-b)<1e-6, a+" != "+b);
@@ -201,13 +201,87 @@ test("both signs of bank reach the shoulder edges on an 8% synthetic descent", (
   for (const bank of [-4,4]) {
     const slope = Math.tan(bank*Math.PI/180);
     const profile = {path:[[0,0,0],[10,-.8,0]],banks:[0,bank]};
-    const ground = terrainPatch("hill","Synthetic",[-6,6].map(z =>
+    const hill = offsets => terrainPatch("hill","Synthetic",offsets.map(z =>
       [0,10].map(x => [x,-.08*x+z*slope*x/10,z])), "#888888");
-    const result = sculptPreview(profile,[ground],{...dimensions,maxSlope:.25});
+    // On a single twisted quad the collision diagonal breaks the slope
+    // between samples on both outside edges, despite correct endpoints.
+    const twisted = sculptPreview(profile,[hill([-6,6])],{...dimensions,maxSlope:.25});
+    assert.equal(twisted.kind,"tie-in-review");
+    assert.ok(!("proposed" in twisted));
+    assert.deepEqual(twisted.issues.map(i => [i.row,i.side]),[[0,1],[9,-1]]);
+    for (const {worst} of twisted.issues) near(worst.excessM,-slope/6);
+    const result = sculptPreview(profile,[hill([-6,-5,5,6])],{...dimensions,maxSlope:.25});
     assert.equal(result.kind,"preview");
     const read = terrainReader([result.proposed]);
     for (const z of [-5,-3,3,5]) near(read(10,z).y,-.8+z*slope);
   }
   assert.throws(() => sculptPreview(flat,[hillside("plain",0,10)],
     {...dimensions,maxStepM:.05}), /Split/);
+});
+
+const plain = terrainPatch("plain","Synthetic",[-25,70].map(z =>
+  [-20,900].map(x => [x,0,z])), "#888888");
+
+test("a split at a bend preserves the miter and checks the normalized collision rows", () => {
+  const path = [[0,0,0],[10,0,0],[20,0,10]];
+  const profile = {path,banks:[0,0,0]};
+  const {sections} = surveyStrip(profile,controls);
+  const bend = sections.findIndex(section => section.stationM === 10);
+  const result = sculptTiles(profile,[plain],dimensions,bend+1);
+  assert.equal(result.kind,"tiles");
+  const {tiles,seams} = result;
+  assert.equal(seams[0].row,bend);
+  assert.ok(seams[0].gapM > 0 && seams.every(s => s.gapM <= 1e-5));
+  assert.equal(new Set(tiles.map(t=>t.proposed.id)).size,tiles.length);
+  const corner = wheelTracks(profile,6)[1].path[1];
+  assert.ok(corner[0] < 9);
+  for (const [index,fromEnd] of [[0,true],[1,false]]) {
+    const {position,size,terrain} = tiles[index].proposed;
+    const i = (fromEnd ? terrain.points.length-terrain.columns : 0)+terrain.columns/2-1;
+    terrain.points[i].forEach((n,k) => near(position[k]+size[k]*n,corner[k]));
+    near(tiles[index].after.unknownM2,0);
+  }
+});
+
+test("tile budgets split long studies and a failing last tile withholds the entire strip", () => {
+  const long = {path:[[0,0,0],[700,0,0]],banks:[0,0]};
+  assert.throws(()=>sculptPreview(long,[plain],dimensions),/Split/);
+  const result = sculptTiles(long,[plain],dimensions);
+  assert.equal(result.kind,"tiles");
+  assert.equal(result.tiles.length,2);
+  assert.ok(result.tiles.every(t=>t.proposed.terrain.points.length<=4096));
+  assert.throws(()=>sculptTiles(flat,[plain],dimensions,1),/row limit/);
+  const gap = sculptTiles(flat,[hillside("a",0,8.4),hillside("b",8.6,10)],dimensions,6);
+  assert.equal(gap.kind,"coverage-gap");
+  assert.equal(gap.start,5);
+  assert.ok(!("tiles" in gap));
+});
+
+test("independent normalization over long runs can open a seam even on flat ground", () => {
+  const profile = {path:[[0,0,0],[300,0,0],[310,0,50]],banks:[0,0,0]};
+  const result = sculptTiles(profile,[plain],{...dimensions,maxStepM:10},32);
+  assert.equal(result.kind,"seam-review");
+  assert.ok(result.seam.gapM > 1e-5);
+  assert.ok(!("tiles" in result));
+});
+
+test("outer tie-ins retain a gap even with duplicate coverage and flag a narrow step", () => {
+  const {proposed} = sculptPreview(flat,[plain],dimensions);
+  const left = hillside("left",0,4.4), right = hillside("right",4.6,10);
+  const issues = reviewTieIns(proposed,[left,right,{...left,id:"duplicate"}]);
+  assert.deepEqual(issues.map(i => [i.row,i.side]),[[4,1],[4,-1]]);
+  for (const issue of issues) near(issue.unknownM,.2);
+  for (const change of [-.12,.12]) {
+    const ridge = terrainPatch("ridge","Synthetic",[-6,4,5,6].map(z =>
+      [0,4.4,4.5,4.6,10].map(x => [x,x===4.5 && z===5 ? change : 0,z])), "#888888");
+    const result = sculptTiles(flat,[ridge],dimensions,5);
+    assert.equal(result.kind,"tie-in-review");
+    assert.equal(result.start,4);
+    assert.equal(result.issues.length,1);
+    const [{side,worst}] = result.issues;
+    assert.equal(side,1);
+    near(worst.design[0],4.5);
+    near(worst.excessM,change);
+    assert.ok(!("tiles" in result));
+  }
 });

@@ -2,7 +2,7 @@ import type { LayoutObject, V3 } from "../../document/layoutDocument.ts";
 import { terrainPatch, validateTerrain } from "../../document/terrainGrid.ts";
 import { terrainFaces } from "../landSurvey.ts";
 import { terrainReader } from "./corridor.ts";
-import { reviewPavement } from "./pavementReview.ts";
+import { reviewPavement, reviewTieIns } from "./pavementReview.ts";
 import { surveyStrip } from "./stripSurvey.ts";
 
 type Profile = Parameters<typeof surveyStrip>[0];
@@ -10,11 +10,11 @@ type Controls = Omit<Parameters<typeof surveyStrip>[1], "read" | "datum">;
 
 // Build one disposable cross-section grid. The two middle columns carry
 // the physical pavement diagonal. Never install the comparison ribbon too.
-export function sculptPreview(profile: Profile, ground: LayoutObject[], controls: Controls) {
+function prepare(profile: Profile, ground: LayoutObject[], controls: Controls, limit: number) {
   const {sections,missing} = surveyStrip(profile,{...controls,read:terrainReader(ground)});
   if (missing) return {kind:"unsurveyed", missing} as const;
   const columns = sections[0].shoulders[0].readings.length*2;
-  if (columns > 64 || columns*sections.length > 4096)
+  if (columns > 64 || columns*sections.length > limit)
     throw Error("Split the sculpt preview into smaller terrain grids");
   const rows: V3[][] = [], pavement: V3[][] = [];
   for (const {stationM,center,shoulders,pavement:samples} of sections) {
@@ -32,8 +32,23 @@ export function sculptPreview(profile: Profile, ground: LayoutObject[], controls
     rows.push(row);
     pavement.push([samples.at(-1)!.design,samples[0].design]);
   }
-  const proposed = terrainPatch("a5-sculpt","Mountain preview",rows,"#817c64","terrain-grid","firm");
-  const design = terrainPatch("a5-design","Pavement comparison",pavement,"#454545","terrain-grid","firm");
+  return {kind:"ready", rows, pavement, columns} as const;
+}
+
+function preview(rows: V3[][], pavement: V3[][], ground: LayoutObject[], suffix: string) {
+  const proposed = terrainPatch("a5-sculpt"+suffix,"Mountain preview",rows,"#817c64","terrain-grid","firm");
+  const design = terrainPatch("a5-design"+suffix,"Pavement comparison",pavement,"#454545","terrain-grid","firm");
+  // Round the independent pavement edges in the same horizontal frame
+  // as the shoulders. A second bounding box otherwise creates slivers of
+  // "uncovered" design on bends. Keep design heights independent.
+  for (const axis of [0,2]) {
+    design.position[axis] = proposed.position[axis];
+    design.size[axis] = proposed.size[axis];
+    for (const [i,p] of pavement.flat().entries()) {
+      design.terrain!.points[i][axis] =
+        Number(((p[axis]-design.position[axis])/design.size[axis]).toFixed(7));
+    }
+  }
   validateTerrain(proposed.terrain);
   validateTerrain(design.terrain);
   for (const [a,b,c] of terrainFaces([proposed])) {
@@ -43,6 +58,8 @@ export function sculptPreview(profile: Profile, ground: LayoutObject[], controls
   // Survey the whole footprint, including unsampled gaps within a shoulder.
   const {unknownM2} = reviewPavement(proposed,ground);
   if (unknownM2 > 0) return {kind:"coverage-gap",unknownM2} as const;
+  const issues = reviewTieIns(proposed,ground);
+  if (issues.length) return {kind:"tie-in-review",issues} as const;
   const after = reviewPavement(design,[proposed]);
   // Reverse the comparison to find a depression under the design. The
   // outside shoulders intentionally extend beyond this comparison ribbon.
@@ -51,4 +68,51 @@ export function sculptPreview(profile: Profile, ground: LayoutObject[], controls
     return {kind:"surface-review",after,depressions} as const;
   const before = reviewPavement(design,ground);
   return {kind:"preview", proposed, before, after} as const;
+}
+
+export function sculptPreview(profile: Profile, ground: LayoutObject[], controls: Controls) {
+  const data = prepare(profile,ground,controls,4096);
+  if (data.kind !== "ready") return data;
+  return preview(data.rows,data.pavement,ground,"");
+}
+
+// Read back the actual normalized collision vertices. Each pair of faces
+// covers one cell, with the outgoing row at indices 1 and 2 of face two.
+function endRow(tile: LayoutObject, last: boolean) {
+  const cells = tile.terrain!.columns-1;
+  const faces = [...terrainFaces([tile])];
+  const start = last ? faces.length-2*cells+1 : 0;
+  const row = [faces[start][last ? 1 : 0]];
+  for (let i=0; i<cells; i++) row.push(faces[start+2*i][2]);
+  return row;
+}
+
+/** Survey once so a tile boundary at a bend keeps both adjacent tangents.
+ * Return no partial proposal when any tile or shared collision row fails.
+ */
+export function sculptTiles(profile: Profile, ground: LayoutObject[], controls: Controls, maxRows = 2048) {
+  if (!Number.isSafeInteger(maxRows) || maxRows < 2) throw Error("Invalid tile row limit");
+  const data = prepare(profile,ground,controls,Infinity);
+  if (data.kind !== "ready") return data;
+  const stride = Math.min(maxRows,Math.floor(4096/data.columns))-1;
+  const tiles = [];
+  const seams = [];
+  let previous: V3[] | undefined;
+  for (let start=0; start<data.rows.length-1; start+=stride) {
+    const end = start+stride+1;
+    const tile = preview(data.rows.slice(start,end),data.pavement.slice(start,end),ground,"-"+start);
+    if (tile.kind !== "preview") return {...tile,start};
+    if (previous) {
+      const incoming = endRow(tile.proposed,false);
+      const gaps = previous.map(([x,y,z],i) =>
+        Math.hypot(x-incoming[i][0], y-incoming[i][1], z-incoming[i][2]));
+      const gapM = Math.max(...gaps);
+      const seam = {row:start,column:gaps.indexOf(gapM),gapM};
+      if (gapM > 1e-5) return {kind:"seam-review",seam} as const;
+      seams.push(seam);
+    }
+    previous = endRow(tile.proposed,true);
+    tiles.push(tile);
+  }
+  return {kind:"tiles",tiles,seams} as const;
 }

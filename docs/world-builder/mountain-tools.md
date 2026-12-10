@@ -199,3 +199,36 @@ with the same JSON limitation. No surveyed or live driving results.
 Next, compare adjacent preview end rows after terrain-grid normalization
 and check coverage along their outside tie-ins. Preserve the shared miter
 when splitting a bend. Real Highland and Soledad inputs are still pending.
+
+## A5.1 and A5.4 tiled shoulders · parent `a5ec337c2f30f735fdaa541e0c0c369fa9db6166`
+
+For [#542 at 7858416](https://github.com/Avensky/Avensky/tree/785841671652321d70a063963efba14c90ecb220/frontend/src/worldBuilder/roads),
+pass the full projected profile to `sculptTiles(profile, ground, controls, maxRows?)`.
+Keep pavement half-width separate from shoulder width. The survey runs
+once to preserve corner miters, then shares one row between successive
+4096-point grids. Only `tiles` returns proposals. Inspect `seam-review`
+for a normalized 3D mismatch over 0.00001 m. Shorten the tiles and retry.
+The pavement comparison now rounds horizontal positions in the shoulder
+frame so separate bounding boxes cannot introduce false coverage gaps.
+
+Both preview APIs clip the outside edges against collision triangles.
+`tie-in-review` reports the local row, side, uncovered length and worst
+signed ground excess. Add the failed tile's `start` to get the strip row.
+Conflicting overlapping layers also require review. The numerical thresholds
+are offline comparison tolerances, independent of vehicle clearance.
+
+Synthetic evidence includes a 700 m study split in two, a 0.20 m gap
+under duplicate coverage and ±0.12 m steps between samples. On the 8%
+descent, a twisted terrain quad left an 11.65 mm step on both outer
+edges at opposite ends despite matching endpoints. Explicit ground rows
+at both tie-ins cleared the ±4° examples.
+
+All 51 tests in the four suites above passed serially with Node 24,
+including low-car and truck screens. Memory limits required cached Node
+type stripping and garbage collection between tests. Both edited modules
+passed focused ES2022 diagnostics without JSON, DOM or ambient packages.
+No server replay, browser, device or real survey verification.
+
+Next, measure separate cut and fill volumes over non-overlapping terrain
+faces, withholding totals for missing or ambiguous coverage. Highland
+collision sections and datum-checked Soledad observations remain pending.

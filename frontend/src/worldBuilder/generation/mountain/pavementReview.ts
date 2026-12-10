@@ -58,14 +58,10 @@ function cells({x0,x1,z0,z1}: ReturnType<typeof bounds>) {
   return keys;
 }
 
-/** Compare actual solid terrain-grid triangles, including their collision
- * diagonal and placement. Supply only the ground layer under review.
- * Uncovered plan area stays unknown even when another part has excess.
- */
-export function reviewPavement(pavement: LayoutObject, ground: LayoutObject[]) {
+function indexGround(ground: LayoutObject[], exclude: string) {
   const buckets = new Map<string,GroundFace[]>();
   for (const item of ground) {
-    if (item.id === pavement.id) throw Error("Exclude the proposed pavement from the survey");
+    if (item.id === exclude) throw Error("Exclude the proposed pavement from the survey");
     for (const points of terrainFaces([item])) {
       const det = cross(points[0],points[1],points[2]);
       if (Math.abs(det) < epsilonM2) continue;
@@ -76,11 +72,25 @@ export function reviewPavement(pavement: LayoutObject, ground: LayoutObject[]) {
       }
     }
   }
+  return (box: ReturnType<typeof bounds>) =>
+    new Set(cells(box).flatMap(key => buckets.get(key) ?? []));
+}
+
+function height([a,b,c]: V3[], det: number, p: V3) {
+  return a[1] + ((b[1]-a[1])*cross(a,p,c) + (c[1]-a[1])*cross(a,b,p))/det;
+}
+
+/** Compare actual solid terrain-grid triangles, including their collision
+ * diagonal and placement. Supply only the ground layer under review.
+ * Uncovered plan area stays unknown even when another part has excess.
+ */
+export function reviewPavement(pavement: LayoutObject, ground: LayoutObject[]) {
+  const candidatesFor = indexGround(ground,pavement.id);
   const spans = [];
   for (const triangle of terrainFaces([pavement])) {
     if (!(area(triangle)>epsilonM2)) throw Error("Collapsed pavement footprint");
     const road = bounds(triangle);
-    const candidates = new Set(cells(road).flatMap(key => buckets.get(key) ?? []));
+    const candidates = candidatesFor(road);
     let remaining = [triangle];
     let peak: Peak | null = null;
     for (const {id,points,det,box} of candidates) {
@@ -89,10 +99,9 @@ export function reviewPavement(pavement: LayoutObject, ground: LayoutObject[]) {
       const {inside} = partition(triangle,points,sign);
       if (area(inside) <= epsilonM2) continue;
       remaining = remaining.flatMap(poly => partition(poly,points,sign).outside);
-      const [a,b,c] = points;
       // Both planes are affine, so an overlap vertex attains the maximum.
       for (const p of inside) {
-        const y = a[1] + ((b[1]-a[1])*cross(a,p,c) + (c[1]-a[1])*cross(a,b,p))/det;
+        const y = height(points,det,p);
         const excessM = y-p[1];
         if (!peak || excessM > peak.excessM) peak = {design:p, ground:{kind:"terrain",id,y}, excessM};
       }
@@ -106,4 +115,59 @@ export function reviewPavement(pavement: LayoutObject, ground: LayoutObject[]) {
     cuts: spans.filter(s => s.peak && s.peak.excessM > 1e-5),
     unknownM2: spans.reduce((sum,s) => sum+s.unknownM2,0),
   };
+}
+
+// Clip a tie-in segment against the three horizontal half-planes. Terrain
+// and shoulder elevations are linear over the resulting interval, so both
+// the largest step up and the largest step down occur at its endpoints.
+function clipSegment(a: V3, b: V3, {points,det}: GroundFace) {
+  let lo = 0, hi = 1;
+  for (let i=0; i<3; i++) {
+    const p = points[i], q = points[(i+1)%3];
+    const from = cross(p,q,a)/det, to = cross(p,q,b)/det;
+    if (from < 0 && to < 0) return;
+    if (from < 0) lo = Math.max(lo,from/(from-to));
+    if (to < 0) hi = Math.min(hi,from/(from-to));
+  }
+  if (hi > lo) return {lo,hi};
+}
+
+/** Compare the two outside collision edges with the selected ground layer.
+ * Conflicting overlapping faces require review even if one agrees.
+ */
+export function reviewTieIns(tile: LayoutObject, ground: LayoutObject[]) {
+  const candidatesFor = indexGround(ground,tile.id);
+  const faces = [...terrainFaces([tile])];
+  if (!faces.length) throw Error("Expected a solid terrain-grid preview");
+  const stride = 2*(tile.terrain!.columns-1);
+  const issues = [];
+  for (let i=0; i<faces.length; i+=stride) {
+    const [leftA,leftB] = faces[i];
+    const [rightA,,rightB] = faces[i+stride-1];
+    for (const [side,a,b] of [[1,leftA,leftB],[-1,rightA,rightB]] as const) {
+      const intervals = [];
+      let worst: Peak | null = null;
+      for (const face of candidatesFor(bounds([a,b]))) {
+        const span = clipSegment(a,b,face);
+        if (!span) continue;
+        intervals.push(span);
+        for (const t of [span.lo,span.hi]) {
+          const design = a.map((v,k) => v+t*(b[k]-v)) as V3;
+          const y = height(face.points,face.det,design);
+          const excessM = y-design[1];
+          if (!worst || Math.abs(excessM)>Math.abs(worst.excessM))
+            worst = {design,ground:{kind:"terrain",id:face.id,y},excessM};
+        }
+      }
+      let end = 0, missing = 0;
+      for (const {lo,hi} of intervals.sort((u,v) => u.lo-v.lo)) {
+        missing += Math.max(0,lo-end);
+        end = Math.max(end,hi);
+      }
+      const unknownM = (missing+(1-end))*Math.hypot(b[0]-a[0],b[2]-a[2]);
+      if (unknownM > 1e-9 || (worst && Math.abs(worst.excessM)>1e-5))
+        issues.push({row:i/stride,side,unknownM,worst});
+    }
+  }
+  return issues;
 }
