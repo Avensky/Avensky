@@ -484,3 +484,23 @@ From frontend on Node 24.22.3 the five-suite command above passed 80
 tests before and 85 after, including low-car and truck tracks, with no
 skips. `npm run typecheck` and ESLint on the changed modules and test
 passed. Offline checks only.
+
+## A5.1 / A5.4 blocked station handoff · parent `05ad445388341051e9153c9345285ccc85e13f17`
+
+For a local failure, inspect `location.stationM` along the horizontal
+design path and `location.signedOffsetM` from its center in the same
+normal convention as the pavement samples. Use the mitered section at
+bends. A missing probe may lie beyond the available shoulder. A retained
+wall gives its original bench position. Strip-wide failures such as
+ambiguous earthwork have no single location.
+
+In the synthetic Highland comparison a 4 m width cap left the first
+wall at station 9 m and offset +5 m (−5 m when mirrored). Constant
+width on the partial survey needed an observation at station 0 m,
+offset +8 m. No inferred ground heights or installed changes. Next,
+locate gaps between stations at the extended outer edge. Actual Highland
+collision strips and datum-verified Soledad observations remain open.
+
+The same five suites passed 87 tests without skips on Node 24.22.3.
+Changed-file ESLint and strict TypeScript on the mountain modules
+passed. These checks cover offline design and collision geometry only.

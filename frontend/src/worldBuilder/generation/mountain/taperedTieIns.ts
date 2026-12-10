@@ -1,7 +1,7 @@
 import { groundHeight } from "./corridor.ts";
 import { shoulderSection } from "./shoulder.ts";
 import { wallRuns } from "./wallRuns.ts";
-import { foldedShoulder, studyTieIns } from "./widerTieIns.ts";
+import { foldedShoulder, studyTieIns, type TieInLocation } from "./widerTieIns.ts";
 
 type Inputs = Parameters<typeof studyTieIns>;
 type Study = ReturnType<typeof studyTieIns>;
@@ -29,9 +29,13 @@ export function* taperSeries(profile: Inputs[0], survey: Inputs[1], available: I
 function applyTaper(study: Study, survey: Inputs[1], maxWidthRate: number): Study {
   if (!study.alternative) return study;
   const {original,baseline,alternative}=study;
-  const blocked=(reason:string)=>({original,baseline,reason,alternative:null} as const);
+  const blocked=(reason:string,location?:TieInLocation)=>({original,baseline,reason,location,alternative:null} as const);
   const rows=alternative.strip.sections;
-  if (rows.some(row=>row.shoulders.some(s=>s.decision.kind!=="blend"))) return blocked("wall-review");
+  for (const {stationM,shoulders} of rows) for (const {decision,side} of shoulders) {
+    if (decision.kind==="wall-review")
+      return blocked("wall-review",{stationM,signedOffsetM:side*(survey.halfWidthM+decision.wall.offsetM)});
+    if (decision.kind!=="blend") return blocked(decision.kind);
+  }
   const widths=rows.map(row=>row.shoulders.map(s=>s.readings.at(-1)!.offsetM));
   for (const direction of [1,-1]) {
     for (let k=1;k<rows.length;k++) {
@@ -49,6 +53,7 @@ function applyTaper(study: Study, survey: Inputs[1], maxWidthRate: number): Stud
     const shoulders: typeof row.shoulders=[];
     for (const [j,shoulder] of row.shoulders.entries()) {
       const width=widths[i][j], {side,outerXZ}=shoulder;
+      const location=(offsetM:number)=>({stationM:row.stationM,signedOffsetM:side*(halfWidthM+offsetM)});
       const prior=shoulder.readings.at(-1)!.offsetM;
       if (width>shoulderM) widened++;
       if (width===prior) {
@@ -74,11 +79,11 @@ function applyTaper(study: Study, survey: Inputs[1], maxWidthRate: number): Stud
       while (beyond.offsetM<=width) {
         readings.push(beyond);
         beyond=read(beyond.offsetM+step);
-        if (groundHeight(beyond.ground)===null) return blocked("unsurveyed");
+        if (groundHeight(beyond.ground)===null) return blocked("unsurveyed",location(beyond.offsetM));
       }
       if (readings.at(-1)!.offsetM<width) readings.push(read(width));
       const decision=shoulderSection(center[1],side*halfWidthM,bankDeg,readings,maxSlope,beyond);
-      if (decision.kind!=="blend") return blocked(decision.kind);
+      if (decision.kind!=="blend") return blocked(decision.kind,location(width));
       shoulders.push({side,readings,beyond,decision,outerXZ:at(width)});
     }
     sections.push({...row,shoulders});

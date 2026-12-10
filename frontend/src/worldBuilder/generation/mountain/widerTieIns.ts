@@ -5,6 +5,10 @@ import { shoulderSection } from "./shoulder.ts";
 import { surveyStrip } from "./stripSurvey.ts";
 import { wallRuns } from "./wallRuns.ts";
 
+// Horizontal station and signed normal offset from the design center.
+// Never infer a ground height for the missing observation.
+export type TieInLocation = {stationM: number; signedOffsetM: number};
+
 type Widths = { negativeM: number; positiveM: number };
 
 export function foldedShoulder(sections: ReturnType<typeof surveyStrip>["sections"]) {
@@ -41,22 +45,36 @@ export function studyTieIns(profile: Parameters<typeof surveyStrip>[0],
     throw Error("Explicit shoulder limits must cover the original strip");
   const original = surveyStrip(profile,survey);
   const baseline = wallRuns(original);
-  const blocked = (reason: string) => ({original,baseline,reason,alternative:null} as const);
-  if (original.missing) return blocked("unsurveyed");
+  const blocked = (reason: string, location?: TieInLocation) =>
+    ({original,baseline,reason,location,alternative:null} as const);
+  if (original.missing) {
+    for (const {stationM,pavement,shoulders} of original.sections) {
+      const gap=pavement.find(p=>p.ground.kind==="unsurveyed");
+      if (gap) return blocked("unsurveyed",{stationM,signedOffsetM:gap.offsetM});
+      for (const {side,readings,beyond} of shoulders) {
+        const missing=[...readings,beyond].find(r=>r.ground.kind==="unsurveyed");
+        if (missing) return blocked("unsurveyed",{stationM,signedOffsetM:side*(halfWidthM+missing.offsetM)});
+      }
+    }
+    return blocked("unsurveyed");
+  }
   if (baseline.overlap) return blocked("overlap-review");
   if (!baseline.runs.length) return blocked("no-wall");
   let budget = 100_000, widened = 0;
   const sections: typeof original.sections = [];
+  let firstWall: TieInLocation | undefined;
   for (const row of original.sections) {
     const { center, bankDeg } = row;
     const shoulders: typeof row.shoulders = [];
     for (const shoulder of row.shoulders) {
       const { side, outerXZ, decision } = shoulder;
+      const location=(offsetM:number)=>({stationM:row.stationM,signedOffsetM:side*(halfWidthM+offsetM)});
       if (decision.kind !== "wall-review") {
-        if (decision.kind !== "blend") return blocked(decision.kind);
+        if (decision.kind !== "blend") return blocked(decision.kind,location(shoulderM));
         shoulders.push(shoulder);
         continue;
       }
+      firstWall ??= location(shoulderM);
       const limit = side < 0 ? negativeM : positiveM;
       const step = shoulder.beyond.offsetM - shoulderM;
       const at = (offset: number) => {
@@ -78,12 +96,13 @@ export function studyTieIns(profile: Parameters<typeof surveyStrip>[0],
         width = Math.min(limit,next.offsetM);
         readings.push(width === next.offsetM ? next : read(width));
         if (width === next.offsetM) next = read(width+step);
-        if (groundHeight(readings.at(-1)!.ground) === null || groundHeight(next.ground) === null) return blocked("unsurveyed");
+        if (groundHeight(readings.at(-1)!.ground) === null) return blocked("unsurveyed",location(width));
+        if (groundHeight(next.ground) === null) return blocked("unsurveyed",location(next.offsetM));
         // The slope bound depends only on the edge and outer conditions.
         const check = shoulderSection(center[1],side*halfWidthM,bankDeg,
           [readings[0],readings.at(-1)!],maxSlope,next);
         if (check.kind === "wall-review") continue;
-        if (check.kind !== "blend") return blocked(check.kind);
+        if (check.kind !== "blend") return blocked(check.kind,location(width));
         const result = shoulderSection(center[1],side*halfWidthM,bankDeg,readings,maxSlope,next);
         chosen = {side,readings,beyond:next,decision:result,outerXZ:at(width)};
         widened++;
@@ -94,7 +113,7 @@ export function studyTieIns(profile: Parameters<typeof surveyStrip>[0],
     sections.push({...row,shoulders});
   }
   if (foldedShoulder(sections)) return blocked("folded-shoulder");
-  if (!widened) return blocked("width-limit");
+  if (!widened) return blocked("width-limit",firstWall);
   const strip = {sections,missing:0};
   const reservations = wallRuns(strip);
   if (reservations.overlap) return blocked("overlap-review");

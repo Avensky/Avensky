@@ -142,16 +142,17 @@ test("missing taper extensions, residual walls and ambiguous ground cannot pass 
   const partial=terrainPatch("partial","Synthetic survey edge",[-9,-3,3,9].map(z=>
     [0,5,10].map(x=>[x,z>0 ? .2+.02*x : 0,z===9 ? 7.2+.2*x : z])),"#888888");
   const report=reviewTapers(flat,[partial],controls,limits,[0,1],budget);
-  assert.deepEqual(report[0],{rate:0,kind:"blocked",reason:"unsurveyed"});
+  assert.deepEqual(report[0],{rate:0,kind:"blocked",reason:"unsurveyed",location:{stationM:0,signedOffsetM:8}});
   assert.equal(report[1].kind,"over-limit");
   const buried=terrainPatch("lower","Buried",[-1,1].map(z=>[7,9].map(x=>[x,-1,z])),"#888888");
-  for (const [objects,widths,reason] of [
-    [[],limits,"unsurveyed"],
-    [ground,{...limits,positiveM:4},"wall-review"],
+  for (const [objects,widths,reason,location] of [
+    [[],limits,"unsurveyed",{stationM:0,signedOffsetM:-3}],
+    [ground,{...limits,positiveM:2},"width-limit",{stationM:0,signedOffsetM:5}],
+    [ground,{...limits,positiveM:4},"wall-review",{stationM:9,signedOffsetM:5}],
     [[...ground,buried],limits,"ambiguous-earthwork"],
   ]) {
     const blocked=reviewTapers(flat,objects,controls,widths,[.1,0],budget,6);
-    assert.deepEqual(blocked,[.1,0].map(rate=>({rate,kind:"blocked",reason})));
+    assert.deepEqual(blocked,[.1,0].map(rate=>({rate,kind:"blocked",reason,...(location && {location})})));
   }
 });
 
@@ -162,4 +163,21 @@ test("screening requires rates and explicit finite nonnegative limits",()=>{
   for (const key of Object.keys(budget)) for (const value of [undefined,NaN,Infinity,-1]) {
     assert.throws(()=>screen([0],{...budget,[key]:value}),new RegExp(key));
   }
+});
+
+test("a survey gap identifies the original station and signed offset including the outer probe",()=>{
+  for (const signedOffsetM of [0,2,-4,-6,6,7]) {
+    const read=(x,z)=>x===4 && z===signedOffsetM ? {kind:"unsurveyed"} : survey.read(x,z);
+    const study=studyTieIns(flat,{...survey,read},limits);
+    assert.equal(study.reason,"unsurveyed");
+    assert.deepEqual(study.location,{stationM:4,signedOffsetM});
+    assert.equal(study.alternative,null);
+  }
+});
+
+test("a width cap on the negative shoulder reports the retained wall rather than the trial width",()=>{
+  const read=(x,z)=>survey.read(x,-z);
+  const study=taperedTieIns(flat,{...controls,read},{negativeM:4,positiveM:2},.1);
+  assert.equal(study.reason,"wall-review");
+  assert.deepEqual(study.location,{stationM:9,signedOffsetM:-5});
 });
