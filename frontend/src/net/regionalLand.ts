@@ -1,3 +1,4 @@
+import { validateTerrain } from "../worldBuilder/document/terrainGrid.ts";
 import type { MapSnapshot } from "../store/world/worldStore";
 import type { LayoutObject } from "../worldBuilder/document/layoutDocument";
 
@@ -8,14 +9,31 @@ type Delta = {
 const tile = (o: LayoutObject) => o?.piece === "terrain-grid" && typeof o.id === "string"
   && o.id.startsWith("binational-land-") && Array.isArray(o.terrain?.points);
 
+const vector = (v: number[]) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+
+// The installed stream computes coverage from unrotated bounds. Validate
+// newly received grids once, before replacing any retained tile references.
+function incomingTile(o: LayoutObject) {
+  if (!tile(o) || o.yaw !== 0 || !vector(o.position) || !vector(o.size) ||
+      o.size.some(n => n <= 0)) return false;
+  try {
+    validateTerrain(o.terrain);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Ordered, reliable socket. Ignore stale deliveries. A missing dependency
  * requires a fresh admission before replacing any part of the existing map. */
 export function applyRegionalLand(map: MapSnapshot | null, delta: Delta): MapSnapshot | null {
   const window = map?.regionalLand, layout = map?.authored_layout;
   if (!map || !window || !layout || map.map_id !== "binational_practice" ||
-      map.combat_world_id !== delta.world_id || !map.map_revision || map.map_revision !== delta.map_revision ||
-      delta.sequence <= window.sequence) return map;
+      map.combat_world_id !== delta.world_id || !map.map_revision || map.map_revision !== delta.map_revision) return map;
   const { start, count, sequence } = window;
+  if (!Number.isSafeInteger(sequence) || sequence < 0 ||
+      !Number.isSafeInteger(delta.sequence) || delta.sequence < 0) return null;
+  if (delta.sequence <= sequence) return map;
   if (delta.sequence !== sequence + 1 || !Number.isSafeInteger(start) || start < 0 ||
       !Number.isSafeInteger(count) || count < 0 || start + count > layout.objects.length ||
       !Array.isArray(delta.order) || !Array.isArray(delta.added) ||
@@ -31,7 +49,7 @@ export function applyRegionalLand(map: MapSnapshot | null, delta: Delta): MapSna
     available.set(object.id, object);
   }
   for (const o of delta.added) {
-    if (!tile(o) || available.has(o.id)) return null;
+    if (!incomingTile(o) || available.has(o.id)) return null;
     available.set(o.id, o);
   }
   const next: LayoutObject[] = [];

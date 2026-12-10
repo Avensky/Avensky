@@ -345,3 +345,26 @@ the original 378-tile window. The driven socket results above predate
 this client guard. Next, repeat the socket drive with the guard, then
 check reconnect after a dropped delta against a fresh server admission.
 A driven Harbor lap and browser rendering remain unverified.
+
+### Reject damaged terrain updates · parent `b4af6772dfaf3f5d0b4bb6149d7d88e11dfd5d2c`
+
+Two new tests failed before the fix. An incoming empty terrain grid could
+evict valid ground, and invalid sequence values could be mistaken for
+old packets. The reducer now checks both counters before comparing them
+and validates newly received unrotated tile bounds and grids using the
+existing terrain validator. Failure requests fresh admission without
+modifying the retained layout. Other rooms, old revisions and valid
+duplicates still leave the current map alone.
+
+Main at `38420b5` already includes the regional manifest and coastal
+pilots. This draft retains its separate installed-land protocol. The
+unchanged server tree `d27134e` passed the two local socket checks on
+the parent, including both replacements and four grounded wheels on
+return. The mixed full/streaming test passed again after the change.
+
+All 19 Node tests in the four suites above passed. The offline package
+check found 880 sectors and 19 unaligned sources. All 943 installed land
+grids passed the validator. Focused TypeScript diagnostics passed. The
+full compiler was killed during concurrent runs. Repeat in isolation,
+along with the expanded crossing and missed-delta recovery check. No
+browser, physical-device or live-world tests.

@@ -46,3 +46,26 @@ test("a damaged retained window cannot duplicate or strand terrain on return",()
     assert.deepEqual(current,before);
   }
 });
+
+test("a broken incoming grid requests readmission before evicting good ground",()=>{
+  const original=structuredClone(map);
+  for (const tile of [
+    {...c,terrain:{...c.terrain,points:[]}},
+    {...c,terrain:{...c.terrain,points:c.terrain.points.slice(1)}},
+    {...c,terrain:{...c.terrain,points:c.terrain.points.map(()=>[0,0,0])}},
+    {...c,position:[0,0]}, {...c,size:[1,0,1]}, {...c,yaw:90},
+  ]) {
+    assert.ok(applyRegionalLand(map,{...d,added:[tile]})===null,"reject damaged tile");
+    assert.deepEqual(map,original);
+  }
+  assert.equal(applyRegionalLand(map,d).regionalLand.sequence,1);
+});
+
+test("a damaged sequence cannot mask a lost delivery or advance a fresh window",()=>{
+  for (const sequence of [-1,.5,NaN,"0",Number.MAX_SAFE_INTEGER+1]) {
+    const bad={...map,regionalLand:{...map.regionalLand,sequence}};
+    assert.ok(applyRegionalLand(bad,d)===null);
+    assert.ok(applyRegionalLand(map,{...d,sequence})===null);
+  }
+  assert.equal(applyRegionalLand(map,{...d,world_id:6,sequence:-1}),map);
+});
