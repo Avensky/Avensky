@@ -261,3 +261,27 @@ server-instance reload in one test process. No live database is involved.
 Sector export and readback also passed with 2,047 objects in 880 sectors.
 The 19 legacy maps still need verified alignment. Next, verify the
 replacement socket on a driven boundary crossing and return.
+
+### Driven reconnect and return · parent `94292927c421ea0d4be35f1987bd066bbf9cae02`
+
+Run the regional-crossing WebSocket command above against the local server.
+Both BRZs advanced under normal input, 104.74 m on Internacional and
+98.04 m toward El Soler. Both clients saw four-wheel contact during the
+outbound samples. The eastbound delta added 21 land tiles. After braking
+at x = 1052.905 m, the streamed driver reconnected to the same room with
+a new socket. Its fresh window matched the full-map-derived crossing
+window exactly. Both peers observed the replacement car and the old
+connection ID disappeared.
+
+The car reversed under input until the server sent return sequence 1.
+Applying it recovered the original object list and order. Both clients
+observed four grounded wheels on the returning car during the sampled
+reverse. The latest pose when the delta arrived still read x = 1024.096 m.
+Reliable deltas and physics frames travel separately. This check proves
+the server window transition, without inferring exact crossing time from
+the last pose. The full-map peer received no terrain delta.
+
+One local two-socket test passed in 164 s with the debug server. No
+rendered client or physical device was exercised. Next, confirm the
+subsequent position frame on both peers and exercise a second disconnect
+with the other driver streaming. Keep the complete-map fallback.
