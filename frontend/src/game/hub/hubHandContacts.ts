@@ -53,7 +53,7 @@ export function createHubHandContacts(root: Object3D) {
     axis.set(x, y, z).applyQuaternion(rotation).applyQuaternion(parent);
     joint.quaternion.premultiply(turn.setFromAxisAngle(axis, angle));
   }
-  function lowerHips(drop: number) {
+  function lowerHips(drop: number, kneeSpread = .22) {
     for (const s of sides) {
       s.foot.getWorldPosition(s.ankle);
       s.foot.getWorldQuaternion(s.facing);
@@ -62,7 +62,7 @@ export function createHubHandContacts(root: Object3D) {
     goal.add(axis.set(0, -drop, 0).applyQuaternion(rotation));
     pelvis!.position.add(pelvis!.parent!.worldToLocal(goal));
     for (const s of sides) {
-      aimLimb(s.thigh, s.calf, s.foot, s.ankle, pole.set(s.sign * .22, 0, 1).applyQuaternion(rotation));
+      aimLimb(s.thigh, s.calf, s.foot, s.ankle, pole.set(s.sign * kneeSpread, 0, 1).applyQuaternion(rotation));
       s.foot.quaternion.copy(s.calf.getWorldQuaternion(parent).invert()).multiply(s.facing);
     }
   }
@@ -124,7 +124,9 @@ export function createHubHandContacts(root: Object3D) {
           rotate(neck, .15 * turn, 0, 0, 1);
           rotate(neck, .23 * turn, 0, 1, 0);
           const drop = .13 * land + .065 * brake;
-          if (drop > .0005) lowerHips(drop);
+          // A wide knee can catch the lining when braking on the lead
+          // leg. Narrow the bend inside a long skirt, keeping the ankle fixed.
+          if (drop > .0005) lowerHips(drop, root.userData.skirtHandRoom > 0 ? .10 : .22);
           pelvis.updateWorldMatrix(true, true);
           return;
         }

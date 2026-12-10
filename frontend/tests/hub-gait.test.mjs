@@ -184,6 +184,33 @@ function checkVaultRecovery(root, motion, female) {
   motion.reset();
 }
 
+function checkSkirtStop(root, motion) {
+  // Reproduce the run out from the 89 cm rail and brake on the lead leg.
+  const dt = 1 / 60, identity = new Matrix4();
+  const liner = root.getObjectByName('CLOTH_UNDER_UNDERSKIRT');
+  const legs = root.getObjectByName('BODY_OUTFIT_CUT');
+  const ramp = x => clamp(x) ** 2 * (3 - 2 * clamp(x));
+  let z = 0;
+  for (let tick = 0; tick <= 355; ++tick) {
+    const t = tick * dt, v = tick - 174;
+    const pace = v < 0 ? 2.45 + 2.7 * (ramp((t - .06) / .40) - ramp((t - 2.36) / .49))
+      : 4.95 * (ramp((t - 4.15) / .51) - ramp((t - 5.53) / .40));
+    z += pace * dt;
+    const vaulting = v >= 0 && v < 70;
+    const feet = [0, 0, z];
+    motion.update(dt, { feet, yaw: 0, presentation: { feet, yaw: 0 }, speed: pace, grounded: !vaulting,
+      vaulting, vault_progress: vaulting ? v / 70 : 0, vault_height: .89, vault_front: .59 });
+    if (tick < 339) continue;
+    const cloth = posedSurface(liner), body = posedSurface(legs);
+    try {
+      const hit = cloth.bvhcast(body, identity, { intersectsTriangles: (a, b) =>
+        Math.min(a.a.y, a.b.y, a.c.y) < .79 && a.intersectsTriangle(b) });
+      assert.ok(!hit, 'braking knee clears the lining at tick ' + tick);
+    } finally { cloth.geometry.dispose(); body.geometry.dispose(); }
+  }
+  motion.reset();
+}
+
 function disposeSource(root) {
   const geometries = new Set(), materials = new Set(), skeletons = new Set();
   root.traverse(object => {
@@ -471,6 +498,7 @@ test('dressed rigs keep hands clear of legs and stock garments throughout traver
         try {
           if (female) checkSkirtLayers(root, motion);
           if (rig.runner) checkVaultRecovery(root, motion, female);
+          if (female) checkSkirtStop(root, motion);
           for (const [height, front] of [[.835, .56], [.89, .59]]) {
             motion.reset();
             const check = continuity('vault brace');

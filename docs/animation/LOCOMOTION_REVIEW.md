@@ -69,6 +69,12 @@ does not test entry into a live world.
   front during the brace and lift both hems through the tuck. Temporarily
   carry the waistband with the pelvis during the deep bend. Restore its
   authored weights on release.
+- **Final stop.** The lead knee touched the lining on four frames of the
+  run out. Narrow the knee bend inside the skirt and retain the sampled
+  ankle position. The 396-frame local replay at 60 Hz then showed no
+  intersections between the two layers, lower legs or shoes. The ruffle
+  extended 6.2 to 7.9 cm below the dress. Both trouser resolutions cleared
+  the cuff check. These measurements cover the 89 cm rail sequence above.
 - **Limit.** A low rail 48 cm high and 34 cm ahead can already be inside
   the flared skirt on approach. Pulling the fabric inward that far caused
   knee and shoe intersections. Keep this case open for obstacle-aware
