@@ -168,3 +168,17 @@ Next, test cancellation during a pending cache read before wire fallback.
 A separate wheel probe rerun remains pending. The offline Rust build
 received SIGKILL compiling syn and again compiling simba with one job.
 No new wheel or driving measurements were obtained.
+
+### Disconnect during cache read · December 10, 2026
+
+Verified parent `791cb4543ab4b8dca3baccdad7ca81fd04653952`. Cancelling
+a warm read with the opposite sector queued releases the single transport
+slot and rolls back the recency update. The waiting peer loads first.
+The returning controller then uses the original verified entry, 1,835
+bytes west or 1,522 east. Both cases required two simulated fetches total
+including seeding. No cancelled owner published and no jobs remained.
+
+The same six-file Node command passed twice with 48 passes, zero skips
+and 20 identical diagnostics. Changed-file ESLint passed. Next, retry
+the isolated viaduct contact probe with sufficient Rust build resources
+before comparing moving wheel contact in dry and wet conditions.

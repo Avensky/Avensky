@@ -322,3 +322,58 @@ for (const start of both) for (const shared of [false, true]) {
       requests: requests.length, retainedBytes: database.records.get("v1:" + recovered.sha256).byteLength }));
   });
 }
+
+for (const start of both) {
+  test(`cancel a warm ${start} read with the other sector queued`, { timeout: 10000 }, async t => {
+    const end = both.find(id => id !== start);
+    const sign = start === "u4-west" ? -1 : 1;
+    const initial = manifest.sectors.find(s => s.id === start).payload;
+    const database = createProjectIndexedDB();
+    const cache = createRegionalPayloadCache({ database: database.factory, maxEntries: 2, timeoutMs: 2000, now: () => 0 });
+    const { transport, requests, hits } = network(cache);
+    const mount = async (c, id) => {
+      await t.waitFor(() => assert.deepEqual(c.snapshot().preparedSectorIds, [id]));
+      assert.equal(c.nextPublication(), null);
+      assert.ok(c.presented(c.snapshot().mountToken));
+      accept(c, [id]);
+    };
+    const join = c => c.update({ position: [sign * 80, 6, 0], required: [start] });
+    const seed = session(t, transport);
+    join(seed);
+    await t.waitFor(() => assert.equal(requests.length, 1));
+    requests[0].deliver();
+    await mount(seed, start);
+    seed.dispose();
+    checkOnlyStored(database, initial);
+    const originalIndex = structuredClone(database.records.get("__index"));
+
+    // Cache hits update LRU metadata in a read/write transaction. The
+    // cancelled read must neither commit that update nor fall back to fetch.
+    const old = session(t, transport), peer = session(t, transport);
+    database.holdWrites();
+    join(old);
+    await database.waitForPendingWrite();
+    peer.update({ position: [-sign * 80, 6, 0], required: [end] });
+    const blocked = { active: 1, queued: 1, owners: 2 };
+    await t.waitFor(() => assert.deepEqual(transport.snapshot(), blocked));
+    old.dispose();
+    database.releaseWrites();
+    await t.waitFor(() => assert.equal(requests.length, 2));
+    assert.deepEqual(requests.map(r => r.id), [start, end]);
+    assert.deepEqual(database.records.get("__index"), originalIndex);
+    assert.deepEqual(hits, []);
+    const next = session(t, transport);
+    join(next);
+    await t.waitFor(() => assert.deepEqual(transport.snapshot(), blocked));
+    requests[1].deliver();
+    await mount(peer, end);
+    await mount(next, start);
+    assert.equal(old.snapshot().stats.completed, 0);
+    assert.equal(old.nextPublication(), null);
+    assert.deepEqual(hits, [["v1:" + initial.sha256, initial.size]]);
+    assert.equal(requests.length, 2);
+    assert.deepEqual(transport.snapshot(), { active: 0, queued: 0, owners: 0 });
+    t.diagnostic(JSON.stringify({ start, cancelledRead: true, requests: requests.length,
+      replacementHitBytes: hits[0][1] }));
+  });
+}
