@@ -161,3 +161,35 @@ Next, run the full server `drift_brake_frs_turn_in` and mirrored powered
 corner tests. Compare time to steer, yaw, rear slip and recovery on keyboard,
 controller and touch before changing the steering ramp. Browser and device
 checks, DR-02 tire marks and TW-01 towing are still open.
+
+## DR-01 mirrored FR-S replay on parent `6e2784cd7f6262c1ce3fffd7c429ece2aaad2f88`
+
+Repeat with `cargo test --locked --manifest-path avenlab-server/Cargo.toml drift_brake_frs_turn_in -- --nocapture`.
+The server runs at 60 Hz. The preceding isolated 120 Hz timing experiment
+does not describe vehicle dynamics. At 19 m/s with TCS on, both steering
+directions reached half the requested angle after five steps (83 ms).
+The flat pad uses normalized input and a 145-step observation window.
+Rear scrub is lateral patch speed including rotation, not a wheel spin ratio.
+
+| Absolute steer | Cable ticks | Peak sideslip | Peak absolute yaw rate | Peak rear scrub | Final sideslip |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.34 | 0 | 0.52° | 0.408 rad/s | 0.37 m/s | 0.06° |
+| 0.34 | 3 | 11.31° | 0.755 rad/s | 3.76 m/s | 5.55° |
+| 0.34 | 4 | 12.01° | 0.767 rad/s | 3.94 m/s | 6.58° |
+| 1.00 | 3 | 5.39° | 0.643 rad/s | 2.14 m/s | 0.03° |
+| 1.00 | 4 | 5.84° | 0.652 rad/s | 2.26 m/s | 0.04° |
+
+The mirrored 3- and 4-step pulls differed by less than 0.001° in peak
+sideslip. The partial-steer car was still recovering at the end. No
+steering or tire tune changed. Both Harbor ascent passes gained 9.30 m
+with zero unloaded-front-axle ticks.
+
+Verification used a cached server test build with matching driving
+sources and the expanded turn test. Of 17 selected cases, 16 passed,
+including the turn, ascent, steady turns, skid and rescue checks. A
+separate experimental powered-exit assertion counted 87 contact ticks
+per side as rubber with TCS off. A contact can be below the render
+threshold, so that assertion cannot establish mark counts and is not
+included. Rerun the stock powered-exit suite with per-wheel intensity
+and receipt timing for FR-S, Camaro and Supra. The standalone harness
+also needs a 60 Hz rerun. Device and browser validation remain open.

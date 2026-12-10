@@ -186,7 +186,17 @@ fn tornado_lifts_a_light_car_then_releases_it_but_roofs_and_mass_protect() {
 
 #[test]
 fn drift_brake_frs_turn_in() {
-    let run = |steer: f32, tap: bool, speed: f32| {
+    #[derive(Debug)]
+    struct Turn {
+        slip: f32,
+        yaw: f32,
+        pitch: f32,
+        marks: usize,
+        end_slip: f32,
+        half_lock: usize,
+        rear_scrub: f32,
+    }
+    let run = |steer: f32, pull_ticks: usize, speed: f32| {
         let mut w = PhysicsWorld::new();
         w.select_map("road_precision").unwrap();
         let h = w
@@ -212,17 +222,32 @@ fn drift_brake_frs_turn_in() {
         }
         w.bodies[h].set_linvel(Vector::z() * speed, true);
         let (mut slip, mut yaw, mut pitch, mut marks) = (0.0_f32, 0.0_f32, 0.0_f32, 0);
+        let mut half_lock = None;
+        let mut rear_scrub = 0_f32;
         for i in 0..145 {
             let v = w.vehicles.get_mut("driver").unwrap();
             v.throttle = 0.32;
             v.steer = if (10..44).contains(&i) { steer } else { 0. };
-            v.handbrake = if tap && (15..21).contains(&i) { 1. } else { 0. };
+            v.handbrake = if (15..15 + pull_ticks).contains(&i) { 1. } else { 0. };
             w.step(SIMULATION_DT);
             let v = &w.vehicles["driver"];
             let body = &w.bodies[h];
             let velocity = body.rotation().inverse() * body.linvel();
             slip = slip.max(velocity.x.abs().atan2(velocity.z).to_degrees());
-            yaw = yaw.max(body.angvel().y.abs());
+            if i >= 10 && steer != 0. && v.steer_angle / (steer * v.config.max_steer_angle) >= 0.5 {
+                half_lock.get_or_insert(i - 9);
+            }
+            if body.angvel().y.abs() > yaw.abs() {
+                yaw = body.angvel().y;
+            }
+            // Rear wheels are unsteered on this flat pad. Measure lateral
+            // velocity at the patch, including rotation about the mass center.
+            for wheel in w.wheels[&h].iter().filter(|wheel| !wheel.steer && wheel.grounded) {
+                let mut patch = Point::from(wheel.world_center);
+                patch.y = 25.;
+                let local = body.rotation().inverse() * body.velocity_at_point(&patch);
+                rear_scrub = rear_scrub.max(local.x.abs());
+            }
             pitch = pitch.max(v.cockpit.drift.pitch);
             if w.wheels[&h].iter().any(|wheel| wheel.skid_intensity > 0.34) {
                 marks += 1;
@@ -233,19 +258,32 @@ fn drift_brake_frs_turn_in() {
         assert_eq!(v.cockpit.parking_force(), 0.);
         let end = w.bodies[h].rotation().inverse() * w.bodies[h].linvel();
         let end_slip = end.x.abs().atan2(end.z).to_degrees();
-        println!(
-            "speed={speed} end={end_slip} drift steer={steer} tap={tap} sideslip={slip} yaw={yaw} pitch={pitch} marks={marks} exit={}",
-            w.bodies[h].linvel().norm()
-        );
-        (slip, yaw, pitch, marks, end_slip)
+        let turn = Turn { slip, yaw, pitch, marks, end_slip, half_lock: half_lock.unwrap_or(0), rear_scrub };
+        println!("speed={speed} steer={steer} pull={pull_ticks} {turn:?}");
+        turn
     };
-    let normal = run(0.34, false, 19.);
-    let entry = run(0.34, true, 19.);
-    let straight = run(0., true, 19.);
-    let fast = run(-0.34, true, 29.);
-    let digital = run(1., true, 19.);
-    assert!(entry.0 > normal.0 + 3. && entry.1 > normal.1 && entry.2 > 0. && entry.3 > 0);
-    assert!(entry.0 < 20. && entry.4 < entry.0);
-    assert!(fast.0 < 20. && digital.0 < 20.);
-    assert!(straight.0 < 1. && straight.2 == 0. && straight.3 == 0);
+    let normal = run(0.34, 0, 19.);
+    let entry = run(0.34, 6, 19.);
+    let straight = run(0., 6, 19.);
+    let fast = run(-0.34, 6, 29.);
+    assert!(entry.slip > normal.slip + 3. && entry.yaw.abs() > normal.yaw.abs());
+    assert!(entry.pitch > 0. && entry.marks > 0 && entry.rear_scrub > normal.rear_scrub);
+    assert!(entry.slip < 20. && entry.end_slip < entry.slip);
+    assert!(fast.slip < 20.);
+    assert!(straight.slip < 1. && straight.pitch == 0. && straight.marks == 0);
+
+    // The server sees normalized requests. A 60 ms minimum spans 3 or 4
+    // ticks at 60 Hz. Also retain the original 100 ms full-lock case.
+    for (steer, ticks) in [(1., 6), (1., 3), (1., 4), (0.34, 3), (0.34, 4)] {
+        let a = run(steer, ticks, 19.);
+        let b = run(-steer, ticks, 19.);
+        for turn in [&a, &b] {
+            assert!(turn.pitch > 0. && turn.slip < 20. && turn.end_slip < turn.slip);
+            assert!((4..=6).contains(&turn.half_lock));
+        }
+        assert_eq!(a.half_lock, b.half_lock);
+        assert!(a.yaw * b.yaw < 0. && (a.yaw + b.yaw).abs() < 0.03);
+        assert!((a.slip - b.slip).abs() < 1.);
+        assert!((a.rear_scrub - b.rear_scrub).abs() < 0.5);
+    }
 }
