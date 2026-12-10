@@ -1,4 +1,4 @@
-import { streetAccess, streetAccessKits } from "./streetAccess.ts";
+import { checkStreetAccess, streetAccess, streetAccessKits } from "./streetAccess.ts";
 import { districtKit, districtKits } from "./districtKits.ts";
 import { parkKit, parkKits } from "./parkKits.ts";
 import { cargoQuayFreeboard, harborVesselFit, mooredHarborVessel } from "./harborVessel.ts";
@@ -169,10 +169,10 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
     const a=degrees*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
     return [p[0]*c+p[2]*s,p[1],-p[0]*s+p[2]*c];
   };
+  const access = streetAccessKits.find(entry => entry.id === kitId);
   if (magnetRadius > 0) {
     let best: {distance:number; yaw:number; origin:V3} | undefined;
     const circle=circleKits.some(entry=>entry.id===kitId);
-    const access = streetAccessKits.some(entry => entry.id === kitId);
     for (const member of template.objects.filter(o => o.terrain?.traffic === "street-approach" ||
         ((circle || access) && o.piece.startsWith("section-street-")))) {
       const offset = rotate(member.position,yaw);
@@ -188,6 +188,7 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
     }
     if (best) {origin=best.origin; yaw=best.yaw;}
   }
+  if (access) checkStreetAccess(base.objects, access.lanes, origin, yaw);
   const objects: LayoutObject[] = template.objects.map((member, i) => {
     const offset = rotate(member.position, yaw);
     const position=origin.map((v,axis) => v+offset[axis]) as V3;

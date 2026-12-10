@@ -4,6 +4,7 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import { makeWorld } from "./fixtures/threeCityCollisionWorld.mjs";
 import { buildDrivingMap } from "../src/navigation/lanes/drivingLanes.ts";
 import { emptyLayout, layoutJSON, makePieceObject, parseLayoutText } from "../src/worldBuilder/document/layoutDocument.ts";
+import { colliderBox } from "../src/worldBuilder/generation/excavation.ts";
 import { placeSceneKit } from "../src/worldBuilder/generation/sceneKits.ts";
 import { streetAccessKits } from "../src/worldBuilder/generation/streetAccess.ts";
 import { roadProfile } from "../src/worldBuilder/roads/roadProfiles.ts";
@@ -99,3 +100,53 @@ for (const {id, lanes} of streetAccessKits) {
     }
   });
 }
+
+const draftWith = (...objects) => ({...emptyLayout("access-check"), objects});
+const wall = (x, y, z) => colliderBox("Fence", "wall", [x,y,z], [.2,2,.2]);
+const localKit = "street-access-2";
+const localEdge = roadProfile("section-street-2").width / 2;
+
+test("street access checks the final snapped entrance and keeps a rejected project intact", () => {
+  const profile = roadProfile("section-street-2");
+  const road = makePieceObject(profile.piece, "existing", "Street", [0,-profile.pavement,-36], 0);
+  const base = draftWith(road, wall(localEdge+1,0,-3.15));
+  const before = structuredClone(base);
+  assert.doesNotThrow(() => placeSceneKit(base, localKit, null, [0,0,.5]));
+  assert.throws(() => placeSceneKit(base, localKit, null, [0,0,.5], 0, 2), /entrance.*Fence/i);
+  assert.deepEqual(base, before);
+});
+
+test("a diagonal access kit checks the aisle, parking stalls and full alley on every street width", () => {
+  const yaw = 37, a = yaw*Math.PI/180;
+  for (const {id, lanes} of streetAccessKits) {
+    const edge = roadProfile("section-street-"+lanes).width/2;
+    const preview = (x,z) => placeSceneKit(draftWith(
+      wall(20+x*Math.cos(a)+z*Math.sin(a),5,-7+z*Math.cos(a)-x*Math.sin(a))
+    ), id, null, [20,5,-7], yaw);
+    assert.throws(() => preview(edge+12,0), /entrance.*Fence/i);
+    assert.throws(() => preview(edge+12,6), /parking.*Fence/i);
+    assert.throws(() => preview(edge+25,17.9), /alley.*Fence/i);
+    assert.doesNotThrow(() => preview(edge+19,12));
+  }
+});
+
+test("saved alleys can touch end to end or back to back without sharing pavement", () => {
+  const saved = parseLayoutText(layoutJSON(placeSceneKit(draftWith(),localKit,null,[0,0,0]).layout));
+  const width = 2*(localEdge+26.8);
+  assert.doesNotThrow(() => placeSceneKit(saved,localKit,null,[0,0,36]));
+  assert.doesNotThrow(() => placeSceneKit(saved,localKit,null,[width,0,0],180));
+  assert.throws(() => placeSceneKit(saved,localKit,null,[width-.1,0,0],180), /alley.*Service alley/i);
+  assert.doesNotThrow(() => placeSceneKit(saved,localKit,null,[width-.1,5,0],180));
+});
+
+test("check solid parts instead of filling open gateways or counting decorations", () => {
+  const x = localEdge+2;
+  const gate = colliderBox("Gate","wall",[x,0,0],[1,4,10]);
+  gate.parts = [-.4,.4].map(z => ({shape:"box",position:[0,.5,z],size:[1,1,.1]}));
+  const paint = wall(x,0,0);
+  paint.id = "paint"; paint.parts[0].solid = false;
+  const preview = () => placeSceneKit(draftWith(gate,paint,wall(x,4,0)),localKit,null,[0,0,0]);
+  assert.doesNotThrow(preview);
+  gate.parts[0].position[2] = -.35;
+  assert.throws(preview, /entrance.*Gate/i);
+});

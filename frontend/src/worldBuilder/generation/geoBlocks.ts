@@ -1,3 +1,4 @@
+import { overlaps, type Site } from "./urbanFootprint.ts";
 import { pieceById, type LayoutObject } from "../document/layoutDocument.ts";
 import { shop } from "./cityParcels.ts";
 import { building } from "./downtownBlocks.ts";
@@ -6,7 +7,6 @@ import { fixtureDamage } from "./fixturePieces.ts";
 import { geoLandmark } from "./geoLandmarks.ts";
 
 type Point=[number,number];
-type Site={x:number;z:number;u:number;v:number;w:number;d:number};
 type Landmark="depot"|"tower"|"museum"|"plaza";
 
 // u,v runs along the frontage. The inward normal is -v,u. Faces are
@@ -14,14 +14,6 @@ type Landmark="depot"|"tower"|"museum"|"plaza";
 const yaw=(s:Site)=>Math.atan2(s.v,-s.u)*180/Math.PI;
 function lot(e:Site,along:number,setback:number,w:number,d:number):Site {
   return {u:e.u,v:e.v,w,d,x:e.x+e.u*along-e.v*(setback+d/2),z:e.z+e.v*along+e.u*(setback+d/2)};
-}
-
-// The separating axes of both rectangles matter on diagonal streets.
-// An edge with zero depth works as a finite line segment as well.
-function overlaps(a:Site,b:Site) {
-  const reach=(s:Site,u:number,v:number)=>Math.abs(s.u*u+s.v*v)*s.w+Math.abs(s.u*v-s.v*u)*s.d;
-  const apart=(u:number,v:number)=>2*Math.abs((a.x-b.x)*u+(a.z-b.z)*v)>=reach(a,u,v)+reach(b,u,v)-1e-6;
-  return !apart(a.u,a.v) && !apart(-a.v,a.u) && !apart(b.u,b.v) && !apart(-b.v,b.u);
 }
 
 function segment([x,z]:Point,[a,b]:Point):Site {

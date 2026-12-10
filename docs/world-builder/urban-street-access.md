@@ -4,9 +4,17 @@ In a draft, open **Kits → Street access and parking**. Choose the two-lane loc
 
 Each group adds 15 editable objects over a 36 m run. Reserve 4.4 m beyond the road edge for the walk and bike track on one side, and 26.8 m on the lot side. The 6.4 m entrance crosses a lowered sidewalk and a level bike track, leads between two rows of four visitor bays and opens onto the rear service alley. Divided streets keep their raised median. Enter from the adjacent carriageway.
 
-The road uses the existing lane graph and socket rules. The outboard tracks, parking aisle and alley are physical surfaces. Automatic bicycle routing, turns into lots, conflict detection against neighboring buildings and reservation of parking spaces are outside this placement tool.
+The road uses the existing lane graph and socket rules. The outboard tracks, parking aisle and alley are physical surfaces. Automatic bicycle routing, turns into lots and reservation of parking spaces are outside this placement tool.
 
-## December 10 checkpoint
+Preview checks the entrance, visitor bays and alley after snapping. A conflict names the affected area and existing object. Move or rotate the kit and preview again. Adjacent alleys may share an edge. The check uses solid parts, conservative bounds for catalog objects, and a 3 m design envelope above the pavement. Flush garage aprons count as occupied. Terrain grids, non-solid markings, later manual edits and copied groups are outside this check.
+
+## December 10 checkpoint — access conflicts
+
+Verified draft #547 at `6d0b4e705962f191292e24c37c391c492a05497d` against the #520 history through `5b123eb` (common ancestor `617515e`). All 79 baseline tests passed. Four new regressions reproduced missing placement errors before the fix. The expanded 85 tests passed locally across 13 files, including rotated lots, a blocked snapped entrance, offset gate posts, saved alley overlap and separate levels. Ran files serially with Node 24 and retried memory-limited runs. Local ESLint and type checking exceeded memory. Check the commit's GitHub jobs for those results.
+
+Next, check lot access against raised or sloped paved grids with a finite footprint. Exercise preview, cancel, undo, save and reopen on phone and controller. No rendered drive, multiplayer or physical device verification.
+
+## Earlier access kit checkpoint
 
 Draft #547 started this pass at `979bfae`. Its merge base with #520 was `617515e`. The two subsequent base commits through `5b123eb` changed streaming and archive verification in separate files. No branch integration was performed.
 
@@ -15,9 +23,7 @@ The 55 existing checks passed before editing. The expanded suite passed 79 tests
 Run from `frontend` in Bash with Node 24 and locked dependencies.
 
 ```sh
-node --test tests/geo-{roundabouts,street-detectors,street-profile-junctions,streets,turning-streets,street-surface}.test.mjs tests/world-scene-kits.test.mjs tests/road-kit.test.mjs tests/geo-street-access.test.mjs tests/park-kits.test.mjs tests/world-parcels.test.mjs tests/unified-scenic-boulevard.test.mjs
+node --test tests/geo-{blocks,roundabouts,street-detectors,street-profile-junctions,streets,turning-streets,street-surface}.test.mjs tests/world-scene-kits.test.mjs tests/road-kit.test.mjs tests/geo-street-access.test.mjs tests/park-kits.test.mjs tests/world-parcels.test.mjs tests/unified-scenic-boulevard.test.mjs
 npm run typecheck
-node_modules/.bin/eslint src/worldBuilder/generation/{sceneKits,streetAccess}.ts src/worldBuilder/panels/SceneKitPlacement.tsx tests/geo-street-access.test.mjs
+node_modules/.bin/eslint src/worldBuilder/generation/{geoBlocks,urbanFootprint,sceneKits,streetAccess}.ts src/worldBuilder/panels/SceneKitPlacement.tsx tests/geo-street-access.test.mjs
 ```
-
-Next, check adjoining lots for blocked entrances and overlapping alley footprints before placement. Test preview, cancel, undo, save and reopen on phone and controller. A rendered drive, multiplayer and physical devices remain unverified.

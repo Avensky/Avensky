@@ -1,8 +1,12 @@
-import { makePieceObject, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
+import { overlaps, type Site } from "./urbanFootprint.ts";
+import { localBounds } from "../roads/layoutSnapping.ts";
+import { makePieceObject, partTransform, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
 import { terrainPatch } from "../document/terrainGrid.ts";
 import { roadProfile } from "../roads/roadProfiles.ts";
 import { colliderBox } from "./excavation.ts";
 import { laidLot } from "./surfaceParking.ts";
+
+const track = 1.8, walk = 2.6, lotWidth = 16, lotDepth = 18, alley = 6.4;
 
 export const streetAccessKits = [2, 4, 6].map(lanes => ({
   id: "street-access-" + lanes,
@@ -17,7 +21,6 @@ export const streetAccessKits = [2, 4, 6].map(lanes => ({
 export function streetAccess(lanes: number): LayoutObject[] {
   const profile = roadProfile("section-street-" + lanes)!;
   const edge = profile.width / 2, span = profile.piece.size[2];
-  const track = 1.8, walk = 2.6, lotWidth = 16, lotDepth = 18, alley = 6.4;
   const lotStart = edge + track + walk;
   const objects = [makePieceObject(profile.piece, "street", profile.piece.label, [0, -profile.pavement, 0], 0)];
   for (const side of [-1, 1]) {
@@ -48,4 +51,49 @@ export function streetAccess(lanes: number): LayoutObject[] {
   rear.name = "Service alley";
   objects.push(rear);
   return objects;
+}
+
+// Check after socket alignment. Keep the entrance through the parking aisle
+// clear to the alley, including where it crosses the lowered walk.
+export function checkStreetAccess(existing: LayoutObject[], lanes: number, origin: V3, yaw: number) {
+  const profile = roadProfile("section-street-" + lanes)!;
+  const edge = profile.width / 2, start = edge + walk + track, rear = start + lotWidth;
+  const a = yaw * Math.PI / 180, u = Math.cos(a), v = -Math.sin(a);
+  const [x,y,z] = origin;
+  const zone = (name: string, left: number, right: number, d: number) => {
+    const offset = (left + right) / 2;
+    return { name, x: x + offset*u, z: z + offset*v, u, v, w: right-left, d };
+  };
+  const zones = [
+    zone("Street entrance", edge, rear, alley),
+    zone("Visitor parking", start, rear, lotDepth),
+    zone("Service alley", rear, rear + alley, profile.piece.size[2]),
+  ];
+
+  for (const item of existing) {
+    if (!item.solid || item.terrain) continue;
+    // Allow ground under the kit, but reserve already laid apron surfaces
+    // at this level. Three metres is a draft clearance for local access.
+    const floor = y + (item.piece === "garage-apron" ? -.001 : .001);
+    const angle = item.yaw * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
+    function check(cx: number, cz: number, w: number, d: number, low: number, high: number) {
+      if (high <= floor || low >= y + 3) return;
+      const site: Site = {x:cx, z:cz, u:c, v:-s, w, d};
+      const hit = zones.find(zone => overlaps(zone, site));
+      if (hit) throw Error(hit.name + " overlaps " + item.name + ". Move or rotate the street and preview again.");
+    }
+    if (item.parts.length) {
+      for (const part of item.parts) {
+        if (part.solid === false) continue;
+        const {position:[px,py,pz], size:[w,h,d]} = partTransform(item, part);
+        const half = (h + Math.abs((part.rise ?? 0) * item.size[1])) / 2;
+        check(px,pz,w,d,py-half,py+half);
+      }
+    } else {
+      // Catalog objects may have an off-centre pivot.
+      const {min,max} = localBounds(item), [ox,oy,oz] = item.position;
+      const dx = (min[0]+max[0])/2, dz = (min[2]+max[2])/2;
+      check(ox+c*dx+s*dz, oz-s*dx+c*dz, max[0]-min[0], max[2]-min[2], oy+min[1], oy+max[1]);
+    }
+  }
 }
