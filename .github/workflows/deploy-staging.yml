@@ -39,7 +39,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci --prefer-offline
-      - run: node --test frontend/tests/cloud-assets.test.mjs frontend/tests/deployment-environment.test.mjs
+      - run: node --test frontend/tests/cloud-assets.test.mjs frontend/tests/deployment-environment.test.mjs frontend/tests/staging-react-cache.test.mjs
       - run: node --test deploy/staging-access/portal.test.mjs
       # Use only compiler metadata from the same trusted main branch. Always
       # type-check before allowing publication, even on an exact cache hit.
@@ -69,6 +69,14 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci --prefer-offline
+      # Public source transforms only. An exact module and toolchain fingerprint
+      # is checked again locally, including on partial cache restores.
+      - name: Restore staging React transforms
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/staging-react
+          key: staging-react-v1-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('frontend/package-lock.json', 'frontend/scripts/staging-react-cache.mts', 'frontend/vite.config.ts', 'frontend/src/**/*.ts', 'frontend/src/**/*.tsx') }}
+          restore-keys: staging-react-v1-${{ runner.os }}-${{ runner.arch }}-node24-
       # Only original file names, sizes and digests. Never cache the release itself.
       - name: Restore staging asset inventories
         uses: actions/cache@v4
@@ -80,6 +88,7 @@ jobs:
         timeout-minutes: 10
         env:
           GH_TOKEN: ${{ github.token }}
+          AVENSKY_REACT_CACHE: ${{ runner.temp }}/staging-react
           VITE_DEPLOY_ENV: staging
           VITE_RUST_WS_URL: wss://api-staging.avensky.com/ws/
           VITE_PLAYER_ONBOARDING: ${{ vars.STAGING_PLAYER_ONBOARDING }}

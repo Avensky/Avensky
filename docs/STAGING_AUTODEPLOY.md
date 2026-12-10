@@ -10,6 +10,23 @@
 
 **What is still checked:** Vite build compilation, catalog path/hash shape, bundle-to-commit consistency, separate staging WebSocket health on a Rust update, and atomic previous-site rollback. The publisher also checks that the new catalog serves the garage, Vesper’s portrait, and the mobile starter dress through the private gateway before it restarts the game or replaces the current site. Staging does not require full private S3 hash/ETag verification or a manual release-ID whitelist. Production retains explicit approval, staged-receipt checks, and its own release workflow.
 
+## React compiler cache
+
+The staging build on main sets `AVENSKY_REACT_CACHE` to a temporary runner
+directory. It stores the React plugin's compiled code and source maps for
+plain TypeScript modules under the public `frontend/src` tree. Keep private
+inputs and generated releases outside that cache. All other build modes
+continue through the original plugin.
+
+Each lookup checks the module path and source, Node runtime, Babel environment,
+dependency lockfile, Vite configuration and cache implementation. A missing or
+damaged entry runs Babel again. A compiler error fails the build. Vite still
+applies the current release settings and builds the complete module graph.
+Check the `React transforms` log for actual reuse. A partial Actions cache
+restore can supply unchanged modules when editing one file. To diagnose a
+suspected stale transform, unset the variable and compare both snapshots from
+the same revision, checkout path and staging settings with `diff -qr`.
+
 ## Open tabs across frontend updates
 
 The atomic site switch used to remove the old release's hashed `/assets/` URLs
