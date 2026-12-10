@@ -1,3 +1,6 @@
+import { crestIntrusion } from "../src/worldBuilder/roads/roadClearance.ts";
+import { pathProfile, reviewGradeLimit } from "../src/worldBuilder/roads/regionalRoadNetwork.ts";
+
 // A point sampler can step over a gap even when the GPS joins both ends.
 // Compare the actual straight terminal edges of an equal-width two-arm apron.
 function endRow(item, index) {
@@ -45,4 +48,39 @@ export function rampEndSeam(apron, arms, movement) {
   const maxStepM = Math.max(...residuals.map(r => r.height));
   if (!Number.isFinite(maxPlanM+maxStepM)) throw Error("Invalid pavement seam");
   return {maxPlanM, maxStepM};
+}
+
+// Review an individual continuation in travel order. The shared end row
+// must already fit the apron. A gap must never become a fictitious grade.
+export function rampJoinProfile(link, arm, movement, probe) {
+  if (!["merge","diverge"].includes(movement) || !["motorway","motorway_link"].includes(link.kind) ||
+      link.direction !== "one_way" || arm.terrain?.traffic !== "one-way" ||
+      !Number.isSafeInteger(link.fromLevel) || link.fromLevel !== link.toLevel)
+    throw Error("Expected a directed single-level mouth");
+  const {wheelbaseM, groundClearanceM} = probe;
+  if (![wheelbaseM,groundClearanceM].every(n => Number.isFinite(n) && n > 0))
+    throw Error("Invalid axle probe");
+  const extension = [];
+  for (let i=0; i<arm.terrain.points.length/2; i++) {
+    const [a,b] = endRow(arm,i);
+    const center = a.map((v,k) => (v+b[k])/2);
+    if (!center.every(Number.isFinite)) throw Error("Invalid arm centerline");
+    extension.push(center);
+  }
+  const [before,after] = movement==="merge" ? [extension,link.path] : [link.path,extension];
+  if (before.at(-1).some((v,i) => Math.abs(v-after[0][i]) > 1e-5))
+    throw Error("Detached ramp centerline");
+  if ([before,after].some(path => pathProfile(path).length < wheelbaseM))
+    throw Error("Insufficient approach for axle review");
+  const a = before.at(-2), b = before.at(-1), c = after[1];
+  if (!((b[0]-a[0])*(c[0]-b[0]) + (b[2]-a[2])*(c[2]-b[2]) > 0))
+    throw Error("Reversed continuation at ramp seam");
+  const path = [...before,...after.slice(1)];
+  const {maxGrade} = pathProfile(path);
+  const grade = (a,b) => (b[1]-a[1])/Math.hypot(b[0]-a[0],b[2]-a[2]);
+  const incoming = grade(before.at(-2),before.at(-1));
+  const outgoing = grade(after[0],after[1]);
+  const crest = crestIntrusion(path,wheelbaseM);
+  return {incoming,outgoing,maxGrade,steep:maxGrade>reviewGradeLimit(link.kind)+1e-5,
+    crest,marginM:groundClearanceM-crest.intrusionM};
 }

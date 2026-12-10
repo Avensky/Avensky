@@ -7,7 +7,7 @@ import { syntheticRampMouth } from "../src/worldBuilder/roads/rampMouth.ts";
 import { buildDrivingMap, laneTurn } from "../src/navigation/lanes/drivingLanes.ts";
 import { makeWorld } from "./fixtures/threeCityCollisionWorld.mjs";
 import { screenTracks } from "../scripts/review-905.mjs";
-import { rampEndSeam } from "../scripts/ramp-end-seam.mjs";
+import { rampEndSeam, rampJoinProfile } from "../scripts/ramp-end-seam.mjs";
 
 function trial(movement, taperM, gapM = 0) {
   const mouth = syntheticRampMouth({movement,taperM,permitted:true,
@@ -105,4 +105,63 @@ test("outer panels hand off to independent arm rails at the wide end", async () 
       world.free();
     }
   }
+});
+
+// Synthetic 9% common climb. The branch may descend more steeply than
+// the through motorway. Compare an abrupt grade change to a 12 m parabola.
+function gradeTrial(movement,eased) {
+  const mouth = syntheticRampMouth({movement,taperM:72,permitted:true,
+    mainLevel:1,rampLevel:1,designHeightM:0,gradeAlongZ:.09});
+  const links = mouth.network.links.slice(1);
+  const arms = links.map(link => {
+    const [x,y,z] = link.path.at(movement==="merge" ? 0 : -1);
+    const fall = link.kind==="motorway" ? .09 : .12;
+    const rows = Array.from({length:25},(_,d) => {
+      const t = Math.min(12,d);
+      const rise = eased ? .09*t-(.09+fall)*t*t/24-fall*(d-t) : -fall*d;
+      return [-1,1].map(s=>[x+s*link.widthM/2,y+rise,z+d]);
+    });
+    if (movement==="merge") rows.reverse().forEach(row=>row.reverse());
+    const arm = terrainPatch(link.id+"-outer",link.id,rows,"#45494a","terrain-grid","firm");
+    arm.terrain.traffic = "one-way";
+    return arm;
+  });
+  return {links,arms,pavement:mouth.pavement};
+}
+
+const car = {wheelbaseM:2.6,groundClearanceM:.10};
+const truck = {wheelbaseM:6,groundClearanceM:.30};
+
+test("a flush ramp join can fail breakover within the grade limits in both directions", t => {
+  for (const movement of ["merge","diverge"]) for (const eased of [false,true]) {
+    const {links,arms,pavement} = gradeTrial(movement,eased);
+    const seam = rampEndSeam(pavement,arms,movement);
+    assert.ok(seam.maxStepM<1e-5 && seam.maxPlanM<1e-5);
+    for (const [i,link] of links.entries()) {
+      const [low,high] = [car,truck].map(probe=>rampJoinProfile(link,arms[i],movement,probe));
+      assert.ok(!low.steep && !high.steep);
+      assert.equal(low.marginM>0,eased);
+      assert.equal(high.marginM>0,eased || i===0);
+      if (!eased) {
+        assert.ok(Math.abs(low.crest.intrusionM-(i ? .1365 : .117))<.0001);
+        assert.ok(Math.abs(high.crest.intrusionM-(i ? .315 : .270))<.0001);
+      }
+      t.diagnostic(JSON.stringify({movement,eased,kind:link.kind,
+        carM:low.crest.intrusionM,truckM:high.crest.intrusionM}));
+    }
+  }
+});
+
+test("a missing or mismatched extension cannot certify axle clearance", () => {
+  const {links,arms} = gradeTrial("diverge",true);
+  const check = probe => rampJoinProfile(links[1],arms[1],"diverge",probe);
+  assert.throws(()=>check({...car,wheelbaseM:25}),/Insufficient/);
+  assert.throws(()=>check({...truck,groundClearanceM:NaN}),/probe/);
+  assert.throws(()=>rampJoinProfile(links[0],arms[1],"diverge",car),/Detached/);
+  const backwards = structuredClone(arms[1]);
+  backwards.yaw = 180;
+  backwards.position[2] -= 24;
+  assert.throws(()=>rampJoinProfile(links[1],backwards,"diverge",car),/Reversed/);
+  arms[1].position[1]+=.02;
+  assert.throws(()=>check(car),/Detached/);
 });

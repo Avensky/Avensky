@@ -447,3 +447,33 @@ No live alignment, survey or driving evidence changed. Next, check the
 independent arms through a change in grade, including axle clearance
 across the join and intentional negative cases. Keep the R05 evidence
 requirements and the existing generated connector failures open.
+
+### R06 · Axle clearance across the wide end · parent `05222ae14b95d5d80ccdea5dfe0f7fbed3f9e885`
+
+Use `rampEndSeam` first, then `rampJoinProfile` on each directed link
+and its continuation. The review follows the actual terrain row centers
+in travel order and slides the axle chord across the seam. Detached,
+reversed or short approaches cannot establish clearance. Check both
+the road class grade and the remaining clearance margin.
+
+The synthetic 72 m taper rises at 9% along local +Z. The outgoing
+through lane falls at 9% and the branch at 12%. The comparison eases
+each grade change over the first 12 m of its extension with a parabola
+sampled every metre. Reversing the travel direction gives the same
+intrusion to the precision shown. All terminal rows meet within 0.01 mm.
+
+| Centerline | Low car, 2.6 m wheelbase | Truck, 6 m wheelbase |
+| --- | ---: | ---: |
+| Through, abrupt → eased | 117.0 → 14.3 mm | 270.0 → 68.4 mm |
+| Branch, abrupt → eased | 136.5 → 16.6 mm | 315.0 → 79.8 mm |
+
+Assumed clearances are 100 and 300 mm. The abrupt branch fails both,
+despite meeting the class grade limits. The eased profiles clear both.
+This is a static comparison. It omits suspension, bank, overhang and
+driver input. No real alignment, direction or deck height is established.
+
+All 60 focused tests across the eleven suites above passed without skips
+under Node 24.22.3. To fit local memory, run each separately with
+`node --max-old-space-size=96 --max-semi-space-size=1 --test --test-isolation=none frontend/tests/geo-ramp-end-seam.test.mjs`
+as the example. Next, compare GPS turn heights against the physical
+grade break on both continuations. Keep the R05 gates open.
