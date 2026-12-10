@@ -16,7 +16,10 @@ const noCache = { read: async () => undefined, write: async () => {}, remove: as
 const signal = () => new AbortController().signal;
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const until = async predicate => {
-  for (let i = 0; i < 100 && !predicate(); i++) await flush();
+  // Real asynchronous hashing can outlast many immediate turns on a busy runner.
+  const deadline = performance.now() + 2000;
+  while (!predicate() && performance.now() < deadline)
+    await new Promise(resolve => setTimeout(resolve, 5));
   assert(predicate(), "The bounded byte queue did not progress");
 };
 

@@ -20,13 +20,14 @@ import { streetTree } from "./streetTree";
 import { pavementFinish } from "../../world/props/pavementWeather";
 import { surfaceShader } from "./streetSurface";
 import type { DataTexture, MeshStandardMaterial } from "three";
-import { naturalSurface, terrainGeometry, terrainShader } from "./terrainSurface";
+import { naturalSurface, riverBankSurface, terrainGeometry, terrainShader } from "./terrainSurface";
 import { coastalPaintedRoad, coastalRoadFinish } from "./coastalRoadPaint";
 
 export function TerrainSurface({ item, wireframe, concrete, asphalt, rain, photo, field, neighbours }: {
   item: LayoutObject; wireframe: boolean; concrete?: DataTexture | null; asphalt?: DataTexture | null; rain?: MeshStandardMaterial["onBeforeCompile"]; photo?: MeshStandardMaterial; field?: DataTexture | null; neighbours?: LayoutObject[];
 }) {
   const soil = field && naturalSurface(item);
+  const riverBank=riverBankSurface(item);
   const tracks = (soil === "sand" || soil === "dirt") && !!item.terrain?.trail && item.terrain.columns === 3;
   const mode = asphalt || rain ? "asphalt" : concrete ? "concrete" : tracks ? "tracks" : soil ? "soil" : "plain";
   const geometry = useMemo(() => terrainGeometry(item, mode, neighbours), [item, mode, neighbours]);
@@ -43,8 +44,8 @@ export function TerrainSurface({ item, wireframe, concrete, asphalt, rain, photo
       onBeforeCompile={asphaltFinish} customProgramCacheKey={()=>["district-asphalt",!!asphalt,!!photo,!!rain,painted].join("-")}/> :
       concrete ? <meshStandardMaterial key="concrete" color={item.color} roughness={.95} side={DoubleSide}
       onBeforeCompile={surfaceShader(concrete,"concrete")} customProgramCacheKey={()=>"exchange-walk"}/> :
-      field && soil ? <meshStandardMaterial key={field.uuid + soil + mode} color={item.color} roughness={.95} side={DoubleSide}
-        onBeforeCompile={terrainShader(field, soil, tracks)} customProgramCacheKey={() => "land-" + mode}/> :
+      field && soil ? <meshStandardMaterial key={field.uuid + soil + mode + riverBank} color={item.color} roughness={.95} side={DoubleSide}
+        onBeforeCompile={terrainShader(field, soil, tracks, riverBank)} customProgramCacheKey={() => "land-" + mode + (riverBank ? "-river-bank":"")}/> :
       <meshStandardMaterial key="plain" color={colors ? "#ffffff" : item.color} vertexColors={colors}
         roughness={.95} side={DoubleSide} wireframe={wireframe}/>}
   </mesh>;

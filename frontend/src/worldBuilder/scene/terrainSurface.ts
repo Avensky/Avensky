@@ -7,6 +7,11 @@ import { coastalPaintedRoad } from "./coastalRoadPaint.ts";
 
 type Soil = "grass" | "dirt" | "sand";
 
+// The scenery:2 river has two additional shallow samples on each bank.
+// Legacy drafts and all other terrain retain their existing finish.
+export const riverBankSurface = (item:LayoutObject) => item.piece === "terrain-grid" &&
+  item.terrain?.columns === 33 && /(?:^|-)vale-sector-\d+$/.test(item.id);
+
 export function naturalSurface(item: LayoutObject): Soil | undefined {
   if (item.piece !== "terrain-grid" || !item.terrain) return;
   const { surface } = item.terrain;
@@ -57,6 +62,11 @@ export function terrainGeometry(item: LayoutObject, mode: "asphalt" | "concrete"
   mesh.setAttribute("position", positions);
   mesh.setIndex(terrainIndices(grid));
   mesh.computeVertexNormals();
+  const bankHeights=riverBankSurface(item) ? grid.points.map((p,i)=>{
+    const shore=grid.points[Math.floor(i/grid.columns)*grid.columns+13];
+    return (p[1]-shore[1])*item.size[1];
+  }) : null;
+  if (bankHeights) mesh.setAttribute("riverBankHeight",new Float32BufferAttribute(bankHeights,1));
   if (mode === "asphalt" && (grid.columns === 2 || grid.columns === 4)) {
     // Distances to both banks interpolate across each pair on a curved road.
     const banks = [];
@@ -94,7 +104,14 @@ export function terrainGeometry(item: LayoutObject, mode: "asphalt" | "concrete"
       const slope = Math.abs(mesh.attributes.normal.getY(i));
       const steep = Math.min(1, Math.max(0,(.86-slope)*4));
       const grain = Math.sin(117*x+19*y+76*z)*.09 + Math.cos(61*z-51*y)*.065;
-      tint.copy(color).lerp(stone,steep).multiplyScalar(.95+grain);
+      tint.copy(color).lerp(stone,steep);
+      if (bankHeights) {
+        const height=bankHeights[i], mask=1-Math.min(1,Math.max(0,(height-.6)/2));
+        const shore=new Color("#a79570").lerp(stone,.5+.28*Math.sin(z*25+x*14));
+        shore.multiplyScalar(height<.15 ? .64:1);
+        tint.lerp(shore,mask);
+      }
+      tint.multiplyScalar(.95+grain);
       colors.push(tint.r,tint.g,tint.b);
     });
     mesh.setAttribute("color", new Float32BufferAttribute(colors, 3));
@@ -103,13 +120,14 @@ export function terrainGeometry(item: LayoutObject, mode: "asphalt" | "concrete"
   return mesh;
 }
 
-export function terrainShader(field: DataTexture, soil: Soil, tracks: boolean): MeshStandardMaterial["onBeforeCompile"] {
+export function terrainShader(field: DataTexture, soil: Soil, tracks: boolean, riverBank=false): MeshStandardMaterial["onBeforeCompile"] {
   return shader => {
     shader.uniforms.landField = { value: field };
     shader.uniforms.bareSoil = { value: Number(soil !== "grass") };
     shader.uniforms.looseSand = { value: Number(soil === "sand") };
     shader.vertexShader = `
       varying vec3 landPoint;
+      ${riverBank ? "attribute float riverBankHeight; varying float bankElevation;" : ""}
       ${tracks ? "attribute float crossTrack; attribute vec4 bankColor; varying float trackOffset; varying vec4 bank;" : ""}
     ` + shader.vertexShader.replace("#include <begin_vertex>", `
       #include <begin_vertex>
@@ -119,11 +137,13 @@ export function terrainShader(field: DataTexture, soil: Soil, tracks: boolean): 
         landPoint = (modelMatrix * vec4(position, 1.)).xyz;
       #endif
       ${tracks ? "trackOffset = crossTrack; bank = bankColor;" : ""}
+      ${riverBank ? "bankElevation = riverBankHeight;" : ""}
     `);
     shader.fragmentShader = `
       uniform sampler2D landField;
       uniform float bareSoil, looseSand;
       varying vec3 landPoint;
+      ${riverBank ? "varying float bankElevation;" : ""}
       ${tracks ? "varying float trackOffset; varying vec4 bank;" : ""}
       float landNoise(vec2 uv) { return texture2D(landField, uv).r - .46; }
     ` + shader.fragmentShader.replace("#include <normal_fragment_maps>", `
@@ -160,6 +180,14 @@ export function terrainShader(field: DataTexture, soil: Soil, tracks: boolean): 
       float seam = 1. - smoothstep(.008, .048, abs(strata + .055 + fissure * .42));
       stone *= max(.28, 1. + strata * .74 + fissure * .9 - seam * .20 + highland * .22);
       diffuseColor.rgb = mix(cover, stone, rock) * (1. + clump * .76 + grain * .84 + drift * .27);
+      ${riverBank ? `
+        float bankMask = 1. - smoothstep(1.2, 2.8, bankElevation + clump * .8);
+        float sandPocket = smoothstep(-.16, .20, drift + clump * .65 + sin(p.z * .043) * .13);
+        vec3 shingle = mix(vec3(.13, .145, .134), vec3(.34, .285, .185), sandPocket);
+        float wetBank = 1. - smoothstep(.02, .60, bankElevation);
+        shingle *= (1. - .40 * wetBank) * (1. + grain * .46 + fissure * .25);
+        diffuseColor.rgb = mix(diffuseColor.rgb, shingle, bankMask);
+      ` : ""}
       // Wind ripples fade below the pixel footprint to avoid sparkle.
       float phase = dot(p.xz, vec2(5.2, 16.4)) + clump * 28. + grain * .8;
       float ripple = looseSand * (1. - smoothstep(.6, 3., fwidth(phase))) * sin(phase);
@@ -174,6 +202,7 @@ export function terrainShader(field: DataTexture, soil: Soil, tracks: boolean): 
       vec3 grit = vec3(grain, strata * rock, clump - grain * .5 + ripple * .22);
       normal = normalize(normal + mat3(viewMatrix) * grit * (.24 + rock * .55));
       roughnessFactor = clamp(.92 - rock * .18 + grain * .19, .55, 1.);
+      ${riverBank ? "roughnessFactor = mix(roughnessFactor, .44, bankMask * wetBank);" : ""}
     `);
   };
 }

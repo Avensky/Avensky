@@ -545,6 +545,11 @@ installed private recordings is still needed to tune the mix.
 
 ## World Builder delivery and original ZIP backup
 
+The previously inventoried **River Mountains / River Pass** source used the older
+`staging/source/river-pass/` operator route. Its archive is not represented by the
+newer generic `World-Sources-Index.json`. Check its existing receipt or exact source
+prefix before scheduling another transfer: [River Mountains source recovery](../../docs/assets/RIVER_MOUNTAINS_SOURCE.md).
+
 [World asset delivery](../../.github/workflows/world-delivery.yml) checks the model manifest on pull requests. On matching main changes it reads all registered private World Builder GLBs, including referenced LODs and fallbacks, with exact-key GitHub OIDC sessions. A separate report tracks storage availability without delaying unrelated frontend releases. A push with `[check-sources]` in its commit message or a manual run also checks the Rainy Urban City source ZIP and looks for a reviewed city package if necessary. No ZIP contents go into the public report.
 
 The check tries the SHA-256 object and both named paths in gateway order, falling back only after 403 or 404. A 403 might mean either missing data or restricted access. A corrupt first response blocks fallback. The check reports storage bytes as seen by the publisher. Verify the authenticated staging route separately, particularly for releases with pinned layouts. Tracked files and user-installed local packs have separate delivery paths.
