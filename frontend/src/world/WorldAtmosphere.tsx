@@ -84,6 +84,10 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   const economicalShadows = touch || quality === "fast";
   const shadowSize = geographicShadows ? (economicalShadows ? 512 : 1024) : 0;
   const shadowExtent = economicalShadows ? 42 : 68;
+  // A texel-sized normal offset keeps shallow river banks and coastal shelves
+  // from shadowing themselves. Preserve the established city rig's bias.
+  const shadowNormalBias = shadowSize && map?.map_id !== "mini_san_diego"
+    ? shadowExtent * 2 / shadowSize : .045;
   const shadowFollow = useRef({
     side: new Vector3(), up: new Vector3(), ahead: new Vector3(), lastEye: new Vector3(), next: -Infinity,
   });
@@ -109,10 +113,10 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
     });
     shadow.camera.updateProjectionMatrix();
     shadow.bias = -.00012;
-    shadow.normalBias = .045;
+    shadow.normalBias = shadowNormalBias;
     shadow.autoUpdate = false;
     shadowFollow.current.next = -Infinity;
-  }, [shadowSize, shadowExtent]);
+  }, [shadowSize, shadowExtent, shadowNormalBias]);
   const waters = useMemo(() => layoutObjects?.filter(isWaterRegion) ?? [], [layoutObjects]);
   const { submergedAt } = useMemo(() => cameraWater(map), [map]);
   const fall = useMemo(() => runoffFor(map), [map]);

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import { checkWeatherGl, webGL } from './helpers/weatherGl.mjs';
 
@@ -85,7 +86,7 @@ test('sun flare respects scene depth, leaf holes, mirrors and repeated disposal'
       error: gl.getError() };
     target.dispose(); small.dispose(); renderer.dispose();
   `;
-  const result = await build({ configFile: false, logLevel: 'error',
+  const result = await build({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error',
     plugins: [{ name: 'sun-flare-check', resolveId: id => id === entry ? '\0' + entry : undefined,
       load: id => id === '\0' + entry ? source : undefined }],
     build: { write: false, minify: true, rollupOptions: { input: entry, output: { format: 'iife' } } },
