@@ -1,4 +1,4 @@
-import {reviewInterchange, surveyURL} from "../../scripts/gis/review-interchange.mjs";
+import {reviewInterchange, surveyURL, adjoiningURL, traceOpenEnds} from "../../scripts/gis/review-interchange.mjs";
 import {reviewRamps} from "../../scripts/gis/ramp-terrain-review.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -132,4 +132,30 @@ test("truncated data, duplicate IDs and ambiguous multipart geometry fail before
   assert.throws(()=>reviewInterchange(data),/Duplicate/);
   data.features[1].geometry.type="MultiLineString";
   assert.throws(()=>reviewInterchange(data),/split geometry/);
+});
+
+test("adjoining lookup is bounded, attribute-only and includes streets outside the clip",()=>{
+  const {openEnds}=reviewInterchange(sampleInterchange());
+  const q=adjoiningURL(openEnds).searchParams;
+  assert.equal(q.get("where"),"fnode IN (10,13) OR tnode IN (10,13)");
+  assert.equal(q.get("returnGeometry"),"false");
+  assert.ok(!q.has("geometry"));
+  assert.throws(()=>adjoiningURL([{at:"1 OR 1=1@0"}]),/source nodes/);
+  assert.throws(()=>adjoiningURL(Array.from({length:101},(_,i)=>({at:(i+1)+"@2"}))),/source nodes/);
+});
+
+test("node trace separates other levels, status gaps and local roads without closing an endpoint",()=>{
+  const ends=[{at:"10@1",id:"1"}];
+  const row=(roadsegid,segclass,t_level,segstat="C")=>({attributes:{
+    roadsegid,segclass,segstat,fnode:20+roadsegid,tnode:10,f_level:1,t_level
+  }});
+  const features=[row(1,1,1),row(2,8,1,"M"),row(3,9,2),row(4,4,1),row(5,1,1," "),row(6,1,null)];
+  const report=traceOpenEnds(ends,{features});
+  assert.deepEqual(report,[{at:"10@1",id:"1",highway:1,otherRoad:1,otherLevel:1,unconfirmed:1,unknownLevel:1}]);
+  assert.deepEqual(ends,[{at:"10@1",id:"1"}]);
+  assert.throws(()=>traceOpenEnds(ends,{features,exceededTransferLimit:true}),/Incomplete/);
+  assert.throws(()=>traceOpenEnds(ends,{features:features.slice(1)}),/original endpoint/);
+  assert.throws(()=>traceOpenEnds(ends,{features:[...features,features[0]]}),/Invalid adjoining/);
+  features[0].attributes.t_level=3;
+  assert.throws(()=>traceOpenEnds(ends,{features}),/original endpoint/);
 });

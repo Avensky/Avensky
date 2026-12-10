@@ -23,8 +23,8 @@ export function surveyURL() {
   return query;
 }
 
-async function fetchPilot() {
-  const response = await fetch(surveyURL(), { signal: AbortSignal.timeout(45000), redirect: "error" });
+async function fetchSurvey(url) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(45000), redirect: "error" });
   if (!response.ok) throw Error("Roads_All request failed: " + response.status);
   const chunks = [];
   let bytes = 0;
@@ -34,6 +34,59 @@ async function fetchPilot() {
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
+
+// One attribute-only lookup across all road classes. Matching a node number
+// never establishes physical continuity, a legal turn or a measured deck.
+export function adjoiningURL(openEnds) {
+  const nodes = [...new Set(openEnds.map(e => e.at.split("@")[0]))];
+  if (!nodes.length || nodes.length > 100 ||
+      nodes.some(n => !/^[1-9]\d*$/.test(n) || !Number.isSafeInteger(Number(n))))
+    throw Error("Expected 1–100 source nodes");
+  const list = nodes.join(",");
+  const url = new URL(layer + "/query");
+  url.search = new URLSearchParams({
+    where: `fnode IN (${list}) OR tnode IN (${list})`, returnGeometry: "false", f: "json",
+    outFields: "roadsegid,segclass,segstat,fnode,tnode,f_level,t_level"
+  });
+  return url;
+}
+
+export function traceOpenEnds(openEnds, response) {
+  if (response?.error || response?.exceededTransferLimit || !Array.isArray(response?.features) ||
+      response.features.length > 1000) throw Error("Incomplete adjoining roads");
+  const seen = new Set();
+  const arms = new Map();
+  for (const {attributes} of response.features) {
+    const field = key => attributes?.[key] ?? attributes?.[key.toUpperCase()];
+    const id = field("roadsegid");
+    if (!Number.isSafeInteger(id) || id <= 0 || seen.has(id)) throw Error("Invalid adjoining road ID");
+    if (!/^\d+$/.test(String(field("segclass")))) throw Error("Invalid adjoining class");
+    seen.add(id);
+    for (const side of ["f","t"]) {
+      const node = field(side + "node");
+      if (!Number.isSafeInteger(node) || node <= 0) throw Error("Invalid adjoining node");
+      if (!arms.has(node)) arms.set(node, []);
+      arms.get(node).push({id:String(id), level:field(side + "_level"),
+        confirmed:["C","M"].includes(field("segstat")), highway:classes.includes(String(field("segclass")))});
+    }
+  }
+  return openEnds.map(({at,id}) => {
+    const [node,level] = at.split("@").map(Number);
+    const neighbors = arms.get(node) ?? [];
+    if (!neighbors.some(a => a.id === id && a.level === level && a.confirmed))
+      throw Error("Adjoining lookup missing original endpoint");
+    const counts = {highway:0, otherRoad:0, unconfirmed:0, otherLevel:0, unknownLevel:0};
+    for (const arm of neighbors) {
+      if (arm.id === id) continue;
+      if (!Number.isInteger(arm.level) || arm.level < 0 || arm.level > 9) counts.unknownLevel++;
+      else if (arm.level !== level) counts.otherLevel++;
+      else if (!arm.confirmed) counts.unconfirmed++;
+      else if (arm.highway) counts.highway++;
+      else counts.otherRoad++;
+    }
+    return {at,id,...counts};
+  });
 }
 
 export function reviewInterchange(input) {
@@ -102,8 +155,13 @@ export function reviewInterchange(input) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const file = process.argv[2];
   if (!file) throw Error("Usage: node scripts/gis/review-interchange.mjs --pilot | INPUT.geojson");
-  const input = file === "--pilot" ? await fetchPilot() : JSON.parse(readFileSync(file, "utf8"));
+  const input = file === "--pilot" ? await fetchSurvey(surveyURL()) : JSON.parse(readFileSync(file, "utf8"));
   const report = reviewInterchange(input);
+  if (process.argv[3] === "--trace") {
+    if (file !== "--pilot") throw Error("Only the public pilot can request adjoining roads");
+    report.adjoining = report.openEnds.length
+      ? traceOpenEnds(report.openEnds, await fetchSurvey(adjoiningURL(report.openEnds))) : [];
+  }
   console.log(JSON.stringify(report, null, 2));
   if (report.issues.length || report.openEnds.length) process.exitCode = 1;
 }

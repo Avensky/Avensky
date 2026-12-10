@@ -230,3 +230,39 @@ trace the open ends to their adjoining roads, and reconcile direction, deck
 measurements, datum and usage rights. If source access remains unavailable,
 advance independent ramp taper and lane continuity tests on the synthetic
 district. Keep external survey files outside the repository.
+
+### R05 adjoining roads · December 10, 2026
+
+Against `133584e`, run `node scripts/gis/review-interchange.mjs --pilot --trace`.
+The second request looks up both ends of every road class by node ID, with
+no geometry and at most 100 distinct nodes. It checks the original arms are
+still present. Only matching relative levels with C or M status count as
+candidate continuations. No lookup changes the graph or clears a warning.
+
+The live Roads_All clip returned 29 mainline, 23 transition and 6 entry/exit
+records. Three I-5 records had blank status. The first pass found 41 candidate
+joins and 16 open ends. The second pass accounted for all 16.
+
+| Same-level evidence | Open ends |
+| --- | ---: |
+| Highway candidate outside the initial selection | 6 |
+| Other road class | 5 |
+| Only an unconfirmed record | 5 |
+
+Six of these nodes also had 12 arms at other levels. Connecting by node alone
+would admit those candidates incorrectly. Exit 1 remains expected. Verify
+the three blank statuses independently before tracing permitted movements.
+Check address order against directional evidence and survey actual pavement
+and deck heights in a common datum. No permissions or elevations were inferred.
+
+The [City listing](https://data.sandiego.gov/datasets/gis-roads-all/) links
+to PDDL. The queried [SanGIS service item](https://geo.sandag.org/portal/sharing/rest/content/items/66ca42638c794646aa85f689a613a5f2?f=pjson)
+has its own notice covering scale, attribution and redistribution. In
+particular, altered data cannot be represented as an original SanGIS product.
+This review retains aggregate results only. No raw survey, derived alignment
+or permission to publish a detailed game map is included.
+
+Node 24 passed 26 tests with zero skips using
+`node --test frontend/tests/{regional-road-network,gis-centerline-intake,binational-roads,geo-freeway-interchange}.test.mjs`.
+Next, measure both connector directions, pavement overlap and grades directly
+from the existing game generator while source verification remains open.
