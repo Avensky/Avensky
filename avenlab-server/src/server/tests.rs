@@ -7,6 +7,7 @@ mod kayak_crew;
 mod alpine;
 mod water_crossings;
 mod geo_district;
+mod regional;
 mod times_square;
 mod character_deletion;
 mod relationships;
