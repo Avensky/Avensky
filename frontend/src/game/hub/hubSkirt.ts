@@ -79,9 +79,12 @@ function fitLayer(mesh: SkinnedMesh, pelvis: number, inner: boolean) {
   const front = new BufferAttribute(new Float32Array(position.count * 3), 3);
   const back = new BufferAttribute(new Float32Array(position.count * 3), 3);
   const gather = new BufferAttribute(new Float32Array(position.count * 3), 3);
+  // The outer waistband slopes across .97 m. Stop between rows so its
+  // overlapping edges keep their original skinning together on a backstep.
+  const waist = inner ? .97 : .95;
   for (let i = 0; i < position.count; i++) {
     const y = position.getY(i);
-    if (y >= .97) continue;
+    if (y >= waist) continue;
     const x = position.getX(i), z = position.getZ(i) - .022;
     const radius = Math.hypot(x, z);
     if (radius < .001) continue;

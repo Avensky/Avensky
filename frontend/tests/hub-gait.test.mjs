@@ -45,7 +45,7 @@ function checkSkirtLayers(root, motion) {
   const shoe = root.getObjectByName('CLOTH_FEET_SHOES');
   const identity = new Matrix4();
   let z = 0;
-  for (const speed of [1.05, 2.45, 5.15, -1.5, 0]) {
+  for (const speed of [1.05, 2.45, 5.15, -1.35, -2.8, 0]) {
     for (let tick = 0; tick < 90; tick++) {
       z += speed / 60;
       motion.update(1 / 60, { grounded: true, speed: Math.abs(speed), yaw: 0, feet: [0, 0, z] });
@@ -87,6 +87,16 @@ function checkSkirtLayers(root, motion) {
   }
   assert.ok(outer.material.vertexColors && color.count === position.count);
   assert.equal(inner.material.vertexColors, liningColors);
+  // The whole waistband must follow the original rig, including the dipped
+  // edges that would otherwise fold through one another while backpedaling.
+  for (let i = 0; i < original.count; ++i) {
+    if (original.getY(i) < .95) continue;
+    for (const key of ['skinIndex', 'skinWeight']) {
+      for (let j = 0; j < 4; ++j) {
+        assert.equal(outer.geometry.attributes[key].getComponent(i, j), source[0].attributes[key].getComponent(i, j));
+      }
+    }
+  }
   // Inward shading on a stretched fold produces bright streaks even when
   // the layers never meet. Check every side down to the trim, including UV seams.
   const n = new Vector3(), along = new Vector3();
