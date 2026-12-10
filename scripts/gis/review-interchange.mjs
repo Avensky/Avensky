@@ -30,8 +30,42 @@ export function nativeSurveyURL() {
   url.searchParams.set("f","json");
   url.searchParams.set("outSR","2230");
   url.searchParams.set("returnZ","true");
-  url.searchParams.set("outFields","roadsegid,segclass,segstat,oneway,frxcoord,frycoord,toxcoord,toycoord");
+  url.searchParams.set("outFields","roadsegid,segclass,segstat,oneway,rd20full,fnode,tnode,f_level,t_level,frxcoord,frycoord,toxcoord,toycoord");
   return url;
+}
+
+// Caltrans names this movement. Compare the two possible readings of F
+// without assigning legal direction to any segment. Return counts only.
+function connectorLength(rows, reverse, toleranceFt) {
+  const source="SR-905 WB", target="I-5 NB";
+  const edges=rows.map(({a,path})=>{
+    const ends=[
+      {node:a.fnode,level:a.f_level,point:path[0]},
+      {node:a.tnode,level:a.t_level,point:path.at(-1)}
+    ];
+    const [start,end]=reverse ? ends.reverse() : ends;
+    return {start,end,name:a.rd20full,kind:String(a.segclass)};
+  });
+  const queue=edges.filter(e=>e.name===source && e.kind==="1").map(edge=>({edge,length:1}));
+  const seen=new Set(queue.map(q=>q.edge));
+  for (const {edge,length} of queue) {
+    const {node,level,point}=edge.end;
+    for (const next of edges) {
+      if (seen.has(next) || next.start.node!==node || next.start.level!==level) continue;
+      const [x,y]=next.start.point;
+      if (Math.hypot(point[0]-x,point[1]-y)>toleranceFt) continue;
+      if (next.name===target && next.kind==="1") {
+        if (length>1) return length+1;
+        continue;
+      }
+      // Restrict the comparison to the named connector. Class 1 can
+      // occur within a ramp, so class alone cannot identify a mainline.
+      if (!["I-5 NB ON RA","I-5 NB RA"].includes(next.name)) continue;
+      seen.add(next);
+      queue.push({edge:next,length:length+1});
+    }
+  }
+  return null;
 }
 
 export function reviewNativeSurvey(input) {
@@ -39,7 +73,7 @@ export function reviewNativeSurvey(input) {
   if ((sr?.latestWkid ?? sr?.wkid)!==2230 || input?.error || input?.exceededTransferLimit ||
       !Array.isArray(input?.features) || !input.features.length || input.features.length>1000)
     throw Error("Incomplete native survey or wrong coordinate system");
-  const ids=new Set(), toleranceFt=.01;
+  const ids=new Set(), toleranceFt=.01, eligible=[];
   const counts={"1":0,"8":0,"9":0};
   const order={forward:0,reversed:0,ambiguous:0,unmatched:0,missing:0};
   const codes={F:0,T:0,B:0,unknown:0};
@@ -71,12 +105,19 @@ export function reviewNativeSurvey(input) {
     if (forward<=toleranceFt && reverse<=toleranceFt) order.ambiguous++;
     else if (forward<=toleranceFt) {
       order.forward++;
+      if (a.oneway==="F" && ["C","M"].includes(a.segstat) && a.fnode!==a.tnode &&
+          [a.fnode,a.tnode].every(n=>Number.isSafeInteger(n) && n>0) &&
+          [a.f_level,a.t_level].every(n=>Number.isInteger(n) && n>=0 && n<=9))
+        eligible.push({a,path});
       maxForwardErrorFt=Math.max(maxForwardErrorFt ?? 0,forward);
     } else if (reverse<=toleranceFt) order.reversed++;
     else order.unmatched++;
   }
   return {status:"survey_reference_only",directionVerified:false,deckVerified:false,
-    records:ids.size,counts,unconfirmed,toleranceFt,maxForwardErrorFt,order,codes,z};
+    records:ids.size,counts,unconfirmed,toleranceFt,maxForwardErrorFt,order,codes,z,
+    west905ToNorth5:{eligible:eligible.length,
+      forwardSegments:connectorLength(eligible,false,toleranceFt),
+      reverseSegments:connectorLength(eligible,true,toleranceFt)}};
 }
 
 async function fetchSurvey(url) {
@@ -216,7 +257,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const native=reviewNativeSurvey(await fetchSurvey(nativeSurveyURL()));
     console.log(JSON.stringify(native,null,2));
     if (native.order.forward!==native.records || native.unconfirmed || native.codes.unknown ||
-        classes.some(c=>!native.counts[c])) process.exitCode=1;
+        classes.some(c=>!native.counts[c]) || !native.west905ToNorth5.forwardSegments ||
+        native.west905ToNorth5.reverseSegments!==null) process.exitCode=1;
   } else {
     const input = file === "--pilot" ? await fetchSurvey(surveyURL()) : JSON.parse(readFileSync(file, "utf8"));
     const report = reviewInterchange(input);

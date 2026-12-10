@@ -691,3 +691,27 @@ Next, reconcile candidate node flow against independent travel-direction
 evidence and investigate the three unconfirmed records. The narrow-fork
 track interval study remains available independently. No real alignment
 or map changes, vehicle replay, browser or device verification.
+
+### R05 · Westbound SR 905 to northbound I-5 · December 10, 2026
+
+Parent `eef8b36676eae6f91f625c404638c0dcb42eab39`. The [Caltrans SR 905
+report](https://roads.dot.ca.gov/?roadnumber=SR-905) at 02:16 Pacific on
+December 10 named this connector in a temporary construction restriction.
+The report is dynamic. It corroborates the movement, without establishing
+individual GIS segment permissions, availability or a permanent closure.
+
+Run `node scripts/gis/review-interchange.mjs --pilot --native`. Among
+55 eligible F-coded records, the shortest candidate chain contained six
+segments in recorded order. The opposite interpretation yielded no match
+within the query bounds and named connector subset. The search includes
+class 1 ramp records, requires matching nodes and relative levels and checks
+the actual endpoint separation in native coordinates. It emits no geometry
+or route IDs. These are alternative interpretations of one named movement,
+not a reverse driving test.
+
+Both live queries matched. Exit 1 remains expected for three unconfirmed
+statuses. All 83 tests passed with zero skips across the same 13 suites.
+Synthetic controls reverse the source order and break individual joins.
+Next, seek independent corroboration for the remaining movements and
+resolve blank status records. Keep the datum, measured decks and rights
+gates open. No installed layout, physics replay or device result changed.

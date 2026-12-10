@@ -218,3 +218,39 @@ test("wrong frames, duplicate segments and truncated or multipart surveys fail c
   data.features[0].geometry.paths.push([]);
   assert.throws(()=>reviewNativeSurvey(data),/single native path/);
 });
+
+function syntheticMovement() {
+  const data=nativeTrial();
+  data.features=["SR-905 WB","I-5 NB ON RA","I-5 NB RA","I-5 NB"].map((rd20full,i)=>({
+    attributes:{roadsegid:i+1,rd20full,segstat:"M",segclass:i===1?"8":"1",oneway:"F",
+      fnode:i+1,tnode:i+2,f_level:1,t_level:1,frxcoord:10*i,frycoord:0,toxcoord:10*i+10,toycoord:0},
+    geometry:{paths:[[[10*i,0,0],[10*i+10,0,0]]]}
+  }));
+  return data;
+}
+
+test("named connector comparisons are independent of input order and never grant direction",()=>{
+  const data=syntheticMovement();
+  data.features.reverse();
+  const r=reviewNativeSurvey(data);
+  assert.deepEqual(r.west905ToNorth5,{eligible:4,forwardSegments:4,reverseSegments:null});
+  assert.equal(r.directionVerified,false);
+  for (const {attributes:a,geometry} of data.features) {
+    [a.fnode,a.tnode]=[a.tnode,a.fnode];
+    [a.frxcoord,a.toxcoord]=[a.toxcoord,a.frxcoord];
+    geometry.paths[0].reverse();
+  }
+  assert.deepEqual(reviewNativeSurvey(data).west905ToNorth5,
+    {eligible:4,forwardSegments:null,reverseSegments:4});
+});
+
+test("a matching road name cannot override level, status, node, code or endpoint gaps",()=>{
+  for (const change of [{f_level:2},{t_level:null},{oneway:"T"},{segstat:null},{fnode:99},{rd20full:"I-5 SB"}]) {
+    const data=syntheticMovement();
+    Object.assign(data.features[1].attributes,change);
+    assert.equal(reviewNativeSurvey(data).west905ToNorth5.forwardSegments,null);
+  }
+  const data=syntheticMovement(), arm=data.features[1];
+  arm.geometry.paths[0][0][0]=arm.attributes.frxcoord=10.1;
+  assert.equal(reviewNativeSurvey(data).west905ToNorth5.forwardSegments,null);
+});
