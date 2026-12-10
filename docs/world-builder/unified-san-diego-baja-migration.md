@@ -324,3 +324,24 @@ old ID. The guest's existing terrain sequence survived.
 This exercises local protocol clients. Browser rendering and device
 sessions remain open. Next, check the on-disk Harbor return route and
 recovery from inconsistent client terrain windows.
+
+### Harbor return and retained tiles · parent `e406f742b3412d42d66084666fa53a00ca25d629`
+
+A shortened terrain range previously let a stale tile survive a replacement.
+The client now checks that all streamed tiles occupy one contiguous range
+with unique IDs. Broken ranges take the existing reconnect path before
+the map changes. The damaged-window test failed before the fix.
+
+The Harbor test now reads exported files for only the required owners,
+evicts stale sectors and returns via the shops, Orange and park decks.
+Six visited cells required four to seven owners each. The initial set was
+restored. This is offline coverage of the bridge–strand section only.
+The package check found 2,047 objects, 880 sectors and 19 sources still
+awaiting alignment. The package remains marked runtime_ready=false.
+
+All 17 focused Node tests and frontend TypeScript checks passed. An
+offline replay of 14 synthetic deltas over installed objects restored
+the original 378-tile window. The driven socket results above predate
+this client guard. Next, repeat the socket drive with the guard, then
+check reconnect after a dropped delta against a fresh server admission.
+A driven Harbor lap and browser rendering remain unverified.

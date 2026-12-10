@@ -31,3 +31,18 @@ test("late rooms and revisions are ignored, incomplete or repeated terrain force
   const legacy={...map,regionalLand:undefined};
   assert.equal(applyRegionalLand(legacy,d),legacy);
 });
+
+test("a damaged retained window cannot duplicate or strand terrain on return",()=>{
+  const returning={...d,order:[a.id,c.id]};
+  const damaged=[
+    {...map,regionalLand:{...map.regionalLand,count:1}},
+    {...map,regionalLand:{...map.regionalLand,start:2,count:0}},
+    {...map,authored_layout:{...layout,objects:[road,a,a,water]}},
+    {...map,authored_layout:{...layout,objects:[road,a,b,water,c]}},
+  ];
+  for(const current of damaged){
+    const before=structuredClone(current);
+    assert.ok(applyRegionalLand(current,returning)===null,"request a fresh admission");
+    assert.deepEqual(current,before);
+  }
+});

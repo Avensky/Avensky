@@ -104,33 +104,58 @@ test("read back the regional export and reject missing dependencies, wrong secto
   assert.throws(verify,/Stored manifest/);
 });
 
-test("Harbor Loop bridge, village and strand remain connected when only neighboring owners load",()=>{
+test("Harbor Loop loads neighboring owners outbound through the village and back through the park",t=>{
   const source=JSON.parse(readFileSync(new URL("../../avenlab-server/src/assets/blocks/binational_practice_colliders.json",import.meta.url)));
-  const {sectors,coverage,cell_m}=partitionWorldObjects(source.authored_layout.objects);
-  const owners=new Map(sectors.map(s=>[s.id,s.objects]));
+  const temp=mkdtempDisposableSync(join(tmpdir(),"avensky-harbor-"));
+  t.after(()=>temp.remove());
+  buildUnifiedSectorPackage({out:temp.path});
+  const read=file=>JSON.parse(readFileSync(join(temp.path,file),"utf8"));
+  const {sectors,coverage,cell_m,world_map}=read("manifest.json");
+  assert.equal(world_map,source.map_id);
+  const files=new Map(sectors.map(s=>[s.id,s.file]));
   const cells=new Map(coverage.map(c=>[c.id,c.load_sectors]));
-  const route=["bay-bridge-0","bay-bridge-1","bay-village-0",
-    "bay-strand-0","bay-strand-1","bay-strand-2","bay-strand-3","bay-strand-4"];
+  const resident=new Map();
+  function load(cell){
+    const required=new Set(cells.get(cell));
+    for(const key of resident.keys()) if(!required.has(key)) resident.delete(key);
+    for(const key of required){
+      if(resident.has(key)) continue;
+      const sector=read(files.get(key));
+      assert.equal(sector.map_id,world_map);
+      assert.equal(sector.id,key);
+      resident.set(key,sector.objects);
+    }
+    return [...resident.values()].flat();
+  }
+  const bridge=["bay-bridge-0","bay-bridge-1"];
+  const strand=Array.from({length:5},(_,i)=>"bay-strand-"+i);
+  const outbound=[...bridge,"bay-village-0",...strand];
+  const alternate=[...bridge,"bay-park-0","bay-orange-0","bay-shops-0",...strand];
   // Decode the installed two-column decks independently of the sector bounds.
   // At a join the receiving cell must be able to request both deck owners.
-  let previous;
+  let previous,initial;
   const visited=new Set();
-  for(const id of route){
-    const deck=source.authored_layout.objects.find(o=>o.id===id);
-    assert.ok(deck?.solid && deck.yaw===0 && deck.terrain.columns===2,id);
-    const points=deck.terrain.points;
-    for(let i=0;i<points.length;i+=2){
-      const center=deck.position.map((v,k)=>v+deck.size[k]*(points[i][k]+points[i+1][k])/2);
-      const cell="s_"+Math.floor(center[0]/cell_m)+"_"+Math.floor(center[2]/cell_m);
-      visited.add(cell);
-      const loaded=cells.get(cell).flatMap(owner=>owners.get(owner));
-      assert.equal(loaded.filter(o=>o.id===id).length,1,id+" in "+cell);
-      if(i===0 && previous){
-        assert.ok(Math.hypot(...center.map((v,k)=>v-previous.center[k]))<.01,id);
-        assert.ok(loaded.some(o=>o.id===previous.id),previous.id+" into "+cell);
+  for(const [route,back] of [[outbound,false],[alternate.reverse(),true]]){
+    for(const id of route){
+      const deck=source.authored_layout.objects.find(o=>o.id===id);
+      assert.ok(deck?.solid && deck.yaw===0 && deck.terrain.columns===2,id);
+      const points=deck.terrain.points;
+      for(let offset=0;offset<points.length;offset+=2){
+        const i=back?points.length-2-offset:offset;
+        const center=deck.position.map((v,k)=>v+deck.size[k]*(points[i][k]+points[i+1][k])/2);
+        const cell="s_"+Math.floor(center[0]/cell_m)+"_"+Math.floor(center[2]/cell_m);
+        visited.add(cell);
+        const loaded=load(cell);
+        initial??=new Set(resident.keys());
+        assert.equal(loaded.filter(o=>o.id===id).length,1,id+" in "+cell);
+        if(offset===0 && previous){
+          assert.ok(Math.hypot(...center.map((v,k)=>v-previous.center[k]))<.01,id);
+          assert.ok(loaded.some(o=>o.id===previous.id),previous.id+" into "+cell);
+        }
+        previous={id,center};
       }
-      previous={id,center};
     }
   }
   assert.ok(visited.size>1);
+  assert.deepEqual(new Set(resident.keys()),initial);
 });

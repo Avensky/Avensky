@@ -20,9 +20,16 @@ export function applyRegionalLand(map: MapSnapshot | null, delta: Delta): MapSna
       !Number.isSafeInteger(count) || count < 0 || start + count > layout.objects.length ||
       !Array.isArray(delta.order) || !Array.isArray(delta.added) ||
       delta.order.length > 2048 || delta.added.length > delta.order.length) return null;
-  const previous = layout.objects.slice(start, start + count);
-  if (!previous.every(tile)) return null;
-  const available = new Map(previous.map(o => [o.id, o]));
+  // The server replaces one contiguous run. A tile outside it would survive
+  // every splice and could appear twice when the driver returns.
+  const available = new Map<string, LayoutObject>();
+  for (const [index, object] of layout.objects.entries()) {
+    const retained = index >= start && index < start + count;
+    if (tile(object) !== retained) return null;
+    if (!retained) continue;
+    if (available.has(object.id)) return null;
+    available.set(object.id, object);
+  }
   for (const o of delta.added) {
     if (!tile(o) || available.has(o.id)) return null;
     available.set(o.id, o);
