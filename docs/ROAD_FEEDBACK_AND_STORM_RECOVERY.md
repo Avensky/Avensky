@@ -126,3 +126,38 @@ instanced figures. Detailed worker models and physical device review remain open
 5. Verify two clients, late join, a parked car blocking restoration, a
    second storm, two road levels, map replacement and a server restart.
    Budget near-camera debris and crew instances independently of town size.
+
+## DR-01 checkpoint — short taps on the input clock
+
+Keyboard B and an already sampled controller B now use the same 60 ms
+minimum as a moving touch pull. The HUD still releases immediately. The
+sender retains only the e-brake edge, never steering, throttle or service
+brake. The deadline starts on the rising edge and repeated polls cannot
+extend it. Disconnect and menu resets cancel it. A service brake, parking
+latch, non-car or speed at or below 5 km/h suppresses extension. The server
+still determines drift eligibility. No tire, steering or assist tuning changed.
+
+Run from the repository root using Node 24 and stable Rust.
+
+```sh
+node --test frontend/tests/driving-ebrake-tap.test.mjs
+node scripts/physics/replay-ebrake-taps.mjs
+```
+
+The isolated replay drove the actual server brake state machine at 120 Hz
+with an eligible turn, ideal delivery and 100 uniformly offset input phases
+per source and send rate. All seven Node cases and both Rust tests passed.
+
+| Already observed input | Sender | Raw misses | Misses with minimum |
+| --- | ---: | ---: | ---: |
+| Keyboard, 8 ms | 60 Hz | 52 | 0 |
+| Controller, one 120 Hz poll | 60 Hz | 50 | 0 |
+| Keyboard, 8 ms | 30 Hz | 76 | 0 |
+| Controller, one 120 Hz poll | 30 Hz | 75 | 0 |
+
+These are synthetic timing cases. A button press between controller polls
+cannot be recovered. Delayed or dropped packets can still lose an input.
+Next, run the full server `drift_brake_frs_turn_in` and mirrored powered
+corner tests. Compare time to steer, yaw, rear slip and recovery on keyboard,
+controller and touch before changing the steering ramp. Browser and device
+checks, DR-02 tire marks and TW-01 towing are still open.
