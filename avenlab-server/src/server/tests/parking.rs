@@ -914,103 +914,115 @@ async fn regional_saved_owner_and_guest_reopen_the_same_installed_world() {
     first.handle(&owner, enter.clone()).await.unwrap();
     first.spawn(&owner, map, "brz").await.unwrap();
     let room = first.runtime(&owner).await.unwrap();
-    let (revision, position, yaw, bay) = {
+    let (revision, bays) = {
         let r = room.lock().await;
         let layout = r.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
-        let marker = layout.objects.iter().find(|o| o.piece == "parking-bay").unwrap();
-        (r.physics.map_revision().unwrap().to_owned(), marker.position, marker.yaw, marker.id.clone())
+        let marker = |prefix: &str| {
+            let m = layout.objects.iter().find(|o| o.piece == "parking-bay" && o.id.starts_with(prefix)).unwrap();
+            (m.position, m.yaw, m.id.clone())
+        };
+        (r.physics.map_revision().unwrap().to_owned(),
+            [marker("curb-park-bin-mid-city-"), marker("curb-park-bin-ib-palm-")])
     };
-    park_at(&first, &owner, position, yaw).await;
-    let command = |action: &str| json!({"action":action,"world_id":id,"revision":revision});
-    let saved = first.handle(&owner, command("parking_reserve")).await.unwrap();
-    assert_eq!(saved["parking"]["bay"]["id"], bay);
-    let path = first.path.clone();
     drop(room);
-    drop(first);
+    let mut owner = owner;
+    let command = |action: &str| json!({"action":action,"world_id":id,"revision":revision});
+    for (index, (position, yaw, bay)) in bays.into_iter().enumerate() {
+        park_at(&first, &owner, position, yaw).await;
+        let saved = first.handle(&owner, command("parking_reserve")).await.unwrap();
+        assert_eq!(saved["parking"]["bay"]["id"], bay);
+        let path = first.path.clone();
+        drop(first);
 
-    let mut reopened = server(3, 8);
-    reopened.accounts = Some(AccountAccess::default());
-    reopened.path = path;
-    let mut data = database::load_or_import(&reopened.path.with_extension("sqlite3"), &reopened.path).unwrap();
-    data.ensure_regional_entry().unwrap();
-    assert_eq!(data.regional_entry(), Some(id));
-    assert!(data.worlds[&fallback].is_regional_hub());
-    let account = identity["profile_id"].as_str().unwrap();
-    assert_eq!(data.worlds[&id].owner_id.as_deref(), Some(account));
-    let profile = &data.profiles[account];
-    assert!(profile.world_resumes[profile.career_id()].for_world(id, map));
-    let persisted = json!(profile.world_resumes[profile.career_id()]);
-    *reopened.data.lock().await = data;
+        let mut reopened = server(3, 8);
+        reopened.accounts = Some(AccountAccess::default());
+        reopened.path = path;
+        let mut data = database::load_or_import(&reopened.path.with_extension("sqlite3"), &reopened.path).unwrap();
+        data.ensure_regional_entry().unwrap();
+        assert_eq!(data.regional_entry(), Some(id));
+        assert!(data.worlds[&fallback].is_regional_hub());
+        let account = identity["profile_id"].as_str().unwrap();
+        assert_eq!(data.worlds[&id].owner_id.as_deref(), Some(account));
+        let profile = &data.profiles[account];
+        assert!(profile.world_resumes[profile.career_id()].for_world(id, map));
+        let persisted = json!(profile.world_resumes[profile.career_id()]);
+        assert_eq!(persisted["revision"], index + 1);
+        assert_eq!(data.parking[&id].len(), 1);
+        assert_eq!(data.parking[&id][account], bay);
+        *reopened.data.lock().await = data;
 
-    // Admit the guest first to rule out reservation by socket or spawn order.
-    let mut guest = None;
-    for (identity, owns) in [(visitor, false), (identity, true)] {
-        let (player, view, mut packets) = test_socket(&reopened).await;
-        reopened.handle(&player, json!({"action":"identify","token":identity["token"]})).await.unwrap();
-        reopened.handle(&player, enter.clone()).await.unwrap();
-        reopened.spawn(&player, map, "brz").await.unwrap();
-        let info = reopened.handle(&player, command("parking_get")).await.unwrap();
-        assert_eq!(info["parking"]["revision"], revision);
-        // The client sees only its own server-confirmed location after restart.
-        // Require an explicit null for the guest, not a missing field.
-        reopened.publish_for(Some(&player)).await;
-        let state: Value = serde_json::from_str(view.borrow().as_ref().unwrap()).unwrap();
-        let public = &state["data"];
-        assert_eq!(public["current_world_id"], id);
-        assert_eq!(public["main_world_id"], id);
-        let checkpoint = public.get("world_resume").expect("personalized resume field");
-        if owns {
-            assert_eq!(checkpoint, &persisted);
-        } else {
-            assert!(checkpoint.is_null());
+        // Admit the guest first to rule out reservation by socket or spawn order.
+        let mut guest = None;
+        for (identity, owns) in [(&visitor, false), (&identity, true)] {
+            let (player, view, mut packets) = test_socket(&reopened).await;
+            reopened.handle(&player, json!({"action":"identify","token":identity["token"]})).await.unwrap();
+            reopened.handle(&player, enter.clone()).await.unwrap();
+            reopened.spawn(&player, map, "brz").await.unwrap();
+            let info = reopened.handle(&player, command("parking_get")).await.unwrap();
+            assert_eq!(info["parking"]["revision"], revision);
+            // The client sees only its own server-confirmed location after restart.
+            // Require an explicit null for the guest, not a missing field.
+            reopened.publish_for(Some(&player)).await;
+            let state: Value = serde_json::from_str(view.borrow().as_ref().unwrap()).unwrap();
+            let public = &state["data"];
+            assert_eq!(public["current_world_id"], id);
+            assert_eq!(public["main_world_id"], id);
+            let checkpoint = public.get("world_resume").expect("personalized resume field");
+            if owns {
+                assert_eq!(checkpoint, &persisted);
+            } else {
+                assert!(checkpoint.is_null());
+            }
+            let runtime = reopened.runtime(&player).await.unwrap();
+            // Opt in at the spawn, then return without advancing the streaming timer.
+            while packets.try_recv().is_ok() {}
+            runtime.lock().await.enable_retained_land(&player);
+            let initial: Value = serde_json::from_str(&packets.try_recv().unwrap()).unwrap();
+            assert_eq!(initial["regional_land"]["sequence"], 0);
+            if !owns {
+                assert!(info["parking"]["bay"].is_null());
+                assert!(reopened.handle(&player, command("parking_return")).await.is_err());
+                guest = Some(packets);
+                continue;
+            }
+            owner = player.clone();
+            assert_eq!(info["parking"]["bay"]["id"], bay);
+            let mut room = runtime.lock().await;
+            for _ in 0..24 { room.physics.step(SIMULATION_DT); }
+            drop(room);
+            reopened.handle(&player, command("parking_return")).await.unwrap();
+            let packet = packets.try_recv().expect("bay window must be queued before parking_return completes");
+            let delta: Value = serde_json::from_str(&packet).unwrap();
+            assert_eq!(delta["type"], "regional_land");
+            assert_eq!(delta["world_id"], id);
+            assert_eq!(delta["map_revision"], revision);
+            assert_eq!(delta["sequence"], 1);
+            assert!(!delta["added"].as_array().unwrap().is_empty());
+            // Opt-in offline replay. Emit only fixture data, never the social
+            // envelope, profile identifiers, credentials or database contents.
+            if std::env::var_os("AVENSKY_SECTOR_RESUME_TRACE").is_some() {
+                use sha2::{Digest, Sha256};
+                let bytes = include_bytes!("../../assets/blocks/binational_practice_colliders.json");
+                println!("SECTOR_RESUME {}", json!({
+                    "checkpoint": checkpoint, "bay": bay, "worldId": id, "fallback": fallback,
+                    "mapId": map, "sourceSha256": format!("{:x}", Sha256::digest(bytes)),
+                    "order": delta["order"]
+                }));
+            }
+            // The guest stays subscribed to its original window across both requests.
+            let mut guest = guest.take().unwrap();
+            while let Ok(text) = guest.try_recv() {
+                let message: Value = serde_json::from_str(&text).unwrap();
+                assert!(!matches!(message["type"].as_str(), Some("regional_land" | "map_snapshot")));
+            }
+            let mut room = runtime.lock().await;
+            for _ in 0..4 { room.physics.step(SIMULATION_DT); }
+            let h = room.physics.vehicles[&player].body;
+            let center = room.physics.bodies[h].translation();
+            assert!((center.x-position[0]).hypot(center.z-position[2]) < 0.1);
+            assert_eq!(room.physics.wheels[&h].iter().filter(|w| w.grounded).count(), 4);
         }
-        let runtime = reopened.runtime(&player).await.unwrap();
-        // Opt in at the spawn, then return without advancing the streaming timer.
-        while packets.try_recv().is_ok() {}
-        runtime.lock().await.enable_retained_land(&player);
-        let initial: Value = serde_json::from_str(&packets.try_recv().unwrap()).unwrap();
-        assert_eq!(initial["regional_land"]["sequence"], 0);
-        if !owns {
-            assert!(info["parking"]["bay"].is_null());
-            assert!(reopened.handle(&player, command("parking_return")).await.is_err());
-            guest = Some(packets);
-            continue;
-        }
-        assert_eq!(info["parking"]["bay"]["id"], bay);
-        let mut room = runtime.lock().await;
-        for _ in 0..24 { room.physics.step(SIMULATION_DT); }
-        drop(room);
-        reopened.handle(&player, command("parking_return")).await.unwrap();
-        let packet = packets.try_recv().expect("bay window must be queued before parking_return completes");
-        let delta: Value = serde_json::from_str(&packet).unwrap();
-        assert_eq!(delta["type"], "regional_land");
-        assert_eq!(delta["world_id"], id);
-        assert_eq!(delta["map_revision"], revision);
-        assert_eq!(delta["sequence"], 1);
-        assert!(!delta["added"].as_array().unwrap().is_empty());
-        // Opt-in offline replay. Emit only fixture data, never the social
-        // envelope, profile identifiers, credentials or database contents.
-        if std::env::var_os("AVENSKY_SECTOR_RESUME_TRACE").is_some() {
-            use sha2::{Digest, Sha256};
-            let bytes = include_bytes!("../../assets/blocks/binational_practice_colliders.json");
-            println!("SECTOR_RESUME {}", json!({
-                "checkpoint": checkpoint, "bay": bay, "worldId": id, "fallback": fallback,
-                "mapId": map, "sourceSha256": format!("{:x}", Sha256::digest(bytes)),
-                "order": delta["order"]
-            }));
-        }
-        // The guest stays subscribed to its original window across both requests.
-        let mut guest = guest.take().unwrap();
-        while let Ok(text) = guest.try_recv() {
-            let message: Value = serde_json::from_str(&text).unwrap();
-            assert!(!matches!(message["type"].as_str(), Some("regional_land" | "map_snapshot")));
-        }
-        let mut room = runtime.lock().await;
-        for _ in 0..4 { room.physics.step(SIMULATION_DT); }
-        let h = room.physics.vehicles[&player].body;
-        let center = room.physics.bodies[h].translation();
-        assert!((center.x-position[0]).hypot(center.z-position[2]) < 0.1);
-        assert_eq!(room.physics.wheels[&h].iter().filter(|w| w.grounded).count(), 4);
+        first = reopened;
     }
-    cleanup(reopened).await;
+    cleanup(first).await;
 }

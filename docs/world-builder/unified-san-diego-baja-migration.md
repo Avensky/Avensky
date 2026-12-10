@@ -518,3 +518,24 @@ Next, exercise a second reservation in a different cell and verify only
 the newer career checkpoint and bay survive another restart. This is a
 local server and offline archive check. No live saves, browser, physical
 device, deployment or automatic checkpoint spawning were exercised.
+
+### Reservation replacement · parent `23b63f6d2c2823b626a232bc6964862da5ffdb75`
+
+The same replay command now requires two ordered traces from one test.
+After returning to Mid City, the owner reserves an Imperial Beach Palm
+bay. The fixture relocates the BRZ to each marker for parking. It does
+not drive the intervening route. Each SQLite restart preserved one bay
+for the owner and the same shared room and fallback. Both guest-first
+admissions returned no checkpoint to the guest and denied guest return.
+The owner returned with four grounded wheels at both stops.
+
+| Checkpoint | Cell | Owner files | Local land tiles | Server window |
+| --- | --- | ---: | ---: | ---: |
+| 1 · Mid City | s_0_-1 | 6 | 4 | 357 |
+| 2 · Imperial Beach Palm | s_1_3 | 5 | 4 | 378 |
+
+The 11 Rust and 22 Node tests passed again. The two-window replay rejected
+a stale first order, checkpoint or bay at the second stop, changed room,
+wrong digest, reversed records and a missing record. Next, test parking
+release before restart for stale checkpoint exposure while preserving
+independent career saves. No changes to runtime or live data.

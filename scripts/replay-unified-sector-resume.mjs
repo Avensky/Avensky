@@ -9,21 +9,24 @@ import source from "../avenlab-server/src/assets/blocks/binational_practice_coll
 
 const prefix="SECTOR_RESUME ";
 const lines=readFileSync(0,"utf8").split("\n").filter(line=>line.startsWith(prefix));
-assert.equal(lines.length,1,"expected one AVENSKY_SECTOR_RESUME_TRACE parking restart");
-const {checkpoint,bay,worldId,fallback,mapId,sourceSha256,order}=JSON.parse(lines[0].slice(prefix.length));
+assert.equal(lines.length,2,"expected two AVENSKY_SECTOR_RESUME_TRACE parking restarts");
+const traces=lines.map(line=>JSON.parse(line.slice(prefix.length)));
+const [first,second]=traces;
+assert.equal(first.worldId,second.worldId);
+assert.equal(first.fallback,second.fallback);
+assert.notEqual(first.bay,second.bay);
+assert.equal(second.checkpoint.revision,first.checkpoint.revision+1);
 const objects=source.authored_layout.objects;
-const marker=objects.find(o=>o.id===bay && o.piece==="parking-bay");
-assert.ok(marker,"reservation must refer to an installed parking bay");
-assert.equal(checkpoint.kind,"parking");
-assert.equal(mapId,source.map_id);
-assert.ok(Number.isSafeInteger(fallback) && fallback>0 && fallback!==worldId);
 
-const temp=mkdtempDisposableSync(join(tmpdir(),"avensky-sector-restart-"));
-try {
-  const manifest=buildUnifiedSectorPackage({out:temp.path});
+function replay({checkpoint,bay,worldId,fallback,mapId,sourceSha256,order},directory,manifest) {
+  const marker=objects.find(o=>o.id===bay && o.piece==="parking-bay");
+  assert.ok(marker,"reservation must refer to an installed parking bay");
+  assert.equal(checkpoint.kind,"parking");
+  assert.equal(mapId,source.map_id);
+  assert.ok(Number.isSafeInteger(fallback) && fallback>0 && fallback!==worldId);
   assert.equal(sourceSha256,manifest.source_map_sha256,"server and export source digests differ");
   const binding={worldId,mapId,sourceSha256};
-  const reader=openSectorReader(temp.path);
+  const reader=openSectorReader(directory);
   assert.throws(()=>reader.resume(checkpoint,{...binding,worldId:fallback}),/checkpoint/);
   assert.equal(reader.snapshot(),null);
   const window=reader.resume(checkpoint,binding);
@@ -46,7 +49,16 @@ try {
   assert.ok(local.length>0);
   assert.deepEqual(window.objects.filter(o=>localIds.has(o.id)).map(o=>o.id),local);
   assert.deepEqual(order,around(9),"server return window does not match the reserved bay");
-  console.log({cell:window.cell,bay,owners:window.owners.length,localLand:local.length,returnedLand:order.length});
+  return {cell:window.cell,bay,revision:checkpoint.revision,owners:window.owners.length,
+    localLand:local.length,returnedLand:order.length};
+}
+
+const temp=mkdtempDisposableSync(join(tmpdir(),"avensky-sector-restart-"));
+try {
+  const manifest=buildUnifiedSectorPackage({out:temp.path});
+  const results=traces.map(t=>replay(t,temp.path,manifest));
+  assert.notEqual(results[0].cell,results[1].cell,"expected a cross-cell reservation change");
+  console.log(results);
 } finally {
   temp.remove();
 }
