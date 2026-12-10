@@ -24,6 +24,33 @@ function incomingTile(o: LayoutObject) {
   }
 }
 
+function indexWindow(objects: LayoutObject[], {start, count}: LandWindow, admitting: boolean) {
+  if (!Array.isArray(objects) || !Number.isSafeInteger(start) || start < 0 ||
+      !Number.isSafeInteger(count) || count < 0 || start + count > objects.length) return null;
+  // The server replaces one contiguous run. A tile outside it would survive
+  // every splice and could appear twice when the driver returns.
+  const available = new Map<string, LayoutObject>();
+  for (const [index, object] of objects.entries()) {
+    const retained = index >= start && index < start + count;
+    if (tile(object) !== retained) return null;
+    if (!retained) continue;
+    if (available.has(object.id) || (admitting && !incomingTile(object))) return null;
+    available.set(object.id, object);
+  }
+  return available;
+}
+
+// A replacement socket can receive a complete map before negotiating a
+// regional window. Check that first window before exposing it to the store.
+export function validRegionalAdmission(map: MapSnapshot): boolean {
+  const window = map.regionalLand;
+  if (window === undefined) return true;
+  if (!window || window.sequence !== 0 || map.map_id !== "binational_practice" ||
+      !Number.isSafeInteger(map.combat_world_id) || typeof map.map_revision !== "string" ||
+      !map.map_revision || !map.authored_layout) return false;
+  return indexWindow(map.authored_layout.objects, window, true) !== null;
+}
+
 /** Ordered, reliable socket. Ignore stale deliveries. A missing dependency
  * requires a fresh admission before replacing any part of the existing map. */
 export function applyRegionalLand(map: MapSnapshot | null, delta: Delta): MapSnapshot | null {
@@ -34,20 +61,11 @@ export function applyRegionalLand(map: MapSnapshot | null, delta: Delta): MapSna
   if (!Number.isSafeInteger(sequence) || sequence < 0 ||
       !Number.isSafeInteger(delta.sequence) || delta.sequence < 0) return null;
   if (delta.sequence <= sequence) return map;
-  if (delta.sequence !== sequence + 1 || !Number.isSafeInteger(start) || start < 0 ||
-      !Number.isSafeInteger(count) || count < 0 || start + count > layout.objects.length ||
+  if (delta.sequence !== sequence + 1 ||
       !Array.isArray(delta.order) || !Array.isArray(delta.added) ||
       delta.order.length > 2048 || delta.added.length > delta.order.length) return null;
-  // The server replaces one contiguous run. A tile outside it would survive
-  // every splice and could appear twice when the driver returns.
-  const available = new Map<string, LayoutObject>();
-  for (const [index, object] of layout.objects.entries()) {
-    const retained = index >= start && index < start + count;
-    if (tile(object) !== retained) return null;
-    if (!retained) continue;
-    if (available.has(object.id)) return null;
-    available.set(object.id, object);
-  }
+  const available = indexWindow(layout.objects, window, false);
+  if (!available) return null;
   for (const o of delta.added) {
     if (!incomingTile(o) || available.has(o.id)) return null;
     available.set(o.id, o);

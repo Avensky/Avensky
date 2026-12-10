@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import {validRegionalAdmission} from "../../frontend/src/net/regionalLand.ts";
 import {binary, spawnGroundedPair, withDrivers} from "./driver-fixture.mjs";
 
 test("stock BRZ and Rally FR-S share the regional world with different land settings", {
@@ -30,6 +31,9 @@ test("stock BRZ and Rally FR-S share the regional world with different land sett
   assert.ok(Math.abs(height(config)-height(stock)-.02)<1e-5);
   assert.ok(Math.abs(config.suspension_sag*.8-stock.suspension_sag)<1e-5);
   const stream = a.latest.get("map_snapshot"), full = b.latest.get("map_snapshot");
+  const accepts = packet => validRegionalAdmission({...packet.data,
+    combat_world_id:packet.world_id,regionalLand:packet.regional_land});
+  assert.ok(accepts(stream) && accepts(full));
   assert.equal(stream.world_id,world_id);
   assert.equal(full.world_id,world_id);
   assert.equal(full.regional_land,undefined);
@@ -67,6 +71,7 @@ test("stock BRZ and Rally FR-S share the regional world with different land sett
   const setup = returning.wait(p => p.type === "map_snapshot" && p.regional_land,10000);
   returning.send({type:"snapshot_format",version:0,regional_land:1});
   const resumed = await setup;
+  assert.ok(accepts(resumed));
   assert.equal(resumed.world_id,world_id);
   assert.equal(resumed.data.map_revision,stream.data.map_revision);
   assert.deepEqual(resumed.regional_land,stream.regional_land);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {applyRegionalLand} from "../src/net/regionalLand.ts";
+import {applyRegionalLand, validRegionalAdmission} from "../src/net/regionalLand.ts";
 import source from "../../avenlab-server/src/assets/blocks/binational_practice_colliders.json" with {type:"json"};
 
 const layout=source.authored_layout;
@@ -68,4 +68,23 @@ test("a damaged sequence cannot mask a lost delivery or advance a fresh window",
     assert.ok(applyRegionalLand(map,{...d,sequence})===null);
   }
   assert.equal(applyRegionalLand(map,{...d,world_id:6,sequence:-1}),map);
+});
+
+test("a fresh regional window validates every tile before the first delta",()=>{
+  const original=structuredClone(map);
+  assert.ok(validRegionalAdmission(map));
+  assert.ok(validRegionalAdmission({map_id:"harbor_loop"}));
+  assert.ok(validRegionalAdmission({...map,regionalLand:{start:1,count:0,sequence:0},
+    authored_layout:{...layout,objects:[road,water]}}));
+  for (const change of [
+    {map_id:"harbor_loop"}, {combat_world_id:undefined}, {map_revision:""},
+    {authored_layout:undefined}, {regionalLand:null},
+    {regionalLand:{start:1,count:2,sequence:1}},
+    {regionalLand:{start:1,count:1,sequence:0}},
+    {authored_layout:{...layout,objects:[road,a,a,water]}},
+    {authored_layout:{...layout,objects:[road,a,{...b,terrain:{...b.terrain,points:[]}},water]}},
+  ]) assert.equal(validRegionalAdmission({...map,...change}),false);
+  assert.deepEqual(map,original);
+  assert.ok(validRegionalAdmission({...map,authored_layout:layout,
+    regionalLand:{start:layout.objects.indexOf(a),count:land.length,sequence:0}}));
 });

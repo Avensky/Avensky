@@ -74,6 +74,38 @@ test('unfinished connections and silent menu sockets recover once; healthy and b
       for(let i=0;i<5;i++){advance(5);healthy.receive({type:'pong'});}
       assert.equal(healthy.readyState,1,'a paused round with a healthy transport must not force reconnect');
     } finally {sender.stopInputSender();}
+
+    // A regional setup uses the same room as the full map that arrived
+    // before stream negotiation. A truncated setup must never reach the store.
+    const {useWorldStore}=await vite.ssrLoadModule('/src/store/world/worldStore.ts');
+    const full={type:'map_snapshot',world_id:12,data:{map_id:'binational_practice',
+      map_revision:'r1',chunks:[],visuals:[],authored_layout:{objects:[]}}};
+    healthy.receive(full);
+    assert.equal(useWorldStore.getState().map?.combat_world_id,12);
+    const truncated={...full,regional_land:{start:0,count:1,sequence:0}};
+    healthy.receive({...truncated,world_id:13});
+    assert.equal(healthy.readyState,1,'another room cannot trigger recovery');
+    const admitted=[];
+    const unsubscribe=useWorldStore.subscribe(s=>admitted.push(s.map));
+    try {
+      healthy.receive(truncated);
+      assert.ok(!admitted.some(map=>map?.regionalLand),'never publish a damaged window');
+      assert.equal(healthy.readyState,3,'request fresh admission');
+      const previousCount=sockets.length;
+      advance(3);
+      assert.equal(sockets.length,previousCount+1);
+      const replacement=transport.connectRustServer();
+      replacement.open();
+      replacement.receive({type:'welcome',player_id:'returning'});
+      replacement.receive({type:'world_changed',world:{id:12,team:'blue'}});
+      replacement.receive(full);
+      replacement.receive({...full,regional_land:{start:0,count:0,sequence:0}});
+      const restored=useWorldStore.getState().map;
+      assert.equal(restored.regionalLand.sequence,0);
+      healthy.receive(truncated);
+      assert.equal(useWorldStore.getState().map,restored,'expired socket cannot erase the new window');
+      assert.equal(replacement.readyState,1);
+    } finally {unsubscribe();}
     transport.disconnectRustServer();
     const count = sockets.length; advance(60); assert.equal(sockets.length,count,'explicit disconnect cancels deadlines and retry');
   } finally {

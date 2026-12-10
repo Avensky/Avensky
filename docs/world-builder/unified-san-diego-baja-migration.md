@@ -390,3 +390,28 @@ test timed out once and passed alone in 10 s. All 19 focused Node tests
 passed file by file. No live service, browser or device was tested.
 Next, protect initial admission against truncated terrain before the
 first update. A full driven Harbor Loop remains open.
+
+### Validate the first regional window · parent `6b2f6fced7c89c70bee320a8450847beaf48ad03`
+
+A simulated socket reproduced an invalid setup replacing a good full map
+before any delta. A regional setup must now start at sequence zero, identify
+the installed map, room and revision, and contain exactly its declared
+contiguous range of unique terrain tiles. New grids use the same validator
+as incoming deltas. Retained grids avoid repeated geometry validation.
+Full maps without the streaming envelope keep their existing path.
+
+The JSDOM socket regression failed before the fix and passed afterward.
+A wrong-room setup was ignored, a truncated setup never reached the store,
+one replacement connected and a late callback could not erase its window.
+The four Node suites above plus `frontend/tests/socket-liveness.test.mjs`
+passed all 21 tests individually, including all 943 installed tiles.
+The local mixed BRZ and Rally FR-S socket test passed again in 10 s,
+checking the actual 1,503-object setup, 2,047-object fallback and guest
+readmission. Run `regional-land.test.mjs` with the server binary as above.
+
+ESLint and TypeScript transpilation passed on both client modules. Memory
+limits stopped semantic type checking. The socket simulation did not run
+a rendered client or physical device. Next, test dropping a delta through
+the socket handler after a valid setup and verify that the replacement
+accepts its first real update. Keep the offline Harbor return and the
+Matadero drive distinct.

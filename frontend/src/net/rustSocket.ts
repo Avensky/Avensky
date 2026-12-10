@@ -1,5 +1,5 @@
 import { readRegionalSignals } from "../worldBuilder/roads/regionalSignals";
-import { applyRegionalLand } from "./regionalLand";
+import { applyRegionalLand, validRegionalAdmission } from "./regionalLand";
 import { validSmallCraftFields } from "./smallCraftSnapshot";
 import { receiveGround } from "../world/softGround";
 import { ridePayload } from "./rideSetup";
@@ -825,7 +825,9 @@ export function connectRustServer(): WebSocket {
         if(message.world_id!==undefined&&message.world_id!==state.room_id)return;
         const map = message.data as MapSnapshot | undefined;
         if (map && Array.isArray(map.chunks) && Array.isArray(map.visuals)) {
-          useWorldStore.getState().setMap({ ...map, combat_world_id: message.world_id, regionalLand: message.regional_land });
+          const admitted = { ...map, combat_world_id: message.world_id, regionalLand: message.regional_land };
+          if (!validRegionalAdmission(admitted)) return retrySocket();
+          useWorldStore.getState().setMap(admitted);
           resumeDeployment();
         }
         return;
