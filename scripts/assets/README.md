@@ -545,6 +545,38 @@ installed private recordings is still needed to tune the mix.
 
 ## World Builder delivery and original ZIP backup
 
+### Recover the existing animated tree pilot
+
+The [tree recovery workflow](../../.github/workflows/animated-tree-recovery.yml)
+reads only the six pinned Birch 1 and Pine 3 LOD digest objects. It reuses the
+existing staging publisher with a **GetObject-only** session, verifies every
+complete GLB by header, byte count and SHA-256, then encrypts six GET grants to
+the reviewed `animated-tree-recovery-recipient.pem`. The public artifact contains
+only encrypted grants; a separate artifact contains nonsecret verification
+metadata. No model bytes, private keys, plaintext URLs or write grants enter
+either artifact. Catalog revisions and storage objects remain unchanged.
+
+Changes to the focused workflow, helper, tests or public certificate on main
+start the check. Pull requests run only offline tests. Keep the matching private
+key outside Git. Download the `animated-tree-ticket-RUN-ATTEMPT` artifact and
+extract its CMS file privately, then run from the matching current checkout:
+
+```sh
+python3 scripts/assets/animated_tree_recovery.py recover \
+  --ticket /private/tree-ticket/animated-tree-recovery.cms \
+  --key /private/tree-recipient/private.pem \
+  --output /private/animated-trees \
+  --receipt /private/animated-trees/recovery.json
+```
+
+Recovery preserves each `/models/...` relative path, performs a complete local
+hash check, and never overwrites a mismatched existing file. Grants last at most
+15 minutes and can end sooner with the underlying role session. For expiration,
+rerun the matching workflow's `recover` job and download its new attempt; artifact
+retention does not extend grants. Reuse the matching private key. After a catalog
+or certificate change, use a new current-main run. If that key is unavailable,
+create a new local recipient and review only its public certificate change.
+
 The previously inventoried **River Mountains / River Pass** source used the older
 `staging/source/river-pass/` operator route. Its archive is not represented by the
 newer generic `World-Sources-Index.json`. Check its existing receipt or exact source
