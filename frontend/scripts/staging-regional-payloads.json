@@ -20,18 +20,18 @@
     "size": 3425
   },
   {
-    "url": "/models/regional/avensky-u4-coastal-route-pilot/u4-coastal-harbor.271b0068634f65d349797b0dffec1f680f89b01abbdaeb2fc1647f80700975d4.bin",
-    "sha256": "271b0068634f65d349797b0dffec1f680f89b01abbdaeb2fc1647f80700975d4",
-    "size": 18568
+    "url": "/models/regional/avensky-u4-coastal-route-pilot/u4-coastal-harbor.b3538adfb8b136c6e2c9e2d7c30938d2baf70ddaa7dc63457600aa4d14ebd663.bin",
+    "sha256": "b3538adfb8b136c6e2c9e2d7c30938d2baf70ddaa7dc63457600aa4d14ebd663",
+    "size": 75131
   },
   {
-    "url": "/models/regional/avensky-u4-coastal-route-pilot/u4-coastal-bluffs.b60ddd4170751febd89e6265ca1569e78184a4de8958d11ec9cf60c2a6753e10.bin",
-    "sha256": "b60ddd4170751febd89e6265ca1569e78184a4de8958d11ec9cf60c2a6753e10",
-    "size": 17457
+    "url": "/models/regional/avensky-u4-coastal-route-pilot/u4-coastal-bluffs.30b630d7622e57a35ea8ded8e095459d615689c71a06d3d1b399b6d60124bfa2.bin",
+    "sha256": "30b630d7622e57a35ea8ded8e095459d615689c71a06d3d1b399b6d60124bfa2",
+    "size": 148549
   },
   {
-    "url": "/models/regional/avensky-u4-coastal-route-pilot/u4-coastal-hillside.2bc17cd1614a6929a7961dece5133c0216b1aafcbb2912cc85a6ef32ab50f1c9.bin",
-    "sha256": "2bc17cd1614a6929a7961dece5133c0216b1aafcbb2912cc85a6ef32ab50f1c9",
-    "size": 18031
+    "url": "/models/regional/avensky-u4-coastal-route-pilot/u4-coastal-hillside.3b5bce7169f4fe9c92c3b04fe3b98f6f394d562cde4b735d2a3230933dd716dd.bin",
+    "sha256": "3b5bce7169f4fe9c92c3b04fe3b98f6f394d562cde4b735d2a3230933dd716dd",
+    "size": 96996
   }
 ]

@@ -44,6 +44,7 @@ import { registerForwardBoxes } from "../../world/forwardBoxDraw";
 import { InlandWaterMaterial } from "./InlandWater";
 import { inlandWaterSurface } from "../generation/waterRegions";
 import { CoastalWater } from "../../world/props/CoastalWater";
+import { CoastalRouteFoliage } from "../../world/CoastalRouteFoliage";
 import {BridgeLever} from '../../world/props/BridgeLever';
 import { ExcavatedWaterfall } from '../../world/props/ExcavatedWaterfall';
 import {HarborBuildings, HarborBuildingLods, HarborStreet} from "../../world/props/HarborStructures";
@@ -427,6 +428,7 @@ export const LayoutInstances = memo(function LayoutInstances({
           concrete={item.terrain?.points.length===4 && streetFinish(item)==="concrete"?tile:null}/>
       </group>)}
       {detailed && visibleObjects.some(isGrass) && <GrassCover objects={visibleObjects} onSelect={onSelect}/>}
+      {detailed && <CoastalRouteFoliage objects={visibleObjects} exclude={exclude} lowDetail={lowDetail} live={live} onSelect={onSelect}/>}
       {!!geographicTrees.length && <GeographicTrees items={geographicTrees} low={lowDetail} live={live} onSelect={onSelect}/>}
       {!!palms.length && <ScenicProps items={palms} pine species="coastal-feather-palm" adaptive={!lowDetail} live={live} onSelect={onSelect}/>}
       {!!trees.length && <ScenicProps items={trees} pine broadleaf adaptive={!lowDetail} live={live} onSelect={onSelect}/>}

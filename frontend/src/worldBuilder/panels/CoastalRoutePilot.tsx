@@ -39,14 +39,15 @@ export function CoastalRoutePilot({ action }: {
       <WorldGeometryPicture objects={parseLayout(route.map.authored_layout, route.map.map_id).objects}
         label="Coastal route from the harbor through the bluffs to the hillside"/>
     </div>}
-    <p>A connected coastal test course from the harbor to the hillside, with a return along the same road.</p>
+    <p>Follow the low coastal road past cliffs and sandy beach stops, with hills and marsh fields inland. Turn around at either end to drive back.</p>
     {report && <>
       <div className="ww-route-summary"><strong>{(report.routeLengthM / 1000).toFixed(2)} km each way</strong>
-        <span>{report.elevationGainM.toFixed(0)} m climb</span></div>
+        <span>{report.minRoadElevationM.toFixed(0)}–{report.maxRoadElevationM.toFixed(1)} m above the ocean</span></div>
       <dl className="ww-route-checks" aria-label="Coastal route measurements">
         <div><dt>Steepest grade</dt><dd>{report.maxGradePercent.toFixed(1)}%</dd></div>
         <div><dt>Road width</dt><dd>{report.minWidthM.toFixed(1)} m minimum</dd></div>
-        <div><dt>Overhead clearance</dt><dd>{report.minClearanceM.toFixed(1)} m minimum</dd></div>
+        <div><dt>Beach stops</dt><dd>{report.restStopCount} connected pull-offs</dd></div>
+        <div><dt>Inland hills</dt><dd>{report.ridgeReliefM.toFixed(0)} m of relief</dd></div>
         <div><dt>Road connections</dt><dd>{report.joinCount} checked · {report.navigableBothDirections ? "both directions" : "needs review"}</dd></div>
       </dl>
     </>}

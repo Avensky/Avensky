@@ -21,6 +21,7 @@ import { pavementFinish } from "../../world/props/pavementWeather";
 import { surfaceShader } from "./streetSurface";
 import type { DataTexture, MeshStandardMaterial } from "three";
 import { naturalSurface, terrainGeometry, terrainShader } from "./terrainSurface";
+import { coastalPaintedRoad, coastalRoadFinish } from "./coastalRoadPaint";
 
 export function TerrainSurface({ item, wireframe, concrete, asphalt, rain, photo, field, neighbours }: {
   item: LayoutObject; wireframe: boolean; concrete?: DataTexture | null; asphalt?: DataTexture | null; rain?: MeshStandardMaterial["onBeforeCompile"]; photo?: MeshStandardMaterial; field?: DataTexture | null; neighbours?: LayoutObject[];
@@ -31,13 +32,15 @@ export function TerrainSurface({ item, wireframe, concrete, asphalt, rain, photo
   const geometry = useMemo(() => terrainGeometry(item, mode, neighbours), [item, mode, neighbours]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   const colors = geometry.hasAttribute("color");
+  const painted = coastalPaintedRoad(item);
   const asphaltFinish = useMemo(() => {
     const dry = asphalt ? surfaceShader(asphalt,"asphalt",photo) : undefined;
-    return rain ? pavementFinish(rain,dry) : dry;
-  }, [asphalt,photo,rain]);
+    const finish = rain ? pavementFinish(rain,dry) : dry;
+    return painted && finish ? coastalRoadFinish(finish) : finish;
+  }, [asphalt,photo,rain,painted]);
   return <mesh geometry={geometry} receiveShadow castShadow>
-    {asphaltFinish ? <meshStandardMaterial key={(photo?.uuid??"asphalt")+(rain?"-rain":"")} color={item.color} roughness={.9} side={DoubleSide}
-      onBeforeCompile={asphaltFinish} customProgramCacheKey={()=>["district-asphalt",!!asphalt,!!photo,!!rain].join("-")}/> :
+    {asphaltFinish ? <meshStandardMaterial key={(photo?.uuid??"asphalt")+(rain?"-rain":"")+(painted?"-painted":"")} color={item.color} roughness={.9} side={DoubleSide}
+      onBeforeCompile={asphaltFinish} customProgramCacheKey={()=>["district-asphalt",!!asphalt,!!photo,!!rain,painted].join("-")}/> :
       concrete ? <meshStandardMaterial key="concrete" color={item.color} roughness={.95} side={DoubleSide}
       onBeforeCompile={surfaceShader(concrete,"concrete")} customProgramCacheKey={()=>"exchange-walk"}/> :
       field && soil ? <meshStandardMaterial key={field.uuid + soil + mode} color={item.color} roughness={.95} side={DoubleSide}
