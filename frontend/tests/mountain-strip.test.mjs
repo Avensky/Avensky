@@ -4,7 +4,7 @@ import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { terrainReader } from "../src/worldBuilder/generation/mountain/corridor.ts";
 import { easeProfile } from "../src/worldBuilder/generation/mountain/profile.ts";
 import { surveyStrip } from "../src/worldBuilder/generation/mountain/stripSurvey.ts";
-import { studyTieIns } from "../src/worldBuilder/generation/mountain/widerTieIns.ts";
+import { reviewWiderEdges, studyTieIns } from "../src/worldBuilder/generation/mountain/widerTieIns.ts";
 import { reviewWallSpans, wallRuns } from "../src/worldBuilder/generation/mountain/wallRuns.ts";
 import { reviewPavement, reviewTieIns } from "../src/worldBuilder/generation/mountain/pavementReview.ts";
 import { sculptPreview, sculptTiles } from "../src/worldBuilder/generation/mountain/sculptPreview.ts";
@@ -542,4 +542,36 @@ test("synthetic Soledad alternatives preserve the banked profile and observation
       near(decision.section[0].designY,8-.08*x+side*3*Math.tan(5*Math.PI/180));
     }
   }
+});
+
+test("widened outer spans expose hidden ridges, holes and conflicting collision layers",()=>{
+  const patch=(id,xs,y)=>terrainPatch(id,id,[-9,0,9].map(z=>xs.map(x=>[x,y(x,z),z])), "#888888");
+  const study=studyTieIns(flat,{...controls,read:()=>terrain(.3)},{negativeM:4,positiveM:4});
+  const level=()=>.3, base=patch("level",[0,10],level);
+  const check=(...ground)=>reviewWiderEdges(study,ground);
+  assert.deepEqual(check(base),{kind:"edges-clear",checked:20,issues:[]});
+  const ridge=patch("ridge",[0,4,4.5,5,10],(x,z)=>x===4.5 && z>0 ? .48 : .3);
+  const raised=check(ridge);
+  assert.equal(raised.kind,"review");
+  assert.equal(raised.issues.length,1);
+  const [issue]=raised.issues;
+  assert.equal(issue.side,1);
+  near(issue.fromM,4);
+  near(issue.worst.excessM,.14);
+  assert.equal(issue.worst.ground.id,"ridge");
+  assert.equal(check(base,ridge).issues[0].conflict,true);
+  const gaps=check(patch("west",[0,4.3],level),patch("east",[4.5,10],level));
+  assert.equal(gaps.issues.length,2);
+  for (const gap of gaps.issues) near(gap.unknownM,.2);
+});
+
+test("a lone residual wall blocks both neighboring tie-ins and a refused study stays blocked",()=>{
+  const ground=terrainPatch("level","Synthetic",[-9,9].map(z=>[[0,.3,z],[10,.3,z]]),"#888888");
+  const survey={...controls,read:(x,z)=>terrain(x===5 && z>0 ? 2 : .3)};
+  const study=studyTieIns(flat,survey,{negativeM:4,positiveM:4});
+  const report=reviewWiderEdges(study,[ground]);
+  assert.equal(report.checked,18);
+  assert.deepEqual(report.issues.map(i=>[i.kind,i.side,i.fromM]),[["wall-review",1,4],["wall-review",1,5]]);
+  const denied=studyTieIns(flat,survey,{negativeM:2,positiveM:2});
+  assert.deepEqual(reviewWiderEdges(denied,[ground]),{kind:"blocked",reason:"width-limit"});
 });

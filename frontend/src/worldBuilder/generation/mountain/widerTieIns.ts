@@ -1,3 +1,5 @@
+import type { LayoutObject, V3 } from "../../document/layoutDocument.ts";
+import { terrainEdgeReview } from "./pavementReview.ts";
 import { groundHeight } from "./corridor.ts";
 import { shoulderSection } from "./shoulder.ts";
 import { surveyStrip } from "./stripSurvey.ts";
@@ -89,4 +91,33 @@ export function studyTieIns(profile: Parameters<typeof surveyStrip>[0],
   const reservations = wallRuns(strip);
   if (reservations.overlap) return blocked("overlap-review");
   return {original,baseline,reason:null,alternative:{strip,reservations,widened}} as const;
+}
+
+/** Check both full outer edges before tiling. A surviving wall, including
+ * a single station between blends, needs its own transition design. */
+export function reviewWiderEdges(study: ReturnType<typeof studyTieIns>, ground: LayoutObject[]) {
+  if (!study.alternative) return {kind:"blocked",reason:study.reason} as const;
+  const {sections} = study.alternative.strip;
+  const inspect = terrainEdgeReview(ground);
+  const issues = [];
+  let checked = 0;
+  function endpoint({outerXZ:[x,z],decision}: typeof sections[number]["shoulders"][number]): V3 | null {
+    return decision.kind === "blend" ? [x,decision.section.at(-1)!.designY,z] : null;
+  }
+  for (let i=1; i<sections.length; i++) {
+    const a=sections[i-1], b=sections[i];
+    for (const [index,shoulder] of a.shoulders.entries()) {
+      const span = {side:shoulder.side,fromM:a.stationM,toM:b.stationM};
+      const start=endpoint(shoulder), end=endpoint(b.shoulders[index]);
+      if (!start || !end) {
+        issues.push({...span,kind:"wall-review" as const});
+        continue;
+      }
+      checked++;
+      const {unknownM,worst,conflict} = inspect(start,end);
+      if (!worst || unknownM>1e-9 || conflict || Math.abs(worst.excessM)>1e-5)
+        issues.push({...span,kind:"tie-in-review" as const,unknownM,worst,conflict});
+    }
+  }
+  return {kind:issues.length ? "review" : "edges-clear",checked,issues} as const;
 }

@@ -360,3 +360,19 @@ on all nine modules with `node_modules/.bin/tsc --noEmit --strict --skipLibCheck
 Next, compare widened outer spans to selected collision faces for hidden
 gaps, height conflicts and ridges between samples before sculpting. Real
 Highland collision strips and datum-verified Soledad survey remain open.
+
+## A5.4 widened collision edges · parent `c638525bbdee7446bdd186ba84c820273923a99c`
+
+Before tiling, pass the complete study and the selected solid terrain grids
+to `reviewWiderEdges(study, ground)`. Inspect both shoulders. A remaining
+wall blocks both adjacent spans, even at an isolated station. An
+`edges-clear` result applies only to the two surveyed boundaries. It
+does not establish interior coverage, wall stability or driving clearance.
+
+Offline synthetic checks detected a 0.14 m intrusion between stations,
+a 0.20 m missing interval on each side and conflicting layers. On uniform
+terrain all 20 outer spans matched. The same four suites passed 70 tests
+without skips, including both vehicle profiles. The strict TypeScript
+command above passed. Next, check the full variable-width surface against
+collision triangles, retaining independent pavement diagonals and refusing
+any unreviewed wall transition. No new field, server or device results.
