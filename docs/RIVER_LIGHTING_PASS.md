@@ -49,7 +49,9 @@ cover changes visibility and warmth without moving the sun. The static
 environment texture supplies broad skylight without a second fixed sun hotspot.
 
 The existing western golden-hour cycle now also applies to the verified coastal
-pilot, its editable copy and authored River Valley drafts. Ordinary road tests
+pilot, its editable copy and authored River Valley drafts. River recognition
+also uses the retained road, channel and terrain identities after live server
+admission removes the editor-only recipe. Ordinary road tests
 and other coastal districts retain their previous clock behavior. Near-camera
 shadow following uses the existing 512/1024-pixel budget and the saved Shadows
 setting. Golden hour modestly warms the key light and balances the fill.

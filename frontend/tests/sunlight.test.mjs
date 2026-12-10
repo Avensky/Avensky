@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { daytimeSun, scenicSunWorld, sunFlareStrength, worldSun } from '../src/world/sunlight.ts';
 import { skySunTransmission } from '../src/world/skySunTransmission.ts';
+import { riverValley, valleyMap } from '../src/worldBuilder/generation/riverValley.ts';
+import { valleyDefault } from '../src/worldBuilder/document/valleyProfile.ts';
 import coastal from './fixtures/regional-coastal-route.json' with { type: 'json' };
 
 test('scenic sunlight follows authored route identity without changing ordinary world clocks', () => {
@@ -33,6 +35,35 @@ test('sunlight stays normalized, shared through showers, and continuous across t
   assert(sunset.direction[1] > .07 && sunset.direction[1] < .08);
   assert.equal(worldSun(map, 0, 0, 1).visibility, 0);
   assert.equal(worldSun(map, 0, 0, 1).sunset, 0);
+});
+
+test('admitted River Valley retains scenic sunlight after its editor recipe is stripped', () => {
+  for (const recipe of [valleyDefault, { ...valleyDefault, scenery: undefined }]) {
+    const source = valleyMap(riverValley(recipe));
+    // Rust AuthoredLayout retains the runtime geometry, but has no valley field.
+    const admitted = structuredClone(source);
+    delete admitted.authored_layout.valley;
+    assert.equal(scenicSunWorld(admitted), true);
+    for (const seconds of [0, 600, 1200]) {
+      assert.deepEqual(worldSun(admitted, seconds), worldSun(source, seconds));
+    }
+    const objects = admitted.authored_layout.objects;
+    const removed = new Set(['vale-road-0', 'vale-water-0', 'vale-sector-0']);
+    assert.equal(scenicSunWorld({ ...admitted, authored_layout: {
+      ...admitted.authored_layout, objects: objects.filter(object => !removed.has(object.id)),
+    } }), true, 'removing individual generated pieces does not change the route identity');
+    for (const family of [/^vale-road-/, /^vale-water-/, /^vale-sector-/]) {
+      const partial = { ...admitted, authored_layout: {
+        ...admitted.authored_layout, objects: objects.filter(object => !family.test(object.id)),
+      } };
+      assert.equal(scenicSunWorld(partial), false, 'an isolated river family cannot opt in a coastal map');
+    }
+    const wrongKinds = { ...admitted, authored_layout: {
+      ...admitted.authored_layout, objects: objects.map(object => ({ ...object, piece: 'scenic-rock' })),
+    } };
+    assert.equal(scenicSunWorld(wrongKinds), false, 'IDs alone do not establish river geometry');
+    assert.equal(scenicSunWorld({ ...admitted, map_id: 'harbor_loop' }), false);
+  }
 });
 
 test('sun flare respects saved quality, low detail, reduced motion, cloud and submersion', () => {
