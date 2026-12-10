@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import tarfile
 import tempfile
+from threading import Event
 import unittest
 from unittest.mock import patch
 
@@ -225,7 +226,7 @@ class RetainedChunksTest(unittest.TestCase):
                     for run, commit in commits.items()]
             downloaded = []
 
-            def gh(*args):
+            def gh(*args, timeout=45):
                 command = " ".join(args)
                 if "workflows/deploy-staging.yml/runs" in command:
                     return json.dumps({"workflow_runs": runs})
@@ -257,6 +258,7 @@ class RetainedChunksTest(unittest.TestCase):
                 self.assertEqual(downloaded, [], "publication discovery should defer bundle downloads")
                 for commit, source in releases:
                     self.assertIn(DRIVE, chunks.read_release(source.download(), commit))
+                    self.assertTrue(source.download().is_file(), "reuse the job-local archive")
             self.assertEqual(downloaded, [2, 3])
             self.assertEqual([commit for commit, _ in releases], [commits[2], commits[3]])
 
@@ -362,7 +364,7 @@ class RetainedChunksTest(unittest.TestCase):
             old = chunks.PublishedArchive(None, cache / "artifact-101.json")
             old.remember(OLD, manifest["assets"])
             fetched = []
-            def gh(*args):
+            def gh(*args, timeout=45):
                 if args[0] == "api":
                     if "workflows/" in args[1]:
                         return json.dumps({"workflow_runs": [{"id": i, "head_sha": OLD, "head_branch": "main",
@@ -385,6 +387,68 @@ class RetainedChunksTest(unittest.TestCase):
             self.assertEqual(fetched, [("1", "staging-published"), ("3", "staging-published"), ("3", "staging-frontend")])
             self.assertEqual((web / DRIVE).read_bytes(), b"old drive")
             self.assertTrue((cache / "artifact-102.json").exists())
+
+    def test_build_overlaps_cold_history_and_preserves_selection_order(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            web, manifest = current(root)
+            warmed, started = Event(), Event()
+            cached = chunks.PublishedArchive(lambda: self.fail("warm download"), root / "warm.json")
+            cached.remember(OLD, manifest["assets"])
+            second = "c" * 40
+            payload = archive(root / "cold.tar.gz", commit=second)
+
+            def build():
+                started.set()
+                self.assertTrue(warmed.wait(5), "expected prefetch during build")
+                return 1.0
+
+            def download():
+                self.assertTrue(started.wait(5))
+                warmed.set()
+                return payload
+
+            def releases():
+                yield OLD, cached
+                yield second, chunks.PublishedArchive(download, root / "cold.json")
+
+            with patch.object(chunks, "build_staging", side_effect=build):
+                result = chunks.build_with_history(releases(), CURRENT)
+            self.assertTrue((root / "cold.json").exists())
+            self.assertFalse((web / DRIVE).exists(), "prefetch must not edit the bundle")
+            self.assertEqual(chunks.retain(web, manifest, result), [OLD, second])
+            self.assertEqual((web / DRIVE).read_bytes(), b"old drive")
+
+    def test_build_failure_is_fatal_and_history_credentials_do_not_reach_vite(self):
+        env = {"GH_TOKEN": "private", "GITHUB_TOKEN": "private", "VITE_DEPLOY_ENV": "staging"}
+        with patch.dict(chunks.os.environ, env), patch.object(chunks.subprocess, "run",
+                side_effect=subprocess.CalledProcessError(1, "bash")) as command:
+            with self.assertRaises(subprocess.CalledProcessError):
+                chunks.build_with_history([], CURRENT)
+        child = command.call_args.kwargs["env"]
+        self.assertNotIn("GH_TOKEN", child)
+        self.assertNotIn("GITHUB_TOKEN", child)
+        self.assertEqual(child["VITE_DEPLOY_ENV"], "staging")
+        self.assertTrue(command.call_args.kwargs["check"])
+
+    def test_corrupt_speculative_archives_are_optional(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            web, manifest = current(root)
+            source = chunks.PublishedArchive(lambda: root / "bad.tar.gz", root / "bad.json")
+            for error in (RecursionError(), chunks.zlib.error()):
+                with patch.object(chunks, "read_release", side_effect=error), patch.object(chunks, "warning"):
+                    self.assertFalse(chunks.warm_inventory(OLD, source))
+                    self.assertFalse(source.index.exists())
+            with patch.object(chunks, "read_release", side_effect=RecursionError()), patch.object(chunks, "warning"):
+                self.assertEqual(chunks.retain(web, manifest, [(OLD, source)]), [])
+            self.assertTrue((web / chunks.MANIFEST).is_file())
+
+    def test_history_request_cannot_outlast_the_remaining_budget(self):
+        with patch.object(chunks.time, "monotonic", side_effect=[0, 178]), patch.object(
+                chunks, "gh", return_value='{"workflow_runs": []}') as gh:
+            self.assertEqual(list(chunks.published_archives("Avensky/Avensky", Path("."))), [])
+        self.assertEqual(gh.call_args.kwargs["timeout"], 2)
 
     def test_cache_keeps_room_for_the_new_upload(self):
         with tempfile.TemporaryDirectory() as temp:

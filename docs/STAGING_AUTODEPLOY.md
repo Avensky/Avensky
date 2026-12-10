@@ -52,9 +52,20 @@ contents before copying anything. The cache never supplies file bytes. New
 uploads are indexed before publication, but an unpublished artifact cannot
 qualify for retention.
 
-Compare the `Staging history` line in the staging build logs across runs.
-The first run populates the cache. Compare the retention step separately
-from npm, compilation and the SSH publish time. Reproduce output parity with
+TypeScript and the frontend and access tests run on a separate runner. They
+must pass along with receiver checks and regional delivery before publication.
+While Vite builds, the staging job checks publication receipts and can fill
+up to eight missing inventories using at most three simultaneous workers.
+Any successful download stays in this job's temporary directory for reuse.
+Selection still runs newest first after the fresh snapshot passes validation.
+
+On run [493](https://github.com/Avensky/Avensky/actions/runs/48473432894),
+history alone took 192 seconds for seven inventory hits and six archive reads.
+Measure the full delay from merge to the receiver's `Published staging` line
+for the same commit. Use `Staging frontend ready` for build and overlap times
+and `Staging history` for the final planner's hits and archive reads. A hit
+can include an inventory filled during this run. Compare releases with an
+unchanged game server separately from server rebuilds. Reproduce output parity with
 `python3 deploy/frontend/test_retain_assets.py -k warm_plan`. The fixture reads
 four archives cold and only the one with missing files warm. Both runs retain
 the same three releases and produce identical bytes.

@@ -6,8 +6,10 @@ inherited files are deliberately excluded, so repeated builds cannot accumulate
 an unbounded history. This runs in Actions; the installed receiver is unchanged.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from functools import partial
+from functools import lru_cache, partial
+from itertools import chain
 import hashlib
 import json
 import os
@@ -19,11 +21,18 @@ import tarfile
 import tempfile
 import time
 from typing import Callable
+import zlib
 
 
+ARCHIVE_ERRORS = (ValueError, TypeError, OSError, EOFError, RecursionError, tarfile.TarError,
+                  zlib.error, subprocess.SubprocessError)
 MANIFEST = "frontend-assets.json"
 MAX_RELEASES = 3
 MAX_RUNS = 20
+# Limit speculative traffic on a cold runner. Normal newest-first selection
+# can still inspect every eligible release within the history deadline.
+PREFETCH_WORKERS = 3
+MAX_PREFETCH = 8
 MAX_INVENTORY_BYTES = 2 * 1024 * 1024
 MAX_ASSET_BYTES = 128 * 1024 * 1024
 MAX_ARCHIVE_BYTES = 512 * 1024 * 1024
@@ -254,7 +263,7 @@ def retain(web, manifest, releases, *, include_files=()):
             files = read_release(source.download(), commit)
             if not files:
                 raise ValueError("No original chunks")
-        except (ValueError, TypeError, OSError, EOFError, tarfile.TarError, subprocess.SubprocessError) as error:
+        except ARCHIVE_ERRORS as error:
             warning(f"skipped {commit[:12]}: {error}")
             continue
         records = {name: record(data) for name, data in files.items()}
@@ -289,9 +298,9 @@ def retain(web, manifest, releases, *, include_files=()):
     return retained
 
 
-def gh(*args):
+def gh(*args, timeout=45):
     result = subprocess.run(["gh", *args], check=True, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, timeout=45)
+                            stderr=subprocess.PIPE, timeout=timeout)
     return result.stdout.decode("utf-8")
 
 
@@ -300,10 +309,13 @@ def published_archives(repository, directory, cache=None):
     deadline = time.monotonic() + 180
 
     def request(*args):
-        if time.monotonic() >= deadline:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
             raise subprocess.TimeoutExpired("staging release history", 180)
-        return gh(*args)
+        return gh(*args, timeout=min(45, remaining))
 
+    # Reuse only successful downloads in this job's temporary directory.
+    @lru_cache(maxsize=MAX_RUNS)
     def download(run_id, target):
         request("run", "download", run_id, "--repo", repository, "--name", "staging-frontend",
                 "--dir", str(target / "bundle"))
@@ -313,7 +325,7 @@ def published_archives(repository, directory, cache=None):
         runs = json.loads(request("api", f"repos/{repository}/actions/workflows/deploy-staging.yml/runs?branch=main&status=success&per_page={MAX_RUNS}"))["workflow_runs"]
         if not isinstance(runs, list):
             raise ValueError("Invalid workflow history")
-    except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError):
+    except (ValueError, KeyError, TypeError, OSError, RecursionError, subprocess.SubprocessError):
         warning("release history is unavailable; current assets are still validated")
         return
     for run in runs[:MAX_RUNS]:
@@ -355,12 +367,64 @@ def published_archives(repository, directory, cache=None):
             if cache is not None and type(artifact_id) is int and artifact_id > 0:
                 index = cache / f"artifact-{artifact_id}.json"
             yield commit, PublishedArchive(partial(download, run_id, target), index)
-        except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError):
+        except (ValueError, KeyError, TypeError, OSError, RecursionError, subprocess.SubprocessError):
             warning(f"could not read published artifact {commit[:12]}; checking earlier releases")
+
+
+def build_staging():
+    # Only gh may use the history credential. The builder and its subprocesses
+    # get the same staging variables as before, without either token alias.
+    env = {k: v for k, v in os.environ.items() if k not in {"GH_TOKEN", "GITHUB_TOKEN"}}
+    started = time.monotonic()
+    subprocess.run(["bash", str(Path(__file__).with_name("build-staging.sh"))], env=env, check=True)
+    return time.monotonic() - started
+
+
+def warm_inventory(commit, source):
+    try:
+        files = read_release(source.download(), commit)
+        if files:
+            source.remember(commit, {name: record(data) for name, data in files.items()})
+            return True
+    except ARCHIVE_ERRORS:
+        # Optional prefetch. The normal planner can retry as needed.
+        warning(f"could not prefetch inventory for {commit[:12]}")
+    return False
+
+
+def build_with_history(releases, current_commit):
+    """Overlap verified history with Vite. Only retain() can change the new bundle."""
+    pending = []
+    discovered = []
+    started = time.monotonic()
+    with (ThreadPoolExecutor(max_workers=1) as builds,
+          ThreadPoolExecutor(max_workers=PREFETCH_WORKERS) as pool):
+        builder = builds.submit(build_staging)
+        history = iter(releases)
+        while not builder.done():
+            item = next(history, None)
+            if item is None:
+                break
+            discovered.append(item)
+            commit, source = item
+            if (commit != current_commit and source.index is not None and len(pending) < MAX_PREFETCH
+                    and not builder.done() and source.cached_assets(commit) is None):
+                pending.append(pool.submit(warm_inventory, commit, source))
+        # A failed mandatory build must never be treated as optional history.
+        try:
+            build_seconds = builder.result()
+        finally:
+            for task in pending:
+                task.cancel()
+        warmed = sum(task.result() for task in pending if not task.cancelled())
+    print(f"Staging frontend ready in {build_seconds:.1f}s. Discovered {len(discovered)} releases, "
+          f"warmed {warmed} inventories in {time.monotonic() - started:.1f}s including overlap.")
+    return chain(discovered, history)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--build-staging", action="store_true", help="Build the frontend during history lookup")
     parser.add_argument("--web", required=True, type=Path)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--include-file", dest="include_files", type=Path, action="append", default=[],
@@ -368,7 +432,6 @@ def main():
     parser.add_argument("--inventory-cache", type=Path, help="Optional inventory directory outside the web root")
     parser.add_argument("--repository", default=os.environ.get("GITHUB_REPOSITORY"))
     args = parser.parse_args()
-    manifest = current_assets(args.web, args.commit)
     if not args.repository or not re.fullmatch(r"[\w.-]+/[\w.-]+", args.repository):
         parser.error("Supply the current GitHub repository")
     cache = args.inventory_cache
@@ -381,8 +444,11 @@ def main():
             warning("inventory cache unavailable, reading published archives")
             cache = None
     with tempfile.TemporaryDirectory(prefix="staging-chunks-") as temp:
-        retain(args.web, manifest, published_archives(args.repository, Path(temp), cache),
-               include_files=args.include_files)
+        releases = published_archives(args.repository, Path(temp), cache)
+        if args.build_staging:
+            releases = build_with_history(releases, args.commit)
+        manifest = current_assets(args.web, args.commit)
+        retain(args.web, manifest, releases, include_files=args.include_files)
     if cache is not None:
         prune_indexes(cache)
 
