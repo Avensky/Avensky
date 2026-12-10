@@ -76,7 +76,9 @@ export function surveyStrip(profile: Parameters<typeof wheelTracks>[0], survey: 
         for (let k=1; k<=shoulderSteps; k++) readings.push(reading(shoulderM*k/shoulderSteps));
         const beyond = reading(shoulderM + maxStepM/stretch);
         const decision = shoulderSection(center[1],edge.offsetM,bankDeg,readings,maxSlope,beyond);
-        return {side, readings, beyond, decision};
+        // Keep the sampled plan location, never the extended bank height.
+        const [x,,z] = at(side*(halfWidthM+readings.at(-1)!.offsetM));
+        return {side, readings, beyond, decision, outerXZ:[x,z] as const};
       });
       const cuts = pavement.filter(p => p.excessM !== null && p.excessM > 1e-5);
       sections.push({stationM:stationM+run*t, center, bankDeg, pavement, cuts, shoulders});

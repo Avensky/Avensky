@@ -312,3 +312,24 @@ No measured site sections, wall construction or driving evidence. Next,
 check the reserved benches against the full banked pavement and shoulder
 footprints across tight switchbacks before combining runs or estimating
 any quantities. Keep wall decisions blocking automatic sculpting.
+
+## A5.4 switchback reservations · parent `45ccc70a64e04896b4b0892d9e4c7fe0e7cbf5b6`
+
+Read `wallRuns(...).kind` before using any extents. The report now uses
+the surveyed outer XZ positions on both sides for the entire corridor,
+including sections without a wall. It shares the sculpt overlap check
+before normalization or tiling. If nonadjacent spans intersect in plan,
+`overlap-review` identifies the first conflicting rows. Keep individual
+observations for diagnosis. All `reviewWallSpans` heights are withheld
+until that alignment or structure is reviewed separately.
+
+A synthetic elevated return ending 4 m from the first centerline
+intersected a blended shoulder 5 m from that centerline. Moving the end
+to 12 m cleared the review. All 63 tests passed across the four suites
+above on Node 24.22.3, including low-car and truck profiles. Focused
+TypeScript checks passed on all eight mountain modules. No real
+measurements, wall placements, browser or vehicle replays.
+
+Next, bound the search for wider tie-ins on each side before reserving
+a wall. Require explicit available width and reject new overlaps, missing
+readings and incompatible outgoing slopes. Keep the original study intact.

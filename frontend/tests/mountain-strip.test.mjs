@@ -451,3 +451,21 @@ test("coincident terrain edges can agree but multiple ground heights withhold a 
   const mixed=reviewWallSpans(report,[base,patch("upper",3)]);
   assert.ok(mixed.every(s=>s.conflict && !s.reversed && s.maxHeightM===null));
 });
+
+test("wall reservations flag a return across a prior blended shoulder even at a different height",()=>{
+  const profile={path:[[0,0,0],[40,0,0],[40,0,30],[10,5,30],[10,5,4]],banks:[0,0,0,0,0]};
+  const study=()=>wallRuns(surveyStrip(profile,{...controls,maxStepM:2}));
+  const result=study();
+  assert.equal(result.kind,"overlap-review");
+  assert.ok(result.overlap.secondRow>result.overlap.firstRow+1);
+  assert.ok(result.overlap.overlapM2>0);
+  assert.ok(result.runs.every(r=>r.fromM>40));
+  const spans=reviewWallSpans(result,[plain]);
+  assert.ok(spans.length>0);
+  assert.ok(spans.every(s=>s.maxHeightM===null));
+  profile.path[4][2]=12;
+  const clear=study();
+  assert.equal(clear.kind,"review-only");
+  assert.equal(clear.overlap,null);
+  assert.ok(reviewWallSpans(clear,[plain]).some(s=>s.maxHeightM===5));
+});

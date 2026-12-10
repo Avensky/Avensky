@@ -2,7 +2,7 @@ import type { LayoutObject, V3 } from "../../document/layoutDocument.ts";
 import { distance } from "../linkCurves.ts";
 import type { Ground } from "./corridor.ts";
 import type { surveyStrip } from "./stripSurvey.ts";
-import { terrainEdgeReview } from "./pavementReview.ts";
+import { stripOverlap, terrainEdgeReview } from "./pavementReview.ts";
 
 type WallStation = {
   stationM: number;
@@ -21,13 +21,27 @@ type WallRun = {
   samples: WallStation[];
 };
 
+// Include the whole reserved width even where one side blends or lacks
+// observations. Project to the horizontal plane for this check only.
+function* footprint(sections: ReturnType<typeof surveyStrip>["sections"]) {
+  const edge = (row:number, index:number): V3 => {
+    const [x,z] = sections[row].shoulders[index].outerXZ;
+    return [x,0,z];
+  };
+  for (let row=0; row+1<sections.length; row++) {
+    const a=edge(row,1), b=edge(row,0), c=edge(row+1,1), d=edge(row+1,0);
+    yield {row,points:[a,c,b]};
+    yield {row,points:[b,c,d]};
+  }
+}
+
 /** Review the complete strip before tiling. Reserve only the span between
  * consecutive wall decisions. A lone station has no inferred length. */
 export function wallRuns({ sections, missing }: ReturnType<typeof surveyStrip>) {
   const runs: WallRun[] = [];
   for (const side of [-1, 1] as const) {
     let run: WallRun | undefined;
-    for (const { stationM, center, shoulders, pavement } of sections) {
+    for (const { stationM, shoulders, pavement } of sections) {
       const shoulder = shoulders.find(s => s.side === side);
       const decision = shoulder?.decision;
       const ground = shoulder?.readings.at(-1)?.ground;
@@ -38,12 +52,8 @@ export function wallRuns({ sections, missing }: ReturnType<typeof surveyStrip>) 
       }
       const { offsetM, topY, bottomY } = decision.wall;
       const work = decision.side;
-      // Extend the actual miter as in sculptPreview, preserving the full
-      // shoulder. The bank rolls off to the bench, not the ground height.
-      const edge = side < 0 ? pavement[0] : pavement.at(-1)!;
-      const t = offsetM / Math.abs(edge.offsetM);
-      const [x,,z] = edge.design;
-      const designBench: V3 = [x+(x-center[0])*t, work === "cut" ? bottomY : topY, z+(z-center[2])*t];
+      const [x,z] = shoulder.outerXZ;
+      const designBench: V3 = [x, work === "cut" ? bottomY : topY, z];
       if (!run || run.work !== work) {
         run = { side, work, fromM: stationM, toM: stationM, planLengthM: 0, maxHeightM: 0, samples: [] };
         runs.push(run);
@@ -55,7 +65,8 @@ export function wallRuns({ sections, missing }: ReturnType<typeof surveyStrip>) 
       run.samples.push({ stationM, shoulderM: offsetM, designBench, ground });
     }
   }
-  return { kind: "review-only", missing, runs } as const;
+  const overlap = stripOverlap(footprint(sections));
+  return { kind: overlap ? "overlap-review" : "review-only", overlap, missing, runs } as const;
 }
 
 /** Compare each assumed straight bench span with selected collision faces.
@@ -69,7 +80,7 @@ export function reviewWallSpans(report: ReturnType<typeof wallRuns>, ground: Lay
     const opposite = work === "cut" ? low : high;
     const reversed = opposite !== null && (work === "cut" ? opposite.excessM < -1e-5 : opposite.excessM > 1e-5);
     const peak = work === "cut" ? high : low;
-    const maxHeightM = unknownM > 1e-9 || conflict || reversed || !peak ? null : Math.abs(peak.excessM);
+    const maxHeightM = report.overlap || unknownM > 1e-9 || conflict || reversed || !peak ? null : Math.abs(peak.excessM);
     return { side, work, fromM:a.stationM, toM:b.stationM, unknownM, low, high, conflict, reversed, maxHeightM };
   }));
 }
