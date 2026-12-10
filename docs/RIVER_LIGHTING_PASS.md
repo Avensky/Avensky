@@ -7,7 +7,7 @@ Mountains models.
 
 ## Review in the game
 
-Open **World Editor → Landscape → River Valley**. A newly created valley uses
+Open **World Editor → Generate → River Valley**. A newly created valley uses
 the improved scenery. In an existing valley, use **Review valley**, inspect the
 preview, then **Apply changes**. Modified, locked or removed generated pieces
 remain protected. **Save as new project** provides an independent alternative.
