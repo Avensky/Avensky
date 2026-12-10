@@ -4,6 +4,7 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import { makeWorld } from "./fixtures/threeCityCollisionWorld.mjs";
 import { buildDrivingMap } from "../src/navigation/lanes/drivingLanes.ts";
 import { emptyLayout, layoutJSON, makePieceObject, parseLayoutText } from "../src/worldBuilder/document/layoutDocument.ts";
+import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { colliderBox } from "../src/worldBuilder/generation/excavation.ts";
 import { placeSceneKit } from "../src/worldBuilder/generation/sceneKits.ts";
 import { streetAccessKits } from "../src/worldBuilder/generation/streetAccess.ts";
@@ -149,4 +150,52 @@ test("check solid parts instead of filling open gateways or counting decorations
   assert.doesNotThrow(preview);
   gate.parts[0].position[2] = -.35;
   assert.throws(preview, /entrance.*Gate/i);
+});
+
+test("clip sloping pavement to the alley before checking headroom", () => {
+  const preview = (low, high, yaw) => {
+    const ramp = terrainPatch("slope","Ramp",[
+      [[-1,low,-24],[1,low,-24]], [[-1,high,24],[1,high,24]],
+    ], "#707070", "terrain-grid", "firm");
+    ramp.position = [localEdge+23.6,low,0];
+    ramp.yaw = yaw;
+    return placeSceneKit(draftWith(ramp),localKit,null,[0,0,0]);
+  };
+  // No corner sits inside the kit. The middle of the ramp can still intrude.
+  assert.throws(() => preview(-4,6,0), /alley.*Ramp/i);
+  assert.doesNotThrow(() => preview(2.8,6,0));
+  assert.throws(() => preview(2.8,6,90), /entrance.*Ramp/i);
+});
+
+test("flush ground permits access but an occupied traffic ribbon or raised curb blocks it", () => {
+  const strip = terrainPatch("strip","Crossing",[
+    [[0,0,-1],[0,0,1]], [[4,0,-1],[4,0,1]],
+  ], "#707070", "terrain-grid", "firm");
+  strip.position[0] += localEdge;
+  const preview = () => placeSceneKit(draftWith(strip),localKit,null,[0,0,0]);
+  assert.doesNotThrow(preview);
+  strip.terrain.traffic = "two-way";
+  assert.throws(preview, /entrance.*Crossing/i);
+  delete strip.terrain.traffic;
+  strip.position[1] = .15;
+  assert.throws(preview, /entrance.*Crossing/i);
+  strip.position[2] = 4.2;
+  assert.doesNotThrow(preview);
+});
+
+test("saved diagonal street kits can extend the same sidewalk and alley at either socket", () => {
+  const yaw = 37, a = yaw*Math.PI/180, start = [12,9,-30];
+  for (const {id,lanes} of streetAccessKits) {
+    const layout = placeSceneKit(draftWith(), id, null, start, yaw).layout;
+    const saved = parseLayoutText(layoutJSON(layout));
+    for (const sign of [-1,1]) {
+      const span = roadProfile("section-street-"+lanes).piece.size[2]*sign;
+      const x = start[0]+span*Math.sin(a), z = start[2]+span*Math.cos(a);
+      const joined = placeSceneKit(saved,id,null,[x+.2,9,z-.1],yaw+1,2);
+      close(joined.origin[0],x);
+      close(joined.origin[2],z);
+      close(joined.yaw,yaw);
+      assert.equal(parseLayoutText(layoutJSON(joined.layout)).groups.length,2);
+    }
+  }
 });

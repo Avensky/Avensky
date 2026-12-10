@@ -6,13 +6,17 @@ Each group adds 15 editable objects over a 36 m run. Reserve 4.4 m beyond the ro
 
 The road uses the existing lane graph and socket rules. The outboard tracks, parking aisle and alley are physical surfaces. Automatic bicycle routing, turns into lots and reservation of parking spaces are outside this placement tool.
 
-Preview checks the entrance, visitor bays and alley after snapping. A conflict names the affected area and existing object. Move or rotate the kit and preview again. Adjacent alleys may share an edge. The check uses solid parts, conservative bounds for catalog objects, and a 3 m design envelope above the pavement. Flush garage aprons count as occupied. Terrain grids, non-solid markings, later manual edits and copied groups are outside this check.
+Preview checks the entrance, visitor bays and alley after snapping. A conflict names the affected area and existing object. Move or rotate the kit and preview again. Adjacent alleys may share an edge. The check uses solid parts, conservative bounds for catalog objects, and a 3 m design envelope above the pavement. Flush garage aprons and marked traffic ribbons count as occupied. Firm grids use only the portion of each collision triangle inside the access area. Flat supporting ground can remain. Unpaved terrain, non-solid markings, later manual edits and copied groups are outside this check.
 
-## December 10 checkpoint — access conflicts
+## December 10 checkpoint — sloped pavement
+
+Starting from verified #547 head `8b0966bcec0827982eb63309c82504b58515412d`, two tests reproduced missed pavement conflicts. Preview now checks firm surfaces against the entrance, lot and alley after rotation. All 88 focused tests passed locally across the 13 files below, including sloped crossings, clear overhead pavement, curb contact, level traffic and diagonal extensions at both ends of a saved kit for all three widths. Memory required serial runs and a separate turning-streets retry. Full lint and type checks depend on CI.
+
+Next, test project history and persistence for a rejected placement followed by a successful retry, undo and reopen. Physical phone and controller workflows, a rendered drive and multiplayer remain unverified.
+
+## Earlier access conflicts
 
 Verified draft #547 at `6d0b4e705962f191292e24c37c391c492a05497d` against the #520 history through `5b123eb` (common ancestor `617515e`). All 79 baseline tests passed. Four new regressions reproduced missing placement errors before the fix. The expanded 85 tests passed locally across 13 files, including rotated lots, a blocked snapped entrance, offset gate posts, saved alley overlap and separate levels. Ran files serially with Node 24 and retried memory-limited runs. Local ESLint and type checking exceeded memory. Check the commit's GitHub jobs for those results.
-
-Next, check lot access against raised or sloped paved grids with a finite footprint. Exercise preview, cancel, undo, save and reopen on phone and controller. No rendered drive, multiplayer or physical device verification.
 
 ## Earlier access kit checkpoint
 

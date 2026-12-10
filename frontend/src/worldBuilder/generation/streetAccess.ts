@@ -1,7 +1,8 @@
 import { overlaps, type Site } from "./urbanFootprint.ts";
 import { localBounds } from "../roads/layoutSnapping.ts";
 import { makePieceObject, partTransform, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
-import { terrainPatch } from "../document/terrainGrid.ts";
+import { clipFootprint } from "./terrainCuts.ts";
+import { terrainIndices, terrainPatch } from "../document/terrainGrid.ts";
 import { roadProfile } from "../roads/roadProfiles.ts";
 import { colliderBox } from "./excavation.ts";
 import { laidLot } from "./surfaceParking.ts";
@@ -53,6 +54,28 @@ export function streetAccess(lanes: number): LayoutObject[] {
   return objects;
 }
 
+// A ramp can pass above the driveway even when its low end is at street
+// height. Clip the actual collision triangles in the zone's local frame.
+function pavementBlocks(item: LayoutObject, zone: Site, floor: number, ceiling: number) {
+  const grid = item.terrain!;
+  const a = item.yaw * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  const [w,h,d] = item.size, [x,y,z] = item.position;
+  const points = grid.points.map(([px,py,pz]): V3 => {
+    const dx = x-zone.x + c*px*w + s*pz*d;
+    const dz = z-zone.z - s*px*w + c*pz*d;
+    return [zone.u*dx + zone.v*dz, y + py*h, zone.u*dz - zone.v*dx];
+  });
+  const indices = terrainIndices(grid);
+  // Leave shared edges open despite rounding of normalized grid vertices.
+  const halfW = zone.w/2 - .0001, halfD = zone.d/2 - .0001;
+  for (let i = 0; i < indices.length; i += 3) {
+    const face = [points[indices[i]], points[indices[i+1]], points[indices[i+2]]];
+    const cut = clipFootprint(face, -halfW, halfW, -halfD, halfD);
+    if (cut.some(p => p[1] > floor) && cut.some(p => p[1] < ceiling)) return true;
+  }
+  return false;
+}
+
 // Check after socket alignment. Keep the entrance through the parking aisle
 // clear to the alley, including where it crosses the lowered walk.
 export function checkStreetAccess(existing: LayoutObject[], lanes: number, origin: V3, yaw: number) {
@@ -71,15 +94,15 @@ export function checkStreetAccess(existing: LayoutObject[], lanes: number, origi
   ];
 
   for (const item of existing) {
-    if (!item.solid || item.terrain) continue;
+    if (!item.solid || (item.terrain && item.terrain.surface !== "firm")) continue;
     // Allow ground under the kit, but reserve already laid apron surfaces
     // at this level. Three metres is a draft clearance for local access.
-    const floor = y + (item.piece === "garage-apron" ? -.001 : .001);
+    const floor = y + (item.piece === "garage-apron" || item.terrain?.traffic ? -.001 : .001);
     const angle = item.yaw * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
     function check(cx: number, cz: number, w: number, d: number, low: number, high: number) {
       if (high <= floor || low >= y + 3) return;
       const site: Site = {x:cx, z:cz, u:c, v:-s, w, d};
-      const hit = zones.find(zone => overlaps(zone, site));
+      const hit = zones.find(zone => overlaps(zone, site) && (!item.terrain || pavementBlocks(item, zone, floor, y+3)));
       if (hit) throw Error(hit.name + " overlaps " + item.name + ". Move or rotate the street and preview again.");
     }
     if (item.parts.length) {
