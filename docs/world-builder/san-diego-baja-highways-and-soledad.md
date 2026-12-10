@@ -1043,3 +1043,37 @@ Repeated CLI outputs matched. Next, project the fixed connector GPS
 profile onto the candidate owner and measure signed grades and axle
 clearance through both I-5 joins. Keep the installed network unchanged
 until directions, Tocayo access, rights and vertical control are verified.
+
+### R06 · Project a fixed connector path across overlapping pavements
+
+Parent `f977e94591bfc6f1ea859c6204ef0d26e3eab2a9`, December 10, 2026.
+`connectorProfile` in `frontend/scripts/ramp-end-seam.mjs` takes a GPS
+polyline and exactly two ordered, non-folded pavement owners already
+bound to the same junction level. It retains XZ, cuts chords at physical
+triangle edges and splits again where overlapping planes exchange which
+one is higher. The signed grades follow travel order. An unsupported
+interval, step over 0.01 mm, unresolved submillimetre span or unexpected
+endpoint owner blocks the static axle calculation. This does not infer
+levels or certify a survey.
+
+Three synthetic cases passed in isolated V8 using the branch's geometry
+and crest functions with TypeScript annotations removed. On a deliberately
+sharp +20% to −10% crest the assumed low car and truck lost 95 mm and
+150 mm of clearance respectively in either direction. The valley test
+switched owner at 6.667 m inside a face interval. A 2 mm gap and a
+50 mm step both rejected the profile. These are fixture values only.
+
+The shell disconnected during baseline setup. Recheck with Node 24
+and ESLint before applying this helper to both anchored alternatives.
+
+```sh
+node --test frontend/tests/geo-905-join-profile.test.mjs
+cd frontend
+node_modules/.bin/eslint scripts/ramp-end-seam.mjs tests/geo-905-join-profile.test.mjs
+```
+
+Next, include the adjoining lane runs in all four I-5 turns, identify the
+two physical owners in travel order and compare worst signed grades and
+minimum margins against the unprojected GPS paths. The trial must report
+unsupported joins explicitly. No installed edits, real turn measurements,
+Rapier rerun, moving vehicle, multiplayer or device results here.

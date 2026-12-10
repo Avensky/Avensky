@@ -291,3 +291,76 @@ export function projectOpenRampTurn(mouths, {from, to, level, closed}, path) {
   }
   return reviewRampRun(owners,points);
 }
+
+// Offline only, for two explicitly bound, non-folded ribbons on the same
+// junction level. GPS supplies plan and travel order, never deck heights.
+// The upper envelope can change owner INSIDE a pair of overlapping faces.
+export function connectorProfile(owners, points) {
+  if (owners.length!==2 || owners[0].id===owners[1].id ||
+      owners.some(o=>!o.id || !o.solid || o.piece!=="terrain-grid" ||
+        o.terrain?.columns!==2 || o.terrain.surface!=="firm" || o.terrain.traffic!=="two-way"))
+    throw Error("Expected two distinct connector pavements");
+  if (points.length<2 || points.some(p=>![p.x,p.y,p.z].every(Number.isFinite)))
+    throw Error("Invalid connector path");
+  const faces = [...terrainFaces(owners)];
+  const surveys = owners.map(o=>landSurvey([o]));
+  const path = [], spans = [];
+  let station = 0;
+  for (let i=1; i<points.length; i++) {
+    const a=points[i-1], b=points[i], dx=b.x-a.x, dz=b.z-a.z;
+    const length=Math.hypot(dx,dz);
+    if (!(length>=.001)) throw Error("Collapsed connector chord");
+    const pos = (t,y)=>[a.x+t*dx,y,a.z+t*dz];
+    const height = (survey,t)=>survey(a.x+t*dx,a.z+t*dz);
+    let start=0;
+    for (const end of faceCuts(faces,a,dx,dz)) {
+      if ((end-start)*length<1e-6 || (end<1 && (1-end)*length<1e-6)) continue;
+      // Interior membership determines the one-sided limits. Querying all
+      // owners at a shared edge could turn a vertical step into a slope.
+      const lines=[];
+      for (const [j,survey] of surveys.entries()) {
+        if (!Number.isFinite(height(survey,(start+end)/2))) continue;
+        const y0=height(survey,start), y1=height(survey,end);
+        if (![y0,y1].every(Number.isFinite)) throw Error("Invalid connector edge");
+        lines.push({id:owners[j].id,y0,y1});
+      }
+      if (!lines.length) throw Error("Unsupported connector interval");
+      const [u,v]=lines;
+      const cuts=[1];
+      if (v) {
+        const d0=u.y0-v.y0, d1=u.y1-v.y1;
+        if (d0*d1<0) {
+          const cross=d0/(d0-d1);
+          if (Math.min(cross,1-cross)*(end-start)*length>=1e-6) cuts.unshift(cross);
+        }
+      }
+      let lo=0;
+      for (const hi of cuts) {
+        const y=(line,t)=>line.y0+(line.y1-line.y0)*t;
+        const mid=(lo+hi)/2;
+        const top=v && y(v,mid)>y(u,mid) ? v : u;
+        const at=t=>pos(start+t*(end-start),y(top,t));
+        const first=at(lo), last=at(hi);
+        if (!path.length) path.push(first);
+        const prev=path.at(-1);
+        if (Math.abs(prev[1]-first[1])>1e-5) throw Error("Vertical connector step");
+        const run=Math.hypot(last[0]-prev[0],last[2]-prev[2]);
+        if (!(run>=.001)) throw Error("Unresolved connector interval");
+        spans.push({owner:top.id,fromM:station,toM:station+run,grade:(last[1]-prev[1])/run});
+        station+=run;
+        path.push(last);
+        lo=hi;
+      }
+      start=end;
+    }
+  }
+  if (spans[0].owner!==owners[0].id || spans.at(-1).owner!==owners[1].id)
+    throw Error("Connector endpoint owner mismatch");
+  const probes = [{wheelbaseM:2.6,groundClearanceM:.1},{wheelbaseM:6,groundClearanceM:.3}];
+  const clearance = probes.map(probe=>{
+    const crest=crestIntrusion(path,probe.wheelbaseM);
+    if (!crest) throw Error("Insufficient connector length");
+    return {...probe,...crest,marginM:probe.groundClearanceM-crest.intrusionM};
+  });
+  return {lengthM:station,spans,clearance};
+}
