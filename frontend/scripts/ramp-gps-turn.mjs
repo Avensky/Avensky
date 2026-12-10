@@ -1,3 +1,4 @@
+import { lanePath } from "../src/navigation/lanes/laneRoute.ts";
 import { laneTurn } from "../src/navigation/lanes/drivingLanes.ts";
 import { projectOpenRampTurn } from "./ramp-end-seam.mjs";
 
@@ -17,4 +18,31 @@ export function projectMappedRampTurn(mouths, request, map) {
   if (!turn) throw Error("Unavailable GPS ramp turn");
   const path = [turn[0].end, ...laneTurn(...turn)];
   return projectOpenRampTurn(mouths,request,path);
+}
+
+// A valid wide-end arc says nothing about the shared stem. Limit this
+// local passage to its three specific roads, even if a detour exists.
+export function reviewRampPassage(mouths, request, map) {
+  const turn = projectMappedRampTurn(mouths,request,map);
+  const mouth = mouths.find(m=>turn.colliderIds.includes(m.pavement.id));
+  const {link,arm} = mouth.continuations.find(c=>turn.colliderIds.includes(c.arm.id));
+  const common = mouth.common;
+  const merge = request.from === arm.id;
+  if (!common || common.direction!=="one_way" || common.fromLevel!==request.level ||
+      common.toLevel!==request.level || (merge ? link.to!==common.from : common.to!==link.from))
+    throw Error("Unbound common ramp stem");
+  const roads = [common.id,link.id,arm.id];
+  if (merge) roads.reverse();
+  if (new Set(roads).size!==3 || request.closed.has(common.id)) throw Error("Unavailable ramp stem");
+  const endpoint = (road,t) => {
+    const matches = map.lanes.flatMap((l,i)=>l.road===road && l.mode==="road" ? [i] : []);
+    if (matches.length!==1) throw Error("Expected a single terminal lane on "+road);
+    return {lane:matches[0],t};
+  };
+  const path = lanePath(map,endpoint(roads[0],0),endpoint(roads[2],1),(a,b)=>{
+    const i = roads.indexOf(a.road), j = roads.indexOf(b.road);
+    return a.mode==="road" && b.mode==="road" && i>=0 && (j===i || j===i+1);
+  });
+  if (!path) throw Error("Disconnected ramp passage");
+  return {turn,roads,lanes:path.length};
 }

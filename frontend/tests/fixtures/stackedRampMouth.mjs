@@ -17,5 +17,5 @@ export function trial(movement, level, designHeightM) {
     if (merge) path.reverse();
     return {link,arm,request:{from,to,level,closed:new Set()},path};
   });
-  return {pavement,continuations,navigation};
+  return {pavement,continuations,navigation,common:network.links[0]};
 }

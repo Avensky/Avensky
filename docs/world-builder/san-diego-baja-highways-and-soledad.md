@@ -562,3 +562,31 @@ collection. No runtime map, shared save or installed geometry changed.
 Next, check a closure on the common stem across a full directed passage.
 A legal wide-end turn alone cannot establish end-to-end reachability.
 R05 evidence and authoritative vehicle replay requirements remain open.
+
+### R06 · Common stem reachability · parent `bfc0dbfb447576dd1ae24545bba07946cf0324c5`
+
+`reviewRampPassage` now follows legal GPS exits from the shared stem
+to an outer arm or in the reverse direction for a merge. The search
+allows only the three bound road IDs. It requires one terminal lane at
+each end of this synthetic single-lane design. The through passage uses
+three lane segments and the curved passage uses fourteen successive lane segments.
+
+Closing the lower stem left both local wide-end turns intact but removed
+both complete lower passages. Both upper passages retained their original
+results. Tests also cut the stem adjacency while retaining its lane and
+substituted a stem from the wrong deck. Both checks rejected the passage.
+
+All 71 Node 24 tests passed together across 13 serial suites with no
+skips, including the previous memory-limited cases. To reproduce with
+normal memory, run from the repository root in Bash.
+
+```sh
+for suite in regional-road-network gis-centerline-intake binational-roads geo-freeway-interchange geo-905-review geo-road-surface-seams geo-ramp-mouth geo-freeway-survey world-rail-runs world-rail-rebuild geo-ramp-end-seam geo-ramp-turn-ownership geo-ramp-gps-turn
+do
+  node --test --test-isolation=none "frontend/tests/$suite.test.mjs" || exit 1
+done
+```
+
+Next, check both GPS steering arcs at the narrow fork against
+the shared apron, including off-center contacts. Keep these offline trials
+separate from real interchange geometry until the R05 gates clear.
