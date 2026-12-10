@@ -2,6 +2,7 @@ import { lateralPose, pullUpMotion, runningJump } from "./hubLedgeMotion";
 import { createLedgeTravel } from "./hubLedgeTravel";
 import { airAction, AIR_ACTIONS, createParkourPlayback, PARKOUR_CLIPS, parkourClips, type ParkourClip } from "./hubParkourMotion";
 import { createHubBalance } from "./hubBalance";
+import { createGreetingClock, GREETING_CLIPS } from "./hubGreetingMotion";
 import { fitRunning } from "./fitRunning";
 import { fitMotion, fitUprightWalk, fitVesperWalk, vesperWalkStride } from "./fitMotion";
 import { createHubSkirt } from "./hubSkirt";
@@ -21,13 +22,13 @@ export type { HubMotionPresentation } from "./hubMotionPresentation";
 
 export type HubGesture = { kind: "talk" | "toss" | "catch"; startedAt: number };
 type Pose = Emote["keys"][number][1];
-type Motion = "idle" | "walk" | "brisk" | "run" | "backRun" | "backWalk" | VaultMotion | HubJumpMotion | "runningJump" | "pullUp" | "air" | "tread" | "swim" | "climb" | "hang" | "shimmy" | "corner" | "dead" | HubGesture["kind"] | ParkourClip | "hailCab" | "pickupThanks";
-const motions: readonly Motion[] = ["idle", "walk", "brisk", "run", "backRun", "backWalk", ...VAULT_MOTIONS, ...HUB_JUMP_MOTIONS, "runningJump", "pullUp", "air", "tread", "swim", "climb", "hang", "shimmy", "corner", ...PARKOUR_CLIPS, "dead", "talk", "toss", "catch", "hailCab", "pickupThanks"];
+type Motion = "idle" | "walk" | "brisk" | "run" | "backRun" | "backWalk" | VaultMotion | HubJumpMotion | "runningJump" | "pullUp" | "air" | "tread" | "swim" | "climb" | "hang" | "shimmy" | "corner" | "dead" | HubGesture["kind"] | ParkourClip | "hailCab" | "pickupThanks" | "handshake" | "highFive";
+const motions: readonly Motion[] = ["idle", "walk", "brisk", "run", "backRun", "backWalk", ...VAULT_MOTIONS, ...HUB_JUMP_MOTIONS, "runningJump", "pullUp", "air", "tread", "swim", "climb", "hang", "shimmy", "corner", ...PARKOUR_CLIPS, "dead", "talk", "toss", "catch", "hailCab", "pickupThanks", "handshake", "highFive"];
 type MotionState = { weights: Record<Motion, number>; speed: number; gestureTime: number };
 const createMotionState = (): MotionState => ({
   weights: { idle: 1, walk: 0, brisk: 0, run: 0, backRun: 0, backWalk: 0, vault: 0, vaultLowFar: 0, vaultHighNear: 0, vaultHighFar: 0,
     wallRunL: 0, wallRunR: 0, wallKickL: 0, wallKickR: 0, ledgeLeapL: 0, ledgeLeapR: 0,
-    hailCab: 0, pickupThanks: 0, heavyLand: 0, releaseGrip: 0, downClimb: 0, wallHold: 0,
+    hailCab: 0, pickupThanks: 0, handshake: 0, highFive: 0, heavyLand: 0, releaseGrip: 0, downClimb: 0, wallHold: 0,
     jumpTakeoff: 0, jumpRise: 0, jumpApex: 0, jumpFall: 0, jumpLand: 0, runningJump: 0, pullUp: 0, air: 0, tread: 0, swim: 0, climb: 0, hang: 0, shimmy: 0, corner: 0, dead: 0, talk: 0, toss: 0, catch: 0 },
   speed: 0, gestureTime: 0,
 });
@@ -204,6 +205,7 @@ export const createHubCharacterEmotes = (
   ] },
   { ...HAIL_CAB, id: "hub-hailCab", name: "hailCab" },
   { ...PICKUP_THANKS, id: "hub-pickupThanks", name: "pickupThanks" },
+  ...GREETING_CLIPS,
 ];
 export const HUB_CHARACTER_EMOTES = createHubCharacterEmotes();
 
@@ -240,6 +242,7 @@ function sampleMotionWeights(actor: MotionInput, gesture: HubGesture | undefined
   weights.hang = 0; weights.shimmy = 0; weights.corner = 0; weights.dead = 0;
   weights.talk = 0; weights.toss = 0; weights.catch = 0;
   weights.hailCab = weights.pickupThanks = 0;
+  weights.handshake = weights.highFive = 0;
   if (actor.swimming) {
     const stroke = MathUtils.smoothstep(speed, .08, .7);
     weights.idle = weights.walk = weights.brisk = weights.run = weights.air = 0;
@@ -332,6 +335,8 @@ export function createHubCharacterMotion(root: Object3D) {
   const presentation = createHubMotionPresentation();
   const travel = createLedgeTravel();
   const playback = createParkourPlayback();
+  const greetingClock = createGreetingClock();
+  let greetingPhase = 0;
   let pickupStage: NonNullable<HubActor["taxi"]>["stage"] | undefined;
   let pickupElapsed = 0, pickupDone = false;
   let hasFeet = false, direction = 1;
@@ -353,6 +358,7 @@ export function createHubCharacterMotion(root: Object3D) {
     presentation.reset();
     travel.reset();
     playback.reset();
+    greetingPhase = greetingClock(undefined, 0);
     pickupStage = undefined; pickupElapsed = 0; pickupDone = false;
     motions.forEach((motion, index) => {
       weights[motion] = motion === "idle" ? 1 : 0;
@@ -452,6 +458,13 @@ export function createHubCharacterMotion(root: Object3D) {
           pickupElapsed += dt;
         } else if (pickupElapsed > 0 || shown.dead) pickupDone = true;
       }
+      const partner = supportedGround && !pull && !actor.taxi && transitions.land === 0 &&
+        Math.abs(actor.speed) < .035 ? actor.partner : undefined;
+      if (partner) {
+        const cue = partner.kind === "handshake" ? "handshake" : "highFive";
+        for (const key of motions) state.weights[key] = key === cue ? 1 : 0;
+        greetingPhase = greetingClock(partner, dt);
+      } else greetingClock(undefined, dt);
       if (shown.feet && Number.isFinite(shown.yaw)) {
         const dx = shown.feet[0] - priorFeet.x, dz = shown.feet[2] - priorFeet.z;
         const distance = Math.hypot(dx, dz);
@@ -503,13 +516,14 @@ export function createHubCharacterMotion(root: Object3D) {
           : motion === "jumpLand" || motion === "heavyLand" ? Math.min(landingElapsed, clips[index].duration * .999)
           : motion === "jumpRise" || motion === "jumpApex" || motion === "jumpFall" || motion === "air" ? .5
           : motion === "hailCab" || motion === "pickupThanks" ? Math.min(pickupElapsed, clips[index].duration * .999)
+          : motion === "handshake" || motion === "highFive" ? greetingPhase * clips[index].duration
           : motion === "toss" || motion === "catch" ? MathUtils.clamp(state.gestureTime, 0, clips[index].duration)
           : (motion === "talk" && gesture?.kind === "talk" ? state.gestureTime : time) % clips[index].duration;
       }
       contacts?.restore();
       mixer.update(0);
       root.updateMatrixWorld(true);
-      const groundedPose = supportedGround && !pull && continuous && direction > 0 &&
+      const groundedPose = supportedGround && !pull && !partner && continuous && direction > 0 &&
         !(state.weights.talk || state.weights.toss || state.weights.catch || state.weights.hailCab || state.weights.pickupThanks);
       const compression = pull ? MathUtils.smoothstep(lift, .53, .74) * (1 - MathUtils.smoothstep(lift, .75, 1))
         : transitions.land * MathUtils.smoothstep(landingElapsed, 0, .085);
@@ -517,7 +531,7 @@ export function createHubCharacterMotion(root: Object3D) {
       const load = balance?.sample(dt, rig.runner && (groundedPose || pull) || hardLanding ? shown.yaw : undefined,
         rig.runner ? state.speed : 0, compression);
       const gripTime = park.vertical ? (park.descending ? -1 : 1) * park.phase * 1.55 : time;
-      contacts?.apply(actor, dt, gripTime, progress, load, ledge, park.air);
+      contacts?.apply(actor, dt, gripTime, progress, load, ledge, park.air, partner ? greetingPhase : undefined);
       if (supportedGround || freeAir || (shown.climbing && !shown.dead &&
           (shown.climb_mode === "hanging" || shown.climb_mode === "cornering")) ||
           (shown.vaulting && !shown.dead)) {

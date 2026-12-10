@@ -7,6 +7,7 @@ import { decodeHubCharacters, hubActorId, MAX_HUB_CHARACTERS } from "./hubCharac
 import { decodeHubTransition, finishHubTransitionPreparation, receiveHubTransitions, resetHubTransitions, useHubTransitionStore, type HubVehicleTransition } from "./hubTransitionStore";
 
 import { decodeTaxiPickup, type TaxiPickup } from "./taxiPickup";
+import { resolveGreetings, type Greeting, type PartnerContact } from "./hubGreetings";
 
 export type HubParkour = {
   kind: "wall_run" | "wall_kick" | "ledge_leap"; side: 1 | -1;
@@ -15,6 +16,7 @@ export type HubParkour = {
 
 export type HubActor = { id: string; feet: [number, number, number]; yaw: number; speed: number; grounded: boolean;
   parkour?: HubParkour;
+  greeting?: Greeting; partner?: PartnerContact;
   swimming?: boolean; climbing?: boolean; grip_seconds?: number;
   /** Read-only signed free-air Y velocity supplied by the human server. */
   vertical_speed?: number;
@@ -128,7 +130,13 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
     const transition = entry.transition === undefined ? undefined : decodeHubTransition(entry.transition, tick);
     if (entry.transition !== undefined && !transition) return;
     const taxi = decodeTaxiPickup(entry.taxi);
+    const greeting = entry.greeting;
+    if (greeting !== undefined && (!greeting || typeof greeting !== "object" || Array.isArray(greeting) ||
+      !hubActorId(greeting.peer) || !["handshake", "high_five"].includes(greeting.kind) ||
+      (greeting.progress !== undefined && (!Number.isFinite(greeting.progress) ||
+        greeting.progress < 0 || greeting.progress > 1)))) return;
     rows[entry.id] = { id: entry.id, feet: [...entry.feet] as [number, number, number], yaw: entry.yaw,
+      ...(greeting ? { greeting: { peer: greeting.peer, kind: greeting.kind, progress: greeting.progress } } : {}),
       speed: entry.speed, grounded: entry.grounded, swimming: entry.swimming === true,
       parkour: entry.parkour && { kind: entry.parkour.kind, side: entry.parkour.side,
         progress: entry.parkour.progress, distance: entry.parkour.distance },
@@ -152,6 +160,7 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
       ...(transition ? { transition } : {}), ...(taxi ? { taxi } : {}) };
     if (transition) transitions[entry.id] = transition;
   }
+  if (!resolveGreetings(rows)) return;
   receiveHubTransitions(world, tick, transitions);
   useHubStore.setState(previous.world === world ? { tick, actors: rows } : { ...empty, walkingVehicles: previous.walkingVehicles, world, tick, actors: rows });
   for (const id of Object.keys(transitions)) finishHubTransitionPreparation(id);

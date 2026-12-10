@@ -74,7 +74,7 @@ export function createHubHandContacts(root: Object3D) {
     restore,
     reset() { restore(); weight = held = left.gripOffset = right.gripOffset = 0; },
     apply(actor: HubMotionActor, dt: number, time: number, displayedProgress: number, load?: HubBalance,
-      travel?: LedgeTravel, airPhase = 0) {
+      travel?: LedgeTravel, airPhase = 0, greetingPhase?: number) {
       const run = actor.parkour?.kind === "wall_run" && !actor.dead && !actor.climbing &&
         !actor.grounded && !actor.swimming && !actor.vaulting ? actor.parkour : undefined;
       const pull = actor.grounded && !actor.climbing && !actor.swimming && !actor.dead &&
@@ -83,7 +83,8 @@ export function createHubHandContacts(root: Object3D) {
       const hanging = actor.climbing && actor.climb_mode === "hanging" && contact?.height !== undefined;
       held = hanging ? held + dt : 0;
       const vault = actor.vaulting === true;
-      if (!contact && !vault && !weight && !load && !run) return;
+      const pair = greetingPhase !== undefined && !weight && !contact && !vault && actor.feet ? actor.partner : undefined;
+      if (!contact && !vault && !weight && !load && !run && !pair) return;
       const progress = actor.vault_progress ?? 0;
       const tick = displayedProgress * VAULT_DURATION * 60;
       const distance = vault ? actor.vault_front : contact?.front;
@@ -109,19 +110,62 @@ export function createHubHandContacts(root: Object3D) {
       weight = active ? (brace ? MathUtils.smoothstep(tick + 1, 0, 6) * (1 - MathUtils.smoothstep(tick, 7, 16))
         : pull ? 1 - MathUtils.smoothstep(pull.progress, .39, .53)
         : Math.min(1, prior + dt * (hanging ? 10 : 7.5))) : Math.max(0, prior - dt * 8);
-      if (weight === 0 && !load && !run) return;
+      if (weight === 0 && !load && !run && !pair) return;
       originalHip.copy(pelvis.position);
       for (const j of joints) {
         j.original.copy(j.bone.quaternion);
         if (!prior) j.previous.copy(j.original);
       }
       applied = true;
-      if (active || load || run) {
+      if (active || load || run || pair) {
         if (root.parent) {
           root.parent.getWorldPosition(origin);
           root.parent.getWorldQuaternion(rotation);
         } else { origin.set(0, 0, 0); rotation.identity(); }
         inverse.copy(rotation).invert();
+        if (pair && actor.feet && greetingPhase !== undefined) {
+          const p = greetingPhase, high = pair.kind === "high_five";
+          const lock = high
+            ? MathUtils.smoothstep(p, .29, .46) * (1 - MathUtils.smoothstep(p, .53, .68))
+            : MathUtils.smoothstep(p, .13, .33) * (1 - MathUtils.smoothstep(p, .69, .88));
+          if (!lock) return;
+          const feet = actor.feet, displayed = actor.presentation?.feet ?? feet;
+          const dx = pair.other[0] - feet[0], dz = pair.other[2] - feet[2];
+          const length = Math.hypot(dx, dz);
+          if (length < .69 || length > .91) return;
+          // Both partners derive the same plane from the two server positions.
+          // The wrist stays half a measured palm behind the contact surface.
+          const lift = high ? 1.55 : 1.23 + .045 * Math.cos(2 * Math.PI * (p - .35) / .30);
+          goal.set((feet[0] + pair.other[0]) * .5 - displayed[0],
+            (feet[1] + pair.other[1]) * .5 - displayed[1] + lift,
+            (feet[2] + pair.other[2]) * .5 - displayed[2]).add(origin);
+          if (high) {
+            axis.set(0, 1, 0);
+            normal.set(dx / length, 0, dz / length);
+          } else {
+            axis.set(dx / length, .08, dz / length).normalize();
+            normal.set(dz / length, 0, -dx / length);
+          }
+          goal.addScaledVector(normal, -.021).addScaledVector(axis, -right.palmLength * .5);
+          // Advance the shoulder for a shorter arm without scaling the bones
+          // or translating the actor. Counter-rotate the head to keep eye contact.
+          const extra = right.shoulder.getWorldPosition(shoulder).distanceTo(goal) - right.reach * .95;
+          const lean = MathUtils.clamp(extra * 3.3, 0, .30) * lock;
+          other.copy(axis);
+          rotate(spine, lean);
+          rotate(neck, -.8 * lean);
+          axis.copy(other);
+          pole.set(-.66, -.94, -.26).applyQuaternion(rotation);
+          aimLimb(right.shoulder, right.elbow, right.hand, goal, pole);
+          aimDriverJoint(right.hand, right.middle, axis);
+          alignJointNormal(right.hand, axis, right.palm, normal);
+          if (lock < 1) for (const j of joints) {
+            if (j.bone === right.shoulder || j.bone === right.elbow || j.bone === right.hand)
+              j.bone.quaternion.slerp(j.original, 1 - lock);
+          }
+          pelvis.updateWorldMatrix(true, true);
+          return;
+        }
         if (run && run.distance !== undefined && !weight) {
           // Keep the inside shoe on one patch of wall through the push.
           // Use the displayed displacement relative to the latest packet,

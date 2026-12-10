@@ -208,6 +208,64 @@ test("hard impacts bend both rigs and pickup cues run once without moving the ac
   } finally {await vite.close();}
 });
 
+test("reciprocal contacts align both palm centers with opposite normals across body sizes", async () => {
+  const vite=await createServer({
+    mode:"staging",server:{middlewareMode:true,hmr:false,ws:false},
+    appType:"custom",logLevel:"error",optimizeDeps:{noDiscovery:true,include:[]},
+  });
+  try {
+    const { createHubCharacterMotion } = await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
+    const { driverHand } = await vite.ssrLoadModule("/src/game/characters/garageEmotes.ts");
+    const actors = [];
+    for (const gender of ["female","male"]) {
+      const path = new URL(`./fixtures/villager-${gender}-rig.json`, import.meta.url);
+      const { scene } = await new GLTFLoader().parseAsync(await readFile(path, "utf8"), "");
+      const parent = new Group();
+      parent.add(scene);
+      scene.userData.animationRigName = gender === "female" ? "Vesper" : "Rook";
+      const hand = driverHand(scene, "r");
+      const center = () => hand.hand.getWorldPosition(new Vector3()).lerp(hand.middle.getWorldPosition(new Vector3()), .5);
+      const normal = () => hand.palm.clone().transformDirection(hand.hand.matrixWorld);
+      actors.push({parent, center, normal, motion:createHubCharacterMotion(scene)});
+    }
+    const [a,b] = actors;
+    for (const kind of ["handshake","high_five"]) for (const hz of [30,60,120]) {
+      for (const [distance,slope,angle] of [[.7,-.08,-.33],[.8,0,0],[.9,.08,.33],[.9,-.08,-.33]]) {
+        const yaw = .76;
+        a.parent.position.set(7,2,-4);
+        b.parent.position.copy(a.parent.position).add(new Vector3(Math.sin(yaw)*distance, slope, Math.cos(yaw)*distance));
+        a.parent.rotation.y = yaw + angle;
+        b.parent.rotation.y = yaw + Math.PI - angle;
+        for (const r of actors) { r.motion.reset(); r.feet = r.parent.position.toArray(); }
+        const duration = kind === "handshake" ? 2.1 : 1.5;
+        const advance = (r, other, phase) => {
+          const { feet, parent } = r, yaw = parent.rotation.y;
+          const partner = phase === undefined ? undefined : {kind, progress:phase, other:other.feet};
+          r.motion.update(1/hz,{feet,yaw,grounded:true,speed:0,presentation:{feet,yaw},partner});
+          parent.updateMatrixWorld(true);
+          assert.deepEqual(parent.position.toArray(),feet);
+        };
+        let contacts = 0;
+        for (let i=0;i<hz*duration*.70;i++) {
+          const phase = Math.floor(i*20/hz)/(20*duration);
+          advance(a,b,phase); advance(b,a,phase);
+          if (kind==="handshake" ? phase>=.36 && phase<.64 : phase>=.46 && phase<=.50) {
+            const separation = a.center().distanceTo(b.center());
+            assert.ok(Math.abs(separation-.042)<.004, `${kind} at ${hz} Hz, palm separation ${separation}`);
+            assert.ok(a.normal().dot(b.normal()) < -.98);
+            assert.ok(Math.abs(a.center().y-b.center().y) < .004);
+            contacts++;
+          }
+        }
+        assert.ok(contacts > 0);
+        for (let n=0;n<hz*.55;n++) {advance(a,b);advance(b,a);}
+        assert.ok(a.center().distanceTo(b.center()) > .45, "cancelled pair releases both hands");
+      }
+    }
+    for (const r of actors) r.motion.dispose();
+  } finally {await vite.close();}
+});
+
 test("hand contacts follow the measured surface through display smoothing and release", async t => {
   const vite = await createServer({server:{middlewareMode:true,hmr:false,ws:false},
     appType:"custom",logLevel:"error",optimizeDeps:{noDiscovery:true,include:[]}});

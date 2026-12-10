@@ -1,5 +1,6 @@
 import { crewedKayak } from "../social/kayakSeat";
 import { canDrive } from "../../controls/inputRouting";
+import { greetingChoice, greetingPeer, type GreetingKind } from "./hubGreetings";
 import { socket } from "../../net/rustSocket";
 import { useInputStore } from "../../store/input/inputStore";
 import { useNetworkStore } from "../../store/session/networkStore";
@@ -101,7 +102,8 @@ export function hubMotion(x: number, z: number, yaw: number) {
 }
 
 /** Return true while on foot so the normal input clock never feeds the parked car. */
-export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: boolean) {
+export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: boolean,
+  greeting?: { peer: string; kind: GreetingKind | "cancel" }) {
   if (hubMode() !== "foot") {
     heading = undefined;
     if (hubTransitionLocked()) {
@@ -118,7 +120,7 @@ export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: 
     heading = undefined;
     return true;
   }
-  if (!forceNeutral && now - lastMotion < 49) return true;
+  if (!forceNeutral && !greeting && now - lastMotion < 49) return true;
   const hub = useHubStore.getState(), player = useNetworkStore.getState().playerId;
   const world = hub.world!, actor = hub.actors[player];
   const locked = hubTransitionLocked(player);
@@ -134,6 +136,7 @@ export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: 
   const climbing = Boolean(heldClimb.size && !locked && !forceNeutral &&
     actor.vaulting !== true && canDrive());
   connection.send(JSON.stringify({ type: "hub_motion", world_id: world, ...motion,
+    greeting: !forceNeutral && !locked && !active && !climbing && document.visibilityState !== "hidden" ? greeting : undefined,
     run: Boolean(active && (active.run || useHubPaceStore.getState().runMode)),
     climb: climbing,
     climb_vertical: climbing ? active?.z ?? 0 : 0,
@@ -150,6 +153,13 @@ export function interactInHub() {
   if (useHubStore.getState().actors[useNetworkStore.getState().playerId]?.vaulting) return;
   const target = hub.selected ?? hub.nearby;
   const player = useNetworkStore.getState().playerId;
+  const peer = mode === "foot" && greetingPeer(hub, player);
+  if (peer) {
+    const pace = useHubPaceStore.getState();
+    const kind = greetingChoice(hub.actors[player], hub.actors[peer], pace.runMode || pace.held);
+    sendHubMotion(socket, performance.now(), false, { peer, kind });
+    return;
+  }
   if (mode === "foot" && target?.kind === "quest") {
     releaseHubMove();
     useInputStore.getState().releaseControls();

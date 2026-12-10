@@ -8,7 +8,7 @@ Counts describe resolver IDs. The same motion can have more than one use.
 
 | Surface | IDs | What to try |
 | --- | ---: | --- |
-| Hub | 40 | Run alongside a wall and jump. Tap jump again to push off. From a hang, keep jump held and use run plus lateral input to cross a gap. Also test descending, releasing, missing the next ledge and landing. See [locomotion review](LOCOMOTION_REVIEW.md). |
+| Hub | 42 | Run alongside a wall and jump. Tap jump again to push off. From a hang, keep jump held and use run plus lateral input to cross a gap. Also test descending, releasing, missing the next ledge and landing. See [locomotion review](LOCOMOTION_REVIEW.md) and the paired greetings below. |
 | Standing motions | 223 | Open Wardrobe → Emotes → Roadside with the bag off. Try the twelve gestures below, alone and in a pose sequence. |
 | Cockpit | 29 | Choose a car with a fitted driving set. Try both shoulder checks, the passenger greeting, pedestrian wave, hill start and intersection stop. These six takes are parked previews. |
 | Held poses | 124 | Check a pose before and after a moving gesture. |
@@ -17,16 +17,37 @@ Counts describe resolver IDs. The same motion can have more than one use.
 ## Playback and contact review
 
 - **Taxi pickup** uses Hail a cab while waiting and Thank the driver when ready. Both reuse the standing keys with separate hub IDs. The first stationary frame starts the gesture. Walking interrupts it. The same stage cannot repeatedly start it while the controller remains active. Riding has no standing cue. Taxi authority stays with the server.
-- **Solo interactions** include Double knock, Press elevator button, Offer a handshake and High five. They play in Wardrobe. Pairing actors or matching a door or button requires a measured target and its gameplay event.
+- **Solo interactions** include Double knock, Press elevator button, Offer a handshake and High five. They play in Wardrobe. The hub has separate contact-aware clips for handshakes and high fives.
 - **Social gestures** include After you, Wait for me, Keep it quiet, No idea, Double fist pump and Stretch break. Search by name or action. Check the palms, lips, hair, sleeves and waistband on dressed characters before signing off. These twelve standing additions are currently available without a bag.
 - **Driving** uses the existing seat, steering grip and pedal solver. Observe the mirror glance before a shoulder check, the hand returning to the rim after yielding and the right foot clearing the brake before throttle. Preview controls never change the live vehicle.
 - **Landings** use the articulated leg solver for hard impacts on rigs without custom running cycles. Confirm both feet stay near the ground and the pelvis recovers. Server damage and recovery timing remain independent.
+
+## Paired greetings
+
+Face another player on foot, 0.70–0.90 m apart on the same level. Stop moving.
+The interaction button shows Handshake by default. Switch Run on for High five.
+Press F, controller Y or the action button. The other player must accept the named
+gesture with their own interaction button within four seconds. An incoming offer
+overrides the recipient's pace choice. Use the same button to cancel or walk away.
+Leave a vehicle door or quest interaction first if that action is still selected.
+
+The server checks ground, reach, obstruction, facing, freshness and both requests.
+It supplies a shared phase for a 2.10 s handshake or 1.50 s high five. The client
+derives the wrist targets from both confirmed feet positions and measured hand
+lengths. An empty or one-sided offer cannot drive a hand. No actor translation,
+relationship change, reward or saved emote is attached to the gesture.
+
+Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml hub::greetings`.
+From frontend run `node --test tests/hub-detailed-joints.test.mjs tests/hub-movement-controls.test.mjs`.
+The skeleton test uses 20 Hz pose snapshots at 30, 60 and 120 Hz display rates.
+The target has 21 mm of palm thickness on each side. Inspect dressed hands and
+finger intersections separately before approving the fit.
 
 ## Remaining integration and review
 
 | Area | Next acceptance check |
 | --- | --- |
-| World contacts | Match paired handshakes and high fives to consenting actors, cancel on separation, and bind knocks and button presses to measured surfaces. |
+| World contacts | Review paired greetings on two live clients with clothing, then bind knocks and button presses to measured surfaces. |
 | Vehicle interactions | Review reach in each fitted cockpit, check rear passenger seating and boarding, then evaluate which previews have corresponding live signals. |
 | Wardrobe | Check both starter body types and Dorian with fitted clothing, bag, long skirts and hair. Only enable a bag variant after checking its grip. |
 | Network and devices | Review mirrored transfers at low snapshot rates and run the sequence on phone and controller. Record the tested build and outfit with the result. |

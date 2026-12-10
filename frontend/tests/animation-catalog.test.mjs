@@ -22,7 +22,9 @@ test("source catalog preserves bag variants, static poses and separate contextua
     "hub-backWalk","hub-vault","hub-vaultLowFar","hub-vaultHighNear","hub-vaultHighFar",
     "hub-jumpTakeoff","hub-jumpRise","hub-jumpApex","hub-jumpFall","hub-jumpLand","hub-runningJump","hub-pullUp","hub-dead"];
   const installed = movementClips.filter(id => catalog.records.some(record => record.id === id));
-  assert.equal(report.counts.records, 373 + installed.length + 12 + 6 + 2);
+  assert.equal(report.counts.records, 373 + installed.length + 12 + 6 + 2 + 2);
+  for (const id of ["hub-handshake", "hub-highFive"])
+    assert.equal(catalog.records.find(record => record.id === id)?.kind, "hub-motion");
   assert.equal(report.counts.uniqueIds, report.counts.records);
   assert.deepEqual(report.counts.standingViews, { withoutBag: 221, withBag: 116, union: 223 });
   assert.equal(report.counts.poseSequenceEligibleMotions, 195);

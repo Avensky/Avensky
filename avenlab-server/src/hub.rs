@@ -7,6 +7,7 @@ mod surface_follow;
 mod ledge_catch;
 mod vaulting;
 mod parkour;
+mod greetings;
 use crate::physics::{PhysicsWorld, SIMULATION_DT};
 use rapier3d::{control::KinematicCharacterController, prelude::*};
 use rapier3d::na::{Quaternion, UnitQuaternion};
@@ -60,6 +61,8 @@ pub struct Motion {
     climb_lateral: f32,
     #[serde(default)]
     yaw: Option<f32>,
+    #[serde(default)]
+    greeting: Option<greetings::Request>,
 }
 
 #[derive(Clone, Serialize)]
@@ -121,6 +124,8 @@ struct Actor<'a> {
     climbing: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     parkour: Option<parkour::Frame>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    greeting: Option<greetings::Frame<'a>>,
     vaulting: bool,
     vault_progress: f32,
     /// Real obstacle-top height above the initial feet; zero when not vaulting.
@@ -147,6 +152,7 @@ struct Actor<'a> {
 #[derive(Default)]
 pub struct Hub {
     walkers: HashMap<String, Walker>,
+    greetings: greetings::Greetings,
     sent_empty_frame: bool,
     characters: Vec<(String, Arc<PublicCharacterChoice>)>,
     characters_world: Option<usize>,
@@ -261,8 +267,12 @@ impl Hub {
             deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
             motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
     }
-    pub fn remove(&mut self, id: &str) { self.walkers.remove(id); }
+    pub fn remove(&mut self, id: &str) {
+        self.greetings.clear_actor(id);
+        self.walkers.remove(id);
+    }
     pub fn suspend(&mut self, id: &str) {
+        self.greetings.clear_actor(id);
         if let Some(walker) = self.walkers.get_mut(id) {
             walker.last_input = None;
             walker.motion = Motion::default();
@@ -275,6 +285,8 @@ impl Hub {
         }
     }
     pub fn resume(&mut self, old: &str, new: &str) {
+        self.greetings.clear_actor(old);
+        self.greetings.clear_actor(new);
         if let Some(mut walker) = self.walkers.remove(old) {
             walker.last_input = None;
             walker.motion = Motion::default();
@@ -303,8 +315,12 @@ impl Hub {
             motion.climb_vertical=motion.climb_vertical.clamp(-1.0,1.0);
             motion.climb_lateral=motion.climb_lateral.clamp(-1.0,1.0);
             motion.yaw = motion.yaw.map(|yaw| yaw.sin().atan2(yaw.cos()));
+            let greeting = motion.greeting.take();
             actor.motion = motion;
             actor.last_input = Some(tick);
+            if let Some(request) = greeting {
+                self.greetings.request(id, request, tick, &self.walkers);
+            }
         }
     }
 
@@ -992,6 +1008,7 @@ impl Hub {
             }
         }
         for id in entered { self.walkers.remove(&id); }
+        self.greetings.advance(&self.walkers, physics, tick);
     }
 
     pub fn frame(&mut self, world: usize, tick: u64, connected: impl Fn(&str) -> bool) -> Option<String> {
@@ -1006,6 +1023,7 @@ impl Hub {
             },
             swimming: actor.swimming, climbing: actor.grip.is_some(),
             parkour:actor.parkour.map(parkour::Action::frame),
+            greeting:self.greetings.frame(id,tick).filter(|g|connected(g.peer)),
             vaulting:actor.vault.is_some(),
             vault_progress:actor.vault.as_ref().map_or(0.0,|v|v.progress()),
             vault_height:actor.vault.as_ref().map_or(0.0,|v|v.height),
@@ -1084,13 +1102,13 @@ mod tests {
                 deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
                 motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
         for tick in 0..60 {
-            hub.input("avatar", Motion { x: 0.0, z: 1.0, run: false, jump: 0, climb:false, climb_vertical:0.0, climb_lateral:0.0, yaw: None }, tick);
+            hub.input("avatar", Motion { z: 1.0, ..Motion::default() }, tick);
             hub.step(&physics, tick);
         }
         let walked = hub.walkers["avatar"].feet.z;
         assert!(walked > 2.2 && walked < 2.6, "{walked}");
         for tick in 60..120 {
-            hub.input("avatar", Motion { x: 0.0, z: 1.0, run: true, jump: 0, climb:false, climb_vertical:0.0, climb_lateral:0.0, yaw: None }, tick);
+            hub.input("avatar", Motion { z: 1.0, run: true, ..Motion::default() }, tick);
             hub.step(&physics, tick);
         }
         assert!(hub.walkers["avatar"].feet.z - walked > 4.7);

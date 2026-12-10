@@ -81,6 +81,40 @@ test("character-facing movement keeps steering, camera look and pace independent
     await act(async () => root.render(h(Fragment, null, h(Keyboard), h(GameController), h(HubHud, { walking: true, drivingVehicle: false }))));
     const check = (name, action) => t.test(name, async () => { await reset(); await action(); });
 
+    await check("greeting offers use the interaction control and require reciprocal authoritative progress", async () => {
+      const me = hub.getState().actors.me;
+      const peer = {...me, id:"peer", feet:[0,0,.82], yaw:Math.PI};
+      const deliver = (tick, actors) => act(async () => receiveHubActors({ world_id:4,tick,actors },4));
+      const action = () => document.querySelector(".hub-interact-action");
+      await deliver(1, [me,peer]);
+      assert.match(action().textContent,/Handshake/);
+      await act(async () => document.querySelector(".hub-run-action").click());
+      assert.match(action().textContent,/High five/);
+      await act(async () => action().click());
+      assert.deepEqual(sent.at(-1).greeting, {peer:"peer", kind:"high_five"});
+      assert.equal(hub.getState().actors.me.partner, undefined);
+      assert.equal((await send(true)).greeting, undefined);
+      const a = {...me,greeting:{peer:"peer",kind:"handshake",progress:.44}};
+      const b = {...peer,greeting:{peer:"me",kind:"handshake",progress:.44}};
+      await deliver(2, [me,{...peer,greeting:{peer:"me",kind:"handshake"}}]);
+      assert.match(action().textContent,/Accept handshake/);
+      await act(async () => action().click());
+      assert.deepEqual(sent.at(-1).greeting,{peer:"peer",kind:"handshake"});
+      for (const invalid of [[a,peer],[a,{...b,feet:[0,0,3]}],[a,{...b,greeting:{...b.greeting,progress:.65}}],
+        [a,{...b,greeting:{...b.greeting,kind:"high_five"}}],[a,{...b,swimming:true}]]) {
+        await deliver(3,invalid);
+        assert.equal(hub.getState().tick,2);
+      }
+      await deliver(4,[b,a]);
+      assert.deepEqual(hub.getState().actors.me.partner,{kind:"handshake",progress:.44,other:peer.feet});
+      assert.match(action().textContent,/End greeting/);
+      await act(async () => action().click());
+      assert.deepEqual(sent.at(-1).greeting,{peer:"peer",kind:"cancel"});
+      await deliver(5,[me]);
+      assert.equal(hub.getState().actors.me.partner,undefined);
+      assert.doesNotMatch(action().textContent,/handshake|high five/i);
+    });
+
     await check("W+A turns left; releasing A keeps W moving along the new character facing", async () => {
       await key("keydown", "KeyW"); await key("keydown", "KeyA");
       let turned;
