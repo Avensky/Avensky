@@ -46,3 +46,33 @@ Two CLI reports matched byte for byte. Node 24.22.3 passed 21 tests with
 zero skips, including synthetic stacked panels, raised side strips and
 a displaced endpoint. No server wheel replay, wet/dry driving, two-client
 recovery, browser or physical-device verification.
+
+## Reproduced westbound closure gap
+
+Parent `2d67679c0ea6f1607701748ecf432e99a3def4f0` has the same feature code
+and saved fixture as main above. With Node 24.22.3 and the lockfile's Rapier
+0.12.0, run these from the root. The strict command currently exits 1.
+
+```sh
+node --test --test-isolation=none frontend/tests/{viaduct-deck-heights,viaduct-route-support,three-city-viaduct-lap,coastal-approach-regression,coastal-shoulder-regression}.test.mjs frontend/tests/{three-city-viaduct-navigation,viaduct-closure-regression}.test.mjs
+node frontend/tests/fixtures/viaductClosure.mjs --strict
+```
+
+Simulate removal of inner-viaduct-ring-4 from the in-memory collision
+fixture and close that road in liveDrivingMap. All 48 ring-4 lanes
+disappear. The westbound path still selects inner-viaduct-chord-0 to
+inner-viaduct-west-approach. At 5 cm maximum spacing across the turn,
+each of three traces has 292 static probes. The open case passes all 876.
+The closed case misses 4 at −1.15 m, 8 on center and 12 at +1.15 m.
+First center miss is near (−695.020, 44.999, −1.914). The check uses
+the navigation suite's ray length, normal and height limits and 2 cm
+edge retries. No retries hid a gap.
+
+Inspect legal exit construction when a third panel supplies a junction.
+Either withdraw that movement while unsupported or preserve a collision
+surface independent of ring-4. The regression test reports the known
+misses and rejects growth. Strict mode requires zero. The 26 focused
+tests passed without skips, including 40,392 existing open-map tire probes.
+Normal and strict JSON matched. No world edits or vehicle simulation.
+Next, scan other junction closures for the same dependency, then compare
+against authoritative wheel contacts when a replay fixture is available.
