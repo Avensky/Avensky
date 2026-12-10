@@ -5,6 +5,7 @@ import { terrainReader } from "../src/worldBuilder/generation/mountain/corridor.
 import { easeProfile } from "../src/worldBuilder/generation/mountain/profile.ts";
 import { surveyStrip } from "../src/worldBuilder/generation/mountain/stripSurvey.ts";
 import { reviewPavement } from "../src/worldBuilder/generation/mountain/pavementReview.ts";
+import { sculptPreview } from "../src/worldBuilder/generation/mountain/sculptPreview.ts";
 import { wheelTracks } from "../src/worldBuilder/generation/mountain/tracks.ts";
 
 const near = (a,b) => assert.ok(Math.abs(a-b)<1e-6, a+" != "+b);
@@ -164,4 +165,49 @@ test("opposite collision diagonals cross even though all four corner heights agr
     near(peak.excessM,.2);
   }
   assert.deepEqual(reviewPavement(patch("matched",rows),[ground]).cuts,[]);
+});
+
+const dimensions = {halfWidthM:3,shoulderM:2,maxStepM:1,maxSlope:.14};
+const hillside = (id,x0,x1,change=0) => terrainPatch(id,id,[-6,-5,-3,3,5,6].map(z =>
+  [x0,x1].map(x => [x,z>=5 ? change : 0,z])), "#888888");
+
+test("a disposable sculpt grid clears a narrow Highland-style ridge without editing the source", () => {
+  const ground = terrainPatch("highland","Synthetic",[-6,1.4,1.5,1.6,6].map(z =>
+    [0,4.4,4.5,4.6,10].map(x => [x,x===4.5 && z===1.5 ? .12 : 0,z])), "#888888");
+  const original = structuredClone(ground);
+  const result = sculptPreview(flat,[ground],dimensions);
+  assert.equal(result.kind,"preview");
+  assert.equal(result.proposed.terrain.columns,6);
+  near(Math.max(...result.before.cuts.map(c => c.peak.excessM)),.12);
+  assert.deepEqual(result.after.cuts,[]);
+  near(result.after.unknownM2,0);
+  assert.deepEqual(ground,original);
+});
+
+test("missing ground, sub-sample holes and retaining faces block the proposal", () => {
+  const absent = sculptPreview(flat,[],dimensions);
+  assert.equal(absent.kind,"unsurveyed");
+  const gap = sculptPreview(flat,[hillside("a",0,4.4),hillside("b",4.6,10)],dimensions);
+  assert.equal(gap.kind,"coverage-gap");
+  near(gap.unknownM2,2);
+  const cut = sculptPreview(flat,[hillside("high",0,10,2)],dimensions);
+  assert.equal(cut.kind,"revise");
+  assert.equal(cut.side,1);
+  assert.equal(cut.decision.kind,"wall-review");
+  for (const result of [absent,gap,cut]) assert.ok(!("proposed" in result));
+});
+
+test("both signs of bank reach the shoulder edges on an 8% synthetic descent", () => {
+  for (const bank of [-4,4]) {
+    const slope = Math.tan(bank*Math.PI/180);
+    const profile = {path:[[0,0,0],[10,-.8,0]],banks:[0,bank]};
+    const ground = terrainPatch("hill","Synthetic",[-6,6].map(z =>
+      [0,10].map(x => [x,-.08*x+z*slope*x/10,z])), "#888888");
+    const result = sculptPreview(profile,[ground],{...dimensions,maxSlope:.25});
+    assert.equal(result.kind,"preview");
+    const read = terrainReader([result.proposed]);
+    for (const z of [-5,-3,3,5]) near(read(10,z).y,-.8+z*slope);
+  }
+  assert.throws(() => sculptPreview(flat,[hillside("plain",0,10)],
+    {...dimensions,maxStepM:.05}), /Split/);
 });

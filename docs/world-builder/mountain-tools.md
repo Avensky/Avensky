@@ -174,3 +174,28 @@ survey, vehicle simulation or device result. Next, generate a bounded
 offline sculpt proposal from the accepted shoulder sections, compare
 its resulting faces back to the design, and reject unsurveyed or
 wall-review sections before any export. Keep the original ground intact.
+
+## A5.1 sculpt preview · parent `824dc60c0eb9804fcba97b698bb1d7a802eaf9bb`
+
+For #542, call `sculptPreview(profile, ground, controls)` with the eased
+path and banks, selected collision grids, and the same four numeric strip
+controls. This generates a disposable terrain grid only when both
+shoulders blend and the entire footprint has ground coverage. It checks
+the proposed diagonal against a separate two-column pavement in both
+directions for protrusions and depressions. The comparison ribbon is
+internal. No installed object, saved project or source grid is edited.
+
+Only `preview` contains a candidate. Investigate `unsurveyed`,
+`coverage-gap`, `revise` or `surface-review` before proceeding. Oversized
+or folded grids throw. Keep preview IDs local and split large studies
+at shared rows. A preview is not a road installation or a wall design.
+
+All 47 local tests passed with the Node commands above. The synthetic
+0.12 m ridge produced no residual cut. A 0.20 m gap across the 10 m
+footprint blocked the preview with 2 m² unknown. Both signs of 4° bank
+matched the endpoints of an 8% descent. Focused module diagnostics passed
+with the same JSON limitation. No surveyed or live driving results.
+
+Next, compare adjacent preview end rows after terrain-grid normalization
+and check coverage along their outside tie-ins. Preserve the shared miter
+when splitting a bend. Real Highland and Soledad inputs are still pending.
