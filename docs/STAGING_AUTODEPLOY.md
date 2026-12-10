@@ -21,12 +21,43 @@ the dependency and application steps separately from the full deployment.
 | [491](https://github.com/Avensky/Avensky/actions/runs/48469489921/job/148891871345) | 199.4 s | 148.9 s | 11m 50s |
 | [493](https://github.com/Avensky/Avensky/actions/runs/48473432894/job/148905509447) | Cached | 155.0 s | 9m 22s |
 | [494](https://github.com/Avensky/Avensky/actions/runs/48481607316) | Unchanged | Unchanged | 2m 16s |
+| [496](https://github.com/Avensky/Avensky/actions/runs/48483583897) | Unchanged | Unchanged | 109.8 s |
+| [498](https://github.com/Avensky/Avensky/actions/runs/48485649774) | Cached | 163.4 s | 313.2 s |
+| [499](https://github.com/Avensky/Avensky/actions/runs/48486386071) | Unchanged | Unchanged | 108.9 s |
+| [500](https://github.com/Avensky/Avensky/actions/runs/48486658968) | Cached | 147.1 s | 306.5 s |
+| [501](https://github.com/Avensky/Avensky/actions/runs/48487390054) | Unchanged | Unchanged | 92.6 s |
 
-The first two runs used different revisions and predate the frontend overlap
-in #565. A cached dependency layer saved the dependency build, but the locked
-single-job release compile still exceeded two minutes. Use the next real server
-change to measure the updated end-to-end path. On frontend-only updates check
-the host's session preservation message and the publication receipt.
+### Rust staging image
+
+Runs 498 and 500 built the same server sources on the staging host. Transfer
+and queue times vary independently of compilation. The Docker recipe passes
+optimization level 1 only to the application binary and keeps the dependencies
+at release settings. The locked dependency layer, single codegen unit and
+normal Cargo release profile stay intact. Build the image with
+`--build-arg SERVER_OPT_LEVEL=3` to compare with full optimization.
+
+The [same-runner comparison](https://github.com/Avensky/Avensky/actions/runs/48485181068)
+used the staging archive and two three-player rooms for 600 ticks on Harbor.
+The application compiled in 98.6 s at level 1 and 114.1 s at level 3. Wall
+time per tick at the 95th percentile increased from 2.80 ms to 2.87 ms.
+Neither run exceeded the 60 Hz budget. The headless test covers physics and
+snapshot serialization. Measure networked gameplay and client frame times
+separately. The image comparison runs only for Dockerfile or benchmark
+workflow PRs.
+
+### Frontend releases
+
+The staging TypeScript job uses incremental metadata and waits for both
+smoke suites and the compiler. Each failure blocks publication. To measure a
+warm build, check for both the TypeScript and React cache restores. Check the
+host's session preservation message and the receipt for the same SHA.
+
+The isolated publisher retrieves a single ZIP by the build's artifact ID.
+Up to six byte ranges share the download. If the endpoint ignores ranges,
+the publisher takes the full response. If the ranges fail, it retries one
+complete download. The SHA-256 from the upload step and the single expected
+ZIP member are mandatory on every path. The regional receipt and branch tip
+must still match before the SSH transfer.
 
 ## React compiler cache
 
