@@ -1,7 +1,7 @@
 # A5 mountain corridor review
 
 Offline authoring tools in `frontend/src/worldBuilder/generation/mountain/`.
-Checkpoint against pipeline head `38420b5ee913751ba6e0c01e8728171cc805195a`.
+Initial checkpoint against pipeline head `38420b5ee913751ba6e0c01e8728171cc805195a`.
 Reviewed [#542 at 133584e](https://github.com/Avensky/Avensky/tree/133584e567d7faf349035363416a8d521013cbee/frontend/src/worldBuilder/roads)
 and its [survey notes](https://github.com/Avensky/Avensky/blob/133584e567d7faf349035363416a8d521013cbee/docs/world-builder/san-diego-baja-highways-and-soledad.md).
 No district geometry, GIS, link permissions or runtime changes.
@@ -19,12 +19,17 @@ No district geometry, GIS, link permissions or runtime changes.
    observations carry `kind: "measured"`, source and datum. Every candidate
    keeps its assumed `design: [x,y,z]` separate. Neither ground nor the
    approximate Soledad summit establishes a deck height.
-3. A5.2 calls `contourPath(rows)` with one fixed candidate at each end.
+3. A5.2 calls `contourPath(rows, .16, { read: terrainReader(objects), maxStepM: 1 })` with one fixed candidate at each end.
    Alternatives should form a narrow corridor with legal transitions
-   between successive rows. The minimum trapezoidal absolute correction
+   between successive rows. The integrated absolute correction
    is a centerline area proxy. It cannot detect gaps between samples,
    crossing roads, switchback radius or swept clearance. A blocked row
-   needs evidence or a new alignment. Retain the returned samples.
+   needs evidence or a new alignment. The row controls remain in
+   `samples`. Archive `observations` for the winning spans, including
+   intermediate terrain and linearly interpolated design positions.
+   A missing interior reading blocks that transition. The cost splits
+   cut and fill at zero crossings. Without a reader only row points count.
+   Recheck ground after easing because the design heights may change.
 4. A5.3 passes design positions plus signed bank keys to `easeProfile`.
    Choose the half-length in metres and roll limit in degrees per metre.
    Only endpoints are fixed vertically. Split at mandatory pins and review
@@ -33,12 +38,21 @@ No district geometry, GIS, link permissions or runtime changes.
    Check `inDescentBand` for the fictional Soledad spur (5–10% net descent,
    maximum 6° bank). Run #542's pathProfile and reviewRoadDistrict with
    verified nodes, levels, widths, deck depths and vehicle dimensions.
-   Its unbanked strip checks cannot certify rolled clearances.
+   Pass each path from `wheelTracks(result, trackWidthM)` separately
+   to pathProfile and crestIntrusion. Positive offsets face (-dz, dx).
+   Use projected horizontal track width. A folded miter needs a smoother
+   alignment. Treat a null intrusion result as insufficient path length.
+   Track stations use their own arc lengths. These independent profiles
+   cannot certify a rigid chassis on twisted pavement or rolled headroom.
 5. A5.4 resamples both shoulders **after** easing. For each signed paved
    half-width, give `shoulderSection` outward ground readings from zero to
    the available tie-in width. A blend gives proposed heights and separate
-   cut/fill areas. It assumes level land at the far edge. Check dense samples
-   against the real tie-in slope before using terrainPatch. A wall review
+   cut/fill areas. Pass a sixth argument
+   `{ offsetM, ground }` beyond that width to match the outgoing ground
+   slope. The extra reading stays outside the earthwork estimate. Omitting
+   it assumes level ground. Missing evidence blocks the blend, and
+   `revise-tie-in` calls for another boundary. Check dense samples against
+   the real tie-in slope before using terrainPatch. A wall review
    reserves that width and estimates a vertical face after easing the bank
    to level. No structural sizing, placement or wall collision is implied.
 
@@ -66,7 +80,30 @@ Node 24 checks after `npm --prefix frontend ci --no-audit --no-fund`:
 | Low car | 2.6 | 0.10 | 0.208 | 0.014 |
 | Truck | 6 | 0.30 | 0.480 | 0.07225 |
 
-Next, sample intermediate corridor spans against the shared triangles,
-check both banked wheel tracks and test tie-ins on sloping ground.
-Real Highland sections and datum-checked Soledad survey samples are
-outstanding. No browser, server driving, multiplayer or device evidence.
+## December 10 follow-up against `98503410f4e6e064ee8b390d1ca2c27b3280ccbe`
+
+Node 24 passed `npm --prefix frontend run typecheck` and, from frontend,
+`node --test tests/{mountain-tools,scenic-road,terrain-cuts}.test.mjs`
+(33/33). The synthetic ridge changes the selected route when its midpoint
+is sampled. On a 2 m Highland-style shoulder with 0.20 m rise, matching
+a 10% outgoing slope reduces the peak from 15% to 13.33%. At a 14% limit
+that changes wall review to a blend. The mirrored downhill case also passes.
+
+Checked the [#542 interface at 5d8afce](https://github.com/Avensky/Avensky/tree/5d8afcef36b923907d42ac427dad7afa78661af6/frontend/src/worldBuilder/roads)
+read-only. For each track call `crestIntrusion(track.path, wheelbaseM)`
+and `pathProfile(track.path)` using the vehicle dimensions above. The
+stress case changes bank from −6° to +6° and back over one wheelbase
+on a flat centerline. Its intentionally fast roll is a diagnostic only.
+
+| Synthetic vehicle | Horizontal track | Stress intrusion − / + | 8% Soledad example peak grade − / + |
+| --- | ---: | ---: | ---: |
+| Low car | 1.6 m | 0 / 0.1682 m | 14.14% / 13.86% |
+| Truck | 2.0 m | 0 / 0.2102 m | 14.17% / 13.83% |
+
+Only the low car exceeds its assumed clearance on the positive stress
+track. Both tracks of both vehicles show zero static intrusion on the
+eased 8% example. No browser, driving, multiplayer or device validation.
+
+Next, resample the eased path and both shoulder strips together and flag
+terrain crossing the proposed pavement between sections. Real Highland
+collision sections and datum-checked Soledad surveys remain outstanding.

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { wheelTracks } from "../src/worldBuilder/generation/mountain/tracks.ts";
 import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { contourPath, terrainReader } from "../src/worldBuilder/generation/mountain/corridor.ts";
 import { easeProfile } from "../src/worldBuilder/generation/mountain/profile.ts";
@@ -110,3 +111,65 @@ test("wall review reserves the whole banked shoulder before sizing its face", ()
   near(fill.wall.topY,2 - 5*Math.tan(5*Math.PI/180));
   near(fill.wall.bottomY,0);
 });
+
+test("midspan collision ridges change the preferred contour and holes block it", () => {
+  const patch = terrainPatch("ridge", "Ridge", [0,2,4].map(z =>
+    [0,5,10,15,20].map(x => [x, z === 0 && x === 5 ? 2 : 0, z])), "#888888");
+  const read = terrainReader([patch]);
+  const rows = [[point(0,0,0)], [point(10,0,0),point(10,0,4)], [point(20,0,0)]];
+  assert.equal(contourPath(rows).samples[1],rows[1][0]);
+  const result = contourPath(rows,.16,{ read, maxStepM: 6 });
+  assert.equal(result.samples[1],rows[1][1]);
+  near(result.correctionM2,0);
+  assert.deepEqual(result.observations[1],point(5,0,2));
+  const gap = { read: x => x === 5 ? missing : terrain(0), maxStepM: 6 };
+  assert.deepEqual(contourPath(rows,.16,gap),{ blockedRow: 1 });
+  assert.throws(() => contourPath(rows,.16,{read,maxStepM:0}),/spacing/);
+});
+
+test("opposite corrections split at the ground crossing and preserve survey evidence", () => {
+  const rows = [[point(0,0,0,terrain(-1))],[point(4,0,0,terrain(1))]];
+  const ground = { kind:"measured", source:"fixture", datum:"test", y:0 };
+  const dense = contourPath(rows,.16,{read: () => ground,maxStepM:2});
+  near(contourPath(rows).correctionM2,2);
+  near(dense.correctionM2,2);
+  assert.equal(dense.observations[1].ground,ground);
+  assert.equal(dense.samples.length,2);
+});
+
+test("Highland synthetic shoulder follows sloped ground beyond the tie-in", () => {
+  const beyond = y => ({ offsetM:3, ground:terrain(y) });
+  for (const sign of [-1,1]) {
+    const data = readings(0,0,.2*sign);
+    const blend = shoulderSection(0,4,0,data,.14,beyond(.3*sign));
+    assert.equal(blend.kind,"blend");
+    near(blend.outgoing,.1*sign);
+    near(blend.section[1].designY,.075*sign);
+    near(blend.maxGrade,2/15);
+    assert.equal(shoulderSection(0,4,0,data,.14).kind,"wall-review");
+    assert.equal(shoulderSection(0,4,0,data,.14,beyond(.4*sign)).kind,"revise-tie-in");
+  }
+  assert.equal(shoulderSection(0,4,0,readings(0,0,0),.16,
+    { offsetM:3,ground:missing }).kind,"unsurveyed");
+});
+
+test("wheel tracks use the signed perpendicular bank through a bend and reject folds", () => {
+  const bend = { path:[[0,0,0],[10,0,0],[10,0,10]], banks:[0,5,0] };
+  const [outer,inner] = wheelTracks(bend,2);
+  const rise = Math.tan(5*Math.PI/180);
+  assert.deepEqual(inner.path[1],[9,rise,1]);
+  assert.deepEqual(outer.path[1],[11,-rise,-1]);
+  assert.throws(() => wheelTracks(bend,21),/Folded/);
+  assert.throws(() => wheelTracks({...bend,banks:[0]},2),/controls/);
+});
+
+for (const [name,width,base,clearance] of [["low car",1.6,2.6,.10],["truck",2,6,.30]]) {
+  test(name + " bank reversal exposes a crest on only one track", () => {
+    const keys = [key(-base/2,0,-6),key(0,0,6),key(base/2,0,-6)];
+    const [low,high] = wheelTracks(easeProfile(keys,1,10),width);
+    const peak = ({path}) => path.find(p => p[0] === 0)[1] - (path[0][1]+path.at(-1)[1])/2;
+    near(peak(high),width*Math.tan(6*Math.PI/180));
+    near(peak(low),-peak(high));
+    assert.equal(peak(high) > clearance,name === "low car");
+  });
+}

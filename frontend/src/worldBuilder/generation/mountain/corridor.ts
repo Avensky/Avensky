@@ -26,14 +26,19 @@ export function groundHeight(g: Ground) {
   return g.y;
 }
 
+type SpanSurvey = { read: (x: number, z: number) => Ground; maxStepM: number };
+
 // One ordered row of alternatives per cross-section. Minimize integrated
 // absolute vertical correction, breaking ties by shorter length then input
 // order. A missing section breaks the route, even if its design Y is known.
-export function contourPath(rows: readonly (readonly Candidate[])[], maxGrade = .16) {
+export function contourPath(rows: readonly (readonly Candidate[])[], maxGrade = .16,
+    survey?: SpanSurvey) {
+  if (survey && (!Number.isFinite(survey.maxStepM) || survey.maxStepM <= 0))
+    throw Error("Invalid survey spacing");
   if (rows.length < 2 || rows[0].length !== 1 || rows.at(-1)!.length !== 1 ||
       !Number.isFinite(maxGrade) || maxGrade <= 0 || maxGrade > .16)
     throw Error("Supply fixed endpoints and a positive grade limit up to 16%");
-  type Step = { point: Candidate; error: number; cost: number; run: number; prev?: Step };
+  type Step = { point: Candidate; delta: number; interior: Candidate[]; cost: number; run: number; prev?: Step };
   let frontier: Step[] = [];
   for (const [i, row] of rows.entries()) {
     const next: Step[] = [];
@@ -43,15 +48,37 @@ export function contourPath(rows: readonly (readonly Candidate[])[], maxGrade = 
         throw Error("Invalid design point");
       const y = groundHeight(point.ground);
       if (y === null) continue;
-      const error = Math.abs(design[1] - y);
+      const delta = design[1] - y;
       let best: Step | undefined;
-      if (!i) best = { point, error, cost: 0, run: 0 };
-      for (const prev of frontier) {
+      if (!i) best = { point, delta, interior: [], cost: 0, run: 0 };
+      span: for (const prev of frontier) {
         const a = prev.point.design, d = distance(a, design);
         if (d < .001 || Math.abs(design[1] - a[1]) > maxGrade * d + 1e-9) continue;
-        const cost = prev.cost + d * (prev.error + error) / 2, run = prev.run + d;
+        const count = survey ? Math.ceil(d / survey.maxStepM) : 1;
+        if (count > 100_000) throw Error("Too many samples per span");
+        const interior: Candidate[] = [];
+        let cost = prev.cost, last = prev.delta;
+        for (let j = 1; j <= count; j++) {
+          let nextDelta = delta;
+          if (survey && j < count) {
+            const t = j / count;
+            const sample: V3 = [0, 1, 2].map(k => a[k] + t * (design[k] - a[k])) as V3;
+            const ground = survey.read(sample[0], sample[2]);
+            const height = groundHeight(ground);
+            if (height === null) continue span;
+            interior.push({ design: sample, ground });
+            nextDelta = sample[1] - height;
+          }
+          // Integrate absolute correction exactly for a linear interval,
+          // splitting opposite signs at the point the road meets ground.
+          const sum = Math.abs(last) + Math.abs(nextDelta);
+          cost += d / (2 * count) * (last * nextDelta < 0
+            ? (last ** 2 + nextDelta ** 2) / sum : sum);
+          last = nextDelta;
+        }
+        const run = prev.run + d;
         if (!best || cost < best.cost || (cost === best.cost && run < best.run))
-          best = { point, error, cost, run, prev };
+          best = { point, delta, interior, cost, run, prev };
       }
       if (best) next.push(best);
     }
@@ -59,6 +86,11 @@ export function contourPath(rows: readonly (readonly Candidate[])[], maxGrade = 
     frontier = next;
   }
   const end = frontier[0], samples: Candidate[] = [];
-  for (let step: Step | undefined = end; step; step = step.prev) samples.push(step.point);
-  return { samples: samples.reverse(), correctionM2: end.cost, lengthM: end.run } as const;
+  const observations: Candidate[] = [];
+  for (let step: Step | undefined = end; step; step = step.prev) {
+    samples.push(step.point);
+    observations.push(step.point);
+    for (let i = step.interior.length - 1; i >= 0; i--) observations.push(step.interior[i]);
+  }
+  return { samples: samples.reverse(), observations: observations.reverse(), correctionM2: end.cost, lengthM: end.run } as const;
 }
