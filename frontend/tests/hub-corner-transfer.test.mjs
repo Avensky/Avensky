@@ -123,6 +123,31 @@ test("both rigs alternate planted hands on a rotated ledge, turn and pull onto t
     const motion = createHubCharacterMotion(scene);
     const palm = side => scene.getObjectByName("middle_01_"+side).getWorldPosition(new Vector3());
     try {
+      // Eight render frames per server packet. A straight elbow could
+      // briefly outrun the joint rotation limit as the palms traded load.
+      for (const sign of [-1,1]) for (const front of [.63,.70,.85]) {
+        motion.reset();
+        const dt=1/120, yaw=sign*2.72;
+        const origin=new Vector3(...hang.feet);
+        const across=new Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+        const lip=origin.clone().add(new Vector3(Math.sin(yaw)*(front+.032),1.382,Math.cos(yaw)*(front+.032)));
+        let shown=0;
+        for (let i=-120;i<240;i++) {
+          const packet=Math.max(0,Math.floor(i/8))*.05;
+          shown+=(packet-shown)*(1-Math.exp(-16*dt));
+          parent.position.copy(origin).addScaledVector(across,sign*shown);
+          parent.rotation.y=yaw;
+          motion.update(dt,{...hang,yaw,climb_shift:i<=0?0:sign*.75,climb_contact:{front,height:1.35},
+            feet:origin.clone().addScaledVector(across,sign*packet).toArray(),
+            presentation:{feet:parent.position.toArray(),yaw}});
+          if (i<=0) continue;
+          const cycle=Math.floor(shown/.28), first=shown-cycle*.28<.14;
+          const side=first===(sign>0)?"r":"l";
+          const anchor=lip.clone().addScaledVector(across,sign*(cycle*.28+(first?-.205:.28+.205)));
+          assert.ok(palm(side).distanceTo(anchor)<.006,
+            `${gender} ${side} palm drifted at ${front} m on interpolated frame ${i}`);
+        }
+      }
       for (const sign of [-1,1]) for (const hz of [30,60,120]) {
         motion.reset();
         const dt=1/hz, pull=createHubPullUp();

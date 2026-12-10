@@ -136,7 +136,10 @@ The Vesper and Rook skeletons traverse a 70 cm reach in both directions
 at 30, 60 and 120 Hz. The replay checks that the supporting palm moves
 less than 6 mm, the free hand lifts at least 4 cm, both hands return to
 the new lip and the next confirmed roof starts a pull-up. Separate
-samples cover a stop, reversal, yaw wrap, release and relocation.
+samples cover a stop, reversal, yaw wrap, release and relocation. Also
+replay 15 Hz packets at 120 Hz with 63, 70 and 85 cm reaches. At the
+widest grip the supporting elbow needs some bend to avoid a brief slip
+when the rotation limit engages during a hand exchange.
 
 ## Next review
 

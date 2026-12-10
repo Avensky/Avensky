@@ -139,6 +139,7 @@ export function createHubHandContacts(root: Object3D) {
         }
       }
       if (active) {
+        const wide = hanging && travel ? Math.max(Math.abs(travel.left), Math.abs(travel.right)) : 0;
         // Settle into the catch, then transfer a little weight between
         // shoulders. Solve the wrists *after* this movement to pin both hands.
         if (hanging) {
@@ -151,9 +152,8 @@ export function createHubHandContacts(root: Object3D) {
           const drop = load * (1 - .73 * MathUtils.smoothstep(front, .64, .81));
           pelvis.parent!.getWorldPosition(goal);
           // Recover a little reach at the widest part of a long shimmy.
-          const extension = travel ? Math.max(Math.abs(travel.left), Math.abs(travel.right)) : 0;
           const toward = .06 * MathUtils.smoothstep(front, .67, .80) +
-            .11 * extension * MathUtils.smoothstep(front, .58, .69);
+            wide * (.11 * MathUtils.smoothstep(front, .58, .69) + .18 * MathUtils.smoothstep(front, .78, .85));
           goal.add(axis.set(sway, -drop, toward).applyQuaternion(rotation));
           pelvis.position.add(pelvis.parent!.worldToLocal(goal));
           rotate(spine, 1.6 * sway, 0, 0, 1);
@@ -169,7 +169,9 @@ export function createHubHandContacts(root: Object3D) {
         // braces lateral clearance and reclaim reach on distant rails.
         const skirt = root.userData.skirtHandRoom ?? 0;
         const braceWidth = .265 + Math.min(.115, skirt * 1.65) * (1 - MathUtils.smoothstep(front, .59, VAULT_MAX_FRONT));
-        const depth = front - (wall ? .025 : .055) - reach * .84 - pivot.z;
+        // Keep the loaded elbow slightly bent at full spread. Near full
+        // extension a tiny target change can demand a fast elbow rotation.
+        const depth = front + .24 * wide - (wall ? .025 : .055) - reach * .84 - pivot.z;
         let lean = Math.asin(MathUtils.clamp(depth / shoulder.length(), -.15, .79));
         if (brace && actor.vault_height !== undefined) {
           // On high, close obstacles the shoulders must stay behind the
