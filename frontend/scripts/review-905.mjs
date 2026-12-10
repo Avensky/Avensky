@@ -5,6 +5,7 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import { binationalRoads } from "../src/worldBuilder/roads/binationalRoads.ts";
 import { roadGrade, pathProfile, reviewGradeLimit } from "../src/worldBuilder/roads/regionalRoadNetwork.ts";
 import { buildDrivingMap, interpolate, laneTurn } from "../src/navigation/lanes/drivingLanes.ts";
+import { reviewRampRun } from "./ramp-end-seam.mjs";
 import { makeWorld } from "../tests/fixtures/threeCityCollisionWorld.mjs";
 
 const connector = "i5-905-ramp";
@@ -89,6 +90,7 @@ export async function review905(built=binationalRoads()) {
   await RAPIER.init();
   const {lanes}=buildDrivingMap(built.objects);
   const pavement=built.objects.filter(o=>road(o.id) && o.terrain?.traffic);
+  const surfaces=new Map(pavement.map(item=>[item.id,item]));
   const world=makeWorld({objects:pavement});
   const movements=[], tracks=[];
   try {
@@ -101,8 +103,9 @@ export async function review905(built=binationalRoads()) {
       for (const next of lane.next) {
         const target=lanes[next], to=road(target.road);
         if (from!==connector && to!==connector) continue;
-        movements.push({from:lane.road,to:target.road,...screenTracks(world,
-          [lane.end,...laneTurn(lane,target)],[lane.road,target.road])});
+        const points=[lane.end,...laneTurn(lane,target)], ids=[lane.road,target.road];
+        const {tracks:continuous}=reviewRampRun(ids.map(id=>surfaces.get(id)),points);
+        movements.push({from:lane.road,to:target.road,continuous,...screenTracks(world,points,ids)});
       }
     }
     const grades=sections.map(id=>approachGrades(built.paths.find(p=>p.id===id)));
@@ -132,5 +135,6 @@ if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)
     report.trials=[await directionTrial(false),await directionTrial(true)];
   console.log(JSON.stringify(report,null,2));
   if (!report.tracks.length || !report.movements.length || report.grades.some(g=>g.steep.length) ||
+      report.movements.some(m=>m.continuous.gaps.length || m.continuous.maxStepM>1e-5) ||
       [...report.tracks,...report.movements].some(r=>r.missing)) process.exitCode=1;
 }

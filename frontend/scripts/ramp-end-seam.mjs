@@ -132,8 +132,10 @@ function faceCuts(faces, a, dx, dz) {
 // Reuse the same physical owners as the centerline projection. Only a
 // wide-end turn can span two owners, never its sibling or another deck.
 function trackReview(owners) {
-  const height = landSurvey(owners), faces = [...terrainFaces(owners)];
-  const tracks = {intervals:0,gaps:[]};
+  const heights = owners.map(owner=>landSurvey([owner]));
+  const faces = [...terrainFaces(owners)];
+  const tracks = {intervals:0,gaps:[],maxOverlapM:0,maxStepM:0};
+  const previousHeight = new Map();
   function check(a,b,lateral) {
     const dx=b.x-a.x, dz=b.z-a.z, length=Math.hypot(dx,dz);
     if (length<1e-6) return;
@@ -144,8 +146,26 @@ function trackReview(owners) {
       if (lengthM<1e-6) continue;
       const mid=at((start+end)/2);
       tracks.intervals++;
-      if (!Number.isFinite(height(mid.x,mid.z)))
+      // With non-folded ribbons the active faces are fixed between cuts.
+      // Select by interior support, then evaluate both one-sided limits.
+      // Sampling every owner at the boundary would hide a vertical step.
+      const active=heights.filter(height=>Number.isFinite(height(mid.x,mid.z)));
+      if (!active.length) {
         tracks.gaps.push({lateral,from:at(start),to:at(end),lengthM});
+        previousHeight.delete(lateral);
+      } else {
+        const top = ({x,z}) => {
+          const ys=active.map(height=>height(x,z));
+          if (!ys.every(Number.isFinite)) throw Error("Invalid track interval endpoint");
+          const high=Math.max(...ys);
+          tracks.maxOverlapM=Math.max(tracks.maxOverlapM,high-Math.min(...ys));
+          return high;
+        };
+        const first=top(at(start)), last=top(at(end));
+        const prior=previousHeight.get(lateral);
+        if (prior!==undefined) tracks.maxStepM=Math.max(tracks.maxStepM,Math.abs(first-prior));
+        previousHeight.set(lateral,last);
+      }
       start=end;
     }
   }

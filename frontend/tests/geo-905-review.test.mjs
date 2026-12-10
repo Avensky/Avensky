@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { makeWorld } from "./fixtures/threeCityCollisionWorld.mjs";
+import { reviewRampRun } from "../scripts/ramp-end-seam.mjs";
 import { approachGrades, directionTrial, review905, screenTracks } from "../scripts/review-905.mjs";
 
 test("generated I-5 and SR 905 comparison covers both directions and all current GPS turns", async () => {
@@ -20,7 +21,11 @@ test("generated I-5 and SR 905 comparison covers both directions and all current
   const total=key=>movements.reduce((sum,m)=>sum+m[key],0);
   assert.ok(total("probes")>=826);
   assert.ok(total("missing")<=14 && total("unsupported")<=5);
+  const gaps=movements.flatMap(m=>m.continuous.gaps);
+  assert.ok(gaps.reduce((sum,g)=>sum+g.lengthM,0)<=2.958);
   for (const m of movements) {
+    assert.ok(m.continuous.intervals>0);
+    assert.ok(m.continuous.maxStepM<=.091 && m.continuous.maxOverlapM<=.192);
     assert.equal(m.missing,m.unsupported+Object.values(m.otherSupport).reduce((a,b)=>a+b,0));
     assert.ok(m.maxOverlapM<=.192 && m.maxErrorM<=.151);
   }
@@ -72,5 +77,39 @@ test("synthetic one-way trials remove reverse entries and preserve the connector
     assert.equal(trial.movements.filter(m=>m.to==="bi-i5-905-ramp-0" && m.from.startsWith(inlet)).length,2);
     assert.equal(trial.movements.filter(m=>m.from==="bi-i5-905-ramp-0" && m.to.startsWith(outlet)).length,2);
     assert.ok(trial.movements.reduce((n,m)=>n+m.missing,0)<=(reverse ? 2 : 0));
+  }
+});
+
+test("continuous offset tracks find a short overlap missed by both quarter-metre ray sets",async()=>{
+  await RAPIER.init();
+  const slab=(id,a,b,y,z)=>terrainPatch(id,id,
+    [[[a,y,2],[a,y,-2]],[[b,z,2],[b,z,-2]]],"#474c4d","terrain-grid","firm");
+  const lower=slab("lower",0,1.12,0,0);
+  const upper=slab("upper",1.08,2,.04,.132);
+  const points=[{x:.25,y:0,z:0},{x:1.75,y:.107,z:0}];
+  const world=makeWorld({objects:[lower,upper]});
+  try {
+    const trace=screenTracks(world,points,["lower","upper"]);
+    assert.equal(trace.missing,0);
+    assert.equal(trace.maxOverlapM,0);
+  } finally { world.free(); }
+  for (const path of [points,points.toReversed()]) {
+    const {tracks}=reviewRampRun([lower,upper],path);
+    assert.deepEqual(tracks.gaps,[]);
+    assert.ok(Math.abs(tracks.maxOverlapM-.044)<1e-6);
+    assert.ok(Math.abs(tracks.maxStepM-.04)<1e-6);
+  }
+});
+
+test("one-sided step survives a chord split but is never inferred across an air gap",()=>{
+  const slab=(id,a,b,y)=>terrainPatch(id,id,
+    [[[a,y,2],[a,y,-2]],[[b,y,2],[b,y,-2]]],"#474c4d","terrain-grid","firm");
+  const path=[0,1,2].map(x=>({x,y:0,z:0}));
+  for (const gap of [0,.01]) {
+    const owners=[slab("first",0,1,0),slab("second",1+gap,2,.08)];
+    const {tracks}=reviewRampRun(owners,path);
+    assert.equal(tracks.maxOverlapM,0);
+    assert.equal(tracks.gaps.length,gap ? 2 : 0);
+    assert.ok(Math.abs(tracks.maxStepM-(gap ? 0 : .08))<1e-6);
   }
 });

@@ -861,3 +861,23 @@ pending rights review. No deck heights or vertical datum inferred.
 Node 24.22.3 passed 92 tests across 13 suites with zero skips, including
 synthetic reversed flow, wrong level, unknown status and wrong road
 controls. No new vehicle, multiplayer or device evidence.
+
+### R06 · Vertical steps across turn tracks
+
+Parent `c7732603cbd7336876cf94b74906a126d1323ce2`. Compare the upper
+surface immediately before and after each collider edge on each offset
+track. Reset at a gap. A synthetic 4 cm overlap between ray stations
+revealed a 40 mm step in either direction and 44 mm maximum separation.
+
+`node frontend/scripts/review-905.mjs --compare-directions` still exits 1.
+The eight generated turns span 232 intervals, with 2.957683 m summed
+unsupported length across both offsets. The ramp to `bi-i5-1-0` has the
+largest step (90.28 mm) and overlapping surface separation (191.41 mm).
+These are offline layout defects. No surveyed elevations or gameplay
+results. Node 24 passed 94 tests across 13 suites without skips.
+
+Next, locate the worst steps by track and owner for join repair. R05
+still needs Tocayo connectivity, permissions and deck evidence. Separately,
+[parent server CI](https://github.com/Avensky/Avensky/actions/runs/48595785105/job/149328114440)
+reported three grounded wheels on the warm coastal return at offset 1434.
+Capture individual wheel evidence before attributing this to a seam.
