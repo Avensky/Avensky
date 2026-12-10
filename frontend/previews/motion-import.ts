@@ -1,6 +1,7 @@
 import { AnimationMixer, Color, LoopOnce, DirectionalLight, GridHelper, HemisphereLight, Mesh, MeshStandardMaterial,
   OrthographicCamera, PlaneGeometry, Scene, WebGLRenderer } from "three";
 import { buildEmoteClips, type Emote } from "../src/game/characters/garageEmotes";
+import { createHubSkirt } from "../src/game/hub/hubSkirt";
 import { createHubCharacterEmotes, measureHubGait, measureHubVaultRig } from "../src/game/hub/hubCharacterMotion";
 import { gaitCycleDistance } from "../src/game/hub/hubGait";
 import { fitUprightWalk, fitVesperWalk, importMotion, readMotionFile, vesperWalkStride, walkStopSample } from "../scripts/humanoid-motion";
@@ -33,6 +34,7 @@ async function start() {
   const root = model.root, rig = measureHubGait(root);
   const motions = createHubCharacterEmotes(rig, measureHubVaultRig(root));
   const baseMixer = new AnimationMixer(root);
+  const skirt = createHubSkirt(root);
   async function dress(item: typeof trousers[number]) {
     const dressed = await loadAuditHero(hero, item);
     const fit = measureHubGait(dressed.root);
@@ -104,7 +106,12 @@ async function start() {
         idle.time = seconds % rest.duration;
         idle.setEffectiveWeight(weight);
       }
-      mixer.update(0); renderer.render(scene, camera);
+      mixer.update(0);
+      if (skirt && !other) {
+        root.updateMatrixWorld(true);
+        skirt.update(kind === "run" ? 1 : 0);
+      }
+      renderer.render(scene, camera);
       ctx.drawImage(renderer.domElement, 24 + i * 620, 104);
       action.stop(); idle?.stop();
     }
@@ -119,6 +126,7 @@ async function start() {
   }
   function clear() {
     pause(true);
+    skirt?.reset();
     baseMixer.stopAllAction(); baseMixer.uncacheRoot(root);
     pants?.mixer.stopAllAction(); pants?.mixer.uncacheRoot(pants.model.root);
     pantsClips = [];

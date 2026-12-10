@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { AnimationMixer, BufferGeometry, Float32BufferAttribute, Quaternion, Vector3 } from 'three';
+import { AnimationMixer, BufferGeometry, Float32BufferAttribute, Matrix4, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshBVH } from 'three-mesh-bvh';
 import { createServer } from 'vite';
@@ -32,6 +32,44 @@ function posedSurface(mesh) {
   if (mesh.geometry.index) geometry.setIndex(mesh.geometry.index.clone());
   return new MeshBVH(geometry);
 }
+// Use the real mixer and skinned triangles. Checking only the ankle or the
+// hand at mid-stride misses the lining cutting through the moving hem.
+function checkSkirtLayers(root, motion) {
+  const outer = root.getObjectByName('CLOTH_BOTTOM_SKIRT');
+  const inner = root.getObjectByName('CLOTH_UNDER_UNDERSKIRT');
+  const source = [outer.geometry, inner.geometry];
+  const shoe = root.getObjectByName('CLOTH_FEET_SHOES');
+  const identity = new Matrix4();
+  let z = 0;
+  for (const speed of [1.05, 2.45, 5.15, -1.5, 0]) {
+    for (let tick = 0; tick < 90; tick++) {
+      z += speed / 60;
+      motion.update(1 / 60, { grounded: true, speed: Math.abs(speed), yaw: 0, feet: [0, 0, z] });
+      if (tick < 24 || tick % 5) continue;
+      assert.ok(outer.visible && inner.visible);
+      const [dress, lining, shoes] = [outer, inner, shoe].map(posedSurface);
+      try {
+        const pose = `${speed} m/s tick ${tick}`;
+        lining.geometry.boundsTree = lining;
+        shoes.geometry.boundsTree = shoes;
+        assert.ok(!dress.intersectsGeometry(lining.geometry, identity), `two separate skirt layers at ${pose}`);
+        assert.ok(!dress.intersectsGeometry(shoes.geometry, identity), `shoes inside the outer hem at ${pose}`);
+        assert.ok(!lining.intersectsGeometry(shoes.geometry, identity), `shoes clear the lining at ${pose}`);
+        for (const layer of [dress, lining]) layer.geometry.computeBoundingBox();
+        const reveal = dress.geometry.boundingBox.min.y - lining.geometry.boundingBox.min.y;
+        assert.ok(reveal > .025 && reveal < .12, `visible underskirt below the outer hem at ${pose} (${reveal})`);
+      } finally {
+        for (const layer of [dress, lining, shoes]) layer.geometry.dispose();
+      }
+    }
+  }
+  assert.notEqual(outer.geometry, source[0]);
+  assert.notEqual(inner.geometry, source[1]);
+  motion.reset();
+  assert.equal(outer.geometry, source[0], 'restore the authored dress for vehicle handoff');
+  assert.equal(inner.geometry, source[1]);
+}
+
 function disposeSource(root) {
   const geometries = new Set(), materials = new Set(), skeletons = new Set();
   root.traverse(object => {
@@ -282,6 +320,7 @@ test('dressed rigs keep hands clear of legs and stock garments throughout traver
         // against the deformed garment at the hub's four-tick packet cadence.
         const motion = createHubCharacterMotion(root);
         try {
+          if (female) checkSkirtLayers(root, motion);
           for (const [height, front] of [[.835, .56], [.89, .59]]) {
             motion.reset();
             const check = continuity('vault brace');

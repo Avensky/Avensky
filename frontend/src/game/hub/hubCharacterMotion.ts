@@ -1,4 +1,5 @@
 import { fitMotion, fitUprightWalk, fitVesperWalk, vesperWalkStride } from "./fitMotion";
+import { createHubSkirt } from "./hubSkirt";
 import { walkSource } from "./walkSource";
 import { createHubHandContacts } from "./hubHandContacts";
 import { AnimationMixer, MathUtils, Vector3, type Object3D } from "three";
@@ -306,6 +307,7 @@ export function createHubCharacterMotion(root: Object3D) {
   const rig = measureHubGait(root);
   const vaultRig = measureHubVaultRig(root);
   const contacts = createHubHandContacts(root);
+  const skirt = createHubSkirt(root);
   const walkDistance = gaitCycleDistance("walk", rig);
   const briskDistance = gaitCycleDistance("brisk", rig);
   const runDistance = gaitCycleDistance("run", rig);
@@ -332,6 +334,7 @@ export function createHubCharacterMotion(root: Object3D) {
     previousAirSpeed = 0; impactSpeed = 0;
     launchElapsed = Infinity; landingElapsed = Infinity;
     contacts?.reset();
+    skirt?.reset();
     presentation.reset();
     motions.forEach((motion, index) => {
       weights[motion] = motion === "idle" ? 1 : 0;
@@ -428,6 +431,8 @@ export function createHubCharacterMotion(root: Object3D) {
       mixer.update(0);
       root.updateMatrixWorld(true);
       contacts?.apply(actor, dt, time);
+      if (supportedGround) skirt?.update(weights.run + weights.backRun, dt);
+      else skirt?.reset();
       if (launchElapsed !== Infinity) launchElapsed = Math.min(JUMP_LAUNCH_SECONDS, launchElapsed + dt);
       if (landingElapsed !== Infinity) landingElapsed = Math.min(JUMP_LAND_SECONDS, landingElapsed + dt);
     },
@@ -435,6 +440,7 @@ export function createHubCharacterMotion(root: Object3D) {
       if (disposed) return;
       disposed = true;
       contacts?.reset();
+      skirt?.dispose();
       mixer.stopAllAction();
       mixer.uncacheRoot(root);
     },

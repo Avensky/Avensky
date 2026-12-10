@@ -3,6 +3,7 @@ import { AnimationMixer, Color, DirectionalLight, GridHelper, HemisphereLight, M
 import { selectAuditRigs, type hubAuditRigs } from "../scripts/hub-audit-rigs";
 import { buildEmoteClips } from "../src/game/characters/garageEmotes";
 import { SIDEWAYS_CHECK, WALK_EMOTES, WALK_TO_MARK } from "../src/game/characters/walkingEmotes";
+import { createHubSkirt } from "../src/game/hub/hubSkirt";
 import { createHubCharacterEmotes, measureHubGait, measureHubVaultRig } from "../src/game/hub/hubCharacterMotion";
 import { HUB_GAITS, sampleHubGait } from "../src/game/hub/hubGait";
 
@@ -24,7 +25,7 @@ async function load(asset: typeof hubAuditRigs[number]) {
   const clips = buildEmoteClips(model.root, [...createHubCharacterEmotes(rig, measureHubVaultRig(model.root)), ...WALK_EMOTES, WALK_TO_MARK, SIDEWAYS_CHECK]);
   const mixer = new AnimationMixer(model.root);
   model.root.visible = false; scene.add(model.root);
-  return { model, rig, clips, mixer };
+  return { model, rig, clips, mixer, skirt: createHubSkirt(model.root) };
 }
 
 try {
@@ -41,6 +42,9 @@ try {
     const action = state.mixer.clipAction(clip); action.play(); action.paused = true;
     action.time = phase * clip.duration; state.mixer.update(0); state.model.root.visible = true;
     state.model.root.updateMatrixWorld(true);
+    if (["idle", "walk", "brisk", "backWalk", "run", "backRun"].includes(kind))
+      state.skirt?.update(kind === "run" || kind === "backRun" ? 1 : 0);
+    else state.skirt?.reset();
     camera.position.set(...(view === "side" ? [5, 1.3, 0] : view === "front" ? [0, 1.3, 5] : [3.7, 1.3, 4]) as [number, number, number]);
     camera.lookAt(target); camera.updateMatrixWorld(); if (render) renderer.render(scene, camera);
     document.getElementById("label")!.textContent = `${hero} · ${kind} · cycle ${phase.toFixed(5)} · ${view} · actual hero rig`;
