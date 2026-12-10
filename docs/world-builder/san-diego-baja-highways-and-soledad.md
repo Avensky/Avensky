@@ -929,3 +929,32 @@ elevation or moving tire contact.
 All 101 Node tests from the preceding checkpoint passed again with zero
 skips. The comparison report repeated byte for byte and exited 1 as
 expected for the unresolved geometry.
+
+### R06 · Connector footprint and surface order
+
+Parent `cdd219922d5fd76f686d43afd8fb7b74d56b4106`, December 10, 2026.
+Run `node frontend/scripts/905-footprint.mjs` and
+`node --test frontend/tests/geo-905-footprint.test.mjs` from the root.
+The review clips the generated solid triangles in XZ, partitions shared
+area at the ±0.01 mm height thresholds and rejects self-overlapping meshes.
+The tests independently sample both extrema with `landSurvey`.
+
+Of 761.602 m² on the connector, 761.364 m² overlaps the western SR 905
+ribbon. SR 905 is higher over 756.990 m², lower over 4.285 m² and tied
+over 0.088 m². Its height relative to the ramp ranges from −1.97 mm
+at XZ (1108.458, 2051.294) to +131.04 mm at (1056.498, 2091.361).
+Thus a blanket elevation adjustment could worsen the opposite end.
+Removing the connector would leave 0.238 m² outside the western ribbon
+and would require a separate GPS and approach support review.
+
+R05 found a common off-ramp entry in source order. That does not prove
+these two generated surfaces represent the same legal travel path.
+Keep installed geometry unchanged. Next, compare the existing directed
+movements against a synthetic shared-surface trial, including the uncovered
+edges and both I-5 joins. Tocayo connectivity, rights, vertical datum and
+independent deck observations remain open.
+
+Node 24.22.3 passed all four new tests with local esbuild transpilation
+of TypeScript imports. Two CLI outputs matched byte for byte. Direct Node
+TypeScript loading and the larger Rapier suite hit local memory limits.
+No new server, driving, multiplayer or device evidence.
