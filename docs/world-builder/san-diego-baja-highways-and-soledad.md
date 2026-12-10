@@ -958,3 +958,27 @@ Node 24.22.3 passed all four new tests with local esbuild transpilation
 of TypeScript imports. Two CLI outputs matched byte for byte. Direct Node
 TypeScript loading and the larger Rapier suite hit local memory limits.
 No new server, driving, multiplayer or device evidence.
+
+### R06 · Synthetic shared collider trial
+
+Parent `3c6683e8a84d9f41515de32b4a3a75e6a77fbcdf`. Run
+`node frontend/scripts/905-shared-trial.mjs` to compare identical GPS
+paths with the installed connector owner and a synthetic substitution
+of the western SR 905 collider. No new lane, turn permission or deck
+is created. Both directions retain the same sampled paths. The existing
+continuous ±0.85 m track review includes sweeps around chord corners.
+
+All four I-5 turns and both connector runs had zero measured gaps and
+steps in the trial. Total unsupported turn track fell from 2.957683 m
+to 0.924209 m, all entering the connector from `bi-sr905-0`. The first
+gap starts at XZ (1110.802, 2055.176) on the −0.85 m track. Returning
+to that section still encounters 9.62 and 18.19 mm upward steps. The
+larger one sits at (1112.086, 2060.054). This rules out a simple collider
+swap as a complete repair.
+
+The new test `node --test frontend/tests/geo-905-shared-trial.test.mjs`
+passed locally with the preceding Node 24/esbuild setup. Two reports
+matched byte for byte and exited 1 as intended for residual defects.
+Next, test a synthetic common terminal cross section at the eastern
+join and check through traffic alongside these eight turns. Keep legal
+directions, vertical control and moving wheel contact as separate gates.
