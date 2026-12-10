@@ -100,3 +100,22 @@ intentionally forces cache misses on read and a single attempt per owner
 before explicit retry. Next, enable the existing in-memory IndexedDB test
 fixture and verify a warm retry reads the recovered bytes without another
 fetch. Server, browser, physical-device and vehicle replay evidence remain open.
+
+### Warm recovery comparison · December 10, 2026
+
+Base `0607b52a16eda2f78f81bc0a1bb219ec1e320c88`. The payload cache
+and IndexedDB fixture match the main and #542 revisions above. Run
+
+```bash
+node --test --test-concurrency=1 frontend/tests/regional-{byte-transport,payload-transport,payload-cache,residency,paired-recovery,replacement-recovery}.test.mjs
+```
+
+All 38 tests passed twice with identical recovery counters and zero skips.
+Changed-file ESLint passed. With the production cache and the project's
+in-memory IndexedDB fixture, each peer retry read the exact recovered
+digest and byte length after replacement disposal. Fetch attempts fell
+from four to three in both directions. Verified writes fell to 3,357 bytes,
+saving 1,522 bytes starting west and 1,835 starting east. These are fixture
+byte counts. Native browser storage, live multiplayer and handling remain
+unmeasured. Next, force cache write failure during replacement and check
+that the peer recovers via a fresh verified response without dropping its deck.

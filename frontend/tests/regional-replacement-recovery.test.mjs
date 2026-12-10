@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { setImmediate as flush } from "node:timers/promises";
+import { createProjectIndexedDB } from "./helpers/projectIndexedDB.mjs";
+import { createRegionalPayloadCache } from "../src/world/regionalPayloadCache.ts";
 import { createRegionalPayloadTransport } from "../src/world/regionalPayloadTransport.ts";
 import { createRegionalResidency } from "../src/world/regionalResidency.ts";
 import map from "./fixtures/regional-remote-contract.json" with { type: "json" };
@@ -12,12 +14,22 @@ const deck = "u4-bridge-deck";
 
 // Hold even aborted fetches until explicitly settled. The real byte queue,
 // descriptor validation, digest checks and per-owner parsing stay in use.
-function network() {
-  const requests = [], writes = [];
+function network(cache) {
+  const requests = [], writes = [], hits = [];
   const transport = createRegionalPayloadTransport({
     maxConcurrent: 1, maxQueued: 2, resolveUrl: url => url,
-    cache: { read: async () => undefined, remove: async () => {},
-      write: async (key, bytes) => { writes.push([key, bytes.byteLength]); } },
+    cache: {
+      async read(key, signal) {
+        const bytes = await cache?.read(key, signal);
+        if (bytes) hits.push([key, bytes.byteLength]);
+        return bytes;
+      },
+      remove: async (key, signal) => cache?.remove(key, signal),
+      async write(key, bytes, signal) {
+        await cache?.write(key, bytes, signal);
+        writes.push([key, bytes.byteLength]);
+      },
+    },
     fetch: (url, { signal }) => new Promise((resolve, reject) => {
       const sector = manifest.sectors.find(s => s.payload.url === url);
       assert.ok(sector);
@@ -28,7 +40,7 @@ function network() {
       } });
     }),
   });
-  return { requests, writes, transport };
+  return { requests, writes, hits, transport };
 }
 
 function session(t, transport, options) {
@@ -130,16 +142,17 @@ for (const start of both) for (const late of ["success", "failure"]) {
   });
 }
 
-for (const start of both) {
-  test(`corrupt shared payload leaves ${start} pinned through independent replacement retries`, async t => {
+for (const start of both) for (const warm of [false, true]) {
+  test(`corrupt shared payload leaves ${start} pinned through independent replacement retries (warm cache ${warm})`, async t => {
     const end = both.find(id => id !== start);
     const sign = start === "u4-west" ? -1 : 1;
-    const { transport, requests, writes } = network();
+    const cache = warm ? createRegionalPayloadCache({ database: createProjectIndexedDB().factory }) : undefined;
+    const { transport, requests, writes, hits } = network(cache);
     // Exhaust on the first error so each owner controls its own recovery.
     const peer = session(t, transport, { maxAttempts: 1 });
     const old = session(t, transport);
     peer.update({ position: [sign * 80, 6, 0], required: [start] });
-    await flush();
+    await t.waitFor(() => assert.equal(requests.length, 1));
     requests[0].deliver();
     await t.waitFor(() => assert.equal(peer.snapshot().preparedSectorIds.length, 1));
     assert.ok(peer.presented(peer.snapshot().mountToken));
@@ -150,7 +163,7 @@ for (const start of both) {
     const join = c => c.update({ position: [-sign * 80, 6, 0], required: [end] });
     peer.update({ position: [sign * 8, 6, 0], required: [start] });
     join(old);
-    await flush();
+    await t.waitFor(() => assert.equal(requests.length, 2));
     assert.equal(transport.snapshot().owners, 2);
     old.dispose();
     assert.equal(transport.snapshot().owners, 1);
@@ -179,9 +192,11 @@ for (const start of both) {
     // A successful retry must not clear or publish the other owner's state.
     for (const [c, expected] of [[next, [end]], [peer, both]]) {
       c.retry();
-      await flush();
-      assert.equal(transport.snapshot().owners, 1);
-      requests.at(-1).deliver();
+      if (!warm || c === next) {
+        await t.waitFor(() => assert.equal(requests.length, c === next ? 3 : 4));
+        assert.equal(transport.snapshot().owners, 1);
+        requests.at(-1).deliver();
+      }
       await t.waitFor(() => assert.equal(c.snapshot().preparedSectorIds.length, expected.length));
       assert.equal(c.snapshot().error, null);
       assert.equal(c.nextPublication(), null, "recovered bytes still need a draw");
@@ -194,11 +209,13 @@ for (const start of both) {
       }
     }
     assert.equal(peer.snapshot().residentObjects.find(o => o.id === deck), bridge);
-    assert.deepEqual(requests.map(r => r.id), [start, end, end, end]);
-    assert.equal(writes.length, 3);
+    assert.deepEqual(requests.map(r => r.id), warm ? [start, end, end] : [start, end, end, end]);
+    assert.equal(writes.length, warm ? 2 : 3);
+    const recovered = manifest.sectors.find(s => s.id === end).payload;
+    assert.deepEqual(hits, warm ? [["v1:" + recovered.sha256, recovered.size]] : []);
     assert.equal(old.snapshot().stats.completed, 0);
     assert.deepEqual(transport.snapshot(), { active: 0, queued: 0, owners: 0 });
-    t.diagnostic(JSON.stringify({ start, rejectedOwners: 2, requests: requests.length,
+    t.diagnostic(JSON.stringify({ start, warm, rejectedOwners: 2, requests: requests.length,
       verifiedBytesWritten: writes.reduce((n, [,size]) => n + size, 0) }));
   });
 }
