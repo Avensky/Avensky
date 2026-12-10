@@ -381,3 +381,31 @@ byte for byte and the delivery report stayed unchanged. No private
 geometry, renderer or device was used. Next, check guardrail placement
 overrides across saved layouts and separate deliberate visual-only runs
 from lost collision coverage.
+
+### Saved guardrail overrides (base c46c47da6ba2d1642955cef3e03927b071e847e5)
+
+Run `node scripts/assets/guardrail_placements.mjs`. The report compares
+emitted rails by parent and panel ID with a visibility-enabled copy of
+each complete layout. This retains Summit's legacy shoulder replacements.
+Hidden walls, disabled wall collision and disabled object collision have
+separate counts. The check rejects missing or extra panels, stale output
+against a mask, and lost or collapsed box sections including partial bends.
+An explicit override records saved configuration without inferring intent.
+
+Across 20 saved layouts, 14 contained rails. All 14,764 panels had a box,
+including 920 on Summit Crossing. No overrides were present. The summed
+matrix payload was 944,896 bytes across layouts, excluding GPU overhead.
+This checks generated editor geometry before damage. It cannot establish
+runtime server parity, box alignment or continuous impact protection.
+
+The report repeated byte for byte under Node 24.22.3. Five new tests
+include synthetic mask, stale output, missing identity and partial coverage
+cases. All 80 Node tests and two Python tests passed. Reproduce from root.
+
+```bash
+node --test --test-concurrency=1 scripts/assets/test_{authored_tunnels,environment_cost,tree_lod_audit,canopy_lifetime,pass_through,tunnel_delivery,tunnel_lining,guardrail_placements}.mjs frontend/tests/{world-rail-runs,world-transport,geo-tree-render}.test.mjs
+python3 -B scripts/assets/test_cutout_atlas.py
+```
+
+Next, check displaced boxes against the authored panel frame. A shifted
+box with positive dimensions still passes this count and identity audit.
