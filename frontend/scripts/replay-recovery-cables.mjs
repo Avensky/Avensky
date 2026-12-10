@@ -1,16 +1,25 @@
 // Read the recovery_packets server test log on stdin with AVENSKY_TOW_TRACE=1.
+// Add --viewer to require the concurrent Sierra disconnect/radius replay too.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Matrix4, Vector3 } from "three";
 import { buildRecoveryFleet } from "../src/world/recoveryFleet.ts";
 import { groundAt, receiveGround } from "../src/world/softGround.ts";
 
-const pending = new Set([true, false]);
+const requireViewer = process.argv.includes("--viewer");
+const pending = new Set(["Patrol", "Sierra"]);
+if (requireViewer) pending.add("Observer");
 for (const line of readFileSync(0, "utf8").split("\n")) {
-  if (!line.startsWith("TOW_TRACE ")) continue;
-  const { patrol, frames } = JSON.parse(line.slice("TOW_TRACE ".length));
-  assert.ok(pending.delete(patrol), "unexpected recovery trace");
-  assert.deepEqual(frames.map(f => f.time), [0, 3.5, 4.5, 5]);
+  const observer = line.startsWith("TOW_VIEWER_TRACE ");
+  if (!observer && !line.startsWith("TOW_TRACE ")) continue;
+  if (observer && !requireViewer) continue;
+  const trace = JSON.parse(line.slice(line.indexOf(" ") + 1));
+  if (!observer) assert.equal(typeof trace.patrol, "boolean");
+  const patrol = !observer && trace.patrol;
+  const frames = observer ? trace : trace.frames;
+  const label = observer ? "Observer" : patrol ? "Patrol" : "Sierra";
+  assert.ok(pending.delete(label), "unexpected recovery trace");
+  assert.deepEqual(frames.map(f => f.time), observer ? [0, 4.5, 5, 5.5, 6.5, 7] : [0, 3.5, 4.5, 5]);
   const { update, root, dispose } = buildRecoveryFleet();
   const lines = root.getObjectByName("Recovery cables");
   const counts = [];
@@ -31,6 +40,11 @@ for (const line of readFileSync(0, "utf8").split("\n")) {
       update(state.patrols, state.cables, state.time, state.time, false);
       counts.push(lines.count);
       assert.equal(lines.visible, lines.count > 0);
+      if (observer) {
+        assert.equal(state.patrols.length, 0);
+        assert.equal(root.visible, state.cables.length > 0);
+        assert.equal(lines.count, 12 * state.cables.length);
+      }
       if (!lines.count) continue;
       if (patrol) {
         const unit = state.patrols.find(p => p.target);
@@ -38,13 +52,15 @@ for (const line of readFileSync(0, "utf8").split("\n")) {
         checkEnd(0, -.5, new Vector3(x - 3.48 * Math.sin(yaw), 2.52, z - 3.48 * Math.cos(yaw)));
         checkEnd(11, .5, new Vector3(...unit.target));
       } else {
-        checkEnd(0, -.5, new Vector3(...state.cables[0].from));
-        checkEnd(11, .5, new Vector3(...state.cables[0].to));
+        for (const [index, cable] of state.cables.entries()) {
+          checkEnd(index * 12, -.5, new Vector3(...cable.from));
+          checkEnd(index * 12 + 11, .5, new Vector3(...cable.to));
+        }
       }
     }
     // The patrol crew walks to the winch first. A player cable appears immediately.
-    assert.deepEqual(counts, [patrol ? 0 : 12, 12, 12, 0]);
-    console.log(patrol ? "Patrol" : "Sierra", { counts, maxError });
+    assert.deepEqual(counts, observer ? [24, 24, 12, 0, 12, 0] : [patrol ? 0 : 12, 12, 12, 0]);
+    console.log(label, { counts, maxError });
   } finally {
     receiveGround(undefined, null);
     dispose();

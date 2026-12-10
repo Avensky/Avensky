@@ -472,6 +472,7 @@ mod tests {
     use super::*;
 
     mod dispatch_tests;
+    mod cable_visibility;
 
     fn course() -> (WorldRuntime,RigidBodyHandle,RigidBodyHandle) {
         let mut room = WorldRuntime::new(1,"harbor_loop").unwrap();

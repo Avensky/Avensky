@@ -309,3 +309,31 @@ grip settings are unchanged.
 Next, check release when a helper disconnects or a viewer leaves the
 100 m cable radius while a second line is active. No live multiplayer,
 vehicle paint, hook mesh, browser or physical input verification.
+
+## TW-01 concurrent recovery · parent `d6149ef68bf72b59b77c181fb85b78a861758331`
+
+Two Sierra helpers pulled separate BRZs in the Harbor server fixture. At
+5 s one helper left. Its target immediately stopped receiving impulses
+and returned to waiting. The other pull continued while a fifth observer
+moved from 101 m to 99 m of that hitch. Outside the 100 m radius the
+observer got one clear and no repeated empty packet. Re-entry restored
+only the surviving cable. Helper cancellation cleared it without a reward.
+
+| Service time (s) | 0 | 4.5 | 5 | 5.5 | 6.5 | 7 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Client cable spans | 24 | 24 | 12 | 0 | 12 | 0 |
+
+Use the combined trace command above with both trace flags and add
+`road_assists_hold_then_release starter_blips` to the filters. Run
+`node frontend/scripts/replay-recovery-cables.mjs --viewer < /tmp/exit.log`.
+The new flag rejects a log without observer packets. Maximum endpoint
+error across the three traces was 2.51 mm. These are timed service calls,
+outbox packets and client matrices with fixed chassis poses.
+
+The parent passed 26 focused server tests. All 29 expanded checks passed
+offline with one build job and a local 16-unit server codegen override
+after the single-unit rebuild was killed. All 18 FR-S turn and nine steady
+turn rows were identical before and after. The 24 Node tests, two brake
+checks and 18 skid comparisons passed. No control or physics changes.
+Next, compare the stock Sierra body geometry with the actual winch
+endpoints. No visible hook, browser, live session or device verification.
