@@ -36,6 +36,29 @@ are rejected; an immutable URL collision fails the build. The current build's
 HTML, catalogs and public unversioned files always remain its own. This prevention
 travels in the ordinary frontend archive and requires no receiver replacement.
 
+### Faster release history checks
+
+The staging build caches up to 20 original asset inventories by GitHub artifact ID
+outside the release directory. Each inventory lists hashed URLs, byte counts and
+SHA-256 digests. The build first verifies the successful main run, unexpired
+artifact and publication receipt or legacy publish log. It then checks the
+inventory against the current bundle, already retained files and remaining
+receiver limits. Matching files need no copy. If the entire release cannot fit,
+the search continues with older candidates.
+
+On a cache miss, an invalid inventory, a possible URL conflict or a need for
+additional files, the build reads the published archive and checks its actual
+contents before copying anything. The cache never supplies file bytes. New
+uploads are indexed before publication, but an unpublished artifact cannot
+qualify for retention.
+
+Compare the `Staging history` line in the staging build logs across runs.
+The first run populates the cache. Compare the retention step separately
+from npm, compilation and the SSH publish time. Reproduce output parity with
+`python3 deploy/frontend/test_retain_assets.py -k warm_plan`. The fixture reads
+four archives cold and only the one with missing files warm. Both runs retain
+the same three releases and produce identical bytes.
+
 For a failed world-entry module request, the client presents **Reload game** as
 an explicit recovery action. It does not reload automatically or claim that
 every network failure proves a new deployment. Garage entry preserves the
