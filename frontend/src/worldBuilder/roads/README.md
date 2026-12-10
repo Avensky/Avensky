@@ -21,6 +21,22 @@ Each approach joins its corresponding counterclockwise lane and can reach all fo
 
 Run `node --test frontend/tests/geo-roundabouts.test.mjs` to check rotated placement, socket counts, routing, wheel contact, signal timing and saved layouts.
 
+### U1 approach detector checkpoint
+
+Stop bars, yield lines and roundabout meters now detect the width of the
+incoming lanes. A single inbound lane covers 3.35 m, two cover 6.70 m and
+three cover 10.05 m. Each scaled T or cross arm follows its own painted
+stop bar. Standalone signs without a road profile keep the previous range.
+Only dedicated arrow signals select a phase by lane.
+
+Run `node --test frontend/tests/geo-street-detectors.test.mjs` from the
+repository root. Three of the five cases reproduced incorrect boundaries
+at `efb8b1b`. All five passed after the fix. These are headless tests of
+road profiles, signs and meters. The next check is to drive two adjacent
+approaches at a rotated junction, including a curbside exit, and confirm
+the right sign after save and reopen. Mobile and multiplayer checks remain
+open.
+
 ### San Diego
 
 The freeway atlas in the Transport inspector follows simplified Caltrans State Highway Network postmile alignments. Pick a corridor, a stretch, lane count and structure to download a standalone Mini San Diego editor layout. The survey supplies horizontal shape. The exported 280-game-metre study has a level elevation profile and two directional vehicle spawns. Source and geographic bounds are in `scripts/bake-freeway-survey.py`. Regenerate using Python 3 with `python scripts/bake-freeway-survey.py`.

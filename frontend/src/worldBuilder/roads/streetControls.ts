@@ -1,6 +1,6 @@
 import {scenicJunction,scenicStop} from "./scenicBoulevard.ts";
 import type { LayoutObject, Piece, V3 } from "../document/layoutDocument.ts";
-import { armRegulation, controlFixture, profilePoint, roadProfile, streetProgram } from "./roadProfiles.ts";
+import { armRegulation, controlFixture, profilePoint, roadProfile, streetLaneWidth, streetProgram } from "./roadProfiles.ts";
 import { dedicatedMovement, movementIndication, type Movement, type StreetProgram } from "../props/trafficSignal.ts";
 
 type Regulation="stop"|"signal"|"yield";
@@ -30,7 +30,7 @@ export const meterPieces:Piece[]=["main","side"].map(axis=>({
 export const circleYieldSigns = [yieldSignPiece,...[2,3].map(n=>({
   ...yieldSignPiece,id:"circle-yield-"+n,label:"Yield sign · "+n+" lanes"
 }))];
-export const circleYieldOffset=(n:number)=>yieldSignOffset+(n-1)*3.35/2;
+export const circleYieldOffset=(n:number)=>yieldSignOffset+(n-1)*streetLaneWidth/2;
 controlPieces.push(...meterPieces,...circleYieldSigns.slice(1));
 controlPieces.push(yieldSignPiece, {id:"regional-stop",label:"Stop sign",category:"city-props",collection:"Street junctions",
   description:"Near-right stop sign for a marked inbound approach.",size:[1.2,2.9,.18],color:"#a1a5a6",
@@ -39,7 +39,7 @@ export function streetControls(item:LayoutObject):StreetControl[] {
   const meter=meterPieces.findIndex(p=>p.id===item.piece);
   if(meter>=0) {
     const [x,y,z]=item.position, facing=item.yaw*Math.PI/180, s=Math.sin(facing), c=Math.cos(facing);
-    const pitch=3.35, offset=1+pitch/2;
+    const pitch=streetLaneWidth, offset=1+pitch/2;
     return [{rule:"signal",group:meter as 0|1,facing,inbound:[-s,-c],laneCount:3,pitch,
       anchor:[x-offset*c,y+5.2,z+offset*s],
       stopLine:[x+3*s-(offset+pitch)*c,y,z+3*c+(offset+pitch)*s]}];
@@ -71,6 +71,7 @@ export function streetControls(item:LayoutObject):StreetControl[] {
     const offset=circleYieldOffset(yielding+1);
     const [x,y,z]=item.position, facing=item.yaw*Math.PI/180, sx=Math.sin(facing),sz=Math.cos(facing);
     return [{anchor:[x,y+item.size[1]*.805,z],facing,group:0,rule:"yield",inbound:[-sx,-sz],
+      laneCount:yielding+1,pitch:streetLaneWidth,
       stopLine:[x-offset*sz,y,z+offset*sx]}];
   }
   const which=controls.findIndex(id=>id===item.piece);
@@ -103,12 +104,15 @@ export function controlledApproach(controls:StreetControl[],at:V3,direction:[num
   for(const control of controls){
     const [dx,dz]=control.inbound, x=control.stopLine[0]-at[0], z=control.stopLine[2]-at[2];
     const distance=x*dx+z*dz, offset=x*dz-z*dx;
-    const pitch=control.program?.dedicated?control.pitch:undefined;
+    // Use the actual incoming carriageway even at ordinary stops and yields.
+    // Only arrow signals use the lane position to select a phase.
     const half=(control.laneCount??3)/2;
+    const halfWidth=control.pitch!==undefined && control.laneCount!==undefined ? half*control.pitch : 5;
+    const pitch=control.program?.dedicated?control.pitch:undefined;
     const outer=(half-1)*(pitch??0);
     const movement=pitch?(offset< -outer?"left":offset>outer?"right":"through"):undefined;
     if (dx*direction[0]+dz*direction[1]<.77 || Math.abs(at[1]-control.stopLine[1])>3 ||
-        Math.abs(offset)>(pitch?half*pitch:5) || distance<-.1 || distance>36 || nearest && nearest.distance<distance) continue;
+        Math.abs(offset)>halfWidth+1e-8 || distance<-.1 || distance>36 || nearest && nearest.distance<distance) continue;
     nearest={control,distance,indication:control.rule==="signal"?movementIndication(control.group,seconds,control.program,movement):control.rule};
   }
   return nearest;
