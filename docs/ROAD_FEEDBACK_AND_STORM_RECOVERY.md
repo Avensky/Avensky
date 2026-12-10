@@ -253,3 +253,37 @@ on release. The procedural patrol has amber paint. This does not identify
 a red rig or verify a visible hook. Next, check the server attachment and
 release packets against the client target and identify the red vehicle.
 No browser, physical-device or live multiplayer verification.
+
+## TW-01 server cable handoff · parent `57dca06fdae2cd99a92fd84e1700211578e1df92`
+
+Replayed the Harbor test fixture's actual soft-ground outbox through
+`receiveGround`, `groundAt` and the fleet instance matrices. Both the
+patrol and driver-assisted Sierra placed the target endpoint on the BRZ
+chassis boundary. The facing Sierra used its front recovery point.
+Only the pulling sample accelerated the target. Cancelling from the
+target (patrol) or helper (Sierra) cleared the next sampled line.
+
+| Cable spans | 0 s | 3.5 s | 4.5 s | 5 s (cancelled) |
+| --- | ---: | ---: | ---: | ---: |
+| Patrol | 0 | 12 | 12 | 0 |
+| Sierra | 12 | 12 | 12 | 0 |
+
+Maximum visual endpoint error was 2.51 mm including intentional cylinder
+overlap. The patrol uses its visual boom and a separate physical anchor.
+The independent Sierra flatbed test reported 2,154.3 N tongue load and
+0.0000 m ball error at print precision, then restored the original body,
+collider and joint counts after double detach. All 16 server tests, both
+packet replays and three fleet tests passed.
+
+```sh
+AVENSKY_TOW_TRACE=1 cargo test --locked --manifest-path avenlab-server/Cargo.toml -- rescue::tests trailer::tests --nocapture --test-threads=1 > /tmp/tow.log
+node frontend/scripts/replay-recovery-cables.mjs < /tmp/tow.log
+node --test frontend/tests/recovery-fleet.test.mjs
+```
+
+The Sierra has a red paint seed in `fleetSeeds.json` and configurable
+appearance. Server team labels cannot prove paint. These timed service
+samples do not verify a visible hook mesh, physical controls, live
+multiplayer or off-patrol cancellation when no other scenery is sent.
+Next, exercise rear-facing Sierra winching away from patrols and verify
+that the last cable clears without waiting for the scenery timeout.

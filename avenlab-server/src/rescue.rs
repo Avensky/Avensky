@@ -486,6 +486,72 @@ mod tests {
     }
 
     #[test]
+    fn recovery_packets_track_both_hitches_and_clear_after_cancel() {
+        for patrol in [true, false] {
+            let (mut room, car, rig) = course();
+            let (tx, mut rx) = crate::outbox::channel();
+            room.game.clients.insert("target".into(), tx);
+            if patrol {
+                room.roadside("target", "hail").unwrap();
+            } else {
+                room.roadside("target", "call").unwrap();
+                room.roadside("helper", "assist").unwrap();
+            }
+            let mut frames = Vec::new();
+            for (tick, time) in [(0, 0.), (210, 3.5), (270, 4.5), (300, 5.)] {
+                room.game.tick = tick;
+                room.physics.simulation_time_s = time;
+                let released = tick == 300;
+                if released {
+                    let owner = if patrol { "target" } else { "helper" };
+                    room.roadside(owner, "cancel").unwrap();
+                }
+                let before = *room.physics.bodies[car].linvel();
+                room.service_roadside();
+                let packet: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+                assert_eq!(packet["type"], "soft_ground");
+                assert_eq!(packet["time"], time);
+                let pulling = tick == 270;
+                if pulling {
+                    assert!(room.physics.bodies[car].linvel().z < before.z);
+                } else {
+                    assert_eq!(*room.physics.bodies[car].linvel(), before);
+                }
+                let lines = packet["cables"].as_array().unwrap();
+                let unit = packet["patrols"].as_array().unwrap().iter()
+                    .find(|p| p["id"] == 0).unwrap();
+                assert_eq!(unit["pulling"], patrol && pulling);
+                assert_eq!(unit["stopped"], patrol && !released);
+                assert_eq!(unit["target"].is_null(), !patrol || released);
+                assert_eq!(lines.len(), usize::from(!patrol && !released));
+                // Validate the transmitted attachment in chassis space independently
+                // of the server's hitch calculation. The fixture faces +Z.
+                let check_hitch = |id: &str, handle: RigidBodyHandle, point: &Value| {
+                    let xyz: [f32; 3] = serde_json::from_value(point.clone()).unwrap();
+                    let local = room.physics.bodies[handle].position().inverse() * Point::from(xyz);
+                    let [width, _, length] = room.physics.vehicles[id].config.chassis_half_extents;
+                    assert!((local.y + 0.12).abs() < 0.001);
+                    assert!(((local.x.abs()/width).max(local.z.abs()/length) - 1.).abs() < 0.001);
+                    assert!(if id == "target" { local.z < 0. } else { local.z > 0. });
+                };
+                if !released {
+                    if patrol {
+                        check_hitch("target", car, &unit["target"]);
+                    } else {
+                        assert_eq!(lines[0]["pulling"], pulling);
+                        check_hitch("target", car, &lines[0]["to"]);
+                        check_hitch("helper", rig, &lines[0]["from"]);
+                    }
+                }
+                frames.push(packet);
+            }
+            if std::env::var_os("AVENSKY_TOW_TRACE").is_some() {
+                println!("TOW_TRACE {}", json!({"patrol": patrol, "frames": frames}));
+            }
+        }
+    }
+
+    #[test]
     fn patrol_hail_stops_one_truck_and_reels_instead_of_resetting() {
         let (mut room,h,_) = course();
         assert_eq!(room.roadside("target","hail").unwrap()["phase"],"attaching");
