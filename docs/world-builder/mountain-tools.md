@@ -145,3 +145,32 @@ done
 
 Next, intersect terrain and pavement triangles to catch narrow ridges
 between these samples. Keep holes unknown and shoulder decisions separate.
+
+## A5.1 and A5.4 collision faces · parent `1ac93a2e0ea2677e93cc170b17432bfba30dbcd3`
+
+For #542, use `reviewPavement(proposedPatch, selectedGround)` on one
+solid terrain-grid pavement and its intended ground layer. This compares
+the triangles produced by the shared collision diagonal, independently
+of survey spacing. Supply the physical pavement only. Exclude navigation
+ribbons, unrelated levels and the proposed patch itself. No layout is
+modified. Split long routes into patches and preserve common end rows.
+
+- Inspect `unknownM2` before accepting coverage. This sums uncovered
+  horizontal area per pavement triangle. Overlapping ground patches
+  cannot contribute twice. The pavement must have no overlapping folds.
+- Inspect `cuts` for the worst excess on each affected triangle, its
+  design point, terrain object ID and terrain height. Cut depths above
+  0.00001 m are flagged. Areas at or below 1e-9 m² are treated as zero.
+  A missing peak is unknown. These results describe the selected collision
+  grids only and never create measured elevations.
+- The 1 m strip missed a synthetic 0.12 m peak at station 4.5 m and
+  offset 1.5 m. The triangle comparison located it. Opposite diagonals
+  with matching corners differed by 0.20 m at their intersection. A
+  duplicate partial cover left a 12 m² gap correctly unresolved.
+
+The four commands above passed 44/44 tests with no skips. Focused
+TypeScript diagnostics passed with JSON resolution disabled. No live
+survey, vehicle simulation or device result. Next, generate a bounded
+offline sculpt proposal from the accepted shoulder sections, compare
+its resulting faces back to the design, and reject unsurveyed or
+wall-review sections before any export. Keep the original ground intact.

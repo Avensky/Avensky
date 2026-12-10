@@ -4,6 +4,7 @@ import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { terrainReader } from "../src/worldBuilder/generation/mountain/corridor.ts";
 import { easeProfile } from "../src/worldBuilder/generation/mountain/profile.ts";
 import { surveyStrip } from "../src/worldBuilder/generation/mountain/stripSurvey.ts";
+import { reviewPavement } from "../src/worldBuilder/generation/mountain/pavementReview.ts";
 import { wheelTracks } from "../src/worldBuilder/generation/mountain/tracks.ts";
 
 const near = (a,b) => assert.ok(Math.abs(a-b)<1e-6, a+" != "+b);
@@ -96,4 +97,71 @@ test("a six-degree bank remains valid at high design elevations", () => {
       }
     }
   }
+});
+
+const slab = (id,x0,x1,y=0) => terrainPatch(id,id,[-3,3].map(z =>
+  [x0,x1].map(x => [x,y,z])), "#888888","terrain-grid","firm");
+
+test("triangle review catches a narrow synthetic ridge between clear strip samples", () => {
+  const ridge = terrainPatch("ridge","Synthetic",[-6,1.4,1.5,1.6,6].map(z =>
+    [0,4.4,4.5,4.6,10].map(x => [x,x===4.5 && z===1.5 ? .12 : -.02,z])), "#888888");
+  const sampled = surveyStrip(flat,{...controls,read:terrainReader([ridge])});
+  assert.equal(sampled.missing,0);
+  assert.equal(sampled.sections.flatMap(s => s.cuts).length,0);
+  const road = slab("road",0,10);
+  const report = reviewPavement(road,[ridge]);
+  near(report.unknownM2,0);
+  const {peak} = report.cuts[0];
+  near(peak.excessM,.12);
+  near(peak.design[0],4.5);
+  near(peak.design[1],0);
+  near(peak.design[2],1.5);
+  assert.equal(peak.ground.kind,"terrain");
+  assert.equal(peak.ground.id,"ridge");
+});
+
+test("an overlapping second patch cannot conceal an unsurveyed hole or a higher surface", () => {
+  const road = slab("road",0,10);
+  const left = slab("left",0,4), right = slab("right",6,10), raised = slab("raised",1,3,.2);
+  for (const ground of [[left,right,raised],[raised,right,left]]) {
+    const report = reviewPavement(road,ground);
+    near(report.unknownM2,12);
+    assert.ok(report.cuts.length);
+    for (const cut of report.cuts) {
+      near(cut.peak.excessM,.2);
+      assert.equal(cut.peak.ground.id,"raised");
+    }
+  }
+  const empty = reviewPavement(road,[{...left,solid:false}]);
+  near(empty.unknownM2,60);
+  assert.ok(empty.spans.every(s=>s.peak===null));
+  assert.throws(()=>reviewPavement(road,[road]),/Exclude/);
+});
+
+test("clipping finds the high edge of a rotated inclined pavement with no ground vertices inside", () => {
+  const pavement = terrainPatch("ramp","Ramp",[-3,3].map(z =>
+    [0,10].map(x => [x,.1*x,z])), "#888888","terrain-grid","firm");
+  pavement.position = [102,2,-40];
+  pavement.yaw = 37;
+  const ground = terrainPatch("hill","Hill",[-60,-20].map(z =>
+    [80,120].map(x => [x,2.14,z])), "#888888");
+  const report = reviewPavement(pavement,[ground]);
+  near(report.unknownM2,0);
+  near(Math.max(...report.cuts.map(c => c.peak.excessM)),.14);
+});
+
+test("opposite collision diagonals cross even though all four corner heights agree", () => {
+  const rows = [[[0,0,0],[2,.2,0]],[[0,.2,2],[2,0,2]]];
+  const patch = (id,points) => terrainPatch(id,id,points,"#888888","terrain-grid","firm");
+  const ground = patch("ground",rows);
+  const road = patch("road",rows.map(row=>[...row].reverse()));
+  const report = reviewPavement(road,[ground]);
+  near(report.unknownM2,0);
+  assert.equal(report.cuts.length,2);
+  for (const {peak} of report.cuts) {
+    near(peak.design[0],1);
+    near(peak.design[2],1);
+    near(peak.excessM,.2);
+  }
+  assert.deepEqual(reviewPavement(patch("matched",rows),[ground]).cuts,[]);
 });
