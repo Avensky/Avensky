@@ -312,3 +312,29 @@ on synthetic directed arms. Require explicit levels and movement permissions
 before real alignment work. Retain the original coastal return failure from
 the PR even though the retry on `133584e` passed. Neither outcome verifies
 vehicle contact on this connector.
+
+### Coastal road integration review · parent `02f1848`
+
+The [original server failure](https://github.com/Avensky/Avensky/actions/runs/48537108642/job/149119227610)
+reports a chassis position and four grounded wheels but omits the wheel
+coordinates. To investigate the collider separately, run
+`node --test frontend/tests/geo-road-surface-seams.test.mjs`. The probe
+intersects a line along the local Z axis of one scaled road asset with
+that placement's surface triangles. It reports gaps between covered spans,
+excluding the exterior. Keep separate decks and placements separate.
+
+Along game z 42.055 on `u4-coastal-road-hillside`, four gaps measured
+0.159–0.189 mm. The closest to the reported chassis lies at x 249.554972,
+between surface part 0 faces 1722 and 1279. Both the route lookup and a
+downward Rapier ray against the isolated collider missed all four midpoints.
+Each returned support 1 mm to either side. A separate synthetic fixture
+distinguishes an actual gap from nested and adjoining triangles.
+
+The previous 30 tests plus both new probes passed under Node 24.22.3.
+These checks bound existing defects. They do not certify continuous contact.
+This cross-section uses the chassis z as a reference, with no reconstructed
+wheel pose. It cannot establish the reason for the server failure. Preserve
+the four grounded wheels and per-wheel support assertions. On recurrence,
+capture each wheel center, radius and tick before comparing to these faces.
+Evaluate coincident boundary alignment in the shared road collider preparation
+path before changing geometry. Keep intentional gaps and separate levels intact.
