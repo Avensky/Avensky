@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { loadAnimationCatalog } from "../scripts/audit-animation-catalog.mjs";
 import { buildThumbnails, candidatePhases, generateThumbnailAssets } from "../scripts/build-animation-thumbnails.mjs";
+
+// Check the exact ID set as packs grow. Hub, fitted mirrors and cockpit
+// takes use contextual playback and must not become generic standing tiles.
+const { buildAnimationCatalog } = await loadAnimationCatalog();
+const expectedArtIds = ["generic", ...buildAnimationCatalog().records
+  .filter(record => record.kind === "standing-motion" || record.kind === "held-pose"
+    || (record.kind === "makeup-motion" && record.contexts.includes("makeup")))
+  .map(record => record.id)].sort();
 
 test("representative selection does not silently use neutral endpoints for a motion", () => {
   const keys = [[0, {}], [.3, { head: [0, .4, 0] }], [.7, { head: [0, -.4, 0] }], [1, {}]];
@@ -12,7 +21,7 @@ test("representative selection does not silently use neutral endpoints for a mot
 
 test("static art covers every authored standing/held source and stays primitive-only", async () => {
   const { files, ids, manifest } = await generateThumbnailAssets();
-  assert.equal(ids.length, 339); // 211 standing + 124 held + three makeup + fallback.
+  assert.deepEqual([...ids].sort(), expectedArtIds);
   assert.equal(new Set(ids).size, ids.length);
   for (const id of ["generic", "010", "bag-lift", "walk-casual", "pose-neutral", "pose-hand-on-hip", "redo-lipstick"]) assert.ok(ids.includes(id), id);
   assert.ok(!ids.includes("drive-race-start"), "a context-dependent cockpit must use the explicit generic fallback");
@@ -33,7 +42,7 @@ test("static art covers every authored standing/held source and stays primitive-
 });
 
 test("checked-in art is deterministic and up to date", async () => {
-  assert.deepEqual(await buildThumbnails({ check: true }), { count: 339, check: true });
+  assert.deepEqual(await buildThumbnails({ check: true }), { count: expectedArtIds.length, check: true });
 });
 
 test("runtime thumbnail stays a decorative lazy image without an actor or renderer", async () => {
