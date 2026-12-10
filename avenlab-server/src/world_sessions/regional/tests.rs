@@ -1,0 +1,276 @@
+use super::*;
+use crate::{outbox, server::Connection, spawn::Team, state::SharedGameState};
+use std::sync::Arc;
+use tokio::sync::watch;
+
+fn socket() -> (Connection, outbox::Receiver) {
+    let (tx, rx) = outbox::channel();
+    let (frame, _) = watch::channel::<Option<Arc<crate::state::PhysicsFrame>>>(None);
+    let (social, _) = watch::channel(None);
+    let (input_tx, input) = watch::channel(None);
+    (Connection { tx, frame: frame.into(), social, input_tx, input, profile_id: None,
+        staging_session: None, world_id: Some(7), garage_departure: None, team: Team::Red }, rx)
+}
+fn world() -> WorldRuntime {
+    let physics = PhysicsWorld::from_editor_document(crate::world::regional_manifest::fixture()).unwrap();
+    let mut game = SharedGameState::new(); game.room_id = 7;
+    WorldRuntime::from_parts(game, physics)
+}
+fn join(world: &mut WorldRuntime, id: &str, connection: &Connection, team: Team) {
+    world.join(id, connection.tx.clone(), connection.frame.clone(), connection.input.clone(), Some(team), 10);
+    world.spawn(id, "brz").unwrap();
+}
+fn request(world: &WorldRuntime, id: &str, seq: u64, ready: &[&str]) -> Value {
+    let scope = world.regional.scope.as_ref().unwrap();
+    json!({"type":"regional_ready", "world_id":world.game.room_id, "map_revision":scope.revision,
+        "source_hash":scope.manifest.source_hash, "epoch":world.regional.clients[id].epoch, "seq":seq,
+        "ready":ready.iter().map(|id| {
+            let sector = scope.manifest.sectors.iter().find(|s| s.id == *id).unwrap();
+            json!({"id":id, "source_hash":sector.source_hash})
+        }).collect::<Vec<_>>()})
+}
+fn exchange(world: &mut WorldRuntime, id: &str, rx: &mut outbox::Receiver, value: &Value) -> Value {
+    while rx.try_recv().is_ok() {}
+    world.regional_ready(id, value, true);
+    let mut receipt = None;
+    while let Ok(packet) = rx.try_recv() {
+        let packet: Value = serde_json::from_str(&packet).unwrap();
+        if packet["type"] == "regional_receipt" { receipt = Some(packet); }
+    }
+    receipt.expect("every bounded readiness request receives a receipt")
+}
+fn ready(world: &mut WorldRuntime, id: &str, rx: &mut outbox::Receiver, seq: u64, sectors: &[&str]) -> Value {
+    let value = request(world, id, seq, sectors);
+    exchange(world, id, rx, &value)
+}
+fn place(world: &mut WorldRuntime, id: &str, x: f32, z: f32, yaw: f32) {
+    let vehicle = &world.physics.vehicles[id];
+    let handle = vehicle.body;
+    let pose = Isometry::from_parts(Translation::new(x, vehicle.config.nominal_chassis_y(6.0 + 0.04 * x), z),
+        UnitQuaternion::from_axis_angle(&Vector::y_axis(), yaw.to_radians()));
+    world.physics.bodies[handle].set_position(pose, true);
+    world.physics.bodies[handle].set_linvel(Vector::zeros(), true);
+    world.physics.bodies[handle].set_angvel(Vector::zeros(), true);
+    world.physics.bodies.propagate_modified_body_positions_to_colliders(&mut world.physics.colliders);
+    world.physics.query_pipeline.update(&world.physics.colliders);
+}
+
+#[test]
+fn regional_scope_sequences_and_entire_replacements_are_fenced() {
+    let mut world = world(); let (connection, mut rx) = socket();
+    join(&mut world, "driver", &connection, Team::Red);
+    assert_eq!(ready(&mut world, "driver", &mut rx, 1, &["u4-west"])["ok"], true);
+    let valid = request(&world, "driver", 2, &["u4-west", "u4-east"]);
+    let mut bad = Vec::new();
+    for (field, value) in [("world_id", json!(8)), ("map_revision", json!("old")),
+        ("source_hash", json!("0".repeat(64))), ("epoch", json!("prior-connection")),
+        ("seq", json!(0)), ("seq", json!(1)), ("seq", json!(MAX_SAFE_SEQUENCE + 1)),
+        ("seq", json!(1.5)), ("unknown", json!(true))] {
+        let mut invalid = valid.clone(); invalid[field] = value; bad.push(invalid);
+    }
+    let mut wrong_hash = valid.clone(); wrong_hash["ready"][1]["source_hash"] = json!("f".repeat(64)); bad.push(wrong_hash);
+    let mut unknown = valid.clone(); unknown["ready"][1]["id"] = json!("unadmitted-sector"); bad.push(unknown);
+    let mut duplicate = valid.clone(); duplicate["ready"][1] = duplicate["ready"][0].clone(); bad.push(duplicate);
+    let mut excessive = valid.clone(); excessive["ready"] = json!(vec![valid["ready"][0].clone(); 65]); bad.push(excessive);
+    for invalid in bad {
+        let receipt = exchange(&mut world, "driver", &mut rx, &invalid);
+        assert_eq!(receipt["ok"], false, "{invalid}");
+        assert_eq!(receipt["accepted_seq"], 1);
+        assert_eq!(receipt["ready"], json!(["u4-west"]));
+    }
+    world.regional_ready("driver", &valid, false);
+    assert_eq!(world.regional.clients["driver"].seq, 1);
+    assert_eq!(exchange(&mut world, "driver", &mut rx, &valid)["ok"], true);
+    assert_eq!(exchange(&mut world, "driver", &mut rx, &valid)["ok"], false);
+}
+
+#[test]
+fn regional_release_requires_receipt_and_suspension_withdraws_presentation() {
+    let mut world = world(); let (connection, mut rx) = socket();
+    join(&mut world, "driver", &connection, Team::Red);
+    let handle = world.physics.vehicles["driver"].body;
+    assert_eq!(ready(&mut world, "driver", &mut rx, 1, &["u4-west", "u4-east"])["ok"], true);
+    let rejected = ready(&mut world, "driver", &mut rx, 2, &["u4-east"]);
+    assert_eq!(rejected["ok"], false); assert_eq!(rejected["accepted_seq"], 1);
+    assert_eq!(rejected["ready"], json!(["u4-east", "u4-west"]));
+    assert_eq!(ready(&mut world, "driver", &mut rx, 2, &["u4-west"])["ok"], true);
+    let mut suspended = request(&world, "driver", 3, &["u4-west"]); suspended["suspended"] = json!(true);
+    assert_eq!(exchange(&mut world, "driver", &mut rx, &suspended)["ok"], false);
+    suspended["ready"] = json!([]);
+    let receipt = exchange(&mut world, "driver", &mut rx, &suspended);
+    assert_eq!(receipt["ok"], true); assert_eq!(receipt["ready"], json!([])); assert_eq!(receipt["held"], true);
+    let x = world.physics.bodies[handle].translation().x;
+    for _ in 0..120 {
+        world.physics.bodies[handle].set_linvel(vector![30.0, 0.0, 0.0], true);
+        world.tick(0.0);
+        assert!((world.physics.bodies[handle].translation().x - x).abs() < 1e-5);
+        while rx.try_recv().is_ok() {}
+    }
+    assert_eq!(world.physics.vehicles["driver"].body, handle);
+    assert_eq!(world.physics.wheels[&handle].iter().filter(|wheel| wheel.grounded).count(), 4,
+        "a presentation hold still settles the real suspension");
+    assert_eq!(ready(&mut world, "driver", &mut rx, 4, &["u4-west"])["held"], false);
+}
+
+#[test]
+fn regional_full_footprint_stops_drift_reverse_and_external_post_step_push() {
+    let mut world = world(); let (driver, mut rx) = socket(); let (peer, mut peer_rx) = socket();
+    join(&mut world, "driver", &driver, Team::Red); join(&mut world, "peer", &peer, Team::Blue);
+    ready(&mut world, "driver", &mut rx, 1, &["u4-west"]);
+    ready(&mut world, "peer", &mut peer_rx, 1, &["u4-west", "u4-east"]);
+    let handle = world.physics.vehicles["driver"].body; let peer_handle = world.physics.vehicles["peer"].body;
+    for yaw in [90.0, -90.0, 0.0] {
+        place(&mut world, "driver", -3.2, -2.0, yaw); place(&mut world, "peer", 8.0, 2.0, -90.0);
+        for _ in 0..35 {
+            world.physics.bodies[handle].set_linvel(vector![36.0, 0.0, 0.0], true);
+            world.physics.bodies[peer_handle].set_linvel(vector![-36.0, 0.0, 0.0], true);
+            world.tick(0.0);
+            let car = &world.physics.vehicles["driver"];
+            assert!(footprint(&car.config, world.physics.bodies[handle].position()).0[2] <= 0.0001,
+                "leading chassis and wheel footprint crossed with yaw {yaw}");
+            while rx.try_recv().is_ok() {} while peer_rx.try_recv().is_ok() {}
+        }
+        assert!(world.regional.clients["driver"].held);
+        assert!(world.regional.clients["driver"].required.contains("u4-east"));
+        assert!(world.physics.bodies[peer_handle].translation().x < -3.0, "ready peer must continue in the same room");
+    }
+    place(&mut world, "driver", -4.0, -2.0, 90.0);
+    world.regional_before_step();
+    let before = *world.physics.bodies[handle].position();
+    world.physics.bodies[handle].set_translation(vector![4.0, before.translation.y, -2.0], true);
+    world.regional_after_step();
+    assert_eq!(*world.physics.bodies[handle].position(), before, "post-step pushes cannot bypass the gate");
+    assert_eq!(ready(&mut world, "driver", &mut rx, 2, &["u4-west", "u4-east"])["ok"], true);
+    for _ in 0..30 { world.physics.bodies[handle].set_linvel(vector![25.0, 0.0, 0.0], true); world.tick(0.0); }
+    assert!(world.physics.bodies[handle].translation().x > 4.0);
+    assert_eq!(world.physics.vehicles["driver"].body, handle);
+}
+
+#[test]
+fn regional_held_rotation_cannot_sweep_an_unready_sector_between_ready_endpoints() {
+    let mut world = world(); let (connection, mut rx) = socket();
+    join(&mut world, "driver", &connection, Team::Red);
+    ready(&mut world, "driver", &mut rx, 1, &["u4-west"]);
+    place(&mut world, "driver", -1.8, -2.0, 0.0);
+    world.regional_before_step();
+    let mut suspend = request(&world, "driver", 2, &[]); suspend["suspended"] = json!(true);
+    exchange(&mut world, "driver", &mut rx, &suspend);
+    world.regional_before_step();
+    let car = &world.physics.vehicles["driver"]; let handle = car.body;
+    let before = *world.physics.bodies[handle].position();
+    let mut after = before; after.rotation = UnitQuaternion::from_axis_angle(&Vector::y_axis(), std::f32::consts::PI);
+    let west = BTreeSet::from(["u4-west".into()]);
+    let scope = world.regional.scope.as_ref().unwrap();
+    assert!(scope.covered(footprint(&car.config, &before), &west));
+    assert!(scope.covered(footprint(&car.config, &after), &west));
+    assert!(!scope.covered(swept(&car.config, &before, &after), &west));
+    world.physics.bodies[handle].set_position(after, true);
+    world.regional_after_step();
+    assert_eq!(world.physics.bodies[handle].position().rotation, before.rotation);
+}
+
+#[test]
+fn regional_walking_sweep_and_parked_car_share_readiness() {
+    let mut world = world(); world.enable_hub(); let (connection, mut rx) = socket();
+    join(&mut world, "driver", &connection, Team::Red);
+    ready(&mut world, "driver", &mut rx, 1, &["u4-west"]);
+    world.place_test_walker("driver", [-0.45, 6.0 - 0.45 * 0.04 + 0.025, -2.0], true);
+    for _ in 0..30 {
+        world.hub_input("driver", 7, serde_json::from_value(json!({"x":1.0,"z":0.0,"run":true})).unwrap());
+        world.tick(0.0);
+        assert!(world.hub_feet("driver").unwrap()[0] + crate::hub::REGIONAL_RADIUS + SKIN <= 0.0001);
+        while rx.try_recv().is_ok() {}
+    }
+    assert!(world.regional.clients["driver"].held);
+    assert!(world.regional.clients["driver"].required.contains("u4-east"));
+    ready(&mut world, "driver", &mut rx, 2, &["u4-west", "u4-east"]);
+    for _ in 0..40 {
+        world.hub_input("driver", 7, serde_json::from_value(json!({"x":1.0,"z":0.0,"run":true})).unwrap());
+        world.tick(0.0); while rx.try_recv().is_ok() {}
+    }
+    assert!(world.hub_feet("driver").unwrap()[0] > 1.5);
+    assert_eq!(ready(&mut world, "driver", &mut rx, 3, &["u4-east"])["ok"], false,
+        "the parked own car still needs west presentation");
+    let mut suspend = request(&world, "driver", 3, &[]); suspend["suspended"] = json!(true);
+    exchange(&mut world, "driver", &mut rx, &suspend);
+    let x = world.hub_feet("driver").unwrap()[0];
+    for _ in 0..20 {
+        world.hub_input("driver", 7, serde_json::from_value(json!({"x":1.0,"z":0.0,"run":true})).unwrap());
+        world.tick(0.0);
+        assert!((world.hub_feet("driver").unwrap()[0] - x).abs() < 1e-5);
+    }
+}
+
+#[test]
+fn regional_fall_recovery_retains_support_and_cannot_teleport_into_released_sector() {
+    let mut world = world(); world.enable_hub(); let (connection, mut rx) = socket();
+    join(&mut world, "driver", &connection, Team::Red);
+    ready(&mut world, "driver", &mut rx, 1, &["u4-west", "u4-east"]);
+    place(&mut world, "driver", 20.0, 2.0, 90.0);
+    world.place_test_walker("driver", [5.0, -20.0, -2.0], false);
+    world.hub.as_mut().unwrap().set_test_walker_recovery("driver", [-10.0, 5.625, -2.0]);
+    let release = ready(&mut world, "driver", &mut rx, 2, &["u4-east"]);
+    assert_eq!(release["ok"], false, "airborne recovery support cannot be released normally");
+    assert!(release["required"].as_array().unwrap().contains(&json!("u4-west")));
+    let mut suspend = request(&world, "driver", 2, &[]); suspend["suspended"] = json!(true);
+    assert_eq!(exchange(&mut world, "driver", &mut rx, &suspend)["ok"], true);
+    assert_eq!(ready(&mut world, "driver", &mut rx, 3, &["u4-east"])["ok"], true);
+    world.tick(0.0);
+    assert_eq!(world.hub_feet("driver").unwrap(), [5.0, -20.0, -2.0], "unready recovery must hold, not teleport west");
+    assert!(world.regional.clients["driver"].held);
+    assert!(world.regional.clients["driver"].required.contains("u4-west"));
+    ready(&mut world, "driver", &mut rx, 4, &["u4-west", "u4-east"]);
+    world.tick(0.0);
+    assert_eq!(world.hub_feet("driver").unwrap(), [-10.0, 5.625, -2.0]);
+}
+
+#[test]
+fn regional_resume_and_editor_replacement_issue_new_scope_without_replacing_body() {
+    let mut world = world(); let (old, mut old_rx) = socket();
+    join(&mut world, "old", &old, Team::Red);
+    ready(&mut world, "old", &mut old_rx, 1, &["u4-west", "u4-east"]);
+    let stale = request(&world, "old", 2, &["u4-west", "u4-east"]);
+    let handle = world.physics.vehicles["old"].body; let pose = *world.physics.bodies[handle].position();
+    world.detach("old");
+    let (new, mut new_rx) = socket();
+    world.join("new", new.tx.clone(), new.frame.clone(), new.input.clone(), Some(Team::Red), 10);
+    assert!(world.resume("old", "new", &new));
+    world.spawn("new", "brz").unwrap();
+    assert_eq!(world.physics.vehicles["new"].body, handle); assert_eq!(*world.physics.bodies[handle].position(), pose);
+    let scope = world.regional_packet("new").unwrap();
+    assert_ne!(scope["epoch"], stale["epoch"]); assert_eq!(scope["accepted_seq"], 0);
+    assert_eq!(scope["ready"], json!([])); assert_eq!(scope["held"], true);
+    assert_eq!(exchange(&mut world, "new", &mut new_rx, &stale)["ok"], false);
+    assert_eq!(ready(&mut world, "new", &mut new_rx, 1, &["u4-west"])["ok"], true);
+
+    let prior_epoch = world.regional.clients["new"].epoch.clone();
+    let mut replacement = WorldRuntime::from_parts(world.game, world.physics);
+    replacement.send_regional_state("new");
+    assert_ne!(replacement.regional.clients["new"].epoch, prior_epoch);
+    assert_eq!(replacement.regional.clients["new"].seq, 0);
+    assert!(replacement.regional.clients["new"].held);
+    assert_eq!(replacement.physics.vehicles["new"].body, handle);
+}
+
+#[test]
+fn regional_coverage_rejects_gaps_and_unready_interior_even_when_endpoints_are_ready() {
+    let mut scope = Scope { revision: "test".into(), manifest: crate::world::regional_manifest::fixture().regional_manifest.unwrap() };
+    let all = BTreeSet::from(["u4-west".into(), "u4-east".into()]);
+    assert!(scope.covered(Bounds([-4.0, -2.0, 4.0, 2.0]), &all));
+    assert!(!scope.covered(Bounds([-4.0, -2.0, 4.0, 2.0]), &BTreeSet::from(["u4-west".into()])));
+    scope.manifest.sectors[0].bounds[2] = -0.01; scope.manifest.sectors[1].bounds[0] = 0.01;
+    assert!(!scope.covered(Bounds([-4.0, -2.0, 4.0, 2.0]), &all), "a narrow uncovered gap is not traversable");
+    assert!(!scope.covered(Bounds([-129.0, -2.0, -124.0, 2.0]), &all), "finite world perimeter stays bounded");
+}
+
+#[test]
+fn regional_legacy_maps_do_not_require_readiness() {
+    let mut world = WorldRuntime::new(7, "road_precision").unwrap(); let (connection, _rx) = socket();
+    join(&mut world, "driver", &connection, Team::Red);
+    assert!(world.regional.scope.is_none()); assert!(world.regional.clients.is_empty());
+    let handle = world.physics.vehicles["driver"].body;
+    let start = *world.physics.bodies[handle].translation();
+    world.physics.bodies[handle].set_linvel(vector![10.0, 0.0, 0.0], true);
+    world.tick(0.0);
+    assert!((world.physics.bodies[handle].translation().x - start.x).abs() > 0.01);
+}

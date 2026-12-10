@@ -10,6 +10,7 @@ use std::sync::Arc;
 use crate::alpha::character::PublicCharacterChoice;
 
 const RADIUS: f32 = 0.29;
+pub(crate) const REGIONAL_RADIUS: f32 = RADIUS;
 const HALF_SEGMENT: f32 = 0.52;
 const CENTER: f32 = RADIUS + HALF_SEGMENT;
 const WALK: f32 = 2.45;
@@ -153,6 +154,9 @@ impl Hub {
     pub fn feet(&self, id: &str) -> Option<[f32; 3]> {
         self.walkers.get(id).map(|actor| [actor.feet.x, actor.feet.y, actor.feet.z])
     }
+    pub(crate) fn regional_recovery(&self, id: &str) -> Option<[f32; 3]> {
+        self.walkers.get(id).filter(|actor| !actor.grounded).map(|actor| actor.grounded_at.into())
+    }
     /// Interactions use the simulated walker, including the vertical layer.
     /// A client's displayed marker, cached position or parked car is not proof.
     pub fn validate_reach(&self, id: &str, target: [f32; 3], physics: &PhysicsWorld, reach: f32) -> Result<(), &'static str> {
@@ -193,12 +197,23 @@ impl Hub {
         self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw: 0.0, vertical: 0.0,
             speed: 0.0, grounded, motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
     }
+    #[cfg(test)]
+    pub(crate) fn set_test_walker_recovery(&mut self, id: &str, feet: [f32; 3]) {
+        self.walkers.get_mut(id).unwrap().grounded_at = feet.into();
+    }
     pub fn remove(&mut self, id: &str) { self.walkers.remove(id); }
     pub fn suspend(&mut self, id: &str) {
         if let Some(walker) = self.walkers.get_mut(id) {
             walker.last_input = None;
             walker.motion = Motion::default();
             walker.transition = None;
+        }
+    }
+    pub(crate) fn clear_regional_intent(&mut self, id: &str) {
+        if let Some(walker) = self.walkers.get_mut(id) {
+            walker.last_input = None;
+            walker.motion = Motion::default();
+            walker.speed = 0.0;
         }
     }
     pub fn resume(&mut self, old: &str, new: &str) {
@@ -223,7 +238,13 @@ impl Hub {
         }
     }
 
+    #[cfg(test)]
     pub fn interact(&mut self, id: &str, target: Option<&str>, model: &str, tick: u64, physics: &mut PhysicsWorld) -> Result<(), &'static str> {
+        self.interact_with_readiness(id, target, model, tick, physics, |_, _, _| true)
+    }
+
+    pub(crate) fn interact_with_readiness(&mut self, id: &str, target: Option<&str>, model: &str, tick: u64,
+        physics: &mut PhysicsWorld, mut permitted: impl FnMut([f32; 3], [f32; 3], f32) -> bool) -> Result<(), &'static str> {
         if self.in_taxi(id) { return Err("Finish your taxi ride first."); }
         if physics.is_defeated(id) { return Err("Wait for your car to recover."); }
         let vehicle = physics.vehicles.get(id).ok_or("Spawn your car first.")?;
@@ -269,11 +290,14 @@ impl Hub {
                 true
             });
             if !actor.grounded || !nearby { return Err("Stand beside your car door."); }
+            let endpoint = chosen.as_ref().map(|(_, feet, _)| *feet).unwrap_or(*body.translation());
+            if !permitted(actor.feet.into(), endpoint.into(), RADIUS) { return Err("Wait for this area to finish loading."); }
             if !animated { self.remove(id); }
         } else {
             chosen = [1.0, -1.0].into_iter().find_map(|side| supported_exit(physics, id, side, animated)
                 .filter(|(feet, _)| self.walkers.iter().all(|(other, actor)| other == id
-                    || (actor.feet - *feet).norm() > 0.75))
+                    || (actor.feet - *feet).norm() > 0.75)
+                    && permitted((*body.translation()).into(), (*feet).into(), RADIUS))
                 .map(|(feet, yaw)| (side, feet, yaw)));
             let (side, feet, yaw) = chosen.ok_or("No clear ground beside your car door.")?;
             self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw, vertical: 0.0,
@@ -300,7 +324,13 @@ impl Hub {
         Ok(())
     }
 
+    #[cfg(test)]
     pub fn step(&mut self, physics: &PhysicsWorld, tick: u64) {
+        self.step_with_readiness(physics, tick, |_, _, _, _| true);
+    }
+
+    pub(crate) fn step_with_readiness(&mut self, physics: &PhysicsWorld, tick: u64,
+        mut permitted: impl FnMut(&str, [f32; 3], [f32; 3], f32) -> bool) {
         if self.walkers.is_empty() { return; }
         let controller = KinematicCharacterController::default();
         let shape = Capsule::new_y(HALF_SEGMENT, RADIUS);
@@ -329,11 +359,19 @@ impl Hub {
             walker.vertical = (walker.vertical - 14.5 * dt).max(-24.0);
             let pace = if walker.motion.run { RUN } else { WALK };
             let prior = walker.feet;
+            let mut requested = (direction * pace + Vector::y() * walker.vertical) * dt;
+            if !permitted(id, prior.into(), (prior + requested).into(), RADIUS) {
+                requested.x = 0.0; requested.z = 0.0;
+            }
             let position = Isometry::translation(prior.x, prior.y + CENTER, prior.z);
             let movement = controller.move_shape(dt, &physics.bodies, &physics.colliders, &physics.query_pipeline,
-                &shape, &position, (direction * pace + Vector::y() * walker.vertical) * dt,
+                &shape, &position, requested,
                 QueryFilter::default().exclude_sensors(), |_| {});
-            walker.feet += movement.translation;
+            let mut translation = movement.translation;
+            if !permitted(id, prior.into(), (prior + translation).into(), RADIUS) {
+                translation.x = 0.0; translation.z = 0.0;
+            }
+            walker.feet += translation;
             walker.grounded = movement.grounded;
             if walker.grounded {
                 walker.grounded_at = walker.feet;
@@ -341,11 +379,19 @@ impl Hub {
             } else if walker.vertical > 0.0 && movement.translation.y < walker.vertical * dt * 0.55 {
                 walker.vertical = 0.0;
             }
-            walker.speed = movement.translation.x.hypot(movement.translation.z) / dt;
+            walker.speed = translation.x.hypot(translation.z) / dt;
             if fresh && let Some(yaw) = walker.motion.yaw { walker.yaw = yaw; }
             else if direction.norm_squared() > 0.01 { walker.yaw = direction.x.atan2(direction.z); }
             if walker.feet.y < walker.grounded_at.y - 18.0 {
-                walker.feet = walker.grounded_at;
+                if permitted(id, walker.feet.into(), walker.grounded_at.into(), RADIUS) {
+                    walker.feet = walker.grounded_at;
+                } else {
+                    // A fresh connection or suspended scene can withdraw the
+                    // old recovery sector. Hold here until it is prepared;
+                    // never publish a teleport into unavailable presentation.
+                    walker.feet = prior;
+                    walker.speed = 0.0;
+                }
                 walker.vertical = 0.0;
             }
         }

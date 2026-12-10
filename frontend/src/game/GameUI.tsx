@@ -56,6 +56,7 @@ import { QueueScreen } from "./alpha/QueueScreen";
 import { calendar, lifeKey } from "./social/harborLives";
 import { useHubQuestStore } from "./hub/hubQuestStore";
 import { RadioDjCaptions } from "./dialogue/RadioDjCaptions";
+import { RegionalStreamStatus } from "../world/RegionalStreamStatus";
 import { GarageDialogueLayer } from "./dialogue/GarageDialogueLayer";
 
 const HarborPhone = lazy(() => import("./hub/HarborPhone").then(module => ({ default: module.HarborPhone })));
@@ -180,6 +181,7 @@ export function GameUI() {
 
       {screen === "sandbox" && !isModeLoading && !garageHandoff && <HarborArrival />}
       {screen === "sandbox" && <HubFeedback />}
+      {screen === "sandbox" && !overlay && <RegionalStreamStatus />}
       {screen === "sandbox" && !overlay && !worldCover && <ConstructionControls />}
       {screen === "sandbox" && !overlay && !worldCover && <CareerCourseHud />}
 

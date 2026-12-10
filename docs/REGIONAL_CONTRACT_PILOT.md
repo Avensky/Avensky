@@ -1,6 +1,6 @@
 # U4 regional contract pilot
 
-U4 is the next step toward one persistent San Diego–Baja world. This first U4.1 slice adds an optional, versioned regional source contract and a reproducible two-sector fixture. It validates a candidate before replacing the active map. It does not yet load or unload sectors at runtime.
+U4 is the next step toward one persistent San Diego–Baja world. The U4.1 source slice adds an optional, versioned regional source contract and a reproducible two-sector fixture. It validates a candidate before replacing the active map. The subsequent [regional readiness pilot](REGIONAL_READINESS_PILOT.md) mounts and releases primitive geometry by sector, with authoritative vehicle and walking holds while adjoining geometry is unavailable.
 
 ## Implemented boundary
 
@@ -29,7 +29,7 @@ V1 accepts only `terrain-grid`, `coastal-water-visual`, and `building` source pi
 - `driving-lanes-v1`
 - `authored-water-v1`
 
-These are derivation **input** hashes. They do not certify independently baked geometry, collision, navigation, or water files. The existing full-document `map_revision` also binds the admitted manifest metadata, including sector bounds and memberships. Runtime sector residency and a complete published artifact bundle remain later work.
+These are derivation **input** hashes. They do not certify independently baked geometry, collision, navigation, or water files. The existing full-document `map_revision` also binds the admitted manifest metadata, including sector bounds and memberships. The readiness pilot derives client geometry from the admitted full snapshot; remote sector transport and a complete published artifact bundle remain later work.
 
 JavaScript and Rust use the same positional projection, default values, and object-ID ordering. Geometry numbers use normalized IEEE-754 float32 bit tokens, avoiding differences between JavaScript and Rust decimal formatting. Coordinate-frame origin and scales use float64 bit tokens so small frame changes remain detectable. Both languages consume the same checked-in JSON fixture to prove compatibility.
 
@@ -66,14 +66,14 @@ node scripts/build-regional-contract.mjs
 
 For an editor inspection, create a separate Road Precision draft and use the collision editor's **IMPORT** control to load the generated JSON. Import changes the draft; existing server admission governs applying it. Changing source geometry invalidates its fingerprints until the candidate is regenerated/resealed. This slice has no automatic resealing UI.
 
-The `World Builder placement` workflow checks fixture reproducibility, runs both frontend suites, and runs the Rust `regional` tests. Local validation for this change includes 16 regional frontend checks, six Rust contract tests, two server admission-preservation regressions, the existing map/menu checks, TypeScript/lint, and a staging-mode frontend build. The shared fixture contains no commercial models.
+The `World Builder placement` workflow checks fixture reproducibility, runs the regional frontend suites and Rust `regional` tests, and drives the readiness fixture with two authenticated clients. The original contract slice passed 16 regional frontend checks, six Rust contract tests, two server admission-preservation regressions, the existing map/menu checks, TypeScript/lint, and a staging-mode frontend build. The shared fixture contains no commercial models. See the readiness pilot for the subsequent runtime evidence and its limits.
 
 ## Remaining exit evidence
 
 This is the first source-compatibility slice of U4.1. It does not complete U4 or establish a device performance budget. The next increments must prove:
 
-1. Real sector residency and preload/unload behavior while retaining one shared-world identity.
-2. Continuous two-driver road/water crossings, reconnects, and shared-feature lifetime through sector changes.
+1. Extend the primitive geometry residency pilot to versioned remote sector delivery and broader content without changing shared-world identity.
+2. Extend two-driver road/readiness acceptance to water, airborne travel, moving decks, towing and passengers. The synthetic bridge has no access ramp; its retained geometry and validated upper anchor do not establish a driven upper-deck crossing.
 3. Durable profile/location migration and authoritative parcel permissions beyond source lock metadata.
 4. Versioned support for external models and derived artifacts, followed by a small real San Diego–Baja pilot.
 5. Measured physical-phone frame times, memory, collision readiness, and visual transitions.
