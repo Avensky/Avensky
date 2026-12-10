@@ -29,9 +29,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - run: npm --prefix frontend ci
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci --prefer-offline
       - run: node --test frontend/tests/cloud-assets.test.mjs frontend/tests/deployment-environment.test.mjs
       - run: node --test deploy/staging-access/portal.test.mjs
+      # Use only compiler metadata from the same trusted main branch. Always
+      # type-check and rebuild the bundle with this run's staging variables.
+      - name: Warm the TypeScript build
+        uses: actions/cache@v4
+        with:
+          path: frontend/node_modules/.tmp/*.tsbuildinfo
+          key: staging-ts-${{ runner.os }}-node24-${{ hashFiles('frontend/package-lock.json', 'frontend/tsconfig*.json') }}-${{ github.sha }}
+          restore-keys: |
+            staging-ts-${{ runner.os }}-node24-${{ hashFiles('frontend/package-lock.json', 'frontend/tsconfig*.json') }}-
       - run: npm --prefix frontend run build -- --mode staging
         env:
           VITE_DEPLOY_ENV: staging
@@ -78,6 +89,7 @@ jobs:
         with:
           name: staging-frontend
           path: staging.tar.gz
+          compression-level: 0
           if-no-files-found: error
           retention-days: 7
 
