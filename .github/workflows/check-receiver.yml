@@ -28,6 +28,7 @@ jobs:
           persist-credentials: false
       - run: bash -n deploy/frontend/ssh-publish.sh
       - run: bash deploy/frontend/test_ssh_publish.sh
+      - run: bash deploy/frontend/test_download_staging.sh
       - run: python3 deploy/frontend/test_publish.py
       - run: python3 deploy/frontend/test_retain_assets.py
       - run: python3 -m py_compile deploy/staging-assets/auto_activate.py
