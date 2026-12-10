@@ -190,3 +190,37 @@ repeated byte for byte. Runtime ownership is unchanged. Next, test replacing
 one group's fallback as higher detail arrives while another group still
 depends on it, including late failures. Browser mount order and device costs
 remain unverified.
+
+## Foliage delivery during group changes · December 10
+
+Parent `21ac0e88e774ee2fd61332d4d0f38b1683cad6fa`. Run
+`node scripts/assets/canopy_lifetime.mjs --delivery` for the same two
+synthetic groups. The first shared canopy gets a successful west replacement
+and a failed east replacement. East retries, unloads and returns. The new
+request succeeds before the old failure arrives. A request is tied to
+one stand and mount. A late callback cannot affect a newer owner.
+
+The report counts portable trees as `instances` and simulated replacements
+as `servedInstances`. The sum measures coverage. Replacement cost is unknown.
+The table compares both groups before delivery and after the late failure.
+
+| Layout and mode | Replaced trees | Shared portable geometry bytes before → after | Portable matrix bytes before → after |
+| --- | ---: | ---: | ---: |
+| Lake Aster desktop | 5 | 387,456 → 282,612 | 31,744 → 31,360 |
+| Lake Aster touch | 8 | 177,768 → 177,768 | 28,800 → 28,032 |
+| Lake Aster low | 5 | 177,768 → 112,044 | 27,840 → 27,456 |
+| American Three Cities desktop | 4 | 438,204 → 395,508 | 24,128 → 23,808 |
+| American Three Cities touch | 58 | 260,148 → 240,348 | 23,744 → 19,392 |
+| American Three Cities low | 59 | 217,452 → 197,652 | 23,680 → 19,328 |
+
+In all six probes the east failure retained the shared geometry. Lake Aster
+touch still needed the same spruce buffer for other stands after both
+selected stands were replaced. All buffers were released on teardown.
+
+All 54 Node tests above and both Python atlas tests passed. The three previous
+reports matched the parent byte for byte. The delivery report repeated
+identically. The source audit found 3,455 guardrail panels with boxes, zero
+gaps in 3,006 tunnel samples and no missing manifest references. The 19
+pass-through tunnel pieces and 11 city props still require intent review.
+No runtime, network, browser or hardware behavior was tested. Next, cover
+partial visibility when the shared atlas fails during a pending replacement.

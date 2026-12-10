@@ -12,20 +12,28 @@ export function replayCanopyGroups(groups, steps) {
   const active = new Map(), pool = new Map();
   let created = 0, disposed = 0;
   const frames = [];
+  // A request belongs to one mount and one stand. Keep the owner identity
+  // through unload so a late result cannot target a new mount at the same slot.
+  const delivery = steps.some(([action]) => action === "request");
+  const pending = new Map(), issued = new Set();
+  function drop(owner) {
+    const {key} = owner;
+    const entry = pool.get(key);
+    if (--entry.refs === 0) {
+      pool.delete(key);
+      entry.geometry.dispose();
+    }
+    owner.key = null;
+  }
   function release(group) {
     const owners = active.get(group);
     if (!owners) throw Error("Group not mounted: " + group);
     active.delete(group);
-    for (const {key} of owners) {
-      const entry = pool.get(key);
-      if (--entry.refs === 0) {
-        pool.delete(key);
-        entry.geometry.dispose();
-      }
-    }
+    for (const owner of owners) if (owner.key) drop(owner);
   }
   try {
-    for (const [action,group] of steps) {
+    for (const [action,group,token,slot] of steps) {
+      let stale = false;
       if (action === "load") {
         if (active.has(group) || !groups.get(group)?.length) throw Error("Invalid group load: " + group);
         const owners = [];
@@ -46,9 +54,30 @@ export function replayCanopyGroups(groups, steps) {
           owners.push({key,stand});
         }
       } else if (action === "unload") release(group);
-      else throw Error("Unknown group event");
+      else if (action === "request") {
+        const owner = active.get(group)?.[slot];
+        if (!Number.isSafeInteger(slot) || !owner?.key || typeof token !== "string" || !token || issued.has(token))
+          throw Error("Invalid delivery request");
+        issued.add(token);
+        owner.latest = token;
+        pending.set(token, {group, owner});
+      } else if (action === "ready" || action === "failed") {
+        const request = pending.get(token);
+        if (!request || request.group !== group) throw Error("Unmatched delivery callback");
+        pending.delete(token);
+        const {owner} = request;
+        stale = !owner.key || owner.latest !== token;
+        // A failed load leaves the portable fallback in place. A successful
+        // load models coverage only, without guessing replacement asset cost.
+        if (!stale && action === "ready") drop(owner);
+      } else throw Error("Unknown group event");
+      let servedInstances = 0;
       let componentBytes = 0, sharedBytes = 0, matrixBytes = 0, instances = 0;
       for (const owners of active.values()) for (const {key,stand} of owners) {
+        if (!key) {
+          servedInstances += stand.instances;
+          continue;
+        }
         const entry = pool.get(key);
         if (!entry || canopyDigest(entry.geometry) !== stand.digest || entry.geometryBytes !== stand.geometryBytes)
           throw Error("Resident canopy mismatch: " + stand.id);
@@ -57,16 +86,17 @@ export function replayCanopyGroups(groups, steps) {
         instances += stand.instances;
       }
       for (const entry of pool.values()) sharedBytes += entry.geometryBytes;
-      frames.push({action,group,instances,matrixBytes,componentBytes,sharedBytes,created,disposed});
+      frames.push({action,group,instances,matrixBytes,componentBytes,sharedBytes,created,disposed,
+        ...(delivery ? {servedInstances,stale} : {})});
     }
-    if (active.size || pool.size || created !== disposed) throw Error("Incomplete canopy teardown");
+    if (active.size || pool.size || pending.size || created !== disposed) throw Error("Incomplete canopy teardown");
     return frames;
   } finally {
     for (const group of active.keys()) release(group);
   }
 }
 
-export function splitProbe(objects, eye, mode) {
+function splitGroups(objects, eye, mode) {
   const groups = new Map();
   for (const side of ["west","east"]) {
     const stands = [];
@@ -74,17 +104,41 @@ export function splitProbe(objects, eye, mode) {
     canopyCrossing(items, [eye], mode, stand => stands.push(stand));
     groups.set(side, stands);
   }
-  return replayCanopyGroups(groups, [
+  return groups;
+}
+
+export function splitProbe(objects, eye, mode) {
+  return replayCanopyGroups(splitGroups(objects, eye, mode), [
     ["load","west"], ["load","east"], ["unload","west"],
     ["load","west"], ["unload","east"], ["unload","west"]
   ]);
 }
 
+export function deliveryProbe(objects, eye, mode) {
+  const groups = splitGroups(objects, eye, mode);
+  const east = groups.get("east"), west = groups.get("west");
+  const same = (a,b) => a.id === b.id && a.level === b.level && a.digest === b.digest;
+  const w = west.findIndex(a => east.some(b => same(a,b)));
+  if (w < 0) throw Error("No shared fallback at probe");
+  const e = east.findIndex(b => same(west[w],b));
+  const {id,level} = west[w];
+  const frames = replayCanopyGroups(groups, [
+    ["load","west"], ["load","east"],
+    ["request","west","first",w], ["request","east","neighbor",e],
+    ["ready","west","first"], ["failed","east","neighbor"],
+    ["request","east","late",e], ["unload","east"], ["load","east"],
+    ["request","east","retry",e], ["ready","east","retry"], ["failed","east","late"],
+    ["unload","west"], ["unload","east"]
+  ]);
+  return {id,level,westTier:west[w].tier,eastTier:east[e].tier,frames};
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const probe = process.argv.includes("--delivery") ? deliveryProbe : splitProbe;
   const report = {};
   for (const [map, eye] of [[lake,[192,6,4]], [city,[-480,2,-424]]]) {
     report[map.map_id] = Object.fromEntries(["desktop","touch","low"].map(mode =>
-      [mode, splitProbe(map.authored_layout.objects, eye, mode)]));
+      [mode, probe(map.authored_layout.objects, eye, mode)]));
   }
   console.log(JSON.stringify(report,null,2));
 }
