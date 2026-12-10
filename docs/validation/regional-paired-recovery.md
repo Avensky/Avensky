@@ -148,3 +148,23 @@ Offered bytes count verified write attempts including failed commits.
 The retained bytes were independently hashed in the IndexedDB fixture.
 No browser storage or network session was tested. Next, retire a controller
 during a pending cache transaction and check for late commits or lost owners.
+
+### Disconnect during cache commit · December 10, 2026
+
+Verified parent `52e301584aacaaf9920527fe6ad417c1218df25d`. The six-file
+command above passed twice on Node 24.22.3 with 46 passes, zero skips,
+18 identical JSON diagnostics and a clean changed-file ESLint run.
+
+The fixture holds a verified write after a cache miss in each direction.
+When the sole owner leaves, releasing the stalled transaction preserves
+the original index and bytes. Reconnecting requires a third fetch including
+the initial mount. When a replacement joins before disposal, the same
+transaction survives and only two fetches occur. The surviving controller
+still needs a draw. The retired controller never publishes. The other peer
+retains the same accepted deck and the queue drains in all four cases.
+
+These are offline controller tests with simulated storage and transport.
+Next, test cancellation during a pending cache read before wire fallback.
+A separate wheel probe rerun remains pending. The offline Rust build
+received SIGKILL compiling syn and again compiling simba with one job.
+No new wheel or driving measurements were obtained.

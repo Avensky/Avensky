@@ -258,3 +258,67 @@ for (const start of both) for (const mode of ["cold", "warm", "quota", "damaged"
       retainedBytes: database?.records.get(recoveredKey).byteLength ?? 0 }));
   });
 }
+
+for (const start of both) for (const shared of [false, true]) {
+  test(`retire during ${shared ? "shared" : "sole"} cache commit with ${start} mounted`, { timeout: 10000 }, async t => {
+    const end = both.find(id => id !== start);
+    const sign = start === "u4-west" ? -1 : 1;
+    const initial = manifest.sectors.find(s => s.id === start).payload;
+    const recovered = manifest.sectors.find(s => s.id === end).payload;
+    const database = createProjectIndexedDB();
+    const cache = createRegionalPayloadCache({ database: database.factory, maxEntries: 1, timeoutMs: 2000 });
+    const { transport, requests } = network(cache);
+    const peer = session(t, transport);
+    peer.update({ position: [sign * 80, 6, 0], required: [start] });
+    await t.waitFor(() => assert.equal(requests.length, 1));
+    requests[0].deliver();
+    await t.waitFor(() => assert.deepEqual(peer.snapshot().preparedSectorIds, [start]));
+    assert.ok(peer.presented(peer.snapshot().mountToken));
+    accept(peer, [start]);
+    const bridge = peer.snapshot().residentObjects.find(o => o.id === deck);
+    assert.ok(bridge);
+
+    const old = session(t, transport), next = session(t, transport);
+    const join = c => c.update({ position: [-sign * 80, 6, 0], required: [end] });
+    join(old);
+    await t.waitFor(() => assert.equal(requests.length, 2));
+    // Hold after the read miss so only the transaction staging eviction stalls.
+    database.holdWrites();
+    requests[1].deliver();
+    await database.waitForPendingWrite();
+    if (shared) {
+      join(next);
+      await t.waitFor(() => assert.equal(transport.snapshot().owners, 2));
+    }
+    old.dispose();
+    const retired = old.snapshot();
+    assert.equal(requests[1].signal.aborted, !shared);
+    assert.equal(transport.snapshot().owners, shared ? 1 : 0);
+    checkOnlyStored(database, initial);
+    assert.equal(next.nextPublication(), null);
+    database.releaseWrites();
+    if (!shared) {
+      await t.waitFor(() => assert.equal(transport.snapshot().active, 0));
+      checkOnlyStored(database, initial);
+      join(next);
+      await t.waitFor(() => assert.equal(requests.length, 3));
+      requests[2].deliver();
+    }
+
+    await t.waitFor(() => assert.deepEqual(next.snapshot().preparedSectorIds, [end]));
+    checkOnlyStored(database, recovered);
+    assert.equal(next.nextPublication(), null);
+    assert.ok(next.presented(next.snapshot().mountToken));
+    accept(next, [end]);
+    assert.equal(next.snapshot().stats.completed, 1);
+    assert.equal(old.snapshot(), retired);
+    assert.equal(retired.stats.completed, 0);
+    assert.equal(old.nextPublication(), null);
+    assert.deepEqual(peer.snapshot().acceptedSectorIds, [start]);
+    assert.equal(peer.snapshot().residentObjects.find(o => o.id === deck), bridge);
+    assert.deepEqual(requests.map(r => r.id), shared ? [start, end] : [start, end, end]);
+    assert.deepEqual(transport.snapshot(), { active: 0, queued: 0, owners: 0 });
+    t.diagnostic(JSON.stringify({ start, shared, aborted: requests[1].signal.aborted,
+      requests: requests.length, retainedBytes: database.records.get("v1:" + recovered.sha256).byteLength }));
+  });
+}
