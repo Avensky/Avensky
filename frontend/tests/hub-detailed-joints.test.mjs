@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { AnimationMixer, Group, Vector3 } from "three";
+import { AnimationMixer, Box3, Group, Vector3 } from "three";
 import { hubAuditRigs, selectAuditRigs } from "../scripts/hub-audit-rigs.ts";
 import { dressedRig } from "./support/hub-dressed-rig.mjs";
 import { createHubPullUp } from "../src/game/hub/hubPullUp.ts";
@@ -263,6 +263,50 @@ test("reciprocal contacts align both palm centers with opposite normals across b
       }
     }
     for (const r of actors) r.motion.dispose();
+  } finally {await vite.close();}
+});
+
+test("Roadside carrying variants keep the fitted fallback bag on the left knuckle and clear of both legs", async () => {
+  const vite=await createServer({
+    mode:"staging",server:{middlewareMode:true,hmr:false,ws:false},
+    appType:"custom",logLevel:"error",optimizeDeps:{noDiscovery:true,include:[]},
+  });
+  try {
+    const {buildEmoteClips,emoteCollection,findGaragePreviewEmote}=await vite.ssrLoadModule("/src/game/characters/garageEmotes.ts");
+    const {createHeldBagFit}=await vite.ssrLoadModule("/src/game/characters/heldBagFit.ts");
+    const {EVERYDAY_WITH_BAG}=await vite.ssrLoadModule("/src/game/characters/everydayEmotes.ts");
+    for (const gender of ["female","male"]) {
+      const path=new URL(`./fixtures/villager-${gender}-rig.json`,import.meta.url);
+      const {scene}=await new GLTFLoader().parseAsync(await readFile(path,"utf8"),"");
+      const holder=new Group(), mixer=new AnimationMixer(scene), fit=createHeldBagFit(scene);
+      scene.add(holder);
+      const point=name=>named(scene,name).getWorldPosition(new Vector3());
+      // DriverBag fallback box in the hanging handle's local frame.
+      const bounds=new Box3(new Vector3(-.145,-.26,-.06),new Vector3(.145,-.07,.06));
+      for(const e of EVERYDAY_WITH_BAG) {
+        assert.ok(emoteCollection("Roadside",true).includes(e));
+        assert.equal(findGaragePreviewEmote(e.id,true),e);
+        assert.notEqual(findGaragePreviewEmote(e.id,false),e);
+        const [clip]=buildEmoteClips(scene,[e]);
+        const action=mixer.clipAction(clip);
+        action.play();action.paused=true;
+        const restGrip=point("middle_01_l");
+        for(let i=0;i<=60;i++) {
+          action.time=clip.duration*i/60;
+          mixer.update(0);scene.updateMatrixWorld(true);fit(holder);holder.updateWorldMatrix(true,true);
+          const grip=holder.getWorldPosition(new Vector3());
+          assert.ok(grip.distanceTo(point("middle_01_l"))<.001,e.id+" grip");
+          assert.ok(Math.abs(grip.y-restGrip.y)<.15,e.id+" keeps bag below the waist");
+          for(const side of ["l","r"]) {
+            const hip=holder.worldToLocal(point("thigh_"+side));
+            const knee=holder.worldToLocal(point("calf_"+side));
+            for(let k=0;k<=10;k++)
+              assert.ok(bounds.distanceToPoint(hip.clone().lerp(knee,k/10))>.085,e.id+" clears the thigh proxy");
+          }
+        }
+        mixer.stopAllAction();mixer.uncacheClip(clip);
+      }
+    }
   } finally {await vite.close();}
 });
 

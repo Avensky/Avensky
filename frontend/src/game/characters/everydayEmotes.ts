@@ -116,3 +116,37 @@ export const EVERYDAY_EMOTES: readonly Emote[] = [
     [.91, { head: [.13, 0, 0], rise: -.028 }],
   ] },
 ];
+
+type Pose = Emote["keys"][number][1];
+
+/** Keep the same saved ID and tempo. The left hand carries the bag, so
+ * preserve its knuckle anchor even at the first and last sample. */
+function carryingPose(id: string, time: number, pose: Pose): Pose {
+  const carry: Pose = {
+    ...pose, left: undefined, leftHand: undefined, leftPalm: undefined,
+    fingers: ["pole-grip", pose.fingers?.[1] ?? null],
+    fingerCurls: { ...pose.fingerCurls, l: [.65, .73, .79, .81, .78] },
+  };
+  // Both beats now land on the free hand. Keep the shoulder above its
+  // supporting hip when reaching overhead with a weight on the other side.
+  if (id === "double-pump" && time === .55)
+    return { ...carry, rightHand: [-.82, .73, .36], torso: [-.055, .11, .04] };
+  if (id === "stretch-break" && (time === .45 || time === .63))
+    return { ...carry, rightHand: time === .45 ? [-.77, .84, .15] : [-.36, .92, .22],
+      torso: [-.045, .06, time === .45 ? -.06 : -.12] };
+  if (id === "no-idea" && time === .45)
+    return { ...carry, rightHand: [-1.45, .06, .58], head: [-.06, -.17, .1] };
+  if (id === "wait-up" && time === .57)
+    return { ...carry, rightPalm: palmOut, rightHand: [-1.04, .04, .88] };
+  return carry;
+}
+
+export const EVERYDAY_WITH_BAG: readonly Emote[] = EVERYDAY_EMOTES.map(emote => {
+  const keys: Emote["keys"] = [
+    [0, carryingPose(emote.id, 0, {})],
+    ...emote.keys.filter(([time]) => time > 0 && time < 1)
+      .map(([time, pose]) => [time, carryingPose(emote.id, time, pose)] as const),
+    [1, carryingPose(emote.id, 1, {})],
+  ];
+  return { ...emote, keys };
+});

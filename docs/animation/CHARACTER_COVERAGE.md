@@ -9,7 +9,7 @@ Counts describe resolver IDs. The same motion can have more than one use.
 | Surface | IDs | What to try |
 | --- | ---: | --- |
 | Hub | 42 | Run alongside a wall and jump. Tap jump again to push off. From a hang, keep jump held and use run plus lateral input to cross a gap. Also test descending, releasing, missing the next ledge and landing. See [locomotion review](LOCOMOTION_REVIEW.md) and the paired greetings below. |
-| Standing motions | 223 | Open Wardrobe → Emotes → Roadside with the bag off. Try the twelve gestures below, alone and in a pose sequence. |
+| Standing motions | 223 | Open Wardrobe → Emotes → Roadside. Try the twelve gestures below with and without the bag. The pose sequencer retains the original free-hand motions. |
 | Cockpit | 29 | Choose a car with a fitted driving set. Try both shoulder checks, the passenger greeting, pedestrian wave, hill start and intersection stop. These six takes are parked previews. |
 | Held poses | 124 | Check a pose before and after a moving gesture. |
 | Makeup | 6 | Review in the existing mirror context. |
@@ -18,7 +18,8 @@ Counts describe resolver IDs. The same motion can have more than one use.
 
 - **Taxi pickup** uses Hail a cab while waiting and Thank the driver when ready. Both reuse the standing keys with separate hub IDs. The first stationary frame starts the gesture. Walking interrupts it. The same stage cannot repeatedly start it while the controller remains active. Riding has no standing cue. Taxi authority stays with the server.
 - **Solo interactions** include Double knock, Press elevator button, Offer a handshake and High five. They play in Wardrobe. The hub has separate contact-aware clips for handshakes and high fives.
-- **Social gestures** include After you, Wait for me, Keep it quiet, No idea, Double fist pump and Stretch break. Search by name or action. Check the palms, lips, hair, sleeves and waistband on dressed characters before signing off. These twelve standing additions are currently available without a bag.
+- **Social gestures** include After you, Wait for me, Keep it quiet, No idea, Double fist pump and Stretch break. Search by name or action. Check the palms, lips, hair, sleeves and waistband on dressed characters before signing off.
+- **Carrying variants** for all twelve new Roadside motions leave the left hand on the bag. Both pumps use the free hand. The wave, shrug and stretch retain their original timing and IDs. The catalog has 128 bag-enabled standing choices. The public skeleton check uses the fallback bag dimensions and a thigh proxy. The fitted mesh, sleeves and skirts still need visual review.
 - **Driving** uses the existing seat, steering grip and pedal solver. Observe the mirror glance before a shoulder check, the hand returning to the rim after yielding and the right foot clearing the brake before throttle. Preview controls never change the live vehicle.
 - **Landings** use the articulated leg solver for hard impacts on rigs without custom running cycles. Confirm both feet stay near the ground and the pelvis recovers. Server damage and recovery timing remain independent.
 

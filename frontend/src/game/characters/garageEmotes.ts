@@ -704,6 +704,10 @@ export function garagePreviewCollection(group: EmoteGroup | "Best", bag: boolean
 export function findGaragePreviewEmote(id: string, bag: boolean): Emote | undefined {
   if (id === LOOK_AWAY_EMOTE.id) return LOOK_AWAY_EMOTE;
   if (bag && id.startsWith("bag-")) return BAG_EMOTES.find(emote => emote.id === id);
+  if (bag) {
+    const roadside = availableRoadsideEmotes(true).find(item => item.id === id);
+    if (roadside) return roadside;
+  }
   for (const group of EMOTE_GROUPS) {
     const emote = emoteCollection(group, false).find(item => item.id === id);
     if (emote) return emote;

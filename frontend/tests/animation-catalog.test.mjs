@@ -26,7 +26,7 @@ test("source catalog preserves bag variants, static poses and separate contextua
   for (const id of ["hub-handshake", "hub-highFive"])
     assert.equal(catalog.records.find(record => record.id === id)?.kind, "hub-motion");
   assert.equal(report.counts.uniqueIds, report.counts.records);
-  assert.deepEqual(report.counts.standingViews, { withoutBag: 221, withBag: 116, union: 223 });
+  assert.deepEqual(report.counts.standingViews, { withoutBag: 221, withBag: 128, union: 223 });
   assert.equal(report.counts.poseSequenceEligibleMotions, 195);
   const breathing = catalog.records.find(entry => entry.id === "001");
   assert.equal(breathing.authored.length, 2);
@@ -48,7 +48,9 @@ test("everyday gestures resolve through Roadside and the two pickup states share
   assert.equal(EVERYDAY_EMOTES.length, 12);
   for (const { id } of EVERYDAY_EMOTES) {
     assert.deepEqual(get(id).collections, ["Roadside"]);
-    assert.deepEqual(get(id).contexts, ["standing-without-bag"]);
+    assert.deepEqual(get(id).contexts, ["standing-without-bag", "standing-with-bag"]);
+    const carrying = get(id).authored.find(item => item.context === "standing-with-bag").emote;
+    assert.ok(carrying.keys.every(([,pose]) => pose.fingerCurls?.l?.length === 5 && !pose.leftHand && !pose.leftPalm));
     assert.ok(get(id).finder.actions.length);
     assert.ok(references.some(ref => ref.targetId === id && ref.relation === "pose-sequence-motion"));
   }
