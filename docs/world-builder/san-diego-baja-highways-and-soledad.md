@@ -1182,3 +1182,26 @@ comparison passed. No installed edits or driving tests. Next, keep
 the missing western movements explicit while tracing the R05 shared
 exit onward to Tocayo. Check named, level-matched evidence separately
 from travel permission and deck heights.
+
+### R05 · Shared exit contact with Tocayo Avenue
+
+Parent `e229327a556ccfcc8664df9ed1f706b264c3e168`. On December 10, 2026,
+`node scripts/gis/review-interchange.mjs --pilot --native-tocayo`
+queried the same Roads_All clip with only named class 3 Tocayo records
+added. Of 76 records, two were eligible bidirectional Tocayo streets.
+Tracing the shared class 9 westbound exit in source order reached one
+of those streets by node, relative level and XY within 0.01 US survey
+feet. Reversing the highway records reached none. Street contacts never
+extend a motorway path.
+
+Exit 1 remains expected. Three records lack confirmed status and the
+southbound I-5 to westbound SR 905 mainline search still has no chain.
+All 1,434 Z values were zero. This establishes neither turn permission
+nor deck elevation. Only aggregate results retained. Next, cross-check
+the destination and permitted movements against independent Caltrans
+evidence before changing any graph. Rights and vertical control remain
+open. No gameplay or installation changes.
+
+Node 24.22.3 passed all 100 focused tests without skips, including
+synthetic controls for wrong level, name, status, direction, node and
+coordinate separation. Syntax and test ESLint checks passed.

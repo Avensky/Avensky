@@ -342,8 +342,8 @@ test("westbound exits need the matching I-5 approach, then a class 1 destination
   assert.equal(result().south5ToWest905.forwardSegments,null);
 });
 
-test("a shared westbound off-ramp is evidence of convergence only",()=>{
-  const data=syntheticMovement(), options={westbound:true,eastbound:true};
+function syntheticSharedExit() {
+  const data=syntheticMovement();
   const row=(roadsegid,rd20full,segclass,fnode,tnode)=>({
     attributes:{roadsegid,rd20full,segclass,segstat:"M",oneway:"F",
       fnode,tnode,f_level:1,t_level:1,frxcoord:fnode*10,frycoord:0,toxcoord:tnode*10,toycoord:0},
@@ -352,6 +352,11 @@ test("a shared westbound off-ramp is evidence of convergence only",()=>{
   data.features=[row(1,"I-5 SB","1",1,2),row(2,"SR-905 EB ON RA","1",2,3),
     row(3,"SR-905 EB ON RA","1",3,4),row(4,"I-5 SB OFF RA","9",4,5),
     row(5,"SR-905 WB OFF RA","9",5,6),row(6,"SR-905 WB","1",7,5)];
+  return {data,row};
+}
+
+test("a shared westbound off-ramp is evidence of convergence only",()=>{
+  const {data}=syntheticSharedExit(), options={westbound:true,eastbound:true};
   const review=()=>reviewNativeSurvey(data,options);
   assert.equal(review().south5SharedExit.forwardEntries,1);
   assert.equal(review().south5SharedExit.reverseEntries,0);
@@ -370,4 +375,38 @@ test("a shared westbound off-ramp is evidence of convergence only",()=>{
     geometry.paths[0].reverse();
   }
   assert.deepEqual(review().south5SharedExit,{forwardEntries:0,reverseEntries:1});
+});
+
+test("synthetic Tocayo contact through two exit records stays outside motorway routing",()=>{
+  const {data,row}=syntheticSharedExit();
+  const base={westbound:true,eastbound:true}, options={...base,tocayo:true};
+  const prior=reviewNativeSurvey(data,base);
+  assert.equal(prior.tocayo,undefined);
+  assert.equal(nativeSurveyURL(options).searchParams.get("where"),
+    nativeSurveyURL(base).searchParams.get("where")+" OR (segclass='3' AND rd20full='TOCAYO AV')");
+  const street=row(8,"TOCAYO AV","3",9,8);
+  street.attributes.oneway="B";
+  data.features.push(row(7,"SR-905 WB OFF RA","9",6,8),street);
+  const report=reviewNativeSurvey(data,options);
+  assert.deepEqual(report.tocayo,{eligibleStreets:1,forwardContacts:1,reverseContacts:0});
+  assert.equal(report.south5ToWest905.forwardSegments,null);
+  assert.equal(report.south5ToWest905.eligible,7);
+  assert.equal(report.directionVerified,false);
+  assert.equal(report.deckVerified,false);
+  assert.doesNotMatch(JSON.stringify(report),/roadsegid|paths|fnode|tnode/);
+  assert.throws(()=>reviewNativeSurvey(data,base),/Invalid native/);
+  for (const [i,change] of [[6,{f_level:2}],[6,{rd20full:"SR-905 EB ON RA"}],
+      [7,{t_level:0}],[7,{tnode:13}],[7,{oneway:"F"}],[7,{segstat:null}]]) {
+    const broken=structuredClone(data);
+    Object.assign(broken.features[i].attributes,change);
+    assert.equal(reviewNativeSurvey(broken,options).tocayo.forwardContacts,0);
+  }
+  street.attributes.toxcoord+=.02;
+  street.geometry.paths[0][1][0]+=.02;
+  assert.equal(reviewNativeSurvey(data,options).tocayo.forwardContacts,0);
+  data.features[7]=row(8,"TOCAYO AV","3",8,9);
+  data.features[7].attributes.oneway="B";
+  assert.equal(reviewNativeSurvey(data,options).tocayo.forwardContacts,1);
+  data.features[7].attributes.rd20full="OTHER AV";
+  assert.throws(()=>reviewNativeSurvey(data,options),/Invalid native/);
 });

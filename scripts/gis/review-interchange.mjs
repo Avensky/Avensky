@@ -37,6 +37,8 @@ export function nativeSurveyURL(options={}) {
     const filter=names.length===1 ? "='"+names[0]+"'" : " IN ('"+names.join("','")+"')";
     url.searchParams.set("where",url.searchParams.get("where")+" OR (segclass='2' AND rd20full"+filter+")");
   }
+  if (options.tocayo)
+    url.searchParams.set("where",url.searchParams.get("where")+" OR (segclass='3' AND rd20full='TOCAYO AV')");
   url.searchParams.set("f","json");
   url.searchParams.set("outSR","2230");
   url.searchParams.set("returnZ","true");
@@ -94,7 +96,23 @@ function sharedExitEntries(edges,toleranceFt) {
   const west=select("SR-905 WB","1");
   return select("SR-905 WB OFF RA","9").filter(entry=>
     exits.some(exit=>meets(exit,entry,toleranceFt)) &&
-    west.some(edge=>meets(edge,entry,toleranceFt))).length;
+    west.some(edge=>meets(edge,entry,toleranceFt)));
+}
+
+// Count distinct contacts, never add a bidirectional surface street to
+// the motorway search. Either end can touch the final exit in source order.
+function tocayoContacts(edges,streets,toleranceFt) {
+  const queue=sharedExitEntries(edges,toleranceFt);
+  const seen=new Set(queue);
+  const onward=edges.filter(e=>e.name==="SR-905 WB OFF RA" && e.kind==="9");
+  for (const edge of queue) for (const next of onward) {
+    if (!seen.has(next) && meets(edge,next,toleranceFt)) {
+      seen.add(next);
+      queue.push(next);
+    }
+  }
+  return streets.filter(street=>queue.some(edge=>
+    meets(edge,street,toleranceFt) || meets(edge,{start:street.end},toleranceFt))).length;
 }
 
 function connectorLength(edges, toleranceFt, [source,target,ramps]) {
@@ -126,17 +144,19 @@ export function reviewNativeSurvey(input,options={}) {
   if ((sr?.latestWkid ?? sr?.wkid)!==2230 || input?.error || input?.exceededTransferLimit ||
       !Array.isArray(input?.features) || !input.features.length || input.features.length>1000)
     throw Error("Incomplete native survey or wrong coordinate system");
-  const ids=new Set(), toleranceFt=.01, eligible=[];
+  const ids=new Set(), toleranceFt=.01, eligible=[], streets=[];
   const counts={"1":0,"8":0,"9":0};
   if (names.length) counts["2"]=0;
+  if (options.tocayo) counts["3"]=0;
   const order={forward:0,reversed:0,ambiguous:0,unmatched:0,missing:0};
   const codes={F:0,T:0,B:0,unknown:0};
   const z={advertised:input.hasZ===true,zero:0,nonzero:0,missing:0};
   let unconfirmed=0, maxForwardErrorFt=null;
   for (const {attributes:a,geometry} of input.features) {
+    const street=options.tocayo && String(a?.segclass)==="3" && a.rd20full==="TOCAYO AV";
     const extra = String(a?.segclass)==="2" && names.includes(a.rd20full);
     if (!Number.isSafeInteger(a?.roadsegid) || a.roadsegid<=0 || ids.has(a.roadsegid) ||
-        (!extra && !classes.includes(String(a.segclass)))) throw Error("Invalid native survey record");
+        (!street && !extra && !classes.includes(String(a.segclass)))) throw Error("Invalid native survey record");
     ids.add(a.roadsegid);
     counts[a.segclass]++;
     if (!["C","M"].includes(a.segstat)) unconfirmed++;
@@ -160,10 +180,10 @@ export function reviewNativeSurvey(input,options={}) {
     if (forward<=toleranceFt && reverse<=toleranceFt) order.ambiguous++;
     else if (forward<=toleranceFt) {
       order.forward++;
-      if (a.oneway==="F" && ["C","M"].includes(a.segstat) && a.fnode!==a.tnode &&
+      if (a.oneway===(street ? "B" : "F") && ["C","M"].includes(a.segstat) && a.fnode!==a.tnode &&
           [a.fnode,a.tnode].every(n=>Number.isSafeInteger(n) && n>0) &&
           [a.f_level,a.t_level].every(n=>Number.isInteger(n) && n>=0 && n<=9))
-        eligible.push({a,path});
+        (street ? streets : eligible).push({a,path});
       maxForwardErrorFt=Math.max(maxForwardErrorFt ?? 0,forward);
     } else if (reverse<=toleranceFt) order.reversed++;
     else order.unmatched++;
@@ -171,9 +191,14 @@ export function reviewNativeSurvey(input,options={}) {
   const forward=nativeEdges(eligible,false), reverse=nativeEdges(eligible,true);
   return {status:"survey_reference_only",directionVerified:false,deckVerified:false,
     records:ids.size,counts,unconfirmed,toleranceFt,maxForwardErrorFt,order,codes,z,
+    ...(options.tocayo && {tocayo:{
+      eligibleStreets:streets.length,
+      forwardContacts:tocayoContacts(forward,nativeEdges(streets,false),toleranceFt),
+      reverseContacts:tocayoContacts(reverse,nativeEdges(streets,false),toleranceFt)
+    }}),
     ...(options.westbound && {south5SharedExit:{
-      forwardEntries:sharedExitEntries(forward,toleranceFt),
-      reverseEntries:sharedExitEntries(reverse,toleranceFt)
+      forwardEntries:sharedExitEntries(forward,toleranceFt).length,
+      reverseEntries:sharedExitEntries(reverse,toleranceFt).length
     }}),
     ...Object.fromEntries(Object.entries(studyMovements(options)).map(([name,movement])=>[name,{
       eligible:eligible.length,
@@ -313,15 +338,17 @@ export function reviewInterchange(input) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [file,mode,...extra] = process.argv.slice(2);
-  const modes=["--native","--native-east","--native-905"];
+  const modes=["--native","--native-east","--native-905","--native-tocayo"];
   if (!file || extra.length || (mode!==undefined &&
       (file!=="--pilot" || mode!=="--trace" && !modes.includes(mode))))
-    throw Error("Usage: node scripts/gis/review-interchange.mjs --pilot [--native | --native-east | --native-905 | --trace] | INPUT.geojson");
+    throw Error("Usage: node scripts/gis/review-interchange.mjs --pilot [--native | --native-east | --native-905 | --native-tocayo | --trace] | INPUT.geojson");
   if (file==="--pilot" && modes.includes(mode)) {
-    const options={eastbound:mode!=="--native",westbound:mode==="--native-905"};
+    const tocayo=mode==="--native-tocayo";
+    const options={eastbound:mode!=="--native",westbound:mode==="--native-905" || tocayo,tocayo};
     const native=reviewNativeSurvey(await fetchSurvey(nativeSurveyURL(options)),options);
     console.log(JSON.stringify(native,null,2));
-    if (native.order.forward!==native.records || native.unconfirmed || native.codes.unknown ||
+    if ((tocayo && (!native.tocayo.forwardContacts || native.tocayo.reverseContacts)) ||
+        native.order.forward!==native.records || native.unconfirmed || native.codes.unknown ||
         classes.some(c=>!native.counts[c]) || Object.keys(studyMovements(options)).some(name=>
           !native[name].forwardSegments || native[name].reverseSegments!==null)) process.exitCode=1;
   } else {
