@@ -83,3 +83,60 @@ for (const movement of ["merge","diverge"]) {
     assert.throws(()=>reviewRampPassage(decks,lower.continuations[0].request,original),/Unbound/);
   });
 }
+
+for (const movement of ["merge","diverge"]) {
+  test(movement+" keeps both narrow-end steering arcs on their own stacked apron", async t => {
+    await RAPIER.init();
+    const lower=trial(movement,0,0), upper=trial(movement,1,6);
+    const decks=[lower,upper];
+    const objects=decks.flatMap(d=>[...d.navigation,...d.continuations.map(c=>c.arm)]);
+    const map=buildDrivingMap(objects);
+    const world=makeWorld({objects:decks.map(d=>d.pavement)});
+    t.after(()=>world.free());
+    let probes=0, maxErrorM=0;
+    for (const deck of decks) for (const {request,link} of deck.continuations) {
+      const {fork}=reviewRampPassage(decks,request,map);
+      assert.deepEqual(fork.colliderIds,[deck.pavement.id]);
+      const {points}=fork;
+      const sign=movement==="merge" ? -1 : 1;
+      assert.ok(sign*points[0].z<0 && sign*points.at(-1).z>0);
+      assert.ok(points.some(p=>Math.abs(p.z)<1e-5 && Math.abs(p.y-6*request.level)<1e-5));
+      const trace=screenTracks(world,points,fork.colliderIds);
+      assert.equal(trace.missing,0,JSON.stringify(trace));
+      assert.ok(trace.probes>0 && trace.maxErrorM<.005);
+      probes+=trace.probes;
+      maxErrorM=Math.max(maxErrorM,trace.maxErrorM);
+      const sibling=deck.continuations.find(c=>c.link!==link);
+      const closed=new Set([sibling.link.id]);
+      assert.deepEqual(reviewRampPassage(decks,{...request,closed},buildDrivingMap(objects,closed)).fork,fork);
+    }
+    t.diagnostic(JSON.stringify({movement,probes,maxErrorM}));
+    // The legal graph still points to the lower deck. Move only its
+    // stem endpoint in GPS space and reject a projection six metres down.
+    const stale=structuredClone(map);
+    const stem=stale.lanes.find(l=>l.road===lower.common.id);
+    stem[movement==="merge" ? "start" : "end"].y+=6;
+    assert.throws(()=>reviewRampPassage(decks,lower.continuations[0].request,stale),/different deck/);
+  });
+}
+
+test("another collider cannot hide missing tire support beside a valid fork centerline", async t => {
+  await RAPIER.init();
+  const deck=trial("diverge",0,0);
+  const map=buildDrivingMap([...deck.navigation,...deck.continuations.map(c=>c.arm)]);
+  const backup=structuredClone(deck.pavement);
+  backup.id="unrelated-same-height";
+  // Synthetic pinch at the fork leaves 40 cm on one side of the center.
+  const apron=deck.pavement;
+  apron.terrain.points[3][0]=(.4-apron.position[0])/apron.size[0];
+  const world=makeWorld({objects:[backup,apron]});
+  t.after(()=>world.free());
+  const {request}=deck.continuations[0];
+  const {fork}=reviewRampPassage([deck],request,map);
+  const trace=screenTracks(world,fork.points,fork.colliderIds);
+  assert.ok(trace.missing>0);
+  assert.equal(trace.otherSupport[backup.id],trace.missing);
+  assert.equal(trace.unsupported,0);
+  apron.terrain.points[3][0]=(-.4-apron.position[0])/apron.size[0];
+  assert.throws(()=>reviewRampPassage([deck],request,map),/Unsupported turn interval/);
+});

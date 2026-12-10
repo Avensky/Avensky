@@ -590,3 +590,25 @@ done
 Next, check both GPS steering arcs at the narrow fork against
 the shared apron, including off-center contacts. Keep these offline trials
 separate from real interchange geometry until the R05 gates clear.
+
+### R06 · Narrow fork steering arcs · parent `785841671652321d70a063963efba14c90ecb220`
+
+The passage review now projects the common-stem turn selected by lanePath
+onto the shared apron alone. It uses the same triangle-edge splits as the
+wide-end check. Closing the sibling lane left each selected fork unchanged.
+A stale endpoint six metres above its owner failed projection.
+
+Across eight synthetic arcs on two levels, 508 merge and 508 diverge
+Rapier probes at ±0.85 m found the named apron. Maximum reported height
+difference was 0.6 mm. Pinching the pavement to 40 cm on one side left
+the centerline intact but exposed missing track support, even with another
+collider at the same height. Moving that edge across the centerline also
+failed the interval check.
+
+The 13 suites above passed together on Node 24.22.3 with 74 tests and
+zero skips. Repeat the new cases with
+`node --test --test-isolation=none frontend/tests/geo-ramp-gps-turn.test.mjs`.
+These are offline tests with assumed design heights. R05 permissions,
+directions, datum and measured decks remain open. Next, screen the full
+path between turns, including the curved link's internal steering arcs.
+No installed geometry, vehicle replay, multiplayer or device changes.

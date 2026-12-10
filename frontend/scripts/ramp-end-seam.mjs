@@ -94,7 +94,18 @@ export function projectRampTurn(apron, arms, movement, armId, path) {
   if (maxPlanM>1e-5 || maxStepM>1e-5) throw Error("Detached pavement seam");
   const arm = arms.find(a=>a.id===armId);
   if (!arm || path.length<2) throw Error("Missing turn or arm");
-  const surfaces = [apron,arm];
+  return projectOnPavement([apron,arm],path);
+}
+
+// Both narrow-end movements ride the same physical apron. Navigation
+// ribbons, the outer arms and overlapping decks cannot supply its height.
+export function projectRampFork(apron, path) {
+  if (apron.terrain?.traffic!=="apron" || !apron.solid || path.length<2)
+    throw Error("Missing fork pavement or steering arc");
+  return projectOnPavement([apron],path);
+}
+
+function projectOnPavement(surfaces, path) {
   const height = landSurvey(surfaces), faces = [...terrainFaces(surfaces)];
   const projected = [];
   for (let i=1; i<path.length; i++) {

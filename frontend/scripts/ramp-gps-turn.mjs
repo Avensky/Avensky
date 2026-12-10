@@ -1,6 +1,6 @@
 import { lanePath } from "../src/navigation/lanes/laneRoute.ts";
 import { laneTurn } from "../src/navigation/lanes/drivingLanes.ts";
-import { projectOpenRampTurn } from "./ramp-end-seam.mjs";
+import { projectOpenRampTurn, projectRampFork } from "./ramp-end-seam.mjs";
 
 // A closure can renumber every following lane. Resolve the directed pair
 // anew on the supplied driving map and require exactly one legal exit.
@@ -44,5 +44,13 @@ export function reviewRampPassage(mouths, request, map) {
     return a.mode==="road" && b.mode==="road" && i>=0 && (j===i || j===i+1);
   });
   if (!path) throw Error("Disconnected ramp passage");
-  return {turn,roads,lanes:path.length};
+  // Select the fork on this actual directed path. A different branch
+  // can share the same stem and still have a different steering arc.
+  const index = merge ? path.length-2 : 0;
+  const a = map.lanes[path[index]], b = map.lanes[path[index+1]];
+  if (a.road!==(merge ? link.id : common.id) || b.road!==(merge ? common.id : link.id))
+    throw Error("Unbound GPS fork");
+  const points = projectRampFork(mouth.pavement,[a.end,...laneTurn(a,b)]);
+  const fork = {points,colliderIds:[mouth.pavement.id]};
+  return {turn,fork,roads,lanes:path.length};
 }
