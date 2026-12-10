@@ -4,6 +4,7 @@ import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { terrainReader } from "../src/worldBuilder/generation/mountain/corridor.ts";
 import { easeProfile } from "../src/worldBuilder/generation/mountain/profile.ts";
 import { surveyStrip } from "../src/worldBuilder/generation/mountain/stripSurvey.ts";
+import { wallRuns } from "../src/worldBuilder/generation/mountain/wallRuns.ts";
 import { reviewPavement, reviewTieIns } from "../src/worldBuilder/generation/mountain/pavementReview.ts";
 import { sculptPreview, sculptTiles } from "../src/worldBuilder/generation/mountain/sculptPreview.ts";
 import { wheelTracks } from "../src/worldBuilder/generation/mountain/tracks.ts";
@@ -344,4 +345,58 @@ test("one tile with ambiguous ground withholds the entire corridor quantity", ()
   assert.equal(result.earthwork,null);
   assert.deepEqual(result.tiles[0].earthwork,{cutM3:0,fillM3:0});
   assert.equal(result.tiles[1].earthwork,null);
+});
+
+test("synthetic Highland wall runs split at cut/fill changes, blends and missing observations",()=>{
+  const read=(x,z)=>{
+    if ((x===2 && z===6) || (x===8 && z===0)) return {kind:"unsurveyed"};
+    if (z<=-5) return terrain(-1);
+    if (z<5 || x===6) return terrain(0);
+    return terrain(x<4 ? 2 : -3);
+  };
+  const strip=surveyStrip(flat,{...controls,read});
+  const original=structuredClone(strip);
+  const report=wallRuns(strip);
+  assert.deepEqual(strip,original);
+  assert.equal(report.kind,"review-only");
+  assert.equal(report.missing,2);
+  assert.deepEqual(report.runs.map(r=>[r.side,r.work,r.fromM,r.toM,r.planLengthM,r.maxHeightM]),[
+    [-1,"fill",0,7,7,1],[-1,"fill",9,10,1,1],
+    [1,"cut",0,1,1,2],[1,"cut",3,3,0,2],[1,"fill",4,5,1,3],
+    [1,"fill",7,7,0,3],[1,"fill",9,10,1,3]
+  ]);
+});
+
+test("wall review follows the outside and inside miters instead of using centerline length",()=>{
+  const bend={path:[[0,0,0],[10,0,0],[10,0,10]],banks:[0,0,0]};
+  const patch=terrainPatch("hill","Synthetic",[-10,20].map(z=>
+    [-10,20].map(x=>[x,2,z])),"#888888");
+  const {runs}=wallRuns(surveyStrip(bend,{...controls,read:terrainReader([patch])}));
+  assert.equal(runs.length,2);
+  for (const run of runs) {
+    near(run.toM,20);
+    near(run.planLengthM,20-run.side*10);
+    const corner=run.samples.find(s=>s.stationM===10);
+    near(corner.designBench[0],10-run.side*5);
+    near(corner.designBench[2],run.side*5);
+    assert.equal(corner.ground.kind,"terrain");
+    near(run.maxHeightM,2);
+  }
+});
+
+test("a synthetic banked Soledad descent keeps assumed bench heights separate from measured ground",()=>{
+  const path=[[0,8,0],[10,7.2,0]], banks=[5,5];
+  const read=(x,z)=>({kind:"measured",source:"synthetic control",datum:"fixture",y:8-.08*x+Math.sign(z)*2});
+  const {runs}=wallRuns(surveyStrip({path,banks},{...controls,datum:"fixture",read}));
+  assert.equal(runs.length,2);
+  for (const run of runs) {
+    assert.equal(run.work,run.side<0 ? "fill" : "cut");
+    for (const sample of run.samples) {
+      const [x,y,z]=sample.designBench;
+      near(z,run.side*5);
+      near(y,8-.08*x+run.side*4*Math.tan(5*Math.PI/180));
+      assert.deepEqual(sample.ground,read(x,z));
+      near(sample.shoulderM,2);
+    }
+  }
 });

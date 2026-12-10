@@ -266,3 +266,27 @@ offline tests and both focused module checks passed as above. No real
 site or runtime evidence. Next, group contiguous wall-review sections
 by side and cut/fill direction, breaking runs at missing evidence and
 reporting reserved extents for design review only.
+
+## A5.4 wall reservations · parent `7656b43c1dd20f621cde1b55a5c6343e653c15c5`
+
+For [#542 at c773260](https://github.com/Avensky/Avensky/commit/c7732603cbd7336876cf94b74906a126d1323ce2),
+call `wallRuns(surveyStrip(profile, controls))` before splitting a study
+into tiles. Each review-only run identifies the signed shoulder, cut or
+fill, centerline station range, plan length at the actual shoulder edge
+and maximum sampled face height. Each sample preserves the ground record
+separately from its assumed design bench. A missing pavement reading
+breaks both sides. A missing shoulder or outward reading interrupts only
+that side. A single station reserves zero length. Never use these runs
+as installed walls, colliders or permission to sculpt.
+
+The synthetic 20 m right-angle bend reserved 30 m outside and 10 m
+inside. A Highland-style strip split at missing evidence and changes of
+work. The assumed 8% Soledad descent used a 5° bank with synthetic
+datum-tagged controls. No site elevations, gameplay or device testing.
+
+Node 24.22.3 passed 59 tests with zero skips from `frontend` using
+`node --test --test-concurrency=1 tests/{mountain-tools,mountain-strip,terrain-cuts,scenic-road}.test.mjs`,
+including the low-car and truck track checks. Focused strict TypeScript
+diagnostics passed on all eight mountain modules with JSON resolution
+disabled. Next, compare the spans between stations to collision faces
+for hidden holes, peaks or a reversal between cut and fill.
