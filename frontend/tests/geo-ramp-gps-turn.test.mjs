@@ -181,3 +181,40 @@ for (const movement of ["merge","diverge"]) {
     assert.throws(()=>reviewRampPassage(decks,request,shortcut),/Incomplete ramp lane sequence/);
   });
 }
+
+test("merge priority follows the current through lane on the same deck after closures", () => {
+  const decks=[trial("merge",0,0),trial("merge",1,6)];
+  const objects=decks.flatMap(d=>[...d.navigation,...d.continuations.map(c=>c.arm)]);
+  const [main,ramp]=decks[0].continuations;
+  const [highMain,highRamp]=decks[1].continuations;
+  const original=buildDrivingMap(objects);
+  const entry=(map,c)=>map.lanes.find(l=>l.road===c.link.id && l.yieldTo);
+  const review=(map,c,closed=new Set())=>reviewRampPassage(decks,{...c.request,closed},map);
+  const prior=entry(original,highRamp).yieldTo;
+  for (const id of [main.link.id,main.arm.id,ramp.link.id]) {
+    const closed=new Set([id]), map=buildDrivingMap(objects,closed);
+    const expected=id===main.link.id ? [] : [main.link.id];
+    if (id!==ramp.link.id) assert.deepEqual(review(map,ramp,closed).yieldTo,expected);
+    assert.deepEqual(review(map,highRamp,closed).yieldTo,[highMain.link.id]);
+    assert.notDeepEqual(entry(map,highRamp).yieldTo,prior);
+    entry(map,highRamp).yieldTo=prior;
+    assert.throws(()=>review(map,highRamp,closed),/priority/);
+  }
+  assert.throws(()=>review(original,ramp,new Set([main.link.id])),/priority/);
+  const [lower]=entry(original,ramp).yieldTo;
+  for (const wrong of [[],Array(1),[lower,lower],prior,[-1]]) {
+    const stale=structuredClone(original);
+    entry(stale,ramp).yieldTo=wrong;
+    assert.throws(()=>review(stale,ramp),/priority/);
+  }
+  original.lanes[lower].next=[];
+  assert.throws(()=>review(original,ramp),/priority/);
+});
+
+test("a diverging stem cannot yield to a branch as if it were a merge", () => {
+  const deck=trial("diverge",0,0);
+  const map=buildDrivingMap([...deck.navigation,...deck.continuations.map(c=>c.arm)]);
+  const stem=map.lanes.find(l=>l.road===deck.common.id);
+  stem.yieldTo=[stem.next[0]];
+  assert.throws(()=>reviewRampPassage([deck],deck.continuations[1].request,map),/priority/);
+});

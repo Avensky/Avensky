@@ -637,3 +637,22 @@ Next, reject stale merge priorities after adjacency rebuilds. Check yield
 targets against the surviving through lane on the selected deck. R05
 source and surveyed deck requirements remain unresolved. No real alignment,
 server replay, browser, multiplayer or physical-device evidence was added.
+
+### R06 · Merge priority after closures · parent `168f433de11eae66db71e197eec4795b1fd75e1d`
+
+The synthetic passage review resolves the yield target against current
+lane indices and returns the through road's stable ID. The target must
+enter the same junction, remain non-yielding and connect to the same
+stem. Removing the through link removes that target. Closing just its
+outside arm leaves local priority intact.
+
+The two new tests failed on the parent. Reusing a prior index after a
+lower closure, selecting another level, repeating or omitting the target,
+disconnecting the through lane and adding a yield to a diverge now fail
+review. All 78 tests passed together on Node 24.22.3 across the 13 suites
+above, with zero skips. These checks do not simulate traffic behavior.
+No surveyed geometry, live edits or authoritative driving evidence.
+
+Next, check whether lateral track coverage stays continuous between the
+quarter-metre samples on tight forks. Keep source permission, direction,
+datum and surveyed deck verification independent of synthetic results.

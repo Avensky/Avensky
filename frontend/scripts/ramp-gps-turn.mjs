@@ -21,6 +21,23 @@ export function projectMappedRampTurn(mouths, request, map) {
   return projectOpenRampTurn(mouths,request,path);
 }
 
+// Yield targets are lane indices in this specific map. Resolve the
+// through road again, and expose only stable IDs in the review.
+function forkPriority(map, entering, stemIndex, throughId, closed) {
+  const targets = entering.yieldTo ?? [];
+  const expected = throughId && !closed.has(throughId)
+    ? map.lanes.flatMap((l,i)=>l.mode==="road" && l.road===throughId ? [i] : [])
+    : [];
+  if (!Array.isArray(targets) || expected.length>1 || targets.length!==expected.length ||
+      expected.some((id,i)=>id!==targets[i]))
+    throw Error("Stale or ambiguous fork priority");
+  if (!expected.length) return [];
+  const through = map.lanes[expected[0]];
+  if (through.to!==entering.to || !through.next.includes(stemIndex) || through.yieldTo?.length)
+    throw Error("Disconnected through priority");
+  return [through.road];
+}
+
 // A valid wide-end arc says nothing about the shared stem. Limit this
 // local passage to its three specific roads, even if a detour exists.
 export function reviewRampPassage(mouths, request, map) {
@@ -51,6 +68,7 @@ export function reviewRampPassage(mouths, request, map) {
   const a = map.lanes[path[index]], b = map.lanes[path[index+1]];
   if (a.road!==(merge ? link.id : common.id) || b.road!==(merge ? common.id : link.id))
     throw Error("Unbound GPS fork");
+  const yieldTo = forkPriority(map,a,path[index+1],merge && link.taperBeside,request.closed);
   const points = projectRampFork(mouth.pavement,[a.end,...laneTurn(a,b)]);
   const fork = {points,colliderIds:[mouth.pavement.id]};
   // In this single-lane trial each authored link chord owns one lane.
@@ -78,5 +96,5 @@ export function reviewRampPassage(mouths, request, map) {
   const terminal = merge ? lanes[0] : lanes.at(-1);
   const armRun = {points:projectRampArm(arm,terminal),colliderIds:[arm.id]};
   const runs = merge ? [armRun,turn,apronRun] : [apronRun,turn,armRun];
-  return {turn,fork,roads,lanes:path.length,runs};
+  return {turn,fork,roads,lanes:path.length,runs,yieldTo};
 }
