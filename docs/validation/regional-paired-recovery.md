@@ -45,3 +45,38 @@ including three injected failures. The JSON diagnostics report these counts.
 Next, test a replacement controller joining while the previous loader still
 has unresolved preparation. Live reconnect and wheel support require separate
 server evidence. The Gardens steering and braking replay remains independent.
+
+## Replacement during an abandoned fetch · December 10, 2026
+
+Base `4d8be4d531f56143b7c001503fdb274fb93084fb`. The controller, byte
+transport, payload transport, manifest, verifier, remote fixture and payload
+blobs match main `38420b5ee913751ba6e0c01e8728171cc805195a` and #542
+`33866bd3f248e6a2986af44ec172c49793506bb3`. The inspected #520
+`6c5f142310785d47e156050e099319a11293264a` and #547
+`ef66a1c999b07bb675eddbd67a6ce120a68c12da` lack these controller and
+transport paths. Tests ran only on this validation branch.
+
+```bash
+node --test --test-concurrency=1 frontend/tests/regional-{byte-transport,payload-transport,residency,paired-recovery,replacement-recovery}.test.mjs
+cd frontend
+AVENSKY_LOCAL_HUB_PREVIEW=1 node --test --test-concurrency=1 tests/regional-{stream-client,stream-integration}.test.mjs
+node_modules/.bin/eslint tests/regional-replacement-recovery.test.mjs
+```
+
+Node 24.22.3 passed 30 tests twice with identical new diagnostics. Both
+JSDOM tests and ESLint passed. The offline Vite switch avoids the staging
+release scan, which failed on missing Git LFS objects in the sparse checkout.
+
+In both directions a retired controller's cancelled fetch occupied the only
+slot while two simulated drivers queued two sector loads with four owners.
+Late success and late failure each produced three total fetch attempts,
+two verified writes totaling 3,357 bytes and zero final owners. Each new
+controller mounted eight objects with one bridge deck. The replacement
+retained its deck through peer disposal and the acknowledged crossing.
+
+The version 2 payload test uses production decoding with fixture responses,
+a simulated cache, draw signals and receipts. Both controllers share one
+queue to stress cancellation within a client. No live multiplayer, network,
+wheel contact or physical device measurements. Next, inject corrupt shared
+payload bytes during replacement and verify independent retry and recovery
+without losing already accepted support.
