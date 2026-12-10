@@ -339,7 +339,7 @@ capture each wheel center, radius and tick before comparing to these faces.
 Evaluate coincident boundary alignment in the shared road collider preparation
 path before changing geometry. Keep intentional gaps and separate levels intact.
 
-### R07 · Synthetic directed ramp mouths · parent `5d8afcef36b923907d42ac427dad7afa78661af6`
+### R06 · Synthetic directed ramp mouths · parent `5d8afcef36b923907d42ac427dad7afa78661af6`
 
 Run `node --test frontend/tests/geo-ramp-mouth.test.mjs`. Each trial uses a
 24 m common arm, one through lane and a right-hand branch on a plane rising
@@ -367,3 +367,36 @@ Next, test the outer rail sweep against both paths, including the fork,
 and check separate deck identity before considering installation. Real
 directions, allowed movements, levels, publication rights, vertical datum
 and deck observations remain open. Preserve the R06 connector findings.
+
+### R06 · Outer rails and stacked paths · parent `a5b618352c57f1e7c0634e00dce0be8b868c02ab`
+
+The same four trials now use the shared graded guardrail panels on both
+outside shoulders. The 36 m and 72 m tapers use 38 and 62 panels respectively
+including the common arm. Each panel follows its local rise. A 0.20 m
+horizontal inset is assumed. Across the four trials, 6,240 outward rays
+at up to 0.10 m spacing hit rail. All 472 fixed-heading Rapier box sweeps
+cleared the rails. The 8 m wide negative control hit in each trial. The
+1.9 × 4.6 m and 2.6 × 10 m footprints are synthetic. These tests sample
+rail coverage and chord clearance without rotation between chords.
+
+Two copies of the diverge occupy the same plan at assumed heights 0 and
+6 m at the fork. Height is a separate input from the level identifier.
+Each GPS path stayed on its own deck, both cross-deck requests failed,
+and closing the lower ramp preserved the upper one. All 28 lane starts
+hit the intended apron first. The mainline headroom check remains unknown
+without depth and returns 5.2 m with an assumed 0.8 m depth. No underside
+collider or surveyed height is implied.
+
+Reproduce under Node 24.22.3 (45 + 8 passed, zero skipped). The second
+command runs the rail rebuild tests in one process to fit local memory.
+
+```sh
+node --test --test-concurrency=1 frontend/tests/{regional-road-network,gis-centerline-intake,binational-roads,geo-freeway-interchange,geo-905-review,geo-road-surface-seams,geo-ramp-mouth,geo-freeway-survey,world-rail-runs}.test.mjs
+node --max-old-space-size=145 --max-semi-space-size=1 --test --test-isolation=none frontend/tests/world-rail-rebuild.test.mjs
+```
+
+The same focused TypeScript check passed. Source gates above still apply.
+Next, verify joins to separate through and branch pavements at the wide
+end, including the transition from shoulder panels to independent rails.
+Keep installed layouts unchanged. Server wheel contact, braking, wet
+handling and two-player recovery are unverified for these fixtures.
