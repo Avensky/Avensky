@@ -1,4 +1,4 @@
-import {reviewInterchange, surveyURL, adjoiningURL, traceOpenEnds} from "../../scripts/gis/review-interchange.mjs";
+import {reviewInterchange, nativeSurveyURL, reviewNativeSurvey, surveyURL, adjoiningURL, traceOpenEnds} from "../../scripts/gis/review-interchange.mjs";
 import {reviewRamps} from "../../scripts/gis/ramp-terrain-review.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -158,4 +158,63 @@ test("node trace separates other levels, status gaps and local roads without clo
   assert.throws(()=>traceOpenEnds(ends,{features:[...features,features[0]]}),/Invalid adjoining/);
   features[0].attributes.t_level=3;
   assert.throws(()=>traceOpenEnds(ends,{features}),/original endpoint/);
+});
+
+// Synthetic native-coordinate controls. Never place source geometry in fixtures.
+function nativeTrial() {
+  return {spatialReference:{wkid:102646,latestWkid:2230},hasZ:true,features:[{
+    attributes:{roadsegid:1,segclass:"8",segstat:"C",oneway:"F",
+      frxcoord:0,frycoord:0,toxcoord:20,toycoord:1},
+    geometry:{paths:[[[0,0,0],[10,0,0],[20,1,0]]]}
+  }]};
+}
+
+test("native survey checks both endpoints without granting travel or deck heights",()=>{
+  const q=nativeSurveyURL().searchParams;
+  for (const key of ["where","geometry","inSR"])
+    assert.equal(q.get(key),surveyURL().searchParams.get(key));
+  assert.equal(q.get("outSR"),"2230");
+  assert.equal(q.get("returnZ"),"true");
+  const data=nativeTrial(), f=data.features[0];
+  const r=reviewNativeSurvey(data);
+  assert.equal(r.order.forward,1);
+  assert.deepEqual(r.counts,{"1":0,"8":1,"9":0});
+  assert.deepEqual(r.z,{advertised:true,zero:3,nonzero:0,missing:0});
+  assert.equal(r.directionVerified,false);
+  assert.equal(r.deckVerified,false);
+  assert.ok(!JSON.stringify(r).includes("paths"));
+  f.geometry.paths[0].reverse();
+  f.geometry.paths[0][1][2]=18;
+  const reversed=reviewNativeSurvey(data);
+  assert.equal(reversed.order.reversed,1);
+  assert.equal(reversed.z.nonzero,1);
+  assert.equal(reversed.deckVerified,false);
+  data.hasZ=false;
+  assert.equal(reviewNativeSurvey(data).z.missing,3);
+});
+
+test("native review distinguishes ambiguous, missing and displaced endpoints",()=>{
+  const data=nativeTrial(), f=data.features[0];
+  f.attributes.toxcoord=20.02;
+  assert.equal(reviewNativeSurvey(data).order.unmatched,1);
+  f.attributes.toxcoord=null;
+  assert.equal(reviewNativeSurvey(data).order.missing,1);
+  f.attributes.toxcoord=0;
+  f.attributes.toycoord=0;
+  f.geometry.paths[0][2]=[0,0,0];
+  f.attributes.segstat=null;
+  f.attributes.oneway="?";
+  const r=reviewNativeSurvey(data);
+  assert.equal(r.order.ambiguous,1);
+  assert.equal(r.unconfirmed,1);
+  assert.equal(r.codes.unknown,1);
+});
+
+test("wrong frames, duplicate segments and truncated or multipart surveys fail closed",()=>{
+  const data=nativeTrial();
+  assert.throws(()=>reviewNativeSurvey({...data,spatialReference:{wkid:4326}}),/coordinate/);
+  assert.throws(()=>reviewNativeSurvey({...data,exceededTransferLimit:true}),/Incomplete/);
+  assert.throws(()=>reviewNativeSurvey({...data,features:[...data.features,...data.features]}),/record/);
+  data.features[0].geometry.paths.push([]);
+  assert.throws(()=>reviewNativeSurvey(data),/single native path/);
 });

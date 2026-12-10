@@ -656,3 +656,38 @@ No surveyed geometry, live edits or authoritative driving evidence.
 Next, check whether lateral track coverage stays continuous between the
 quarter-metre samples on tight forks. Keep source permission, direction,
 datum and surveyed deck verification independent of synthetic results.
+
+### R05 · Native endpoint order and Z coverage · December 10, 2026
+
+Parent `7a227f45c6211dd3584cc88269b5e75b037b517e`. Run from the root.
+
+```sh
+node scripts/gis/review-interchange.mjs --pilot --native
+node scripts/gis/review-interchange.mjs --pilot --trace
+```
+
+The first command reuses the bounded pilot envelope and requests native
+EPSG:2230 geometry with Z. Compare both ends of each line against the
+recorded from/to coordinate pairs in both orders. The 0.01 US survey foot
+limit tests internal consistency only. It cannot establish field accuracy.
+The [layer](https://geo.sandag.org/server/rest/services/hosted/Roads_All/FeatureServer/0)
+advertises Z and labels F as From. All 58 records carried F. All 58 matched
+the forward coordinate order only, with a maximum horizontal discrepancy
+below 0.000524 US survey foot. This checks digitization. Travel permission
+and allowed turns still need independent evidence.
+
+All 1,221 returned Z ordinates were zero. No surveyed deck height or
+vertical datum follows from those values. Neither Z support nor a nonzero
+coordinate enables the deck gate. Three records still lack confirmed
+status. Both commands exited 1 as expected. The repeated trace matched
+byte for byte with 41 candidate joins and 16 open ends. Only aggregate
+findings are retained here. The City listing and service-specific notice
+linked above remain separate evidence for the rights review.
+
+All 81 tests passed across the 13 suites above on Node 24.22.3. Synthetic
+controls cover reversed, displaced, ambiguous and missing endpoints,
+nonzero Z, measures without Z, wrong frames and incomplete responses.
+Next, reconcile candidate node flow against independent travel-direction
+evidence and investigate the three unconfirmed records. The narrow-fork
+track interval study remains available independently. No real alignment
+or map changes, vehicle replay, browser or device verification.

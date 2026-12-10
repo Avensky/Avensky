@@ -23,6 +23,62 @@ export function surveyURL() {
   return query;
 }
 
+// Check digitization against the source's own endpoint attributes in
+// California zone 6 (US survey feet). This does not establish travel order.
+export function nativeSurveyURL() {
+  const url = surveyURL();
+  url.searchParams.set("f","json");
+  url.searchParams.set("outSR","2230");
+  url.searchParams.set("returnZ","true");
+  url.searchParams.set("outFields","roadsegid,segclass,segstat,oneway,frxcoord,frycoord,toxcoord,toycoord");
+  return url;
+}
+
+export function reviewNativeSurvey(input) {
+  const sr=input?.spatialReference;
+  if ((sr?.latestWkid ?? sr?.wkid)!==2230 || input?.error || input?.exceededTransferLimit ||
+      !Array.isArray(input?.features) || !input.features.length || input.features.length>1000)
+    throw Error("Incomplete native survey or wrong coordinate system");
+  const ids=new Set(), toleranceFt=.01;
+  const counts={"1":0,"8":0,"9":0};
+  const order={forward:0,reversed:0,ambiguous:0,unmatched:0,missing:0};
+  const codes={F:0,T:0,B:0,unknown:0};
+  const z={advertised:input.hasZ===true,zero:0,nonzero:0,missing:0};
+  let unconfirmed=0, maxForwardErrorFt=null;
+  for (const {attributes:a,geometry} of input.features) {
+    if (!Number.isSafeInteger(a?.roadsegid) || a.roadsegid<=0 || ids.has(a.roadsegid) ||
+        !classes.includes(String(a.segclass))) throw Error("Invalid native survey record");
+    ids.add(a.roadsegid);
+    counts[a.segclass]++;
+    if (!["C","M"].includes(a.segstat)) unconfirmed++;
+    codes[["F","T","B"].includes(a.oneway) ? a.oneway : "unknown"]++;
+    const paths=geometry?.paths;
+    if (!Array.isArray(paths) || paths.length!==1 || !Array.isArray(paths[0]) || paths[0].length<2)
+      throw Error("Expected a single native path");
+    const [path]=paths;
+    for (const point of path) {
+      if (!Array.isArray(point) || !Number.isFinite(point[0]) || !Number.isFinite(point[1]))
+        throw Error("Invalid native vertex");
+      // Without hasZ, a third ordinate can be a measure.
+      if (!z.advertised || !Number.isFinite(point[2])) z.missing++;
+      else if (point[2]===0) z.zero++;
+      else z.nonzero++;
+    }
+    const {frxcoord:x,frycoord:y,toxcoord:u,toycoord:v}=a;
+    if (![x,y,u,v].every(Number.isFinite)) { order.missing++; continue; }
+    const error=(first,last)=>Math.max(Math.hypot(x-first[0],y-first[1]),Math.hypot(u-last[0],v-last[1]));
+    const forward=error(path[0],path.at(-1)), reverse=error(path.at(-1),path[0]);
+    if (forward<=toleranceFt && reverse<=toleranceFt) order.ambiguous++;
+    else if (forward<=toleranceFt) {
+      order.forward++;
+      maxForwardErrorFt=Math.max(maxForwardErrorFt ?? 0,forward);
+    } else if (reverse<=toleranceFt) order.reversed++;
+    else order.unmatched++;
+  }
+  return {status:"survey_reference_only",directionVerified:false,deckVerified:false,
+    records:ids.size,counts,unconfirmed,toleranceFt,maxForwardErrorFt,order,codes,z};
+}
+
 async function fetchSurvey(url) {
   const response = await fetch(url, { signal: AbortSignal.timeout(45000), redirect: "error" });
   if (!response.ok) throw Error("Roads_All request failed: " + response.status);
@@ -154,14 +210,22 @@ export function reviewInterchange(input) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const file = process.argv[2];
-  if (!file) throw Error("Usage: node scripts/gis/review-interchange.mjs --pilot | INPUT.geojson");
-  const input = file === "--pilot" ? await fetchSurvey(surveyURL()) : JSON.parse(readFileSync(file, "utf8"));
-  const report = reviewInterchange(input);
-  if (process.argv[3] === "--trace") {
-    if (file !== "--pilot") throw Error("Only the public pilot can request adjoining roads");
-    report.adjoining = report.openEnds.length
-      ? traceOpenEnds(report.openEnds, await fetchSurvey(adjoiningURL(report.openEnds))) : [];
+  if (!file || process.argv.length>4 && (file!=="--pilot" || !["--native","--trace"].includes(process.argv[3]) || process.argv.length>5))
+    throw Error("Usage: node scripts/gis/review-interchange.mjs --pilot [--native | --trace] | INPUT.geojson");
+  if (file==="--pilot" && process.argv[3]==="--native") {
+    const native=reviewNativeSurvey(await fetchSurvey(nativeSurveyURL()));
+    console.log(JSON.stringify(native,null,2));
+    if (native.order.forward!==native.records || native.unconfirmed || native.codes.unknown ||
+        classes.some(c=>!native.counts[c])) process.exitCode=1;
+  } else {
+    const input = file === "--pilot" ? await fetchSurvey(surveyURL()) : JSON.parse(readFileSync(file, "utf8"));
+    const report = reviewInterchange(input);
+    if (process.argv[3] === "--trace") {
+      if (file !== "--pilot") throw Error("Only the public pilot can request adjoining roads");
+      report.adjoining = report.openEnds.length
+        ? traceOpenEnds(report.openEnds, await fetchSurvey(adjoiningURL(report.openEnds))) : [];
+    }
+    console.log(JSON.stringify(report, null, 2));
+    if (report.issues.length || report.openEnds.length) process.exitCode = 1;
   }
-  console.log(JSON.stringify(report, null, 2));
-  if (report.issues.length || report.openEnds.length) process.exitCode = 1;
 }
