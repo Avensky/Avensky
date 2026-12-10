@@ -116,3 +116,27 @@ test("preflight reselection and a late load error use different coarse fallback 
   assert.equal(missing.find(r=>r.tier==="close").loadFailure.slot,2);
   assert.throws(()=>treeOutages([{...tree,urls:["near","near","far"]}],catalog), /full-detail/);
 });
+
+test("coarse payload aliases share outage exposure but keep independent portable stands", async () => {
+  const {portableCanopyCost} = await import("./portable_canopy_cost.mjs");
+  const tree = id => ({id, urls:["original", id]});
+  const a = tree("a"), b = tree("b"), c = tree("c");
+  const stands = new Map([[a,Array(3)], [b,Array(2)], [c,Array(1)]]);
+  const payload = {sha256:"a".repeat(64),size:42};
+  const files = new Map([["a",payload], ["b",payload], ["original",payload]]);
+  const cost = portableCanopyCost(stands, files);
+  assert.equal(cost.payloads.length,1);
+  assert.equal(cost.payloads[0].instances,5);
+  assert.equal(cost.payloads[0].bytes,42);
+  assert.deepEqual(cost.payloads[0].stands.map(s=>s.id),["a","b"]);
+  assert.deepEqual(cost.unserved.map(s=>s.id),["c"]);
+  assert.equal(cost.instances,6);
+  assert.equal(cost.capacity,7);
+  assert.equal(cost.matrixBytes,448);
+  const one = portableCanopyCost(new Map([[a,[{}]]]),files);
+  assert.ok(one.geometryBytes > 0 && one.triangles > 0);
+  assert.equal(cost.payloads[0].stands[0].geometryBytes,one.geometryBytes);
+  assert.equal(cost.payloads[0].stands[0].triangles,3*one.triangles);
+  files.set("b",{...payload,size:43});
+  assert.throws(()=>portableCanopyCost(stands,files),/Conflicting/);
+});

@@ -84,3 +84,42 @@ Node 24.22.3 passed 43 tests with zero skips. The earlier report fields
 were unchanged. Next, check portable fallback dependencies and how many
 placements depend on the same staged source in each layout. No delivery
 requests or browser sessions were used.
+
+## Portable fallback and shared payloads · December 10
+
+Parent `4c85f5eaf0735cc45b08114a4673d953d40c428e`. Run the two commands above,
+then run these from the repository root with Python 3 and Pillow (tested with 13.0.0).
+
+```sh
+python3 -B scripts/assets/cutout_atlas.py
+python3 -B scripts/assets/test_cutout_atlas.py
+```
+
+Each layout's `portable.payloads` groups coarse sources by digest and sorts
+by affected placements. A corrupt payload can affect several URL aliases.
+The earlier outage table models one URL at a time. `unserved` lists species
+without a staged coarse candidate. Neither layout had any.
+
+| All trees distant | Placements | Largest shared dependency | Matrix capacity | Matrix bytes | Geometry bytes | Triangles |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| Lake Aster | 308 | pine-2, 179 placements | 385 | 24,640 | 46,320 | 62,306 |
+| American Three Cities | 309 | beech-2, 64 placements | 336 | 21,504 | 132,060 | 89,778 |
+
+The last four columns model complete staged failure with no private replacement
+and one GeographicTrees group per layout. PortableStand builds one indexed
+canopy per species. TreeTile rounds each matrix allocation up to a power of
+two. Geometry counts generated attribute and index arrays once per stand.
+Triangles count active instances once before culling and additional passes.
+
+Both layouts depend on the same public city-foliage.webp. The 272,360-byte
+file decoded to 1024 × 1024. One RGBA8 base level would take 4,194,304 bytes.
+At PortableStand's 0.30 threshold, 459,864 texels pass and 588,712 fail.
+Missing, undecodable, alpha-free or uniformly passing/failing atlases fail
+the separate Python check. These counts exclude mipmaps and filtering.
+The procedural placeholder after atlas failure still needs rendered review.
+
+Node 24 passed 44 tests and Python passed two. Two JSON reports matched
+byte for byte. Removing the new portable fields reproduced the prior report.
+No network delivery, browser, GPU or device measurements. Next, compare
+mixed close/middle/distant stands against this all-distant case and check
+whether neighboring tiles duplicate buffers as the camera crosses a boundary.

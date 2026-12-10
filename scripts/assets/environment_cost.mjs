@@ -1,4 +1,5 @@
 /** Public metadata only. No model, texture, credential or network access. */
+import { portableCanopyCost } from "./portable_canopy_cost.mjs";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { addPiece, emptyLayout } from "../../frontend/src/worldBuilder/document/layoutDocument.ts";
@@ -135,7 +136,7 @@ export function placementCost(objects, catalog) {
   }
   return {trees,nonSolidTrees,props,nonSolidProps,species:stands.size,speciesTiles,
     coarseFiles:unique.size,coarseBytes:[...unique.values()].reduce((a,b)=>a+b,0),
-    noCatalogCoarse:[...unresolved],rails:railCost(objects)};
+    noCatalogCoarse:[...unresolved],rails:railCost(objects),portable:portableCanopyCost(stands,files)};
 }
 
 // The renderer selects candidates before loading them. A failed fetch can
