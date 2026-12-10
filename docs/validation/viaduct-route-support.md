@@ -1,0 +1,48 @@
+# Saved viaduct GPS route support · December 10
+
+Validation parent `891c5989ad88c8d2aab9ad16e0e327b23c317c97` adds only
+validation to main `38420b5ee913751ba6e0c01e8728171cc805195a`.
+Reviewed [#520](https://github.com/Avensky/Avensky/pull/520) at `74230f97`
+(Matadero crossing and reconnect), [#542](https://github.com/Avensky/Avensky/pull/542)
+at `78584167` (ramp stem closures) and [#547](https://github.com/Avensky/Avensky/pull/547)
+at `37923579` (sloped street access). Their separate draft tests do not
+establish route height accuracy on this saved layout.
+
+Run at the repository root with Node 24 and frontend dependencies.
+
+```sh
+node scripts/validation/viaduct-route-support.mjs
+node --test --test-isolation=none frontend/tests/{viaduct-deck-heights,viaduct-route-support,three-city-viaduct-lap,coastal-approach-regression,coastal-shoulder-regression}.test.mjs
+```
+
+The report hashes the Three Cities fixture. It follows the dashboard
+polyline for one closed ring and two lanePath searches between the west
+and east approaches. Each lane's four bound corners must match the inner
+columns of one solid authored panel on its own road. Survey every segment
+at both ends and at intervals of at most 25 cm, including at least one
+interior sample. Shared endpoints count in both segments. Turns use the
+higher supported face of the entering and exiting panels, consistent with
+onDeck. Other legal exits are reported separately on misses.
+
+| Path | Length (m) | Lane samples | Turn samples | Largest sampled turn error (mm) |
+| --- | ---: | ---: | ---: | ---: |
+| Ring | 4195.56 | 11702 | 6720 | 0.133 |
+| Eastbound | 2191.26 | 5702 | 4118 | 27.453 |
+| Westbound | 2194.37 | 5773 | 4146 | 23.805 |
+
+Lane samples agreed within one micrometre. Inspect eastbound segment 5
+on inner-viaduct-west-approach near (-944.618, 0.089, 133.726).
+The GPS chord runs 27.45 mm above the face between turn vertices. Compare
+laneTurn interpolation with the grade break before changing collision.
+The test uses rounded regression ceilings, not driving acceptance limits.
+
+Westbound segment 585 has two samples outside the incoming chord and west
+approach panels. Both have support on the adjacent ring-4 exit within
+1 mm. This is a dependency on the third panel, not evidence of a physical
+hole. Next, close ring-4 and check whether the same turn remains legal
+and supported. Compare with the existing Rapier navigation tests.
+
+Two CLI reports matched byte for byte. Node 24.22.3 passed 21 tests with
+zero skips, including synthetic stacked panels, raised side strips and
+a displaced endpoint. No server wheel replay, wet/dry driving, two-client
+recovery, browser or physical-device verification.
