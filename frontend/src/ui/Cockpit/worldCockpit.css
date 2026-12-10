@@ -16,7 +16,6 @@
 .world-cockpit-console button { border-radius:2px; }
 .native-console-controls { position:relative; width:100%; height:100%; pointer-events:none; }
 .native-console-controls button { position:absolute; pointer-events:auto; }
-.native-console-tabs { position:absolute; inset:0; pointer-events:none; }
 html[data-high-contrast=true] .driving-hud .world-cockpit-controls button { background:transparent; border-color:transparent; }
 .cockpit-mount-options { display:flex; gap:8px; flex-wrap:wrap; margin-block:12px; }
 .cockpit-mount-options button { min-height:44px; flex:1 1 130px; }

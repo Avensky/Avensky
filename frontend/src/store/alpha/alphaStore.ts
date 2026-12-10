@@ -149,6 +149,7 @@ export type Progression = {
   cash?: number;
   hauling?: import("../../game/hub/jobsModel").HaulCareer;
   driving_jobs?: import("../../game/hub/careerJobsModel").DrivingCareer;
+  rookie_cup_title?: { heat_id: string; vehicle_id: string; issued_at: number; lap_ms: number; avb: number };
   freight_jobs?: number;
   rideshare_jobs?: number;
   owned: string[];

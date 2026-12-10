@@ -279,6 +279,7 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
             let mut pings = RateLimit::new(2, 1);
             let mut hub_motion = RateLimit::new(28, 1);
             let mut hub_actions = RateLimit::new(5, 2);
+            let mut regional_updates = RateLimit::new(20, 2);
             let mut ingress = ingress::IngressBudget::new(Instant::now());
             // Protocol pongs keep idle menus alive, but must not reserve an
             // unidentified connection forever. No per-packet registry lookup.
@@ -339,6 +340,12 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                 if message_type == "input" {
                     if let Ok(packet) = serde_json::from_value::<InputPacket>(value) {
                         input_tx.send_replace(Some(packet));
+                    }
+                    continue;
+                }
+                if message_type == "regional_ready" {
+                    if let Ok(runtime) = server.runtime(&player).await {
+                        runtime.lock().await.regional_ready(&player, &value, regional_updates.allow());
                     }
                     continue;
                 }

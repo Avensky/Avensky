@@ -7,6 +7,7 @@ import type { Point } from "../../navigation/roadNavigation";
 import { instrumentBrightness } from "../../ui/Dashboard/dashboardModel";
 import { racingGaugeReadings, type RacingGaugeHealth } from "./racingGauges";
 import type { NativeConsoleNavigationView } from "./nativeConsoleNavigation";
+import { sanitizeNativeMapRange, type NativeMapRange } from "./brzMapRange";
 
 export type NativeConsoleTab = "nav" | "radio" | "car";
 export type NativeConsoleOptions = {
@@ -17,6 +18,10 @@ export type NativeConsoleOptions = {
   health?: RacingGaugeHealth;
   units?: "mph" | "kmh";
   navigation?: NativeConsoleNavigationView;
+  /** Brief station banner on NAV; expires without any timer or added canvas. */
+  stationNotice?: string;
+  songNotice?: string;
+  mapRange?: NativeMapRange;
   rating?: number;
   compactRadio?: boolean;
   radio?: {
@@ -29,12 +34,9 @@ export type NativeConsoleOptions = {
 export const NATIVE_CONSOLE_REGIONS = {
   heart: { x: 0, y: .47, width: .21, height: .29 },
   dislike: { x: .79, y: .47, width: .21, height: .29 },
-  readout: { x: 0, y: 0, width: 1, height: .76 },
-  nav: { x: 0, y: .76, width: 1 / 3, height: .24 },
-  radio: { x: 1 / 3, y: .76, width: 1 / 3, height: .24 },
-  car: { x: 2 / 3, y: .76, width: 1 / 3, height: .24 },
+  readout: { x: 0, y: 0, width: 1, height: 1 },
 } as const;
-const WIDTH = 1024, HEIGHT = 480, CONTENT_HEIGHT = HEIGHT * .76;
+const WIDTH = 1024, HEIGHT = 480, CONTENT_HEIGHT = HEIGHT * NATIVE_CONSOLE_REGIONS.readout.height;
 const SCREEN = { minX: -.0815363, maxX: .0682518, minY: .671834, maxY: .738714 } as const;
 const percentage = (value: number | null) => value === null ? "—" : `${Math.round(value * 100)}%`;
 
@@ -50,6 +52,7 @@ function samePoint(a: Point | null, b: Point | null) {
 const copyPoint = (point: Point | null) => point && { x: point.x, z: point.z };
 type PaintedNavigation = {
   view: NativeConsoleNavigationView; revision: number; units: "mph" | "kmh"; key: string;
+  stationNotice: string; songNotice: string; mapRange: NativeMapRange;
   destination: Point | null; objective: Point | null;
 };
 type ChartRect = Point & { hx: number; hz: number };
@@ -200,30 +203,54 @@ export function prepareNativeConsole(root: Object3D, capability?: DisplayCapabil
     for (const point of points.slice(1)) context!.lineTo(px(point.x), py(point.z));
     context!.strokeStyle = color; context!.lineWidth = width; context!.lineJoin = "round"; context!.stroke();
   }
-  function navigation(view: NativeConsoleNavigationView | undefined, units: "mph" | "kmh") {
+  function stationBanner(name: string) {
+    if (!name) return;
+    context!.fillStyle = "rgba(7,22,31,.86)";
+    context!.fillRect(601, 57, 409, 46);
+    text(name.toUpperCase(), 805, 80, 30, "#a9f2ff", 380);
+  }
+  function navigation(view: NativeConsoleNavigationView | undefined, units: "mph" | "kmh", notice = "",
+    selectedRange: NativeMapRange = 480, song = "") {
+    const songBanner = () => {
+      if (!song) return;
+      context.fillStyle = "rgba(6,13,19,.9)";
+      context.fillRect(0, HEIGHT - 88, WIDTH, 88);
+      radioText(song, HEIGHT - 43, 48, "#f4d3a4");
+    };
     if (!gpsReady(view)) {
       text("NAVIGATION", 512, 135, 72);
       text("WAITING FOR GPS", 512, 244, 48, "#9eafba");
+      stationBanner(notice); songBanner();
       return;
     }
-    const range = 360, scale = CONTENT_HEIGHT / range;
+    // Scale is a persisted cockpit preference; it never changes world routing.
+    const range = selectedRange, scale = CONTENT_HEIGHT / range;
     const px = (x: number) => WIDTH / 2 + (x - view.x!) * scale;
     const py = (z: number) => CONTENT_HEIGHT / 2 + (z - view.z!) * scale;
     context!.save(); context!.beginPath(); context!.rect(0, 0, WIDTH, CONTENT_HEIGHT); context!.clip();
     context!.fillStyle = "#111f28"; context!.fillRect(0, 0, WIDTH, CONTENT_HEIGHT);
+    // Rotate the whole world once. Cull against the rotated viewport.
+    const angle = ((view.yaw ?? 0) - 180) * Math.PI / 180;
+    const cos = Math.abs(Math.cos(angle)), sin = Math.abs(Math.sin(angle));
+    const halfX = (WIDTH * cos + HEIGHT * sin) / (2 * scale);
+    const halfZ = (WIDTH * sin + HEIGHT * cos) / (2 * scale);
+    context.save();
+    context.translate(WIDTH / 2, HEIGHT / 2);
+    context.rotate(angle);
+    context.translate(-WIDTH / 2, -HEIGHT / 2);
     for (const road of view.roads) {
-      if (Math.abs(road.x - view.x) > WIDTH / scale / 2 + road.hx || Math.abs(road.z - view.z) > range / 2 + road.hz) continue;
+      if (Math.abs(road.x - view.x) > halfX + road.hx || Math.abs(road.z - view.z) > halfZ + road.hz) continue;
       context!.fillStyle = "#425d6d";
       context!.fillRect(px(road.x - road.hx), py(road.z - road.hz), road.hx * 2 * scale, road.hz * 2 * scale);
     }
     for (const block of view.blocks) {
-      if (Math.abs(block.x - view.x) > WIDTH / scale / 2 + block.hx || Math.abs(block.z - view.z) > range / 2 + block.hz) continue;
+      if (Math.abs(block.x - view.x) > halfX + block.hx || Math.abs(block.z - view.z) > halfZ + block.hz) continue;
       context!.fillStyle = "#26333c";
       context!.fillRect(px(block.x - block.hx), py(block.z - block.hz), block.hx * 2 * scale, block.hz * 2 * scale);
     }
     for (const lane of view.lanes) {
-      if (Math.min(lane.start.x, lane.end.x) > view.x + WIDTH / scale / 2 || Math.max(lane.start.x, lane.end.x) < view.x - WIDTH / scale / 2 ||
-          Math.min(lane.start.z, lane.end.z) > view.z + range / 2 || Math.max(lane.start.z, lane.end.z) < view.z - range / 2) continue;
+      if (Math.min(lane.start.x, lane.end.x) > view.x + halfX || Math.max(lane.start.x, lane.end.x) < view.x - halfX ||
+          Math.min(lane.start.z, lane.end.z) > view.z + halfZ || Math.max(lane.start.z, lane.end.z) < view.z - halfZ) continue;
       line([lane.start, lane.end], px, py, lane.mode === "road" ? "#829aa6" : "#69bca6", lane.mode === "road" ? 3 : 2);
     }
     if (view.route) line(view.route, px, py, "#78e4ff", 9);
@@ -232,23 +259,25 @@ export function prepareNativeConsole(root: Object3D, capability?: DisplayCapabil
       context!.beginPath(); context!.arc(px(point.x), py(point.z), 12, 0, Math.PI * 2);
       context!.fillStyle = color; context!.fill();
     }
-    // Same north-up projection as the full GPS: vehicle forward +Z points down
-    // on the map at yaw zero. Only the car marker turns with authoritative yaw.
-    const angle = (180 - (view.yaw ?? 0)) * Math.PI / 180;
+    context.restore();
     const arrow = [[0, -23], [16, 17], [0, 10], [-16, 17]];
     context!.beginPath();
     arrow.forEach(([x, y], i) => {
-      const ax = WIDTH / 2 + x * Math.cos(angle) - y * Math.sin(angle), ay = CONTENT_HEIGHT / 2 + x * Math.sin(angle) + y * Math.cos(angle);
+      const ax = WIDTH / 2 + x, ay = HEIGHT / 2 + y;
       if (i === 0) context!.moveTo(ax, ay); else context!.lineTo(ax, ay);
     });
     context!.closePath(); context!.fillStyle = "#f8fcff"; context!.fill(); context!.strokeStyle = "#07121a"; context!.lineWidth = 5; context!.stroke();
-    context!.fillStyle = "rgba(6,13,19,.9)"; context!.fillRect(0, 0, WIDTH, 72); context!.fillRect(0, CONTENT_HEIGHT - 68, WIDTH, 68);
-    text(view.title.toUpperCase(), 470, 38, 44, "#f3f7fa", 830);
-    text("N", 970, 39, 48, "#a5c2d0", 54);
+    // Translucent compact labels leave road geometry visible behind them.
+    context!.fillStyle = "rgba(6,13,19,.82)";
+    context.fillRect(0, 0, WIDTH, 53);
+    text(view.title.toUpperCase(), 300, 27, 35, "#f3f7fa", 570);
+    text(`${range} M`, 940, 27, 30, "#a5c2d0", 145);
     const distance = view.metres === null ? view.destination ? "NO ROUTE" : "TAP TO SET DESTINATION"
       : view.metres < 8 ? "ARRIVED" : units === "mph" ? view.metres >= 1609.344 ? `${(view.metres / 1609.344).toFixed(1)} MI` : `${Math.round(view.metres * 3.28084)} FT`
       : view.metres >= 1000 ? `${(view.metres / 1000).toFixed(1)} KM` : `${Math.round(view.metres)} M`;
-    text(distance, 512, CONTENT_HEIGHT - 34, 44, "#b6eafa");
+    if (view.destination || view.metres !== null) text(distance, 728, 27, 34, "#b6eafa", 246);
+    songBanner();
+    stationBanner(notice);
     context!.restore();
   }
   return {
@@ -269,11 +298,14 @@ export function prepareNativeConsole(root: Object3D, capability?: DisplayCapabil
         engine: string; warning: boolean } | undefined;
       let key: readonly unknown[];
       const view = options.navigation, units = options.units ?? "mph";
+      const mapRange = sanitizeNativeMapRange(options.mapRange);
       const waiting = options.tab === "nav" && !gpsReady(view);
       const retain = !!capability?.()?.enabled;
+      const stationNotice = options.tab === "nav" ? options.stationNotice ?? "" : "";
+      const songNotice = options.tab === "nav" ? options.songNotice ?? "" : "";
       if (options.tab === "nav") key = retain
-        ? waiting ? ["nav-waiting"] : ["nav", view, view?.revision, units]
-        : ["nav", view?.revision, units];
+        ? waiting ? ["nav-waiting", stationNotice, songNotice, mapRange] : ["nav", view, view?.revision, units, stationNotice, songNotice, mapRange]
+        : ["nav", view?.revision, units, stationNotice, songNotice, mapRange];
       else if (options.tab === "radio") {
         const radio = options.radio;
         const volume = Math.round(Math.max(0, Math.min(1, radio?.volume ?? 0)) * 100);
@@ -302,13 +334,15 @@ export function prepareNativeConsole(root: Object3D, capability?: DisplayCapabil
       previous = key;
       let paintKey: string;
       if (retain && waiting) {
-        paintKey = "nav-waiting";
+        paintKey = JSON.stringify(["nav-waiting", stationNotice, songNotice, mapRange]);
       } else if (retain && options.tab === "nav" && view) {
-        paintKey = lastMap && lastMap.units === units && lastMap.revision === lastMap.view.revision && sameNavigation(lastMap, view)
+        paintKey = lastMap && lastMap.units === units && lastMap.stationNotice === stationNotice && lastMap.songNotice === songNotice &&
+          lastMap.mapRange === mapRange &&
+          lastMap.revision === lastMap.view.revision && sameNavigation(lastMap, view)
           ? lastMap.key : String(++revision);
         // Destinations can be resubmitted by reference after their coordinates
         // change. Remember the marker positions that actually reached the canvas.
-        lastMap = { view, revision: view.revision, units, key: paintKey,
+        lastMap = { view, revision: view.revision, units, key: paintKey, stationNotice, songNotice, mapRange,
           destination: copyPoint(view.destination), objective: copyPoint(view.objective) };
       } else {
         lastMap = undefined;
@@ -318,7 +352,7 @@ export function prepareNativeConsole(root: Object3D, capability?: DisplayCapabil
       if (!paint) return;
       context = paint;
       context.fillStyle = "#080f15"; context.fillRect(0, 0, WIDTH, HEIGHT);
-      if (options.tab === "nav") navigation(options.navigation, options.units ?? "mph");
+      if (options.tab === "nav") navigation(options.navigation, options.units ?? "mph", stationNotice, mapRange, songNotice);
       else if (radioLines && options.compactRadio) {
         compactRadioFace(radioLines, !!options.radio?.playing);
         return;
@@ -331,13 +365,6 @@ export function prepareNativeConsole(root: Object3D, capability?: DisplayCapabil
           text(caption, x, 245, 28, "#aebfc9", 300);
         });
         text(car.engine, 512, 322, 45, car.warning ? "#ff987a" : "#aebfc9");
-      }
-      for (const tab of ["nav", "radio", "car"] as const) {
-        const region = NATIVE_CONSOLE_REGIONS[tab], x = region.x * WIDTH, width = region.width * WIDTH;
-        context.fillStyle = options.tab === tab ? "#9eeaff" : "#10222e";
-        context.fillRect(x + 2, CONTENT_HEIGHT + 2, width - 4, HEIGHT - CONTENT_HEIGHT - 2);
-        text(tab.toUpperCase(), x + width / 2, CONTENT_HEIGHT + (HEIGHT - CONTENT_HEIGHT) / 2, 78,
-          options.tab === tab ? "#051725" : "#effaff", width - 22);
       }
     },
     dispose() {

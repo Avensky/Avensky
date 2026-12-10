@@ -1,8 +1,9 @@
 use super::*;
 use crate::career_course::{Course, Owner, Trial, team_race_map};
 use crate::career_jobs::{Activity, DAY_SECONDS, DailyKind};
-use crate::career_team_race::{Heat, Phase, Racer};
+use crate::career_team_race::{Format, Heat, Phase, Racer};
 use crate::physics::SIMULATION_HZ;
+use crate::rookie_cup;
 use rapier3d::prelude::Point;
 
 pub(super) fn venue_available(data: &SocialData, world: &World) -> bool {
@@ -63,12 +64,17 @@ impl Server {
         }
         match action {
             "team_race_get" => {}
-            "team_race_join" => {
-                let size = request["team_size"]
-                    .as_u64()
-                    .and_then(|raw| usize::try_from(raw).ok())
-                    .ok_or("Choose a team size for this course.")?;
-                room.join_team_race(player, name, owner, size)?;
+            "team_race_join" | "rookie_cup_join" => {
+                let format = if action == "rookie_cup_join" {
+                    Format::RookieCup
+                } else {
+                    let size = request["team_size"]
+                        .as_u64()
+                        .and_then(|raw| usize::try_from(raw).ok())
+                        .ok_or("Choose a team size for this course.")?;
+                    Format::Teams(size)
+                };
+                room.join_team_race(player, name, owner, format)?;
                 client.input_tx.send_replace(None);
                 room.publish_team_race();
             }
@@ -131,9 +137,9 @@ impl Server {
     }
 
     /// The caller already owns the social-operation lock. Keep the result
-    /// until every successful finish and its daily claim have saved together.
+    /// until its prize or daily claims have saved.
     pub(super) async fn settle_team_race(&self, runtime: &Runtime) -> Result<bool, String> {
-        let (heat_id, day, racers) = {
+        let (heat_id, format, day, racers) = {
             let room = runtime.lock().await;
             let Some(heat) = &room.club.team_race else {
                 return Ok(false);
@@ -141,25 +147,38 @@ impl Server {
             let Phase::Settling(day) = heat.phase else {
                 return Ok(false);
             };
-            (heat.id.clone(), day, heat.racers.clone())
+            (heat.id.clone(), heat.format, day, heat.racers.clone())
         };
         let mut data = self.data.lock().await;
         let previous = data.clone();
         let mut paid = HashMap::new();
+        let contested = racers.iter().all(|racer| racer.place.is_some());
         for racer in racers.iter().filter(|racer| racer.place.is_some()) {
             let Some(profile) = data.profiles.get_mut(&racer.owner.profile) else {
                 continue;
             };
-            let Some(mut daily) = profile.daily_jobs.clone() else {
-                continue;
-            };
+            let daily = profile.daily_jobs.clone();
             let Some(career) = profile.character_progression(&racer.owner.career) else {
                 continue;
             };
-            if let Some((cash, amount)) = daily.award(DailyKind::Casual, day, career.cash) {
-                career.cash = cash;
-                profile.daily_jobs = Some(daily);
-                paid.insert(racer.slot, amount);
+            match format {
+                Format::RookieCup if contested && racer.place == Some(1) => {
+                    if let Some(lap_ms) = racer.lap_ms
+                        && let Some(avb) = rookie_cup::award(career, &heat_id, lap_ms, timestamp())
+                    {
+                        paid.insert(racer.slot, avb);
+                    }
+                }
+                Format::Teams(_) => {
+                    if let Some(mut daily) = daily
+                        && let Some((cash, amount)) = daily.award(DailyKind::Casual, day, career.cash)
+                    {
+                        career.cash = cash;
+                        profile.daily_jobs = Some(daily);
+                        paid.insert(racer.slot, amount);
+                    }
+                }
+                Format::RookieCup => {}
             }
         }
         drop(data);
@@ -189,11 +208,13 @@ impl Server {
 
 impl WorldRuntime {
     fn team_race_view(&self, player: &str) -> Value {
-        let formats = self
+        let venue = self
             .physics
             .active_map_id()
             .and_then(team_race_map)
-            .zip(Course::resolve(&self.physics))
+            .zip(Course::resolve(&self.physics));
+        let formats = venue
+            .as_ref()
             .map(|(config, course)| {
                 config
                     .team_sizes
@@ -204,6 +225,7 @@ impl WorldRuntime {
             })
             .unwrap_or_default();
         json!({"type":"team_race", "world_id":self.game.room_id, "formats":formats,
+            "rookie_cup":venue.is_some_and(|(config, course)| course.rookie_grid(config).is_some()),
             "heat":self.club.team_race.as_ref().map(|heat| heat.view(player, self.game.tick))})
     }
 
@@ -218,7 +240,7 @@ impl WorldRuntime {
         player: &str,
         name: String,
         owner: Owner,
-        size: usize,
+        format: Format,
     ) -> Result<(), String> {
         let config = self
             .physics
@@ -227,9 +249,12 @@ impl WorldRuntime {
             .ok_or("Team races are unavailable on this map.")?;
         let course = Course::resolve(&self.physics)
             .ok_or("The club course is unavailable on this map revision.")?;
-        let grid = course
-            .team_grid(config, size)
-            .ok_or("Choose a team size supported by this course.")?;
+        let grid = match format {
+            Format::Teams(size) => course.team_grid(config, size)
+                .ok_or("Choose a team size supported by this course.")?,
+            Format::RookieCup => course.rookie_grid(config)
+                .ok_or("The Rookie Cup is unavailable on this map.")?,
+        };
         if self
             .club
             .trials
@@ -241,8 +266,8 @@ impl WorldRuntime {
         }
         let next = match &self.club.team_race {
             Some(heat) if heat.phase != Phase::Results => {
-                if heat.size != size {
-                    return Err("The current heat is using a different team size.".into());
+                if heat.format != format {
+                    return Err("The course is reserved for another race format.".into());
                 }
                 if heat.racers.iter().any(|racer| racer.player == player) {
                     return Ok(());
@@ -262,7 +287,12 @@ impl WorldRuntime {
             _ => 0,
         };
         if !self.physics.vehicles.contains_key(player) {
-            self.spawn(player, "brz")?;
+            self.spawn(player, rookie_cup::LOANER_ID)?;
+        }
+        if format == Format::RookieCup
+            && self.game.entities[player].vehicle_id.as_deref() != Some(rookie_cup::LOANER_ID)
+        {
+            return Err("Use the BRZ for the Rookie Cup. Select it in the Garage and rejoin.".into());
         }
         let car = &self.physics.vehicles[player];
         let [width, _, length] = car.config.chassis_half_extents;
@@ -273,9 +303,9 @@ impl WorldRuntime {
         let heat = self
             .club
             .team_race
-            .get_or_insert_with(|| Heat::new(id(), size, config.deadline_seconds));
+            .get_or_insert_with(|| Heat::new(id(), format, config.deadline_seconds));
         if heat.phase == Phase::Results {
-            *heat = Heat::new(id(), size, config.deadline_seconds);
+            *heat = Heat::new(id(), format, config.deadline_seconds);
         }
         heat.add(Racer::new(player, name, owner, next), self.game.tick);
         Ok(())

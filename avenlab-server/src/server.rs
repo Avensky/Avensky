@@ -454,6 +454,7 @@ impl Server {
         if !client.frame.compact() {let _=client.tx.send(json!({"type":"welcome","player_id":player,"room_id":world_id,"team":team.as_str(),"spawned":false}).to_string());}
         room.send_existing_configs(player,&client.tx);
         let _=client.tx.send(room.physics.map_snapshot_packet(world_id));
+        room.send_regional_state(player);
         Ok(json!({"world_id":world_id,"map":world.map,"staging_marina":world.is_staging_marina()}))
     }
     pub async fn saved_appearance(&self, player: &str, vehicle: &str) -> crate::alpha::appearance::HeroAppearance {
@@ -659,7 +660,7 @@ impl Server {
             | "career_trial_start" | "career_trial_fix" | "career_trial_exit" | "career_trial_cancel") {
             return self.handle_career_jobs(player, action, &value).await;
         }
-        if matches!(action, "team_race_get" | "team_race_join" | "team_race_leave") {
+        if matches!(action, "team_race_get" | "team_race_join" | "team_race_leave" | "rookie_cup_join") {
             return self.handle_team_race(player, action, &value).await;
         }
         if matches!(action, "parking_get" | "parking_reserve" | "parking_return" | "parking_release") {

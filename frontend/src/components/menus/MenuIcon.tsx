@@ -27,6 +27,7 @@ const paths = {
   parking: "M3 3h18v18H3zM9 17V7h4a3 3 0 0 1 0 6H9",
   vehicle_select: car,
   vehicles: car,
+  map: "M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16",
   taxi: "M3 14h18l-2-5a2 2 0 0 0-2-1H7a2 2 0 0 0-2 1zm1 0v5m16-5v5M7 17h10M7 12h.01m10 0h.01M9 8V5h6v3",
   headset: "M4 15v-3a8 8 0 0 1 16 0v5c0 2-2 4-5 4h-2M4 12h3v6H4zm13 0h3v6h-3z",
   cockpit: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM3 11h7m4 0h7m-9 3v7",

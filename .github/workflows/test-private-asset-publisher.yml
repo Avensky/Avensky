@@ -3,11 +3,31 @@ on:
   pull_request:
     paths:
       - "scripts/assets/**"
+      - "scripts/check-regional-models.mjs"
+      - "frontend/scripts/exact-regional-catalogs.mts"
+      - ".github/workflows/publish-regional-payloads.yml"
+      - ".github/workflows/deploy-staging.yml"
+      - "frontend/scripts/staging-regional-payloads.json"
+      - "frontend/tests/fixtures/regional-remote-contract.json"
+      - "frontend/tests/fixtures/regional-model-contract.json"
+      - "frontend/tests/fixtures/regional-coastal-route.json"
+      - "frontend/tests/fixtures/regional-payloads/**"
+      - "avenlab-server/src/assets/models/regional-model-dependencies.json"
       - ".github/workflows/test-private-asset-publisher.yml"
   push:
     branches: [main]
     paths:
       - "scripts/assets/**"
+      - "scripts/check-regional-models.mjs"
+      - "frontend/scripts/exact-regional-catalogs.mts"
+      - ".github/workflows/publish-regional-payloads.yml"
+      - ".github/workflows/deploy-staging.yml"
+      - "frontend/scripts/staging-regional-payloads.json"
+      - "frontend/tests/fixtures/regional-remote-contract.json"
+      - "frontend/tests/fixtures/regional-model-contract.json"
+      - "frontend/tests/fixtures/regional-coastal-route.json"
+      - "frontend/tests/fixtures/regional-payloads/**"
+      - "avenlab-server/src/assets/models/regional-model-dependencies.json"
       - ".github/workflows/test-private-asset-publisher.yml"
 
 permissions:

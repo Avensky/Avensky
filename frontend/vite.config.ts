@@ -5,12 +5,14 @@ import { fileURLToPath } from "node:url";
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { garageBackdrop, GARAGE_MODEL_PATH } from "./src/theme/garageEntry.ts";
 import { garageVoicePacks } from "./scripts/garage-voice-packs.mts";
+import { exactRegionalCatalogs } from "./scripts/exact-regional-catalogs.mts";
 import { build, defineConfig, loadEnv, type UserConfig, type ViteDevServer } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 import { discoveredWardrobeCatalogFile, isWardrobeCatalogInput, wardrobeCatalogFile, wardrobeDirectory } from "./scripts/discover-wardrobe-garments.mts";
 import { findVillagerModel, hasCharacterModel, hasCompleteGarmentPanels, hasCompatibleWardrobeRevision, installedPackedVesperPortrait, rookActorUrls, vesperActorUrls } from "./scripts/character-model-paths.mts";
+import { cacheStagingReact } from "./scripts/staging-react-cache.mts";
 import { prepareBuild } from "./scripts/prepare-build.mjs";
 import { prepareRadio } from "./scripts/prepare-radio.mjs";
 import { publicRoot, releaseOutput, stagingRelease, type StagingRelease } from "./scripts/staging-release.mjs";
@@ -120,6 +122,10 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
     await prepareRadio();
     prepareBuild(staging ? "staging" : "local");
   }
+  const reactPlugins = react({ babel: { plugins: [["babel-plugin-react-compiler"]] } });
+  if (command === "build" && mode === "staging" && staging && process.env.AVENSKY_REACT_CACHE) {
+    cacheStagingReact(reactPlugins, frontend, process.env.AVENSKY_REACT_CACHE);
+  }
   const release = staging && !localHubPreview ? stagingRelease(process.env.AVENSKY_PREBUILT_ASSETS) : null;
   return {
     publicDir: staging && command === "serve" && !localHubPreview ? false : undefined,
@@ -144,6 +150,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
     },
     resolve: { dedupe: ["react", "react-dom", "three"] },
     plugins: [
+      exactRegionalCatalogs(),
       garageVoicePacks(),
       {
         name: "startup-garage",
@@ -237,7 +244,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
           server.httpServer?.once("close", () => { clearTimeout(timer); server.watcher.off("add", refresh).off("change", refresh).off("unlink", refresh); });
         },
       },
-      react({ babel: { plugins: [["babel-plugin-react-compiler"]] } }),
+      reactPlugins,
       tailwindcss(),
     ],
     server: {

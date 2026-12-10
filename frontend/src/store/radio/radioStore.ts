@@ -3,31 +3,16 @@ import { useInputStore } from "../input/inputStore";
 import { PlayerFlags } from "../input/protocol/inputMasks";
 import { useSocialStore } from "../social/socialStore";
 import { songRotation, type Rating } from "./rotation";
-import stations from "./stations.json";
 import { assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
-import { REVIEW_ID, REVIEW_KEY, reviewIndex, reviewTracks, isPreview, previewStation } from "./review";
+import { REVIEW_ID, REVIEW_KEY, reviewIndex, isPreview } from "./review";
 
 import { releaseRadioMedia } from "../../audio/radioWaterMix";
 import { crossfade, type Deck } from "./crossfade";
 import { broadcastMix } from "./broadcastMix";
 
-// Share the existing licensed instrumental files, with an independent rotation.
-export const radioStations = [...stations.map(s => ({ ...s, tracks: [...s.tracks] })), {
-  id: "soft-landing", name: "Soft Landing", label: "Advice",
-  tracks: stations.filter(s => s.id === "velvet" || s.id === "open-line").flatMap(s => s.tracks),
-}];
-if (stagingAssetsEnabled && import.meta.env.MODE === "staging") {
-  const previews = reviewTracks();
-  radioStations.push(
-    { id: "global-dance", name: "Global Dance", label: "Global dance", tracks: [] },
-    { id: "after-hours", name: "After Hours", label: "After hours", tracks: [] },
-  );
-  for (const track of previews) {
-    const id = previewStation(track);
-    radioStations.find(s => s.id === id)?.tracks.push(track);
-  }
-  radioStations.push({ id: REVIEW_ID, name: "Discovery 896", label: "Review 896", tracks: previews });
-}
+import { stationLineup, automaticTrack } from "./lineup";
+
+export const radioStations = stationLineup(stagingAssetsEnabled && import.meta.env.MODE === "staging");
 type Station = typeof radioStations[number];
 type StationTrack = Station["tracks"][number];
 type QueueTrack = { local: File } | { broadcast: StationTrack };
@@ -48,6 +33,9 @@ type RadioState = {
   message: string;
   messageId: number;
   equipmentNotice: string;
+  songNotice: string;
+  atBreak: boolean;
+  songSequence: number;
   trackCount: number;
   trackIndex: number;
 };
@@ -86,12 +74,26 @@ export const useRadioStore = create<RadioState>(() => ({
   message: "",
   messageId: 0,
   equipmentNotice: "",
+  songNotice: "",
+  atBreak: false,
+  songSequence: 0,
   trackCount: 0,
   trackIndex: 0,
 }));
 function reportAudio(message: string) {
   useRadioStore.setState(s => ({ message, messageId: s.messageId + 1 }));
 }
+let songTimer: ReturnType<typeof setTimeout> | undefined;
+let announceNext = false;
+function announceStart() {
+  if (!announceNext || !canPlay()) return;
+  announceNext = false;
+  const {title, artist} = useRadioStore.getState();
+  clearTimeout(songTimer);
+  useRadioStore.setState(s => ({songNotice:[title,artist].filter(Boolean).join(" · "), songSequence:s.songSequence+1}));
+  songTimer = setTimeout(() => useRadioStore.setState({songNotice:""}), 5500);
+}
+
 let equipmentTimer: ReturnType<typeof setTimeout> | undefined;
 export function announceRadioEquipment(equipmentNotice: string) {
   clearTimeout(equipmentTimer);
@@ -134,12 +136,12 @@ const mix = broadcastMix(applyVolume, pause => {
   else void startRadio();
 });
 export function beginBroadcast(long: boolean) {
-  if (!canPlay()) return () => {};
+  if (!canPlay() || useRadioStore.getState().atBreak) return () => {};
   return mix.begin(long);
 }
 
 function rotation(tracks: StationTrack[], previous?: StationTrack) {
-  return songRotation(tracks, useSocialStore.getState().view?.radio_ratings ?? {}, previous)
+  return songRotation(tracks.filter(automaticTrack), useSocialStore.getState().view?.radio_ratings ?? {}, previous)
     .map(broadcast => ({ broadcast }));
 }
 
@@ -206,7 +208,27 @@ async function trackUrl(track: StationTrack, signal: AbortSignal) {
   return URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
 }
 
+// A presenter can reserve the next natural ending. Manual skips, power
+// changes and retunes invalidate the reservation without advancing twice.
+let breakOwner: symbol | undefined;
+export function hasStationTransport(station: string) {
+  return canPlay() && activeStation?.id === station && !!audio;
+}
+export function reserveSongBreak(station: string) {
+  if (!canPlay() || activeStation?.id !== station || !audio) return;
+  const token = breakOwner = Symbol();
+  blend.clear(audio);
+  return () => {
+    if (breakOwner !== token) return;
+    breakOwner = undefined;
+    if (useRadioStore.getState().atBreak) {
+      useRadioStore.setState({atBreak:false});
+      if (canPlay()) void advanceRadioTrack();
+    }
+  };
+}
 function prepareTransition() {
+  if (breakOwner) return;
   if (!audio || !activeStation || held || queue.length < 2 || !canPlay() || !useRadioStore.getState().playing) return;
   const { trackIndex, credits } = useRadioStore.getState();
   let next = queue[trackIndex + 1];
@@ -237,6 +259,7 @@ function player(promote?: HTMLAudioElement) {
         return;
       }
       playing(true);
+      announceStart();
       useRadioStore.setState({ message: "" });
     };
     audio.onpause = () => {
@@ -249,6 +272,10 @@ function player(promote?: HTMLAudioElement) {
     };
     audio.onended = () => {
       if (element !== audio || !element.ended || !source || !canPlay()) return;
+      if (breakOwner) {
+        useRadioStore.setState({atBreak:true});
+        return;
+      }
       const incoming = blend.clear(element, true);
       if (!incoming) playing(false);
       const i = useRadioStore.getState().trackIndex;
@@ -267,6 +294,9 @@ function player(promote?: HTMLAudioElement) {
 }
 /** Keep the source, queue, currentTime and user settings intact. */
 function pauseTransport() {
+  breakOwner = undefined;
+  clearTimeout(songTimer);
+  useRadioStore.setState({atBreak:false,songNotice:""});
   if (audio) blend.clear(audio);
   loadingPreview?.abort();
   loadingPreview = undefined;
@@ -313,7 +343,10 @@ async function startRadio() {
       element.pause();
       return;
     }
-    if (attempt === playAttempt) playing(!element.paused);
+    if (attempt === playAttempt) {
+      playing(!element.paused);
+      if (!element.paused) announceStart();
+    }
   } catch {
     // Source replacement and power-off invalidate earlier play promises.
     if (attempt === playAttempt && canPlay()) {
@@ -331,6 +364,13 @@ function rememberPower(powered: boolean) {
     // Private/blocked storage must not prevent the physical power switch.
   }
 }
+export async function boardRadio() {
+  const state = useRadioStore.getState();
+  if (!state.powered || !state.inRange || playRequested || typeof Audio === "undefined") return;
+  if (source && activeStation) await startRadio();
+  else await tuneRadioStation(savedStation().id);
+}
+
 export async function setRadioPower(powered: boolean) {
   rememberPower(powered);
   if (!powered) stopRadio();
@@ -358,7 +398,7 @@ export async function toggleRadio() {
     await tuneRadioStation(savedStation().id);
     return;
   }
-  if (!held && player().paused) await startRadio();
+  if (!held && !useRadioStore.getState().atBreak && player().paused) await startRadio();
   else stopRadio();
 }
 let loadingPreview: AbortController | undefined;
@@ -380,6 +420,7 @@ async function selectTrack(index: number, incoming?: Deck) {
   const state = useRadioStore.getState();
   playRequested = state.powered;
   applyVolume();
+  announceNext = true;
   const parts = file?.name.replace(/\.[^.]+$/, "").split(/\s+-\s+/, 2) ?? [];
   if (activeStation) rotations.set(activeStation.id, { tracks: queue, index: i });
   useRadioStore.setState({
@@ -415,7 +456,7 @@ async function selectTrack(index: number, incoming?: Deck) {
   if (activeStation?.id === REVIEW_ID) {
     try { localStorage.setItem(REVIEW_KEY + reviewProfile(), String(i)); } catch { /* Session only. */ }
   }
-  if (incoming) return;
+  if (incoming) { announceStart(); return; }
   // Tuning and loading files with power off prepare the queue for the next power-on.
   await startRadio();
 }

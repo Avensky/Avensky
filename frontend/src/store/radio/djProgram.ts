@@ -1,3 +1,4 @@
+import { inSpanish } from "./schedule";
 import { radioRumor, type Rumor } from "../../game/social/harborRelationships";
 import { harborCall, reflections, stars, type CallSource } from "./harborCalls";
 import shows from "./harborShows.json";
@@ -92,14 +93,14 @@ export function* djProgram(station: DjStation, career = "", news: () => Rumor[] 
   }
 }
 
-export function djReaction(station: DjStation, notice: MissionRadioNotice): DjCue | null {
-  if (station === "soft-landing") return null;
+export function djReaction(station: string, notice: MissionRadioNotice): DjCue | null {
   if (notice.source === "dispatch" && notice.kind === "briefing" && notice.id.startsWith("city-call:")) {
-    return spanish(station)
+    if (station === "soft-landing") return null;
+    return inSpanish(station)
       ? cue(["Central", "Se solicita una grúa en el puerto. Abre el registro de misiones y consulta la ruta en Dispatch."], "Dispatch")
       : cue(["Harbor Dispatch", `${notice.title}. ${notice.message}`], "Dispatch");
   }
-  if (notice.kind !== "complete") return null;
+  if (notice.kind !== "complete" || !hasShow(station) || station === "soft-landing") return null;
   if (!spanish(station)) {
     const responses = {
       win: "First across the line! Somebody get that driver a camera.",

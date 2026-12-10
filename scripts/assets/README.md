@@ -542,3 +542,126 @@ world handoff. Check engine/master mute, hidden tabs, back or failed admission,
 stale/disconnected sessions and a second attempt. Exact source identity is
 covered in `frontend/tests/garage-audio-continuity.test.mjs`; listening with the
 installed private recordings is still needed to tune the mix.
+
+## World Builder delivery and original ZIP backup
+
+### Recover the existing animated tree pilot
+
+The [tree recovery workflow](../../.github/workflows/animated-tree-recovery.yml)
+reads only the six pinned Birch 1 and Pine 3 LOD digest objects. It reuses the
+existing staging publisher with a **GetObject-only** session, verifies every
+complete GLB by header, byte count and SHA-256, then encrypts six GET grants to
+the reviewed `animated-tree-recovery-recipient.pem`. The public artifact contains
+only encrypted grants; a separate artifact contains nonsecret verification
+metadata. No model bytes, private keys, plaintext URLs or write grants enter
+either artifact. Catalog revisions and storage objects remain unchanged.
+
+Changes to the focused workflow, helper, tests or public certificate on main
+start the check. Pull requests run only offline tests. Keep the matching private
+key outside Git. Download the `animated-tree-ticket-RUN-ATTEMPT` artifact and
+extract its CMS file privately, then run from the matching current checkout:
+
+```sh
+python3 scripts/assets/animated_tree_recovery.py recover \
+  --ticket /private/tree-ticket/animated-tree-recovery.cms \
+  --key /private/tree-recipient/private.pem \
+  --output /private/animated-trees \
+  --receipt /private/animated-trees/recovery.json
+```
+
+Recovery preserves each `/models/...` relative path, performs a complete local
+hash check, and never overwrites a mismatched existing file. Grants last at most
+15 minutes and can end sooner with the underlying role session. For expiration,
+rerun the matching workflow's `recover` job and download its new attempt; artifact
+retention does not extend grants. Reuse the matching private key. After a catalog
+or certificate change, use a new current-main run. If that key is unavailable,
+create a new local recipient and review only its public certificate change.
+
+The previously inventoried **River Mountains / River Pass** source used the older
+`staging/source/river-pass/` operator route. Its archive is not represented by the
+newer generic `World-Sources-Index.json`. Check its existing receipt or exact source
+prefix before scheduling another transfer: [River Mountains source recovery](../../docs/assets/RIVER_MOUNTAINS_SOURCE.md).
+
+[World asset delivery](../../.github/workflows/world-delivery.yml) checks the model manifest on pull requests. On matching main changes it reads all registered private World Builder GLBs, including referenced LODs and fallbacks, with exact-key GitHub OIDC sessions. A separate report tracks storage availability without delaying unrelated frontend releases. A push with `[check-sources]` in its commit message or a manual run also checks the Rainy Urban City source ZIP and looks for a reviewed city package if necessary. No ZIP contents go into the public report.
+
+The check tries the SHA-256 object and both named paths in gateway order, falling back only after 403 or 404. A 403 might mean either missing data or restricted access. A corrupt first response blocks fallback. The check reports storage bytes as seen by the publisher. Verify the authenticated staging route separately, particularly for releases with pinned layouts. Tracked files and user-installed local packs have separate delivery paths.
+
+To repair Three Cities, place the approved Avensky-TriCity.zip or Avensky-American-Cities.zip in the private archive using the sender below, or under its exact name in `staging/objects/`. Run World asset delivery manually on main and enable **repair**. The job matches the complete source to a reviewed digest, checks selected members against the active catalog and creates immutable runtime objects only for unresolved entries. No arbitrary ZIP is executed or extracted. The job verifies new objects by full download. Existing objects are never replaced.
+
+### Back up original assets before leaving a sync provider
+
+Use a dedicated, fully downloaded game ZIP folder. Include every volume of split downloads. The tool handles files ending in .zip up to 5,000,000,000 bytes each. Other file types, cloud-only items outside that folder and multipart formats like .z01 need separate coverage. Archive byte verification preserves the selected files and does not certify that a vendor pack is complete.
+
+From the main checkout on the computer holding the files, use Python 3.11+, GitHub CLI authenticated to github.com with workflow dispatch access, and OpenSSL 3. On Windows substitute `py -3` for `python3`.
+
+```sh
+python3 scripts/assets/original_archives.py --source "/path/to/game-zips" --show-files
+python3 scripts/assets/archive_tickets.py publish "/path/to/game-zips"
+```
+
+The first command inventories locally. The second requests short-lived encrypted grants and sends data directly to private storage. Only hashes, byte counts, file kinds, a public certificate and a request ID enter the ticket workflow. A retry verifies existing ZIPs and skips their upload. Save the final index ID separately. If a transfer stalls, retry with a new grant or use the operator route. Keep private filenames out of public job logs.
+
+| Private key under staging/objects/ | Use |
+| --- | --- |
+| `<sha256>` | Runtime model |
+| `originals/sha256/<sha256>.zip` | One immutable copy per unique ZIP |
+| `originals/indexes/<sha256>.json` | Verified relative paths, byte lengths and archive digests for one backup |
+
+For an operator with existing AWS CLI v2 access, use `python3 scripts/assets/original_archives.py --source "/path/to/game-zips" --upload` instead. Verify and restore with the operator identity into an empty directory with enough room for the downloads and the restored files.
+
+```sh
+python3 scripts/assets/original_archives.py --verify-index "$INDEX_SHA" --restore "/private/restore-test"
+```
+
+Compare the restored file list to the provider inventory, check multipart sets and open representative projects before retiring any source. Keep an independent copy. The backup performs no deletes, permission changes on existing objects or changes to game database records.
+
+### OneDrive Assets folder and large original files
+
+Use `asset_tree.py` for a mixed collection or any source over 5 GB. The original ZIP-only commands above remain available for version 1 backups. Version 2 stores file bytes and relative paths, including duplicate paths to identical content, empty files, split downloads, licenses, textures and loose models. Empty directories, permissions, version history and cloud sharing links are outside its scope. Back up only the dedicated game folder. All regular files under that folder are included.
+
+On Windows, select the synced **Assets** folder in your personal OneDrive. Confirm the path on your computer before publishing. Use Python 3.11 or newer, OpenSSL 3 and a GitHub CLI session authorized to run Avensky workflows. From the current main checkout in PowerShell, start with a local inventory.
+
+```powershell
+$assets = Join-Path $env:OneDriveConsumer 'Assets'
+py -3 scripts/assets/asset_tree.py inventory "$assets"
+```
+
+If the variable is empty, set `$assets` to the full folder path in File Explorer. Inventory only reads file metadata. Optional `inventory "$assets" --compare-city` opens the all-versions american-city-packs.zip and compares nested ZIP bytes by SHA-256 with the three individual district downloads. It can trigger downloads. Identical art in different packaging will not match. Both the bundle and standalone copies stay selected. Keep all 1K, 2K and 4K sources. The runtime detail setting is independent.
+
+After reviewing the totals and confirming the scope, make those files available offline and wait for sync to finish. Run the following command when ready to send the files.
+
+```powershell
+py -3 scripts/assets/asset_tree.py publish "$assets"
+```
+
+The sender uses the existing encrypted GitHub tickets. ZIPs up to 512 MiB can reuse the version 1 ZIP key. Other large files use independent 256 MiB parts under `staging/objects/originals/parts/<sha256>.part`. Small loose files share parts. This is application-level multipart storage. A large original is reassembled during recovery and has no single downloadable object. Splitting does not alter the original. The workstation needs space for the locally available originals and roughly 1 GiB of temporary data.
+
+Every part is conditionally created and read back. If interrupted, rerun the same publish command. It reads existing parts again and skips verified uploads. This costs bandwidth, including for retries. If an individual transfer cannot fit the ticket window, stop and retain the originals. The index is written only after verifying the source files again. Save the final recovery index ID separately. Never share grants, keys or signed URLs.
+
+For recovery use the existing approved AWS CLI operator identity on a host with room for the complete restored collection and temporary parts. Choose a new destination on the same filesystem as its parent. Substitute the printed index ID.
+
+```sh
+python3 scripts/assets/asset_tree.py restore "$INDEX_SHA" /private/assets-restore
+```
+
+The restore checks the index digest and each downloaded object, then verifies every reconstructed file before installing the tree. Compare with the OneDrive inventory and open representative projects with their textures before retiring any storage. Keep an independent backup. This process leaves the source and staging runtime unchanged.
+
+## Back up personal OneDrive from a phone
+
+Use a private terminal on a trusted cloud host that can stay running. The host streams the bytes and the phone handles sign-in. Use a persistent session such as tmux. Keep the terminal private. Never send a device code, bearer token, signed link or recovery ID to a public workflow, chat or issue.
+
+1. Use an app registration you control in [Microsoft Entra](https://entra.microsoft.com/). Choose an account type supporting personal Microsoft accounts. Under Authentication enable [public client flows](https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-registration). Set Microsoft Graph delegated Files.Read permission. Use the application (client) ID. No client secret is needed. Microsoft grants read access across your files. This tool restricts traversal to Assets and rejects shared shortcuts. MSAL retains sign-in tokens in process memory for renewal.
+2. Start in a current checkout of Avensky on the host with Python 3.11+, at least 1 GiB free for temporary data and outbound HTTPS. The GitHub sender uses the existing authenticated gh CLI with workflow dispatch access and OpenSSL 3. An approved staging writer with AWS CLI v2 can substitute operator for github. Keep the runtime reader read-only.
+3. Start with one small folder. Replace the example application ID and folder with your own. Omit --publish github for inventory only.
+
+```sh
+python3 -m venv "$HOME/.venv-avensky-backup"
+. "$HOME/.venv-avensky-backup/bin/activate"
+python -m pip install 'msal>=1.31,<2'
+export AVENSKY_ONEDRIVE_CLIENT_ID='your-public-application-id'
+python scripts/assets/onedrive_assets.py --folder 'Assets/Environment' --publish github
+```
+
+Open [Microsoft device sign-in](https://microsoft.com/devicelogin) on your phone. Enter only the code from your own terminal and confirm the app and account. Review counts and sizes before typing BACKUP. Press Enter to stop. For a separately reviewed inventory, supply --inventory-id with the exact printed inventory hash. A mismatch stops publication. The default folder is the entire Assets tree. Review it for unrelated files before expanding scope.
+
+Save the final recovery index ID privately. Use the restore command above with a new destination and check the restored Assets subfolder before scaling up. Every object is read back and checked. The tool rechecks the source inventory before sending the index. An interruption can leave verified parts without an index. Rerunning reads OneDrive bytes again and reuses matching stored objects. Budget for bandwidth and keep the source until you have tested recovery and have an independent backup. The tool never deletes files or changes the live game.

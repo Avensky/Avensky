@@ -98,3 +98,74 @@
   .phone-app-grid { grid-template-columns: repeat(6, minmax(0,1fr)); padding: .5rem; }
 }
 @media (max-width: 360px) { .phone-header { gap: .35rem; padding-right: .5rem; } }
+
+.phone-overlay { pointer-events: auto; }
+[data-phone-app=map] .phone-app-icon { background: #136d77; }
+.phone-overlay[data-map-size] {
+  --map-chrome: #0d212bf2;
+  --map-rule: #87c6d044;
+  --map-ink: #e7f8fc;
+  --gps-road: #324d5b;
+  --gps-road-edge: #6a8994;
+}
+.phone-overlay[data-map-size] .phone-shell {
+  width: 84vw;
+  height: 84dvh;
+  padding: 5px;
+  border-radius: 22px;
+  background: #09131b;
+  border-color: #68828c;
+  color: var(--map-ink);
+}
+.phone-overlay[data-map-size=full] {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: #09131b;
+}
+.phone-overlay[data-map-size=full] .phone-shell { width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; }
+[data-map-size] .phone-header { padding: 0 8px; background: var(--map-chrome); border-color: var(--map-rule); }
+[data-map-size] .phone-header h1 { font-size: 1rem; }
+[data-map-size] .phone-map-size { padding: 0 10px; font-size: .85rem; background: none; border: 0; color: #91e4db; }
+[data-map-size] .phone-screen { overflow: hidden; touch-action: auto; background: #102530; }
+[data-map-size] .map-full {
+  display: grid; grid-template-rows: minmax(0,1fr) auto;
+  width: 100%; height: 100%; margin: 0; position: relative; inset: auto;
+}
+[data-map-size] .map-rim { display: none; }
+[data-map-size] .map-viewport { height: 100%; min-height: 0; aspect-ratio: auto; }
+[data-map-size] .gps-map { background: #122831; border: none; touch-action: none; cursor: grab; }
+[data-map-size] .gps-map:active { cursor: grabbing; }
+[data-map-size] .map-north {
+  display: grid; place-items: center; top: 10px; right: 10px;
+  background: var(--map-chrome); color: var(--map-ink); font: bold 13px system-ui;
+  width: 32px; height: 32px; border: 1px solid var(--map-rule); border-radius: 50%;
+}
+[data-map-size] .map-full .gps-status {
+  position: absolute; top: 10px; left: 10px; z-index: 1;
+  max-width: calc(100% - 66px); padding: 7px 12px; pointer-events: none;
+  border: 1px solid var(--map-rule); border-radius: 16px; font: 600 13px/1.25 system-ui;
+  background: var(--map-chrome); color: #b3f5e9; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+}
+[data-map-size] .gps-controls {
+  background: var(--map-chrome); border-top: 1px solid var(--map-rule); padding: 0 5px; gap: 3px;
+  overflow: auto hidden; touch-action: pan-x; scrollbar-width: none;
+}
+[data-map-size] .map-full .gps-controls button, [data-map-size] .map-full .gps-place-list button {
+  min-height: 44px; min-width: 44px; padding: 4px 10px; border: 0;
+  font: 600 .85rem system-ui; color: var(--map-ink); background: transparent;
+}
+[data-map-size] .map-full .gps-controls button { flex: 1 0 auto; touch-action: pan-x; white-space: nowrap; }
+[data-map-size] .map-full .gps-controls [data-tactical-zoom] { font-size: 1.45rem; color: #99ece2; }
+[data-map-size] .map-full button:active { background: #30505b; }
+[data-map-size] .map-full .gps-place-list {
+  position: absolute; z-index: 2; bottom: 45px; width: 100%; max-height: calc(100% - 45px);
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); background: var(--map-chrome);
+}
+@media (max-width: 480px) {
+  .phone-overlay[data-map-size=large] .phone-shell { width: 94vw; }
+  [data-map-size] .phone-header { gap: 4px; }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .phone-app-grid { grid-template-columns: repeat(4, minmax(0,1fr)); align-content: safe center; gap: 4px; }
+  .phone-app-grid button { padding: 4px; gap: 2px; }
+  .phone-app-icon { width: clamp(34px, 10dvh, 48px); }
+}

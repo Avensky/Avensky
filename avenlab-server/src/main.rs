@@ -61,6 +61,7 @@ mod hauling;
 mod career_jobs;
 mod career_course;
 mod career_team_race;
+mod rookie_cup;
 mod uri;
 mod world_scheduler;
 
