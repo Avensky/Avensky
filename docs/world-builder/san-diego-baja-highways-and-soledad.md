@@ -752,3 +752,33 @@ had no horizontal gaps. The separate 8,572 Rapier probes retained their
 4.6 mm maximum vertical difference. Next, check lateral continuity across
 the boundaries between runs when their chord headings differ. R05 survey
 gates remain open. This is offline synthetic coverage only.
+
+### R05 · Both I-5 approaches to eastbound SR 905 · December 10, 2026
+
+Parent `4bfe2e6b70d2aa13b8163c43f7c5b843e03eb5cc`. The [August 4 Caltrans
+notice](https://dot.ca.gov/caltrans-near-me/district-11/news/20260804-i5sr905closure)
+identifies the northbound connector and describes the southbound connector
+in its detour. It is historical evidence for the movements. It does not
+establish current availability or authorize individual links.
+
+Run `node scripts/gis/review-interchange.mjs --pilot --native`, then
+repeat with `--native-east`. The first query misses the northbound
+connection. At its class 8 exit, an adjoining-node lookup found two
+class 2 SR 905 eastbound records at the same relative level. The second
+query adds only that class and road name inside the original bounds. The
+search requires a named ramp before class 2 and follows it to a class 1
+destination without switching back to another ramp.
+
+| Candidate movement | Original 58 records | Expanded 65 records |
+| --- | ---: | ---: |
+| SR 905 west to I-5 north | 6 segments | 6 segments |
+| I-5 north to SR 905 east | no match | 5 segments |
+| I-5 south to SR 905 east | 11 segments | 11 segments |
+
+No opposite-order matches. The expanded summary repeated byte for byte.
+All 1,237 Z values were zero. Three class 1 records still had blank
+status (two I-5 north, one I-5 south) and stayed excluded. Both commands
+returned 1 for unresolved review. All 88 tests passed across 13 suites
+on Node 24.22.3. No source geometry retained or installed. Next, check
+the westbound-to-southbound movement independently. Keep source rights,
+segment directions, vertical datum and measured deck gates closed.

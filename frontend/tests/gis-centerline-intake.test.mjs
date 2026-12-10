@@ -254,3 +254,44 @@ test("a matching road name cannot override level, status, node, code or endpoint
   arm.geometry.paths[0][0][0]=arm.attributes.frxcoord=10.1;
   assert.equal(reviewNativeSurvey(data).west905ToNorth5.forwardSegments,null);
 });
+
+test("eastbound study admits only SR 905 class 2 beyond a named I-5 ramp",()=>{
+  const options={eastbound:true};
+  const q=nativeSurveyURL(options).searchParams;
+  assert.equal(q.get("geometry"),surveyURL().searchParams.get("geometry"));
+  assert.equal(q.get("where"),surveyURL().searchParams.get("where")+
+    " OR (segclass='2' AND rd20full='SR-905 EB')");
+  const data=syntheticMovement();
+  const names=["I-5 NB","I-5 NB OFF RA","SR-905 EB","SR-905 EB"];
+  data.features.forEach((f,i)=>{ f.attributes.rd20full=names[i]; });
+  const middle=data.features[2].attributes;
+  middle.segclass="2";
+  assert.throws(()=>reviewNativeSurvey(data),/Invalid native/);
+  const survey=()=>reviewNativeSurvey(data,options);
+  const r=survey();
+  assert.deepEqual(r.north5ToEast905,{eligible:4,forwardSegments:4,reverseSegments:null});
+  assert.equal(r.south5ToEast905.forwardSegments,null);
+  assert.equal(r.directionVerified,false);
+  assert.equal(r.deckVerified,false);
+  for (const change of [{f_level:2},{segstat:" "},{oneway:"T"}]) {
+    const broken=structuredClone(data);
+    Object.assign(broken.features[2].attributes,change);
+    assert.equal(reviewNativeSurvey(broken,options).north5ToEast905.forwardSegments,null);
+  }
+  middle.rd20full="SR-905 WB";
+  assert.throws(survey,/Invalid native/);
+  middle.rd20full="SR-905 EB";
+  Object.assign(data.features[1].attributes,{segclass:"2",rd20full:"SR-905 EB"});
+  assert.equal(survey().north5ToEast905.forwardSegments,null);
+});
+
+test("southbound I-5 can enter a class 1 ramp but cannot use the northbound exit",()=>{
+  const data=syntheticMovement();
+  const names=["I-5 SB","SR-905 EB ON RA","SR-905 EB ON RA","SR-905 EB"];
+  data.features.forEach((f,i)=>{ f.attributes.rd20full=names[i]; });
+  data.features[1].attributes.segclass="1";
+  const result=()=>reviewNativeSurvey(data).south5ToEast905;
+  assert.deepEqual(result(),{eligible:4,forwardSegments:4,reverseSegments:null});
+  data.features[1].attributes.rd20full="I-5 NB OFF RA";
+  assert.equal(result().forwardSegments,null);
+});

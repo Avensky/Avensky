@@ -25,8 +25,12 @@ export function surveyURL() {
 
 // Check digitization against the source's own endpoint attributes in
 // California zone 6 (US survey feet). This does not establish travel order.
-export function nativeSurveyURL() {
+export function nativeSurveyURL({eastbound=false}={}) {
   const url = surveyURL();
+  // The northbound off-ramp ends at a class 2 section of SR 905.
+  // Preserve the original class 1/8/9 survey as a separate control.
+  if (eastbound) url.searchParams.set("where",
+    url.searchParams.get("where")+" OR (segclass='2' AND rd20full='SR-905 EB')");
   url.searchParams.set("f","json");
   url.searchParams.set("outSR","2230");
   url.searchParams.set("returnZ","true");
@@ -34,10 +38,14 @@ export function nativeSurveyURL() {
   return url;
 }
 
-// Caltrans names this movement. Compare the two possible readings of F
-// without assigning legal direction to any segment. Return counts only.
-function connectorLength(rows, reverse, toleranceFt) {
-  const source="SR-905 WB", target="I-5 NB";
+// Caltrans names the movements, not the individual segment identities.
+// Keep each candidate search on its own mainlines and connector names.
+const movements = {
+  west905ToNorth5: ["SR-905 WB","I-5 NB",["I-5 NB ON RA","I-5 NB RA"]],
+  north5ToEast905: ["I-5 NB","SR-905 EB",["I-5 NB OFF RA","SR-905 EB ON RA","SR-905 EB RA"]],
+  south5ToEast905: ["I-5 SB","SR-905 EB",["I-5 SB OFF RA","SR-905 EB ON RA","SR-905 EB RA"]],
+};
+function connectorLength(rows, reverse, toleranceFt, [source,target,ramps]) {
   const edges=rows.map(({a,path})=>{
     const ends=[
       {node:a.fnode,level:a.f_level,point:path[0]},
@@ -60,7 +68,11 @@ function connectorLength(rows, reverse, toleranceFt) {
       }
       // Restrict the comparison to the named connector. Class 1 can
       // occur within a ramp, so class alone cannot identify a mainline.
-      if (!["I-5 NB ON RA","I-5 NB RA"].includes(next.name)) continue;
+      // Only after a named ramp may the chain enter class 2. Follow it
+      // to the first class 1 target without hopping back to a ramp.
+      if (next.kind==="2") {
+        if (length===1 || next.name!==target) continue;
+      } else if (edge.kind==="2" || !ramps.includes(next.name)) continue;
       seen.add(next);
       queue.push({edge:next,length:length+1});
     }
@@ -68,20 +80,22 @@ function connectorLength(rows, reverse, toleranceFt) {
   return null;
 }
 
-export function reviewNativeSurvey(input) {
+export function reviewNativeSurvey(input,{eastbound=false}={}) {
   const sr=input?.spatialReference;
   if ((sr?.latestWkid ?? sr?.wkid)!==2230 || input?.error || input?.exceededTransferLimit ||
       !Array.isArray(input?.features) || !input.features.length || input.features.length>1000)
     throw Error("Incomplete native survey or wrong coordinate system");
   const ids=new Set(), toleranceFt=.01, eligible=[];
   const counts={"1":0,"8":0,"9":0};
+  if (eastbound) counts["2"]=0;
   const order={forward:0,reversed:0,ambiguous:0,unmatched:0,missing:0};
   const codes={F:0,T:0,B:0,unknown:0};
   const z={advertised:input.hasZ===true,zero:0,nonzero:0,missing:0};
   let unconfirmed=0, maxForwardErrorFt=null;
   for (const {attributes:a,geometry} of input.features) {
+    const extra = eastbound && String(a?.segclass)==="2" && a.rd20full==="SR-905 EB";
     if (!Number.isSafeInteger(a?.roadsegid) || a.roadsegid<=0 || ids.has(a.roadsegid) ||
-        !classes.includes(String(a.segclass))) throw Error("Invalid native survey record");
+        (!extra && !classes.includes(String(a.segclass)))) throw Error("Invalid native survey record");
     ids.add(a.roadsegid);
     counts[a.segclass]++;
     if (!["C","M"].includes(a.segstat)) unconfirmed++;
@@ -115,9 +129,11 @@ export function reviewNativeSurvey(input) {
   }
   return {status:"survey_reference_only",directionVerified:false,deckVerified:false,
     records:ids.size,counts,unconfirmed,toleranceFt,maxForwardErrorFt,order,codes,z,
-    west905ToNorth5:{eligible:eligible.length,
-      forwardSegments:connectorLength(eligible,false,toleranceFt),
-      reverseSegments:connectorLength(eligible,true,toleranceFt)}};
+    ...Object.fromEntries(Object.entries(movements).map(([name,movement])=>[name,{
+      eligible:eligible.length,
+      forwardSegments:connectorLength(eligible,false,toleranceFt,movement),
+      reverseSegments:connectorLength(eligible,true,toleranceFt,movement)
+    }]))};
 }
 
 async function fetchSurvey(url) {
@@ -250,19 +266,21 @@ export function reviewInterchange(input) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const file = process.argv[2];
-  if (!file || process.argv.length>4 && (file!=="--pilot" || !["--native","--trace"].includes(process.argv[3]) || process.argv.length>5))
-    throw Error("Usage: node scripts/gis/review-interchange.mjs --pilot [--native | --trace] | INPUT.geojson");
-  if (file==="--pilot" && process.argv[3]==="--native") {
-    const native=reviewNativeSurvey(await fetchSurvey(nativeSurveyURL()));
+  const [file,mode,...extra] = process.argv.slice(2);
+  if (!file || extra.length || (mode!==undefined &&
+      (file!=="--pilot" || !["--native","--native-east","--trace"].includes(mode))))
+    throw Error("Usage: node scripts/gis/review-interchange.mjs --pilot [--native | --native-east | --trace] | INPUT.geojson");
+  if (file==="--pilot" && ["--native","--native-east"].includes(mode)) {
+    const options={eastbound:mode==="--native-east"};
+    const native=reviewNativeSurvey(await fetchSurvey(nativeSurveyURL(options)),options);
     console.log(JSON.stringify(native,null,2));
     if (native.order.forward!==native.records || native.unconfirmed || native.codes.unknown ||
-        classes.some(c=>!native.counts[c]) || !native.west905ToNorth5.forwardSegments ||
-        native.west905ToNorth5.reverseSegments!==null) process.exitCode=1;
+        classes.some(c=>!native.counts[c]) || Object.keys(movements).some(name=>
+          !native[name].forwardSegments || native[name].reverseSegments!==null)) process.exitCode=1;
   } else {
     const input = file === "--pilot" ? await fetchSurvey(surveyURL()) : JSON.parse(readFileSync(file, "utf8"));
     const report = reviewInterchange(input);
-    if (process.argv[3] === "--trace") {
+    if (mode === "--trace") {
       if (file !== "--pilot") throw Error("Only the public pilot can request adjoining roads");
       report.adjoining = report.openEnds.length
         ? traceOpenEnds(report.openEnds, await fetchSurvey(adjoiningURL(report.openEnds))) : [];
