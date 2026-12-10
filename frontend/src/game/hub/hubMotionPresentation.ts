@@ -2,7 +2,7 @@ import type { PullUpFrame } from "./hubPullUp";
 import type { HubActor } from "./hubStore";
 
 export type HubMotionPresentation = { pullUp?: PullUpFrame; feet: readonly [number, number, number]; yaw: number };
-export type HubMotionActor = Pick<HubActor, "speed" | "grounded" | "swimming" | "climbing" | "climb_mode" | "climb_contact" | "climb_shift" | "vaulting" | "vault_progress" | "vault_height" | "vault_front" | "vertical_speed" | "dead" | "parkour"> & {
+export type HubMotionActor = Pick<HubActor, "speed" | "grounded" | "swimming" | "climbing" | "climb_mode" | "climb_contact" | "climb_shift" | "vaulting" | "vault_progress" | "vault_height" | "vault_front" | "vertical_speed" | "dead" | "parkour" | "taxi"> & {
   feet?: readonly [number, number, number]; yaw?: number; presentation?: HubMotionPresentation;
 };
 

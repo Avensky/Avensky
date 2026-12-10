@@ -1,0 +1,35 @@
+# Character animation coverage
+
+Run `node frontend/scripts/audit-animation-catalog.mjs --format markdown` for the current inventory.
+Run `node frontend/scripts/build-animation-thumbnails.mjs --check` for the standing, held and makeup drawings.
+Counts describe resolver IDs. The same motion can have more than one use.
+
+## December 10 review set
+
+| Surface | IDs | What to try |
+| --- | ---: | --- |
+| Hub | 40 | Run alongside a wall and jump. Tap jump again to push off. From a hang, keep jump held and use run plus lateral input to cross a gap. Also test descending, releasing, missing the next ledge and landing. See [locomotion review](LOCOMOTION_REVIEW.md). |
+| Standing motions | 223 | Open Wardrobe → Emotes → Roadside with the bag off. Try the twelve gestures below, alone and in a pose sequence. |
+| Cockpit | 29 | Choose a car with a fitted driving set. Try both shoulder checks, the passenger greeting, pedestrian wave, hill start and intersection stop. These six takes are parked previews. |
+| Held poses | 124 | Check a pose before and after a moving gesture. |
+| Makeup | 6 | Review in the existing mirror context. |
+
+## Playback and contact review
+
+- **Taxi pickup** uses Hail a cab while waiting and Thank the driver when ready. Both reuse the standing keys with separate hub IDs. The first stationary frame starts the gesture. Walking interrupts it. The same stage cannot repeatedly start it while the controller remains active. Riding has no standing cue. Taxi authority stays with the server.
+- **Solo interactions** include Double knock, Press elevator button, Offer a handshake and High five. They play in Wardrobe. Pairing actors or matching a door or button requires a measured target and its gameplay event.
+- **Social gestures** include After you, Wait for me, Keep it quiet, No idea, Double fist pump and Stretch break. Search by name or action. Check the palms, lips, hair, sleeves and waistband on dressed characters before signing off. These twelve standing additions are currently available without a bag.
+- **Driving** uses the existing seat, steering grip and pedal solver. Observe the mirror glance before a shoulder check, the hand returning to the rim after yielding and the right foot clearing the brake before throttle. Preview controls never change the live vehicle.
+- **Landings** use the articulated leg solver for hard impacts on rigs without custom running cycles. Confirm both feet stay near the ground and the pelvis recovers. Server damage and recovery timing remain independent.
+
+## Remaining integration and review
+
+| Area | Next acceptance check |
+| --- | --- |
+| World contacts | Match paired handshakes and high fives to consenting actors, cancel on separation, and bind knocks and button presses to measured surfaces. |
+| Vehicle interactions | Review reach in each fitted cockpit, check rear passenger seating and boarding, then evaluate which previews have corresponding live signals. |
+| Wardrobe | Check both starter body types and Dorian with fitted clothing, bag, long skirts and hair. Only enable a bag variant after checking its grip. |
+| Network and devices | Review mirrored transfers at low snapshot rates and run the sequence on phone and controller. Record the tested build and outfit with the result. |
+
+The audit covers the five resolver families above. Dialogue, NPC-only behavior,
+individual vehicle fits and gameplay interactions outside those resolvers require separate review.

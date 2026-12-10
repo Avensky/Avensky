@@ -162,6 +162,52 @@ test("independent finger curls stay bounded and preserve existing hand-shape pre
   } finally {await vite.close();}
 });
 
+test("hard impacts bend both rigs and pickup cues run once without moving the actor", async () => {
+  const vite=await createServer({
+    mode:"staging",server:{middlewareMode:true,hmr:false,ws:false},
+    appType:"custom",logLevel:"error",optimizeDeps:{noDiscovery:true,include:[]},
+  });
+  try {
+    const {createHubCharacterMotion}=await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
+    for (const gender of ["male", "female"]) {
+      const path = new URL(`./fixtures/villager-${gender}-rig.json`,import.meta.url);
+      const {scene} = await new GLTFLoader().parseAsync(await readFile(path,"utf8"),"");
+      const parent = new Group();
+      parent.add(scene);
+      scene.userData.animationRigName = gender === "male" ? "Rook" : "Vesper";
+      const motion = createHubCharacterMotion(scene);
+      const point = name => named(scene, name).getWorldPosition(new Vector3());
+      const frame = { feet:[0,0,0], yaw:0, speed:0, grounded:true, vertical_speed:0 };
+      const step = (n, extra = {}) => {
+        for (let i = 0; i < n; i++) motion.update(1/60, { ...frame, ...extra });
+      };
+      step(30);
+      const hips = point("pelvis").y, ankle = point("foot_r").y;
+      step(18, { grounded:false, vertical_speed:-10.4 });
+      step(7);
+      assert.ok(hips - point("pelvis").y > .075, gender + " flexes after a hard landing");
+      assert.ok(Math.abs(point("foot_r").y - ankle) < .04, gender + " keeps foot near the floor");
+      step(55);
+      assert.ok(Math.abs(hips - point("pelvis").y) < .025);
+      const waiting = { taxi:{stage:"waiting", cab:[3,0,1], yaw:0} };
+      step(60, waiting);
+      assert.ok(point("hand_r").y > point("head").y, "hails the taxi");
+      step(160, waiting);
+      assert.ok(point("hand_r").y < hips + .12, "does not loop while waiting");
+      step(42, { taxi:{...waiting.taxi, stage:"ready"} });
+      assert.ok(point("hand_r").y > hips + .28, "acknowledges pickup");
+      step(32, { taxi:{...waiting.taxi, stage:"riding"} });
+      assert.ok(point("hand_r").y < hips + .12);
+      step(22, waiting);
+      step(12, {...waiting, speed:2});
+      step(48, waiting);
+      assert.ok(point("hand_r").y < hips + .12, "does not restart after walking");
+      assert.deepEqual(parent.position.toArray(), [0,0,0]);
+      motion.dispose();
+    }
+  } finally {await vite.close();}
+});
+
 test("hand contacts follow the measured surface through display smoothing and release", async t => {
   const vite = await createServer({server:{middlewareMode:true,hmr:false,ws:false},
     appType:"custom",logLevel:"error",optimizeDeps:{noDiscovery:true,include:[]}});

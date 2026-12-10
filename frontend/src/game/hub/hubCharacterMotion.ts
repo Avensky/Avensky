@@ -8,6 +8,7 @@ import { createHubSkirt } from "./hubSkirt";
 import { walkSource } from "./walkSource";
 import { createHubHandContacts } from "./hubHandContacts";
 import { AnimationMixer, MathUtils, Vector3, type Object3D } from "three";
+import { HAIL_CAB, PICKUP_THANKS } from "../characters/everydayEmotes";
 import { buildEmoteClips, type Emote } from "../characters/garageEmotes";
 import type { HubActor } from "./hubStore";
 import { DEFAULT_GAIT_RIG, gaitCycleDistance, gaitPhase, gaitWrists, sampleHubGait, type GaitFootRig, type GaitRig } from "./hubGait";
@@ -20,13 +21,13 @@ export type { HubMotionPresentation } from "./hubMotionPresentation";
 
 export type HubGesture = { kind: "talk" | "toss" | "catch"; startedAt: number };
 type Pose = Emote["keys"][number][1];
-type Motion = "idle" | "walk" | "brisk" | "run" | "backRun" | "backWalk" | VaultMotion | HubJumpMotion | "runningJump" | "pullUp" | "air" | "tread" | "swim" | "climb" | "hang" | "shimmy" | "corner" | "dead" | HubGesture["kind"] | ParkourClip;
-const motions: readonly Motion[] = ["idle", "walk", "brisk", "run", "backRun", "backWalk", ...VAULT_MOTIONS, ...HUB_JUMP_MOTIONS, "runningJump", "pullUp", "air", "tread", "swim", "climb", "hang", "shimmy", "corner", ...PARKOUR_CLIPS, "dead", "talk", "toss", "catch"];
+type Motion = "idle" | "walk" | "brisk" | "run" | "backRun" | "backWalk" | VaultMotion | HubJumpMotion | "runningJump" | "pullUp" | "air" | "tread" | "swim" | "climb" | "hang" | "shimmy" | "corner" | "dead" | HubGesture["kind"] | ParkourClip | "hailCab" | "pickupThanks";
+const motions: readonly Motion[] = ["idle", "walk", "brisk", "run", "backRun", "backWalk", ...VAULT_MOTIONS, ...HUB_JUMP_MOTIONS, "runningJump", "pullUp", "air", "tread", "swim", "climb", "hang", "shimmy", "corner", ...PARKOUR_CLIPS, "dead", "talk", "toss", "catch", "hailCab", "pickupThanks"];
 type MotionState = { weights: Record<Motion, number>; speed: number; gestureTime: number };
 const createMotionState = (): MotionState => ({
   weights: { idle: 1, walk: 0, brisk: 0, run: 0, backRun: 0, backWalk: 0, vault: 0, vaultLowFar: 0, vaultHighNear: 0, vaultHighFar: 0,
     wallRunL: 0, wallRunR: 0, wallKickL: 0, wallKickR: 0, ledgeLeapL: 0, ledgeLeapR: 0,
-    heavyLand: 0, releaseGrip: 0, downClimb: 0, wallHold: 0,
+    hailCab: 0, pickupThanks: 0, heavyLand: 0, releaseGrip: 0, downClimb: 0, wallHold: 0,
     jumpTakeoff: 0, jumpRise: 0, jumpApex: 0, jumpFall: 0, jumpLand: 0, runningJump: 0, pullUp: 0, air: 0, tread: 0, swim: 0, climb: 0, hang: 0, shimmy: 0, corner: 0, dead: 0, talk: 0, toss: 0, catch: 0 },
   speed: 0, gestureTime: 0,
 });
@@ -201,6 +202,8 @@ export const createHubCharacterEmotes = (
     [.54, { rightHand: [-.85, -.2, .77], torso: [.035, -.045, 0] }],
     [.76, { rightHand: [-.86, -.37, .46] }], [1, {}],
   ] },
+  { ...HAIL_CAB, id: "hub-hailCab", name: "hailCab" },
+  { ...PICKUP_THANKS, id: "hub-pickupThanks", name: "pickupThanks" },
 ];
 export const HUB_CHARACTER_EMOTES = createHubCharacterEmotes();
 
@@ -236,6 +239,7 @@ function sampleMotionWeights(actor: MotionInput, gesture: HubGesture | undefined
   weights.tread = 0; weights.swim = 0; weights.climb = 0;
   weights.hang = 0; weights.shimmy = 0; weights.corner = 0; weights.dead = 0;
   weights.talk = 0; weights.toss = 0; weights.catch = 0;
+  weights.hailCab = weights.pickupThanks = 0;
   if (actor.swimming) {
     const stroke = MathUtils.smoothstep(speed, .08, .7);
     weights.idle = weights.walk = weights.brisk = weights.run = weights.air = 0;
@@ -308,8 +312,10 @@ export function createHubCharacterMotion(root: Object3D) {
   root.updateMatrixWorld(true);
   const rig = measureHubGait(root);
   const vaultRig = measureHubVaultRig(root);
-  const balance = rig.runner ? createHubBalance() : undefined;
   const contacts = createHubHandContacts(root);
+  // A rig with articulated legs can absorb a hard landing even without
+  // a fitted running cycle. Keep ordinary braking and banking opt-in.
+  const balance = rig.runner || contacts ? createHubBalance() : undefined;
   const skirt = createHubSkirt(root);
   const walkDistance = gaitCycleDistance("walk", rig);
   const briskDistance = gaitCycleDistance("brisk", rig);
@@ -326,6 +332,8 @@ export function createHubCharacterMotion(root: Object3D) {
   const presentation = createHubMotionPresentation();
   const travel = createLedgeTravel();
   const playback = createParkourPlayback();
+  let pickupStage: NonNullable<HubActor["taxi"]>["stage"] | undefined;
+  let pickupElapsed = 0, pickupDone = false;
   let hasFeet = false, direction = 1;
   let time = 0, phase = 0, disposed = false;
   // Edge-triggered visual takeoff/landing; never delays controller input.
@@ -345,6 +353,7 @@ export function createHubCharacterMotion(root: Object3D) {
     presentation.reset();
     travel.reset();
     playback.reset();
+    pickupStage = undefined; pickupElapsed = 0; pickupDone = false;
     motions.forEach((motion, index) => {
       weights[motion] = motion === "idle" ? 1 : 0;
       actions[index].setEffectiveWeight(weights[motion]); actions[index].time = 0;
@@ -383,7 +392,7 @@ export function createHubCharacterMotion(root: Object3D) {
       // The vault never enters free fall. Arm a single recovery only during
       // the descent and consume it on confirmed support. A blocked crossing
       // returns to ordinary airborne motion and cancels this pending load.
-      vaultImpact = balance && shown.vaulting && !shown.dead && !shown.swimming && !shown.climbing
+      vaultImpact = rig.runner && shown.vaulting && !shown.dead && !shown.swimming && !shown.climbing
         && (shown.vault_progress ?? 0) >= VAULT_CROSS_END
         ? 3.6 + 2.4 * MathUtils.smoothstep(shown.vault_height || DEFAULT_VAULT_HEIGHT, VAULT_MIN_HEIGHT, VAULT_MAX_HEIGHT) : 0;
       if (!freeAir || !continuous) launchElapsed = Infinity;
@@ -425,6 +434,23 @@ export function createHubCharacterMotion(root: Object3D) {
         state.weights.heavyLand = transitions.land * hard;
         for (const kind of ["idle", "walk", "brisk", "run", "backWalk", "backRun"] as const)
           state.weights[kind] *= 1 - transitions.land;
+      }
+      // A replicated pickup is a cue, never an instruction to move or
+      // board. Wait until idle. Once interrupted, don't replay on stopping.
+      const stage = actor.taxi?.stage;
+      if (stage !== pickupStage) {
+        pickupStage = stage; pickupElapsed = 0; pickupDone = false;
+      }
+      if (!pickupDone && (stage === "waiting" || stage === "ready")) {
+        const hail = stage === "waiting";
+        const duration = hail ? HAIL_CAB.duration : PICKUP_THANKS.duration;
+        const idle = supportedGround && !pull && transitions.land === 0 &&
+          state.weights.idle === 1 && Math.abs(actor.speed) < .035;
+        if (idle && pickupElapsed < duration) {
+          state.weights.idle = 0;
+          state.weights[hail ? "hailCab" : "pickupThanks"] = 1;
+          pickupElapsed += dt;
+        } else if (pickupElapsed > 0 || shown.dead) pickupDone = true;
       }
       if (shown.feet && Number.isFinite(shown.yaw)) {
         const dx = shown.feet[0] - priorFeet.x, dz = shown.feet[2] - priorFeet.z;
@@ -476,6 +502,7 @@ export function createHubCharacterMotion(root: Object3D) {
           : motion === "jumpTakeoff" ? Math.min(launchElapsed, clips[index].duration * .999)
           : motion === "jumpLand" || motion === "heavyLand" ? Math.min(landingElapsed, clips[index].duration * .999)
           : motion === "jumpRise" || motion === "jumpApex" || motion === "jumpFall" || motion === "air" ? .5
+          : motion === "hailCab" || motion === "pickupThanks" ? Math.min(pickupElapsed, clips[index].duration * .999)
           : motion === "toss" || motion === "catch" ? MathUtils.clamp(state.gestureTime, 0, clips[index].duration)
           : (motion === "talk" && gesture?.kind === "talk" ? state.gestureTime : time) % clips[index].duration;
       }
@@ -483,10 +510,12 @@ export function createHubCharacterMotion(root: Object3D) {
       mixer.update(0);
       root.updateMatrixWorld(true);
       const groundedPose = supportedGround && !pull && continuous && direction > 0 &&
-        !(state.weights.talk || state.weights.toss || state.weights.catch);
+        !(state.weights.talk || state.weights.toss || state.weights.catch || state.weights.hailCab || state.weights.pickupThanks);
       const compression = pull ? MathUtils.smoothstep(lift, .53, .74) * (1 - MathUtils.smoothstep(lift, .75, 1))
         : transitions.land * MathUtils.smoothstep(landingElapsed, 0, .085);
-      const load = balance?.sample(dt, groundedPose || pull ? shown.yaw : undefined, state.speed, compression);
+      const hardLanding = groundedPose && impactSpeed > 7 && compression > 0;
+      const load = balance?.sample(dt, rig.runner && (groundedPose || pull) || hardLanding ? shown.yaw : undefined,
+        rig.runner ? state.speed : 0, compression);
       const gripTime = park.vertical ? (park.descending ? -1 : 1) * park.phase * 1.55 : time;
       contacts?.apply(actor, dt, gripTime, progress, load, ledge, park.air);
       if (supportedGround || freeAir || (shown.climbing && !shown.dead &&

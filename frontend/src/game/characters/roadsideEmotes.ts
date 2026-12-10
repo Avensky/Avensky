@@ -1,3 +1,4 @@
+import { EVERYDAY_EMOTES } from "./everydayEmotes";
 import type { Emote } from "./garageEmotes";
 
 const glove = {
@@ -65,8 +66,9 @@ export const ROADSIDE_EMOTES = [
   ] },
 ] as const satisfies readonly Emote[];
 
+const ROAD_AND_CITY = [...ROADSIDE_EMOTES, ...EVERYDAY_EMOTES];
 const BAG_COMPATIBLE = ["062", "063", "064", "065", "066", "067"];
 
 export function availableRoadsideEmotes(bag: boolean) {
-  return bag ? ROADSIDE_EMOTES.filter(emote => BAG_COMPATIBLE.includes(emote.id)) : ROADSIDE_EMOTES;
+  return bag ? ROADSIDE_EMOTES.filter(emote => BAG_COMPATIBLE.includes(emote.id)) : ROAD_AND_CITY;
 }

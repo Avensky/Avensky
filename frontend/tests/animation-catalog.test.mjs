@@ -3,6 +3,9 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { loadAnimationCatalog } from "../scripts/audit-animation-catalog.mjs";
+import { CITY_DRIVING_TAKES, cockpitTakesForWheel } from "../src/game/characters/cockpitEmotes.ts";
+import { EVERYDAY_EMOTES } from "../src/game/characters/everydayEmotes.ts";
+import { sampleCityDriving } from "../src/game/preview/cityDrivingMotion.ts";
 
 const { buildAnimationCatalog, validateAnimationCatalog, auditAnimationCatalog, formatAnimationCatalogMarkdown } = await loadAnimationCatalog();
 const revision = { commit: "fixture", workingTree: "unknown" };
@@ -19,10 +22,10 @@ test("source catalog preserves bag variants, static poses and separate contextua
     "hub-backWalk","hub-vault","hub-vaultLowFar","hub-vaultHighNear","hub-vaultHighFar",
     "hub-jumpTakeoff","hub-jumpRise","hub-jumpApex","hub-jumpFall","hub-jumpLand","hub-runningJump","hub-pullUp","hub-dead"];
   const installed = movementClips.filter(id => catalog.records.some(record => record.id === id));
-  assert.equal(report.counts.records, 373 + installed.length);
+  assert.equal(report.counts.records, 373 + installed.length + 12 + 6 + 2);
   assert.equal(report.counts.uniqueIds, report.counts.records);
-  assert.deepEqual(report.counts.standingViews, { withoutBag: 209, withBag: 116, union: 211 });
-  assert.equal(report.counts.poseSequenceEligibleMotions, 183);
+  assert.deepEqual(report.counts.standingViews, { withoutBag: 221, withBag: 116, union: 223 });
+  assert.equal(report.counts.poseSequenceEligibleMotions, 195);
   const breathing = catalog.records.find(entry => entry.id === "001");
   assert.equal(breathing.authored.length, 2);
   assert.notDeepEqual(breathing.authored[0].emote.keys, breathing.authored[1].emote.keys, "bag adaptation must not be lost by ID deduplication");
@@ -35,6 +38,46 @@ test("source catalog preserves bag variants, static poses and separate contextua
   assert.equal(catalog.records.find(entry => entry.id === "051").playback.layerReview, "unknown", "Expressions are not automatically additive overlays");
   assert.equal(catalog.records.filter(entry => entry.provenance.origin === "imported-static-bvh").length, 117);
   assert.ok(catalog.records.every(entry => entry.playback.rigFitReview === "not-audited" && entry.provenance.licenseReview === "not-audited"));
+});
+
+test("everyday gestures resolve through Roadside and the two pickup states share their authored keys", () => {
+  const { records, references } = buildAnimationCatalog();
+  const get = id => records.find(record => record.id === id);
+  assert.equal(EVERYDAY_EMOTES.length, 12);
+  for (const { id } of EVERYDAY_EMOTES) {
+    assert.deepEqual(get(id).collections, ["Roadside"]);
+    assert.deepEqual(get(id).contexts, ["standing-without-bag"]);
+    assert.ok(get(id).finder.actions.length);
+    assert.ok(references.some(ref => ref.targetId === id && ref.relation === "pose-sequence-motion"));
+  }
+  for (const [id, hub] of [["hail-cab", "hub-hailCab"], ["pickup-thanks", "hub-pickupThanks"]]) {
+    assert.deepEqual(get(hub).authored[0].emote.keys, get(id).authored[0].emote.keys);
+  }
+});
+
+test("city driving takes use a fitted driving set and return to a neutral grip and pedals", () => {
+  const { records } = buildAnimationCatalog();
+  assert.equal(CITY_DRIVING_TAKES.length, 6);
+  for (const { id } of CITY_DRIVING_TAKES) {
+    assert.ok(records.find(take => take.id === id).requirements.includes("driving-set"));
+    assert.ok(!cockpitTakesForWheel(true, false).some(take => take.id === id));
+    assert.ok(cockpitTakesForWheel(true, true).some(take => take.id === id));
+    let peak = 0;
+    for (let n = 0; n <= 120; n++) {
+      const pose = sampleCityDriving(id, n / 120);
+      const values = Object.values(pose);
+      assert.ok(values.every(Number.isFinite));
+      if (!n || n === 120) assert.ok(values.every(v => v === 0));
+      for (const v of [pose.brake, pose.brakeFoot, pose.throttle, pose.clutch, pose.gesture]) assert.ok(v >= 0 && v <= 1);
+      assert.equal(pose.throttle * pose.brakeFoot, 0);
+      if (pose.brake) assert.equal(pose.brakeFoot, 1);
+      peak = Math.max(peak, ...values.map(Math.abs));
+    }
+    assert.ok(peak > .5);
+  }
+  assert.equal(sampleCityDriving("drive-check-left", .5).lookYaw, -sampleCityDriving("drive-check-right", .5).lookYaw);
+  assert.equal(sampleCityDriving("drive-passenger", .5, -1).lookYaw, -sampleCityDriving("drive-passenger", .5, 1).lookYaw);
+  assert.equal(sampleCityDriving("drive-honk", .5), undefined);
 });
 
 test("facial gestures are searchable, playable with either loadout and eligible for pose sequences", () => {
