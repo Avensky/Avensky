@@ -129,10 +129,10 @@ function faceCuts(faces, a, dx, dz) {
 
 // Match screenTracks on each chord. Join successive offsets by a straight
 // segment at each heading change so an unsupported corner cannot disappear.
-// Report only horizontal coverage on the selected apron, never a deck below.
-export function reviewRampFork(apron, path) {
-  const points = projectRampFork(apron,path);
-  const height = landSurvey([apron]), faces = [...terrainFaces([apron])];
+// Reuse the same physical owners as the centerline projection. Only a
+// wide-end turn can span two owners, never its sibling or another deck.
+export function reviewRampRun(owners, points) {
+  const height = landSurvey(owners), faces = [...terrainFaces(owners)];
   const gaps = [];
   let intervals = 0;
   function check(a,b,lateral) {
@@ -162,7 +162,7 @@ export function reviewRampFork(apron, path) {
       previous=to;
     }
   }
-  return {points,colliderIds:[apron.id],tracks:{intervals,gaps}};
+  return {points,colliderIds:owners.map(item=>item.id),tracks:{intervals,gaps}};
 }
 
 function projectOnPavement(surfaces, path) {
@@ -235,5 +235,5 @@ export function projectOpenRampTurn(mouths, {from, to, level, closed}, path) {
     const p = points.at(i ? -1 : 0);
     if (!Number.isFinite(landSurvey([item])(p.x,p.z))) throw Error("Reversed ramp path");
   }
-  return {points, colliderIds:owners.map(item => item.id)};
+  return reviewRampRun(owners,points);
 }

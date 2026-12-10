@@ -1,7 +1,7 @@
 import { lanePath, routePoints } from "../src/navigation/lanes/laneRoute.ts";
 import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
 import { laneTurn } from "../src/navigation/lanes/drivingLanes.ts";
-import { projectOpenRampTurn, projectRampArm, projectRampFork, reviewRampFork } from "./ramp-end-seam.mjs";
+import { projectOpenRampTurn, projectRampArm, projectRampFork, reviewRampRun } from "./ramp-end-seam.mjs";
 
 // A closure can renumber every following lane. Resolve the directed pair
 // anew on the supplied driving map and require exactly one legal exit.
@@ -69,7 +69,8 @@ export function reviewRampPassage(mouths, request, map) {
   if (a.road!==(merge ? link.id : common.id) || b.road!==(merge ? common.id : link.id))
     throw Error("Unbound GPS fork");
   const yieldTo = forkPriority(map,a,path[index+1],merge && link.taperBeside,request.closed);
-  const fork = reviewRampFork(mouth.pavement,[a.end,...laneTurn(a,b)]);
+  const onApron = path => reviewRampRun([mouth.pavement],projectRampFork(mouth.pavement,path));
+  const fork = onApron([a.end,...laneTurn(a,b)]);
   // In this single-lane trial each authored link chord owns one lane.
   // A stale same-road exit can bypass several chords without leaving the
   // permitted road IDs, even when both end turns are still correct.
@@ -91,9 +92,9 @@ export function reviewRampPassage(mouths, request, map) {
     }
   }
   const raw = routePoints(map,apronPath,map.lanes[apronPath[0]].start,map.lanes[apronPath.at(-1)].end);
-  const apronRun = {points:projectRampFork(mouth.pavement,raw),colliderIds:[mouth.pavement.id]};
+  const apronRun = onApron(raw);
   const terminal = merge ? lanes[0] : lanes.at(-1);
-  const armRun = {points:projectRampArm(arm,terminal),colliderIds:[arm.id]};
+  const armRun = reviewRampRun([arm],projectRampArm(arm,terminal));
   const runs = merge ? [armRun,turn,apronRun] : [apronRun,turn,armRun];
   return {turn,fork,roads,lanes:path.length,runs,yieldTo};
 }

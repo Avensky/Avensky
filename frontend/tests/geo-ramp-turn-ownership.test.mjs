@@ -13,6 +13,8 @@ for (const movement of ["merge","diverge"]) {
       const owners = [deck.pavement.id,arm.id];
       if (movement==="merge") owners.reverse();
       assert.deepEqual(result.colliderIds,owners);
+      assert.ok(result.tracks.intervals>0);
+      assert.deepEqual(result.tracks.gaps,[]);
       assert.ok(result.points.some(p=>Math.abs(p.z-72)<1e-5 && Math.abs(p.y-path[0].y-.04)<1e-5));
       assert.deepEqual(projectOpenRampTurn(decks.toReversed(),request,path),result);
       assert.throws(()=>projectOpenRampTurn(decks,request,path.toReversed()),/Reversed/);
@@ -78,3 +80,24 @@ test("each open projection hits its named owner on either side of a stacked join
     }
   }
 });
+
+for (const movement of ["merge","diverge"]) {
+  test(movement+" cannot borrow a sibling arm for the outside track after the apron", () => {
+    const deck=trial(movement,1,6);
+    const [main,sibling]=deck.continuations;
+    // The center stays inside the main arm. One offset crosses onto the
+    // flush sibling for precisely the metre beyond the common end row.
+    const x=Math.sign(sibling.arm.position[0])*3;
+    const shifted=main.path.map(p=>({...p,x}));
+    const turn=projectOpenRampTurn([deck],main.request,shifted);
+    const {gaps}=turn.tracks;
+    assert.ok(gaps.length>0);
+    assert.ok(Math.abs(gaps.reduce((sum,g)=>sum+g.lengthM,0)-1)<1e-6);
+    for (const {from,to} of gaps) {
+      assert.ok(Math.min(from.z,to.z)>=72-1e-6);
+      assert.ok(Math.abs(from.x-sibling.arm.position[0])<sibling.arm.size[0]/2);
+    }
+    const closed=new Set([sibling.arm.id]);
+    assert.deepEqual(projectOpenRampTurn([deck],{...main.request,closed},shifted),turn);
+  });
+}

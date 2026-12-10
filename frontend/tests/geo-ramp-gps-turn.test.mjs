@@ -151,7 +151,7 @@ for (const movement of ["merge","diverge"]) {
     const map=buildDrivingMap(decks.flatMap(d=>[...d.navigation,...d.continuations.map(c=>c.arm)]));
     const world=makeWorld({objects:decks.flatMap(d=>[d.pavement,...d.continuations.map(c=>c.arm)])});
     t.after(()=>world.free());
-    let probes=0, maxErrorM=0;
+    let probes=0, maxErrorM=0, intervals=0;
     for (const deck of decks) for (const {request,arm} of deck.continuations) {
       const {runs}=reviewRampPassage(decks,request,map);
       const owners=[deck.pavement.id,arm.id];
@@ -162,6 +162,9 @@ for (const movement of ["merge","diverge"]) {
           const a=runs[i-1].points.at(-1), b=run.points[0];
           assert.ok(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<1e-5);
         }
+        assert.ok(run.tracks.intervals>0);
+        assert.deepEqual(run.tracks.gaps,[]);
+        intervals+=run.tracks.intervals;
         const trace=screenTracks(world,run.points,run.colliderIds);
         assert.equal(trace.missing,0,JSON.stringify(trace));
         assert.ok(trace.probes>0 && trace.maxErrorM<.005);
@@ -169,7 +172,7 @@ for (const movement of ["merge","diverge"]) {
         maxErrorM=Math.max(maxErrorM,trace.maxErrorM);
       }
     }
-    t.diagnostic(JSON.stringify({movement,probes,maxErrorM}));
+    t.diagnostic(JSON.stringify({movement,probes,maxErrorM,intervals}));
     const {link,request}=decks[0].continuations[1];
     const ids=map.lanes.flatMap((l,i)=>l.road===link.id ? [i] : []);
     const stale=structuredClone(map);

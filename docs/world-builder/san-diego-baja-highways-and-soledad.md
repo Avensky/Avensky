@@ -736,3 +736,19 @@ Node 24.22.3 passed 84 tests across the 13 suites above with zero skips.
 No installed layout, wheel replay or device result changed. Next, extend
 the interval comparison to the wide end where two pavement owners meet.
 R05 still needs direction, status, rights, vertical datum and deck evidence.
+
+### R06 · Track ownership through the wide end
+
+Parent `4e60504a3b1e8b726214d205f2c15f873383b4da`. Each of the three
+runs now checks its own footprint. Only the wide-end turn can use both
+the apron and its bound outer arm. Shifting the synthetic centerline
+3 m toward the sibling leaves the center supported but puts one track
+over that sibling for exactly 1 m. Both merge and diverge reported the
+missing metre with the sibling open and closed.
+
+All 86 tests passed across the same 13 Node suites with zero skips.
+Within the eight nominal passages, 932 merge and 932 diverge intervals
+had no horizontal gaps. The separate 8,572 Rapier probes retained their
+4.6 mm maximum vertical difference. Next, check lateral continuity across
+the boundaries between runs when their chord headings differ. R05 survey
+gates remain open. This is offline synthetic coverage only.
