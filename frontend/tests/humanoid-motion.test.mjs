@@ -143,6 +143,20 @@ test("Vesper's narrower stance follows the supporting foot and preserves contact
   assert.deepEqual(a, last);
 });
 
+test("Ribbon flares clear the passing leg without widening a planted step", () => {
+  const low = [.002, .035, -.1, .02, .14], high = [0, .2, .1, 0, .7];
+  const start = { feet: { l: low, r: high } };
+  const walk = { keys: [[0, start], [.5, { feet: { l: high, r: low } }], [1, start]] };
+  const [a, b, end] = fitVesperWalk(walk, "pants-04").keys.map(([, p]) => p.feet);
+  assert.deepEqual(a, end);
+  assert.deepEqual(a.l, low);
+  assert.deepEqual(b.r, low);
+  assert.ok(a.r[0] < 0 && b.l[0] === -a.r[0]);
+  assert.deepEqual(a.r.slice(1), high.slice(1));
+  assert.deepEqual(fitVesperWalk(walk, "pants-02"), fitVesperWalk(walk));
+  assert.deepEqual(start.feet.r, [0, .2, .1, 0, .7]);
+});
+
 test("walk review smoothly reduces ground speed and holds the same native idle at the end", () => {
   for (const duration of [.7, 1.33, 2]) {
     const sample = t => walkStopSample(t, duration);

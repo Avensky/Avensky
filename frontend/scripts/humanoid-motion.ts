@@ -250,8 +250,16 @@ export const vesperWalkStride = (rig: GaitRig) => 1.18 * rig.scale;
 
 // Vesper carries her weight over a narrower base. Drop the free hip as its
 // foot rises, counter-rotate the chest and keep the head steady. Stance moves
-// the rest anchors, leaving the fitted foot trajectories and timing intact.
-export function fitVesperWalk(walk: Emote): Emote {
+// the rest anchors without changing contact timing.
+export function fitVesperWalk(walk: Emote, pantsId?: string): Emote {
+  // The wide Ribbon flares meet at mid-swing. Arc only the raised foot
+  // outward, returning to its original track well before heel strike.
+  type Foot = NonNullable<Pose["feet"]>["l"];
+  const clearCuff = (foot: Foot, side: number): Foot => {
+    if (!foot || foot[1] <= .065) return foot;
+    const [x, height, ...rest] = foot;
+    return [x + side * .022 * MathUtils.smoothstep(height, .065, .185), height, ...rest];
+  };
   const soften = (arm: Pose["left"]): Pose["left"] => {
     if (!arm || arm[0][1] >= 0) return arm;
     const [[x, y, z], [a, b, c]] = arm;
@@ -265,6 +273,8 @@ export function fitVesperWalk(walk: Emote): Emote {
     return [time, {
       ...pose, stance: .74, pelvis: [pitch, yaw, roll + drop], torso: [lean, twist, bank - drop],
       left: soften(pose.left), right: soften(pose.right),
+      feet: pantsId === "pants-04" && pose.feet
+        ? { l: clearCuff(pose.feet.l, 1), r: clearCuff(pose.feet.r, -1) } : pose.feet,
     }] as const;
   }) };
 }

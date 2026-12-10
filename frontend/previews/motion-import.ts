@@ -141,17 +141,17 @@ async function start() {
         loop: loop.checked, speed: loop.checked && speeds[kind] ? speeds[kind] : undefined,
       };
       const vesper = walk && hero.name === "Vesper";
-      const fitFor = (target: typeof rig) => {
+      const fitFor = (target: typeof rig, pantsId?: string) => {
         const raw = importMotion(sourceScene, sourceClip, target, {
           ...options, maxStride: vesper ? vesperWalkStride(target) : undefined,
         });
         const fitted = walk ? fitUprightWalk(raw) : raw;
-        return { raw, fitted: vesper ? fitVesperWalk(fitted) : fitted };
+        return { raw, fitted: vesper ? fitVesperWalk(fitted, pantsId) : fitted };
       };
       const base = fitFor(rig);
       const idle = motions.find(motion => motion.name === "idle")!;
       if (pants) {
-        candidate = fitFor(pants.rig).fitted;
+        candidate = fitFor(pants.rig, pants.item.id).fitted;
         clips = buildEmoteClips(root, stop.checked ? [base.fitted, idle] : [base.fitted]);
         pantsClips = buildEmoteClips(pants.model.root, stop.checked ? [candidate, pants.idle] : [candidate]);
         canvas.setAttribute("aria-label", "Vesper in a skirt on the left and " + pants.item.label + " on the right");
