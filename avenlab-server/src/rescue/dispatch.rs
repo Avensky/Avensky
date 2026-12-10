@@ -12,6 +12,34 @@ pub(super) enum Response {
     Driver { player: String, body: RigidBodyHandle },
 }
 
+// The generated patrol has no physics body. Its furthest horizontal
+// corner (rear bar at 3.90 m, half-width 0.97 m) fits a 4.1 m radius.
+// Enclose the caller's chassis for any orientation about the body origin.
+fn pass_radius(car: &Vehicle) -> f32 {
+    let half = Vector::from(car.config.chassis_half_extents);
+    let offset = Vector::from(car.config.chassis_com_offset);
+    4.1 + half.norm() + offset.norm()
+}
+
+fn path_clear(mut cursor: Cursor, turn: Option<Turn>, mut seconds: f64, p: Vector<f32>, radius: f32) -> bool {
+    // A half-second preview can cross the caller between endpoints.
+    // Bound travel on curves too, refining only near the caller.
+    while seconds > 0. {
+        let [x, z, _] = cursor.pose();
+        let distance = (x - p.x).hypot(z - p.z);
+        if distance > radius + 14. * seconds as f32 {
+            return true;
+        }
+        let step = seconds.min(f64::from(SIMULATION_DT));
+        if distance <= radius + 14. * step as f32 {
+            return false;
+        }
+        cursor = cursor.advance(step, turn);
+        seconds -= step;
+    }
+    true
+}
+
 impl Request {
     pub(super) fn driver(&self) -> Option<&str> {
         match (&self.response, self.line.as_ref().map(|l| &l.source)) {
@@ -35,6 +63,14 @@ impl WorldRuntime {
         })
     }
 
+    pub(super) fn caller_blocks_patrol(&self, cursor: Cursor, turn: Option<Turn>, seconds: f64) -> bool {
+        self.physics.vehicles.values().any(|car| {
+            if car.tires.request.is_none() { return false; }
+            let p = *self.physics.bodies[car.body].translation();
+            p.y.abs() <= 4. && !path_clear(cursor, turn, seconds, p, pass_radius(car))
+        })
+    }
+
     /// Search the five directed routes only on a fresh call. The trajectory
     /// preview and actual driving use the same lane speeds and junctions.
     pub(super) fn plan_patrol(&self, caller: &str) -> Option<Response> {
@@ -46,6 +82,7 @@ impl WorldRuntime {
         if p.y.abs() > 4. {
             return None;
         }
+        let radius = pass_radius(&self.physics.vehicles[caller]);
         let turn = Turn::for_call(p.x, p.z);
         let mut best = None;
         let mut limit = ROUTE_LIMIT;
@@ -68,6 +105,9 @@ impl WorldRuntime {
                         remaining: travel,
                     });
                     limit = travel;
+                    break;
+                }
+                if !path_clear(cursor, Some(turn), 0.5, p, radius) {
                     break;
                 }
                 travel += 0.5;

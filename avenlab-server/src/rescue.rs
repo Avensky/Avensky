@@ -393,6 +393,9 @@ impl WorldRuntime {
             // Hold at the approach, before the tornado cleanup barriers.
             let storm = self.physics.works.site.as_ref()
                 .is_some_and(|site| (here-Vector::from(site.center)).norm_squared() < 30.*30.);
+            // A rejected unit still follows its regular lane. Hold that
+            // patrol too, without spending any of its dispatch travel time.
+            let blocked = self.caller_blocks_patrol(unit.cursor(i), None, f64::from(SIMULATION_DT));
             let response = self.physics.vehicles.values_mut().find_map(|v| {
                 match v.tires.request.as_mut()?.response.as_mut()? {
                     Response::Patrol {unit,turn,remaining} if *unit == i => Some((*turn,remaining)),
@@ -401,7 +404,7 @@ impl WorldRuntime {
             });
             let unit = &mut self.physics.soil.fleet[i];
             if let Some(start) = job { unit.stopped = Some(start); }
-            else if accident || storm || response.as_ref().is_some_and(|(_,r)| **r <= 0.) {
+            else if blocked || accident || storm || response.as_ref().is_some_and(|(_,r)| **r <= 0.) {
                 unit.stopped.get_or_insert(now);
             } else {
                 unit.stopped = None;
@@ -442,8 +445,12 @@ impl WorldRuntime {
                         _ => None,
                     }
                 });
-                let next = if stop { pos } else {
-                    cursor.advance(response.map_or(0.5,|(_,r)| r.min(0.5)),response.map(|(turn,_)| turn)).pose()
+                let seconds = response.map_or(0.5,|(_,r)| r.min(0.5));
+                let turn = response.map(|(turn,_)| turn);
+                let next = if stop || self.caller_blocks_patrol(cursor, turn, seconds) {
+                    pos
+                } else {
+                    cursor.advance(seconds, turn).pose()
                 };
                 patrols.push(Patrol {id:i,pose:pos,next,
                     stopped:stop,since:unit.stopped,target:None,pulling:false});

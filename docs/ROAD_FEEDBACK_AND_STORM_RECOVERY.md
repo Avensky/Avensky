@@ -450,3 +450,44 @@ clearance at the stop only. Also reproduce short low leads through
 dispatch before tightening the margin. A separate synthetic probe at
 y = 0.30 m and 135° from rearward crossed the mesh at 4 and 5 m
 horizontal reach with slack. Sierra gaps and red hook identity remain open.
+
+## TW-01 patrol approach clearance · parent `798e67aca3581c095990db29482108a4c829798e`
+
+The Harbor replay's synthetic BRZ at (-321, 1, -264) had a clear cable
+at the planned stop. Unit 0 nevertheless passed just 1.002 m from its
+center on the way there. Apply only the new `patrol_cannot_drive` test
+to the parent and run
+`cargo test --locked --manifest-path avenlab-server/Cargo.toml patrol_cannot_drive -- --nocapture`
+to reproduce the wrong assignment and see the PATROL_PASS row.
+
+Dispatch now checks each half-second of travel before considering a
+further stop. The 4.1 m patrol radius encloses its generated body in
+plan. The caller radius uses chassis half-extents and the offset from
+the body origin. The 14 m/s maximum lane speed bounds travel between
+samples. These conservative circles may rule out close passes. Normal
+patrol movement and packet previews also check active roadside callers
+at patrol elevation. This is limited to active requests, without general
+traffic avoidance or a new rigid body.
+
+| Same stopped caller | Parent | With path check |
+| --- | ---: | ---: |
+| Assigned unit and ETA | 0 at 12 s | 3 at 19 s |
+| Closest unit 0 center in first 3 s | 1.002 m | 6.659 m |
+| Furthest unit 0 preview X in first 3 s | −299 m | −327.583 m |
+
+Unit 0 held while unit 3 approached in the opposite lane and pulled
+toward its rear anchor by 24 s. Cancellation released the hold. The separate forward
+cable test now puts the BRZ beside the lane at Z = −256 m. Unit 0 still
+rejects the forward hail, passes beside it and attaches from beyond.
+The original Z = −264 m case remains in the new regression.
+
+Repeat the previous combined command with both trace flags and
+`--test-threads=4`. All 32 focused server tests, 28 Node tests, two
+standalone brake checks and four cable traces passed. The 18 tap turns,
+nine steady turns, two Harbor climbs, six powered exits and 18 skid
+comparisons matched the parent. No steering, traction or input changes.
+Timed server service with a fixed chassis and real impulses does not
+verify rendered contact, a live network or physical controls.
+
+Next, exercise the short low lead through actual dispatch. Sierra
+attachment gaps and identification of the red hook remain open.

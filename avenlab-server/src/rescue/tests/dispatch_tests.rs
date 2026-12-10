@@ -122,8 +122,8 @@ fn routed_patrol_turns_at_the_junction_and_uses_its_actual_winch() {
 #[test]
 fn forward_caller_gets_a_clear_patrol_approach_before_hookup() {
     let (mut room, car, _) = course();
-    // Synthetic stopped BRZ just ahead of eastbound unit zero on Harbor Loop.
-    let start = vector![-321., 1., -264.];
+    // Forward BRZ beside the lane, with space for unit zero to pass.
+    let start = vector![-321., 1., -256.];
     let w = &mut room.physics;
     w.bodies[car].set_translation(start, true);
     w.bodies.propagate_modified_body_positions_to_colliders(&mut w.colliders);
@@ -194,4 +194,60 @@ fn patrol_clearance_rotates_with_the_truck_and_rechecks_a_live_pull() {
     assert_eq!(room.physics.bodies[car].linvel().norm(), 0.);
     assert!(room.unit_available(0, "helper"));
     assert!(room.physics.soil.fleet[0].stopped.is_none());
+}
+
+#[test]
+fn patrol_cannot_drive_through_a_stopped_caller_to_reach_a_clear_hookup() {
+    let (mut room, car, _) = course();
+    let start = vector![-321., 1., -264.];
+    let w = &mut room.physics;
+    w.bodies[car].set_translation(start, true);
+    w.bodies.propagate_modified_body_positions_to_colliders(&mut w.colliders);
+    w.query_pipeline.update(&w.colliders);
+    let rear = anchor(0, &w.soil.fleet[0]);
+    assert!(room.unobstructed(start, rear, car, &Source::Patrol(0)));
+    assert!(room.roadside("target", "hail").is_err());
+    let response = room.roadside("target", "call").unwrap();
+    let (tx, mut rx) = crate::outbox::channel();
+    room.game.clients.insert("target".into(), tx);
+    let mut closest = f32::INFINITY;
+    let mut preview_x = f64::NEG_INFINITY;
+    for tick in 0..=180 {
+        room.game.tick = tick;
+        room.physics.simulation_time_s = tick as f64 / 60.;
+        room.service_roadside();
+        let [x, z, _] = room.physics.soil.fleet[0].cursor(0).pose();
+        closest = closest.min((x-start.x).hypot(z-start.z));
+        if tick % 30 == 0 {
+            let packet: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+            let unit = packet["patrols"].as_array().unwrap().iter().find(|p| p["id"] == 0).unwrap();
+            preview_x = preview_x.max(unit["next"][0].as_f64().unwrap());
+        }
+    }
+    println!("PATROL_PASS dispatch={} closest_m={closest} preview_x={preview_x}", response["dispatch"]);
+    assert_eq!(response["dispatch"]["id"], 3);
+    assert!(closest > 6. && preview_x < -327.);
+    let stopped = room.physics.soil.fleet[0].cursor(0).pose();
+    assert!(room.physics.soil.fleet[0].stopped.is_some());
+    // The opposite lane still supplies a real cable and a pull toward its anchor.
+    for tick in 181..=1440 {
+        room.game.tick = tick;
+        room.physics.simulation_time_s = tick as f64 / 60.;
+        room.service_roadside();
+        assert_eq!(room.physics.soil.fleet[0].cursor(0).pose(), stopped);
+        if tick % 30 == 0 {
+            let _ = rx.try_recv().unwrap();
+        }
+    }
+    let job = room.physics.vehicles["target"].tires.request.as_ref().unwrap();
+    assert_eq!(job.patrol(), Some(3));
+    assert!(job.pulling(room.physics.simulation_time_s));
+    let delta = anchor(3, &room.physics.soil.fleet[3]) - start;
+    let velocity = room.physics.bodies[car].linvel();
+    println!("PATROL_PULL delta={delta:?} velocity={velocity:?}");
+    assert!(delta.z < 0. && velocity.z < 0.);
+    assert!(velocity.dot(&delta.normalize()) > 1.);
+    room.roadside("target", "cancel").unwrap();
+    room.service_roadside();
+    assert!(room.physics.soil.fleet[0].cursor(0).pose()[0] > stopped[0]);
 }
