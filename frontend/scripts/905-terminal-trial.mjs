@@ -12,7 +12,7 @@ import { compareConnector, reviewRampRun } from "./ramp-end-seam.mjs";
 
 const east = "bi-sr905-0";
 
-function vertices(item) {
+export function vertices(item) {
   if (!item?.solid || item.yaw !== 0 || item.terrain?.columns !== 2 ||
       item.terrain.surface !== "firm" || item.terrain.traffic !== "two-way")
     throw Error("Expected an unrotated two-way pavement grid");
@@ -25,7 +25,6 @@ function edgeError(a,b) {
 }
 
 export function matchTerminal(western,eastern,keepWest,mode) {
-  if (!["exact","packed","anchored"].includes(mode)) throw Error("Unknown precision mode");
   const west = vertices(western), east = vertices(eastern);
   const a = west.slice(-2), b = east.slice(0,2);
   const center = row => row[0].map((v,i)=>(v+row[1][i])/2);
@@ -37,6 +36,17 @@ export function matchTerminal(western,eastern,keepWest,mode) {
     throw Error("Incompatible SR 905 terminal widths or orientation");
   const source = keepWest ? eastern : western;
   const points = keepWest ? [...a,...east.slice(2)] : [...west.slice(0,-2),...b];
+  const patch = trialRibbon(source,points,mode);
+  const result = vertices(patch);
+  const seamM = keepWest ? edgeError(a,result.slice(0,2)) : edgeError(result.slice(-2),b);
+  const farM = keepWest ? edgeError(east.slice(-2),result.slice(-2)) : edgeError(west.slice(0,2),result.slice(0,2));
+  const bytesDelta = Buffer.byteLength(JSON.stringify(patch.terrain.points)) -
+    Buffer.byteLength(JSON.stringify(source.terrain.points));
+  return {patch,seamM,farM,bytesDelta};
+}
+
+export function trialRibbon(source,points,mode) {
+  if (!["exact","packed","anchored"].includes(mode)) throw Error("Unknown precision mode");
   const rows = [];
   for (let i=0; i<points.length; i+=2) rows.push(points.slice(i,i+2));
   const patch = terrainPatch(source.id,source.name,rows,source.color,"terrain-grid","firm");
@@ -62,12 +72,8 @@ export function matchTerminal(western,eastern,keepWest,mode) {
     // Isolate edge alignment before terrainPatch rounds normalized vertices.
     patch.terrain.points = points.map(p=>p.map((v,i)=>(v-patch.position[i])/patch.size[i]));
   }
-  const result = vertices(patch);
-  const seamM = keepWest ? edgeError(a,result.slice(0,2)) : edgeError(result.slice(-2),b);
-  const farM = keepWest ? edgeError(east.slice(-2),result.slice(-2)) : edgeError(west.slice(0,2),result.slice(0,2));
-  const bytesDelta = Buffer.byteLength(JSON.stringify(patch.terrain.points)) -
-    Buffer.byteLength(JSON.stringify(source.terrain.points));
-  return {patch,seamM,farM,bytesDelta};
+  vertices(patch);
+  return patch;
 }
 
 function terminalRoutes(objects,ramp,west) {

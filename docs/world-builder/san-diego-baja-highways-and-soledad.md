@@ -1108,3 +1108,30 @@ passed for both scripts and their tests. No installed changes, surveyed
 deck conclusions, server driving or physical-device results. Next, try
 a shared synthetic apron across these four owner switches, preserving
 the I-5 through lanes, then rerun the full profiles and offset tracks.
+
+### R06 · Static shared apron across I-5
+
+Based on `6c96a24cde63106783a3102569957972b21a7202`. Run
+`node frontend/scripts/905-apron-trial.mjs` on Node 24.22.3.
+The synthetic comparison retains both anchored SR 905 alternatives,
+the generated GPS plan and the shared western collider. Baselines
+also exposed two offset gaps (0.418 and 0.974 m) from bi-i5-1-0
+to bi-i5-0-1, with six missing track hits and four center misses.
+No axle estimate crosses that gap.
+
+The trial shares the northern I-5 edge at assumed game Y 4.57 m,
+holds 30% of each adjoining I-5 cell flat and varies the flat
+fraction of the last western cell. At 50%, the east-aligned variant
+still separates by 22 mm at a corner outside the tracks. At 52% both
+variants agree throughout the overlap. All four turns and both through
+movements had continuous profiles, zero track steps or gaps and no
+missing static Rapier hits (9,906 offset and 4,953 center probes per
+variant). Minimum static centerline margins exceeded 96 mm for the
+low car and 292 mm for the truck. The fixed GPS heights still differ
+from track hits by up to 0.576 m. Next, compare projected GPS heights
+on the same directed routes and check the transitions beyond the apron.
+
+The focused suite passed 77 tests without skips, ESLint passed for
+the changed scripts and test, and two JSON runs matched byte for byte.
+Exact trial vertices only. No survey, deck or datum inference, installed
+changes, server replay, multiplayer or device verification.
