@@ -195,3 +195,29 @@ test("a failed Strand handoff preserves the village and another reader's return"
   assert.deepEqual(a.load(village.cell),village);
   assert.deepEqual(openSectorReader(temp.path).load(strand.cell),strand);
 });
+
+test("a cold resume binds a saved spot to its room and exact archive before loading",t=>{
+  const temp=mkdtempDisposableSync(join(tmpdir(),"avensky-resume-"));
+  t.after(()=>temp.remove());
+  const manifest=buildUnifiedSectorPackage({out:temp.path});
+  const binding={worldId:7,mapId:manifest.world_map,sourceSha256:manifest.source_map_sha256};
+  // Synthetic saved coordinates straddle zero and the 512 m cell boundary.
+  // This only chooses a window. It does not authorize a vehicle spawn.
+  const saved={world_id:7,world_map:manifest.world_map,district_id:"harbor",
+    kind:"street",position:[-.1,1,512],garage_id:null,yaw:0,revision:42};
+  const before=structuredClone(saved);
+  const reader=openSectorReader(temp.path);
+  const expected=reader.load("s_-1_1");
+  reader.load("s_0_0");
+  const cold=openSectorReader(temp.path);
+  assert.throws(()=>cold.resume(saved,{...binding,worldId:8}),/checkpoint/);
+  assert.throws(()=>cold.resume(saved,{...binding,sourceSha256:"0".repeat(64)}),/archive/);
+  assert.throws(()=>cold.resume({...saved,world_map:"harbor_loop"},{...binding,mapId:"harbor_loop"}),/archive/);
+  assert.equal(cold.snapshot(),null);
+  assert.deepEqual(cold.resume(saved,binding),expected);
+  assert.deepEqual(saved,before);
+  assert.throws(()=>cold.resume({...saved,revision:-1},binding),/checkpoint/);
+  assert.throws(()=>cold.resume({...saved,position:[999999,0,999999]},binding),/coverage/);
+  assert.deepEqual(cold.snapshot(),expected);
+  assert.deepEqual(reader.snapshot(),reader.load("s_0_0"));
+});

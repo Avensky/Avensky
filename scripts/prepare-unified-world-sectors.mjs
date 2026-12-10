@@ -8,6 +8,7 @@
  *        node scripts/prepare-unified-world-sectors.mjs --check
  *        node scripts/prepare-unified-world-sectors.mjs --verify /tmp/avensky-sectors
  */
+import {confirmedResume} from "../frontend/src/game/preview/worldGarageResume.ts";
 import {isDeepStrictEqual} from "node:util";
 import {createHash} from "node:crypto";
 import {readFileSync, writeFileSync, mkdirSync} from "node:fs";
@@ -232,7 +233,19 @@ export function openSectorReader(directory) {
     resident=next;
     return snapshot();
   }
-  return {load,snapshot};
+  // Offline lookup only. The server provides a character checkpoint and
+  // current room. The migration caller pins the export digest separately
+  // because the checkpoint revision is not a map content hash.
+  function resume(checkpoint,{worldId,mapId,sourceSha256}) {
+    if(mapId!==manifest.world_map || sourceSha256!==manifest.source_map_sha256)
+      throw Error("Resume archive mismatch");
+    const saved=confirmedResume(checkpoint,worldId,mapId);
+    if(!saved) throw Error("Invalid checkpoint for this world");
+    const [x,,z]=saved.position;
+    const cell=sectorKey(Math.floor(x/manifest.cell_m),Math.floor(z/manifest.cell_m));
+    return load(cell);
+  }
+  return {load,snapshot,resume};
 }
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){

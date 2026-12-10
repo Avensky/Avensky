@@ -461,3 +461,24 @@ ESLint passed on both changed test files. No workflow run was listed for
 the parent. Next, verify the migration handoff rejects a stale saved
 map revision or a different world before loading a resume window.
 No live saves, rendered Harbor drive or device checks.
+
+### Cold resume into verified sectors · parent `bb9b9eb9ca7a0efbc528f719d38d3db143939e9f`
+
+For offline migration checks call `reader.resume(checkpoint, binding)`.
+Pass the server-authorized character checkpoint, current `worldId` and
+`mapId`, and an independently pinned export `sourceSha256`. The digest
+identifies source bytes. It is separate from both the numeric checkpoint
+revision and the historical rollback archive. This lookup reuses
+`confirmedResume` and neither authorizes a spawn nor writes a save.
+
+A synthetic saved position just west of x = 0 at z = 512 m recovered
+the exact Strand sector window on a fresh reader. Wrong room, legacy
+map, stale digest, invalid revision and uncovered position failed without
+replacing an existing window. The other reader stayed in its own cell.
+
+The four suites from the preceding checks passed 22 tests with zero skips
+when run separately using Node 24 with `--max-old-space-size=184 --optimize-for-size --max-semi-space-size=1 --test --test-isolation=none`.
+A combined run hit resource limits. ESLint passed. The previous archive
+verified unchanged. Next, compare a disposable server save after restart
+with the actual sector selection while retaining the owner and guest
+checks. No rendered or physical-device verification.
