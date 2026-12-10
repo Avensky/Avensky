@@ -7,7 +7,9 @@ import { useWorldEditorNavigation } from "../state/worldEditorNavigation";
 
 const categories: PlaceCategory[] = ["Yacht clubs", "Golf courses"];
 
-export function SanDiegoPlacesPanel({ doc, map }: { doc: WorldLayout; map: PlaceMap }) {
+export function SanDiegoPlacesPanel({ doc, map, onPlanClub }: {
+  doc: WorldLayout; map: PlaceMap; onPlanClub?: (name: string) => void;
+}) {
   const [category, setCategory] = useState<PlaceCategory>("Yacht clubs");
   const [chosen, setChosen] = useState("");
   const places = placesOnMap(map, category);
@@ -42,6 +44,10 @@ export function SanDiegoPlacesPanel({ doc, map }: { doc: WorldLayout; map: Place
       </p>
       <p className="ww-note">{site.character}</p>
       <WorldButton className="ww-primary" onPress={locate}>Locate in this draft</WorldButton>
+      {category === "Yacht clubs" && onPlanClub && <>
+        <p className="ww-note">Use this club as a layout reference. New waterfront chunks are placed beside the existing map, not automatically on top of the reference location.</p>
+        <WorldButton onPress={() => { locate(); onPlanClub(site.name); }}>Design a similar yacht club</WorldButton>
+      </>}
       <a href={"/previews/binational-atlas.html?place=" + encodeURIComponent(site.id)} target="_blank" rel="noreferrer">Open place in regional atlas</a>
     </>}
   </section>;

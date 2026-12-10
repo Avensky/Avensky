@@ -139,6 +139,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
   const projectId = useWorldProjectStore(state => state.activeProjectId);
   const scopeId = useWorldEditorNavigation(state => state.scopeId);
   const [section, setSection] = useState<Section>("World"), [panel, setPanel] = useState<Panel>("home");
+  const [waterfrontReference, setWaterfrontReference] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false), [catalog, setCatalog] = useState<Catalog>("all"), [search, setSearch] = useState("");
   const [tunnelFamily, setTunnelFamily] = useState<TunnelFamily>("all"), [drivable, setDrivable] = useState(false);
   const [mapOpen, setMapOpen] = useState(false), [cameraOpen, setCameraOpen] = useState(false);
@@ -245,7 +246,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
   useEffect(() => {
     persistenceGeneration.current++; pendingWrites.current = 0; navigationPending.current = false;
     setSaving(false); setLeaving(false);
-    setSection("World"); setPanel("home"); setHidden(false); setMapOpen(false); setCameraOpen(false);
+    setSection("World"); setPanel("home"); setWaterfrontReference(null); setHidden(false); setMapOpen(false); setCameraOpen(false);
     useLayoutStore.setState({ wireframe: false, placing: null, tool: "select" });
   }, [projectId]);
   useEffect(() => {
@@ -443,7 +444,9 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
       </header>
       <div className="ww-panel-scroll" inert={!!loading || !!dialog || !!preview}>
         {panel === "places" && doc && (doc.map_id === "binational_practice" || doc.map_id === "mini_san_diego") &&
-          <Suspense fallback={<p role="status">Opening places…</p>}><SanDiegoPlacesPanel doc={doc} map={doc.map_id}/></Suspense>}
+          <Suspense fallback={<p role="status">Opening places…</p>}><SanDiegoPlacesPanel doc={doc} map={doc.map_id} onPlanClub={siteName => {
+            setWaterfrontReference(siteName); switchSection("Generate"); setPanel("waterfront");
+          }}/></Suspense>}
         {panel === "directory" && doc && <ThreeCityDirectory doc={doc} selected={s.selected} frame={id => {
           const target = doc.objects.find(object => object.id === id);
           if (!target) return;
@@ -476,7 +479,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
         </>}
         {panel === "home" && section === "Generate" && <>
           <section aria-label="Shorelines and parks"><h3>Shorelines and parks</h3><div className="ww-card-grid ww-samples">
-            <WorldTile title="Marinas & Beaches" detail="Clubs, berths, beaches + parking" onPress={() => setPanel("waterfront")}><LandscapePicture scene="water"/></WorldTile>
+            <WorldTile title="Marinas & Beaches" detail="Clubs, berths, beaches + parking" onPress={() => { setWaterfrontReference(null); setPanel("waterfront"); }}><LandscapePicture scene="water"/></WorldTile>
             <WorldTile title="Park Ponds" detail="Water + footbridge" onPress={() => setPanel("pond")}><LandscapePicture scene="water"/></WorldTile>
             <WorldTile title="Grass Creator" detail="Lawn, meadow or dry" onPress={()=>setPanel("grass")}><LandscapePicture scene="hills"/></WorldTile>
             {summaryTile("Planting", "greenery", /tree/)}
@@ -636,7 +639,9 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
             return true;
           });
         }}/>}
-        {panel === "waterfront" && doc && <WaterfrontGenerator base={doc} enter={enter} create={(style, seed, includeParking) => {
+        {panel === "waterfront" && doc && <WaterfrontGenerator key={waterfrontReference ?? "standalone"} base={doc} enter={enter}
+          initialStyle={waterfrontReference ? "yacht-club-landing" : undefined} referenceSite={waterfrontReference ?? undefined}
+          create={(style, seed, includeParking) => {
           void navigate(async () => {
             const layout = waterfrontDistrict(style, seed, includeParking);
             await createWorldProject({name:layout.title, source:lakeMap(layout, layout.title + " waterfront district"), layout,

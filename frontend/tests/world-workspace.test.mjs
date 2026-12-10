@@ -413,6 +413,7 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       let plan;
       for (const [label,style] of [["Yacht basin","yacht-basin"], ["Marina cove","marina-cove"], ["Dune beach","dune-beach"]]) {
         await openWaterfronts();
+        if (style === "dune-beach") await click(named("Beaches & launches"));
         await click(named(label)); await click(named("Next seed")); await click(named("Add to this map"));
         await click(named("Separate"));
         assert.equal(layout.getState().doc,before);
@@ -480,7 +481,7 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       await click(named("Preview furnishings")); await click(named("Apply furnishings"));
       assert.equal(layout.getState().doc.objects.length,grown.objects.length+review.addedPieces.length);
       await click(named("Undo")); assert.deepEqual(layout.getState().doc,grown);
-      await click(named("New waterfront")); await click(named("Marina cove"));
+      await click(named("Build new waterfront")); await click(named("Marina cove"));
       await click(named("Create separate project"));
       const separate = projects.getState().activeProjectId;
       assert.notEqual(separate,project);
@@ -518,6 +519,22 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.equal(doc,before);
       assert.equal(past.length,history);
       assert.equal(document.querySelector('a[href*="place=balboa-park-golf-course"]').getAttribute("target"),"_blank");
+      // Venue reference -> club layout stays in one editor and never replaces
+      // the atlas pin or inserts a duplicate district without a preview.
+      await click(named("Yacht clubs"));
+      const clubs = document.querySelector('[aria-label="San Diego place directory"] select');
+      await act(async () => {
+        clubs.value = "southwestern-yacht-club";
+        clubs.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+      });
+      await click(named("Design a similar yacht club"));
+      assert.equal(heading(), "Marinas & Beaches");
+      assert.equal(named("Yacht guest arrivals").getAttribute("aria-pressed"), "true");
+      assert.equal(named("Yacht club restaurant").getAttribute("aria-pressed"), "true");
+      assert.match(document.body.textContent,/Design reference: Southwestern Yacht Club/);
+      assert.match(document.body.textContent,/not an automatic replacement/);
+      assert.equal(layout.getState().doc, before);
+      assert.equal(layout.getState().past.length, history);
     });
 
     await t.test("a yacht club district can rehearse restaurant arrivals without changing the saved draft", async () => {
@@ -527,7 +544,7 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       const open = async () => { await click(named("Generate")); await click(tile("Marinas & Beaches")); };
       await open();
       assert.ok(!named("Preview yacht arrivals"));
-      await click(named("Yacht club restaurant")); await click(named("Create separate project"));
+      await click(named("Yacht guest arrivals")); await click(named("Yacht club restaurant")); await click(named("Create separate project"));
       const doc = layout.getState().doc, history = layout.getState().past.length;
       const [site] = yachtArrivalSites(doc);
       assert.ok(site);
@@ -554,7 +571,7 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
       await createAPI();
       await click(named("Generate")); await click(tile("Marinas & Beaches"));
-      await click(named("Container terminal")); await click(named("Create separate project"));
+      await click(named("Working harbor")); await click(named("Container terminal")); await click(named("Create separate project"));
       const before = layout.getState().doc;
       await click(named("Generate")); await click(tile("Marinas & Beaches")); await click(named("Moor at a pier"));
       async function select(label, value) {
