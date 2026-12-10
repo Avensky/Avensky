@@ -2,6 +2,7 @@ import type { HubBalance } from "./hubBalance";
 import { MathUtils, Quaternion, Vector3, type Object3D } from "three";
 import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from "../characters/garageEmotes";
 import type { HubMotionActor } from "./hubMotionPresentation";
+import type { LedgeTravel } from "./hubLedgeTravel";
 import { VAULT_ASCEND_END, VAULT_DURATION, VAULT_MIN_FRONT, VAULT_MAX_FRONT, VAULT_MIN_HEIGHT, VAULT_MAX_HEIGHT } from "./hubVaultMotion";
 
 function measureSide(root: Object3D, side: "l" | "r") {
@@ -15,7 +16,7 @@ function measureSide(root: Object3D, side: "l" | "r") {
     reach: elbow.distanceTo(arm.shoulder.getWorldPosition(new Vector3())) + elbow.distanceTo(wrist),
     palmLength: wrist.distanceTo(palm.middle.getWorldPosition(new Vector3())),
     digits: palm.fingers.map(f => ({ ...f, rest: f.joint.quaternion.clone() })),
-    ankle: new Vector3(), facing: new Quaternion() };
+    ankle: new Vector3(), facing: new Quaternion(), gripOffset: 0 };
 }
 
 /** Constrain the rendered skeleton after clip blending. All targets are in
@@ -71,8 +72,9 @@ export function createHubHandContacts(root: Object3D) {
   }
   return {
     restore,
-    reset() { restore(); weight = held = 0; },
-    apply(actor: HubMotionActor, dt: number, time: number, displayedProgress: number, load?: HubBalance) {
+    reset() { restore(); weight = held = left.gripOffset = right.gripOffset = 0; },
+    apply(actor: HubMotionActor, dt: number, time: number, displayedProgress: number, load?: HubBalance,
+      travel?: LedgeTravel) {
       const pull = actor.grounded && !actor.climbing && !actor.swimming && !actor.dead &&
         !actor.vaulting ? actor.presentation?.pullUp : undefined;
       const contact = actor.climbing ? actor.climb_contact : pull && pull.progress < .53 ? pull : undefined;
@@ -141,13 +143,18 @@ export function createHubHandContacts(root: Object3D) {
         // shoulders. Solve the wrists *after* this movement to pin both hands.
         if (hanging) {
           const settle = MathUtils.smoothstep(held, 0, .16) * (1 - MathUtils.smoothstep(held, .16, .47));
-          const sway = .028 * Math.sin(held * 4.1) * MathUtils.smoothstep(held, .12, .4);
+          const sway = .028 * Math.sin(held * 4.1) * MathUtils.smoothstep(held, .12, .4)
+            - .036 * (travel?.lift ?? 0);
           // Give back vertical travel when the smoothed avatar is still
           // approaching the wall. A long reach limits the hanging dip.
           const load = .065 + .115 * settle;
           const drop = load * (1 - .73 * MathUtils.smoothstep(front, .64, .81));
           pelvis.parent!.getWorldPosition(goal);
-          goal.add(axis.set(sway, -drop, .06 * MathUtils.smoothstep(front, .67, .80)).applyQuaternion(rotation));
+          // Recover a little reach at the widest part of a long shimmy.
+          const extension = travel ? Math.max(Math.abs(travel.left), Math.abs(travel.right)) : 0;
+          const toward = .06 * MathUtils.smoothstep(front, .67, .80) +
+            .11 * extension * MathUtils.smoothstep(front, .58, .69);
+          goal.add(axis.set(sway, -drop, toward).applyQuaternion(rotation));
           pelvis.position.add(pelvis.parent!.worldToLocal(goal));
           rotate(spine, 1.6 * sway, 0, 0, 1);
           rotate(neck, -sway, 0, 0, 1);
@@ -190,17 +197,22 @@ export function createHubHandContacts(root: Object3D) {
         for (const s of sides) {
           local(s.shoulder, shoulder);
           const lift = wall ? Math.max(0, s.sign * Math.cos(phase)) : 0;
-          const y = height === undefined ? shoulder.y + .17 * s.sign * Math.sin(phase) : height + .032;
-          const z = wall ? front - .036 - .085 * lift : front + .032 - s.palmLength;
-          goal.set(s.sign * (brace ? braceWidth : .205), y, z).applyQuaternion(rotation).add(origin);
+          // Preserve the last grip spacing through the press. Cornering
+          // has no measured top and never enters this solve.
+          if (!pull) s.gripOffset = hanging && travel ? (s.sign > 0 ? travel.left : travel.right) : 0;
+          const swing = hanging && travel ? Math.max(0, s.sign * travel.lift) : 0;
+          const y = height === undefined ? shoulder.y + .17 * s.sign * Math.sin(phase) : height + .032 + .055 * swing;
+          const z = wall ? front - .036 - .085 * lift : front + .032 - s.palmLength - .032 * swing;
+          goal.set(s.sign * (brace ? braceWidth : .205) + s.gripOffset, y, z).applyQuaternion(rotation).add(origin);
           pole.set(s.sign * .75, -.8, -.6).applyQuaternion(rotation);
           aimLimb(s.shoulder, s.elbow, s.hand, goal, pole);
-          axis.set(0, wall ? 1 : 0, wall ? -.025 : 1).normalize().applyQuaternion(rotation);
+          axis.set(0, wall ? 1 : .14 * swing, wall ? -.025 : 1).normalize().applyQuaternion(rotation);
           aimDriverJoint(s.hand, s.middle, axis);
           normal.set(0, wall ? 0 : -1, wall ? 1 : 0).applyQuaternion(rotation);
           alignJointNormal(s.hand, axis, s.palm, normal);
           for (const f of s.digits) {
-            const curl = f.name === "thumb" ? .17 : (wall ? .035 : .06) * (f.segment === 1 ? 1.3 : 1);
+            const curl = f.name === "thumb" ? .17 - .08 * swing :
+              (wall ? .035 : .06 - .045 * swing) * (f.segment === 1 ? 1.3 : 1);
             f.joint.quaternion.copy(f.rest).multiply(turn.setFromAxisAngle(f.axis, curl));
           }
           // Keep the opposed thumb beside the palm, clear of the solid face.

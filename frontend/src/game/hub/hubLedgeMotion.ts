@@ -4,6 +4,37 @@ import { PULL_UP_SECONDS } from "./hubPullUp";
 
 type Pose = Emote["keys"][number][1];
 
+/** Positive local X is the left arm on these rigs. Reversing the phase
+ * mirrors the reach, the supporting knee and the weight over that foot. */
+export function lateralPose(phase: number, scale: number, corner: boolean): Pose {
+  const wave = Math.sin(phase);
+  const arm = (sign: number) => {
+    const reach = Math.max(0, sign * wave);
+    const across = corner ? .34 : .15;
+    return [[sign * (.32 + across * reach), .06 + .19 * reach, .81],
+      [sign * (.10 + .22 * reach), .32 + .14 * reach, .86 - .18 * reach]] as const;
+  };
+  const foot = (sign: number) => {
+    const load = sign * wave;
+    return [sign * .038 * scale * load, (.22 + .072 * load) * scale,
+      (.04 + .115 * load) * scale, -.055 * wave, .14 - .11 * load] as const;
+  };
+  const curl = (sign: number) => {
+    const grip = .28 - .21 * sign * wave;
+    return [.17 + .2 * grip, .68 * grip, .82 * grip, .94 * grip, grip] as const;
+  };
+  return {
+    torso: [.12, (corner ? .23 : .10) * wave, .075 * wave],
+    head: [-.14, (corner ? .17 : .08) * wave, -.05 * wave],
+    left: arm(1), right: arm(-1),
+    wrists: { l: [.18 - .13 * wave, 0, .07], r: [.18 + .13 * wave, 0, -.07] },
+    fingerCurls: { l: curl(1), r: curl(-1) },
+    knees: { l: [.13, 0, 1], r: [-.13, 0, 1] },
+    feet: { l: foot(1), r: foot(-1) },
+    toes: { l: -.08 + .09 * wave, r: -.08 - .09 * wave },
+  };
+}
+
 /** A running jump carries the trailing leg and reaches forward at the apex.
  * Only an actual climbing contact can take ownership of either palm. */
 export function runningJump(scale: number): Emote {

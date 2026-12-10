@@ -121,8 +121,27 @@ The private dress replay sampled 216 frames per outcome with no detected
 outer skirt crossings, lower skirt/lining intersections or ledge hits.
 The previous close, low rail limitation remains open.
 
+## Sideways ledge travel and corner transfers
+
+The shimmy follows distance along the displayed wall. Each hand advances
+28 cm while the other supports the body. Reversing retraces the exchange.
+At a stop the lifted palm settles without restarting the cycle. During a
+corner the server supplies a direction and facing but no measured palm
+target. The character reaches through the turn and plants again once a
+new top is measured. A stationary inside pivot uses the same reach.
+
+From `frontend`, run `node --test tests/hub-corner-transfer.test.mjs
+tests/hub-ledge-hang.test.mjs tests/hub-detailed-joints.test.mjs`.
+The Vesper and Rook skeletons traverse a 70 cm reach in both directions
+at 30, 60 and 120 Hz. The replay checks that the supporting palm moves
+less than 6 mm, the free hand lifts at least 4 cm, both hands return to
+the new lip and the next confirmed roof starts a pull-up. Separate
+samples cover a stop, reversal, yaw wrap, release and relocation.
+
 ## Next review
 
-Review the two-hand vault and running catch before extending the route
-to a sideways shimmy, a corner transfer and a second pull-up. Check a
-blocked corner and a released grip on both sides.
+Check Dorian in Race Crew and Vesper in both outfits through the entire
+route, including a blocked corner and a release on each side. Inspect
+the hem and knee during the pivot, the first new grip and the second
+pull-up. Corner clearance, the low rail, live multiplayer and physical
+device performance still need visual review.

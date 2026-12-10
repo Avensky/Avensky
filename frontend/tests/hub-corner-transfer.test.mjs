@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFile } from "node:fs/promises";
+import { Group, Vector3 } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { withAnimationSourceImports } from "../scripts/audit-animation-catalog.mjs";
+import { createHubPullUp } from "../src/game/hub/hubPullUp.ts";
+import { createLedgeTravel } from "../src/game/hub/hubLedgeTravel.ts";
 import { hubMotionWeights, createHubCharacterEmotes, createHubMotionPresentation } from "./support/hub-motion-modules.mjs";
 
 test("corner transfers use a short distinct cross-reach instead of swimming or falling",()=>{
@@ -46,4 +52,138 @@ test("server yaw and corner state pass through presentation without client root 
   assert.equal(end.climb_mode,"hanging");
   assert.equal(end.climb_shift,0);
   assert.equal(end.feet[1],11);
+});
+
+const hang = { grounded:false, climbing:true, speed:0, climb_mode:"hanging",
+  climb_contact:{front:.70,height:1.35}, feet:[11,3,-7], yaw:Math.PI/2 };
+
+test("partial shimmies reverse in place, settle at a block and forget stale grips", () => {
+  for (const hz of [30,60,120]) for (const sign of [-1,1]) {
+    const travel = createLedgeTravel();
+    const step = (distance, shift, continuous=true) => travel.sample({
+      ...hang, feet:[11,3,-7-sign*distance], climb_shift:sign*shift,
+    },1/hz,continuous);
+    step(0,0);
+    for (let i=1;i<hz/5;i++) step(.35*i/hz,.35);
+    const peak = {...step(.07,.35)};
+    assert.ok(sign*peak.lift>.8);
+    for (let i=0;i<hz;i++) step(.07,0);
+    const blocked = step(.07,0);
+    assert.equal(blocked.shimmy,peak.shimmy);
+    assert.ok(Math.abs(blocked.lift)<.001);
+    assert.equal(blocked.left,peak.left);
+    assert.equal(blocked.right,peak.right);
+    for (let i=1;i<hz/5;i++) step(.07-.35*i/hz,-.35);
+    const back = step(0,-.35);
+    assert.ok(Math.abs(back.left)+Math.abs(back.right)<1e-6);
+    step(.04,.35);
+    assert.equal(step(.09,.35,false).shimmy,0);
+    assert.equal(step(2,.35).shimmy,0);
+  }
+});
+
+test("mirrored inner and outer transfers follow yaw through wrap and require a new grip", () => {
+  for (const sign of [-1,1]) for (const turn of [-1,1]) {
+    const travel = createLedgeTravel(), pull = createHubPullUp(), dt = 1/60;
+    const shown = new Vector3(...hang.feet);
+    const start = {...hang, yaw:turn*3.1};
+    travel.sample(start,dt,true);
+    pull.update(dt,start,shown);
+    for (let i=1;i<=12;i++) {
+      const a = start.yaw+turn*i*Math.PI/24;
+      const pivot = {...start, climb_mode:"cornering", climb_contact:undefined,
+        climb_shift:sign*.75, yaw:Math.atan2(Math.sin(a),Math.cos(a))};
+      const {corner} = travel.sample(pivot,dt,true);
+      assert.ok(Math.abs(corner-sign*i/12)<1e-6);
+      assert.equal(travel.sample(pivot,dt,true).corner,corner);
+      assert.equal(pull.update(dt,pivot,shown),false);
+      if (i===6) {
+        const drop = createLedgeTravel();
+        drop.sample(start,dt,true);
+        drop.sample({...pivot,yaw:start.yaw+.3},dt,true);
+        assert.equal(drop.sample({...pivot,climbing:false},dt,true).corner,0);
+      }
+    }
+    const roof={yaw:start.yaw,feet:[11+1.6*Math.sin(start.yaw),4.375,-7+1.6*Math.cos(start.yaw)],
+      grounded:true,climbing:false};
+    assert.equal(pull.update(dt,roof,shown),false);
+    assert.deepEqual(shown.toArray(),hang.feet);
+  }
+});
+
+test("both rigs alternate planted hands on a rotated ledge, turn and pull onto the next roof", async () => {
+  const {createHubCharacterMotion} = await withAnimationSourceImports(() =>
+    import("../src/game/hub/hubCharacterMotion.ts"));
+  for (const gender of ["female","male"]) {
+    const file = new URL(`fixtures/villager-${gender}-rig.json`,import.meta.url);
+    const {scene} = await new GLTFLoader().parseAsync(await readFile(file,"utf8"),"");
+    scene.userData.animationRigName = gender==="female" ? "Vesper" : "Rook";
+    const parent = new Group();
+    parent.add(scene);
+    const motion = createHubCharacterMotion(scene);
+    const palm = side => scene.getObjectByName("middle_01_"+side).getWorldPosition(new Vector3());
+    try {
+      for (const sign of [-1,1]) for (const hz of [30,60,120]) {
+        motion.reset();
+        const dt=1/hz, pull=createHubPullUp();
+        const sample = actor => {
+          parent.position.fromArray(actor.feet);
+          parent.rotation.y=actor.yaw;
+          const presentation={feet:actor.feet,yaw:actor.yaw};
+          motion.update(dt,{...actor,presentation});
+          assert.deepEqual(parent.position.toArray(),actor.feet);
+          assert.equal(parent.rotation.y,actor.yaw);
+        };
+        for(let i=0;i<hz;i++) sample(hang);
+        const lead=sign>0?"l":"r", trail=sign>0?"r":"l";
+        for(let half=0;half<4;half++) {
+          const planted=half%2?lead:trail, free=half%2?trail:lead;
+          const anchor=palm(planted);
+          let peak=0;
+          for(let i=1;i<=hz/5;i++) {
+            const distance=.14*half+.70*i/hz;
+            sample({...hang,feet:[11,3,-7-sign*distance],climb_shift:sign*.70});
+            assert.ok(palm(planted).distanceTo(anchor)<.006,`${gender} ${hz} Hz ${planted} hand slid`);
+            peak=Math.max(peak,palm(free).y-anchor.y);
+          }
+          assert.ok(peak>.04);
+        }
+        const feet=[11,3,-7-sign*.56], yaw=hang.yaw+sign*Math.PI/2;
+        for(let i=1;i<=hz/2;i++) sample({...hang,feet,yaw:hang.yaw+sign*i*Math.PI/hz,
+          climb_mode:"cornering",climb_shift:sign*.75,climb_contact:undefined});
+        const next={...hang,feet,yaw};
+        for(let i=0;i<hz/2;i++) sample(next);
+        for(const side of [lead,trail]) {
+          const hand=parent.worldToLocal(palm(side));
+          assert.ok(Math.abs(hand.z-.732)<.005 && Math.abs(hand.y-1.382)<.005);
+        }
+        pull.update(dt,next,parent.position);
+        const roof={yaw,grounded:true,climbing:false,feet:[11,4.375,feet[2]-sign*1.6]};
+        let frames=0;
+        while(pull.update(dt,roof,parent.position)) {
+          const shown=parent.position.toArray();
+          motion.update(dt,{...roof,speed:0,presentation:{feet:shown,yaw,pullUp:pull.frame}});
+          assert.deepEqual(parent.position.toArray(),shown);
+          assert.ok(++frames<hz);
+        }
+        assert.ok(frames>hz/2);
+        assert.ok(parent.position.distanceTo(new Vector3(...roof.feet))<.002);
+        // An interrupted turn must not keep a hand on the old face or
+        // replay the successful pull-up on a later unmeasured landing.
+        motion.reset();
+        for(let i=0;i<hz/2;i++) {
+          const held={...hang,feet};
+          sample(held);
+          pull.update(dt,held,parent.position);
+        }
+        for(let i=1;i<=Math.floor(hz/4);i++) sample({...hang, feet, yaw:hang.yaw+sign*i*Math.PI/hz,
+          climb_mode:"cornering",climb_shift:sign*.75,climb_contact:undefined});
+        const drop={feet,yaw:hang.yaw+sign*Math.PI/4,grounded:false,climbing:false,vertical_speed:-3,speed:0};
+        for(let i=0;i<hz/2;i++) sample(drop);
+        for(const side of [lead,trail]) assert.ok(parent.worldToLocal(palm(side)).z<.55);
+        assert.equal(pull.update(dt,drop,parent.position),false);
+        assert.equal(pull.update(dt,roof,parent.position),false);
+      }
+    } finally { motion.dispose(); }
+  }
 });

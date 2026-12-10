@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { loadAnimationCatalog } from "../scripts/audit-animation-catalog.mjs";
 
@@ -108,7 +109,8 @@ test("audit counts and Markdown are deterministic and state their evidence limit
 });
 
 test("CLI reports the actual revision and supports machine-readable inventory without a server", () => {
-  const output = execFileSync(process.execPath, [new URL("../scripts/audit-animation-catalog.mjs", import.meta.url).pathname], { encoding: "utf8" });
+  const script = fileURLToPath(new URL("../scripts/audit-animation-catalog.mjs", import.meta.url));
+  const output = execFileSync(process.execPath, [script], { encoding: "utf8" });
   const report = JSON.parse(output);
   assert.match(report.revision.commit, /^[a-f0-9]{40}$/);
   assert.ok(["clean", "modified"].includes(report.revision.workingTree));

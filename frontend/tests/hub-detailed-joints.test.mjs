@@ -48,7 +48,7 @@ test("the public Vesper and Rook skeletons animate each finger, wrist, ankle and
       const emotes=createHubCharacterEmotes(gaitRig,vaultRig);
       const clips=buildEmoteClips(scene,emotes);
       const targets=["walk","brisk","run","backWalk","jumpTakeoff","jumpRise",
-        "jumpApex","jumpFall","jumpLand","vault"];
+        "jumpApex","jumpFall","jumpLand","vault","shimmy","corner"];
       const fingerNames=["thumb","index","middle","ring","pinky"];
       for(const motion of targets){
         const clip=clips.find(c=>c.name===`hub-${motion} ${motion}`);
@@ -79,6 +79,10 @@ test("the public Vesper and Rook skeletons animate each finger, wrist, ankle and
       checkMoved("vault","foot_r");
       checkMoved("walk","hand_l");
       checkMoved("run","hand_r");
+      for (const name of ["shimmy","corner"]) {
+        for (const side of ["l","r"]) for (const joint of ["hand","index_01","foot","ball"])
+          checkMoved(name, joint+"_"+side);
+      }
       // Exercise evaluated avatar bones: authored tracks existing is not
       // proof that a real rig bends correctly, or that a pose has no root
       // translation. Sample all critical limb joints throughout each motion.
@@ -100,7 +104,7 @@ test("the public Vesper and Rook skeletons animate each finger, wrist, ankle and
             assert.ok(Math.abs(scene.position.x-origin.x)<.00001 &&
               Math.abs(scene.position.z-origin.z)<.00001,
               `${gender} ${motion} must never author world X/Z`);
-            if(["jumpTakeoff","jumpRise","jumpApex","jumpFall","jumpLand","vault"].includes(motion))
+            if(["jumpTakeoff","jumpRise","jumpApex","jumpFall","jumpLand","vault","shimmy","corner"].includes(motion))
               assert.ok(Math.abs(scene.position.y-origin.y)<.00001,
                 `${gender} ${motion} must not lift the physics actor`);
             for(const joint of sampledJoints){
@@ -122,9 +126,7 @@ test("the public Vesper and Rook skeletons animate each finger, wrist, ankle and
         // but never supplies horizontal/world travel. Jump/vault clips have no
         // root displacement channels at all.
         const forbidden=["travel","translation","position",
-          ...(["walk","brisk","run","backWalk","jumpTakeoff","jumpRise",
-            "jumpApex","jumpFall","jumpLand","vault"].includes(name) && 
-             !["walk","brisk","run","backWalk"].includes(name) ? ["rise"] : [])];
+          ...(["walk","brisk","run","backWalk"].includes(name) ? [] : ["rise"])];
         assert.ok(emote.keys.every(([,pose])=>!forbidden
           .some(key=>Object.hasOwn(pose,key))),
           `${name} detailed bone motion never shifts the actor's server position`);
@@ -141,7 +143,7 @@ test("independent finger curls stay bounded and preserve existing hand-shape pre
   try {
     const {createHubCharacterEmotes}=await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
     const clips=createHubCharacterEmotes();
-    for(const kind of ["walk","run","backWalk","jumpTakeoff","jumpLand","vault"]){
+    for(const kind of ["walk","run","backWalk","jumpTakeoff","jumpLand","vault","shimmy","corner"]){
       const clip=clips.find(c=>c.name===kind);
       assert.ok(clip);
       for(const [,pose] of clip.keys) {

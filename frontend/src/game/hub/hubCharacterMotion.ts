@@ -1,4 +1,5 @@
-import { pullUpMotion, runningJump } from "./hubLedgeMotion";
+import { lateralPose, pullUpMotion, runningJump } from "./hubLedgeMotion";
+import { createLedgeTravel } from "./hubLedgeTravel";
 import { createHubBalance } from "./hubBalance";
 import { fitRunning } from "./fitRunning";
 import { fitMotion, fitUprightWalk, fitVesperWalk, vesperWalkStride } from "./fitMotion";
@@ -172,22 +173,8 @@ export const createHubCharacterEmotes = (
     right: [[-.34,.62,.30],[-.30,.89,.20]],
     feet:{l:[0,.23,.17],r:[0,.19,-.09]},
   }), 24),
-  loop("shimmy",1.2,phase=>({
-    torso:[-.18,.11*Math.sin(phase),.04*Math.sin(phase)],
-    head:[.12,0,0],
-    left:[[.34,.55+.10*Math.sin(phase),.33],[.35,.84+.12*Math.sin(phase),.20]],
-    right:[[-.34,.55-.10*Math.sin(phase),.33],[-.35,.84-.12*Math.sin(phase),.20]],
-    feet:{l:[0,.20,.15*Math.sin(phase)],r:[0,.20,-.15*Math.sin(phase)]},
-  }),32),
-  // The world-facing yaw follows the server's measured wall-normal arc.
-  // This lightweight cross-reach only animates the hands and torso.
-  loop("corner",.7,phase=>({
-    torso:[-.2,.12*Math.sin(phase),.09*Math.sin(phase)],
-    head:[.08,-.07*Math.sin(phase),0],
-    left:[[.37,.63+.13*Math.sin(phase),.33],[.42,.88,.21]],
-    right:[[-.37,.63-.13*Math.sin(phase),.33],[-.42,.88,.21]],
-    feet:{l:[0,.19,.13*Math.sin(phase)],r:[0,.19,-.13*Math.sin(phase)]},
-  }),32),
+  loop("shimmy", 1.2, phase => lateralPose(phase, rig.scale, false), 32),
+  loop("corner", .7, phase => lateralPose(phase, rig.scale, true), 32),
   { id:"hub-dead", name:"dead", duration:1, keys:[0,1].map(time=>[time,{
     rise:-.34, torso:[.58,0,0], head:[-.28,0,0],
     left:[[.40,-.65,.15],[.5,-.9,.4]],
@@ -327,6 +314,7 @@ export function createHubCharacterMotion(root: Object3D) {
   const weights = { ...sampled.weights };
   const priorFeet = new Vector3();
   const presentation = createHubMotionPresentation();
+  const travel = createLedgeTravel();
   let hasFeet = false, direction = 1;
   let time = 0, phase = 0, disposed = false;
   // Edge-triggered visual takeoff/landing; never delays controller input.
@@ -344,6 +332,7 @@ export function createHubCharacterMotion(root: Object3D) {
     contacts?.reset();
     skirt?.reset();
     presentation.reset();
+    travel.reset();
     motions.forEach((motion, index) => {
       weights[motion] = motion === "idle" ? 1 : 0;
       actions[index].setEffectiveWeight(weights[motion]); actions[index].time = 0;
@@ -366,6 +355,7 @@ export function createHubCharacterMotion(root: Object3D) {
       const pull = supportedGround ? actor.presentation?.pullUp : undefined;
       const serverY = shown.vertical_speed;
       const continuous = delta > 0 && delta <= .1 && (!actor.presentation || presentation.continuous);
+      const ledge = travel.sample(shown, dt, continuous);
       if (!freeAir || !continuous || !Number.isFinite(serverY)) running = false;
       if (knownContact && continuous) {
         if (freeAir && wasGrounded && typeof serverY === "number" && serverY > .45) {
@@ -452,6 +442,8 @@ export function createHubCharacterMotion(root: Object3D) {
             motion === "backRun" || motion === "backWalk" ? phase
           : VAULT_MOTIONS.includes(motion as VaultMotion) ? Math.min(progress, .999)*clips[index].duration
           : motion === "runningJump" ? flight
+          : motion === "shimmy" ? ledge.shimmy * clips[index].duration
+          : motion === "corner" ? gaitPhase(ledge.corner) * clips[index].duration
           : motion === "pullUp" ? Math.min(lift, .999) * clips[index].duration
           : motion === "jumpTakeoff" ? Math.min(launchElapsed, clips[index].duration * .999)
           : motion === "jumpLand" ? Math.min(landingElapsed, clips[index].duration * .999)
@@ -467,11 +459,13 @@ export function createHubCharacterMotion(root: Object3D) {
       const compression = pull ? MathUtils.smoothstep(lift, .53, .74) * (1 - MathUtils.smoothstep(lift, .75, 1))
         : transitions.land * MathUtils.smoothstep(landingElapsed, 0, .085);
       const load = balance?.sample(dt, groundedPose || pull ? shown.yaw : undefined, state.speed, compression);
-      contacts?.apply(actor, dt, time, progress, load);
-      if (supportedGround || freeAir || (shown.climbing && !shown.dead && shown.climb_mode === "hanging") ||
+      contacts?.apply(actor, dt, time, progress, load, ledge);
+      if (supportedGround || freeAir || (shown.climbing && !shown.dead &&
+          (shown.climb_mode === "hanging" || shown.climb_mode === "cornering")) ||
           (shown.vaulting && !shown.dead)) {
-        const ledge = pull?.progress ?? (shown.climbing && shown.climb_contact?.height !== undefined ? 0 : undefined);
-        skirt?.update(weights.run + weights.backRun, dt, shown.vaulting ? progress : undefined, ledge);
+        const press = pull?.progress ?? (shown.climbing &&
+          (shown.climb_contact?.height !== undefined || shown.climb_mode === "cornering") ? 0 : undefined);
+        skirt?.update(weights.run + weights.backRun, dt, shown.vaulting ? progress : undefined, press);
       } else skirt?.reset();
       if (launchElapsed !== Infinity) launchElapsed = Math.min(JUMP_LAUNCH_SECONDS, launchElapsed + dt);
       if (landingElapsed !== Infinity) landingElapsed = Math.min(JUMP_LAND_SECONDS, landingElapsed + dt);
