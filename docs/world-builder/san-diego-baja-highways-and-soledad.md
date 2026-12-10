@@ -426,3 +426,24 @@ district modules passed strict TypeScript locally. GitHub's frontend type
 check passed on the parent. No change to source permissions, real survey
 evidence or runtime placement. Next, continue the wide-end seam and rail
 transition checks above.
+
+### R06 · Wide-end seams · parent `a3544bd673accea7da646ff64b29a92623f3d84b`
+
+Add `node --test frontend/tests/geo-ramp-end-seam.test.mjs` to the commands
+above. All 58 focused tests passed locally without skips. Frontend lint and
+type checking passed in [parent CI](https://github.com/Avensky/Avensky/actions/runs/48558153215/job/149193075905).
+
+The four synthetic tapers now have independent 24 m test extensions.
+All eight joins routed to the correct arm. The 952 static track samples
+found support. Moving each arm 20 mm away along the 4% grade also passed
+GPS and all 952 samples. A ray at each gap midpoint missed. The new
+`rampEndSeam` comparison measured the 20 mm plan separation and 0.8 mm rise
+from the actual terminal rows. It checks both halves of a straight,
+equal-width join including both interior corners. Keep this check alongside
+the sampled track screen. Sixteen horizontal rays 1 cm before and after
+the outer rail joins hit the expected panel owners.
+
+No live alignment, survey or driving evidence changed. Next, check the
+independent arms through a change in grade, including axle clearance
+across the join and intentional negative cases. Keep the R05 evidence
+requirements and the existing generated connector failures open.
