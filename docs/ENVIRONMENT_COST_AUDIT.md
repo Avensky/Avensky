@@ -255,3 +255,30 @@ The four previous reports matched the parent byte for byte and the new
 probe repeated exactly. No private files, live assets or runtime changes.
 Next, separate expected pass-through trim from unresolved collision
 coverage on the tunnel and city prop lists. Device cost remains open.
+
+### Collision defaults and placement overrides (base cd47883)
+
+Run `node scripts/assets/pass_through.mjs` from the root. Inspect
+`catalog` for default pass-through pieces and `placements` for exceptions
+and disabled geometry in Lake Aster and American Three Cities. The exit
+status flags changes in effective solidity, lost wall or roof roles, a drivable tunnel without
+active floor triangles or a default tunnel unexpectedly lacking collision.
+Use environment_cost for actual pavement sample coverage.
+
+All 19 pass-through tunnel pieces explicitly disable solidity and have
+no driving paths. All 11 pass-through prop definitions have zero source
+parts. The editor supplies a disabled box for each. Only one such prop
+was placed in the two layouts. The American Three Cities Wheel Stop
+(`taxi-fleet-fixture-4`, `stage-prop-214`) follows the decorative default.
+No tunnel placements were present. There were zero overrides affecting
+solidity. These checks establish configuration only. The wheel stop
+cannot be counted as a vehicle barrier based on its label.
+
+Two report runs matched byte for byte. Node 24 passed 61 tests, running
+`node --test-isolation=none --test <file>` separately for scripts/assets
+test_pass_through, test_environment_cost, test_tree_lod_audit and
+test_canopy_lifetime plus frontend world-rail-runs, world-transport and
+geo-tree-render. `python3 -B scripts/assets/test_cutout_atlas.py` passed
+both tests. Synthetic placements exercised wall and roof loss with
+active pavement. Next, compare these findings against authored tunnel
+placements when available. Visual and device validation remain open.
