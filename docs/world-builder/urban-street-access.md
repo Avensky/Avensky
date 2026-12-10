@@ -8,6 +8,14 @@ The road uses the existing lane graph and socket rules. The outboard tracks, par
 
 Preview checks the entrance, visitor bays and alley after snapping. A conflict names the affected area and existing object. Move or rotate the kit and preview again. Adjacent alleys may share an edge. The check uses solid parts, conservative bounds for catalog objects, and a 3 m design envelope above the pavement. Flush garage aprons and marked traffic ribbons count as occupied. Firm grids use only the portion of each collision triangle inside the access area. Flat supporting ground can remain. Unpaved terrain, non-solid markings, later manual edits and copied groups are outside this check.
 
+## Graded road clearance
+
+At `74549a81adfa5ac9e1bab427a153bf1944865c2a`, a 20 m sloped box could block an alley even when its low end lay outside the site. The check now clips the box along its local grade to the portion inside the vertical clearance range before testing horizontal overlap. An offline regression reproduced the false conflict and now distinguishes clear overhead and buried ends from obstructions at 0°, 37° and 180°.
+
+The editor's prop copier already excludes intact access groups because they contain terrain. Saved two-, four- and six-lane groups now have regression coverage for both the menu filter and direct copy rejection. Ordinary prop copies remain supported.
+
+All 89 tests across the 13 files below, frontend type checking and changed-file ESLint passed. No installed map or project format changed. Next, check the pedestrian and bicycle approaches for obstructions outside the entrance while preserving open gates and legal edge contacts. Physical controller and phone checks remain open.
+
 ## Site picks across blocks
 
 At `46324593c71b39d0aff9bbb81537d44d7d7d8b0c`, changing the placement panel's block cleared a review but a pending site pick could still consume the next plan click. Picks and previews now share the same document, block and project selection checks. A two-block regression reproduced the stale event before the fix. A fresh placement then created one child under the selected block and a single history entry, leaving the other block empty.

@@ -99,18 +99,30 @@ export function checkStreetAccess(existing: LayoutObject[], lanes: number, origi
     // at this level. Three metres is a draft clearance for local access.
     const floor = y + (item.piece === "garage-apron" || item.terrain?.traffic ? -.001 : .001);
     const angle = item.yaw * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
-    function check(cx: number, cz: number, w: number, d: number, low: number, high: number) {
-      if (high <= floor || low >= y + 3) return;
+    const ceiling = y + 3;
+    function check(cx: number, cz: number, w: number, d: number, low: number, high: number, rise = 0) {
       const site: Site = {x:cx, z:cz, u:c, v:-s, w, d};
-      const hit = zones.find(zone => overlaps(zone, site) && (!item.terrain || pavementBlocks(item, zone, floor, y+3)));
+      if (rise) {
+        // A graded box rises along its local X axis. Keep only the interval
+        // where its top clears the floor and its underside is below headroom.
+        const atFloor = (floor - high) / rise;
+        const atCeiling = (ceiling - low) / rise;
+        const left = Math.max(-.5, Math.min(atFloor, atCeiling));
+        const right = Math.min(.5, Math.max(atFloor, atCeiling));
+        if (left >= right) return;
+        const shift = (left + right) * w / 2;
+        site.x += c * shift;
+        site.z -= s * shift;
+        site.w = (right - left) * w;
+      } else if (high <= floor || low >= ceiling) return;
+      const hit = zones.find(zone => overlaps(zone, site) && (!item.terrain || pavementBlocks(item, zone, floor, ceiling)));
       if (hit) throw Error(hit.name + " overlaps " + item.name + ". Move or rotate the street and preview again.");
     }
     if (item.parts.length) {
       for (const part of item.parts) {
         if (part.solid === false) continue;
         const {position:[px,py,pz], size:[w,h,d]} = partTransform(item, part);
-        const half = (h + Math.abs((part.rise ?? 0) * item.size[1])) / 2;
-        check(px,pz,w,d,py-half,py+half);
+        check(px,pz,w,d,py-h/2,py+h/2,(part.rise ?? 0) * item.size[1]);
       }
     } else {
       // Catalog objects may have an off-centre pivot.

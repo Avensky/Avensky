@@ -6,7 +6,7 @@ import { buildDrivingMap } from "../src/navigation/lanes/drivingLanes.ts";
 import { emptyLayout, layoutJSON, makePieceObject, parseLayoutText } from "../src/worldBuilder/document/layoutDocument.ts";
 import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { colliderBox } from "../src/worldBuilder/generation/excavation.ts";
-import { placeSceneKit } from "../src/worldBuilder/generation/sceneKits.ts";
+import { placeSceneKit, reusableSceneGroups } from "../src/worldBuilder/generation/sceneKits.ts";
 import { streetAccessKits } from "../src/worldBuilder/generation/streetAccess.ts";
 import { roadProfile } from "../src/worldBuilder/roads/roadProfiles.ts";
 
@@ -29,6 +29,9 @@ for (const {id, lanes} of streetAccessKits) {
       const saved = parseLayoutText(layoutJSON(placed.layout));
       const group = saved.groups.find(g => g.id === placed.groupId);
       assert.deepEqual(group.objectIds, saved.objects.slice(1).map(o => o.id));
+      // The prop copier must not bypass street socket or access validation.
+      assert.ok(!reusableSceneGroups(saved).some(entry => entry.id === group.id));
+      assert.throws(() => placeSceneKit(saved, "group:" + group.id, null, placed.origin), /saved group of props/);
       const graph = buildDrivingMap(saved.objects);
       assert.equal(graph.lanes.length, 2 * lanes);
       const joined = graph.lanes.filter(l => l.next.some(k => graph.lanes[k].road !== l.road));
@@ -197,5 +200,23 @@ test("saved diagonal street kits can extend the same sidewalk and alley at eithe
       close(joined.yaw,yaw);
       assert.equal(parseLayoutText(layoutJSON(joined.layout)).groups.length,2);
     }
+  }
+});
+
+test("only the part of a graded box over the alley counts toward clearance", () => {
+  // The inner 6.3 m overhangs the alley. The far end is outside the site.
+  for (const yaw of [0, 37, 180]) {
+    const a = yaw*Math.PI/180, offset = localEdge+30.5;
+    const preview = (bottom, rise) => {
+      const slab = colliderBox("Grade","excavated-road",
+        [offset*Math.cos(a), bottom, -offset*Math.sin(a)], [20,1,2], "#555555", yaw);
+      slab.parts[0].rise = rise;
+      return placeSceneKit(draftWith(slab),localKit,null,[0,0,0],yaw);
+    };
+    assert.doesNotThrow(() => preview(4,-4));
+    assert.throws(() => preview(4,4), /alley.*Grade/i);
+    assert.doesNotThrow(() => preview(-2,4));
+    assert.throws(() => preview(-2,-4), /alley.*Grade/i);
+    assert.throws(() => preview(3.9,3), /alley.*Grade/i);
   }
 });
