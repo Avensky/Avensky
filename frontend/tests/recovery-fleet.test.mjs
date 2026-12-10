@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Matrix4, Vector3 } from "three";
 import { buildRecoveryFleet } from "../src/world/recoveryFleet.ts";
+import { patrolContact } from "../scripts/patrol-cable-contact.mjs";
 
 const patrol = {
   id: 1, pose: [0,0,0], next: [0,0,0], stopped: true, since: 10, target: [0,.65,-17], pulling: false,
@@ -92,4 +93,29 @@ test("rotated patrol cable follows the boom and moving hitch until release", () 
   } finally {
     dispose();
   }
+});
+
+test("only the assigned patrol intersects the first cable span, until release", () => {
+  const {update,root,dispose}=buildRecoveryFleet();
+  const trucks=root.getObjectByName("Tow trucks"), lines=root.getObjectByName("Recovery cables");
+  const other={...patrol,id:2,target:null,pose:[30,0,0],next:[30,0,0]};
+  const tow={...patrol,pose:[10,8,Math.PI/2],next:[10,8,Math.PI/2],target:[-7,.65,8]};
+  try {
+    for (const pulling of [false,true]) {
+      update([other,{...tow,pulling}],[],14,14,false);
+      assert.equal(patrolContact(trucks,0,lines),null);
+      const distance=patrolContact(trucks,1,lines);
+      assert.ok(distance>.14 && distance<.16);
+    }
+    // A loose segment crossing the pulley from outside is not attached.
+    const across=new Matrix4().makeRotationZ(-Math.PI/2).scale(new Vector3(.044,1.4,.044));
+    lines.setMatrixAt(0,across.setPosition(6.52,2.52,8));
+    assert.equal(patrolContact(trucks,1,lines),null);
+    update([other,tow],[],14,14,false);
+    assert.ok(patrolContact(trucks,1,lines)>.14);
+    // The line and truck matrices are reused. A detached line must
+    // not report a hit against the previous frame's geometry.
+    update([other,{...tow,target:null}],[],15,15,false);
+    assert.equal(patrolContact(trucks,1,lines),null);
+  } finally { dispose(); }
 });

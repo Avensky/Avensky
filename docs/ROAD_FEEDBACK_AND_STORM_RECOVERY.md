@@ -371,3 +371,25 @@ multiplayer or physical controls tested.
 Next, check separate draw attachments and the actual patrol truck against
 the player Sierra before choosing a visual socket. Preserve the verified
 server release and vehicle physics. No model bytes or traces committed.
+
+## TW-01 patrol cable origin · parent `1e7f23af23c0663c6a6bea064a32f3c84530e87e`
+
+The generated roadside patrol has yellow panels and a boom. It is a
+different model from the customizable player Sierra. The patrol's client
+cable starts at the pulley (local y 2.52, z −3.48 m). The server uses a
+lower rear point (y 1.10, z −3.10 m) for the pull. Keep these separate.
+
+The packet check previously compared two copies of the pulley coordinates.
+It now also casts along the first displayed cylinder against the assigned
+truck's triangles. An entry from outside fails even if the span crosses
+the pulley. In the Harbor trace the line exited the shell 216.44 mm from
+the start at 3.5 s with slack and 213.23 mm at 4.5 s under tension. The
+5 s cancellation left zero spans. A rotated two-truck fixture rejected
+the wrong vehicle, an outside crossing and stale matrices after release.
+
+All 27 Node tests in the six suites above passed, plus
+`node frontend/scripts/replay-recovery-cables.mjs --viewer < /tmp/exit.log`
+on the 29-test server rerun. This is a geometric test of the displayed
+line's origin only. No rendered hook, vehicle color in play or physical
+device verification. Next, test the remaining spans for re-entry into the
+patrol body during off-axis recovery. Sierra body gaps remain open.

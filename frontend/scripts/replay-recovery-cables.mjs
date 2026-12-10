@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { Matrix4, Vector3 } from "three";
 import { buildRecoveryFleet } from "../src/world/recoveryFleet.ts";
 import { groundAt, receiveGround } from "../src/world/softGround.ts";
+import { patrolContact } from "./patrol-cable-contact.mjs";
 
 const requireViewer = process.argv.includes("--viewer");
 const pending = new Set(["Patrol", "Sierra"]);
@@ -22,7 +23,7 @@ for (const line of readFileSync(0, "utf8").split("\n")) {
   assert.deepEqual(frames.map(f => f.time), observer ? [0, 4.5, 5, 5.5, 6.5, 7] : [0, 3.5, 4.5, 5]);
   const { update, root, dispose } = buildRecoveryFleet();
   const lines = root.getObjectByName("Recovery cables");
-  const counts = [];
+  const counts = [], contacts = [];
   let maxError = 0;
   function checkEnd(index, y, expected) {
     const matrix = new Matrix4();
@@ -47,7 +48,11 @@ for (const line of readFileSync(0, "utf8").split("\n")) {
       }
       if (!lines.count) continue;
       if (patrol) {
-        const unit = state.patrols.find(p => p.target);
+        const index = state.patrols.findIndex(p => p.target);
+        const unit = state.patrols[index];
+        const contact = patrolContact(root.getObjectByName("Tow trucks"), index, lines);
+        assert.ok(contact !== null && contact > .003, "first cable span misses the patrol body");
+        contacts.push({time:state.time, pulling:unit.pulling, contact});
         const [x, z, yaw] = unit.pose;
         checkEnd(0, -.5, new Vector3(x - 3.48 * Math.sin(yaw), 2.52, z - 3.48 * Math.cos(yaw)));
         checkEnd(11, .5, new Vector3(...unit.target));
@@ -60,6 +65,10 @@ for (const line of readFileSync(0, "utf8").split("\n")) {
     }
     // The patrol crew walks to the winch first. A player cable appears immediately.
     assert.deepEqual(counts, observer ? [24, 24, 12, 0, 12, 0] : [patrol ? 0 : 12, 12, 12, 0]);
+    if (patrol) {
+      assert.deepEqual(contacts.map(c => c.pulling), [false,true]);
+      console.log("Patrol shell crossings from first span start (m)", contacts);
+    }
     console.log(label, { counts, maxError });
   } finally {
     receiveGround(undefined, null);
