@@ -39,8 +39,6 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci --prefer-offline
-      - run: node --test frontend/tests/cloud-assets.test.mjs frontend/tests/deployment-environment.test.mjs frontend/tests/staging-react-cache.test.mjs
-      - run: node --test deploy/staging-access/portal.test.mjs
       # Use only compiler metadata from the same trusted main branch. Always
       # type-check before allowing publication, even on an exact cache hit.
       - name: Warm the TypeScript build
@@ -50,12 +48,26 @@ jobs:
           key: staging-ts-${{ runner.os }}-node24-${{ hashFiles('frontend/package-lock.json', 'frontend/tsconfig*.json') }}-${{ github.sha }}
           restore-keys: |
             staging-ts-${{ runner.os }}-node24-${{ hashFiles('frontend/package-lock.json', 'frontend/tsconfig*.json') }}-
-      - name: Type-check the staging revision
-        run: cd frontend && ./node_modules/.bin/tsc -b
+      - name: Type-check the staging revision alongside both smoke suites
+        run: |
+          (cd frontend && ./node_modules/.bin/tsc -b) &
+          compiler=$!
+          node --test frontend/tests/cloud-assets.test.mjs frontend/tests/deployment-environment.test.mjs frontend/tests/staging-react-cache.test.mjs &
+          frontend=$!
+          node --test deploy/staging-access/portal.test.mjs &
+          portal=$!
+          failed=0
+          for pid in "$compiler" "$frontend" "$portal"; do
+            wait "$pid" || failed=1
+          done
+          exit "$failed"
 
   build-staging:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      archive-id: ${{ steps.frontend.outputs.artifact-id }}
+      archive-digest: ${{ steps.frontend.outputs.artifact-digest }}
     env:
       GIT_LFS_SKIP_SMUDGE: "1"
     steps:
@@ -68,7 +80,12 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm --prefix frontend ci --prefer-offline
+      - name: Prepare radio media alongside locked dependencies
+        run: |
+          node frontend/scripts/prepare-radio.mjs &
+          radio=$!
+          npm --prefix frontend ci --prefer-offline --no-audit --no-fund
+          wait "$radio"
       # Public source transforms only. An exact module and toolchain fingerprint
       # is checked again locally, including on partial cache restores.
       - name: Restore staging React transforms
@@ -145,9 +162,27 @@ jobs:
         with:
           lfs: false
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: staging-frontend
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /deploy/frontend/ssh-publish.sh
+            /deploy/frontend/download-staging.sh
+            /scripts/assets/regional_payload_delivery.py
+            /scripts/assets/verify_rook_storage.py
+            /frontend/scripts/staging-regional-payloads.json
+            /frontend/tests/fixtures/regional-remote-contract.json
+            /frontend/tests/fixtures/regional-model-contract.json
+            /frontend/tests/fixtures/regional-payloads/
+            /frontend/public/models/buildings/commercial/dining/cafe-01-3x2.glb
+            /frontend/public/models/roads/Road_Narrow_Oneway/Road_Narrow_Oneway_LOD0.glb
+            /avenlab-server/src/assets/models/regional-model-dependencies.json
+            /avenlab-server/src/assets/models/commercial-buildings.json
+            /avenlab-server/src/assets/roads/road-colliders.json
+      - name: Retrieve the verified frontend from this build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE_ID: ${{ needs.build-staging.outputs.archive-id }}
+          ARCHIVE_DIGEST: ${{ needs.build-staging.outputs.archive-digest }}
+        run: bash deploy/frontend/download-staging.sh
       - uses: actions/download-artifact@v4
         with:
           name: regional-payload-publication
