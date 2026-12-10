@@ -428,3 +428,33 @@ No replay, browser or device validation of the sculpt. Highland collision
 strips and datum-verified Soledad observations remain open. Next, compare
 a gradual widening against the row 3–4 grade change with the same ground,
 pavement and wall constraints.
+
+## A5.3 / A5.4 tapered shoulder comparison · parent `0997e9ea2ac86909e8014a95f8180c60bb8ca6ae`
+
+For [#542 at f8afd6b](https://github.com/Avensky/Avensky/tree/f8afd6b4e1b38a97853d48c43dfdb1ba6e655256),
+pass projected game coordinates to `taperedTieIns(profile,survey,available,maxWidthRate)`.
+The rate is shoulder width change per horizontal station metre. Zero
+holds each side at its widest required width. The two sweeps extend
+shorter blends before and after a wide station. They preserve sampled
+pavement and previous observations. Required walls, missing ground,
+a bad outer slope, an overlap or a fold block the comparison. Pass
+the result through `widerSculptTiles` for continuous edge, coverage
+and collision-face checks before comparing cut and fill.
+
+On the same 10 m synthetic Highland hillside the 0.10 rate widened
+the positive shoulder from 4.1 to 5 m within the existing 5 m limit.
+The largest grade change fell from 9.91 to 1.13 percentage points and
+crossfall change from 8.79 to 5.97. Cut increased from 14.238 to
+15.445 cubic metres. A 0.50 rate made crossfall change worse (9.42
+points). A taper alone cannot guarantee a smoother surface.
+
+On the synthetic Soledad 8% descent at 5° bank, all 164 static terrain
+samples across 1.6 m low-car and 2 m truck tracks matched the assumed
+pavement within 0.000001 m. No vehicle replay or real survey is implied.
+Highland collision inputs and datum-checked Soledad observations remain
+open. Next, screen multiple taper rates against explicit earthwork and
+slope limits, retaining blocked results for review.
+
+Node 24.22.3 passed 80 tests without skips in frontend with
+`node --test --test-concurrency=1 tests/{mountain-strip,mountain-taper,mountain-tools,scenic-road,terrain-cuts}.test.mjs`. Strict TypeScript on the mountain modules
+and ESLint on the changed code and tests passed.

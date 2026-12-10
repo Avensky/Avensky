@@ -7,6 +7,27 @@ import { wallRuns } from "./wallRuns.ts";
 
 type Widths = { negativeM: number; positiveM: number };
 
+export function foldedShoulder(sections: ReturnType<typeof surveyStrip>["sections"]) {
+  for (const [j,row] of sections.entries()) {
+    const {center,shoulders}=row;
+    const previous=sections[j-1];
+    if (previous) {
+      // An expanded inside miter can fold back within one span, which
+      // the non-adjacent switchback intersection check cannot detect.
+      for (const [i,{outerXZ:[x,z]}] of shoulders.entries()) {
+        const {center:p, shoulders:prior} = previous;
+        const [u,v] = prior[i].outerXZ;
+        const side = shoulders[i].side;
+        // Both end cross-sections must keep the outer edge advancing.
+        const advances = (dx:number,dz:number) => side*((x-u)*dz-(z-v)*dx) > 0;
+        if (!advances(u-p[0],v-p[2]) || !advances(x-center[0],z-center[2]))
+          return true;
+      }
+    }
+  }
+  return false;
+}
+
 /** Compare wall reservations with wider, sampled blends at the same stations.
  * Limits are permitted normal widths from each pavement edge. One observation
  * beyond a candidate constrains the outgoing slope, without extending the work.
@@ -70,22 +91,9 @@ export function studyTieIns(profile: Parameters<typeof surveyStrip>[0],
       }
       shoulders.push(chosen);
     }
-    const previous = sections.at(-1);
-    if (previous) {
-      // An expanded inside miter can fold back within one span, which
-      // the non-adjacent switchback intersection check cannot detect.
-      for (const [i,{outerXZ:[x,z]}] of shoulders.entries()) {
-        const {center:p, shoulders:prior} = previous;
-        const [u,v] = prior[i].outerXZ;
-        const side = shoulders[i].side;
-        // Both end cross-sections must keep the outer edge advancing.
-        const advances = (dx:number,dz:number) => side*((x-u)*dz-(z-v)*dx) > 0;
-        if (!advances(u-p[0],v-p[2]) || !advances(x-center[0],z-center[2]))
-          return blocked("folded-shoulder");
-      }
-    }
     sections.push({...row,shoulders});
   }
+  if (foldedShoulder(sections)) return blocked("folded-shoulder");
   if (!widened) return blocked("width-limit");
   const strip = {sections,missing:0};
   const reservations = wallRuns(strip);
