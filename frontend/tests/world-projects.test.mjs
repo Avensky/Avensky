@@ -520,6 +520,24 @@ test("street access rejection, retry and undo preserve a named project after reo
       assert.equal(layout.getState().future, future);
       assert.deepEqual(await projects.readWorldProject(id), before);
 
+      const focused = () => document.activeElement.closest('[role="button"]')?.textContent.trim();
+      await press("Pick on plan");
+      assert.equal(focused(), "Cancel site selection");
+      const back = new Event("avenlab:cancel-authoring", { cancelable: true });
+      await act(async () => { window.dispatchEvent(back); });
+      assert.equal(back.defaultPrevented, true);
+      assert.equal(focused(), "Pick on plan");
+      await press("Pick on plan");
+      await press("Cancel site selection");
+      assert.equal(focused(), "Pick on plan");
+      await press("Pick on plan");
+      const site = new CustomEvent("avenlab:pick-scene-site", { cancelable: true, detail: [-30, 12] });
+      await act(async () => { window.dispatchEvent(site); });
+      assert.equal(site.defaultPrevented, true);
+      assert.equal(focused(), "Preview on plan");
+      const fields = document.querySelectorAll(".ww-scene-kit input");
+      assert.deepEqual([fields[0].value, fields[2].value], ["-30", "12"]);
+
       layout.setState({ cursor: [-45, 0, 0] });
       await press("Use editor cursor");
       await press("Preview on plan");
@@ -527,6 +545,10 @@ test("street access rejection, retry and undo preserve a named project after reo
       const cancel = new Event("avenlab:cancel-authoring", { cancelable: true });
       await act(async () => { window.dispatchEvent(cancel); });
       assert.equal(cancel.defaultPrevented, true);
+      assert.equal(focused(), "Preview on plan");
+      await press("Preview on plan");
+      await press("Adjust placement");
+      assert.equal(focused(), "Preview on plan");
       assert.equal(useValleyPreview.getState().preview, null);
       assert.equal(layout.getState().past, past);
       assert.equal(layout.getState().doc, doc);
@@ -560,5 +582,57 @@ test("street access rejection, retry and undo preserve a named project after reo
     assert.equal(reopened.objects.filter(o => o.piece === "parking-bay").length, 8);
     assert.deepEqual(reopened.groups.at(-1).objectIds, reopened.objects.slice(1).map(o => o.id));
     assert.equal(builder.getState().doc.source_revision, "installed-revision-kept-verbatim");
+  });
+});
+
+test("street access cannot apply a stale preview while another project on the same map opens", async () => {
+  await withEditor(async ({ load, actions, projects, layout, dom }) => {
+    const first = await actions.createWorldProject({ name: "First", source: source() });
+    const other = await projects.persistWorldProject(makeWorldProject({ name: "Second", source: source() }));
+    const { doc, past } = layout.getState();
+    const { SceneKitPlacement } = await load("worldBuilder/panels/SceneKitPlacement.tsx");
+    const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
+    dom.window.HTMLCanvasElement.prototype.getContext = () => null;
+    const root = createRoot(document.getElementById("root"));
+    const entered = [];
+    const button = name => [...document.querySelectorAll('[role="button"]')].find(b => b.textContent.trim() === name);
+    try {
+      layout.setState({ cursor: [-45, 0, 0] });
+      await act(async () => root.render(h(SceneKitPlacement, {
+        base: doc, parentId: null, enter: group => entered.push(group),
+      })));
+      const menu = document.querySelector(".ww-scene-kit select");
+      await act(async () => {
+        menu.value = "street-access-2";
+        menu.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await act(async () => button("Preview on plan").click());
+      assert.ok(useValleyPreview.getState().preview);
+      const place = button("Place scene");
+      // Selection changes before the replacement layout arrives or React renders.
+      await act(async () => {
+        projects.activateWorldProject(other.project);
+        place.click();
+      });
+      assert.deepEqual(entered, []);
+      assert.equal(layout.getState().doc, doc);
+      assert.equal(layout.getState().past, past);
+      assert.equal(useValleyPreview.getState().preview, null);
+      assert.equal(button("Place scene"), undefined);
+      await act(async () => button("Preview on plan").click());
+      assert.equal(useValleyPreview.getState().preview, null);
+      await act(async () => projects.activateWorldProject(first));
+      await act(async () => button("Pick on plan").click());
+      await act(async () => projects.activateWorldProject(other.project));
+      const latePick = new CustomEvent("avenlab:pick-scene-site", { cancelable: true, detail: [0, 0] });
+      await act(async () => { window.dispatchEvent(latePick); });
+      assert.equal(latePick.defaultPrevented, false);
+      assert.equal(button("Cancel site selection"), undefined);
+      await act(async () => projects.activateWorldProject(first));
+      await act(async () => button("Preview on plan").click());
+      assert.ok(useValleyPreview.getState().preview, "a fresh review is available on return");
+    } finally {
+      await act(async () => root.unmount());
+    }
   });
 });

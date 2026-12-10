@@ -8,6 +8,16 @@ The road uses the existing lane graph and socket rules. The outboard tracks, par
 
 Preview checks the entrance, visitor bays and alley after snapping. A conflict names the affected area and existing object. Move or rotate the kit and preview again. Adjacent alleys may share an edge. The check uses solid parts, conservative bounds for catalog objects, and a 3 m design envelope above the pavement. Flush garage aprons and marked traffic ribbons count as occupied. Firm grids use only the portion of each collision triangle inside the access area. Flat supporting ground can remain. Unpaved terrain, non-solid markings, later manual edits and copied groups are outside this check.
 
+## Placement focus and project selection
+
+Verified #547 at `9989f2c5fe1d40f0960836d32e7cdbcf971172b4` against #520 at `b4af677`. Their common ancestor is `617515e`. Changed paths remain disjoint. No merge was performed.
+
+Before the fix, site selection lost focus and a same-map project switch could commit the previous review before the new layout arrived. Site selection now focuses Cancel. Back and the cancel button return to Pick on plan. Choosing a site or adjusting a review returns to Preview on plan. Project selection invalidates the pick and review immediately. Apply also checks the current selection revision and project identity before touching history.
+
+The 88 tests below and both street access tests in `world-projects.test.mjs` passed with Node 24. Frontend type checking and ESLint for the panel and project tests passed. The two project tests use JSDOM and simulated IndexedDB. No phone, controller hardware or browser rendering was exercised.
+
+Next, verify placement when the active block changes within one project. Check that a pending site pick cannot move the anchor into another block and that a fresh preview enters only the chosen group.
+
 ## December 10 checkpoint — project history and recovery
 
 Verified draft #547 at `379235795609835d936c57969794f3f70651e1c2`. The #520 base was `74230f9`, with common ancestor `617515e` and no overlapping changed paths. No branches were merged.
