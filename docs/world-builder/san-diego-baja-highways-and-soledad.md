@@ -338,3 +338,32 @@ the four grounded wheels and per-wheel support assertions. On recurrence,
 capture each wheel center, radius and tick before comparing to these faces.
 Evaluate coincident boundary alignment in the shared road collider preparation
 path before changing geometry. Keep intentional gaps and separate levels intact.
+
+### R07 · Synthetic directed ramp mouths · parent `5d8afcef36b923907d42ac427dad7afa78661af6`
+
+Run `node --test frontend/tests/geo-ramp-mouth.test.mjs`. Each trial uses a
+24 m common arm, one through lane and a right-hand branch on a plane rising
+4% along local +Z. The assumed level, movement permission and slope apply
+only to that fixture. The freeway profile supplies a 3.65 m lane and 1.45 m
+shoulders. The 12-chord cubic moves one pavement width sideways. Navigation
+uses three temporary ribbons. Only the widening apron goes to Rapier. Never
+install these two representations together as solid objects.
+
+| Taper | Peak chord angle to main | Static probes per direction | Missing | Max vertical difference |
+| --- | ---: | ---: | ---: | ---: |
+| 36 m | 15.13° | 856 | 0 | 8.9 mm |
+| 72 m | 7.70° | 1,496 | 0 | 4.6 mm |
+
+Both merge and diverge retained the through route when the ramp closed.
+Only the merging ramp yielded to through traffic. The R06 track screen
+covers trimmed lanes and steering arcs. It compares an offset ray to
+centerline height, so the slope contributes to the difference. These are
+synthetic design comparisons, with no wheel, server or device verification.
+All 35 focused Node tests passed. TypeScript reported zero diagnostics for
+the module with JSON resolution disabled. The full dependency check ran out
+of local memory.
+
+Next, test the outer rail sweep against both paths, including the fork,
+and check separate deck identity before considering installation. Real
+directions, allowed movements, levels, publication rights, vertical datum
+and deck observations remain open. Preserve the R06 connector findings.
