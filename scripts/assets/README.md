@@ -608,3 +608,23 @@ python3 scripts/assets/asset_tree.py restore "$INDEX_SHA" /private/assets-restor
 ```
 
 The restore checks the index digest and each downloaded object, then verifies every reconstructed file before installing the tree. Compare with the OneDrive inventory and open representative projects with their textures before retiring any storage. Keep an independent backup. This process leaves the source and staging runtime unchanged.
+
+## Back up personal OneDrive from a phone
+
+Use a private terminal on a trusted cloud host that can stay running. The host streams the bytes and the phone handles sign-in. Use a persistent session such as tmux. Keep the terminal private. Never send a device code, bearer token, signed link or recovery ID to a public workflow, chat or issue.
+
+1. Use an app registration you control in [Microsoft Entra](https://entra.microsoft.com/). Choose an account type supporting personal Microsoft accounts. Under Authentication enable [public client flows](https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-registration). Set Microsoft Graph delegated Files.Read permission. Use the application (client) ID. No client secret is needed. Microsoft grants read access across your files. This tool restricts traversal to Assets and rejects shared shortcuts. MSAL retains sign-in tokens in process memory for renewal.
+2. Start in a current checkout of Avensky on the host with Python 3.11+, at least 1 GiB free for temporary data and outbound HTTPS. The GitHub sender uses the existing authenticated gh CLI with workflow dispatch access and OpenSSL 3. An approved staging writer with AWS CLI v2 can substitute operator for github. Keep the runtime reader read-only.
+3. Start with one small folder. Replace the example application ID and folder with your own. Omit --publish github for inventory only.
+
+```sh
+python3 -m venv "$HOME/.venv-avensky-backup"
+. "$HOME/.venv-avensky-backup/bin/activate"
+python -m pip install 'msal>=1.31,<2'
+export AVENSKY_ONEDRIVE_CLIENT_ID='your-public-application-id'
+python scripts/assets/onedrive_assets.py --folder 'Assets/Environment' --publish github
+```
+
+Open [Microsoft device sign-in](https://microsoft.com/devicelogin) on your phone. Enter only the code from your own terminal and confirm the app and account. Review counts and sizes before typing BACKUP. Press Enter to stop. For a separately reviewed inventory, supply --inventory-id with the exact printed inventory hash. A mismatch stops publication. The default folder is the entire Assets tree. Review it for unrelated files before expanding scope.
+
+Save the final recovery index ID privately. Use the restore command above with a new destination and check the restored Assets subfolder before scaling up. Every object is read back and checked. The tool rechecks the source inventory before sending the index. An interruption can leave verified parts without an index. Rerunning reads OneDrive bytes again and reuses matching stored objects. Budget for bandwidth and keep the source until you have tested recovery and have an independent backup. The tool never deletes files or changes the live game.

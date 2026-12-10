@@ -103,7 +103,21 @@ def ranges(size):
         yield offset, min(PART, size-offset)
 
 
-def build(root, files, work, deliver):
+def local_blocks(root, name, offset, length):
+    path = root / name
+    if legacy.linked(path) or not path.resolve().is_relative_to(root.resolve()):
+        raise ValueError("Source link changed")
+    with path.open("rb") as src:
+        src.seek(offset)
+        while length:
+            block = src.read(min(BUFFER, length))
+            if not block:
+                raise ValueError("Source truncated during backup")
+            length -= len(block)
+            yield block
+
+
+def build(root, files, work, deliver, *, remote_blocks=None):
     """Buffer at most one batch plus one partial small-file pack on disk."""
     rows, seen, pending, pack = [], set(), [], []
     def queue(row, path):
@@ -128,20 +142,19 @@ def build(root, files, work, deliver):
         sha = hashlib.sha256()
         with tempfile.NamedTemporaryFile(dir=work, delete=False) as out:
             for item, offset, length in items:
-                path = root / item["path"]
-                if legacy.linked(path) or not path.resolve().is_relative_to(root.resolve()):
-                    raise ValueError("Source link changed")
-                with path.open("rb") as src:
-                    src.seek(offset)
-                    remaining = length
-                    while remaining:
-                        block = src.read(min(BUFFER, remaining))
-                        if not block:
-                            raise ValueError("Source truncated during backup")
-                        remaining -= len(block)
-                        sha.update(block)
-                        item["hash"].update(block)
-                        out.write(block)
+                name = item["path"]
+                chunks = (remote_blocks(name, offset, length) if remote_blocks is not None
+                          else local_blocks(root, name, offset, length))
+                remaining = length
+                for block in chunks:
+                    if not block or len(block) > remaining:
+                        raise ValueError("Unexpected source range")
+                    remaining -= len(block)
+                    sha.update(block)
+                    item["hash"].update(block)
+                    out.write(block)
+                if remaining:
+                    raise ValueError("Incomplete source range")
             obj = dict(kind=kind, sha256=sha.hexdigest(), size=out.tell())
         start = 0
         for item, _, length in items:
@@ -155,7 +168,7 @@ def build(root, files, work, deliver):
         sizes[size] = sizes.get(size, 0) + 1
     packed = 0
     for name, (size, _) in files.items():
-        if sizes[size] > 1 and size:
+        if remote_blocks is None and sizes[size] > 1 and size:
             key = legacy.fingerprint(root / name)
             if key in aliases:
                 rows.append(dict(aliases[key], path=name))
@@ -164,7 +177,7 @@ def build(root, files, work, deliver):
         rows.append(item)
         if not size:
             continue
-        if sizes[size] > 1:
+        if remote_blocks is None and sizes[size] > 1:
             aliases[key] = item
         if name.lower().endswith(".zip") and size <= DIRECT_ZIP:
             assemble([(item, 0, size)], "zip")
@@ -213,25 +226,36 @@ def validate(index):
     return objects
 
 
-def publish(root, files):
+def ticket_sender(work):
     if not tickets.github_ready():
         raise AssetError("Sign in to the GitHub CLI on the source computer")
+    key, cert = tickets.make_recipient(work)
+    public = base64.b64encode(cert.read_bytes()).decode("ascii")
+    http = build_opener(tickets.NoRedirect())
+    def deliver(pairs):
+        batch = [r for r, _ in pairs]
+        grants = tickets.authorize(batch, key, public)
+        for row, path in pairs:
+            dest = next(iter(tickets.objects([row])))
+            tickets.send(http, row, path, grants[dest])
+            print("Verified", row["sha256"], row["size"], flush=True)
+    return deliver
+
+
+def finish(index, work, deliver):
+    data = encoded(index)
+    manifest = work / "index.json"
+    manifest.write_bytes(data)
+    deliver([(dict(kind="json", sha256=digest(data), size=len(data)), manifest)])
+    print("Backup verified. Save this recovery index ID separately", digest(data))
+
+
+def publish(root, files):
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         if root.resolve() in work.resolve().parents:
             raise ValueError("Use a source directory outside the temporary workspace")
-        key, cert = tickets.make_recipient(work)
-        public = base64.b64encode(cert.read_bytes()).decode("ascii")
-        http = build_opener(tickets.NoRedirect())
-
-        def deliver(pairs):
-            batch = [r for r, _ in pairs]
-            grants = tickets.authorize(batch, key, public)
-            for row, path in pairs:
-                dest = next(iter(tickets.objects([row])))
-                tickets.send(http, row, path, grants[dest])
-                print("Verified", row["sha256"], row["size"], flush=True)
-
+        deliver = ticket_sender(work)
         index = build(root, files, work, deliver)
         validate(index)
         changed = inventory(root) != files or any(
@@ -240,11 +264,7 @@ def publish(root, files):
         )
         if changed or inventory(root) != files:
             raise ValueError("Source changed. Rerun before relying on this backup")
-        data = encoded(index)
-        manifest = work / "index.json"
-        manifest.write_bytes(data)
-        deliver([(dict(kind="json", sha256=digest(data), size=len(data)), manifest)])
-        print("Backup verified. Save this recovery index ID separately", digest(data))
+        finish(index, work, deliver)
 
 
 def recover(index_id, dest, profile=None):
