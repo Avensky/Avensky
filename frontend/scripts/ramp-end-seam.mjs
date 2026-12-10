@@ -296,10 +296,15 @@ export function projectOpenRampTurn(mouths, {from, to, level, closed}, path) {
 // junction level. GPS supplies plan and travel order, never deck heights.
 // The upper envelope can change owner INSIDE a pair of overlapping faces.
 function projectConnector(owners, points) {
-  if (owners.length!==2 || owners[0].id===owners[1].id ||
-      owners.some(o=>!o.id || !o.solid || o.piece!=="terrain-grid" ||
-        o.terrain?.columns!==2 || o.terrain.surface!=="firm" || o.terrain.traffic!=="two-way"))
+  if (owners.length!==2 || owners[0].id===owners[1].id)
     throw Error("Expected two distinct connector pavements");
+  return projectBoundPath(owners,points);
+}
+
+function projectBoundPath(owners,points) {
+  if (owners.some(o=>!o.id || !o.solid || o.piece!=="terrain-grid" ||
+        o.terrain?.columns!==2 || o.terrain.surface!=="firm" || o.terrain.traffic!=="two-way"))
+    throw Error("Expected two distinct connector pavements or one bound shared pavement");
   if (points.length<2 || points.some(p=>![p.x,p.y,p.z].every(Number.isFinite)))
     throw Error("Invalid connector path");
   const faces = [...terrainFaces(owners)];
@@ -362,7 +367,7 @@ function projectConnector(owners, points) {
       start=end;
     }
   }
-  if (spans[0].owner!==owners[0].id || spans.at(-1).owner!==owners[1].id)
+  if (spans[0].owner!==owners[0].id || spans.at(-1).owner!==owners.at(-1).id)
     throw Error("Connector endpoint owner mismatch");
   return {path,lengthM:station,spans,steps};
 }
@@ -377,9 +382,17 @@ function axleMargins(path) {
 }
 
 export function connectorProfile(owners, points) {
-  const {path,lengthM,spans,steps}=projectConnector(owners,points);
+  return continuousProfile(projectConnector(owners,points));
+}
+
+// Two directed GPS roads can share a single physical ribbon.
+export function sharedRibbonProfile(owner, points) {
+  return continuousProfile(projectBoundPath([owner],points));
+}
+
+function continuousProfile({path,lengthM,spans,steps}) {
   if (steps.length) throw Error("Vertical connector step");
-  return {lengthM,spans,clearance:axleMargins(path)};
+  return {lengthM,spans,clearance:axleMargins(path),points:path.map(([x,y,z])=>({x,y,z}))};
 }
 
 // Compare the same full lane-turn-lane plan in travel order. Never turn a

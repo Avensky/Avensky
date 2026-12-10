@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { binationalRoads } from "../src/worldBuilder/roads/binationalRoads.ts";
-import { apronTrial, continuousApron, flatApron } from "../scripts/905-apron-trial.mjs";
+import { apronTrial, continuousApron, flatApron, supportedProjections } from "../scripts/905-apron-trial.mjs";
 import { vertices } from "../scripts/905-terminal-trial.mjs";
 
 const built=binationalRoads();
@@ -44,6 +44,20 @@ test("four full turns and both through lanes require continuous support across t
     assert.equal(continuousApron(short),keepWest);
     assert.ok(short.movements.every(m=>!m.tracks.steps.length && !m.join.steps.length));
     assert.equal(continuousApron(long),true);
+    assert.equal(supportedProjections(baseline),false);
+    assert.equal(supportedProjections(short),keepWest);
+    assert.equal(supportedProjections(long),true);
+    const shared=long.projections.filter(p=>p.owners.length===1);
+    assert.deepEqual(shared.map(p=>p.roads),[[west,ramp],[ramp,west]]);
+    assert.ok(shared.every(p=>p.owners[0]===west && p.headingChangeDeg>179));
+    for (const p of long.projections) {
+      assert.equal(p.rapier.center.maxErrorM,0);
+      assert.ok(p.rapier.maxErrorM<(p.owners.length===1 ? .034 : .008));
+      assert.ok(p.clearance[0].marginM>.082 && p.clearance[1].marginM>.238);
+    }
+    const mismatch=structuredClone(long);
+    mismatch.projections[0].rapier.center.maxErrorM=.001;
+    assert.equal(supportedProjections(mismatch),false);
     assert.deepEqual(long.movements.map(m=>m.roads),baseline.movements.map(m=>m.roads));
     assert.equal(long.movements.reduce((n,m)=>n+m.rapier.probes,0),9906);
     for (const m of long.movements) {

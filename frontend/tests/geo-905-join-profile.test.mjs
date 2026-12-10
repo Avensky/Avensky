@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compareConnector, connectorProfile } from "../scripts/ramp-end-seam.mjs";
+import { compareConnector, connectorProfile, sharedRibbonProfile } from "../scripts/ramp-end-seam.mjs";
 
 // Synthetic unbanked two-column strips with a 16 m normalization box.
 function ribbon(id,start,end,left,right) {
@@ -72,4 +72,18 @@ test("a vertical step blocks axle margins without polluting either signed face g
   const continuous=compareConnector([a,ribbon("out",8,16,.08,.16)],path);
   assert.deepEqual(continuous.steps,[]);
   near(continuous.projected.clearance[1].marginM,.3);
+});
+
+test("projected GPS retains plan breaks and distinguishes one shared surface from a pair",()=>{
+  const shared=ribbon("shared",0,16,0,1.6);
+  const bend={x:1,y:9,z:5};
+  const route=[path[0],bend,path[1]];
+  assert.throws(()=>connectorProfile([shared],route),/distinct/);
+  const {points}=sharedRibbonProfile(shared,route);
+  assert.ok(points.some(p=>p.x===1 && p.z===5));
+  for (const p of points) near(p.y,p.z*.1);
+  assert.equal(bend.y,9);
+  assert.throws(()=>sharedRibbonProfile(ribbon("short",0,12,0,1),route),/Unsupported/);
+  const {points:valley}=connectorProfile([ribbon("fall",0,12,1.2,0),ribbon("rise",4,16,0,2.4)],path);
+  assert.ok(valley.some(p=>Math.abs(p.z-20/3)<1e-8 && Math.abs(p.y-8/15)<1e-8));
 });

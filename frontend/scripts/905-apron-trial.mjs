@@ -7,7 +7,7 @@ import { binationalRoads } from "../src/worldBuilder/roads/binationalRoads.ts";
 import { buildDrivingMap, laneTurn } from "../src/navigation/lanes/drivingLanes.ts";
 import { compareFootprints, reviewFootprint } from "./905-footprint.mjs";
 import { matchTerminal, trialRibbon, vertices } from "./905-terminal-trial.mjs";
-import { compareConnector, reviewRampRun } from "./ramp-end-seam.mjs";
+import { sharedRibbonProfile, connectorProfile, compareConnector, reviewRampRun } from "./ramp-end-seam.mjs";
 import { screenTracks } from "./review-905.mjs";
 
 const south="bi-i5-0-1", north="bi-i5-1-0", east="bi-sr905-0";
@@ -39,22 +39,33 @@ export function flatApron(s,n,w,fraction) {
   ];
 }
 
+// Tangents of the directed lanes, independent of any vertical correction.
+function headingChange(points) {
+  const direction=(a,b)=>Math.atan2(b.z-a.z,b.x-a.x);
+  const angle=direction(...points.slice(-2))-direction(...points.slice(0,2));
+  return Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle)))*180/Math.PI;
+}
+
 export async function apronTrial({objects}=binationalRoads()) {
   await RAPIER.init();
   const {ramp,other:west}=reviewFootprint(objects);
   const pavement=new Map(objects.filter(o=>o.solid && o.terrain?.traffic && o.id!==ramp).map(o=>[o.id,o]));
   const {lanes}=buildDrivingMap(objects);
   const ids=[south,north,ramp];
-  const routes=[];
+  const routes=[], terminal=[];
   for (const lane of lanes) for (const j of lane.next) {
     const target=lanes[j];
-    if (!ids.includes(lane.road) || !ids.includes(target.road) || lane.road===target.road) continue;
     const roads=[lane.road,target.road];
-    routes.push({roads,owners:roads.map(id=>id===ramp ? west : id),
+    if (lane.road===target.road) continue;
+    const i5=roads.every(id=>ids.includes(id));
+    if (!i5 && !roads.every(id=>[west,ramp,east].includes(id))) continue;
+    (i5 ? routes : terminal).push({roads,owners:[...new Set(roads.map(id=>id===ramp ? west : id))],
       points:[lane.start,lane.end,...laneTurn(lane,target),target.end]});
   }
   if (routes.length!==6 || new Set(routes.map(r=>r.roads.join())).size!==6)
     throw Error("Expected four connector turns and both I-5 continuations");
+  if (terminal.length!==6 || new Set(terminal.map(r=>r.roads.join())).size!==6)
+    throw Error("Expected four terminal turns and both SR 905 continuations");
   const w=pavement.get(west), e=pavement.get(east);
   function measure(keepWest,fraction) {
     const surfaces=new Map(pavement);
@@ -74,7 +85,18 @@ export async function apronTrial({objects}=binationalRoads()) {
         const join=rapier.center.missing ? null : compareConnector(pair,points);
         return {roads,owners,tracks,join,rapier};
       });
-      return {keepWest,fraction,overlaps,movements};
+      const trial={keepWest,fraction,overlaps,movements};
+      if (continuousApron(trial)) {
+        trial.projections=[...routes,...terminal].map(({roads,owners,points})=>{
+          const pair=owners.map(get);
+          const profile=pair.length===1 ? sharedRibbonProfile(pair[0],points) : connectorProfile(pair,points);
+          const rapier=screenTracks(world,profile.points,owners,{compareCenter:true});
+          const {tracks}=reviewRampRun(pair,profile.points);
+          return {roads,owners,headingChangeDeg:headingChange(points),
+            rapier,tracks,clearance:profile.clearance};
+        });
+      }
+      return trial;
     } finally {
       world.free();
     }
@@ -92,9 +114,18 @@ export function continuousApron({overlaps,movements}) {
       join.projected.clearance?.length===2 && join.projected.clearance.every(c=>c.marginM>0));
 }
 
+// A projected center must match static support to 0.1 mm at report precision.
+// This is a vertical consistency check only, including for reversal candidates.
+export function supportedProjections({projections}) {
+  return projections?.length===12 && projections.every(({tracks,rapier,clearance})=>
+    !tracks.gaps.length && !tracks.steps.length && !rapier.missing && !rapier.maxCoverM &&
+    !rapier.center.missing && rapier.center.maxErrorM<=.0001 &&
+    clearance.length===2 && clearance.every(c=>c.marginM>0));
+}
+
 if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const report=await apronTrial();
   console.log(JSON.stringify(report,null,2));
   if (![true,false].every(side=>report.trials.some(t=>
-    t.keepWest===side && t.fraction && continuousApron(t)))) process.exitCode=1;
+    t.keepWest===side && t.fraction && continuousApron(t) && supportedProjections(t)))) process.exitCode=1;
 }

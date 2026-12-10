@@ -1135,3 +1135,27 @@ The focused suite passed 77 tests without skips, ESLint passed for
 the changed scripts and test, and two JSON runs matched byte for byte.
 Exact trial vertices only. No survey, deck or datum inference, installed
 changes, server replay, multiplayer or device verification.
+
+### R06 · Project both junctions onto synthetic pavement
+
+Parent `7f2a79643a057ba63241a308a6d88471eb878870`. Rerun
+`node frontend/scripts/905-apron-trial.mjs` and inspect `projections`
+for each continuous trial. Preserve every GPS plan bend, insert face
+and owner crossings, then ray-test the projected heights. The two
+west/ramp reversals use one explicitly bound collider. All other
+movements still require two ordered owners.
+
+At 52% the west- and east-aligned variants covered 12 directed
+movements with 7,893 and 7,898 center probes respectively. Maximum
+center error rounded to 0.0 mm at 0.1 mm precision. No missing hits,
+offset gaps or steps. Track-to-center differences reached 7.3 mm on
+two-owner movements and 33.7 mm on the two shared-owner reversals.
+The latter change heading by 179.22 degrees in the generated GPS graph.
+A continuous vertical profile cannot authorize these turns. Next, test
+directed exclusions for those two reversals while preserving both
+through routes, legal alternatives and collider identity in isolation.
+Independent Tocayo direction, rights, datum and deck evidence remain open.
+
+Node 24.22.3 passed 78 focused tests without skips. ESLint passed on
+the changed scripts and tests and repeated CLI JSON matched. Offline
+synthetic comparison only. No installed route edits or driving evidence.
