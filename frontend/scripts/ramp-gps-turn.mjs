@@ -1,6 +1,7 @@
-import { lanePath } from "../src/navigation/lanes/laneRoute.ts";
+import { lanePath, routePoints } from "../src/navigation/lanes/laneRoute.ts";
+import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
 import { laneTurn } from "../src/navigation/lanes/drivingLanes.ts";
-import { projectOpenRampTurn, projectRampFork } from "./ramp-end-seam.mjs";
+import { projectOpenRampTurn, projectRampArm, projectRampFork } from "./ramp-end-seam.mjs";
 
 // A closure can renumber every following lane. Resolve the directed pair
 // anew on the supplied driving map and require exactly one legal exit.
@@ -52,5 +53,30 @@ export function reviewRampPassage(mouths, request, map) {
     throw Error("Unbound GPS fork");
   const points = projectRampFork(mouth.pavement,[a.end,...laneTurn(a,b)]);
   const fork = {points,colliderIds:[mouth.pavement.id]};
-  return {turn,fork,roads,lanes:path.length};
+  // In this single-lane trial each authored link chord owns one lane.
+  // A stale same-road exit can bypass several chords without leaving the
+  // permitted road IDs, even when both end turns are still correct.
+  const lanes = path.map(i=>map.lanes[i]);
+  if (lanes.length!==link.path.length+1 ||
+      lanes.some((lane,i)=>i>0 && lanes[i-1].to!==lane.from))
+    throw Error("Incomplete ramp lane sequence");
+
+  // Keep the wide-end turn distinct. Only that run can use two owners.
+  // On the apron check every trimmed endpoint before reprojection so
+  // projecting a stale interior lane cannot hide a jump between levels.
+  const apronPath = merge ? path.slice(1) : path.slice(0,-1);
+  const height = landSurvey([mouth.pavement]);
+  for (const i of apronPath) {
+    const lane = map.lanes[i];
+    for (const p of [lane.start,lane.end]) {
+      if (!(Math.abs(p.y-height(p.x,p.z))<=1e-5))
+        throw Error("Ramp lane endpoint outside its apron or level");
+    }
+  }
+  const raw = routePoints(map,apronPath,map.lanes[apronPath[0]].start,map.lanes[apronPath.at(-1)].end);
+  const apronRun = {points:projectRampFork(mouth.pavement,raw),colliderIds:[mouth.pavement.id]};
+  const terminal = merge ? lanes[0] : lanes.at(-1);
+  const armRun = {points:projectRampArm(arm,terminal),colliderIds:[arm.id]};
+  const runs = merge ? [armRun,turn,apronRun] : [apronRun,turn,armRun];
+  return {turn,fork,roads,lanes:path.length,runs};
 }

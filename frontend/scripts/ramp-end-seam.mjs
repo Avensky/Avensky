@@ -105,6 +105,14 @@ export function projectRampFork(apron, path) {
   return projectOnPavement([apron],path);
 }
 
+// A continuation can cross a triangle diagonal before reaching its
+// terminal lane end. Keep its projection independent of the apron.
+export function projectRampArm(arm, lane) {
+  if (lane.road!==arm.id || !arm.solid || !["one-way","yield"].includes(arm.terrain?.traffic))
+    throw Error("Unbound ramp arm");
+  return projectOnPavement([arm],[lane.start,lane.end]);
+}
+
 function projectOnPavement(surfaces, path) {
   const height = landSurvey(surfaces), faces = [...terrainFaces(surfaces)];
   const projected = [];

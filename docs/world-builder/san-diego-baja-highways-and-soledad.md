@@ -612,3 +612,28 @@ These are offline tests with assumed design heights. R05 permissions,
 directions, datum and measured decks remain open. Next, screen the full
 path between turns, including the curved link's internal steering arcs.
 No installed geometry, vehicle replay, multiplayer or device changes.
+
+### R06 · Continuous passage coverage · parent `c3afd1c2ceb3978bd948f8dbbdd4e20806528436`
+
+Before this change, a synthetic shortcut between the first and last
+curved-link lanes reduced the passage from fourteen lanes to four and
+still passed review. Raising an intermediate lane endpoint by 6 m also
+passed. Both mutations now fail in each direction. The check uses the
+single-lane trial's one-lane-per-chord contract and shared junction IDs.
+
+The review returns three consecutive runs in travel order. Only the
+wide-end turn admits both the selected outer arm and apron. The remaining
+runs follow their respective collision faces through the trimmed lane
+ends and internal GPS turns. The test also rejects a displaced outer
+endpoint and checks that the three runs meet within 0.01 mm.
+
+Node 24.22.3 passed 76 tests across the same 13 suites with no skips.
+The eight complete synthetic passages had zero missing owner hits over
+4,288 merge and 4,284 diverge probes. Maximum reported vertical difference
+was 4.6 mm at the ±0.85 m offsets. The probes compare offset pavement
+height with centerline height. They do not measure suspension travel.
+
+Next, reject stale merge priorities after adjacency rebuilds. Check yield
+targets against the surviving through lane on the selected deck. R05
+source and surveyed deck requirements remain unresolved. No real alignment,
+server replay, browser, multiplayer or physical-device evidence was added.

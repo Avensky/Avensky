@@ -140,3 +140,44 @@ test("another collider cannot hide missing tire support beside a valid fork cent
   apron.terrain.points[3][0]=(-.4-apron.position[0])/apron.size[0];
   assert.throws(()=>reviewRampPassage([deck],request,map),/Unsupported turn interval/);
 });
+
+for (const movement of ["merge","diverge"]) {
+  test(movement+" checks the entire selected passage without accepting same-road shortcuts", async t => {
+    await RAPIER.init();
+    const decks=[trial(movement,0,0),trial(movement,1,6)];
+    const map=buildDrivingMap(decks.flatMap(d=>[...d.navigation,...d.continuations.map(c=>c.arm)]));
+    const world=makeWorld({objects:decks.flatMap(d=>[d.pavement,...d.continuations.map(c=>c.arm)])});
+    t.after(()=>world.free());
+    let probes=0, maxErrorM=0;
+    for (const deck of decks) for (const {request,arm} of deck.continuations) {
+      const {runs}=reviewRampPassage(decks,request,map);
+      const owners=[deck.pavement.id,arm.id];
+      if (movement==="merge") owners.reverse();
+      assert.deepEqual(runs.map(r=>r.colliderIds),[[owners[0]],owners,[owners[1]]]);
+      for (const [i,run] of runs.entries()) {
+        if (i) {
+          const a=runs[i-1].points.at(-1), b=run.points[0];
+          assert.ok(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<1e-5);
+        }
+        const trace=screenTracks(world,run.points,run.colliderIds);
+        assert.equal(trace.missing,0,JSON.stringify(trace));
+        assert.ok(trace.probes>0 && trace.maxErrorM<.005);
+        probes+=trace.probes;
+        maxErrorM=Math.max(maxErrorM,trace.maxErrorM);
+      }
+    }
+    t.diagnostic(JSON.stringify({movement,probes,maxErrorM}));
+    const {link,request}=decks[0].continuations[1];
+    const ids=map.lanes.flatMap((l,i)=>l.road===link.id ? [i] : []);
+    const stale=structuredClone(map);
+    stale.lanes[ids[5]].start.y+=6;
+    assert.throws(()=>reviewRampPassage(decks,request,stale),/outside its apron/);
+    const raised=structuredClone(map);
+    const terminal=raised.lanes.find(l=>l.road===decks[0].continuations[1].arm.id);
+    terminal[movement==="merge" ? "start" : "end"].y+=6;
+    assert.throws(()=>reviewRampPassage(decks,request,raised),/different deck/);
+    const shortcut=structuredClone(map);
+    shortcut.lanes[ids[0]].next.push(ids.at(-1));
+    assert.throws(()=>reviewRampPassage(decks,request,shortcut),/Incomplete ramp lane sequence/);
+  });
+}
