@@ -687,8 +687,10 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
       ...(tears && keys.some(([, pose]) => pose.wetEyes) ? [new NumberKeyframeTrack(tears.uuid + ".material.opacity", times,
         keys.map(([, pose]) => pose.wetEyes ?? 0))] : []),
     ]);
-    // Hub movement uses a simulation clock for plants, obstacles and pairs.
-    if (mode === "playback" && !emote.id.startsWith("hub-")) easeGestureTurns(clip, body.length);
+    // Preserve the simulation clock for the hub and the user's own ease
+    // settings and hold transitions in the sequence and emote editors.
+    const ownsTiming = emote.id.startsWith("hub-") || emote.id === "pose-sequence" || emote.id === "created-emote";
+    if (mode === "playback" && !ownsTiming) easeGestureTurns(clip, keys);
     const lastClosure = keys.reduce((previous, [, pose], index) => {
       const closed = pose.lids ? pose.lids.some(weight => weight > 0) : (pose.blink ?? 0) > 0;
       return closed ? index : previous;

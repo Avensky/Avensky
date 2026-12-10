@@ -1,38 +1,42 @@
 import { Quaternion, type AnimationClip } from "three";
+import type { Emote } from "./garageEmotes";
+
+const zero = [0, 0, 0] as const;
+
+// Decide where to slow down from the source pose. Basing this on fitted
+// bones would retime the head and feet when an outfit changes mid-gesture.
+function motionChannels([, p]: Emote["keys"][number]) {
+  return [
+    ...(p.head ?? zero), ...(p.torso ?? zero), ...(p.pelvis ?? zero),
+    ...(p.leftHand ?? zero), ...(p.rightHand ?? zero),
+    ...(p.left?.[0] ?? zero), ...(p.left?.[1] ?? zero), ...(p.right?.[0] ?? zero), ...(p.right?.[1] ?? zero),
+    ...(p.leftPalm?.[0] ?? zero), ...(p.rightPalm?.[0] ?? zero),
+    ...(p.wrists?.l ?? zero), ...(p.wrists?.r ?? zero), p.wristLeft ?? 0, p.wrist ?? 0,
+    ...(p.prop?.offset ?? zero), ...(p.prop?.angles ?? zero),
+    p.sway ?? 0, p.rise ?? 0, p.travel ?? 0, p.turn ?? 0,
+  ];
+}
 
 /** Ease into holds and changes of direction. Moving body, finger and prop
  * transforms share one clock so a prop stays synchronized with its grip.
  * Preserve exact authored keys, face curves and discrete events. */
-export function easeGestureTurns(clip: AnimationClip, bodyTracks: number) {
+export function easeGestureTurns(clip: AnimationClip, keys: Emote["keys"]) {
   const times = clip.tracks[0]?.times;
-  if (!times || times.length < 3) return;
+  if (!times || times.length < 3 || times.length !== keys.length) return;
   const last = times.length - 1;
-  const before = new Float64Array(times.length), after = new Float64Array(times.length);
-  const dot = new Float64Array(times.length);
-  // Compare angular motion in the tangent plane of the current rotation.
-  // Choose the short arc because q and -q describe the same orientation.
-  for (let j = 0; j < bodyTracks; j++) {
-    const q = clip.tracks[j].values;
-    for (let i = 0; i <= last; i++) {
-      const k = i * 4, a = i ? k - 4 : k, b = i < last ? k + 4 : k;
-      let da = 0, db = 0;
-      for (let c = 0; c < 4; c++) {
-        da += q[k + c] * q[a + c];
-        db += q[k + c] * q[b + c];
-      }
-      for (let c = 0; c < 4; c++) {
-        const x = (da * q[k + c] - q[a + c]) * Math.sign(da || 1);
-        const y = (q[b + c] - db * q[k + c]) * Math.sign(db || 1);
-        before[i] += x * x;
-        after[i] += y * y;
-        dot[i] += x * y;
-      }
+  const poses = keys.map(motionChannels);
+  const ease = poses.map((pose, i) => {
+    const a = poses[i - 1] ?? pose, b = poses[i + 1] ?? pose;
+    let before = 0, after = 0, product = 0;
+    for (let j = 0; j < pose.length; j++) {
+      const x = pose[j] - a[j], y = b[j] - pose[j];
+      before += x * x;
+      after += y * y;
+      product += x * y;
     }
-  }
-  const ease = Array.from(dot, (product, i) => {
-    if (before[i] + after[i] < .001) return 0;
-    if (Math.min(before[i], after[i]) < 1e-6) return .6;
-    const cosine = product / Math.sqrt(before[i] * after[i]);
+    if (before + after < .001) return 0;
+    if (Math.min(before, after) < 1e-6) return .6;
+    const cosine = product / Math.sqrt(before * after);
     return Math.max(0, Math.min(.6, (.45 - cosine) * .55));
   });
   const clock: number[] = [], samples: number[] = [];

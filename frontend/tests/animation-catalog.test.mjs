@@ -6,7 +6,8 @@ import { readFile } from "node:fs/promises";
 import { AnimationClip, AnimationMixer, BooleanKeyframeTrack, Box3, Group, LoopOnce, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { easeGestureTurns } from "../src/game/characters/gestureTiming.ts";
-import { withAnimationSourceImports, loadAnimationCatalog } from "../scripts/audit-animation-catalog.mjs";
+import { createServer } from "vite";
+import { loadAnimationCatalog } from "../scripts/audit-animation-catalog.mjs";
 import { CITY_DRIVING_TAKES, cockpitTakesForWheel } from "../src/game/characters/cockpitEmotes.ts";
 import { EVERYDAY_EMOTES } from "../src/game/characters/everydayEmotes.ts";
 import { sampleCityDriving } from "../src/game/preview/cityDrivingMotion.ts";
@@ -177,7 +178,7 @@ test("reversal easing preserves contact keys, prop timing, sign-equivalent rotat
   const prop = new VectorKeyframeTrack("prop.position",times,[0,0,0, 1,0,0, 0,0,0]);
   const visible = new BooleanKeyframeTrack("prop.visible",times,[false,true,false]);
   const clip = new AnimationClip("turn",1,[arm,prop,visible]);
-  easeGestureTurns(clip,1);
+  easeGestureTurns(clip,[[0,{}],[.5,{rightHand:[0,0,1]}],[1,{}]]);
   assert.ok(clip.validate());
   assert.deepEqual(arm.times,prop.times);
   assert.deepEqual(Array.from(visible.times),times);
@@ -195,11 +196,15 @@ test("reversal easing preserves contact keys, prop timing, sign-equivalent rotat
 // Skeleton coverage only. Garments, real props, vehicle meshes and server
 // contact targets have additional reviews in CHARACTER_COVERAGE.md.
 test("both public rigs play the whole library with bounded wrists and stable parking brake reaches", async t => {
-  const [garage,hub,cockpit,stations,takes,mirror] = await withAnimationSourceImports(() => Promise.all([
-    import("../src/game/characters/garageEmotes.ts"), import("../src/game/hub/hubCharacterMotion.ts"),
-    import("../src/game/preview/garageCockpit.ts"), import("../src/game/preview/garageStations.ts"),
-    import("../src/game/characters/cockpitEmotes.ts"), import("../src/game/characters/mirrorCheck.ts"),
-  ]));
+  const vite=await createServer({
+    mode:"staging",server:{middlewareMode:true,hmr:false,ws:false},
+    appType:"custom",logLevel:"error",optimizeDeps:{noDiscovery:true,include:[]},
+  });
+  t.after(()=>vite.close());
+  const [garage,hub,cockpit,stations,takes,mirror] = await Promise.all([
+    "characters/garageEmotes", "hub/hubCharacterMotion", "preview/garageCockpit",
+    "preview/garageStations", "characters/cockpitEmotes", "characters/mirrorCheck",
+  ].map(path=>vite.ssrLoadModule("/src/game/"+path+".ts")));
   const { records } = buildAnimationCatalog();
   const station = stations.GARAGE_STATIONS.brz, from = new Vector3(1.35,0,-.19);
   const bounds = new Box3(new Vector3(-.89,0,-2),new Vector3(.89,1.3,2));
