@@ -2,17 +2,27 @@ import { BufferAttribute, MathUtils, Matrix4, MeshStandardMaterial, SkinnedMesh,
 
 // Some deep pleats turn their original normals almost completely inward.
 // Once the skirt spreads, those faces reflect the rim light as long bright
-// strips. Keep a small component of the fold around the fitted skirt slope.
-function softenPleats(geometry: BufferGeometry) {
-  const { position, normal, tangent } = geometry.attributes;
+// strips. Read the original fold depth before correcting the light direction.
+function shadePleats(geometry: BufferGeometry, source: BufferGeometry) {
+  const { position } = source.attributes;
+  const { normal, tangent } = geometry.attributes;
   if (!normal) return;
+  const color = new BufferAttribute(new Float32Array(position.count * 3).fill(1), 3);
+  geometry.setAttribute("color", color);
   const outward = new Vector3(), fold = new Vector3(), along = new Vector3();
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i), y = position.getY(i), z = position.getZ(i) - .022;
     const radius = Math.hypot(x, z);
     if (radius < .001 || y >= 1.03) continue;
     outward.set(x, .36 * radius, z).normalize();
-    fold.fromBufferAttribute(normal, i).projectOnPlane(outward).multiplyScalar(.20).add(outward).normalize();
+    // Shade the recesses and tucked faces of the original flaps. A neutral
+    // multiplier keeps the outfit dye and fades away at the waistband.
+    const facing = fold.fromBufferAttribute(normal, i).dot(outward);
+    const ridge = MathUtils.smoothstep(radius + .305 * y, .37, .506);
+    const shade = (.28 + .92 * ridge) * (.54 + .46 * MathUtils.smoothstep(facing, -.75, .48));
+    const light = MathUtils.lerp(shade, 1, MathUtils.smoothstep(y, .81, .98));
+    color.setXYZ(i, light, light, light);
+    fold.projectOnPlane(outward).multiplyScalar(.35).add(outward).normalize();
     // Fade into the authored waistband. Preserve UV handedness when
     // reorienting the tangent frame for the fine weave.
     fold.lerp(along.fromBufferAttribute(normal, i), MathUtils.smoothstep(y, .92, 1.03)).normalize();
@@ -31,7 +41,9 @@ function lightPleats(cloth: MeshStandardMaterial) {
   const compile = cloth.onBeforeCompile, cacheKey = cloth.customProgramCacheKey;
   const key = cacheKey.call(cloth);
   const relief = cloth.normalScale.clone();
-  cloth.normalScale.multiplyScalar(.20);
+  const vertexColors = cloth.vertexColors;
+  cloth.vertexColors = true;
+  cloth.normalScale.multiplyScalar(.30);
   cloth.customProgramCacheKey = () => key + "|hub-pleats";
   cloth.onBeforeCompile = (shader, renderer) => {
     compile.call(cloth, shader, renderer);
@@ -40,11 +52,17 @@ function lightPleats(cloth: MeshStandardMaterial) {
       #ifdef DOUBLE_SIDED
         normal *= faceDirection;
       #endif
+    `).replace("#include <lights_fragment_end>", `
+      #include <lights_fragment_end>
+      // Keep the rim light from washing out the folds on dark cloth.
+      reflectedLight.directSpecular *= 0.42;
+      reflectedLight.indirectSpecular *= 0.42;
     `);
   };
   cloth.needsUpdate = true;
   return () => {
     cloth.normalScale.copy(relief);
+    cloth.vertexColors = vertexColors;
     cloth.onBeforeCompile = compile;
     cloth.customProgramCacheKey = cacheKey;
     cloth.needsUpdate = true;
@@ -69,10 +87,12 @@ function fitLayer(mesh: SkinnedMesh, pelvis: number, inner: boolean) {
     if (radius < .001) continue;
     const face = z / radius;
     // Keep the gathered lining inside the shell, with room for both shins.
-    // The outer silhouette only needs adjusting in the deepest pleats.
+    // Flare the whole outer panel to clear the lining. A common minimum
+    // radius collapsed the overlapping edges onto each other. Retain 82%
+    // of the original fold depth at the hem and the full shape at the waist.
     const lower = 1 - MathUtils.smoothstep(y, .19, .47);
     const r = inner ? .239 + .045 * lower + .030 * MathUtils.smoothstep(radius, .04, .34)
-      : radius + Math.max(0, .289 + .042 * lower - radius) * (1 - MathUtils.smoothstep(y, .46, .65));
+      : MathUtils.lerp(.128 + .82 * radius, radius, MathUtils.smoothstep(y, .38, .75));
     position.setXYZ(i, x * r / radius, y, .022 + z * r / radius);
     skinIndex.setXYZW(i, pelvis, 0, 0, 0);
     skinWeight.setXYZW(i, 1, 0, 0, 0);
@@ -87,7 +107,7 @@ function fitLayer(mesh: SkinnedMesh, pelvis: number, inner: boolean) {
     gather.setXYZ(i, 0, (.12 * forward + .07 * rear + .036) * hem,
       .085 * forward - .025 * rear);
   }
-  if (!inner) softenPleats(geometry);
+  if (!inner) shadePleats(geometry, source);
   geometry.morphTargetsRelative = true;
   geometry.morphAttributes.position = [front, back, gather];
   const original = mesh.morphTargetInfluences;

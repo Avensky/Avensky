@@ -40,6 +40,7 @@ function checkSkirtLayers(root, motion) {
   const source = [outer.geometry, inner.geometry];
   const compile = outer.material.onBeforeCompile, key = outer.material.customProgramCacheKey;
   const originalKey = outer.material.customProgramCacheKey();
+  const vertexColors = outer.material.vertexColors, liningColors = inner.material.vertexColors;
   const relief = outer.material.normalScale.clone(), liningRelief = inner.material.normalScale.clone();
   const shoe = root.getObjectByName('CLOTH_FEET_SHOES');
   const identity = new Matrix4();
@@ -68,9 +69,26 @@ function checkSkirtLayers(root, motion) {
   }
   assert.notEqual(outer.geometry, source[0]);
   assert.notEqual(inner.geometry, source[1]);
+  // Compare the inner and outer edges of the authored folds at each height.
+  // A clearance clamp can pass the collision checks while flattening the hem.
+  const { position, normal, tangent, color } = outer.geometry.attributes;
+  const original = source[0].attributes.position;
+  const radius = (p, i) => Math.hypot(p.getX(i), p.getZ(i) - .022);
+  const depth = values => Math.max(...values) - Math.min(...values);
+  for (const y of [.20, .25, .30, .35, .40, .45, .50]) {
+    const before = [], after = [];
+    for (let i = 0; i < original.count; ++i) {
+      if (original.getY(i) < y || original.getY(i) >= y + .05) continue;
+      before.push(radius(original, i));
+      after.push(radius(position, i));
+    }
+    assert.ok(depth(after) >= .8 * depth(before), `retain the pleats at ${y} m`);
+    assert.ok(Math.max(...after) > Math.max(...before), `flare the outer edge at ${y} m`);
+  }
+  assert.ok(outer.material.vertexColors && color.count === position.count);
+  assert.equal(inner.material.vertexColors, liningColors);
   // Inward shading on a stretched fold produces bright streaks even when
   // the layers never meet. Check every side down to the trim, including UV seams.
-  const { position, normal, tangent } = outer.geometry.attributes;
   const n = new Vector3(), along = new Vector3();
   const panels = new Set();
   for (let i = 0; i < position.count; ++i) {
@@ -91,6 +109,7 @@ function checkSkirtLayers(root, motion) {
   motion.reset();
   assert.equal(outer.material.onBeforeCompile, compile);
   assert.equal(outer.material.customProgramCacheKey, key);
+  assert.equal(outer.material.vertexColors, vertexColors);
   assert.deepEqual(outer.material.normalScale, relief, 'restore the original cloth relief on handoff');
   assert.equal(outer.geometry, source[0], 'restore the authored dress for vehicle handoff');
   assert.equal(inner.geometry, source[1]);
