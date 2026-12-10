@@ -982,3 +982,41 @@ matched byte for byte and exited 1 as intended for residual defects.
 Next, test a synthetic common terminal cross section at the eastern
 join and check through traffic alongside these eight turns. Keep legal
 directions, vertical control and moving wheel contact as separate gates.
+
+### R06 · Synthetic common SR 905 terminal
+
+Parent `33866bd3f248e6a2986af44ec172c49793506bb3`, December 10, 2026.
+Run `node frontend/scripts/905-terminal-trial.mjs`. The comparison fixes
+the generated GPS paths and substitutes the western collider for the
+connector. The two connector runs, eight turns and both SR 905 through
+movements now share one test. The prior trial plus through traffic had
+1.854813 m of summed unsupported track and nine missing Rapier probes.
+
+Each alternative copies one SR 905 terminal edge onto the other ribbon.
+The unrounded cases closed all sampled gaps. Repacking at the generator's
+usual precision displaced a corner by up to 1.33 mm and introduced
+steps up to 0.0252 mm. The anchored cases enclose the grid in millimetre
+bounds and encode both terminal rows to nine normalized decimal places.
+Interior rows keep five places. The point arrays grew by 46 bytes keeping
+the west edge and 45 keeping the east. Both ends stayed within 0.001 mm
+of their target coordinates before Rapier conversion.
+
+For each anchored trial all 1,926 static Rapier rays found an allowed
+owner. Continuous track checks reported no gaps or steps above the
+existing thresholds. CLI success screens the join only. The largest
+offset-track height difference from GPS on the turn from `bi-i5-0-1`
+was 0.2636 m keeping west or 0.2805 m keeping east, near XZ
+(1061.622, 2087.7235). Through traffic peaked at 0.0402 m and 0.0186 m
+respectively. Next, separate centerline height error from lateral slope
+at the I-5 join and check the adjoining runs before choosing a profile.
+No direction, level, survey rights, datum or deck evidence changed.
+No installed geometry, moving wheel, server, multiplayer or device results.
+
+Node 24.22.3 passed 69 tests without skips. Two reports matched byte
+for byte. Changed-file ESLint passed. Reproduce from the root in Bash.
+
+```sh
+node --test --test-concurrency=1 frontend/tests/geo-{905-*,binational-survey,freeway-*,ramp-*,road-surface-seams}.test.mjs frontend/tests/regional-road-network.test.mjs
+cd frontend
+node_modules/.bin/eslint scripts/905-terminal-trial.mjs tests/geo-905-terminal-trial.test.mjs
+```
