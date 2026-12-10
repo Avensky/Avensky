@@ -43,16 +43,18 @@ export function pathProfile(path: readonly RoadV3[]) {
   }
   return { length, verticalDrop:drop, maxGrade:grades.length?Math.max(...grades):Infinity };
 }
-export function graphReachable(net: RoadNetwork, start: string) {
+/** Reverse traversal finds every origin that can reach one of the exits. */
+export function graphReachable(net: RoadNetwork, start: string | readonly string[], reverse = false) {
   const edges = new Map<string,string[]>();
   for(const n of net.nodes) edges.set(n.id,[]);
   for(const l of net.links) {
     if(!edges.has(l.from)||!edges.has(l.to))continue;
-    edges.get(l.from)!.push(l.to);
-    if(l.direction==="two_way")edges.get(l.to)!.push(l.from);
+    const [a,b] = reverse ? [l.to,l.from] : [l.from,l.to];
+    edges.get(a)!.push(b);
+    if(l.direction==="two_way")edges.get(b)!.push(a);
   }
   const visited=new Set<string>();
-  const queue=[start];
+  const queue=typeof start === "string" ? [start] : [...start];
   for(let i=0;i<queue.length;i++) {
     const node=queue[i];
     if(visited.has(node)||!edges.has(node))continue;
@@ -87,11 +89,13 @@ export function auditRoadNetwork(net: RoadNetwork): RoadIssue[] {
     }
     for(const [end,p] of [[l.from,l.path[0]],[l.to,l.path[l.path.length-1]]] as const){
       const node=nodes.get(end);
-      if(node && planLength(node.position,p)>.75 || node && Math.abs(node.position[1]-p[1])>.4)
+      if(node && finite(node.position) && (planLength(node.position,p)>.75 || Math.abs(node.position[1]-p[1])>.4))
         issue("detached_endpoint",l.id,`Centerline must join ${end} within 0.75 m horizontal and 0.4 m vertical`);
     }
     if(!Number.isInteger(l.lanes)||l.lanes<1||l.lanes>8)
       issue("invalid_lanes",l.id,"A road segment must have between 1 and 8 lanes");
+    if(l.direction!=="one_way" && l.direction!=="two_way")
+      issue("unverified_direction",l.id,"Resolve travel direction before routing");
     if(l.kind==="motorway_link" && l.direction!=="one_way")
       issue("ramp_direction",l.id,"Motorway ramp must be one-way unless an explicitly engineered two-way access is modeled");
     if(l.structure==="tunnel" && l.kind==="alley")

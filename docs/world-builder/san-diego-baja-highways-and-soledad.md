@@ -1,7 +1,7 @@
 # San Diego–Baja road network, service roads and Mount Soledad descent
 
 **Branch:** `feature/sd-baja-highway-soledad-design` (intentionally separate from one-world migration PR #520 and CI optimization PR #540).  
-**Status:** Road design tooling and GIS provenance intake only. No live map, materialized road geometry or staging deployment has changed.
+**Status:** Road design tooling, district clearance checks and GIS provenance intake. No live map, materialized road geometry or staging deployment has changed.
 
 ## Existing systems audited
 
@@ -140,3 +140,56 @@ them. Terrain underneath a bridge cannot establish its deck grade. Before
 building geometry, verify direction codes, layer levels, complete interchange
 connectivity, denser profiles, deck elevations, datum and redistribution terms.
 The current game connector and other maps remain unchanged.
+
+## R04 district access and clearance review
+
+Run the authoring check on one district at a time with Node 24.
+
+```sh
+node scripts/gis/review-road-district.mjs frontend/tests/fixtures/road-district.json
+node --test frontend/tests/regional-road-network.test.mjs frontend/tests/gis-centerline-intake.test.mjs
+```
+
+The example is a **fictional test interchange**. Copy the [input](../../frontend/tests/fixtures/road-district.json)
+and replace the example geometry and vehicle dimensions with reviewed measurements.
+Coordinates are [x, y, z] in projected game metres. The command reads the file,
+prints a JSON report and exits with 1 when the district needs revision.
+A clean report does not install geometry or authorize a drive.
+
+| Field | What to supply |
+| --- | --- |
+| `network.nodes` | Identify district boundaries with `district_gateway`. Use separate node IDs for separate levels. |
+| `network.links` | Provide directed road paths snapped to the junction coordinates. Set integer `fromLevel` and `toLevel` on every link. A ramp can change level along its length. |
+| `widthM` and `deckDepthM` | Supply full pavement width including shoulders. At crossings, measure vertically from the upper surface to the lowest overhead obstruction. Unmeasured depth blocks review. |
+| `network.destinations` | Reference the actual driveway or entrance node. Each node needs a way in from a gateway and a way out to a gateway. |
+| `probe` | Specify horizontal axle spacing `wheelbaseM`, static underbody clearance `groundClearanceM` and minimum overhead space `requiredHeadroomM`, including the desired margin. |
+
+A crossing never adds a navigation edge. The tool clips straight pavement
+strips against each other, then evaluates the vertical gap over the overlap.
+The report gives zero-based segment indices and the limiting x/z position.
+Touching edges alone are ignored. Shared junction arms and consecutive spans
+are treated as connected. Check actual intersection meshes, banks, bends,
+tunnel linings, piers and rail collisions separately.
+
+The crest check slides a rigid axle pair along each piecewise-linear elevation
+profile and through junctions within 30 degrees of straight ahead. Stations
+are distances along that profile, starting on the first approach for joined
+paths. Author tighter turns as curves. Short links need a full wheelbase for
+this screen. The check omits suspension, overhangs, speed, tires and individual
+wheel tracks. Graph reachability also assumes turns between directed arms are
+permitted. Review turn restrictions and run the server vehicle replays before
+using these checks for a playable district.
+
+### Development evidence
+
+The example passed with **6.30 m** under the flyover. Raising the required
+headroom to 6.40 m reported `low_headroom` and returned exit code 1.
+The tests also include a graded deck that clears 5.50 m on its centerline
+but has only 5.35 m at the low edge. A 3 m wheelbase spanning a sharp
++10% to −10% crest needs 0.15 m of static clearance. Easing that crest
+clears the example 0.13 m probe. All 13 focused Node tests passed locally.
+
+The example contains no measured vehicle configuration or real freeway
+deck. The I-5/SR 905 terrain receipt remains a bare-earth study. Confirm
+deck geometry, levels and travel permissions before preparing a district
+from it. No live GPS, physics solver, saved maps or deployment changed.
