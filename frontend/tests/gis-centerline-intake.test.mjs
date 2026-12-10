@@ -295,3 +295,49 @@ test("southbound I-5 can enter a class 1 ramp but cannot use the northbound exit
   data.features[1].attributes.rd20full="I-5 NB OFF RA";
   assert.equal(result().forwardSegments,null);
 });
+
+test("westbound approach may precede the connector but cannot replace it or cross levels",()=>{
+  const options={eastbound:true,westbound:true};
+  const query=nativeSurveyURL(options).searchParams;
+  assert.equal(query.get("geometry"),surveyURL().searchParams.get("geometry"));
+  assert.equal(query.get("where"),surveyURL().searchParams.get("where")+
+    " OR (segclass='2' AND rd20full IN ('SR-905 EB','SR-905 WB'))");
+  const data=syntheticMovement();
+  const approach=data.features[1].attributes, ramp=data.features[2].attributes;
+  Object.assign(approach,{rd20full:"SR-905 WB",segclass:"2"});
+  Object.assign(ramp,{rd20full:"I-5 SB ON RA",segclass:"8"});
+  data.features[3].attributes.rd20full="I-5 SB";
+  assert.throws(()=>reviewNativeSurvey(data,{eastbound:true}),/Invalid native/);
+  const result=()=>reviewNativeSurvey(data,options).west905ToSouth5;
+  assert.deepEqual(result(),{eligible:4,forwardSegments:4,reverseSegments:null});
+  for (const change of [{rd20full:"SR-905 EB ON RA"},{rd20full:"I-5 NB ON RA"},
+      {segclass:"2",rd20full:"SR-905 WB"},{f_level:2},{oneway:"T"},{segstat:null}]) {
+    const broken=structuredClone(data);
+    Object.assign(broken.features[2].attributes,change);
+    assert.equal(reviewNativeSurvey(broken,options).west905ToSouth5.forwardSegments,null);
+  }
+  approach.rd20full="Tocayo";
+  assert.throws(result,/Invalid native/);
+});
+
+test("westbound exits need the matching I-5 approach, then a class 1 destination",()=>{
+  const data=syntheticMovement(), options={eastbound:true,westbound:true};
+  const [source,ramp,middle,end]=data.features.map(f=>f.attributes);
+  source.rd20full="I-5 NB";
+  ramp.rd20full="I-5 NB OFF RA";
+  Object.assign(middle,{rd20full:"SR-905 WB",segclass:"2"});
+  end.rd20full="SR-905 WB";
+  const result=()=>reviewNativeSurvey(data,options);
+  assert.deepEqual(result().north5ToWest905,{eligible:4,forwardSegments:4,reverseSegments:null});
+  assert.equal(result().directionVerified,false);
+  assert.equal(result().deckVerified,false);
+  source.rd20full="I-5 SB";
+  assert.equal(result().south5ToWest905.forwardSegments,null);
+  ramp.rd20full="I-5 SB OFF RA";
+  assert.equal(result().south5ToWest905.forwardSegments,4);
+  end.segclass="2";
+  assert.equal(result().south5ToWest905.forwardSegments,null);
+  end.segclass="1";
+  middle.rd20full="SR-905 EB";
+  assert.equal(result().south5ToWest905.forwardSegments,null);
+});

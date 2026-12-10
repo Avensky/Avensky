@@ -782,3 +782,37 @@ returned 1 for unresolved review. All 88 tests passed across 13 suites
 on Node 24.22.3. No source geometry retained or installed. Next, check
 the westbound-to-southbound movement independently. Keep source rights,
 segment directions, vertical datum and measured deck gates closed.
+
+### R05 · Westbound SR 905 connections · December 10, 2026
+
+Parent `dcd09ce54c84ec14d45e380cfcf1100a614af3be`. The [September 8 Caltrans
+notice](https://dot.ca.gov/caltrans-near-me/district-11/news/20260908-sr905closures)
+names three movements. The notice describes temporary closures and does
+not certify the status or direction of individual records.
+
+Run `node scripts/gis/review-interchange.mjs --pilot --native-905`. This
+adds nine westbound class 2 records to the eastbound query, in the same
+bounds. Class 2 may extend either named mainline on its own side of the
+ramp. Require class 1 endpoints, a named connector, matching levels and
+matching source nodes and coordinates. Exclude an apparent shortcut via
+an eastbound on-ramp.
+
+| Candidate movement | Forward source order | Reverse |
+| --- | ---: | --- |
+| SR 905 west to I-5 south | 16 segments | None |
+| I-5 north to SR 905 west | 17 segments | None |
+| I-5 south to SR 905 west | None | None |
+
+The earlier three counts remained 6, 5 and 11. Both runs produced identical
+summaries and exited 1 for unresolved review. Of 74 records, 71 qualified
+and three lacked confirmed status. All 1,263 Z values were zero. Keep
+publication rights, travel direction, datum and actual deck heights open.
+No geometry was saved. Next, trace why the southbound exit lacks a match
+without permitting an opposite-direction detour.
+
+All 90 tests passed locally across the 13 Node suites. Separately, the
+[parent coastal CI replay](https://github.com/Avensky/Avensky/actions/runs/48588472343/job/149301643731)
+failed its four-wheel check on the warm return at [299.68802, 7.899948,
+37.967896] and 12.07 m/s. Reproduce with the regional server fixture and
+`node --test deploy/staging-access/regional-coastal.test.mjs`. That route
+is outside this survey. No new driving or device result.
