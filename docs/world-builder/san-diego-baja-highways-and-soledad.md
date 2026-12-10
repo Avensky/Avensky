@@ -477,3 +477,30 @@ under Node 24.22.3. To fit local memory, run each separately with
 `node --max-old-space-size=96 --max-semi-space-size=1 --test --test-isolation=none frontend/tests/geo-ramp-end-seam.test.mjs`
 as the example. Next, compare GPS turn heights against the physical
 grade break on both continuations. Keep the R05 gates open.
+
+### R06 · GPS at grade breaks · parent `d3234fb6bf625371703aef6f07356e38dc447599`
+
+The same synthetic trials now compare the existing GPS steering arc with
+`projectRampTurn` in `frontend/scripts/ramp-end-seam.mjs`. The offline
+candidate retains the plan coordinates, splits each chord at triangle
+edges and reads heights only from the apron and designated arm. It rejects
+a detached seam, unsupported spans and endpoint heights on the wrong deck.
+The negative control shifts the GPS path 6 m vertically.
+
+| Maximum absolute track difference | Through | Branch |
+| --- | ---: | ---: |
+| Existing arc, abrupt grade | 222.6 mm | 44.5 mm |
+| Existing arc, eased grade | 9.3 mm | 3.8 mm |
+| Projected arc, either grade | 0.0 mm | 2.0 mm |
+
+These values are rounded to 0.1 mm. The two offset probes compare to
+centerline height, so cross-track slope contributes. On the abrupt branch
+the existing arc was 32.8 mm low at the exact join. The projected arc
+crossed the join at design height. Rays 1 mm on either side identified
+the correct physical owners in all eight cases. The abrupt grade still
+fails the separate axle screen. No runtime routing or geometry changed.
+
+All 61 focused tests passed with the same one-suite-per-process command.
+Next, check closure and opposite-level exclusions when more than one
+apron occupies the same plan. Preserve the source gates and require
+vehicle replays before making handling claims.

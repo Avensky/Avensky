@@ -1,3 +1,4 @@
+import { landSurvey, terrainFaces } from "../src/worldBuilder/generation/landSurvey.ts";
 import { crestIntrusion } from "../src/worldBuilder/roads/roadClearance.ts";
 import { pathProfile, reviewGradeLimit } from "../src/worldBuilder/roads/regionalRoadNetwork.ts";
 
@@ -83,4 +84,49 @@ export function rampJoinProfile(link, arm, movement, probe) {
   const crest = crestIntrusion(path,wheelbaseM);
   return {incoming,outgoing,maxGrade,steep:maxGrade>reviewGradeLimit(link.kind)+1e-5,
     crest,marginM:groundClearanceM-crest.intrusionM};
+}
+
+// Offline comparison only. Keep the GPS steering arc in plan, splitting
+// each chord at its physical triangle edges before assigning elevations.
+// Never project onto the highest road in a stacked layout.
+export function projectRampTurn(apron, arms, movement, armId, path) {
+  const {maxPlanM,maxStepM} = rampEndSeam(apron,arms,movement);
+  if (maxPlanM>1e-5 || maxStepM>1e-5) throw Error("Detached pavement seam");
+  const arm = arms.find(a=>a.id===armId);
+  if (!arm || path.length<2) throw Error("Missing turn or arm");
+  const surfaces = [apron,arm];
+  const height = landSurvey(surfaces), faces = [...terrainFaces(surfaces)];
+  const projected = [];
+  for (let i=1; i<path.length; i++) {
+    const a = path[i-1], b = path[i], dx = b.x-a.x, dz = b.z-a.z;
+    const length = Math.hypot(dx,dz);
+    if (!Number.isFinite(length) || length<1e-6) throw Error("Invalid turn chord");
+    const cuts = [0,1];
+    for (const face of faces) for (let k=0;k<3;k++) {
+      const [x,,z] = face[k], [u,,v] = face[(k+1)%3];
+      const ex = u-x, ez = v-z, det = dx*ez-dz*ex;
+      if (Math.abs(det)<1e-12) continue;
+      const t = ((x-a.x)*ez-(z-a.z)*ex)/det;
+      const s = ((x-a.x)*dz-(z-a.z)*dx)/det;
+      if (t>0 && t<1 && s>=-1e-9 && s<=1+1e-9) cuts.push(t);
+    }
+    const point = t => {
+      const x=a.x+t*dx, z=a.z+t*dz, y=height(x,z);
+      if (!Number.isFinite(y)) throw Error("Unsupported turn interval");
+      return {x,y,z};
+    };
+    if (i===1) projected.push(point(0));
+    let previous=0;
+    for (const t of cuts.sort((x,y)=>x-y)) {
+      if ((t-previous)*length<1e-6 || (t!==1 && (1-t)*length<1e-6)) continue;
+      point((t+previous)/2);
+      projected.push(point(t));
+      previous=t;
+    }
+  }
+  for (const index of [0,-1]) {
+    const delta = projected.at(index).y-path.at(index).y;
+    if (!Number.isFinite(delta) || Math.abs(delta)>1e-5) throw Error("Turn endpoint on a different deck");
+  }
+  return projected;
 }

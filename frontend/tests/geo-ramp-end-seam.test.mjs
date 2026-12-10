@@ -7,7 +7,7 @@ import { syntheticRampMouth } from "../src/worldBuilder/roads/rampMouth.ts";
 import { buildDrivingMap, laneTurn } from "../src/navigation/lanes/drivingLanes.ts";
 import { makeWorld } from "./fixtures/threeCityCollisionWorld.mjs";
 import { screenTracks } from "../scripts/review-905.mjs";
-import { rampEndSeam, rampJoinProfile } from "../scripts/ramp-end-seam.mjs";
+import { rampEndSeam, rampJoinProfile, projectRampTurn } from "../scripts/ramp-end-seam.mjs";
 
 function trial(movement, taperM, gapM = 0) {
   const mouth = syntheticRampMouth({movement,taperM,permitted:true,
@@ -126,7 +126,7 @@ function gradeTrial(movement,eased) {
     arm.terrain.traffic = "one-way";
     return arm;
   });
-  return {links,arms,pavement:mouth.pavement};
+  return {links,arms,pavement:mouth.pavement,navigation:mouth.navigation};
 }
 
 const car = {wheelbaseM:2.6,groundClearanceM:.10};
@@ -164,4 +164,53 @@ test("a missing or mismatched extension cannot certify axle clearance", () => {
   assert.throws(()=>rampJoinProfile(links[1],backwards,"diverge",car),/Reversed/);
   arms[1].position[1]+=.02;
   assert.throws(()=>check(car),/Detached/);
+});
+
+test("GPS height and collider identity across synthetic ramp grade breaks", async t => {
+  await RAPIER.init();
+  for (const movement of ["merge","diverge"]) for (const eased of [false,true]) {
+    const {navigation,pavement,arms} = gradeTrial(movement,eased);
+    const {lanes} = buildDrivingMap([...navigation,...arms]);
+    const world = makeWorld({objects:[pavement,...arms]});
+    const crossings = [];
+    try {
+      for (const lane of lanes) for (const n of lane.next) {
+        const target = lanes[n];
+        if (lane.road===target.road) continue;
+        const outer = movement==="merge" ? lane : target;
+        const arm = arms.find(item => item.id===outer.road);
+        if (!arm) continue;
+        const path = [lane.end,...laneTurn(lane,target)];
+        const tracks = screenTracks(world,path,[pavement.id,arm.id]);
+        assert.equal(tracks.missing,0);
+        const fitted = projectRampTurn(pavement,arms,movement,arm.id,path);
+        const adjusted = screenTracks(world,fitted,[pavement.id,arm.id]);
+        assert.equal(adjusted.missing,0);
+        assert.ok(adjusted.maxErrorM<.005,JSON.stringify(adjusted));
+        assert.ok(fitted.some(p=>Math.abs(p.z-72)<1e-5 && Math.abs(p.y-6.48)<1e-5));
+        assert.ok(tracks.maxErrorM <= (eased ? .010 : .223));
+        assert.throws(()=>projectRampTurn(pavement,arms,movement,arm.id,
+          path.map(p=>({...p,y:p.y+6}))),/different deck/);
+        // Locate the GPS polyline at the exact terminal plane. The physical
+        // seam is shared. Cast inside each adjoining piece to check ownership.
+        const seamZ = 72;
+        const index = path.findIndex((p,i) => i && (p.z-seamZ)*(path[i-1].z-seamZ)<=0);
+        assert.ok(index>0);
+        const a=path[index-1], b=path[index], f=(seamZ-a.z)/(b.z-a.z);
+        const x=a.x+f*(b.x-a.x), y=a.y+f*(b.y-a.y);
+        const seamY = .09*seamZ;
+        for (const side of [-1,1]) {
+          const ray = new RAPIER.Ray({x,y:seamY+1,z:seamZ+side*.001},{x:0,y:-1,z:0});
+          const hit = world.castRay(ray,2,true);
+          assert.equal(hit?.collider.parent().userData.id,side<0 ? pavement.id : arm.id);
+          assert.ok(Math.abs(hit.toi-1)<.0002);
+        }
+        crossings.push({arm:arm.id,seamErrorM:y-seamY,maxTrackErrorM:tracks.maxErrorM,fittedM:adjusted.maxErrorM});
+      }
+      assert.equal(new Set(crossings.map(c=>c.arm)).size,2);
+      t.diagnostic(JSON.stringify({movement,eased,crossings}));
+    } finally {
+      world.free();
+    }
+  }
 });
