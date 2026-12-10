@@ -224,3 +224,34 @@ gaps in 3,006 tunnel samples and no missing manifest references. The 19
 pass-through tunnel pieces and 11 city props still require intent review.
 No runtime, network, browser or hardware behavior was tested. Next, cover
 partial visibility when the shared atlas fails during a pending replacement.
+
+## Foliage atlas interruption · December 10
+
+Parent `29b8f4216a3889f72ecf7f4c9c2c924a7b09d5ec`. Run
+`node scripts/assets/canopy_lifetime.mjs --atlas-outage`. This offline
+scenario forces a shared atlas failure after the west replacement arrives,
+while the east request is pending. It then remounts east, completes a
+replacement during the outage and explicitly simulates atlas recovery.
+The renderer's ScenicProps branch supplies the procedural placeholder.
+The simulation does not establish actual visibility or automatic retry.
+
+| First failed atlas frame | Served | Procedural | Of those procedural, awaiting a model |
+| --- | ---: | ---: | ---: |
+| Lake Aster desktop / touch / low | 3 | 305 | 2 / 5 / 2 |
+| American Three Cities desktop | 1 | 308 | 3 |
+| American Three Cities touch | 3 | 306 | 55 |
+| American Three Cities low | 3 | 306 | 56 |
+
+Add `servedInstances`, `placeholderInstances` and portable `instances`
+for total coverage. Pending requests overlap that total. Buffer counters
+include only the portable path. The atlas outage released all portable
+geometry in these probes. Only owners still requiring it reacquired it.
+A stale callback changed no coverage. The public atlas had 459,864 of
+1,048,576 base texels pass the 0.30 cutoff.
+
+All 57 Node tests passed individually by file with `--test-isolation=none`
+after an isolated subprocess exited early. Both Python tests passed.
+The four previous reports matched the parent byte for byte and the new
+probe repeated exactly. No private files, live assets or runtime changes.
+Next, separate expected pass-through trim from unresolved collision
+coverage on the tunnel and city prop lists. Device cost remains open.

@@ -16,6 +16,23 @@ export function replayCanopyGroups(groups, steps) {
   // through unload so a late result cannot target a new mount at the same slot.
   const delivery = steps.some(([action]) => action === "request");
   const pending = new Map(), issued = new Set();
+  const trackAtlas = steps.some(([action]) => action === "atlas");
+  let atlas = "ready";
+  function acquire(owner) {
+    const {id,level,digest} = owner.stand;
+    const key = JSON.stringify([id,level,digest]);
+    if (!pool.has(key)) {
+      const geometry = geographicTreeCanopy(id,level);
+      geometry.addEventListener("dispose", () => {
+        if (pool.has(key)) throw Error("Disposed a referenced canopy");
+        disposed++;
+      });
+      pool.set(key, {geometry, refs:0, geometryBytes:canopyBytes(geometry)});
+      created++;
+    }
+    pool.get(key).refs++;
+    owner.key = key;
+  }
   function drop(owner) {
     const {key} = owner;
     const entry = pool.get(key);
@@ -34,48 +51,51 @@ export function replayCanopyGroups(groups, steps) {
   try {
     for (const [action,group,token,slot] of steps) {
       let stale = false;
-      if (action === "load") {
+      if (action === "atlas") {
+        // Global dependency of PortableStand only. A failed or pending
+        // atlas selects ScenicProps without cancelling model requests.
+        if (!["pending","failed","ready"].includes(group)) throw Error("Invalid atlas state");
+        atlas = group;
+        for (const owners of active.values()) for (const owner of owners) {
+          if (owner.served) continue;
+          if (atlas === "ready" && !owner.key) acquire(owner);
+          if (atlas !== "ready" && owner.key) drop(owner);
+        }
+      } else if (action === "load") {
         if (active.has(group) || !groups.get(group)?.length) throw Error("Invalid group load: " + group);
         const owners = [];
         active.set(group, owners);
         for (const stand of groups.get(group)) {
-          const {id,level,digest} = stand;
-          const key = JSON.stringify([id,level,digest]);
-          if (!pool.has(key)) {
-            const geometry = geographicTreeCanopy(id,level);
-            geometry.addEventListener("dispose", () => {
-              if (pool.has(key)) throw Error("Disposed a referenced canopy");
-              disposed++;
-            });
-            pool.set(key, {geometry, refs:0, geometryBytes:canopyBytes(geometry)});
-            created++;
-          }
-          pool.get(key).refs++;
-          owners.push({key,stand});
+          const owner = {stand, key:null, served:false};
+          owners.push(owner);
+          if (atlas === "ready") acquire(owner);
         }
       } else if (action === "unload") release(group);
       else if (action === "request") {
         const owner = active.get(group)?.[slot];
-        if (!Number.isSafeInteger(slot) || !owner?.key || typeof token !== "string" || !token || issued.has(token))
+        if (!Number.isSafeInteger(slot) || !owner || owner.served || typeof token !== "string" || !token || issued.has(token))
           throw Error("Invalid delivery request");
         issued.add(token);
         owner.latest = token;
-        pending.set(token, {group, owner});
+        pending.set(token, {group, owner, slot});
       } else if (action === "ready" || action === "failed") {
         const request = pending.get(token);
         if (!request || request.group !== group) throw Error("Unmatched delivery callback");
         pending.delete(token);
         const {owner} = request;
-        stale = !owner.key || owner.latest !== token;
-        // A failed load leaves the portable fallback in place. A successful
-        // load models coverage only, without guessing replacement asset cost.
-        if (!stale && action === "ready") drop(owner);
+        stale = active.get(group)?.[request.slot] !== owner || owner.latest !== token;
+        if (!stale && action === "ready") {
+          if (owner.key) drop(owner);
+          owner.served = true;
+        }
       } else throw Error("Unknown group event");
-      let servedInstances = 0;
+      let servedInstances = 0, placeholderInstances = 0, pendingInstances = 0;
       let componentBytes = 0, sharedBytes = 0, matrixBytes = 0, instances = 0;
-      for (const owners of active.values()) for (const {key,stand} of owners) {
+      for (const owners of active.values()) for (const {key,stand,served,latest} of owners) {
+        if (pending.has(latest)) pendingInstances += stand.instances;
         if (!key) {
-          servedInstances += stand.instances;
+          if (served) servedInstances += stand.instances;
+          else placeholderInstances += stand.instances;
           continue;
         }
         const entry = pool.get(key);
@@ -86,8 +106,10 @@ export function replayCanopyGroups(groups, steps) {
         instances += stand.instances;
       }
       for (const entry of pool.values()) sharedBytes += entry.geometryBytes;
-      frames.push({action,group,instances,matrixBytes,componentBytes,sharedBytes,created,disposed,
-        ...(delivery ? {servedInstances,stale} : {})});
+      frames.push({action, ...(action === "atlas" ? {} : {group}),
+        instances,matrixBytes,componentBytes,sharedBytes,created,disposed,
+        ...(delivery ? {servedInstances,stale} : {}),
+        ...(trackAtlas ? {atlas,placeholderInstances,pendingInstances} : {})});
     }
     if (active.size || pool.size || pending.size || created !== disposed) throw Error("Incomplete canopy teardown");
     return frames;
@@ -114,7 +136,7 @@ export function splitProbe(objects, eye, mode) {
   ]);
 }
 
-export function deliveryProbe(objects, eye, mode) {
+export function deliveryProbe(objects, eye, mode, outage = false) {
   const groups = splitGroups(objects, eye, mode);
   const east = groups.get("east"), west = groups.get("west");
   const same = (a,b) => a.id === b.id && a.level === b.level && a.digest === b.digest;
@@ -125,20 +147,25 @@ export function deliveryProbe(objects, eye, mode) {
   const frames = replayCanopyGroups(groups, [
     ["load","west"], ["load","east"],
     ["request","west","first",w], ["request","east","neighbor",e],
-    ["ready","west","first"], ["failed","east","neighbor"],
+    ["ready","west","first"],
+    ...(outage ? [["atlas","failed"]] : []),
+    ["failed","east","neighbor"],
     ["request","east","late",e], ["unload","east"], ["load","east"],
-    ["request","east","retry",e], ["ready","east","retry"], ["failed","east","late"],
+    ["request","east","retry",e], ["ready","east","retry"],
+    ...(outage ? [["atlas","pending"], ["atlas","ready"]] : []),
+    ["failed","east","late"],
     ["unload","west"], ["unload","east"]
   ]);
   return {id,level,westTier:west[w].tier,eastTier:east[e].tier,frames};
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const probe = process.argv.includes("--delivery") ? deliveryProbe : splitProbe;
+  const outage = process.argv.includes("--atlas-outage");
+  const probe = outage || process.argv.includes("--delivery") ? deliveryProbe : splitProbe;
   const report = {};
   for (const [map, eye] of [[lake,[192,6,4]], [city,[-480,2,-424]]]) {
     report[map.map_id] = Object.fromEntries(["desktop","touch","low"].map(mode =>
-      [mode, probe(map.authored_layout.objects, eye, mode)]));
+      [mode, probe(map.authored_layout.objects, eye, mode, outage)]));
   }
   console.log(JSON.stringify(report,null,2));
 }
