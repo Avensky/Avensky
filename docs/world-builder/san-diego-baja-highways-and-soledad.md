@@ -881,3 +881,29 @@ still needs Tocayo connectivity, permissions and deck evidence. Separately,
 [parent server CI](https://github.com/Avensky/Avensky/actions/runs/48595785105/job/149328114440)
 reported three grounded wheels on the warm coastal return at offset 1434.
 Capture individual wheel evidence before attributing this to a seam.
+
+### R06 · Locate turn steps by collider
+
+Parent `4344cc8ab6b671f120e2bb974bac3d328a4aafb1`. The continuous
+review now records signed rises above 0.01 mm in magnitude, track offset,
+XZ and the owner on each side of a seam. Rapier checks both adjoining
+intervals up to 1 cm inside each edge, limited to half the interval.
+The ray delta includes local grade. A separate unfiltered ray identifies
+other surfaces covering the join.
+
+On the eight generated turns, the six step locations agreed with Rapier
+on all twelve owner IDs. The largest was a 90.28 mm drop from
+`bi-i5-905-ramp-0` to `bi-i5-1-0` on the +0.85 m track at
+(1053.505, 2079.628). The owner-filtered ray drop was 90.42 mm.
+`bi-sr905-west-0` covered both probes, with only 0.21 mm between its
+heights. A topmost-only test would conceal the owner transition.
+These are generated game coordinates. Actual wheel support and surveyed
+deck heights remain open.
+
+`node frontend/scripts/review-905.mjs --compare-directions` repeated
+byte for byte and still exited 1 for unresolved geometry. Node 24 passed
+101 tests across 15 files without skips, including a synthetic 6 mm
+landing under another road, both directions and a missing owner.
+Next, compare the covering ribbon's actual overlap with legal turn
+ownership before changing any grade. R05 still needs Tocayo turn rights
+and independent deck and datum evidence.

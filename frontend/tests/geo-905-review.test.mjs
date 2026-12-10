@@ -4,7 +4,7 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { makeWorld } from "./fixtures/threeCityCollisionWorld.mjs";
 import { reviewRampRun } from "../scripts/ramp-end-seam.mjs";
-import { approachGrades, directionTrial, review905, screenTracks } from "../scripts/review-905.mjs";
+import { approachGrades, directionTrial, probeStep, review905, screenTracks } from "../scripts/review-905.mjs";
 
 test("generated I-5 and SR 905 comparison covers both directions and all current GPS turns", async () => {
   const {grades, tracks, traffic, movements}=await review905();
@@ -26,6 +26,13 @@ test("generated I-5 and SR 905 comparison covers both directions and all current
   for (const m of movements) {
     assert.ok(m.continuous.intervals>0);
     assert.ok(m.continuous.maxStepM<=.091 && m.continuous.maxOverlapM<=.192);
+    for (const step of m.continuous.steps) {
+      for (const side of ["before","after"]) {
+        assert.ok([m.from,m.to].includes(step[side].id));
+        assert.equal(step.rapier[side]?.id,step[side].id);
+      }
+      assert.ok(Math.abs(step.rapier.deltaM-step.riseM)<.001);
+    }
     assert.equal(m.missing,m.unsupported+Object.values(m.otherSupport).reduce((a,b)=>a+b,0));
     assert.ok(m.maxOverlapM<=.192 && m.maxErrorM<=.151);
   }
@@ -110,6 +117,35 @@ test("one-sided step survives a chord split but is never inferred across an air 
     const {tracks}=reviewRampRun(owners,path);
     assert.equal(tracks.maxOverlapM,0);
     assert.equal(tracks.gaps.length,gap ? 2 : 0);
+    assert.equal(tracks.steps.length,gap ? 0 : 2);
     assert.ok(Math.abs(tracks.maxStepM-(gap ? 0 : .08))<1e-6);
   }
+});
+
+test("offset seam witnesses distinguish a signed owner step from a covering road",async()=>{
+  await RAPIER.init();
+  const slab=(id,a,b,y)=>terrainPatch(id,id,
+    [[[a,y,2],[a,y,-2]],[[b,y,2],[b,y,-2]]],"#474c4d","terrain-grid","firm");
+  const owners=[slab("entry",0,1,0),slab("exit",1,1.006,.08)];
+  const points=[{x:.5,y:0,z:0},{x:1.006,y:.08,z:0}];
+  const world=makeWorld({objects:[...owners,slab("crossing",0,2,.2)]});
+  try {
+    for (const reverse of [false,true]) {
+      const run=reviewRampRun(owners,reverse ? points.toReversed() : points);
+      assert.deepEqual(run.tracks.steps.map(s=>s.lateral),[-.85,.85]);
+      for (const step of run.tracks.steps) {
+        assert.ok(Math.abs(step.x-1)<1e-6);
+        assert.ok(Math.abs(step.riseM-(reverse ? -.08 : .08))<1e-6);
+        const hit=probeStep(world,run.colliderIds,step);
+        assert.equal(hit.before.id,reverse ? "exit" : "entry");
+        assert.equal(hit.after.id,reverse ? "entry" : "exit");
+        assert.ok(Math.abs(hit.deltaM-step.riseM)<1e-5);
+        for (const side of [hit.before,hit.after]) {
+          assert.equal(side.overlying.id,"crossing");
+          assert.ok(Math.abs(side.overlying.y-.2)<1e-5);
+        }
+        assert.equal(probeStep(world,["entry"],step).deltaM,null);
+      }
+    }
+  } finally { world.free(); }
 });

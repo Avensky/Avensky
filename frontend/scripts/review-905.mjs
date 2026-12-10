@@ -86,6 +86,23 @@ export function screenTracks(world, points, ids) {
   return {probes,missing,otherSupport,firstMissing,unsupported,firstUnsupported,maxErrorM:round(maxErrorM),worst,maxOverlapM:round(maxOverlapM)};
 }
 
+// Check the actual top collider on each side, without filtering to the
+// predicted winner. Probe deltas include a short stretch of road grade.
+export function probeStep(world, ids, step) {
+  const originY=Math.max(step.before.y,step.after.y)+1;
+  function surface({probe}) {
+    const ray=new RAPIER.Ray({...probe,y:originY},{x:0,y:-1,z:0});
+    const hit=world.castRayAndGetNormal(ray,2,true,undefined,undefined,undefined,undefined,
+      collider=>ids.includes(collider.parent().userData.id));
+    const top=world.castRayAndGetNormal(ray,2,true);
+    const other=top?.collider.parent().userData.id;
+    const overlying=top && !ids.includes(other) ? {id:other,y:originY-top.toi} : undefined;
+    return hit?.normal.y>.85 ? {id:hit.collider.parent().userData.id,y:originY-hit.toi,overlying} : null;
+  }
+  const before=surface(step.before), after=surface(step.after);
+  return {before,after,deltaM:before && after ? after.y-before.y : null};
+}
+
 export async function review905(built=binationalRoads()) {
   await RAPIER.init();
   const {lanes}=buildDrivingMap(built.objects);
@@ -105,6 +122,7 @@ export async function review905(built=binationalRoads()) {
         if (from!==connector && to!==connector) continue;
         const points=[lane.end,...laneTurn(lane,target)], ids=[lane.road,target.road];
         const {tracks:continuous}=reviewRampRun(ids.map(id=>surfaces.get(id)),points);
+        for (const step of continuous.steps) step.rapier=probeStep(world,ids,step);
         movements.push({from:lane.road,to:target.road,continuous,...screenTracks(world,points,ids)});
       }
     }
