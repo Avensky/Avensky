@@ -39,6 +39,25 @@ jobs:
           ref: ${{ github.sha }}
           lfs: false
           persist-credentials: false
+          # Keep both catalogued model pointers. The browser checks the actual
+          # private bytes only after the same-run storage verification.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/build-regional-contract.mjs
+            /scripts/check-regional-models.mjs
+            /scripts/assets/regional_payload_delivery.py
+            /scripts/assets/verify_rook_storage.py
+            /frontend/package*.json
+            /frontend/tsconfig*.json
+            /frontend/scripts/*.json
+            /frontend/tests/fixtures/
+            /frontend/tests/helpers/weatherGl.mjs
+            /frontend/src/
+            !/frontend/src/**/*.zip
+            /frontend/public/models/buildings/commercial/dining/cafe-01-3x2.glb
+            /frontend/public/models/roads/Road_Narrow_Oneway/Road_Narrow_Oneway_LOD0.glb
+            /avenlab-server/src/assets/
+            /packages/
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
