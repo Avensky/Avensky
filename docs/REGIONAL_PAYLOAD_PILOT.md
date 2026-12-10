@@ -73,7 +73,7 @@ The general frontend glob explicitly skips the live socket drive when its server
 
 ## Remaining pipeline
 
-1. Version and verify selected external models and their dependencies, then author a measured coastal route. This fixed primitive sender does not publish arbitrary editor or private-world content.
+1. The [measured model dependency pilot](REGIONAL_MODEL_PILOT.md) now versions and verifies one road LOD and café model, including retained production draw resources. Next, author a measured coastal route and expand the bounded asset/LOD coverage. The fixed fixture sender does not publish arbitrary editor or private-world content.
 2. Reduce full client snapshot residency and separately design authoritative collision residency; remote primitive rendering does not yet establish whole-city memory savings.
 3. Prove boat, aircraft, towing, passenger and moving-deck support envelopes with live transitions. The bridge still lacks an access ramp, so no driven upper-deck claim is made.
 4. Add durable saved-location migration and server-owned parcel permissions.

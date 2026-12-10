@@ -28,7 +28,7 @@ jobs:
     needs: staging-role
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 15
     # Keep the established main-branch OIDC subject; no environment on the writer.
     permissions:
       contents: read
@@ -42,6 +42,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install the production model parser and browser smoke dependencies
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: npm --prefix frontend ci --prefer-offline
       - name: Check deterministic public source bytes before storage authorization
         env:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
@@ -74,7 +81,7 @@ jobs:
           output-env-credentials: false
           output-credentials: true
           mask-aws-account-id: true
-      - name: Conditionally create and fully read back both payloads
+      - name: Read both exact private models and publish the four public payloads
         env:
           AWS_ACCESS_KEY_ID: ${{ steps.writer.outputs.aws-access-key-id }}
           AWS_SECRET_ACCESS_KEY: ${{ steps.writer.outputs.aws-secret-access-key }}
@@ -85,13 +92,43 @@ jobs:
         run: |
           python3 scripts/assets/regional_payload_delivery.py publish \
             --receipt "$RUNNER_TEMP/regional-payload-publication.json" \
+            --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" \
+            --models-dir "$RUNNER_TEMP/regional-models"
+      - name: Parse and draw both verified models through the production resource path
+        env:
+          REGIONAL_MODEL_SOURCE_ROOT: ${{ runner.temp }}/regional-models
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: node scripts/check-regional-models.mjs --receipt "$RUNNER_TEMP/regional-model-smoke.json"
+      - name: Complete the receipt only after both real models passed the browser smoke
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          python3 scripts/assets/regional_payload_delivery.py finalize \
+            --receipt "$RUNNER_TEMP/regional-payload-publication.json" \
+            --smoke-receipt "$RUNNER_TEMP/regional-model-smoke.json" \
             --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
+      - name: Remove private model readbacks from the runner
+        if: always()
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          import shutil
+          shutil.rmtree(Path(os.environ["RUNNER_TEMP"]) / "regional-models", ignore_errors=True)
+          PY
       - name: Preserve the nonsecret complete-readback receipt
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: regional-payload-publication
-          path: ${{ runner.temp }}/regional-payload-publication.json
+          path: |
+            ${{ runner.temp }}/regional-payload-publication.json
+            ${{ runner.temp }}/regional-model-smoke.json
           if-no-files-found: error
           overwrite: true
           retention-days: 7

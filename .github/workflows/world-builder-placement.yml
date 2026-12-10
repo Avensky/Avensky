@@ -7,6 +7,7 @@ on:
       - 'frontend/src/world/*hreeCity*.ts*'
       - 'frontend/src/world/CityScene.tsx'
       - 'frontend/src/world/regional*.ts'
+      - 'frontend/src/world/regional*.tsx'
       - 'frontend/src/world/Regional*.tsx'
       - 'frontend/src/net/regionalStreamClient.ts'
       - 'frontend/src/net/rustSocket.ts'
@@ -16,12 +17,18 @@ on:
       - 'frontend/tests/regional-*.test.mjs'
       - 'frontend/tests/fixtures/regional-contract.json'
       - 'frontend/tests/fixtures/regional-remote-contract.json'
+      - 'frontend/tests/fixtures/regional-model-contract.json'
       - 'frontend/tests/fixtures/regional-payloads/**'
       - 'frontend/tests/helpers/regionalPayloadGateway.mjs'
       - 'frontend/tests/helpers/projectIndexedDB.mjs'
       - 'frontend/tests/helpers/weatherGl.mjs'
       - 'frontend/scripts/staging-regional-payloads.json'
       - 'scripts/build-regional-contract.mjs'
+      - 'scripts/build-regional-model-catalog.mjs'
+      - 'avenlab-server/src/assets/models/regional-model-dependencies.json'
+      - 'avenlab-server/src/assets/models/commercial-buildings.json'
+      - 'avenlab-server/src/assets/roads/road-colliders.json'
+      - 'scripts/check-regional-models.mjs'
       - 'avenlab-server/src/world/regional_manifest.rs'
       - 'avenlab-server/src/server/tests/regional.rs'
       - 'avenlab-server/src/world_sessions.rs'
@@ -129,8 +136,9 @@ jobs:
       - name: Verify regional source contracts, residency and rendered readiness
         working-directory: frontend
         run: |
+          node ../scripts/build-regional-model-catalog.mjs --check
           node ../scripts/build-regional-contract.mjs --check
-          node --test tests/regional-*.test.mjs
+          node --test --test-concurrency=2 tests/regional-*.test.mjs
       - run: node scripts/build-three-city-properties.mjs --check
       - run: node scripts/build-binational-practice.mjs --check
       - run: node scripts/build-driving-map.mjs binational_practice --check

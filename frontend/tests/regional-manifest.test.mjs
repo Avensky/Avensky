@@ -103,7 +103,7 @@ test("U4 canonical hashes survive object reordering and equivalent authoritative
 });
 
 test("U4 bounds contract size and fails closed for unsupported versions or external collision", () => {
-  const version = fresh(); version.regional_manifest.version = 3;
+  const version = fresh(); version.regional_manifest.version = 4;
   assert.throws(() => parseMapDocument(version), /unsupported version/);
   const oversized = fresh(); oversized.regional_manifest.sectors = Array(65).fill(oversized.regional_manifest.sectors[0]);
   assert.throws(() => validateRegionalManifestStructure(oversized), /oversized list/);
