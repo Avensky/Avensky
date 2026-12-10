@@ -272,9 +272,9 @@ fn drift_brake_frs_turn_in() {
     assert!(fast.slip < 20.);
     assert!(straight.slip < 1. && straight.pitch == 0. && straight.marks == 0);
 
-    // The server sees normalized requests. A 60 ms minimum spans 3 or 4
-    // ticks at 60 Hz. Also retain the original 100 ms full-lock case.
-    for (steer, ticks) in [(1., 6), (1., 3), (1., 4), (0.34, 3), (0.34, 4)] {
+    // A 60 ms tap sampled at 30 Hz lasts one or two sends (2 or 4 physics
+    // ticks). At 60 Hz it spans 3 or 4 ticks. Keep the 100 ms reference.
+    for (steer, ticks) in [(1., 6), (1., 2), (1., 3), (1., 4), (0.34, 2), (0.34, 3), (0.34, 4)] {
         let a = run(steer, ticks, 19.);
         let b = run(-steer, ticks, 19.);
         for turn in [&a, &b] {

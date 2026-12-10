@@ -66,3 +66,30 @@ test("player line renders without patrols and each batch is capped under full lo
   assert.equal(root.visible,false);
   dispose();
 });
+
+test("rotated patrol cable follows the boom and moving hitch until release", () => {
+  const { update, root, dispose } = buildRecoveryFleet();
+  const lines = root.getObjectByName("Recovery cables");
+  const pose = [8, 4, Math.PI / 2];
+  const truck = { ...patrol, pose, next: pose };
+  const endpoint = (index, y) => {
+    const matrix = new Matrix4();
+    lines.getMatrixAt(index, matrix);
+    return new Vector3(0, y, 0).applyMatrix4(matrix);
+  };
+  try {
+    for (const pulling of [false, true]) {
+      const target = pulling ? [-5, .7, 6] : [-7, .8, 7];
+      update([{ ...truck, pulling, target }], [], 15, 15, false);
+      assert.equal(lines.count, 12);
+      // Spans overlap by 5 mm, placing each end 2.5 mm past the anchor.
+      assert.ok(endpoint(0, -.5).distanceTo(new Vector3(8 - 3.48, 2.52, 4)) < .003);
+      assert.ok(endpoint(11, .5).distanceTo(new Vector3(...target)) < .003);
+    }
+    update([{ ...truck, target: null, stopped: false }], [], 16, 16, false);
+    assert.equal(lines.count, 0);
+    assert.equal(lines.visible, false);
+  } finally {
+    dispose();
+  }
+});

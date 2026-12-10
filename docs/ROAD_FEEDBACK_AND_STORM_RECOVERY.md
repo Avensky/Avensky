@@ -211,3 +211,45 @@ frontend typecheck in a full checkout. No rendered or device result.
 Next, measure powered exits by qualifying wheel receipts, including
 sustained real slip with TCS off. Check the rotating tow boom against
 the moving target and detach pose alongside the passing server rescues.
+
+## DR-01, DR-02 and TW-01 replay checkpoint · parent `90b0b02a37dcda03481e7515a45ecd7a97af2087`
+
+The standalone brake replay had assumed 120 Hz. Reading the server's 60 Hz
+constant exposed a two-tick pull at 30 Hz sends. Raw 8 ms keyboard and
+one-poll controller misses per 100 phases were 76/75 at 30 Hz and 52/50 at
+60 Hz. The modeled 60 ms touch lever missed zero. All 600 buffered cases
+entered with steering retained. In the full FR-S replay at 19 m/s the
+two-tick pull peaked at 4.925° slip at full steer and 10.503° at 0.34
+(0.524° without pull at 0.34). Both directions reached half lock in five
+ticks with opposite yaw and less than 0.001° peak slip difference.
+
+Powered exits use the stock differential and 120 physics steps. Compare
+positive wheel samples with segments emitted by the client trail filter.
+The 30 Hz columns sample the two possible phases of that same trace.
+
+| TCS off | 60 Hz contacts | 60 Hz segments | 30 Hz segments by phase | Minimum rim excess over hub travel speed |
+| --- | ---: | ---: | ---: | ---: |
+| FR-S | 87 | 11 | 4 / 5 | 5.19 m/s |
+| Camaro | 103 | 85 | 40 / 41 | 5.13 m/s |
+| Supra | 88 | 11 | 4 / 5 | 5.27 m/s |
+
+Only the right rear reported slip. TCS intervened in all three enabled
+runs with zero contacts or segments. These are ideal receipt replays
+without interpolation, packet loss or rendering. No grip or steering
+retune was warranted on this pad.
+
+```sh
+node scripts/physics/replay-ebrake-taps.mjs
+node --test frontend/tests/{driving-ebrake-tap,skid-trail,recovery-fleet}.test.mjs
+npm --prefix frontend run typecheck
+AVENSKY_SKID_TRACE=1 cargo test --locked --manifest-path avenlab-server/Cargo.toml -- drift_brake low_grip_spin_is_driven_wheel_only_and_clears_on_lift frs_steers_up powered_corner_exit steady_road_turns skid_effect_tests rescue::tests trailer::tests --nocapture --test-threads=1 > /tmp/exit.log
+node scripts/physics/replay-skid-receipts.mjs < /tmp/exit.log
+```
+
+Passed 24 focused Rust tests (offline), 2 standalone brake tests, 18 Node
+tests, typecheck and 18 exit comparisons. The rotated patrol cable stayed
+within 3 mm of its visual boom and moving target, then cleared all 12 spans
+on release. The procedural patrol has amber paint. This does not identify
+a red rig or verify a visible hook. Next, check the server attachment and
+release packets against the client target and identify the red vehicle.
+No browser, physical-device or live multiplayer verification.
