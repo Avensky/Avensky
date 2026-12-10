@@ -638,6 +638,9 @@ impl Server {
             let setting = room.physics.trail_drive(player, requested)?;
             return Ok(json!({"setting":setting}));
         }
+        if action == "pair_scenes_get" {
+            return self.pair_scenes(player).await;
+        }
         if action == "nearby_speech" {
             return self.nearby_speech(player, &value).await;
         }

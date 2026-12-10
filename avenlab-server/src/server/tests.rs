@@ -2276,10 +2276,16 @@ async fn game_master_controls_roster_main_world_and_matchmaking() {
     let (other, other_identity, _) = client(&s, "Owner").await;
     let driver = json!({"name":"New driver","gender":"female","vehicle":"brz","outfit":"shop-crew","color":"#123456","accent":"#654321"});
     let create = json!({"action":"roster_save","driver":driver,"game_master":true,"profile_id":owner_id});
+    let review = json!({"action":"pair_scenes_get","game_master":true,"profile_id":owner_id});
+    assert!(s.handle(&owner, review.clone()).await.is_err());
     assert!(s.handle(&owner, create.clone()).await.is_err(), "configured guest must register");
     let register = |login:&str| json!({"action":"account_register","login":login,"password":"long player passphrase for testing","name":"Owner"});
     s.handle(&owner, register("game_owner")).await.unwrap();
     s.handle(&other, register("other_user")).await.unwrap();
+    assert!(s.handle(&other, review.clone()).await.is_err());
+    let draft = s.handle(&owner, json!({"action":"pair_scenes_get"})).await.unwrap();
+    assert_eq!(draft["version"], 1);
+    assert!(!draft["scenes"].as_array().unwrap().is_empty());
     let character = s.handle(&owner, create.clone()).await.unwrap()["driver_id"].as_str().unwrap().to_string();
     assert!(s.handle(&other, create.clone()).await.is_err());
     let mut edit = create.clone(); edit["driver"]["id"] = json!(character); edit["driver"]["name"] = json!("Updated");
@@ -2300,6 +2306,7 @@ async fn game_master_controls_roster_main_world_and_matchmaking() {
     assert!(s.handle(&other,handling.clone()).await.is_err());
     assert!(s.handle(&other,json!({"action":"world_delete","world_id":world_id})).await.is_err());
     s.staff.worlds.insert(other_identity["profile_id"].as_str().unwrap().to_owned());
+    assert!(s.handle(&other, review).await.is_err());
     s.handle(&other,handling).await.unwrap();
     assert!(s.handle(&other,create).await.is_err());
     assert!(s.handle(&other,authorize("world_approve",true)).await.is_err());

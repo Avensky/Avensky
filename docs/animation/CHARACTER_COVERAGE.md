@@ -4,6 +4,26 @@ Run `node frontend/scripts/audit-animation-catalog.mjs --format markdown` for th
 Run `node frontend/scripts/build-animation-thumbnails.mjs --check` for the standing, held and makeup drawings.
 Counts describe resolver IDs. The same motion can have more than one use.
 
+## Two-person scene review
+
+In Social → Profile, the registered Game Master can open **Review adult cast**.
+The server checks the connection's account before returning the scene catalog.
+The scripts are readable in source control. Keep personal information, private
+assets and credentials out of them. No scene appears in nearby speech or changes
+a live character, a relationship, a reward or an equipped outfit.
+
+Choose a scene and one of Rook's two replies. Stop and reset to try the other
+path. The close dance, cheek touch, cheek kiss, kiss and embrace are full-frame
+drawn timing studies with adult stand-ins. Keep the camera on through the hold.
+The optional fitting uses Vesper Side tie 10 and illustrates swim shorts on Rook.
+Verify the actual rigs, garment meshes and contact separately before promotion.
+These studies add no playable clip IDs to the inventory. Review marks stay in
+memory until leaving Profile. Export them before leaving. Keep is a review
+decision only and never releases content.
+
+Run `node --test frontend/tests/pair-scenes.test.mjs` and the server's
+`game_master_controls_roster_main_world_and_matchmaking` test.
+
 ## December 10 review set
 
 | Surface | IDs | What to try |
