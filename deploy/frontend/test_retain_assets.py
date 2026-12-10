@@ -218,6 +218,36 @@ class RetainedChunksTest(unittest.TestCase):
             warn.assert_called_once()
             self.assertEqual(json.loads((web / chunks.MANIFEST).read_text())["assets"], manifest["assets"])
 
+    def test_receipts_overlap_but_selection_stays_ordered_and_stops_after_one_batch(self):
+        runs = [{"id": i, "head_sha": f"{i:040x}", "head_branch": "main",
+                 "status": "completed", "conclusion": "success"} for i in range(1, 10)]
+        second_done = Event()
+        completed = []
+
+        def gh(*args, timeout=45):
+            if args[0] == "api":
+                if "workflows/" in args[1]:
+                    return json.dumps({"workflow_runs": runs})
+                return json.dumps({"artifacts": [{"name": "staging-frontend"}, {"name": "staging-published"}]})
+            self.assertIn("staging-published", args, "discovery must never download a bundle")
+            run = int(args[2])
+            if run == 1:
+                self.assertTrue(second_done.wait(5), "receipt requests should overlap")
+            target = Path(args[args.index("--dir") + 1])
+            target.mkdir()
+            (target / "published.json").write_text(json.dumps({"environment": "staging", "commit": f"{run:040x}"}))
+            completed.append(run)
+            if run == 2:
+                second_done.set()
+            return ""
+
+        with tempfile.TemporaryDirectory() as temp, patch.object(chunks, "gh", side_effect=gh):
+            history = chunks.published_archives("Avensky/Avensky", Path(temp))
+            self.assertEqual(next(history)[0], runs[0]["head_sha"])
+            self.assertCountEqual(completed, range(1, chunks.HISTORY_WORKERS + 1))
+            self.assertEqual(next(history)[0], runs[1]["head_sha"])
+            history.close()
+
     def test_successful_superseded_runs_do_not_consume_published_history(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -384,7 +414,8 @@ class RetainedChunksTest(unittest.TestCase):
             with patch.object(chunks, "gh", side_effect=gh), patch.object(chunks, "warning"):
                 history = chunks.published_archives("Avensky/Avensky", root, cache)
                 self.assertEqual(chunks.retain(web, manifest, history), [OLD])
-            self.assertEqual(fetched, [("1", "staging-published"), ("3", "staging-published"), ("3", "staging-frontend")])
+            self.assertCountEqual(fetched[:-1], [("1", "staging-published"), ("3", "staging-published")])
+            self.assertEqual(fetched[-1], ("3", "staging-frontend"))
             self.assertEqual((web / DRIVE).read_bytes(), b"old drive")
             self.assertTrue((cache / "artifact-102.json").exists())
 

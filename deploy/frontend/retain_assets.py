@@ -29,6 +29,7 @@ ARCHIVE_ERRORS = (ValueError, TypeError, OSError, EOFError, RecursionError, tarf
 MANIFEST = "frontend-assets.json"
 MAX_RELEASES = 3
 MAX_RUNS = 20
+HISTORY_WORKERS = 4
 # Limit speculative traffic on a cold runner. Normal newest-first selection
 # can still inspect every eligible release within the history deadline.
 PREFETCH_WORKERS = 3
@@ -328,22 +329,20 @@ def published_archives(repository, directory, cache=None):
     except (ValueError, KeyError, TypeError, OSError, RecursionError, subprocess.SubprocessError):
         warning("release history is unavailable; current assets are still validated")
         return
-    for run in runs[:MAX_RUNS]:
-        if time.monotonic() >= deadline:
-            warning("release history time budget ended; keeping the verified releases found so far")
-            break
+
+    def verify(run):
         if not isinstance(run, dict):
-            continue
+            return None
         commit = run.get("head_sha", "")
         if (not isinstance(commit, str) or not SHA.fullmatch(commit) or run.get("head_branch") != "main"
                 or run.get("status") != "completed" or run.get("conclusion") != "success"):
-            continue
+            return None
         try:
             run_id = str(int(run["id"]))
             artifacts = json.loads(request("api", f"repos/{repository}/actions/runs/{run_id}/artifacts?per_page=100"))["artifacts"]
-            artifacts = {item["name"]: item for item in artifacts if not item.get("expired")}
+            artifacts = {item["name"]: item for item in artifacts if isinstance(item, dict) and not item.get("expired")}
             if "staging-frontend" not in artifacts:
-                continue
+                return None
             target = directory / run_id
             target.mkdir()
             if "staging-published" in artifacts:
@@ -356,19 +355,31 @@ def published_archives(repository, directory, cache=None):
                 # Only older workflows lack receipts. Their successful job can
                 # also mean "superseded": require the receiver's success line.
                 jobs = json.loads(request("api", f"repos/{repository}/actions/runs/{run_id}/jobs?per_page=100"))["jobs"]
-                publisher = next((job for job in jobs if job.get("name") == "publish-staging" and job.get("conclusion") == "success"), None)
+                publisher = next((job for job in jobs if isinstance(job, dict)
+                                  and job.get("name") == "publish-staging" and job.get("conclusion") == "success"), None)
                 if not publisher:
-                    continue
+                    return None
                 log = request("run", "view", run_id, "--repo", repository, "--job", str(int(publisher["id"])), "--log")
                 if not re.search(r"\bPublished staging " + commit + r"(?:\s|$)", log):
-                    continue
+                    return None
             artifact_id = artifacts["staging-frontend"].get("id")
             index = None
             if cache is not None and type(artifact_id) is int and artifact_id > 0:
                 index = cache / f"artifact-{artifact_id}.json"
-            yield commit, PublishedArchive(partial(download, run_id, target), index)
+            return commit, PublishedArchive(partial(download, run_id, target), index)
         except (ValueError, KeyError, TypeError, OSError, RecursionError, subprocess.SubprocessError):
             warning(f"could not read published artifact {commit[:12]}; checking earlier releases")
+
+    # map preserves newest-first order. Join each small batch before yielding
+    # so early selection or a build failure leaves no work in the temp directory.
+    runs = runs[:MAX_RUNS]
+    for start in range(0, len(runs), HISTORY_WORKERS):
+        if time.monotonic() >= deadline:
+            warning("release history time budget ended; keeping the verified releases found so far")
+            break
+        with ThreadPoolExecutor(max_workers=HISTORY_WORKERS) as pool:
+            verified = list(pool.map(verify, runs[start:start + HISTORY_WORKERS]))
+        yield from filter(None, verified)
 
 
 def build_staging():
