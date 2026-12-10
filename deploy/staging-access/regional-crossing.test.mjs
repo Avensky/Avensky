@@ -28,17 +28,26 @@ function checkCrossing(initial, full, delta) {
   const updated = applyRegionalLand({...initial.data, combat_world_id:initial.world_id,
     regionalLand:initial.regional_land},delta);
   assert.equal(updated?.regionalLand.sequence,1);
-  const expected = full.data.authored_layout.objects.filter(object => {
+  assert.deepEqual(updated.authored_layout.objects,windowObjects(full,[2,4]));
+  assert.ok(delta.added.length > 0 && delta.added.length < delta.order.length);
+  return updated;
+}
+
+function windowObjects(full,cell) {
+  return full.data.authored_layout.objects.filter(object => {
     if (!object.id.startsWith("binational-land-")) return true;
     return [0,2].every((axis,i) => {
-      const center = [2,4][i]*512, extent = object.size[axis]/2;
+      const center = cell[i]*512, extent = object.size[axis]/2;
       return object.position[axis]+extent >= center-9*512 &&
         object.position[axis]-extent < center+10*512;
     });
   });
-  assert.deepEqual(updated.authored_layout.objects,expected);
-  assert.ok(delta.added.length > 0 && delta.added.length < delta.order.length);
-  return updated;
+}
+
+async function enableStreaming(driver) {
+  const setup = driver.wait(p=>p.type==="map_snapshot" && p.regional_land,15000);
+  driver.send({type:"snapshot_format",version:0,regional_land:1});
+  return setup;
 }
 
 test("two BRZs keep ground contact across the Matadero to El Soler streaming boundary", {
@@ -99,9 +108,7 @@ test("two BRZs keep ground contact across the Matadero to El Soler streaming bou
     const resumed = await stream.reconnect();
     assert.equal(resumed.latest.get("session_restored")?.reason,"PRESERVED");
     assert.equal(resumed.latest.get("welcome").room_id,world_id);
-    const setupAgain = resumed.wait(p=>p.type==="map_snapshot" && p.regional_land,15000);
-    resumed.send({type:"snapshot_format",version:0,regional_land:1});
-    const replacement = await setupAgain;
+    const replacement = await enableStreaming(resumed);
     assert.equal(replacement.world_id,world_id);
     assert.equal(replacement.data.map_revision,complete.data.map_revision);
     assert.equal(replacement.regional_land.sequence,0);
@@ -131,6 +138,39 @@ test("two BRZs keep ground contact across the Matadero to El Soler streaming bou
       regionalLand:replacement.regional_land},back);
     assert.deepEqual(restored.authored_layout.objects,setup.data.authored_layout.objects);
     assert.equal(full.latest.has("regional_land"),false);
-    t.diagnostic(JSON.stringify({stopped,returned:resumed.vehicle().position,sequence:back.sequence}));
+    // Reliable land updates can precede the physics frame for the same cell.
+    const returned = await Promise.all([full,resumed].map(async peer => {
+      const frame = await peer.wait(p=>p.type==="snapshot" &&
+        p.data.entities.some(e=>e.id===resumed.self() && e.position[0]<1024),15000);
+      const car = frame.data.entities.find(e=>e.id===resumed.self());
+      assert.equal(car.wheels.filter(w=>w.grounded).length,4);
+      return {tick:frame.data.tick,x:car.position[0]};
+    }));
+    t.diagnostic(JSON.stringify({stopped,returned,sequence:back.sequence}));
+
+    // The owner used the full map for both crossings. Opt in at its own
+    // stopped position, then replace its socket while the guest stays online.
+    assert.equal(full.latest.get("map_snapshot"),complete);
+    const before = full.vehicle().position;
+    const cell = [0,2].map(axis=>Math.floor(before[axis]/512));
+    const ownerWindow = await enableStreaming(full);
+    assert.deepEqual(ownerWindow.data.authored_layout.objects,windowObjects(complete,cell));
+    await full.close();
+    const owner = await full.reconnect();
+    assert.equal(owner.latest.get("session_restored")?.reason,"PRESERVED");
+    assert.equal(owner.latest.get("welcome").room_id,world_id);
+    assert.equal(owner.latest.get("map_snapshot").regional_land,undefined);
+    const fresh = await enableStreaming(owner);
+    assert.equal(fresh.world_id,world_id);
+    assert.equal(fresh.data.map_revision,complete.data.map_revision);
+    assert.equal(fresh.regional_land.sequence,0);
+    assert.deepEqual(fresh.data.authored_layout.objects,ownerWindow.data.authored_layout.objects);
+    await Promise.all([resumed,owner].map(peer=>peer.wait(p=>p.type==="snapshot" &&
+      [owner,resumed].every(driver=>p.data.entities.some(e=>e.id===driver.self())) &&
+      !p.data.entities.some(e=>e.id===full.self() || e.id===stream.self()),15000)));
+    assert.ok(Math.hypot(...owner.vehicle().position.map((v,i)=>v-before[i]))<1);
+    assert.equal(resumed.latest.get("map_snapshot"),replacement);
+    assert.equal(resumed.latest.get("regional_land"),back);
+    t.diagnostic(JSON.stringify({ownerCell:cell,restored:owner.vehicle().position}));
   },90000);
 });

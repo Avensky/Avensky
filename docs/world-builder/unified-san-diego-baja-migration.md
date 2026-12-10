@@ -305,3 +305,22 @@ and all 16 focused Node tests passed, including Harbor Loop neighbor loading
 and archive restoration. Main at `38420b5` already has the coastal sector
 pilot. This branch still uses regional land windows. Next, verify the
 return pose and sequential socket replacements on the driven route.
+
+### Two socket replacements · parent `f8fda83cc5dd5ed51c7d42614587eef8cea9d649`
+
+The local debug server passed both regional WebSocket tests. With
+`AVENSKY_TEST_GAME_BIN` pointing to that build, run
+`node --test --test-concurrency=1 deploy/staging-access/regional-{land,crossing}.test.mjs`.
+
+On the second driven run (171 s), the BRZ stopped at x = 1052.913 m,
+reconnected, then reversed under input. After return delta 1 the full-map
+owner observed x = 1023.443 m at tick 1040 and the guest observed
+x = 1023.659 m at tick 1039. Both frames showed four wheels grounded.
+The owner then enabled streaming in cell (2,4), disconnected and rejoined
+the same room. The full-map fallback preceded a fresh sequence 0 matching
+the retained position. Both clients saw both replacement IDs and neither
+old ID. The guest's existing terrain sequence survived.
+
+This exercises local protocol clients. Browser rendering and device
+sessions remain open. Next, check the on-disk Harbor return route and
+recovery from inconsistent client terrain windows.
