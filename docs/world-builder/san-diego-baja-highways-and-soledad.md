@@ -907,3 +907,25 @@ landing under another road, both directions and a missing owner.
 Next, compare the covering ribbon's actual overlap with legal turn
 ownership before changing any grade. R05 still needs Tocayo turn rights
 and independent deck and datum evidence.
+
+### R06 · Competing pavement over the connector
+
+Parent `90866ec7d4695d8f6e78e3068b37987c04377c30`. The same review
+now records a foreign top surface above a valid movement collider
+separately from missing support. It uses the existing two-metre ray
+window and excludes height ties within 0.01 mm. Counts include repeated
+chord ends and are not length percentages.
+
+On the generated two-way connector, `bi-sr905-west-0` was higher at
+816 of 816 lane probes and 536 of 826 turn probes. Maximum separation
+was 105.0 mm on the connector and 170.5 mm on the turn to `bi-i5-1-0`.
+Both synthetic one-way trials retained 408 of 408 covered lane probes.
+Direction alone cannot resolve the stacked pavement. Next, compare the
+connector and westbound ribbon footprints against shared-exit evidence
+before assigning a separate ramp or a shared carriageway. Neither this
+overlap nor an unfiltered ray establishes real turn permissions, deck
+elevation or moving tire contact.
+
+All 101 Node tests from the preceding checkpoint passed again with zero
+skips. The comparison report repeated byte for byte and exited 1 as
+expected for the unresolved geometry.

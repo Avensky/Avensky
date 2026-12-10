@@ -21,6 +21,18 @@ test("generated I-5 and SR 905 comparison covers both directions and all current
   const total=key=>movements.reduce((sum,m)=>sum+m[key],0);
   assert.ok(total("probes")>=826);
   assert.ok(total("missing")<=14 && total("unsupported")<=5);
+  for (const [rows,limit,maxRise] of [[tracks,816,.105],[movements,536,.1705]]) {
+    let covered=0;
+    for (const row of rows) {
+      assert.ok(row.maxCoverM<=maxRise);
+      for (const [id,count] of Object.entries(row.coveredBy)) {
+        assert.equal(id,"bi-sr905-west-0");
+        assert.ok(count>0 && count<=row.probes-row.missing);
+        covered+=count;
+      }
+    }
+    assert.ok(covered<=limit);
+  }
   const gaps=movements.flatMap(m=>m.continuous.gaps);
   assert.ok(gaps.reduce((sum,g)=>sum+g.lengthM,0)<=2.958);
   for (const m of movements) {
@@ -61,7 +73,18 @@ test("synthetic crossing pavement cannot conceal a gap in either participating r
     assert.equal(wrong.probes,66);
     assert.equal(wrong.missing,66);
     assert.deepEqual(wrong.otherSupport,{raised:66});
+    const covered=screenTracks(world,points,["crossing"]);
+    assert.equal(covered.missing,0);
+    assert.deepEqual(covered.otherSupport,{});
+    assert.deepEqual(covered.coveredBy,{raised:66});
+    assert.equal(covered.maxCoverM,.2);
+    assert.equal(covered.worstCover.id,"raised");
+    const onTop=screenTracks(world,points,["raised"]);
+    assert.deepEqual(onTop.coveredBy,{});
+    assert.deepEqual(wrong.coveredBy,{});
     const both=screenTracks(world,points,["crossing","raised"]);
+    assert.deepEqual(both.coveredBy,{});
+    assert.equal(both.maxCoverM,0);
     assert.equal(both.missing,0);
     assert.equal(both.maxOverlapM,.2);
     assert.equal(both.maxErrorM,.2);

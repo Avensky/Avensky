@@ -45,7 +45,8 @@ export function approachGrades({id, points}) {
 // the ground underneath must not conceal a hole in this movement.
 export function screenTracks(world, points, ids) {
   let probes=0, missing=0, maxErrorM=0, maxOverlapM=0, worst, firstMissing;
-  const otherSupport={};
+  const otherSupport={}, coveredBy={};
+  let maxCoverM=0, worstCover;
   let unsupported=0, firstUnsupported;
   for (let i=1; i<points.length; i++) {
     const a=points[i-1], b=points[i], dx=b.x-a.x, dz=b.z-a.z;
@@ -76,6 +77,20 @@ export function screenTracks(world, points, ids) {
         continue;
       }
       const high=Math.max(...heights), error=Math.abs(high-point.y);
+      // Count a foreign deck above valid support separately from a gap.
+      // Ignore coplanar ties, where collider ordering can vary.
+      const top=world.castRayAndGetNormal(ray,2,true);
+      if (top?.normal.y>.85) {
+        const id=top.collider.parent().userData.id;
+        const y=point.y+1-top.toi, rise=y-high;
+        if (!ids.includes(id) && rise>1e-5) {
+          coveredBy[id]=(coveredBy[id]??0)+1;
+          if (rise>maxCoverM) {
+            maxCoverM=rise;
+            worstCover={id,x:round(x),z:round(z),lateral,ownerY:round(high),coverY:round(y)};
+          }
+        }
+      }
       if (error>maxErrorM) {
         maxErrorM=error;
         worst={x:round(x),z:round(z),expectedY:round(point.y),surfaceY:round(high)};
@@ -83,7 +98,7 @@ export function screenTracks(world, points, ids) {
       maxOverlapM=Math.max(maxOverlapM, high-Math.min(...heights));
     }
   }
-  return {probes,missing,otherSupport,firstMissing,unsupported,firstUnsupported,maxErrorM:round(maxErrorM),worst,maxOverlapM:round(maxOverlapM)};
+  return {probes,missing,otherSupport,coveredBy,maxCoverM:round(maxCoverM),worstCover,firstMissing,unsupported,firstUnsupported,maxErrorM:round(maxErrorM),worst,maxOverlapM:round(maxOverlapM)};
 }
 
 // Check the actual top collider on each side, without filtering to the
