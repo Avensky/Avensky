@@ -16,6 +16,8 @@ test("saved rail counts include legacy Summit replacements exactly once",()=>{
   for (const row of rows) {
     assert.deepEqual(row.issues,[]);
     assert.deepEqual(row.overrides,[]);
+    assert.equal(row.legacy,0);
+    assert.equal(row.maxCornerErrorM,0);
     assert.equal(row.covered,row.cost.panels);
     assert.equal(row.covered,row.cost.collisionBoxes);
     assert.equal(row.cost.matrixBytes,row.covered*64);
@@ -75,4 +77,39 @@ test("saved masks cannot excuse stale collision or visible output",()=>{
   assert.equal(guardrailPlacements([piece],stale).issues[0].kind,"unexpected-visible");
   piece.model.source_sha256="stale";
   assert.throws(()=>guardrailPlacements([piece]),/revision/);
+});
+
+test("a rotated resized bend accepts reordered parts but flags one displaced box",()=>{
+  const bend=addPiece(emptyLayout("coastal_district"),"rail-bend-a",[30,4,-72]).objects[0];
+  bend.yaw=37;
+  bend.size[0]=6;
+  bend.parts.reverse();
+  assert.equal(guardrailPlacements([bend]).maxCornerErrorM,0);
+  bend.parts.find(p=>p.solid!==false).position[0]+=.01;
+  const result=guardrailPlacements([bend]);
+  assert.equal(result.issues[0].kind,"box-mismatch");
+  assert.ok(Math.abs(result.maxCornerErrorM-.06)<1e-9);
+});
+
+test("stale fitted panel rise and world translation cannot hide behind matching IDs",()=>{
+  const piece=bridge();
+  const panels=railObjects([piece]);
+  const first=panels.find(o=>o.id.startsWith("@"));
+  first.position[2]+=.03;
+  first.parts[0].rise=(first.parts[0].rise ?? 0)+.08/first.size[1];
+  const result=guardrailPlacements([piece],panels);
+  assert.equal(result.issues.length,1);
+  assert.equal(result.issues[0].id,first.id);
+  assert.ok(Math.abs(result.maxCornerErrorM-.05)<1e-9);
+});
+
+test("unfitted legacy excavation boxes remain explicit in the report",()=>{
+  const rail=addPiece(emptyLayout("coastal_district"),"highway-guardrail",[0,0,0]).objects[0];
+  rail.destruction={...rail.destruction,enabled:false};
+  rail.parts=rail.parts.slice(0,1);
+  rail.size=[.4,1,10];
+  const result=guardrailPlacements([rail]);
+  assert.equal(result.legacy,1);
+  assert.equal(result.covered,1);
+  assert.deepEqual(result.issues,[]);
 });

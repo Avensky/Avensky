@@ -409,3 +409,23 @@ python3 -B scripts/assets/test_cutout_atlas.py
 
 Next, check displaced boxes against the authored panel frame. A shifted
 box with positive dimensions still passes this count and identity audit.
+
+### Guardrail box placement (base e778d14464a7b600218b59e6590881ed95ffc428)
+
+The same command now checks eight world-space corners per box against
+the catalog section at the saved placement, with a 0.1 mm tolerance.
+It uses the source panel rise and assigns each bend section a separate
+box. Single-box unsplit excavation rails count under `legacy` and have
+no independent alignment check. None occurred in the 20 layouts.
+
+All 14,764 visible panel boxes matched the editor templates, including
+7,557 with nonzero rise. This checks consistency within the editor.
+A shared error in the template or fitted path can still pass. A rotated
+synthetic bend with one shifted section reported 60 mm error. A stale
+fitted panel with a 30 mm sideways shift and 80 mm rise change reported
+50 mm maximum corner error. Both faults retained the panel counts.
+
+The preceding commands passed 83 Node tests and two Python tests.
+The report repeated byte for byte. No browser or physical contact test.
+Next, check the emitted rail IDs and solid masks against an independent
+server export, with special attention to prefix-based bridge replacements.
