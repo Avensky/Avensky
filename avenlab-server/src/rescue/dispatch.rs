@@ -96,7 +96,7 @@ impl WorldRuntime {
                 let pose = cursor.pose();
                 let end = rear(pose);
                 if (12.0..=34.).contains(&(end - p).norm())
-                    && patrol_lead_clear(pose, p)
+                    && patrol_pull_clear(pose, &self.physics.bodies[body], &self.physics.vehicles[caller])
                     && self.unobstructed(p, end, body, &Source::Patrol(unit))
                 {
                     best = Some(Response::Patrol {

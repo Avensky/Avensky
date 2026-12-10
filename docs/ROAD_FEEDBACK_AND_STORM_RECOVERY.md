@@ -491,3 +491,35 @@ verify rendered contact, a live network or physical controls.
 
 Next, exercise the short low lead through actual dispatch. Sierra
 attachment gaps and identification of the red hook remain open.
+
+## TW-01 short patrol leads · parent `f51aee3d26208d51f9b8badae0b986b858b33707`
+
+The synthetic Harbor BRZ and Sierra callers were 7.025 m from the
+physics anchor, on opposite sides of patrol 0. Their centers passed
+the original cone and obstruction checks. Both 0.30 m high hitches
+produced a slack cable that re-entered the truck on zero-based span 3.
+The parent accepted both immediate hails. Checking the actual packet
+hitch as well as the center in dispatch, hookup and service reduced
+that to zero. Both safer side pulls attached. Moving either caller to
+the rejected position released the patrol without a pull impulse.
+
+To reproduce the failure, apply only the new Rust test and JS replay
+to the parent. Both checks fail with two accepted unsafe hails.
+
+```sh
+AVENSKY_TOW_TRACE=1 cargo test --locked --manifest-path avenlab-server/Cargo.toml short_low_patrol_lead -- --nocapture > /tmp/short-leads.log
+node frontend/scripts/replay-low-patrol-leads.mjs < /tmp/short-leads.log
+```
+
+On the change, 33 focused server tests passed with both trace flags,
+including the four existing cable replays. The 18 tap turns, nine steady
+turns, two Harbor climbs, six powered exits and 18 skid receipt comparisons
+matched the parent. Both climbs gained 9.30 m without unloading the front
+axle. Both standalone brake tests and 47 frontend tests passed using
+the local preview environment. No handling or player-assist retune.
+
+The new check reconstructs candidate centerlines against patrol triangles
+from fixed chassis poses. It does not demonstrate a rendered red hook,
+cable radius clearance or live client behavior. Next, check the routed
+stop when the initial short hail is denied. Sierra mesh gaps and hardware
+identity still require independent evidence.

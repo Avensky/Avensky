@@ -95,6 +95,12 @@ fn patrol_lead_clear(pose: [f32; 3], caller: Vector<f32>) -> bool {
     forward <= lateral.abs()
 }
 
+// A short off-axis lead can clear the cone at the body origin but cross
+// the truck at the packet hitch. Keep the original force-direction check.
+fn patrol_pull_clear(pose: [f32; 3], body: &RigidBody, car: &Vehicle) -> bool {
+    patrol_lead_clear(pose, *body.translation()) && patrol_lead_clear(pose, hitch(body, car, rear(pose)))
+}
+
 fn hitch(body: &RigidBody, car: &Vehicle, toward: Vector<f32>) -> Vector<f32> {
     let local = body.rotation().inverse() * (toward - body.translation());
     let [w,_,l] = car.config.chassis_half_extents;
@@ -139,7 +145,7 @@ impl WorldRuntime {
                 !self.unit_available(i,id) {
                 return None;
             }
-            self.clear_line(*p,anchor(i,u),self.physics.vehicles[id].body,&Source::Patrol(i)).then_some((i,d))
+            self.clear_line(&self.physics.vehicles[id],anchor(i,u),&Source::Patrol(i)).then_some((i,d))
         }).min_by(|a,b| a.1.total_cmp(&b.1)).map(|x| x.0)
     }
 
@@ -165,12 +171,13 @@ impl WorldRuntime {
         }
     }
 
-    fn clear_line(&self, start: Vector<f32>, end: Vector<f32>, target: RigidBodyHandle, source: &Source) -> bool {
+    fn clear_line(&self, car: &Vehicle, end: Vector<f32>, source: &Source) -> bool {
+        let body = &self.physics.bodies[car.body];
         if let Source::Patrol(i) = source {
             let pose = self.physics.soil.fleet[*i].cursor(*i).pose();
-            if !patrol_lead_clear(pose, start) { return false; }
+            if !patrol_pull_clear(pose, body, car) { return false; }
         }
-        self.unobstructed(start, end, target, source)
+        self.unobstructed(*body.translation(), end, car.body, source)
     }
 
     fn unobstructed(&self, start: Vector<f32>, end: Vector<f32>, target: RigidBodyHandle, source: &Source) -> bool {
@@ -188,7 +195,7 @@ impl WorldRuntime {
         let v = &self.physics.vehicles[id];
         let body = &self.physics.bodies[v.body];
         let origin = *body.translation();
-        if body.linvel().norm() > 1.5 || !self.clear_line(origin,end,v.body,&source) {
+        if body.linvel().norm() > 1.5 || !self.clear_line(v,end,&source) {
             return Err("Stop with a clear path to the recovery vehicle.".into());
         }
         let direction = (end-origin).normalize();
@@ -341,7 +348,7 @@ impl WorldRuntime {
         let helper = match &line.source { Source::Driver(_,h) => Some(*h), _ => None };
         if length > 45. || delta.y.abs() > 5. ||
             helper.is_some_and(|h| self.physics.bodies[h].linvel().norm() > 3.) ||
-            !self.clear_line(*b.translation(),end,h,&line.source) {
+            !self.clear_line(v,end,&line.source) {
             self.release_helper(id);
             return;
         }

@@ -251,3 +251,53 @@ fn patrol_cannot_drive_through_a_stopped_caller_to_reach_a_clear_hookup() {
     room.service_roadside();
     assert!(room.physics.soil.fleet[0].cursor(0).pose()[0] > stopped[0]);
 }
+
+#[test]
+fn short_low_patrol_lead_checks_the_hitch_before_attachment_and_during_a_pull() {
+    let mut unsafe_hails = 0;
+    for (id, side) in [("target", 1.), ("helper", -1.)] {
+        let (mut room, _, _) = course();
+        let car = room.physics.vehicles[id].body;
+        room.physics.vehicles.get_mut(id).unwrap().tires.depth = 0.8;
+        let end = anchor(0, &room.physics.soil.fleet[0]);
+        let pose = room.physics.soil.fleet[0].cursor(0).pose();
+        let place = |room: &mut WorldRuntime, delta: Vector<f32>| {
+            let w = &mut room.physics;
+            let yaw = delta.x.atan2(delta.z);
+            w.bodies[car].set_position(Isometry::new(end + delta, Vector::y() * yaw), true);
+            w.bodies.propagate_modified_body_positions_to_colliders(&mut w.colliders);
+            w.query_pipeline.update(&w.colliders);
+            hitch(&w.bodies[car], &w.vehicles[id], end)
+        };
+        // The center passes both the 7 m range and forward-cone checks.
+        // The displayed endpoint is closer and lies inside the cone.
+        let low = vector![4.74, -0.68, side * 5.14];
+        let point = place(&mut room, low);
+        assert!(low.norm() > 7. && patrol_lead_clear(pose, end + low));
+        assert!(!patrol_lead_clear(pose, point));
+        assert!(room.unobstructed(end + low, end, car, &Source::Patrol(0)));
+        let hailed = room.roadside(id, "hail").is_ok();
+        if hailed {
+            unsafe_hails += 1;
+            room.roadside(id, "cancel").unwrap();
+        }
+        let safe = place(&mut room, vector![-1., -0.68, side * 7.]);
+        room.roadside(id, "hail").unwrap();
+        room.service_roadside();
+        assert_eq!(room.physics.vehicles[id].tires.request.as_ref().unwrap().patrol(), Some(0));
+        if std::env::var_os("AVENSKY_TOW_TRACE").is_some() {
+            println!("TOW_LOW_TRACE {}", json!({
+                "caller":id, "pose":pose, "hailed":hailed,
+                "rejected_target":[point.x,point.y,point.z], "safe_target":[safe.x,safe.y,safe.z]
+            }));
+        }
+        place(&mut room, low);
+        room.physics.simulation_time_s = HOOKUP + 0.1;
+        room.service_roadside();
+        if !hailed {
+            assert_eq!(room.physics.bodies[car].linvel().norm(), 0.);
+            assert!(room.unit_available(0, "other"));
+        }
+    }
+    assert_eq!(unsafe_hails, 0, "short lead would re-enter the patrol body");
+}
