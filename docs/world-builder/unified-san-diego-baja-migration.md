@@ -438,3 +438,26 @@ only in the socket simulation. No live service or device testing.
 Next, test a failed selective Harbor owner load without discarding the
 last complete window or disturbing a second reader. Full rendered Harbor
 travel remains open.
+
+### Keep the last complete Harbor window · parent `0108c6ac9c1d2c56e73e4e5920d8f9798ad58cd4`
+
+The old offline route test evicted owners before the next read finished.
+`openSectorReader(directory)` now stages all required owners and checks
+them against the same source snapshot as full archive verification.
+Each reader commits independently, preserves authored order and returns
+detached copies. The archive format and installed runtime are unchanged.
+
+On the village–Strand transition (`s_-1_0` to `s_-1_1`), truncating the
+last incoming owner left the village intact. After repairing it, changing
+an earlier owner failed the retry too. The second reader returned from
+the Strand unaffected. Repair, return and cold reopen restored the exact
+windows. A cold failure left no partial snapshot. These are offline
+readers, separate from the local two-driver server replay above.
+
+Run `node --test frontend/tests/unified-sector-packaging.test.mjs`
+(10 passed), then the export and verify commands above. Both reported
+2,047 objects, 880 sectors and 19 legacy sources pending alignment.
+ESLint passed on both changed test files. No workflow run was listed for
+the parent. Next, verify the migration handoff rejects a stale saved
+map revision or a different world before loading a resume window.
+No live saves, rendered Harbor drive or device checks.

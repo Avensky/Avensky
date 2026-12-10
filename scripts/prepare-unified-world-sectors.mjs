@@ -127,7 +127,7 @@ export function inventoryInstalledMaps(names,read) {
   });
 }
 
-export function buildUnifiedSectorPackage({out,check=false}={}){
+function preparePackage({out,check=false}={}){
   const installed=JSON.parse(readFileSync(catalog,"utf8"));
   const migrationPlan=JSON.parse(readFileSync(migration,"utf8"));
   const current=readFileSync(join(source,activeMap+"_colliders.json"),"utf8");
@@ -170,36 +170,69 @@ export function buildUnifiedSectorPackage({out,check=false}={}){
     mkdirSync(out,{recursive:true});
     writeFileSync(join(out,"manifest.json"),JSON.stringify(metadata,null,2)+"\n");
   }
-  return metadata;
+  return {metadata,document,sectors};
+}
+
+export function buildUnifiedSectorPackage(options) {
+  return preparePackage(options).metadata;
 }
 
 /** Read back an export against the checked-out source revision. Never follow
  * paths supplied by a stored manifest or write to the archive during verification. */
-export function verifySavedSectorPackage(directory) {
-  const expected=buildUnifiedSectorPackage({check:true});
+function openArchive(directory) {
+  const {metadata:expected,document:sourceMap,sectors}=preparePackage({check:true});
   const read=file=>JSON.parse(readFileSync(join(directory,file),"utf8"));
   const manifest=read("manifest.json");
   if(!isDeepStrictEqual(manifest,expected))
     throw Error("Stored manifest differs from the current source inventory");
-  const documents=expected.sectors.map(entry=>{
+  const owners=sectors.sectors;
+  const entries=new Map(expected.sectors.map((entry,i)=>[entry.id,{entry,owner:owners[i]}]));
+  function readSector(id) {
+    const {entry,owner}=entries.get(id);
     const data=read(entry.file);
-    if(data.format!=="avensky-unified-sector-v1" || data.map_id!==expected.world_map ||
+    if(data?.format!=="avensky-unified-sector-v1" || data.map_id!==expected.world_map ||
         data.id!==entry.id || !Array.isArray(data.objects) || data.objects.length!==entry.object_count)
       throw Error("Invalid stored sector identity or count "+entry.id);
+    // Reordering by original ID during full restoration can hide swapped owners.
+    if(data.objects.some((object,i)=>object?.id!==owner.objects[i].id))
+      throw Error("Incorrect stored sector ownership or order "+id);
+    if(!isDeepStrictEqual(data.objects,owner.objects))
+      throw Error("Restored world differs from the current source in "+id);
     return data;
-  });
+  }
+  return {manifest,sourceMap,readSector};
+}
+
+export function verifySavedSectorPackage(directory) {
+  const {manifest,sourceMap,readSector}=openArchive(directory);
+  const documents=manifest.sectors.map(entry=>readSector(entry.id));
   const restored=restoreOriginalWorld(manifest,documents);
-  const sourceMap=JSON.parse(readFileSync(join(source,activeMap+"_colliders.json"),"utf8"));
   if(!isDeepStrictEqual(restored,sourceMap))
     throw Error("Restored world differs from the current source");
-  // Full restoration reorders objects by ID. It cannot detect two intact
-  // objects swapped between homes, which would break selective sector loads.
-  const owners=partitionWorldObjects(sourceMap.authored_layout.objects);
-  for(const [i,sector] of owners.sectors.entries()){
-    if(!isDeepStrictEqual(documents[i].objects,sector.objects))
-      throw Error("Incorrect stored sector ownership or order "+sector.id);
-  }
   return manifest;
+}
+
+/** Offline migration rehearsal. Keep one independent window per reader.
+ * Pin the source revision at open and validate each newly loaded owner
+ * before evicting any part of the previous window. */
+export function openSectorReader(directory) {
+  const {manifest,readSector}=openArchive(directory);
+  const cells=new Map(manifest.coverage.map(c=>[c.id,c.load_sectors]));
+  const order=new Map(manifest.original_object_order.map((id,i)=>[id,i]));
+  let resident=new Map(), current=null;
+  const snapshot=()=>structuredClone(current);
+  function load(cell) {
+    const required=cells.get(cell);
+    if(!required) throw Error("No sector coverage for "+cell);
+    const next=new Map();
+    for(const id of required) next.set(id,resident.get(id)??readSector(id).objects);
+    const objects=[...next.values()].flat().sort((a,b)=>order.get(a.id)-order.get(b.id));
+    current={cell,world_map:manifest.world_map,source_map_sha256:manifest.source_map_sha256,
+      owners:required,objects};
+    resident=next;
+    return snapshot();
+  }
+  return {load,snapshot};
 }
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){

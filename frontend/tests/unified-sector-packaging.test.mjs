@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {mkdtempDisposableSync,readFileSync,writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {partitionWorldObjects,verifySectorPackage,inventoryInstalledMaps,buildUnifiedSectorPackage,restoreOriginalWorld,verifySavedSectorPackage}
+import {partitionWorldObjects,verifySectorPackage,inventoryInstalledMaps,buildUnifiedSectorPackage,restoreOriginalWorld,verifySavedSectorPackage,openSectorReader}
   from "../../scripts/prepare-unified-world-sectors.mjs";
 
 const object=(id,x,z,width=3,depth=3)=>({
@@ -108,25 +108,10 @@ test("Harbor Loop loads neighboring owners outbound through the village and back
   const source=JSON.parse(readFileSync(new URL("../../avenlab-server/src/assets/blocks/binational_practice_colliders.json",import.meta.url)));
   const temp=mkdtempDisposableSync(join(tmpdir(),"avensky-harbor-"));
   t.after(()=>temp.remove());
-  buildUnifiedSectorPackage({out:temp.path});
-  const read=file=>JSON.parse(readFileSync(join(temp.path,file),"utf8"));
-  const {sectors,coverage,cell_m,world_map}=read("manifest.json");
+  const {cell_m,world_map}=buildUnifiedSectorPackage({out:temp.path});
   assert.equal(world_map,source.map_id);
-  const files=new Map(sectors.map(s=>[s.id,s.file]));
-  const cells=new Map(coverage.map(c=>[c.id,c.load_sectors]));
-  const resident=new Map();
-  function load(cell){
-    const required=new Set(cells.get(cell));
-    for(const key of resident.keys()) if(!required.has(key)) resident.delete(key);
-    for(const key of required){
-      if(resident.has(key)) continue;
-      const sector=read(files.get(key));
-      assert.equal(sector.map_id,world_map);
-      assert.equal(sector.id,key);
-      resident.set(key,sector.objects);
-    }
-    return [...resident.values()].flat();
-  }
+  const reader=openSectorReader(temp.path);
+  let window;
   const bridge=["bay-bridge-0","bay-bridge-1"];
   const strand=Array.from({length:5},(_,i)=>"bay-strand-"+i);
   const outbound=[...bridge,"bay-village-0",...strand];
@@ -145,8 +130,9 @@ test("Harbor Loop loads neighboring owners outbound through the village and back
         const center=deck.position.map((v,k)=>v+deck.size[k]*(points[i][k]+points[i+1][k])/2);
         const cell="s_"+Math.floor(center[0]/cell_m)+"_"+Math.floor(center[2]/cell_m);
         visited.add(cell);
-        const loaded=load(cell);
-        initial??=new Set(resident.keys());
+        if(window?.cell!==cell) window=reader.load(cell);
+        const loaded=window.objects;
+        initial??=window;
         assert.equal(loaded.filter(o=>o.id===id).length,1,id+" in "+cell);
         if(offset===0 && previous){
           assert.ok(Math.hypot(...center.map((v,k)=>v-previous.center[k]))<.01,id);
@@ -157,5 +143,55 @@ test("Harbor Loop loads neighboring owners outbound through the village and back
     }
   }
   assert.ok(visited.size>1);
-  assert.deepEqual(new Set(resident.keys()),initial);
+  assert.deepEqual(window,initial);
+});
+
+test("a failed Strand handoff preserves the village and another reader's return",t=>{
+  const temp=mkdtempDisposableSync(join(tmpdir(),"avensky-strand-"));
+  t.after(()=>temp.remove());
+  const manifest=buildUnifiedSectorPackage({out:temp.path});
+  const a=openSectorReader(temp.path), b=openSectorReader(temp.path);
+  const village=a.load("s_-1_0"), strand=b.load("s_-1_1");
+  const order=new Map(manifest.original_object_order.map((id,i)=>[id,i]));
+  for(const window of [village,strand]){
+    const indices=window.objects.map(o=>order.get(o.id));
+    assert.ok(indices.every((index,i)=>Number.isInteger(index) && (!i || index>indices[i-1])));
+    assert.deepEqual(window.owners,manifest.coverage.find(c=>c.id===window.cell).load_sectors);
+  }
+  assert.equal(village.world_map,strand.world_map);
+  assert.equal(village.source_map_sha256,manifest.source_map_sha256);
+  assert.ok(village.objects.some(o=>o.id==="bay-village-0"));
+  assert.ok(strand.objects.some(o=>o.id==="bay-strand-0"));
+  const fresh=strand.owners.filter(id=>!village.owners.includes(id));
+  assert.ok(fresh.length>=2);
+  const file=id=>join(temp.path,manifest.sectors.find(e=>e.id===id).file);
+  const first=file(fresh[0]), last=file(fresh.at(-1));
+  const savedFirst=readFileSync(first), savedLast=readFileSync(last);
+  writeFileSync(last,"{");
+  const cold=openSectorReader(temp.path);
+  assert.equal(cold.snapshot(),null);
+  assert.throws(()=>cold.load(strand.cell),SyntaxError);
+  assert.equal(cold.snapshot(),null);
+  assert.deepEqual(cold.load(village.cell),village);
+  assert.throws(()=>a.load(strand.cell),SyntaxError);
+  assert.deepEqual(a.snapshot(),village);
+  assert.deepEqual(b.snapshot(),strand);
+  // A partial attempt must not cache the first owner. Corrupt that file
+  // after repairing the last and ensure the retry really reads it again.
+  writeFileSync(last,savedLast);
+  const damaged=JSON.parse(savedFirst);
+  damaged.objects[0].position[1]+=1;
+  writeFileSync(first,JSON.stringify(damaged));
+  assert.throws(()=>a.load(strand.cell),/Restored world differs/);
+  assert.throws(()=>a.load("s_unknown"),/No sector coverage/);
+  assert.deepEqual(a.snapshot(),village);
+  assert.deepEqual(b.load(village.cell),village);
+  writeFileSync(first,savedFirst);
+  const restored=a.load(strand.cell);
+  assert.deepEqual(restored,strand);
+  restored.objects[0].position[0]+=1;
+  restored.owners.length=0;
+  assert.deepEqual(a.snapshot(),strand);
+  assert.deepEqual(a.load(village.cell),village);
+  assert.deepEqual(openSectorReader(temp.path).load(strand.cell),strand);
 });
