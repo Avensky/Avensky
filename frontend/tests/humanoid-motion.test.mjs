@@ -91,7 +91,15 @@ test("forward loops scale their ground sweep to the selected pace without root t
   const worldZ = i => fitted.keys[i][1].feet.l[2] + fitted.duration * fitted.keys[i][0];
   assert.ok(Math.abs(worldZ(20) - worldZ(8)) < .001);
   assert.deepEqual(fitted.keys[0][1], fitted.keys.at(-1)[1]);
-  const short = importMotion(scene, clip, DEFAULT_GAIT_RIG, { loop: true, speed: 1, maxStride: .8 });
+  const dressed = skirtRoom => fitVesperWalk(fitUprightWalk(importMotion(scene, clip,
+    { ...DEFAULT_GAIT_RIG, skirtRoom }, { loop: true, speed: 1, maxStride: .8 })));
+  const skirt = dressed(.068);
+  const short = dressed(0);
+  assert.equal(skirt.duration, short.duration);
+  assert.deepEqual(skirt.keys.map(([t, p]) => [t, p.feet, p.toes, p.rise, p.pelvis]),
+    short.keys.map(([t, p]) => [t, p.feet, p.toes, p.rise, p.pelvis]));
+  assert.ok(Math.abs(short.keys[0][1].left[1][0]) < Math.abs(skirt.keys[0][1].left[1][0]),
+    "pants let the forearm come closer without changing the walk");
   assert.ok(Math.abs(short.duration - .8) < .001);
   const contact = i => short.keys[i][1].feet.l[2] + short.duration * short.keys[i][0];
   assert.ok(Math.abs(contact(20) - contact(8)) < .001);

@@ -12,7 +12,9 @@
   </style>
 </head>
 <body>
-  <header><h1>Avensky · Motion comparison</h1><a href="?hero=Dorian">Dorian</a><a href="?hero=Vesper">Vesper</a></header>
+  <header><h1>Avensky · Motion comparison</h1><a href="?hero=Dorian">Dorian</a><a href="?hero=Vesper">Vesper</a>
+    <select id="outfit" aria-label="Vesper outfit" hidden><option value="">Default comparison</option></select>
+  </header>
   <section>
     <input id="file" type="file" accept=".glb,.fbx" aria-label="Local GLB or FBX">
     <select id="clip" aria-label="Source animation" disabled></select>
@@ -20,7 +22,7 @@
       <option value="walk">Walk · 1.05 m/s</option><option value="brisk">Brisk · 2.45 m/s</option>
       <option value="run">Run · 5.15 m/s</option><option value="idle">Idle · stationary</option>
     </select>
-    <select id="view" aria-label="Camera"><option>Three-quarter</option><option>Side</option><option>Front</option></select>
+    <select id="view" aria-label="Camera"><option>Three-quarter</option><option>Side</option><option>Front</option><option>Back</option></select>
   </section>
   <canvas width="1280" height="720" aria-label="Current animation on the left and imported candidate on the right"></canvas>
   <section>

@@ -42,6 +42,15 @@ Vesper uses the Git LFS portrait GLB. Both use the locomotion audit's prepared,
 dressed model. Switching hero reloads the page, so reselect the source file.
 This page is separate from the game and requires no socket or save.
 
+On Vesper, the outfit selector lists installed trousers. Select a pair
+to compare the same fitted import in the Shop Crew skirt (left) and pants
+(right). Outfit changes keep the source file, playback time and camera.
+Use Back to inspect the waistband and cuffs. Export writes the pants fit
+with the garment ID in the filename. Default comparison restores the
+original view. To start with Ribbon flares, use `?hero=Vesper&pants=pants-04`.
+Install the private trousers and a compatible wardrobe body
+(`vesper-body.glb` or the Git LFS `gothic-02.mobile.glb`) before starting Vite.
+
 Select a self-contained humanoid GLB or animation FBX. Start with a neutral
 A or T pose, both shoes level, Y up and the actor facing +Z after loading.
 The importer recognizes the Quaternius mannequin and common Mixamo names.

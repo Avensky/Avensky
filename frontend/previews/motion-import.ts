@@ -5,7 +5,7 @@ import { createHubCharacterEmotes, measureHubGait, measureHubVaultRig } from "..
 import { gaitCycleDistance } from "../src/game/hub/hubGait";
 import { fitUprightWalk, fitVesperWalk, importMotion, readMotionFile, vesperWalkStride, walkStopSample } from "../scripts/humanoid-motion";
 import { selectAuditRigs } from "../scripts/hub-audit-rigs";
-import { loadAuditHero } from "./audit-hero";
+import { installedVesperPants, loadAuditHero } from "./audit-hero";
 
 const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = get("status"), file = get<HTMLInputElement>("file"), clip = get<HTMLSelectElement>("clip");
@@ -13,17 +13,34 @@ const gait = get<HTMLSelectElement>("gait"), view = get<HTMLSelectElement>("view
 const play = get<HTMLButtonElement>("play"), save = get<HTMLButtonElement>("save");
 const seek = get<HTMLInputElement>("time"), slow = get<HTMLInputElement>("slow"), loop = get<HTMLInputElement>("loop");
 const stop = get<HTMLInputElement>("stop");
+const cameras: Record<string, [number, number]> = {
+  Side: [7, 0], Front: [0, 6], Back: [0, -6], "Three-quarter": [4, 6],
+};
 const speeds = { idle: 0, walk: 1.05, brisk: 2.45, run: 5.15 };
 const canvas = document.querySelector("canvas")!;
 const ctx = canvas.getContext("2d")!;
 file.disabled = true;
 
 async function start() {
-  const [hero] = selectAuditRigs(new URLSearchParams(location.search).get("hero") ?? "Dorian");
+  const params = new URLSearchParams(location.search);
+  const [hero] = selectAuditRigs(params.get("hero") ?? "Dorian");
+  const outfit = get<HTMLSelectElement>("outfit");
+  const trousers = hero.name === "Vesper" ? installedVesperPants() : [];
+  for (const item of trousers) outfit.add(new Option(item.label, item.id));
+  outfit.hidden = !trousers.length;
+  outfit.disabled = true;
   const model = await loadAuditHero(hero);
   const root = model.root, rig = measureHubGait(root);
   const motions = createHubCharacterEmotes(rig, measureHubVaultRig(root));
-  const mixer = new AnimationMixer(root);
+  const baseMixer = new AnimationMixer(root);
+  async function dress(item: typeof trousers[number]) {
+    const dressed = await loadAuditHero(hero, item);
+    const fit = measureHubGait(dressed.root);
+    return { item, model: dressed, rig: fit, mixer: new AnimationMixer(dressed.root),
+      idle: createHubCharacterEmotes(fit, measureHubVaultRig(dressed.root)).find(m => m.name === "idle")! };
+  }
+  let pants: Awaited<ReturnType<typeof dress>> | undefined;
+  const title = () => hero.name + (pants ? " · " + pants.item.label : "");
   const scene = new Scene();
   scene.background = new Color("#20333b");
   const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -38,7 +55,9 @@ async function start() {
   grid.position.y = .002;
   scene.add(key, floor, grid);
   let source: Awaited<ReturnType<typeof readMotionFile>> | undefined;
-  let candidate: Emote | undefined, clips: ReturnType<typeof buildEmoteClips> = [];
+  let candidate: Emote | undefined;
+  type Clip = ReturnType<typeof buildEmoteClips>[number];
+  let clips: Clip[] = [], pantsClips: Clip[] = [];
   let elapsed = 0, paused = true, last = performance.now();
   const pause = (value: boolean) => { paused = value; play.textContent = value ? "Play" : "Pause"; };
   const label = (text: string, x: number, y: number, size: number, color = "#f5f7ee", align: CanvasTextAlign = "left") => {
@@ -53,45 +72,56 @@ async function start() {
     const speed = speeds[kind];
     const review = stop.checked ? walkStopSample(seconds, clips[0].duration) : undefined;
     const weight = review?.idleWeight ?? 0;
-    const period = review || kind === "idle" ? clips[0].duration : gaitCycleDistance(kind, rig.scale) / speed;
+    const period = pants || review || kind === "idle" ? clips[0].duration : gaitCycleDistance(kind, rig.scale) / speed;
     const angle = view.value;
-    camera.position.set(angle === "Side" ? 7 : angle === "Front" ? 0 : 4, 1.48, angle === "Side" ? 0 : 6);
+    const [x, z] = cameras[angle];
+    camera.position.set(x, 1.48, z);
     camera.lookAt(0, .9, 0);
-    // The same prepared mesh and camera serve both halves. Stop and restore
-    // all bindings between samples so neither pose can bleed into the other.
+
     grid.position.z = -(((review?.walkingSeconds ?? seconds) * speed) % .5);
     ctx.fillStyle = "#0d1a20"; ctx.fillRect(0, 0, 1280, 720);
     label("AVENSKY     /     MOTION COMPARISON", 24, 34, 17, "#7beac6");
     label(hero.name + "    /    " + (review ? "Walk to idle" : gait.selectedOptions[0].text.split(" · ")[0]), 24, 83, 34);
     label(angle + "     •     " + (speed * (1 - weight)).toFixed(2) + " m/s     •     " + (slow.checked ? "0.5×" : "1×"), 1256, 79, 20, "#b7cccd", "right");
-    for (const [i, motion] of clips.slice(0, 2).entries()) {
+    // Outfit comparisons use the same camera and clock, with independently
+    // fitted poses. A single-rig comparison restores bindings between takes.
+    for (const i of [0, 1]) {
+      const other = i === 1 ? pants : undefined;
+      root.visible = !other;
+      if (pants) pants.model.root.visible = Boolean(other);
+      const mixer = other?.mixer ?? baseMixer;
+      const motion = other ? pantsClips[0] : clips[i];
+      const rest = review && (other ? pantsClips[1] : clips.at(-1));
       const action = mixer.clipAction(motion);
       action.play(); action.paused = true;
-      action.time = !i ? (seconds % period) / period * motion.duration :
+      action.time = !i && !pants ? (seconds % period) / period * motion.duration :
         loop.checked ? seconds % motion.duration : Math.min(seconds, motion.duration);
-      if (i && !loop.checked) { action.clampWhenFinished = true; action.setLoop(LoopOnce, 1); }
-      const idle = review ? mixer.clipAction(clips[2]) : undefined;
-      if (idle) {
+      if ((i || pants) && !loop.checked) { action.clampWhenFinished = true; action.setLoop(LoopOnce, 1); }
+      const idle = rest && mixer.clipAction(rest);
+      if (idle && rest) {
         action.setEffectiveWeight(1 - weight);
         idle.play(); idle.paused = true;
-        idle.time = seconds % clips[2].duration;
+        idle.time = seconds % rest.duration;
         idle.setEffectiveWeight(weight);
       }
-      mixer.update(0); root.updateMatrixWorld(true); renderer.render(scene, camera);
+      mixer.update(0); renderer.render(scene, camera);
       ctx.drawImage(renderer.domElement, 24 + i * 620, 104);
       action.stop(); idle?.stop();
     }
     ctx.fillStyle = "#80edd0"; ctx.fillRect(24, 645, 612, 4);
     ctx.fillStyle = "#f6be77"; ctx.fillRect(644, 645, 612, 4);
-    label(review ? "BEFORE" : "CURRENT", 24, 690, 20, "#80edd0");
-    label(review ? "Imported walk" : "Avensky", 154, 690, 22);
-    label(review ? "AFTER" : "IMPORTED", 644, 690, 20, "#f6be77");
-    label(review ? hero.name + " · Revised walk" : candidate.name.replace(/_Loop$/i, "").replaceAll("_", " "), 780, 690, 22);
+    label(pants ? "SKIRT" : review ? "BEFORE" : "CURRENT", 24, 690, 20, "#80edd0");
+    label(pants ? "Shop Crew" : review ? "Imported walk" : "Avensky", 154, 690, 22);
+    label(pants ? "PANTS" : review ? "AFTER" : "IMPORTED", 644, 690, 20, "#f6be77");
+    const clipLabel = review ? hero.name + " · Revised walk" : candidate.name.replace(/_Loop$/i, "").replaceAll("_", " ");
+    label(pants?.item.label ?? clipLabel, 780, 690, 22);
     seek.valueAsNumber = repeats() ? (seconds / candidate.duration) % 1 : Math.min(1, seconds / length(candidate));
   }
   function clear() {
     pause(true);
-    mixer.stopAllAction(); mixer.uncacheRoot(root);
+    baseMixer.stopAllAction(); baseMixer.uncacheRoot(root);
+    pants?.mixer.stopAllAction(); pants?.mixer.uncacheRoot(pants.model.root);
+    pantsClips = [];
     candidate = undefined; clips = []; elapsed = 0;
     play.disabled = save.disabled = true;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -105,28 +135,73 @@ async function start() {
     try {
       const kind = gait.value as keyof typeof speeds;
       const original = motions.find(motion => motion.name === kind)!;
+      const sourceScene = source.scene;
       const sourceClip = source.animations[clip.selectedIndex];
       const options = {
         loop: loop.checked, speed: loop.checked && speeds[kind] ? speeds[kind] : undefined,
       };
       const vesper = walk && hero.name === "Vesper";
-      const fitted = importMotion(source.scene, sourceClip, rig, {
-        ...options, maxStride: vesper ? vesperWalkStride(rig) : undefined,
-      });
-      candidate = walk ? fitUprightWalk(fitted) : fitted;
-      if (vesper) candidate = fitVesperWalk(candidate);
-      const before = stop.checked && vesper ? importMotion(source.scene, sourceClip, rig, options) : fitted;
-      clips = buildEmoteClips(root, stop.checked
-        ? [before, candidate, motions.find(motion => motion.name === "idle")!]
-        : [original, candidate]);
-      canvas.setAttribute("aria-label", stop.checked
-        ? "Imported and revised walks blending into the same idle"
-        : "Current animation on the left and imported candidate on the right");
+      const fitFor = (target: typeof rig) => {
+        const raw = importMotion(sourceScene, sourceClip, target, {
+          ...options, maxStride: vesper ? vesperWalkStride(target) : undefined,
+        });
+        const fitted = walk ? fitUprightWalk(raw) : raw;
+        return { raw, fitted: vesper ? fitVesperWalk(fitted) : fitted };
+      };
+      const base = fitFor(rig);
+      const idle = motions.find(motion => motion.name === "idle")!;
+      if (pants) {
+        candidate = fitFor(pants.rig).fitted;
+        clips = buildEmoteClips(root, stop.checked ? [base.fitted, idle] : [base.fitted]);
+        pantsClips = buildEmoteClips(pants.model.root, stop.checked ? [candidate, pants.idle] : [candidate]);
+        canvas.setAttribute("aria-label", "Vesper in a skirt on the left and " + pants.item.label + " on the right");
+      } else {
+        candidate = base.fitted;
+        const before = stop.checked && vesper ? importMotion(sourceScene, sourceClip, rig, options) : base.raw;
+        clips = buildEmoteClips(root, stop.checked ? [before, candidate, idle] : [original, candidate]);
+        canvas.setAttribute("aria-label", stop.checked
+          ? "Imported and revised walks blending into the same idle"
+          : "Current animation on the left and imported candidate on the right");
+      }
       play.disabled = save.disabled = false;
-      status.textContent = hero.name + " · " + candidate.duration.toFixed(2) + " s per imported clip · Local preview only";
+      status.textContent = title() + " · " + candidate.duration.toFixed(2) + " s per imported clip · Local preview only";
       pause(false); render(0);
     } catch (error) { clear(); status.textContent = String(error); }
   }
+  const ready = () => title() + " ready. Choose a local GLB or FBX with an in-place humanoid walk.";
+  async function changeOutfit() {
+    const item = trousers.find(option => option.id === outfit.value);
+    outfit.disabled = true;
+    status.textContent = item ? "Fitting " + item.label + "…" : "Restoring skirt…";
+    try {
+      const next = item && await dress(item);
+      const time = elapsed, held = paused;
+      clear();
+      if (pants) {
+        scene.remove(pants.model.root);
+        pants.model.dispose();
+      }
+      pants = next;
+      if (pants) {
+        scene.add(pants.model.root);
+        params.set("pants", pants.item.id);
+      } else params.delete("pants");
+      history.replaceState(null, "", "?" + params);
+      if (!source) status.textContent = ready();
+      else {
+        fit();
+        if (candidate) {
+          elapsed = repeats() ? time : Math.min(time, length(candidate));
+          pause(held);
+          render(elapsed);
+        }
+      }
+    } catch (error) {
+      outfit.value = pants?.item.id ?? "";
+      status.textContent = String(error);
+    } finally { outfit.disabled = false; }
+  }
+  outfit.onchange = changeOutfit;
   file.onchange = async () => {
     const input = file.files?.[0];
     file.value = "";
@@ -153,7 +228,7 @@ async function start() {
   save.onclick = () => {
     if (!candidate) return;
     const a = document.createElement("a");
-    a.download = hero.name + "-" + candidate.id + ".json";
+    a.download = hero.name + (pants ? "-" + pants.item.id : "") + "-" + candidate.id + ".json";
     a.href = URL.createObjectURL(new Blob([JSON.stringify(candidate)], { type: "application/json" }));
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
@@ -165,12 +240,22 @@ async function start() {
     }
     last = now; requestAnimationFrame(tick);
   }
+  outfit.disabled = false;
+  status.textContent = ready();
+  const requested = params.get("pants");
+  if (requested) {
+    outfit.value = requested;
+    if (outfit.value) await changeOutfit();
+    else {
+      outfit.value = "";
+      status.textContent = "Requested trousers unavailable. Choose an installed pair on Vesper.";
+    }
+  }
+  file.disabled = false;
   Object.assign(window, { motionComparison: { frame(seconds: number) {
     if (!candidate) throw new Error(status.textContent ?? "No clip");
     pause(true); elapsed = seconds; render(seconds);
   } } });
-  file.disabled = false;
-  status.textContent = hero.name + " ready. Choose a local GLB or FBX with an in-place humanoid walk.";
   requestAnimationFrame(tick);
 }
 start().catch(error => { status.textContent = String(error); });
