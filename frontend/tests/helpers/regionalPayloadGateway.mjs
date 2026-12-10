@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { assetGateway } from "../../../deploy/staging-assets/gateway.mjs";
 import { resolveAssetUrl } from "../../src/assets/assetPaths.ts";
 import { sealRelease } from "../../scripts/staging-release.mjs";
@@ -11,23 +13,34 @@ export function deferred() {
   return { promise, resolve };
 }
 
-/** The real gateway sends the checked-in primitive payload bytes over HTTP.
- * Storage outcomes are injected at its existing readObject boundary. */
-export async function regionalPayloadGateway(policy = () => {}) {
-  const document = JSON.parse(await readFile(new URL("../fixtures/regional-remote-contract.json", import.meta.url), "utf8"));
+/** The real gateway sends the selected checked-in payload bytes over HTTP.
+ * Optional private model files stay outside the repository. Storage outcomes
+ * are injected at the gateway's existing readObject boundary. */
+export async function regionalPayloadGateway(policy = () => {}, options = {}) {
+  const document = options.document ?? JSON.parse(await readFile(new URL("../fixtures/regional-remote-contract.json", import.meta.url), "utf8"));
   const resources = await Promise.all(document.regional_manifest.sectors.map(async sector => {
     const descriptor = sector.payload;
-    const bytes = await readFile(new URL("../fixtures/regional-payloads/" + descriptor.url.split("/").at(-1), import.meta.url));
+    const name = descriptor.url.split("/").at(-1);
+    const bytes = await readFile(options.payloadDirectory ? resolve(options.payloadDirectory, name)
+      : new URL("../fixtures/regional-payloads/" + name, import.meta.url));
     assert.equal(bytes.length, descriptor.size);
-    return { sector, descriptor, bytes };
+    return { kind: "sector", sector, descriptor, bytes };
   }));
+  if (options.modelSourceRoot) for (const dependency of document.regional_manifest.asset_dependencies ?? []) {
+    assert(/^\/models\/[A-Za-z0-9_./-]+\.glb$/.test(dependency.url) && !dependency.url.split("/").includes(".."));
+    const bytes = await readFile(resolve(options.modelSourceRoot, "." + dependency.url));
+    assert.equal(bytes.length, dependency.size, "The private model byte count changed");
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), dependency.sha256, "The private model SHA-256 changed");
+    resources.push({ kind: "model", dependency, descriptor: dependency, bytes });
+  }
   const release = sealRelease({ assets: Object.fromEntries(resources.map(({ descriptor }) =>
     [descriptor.url, { sha256: descriptor.sha256, size: descriptor.size }])) });
   const requests = [];
   const reader = async (key, { signal }) => {
     const resource = resources.find(({ descriptor }) => key === "staging/objects/" + descriptor.sha256);
     if (!resource) return new Response(null, { status: 404 });
-    const record = { sectorId: resource.sector.id, key, bytes: 0, aborted: false, completed: false };
+    const record = { kind: resource.kind, sectorId: resource.sector?.id ?? null, url: resource.descriptor.url,
+      key, bytes: 0, aborted: false, completed: false };
     requests.push(record);
     signal.addEventListener("abort", () => { if (!record.completed) record.aborted = true; }, { once: true });
     const send = (bytes = resource.bytes, wait) => {

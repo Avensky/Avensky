@@ -50,6 +50,7 @@ jobs:
             /frontend/package*.json
             /frontend/tsconfig*.json
             /frontend/scripts/*.json
+            /frontend/scripts/exact-regional-catalogs.mts
             /frontend/tests/fixtures/
             /frontend/tests/helpers/weatherGl.mjs
             /frontend/src/
@@ -99,7 +100,7 @@ jobs:
           output-env-credentials: false
           output-credentials: true
           mask-aws-account-id: true
-      - name: Read both exact private models and publish the four public payloads
+      - name: Read both exact private models and publish the seven public payloads
         env:
           AWS_ACCESS_KEY_ID: ${{ steps.writer.outputs.aws-access-key-id }}
           AWS_SECRET_ACCESS_KEY: ${{ steps.writer.outputs.aws-secret-access-key }}

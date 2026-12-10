@@ -6,6 +6,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "../frontend/node_modules/vite/dist/node/index.js";
 import { checkWeatherGl, webGL } from "../frontend/tests/helpers/weatherGl.mjs";
+import { exactRegionalCatalogs } from "../frontend/scripts/exact-regional-catalogs.mts";
 
 // Main's read-only delivery gate supplies the two exact private files in a
 // temporary directory. Only this bounded report leaves the runner. The local
@@ -132,7 +133,7 @@ const source = `
   };
 `;
 const result = await build({ root: resolve(repo, "frontend"), configFile: false, logLevel: "error",
-  plugins: [{ name: "regional-private-model-check", resolveId: id => id === entry ? "\0" + entry : undefined,
+  plugins: [exactRegionalCatalogs(), { name: "regional-private-model-check", resolveId: id => id === entry ? "\0" + entry : undefined,
     load: id => id === "\0" + entry ? source : undefined }],
   build: { write: false, minify: true, rollupOptions: { input: entry, output: { format: "iife" } } },
 });

@@ -87,7 +87,8 @@ retained parsed resource.
 ## Staging delivery evidence
 
 The existing main-only regional publisher conditionally writes and fully reads
-back all four public fixture payloads. It also reads the two selected private
+back the fixed public fixture payloads (now seven with the connected coastal
+pilot). It also reads the two selected private
 models with GET-only access to their exact existing gateway object candidates.
 It follows the same digest-first ordering and only falls back on 403/404;
 corrupt or partial data never triggers a fallback to a different object.
@@ -173,9 +174,11 @@ receipt remain mandatory before staging activation.
 
 ## Next increment
 
-Use this verified dependency path to author a measured continuous coastal
-route and collect the harbor hillside, moving-ship shoreline and airborne
-approach views. Expand asset/LOD coverage only with corresponding catalog,
+The [connected coastal route pilot](REGIONAL_COASTAL_PILOT.md) now uses this
+verified dependency path for a measured continuous climb, three sectors and
+repeatable harbor hillside, shoreline and airborne inspection views. Actual
+moving-ship and aircraft travel still need separate evidence. Expand
+asset/LOD coverage only with corresponding catalog,
 delivery and ownership checks. Full-source reduction, authoritative collision
 streaming, broader travel modes, persistent location migration and editor
 ownership/approval rules remain separate milestones.

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { garageBackdrop, GARAGE_MODEL_PATH } from "./src/theme/garageEntry.ts";
 import { garageVoicePacks } from "./scripts/garage-voice-packs.mts";
+import { exactRegionalCatalogs } from "./scripts/exact-regional-catalogs.mts";
 import { build, defineConfig, loadEnv, type UserConfig, type ViteDevServer } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -149,6 +150,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
     },
     resolve: { dedupe: ["react", "react-dom", "three"] },
     plugins: [
+      exactRegionalCatalogs(),
       garageVoicePacks(),
       {
         name: "startup-garage",

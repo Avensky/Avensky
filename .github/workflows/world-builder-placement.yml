@@ -18,8 +18,10 @@ on:
       - 'frontend/tests/fixtures/regional-contract.json'
       - 'frontend/tests/fixtures/regional-remote-contract.json'
       - 'frontend/tests/fixtures/regional-model-contract.json'
+      - 'frontend/tests/fixtures/regional-coastal-route.json'
       - 'frontend/tests/fixtures/regional-payloads/**'
       - 'frontend/tests/helpers/regionalPayloadGateway.mjs'
+      - 'frontend/tests/helpers/regionalDriverSession.mjs'
       - 'frontend/tests/helpers/projectIndexedDB.mjs'
       - 'frontend/tests/helpers/weatherGl.mjs'
       - 'frontend/scripts/staging-regional-payloads.json'
@@ -29,6 +31,8 @@ on:
       - 'avenlab-server/src/assets/models/commercial-buildings.json'
       - 'avenlab-server/src/assets/roads/road-colliders.json'
       - 'scripts/check-regional-models.mjs'
+      - 'scripts/capture-regional-coastal.mjs'
+      - 'frontend/scripts/exact-regional-catalogs.mts'
       - 'avenlab-server/src/world/regional_manifest.rs'
       - 'avenlab-server/src/server/tests/regional.rs'
       - 'avenlab-server/src/world_sessions.rs'
@@ -38,6 +42,7 @@ on:
       - 'avenlab-server/src/server.rs'
       - 'avenlab-server/src/server/alpha_sessions.rs'
       - 'deploy/staging-access/regional-readiness.test.mjs'
+      - 'deploy/staging-access/regional-coastal.test.mjs'
       - 'frontend/src/store/presentation/renderSettingsStore.ts'
       - 'frontend/src/game/alpha/ModeSelection.tsx'
       - 'frontend/scripts/staging-tricity-models.json'
@@ -231,6 +236,11 @@ jobs:
         env:
           AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
         run: node --test tests/regional-payload-readiness.test.mjs
+      - name: Drive the connected coastal climb and warm return with two players
+        if: steps.scope.outputs.server != 'false'
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
+        run: node --test deploy/staging-access/regional-coastal.test.mjs
       - name: Drive the district starts, underground ramps and four-lane viaduct with two players
         if: steps.scope.outputs.server != 'false'
         env:

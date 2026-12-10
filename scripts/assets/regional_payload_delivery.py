@@ -29,18 +29,22 @@ ROOT = Path(__file__).resolve().parents[2]
 CATALOG = "frontend/scripts/staging-regional-payloads.json"
 FIXTURE = "frontend/tests/fixtures/regional-remote-contract.json"
 MODEL_FIXTURE = "frontend/tests/fixtures/regional-model-contract.json"
+COASTAL_FIXTURE = "frontend/tests/fixtures/regional-coastal-route.json"
 DEPENDENCY_CATALOG = "avenlab-server/src/assets/models/regional-model-dependencies.json"
 ROAD_CATALOG = "avenlab-server/src/assets/roads/road-colliders.json"
 MODEL_CATALOG = "avenlab-server/src/assets/models/commercial-buildings.json"
 PAYLOADS = "frontend/tests/fixtures/regional-payloads"
 WORLD = "avensky-u4-pilot"
 MODEL_WORLD = "avensky-u4-model-pilot"
+COASTAL_WORLD = "avensky-u4-coastal-route-pilot"
 MAP = "road_precision"
 SECTORS = {"u4-west", "u4-east"}
 MODEL_SECTORS = {"u4-model-west", "u4-model-east"}
+COASTAL_SECTORS = {"u4-coastal-harbor", "u4-coastal-bluffs", "u4-coastal-hillside"}
 FIXTURES = {
     WORLD: (FIXTURE, 2, 1, SECTORS),
     MODEL_WORLD: (MODEL_FIXTURE, 3, 2, MODEL_SECTORS),
+    COASTAL_WORLD: (COASTAL_FIXTURE, 3, 2, COASTAL_SECTORS),
 }
 MAX_BYTES = 8 * 1024 * 1024
 MAX_RECEIPT_BYTES = 64 * 1024
@@ -231,7 +235,7 @@ def object_dependencies(objects, dependencies):
 def load_payloads(root=ROOT, dependencies=None):
     dependencies = load_dependencies(root) if dependencies is None else dependencies
     catalog = read_json(root / CATALOG, 16 * 1024)
-    if not isinstance(catalog, list) or len(catalog) != 4:
+    if not isinstance(catalog, list) or len(catalog) != sum(len(scope[3]) for scope in FIXTURES.values()):
         raise VerificationError("invalid_fixed_fixture")
     documents = {}
     for world, (fixture, version, payload_version, sector_ids) in FIXTURES.items():
@@ -240,7 +244,7 @@ def load_payloads(root=ROOT, dependencies=None):
         sectors = manifest.get("sectors", [])
         if (document.get("map_id") != MAP or manifest.get("world_id") != world
                 or manifest.get("version") != version or not isinstance(sectors, list)
-                or len(sectors) != 2 or any(not isinstance(s, dict) for s in sectors)
+                or len(sectors) != len(sector_ids) or any(not isinstance(s, dict) for s in sectors)
                 or {s.get("id") for s in sectors} != sector_ids
                 or (version == 3 and not same_dependencies(manifest.get("asset_dependencies"), dependencies))):
             raise VerificationError("invalid_fixed_fixture")
@@ -254,7 +258,7 @@ def load_payloads(root=ROOT, dependencies=None):
                 or not isinstance(row["url"], str)):
             raise VerificationError("invalid_payload_catalog")
         match = re.fullmatch(
-            r"/models/regional/(avensky-u4-(?:model-)?pilot)/(u4-(?:model-)?(?:west|east))\.([a-f0-9]{64})\.bin",
+            r"/models/regional/([a-z0-9-]+)/([a-z0-9-]+)\.([a-f0-9]{64})\.bin",
             row["url"])
         if match is None or match[3] != row["sha256"] or match[1] not in documents:
             raise VerificationError("invalid_payload_url")
@@ -501,7 +505,8 @@ def initial_receipt(commit, run_id, payloads, dependencies):
         raise VerificationError("invalid_run_metadata")
     return {"schemaVersion": 2, "verified": False, "status": "error",
             "errorCode": "publication_not_completed", "sourceCommit": commit,
-            "workflowRunId": run_id, "catalog": CATALOG, "fixtures": [FIXTURE, MODEL_FIXTURE],
+            "workflowRunId": run_id, "catalog": CATALOG,
+            "fixtures": [scope[0] for scope in FIXTURES.values()],
             "dependencyCatalog": DEPENDENCY_CATALOG, "bucket": BUCKET, "region": REGION,
             "payloads": [{**p.metadata(), "verified": False} for p in payloads],
             "dependencies": [{**d.metadata(), "verified": False} for d in dependencies]}

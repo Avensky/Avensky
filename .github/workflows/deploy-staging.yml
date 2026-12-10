@@ -172,6 +172,7 @@ jobs:
             /frontend/scripts/staging-regional-payloads.json
             /frontend/tests/fixtures/regional-remote-contract.json
             /frontend/tests/fixtures/regional-model-contract.json
+            /frontend/tests/fixtures/regional-coastal-route.json
             /frontend/tests/fixtures/regional-payloads/
             /frontend/public/models/buildings/commercial/dining/cafe-01-3x2.glb
             /frontend/public/models/roads/Road_Narrow_Oneway/Road_Narrow_Oneway_LOD0.glb
