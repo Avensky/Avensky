@@ -1,0 +1,92 @@
+import { groundHeight } from "./corridor.ts";
+import { shoulderSection } from "./shoulder.ts";
+import { surveyStrip } from "./stripSurvey.ts";
+import { wallRuns } from "./wallRuns.ts";
+
+type Widths = { negativeM: number; positiveM: number };
+
+/** Compare wall reservations with wider, sampled blends at the same stations.
+ * Limits are permitted normal widths from each pavement edge. One observation
+ * beyond a candidate constrains the outgoing slope, without extending the work.
+ * The comparison is for review only, never an instruction to sculpt.
+ */
+export function studyTieIns(profile: Parameters<typeof surveyStrip>[0],
+    survey: Parameters<typeof surveyStrip>[1], available: Widths) {
+  const { negativeM, positiveM } = available;
+  const { shoulderM, halfWidthM, maxSlope } = survey;
+  if (![negativeM,positiveM].every(w => Number.isFinite(w) && w >= shoulderM))
+    throw Error("Explicit shoulder limits must cover the original strip");
+  const original = surveyStrip(profile,survey);
+  const baseline = wallRuns(original);
+  const blocked = (reason: string) => ({original,baseline,reason,alternative:null} as const);
+  if (original.missing) return blocked("unsurveyed");
+  if (baseline.overlap) return blocked("overlap-review");
+  if (!baseline.runs.length) return blocked("no-wall");
+  let budget = 100_000, widened = 0;
+  const sections: typeof original.sections = [];
+  for (const row of original.sections) {
+    const { center, bankDeg } = row;
+    const shoulders: typeof row.shoulders = [];
+    for (const shoulder of row.shoulders) {
+      const { side, outerXZ, decision } = shoulder;
+      if (decision.kind !== "wall-review") {
+        if (decision.kind !== "blend") return blocked(decision.kind);
+        shoulders.push(shoulder);
+        continue;
+      }
+      const limit = side < 0 ? negativeM : positiveM;
+      const step = shoulder.beyond.offsetM - shoulderM;
+      const at = (offset: number) => {
+        const t = (halfWidthM+offset)/(halfWidthM+shoulderM);
+        return [center[0]+t*(outerXZ[0]-center[0]),center[2]+t*(outerXZ[1]-center[2])] as const;
+      };
+      const read = (offsetM: number) => {
+        const ground = survey.read(...at(offsetM));
+        if (ground.kind === "measured" && ground.datum !== survey.datum)
+          throw Error("Measured elevation requires the design datum");
+        return {offsetM,ground};
+      };
+      // Promote each outgoing observation to an interior sample. Do not
+      // step past a hole or drop a previously surveyed ridge at the cap.
+      const readings = [...shoulder.readings];
+      let next = shoulder.beyond, chosen = shoulder;
+      for (let width = shoulderM; width < limit;) {
+        if (--budget < 0) throw Error("Tie-in search exceeds survey budget");
+        width = Math.min(limit,next.offsetM);
+        readings.push(width === next.offsetM ? next : read(width));
+        if (width === next.offsetM) next = read(width+step);
+        if (groundHeight(readings.at(-1)!.ground) === null || groundHeight(next.ground) === null) return blocked("unsurveyed");
+        // The slope bound depends only on the edge and outer conditions.
+        const check = shoulderSection(center[1],side*halfWidthM,bankDeg,
+          [readings[0],readings.at(-1)!],maxSlope,next);
+        if (check.kind === "wall-review") continue;
+        if (check.kind !== "blend") return blocked(check.kind);
+        const result = shoulderSection(center[1],side*halfWidthM,bankDeg,readings,maxSlope,next);
+        chosen = {side,readings,beyond:next,decision:result,outerXZ:at(width)};
+        widened++;
+        break;
+      }
+      shoulders.push(chosen);
+    }
+    const previous = sections.at(-1);
+    if (previous) {
+      // An expanded inside miter can fold back within one span, which
+      // the non-adjacent switchback intersection check cannot detect.
+      for (const [i,{outerXZ:[x,z]}] of shoulders.entries()) {
+        const {center:p, shoulders:prior} = previous;
+        const [u,v] = prior[i].outerXZ;
+        const side = shoulders[i].side;
+        // Both end cross-sections must keep the outer edge advancing.
+        const advances = (dx:number,dz:number) => side*((x-u)*dz-(z-v)*dx) > 0;
+        if (!advances(u-p[0],v-p[2]) || !advances(x-center[0],z-center[2]))
+          return blocked("folded-shoulder");
+      }
+    }
+    sections.push({...row,shoulders});
+  }
+  if (!widened) return blocked("width-limit");
+  const strip = {sections,missing:0};
+  const reservations = wallRuns(strip);
+  if (reservations.overlap) return blocked("overlap-review");
+  return {original,baseline,reason:null,alternative:{strip,reservations,widened}} as const;
+}

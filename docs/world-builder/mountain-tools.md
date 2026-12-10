@@ -333,3 +333,30 @@ measurements, wall placements, browser or vehicle replays.
 Next, bound the search for wider tie-ins on each side before reserving
 a wall. Require explicit available width and reject new overlaps, missing
 readings and incompatible outgoing slopes. Keep the original study intact.
+
+## A5.4 wider tie-ins · parent `3162047d7de29e9868d3da5418ba553d609491ab`
+
+For [#542 at 4344cc8](https://github.com/Avensky/Avensky/tree/4344cc8ab6b671f120e2bb974bac3d328a4aafb1),
+call `studyTieIns(profile, survey, {negativeM, positiveM})` before reserving
+walls. Supply the permitted normal width from each pavement edge, in game
+metres, plus access to one undisturbed observation beyond each candidate.
+The search uses the strip spacing and includes the exact cap. It retains
+the original study and compares the first sampled blend on each wall
+section. A failed search leaves that wall in place. Missing readings,
+incompatible slopes, folded shoulders and overlapping returns block the
+alternative. Route and wheel-track coordinates do not change. Continue
+using the same track paths for the static crest screen.
+
+On a synthetic Highland section with 0.30 m relief and a 14% slope limit,
+3.10 m retained the fill wall while 3.25 m cleared the cut wall. On an
+assumed 8% Soledad descent with 5° bank, 3 m cleared both 2 m shoulder
+reservations across 11 stations. Both are offline comparisons. No real
+survey, wall construction, vehicle replay or device verification.
+
+Node 24.22.3 passed all 68 tests in the four suites above, including low-car
+and truck screens, with zero skips. From frontend, strict TypeScript passed
+on all nine modules with `node_modules/.bin/tsc --noEmit --strict --skipLibCheck --module esnext --moduleResolution bundler --allowImportingTsExtensions --target es2022 --resolveJsonModule true --noUnusedLocals --noUnusedParameters src/worldBuilder/generation/mountain/*.ts`.
+
+Next, compare widened outer spans to selected collision faces for hidden
+gaps, height conflicts and ridges between samples before sculpting. Real
+Highland collision strips and datum-verified Soledad survey remain open.

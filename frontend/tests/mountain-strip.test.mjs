@@ -4,6 +4,7 @@ import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { terrainReader } from "../src/worldBuilder/generation/mountain/corridor.ts";
 import { easeProfile } from "../src/worldBuilder/generation/mountain/profile.ts";
 import { surveyStrip } from "../src/worldBuilder/generation/mountain/stripSurvey.ts";
+import { studyTieIns } from "../src/worldBuilder/generation/mountain/widerTieIns.ts";
 import { reviewWallSpans, wallRuns } from "../src/worldBuilder/generation/mountain/wallRuns.ts";
 import { reviewPavement, reviewTieIns } from "../src/worldBuilder/generation/mountain/pavementReview.ts";
 import { sculptPreview, sculptTiles } from "../src/worldBuilder/generation/mountain/sculptPreview.ts";
@@ -468,4 +469,77 @@ test("wall reservations flag a return across a prior blended shoulder even at a 
   assert.equal(clear.kind,"review-only");
   assert.equal(clear.overlap,null);
   assert.ok(reviewWallSpans(clear,[plain]).some(s=>s.maxHeightM===5));
+});
+
+test("synthetic Highland tie-ins widen only within the permitted side and retain original walls",()=>{
+  const survey={...controls,read:(_,z)=>terrain(z<0 ? -.3 : .3)};
+  const original=surveyStrip(flat,survey);
+  const result=studyTieIns(flat,survey,{negativeM:3.1,positiveM:3.25});
+  assert.deepEqual(result.original,original);
+  assert.equal(result.baseline.runs.length,2);
+  const {strip,reservations,widened}=result.alternative;
+  assert.equal(widened,11);
+  assert.deepEqual(reservations.runs.map(r=>[r.side,r.work]),[[-1,"fill"]]);
+  for (const {shoulders:[a,b]} of strip.sections) {
+    assert.equal(a.decision.kind,"wall-review");
+    assert.equal(b.decision.kind,"blend");
+    assert.deepEqual(b.readings.map(r=>r.offsetM),[0,1,2,3,3.25]);
+    near(b.outerXZ[1],6.25);
+    near(b.beyond.offsetM,4);
+    near(b.decision.maxGrade,.45/3.25);
+  }
+  for (const negativeM of [1.99,NaN,Infinity,undefined])
+    assert.throws(()=>studyTieIns(flat,survey,{negativeM,positiveM:4}),/limits/);
+  assert.equal(studyTieIns(flat,survey,{negativeM:3,positiveM:3}).reason,"width-limit");
+});
+
+test("widening cannot step over missing observations, mixed datums or an incompatible exit",()=>{
+  const study=ground=>studyTieIns(flat,{...controls,datum:"fixture",
+    read:(x,z)=>z>6 && x===5 ? ground : terrain(.3)},{negativeM:2,positiveM:5});
+  for (const [ground,reason] of [[{kind:"unsurveyed"},"unsurveyed"],[terrain(1),"revise-tie-in"]]) {
+    const result=study(ground);
+    assert.equal(result.reason,reason);
+    assert.equal(result.alternative,null);
+    assert.equal(result.original.missing,0);
+  }
+  assert.throws(()=>study({kind:"measured",source:"fixture",datum:"other",y:.3}),/datum/);
+});
+
+test("an initially clear return can overlap a widened shoulder",()=>{
+  const profile={path:[[0,0,0],[40,0,0],[40,0,30],[10,0,30],[10,0,6]],banks:[0,0,0,0,0]};
+  const study=()=>studyTieIns(profile,{...controls,maxStepM:2,read:()=>terrain(.3)},
+    {negativeM:4,positiveM:4});
+  const result=study();
+  assert.equal(result.baseline.overlap,null);
+  assert.equal(result.reason,"overlap-review");
+  assert.equal(result.alternative,null);
+  profile.path[4][2]=12;
+  assert.equal(study().alternative.reservations.runs.length,0);
+});
+
+test("an inside miter cannot widen back past the previous section",()=>{
+  const bend={path:[[0,0,0],[7.5,0,0],[7.5,0,10]],banks:[0,0,0]};
+  const result=studyTieIns(bend,{...controls,read:()=>terrain(.45)},{negativeM:5,positiveM:5});
+  assert.equal(result.baseline.overlap,null);
+  assert.equal(result.reason,"folded-shoulder");
+  assert.equal(result.alternative,null);
+});
+
+test("synthetic Soledad alternatives preserve the banked profile and observation source",()=>{
+  const path=[[0,8,0],[10,7.2,0]],banks=[5,5];
+  const read=(x,z)=>({kind:"measured",source:"synthetic control",datum:"fixture",y:8-.08*x+Math.sign(z)*.55});
+  const {original,baseline,alternative}=studyTieIns({path,banks},{...controls,datum:"fixture",read},
+    {negativeM:4,positiveM:4});
+  assert.equal(baseline.runs.length,2);
+  assert.equal(alternative.widened,22);
+  assert.equal(alternative.reservations.runs.length,0);
+  for (const [i,row] of alternative.strip.sections.entries()) {
+    assert.deepEqual(row.pavement,original.sections[i].pavement);
+    for (const {decision,side,outerXZ:[x,z]} of row.shoulders) {
+      assert.equal(decision.kind,"blend");
+      near(z,side*6);
+      assert.deepEqual(decision.section.at(-1).ground,read(x,z));
+      near(decision.section[0].designY,8-.08*x+side*3*Math.tan(5*Math.PI/180));
+    }
+  }
 });
