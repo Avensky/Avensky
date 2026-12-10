@@ -483,3 +483,82 @@ test("retired Fleet projects preserve hosted identity, old layout-only slots and
     assert.equal((await projects.listWorldProjects()).length, 2);
   });
 });
+
+test("street access rejection, retry and undo preserve a named project after reopening", async () => {
+  await withEditor(async ({ load, actions, projects, layout, builder, dom }) => {
+    const base = source();
+    base.authored_layout.objects[0].position = [15, 0, 0];
+    const project = await actions.createWorldProject({ name: "Street access", source: base });
+    const id = project.id;
+    const before = await projects.readWorldProject(id);
+    const { doc, past, future } = layout.getState();
+    const { SceneKitPlacement } = await load("worldBuilder/panels/SceneKitPlacement.tsx");
+    const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
+    // The editor state and storage are under test. JSDOM has no canvas renderer.
+    dom.window.HTMLCanvasElement.prototype.getContext = () => null;
+    const root = createRoot(document.getElementById("root"));
+    const entered = [];
+    const press = async name => {
+      const button = [...document.querySelectorAll('[role="button"]')].find(b => b.textContent.trim() === name);
+      assert.ok(button, name);
+      await act(async () => button.click());
+    };
+    try {
+      await act(async () => root.render(h(SceneKitPlacement, {
+        base: doc, parentId: null, enter: group => entered.push(group),
+      })));
+      const menu = document.querySelector(".ww-scene-kit select");
+      await act(async () => {
+        menu.value = "street-access-2";
+        menu.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await press("Preview on plan");
+      assert.match(document.querySelector('[role="alert"]')?.textContent ?? "", /entrance/i);
+      assert.equal(useValleyPreview.getState().preview, null);
+      assert.equal(layout.getState().doc, doc);
+      assert.equal(layout.getState().past, past);
+      assert.equal(layout.getState().future, future);
+      assert.deepEqual(await projects.readWorldProject(id), before);
+
+      layout.setState({ cursor: [-45, 0, 0] });
+      await press("Use editor cursor");
+      await press("Preview on plan");
+      assert.equal(document.activeElement.textContent.trim(), "Adjust placement");
+      const cancel = new Event("avenlab:cancel-authoring", { cancelable: true });
+      await act(async () => { window.dispatchEvent(cancel); });
+      assert.equal(cancel.defaultPrevented, true);
+      assert.equal(useValleyPreview.getState().preview, null);
+      assert.equal(layout.getState().past, past);
+      assert.equal(layout.getState().doc, doc);
+      assert.deepEqual(entered, []);
+
+      await press("Preview on plan");
+      const preview = useValleyPreview.getState().preview;
+      assert.equal(preview.addedPieces.length, 15);
+      assert.equal(layout.getState().doc, doc);
+      await press("Place scene");
+      assert.deepEqual(entered, [preview.groupId]);
+      assert.equal(layout.getState().past.length, past.length + 1);
+      assert.equal(layout.getState().doc.objects.length, doc.objects.length + 15);
+    } finally {
+      await act(async () => root.unmount());
+    }
+    assert.equal(useValleyPreview.getState().preview, null);
+    layout.getState().undo();
+    assert.equal(layout.getState().doc, doc);
+    assert.equal(await actions.saveActiveWorldProject(), true);
+    assert.deepEqual((await projects.readWorldProject(id)).document, before.document);
+    layout.getState().redo();
+    const savedLayout = layoutJSON(layout.getState().doc);
+    assert.equal(await actions.saveActiveWorldProject(), true);
+    assert.equal(layoutJSON((await projects.readWorldProject(id)).document.authored_layout), savedLayout);
+    assert.equal(await actions.returnToWorldProjects(), true);
+    await actions.openWorldProject(id);
+    const reopened = layout.getState().doc;
+    assert.equal(reopened, layout.getState().saved);
+    assert.equal(layoutJSON(reopened), savedLayout);
+    assert.equal(reopened.objects.filter(o => o.piece === "parking-bay").length, 8);
+    assert.deepEqual(reopened.groups.at(-1).objectIds, reopened.objects.slice(1).map(o => o.id));
+    assert.equal(builder.getState().doc.source_revision, "installed-revision-kept-verbatim");
+  });
+});

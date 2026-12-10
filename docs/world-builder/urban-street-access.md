@@ -8,11 +8,19 @@ The road uses the existing lane graph and socket rules. The outboard tracks, par
 
 Preview checks the entrance, visitor bays and alley after snapping. A conflict names the affected area and existing object. Move or rotate the kit and preview again. Adjacent alleys may share an edge. The check uses solid parts, conservative bounds for catalog objects, and a 3 m design envelope above the pavement. Flush garage aprons and marked traffic ribbons count as occupied. Firm grids use only the portion of each collision triangle inside the access area. Flat supporting ground can remain. Unpaved terrain, non-solid markings, later manual edits and copied groups are outside this check.
 
-## December 10 checkpoint — sloped pavement
+## December 10 checkpoint — project history and recovery
+
+Verified draft #547 at `379235795609835d936c57969794f3f70651e1c2`. The #520 base was `74230f9`, with common ancestor `617515e` and no overlapping changed paths. No branches were merged.
+
+The new JSDOM test mounts the placement panel against a named project. A wall blocks the entrance without touching the document, history or stored project. Moving the cursor allows preview. Cancelling consumes the authoring event and discards the preview. Retry adds 15 pieces in one undo step. Undo and save recover the original document. Redo, save and reopen preserve the layout, eight bays, group membership and source revision.
+
+From `frontend`, run `node --test --test-name-pattern="street access" tests/world-projects.test.mjs`. This test, ESLint for the file and the 88 tests below passed locally. The full project file exceeded local memory in one process. This uses simulated IndexedDB and no canvas rendering. Device, browser, driving and multiplayer checks remain open.
+
+Next, verify which control receives focus after cancelling a site pick or preview and ensure a changed project cannot accept a stale review.
+
+## Earlier sloped pavement checkpoint
 
 Starting from verified #547 head `8b0966bcec0827982eb63309c82504b58515412d`, two tests reproduced missed pavement conflicts. Preview now checks firm surfaces against the entrance, lot and alley after rotation. All 88 focused tests passed locally across the 13 files below, including sloped crossings, clear overhead pavement, curb contact, level traffic and diagonal extensions at both ends of a saved kit for all three widths. Memory required serial runs and a separate turning-streets retry. Full lint and type checks depend on CI.
-
-Next, test project history and persistence for a rejected placement followed by a successful retry, undo and reopen. Physical phone and controller workflows, a rendered drive and multiplayer remain unverified.
 
 ## Earlier access conflicts
 
