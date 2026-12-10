@@ -577,3 +577,34 @@ python3 scripts/assets/original_archives.py --verify-index "$INDEX_SHA" --restor
 ```
 
 Compare the restored file list to the provider inventory, check multipart sets and open representative projects before retiring any source. Keep an independent copy. The backup performs no deletes, permission changes on existing objects or changes to game database records.
+
+### OneDrive Assets folder and large original files
+
+Use `asset_tree.py` for a mixed collection or any source over 5 GB. The original ZIP-only commands above remain available for version 1 backups. Version 2 stores file bytes and relative paths, including duplicate paths to identical content, empty files, split downloads, licenses, textures and loose models. Empty directories, permissions, version history and cloud sharing links are outside its scope. Back up only the dedicated game folder. All regular files under that folder are included.
+
+On Windows, select the synced **Assets** folder in your personal OneDrive. Confirm the path on your computer before publishing. Use Python 3.11 or newer, OpenSSL 3 and a GitHub CLI session authorized to run Avensky workflows. From the current main checkout in PowerShell, start with a local inventory.
+
+```powershell
+$assets = Join-Path $env:OneDriveConsumer 'Assets'
+py -3 scripts/assets/asset_tree.py inventory "$assets"
+```
+
+If the variable is empty, set `$assets` to the full folder path in File Explorer. Inventory only reads file metadata. Optional `inventory "$assets" --compare-city` opens the all-versions american-city-packs.zip and compares nested ZIP bytes by SHA-256 with the three individual district downloads. It can trigger downloads. Identical art in different packaging will not match. Both the bundle and standalone copies stay selected. Keep all 1K, 2K and 4K sources. The runtime detail setting is independent.
+
+After reviewing the totals and confirming the scope, make those files available offline and wait for sync to finish. Run the following command when ready to send the files.
+
+```powershell
+py -3 scripts/assets/asset_tree.py publish "$assets"
+```
+
+The sender uses the existing encrypted GitHub tickets. ZIPs up to 512 MiB can reuse the version 1 ZIP key. Other large files use independent 256 MiB parts under `staging/objects/originals/parts/<sha256>.part`. Small loose files share parts. This is application-level multipart storage. A large original is reassembled during recovery and has no single downloadable object. Splitting does not alter the original. The workstation needs space for the locally available originals and roughly 1 GiB of temporary data.
+
+Every part is conditionally created and read back. If interrupted, rerun the same publish command. It reads existing parts again and skips verified uploads. This costs bandwidth, including for retries. If an individual transfer cannot fit the ticket window, stop and retain the originals. The index is written only after verifying the source files again. Save the final recovery index ID separately. Never share grants, keys or signed URLs.
+
+For recovery use the existing approved AWS CLI operator identity on a host with room for the complete restored collection and temporary parts. Choose a new destination on the same filesystem as its parent. Substitute the printed index ID.
+
+```sh
+python3 scripts/assets/asset_tree.py restore "$INDEX_SHA" /private/assets-restore
+```
+
+The restore checks the index digest and each downloaded object, then verifies every reconstructed file before installing the tree. Compare with the OneDrive inventory and open representative projects with their textures before retiring any storage. Keep an independent backup. This process leaves the source and staging runtime unchanged.

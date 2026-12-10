@@ -41,11 +41,12 @@ def objects(rows):
         if not isinstance(row, dict) or set(row) != {"kind", "sha256", "size"}:
             raise AssetError("Unexpected ticket metadata")
         kind, sha, size = row["kind"], row["sha256"], row["size"]
-        if (kind not in ("zip", "json") or not isinstance(sha, str) or not SHA.fullmatch(sha)
+        if (kind not in ("zip", "json", "part") or not isinstance(sha, str) or not SHA.fullmatch(sha)
                 or type(size) is not int or not 0 < size <= MAX_BYTES
+                or (kind == "part" and size > 256 * 1024**2)
                 or (kind == "json" and (len(rows) != 1 or size > 64 * 1024 * 1024))):
             raise AssetError("Invalid archive request")
-        key = PREFIX + ("sha256/" if kind == "zip" else "indexes/") + sha + "." + kind
+        key = PREFIX + {"zip": "sha256/", "part": "parts/", "json": "indexes/"}[kind] + sha + "." + kind
         if key in result:
             raise AssetError("Repeated ticket key")
         result[key] = row
