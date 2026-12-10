@@ -6,7 +6,9 @@
  *
  * Usage: node scripts/prepare-unified-world-sectors.mjs --out /tmp/avensky-sectors
  *        node scripts/prepare-unified-world-sectors.mjs --check
+ *        node scripts/prepare-unified-world-sectors.mjs --verify /tmp/avensky-sectors
  */
+import {isDeepStrictEqual} from "node:util";
 import {createHash} from "node:crypto";
 import {readFileSync, writeFileSync, mkdirSync} from "node:fs";
 import {resolve, dirname, join} from "node:path";
@@ -77,12 +79,22 @@ export function verifySectorPackage(sourceObjects,packageData) {
   for(const cell of packageData.coverage)
     for(const owner of cell.load_sectors)if(!owners.has(owner))
       throw Error("Sector coverage references missing owner "+owner);
+  // A valid owner ID alone cannot prove an overlapping bridge is requested
+  // before a driver crosses into the next cell. Rebuild the complete index.
+  const expected=partitionWorldObjects(sourceObjects,{mapId:packageData.map_id,cell:packageData.cell_m});
+  if(!isDeepStrictEqual(expected.coverage,packageData.coverage))
+    throw Error("Sector coverage differs from authored footprints");
+  if(!isDeepStrictEqual(expected.sectors,packageData.sectors))
+    throw Error("Sector ownership differs from authored positions");
   return true;
 }
 
 /** Rehydrate all authored data in the exact original object order; intended
  * for offline integration tests, not a browser import or a runtime fast path. */
 export function restoreOriginalWorld(manifest,sectorDocuments) {
+  const order=manifest.original_object_order;
+  if(!Array.isArray(order)||order.length!==manifest.source_object_count||new Set(order).size!==order.length)
+    throw Error("Invalid or duplicate original object order");
   const byId=new Map();
   for(const section of sectorDocuments){
     for(const item of section.objects){
@@ -90,7 +102,7 @@ export function restoreOriginalWorld(manifest,sectorDocuments) {
       byId.set(item.id,item);
     }
   }
-  const objects=manifest.original_object_order.map(id=>{
+  const objects=order.map(id=>{
     const item=byId.get(id);
     if(!item)throw Error("Missing streamed-sector object "+id);
     return item;
@@ -161,12 +173,43 @@ export function buildUnifiedSectorPackage({out,check=false}={}){
   return metadata;
 }
 
+/** Read back an export against the checked-out source revision. Never follow
+ * paths supplied by a stored manifest or write to the archive during verification. */
+export function verifySavedSectorPackage(directory) {
+  const expected=buildUnifiedSectorPackage({check:true});
+  const read=file=>JSON.parse(readFileSync(join(directory,file),"utf8"));
+  const manifest=read("manifest.json");
+  if(!isDeepStrictEqual(manifest,expected))
+    throw Error("Stored manifest differs from the current source inventory");
+  const documents=expected.sectors.map(entry=>{
+    const data=read(entry.file);
+    if(data.format!=="avensky-unified-sector-v1" || data.map_id!==expected.world_map ||
+        data.id!==entry.id || !Array.isArray(data.objects) || data.objects.length!==entry.object_count)
+      throw Error("Invalid stored sector identity or count "+entry.id);
+    return data;
+  });
+  const restored=restoreOriginalWorld(manifest,documents);
+  const sourceMap=JSON.parse(readFileSync(join(source,activeMap+"_colliders.json"),"utf8"));
+  if(!isDeepStrictEqual(restored,sourceMap))
+    throw Error("Restored world differs from the current source");
+  // Full restoration reorders objects by ID. It cannot detect two intact
+  // objects swapped between homes, which would break selective sector loads.
+  const owners=partitionWorldObjects(sourceMap.authored_layout.objects);
+  for(const [i,sector] of owners.sectors.entries()){
+    if(!isDeepStrictEqual(documents[i].objects,sector.objects))
+      throw Error("Incorrect stored sector ownership or order "+sector.id);
+  }
+  return manifest;
+}
+
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   try{
-    const args=process.argv,check=args.includes("--check"),index=args.indexOf("--out");
-    const out=index<0?undefined:resolve(args[index+1]);
-    if(!check&&!out)throw Error("Use --out /path or --check");
-    const data=buildUnifiedSectorPackage({out,check});
+    const [mode,directory,...extra]=process.argv.slice(2);
+    const check=mode==="--check",verify=mode==="--verify";
+    if(extra.length || (check ? directory!==undefined : (!directory || (!verify && mode!=="--out"))))
+      throw Error("Use --out /path, --verify /path or --check");
+    const data=verify?verifySavedSectorPackage(resolve(directory)):
+      buildUnifiedSectorPackage({out:directory&&resolve(directory),check});
     console.log(JSON.stringify({world:data.world_map,source_objects:data.source_object_count,
       sectors:data.sector_count,legacy_sources:data.sources.length,pending_alignment:data.queued_map_ids.length,
       runtime_ready:data.runtime_ready},null,2));

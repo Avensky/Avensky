@@ -147,3 +147,35 @@ Each site evaluates 81 translations at 12 rotations. The solver smooths the clos
 | Mount Helix | 960.8 | 30.6 | 6.9 | 1.5 | 92 |
 
 Both lane cycles close and Rapier probes compare the deck against the carved layout at roughly one-metre intervals. Prioritize Helix for the first integration. The current live-editor test budget has one free object out of 2,048. Replace overlapping terrain through streamed sector edits, reconcile heights at tile boundaries, audit cut faces for walls or tunnels, connect the local streets and test both directions with a vehicle. The automatic sector inventory alone does not load these studies into play.
+
+### Sector archive readback checkpoint
+
+Use a fresh output directory outside the checkout. Keep the original map,
+catalog and migration sources pinned to the revision that produced the
+archive. Run the read-only verification against that same source tree.
+
+```sh
+node scripts/prepare-unified-world-sectors.mjs --out /tmp/avensky-regional-export
+node scripts/prepare-unified-world-sectors.mjs --verify /tmp/avensky-regional-export
+node --test frontend/tests/unified-sector-packaging.test.mjs frontend/tests/unified-land-stream.test.mjs frontend/tests/world-garage-resume.test.mjs
+```
+
+The check rebuilds owner and overlap tables from authored footprints.
+It reads the expected sector files using source-derived paths, checks
+their world and sector identities, restores the original object ordering,
+and compares the resulting document with the source map. Swapping intact
+objects between sectors can preserve the full document yet lose a bridge
+on selective loads. The readback checks each sector's contents as well.
+A changed source inventory also fails the comparison. Use the original
+checkout to distinguish revision drift from corruption.
+
+All 12 focused Node tests passed locally. The 617515e regional source
+exported and read back 2,047 authored objects in 880 sectors. The checkout included the
+regional map and two legacy comparison maps, so this only verifies regional
+data and the inventory available in that checkout. It does not certify a
+full legacy backup, live terrain delivery, or player save restoration.
+
+Next, repeat with the full catalog and compare a two-driver crossing and
+return on the opt-in terrain stream with the existing main-branch regional
+readiness tests. Keep the separate server streaming implementations apart
+until integration review.

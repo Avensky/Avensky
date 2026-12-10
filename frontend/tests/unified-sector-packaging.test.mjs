@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
-import {partitionWorldObjects,verifySectorPackage,inventoryInstalledMaps,buildUnifiedSectorPackage,restoreOriginalWorld}
+import {mkdtempDisposableSync,readFileSync,writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {partitionWorldObjects,verifySectorPackage,inventoryInstalledMaps,buildUnifiedSectorPackage,restoreOriginalWorld,verifySavedSectorPackage}
   from "../../scripts/prepare-unified-world-sectors.mjs";
 
 const object=(id,x,z,width=3,depth=3)=>({
@@ -58,4 +60,46 @@ test("a rotated deck reaches neighbouring sectors along its world-space axis",()
   assert.throws(()=>partitionWorldObjects([{...deck,yaw:Infinity}]),/yaw/);
   assert.throws(()=>partitionWorldObjects([object("overflow",1e30,0)]),/coverage/);
   assert.match(buildUnifiedSectorPackage({check:true}).source_map_sha256,/^[a-f0-9]{64}$/);
+});
+
+test("the neighboring sector must request an overlapping bridge from its real owner",()=>{
+  const source=[object("bridge",500,100,160,12),object("pier",540,100,20,15)];
+  const data=partitionWorldObjects(source);
+  const row=data.coverage.find(c=>c.id==="s_1_0");
+  assert.deepEqual(row.load_sectors,["s_0_0","s_1_0"]);
+  row.load_sectors.shift();
+  assert.throws(()=>verifySectorPackage(source,data),/coverage/);
+  row.load_sectors.unshift("s_0_0");
+  const [a,b]=data.sectors;
+  [a.objects,b.objects]=[b.objects,a.objects];
+  assert.throws(()=>verifySectorPackage(source,data),/ownership/);
+});
+
+test("a repeated restore ID cannot conceal a lost object with an unchanged count",()=>{
+  const source=[object("bridge",500,100),object("pier",540,100)];
+  const data=partitionWorldObjects(source);
+  const manifest={source_object_count:2,original_object_order:["bridge","bridge"]};
+  assert.throws(()=>restoreOriginalWorld(manifest,data.sectors),/duplicate original object order/);
+});
+
+test("read back the regional export and reject missing dependencies, wrong sectors and modified geometry",t=>{
+  const temp=mkdtempDisposableSync(join(tmpdir(),"avensky-sector-check-"));
+  t.after(()=>temp.remove());
+  const manifest=buildUnifiedSectorPackage({out:temp.path});
+  const verify=()=>verifySavedSectorPackage(temp.path);
+  assert.deepEqual(verify(),manifest);
+  const write=(file,data)=>writeFileSync(join(temp.path,file),JSON.stringify(data));
+  const [a,b]=manifest.sectors;
+  const left=JSON.parse(readFileSync(join(temp.path,a.file),"utf8"));
+  const right=JSON.parse(readFileSync(join(temp.path,b.file),"utf8"));
+  write(a.file,{...left,map_id:"harbor_loop"});
+  assert.throws(verify,/identity/);
+  write(a.file,{...left,objects:[{...left.objects[0],yaw:77.25},...left.objects.slice(1)]});
+  assert.throws(verify,/Restored world differs/);
+  [left.objects[0],right.objects[0]]=[right.objects[0],left.objects[0]];
+  write(a.file,left);
+  write(b.file,right);
+  assert.throws(verify,/ownership/);
+  write("manifest.json",{...manifest,coverage:manifest.coverage.slice(1)});
+  assert.throws(verify,/Stored manifest/);
 });
