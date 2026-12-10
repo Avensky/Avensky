@@ -1,0 +1,62 @@
+# Animated tree LOD and image audit
+
+The [coastal pilot](REGIONAL_COASTAL_PILOT.md) already declares road and café dependencies.
+Before adding vegetation, compare the available space with the smallest existing tree files.
+Run these commands from the repository root with Node 24.
+
+```sh
+node scripts/assets/tree_lod_audit.mjs
+node --test scripts/assets/test_tree_lod_audit.mjs
+```
+
+The default run reads the staging world catalog and the coastal test fixture.
+It sums declared dependencies following the [regional manifest limit](../frontend/src/world/regionalManifest.ts)
+and checks each tree’s most distant registered LOD individually. It handles designs with
+different numbers of levels. Whole-file totals count identical digests once.
+A file fitting the byte allowance would still require explicit support in the
+[regional model contract](REGIONAL_MODEL_PILOT.md).
+
+## First measurement
+
+At revision `38420b5ee913751ba6e0c01e8728171cc805195a`, the catalog contains
+30 tree designs across 84 files. The 2,097,152-byte limit leaves **280,960 bytes**
+after 1,816,192 declared bytes for the road and café. Even the smallest registered
+tree file has 5,142,280 bytes. None fits alongside the existing models.
+
+| Birch 1 and Pine 3 selection | Declared bytes |
+| --- | ---: |
+| Both LOD0 files | 11,232,668 |
+| Both LOD2 files | 11,087,220 |
+| All six files | 33,462,840 |
+
+Switching both models from near to far files reduces the declared total by only
+145,448 bytes (1.29%). This measures encoded size. Geometry cost, texture reuse,
+transfer timing, visual quality and phone performance need separate measurements.
+
+## Local image check
+
+When the six [recovered tree files](../scripts/assets/README.md) are available,
+pass the private root containing their `models/` directory.
+
+```sh
+node scripts/assets/tree_lod_audit.mjs /private/recovery-root
+```
+
+The tool reads all six files locally, checks exact catalog hashes and sizes, and
+counts identical embedded image bytes across distinct GLBs. It rejects external
+resources and conflicting image ranges. It emits only aggregate image counts and
+sizes. It never downloads, modifies, exports or publishes a model. The repeated
+byte count is a screening estimate. Compatible samplers, formats, color spaces,
+mipmaps, material slots and UV transforms still require review before sharing
+textures. No placement or collider identity changes.
+
+## Checkpoint
+
+The catalog command ran successfully, all five focused tests passed under Node
+24.22.3 and an unavailable recovery root returned exit code 1. Synthetic buffer
+fixtures verify the range and hash logic. The private GLBs were unavailable
+for this run, so actual image duplication remains unknown. Next, use the
+verified private recovery root to measure repeated bytes. In parallel, map
+material roles and sampler settings to distinguish shareable references. Preserve
+the procedural coastal palette until geometry, alpha coverage, collision,
+delivery and measured runtime budgets have all been checked.
