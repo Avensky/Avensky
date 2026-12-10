@@ -1,4 +1,55 @@
-import { BufferAttribute, MathUtils, Matrix4, SkinnedMesh, Vector3, type Object3D } from "three";
+import { BufferAttribute, MathUtils, Matrix4, MeshStandardMaterial, SkinnedMesh, Vector3, type BufferGeometry, type Object3D } from "three";
+
+// Some deep pleats turn their original normals almost completely inward.
+// Once the skirt spreads, those faces reflect the rim light as long bright
+// strips. Keep a small component of the fold around the fitted skirt slope.
+function softenPleats(geometry: BufferGeometry) {
+  const { position, normal, tangent } = geometry.attributes;
+  if (!normal) return;
+  const outward = new Vector3(), fold = new Vector3(), along = new Vector3();
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), y = position.getY(i), z = position.getZ(i) - .022;
+    const radius = Math.hypot(x, z);
+    if (radius < .001 || y >= 1.03) continue;
+    outward.set(x, .36 * radius, z).normalize();
+    fold.fromBufferAttribute(normal, i).projectOnPlane(outward).multiplyScalar(.20).add(outward).normalize();
+    // Fade into the authored waistband. Preserve UV handedness when
+    // reorienting the tangent frame for the fine weave.
+    fold.lerp(along.fromBufferAttribute(normal, i), MathUtils.smoothstep(y, .92, 1.03)).normalize();
+    normal.setXYZ(i, fold.x, fold.y, fold.z);
+    if (tangent) {
+      along.fromBufferAttribute(tangent, i).projectOnPlane(fold).normalize();
+      tangent.setXYZ(i, along.x, along.y, along.z);
+    }
+  }
+}
+
+// The fitted normals already point out of the skirt, even on the returning
+// side of a pleat. Three flips those back faces again for double-sided cloth,
+// creating bright slivers. Keep both sides visible with one lighting direction.
+function lightPleats(cloth: MeshStandardMaterial) {
+  const compile = cloth.onBeforeCompile, cacheKey = cloth.customProgramCacheKey;
+  const key = cacheKey.call(cloth);
+  const relief = cloth.normalScale.clone();
+  cloth.normalScale.multiplyScalar(.20);
+  cloth.customProgramCacheKey = () => key + "|hub-pleats";
+  cloth.onBeforeCompile = (shader, renderer) => {
+    compile.call(cloth, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_maps>", `
+      #include <normal_fragment_maps>
+      #ifdef DOUBLE_SIDED
+        normal *= faceDirection;
+      #endif
+    `);
+  };
+  cloth.needsUpdate = true;
+  return () => {
+    cloth.normalScale.copy(relief);
+    cloth.onBeforeCompile = compile;
+    cloth.customProgramCacheKey = cacheKey;
+    cloth.needsUpdate = true;
+  };
+}
 
 // Vesper's stock skirt and petticoat have different topology. Their original
 // shin weights pull adjacent folds in opposite directions on a long step.
@@ -36,6 +87,7 @@ function fitLayer(mesh: SkinnedMesh, pelvis: number, inner: boolean) {
     gather.setXYZ(i, 0, (.12 * forward + .07 * rear + .036) * hem,
       .085 * forward - .025 * rear);
   }
+  if (!inner) softenPleats(geometry);
   geometry.morphTargetsRelative = true;
   geometry.morphAttributes.position = [front, back, gather];
   const original = mesh.morphTargetInfluences;
@@ -61,6 +113,11 @@ export function createHubSkirt(root: Object3D) {
   const inner = root.getObjectByName("CLOTH_UNDER_UNDERSKIRT");
   if (!(outer instanceof SkinnedMesh) || !(inner instanceof SkinnedMesh) || !outer.visible || !inner.visible ||
       outer.skeleton !== inner.skeleton || outer.morphTargetInfluences || inner.morphTargetInfluences) return;
+  // Prepared outfits own a separate material per piece. Reduce the baked
+  // crease relief only while using the fitted mesh, never on a shared lining.
+  const cloth = outer.material instanceof MeshStandardMaterial && outer.material !== inner.material
+    ? outer.material : undefined;
+  let restoreLighting: (() => void) | undefined;
   const { bones, boneInverses } = outer.skeleton;
   const pelvis = bones.findIndex(b => b.name === "pelvis");
   const [leftKnee, rightKnee, leftAnkle, rightAnkle] = ["calf_l", "calf_r", "foot_l", "foot_r"].map(name => bones.find(b => b.name === name));
@@ -74,6 +131,8 @@ export function createHubSkirt(root: Object3D) {
   function reset() {
     if (!active) return;
     for (const layer of layers) layer.reset();
+    restoreLighting?.();
+    restoreLighting = undefined;
     weights.fill(0);
     active = false;
   }
@@ -81,6 +140,7 @@ export function createHubSkirt(root: Object3D) {
     update(run: number, dt?: number) {
       if (!active) {
         for (const layer of layers) layer.apply(weights);
+        if (cloth) restoreLighting = lightPleats(cloth);
         active = true;
       }
       // Express the posed legs in the pelvis bind frame. Actor travel,

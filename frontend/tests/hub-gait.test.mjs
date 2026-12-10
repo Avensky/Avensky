@@ -38,6 +38,9 @@ function checkSkirtLayers(root, motion) {
   const outer = root.getObjectByName('CLOTH_BOTTOM_SKIRT');
   const inner = root.getObjectByName('CLOTH_UNDER_UNDERSKIRT');
   const source = [outer.geometry, inner.geometry];
+  const compile = outer.material.onBeforeCompile, key = outer.material.customProgramCacheKey;
+  const originalKey = outer.material.customProgramCacheKey();
+  const relief = outer.material.normalScale.clone(), liningRelief = inner.material.normalScale.clone();
   const shoe = root.getObjectByName('CLOTH_FEET_SHOES');
   const identity = new Matrix4();
   let z = 0;
@@ -65,7 +68,30 @@ function checkSkirtLayers(root, motion) {
   }
   assert.notEqual(outer.geometry, source[0]);
   assert.notEqual(inner.geometry, source[1]);
+  // Inward shading on a stretched fold produces bright streaks even when
+  // the layers never meet. Check every side down to the trim, including UV seams.
+  const { position, normal, tangent } = outer.geometry.attributes;
+  const n = new Vector3(), along = new Vector3();
+  const panels = new Set();
+  for (let i = 0; i < position.count; ++i) {
+    if (position.getY(i) > .92) continue;
+    const x = position.getX(i), z = position.getZ(i) - .022;
+    panels.add(Math.floor(Math.atan2(x, z) / (Math.PI / 4)));
+    n.fromBufferAttribute(normal, i);
+    along.fromBufferAttribute(tangent, i);
+    assert.ok((n.x * x + n.z * z) / Math.hypot(x, z) > .8, 'pleat shading faces out');
+    assert.ok(Math.abs(n.length() - 1) < 1e-5 && Math.abs(along.length() - 1) < 1e-5);
+    assert.ok(Math.abs(n.dot(along)) < 1e-5, 'weave tangent follows the fitted surface');
+    assert.equal(tangent.getW(i), source[0].attributes.tangent.getW(i));
+  }
+  assert.equal(panels.size, 8, 'the fitted fabric surrounds both legs');
+  assert.ok(outer.material.normalScale.length() < relief.length());
+  assert.deepEqual(inner.material.normalScale, liningRelief);
+  assert.notEqual(outer.material.customProgramCacheKey(), originalKey);
   motion.reset();
+  assert.equal(outer.material.onBeforeCompile, compile);
+  assert.equal(outer.material.customProgramCacheKey, key);
+  assert.deepEqual(outer.material.normalScale, relief, 'restore the original cloth relief on handoff');
   assert.equal(outer.geometry, source[0], 'restore the authored dress for vehicle handoff');
   assert.equal(inner.geometry, source[1]);
 }
