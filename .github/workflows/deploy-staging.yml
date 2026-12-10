@@ -66,12 +66,20 @@ jobs:
               assetRelease: release.id,
               frontendAssets: "frontend-assets.json",
             }));'
+      # Only original file names, sizes and digests. Never cache the release itself.
+      - name: Restore staging asset inventories
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/staging-inventories
+          key: staging-inventories-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: staging-inventories-v1-
       - name: Preserve recently published frontend chunks
         timeout-minutes: 6
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 deploy/frontend/retain_assets.py --web snapshot/web --commit "$GITHUB_SHA" \
+            --inventory-cache "$RUNNER_TEMP/staging-inventories" \
             --include-file snapshot/bundle.json --include-file snapshot/asset-release.json
       - name: Package and check the staging frontend
         run: |
@@ -86,12 +94,24 @@ jobs:
               unpack(archive, Path(directory), staging=True)
           PYTHON
       - uses: actions/upload-artifact@v4
+        id: frontend
         with:
           name: staging-frontend
           path: staging.tar.gz
           compression-level: 0
           if-no-files-found: error
           retention-days: 7
+      - name: Index the uploaded build for future verified publications
+        env:
+          ARTIFACT_ID: ${{ steps.frontend.outputs.artifact-id }}
+        run: |
+          set -C
+          if [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]] &&
+             cat snapshot/web/frontend-assets.json > "$RUNNER_TEMP/staging-inventories/artifact-$ARTIFACT_ID.json"; then
+            echo "Saved original chunk inventory for artifact $ARTIFACT_ID"
+          else
+            echo "::warning::Inventory unavailable. Future builds can read the full archive."
+          fi
 
   publish-staging:
     needs: [build-staging, verify-publisher]

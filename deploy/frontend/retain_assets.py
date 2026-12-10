@@ -6,6 +6,8 @@ inherited files are deliberately excluded, so repeated builds cannot accumulate
 an unbounded history. This runs in Actions; the installed receiver is unchanged.
 """
 import argparse
+from dataclasses import dataclass
+from functools import partial
 import hashlib
 import json
 import os
@@ -16,11 +18,13 @@ import subprocess
 import tarfile
 import tempfile
 import time
+from typing import Callable
 
 
 MANIFEST = "frontend-assets.json"
 MAX_RELEASES = 3
 MAX_RUNS = 20
+MAX_INVENTORY_BYTES = 2 * 1024 * 1024
 MAX_ASSET_BYTES = 128 * 1024 * 1024
 MAX_ARCHIVE_BYTES = 512 * 1024 * 1024
 MAX_ENTRIES = 20_000
@@ -87,7 +91,7 @@ def read_release(archive, commit):
             if not entry.isfile():
                 continue
             if name in {"bundle.json", "web/" + MANIFEST}:
-                if entry.size > 2 * 1024 * 1024:
+                if entry.size > MAX_INVENTORY_BYTES:
                     raise ValueError("Oversized prior release metadata")
                 value = json.load(source.extractfile(entry))
                 if name == "bundle.json":
@@ -122,6 +126,65 @@ def read_release(archive, commit):
             raise ValueError("Prior original-asset digest or size mismatch")
         originals[name] = files[name]
     return originals
+
+
+@dataclass(frozen=True)
+class PublishedArchive:
+    """A verified publication. Fetch its payload only if the plan needs bytes."""
+    download: Callable[[], Path]
+    index: Path | None
+
+    def cached_assets(self, commit):
+        if self.index is None:
+            return None
+        try:
+            info = self.index.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_INVENTORY_BYTES:
+                raise ValueError("unexpected inventory file")
+            manifest = json.loads(self.index.read_bytes())
+            if (not isinstance(manifest, dict) or manifest.get("schema") != 1
+                    or manifest.get("commit") != commit):
+                raise ValueError("wrong inventory version or commit")
+            assets = manifest.get("assets")
+            if not isinstance(assets, dict) or not assets or len(assets) > MAX_ENTRIES:
+                raise ValueError("invalid inventory")
+            for name, item in assets.items():
+                if (not ASSET.fullmatch(name) or not isinstance(item, dict)
+                        or set(item) != {"bytes", "sha256"} or type(item["bytes"]) is not int
+                        or item["bytes"] < 0 or not isinstance(item["sha256"], str)
+                        or not DIGEST.fullmatch(item["sha256"])):
+                    raise ValueError("invalid inventory record")
+            if sum(item["bytes"] for item in assets.values()) > MAX_ASSET_BYTES:
+                raise ValueError("oversized inventory")
+            return assets
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError, RecursionError):
+            warning(f"ignoring invalid cached inventory for {commit[:12]}")
+            return None
+
+    def remember(self, commit, assets):
+        if self.index is None:
+            return
+        try:
+            data = inventory_bytes({"schema": 1, "commit": commit, "assets": assets}, [])
+            if len(data) <= MAX_INVENTORY_BYTES:
+                # Replace corrupt hints without following a symlink.
+                with tempfile.NamedTemporaryFile(dir=self.index.parent, delete=False) as output:
+                    output.write(data)
+                Path(output.name).replace(self.index)
+        except OSError:
+            warning(f"could not cache inventory for {commit[:12]}")
+
+
+def prune_indexes(directory):
+    # Keep room for the new upload. Artifact IDs are immutable and increasing.
+    indexes = [p for p in directory.glob("artifact-*.json") if p.stem[9:].isdecimal()]
+    for old in sorted(indexes, key=lambda p: int(p.stem[9:]), reverse=True)[MAX_RUNS - 1:]:
+        try:
+            old.unlink()
+        except OSError:
+            warning("could not prune an old inventory")
 
 
 def current_archive_usage(web, include_files):
@@ -159,38 +222,56 @@ def retain(web, manifest, releases, *, include_files=()):
     if base_bytes + len(inventory) > MAX_ARCHIVE_BYTES or base_entries > MAX_ENTRIES:
         raise ValueError(f"Current staging bundle exceeds the receiver limits before retention: "
                          f"{base_bytes + len(inventory)} bytes, {base_entries} entries")
+    available = dict(manifest["assets"])
+    hits = downloads = 0
     for commit, archive in releases:
         if commit == manifest["commit"] or commit in retained:
             continue
+        source = archive if isinstance(archive, PublishedArchive) else PublishedArchive(lambda path=archive: path, None)
+        candidate_inventory = inventory_bytes(manifest, [*retained, commit])
+        remaining = min(MAX_ASSET_BYTES - retained_bytes,
+                        MAX_ARCHIVE_BYTES - base_bytes - retained_bytes - len(candidate_inventory))
+        entries_left = MAX_ENTRIES - base_entries - len(plan)
+        records = source.cached_assets(commit)
+        if records is not None:
+            hits += 1
+            # Metadata can avoid a download, but cannot supply bytes or declare
+            # a collision. Confirm any conflicting hash against the real archive.
+            if all(name not in available or available[name] == item for name, item in records.items()):
+                missing = records.keys() - available.keys()
+                if len(missing) > entries_left or sum(records[name]["bytes"] for name in missing) > remaining:
+                    warning(f"skipped {commit[:12]}: indexed release exceeds remaining staging budget")
+                    continue
+                if not missing:
+                    retained.append(commit)
+                    inventory = candidate_inventory
+                    if len(retained) == MAX_RELEASES:
+                        break
+                    continue
+        # Always re-plan from the verified original bytes after a download.
         try:
-            assets = read_release(archive, commit)
-            if not assets:
+            downloads += 1
+            files = read_release(source.download(), commit)
+            if not files:
                 raise ValueError("No original chunks")
-        except (ValueError, TypeError, OSError, tarfile.TarError) as error:
+        except (ValueError, TypeError, OSError, EOFError, tarfile.TarError, subprocess.SubprocessError) as error:
             warning(f"skipped {commit[:12]}: {error}")
             continue
-        additional = {}
-        for name, data in assets.items():
-            existing = manifest["assets"].get(name) or (record(plan[name]) if name in plan else None)
-            if existing and existing != record(data):
-                # A content-addressed URL must never change its bytes. Failing
-                # the build is safer than choosing which open tab should break.
+        records = {name: record(data) for name, data in files.items()}
+        source.remember(commit, records)
+        for name, expected in records.items():
+            if name in available and available[name] != expected:
                 raise ValueError("Immutable frontend asset collision: " + name)
-            if not existing:
-                additional[name] = data
-        size = sum(len(data) for data in additional.values())
-        if retained_bytes + size > MAX_ASSET_BYTES:
-            warning(f"skipped {commit[:12]}: retained asset budget is full")
-            continue
-        candidate_inventory = inventory_bytes(manifest, [*retained, commit])
-        # The approved inherited names are direct children of the existing assets directory.
-        total_entries = base_entries + len(plan) + len(additional)
-        total_bytes = base_bytes + retained_bytes + size + len(candidate_inventory)
-        if total_bytes > MAX_ARCHIVE_BYTES or total_entries > MAX_ENTRIES:
+        missing = records.keys() - available.keys()
+        size = sum(records[name]["bytes"] for name in missing)
+        if size > remaining or len(missing) > entries_left:
             warning(f"skipped {commit[:12]}: staging archive would contain "
-                    f"{total_bytes} bytes and {total_entries} entries")
+                    f"{base_bytes + retained_bytes + size + len(candidate_inventory)} bytes and "
+                    f"{base_entries + len(plan) + len(missing)} entries")
             continue
-        plan.update(additional)
+        for name in sorted(missing):
+            plan[name] = files[name]
+        available.update(records)
         retained_bytes += size
         retained.append(commit)
         inventory = candidate_inventory
@@ -203,6 +284,7 @@ def retain(web, manifest, releases, *, include_files=()):
             file.write(data)
     # This inventory always describes the new build BEFORE inheritance.
     (web / MANIFEST).write_bytes(inventory)
+    print(f"Staging history: {hits} inventory hits, {downloads} archive reads")
     print(f"Retained {len(plan)} chunks from {len(retained)} published staging releases ({retained_bytes} bytes)")
     return retained
 
@@ -213,7 +295,7 @@ def gh(*args):
     return result.stdout.decode("utf-8")
 
 
-def published_archives(repository, directory):
+def published_archives(repository, directory, cache=None):
     """Choose actual publications, not successful superseded build runs."""
     deadline = time.monotonic() + 180
 
@@ -221,6 +303,11 @@ def published_archives(repository, directory):
         if time.monotonic() >= deadline:
             raise subprocess.TimeoutExpired("staging release history", 180)
         return gh(*args)
+
+    def download(run_id, target):
+        request("run", "download", run_id, "--repo", repository, "--name", "staging-frontend",
+                "--dir", str(target / "bundle"))
+        return target / "bundle/staging.tar.gz"
 
     try:
         runs = json.loads(request("api", f"repos/{repository}/actions/workflows/deploy-staging.yml/runs?branch=main&status=success&per_page={MAX_RUNS}"))["workflow_runs"]
@@ -263,8 +350,11 @@ def published_archives(repository, directory):
                 log = request("run", "view", run_id, "--repo", repository, "--job", str(int(publisher["id"])), "--log")
                 if not re.search(r"\bPublished staging " + commit + r"(?:\s|$)", log):
                     continue
-            request("run", "download", run_id, "--repo", repository, "--name", "staging-frontend", "--dir", str(target / "bundle"))
-            yield commit, target / "bundle/staging.tar.gz"
+            artifact_id = artifacts["staging-frontend"].get("id")
+            index = None
+            if cache is not None and type(artifact_id) is int and artifact_id > 0:
+                index = cache / f"artifact-{artifact_id}.json"
+            yield commit, PublishedArchive(partial(download, run_id, target), index)
         except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError):
             warning(f"could not read published artifact {commit[:12]}; checking earlier releases")
 
@@ -275,13 +365,26 @@ def main():
     parser.add_argument("--commit", required=True)
     parser.add_argument("--include-file", dest="include_files", type=Path, action="append", default=[],
                         help="Count a top-level metadata file that will be packaged alongside web (repeatable)")
+    parser.add_argument("--inventory-cache", type=Path, help="Optional inventory directory outside the web root")
     parser.add_argument("--repository", default=os.environ.get("GITHUB_REPOSITORY"))
     args = parser.parse_args()
     manifest = current_assets(args.web, args.commit)
     if not args.repository or not re.fullmatch(r"[\w.-]+/[\w.-]+", args.repository):
         parser.error("Supply the current GitHub repository")
+    cache = args.inventory_cache
+    if cache is not None:
+        if cache.resolve().is_relative_to(args.web.resolve()) or cache.is_symlink():
+            parser.error("Keep inventory cache outside the web root")
+        try:
+            cache.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            warning("inventory cache unavailable, reading published archives")
+            cache = None
     with tempfile.TemporaryDirectory(prefix="staging-chunks-") as temp:
-        retain(args.web, manifest, published_archives(args.repository, Path(temp)), include_files=args.include_files)
+        retain(args.web, manifest, published_archives(args.repository, Path(temp), cache),
+               include_files=args.include_files)
+    if cache is not None:
+        prune_indexes(cache)
 
 
 if __name__ == "__main__":
