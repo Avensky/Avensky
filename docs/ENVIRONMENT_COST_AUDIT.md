@@ -6,7 +6,7 @@ It does not fetch files, inspect private assets or write layouts.
 
 ```bash
 node scripts/assets/environment_cost.mjs
-node --test scripts/assets/test_{environment_cost,tree_lod_audit}.mjs frontend/tests/{world-rail-runs,world-transport,geo-tree-render}.test.mjs
+node --test scripts/assets/test_{environment_cost,tree_lod_audit,canopy_lifetime}.mjs frontend/tests/{world-rail-runs,world-transport,geo-tree-render}.test.mjs
 ```
 
 The JSON report identifies missing scenery references by piece and URL slot,
@@ -158,3 +158,35 @@ report repeated identically. The catalog audit and atlas check passed,
 as did both Python tests. No private data, network delivery, browser or
 hardware tests. Next, model overlapping group lifetimes and safe disposal
 before recommending a cache across streamed groups.
+
+## Overlapping canopy owners · December 10
+
+Parent `0be04a085e405801d455d65f69c520f062c683e9`. Run
+`node scripts/assets/canopy_lifetime.mjs` to split the same layouts at
+the probe boundaries. The west and east groups independently select detail
+at a fixed eye on the boundary. Load west, load east, unload west, reload
+west, unload east and unload west. This synthetic split allows both groups
+their own near-tree budget, so compare the two ownership strategies within
+each row. These groups do not represent installed sector boundaries.
+
+| Both groups loaded | Per-component geometry bytes | Shared geometry bytes | Independent matrix bytes | Created / disposed across replay |
+| --- | ---: | ---: | ---: | ---: |
+| Lake Aster desktop | 728,592 | 387,456 | 31,744 | 10 / 10 |
+| Lake Aster touch | 598,632 | 177,768 | 28,800 | 6 / 6 |
+| Lake Aster low | 335,736 | 177,768 | 27,840 | 6 / 6 |
+| American Three Cities desktop | 579,900 | 438,204 | 24,128 | 18 / 18 |
+| American Three Cities touch | 359,148 | 260,148 | 23,744 | 14 / 14 |
+| American Three Cities low | 316,452 | 217,452 | 23,680 | 13 / 13 |
+
+The offline pool keys geometry by species, level and buffer digest. Each
+step verifies every resident owner's arrays against an independent build
+and observes Three.js disposal events. No geometry survives final release.
+Instance matrices are counted separately. Counts exclude audit scratch
+buffers, material state, textures, driver memory and GPU lifetime.
+
+All 50 Node tests and both Python tests passed without skips. The environment
+and crossing CLI reports retained exact parity and the lifetime report
+repeated byte for byte. Runtime ownership is unchanged. Next, test replacing
+one group's fallback as higher detail arrives while another group still
+depends on it, including late failures. Browser mount order and device costs
+remain unverified.

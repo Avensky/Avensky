@@ -8,7 +8,7 @@ import { portableStandCost } from "./portable_canopy_cost.mjs";
 import lake from "../../avenlab-server/src/assets/blocks/lake_aster_colliders.json" with {type:"json"};
 import city from "../../avenlab-server/src/assets/blocks/american_three_cities_colliders.json" with {type:"json"};
 
-export function canopyCrossing(objects, eyes, mode) {
+export function canopyCrossing(objects, eyes, mode, onStand) {
   if (!["desktop", "touch", "low"].includes(mode)) throw Error("Unknown detail mode");
   const low = mode === "low", touch = mode === "touch";
   const items = objects.filter(geographicTreeDefinition);
@@ -43,6 +43,7 @@ export function canopyCrossing(objects, eyes, mode) {
     for (const {id, tier, items} of groups.values()) {
       const level = tier === "rest" ? "coarse" : tier === "near" && !touch ? "close" : "middle";
       const stand = portableStandCost(id, level, items.length, true);
+      onStand?.({...stand, level, tier});
       const shape = id + ":" + level + ":" + stand.digest;
       if (shapes.has(shape)) repeatedGeometryBytes += stand.geometryBytes;
       shapes.add(shape);
