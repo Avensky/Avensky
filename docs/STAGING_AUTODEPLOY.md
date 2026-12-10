@@ -10,6 +10,24 @@
 
 **What is still checked:** Vite build compilation, catalog path/hash shape, bundle-to-commit consistency, separate staging WebSocket health on a Rust update, and atomic previous-site rollback. The publisher also checks that the new catalog serves the garage, Vesper’s portrait, and the mobile starter dress through the private gateway before it restarts the game or replaces the current site. Staging does not require full private S3 hash/ETag verification or a manual release-ID whitelist. Production retains explicit approval, staged-receipt checks, and its own release workflow.
 
+## Timing staging updates
+
+Measure from the PR merge timestamp to the matching commit in the host's
+`Published staging` log. Exclude superseded runs. For a server rebuild, record
+the dependency and application steps separately from the full deployment.
+
+| Run | Server dependency build | Server application build | Merge to host |
+| --- | ---: | ---: | ---: |
+| [491](https://github.com/Avensky/Avensky/actions/runs/48469489921/job/148891871345) | 199.4 s | 148.9 s | 11m 50s |
+| [493](https://github.com/Avensky/Avensky/actions/runs/48473432894/job/148905509447) | Cached | 155.0 s | 9m 22s |
+| [494](https://github.com/Avensky/Avensky/actions/runs/48481607316) | Unchanged | Unchanged | 2m 16s |
+
+The first two runs used different revisions and predate the frontend overlap
+in #565. A cached dependency layer saved the dependency build, but the locked
+single-job release compile still exceeded two minutes. Use the next real server
+change to measure the updated end-to-end path. On frontend-only updates check
+the host's session preservation message and the publication receipt.
+
 ## React compiler cache
 
 The staging build on main sets `AVENSKY_REACT_CACHE` to a temporary runner
@@ -71,8 +89,9 @@ qualify for retention.
 
 TypeScript and the frontend and access tests run on a separate runner. They
 must pass along with receiver checks and regional delivery before publication.
-While Vite builds, the staging job checks publication receipts and can fill
-up to eight missing inventories using at most three simultaneous workers.
+While Vite builds, the staging job verifies receipts in batches of four.
+Each batch finishes before selection resumes in newest-first order. The job
+can also fill up to eight missing inventories with three download workers.
 Any successful download stays in this job's temporary directory for reuse.
 Selection still runs newest first after the fresh snapshot passes validation.
 
