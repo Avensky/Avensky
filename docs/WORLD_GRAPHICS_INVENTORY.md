@@ -16,6 +16,7 @@ Use this inventory to reconcile art sources with the World Builder catalog. Coun
 | Tunnel packs | About 5 packs | Keep every pack in the candidate inventory and bring each into the same World Builder evaluation layout as its files are identified. |
 | Roads and related props | About 6 sources, per owner | Record each kit and surface material independently of its lane and collision definitions. Use the current curve and intersection creator’s selected assets as the quality benchmark for additional kits. |
 | Sidewalks | Multiple sources | Record each kit, curb and corner module and its material dependencies. |
+| Nature Package – Swamp Forest | Recovered OBJ archive: 45 vegetation meshes, 45 Unity material files and 138 PNGs; separate grass archive has 3 images. Three ground diffuse images and their normal-map previews are also available. | [Seven private trial GLBs](SWAMP_FOREST_PREPARATION.md) restore species diffuse/alpha mappings and record root, scale, bounds and hashes. Source material links are missing. Packed normals, LODs, wind, budget optimization, private delivery and runtime activation remain open. The Unity package is not required for this OBJ preparation and has not been received. |
 
 Rainy Urban City's [private archive audit](https://github.com/Avensky/Avensky/actions/runs/48375651382) verified matching vertex and index data, materials and embedded textures for the 12 pairs. It did not identify each mesh visually or install the assets.
 

@@ -3,9 +3,9 @@ import type { WorldLayout } from "../document/layoutDocument.ts";
 import { currentRegionalAssetDependencies, regionalObjectBounds, sealRegionalMap, verifyRegionalManifest,
   type RegionalManifestDraft } from "../../world/regionalManifest.ts";
 import { exportRegionalPayload, verifyRegionalPayload } from "../../world/regionalPayload.ts";
-import { COASTAL_ROUTE_SECTORS, COASTAL_ROUTE_WORLD_ID, regionalCoastalRouteFixture, validateCoastalRouteGeometry } from "./regionalCoastalRouteGeometry.ts";
+import { COASTAL_ROUTE_SECTORS, COASTAL_ROUTE_WORLD_ID, coastalRouteCourse, regionalCoastalRouteFixture, validateCoastalRouteGeometry } from "./regionalCoastalRouteGeometry.ts";
 
-export { coastalRouteCourse, coastalRouteViews, regionalCoastalRouteWaypoints, validateCoastalRouteGeometry } from "./regionalCoastalRouteGeometry.ts";
+export { coastalRouteCourse, coastalRouteViews, coastalLandscapeWitnesses, regionalCoastalRouteWaypoints, validateCoastalRouteGeometry } from "./regionalCoastalRouteGeometry.ts";
 export type { CoastalRouteReport } from "./regionalCoastalRouteGeometry.ts";
 
 /** A fixed, source-safe v3 pilot. It reuses the two already verified model
@@ -13,6 +13,8 @@ export type { CoastalRouteReport } from "./regionalCoastalRouteGeometry.ts";
 export async function buildCoastalRouteDocument(mapId = "road_precision") {
   const map = parseMapText(mapExport(regionalCoastalRouteFixture(mapId)));
   const objects = (map.authored_layout as WorldLayout).objects;
+  const course = coastalRouteCourse(map), middle = course.centerline.reduce((a, b) => Math.abs(a.x) < Math.abs(b.x) ? a : b);
+  const lookout = objects.find(object => object.id === "u4-coastal-lookout-deck")!;
   const sectors = COASTAL_ROUTE_SECTORS.map(sector => ({ ...sector, bounds: [...sector.bounds] as [number, number, number, number],
     object_ids: [] as string[], dependencies: [] as string[] }));
   const shared: RegionalManifestDraft["shared_features"] = [];
@@ -31,10 +33,10 @@ export async function buildCoastalRouteDocument(mapId = "road_precision") {
     coordinate_frame: { id: "u4-local-y-up-v1", units: "meters", up_axis: "y", horizontal_scale: 1, vertical_scale: 1, origin: [0, 0, 0] },
     sectors, shared_features: shared,
     anchors: [
-      { id: "u4-coastal-harbor-road-anchor", sector_id: sectors[0].id, surface_id: "u4-coastal-road-harbor", deck_id: "u4-coastal-road-harbor", position: [-304, 6, -37.96] },
-      { id: "u4-coastal-bluffs-road-anchor", sector_id: sectors[1].id, surface_id: "u4-coastal-road-bluffs", deck_id: "u4-coastal-road-bluffs", position: [0, 16, 0] },
-      { id: "u4-coastal-hillside-road-anchor", sector_id: sectors[2].id, surface_id: "u4-coastal-road-hillside", deck_id: "u4-coastal-road-hillside", position: [304, 26, 37.96] },
-      { id: "u4-coastal-lookout-anchor", sector_id: sectors[1].id, surface_id: "u4-coastal-lookout-deck", deck_id: "u4-coastal-lookout-deck", position: [0, 24, 0] },
+      { id: "u4-coastal-harbor-road-anchor", sector_id: sectors[0].id, surface_id: "u4-coastal-road-harbor", deck_id: "u4-coastal-road-harbor", position: [...course.spawns[0].position] },
+      { id: "u4-coastal-bluffs-road-anchor", sector_id: sectors[1].id, surface_id: "u4-coastal-road-bluffs", deck_id: "u4-coastal-road-bluffs", position: [middle.x, middle.y, middle.z] },
+      { id: "u4-coastal-hillside-road-anchor", sector_id: sectors[2].id, surface_id: "u4-coastal-road-hillside", deck_id: "u4-coastal-road-hillside", position: [...course.spawns[1].position] },
+      { id: "u4-coastal-lookout-anchor", sector_id: sectors[1].id, surface_id: "u4-coastal-lookout-deck", deck_id: "u4-coastal-lookout-deck", position: [lookout.position[0], lookout.position[1] + lookout.size[1], lookout.position[2]] },
     ],
     protected_object_ids: ["u4-coastal-protected-plot"], asset_dependencies: await currentRegionalAssetDependencies(),
   }, 3);

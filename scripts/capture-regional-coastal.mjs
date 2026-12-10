@@ -15,6 +15,8 @@ import { exactRegionalCatalogs } from "../frontend/scripts/exact-regional-catalo
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2), index = args.indexOf("--output");
 assert(index >= 0 && args[index + 1], "Use --output /path/to/review-directory");
+const qualityIndex = args.indexOf("--quality"), quality = qualityIndex < 0 ? "balanced" : args[qualityIndex + 1];
+assert(["fast", "balanced", "original"].includes(quality), "Use --quality fast, balanced, or original");
 assert(process.env.REGIONAL_MODEL_SOURCE_ROOT, "REGIONAL_MODEL_SOURCE_ROOT is required");
 const chrome = [process.env.CHROME_BIN, "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"]
   .find(path => path && existsSync(path));
@@ -39,12 +41,14 @@ const source = `
   import * as THREE from "three";
   import { createRoot, extend, advance } from "@react-three/fiber";
   import { AuthoredWorld } from "/src/world/AuthoredWorld.tsx";
+  import { WorldAtmosphere } from "/src/world/WorldAtmosphere.tsx";
   import { RegionalModelContext, regionalModelsCommitted } from "/src/world/regionalModelContext.tsx";
   import { createRegionalByteTransport } from "/src/world/regionalByteTransport.ts";
   import { createRegionalModelPool, prepareRegionalModels } from "/src/world/regionalPreparedModels.ts";
   import { regionalSourceHash, validateRegionalManifestStructure } from "/src/world/regionalManifest.ts";
   import { coastalRouteViews } from "/src/worldBuilder/generation/regionalCoastalRouteGeometry.ts";
   import { useWorldStore } from "/src/store/world/worldStore.ts";
+  import { useRenderSettingsStore } from "/src/store/presentation/renderSettingsStore.ts";
   import fixture from "/tests/fixtures/regional-coastal-route.json";
   extend(THREE);
   const require = (value, message) => { if (!value) throw Error(message); };
@@ -72,18 +76,31 @@ const source = `
     scene.fog = new THREE.Fog("#8fb9d0", 850, 1700);
     const root = createRoot(canvas);
     useWorldStore.setState({ map: fixture });
+    useRenderSettingsStore.setState({ cityQuality:${JSON.stringify(quality)}, environmentMode:"glb", lowDetail:false });
     await root.configure({ gl: renderer, camera, scene, size: { width:1280, height:720, top:0, left:0 },
       dpr:1, frameloop:"never" });
-    root.render(React.createElement(React.Fragment, null,
-      React.createElement("hemisphereLight", { args:["#d8edff", "#a29374", 2.4] }),
-      React.createElement("directionalLight", { position:[-180, 240, 120], intensity:3.5, color:"#fff2d5" }),
+    const renderLayout = layout => root.render(React.createElement(React.Fragment, null,
+      React.createElement(WorldAtmosphere, { preset:fixture.sky, shadows:false, detailedReflections:true }),
       React.createElement(RegionalModelContext.Provider, { value:models },
-        React.createElement(AuthoredWorld, { layout:fixture.authored_layout, tileX:0, tileZ:0,
+        React.createElement(AuthoredWorld, { layout, tileX:0, tileZ:0,
           mode:"glb", cell:fixture.cell, surface:fixture.surface.road_y })),
     ));
+    renderLayout(fixture.authored_layout);
     for (let i=0; i<120 && !regionalModelsCommitted(prepared.resources, models.committed); i++) await frame();
     require(regionalModelsCommitted(prepared.resources, models.committed), "Actual scene models did not commit");
     require(scene.getObjectByName("authored-world"), "The production authored scene is absent");
+    const foliage = scene.getObjectByName("coastal-route-foliage");
+    require(foliage && foliage.userData.instanceCount > 0, "The authored habitats did not produce resident foliage");
+    const foliageGeometries = new Set(), foliageMaterials = new Set(), disposedGeometries = new Set(),
+      disposedMaterials = new Set(), disposedInstances = new Set();
+    foliage.traverse(object => {
+      if (!object.isInstancedMesh) return;
+      object.addEventListener("dispose", () => disposedInstances.add(object.uuid));
+      foliageGeometries.add(object.geometry);
+      for (const material of [object.material, object.customDepthMaterial].flat()) if (material) foliageMaterials.add(material);
+    });
+    foliageGeometries.forEach(geometry => geometry.addEventListener("dispose", () => disposedGeometries.add(geometry.uuid)));
+    foliageMaterials.forEach(material => material.addEventListener("dispose", () => disposedMaterials.add(material.uuid)));
     globalThis.__coastalCapture = async id => {
       const view = coastalRouteViews.find(view => view.id === id);
       require(view, "Unknown repeatable camera");
@@ -101,12 +118,29 @@ const source = `
       return { id, name:view.name, position:view.position, target:view.target,
         drawCalls:renderer.info.render.calls, triangles:renderer.info.render.triangles,
         geometries:renderer.info.memory.geometries, textures:renderer.info.memory.textures, scenePixels,
+        foliage:scene.getObjectByName("coastal-route-foliage")?.userData,
         png:canvas.toDataURL("image/png").split(",")[1] };
     };
     globalThis.__coastalCleanup = async () => {
+      const original = scene.getObjectByName("coastal-route-foliage");
+      const owners = original.children.map(group => group.userData.sourceObjectId).sort();
+      const removed = owners.find(id => id === "u4-coastal-marsh-field") ?? owners[0];
+      const removedGroup = original.children.find(group => group.userData.sourceObjectId === removed);
+      const removedBatches = removedGroup.children.length;
+      renderLayout({ ...fixture.authored_layout, objects:fixture.authored_layout.objects.filter(object => object.id !== removed) });
+      for (let i=0; i<120 && scene.getObjectByName("coastal-habitat-" + removed); i++) await frame();
+      require(!scene.getObjectByName("coastal-habitat-" + removed), "An unloaded habitat retained plant instances");
+      const retained = scene.getObjectByName("coastal-route-foliage").children.map(group => group.userData.sourceObjectId).sort();
+      require(JSON.stringify(retained) === JSON.stringify(owners.filter(id => id !== removed)), "Unloading one habitat changed another owner");
+      require(disposedInstances.size === removedBatches, "Unloaded habitat instance buffers were not released");
+      require(disposedGeometries.size === 0 && disposedMaterials.size === 0, "Unloading one habitat disposed the shared live palette");
+      const ownerRelease = { removed, releasedInstanceBatches:disposedInstances.size, retainedOwners:retained.length };
       root.unmount(); await new Promise(resolve=>setTimeout(resolve,600)); prepared.release();
       require(pool.snapshot().owners===0, "The capture retained decoded-model owners");
-      return { requests, decodedPool:pool.snapshot() };
+      require(disposedGeometries.size === foliageGeometries.size && disposedMaterials.size === foliageMaterials.size,
+        "The unmounted foliage retained shared GPU resources");
+      return { requests, decodedPool:pool.snapshot(), ownerRelease, foliageRelease:{
+        geometries:disposedGeometries.size, materials:disposedMaterials.size, instanceBatches:disposedInstances.size } };
     };
     return { views:coastalRouteViews.map(view=>view.id), modelPlacements:prepared.resources.size,
       objects:fixture.authored_layout.objects.length, modelRequests:requests.length };
@@ -173,11 +207,14 @@ try {
   }
   const cleanup=await evaluate("globalThis.__coastalCleanup()");
   assert.equal(requestedModels.length,2,"Repeated placements must share verified model transfers");
-  const report={schemaVersion:1,verified:true,sourceCommit:execFileSync("git",["rev-parse","HEAD"],{cwd:repo,encoding:"utf8"}).trim(),
+  const workingChanges=execFileSync("git",["status","--porcelain"],{cwd:repo,encoding:"utf8"}).trim().split("\n").filter(Boolean);
+  const report={schemaVersion:2,verified:true,sourceCommit:execFileSync("git",["rev-parse","HEAD"],{cwd:repo,encoding:"utf8"}).trim(),
     sourceTree:execFileSync("git",["rev-parse","HEAD^{tree}"],{cwd:repo,encoding:"utf8"}).trim(),
+    sourceState:workingChanges.length ? "working-tree-preview" : "committed", workingChanges,
+    renderBundleSha256:createHash("sha256").update(bundle).digest("hex"),
     sourceHash:fixture.regional_manifest.source_hash,world:fixture.regional_manifest.world_id,
-    renderer:"production AuthoredWorld / Chromium SwiftShader",viewport:[1280,720],dpr:1,
-    evidence:"Full authored layout loaded for fixed inspection views; separate live test covers residency and driving. No physical-device, boat, or aircraft claim.",
+    renderer:"production AuthoredWorld and WorldAtmosphere / Chromium SwiftShader",quality,viewport:[1280,720],dpr:1,
+    evidence:"Full authored layout loaded for fixed inspection views, followed by a real React habitat-owner unmount. Separate live test covers sector residency and driving. No physical-device, boat, or aircraft claim.",
     ...ready,views,cleanup};
   writeFileSync(join(output,"regional-coastal-review.json"),JSON.stringify(report,null,2)+"\n");
   console.log(JSON.stringify(report));

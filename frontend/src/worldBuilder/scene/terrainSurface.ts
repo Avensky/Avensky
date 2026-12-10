@@ -3,6 +3,7 @@ import { BufferGeometry, Color, Float32BufferAttribute, type DataTexture, type M
 import { cloudNoise } from "../../world/cloudNoise.ts";
 import type { LayoutObject } from "../document/layoutDocument.ts";
 import { terrainIndices } from "../document/terrainGrid.ts";
+import { coastalPaintedRoad } from "./coastalRoadPaint.ts";
 
 type Soil = "grass" | "dirt" | "sand";
 
@@ -67,6 +68,7 @@ export function terrainGeometry(item: LayoutObject, mode: "asphalt" | "concrete"
       }
     }
     mesh.setAttribute("streetBanks", new Float32BufferAttribute(banks,2));
+    if (coastalPaintedRoad(item)) mesh.setAttribute("coastalStripeBanks", new Float32BufferAttribute(banks,2));
   } else if (mode === "concrete") {
     // Signed distances interpolate linearly over each trapezoid, so the
     // curb retains its width on the slanted side and after a resize.

@@ -32,8 +32,7 @@ function footprintMaxX(car) {
   return Math.max(...xs);
 }
 
-function courseAt(points, car) {
-  const course = pilotCourse({ points }), p = pose(car);
+function nearestStation(course, p) {
   let nearest = Infinity, metres = 0;
   for (const span of course.spans) {
     const dx = span.b.x - span.a.x, dz = span.b.z - span.a.z;
@@ -41,7 +40,24 @@ function courseAt(points, car) {
     const gap = Math.hypot(p.x - span.a.x - t * dx, p.z - span.a.z - t * dz);
     if (gap < nearest) { nearest = gap; metres = span.start + t * span.length; }
   }
-  return { course, metres, initial: metres, travelled: 0, stopped: false };
+  return metres;
+}
+
+function courseAt(points, car, stops = []) {
+  const course = pilotCourse({ points }), metres = nearestStation(course, pose(car));
+  return { course, metres, initial: metres, travelled: 0, stopped: false, nextStop: 0,
+    stops: stops.map(stop => ({ id: stop.id, point: stop.stopPoint, metres: nearestStation(course, stop.stopPoint), since: null })),
+    completedStops: [],
+  };
+}
+
+function withRestStops(points, stops) {
+  let remaining = points, result = [];
+  for (const stop of [...stops].sort((a, b) => a.entry.x - b.entry.x)) {
+    result.push(...remaining.filter(point => point.x < stop.entry.x - .001), ...stop.path);
+    remaining = remaining.filter(point => point.x > stop.exit.x + .001);
+  }
+  return [...result, ...remaining];
 }
 
 const joined = (...paths) => paths.flatMap((points, index) => index ? points.slice(1) : points);
@@ -51,12 +67,17 @@ const joined = (...paths) => paths.flatMap((points, index) => index ? points.sli
 // structural here; the Chromium route capture supplies production GLB/draw
 // evidence. The optional private source enables exact model HTTP/hash/cache
 // checks, without substituting public triangles or claiming a browser decode.
-test("two BRZs drive the graded coastal route, recover a failed sector, reconnect and physically return on warm bytes", {
+test("two BRZs use coastal rest stops, recover a failed sector, reconnect and physically return on warm bytes", {
   skip: !binary && "Set AVENSKY_TEST_GAME_BIN to the built staging-capable server",
   timeout: 240_000,
 }, async t => {
   const document = JSON.parse(await readFile(new URL("../../frontend/tests/fixtures/regional-coastal-route.json", import.meta.url), "utf8"));
   const route = coastalRouteCourse(document), manifest = document.regional_manifest;
+  assert.equal(route.restStops.length, 2);
+  const scenicForward = withRestStops(route.forward, route.restStops);
+  const scenicFromWestSpawn = withRestStops(route.fromWestSpawn, route.restStops);
+  const expectedElevation = [...route.forward, ...route.reverse, ...route.restStops.flatMap(stop => stop.path)].map(point => point.y);
+  const expectedRoadElevation = [Math.min(...expectedElevation), Math.max(...expectedElevation)];
   assert.equal(manifest.version, 3);
   assert.equal(route.sectors.length, 3);
   const [westSector, middleSector, eastSector] = [...route.sectors].sort((a, b) => a.bounds[0] - b.bounds[0]);
@@ -73,8 +94,13 @@ test("two BRZs drive the graded coastal route, recover a failed sector, reconnec
   }, { document, modelSourceRoot });
   const readyGateway = await regionalPayloadGateway(undefined, { document, modelSourceRoot });
   const started = performance.now();
+  let progress = { phase: "Authenticated setup", elapsedMs: 0 };
+  const trace = event => console.info("Coastal replay " + JSON.stringify({ event, ...progress }));
+  const aborted = () => trace("aborted");
+  t.signal.addEventListener("abort", aborted, { once: true });
+  trace("started");
   try {
-    await withDrivers(async connect => {
+    const drive = async connect => {
       const first = await connect("CoastWest", "male"), second = await connect("CoastEast", "female");
       const { world_id } = await first.ok("world_create", { name: "Coastal route acceptance", map: document.map_id, listed: true });
       await first.ok("mode_join", { mode: "editor", hero: "brz", map: document.map_id });
@@ -88,8 +114,11 @@ test("two BRZs drive the graded coastal route, recover a failed sector, reconnec
         const packet = driver.latest.get("map_snapshot");
         assert.equal(packet.world_id, world_id);
         assert.deepEqual(packet.data.authored_layout, { ...document.authored_layout,
+          objects: document.authored_layout.objects.map(item => ({ ...item,
+            parts: item.parts.map(part => ({ ...part, solid: part.solid ?? true })),
+          })),
           spawns: document.authored_layout.spawns.map(spawn => ({ ...spawn, position: spawn.position.map(Math.fround), yaw: Math.fround(spawn.yaw) })),
-        }, "The admitted source preserves the route, with protocol f32 spawn coordinates");
+        }, "The admitted source preserves the route, with protocol f32 spawns and explicit default-solid parts");
         assert.deepEqual(packet.data.regional_manifest, manifest);
         return { ...packet.data, schema_version: 2, roads: [], buildings: [], combat_world_id: world_id };
       };
@@ -108,15 +137,23 @@ test("two BRZs drive the graded coastal route, recover a failed sector, reconnec
         driver.send({ type: "input", seq, dt: 1 / 30, throttle, brake, steer,
           handbrake: 0, vehicleMask: 1, playerMask: 0 });
       };
-      let legs = [courseAt(route.fromWestSpawn, west.vehicle()), courseAt(route.fromEastSpawn, east.vehicle())];
+      let legs = [courseAt(scenicFromWestSpawn, west.vehicle(), route.restStops), courseAt(route.fromEastSpawn, east.vehicle())];
       const stop = () => drivers.forEach(driver => input(driver));
       const steer = () => drivers.forEach((driver, index) => {
         const leg = legs[index], car = driver.vehicle(), p = pose(car);
         const control = driveLane(leg.course, p, leg.metres);
         leg.metres = control.metres; leg.travelled = leg.metres - leg.initial;
-        const remaining = leg.course.length - leg.metres;
+        const currentStop = leg.stops[leg.nextStop];
+        if (currentStop && Math.hypot(p.x - currentStop.point.x, p.z - currentStop.point.z) < 2 && p.speed < .2) {
+          const tick = driver.latest.get("snapshot").data.tick;
+          currentStop.since ??= tick;
+          if (tick - currentStop.since >= 30) { leg.completedStops.push(currentStop.id); leg.nextStop++; }
+          input(driver); return;
+        }
+        if (currentStop) currentStop.since = null;
+        const remaining = (currentStop?.metres ?? leg.course.length) - leg.metres;
         const last = leg.course.spans.at(-1).b;
-        const atEnd = remaining < 1.5 && Math.hypot(p.x - last.x, p.z - last.z) < 2;
+        const atEnd = !currentStop && remaining < 1.5 && Math.hypot(p.x - last.x, p.z - last.z) < 2;
         leg.stopped ||= atEnd && p.speed < .2;
         if (leg.stopped || control.finished || remaining < .65) { input(driver); return; }
         const target = Math.min(12, Math.sqrt(4 * Math.max(.2, remaining)));
@@ -127,6 +164,7 @@ test("two BRZs drive the graded coastal route, recover a failed sector, reconnec
       const ticks = [new Set(), new Set()];
       const surfaces = drivers.map(() => drivers.map(() => new Set()));
       const crossingViews = drivers.map(() => drivers.map(() => [new Set(), new Set()]));
+      const stoppedViews = drivers.map(() => drivers.map(() => new Map()));
       const roadElevationByDriver = drivers.map(() => [Infinity, -Infinity]);
       let minClearance = Infinity, maxClearance = -Infinity, maxWheelError = 0, minRoad = Infinity, maxRoad = -Infinity;
       let direction = 0;
@@ -164,24 +202,52 @@ test("two BRZs drive the graded coastal route, recover a failed sector, reconnec
             const towardsEast = (index === 0) !== Boolean(direction);
             if (towardsEast ? x > seam + 5 : x < seam - 5) crossingViews[observerIndex][index][direction].add(seam);
           }
+          for (const stop of route.restStops) if (car.speed < .2 && Math.hypot(x - stop.stopPoint.x, z - stop.stopPoint.z) < 2) {
+            const recorded = stoppedViews[observerIndex][index].get(stop.id) ?? { firstTick: snapshot.data.tick, lastTick: snapshot.data.tick };
+            recorded.lastTick = snapshot.data.tick; stoppedViews[observerIndex][index].set(stop.id, recorded);
+          }
           return car;
         });
       });
+      const phaseTiming = [];
       const phase = async (label, seconds, done, controls = steer, inspect = () => {}) => {
         const startTick = Math.min(...drivers.map(driver => driver.latest.get("snapshot").data.tick));
         const began = performance.now();
+        let lastTrace = began - 10_000;
+        const advancing = legs.map(leg => ({ metres: leg.metres, tick: startTick }));
         for (;;) {
           t.signal.throwIfAborted();
           active.forEach(session => session.step());
           const views = observe();
           const elapsedTicks = Math.min(...drivers.map(driver => driver.latest.get("snapshot").data.tick)) - startTick;
+          progress = { phase: label, elapsedMs: Math.round(performance.now() - started),
+            phaseMs: Math.round(performance.now() - began), elapsedTicks,
+            cars: drivers.map((driver, index) => {
+              const leg = legs[index], car = driver.vehicle(), stop = leg.stops[leg.nextStop];
+              const state = driver.latest.get("regional_state");
+              return { position: car.position, speed: car.speed, metres: leg.metres, length: leg.course.length,
+                stopped: leg.stopped, completedStops: leg.completedStops,
+                nextStop: stop && { id: stop.id, remaining: stop.metres - leg.metres, since: stop.since,
+                  distance: Math.hypot(car.position[0] - stop.point.x, car.position[2] - stop.point.z) },
+                held: state.held, ready: state.ready, required: state.required };
+            }) };
+          if (performance.now() - lastTrace >= 10_000) { trace("progress"); lastTrace = performance.now(); }
           inspect(views, elapsedTicks);
-          if (done(views, elapsedTicks)) return views;
+          if (done(views, elapsedTicks)) {
+            phaseTiming.push({ phase: label, wallMs: progress.phaseMs, simulationTicks: elapsedTicks });
+            trace("completed"); return views;
+          }
           assert.ok(elapsedTicks < seconds * 60 && performance.now() - began < seconds * 1500 + 5000,
-            label + " timed out: " + JSON.stringify({ elapsedTicks,
-              positions: views.map(row => row.map(car => car.position)), legs: legs.map(leg => ({ metres: leg.metres, length: leg.course.length })),
-              readiness: drivers.map(driver => driver.latest.get("regional_state")),
-              streams: active.map(session => session.controller.snapshot()) }));
+            label + " timed out: " + JSON.stringify({ ...progress, streams: active.map(session => session.controller.snapshot()) }));
+          if (controls === steer) drivers.forEach((driver, index) => {
+            const leg = legs[index], tick = driver.latest.get("snapshot").data.tick, state = driver.latest.get("regional_state");
+            const checkpoint = advancing[index], stop = leg.stops[leg.nextStop];
+            if (leg.stopped || state.held || (stop && stop.since !== null) || leg.metres - checkpoint.metres >= .5) {
+              checkpoint.metres = leg.metres; checkpoint.tick = tick;
+            }
+            assert.ok(tick - checkpoint.tick < 600,
+              "A ready BRZ made no physical route progress for ten simulation seconds: " + JSON.stringify(progress));
+          });
           controls();
           await pause(33);
         }
@@ -219,6 +285,7 @@ test("two BRZs drive the graded coastal route, recover a failed sector, reconnec
         });
       westStream.presented = true;
       await phase("Both BRZs reach the opposite end", 85, () => legs.every(leg => leg.stopped));
+      assert.deepEqual(legs[0].completedStops, route.restStops.map(stop => stop.id), "The first BRZ stops on both physical pull-offs before rejoining");
       assert.ok(drivers.every((driver, index) => index === 0 ? driver.vehicle().position[0] > 315 : driver.vehicle().position[0] < -315));
       for (const observer of crossingViews) for (const driver of observer) assert.equal(driver[0].size, 2, "Both observers saw both outbound sector crossings");
       const completedPayloads = gateway => new Set(gateway.requests.filter(request => request.kind === "sector" && request.completed).map(request => request.sectorId));
@@ -256,34 +323,57 @@ test("two BRZs drive the graded coastal route, recover a failed sector, reconnec
       westStream.presented = true;
       await phase("Fresh readiness before turning", 5, () => west.latest.get("regional_state").ready.includes(eastSector.id), stop);
       direction = 1;
-      legs = [courseAt(joined(route.eastTurn, route.reverse), west.vehicle()), courseAt(joined(route.westTurn, route.forward), east.vehicle())];
+      legs = [courseAt(joined(route.eastTurn, route.reverse), west.vehicle()),
+        courseAt(joined(route.westTurn, scenicForward), east.vehicle(), route.restStops)];
       const finalViews = await phase("Physical turnarounds and warm return", 110, () => legs.every(leg => leg.stopped));
+      assert.deepEqual(legs[1].completedStops, route.restStops.map(stop => stop.id), "The second BRZ uses both pull-offs during its warm return");
       for (const observer of crossingViews) for (const driver of observer) assert.equal(driver[1].size, 2, "Both observers saw both return sector crossings");
       assert.ok(finalViews.every(row => row[0].position[0] < -315 && row[1].position[0] > 315));
       assert.deepEqual([blockedGateway.requests.length, readyGateway.requests.length], beforeWarm,
         "The full return reuses verified payload and model bytes without another HTTP GET");
-      assert.ok(roadElevationByDriver.every(([low, high]) => high - low > 19), "Both cars physically climb and descend the authored elevation change");
+      assert.ok(roadElevationByDriver.every(([low, high]) => low <= expectedRoadElevation[0] + .05 && high >= expectedRoadElevation[1] - .05),
+        "Both cars traverse the actual low coastal road profile, including its crest and pull-offs");
       const roadIds = new Set(route.joins.flatMap(join => [join.from, join.to]));
       for (const observer of surfaces) for (const [index, driven] of observer.entries()) {
         assert.ok([...roadIds].every(id => driven.has(id)), "Every measured approach and graded road carried both cars");
         assert.ok(driven.has(index === 0 ? "u4-coastal-turn-hillside" : "u4-coastal-turn-harbor"),
           "Both observers saw the actual physical turnaround");
+        assert.ok(route.restStops.every(stop => driven.has(stop.surfaceId)), "Every BRZ's tires reach both actual pull-off surfaces");
+      }
+      for (const observer of stoppedViews) for (const driver of observer) for (const stop of route.restStops) {
+        const seen = driver.get(stop.id);
+        assert.ok(seen && seen.lastTick - seen.firstTick >= 24, "Both clients observe the stopped BRZ before its rest-stop departure");
       }
       assert.ok(ticks.every(values => values.size > 300));
       t.diagnostic(JSON.stringify({ world_id, map_revision: map.map_revision, source_hash: manifest.source_hash,
         rendererBoundary: "structural-presented-token; actual model decode/draw belongs to Chromium route capture",
         modelBytes: verifyModelBytes ? "exact-private-GLB HTTP length/SHA-256 verified" : "public payload contract; private model bytes not loaded",
         cacheBackend: "production cache with test IndexedDB transaction scheduler",
-        elapsedMs: Math.round(performance.now() - started), sectors: route.sectors.map(sector => sector.id),
+        elapsedMs: Math.round(performance.now() - started), phaseTiming, sectors: route.sectors.map(sector => sector.id),
         holdTicks, furthestHeldFootprint, peerMetresWhileHeld: peerAtHold - heldViews[0][1].position[0],
         coldRequests: beforeWarm, coldModelRequests: [blockedGateway, readyGateway].map(gateway => gateway.requests.filter(request => request.kind === "model").length),
         warmRequests: [blockedGateway.requests.length - beforeWarm[0], readyGateway.requests.length - beforeWarm[1]],
         restored: restored.reason, outboundMetres, returnMetres: legs.map(leg => leg.travelled),
-        roadElevation: [minRoad, maxRoad], roadElevationByDriver, chassisClearance: [minClearance, maxClearance], maxWheelError,
+        expectedRoadElevation, roadElevation: [minRoad, maxRoad], roadElevationByDriver,
+        stoppedViews: stoppedViews.map(row => row.map(stops => Object.fromEntries(stops))),
+        chassisClearance: [minClearance, maxClearance], maxWheelError,
         observedSurfaces: surfaces.map(row => row.map(values => [...values].sort())),
         finalPositions: finalViews.map(row => row.map(car => car.position)) }));
+    };
+    await withDrivers(async connect => {
+      try {
+        await drive(connect);
+      } catch (error) {
+        console.error("Coastal replay failed before cleanup: " + error.stack);
+        trace("failed");
+        throw error;
+      } finally {
+        sessions.forEach(session => session.dispose());
+        stalled.resolve();
+      }
     });
   } finally {
+    t.signal.removeEventListener("abort", aborted);
     sessions.forEach(session => session.dispose());
     stalled.resolve();
     await Promise.all([blockedGateway.close(), readyGateway.close()]);
