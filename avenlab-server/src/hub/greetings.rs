@@ -5,12 +5,14 @@ use super::*;
 const OFFER_TICKS: u64 = 240;
 const HANDSHAKE_TICKS: u64 = 126;
 const FIVE_TICKS: u64 = 90;
+const BUMP_TICKS: u64 = 96;
 
 #[derive(Copy, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Kind {
     Handshake,
     HighFive,
+    FistBump,
     Cancel,
 }
 
@@ -39,10 +41,11 @@ pub(super) struct Frame<'a> {
 }
 
 fn duration(kind: Kind) -> u64 {
-    if kind == Kind::HighFive {
-        FIVE_TICKS
-    } else {
-        HANDSHAKE_TICKS
+    match kind {
+        Kind::HighFive => FIVE_TICKS,
+        Kind::FistBump => BUMP_TICKS,
+        Kind::Handshake => HANDSHAKE_TICKS,
+        Kind::Cancel => 0,
     }
 }
 
@@ -238,7 +241,7 @@ mod tests {
     }
     #[test]
     fn reciprocal_request_runs_once_and_never_moves_players() {
-        for kind in [Kind::Handshake, Kind::HighFive] {
+        for kind in [Kind::Handshake, Kind::HighFive, Kind::FistBump] {
             let (mut h, w) = pair();
             send(&mut h, "a", "b", kind, 1);
             step(&mut h, &w, 1);
@@ -273,38 +276,40 @@ mod tests {
     }
     #[test]
     fn separation_walls_turns_and_cancellation_stop_both_sides() {
-        for case in 0..8 {
-            let (mut h, mut w) = pair();
-            send(&mut h, "a", "b", Kind::HighFive, 1);
-            send(&mut h, "b", "a", Kind::HighFive, 1);
-            step(&mut h, &w, 1);
-            assert_eq!(h.greetings.0.len(), 2);
-            match case {
-                0 => h.walkers.get_mut("b").unwrap().feet.z = 1.25,
-                1 => h.walkers.get_mut("a").unwrap().yaw = 1.6,
-                2 => h.suspend("b"),
-                3 => send(&mut h, "a", "b", Kind::Cancel, 2),
-                4 => {
-                    w.colliders.insert(
-                        ColliderBuilder::cuboid(1., 0.05, 0.01)
-                            .translation(Vector::new(0., 1.2, 0.41))
-                            .build(),
-                    );
-                    w.query_pipeline.update(&w.colliders);
+        for kind in [Kind::HighFive, Kind::FistBump] {
+            for case in 0..8 {
+                let (mut h, mut w) = pair();
+                send(&mut h, "a", "b", kind, 1);
+                send(&mut h, "b", "a", kind, 1);
+                step(&mut h, &w, 1);
+                assert_eq!(h.greetings.0.len(), 2);
+                match case {
+                    0 => h.walkers.get_mut("b").unwrap().feet.z = 1.25,
+                    1 => h.walkers.get_mut("a").unwrap().yaw = 1.6,
+                    2 => h.suspend("b"),
+                    3 => send(&mut h, "a", "b", Kind::Cancel, 2),
+                    4 => {
+                        w.colliders.insert(
+                            ColliderBuilder::cuboid(1., 0.05, 0.01)
+                                .translation(Vector::new(0., 1.2, 0.41))
+                                .build(),
+                        );
+                        w.query_pipeline.update(&w.colliders);
+                    }
+                    5 => h.input(
+                        "a",
+                        Motion {
+                            x: 1.,
+                            ..Motion::default()
+                        },
+                        2,
+                    ),
+                    6 => h.walkers.get_mut("b").unwrap().feet.y = 0.8,
+                    _ => h.remove("b"),
                 }
-                5 => h.input(
-                    "a",
-                    Motion {
-                        x: 1.,
-                        ..Motion::default()
-                    },
-                    2,
-                ),
-                6 => h.walkers.get_mut("b").unwrap().feet.y = 0.8,
-                _ => h.remove("b"),
+                h.step(&w, 2);
+                assert!(h.greetings.0.is_empty(), "case {case}");
             }
-            h.step(&w, 2);
-            assert!(h.greetings.0.is_empty(), "case {case}");
         }
     }
     #[test]

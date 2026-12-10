@@ -22,13 +22,13 @@ export type { HubMotionPresentation } from "./hubMotionPresentation";
 
 export type HubGesture = { kind: "talk" | "toss" | "catch"; startedAt: number };
 type Pose = Emote["keys"][number][1];
-type Motion = "idle" | "walk" | "brisk" | "run" | "backRun" | "backWalk" | VaultMotion | HubJumpMotion | "runningJump" | "pullUp" | "air" | "tread" | "swim" | "climb" | "hang" | "shimmy" | "corner" | "dead" | HubGesture["kind"] | ParkourClip | "hailCab" | "pickupThanks" | "handshake" | "highFive";
-const motions: readonly Motion[] = ["idle", "walk", "brisk", "run", "backRun", "backWalk", ...VAULT_MOTIONS, ...HUB_JUMP_MOTIONS, "runningJump", "pullUp", "air", "tread", "swim", "climb", "hang", "shimmy", "corner", ...PARKOUR_CLIPS, "dead", "talk", "toss", "catch", "hailCab", "pickupThanks", "handshake", "highFive"];
+type Motion = "idle" | "walk" | "brisk" | "run" | "backRun" | "backWalk" | VaultMotion | HubJumpMotion | "runningJump" | "pullUp" | "air" | "tread" | "swim" | "climb" | "hang" | "shimmy" | "corner" | "dead" | HubGesture["kind"] | ParkourClip | "hailCab" | "pickupThanks" | "handshake" | "highFive" | "fistBump";
+const motions: readonly Motion[] = ["idle", "walk", "brisk", "run", "backRun", "backWalk", ...VAULT_MOTIONS, ...HUB_JUMP_MOTIONS, "runningJump", "pullUp", "air", "tread", "swim", "climb", "hang", "shimmy", "corner", ...PARKOUR_CLIPS, "dead", "talk", "toss", "catch", "hailCab", "pickupThanks", "handshake", "highFive", "fistBump"];
 type MotionState = { weights: Record<Motion, number>; speed: number; gestureTime: number };
 const createMotionState = (): MotionState => ({
   weights: { idle: 1, walk: 0, brisk: 0, run: 0, backRun: 0, backWalk: 0, vault: 0, vaultLowFar: 0, vaultHighNear: 0, vaultHighFar: 0,
     wallRunL: 0, wallRunR: 0, wallKickL: 0, wallKickR: 0, ledgeLeapL: 0, ledgeLeapR: 0,
-    hailCab: 0, pickupThanks: 0, handshake: 0, highFive: 0, heavyLand: 0, releaseGrip: 0, downClimb: 0, wallHold: 0,
+    hailCab: 0, pickupThanks: 0, handshake: 0, highFive: 0, fistBump: 0, heavyLand: 0, releaseGrip: 0, downClimb: 0, wallHold: 0,
     jumpTakeoff: 0, jumpRise: 0, jumpApex: 0, jumpFall: 0, jumpLand: 0, runningJump: 0, pullUp: 0, air: 0, tread: 0, swim: 0, climb: 0, hang: 0, shimmy: 0, corner: 0, dead: 0, talk: 0, toss: 0, catch: 0 },
   speed: 0, gestureTime: 0,
 });
@@ -242,7 +242,7 @@ function sampleMotionWeights(actor: MotionInput, gesture: HubGesture | undefined
   weights.hang = 0; weights.shimmy = 0; weights.corner = 0; weights.dead = 0;
   weights.talk = 0; weights.toss = 0; weights.catch = 0;
   weights.hailCab = weights.pickupThanks = 0;
-  weights.handshake = weights.highFive = 0;
+  weights.handshake = weights.highFive = weights.fistBump = 0;
   if (actor.swimming) {
     const stroke = MathUtils.smoothstep(speed, .08, .7);
     weights.idle = weights.walk = weights.brisk = weights.run = weights.air = 0;
@@ -461,9 +461,15 @@ export function createHubCharacterMotion(root: Object3D) {
       const partner = supportedGround && !pull && !actor.taxi && transitions.land === 0 &&
         Math.abs(actor.speed) < .035 ? actor.partner : undefined;
       if (partner) {
-        const cue = partner.kind === "handshake" ? "handshake" : "highFive";
+        const cue = partner.kind === "fist_bump" ? "fistBump" : partner.kind === "handshake" ? "handshake" : "highFive";
         for (const key of motions) state.weights[key] = key === cue ? 1 : 0;
         greetingPhase = greetingClock(partner, dt);
+        if (cue === "fistBump") {
+          const reach = MathUtils.smoothstep(greetingPhase, 0, .13) *
+            (1 - MathUtils.smootherstep(greetingPhase, .75, .96));
+          state.weights.idle = 1 - reach;
+          state.weights.fistBump = reach;
+        }
       } else greetingClock(undefined, dt);
       if (shown.feet && Number.isFinite(shown.yaw)) {
         const dx = shown.feet[0] - priorFeet.x, dz = shown.feet[2] - priorFeet.z;
@@ -516,7 +522,7 @@ export function createHubCharacterMotion(root: Object3D) {
           : motion === "jumpLand" || motion === "heavyLand" ? Math.min(landingElapsed, clips[index].duration * .999)
           : motion === "jumpRise" || motion === "jumpApex" || motion === "jumpFall" || motion === "air" ? .5
           : motion === "hailCab" || motion === "pickupThanks" ? Math.min(pickupElapsed, clips[index].duration * .999)
-          : motion === "handshake" || motion === "highFive" ? greetingPhase * clips[index].duration
+          : motion === "handshake" || motion === "highFive" || motion === "fistBump" ? greetingPhase * clips[index].duration
           : motion === "toss" || motion === "catch" ? MathUtils.clamp(state.gestureTime, 0, clips[index].duration)
           : (motion === "talk" && gesture?.kind === "talk" ? state.gestureTime : time) % clips[index].duration;
       }

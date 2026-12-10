@@ -7,7 +7,7 @@ import { decodeHubCharacters, hubActorId, MAX_HUB_CHARACTERS } from "./hubCharac
 import { decodeHubTransition, finishHubTransitionPreparation, receiveHubTransitions, resetHubTransitions, useHubTransitionStore, type HubVehicleTransition } from "./hubTransitionStore";
 
 import { decodeTaxiPickup, type TaxiPickup } from "./taxiPickup";
-import { resolveGreetings, type Greeting, type PartnerContact } from "./hubGreetings";
+import { greetingKinds, resolveGreetings, type Greeting, type PartnerContact } from "./hubGreetings";
 
 export type HubParkour = {
   kind: "wall_run" | "wall_kick" | "ledge_leap"; side: 1 | -1;
@@ -132,7 +132,7 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
     const taxi = decodeTaxiPickup(entry.taxi);
     const greeting = entry.greeting;
     if (greeting !== undefined && (!greeting || typeof greeting !== "object" || Array.isArray(greeting) ||
-      !hubActorId(greeting.peer) || !["handshake", "high_five"].includes(greeting.kind) ||
+      !hubActorId(greeting.peer) || !greetingKinds.includes(greeting.kind) ||
       (greeting.progress !== undefined && (!Number.isFinite(greeting.progress) ||
         greeting.progress < 0 || greeting.progress > 1)))) return;
     rows[entry.id] = { id: entry.id, feet: [...entry.feet] as [number, number, number], yaw: entry.yaw,

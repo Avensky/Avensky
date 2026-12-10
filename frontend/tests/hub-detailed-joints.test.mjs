@@ -208,7 +208,24 @@ test("hard impacts bend both rigs and pickup cues run once without moving the ac
   } finally {await vite.close();}
 });
 
-test("reciprocal contacts align both palm centers with opposite normals across body sizes", async () => {
+test("greeting clocks bridge late packets, cap stale predictions and reset on cancellation", async () => {
+  const { createGreetingClock } = await import("../src/game/hub/hubGreetingMotion.ts");
+  for (const [kind, seconds] of [["handshake",2.1],["high_five",1.5],["fist_bump",1.6]]) {
+    const sample = createGreetingClock();
+    const packet = { kind, progress:.25, other:[0,0,.82] };
+    const dt = 1/60;
+    assert.equal(sample(packet,dt),.25);
+    for (let i=0;i<30;i++) sample(packet,dt);
+    const stalled = sample(packet,dt);
+    assert.ok(Math.abs(stalled - .25 - .06/seconds) < 1e-6);
+    const recovery = sample({...packet,progress:.46},dt);
+    assert.ok(recovery > stalled && recovery - stalled <= 1.51 * dt / seconds);
+    assert.equal(sample(undefined,dt),0);
+    assert.equal(sample({...packet,progress:0},dt),0);
+  }
+});
+
+test("paired greetings align palms or curled knuckles across body sizes and fade after interruption", async () => {
   const vite=await createServer({
     mode:"staging",server:{middlewareMode:true,hmr:false,ws:false},
     appType:"custom",logLevel:"error",optimizeDeps:{noDiscovery:true,include:[]},
@@ -226,10 +243,11 @@ test("reciprocal contacts align both palm centers with opposite normals across b
       const hand = driverHand(scene, "r");
       const center = () => hand.hand.getWorldPosition(new Vector3()).lerp(hand.middle.getWorldPosition(new Vector3()), .5);
       const normal = () => hand.palm.clone().transformDirection(hand.hand.matrixWorld);
-      actors.push({parent, center, normal, motion:createHubCharacterMotion(scene)});
+      const knuckle = () => named(scene,"middle_02_r").getWorldPosition(new Vector3());
+      actors.push({parent, center, normal, knuckle, motion:createHubCharacterMotion(scene)});
     }
     const [a,b] = actors;
-    for (const kind of ["handshake","high_five"]) for (const hz of [30,60,120]) {
+    for (const kind of ["handshake","high_five","fist_bump"]) for (const hz of [30,60,120]) {
       for (const [distance,slope,angle] of [[.7,-.08,-.33],[.8,0,0],[.9,.08,.33],[.9,-.08,-.33]]) {
         const yaw = .76;
         a.parent.position.set(7,2,-4);
@@ -237,7 +255,7 @@ test("reciprocal contacts align both palm centers with opposite normals across b
         a.parent.rotation.y = yaw + angle;
         b.parent.rotation.y = yaw + Math.PI - angle;
         for (const r of actors) { r.motion.reset(); r.feet = r.parent.position.toArray(); }
-        const duration = kind === "handshake" ? 2.1 : 1.5;
+        const duration = kind === "handshake" ? 2.1 : kind === "fist_bump" ? 1.6 : 1.5;
         const advance = (r, other, phase) => {
           const { feet, parent } = r, yaw = parent.rotation.y;
           const partner = phase === undefined ? undefined : {kind, progress:phase, other:other.feet};
@@ -245,11 +263,25 @@ test("reciprocal contacts align both palm centers with opposite normals across b
           parent.updateMatrixWorld(true);
           assert.deepEqual(parent.position.toArray(),feet);
         };
-        let contacts = 0;
-        for (let i=0;i<hz*duration*.70;i++) {
+        let contacts = 0, last;
+        const bump = kind === "fist_bump";
+        const cancelEarly = bump && angle === 0;
+        for (let i=0;i<hz*duration*(cancelEarly ? .51 : bump ? 1 : .70);i++) {
           const phase = Math.floor(i*20/hz)/(20*duration);
           advance(a,b,phase); advance(b,a,phase);
-          if (kind==="handshake" ? phase>=.36 && phase<.64 : phase>=.46 && phase<=.50) {
+          if (bump) {
+            const now = actors.map(r=>r.knuckle());
+            if (last) for (const [j,point] of now.entries())
+              assert.ok(point.distanceTo(last[j])*hz < 3.6, "no snap during approach or recoil");
+            last = now;
+            const gap = now[0].distanceTo(now[1]);
+            assert.ok(gap > .016, "curled knuckles stay on opposite sides");
+            if (phase>=.46 && phase<=.50) {
+              assert.ok(Math.abs(gap-.018)<.004, `knuckle separation ${gap}`);
+              assert.ok(a.normal().y < -.98 && b.normal().y < -.98);
+              contacts++;
+            }
+          } else if (kind==="handshake" ? phase>=.36 && phase<.64 : phase>=.46 && phase<=.50) {
             const separation = a.center().distanceTo(b.center());
             assert.ok(Math.abs(separation-.042)<.004, `${kind} at ${hz} Hz, palm separation ${separation}`);
             assert.ok(a.normal().dot(b.normal()) < -.98);
@@ -258,7 +290,11 @@ test("reciprocal contacts align both palm centers with opposite normals across b
           }
         }
         assert.ok(contacts > 0);
-        for (let n=0;n<hz*.55;n++) {advance(a,b);advance(b,a);}
+        for (let n=0;n<hz*.55;n++) {
+          advance(a,b);advance(b,a);
+          if (last && n===0) for (const [j,r] of actors.entries())
+            assert.ok(r.knuckle().distanceTo(last[j])*hz < 3.6, "first unpaired frame eases out");
+        }
         assert.ok(a.center().distanceTo(b.center()) > .45, "cancelled pair releases both hands");
       }
     }

@@ -39,11 +39,16 @@ export function createHubHandContacts(root: Object3D) {
   const goal = new Vector3(), pole = new Vector3(), axis = new Vector3(), normal = new Vector3();
   const pivot = new Vector3(), shoulder = new Vector3(), other = new Vector3();
   const parent = new Quaternion(), turn = new Quaternion();
-  let applied = false, weight = 0, held = 0;
+  let applied = false, weight = 0, held = 0, release = 0;
+  const bumpArm = [right.shoulder, right.elbow, right.hand].map(bone => ({
+    bone, last: new Quaternion(), original: new Quaternion(),
+  }));
+  const knuckle = root.getObjectByName("middle_02_r");
 
   // A paused Three action can leave unchanged tracks untouched on the next
   // sample. Always put the original mixer result back before sampling again.
   function restore() {
+    if (release > 0 && !applied) for (const j of bumpArm) j.bone.quaternion.copy(j.original);
     if (!applied) return;
     for (const j of joints) j.bone.quaternion.copy(j.original);
     pelvis!.position.copy(originalHip);
@@ -72,7 +77,7 @@ export function createHubHandContacts(root: Object3D) {
   }
   return {
     restore,
-    reset() { restore(); weight = held = left.gripOffset = right.gripOffset = 0; },
+    reset() { restore(); weight = held = release = left.gripOffset = right.gripOffset = 0; },
     apply(actor: HubMotionActor, dt: number, time: number, displayedProgress: number, load?: HubBalance,
       travel?: LedgeTravel, airPhase = 0, greetingPhase?: number) {
       const run = actor.parkour?.kind === "wall_run" && !actor.dead && !actor.climbing &&
@@ -84,6 +89,20 @@ export function createHubHandContacts(root: Object3D) {
       held = hanging ? held + dt : 0;
       const vault = actor.vaulting === true;
       const pair = greetingPhase !== undefined && !weight && !contact && !vault && actor.feet ? actor.partner : undefined;
+      // A cancellation removes the target immediately. Relax the last arm
+      // pose into the current mixer pose, even when the other actor vanished.
+      if (release > 0) {
+        release = !pair && !contact && !vault && !load && !run && actor.grounded && !actor.dead
+          ? Math.max(0, release - dt / .16) : 0;
+        if (release > 0) {
+          for (const j of bumpArm) {
+            j.original.copy(j.bone.quaternion);
+            j.bone.quaternion.slerp(j.last, MathUtils.smoothstep(release, 0, 1));
+          }
+          pelvis.updateWorldMatrix(true, true);
+          return;
+        }
+      }
       if (!contact && !vault && !weight && !load && !run && !pair) return;
       const progress = actor.vault_progress ?? 0;
       const tick = displayedProgress * VAULT_DURATION * 60;
@@ -125,7 +144,10 @@ export function createHubHandContacts(root: Object3D) {
         inverse.copy(rotation).invert();
         if (pair && actor.feet && greetingPhase !== undefined) {
           const p = greetingPhase, high = pair.kind === "high_five";
-          const lock = high
+          const bump = pair.kind === "fist_bump";
+          const lock = bump
+            ? MathUtils.smootherstep(p, .12, .385) * (1 - MathUtils.smootherstep(p, .605, .86))
+            : high
             ? MathUtils.smoothstep(p, .29, .46) * (1 - MathUtils.smoothstep(p, .53, .68))
             : MathUtils.smoothstep(p, .13, .33) * (1 - MathUtils.smoothstep(p, .69, .88));
           if (!lock) return;
@@ -135,18 +157,31 @@ export function createHubHandContacts(root: Object3D) {
           if (length < .69 || length > .91) return;
           // Both partners derive the same plane from the two server positions.
           // The wrist stays half a measured palm behind the contact surface.
-          const lift = high ? 1.55 : 1.23 + .045 * Math.cos(2 * Math.PI * (p - .35) / .30);
+          const touch = MathUtils.smootherstep(p, .29, .46) * (1 - MathUtils.smootherstep(p, .525, .69));
+          const lift = bump ? 1.29 - .032 * (1 - touch)
+            : high ? 1.55 : 1.23 + .045 * Math.cos(2 * Math.PI * (p - .35) / .30);
           goal.set((feet[0] + pair.other[0]) * .5 - displayed[0],
             (feet[1] + pair.other[1]) * .5 - displayed[1] + lift,
             (feet[2] + pair.other[2]) * .5 - displayed[2]).add(origin);
-          if (high) {
+          if (bump) {
+            // Meet at the middle knuckles. Leave room for the curled digits
+            // and start withdrawing before blending back to the authored arm.
+            axis.set(dx / length, 0, dz / length);
+            normal.set(0, -1, 0);
+            // Project the curled middle finger along the wrist axis. Different
+            // rigs have different overhangs beyond the base of the finger.
+            right.middle.getWorldPosition(pivot);
+            other.copy(pivot).sub(right.hand.getWorldPosition(shoulder)).normalize();
+            const overhang = knuckle ? Math.max(0, knuckle.getWorldPosition(shoulder).sub(pivot).dot(other)) : .016;
+            goal.addScaledVector(axis, -right.palmLength - overhang - .009 - .068 * (1 - touch));
+          } else if (high) {
             axis.set(0, 1, 0);
             normal.set(dx / length, 0, dz / length);
           } else {
             axis.set(dx / length, .08, dz / length).normalize();
             normal.set(dz / length, 0, -dx / length);
           }
-          goal.addScaledVector(normal, -.021).addScaledVector(axis, -right.palmLength * .5);
+          if (!bump) goal.addScaledVector(normal, -.021).addScaledVector(axis, -right.palmLength * .5);
           // Advance the shoulder for a shorter arm without scaling the bones
           // or translating the actor. Counter-rotate the head to keep eye contact.
           const extra = right.shoulder.getWorldPosition(shoulder).distanceTo(goal) - right.reach * .95;
@@ -163,6 +198,10 @@ export function createHubHandContacts(root: Object3D) {
             if (j.bone === right.shoulder || j.bone === right.elbow || j.bone === right.hand)
               j.bone.quaternion.slerp(j.original, 1 - lock);
           }
+            if (bump) {
+              for (const j of bumpArm) j.last.copy(j.bone.quaternion);
+              release = 1;
+            }
           pelvis.updateWorldMatrix(true, true);
           return;
         }

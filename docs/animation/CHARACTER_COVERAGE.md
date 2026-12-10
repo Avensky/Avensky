@@ -8,7 +8,7 @@ Counts describe resolver IDs. The same motion can have more than one use.
 
 | Surface | IDs | What to try |
 | --- | ---: | --- |
-| Hub | 42 | Run alongside a wall and jump. Tap jump again to push off. From a hang, keep jump held and use run plus lateral input to cross a gap. Also test descending, releasing, missing the next ledge and landing. See [locomotion review](LOCOMOTION_REVIEW.md) and the paired greetings below. |
+| Hub | 43 | Run alongside a wall and jump. Tap jump again to push off. From a hang, keep jump held and use run plus lateral input to cross a gap. Also test descending, releasing, missing the next ledge and landing. See [locomotion review](LOCOMOTION_REVIEW.md) and the paired greetings below. |
 | Standing motions | 223 | Open Wardrobe → Emotes → Roadside. Try the twelve gestures below with and without the bag. The pose sequencer retains the original free-hand motions. |
 | Cockpit | 29 | Choose a car with a fitted driving set. Try both shoulder checks, the passenger greeting, pedestrian wave, hill start and intersection stop. These six takes are parked previews. |
 | Held poses | 124 | Check a pose before and after a moving gesture. |
@@ -26,22 +26,29 @@ Counts describe resolver IDs. The same motion can have more than one use.
 ## Paired greetings
 
 Face another player on foot, 0.70–0.90 m apart on the same level. Stop moving.
-The interaction button shows Handshake by default. Switch Run on for High five.
+The interaction button defaults to Handshake. Tap Shift, press the left stick
+or tap Next greeting to cycle through Handshake, High five and Fist bump.
+This leaves your existing run setting intact. The solo Crew fist bump retains its saved ID.
 Press F, controller Y or the action button. The other player must accept the named
 gesture with their own interaction button within four seconds. An incoming offer
-overrides the recipient's pace choice. Use the same button to cancel or walk away.
+overrides the recipient's selection. Use the same button to cancel or walk away.
 Leave a vehicle door or quest interaction first if that action is still selected.
 
 The server checks ground, reach, obstruction, facing, freshness and both requests.
-It supplies a shared phase for a 2.10 s handshake or 1.50 s high five. The client
+It supplies a shared phase for a 2.10 s handshake, 1.50 s high five or 1.60 s fist bump. The client
 derives the wrist targets from both confirmed feet positions and measured hand
-lengths. An empty or one-sided offer cannot drive a hand. No actor translation,
+lengths. The bump also measures the curled middle finger before allowing 9 mm
+of skin on either side. If cancelled during contact the arm relaxes over 160 ms.
+An empty or one-sided offer cannot drive a hand. No actor translation,
 relationship change, reward or saved emote is attached to the gesture.
 
 Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml hub::greetings`.
 From frontend run `node --test tests/hub-detailed-joints.test.mjs tests/hub-movement-controls.test.mjs`.
 The skeleton test uses 20 Hz pose snapshots at 30, 60 and 120 Hz display rates.
-The target has 21 mm of palm thickness on each side. Inspect dressed hands and
+The open-hand target has 21 mm of palm thickness on each side. All three greetings
+made contact and released in 126 local server replay cases with Vesper and Rook,
+including 10 Hz snapshots and simulated loss of every fourth 20 Hz update.
+Inspect dressed hands and
 finger intersections separately before approving the fit.
 
 ## Remaining integration and review

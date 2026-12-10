@@ -10,7 +10,7 @@ import { taxiStopName } from "../../store/missions/dispatchModel";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { interactInHub, jumpInHub, releaseHubMove, setHubClimb, setHubMove, toggleHubRun, useHubPaceStore } from "./hubControls";
 import { useHubStore } from "./hubStore";
-import { greetingChoice, greetingPeer } from "./hubGreetings";
+import { greetingChoice, greetingNames, greetingPeer } from "./hubGreetings";
 import { NearbySpeech } from "./NearbySpeech";
 import { HubQuestHud } from "./HubQuestHud";
 import { useHubQuestStore } from "./hubQuestStore";
@@ -106,11 +106,13 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
   const label = contextual?.label ?? (walking ? `Get in ${target?.kind === "vehicle" && target.id === player ? target.label : "your car"}` : "Get out");
   const reachable = drivingVehicle || (Boolean(target?.reachable && (contextual ? contextual.action !== null : target.id === player)) && grounded && !swimming && !climbing && !vaulting && !dead);
   const waiting = questPending || uriPending;
+  const selectedGreeting = useHubPaceStore(s => s.greeting);
+  const choosing = !!peer && !ownOffer && !incoming;
   const choice = useHubStore(s => peer && s.actors[player] && s.actors[peer]
-    ? greetingChoice(s.actors[player], s.actors[peer], runMode || runHeld) : undefined);
-  const gesture = (ownOffer ?? choice) === "high_five" ? "high five" : "handshake";
+    ? greetingChoice(s.actors[player], s.actors[peer], selectedGreeting) : undefined);
+  const gesture = greetingNames[incoming ?? ownOffer ?? selectedGreeting].toLowerCase();
   const greetingLabel = choice === "cancel" ? paired ? "End greeting" : "Cancel offer"
-    : incoming ? "Accept " + gesture : choice === "high_five" ? "High five" : "Handshake";
+    : incoming ? "Accept " + gesture : greetingNames[selectedGreeting];
   useLayoutEffect(() => {
     const rail = actions.current, root = rail?.closest<HTMLElement>(".hub-controls"), comms = rail?.querySelector(".hub-comms-slot");
     if (!walking || !rail || !root || !comms) return;
@@ -162,7 +164,7 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
       {health<35 ? " · Dangerous fall injuries" : ""}</p>}
     {peer && choice && !locked && <p className="hub-target" role="status">
       {paired ? "Greeting " + peer : ownOffer ? "Waiting for " + peer : incoming ? peer + " offers a " + gesture :
-        peer + " · Toggle Run to switch greetings"}
+        peer + " · Choose a greeting"}
     </p>}
     {walking && target && !peer && !parkour && !swimming && !climbing && !vaulting && !dead &&
       <p className="hub-target" aria-live="polite">{target.label}</p>}
@@ -174,10 +176,11 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
     </div>}
     <div className="hub-actions" ref={actions} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
       <div className="hub-comms-slot"><CommsLauncher /></div>
-      <button type="button" className="hub-run-action" disabled={locked || dead || vaulting} aria-pressed={runMode} data-running={runMode || runHeld}
-        aria-label={`Run mode ${runMode ? "on" : "off"}. ${device === "keyboard" ? "Hold Shift to run, or activate to toggle." : "Activate to toggle."}`} onClick={toggleHubRun}>
+      <button type="button" className="hub-run-action" disabled={locked || dead || vaulting} aria-pressed={choosing ? undefined : runMode} data-running={runMode || runHeld}
+        aria-label={choosing ? "Next greeting" : `Run mode ${runMode ? "on" : "off"}. ${device === "keyboard" ? "Hold Shift to run, or activate to toggle." : "Activate to toggle."}`} onClick={toggleHubRun}>
         {!touch && <ControlGlyph controller="LS" keyboard="Shift" />}
-        <span>{climbing ? "Climb faster" : swimming ? "Swim faster" : "Run"}<small>{runHeld ? "Shift held" : runMode ? swimming ? "On · tap to tread" : "On · tap to walk" : device === "keyboard" ? "Hold or toggle" : device === "controller" ? "Press to toggle" : swimming ? "Tap for faster strokes" : "Tap to run"}</small></span>
+        {choosing ? <span>Next greeting<small>{greetingNames[selectedGreeting]}</small></span> :
+        <span>{climbing ? "Climb faster" : swimming ? "Swim faster" : "Run"}<small>{runHeld ? "Shift held" : runMode ? swimming ? "On · tap to tread" : "On · tap to walk" : device === "keyboard" ? "Hold or toggle" : device === "controller" ? "Press to toggle" : swimming ? "Tap for faster strokes" : "Tap to run"}</small></span>}
       </button>
       <button type="button" className="hub-jump-action" disabled={dead || locked || vaulting}
         onPointerDown={()=>setHubClimb("touch",true)}

@@ -1,6 +1,11 @@
 import type { HubActor, HubTarget } from "./hubStore";
 
-export type GreetingKind = "handshake" | "high_five";
+export const greetingKinds = ["handshake", "high_five", "fist_bump"] as const;
+export type GreetingKind = typeof greetingKinds[number];
+export const greetingNames = { handshake: "Handshake", high_five: "High five", fist_bump: "Fist bump" };
+export function nextGreeting(kind: GreetingKind): GreetingKind {
+  return greetingKinds[(greetingKinds.indexOf(kind) + 1) % greetingKinds.length];
+}
 export type Greeting = { peer: string; kind: GreetingKind; progress?: number };
 export type PartnerContact = { kind: GreetingKind; progress: number; other: readonly [number, number, number] };
 
@@ -50,7 +55,7 @@ export function greetingPeer(view: View, player: string): string | undefined {
   return nearest;
 }
 
-export function greetingChoice(me: HubActor, peer: HubActor, run: boolean) {
+export function greetingChoice(me: HubActor, peer: HubActor, selected: GreetingKind) {
   if (me.greeting) return "cancel" as const;
-  return peer.greeting?.peer === me.id ? peer.greeting.kind : run ? "high_five" as const : "handshake" as const;
+  return peer.greeting?.peer === me.id ? peer.greeting.kind : selected;
 }

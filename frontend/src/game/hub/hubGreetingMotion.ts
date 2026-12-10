@@ -7,6 +7,11 @@ const hand = { rightPalm: [[0, .08, 1], [1, 0, 0]], rightHand: [-.45, -.36, .79]
 const raised = { rightPalm: [[0, 1, 0], [0, 0, 1]], rightHand: [-.61, .21, .81],
   fingers: [null, "open"], torso: [.13, .24, 0], head: [-.21, -.16, .04], face: [.85, .33] } as const;
 
+const bump = { fingers: [null, "fist"], rightPalm: [[0, .10, 1], [0, -1, .10]],
+  rightHand: [-.68, -.29, .76], torso: [.095, .18, -.022], head: [-.04, -.11, .02],
+  face: [.78, .34] } as const;
+const BUMP_SECONDS = 1.6;
+
 // Separate from the solo Wardrobe clips. The hand solver owns the wrist
 // between the approach and release, with the shoulder and fingers keyed here.
 export const GREETING_CLIPS: readonly Emote[] = [
@@ -25,17 +30,35 @@ export const GREETING_CLIPS: readonly Emote[] = [
     [.81, { rightHand: [-1.03, -.12, .55], fingers: [null, "fist"], head: [.1, 0, .07], face: [.75, .2] }],
     [1, {}],
   ] },
+  { id: "hub-fistBump", name: "fistBump", duration: BUMP_SECONDS, keys: [
+    [0, {}],
+    [.14, { rightHand: [-1.23, -.72, .32], rightPalm: [[0, -.58, .81], [.67, -.52, -.37]],
+      head: [.065, -.04, .01], fingers: [null, "cup"] }],
+    [.25, { ...bump, rightHand: [-.94, -.26, .56], torso: [.03, .05, -.015] }],
+    [.43, bump],
+    [.50, { ...bump, head: [.05, -.105, .01], torso: [.12, .20, -.02] }],
+    [.58, bump],
+    [.70, { ...bump, rightHand: [-.97, -.31, .56], torso: [.04, .075, -.01] }],
+    [.85, { rightHand: [-1.23, -.72, .32], rightPalm: [[0, -.58, .81], [.67, -.52, -.37]],
+      fingers: [null, "cup"], head: [-.015, -.035, 0] }],
+    [1, {}],
+  ] },
 ];
 
 /** Fill between 20 Hz snapshots without advancing a frozen connection.
  * Cancellation has priority over interpolation. */
 export function createGreetingClock() {
-  let current: PartnerContact | undefined, elapsed = 0;
+  let current: PartnerContact | undefined, phase = 0;
   return (frame: PartnerContact | undefined, dt: number) => {
     if (!frame) { current = undefined; return 0; }
-    if (current?.kind !== frame.kind || current.progress !== frame.progress) elapsed = 0;
-    else elapsed = Math.min(.06, elapsed + dt);
+    const restart = current?.kind !== frame.kind || frame.progress < current.progress;
     current = frame;
-    return MathUtils.clamp(frame.progress + elapsed / (frame.kind === "handshake" ? 2.1 : 1.5), 0, .999);
+    const duration = frame.kind === "fist_bump" ? BUMP_SECONDS : frame.kind === "handshake" ? 2.1 : 1.5;
+    // A late snapshot may advance several simulation ticks. Absorb the
+    // correction across frames without replaying a contact or running ahead.
+    const step = dt / duration;
+    const advance = MathUtils.clamp(frame.progress - phase, step, 1.5 * step);
+    phase = Math.min(.999, frame.progress + .06 / duration, restart ? frame.progress : phase + advance);
+    return phase;
   };
 }

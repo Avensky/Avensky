@@ -94,6 +94,14 @@ test("character-facing movement keeps steering, camera look and pace independent
       assert.deepEqual(sent.at(-1).greeting, {peer:"peer", kind:"high_five"});
       assert.equal(hub.getState().actors.me.partner, undefined);
       assert.equal((await send(true)).greeting, undefined);
+      await key("keydown", "ShiftLeft");
+      await key("keyup", "ShiftLeft");
+      assert.match(action().textContent,/Fist bump/);
+      await act(async () => action().click());
+      assert.deepEqual(sent.at(-1).greeting, {peer:"peer",kind:"fist_bump"});
+      await act(async () => document.querySelector(".hub-run-action").click());
+      assert.match(action().textContent,/Handshake/);
+      assert.equal(controls.useHubPaceStore.getState().runMode,false);
       const a = {...me,greeting:{peer:"peer",kind:"handshake",progress:.44}};
       const b = {...peer,greeting:{peer:"me",kind:"handshake",progress:.44}};
       await deliver(2, [me,{...peer,greeting:{peer:"me",kind:"handshake"}}]);
@@ -112,7 +120,13 @@ test("character-facing movement keeps steering, camera look and pace independent
       assert.deepEqual(sent.at(-1).greeting,{peer:"peer",kind:"cancel"});
       await deliver(5,[me]);
       assert.equal(hub.getState().actors.me.partner,undefined);
-      assert.doesNotMatch(action().textContent,/handshake|high five/i);
+      assert.doesNotMatch(action().textContent,/handshake|high five|fist bump/i);
+      await deliver(6,[me,{...peer,greeting:{peer:"me",kind:"fist_bump"}}]);
+      assert.match(action().textContent,/Accept fist bump/);
+      await act(async () => action().click());
+      assert.deepEqual(sent.at(-1).greeting,{peer:"peer",kind:"fist_bump"});
+      await deliver(7,[{...a,greeting:{...a.greeting,kind:"fist_bump"}},{...b,greeting:{...b.greeting,kind:"fist_bump"}}]);
+      assert.equal(hub.getState().actors.me.partner.kind,"fist_bump");
     });
 
     await check("W+A turns left; releasing A keeps W moving along the new character facing", async () => {
