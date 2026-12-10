@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import RAPIER from "@dimforge/rapier3d-compat";
+import { makeWorld } from "./fixtures/threeCityCollisionWorld.mjs";
+import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
+import { screenTracks } from "../scripts/review-905.mjs";
 import { binationalRoads } from "../src/worldBuilder/roads/binationalRoads.ts";
 import { sharedTrial } from "../scripts/905-shared-trial.mjs";
 import { matchTerminal, terminalTrial } from "../scripts/905-terminal-trial.mjs";
@@ -39,6 +43,14 @@ test("synthetic common terminal preserves the eight-turn comparison and includes
         assert.deepEqual(m.gaps,[]);
         assert.deepEqual(m.steps,[]);
         assert.equal(m.rapier.missing,0);
+        const {center} = m.rapier;
+        assert.equal(center.probes*2,m.rapier.probes);
+        assert.equal(center.missing,0);
+        assert.ok(center.maxErrorM<=(side==="west" ? .245 : .261));
+        const sample = center.atWorstTrack;
+        assert.ok(m.owners.includes(sample.centerOwner) && m.owners.includes(sample.trackOwner));
+        const delta = Math.abs(sample.centerMinusGpsM+sample.trackMinusCenterM);
+        assert.ok(Math.abs(delta-m.rapier.maxErrorM)<.0002);
         assert.equal(m.rapier.maxCoverM,0);
         assert.ok(m.rapier.maxErrorM<=(side==="west" ? .264 : .281));
       }
@@ -56,5 +68,31 @@ test("terminal matching refuses a different level, reversed row, incompatible wi
     const copy = structuredClone(e);
     change(copy);
     assert.throws(()=>matchTerminal(w,copy,true,"anchored"),pattern);
+  }
+});
+
+test("synthetic signed center and lateral offsets distinguish banking from a missing center", async () => {
+  await RAPIER.init();
+  const strip = (id,a,b,y) => terrainPatch(id,id,[0,10].map(z=>
+    [a,b].map(x=>[x,y+.1*x,z])),"#444444","terrain-grid","firm");
+  const points = [{x:0,y:0,z:1},{x:0,y:0,z:9}];
+  const world = makeWorld({objects:[strip("bank",-2,2,-.2),strip("left",-2,-.1,.2),
+    strip("right",.1,2,.2),strip("foreign",-2,2,.6)]});
+  try {
+    const bank = screenTracks(world,points,["bank"],{compareCenter:true});
+    const {center,...tracks} = bank;
+    assert.deepEqual(tracks,screenTracks(world,points,["bank"]));
+    assert.equal(center.atWorstTrack.centerOwner,"bank");
+    assert.equal(center.atWorstTrack.centerMinusGpsM,-.2);
+    assert.equal(center.atWorstTrack.trackMinusCenterM,-.085);
+    assert.equal(tracks.maxErrorM,.285);
+    const split = screenTracks(world,points,["left","right"],{compareCenter:true});
+    assert.equal(split.missing,0);
+    assert.equal(split.center.missing,split.center.probes);
+    assert.equal(split.center.atWorstTrack.centerOwner,null);
+    assert.equal(split.center.atWorstTrack.centerMinusGpsM,null);
+    assert.equal(split.center.atWorstTrack.trackMinusCenterM,null);
+  } finally {
+    world.free();
   }
 });

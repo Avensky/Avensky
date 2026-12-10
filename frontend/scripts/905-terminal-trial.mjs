@@ -102,9 +102,9 @@ export async function terminalTrial({objects}=binationalRoads()) {
         const owners = [...new Set(ids.map(id=>id===ramp ? west : id))];
         const {tracks} = reviewRampRun(owners.map(surface),points);
         const gapM = tracks.gaps.reduce((sum,g)=>sum+g.lengthM,0);
-        const {probes,missing,maxErrorM,worst,maxCoverM} = screenTracks(world,points,owners);
+        const {probes,missing,maxErrorM,worst,maxCoverM,center} = screenTracks(world,points,owners,{compareCenter:true});
         return {kind,ids,from:points[0],to:points.at(-1),owners,gapM,maxStepM:tracks.maxStepM,gaps:tracks.gaps,steps:tracks.steps,
-          rapier:{probes,missing,maxErrorM,worst,maxCoverM}};
+          rapier:{probes,missing,maxErrorM,worst,maxCoverM,center}};
       });
       return {name,seamM,farM,bytesDelta,commonM2,movements};
     } finally {
@@ -123,5 +123,5 @@ if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)
   const report = await terminalTrial();
   console.log(JSON.stringify(report,null,2));
   if (!report.trials.some(t=>t.name.endsWith("-anchored") && t.seamM<=1e-5 && t.farM<=1e-5 &&
-    t.movements.every(m=>!m.gaps.length && !m.steps.length && !m.rapier.missing))) process.exitCode = 1;
+    t.movements.every(m=>!m.gaps.length && !m.steps.length && !m.rapier.missing && !m.rapier.center.missing))) process.exitCode = 1;
 }

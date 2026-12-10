@@ -1020,3 +1020,26 @@ node --test --test-concurrency=1 frontend/tests/geo-{905-*,binational-survey,fre
 cd frontend
 node_modules/.bin/eslint scripts/905-terminal-trial.mjs tests/geo-905-terminal-trial.test.mjs
 ```
+
+### R06 · Separate GPS height from lateral rise
+
+Parent `7a17e73b805047ff0d030c65adc4091183eb2d34`, December 10, 2026.
+The terminal trial now casts a third static ray at the GPS station.
+It reports the signed center and lateral contributions at the worst
+track sample, with both collider owners. A synthetic split deck with a
+higher foreign surface verifies that unsupported centers remain unknown.
+
+Both anchored alternatives supported all 963 center probes in addition
+to the 1,926 offset probes. On the turn from `bi-i5-0-1`, at center XZ
+(1060.9256, 2088.2109), the western ribbon was 244.2 mm above GPS when
+keeping west and 260.6 mm above GPS when keeping east. Moving 0.85 m
+laterally added only 19.5 and 19.9 mm respectively. Values are rounded
+individually. Both rays hit `bi-sr905-west-0`. This is predominantly a
+centerline mismatch in the synthetic ownership trial.
+
+The preceding command passed 70 Node tests with zero skips. ESLint also
+passed on `frontend/scripts/review-905.mjs` and both terminal trial files.
+Repeated CLI outputs matched. Next, project the fixed connector GPS
+profile onto the candidate owner and measure signed grades and axle
+clearance through both I-5 joins. Keep the installed network unchanged
+until directions, Tocayo access, rights and vertical control are verified.

@@ -43,7 +43,12 @@ export function approachGrades({id, points}) {
 // Screen two synthetic track offsets on the exact laneTurn polyline used by
 // navigation. Keep only the two participating ribbons. A crossing road or
 // the ground underneath must not conceal a hole in this movement.
-export function screenTracks(world, points, ids) {
+export function screenTracks(world, points, ids, {compareCenter=false}={}) {
+  // The zero offset runs first at each station. Count it separately so
+  // the two original track totals and their missing-support gate stay fixed.
+  const offsets = compareCenter ? [0,-.85,.85] : [-.85,.85];
+  const center = {probes:0,missing:0,maxErrorM:0};
+  let centerHit;
   let probes=0, missing=0, maxErrorM=0, maxOverlapM=0, worst, firstMissing;
   const otherSupport={}, coveredBy={};
   let maxCoverM=0, worstCover;
@@ -52,17 +57,31 @@ export function screenTracks(world, points, ids) {
     const a=points[i-1], b=points[i], dx=b.x-a.x, dz=b.z-a.z;
     const length=Math.hypot(dx,dz), steps=Math.ceil(length/.25);
     if (!Number.isFinite(length) || length<1e-6) throw Error("Degenerate lane span");
-    for (let j=0; j<=steps; j++) for (const lateral of [-.85,.85]) {
+    for (let j=0; j<=steps; j++) for (const lateral of offsets) {
       const point=interpolate(a,b,j/steps);
       const x=point.x-lateral*dz/length, z=point.z+lateral*dx/length;
       const ray=new RAPIER.Ray({x,y:point.y+1,z},{x:0,y:-1,z:0});
-      probes++;
-      const heights=[];
+      const heights=[], owners=[];
       for (const id of ids) {
         const hit=world.castRayAndGetNormal(ray,2,true,undefined,undefined,undefined,undefined,
           collider=>collider.parent().userData.id===id);
-        if (hit?.normal.y>.85) heights.push(point.y+1-hit.toi);
+        if (hit?.normal.y>.85) {
+          heights.push(point.y+1-hit.toi);
+          owners.push(id);
+        }
       }
+      if (lateral===0) {
+        center.probes++;
+        centerHit = null;
+        if (!heights.length) center.missing++;
+        else {
+          const y=Math.max(...heights);
+          centerHit={y,owner:owners[heights.indexOf(y)]};
+          center.maxErrorM=Math.max(center.maxErrorM,round(Math.abs(y-point.y)));
+        }
+        continue;
+      }
+      probes++;
       if (!heights.length) {
         missing++;
         const other=world.castRayAndGetNormal(ray,2,true);
@@ -91,14 +110,20 @@ export function screenTracks(world, points, ids) {
           }
         }
       }
-      if (error>maxErrorM) {
+      if (error>maxErrorM || (compareCenter && !worst)) {
         maxErrorM=error;
         worst={x:round(x),z:round(z),expectedY:round(point.y),surfaceY:round(high)};
+        if (compareCenter) center.atWorstTrack = {
+          x:round(point.x),z:round(point.z),lateral,trackOwner:owners[heights.indexOf(high)],
+          centerOwner:centerHit?.owner ?? null,
+          centerMinusGpsM:centerHit ? round(centerHit.y-point.y) : null,
+          trackMinusCenterM:centerHit ? round(high-centerHit.y) : null,
+        };
       }
       maxOverlapM=Math.max(maxOverlapM, high-Math.min(...heights));
     }
   }
-  return {probes,missing,otherSupport,coveredBy,maxCoverM:round(maxCoverM),worstCover,firstMissing,unsupported,firstUnsupported,maxErrorM:round(maxErrorM),worst,maxOverlapM:round(maxOverlapM)};
+  return {...(compareCenter ? {center} : {}),probes,missing,otherSupport,coveredBy,maxCoverM:round(maxCoverM),worstCover,firstMissing,unsupported,firstUnsupported,maxErrorM:round(maxErrorM),worst,maxOverlapM:round(maxOverlapM)};
 }
 
 // Check the actual top collider on each side, without filtering to the
