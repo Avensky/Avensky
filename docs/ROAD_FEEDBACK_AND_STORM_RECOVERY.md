@@ -337,3 +337,37 @@ turn rows were identical before and after. The 24 Node tests, two brake
 checks and 18 skid comparisons passed. No control or physics changes.
 Next, compare the stock Sierra body geometry with the actual winch
 endpoints. No visible hook, browser, live session or device verification.
+
+## TW-01 Sierra body comparison · parent `a484e20b11abdb03be710298d10582fab6832450`
+
+The existing cable replay measured packet-to-line error (at most 2.51 mm).
+It could pass with the cable ending in air. The two server fixtures now
+also trace the helper's local endpoint and chassis offset under
+`AVENSKY_TOW_TRACE=1`. The review script verifies stock bytes against the
+repository hash, applies the vehicle alignment and tests actual CHASSIS
+triangles along each straight cable axis. It changes no forces or controls.
+
+| Sierra end | Packets | Nearest triangle | Gap along cable |
+| --- | ---: | ---: | ---: |
+| Rear | 2 | 138.01 mm | 138.02 mm |
+| Front | 3 | 48.70 mm | 51.41 mm |
+
+Repeat the combined trace command above including the two additional
+filters and both flags. With the matching LFS model available, run
+`node frontend/scripts/review-sierra-hitches.mjs --strict < /tmp/exit.log`.
+If the checkout has a pointer, supply the local stock GLB as a positional
+argument. Strict mode exits 1 for the observed gaps. No hook, hitch,
+winch or tow node was identified by name in that subtree. The body check
+cannot establish paint, separate hardware or the visible attachment.
+
+The 29 focused Rust tests passed again in 44.53 s using the existing
+test binary for the same sources and asset tree. All five hitch samples
+matched the original geometry run. A second full decode hit the memory
+limit. All 26 Node tests passed (add sierra-hitch to the previous five
+suites), as did the three cable traces and 18 skid comparisons. The two
+standalone brake tests passed in the earlier build. No browser, live
+multiplayer or physical controls tested.
+
+Next, check separate draw attachments and the actual patrol truck against
+the player Sierra before choosing a visual socket. Preserve the verified
+server release and vehicle physics. No model bytes or traces committed.

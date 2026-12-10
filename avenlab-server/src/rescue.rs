@@ -495,6 +495,17 @@ mod tests {
         (room,car,rig)
     }
 
+    // Diagnostics only. Use the same chassis offset as the vehicle snapshot.
+    fn trace_sierra_hitch(room: &WorldRuntime, local: Point<f32>) {
+        if std::env::var_os("AVENSKY_TOW_TRACE").is_some() {
+            let config = &room.physics.vehicles["helper"].config;
+            println!("SIERRA_HITCH {}", json!({
+                "chassis_offset": config.chassis_com_offset,
+                "endpoint": [local.x, local.y, local.z],
+            }));
+        }
+    }
+
     #[test]
     fn last_sierra_cable_clears_without_nearby_patrols_or_tracks() {
         let (mut room, _, rig) = course();
@@ -518,6 +529,7 @@ mod tests {
             let local = room.physics.bodies[rig].position().inverse() * Point::from(xyz);
             let rear = -room.physics.vehicles["helper"].config.chassis_half_extents[2];
             assert!((local.z - rear).abs() < 0.001);
+            trace_sierra_hitch(&room, local);
         }
         room.roadside("target", "cancel").unwrap();
         for tick in [30, 60] {
@@ -586,6 +598,7 @@ mod tests {
                     assert!((local.y + 0.12).abs() < 0.001);
                     assert!(((local.x.abs()/width).max(local.z.abs()/length) - 1.).abs() < 0.001);
                     assert!(if id == "target" { local.z < 0. } else { local.z > 0. });
+                    if id == "helper" { trace_sierra_hitch(&room, local); }
                 };
                 if !released {
                     if patrol {
