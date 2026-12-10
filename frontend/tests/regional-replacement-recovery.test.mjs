@@ -21,8 +21,9 @@ function network() {
     fetch: (url, { signal }) => new Promise((resolve, reject) => {
       const sector = manifest.sectors.find(s => s.payload.url === url);
       assert.ok(sector);
-      requests.push({ id: sector.id, signal, reject, deliver() {
+      requests.push({ id: sector.id, signal, reject, deliver({ corrupt = false } = {}) {
         const bytes = readFileSync(new URL("./fixtures/regional-payloads/" + url.split("/").at(-1), import.meta.url));
+        if (corrupt) bytes[0] ^= 1; // Keep the declared size while changing the digest.
         resolve(new Response(bytes, { headers: { "content-length": String(bytes.length) } }));
       } });
     }),
@@ -30,9 +31,9 @@ function network() {
   return { requests, writes, transport };
 }
 
-function session(t, transport) {
+function session(t, transport, options) {
   const c = createRegionalResidency({
-    manifest, now: () => 0,
+    manifest, options, now: () => 0,
     prepare: (sector, signal) => transport.load(map, sector, signal),
   });
   t.after(() => c.dispose());
@@ -125,6 +126,79 @@ for (const start of both) for (const late of ["success", "failure"]) {
       return ["v1:" + payload.sha256, payload.size];
     }));
     t.diagnostic(JSON.stringify({ start, late, blocked, requests: requests.length,
+      verifiedBytesWritten: writes.reduce((n, [,size]) => n + size, 0) }));
+  });
+}
+
+for (const start of both) {
+  test(`corrupt shared payload leaves ${start} pinned through independent replacement retries`, async t => {
+    const end = both.find(id => id !== start);
+    const sign = start === "u4-west" ? -1 : 1;
+    const { transport, requests, writes } = network();
+    // Exhaust on the first error so each owner controls its own recovery.
+    const peer = session(t, transport, { maxAttempts: 1 });
+    const old = session(t, transport);
+    peer.update({ position: [sign * 80, 6, 0], required: [start] });
+    await flush();
+    requests[0].deliver();
+    await t.waitFor(() => assert.equal(peer.snapshot().preparedSectorIds.length, 1));
+    assert.ok(peer.presented(peer.snapshot().mountToken));
+    accept(peer, [start]);
+    const bridge = peer.snapshot().residentObjects.find(o => o.id === deck);
+    assert.ok(bridge);
+
+    const join = c => c.update({ position: [-sign * 80, 6, 0], required: [end] });
+    peer.update({ position: [sign * 8, 6, 0], required: [start] });
+    join(old);
+    await flush();
+    assert.equal(transport.snapshot().owners, 2);
+    old.dispose();
+    assert.equal(transport.snapshot().owners, 1);
+    const next = session(t, transport, { maxAttempts: 1 });
+    join(next);
+    await flush();
+    assert.equal(requests[1].signal.aborted, false);
+    assert.deepEqual(transport.snapshot(), { active: 1, queued: 0, owners: 2 });
+    requests[1].deliver({ corrupt: true });
+    await t.waitFor(() => {
+      for (const c of [next, peer]) assert.deepEqual(c.snapshot().failedSectorIds, [end]);
+    });
+    for (const c of [next, peer]) {
+      assert.match(c.snapshot().error, /SHA-256/);
+      assert.equal(c.nextPublication(), null);
+    }
+    assert.equal(writes.length, 1, "bad payload must never reach the cache");
+    assert.deepEqual(next.snapshot().residentObjects, []);
+    const pinned = () => {
+      assert.deepEqual(peer.snapshot().acceptedSectorIds, [start]);
+      assert.deepEqual(peer.snapshot().preparedSectorIds, [start]);
+      assert.equal(peer.snapshot().residentObjects.find(o => o.id === deck), bridge);
+    };
+    pinned();
+
+    // A successful retry must not clear or publish the other owner's state.
+    for (const [c, expected] of [[next, [end]], [peer, both]]) {
+      c.retry();
+      await flush();
+      assert.equal(transport.snapshot().owners, 1);
+      requests.at(-1).deliver();
+      await t.waitFor(() => assert.equal(c.snapshot().preparedSectorIds.length, expected.length));
+      assert.equal(c.snapshot().error, null);
+      assert.equal(c.nextPublication(), null, "recovered bytes still need a draw");
+      assert.ok(c.presented(c.snapshot().mountToken));
+      accept(c, expected);
+      if (c === next) {
+        pinned();
+        assert.deepEqual(peer.snapshot().failedSectorIds, [end]);
+        next.dispose();
+      }
+    }
+    assert.equal(peer.snapshot().residentObjects.find(o => o.id === deck), bridge);
+    assert.deepEqual(requests.map(r => r.id), [start, end, end, end]);
+    assert.equal(writes.length, 3);
+    assert.equal(old.snapshot().stats.completed, 0);
+    assert.deepEqual(transport.snapshot(), { active: 0, queued: 0, owners: 0 });
+    t.diagnostic(JSON.stringify({ start, rejectedOwners: 2, requests: requests.length,
       verifiedBytesWritten: writes.reduce((n, [,size]) => n + size, 0) }));
   });
 }

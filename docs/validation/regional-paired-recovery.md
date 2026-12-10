@@ -80,3 +80,23 @@ queue to stress cancellation within a client. No live multiplayer, network,
 wheel contact or physical device measurements. Next, inject corrupt shared
 payload bytes during replacement and verify independent retry and recovery
 without losing already accepted support.
+
+### Corrupted shared response · December 10, 2026
+
+Base `fe5c9a0d454f0738f85e8136b95aaff15e1dc30b`. Repeat the five-file
+Node command above. All 32 tests passed twice with identical diagnostics
+and zero skips. Changed-file ESLint passed.
+
+A synthetic single-byte change preserves the advertised size. One driver
+holds its accepted sector through a second controller's retirement and
+replacement. Both remaining owners reject the shared response on digest
+verification. Neither publishes the corrupted sector or writes it to cache.
+The replacement recovers first and leaves the peer's error and mounted
+bridge intact until that peer independently retries and presents its draw.
+
+Each direction produced four fetch attempts and three verified writes.
+Starting west wrote 4,879 bytes, starting east 5,192 bytes. The test
+intentionally forces cache misses on read and a single attempt per owner
+before explicit retry. Next, enable the existing in-memory IndexedDB test
+fixture and verify a warm retry reads the recovered bytes without another
+fetch. Server, browser, physical-device and vehicle replay evidence remain open.
