@@ -1,0 +1,12 @@
+[
+  {
+    "url": "/models/regional/avensky-u4-pilot/u4-west.85f2d7c99f8e54698312ec820f9ddbe9985cf350b5ac81d5a9b11dee11b44f19.bin",
+    "sha256": "85f2d7c99f8e54698312ec820f9ddbe9985cf350b5ac81d5a9b11dee11b44f19",
+    "size": 1835
+  },
+  {
+    "url": "/models/regional/avensky-u4-pilot/u4-east.87dbdc86499cc10e6dc74cddff6f4087792851b3da24cf5ec8adb3110b121d44.bin",
+    "sha256": "87dbdc86499cc10e6dc74cddff6f4087792851b3da24cf5ec8adb3110b121d44",
+    "size": 1522
+  }
+]

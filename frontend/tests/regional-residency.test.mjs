@@ -11,8 +11,12 @@ const ids = snapshot => snapshot.residentObjects.map(o => o.id);
 function setup(prepare = async () => {}, options = {}) {
   let time = 0, changes = 0;
   const controller = createRegionalResidency({
-    manifest: source.regional_manifest, layout: source.authored_layout,
-    prepare, options, now: () => time, changed: () => changes++,
+    manifest: source.regional_manifest,
+    prepare: async (sector, signal) => {
+      const records = await prepare(sector, signal);
+      const wanted = new Set([...sector.object_ids, ...sector.dependencies]);
+      return records ?? source.authored_layout.objects.filter(object => wanted.has(object.id));
+    }, options, now: () => time, changed: () => changes++,
   });
   return {
     c: controller, changes: () => changes,
@@ -189,4 +193,58 @@ test("repeated round trips keep a bounded live union and dispose fences pending 
   assert.equal(late.changes(), changes);
   assert.equal(late.c.snapshot().residentObjects.length, 0);
   assert.equal(late.c.nextPublication(), null);
+});
+
+test("downloaded records own residency and separately decoded shared objects retain one identity", async () => {
+  const received = new Map();
+  const h = setup(async sector => {
+    const wanted = new Set([...sector.object_ids, ...sector.dependencies]);
+    const records = structuredClone(source.authored_layout.objects.filter(object => wanted.has(object.id)));
+    received.set(sector.id, records);
+    return records;
+  }, { releaseDelayMs: 0 });
+  h.at(-80, 0, [WEST]); await flush();
+  const original = source.authored_layout.objects.find(object => object.id === "u4-bridge-deck");
+  const bridge = h.c.snapshot().residentObjects.find(object => object.id === original.id);
+  assert.notEqual(bridge, original, "source snapshot objects do not supply prepared render records");
+  assert.equal(bridge, received.get(WEST).find(object => object.id === original.id));
+  const stableArray = h.c.snapshot().residentObjects;
+  acknowledge(h.c, h.publish());
+  assert.equal(h.c.snapshot().residentObjects, stableArray, "readiness changes do not rebuild the object union");
+  h.at(80, 100, [EAST]); await flush();
+  assert.notEqual(received.get(EAST).find(object => object.id === original.id), bridge);
+  acknowledge(h.c, h.publish());
+  assert.equal(h.c.snapshot().residentObjects.find(object => object.id === original.id), bridge);
+  assert.equal(h.c.snapshot().residentObjects.length, 4);
+  h.c.dispose();
+  assert.deepEqual(h.c.snapshot().residentObjects, []);
+});
+
+test("a conflicting shared record cannot partially install its sector and retry uses fresh records", async () => {
+  let corrupt = true;
+  const h = setup(async sector => {
+    const wanted = new Set([...sector.object_ids, ...sector.dependencies]);
+    const records = structuredClone(source.authored_layout.objects.filter(object => wanted.has(object.id)));
+    if (corrupt && sector.id === EAST) records.find(object => object.id === "u4-bridge-deck").color = "#ff0000";
+    return records;
+  }, { maxAttempts: 1, releaseDelayMs: 0 });
+  h.at(-80, 0, [WEST]); await flush(); acknowledge(h.c, h.publish());
+  const before = h.c.snapshot().residentObjects;
+  h.at(80, 100, [EAST]); await flush();
+  assert.equal(h.c.snapshot().residentObjects, before);
+  assert.match(h.c.snapshot().error, /shared regional object changed/);
+  assert.equal(h.c.nextPublication(), null);
+  corrupt = false; h.c.retry(); await flush(); acknowledge(h.c, h.publish());
+  assert.equal(h.c.snapshot().residentObjects.length, 4);
+  assert.equal(h.c.snapshot().error, null);
+  h.c.dispose();
+});
+
+test("preparation must return every owned and borrowed record before mounting", async () => {
+  const h = setup(async () => [], { maxAttempts: 1 });
+  h.at(-80, 0, [WEST]); await flush();
+  assert.match(h.c.snapshot().error, /object set changed/);
+  assert.deepEqual(h.c.snapshot().residentObjects, []);
+  assert.equal(h.c.nextPublication(), null);
+  h.c.dispose();
 });

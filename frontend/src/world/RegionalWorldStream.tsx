@@ -14,6 +14,7 @@ import { createRegionalResidency } from "./regionalResidency";
 import { regionalSourceHash, validateRegionalManifestStructure } from "./regionalManifest";
 import { observeRegionalRenderedFrame } from "./regionalRenderedFrame";
 import { cityWorkQueue } from "./cityWorkQueue";
+import { regionalPayloadTransport } from "./regionalPayloadTransport";
 
 type RegionalWorldStreamProps = {
   map: MapSnapshot;
@@ -22,8 +23,8 @@ type RegionalWorldStreamProps = {
   children: (resident: WorldLayout) => ReactNode;
 };
 
-/** This pilot streams derived primitive geometry from the admitted snapshot.
- * It does not pretend that the already received source is remote sector data. */
+/** V2 sector records come from verified payloads. The complete admitted source
+ * remains available to navigation and revision checks; v1 keeps its local path. */
 export function RegionalWorldStream(props: RegionalWorldStreamProps) {
   const server = useRegionalStreamStore(state => state.server);
   if (!server || !currentRegionalScope(server) || server.map_revision !== props.map.map_revision ||
@@ -40,7 +41,7 @@ function RegionalWorldSession({ map, layout, visible, children, scope: initialSc
     const listeners = new Set<() => void>();
     const source = { ...map, schema_version: 2, roads: [], buildings: [] } as MapDocument;
     let verified: Promise<void> | undefined;
-    const controller = createRegionalResidency({ manifest: map.regional_manifest!, layout,
+    const controller = createRegionalResidency({ manifest: map.regional_manifest!,
       changed: () => { for (const listener of listeners) listener(); },
       prepare: async (sector, signal) => {
         // One source verification per installed snapshot; each bounded job
@@ -51,10 +52,14 @@ function RegionalWorldSession({ map, layout, visible, children, scope: initialSc
             throw new Error("The installed regional source changed.");
         })().catch(error => { verified = undefined; throw error; });
         await verified;
-        if (signal.aborted) return;
+        signal.throwIfAborted();
+        if (map.regional_manifest!.version === 2) return regionalPayloadTransport.load(source, sector, signal);
         const digest = await cityWorkQueue.enqueue(() => regionalSourceHash(source,
           [...sector.object_ids, ...sector.dependencies]), signal);
-        if (!signal.aborted && digest !== sector.source_hash) throw new Error("The road source could not be verified.");
+        signal.throwIfAborted();
+        if (digest !== sector.source_hash) throw new Error("The road source could not be verified.");
+        const ids = new Set([...sector.object_ids, ...sector.dependencies]);
+        return layout.objects.filter(object => ids.has(object.id));
       },
     });
     return { controller,

@@ -15,6 +15,12 @@ on:
       - 'frontend/src/game/GameUI.tsx'
       - 'frontend/tests/regional-*.test.mjs'
       - 'frontend/tests/fixtures/regional-contract.json'
+      - 'frontend/tests/fixtures/regional-remote-contract.json'
+      - 'frontend/tests/fixtures/regional-payloads/**'
+      - 'frontend/tests/helpers/regionalPayloadGateway.mjs'
+      - 'frontend/tests/helpers/projectIndexedDB.mjs'
+      - 'frontend/tests/helpers/weatherGl.mjs'
+      - 'frontend/scripts/staging-regional-payloads.json'
       - 'scripts/build-regional-contract.mjs'
       - 'avenlab-server/src/world/regional_manifest.rs'
       - 'avenlab-server/src/server/tests/regional.rs'
@@ -169,11 +175,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - name: Check for presentation-only changes
         id: scope
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: node scripts/ci/development-scope.mjs >> "$GITHUB_OUTPUT"
+      - if: steps.scope.outputs.server != 'false'
+        run: npm --prefix frontend ci --prefer-offline
       - uses: dtolnay/rust-toolchain@stable
         if: steps.scope.outputs.server != 'false'
       - name: Identify Rust compiler
@@ -207,6 +217,12 @@ jobs:
         env:
           AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
         run: node --test deploy/staging-access/regional-readiness.test.mjs
+      - name: Drive verified remote payloads, bounded retry and warm reconnect with two players
+        if: steps.scope.outputs.server != 'false'
+        working-directory: frontend
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
+        run: node --test tests/regional-payload-readiness.test.mjs
       - name: Drive the district starts, underground ramps and four-lane viaduct with two players
         if: steps.scope.outputs.server != 'false'
         env:

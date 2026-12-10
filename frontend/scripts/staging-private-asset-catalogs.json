@@ -17,5 +17,6 @@
   "frontend/scripts/staging-air-water-models.json",
   "frontend/scripts/staging-marina-fleet.json",
   "frontend/scripts/staging-roster-models.json",
-  "frontend/scripts/staging-tricity-models.json"
+  "frontend/scripts/staging-tricity-models.json",
+  "frontend/scripts/staging-regional-payloads.json"
 ]

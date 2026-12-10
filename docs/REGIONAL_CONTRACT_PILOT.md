@@ -29,7 +29,9 @@ V1 accepts only `terrain-grid`, `coastal-water-visual`, and `building` source pi
 - `driving-lanes-v1`
 - `authored-water-v1`
 
-These are derivation **input** hashes. They do not certify independently baked geometry, collision, navigation, or water files. The existing full-document `map_revision` also binds the admitted manifest metadata, including sector bounds and memberships. The readiness pilot derives client geometry from the admitted full snapshot; remote sector transport and a complete published artifact bundle remain later work.
+These are derivation **input** hashes. They do not certify independently baked geometry, collision, navigation, or water files. The existing full-document `map_revision` also binds the admitted manifest metadata, including sector bounds and memberships. The v1 readiness path derives client geometry from the admitted full snapshot.
+
+The subsequent [remote payload pilot](REGIONAL_PAYLOAD_PILOT.md) adds manifest v2: every sector declares a versioned primitive payload with an immutable URL, byte count and SHA-256. Those descriptors participate in the full-document revision without changing source fingerprints. V1 rejects descriptors and keeps its original serialization; v2 requires descriptors for all sectors. Unknown versions are rejected. Client geometry then comes from downloaded and semantically verified records, while the full source and server collision remain resident. External-model and independently baked collision/navigation/water bundles remain open.
 
 JavaScript and Rust use the same positional projection, default values, and object-ID ordering. Geometry numbers use normalized IEEE-754 float32 bit tokens, avoiding differences between JavaScript and Rust decimal formatting. Coordinate-frame origin and scales use float64 bit tokens so small frame changes remain detectable. Both languages consume the same checked-in JSON fixture to prove compatibility.
 
@@ -72,7 +74,7 @@ The `World Builder placement` workflow checks fixture reproducibility, runs the 
 
 This is the first source-compatibility slice of U4.1. It does not complete U4 or establish a device performance budget. The next increments must prove:
 
-1. Extend the primitive geometry residency pilot to versioned remote sector delivery and broader content without changing shared-world identity.
+1. Extend the now-implemented [versioned primitive sector delivery](REGIONAL_PAYLOAD_PILOT.md) to broader content without changing shared-world identity; reduce full snapshot and collision residency in separately verified increments.
 2. Extend two-driver road/readiness acceptance to water, airborne travel, moving decks, towing and passengers. The synthetic bridge has no access ramp; its retained geometry and validated upper anchor do not establish a driven upper-deck crossing.
 3. Durable profile/location migration and authoritative parcel permissions beyond source lock metadata.
 4. Versioned support for external models and derived artifacts, followed by a small real San Diego–Baja pilot.
