@@ -1,7 +1,8 @@
-import type { V3 } from "../../document/layoutDocument.ts";
+import type { LayoutObject, V3 } from "../../document/layoutDocument.ts";
 import { distance } from "../linkCurves.ts";
 import type { Ground } from "./corridor.ts";
 import type { surveyStrip } from "./stripSurvey.ts";
+import { terrainEdgeReview } from "./pavementReview.ts";
 
 type WallStation = {
   stationM: number;
@@ -55,4 +56,20 @@ export function wallRuns({ sections, missing }: ReturnType<typeof surveyStrip>) 
     }
   }
   return { kind: "review-only", missing, runs } as const;
+}
+
+/** Compare each assumed straight bench span with selected collision faces.
+ * Keep terrain evidence separate from the original station observations.
+ * An uncovered span cannot establish a maximum required height. */
+export function reviewWallSpans(report: ReturnType<typeof wallRuns>, ground: LayoutObject[]) {
+  const review = terrainEdgeReview(ground);
+  return report.runs.flatMap(({ side, work, samples }) => samples.slice(1).map((b,i) => {
+    const a = samples[i];
+    const { unknownM, low, high, conflict } = review(a.designBench,b.designBench);
+    const opposite = work === "cut" ? low : high;
+    const reversed = opposite !== null && (work === "cut" ? opposite.excessM < -1e-5 : opposite.excessM > 1e-5);
+    const peak = work === "cut" ? high : low;
+    const maxHeightM = unknownM > 1e-9 || conflict || reversed || !peak ? null : Math.abs(peak.excessM);
+    return { side, work, fromM:a.stationM, toM:b.stationM, unknownM, low, high, conflict, reversed, maxHeightM };
+  }));
 }

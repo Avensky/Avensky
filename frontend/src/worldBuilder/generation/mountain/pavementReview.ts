@@ -58,7 +58,7 @@ function cells({x0,x1,z0,z1}: ReturnType<typeof bounds>) {
   return keys;
 }
 
-function indexGround(ground: LayoutObject[], exclude: string) {
+function indexGround(ground: LayoutObject[], exclude?: string) {
   const buckets = new Map<string,GroundFace[]>();
   for (const item of ground) {
     if (item.id === exclude) throw Error("Exclude the proposed pavement from the survey");
@@ -164,11 +164,53 @@ function clipSegment(a: V3, b: V3, {points,det}: GroundFace) {
   if (hi > lo) return {lo,hi};
 }
 
+/** One spatial index for a batch of projected edge segments. Preserve
+ * both signed extremes since a smaller opposite face can reverse a cut. */
+export function terrainEdgeReview(ground: LayoutObject[], exclude?: string) {
+  const candidatesFor = indexGround(ground,exclude);
+  return (a: V3, b: V3) => {
+    const intervals = [];
+    const point = (t:number) => a.map((v,k) => v+t*(b[k]-v)) as V3;
+    let low: Peak | null = null, high: Peak | null = null, worst: Peak | null = null;
+    for (const face of candidatesFor(bounds([a,b]))) {
+      const span = clipSegment(a,b,face);
+      if (!span) continue;
+      intervals.push({...span,face});
+      for (const t of [span.lo,span.hi]) {
+        const design = point(t);
+        const y = height(face.points,face.det,design);
+        const excessM = y-design[1];
+        const sample: Peak = {design,ground:{kind:"terrain",id:face.id,y},excessM};
+        if (!low || excessM < low.excessM) low = sample;
+        if (!high || excessM > high.excessM) high = sample;
+        if (!worst || Math.abs(excessM)>Math.abs(worst.excessM)) worst = sample;
+      }
+    }
+    let end = 0, missing = 0;
+    let covering: GroundFace | undefined, conflict = false;
+    for (const {lo,hi,face} of intervals.sort((u,v) => u.lo-v.lo)) {
+      missing += Math.max(0,lo-end);
+      // Compare against the face reaching furthest so far. Coincident
+      // triangle edges are common and harmless when their heights agree.
+      if (covering && lo <= end) {
+        for (const t of [lo,Math.min(end,hi)]) {
+          const p = point(t);
+          if (Math.abs(height(face.points,face.det,p)-height(covering.points,covering.det,p)) > 1e-5)
+            conflict = true;
+        }
+      }
+      if (hi > end) { end = hi; covering = face; }
+    }
+    const unknownM = (missing+(1-end))*Math.hypot(b[0]-a[0],b[2]-a[2]);
+    return {unknownM,low,high,worst,conflict};
+  };
+}
+
 /** Compare the two outside collision edges with the selected ground layer.
  * Conflicting overlapping faces require review even if one agrees.
  */
 export function reviewTieIns(tile: LayoutObject, ground: LayoutObject[]) {
-  const candidatesFor = indexGround(ground,tile.id);
+  const review = terrainEdgeReview(ground,tile.id);
   const faces = [...terrainFaces([tile])];
   if (!faces.length) throw Error("Expected a solid terrain-grid preview");
   const stride = 2*(tile.terrain!.columns-1);
@@ -177,26 +219,7 @@ export function reviewTieIns(tile: LayoutObject, ground: LayoutObject[]) {
     const [leftA,leftB] = faces[i];
     const [rightA,,rightB] = faces[i+stride-1];
     for (const [side,a,b] of [[1,leftA,leftB],[-1,rightA,rightB]] as const) {
-      const intervals = [];
-      let worst: Peak | null = null;
-      for (const face of candidatesFor(bounds([a,b]))) {
-        const span = clipSegment(a,b,face);
-        if (!span) continue;
-        intervals.push(span);
-        for (const t of [span.lo,span.hi]) {
-          const design = a.map((v,k) => v+t*(b[k]-v)) as V3;
-          const y = height(face.points,face.det,design);
-          const excessM = y-design[1];
-          if (!worst || Math.abs(excessM)>Math.abs(worst.excessM))
-            worst = {design,ground:{kind:"terrain",id:face.id,y},excessM};
-        }
-      }
-      let end = 0, missing = 0;
-      for (const {lo,hi} of intervals.sort((u,v) => u.lo-v.lo)) {
-        missing += Math.max(0,lo-end);
-        end = Math.max(end,hi);
-      }
-      const unknownM = (missing+(1-end))*Math.hypot(b[0]-a[0],b[2]-a[2]);
+      const {unknownM,worst} = review(a,b);
       if (unknownM > 1e-9 || (worst && Math.abs(worst.excessM)>1e-5))
         issues.push({row:i/stride,side,unknownM,worst});
     }

@@ -4,7 +4,7 @@ import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { terrainReader } from "../src/worldBuilder/generation/mountain/corridor.ts";
 import { easeProfile } from "../src/worldBuilder/generation/mountain/profile.ts";
 import { surveyStrip } from "../src/worldBuilder/generation/mountain/stripSurvey.ts";
-import { wallRuns } from "../src/worldBuilder/generation/mountain/wallRuns.ts";
+import { reviewWallSpans, wallRuns } from "../src/worldBuilder/generation/mountain/wallRuns.ts";
 import { reviewPavement, reviewTieIns } from "../src/worldBuilder/generation/mountain/pavementReview.ts";
 import { sculptPreview, sculptTiles } from "../src/worldBuilder/generation/mountain/sculptPreview.ts";
 import { wheelTracks } from "../src/worldBuilder/generation/mountain/tracks.ts";
@@ -399,4 +399,55 @@ test("a synthetic banked Soledad descent keeps assumed bench heights separate fr
       near(sample.shoulderM,2);
     }
   }
+});
+
+test("wall review finds narrow collision peaks and smaller sign reversals between stations",()=>{
+  for (const sign of [-1,1]) {
+    const ridge=terrainPatch("ridge","Synthetic",[-7,7].map(z=>
+      [0,2,2.25,2.5,3,6,6.5,7,10].map(x=>[x,sign*(x===2.25 ? 4 : x===6.5 ? -.5 : 2),z])), "#888888");
+    const report=wallRuns(surveyStrip(flat,{...controls,read:terrainReader([ridge])}));
+    const spans=reviewWallSpans(report,[ridge]);
+    assert.equal(spans.length,20);
+    for (const run of report.runs) near(run.maxHeightM,2);
+    for (const span of spans) {
+      assert.equal(span.work,sign===1 ? "cut" : "fill");
+      near(span.unknownM,0);
+      assert.equal(span.reversed,span.fromM===6);
+      if (span.reversed) {
+        assert.equal(span.maxHeightM,null);
+        const opposite=sign===1 ? span.low : span.high;
+        near(opposite.design[0],6.5);
+        near(opposite.ground.y,-.5*sign);
+        assert.equal(opposite.ground.kind,"terrain");
+      } else near(span.maxHeightM,span.fromM===2 ? 4 : 2);
+    }
+  }
+});
+
+test("a duplicate patch cannot hide a gap between wall stations",()=>{
+  const patch=(id,a,b)=>terrainPatch(id,id,[-7,7].map(z=>
+    [a,b].map(x=>[x,2,z])), "#888888");
+  const ground=[patch("west",0,4.3),patch("east",4.5,10),patch("duplicate",4.1,4.3)];
+  const report=wallRuns(surveyStrip(flat,{...controls,read:terrainReader(ground)}));
+  assert.equal(report.missing,0);
+  const gaps=reviewWallSpans(report,ground).filter(s=>s.maxHeightM===null);
+  assert.equal(gaps.length,2);
+  for (const span of gaps) {
+    near(span.fromM,4);
+    near(span.unknownM,.2);
+    assert.equal(span.reversed,false);
+  }
+  assert.ok(reviewWallSpans(report,[]).every(s=>s.low===null && s.high===null && s.maxHeightM===null));
+});
+
+test("coincident terrain edges can agree but multiple ground heights withhold a wall span",()=>{
+  const patch=(id,y)=>terrainPatch(id,id,[-7,-5,5,7].map(z=>
+    [0,10].map(x=>[x,y,z])), "#888888");
+  const base=patch("base",2);
+  const report=wallRuns(surveyStrip(flat,{...controls,read:terrainReader([base])}));
+  const same=reviewWallSpans(report,[base,patch("copy",2)]);
+  assert.equal(same.length,20);
+  assert.ok(same.every(s=>!s.conflict && s.maxHeightM===2));
+  const mixed=reviewWallSpans(report,[base,patch("upper",3)]);
+  assert.ok(mixed.every(s=>s.conflict && !s.reversed && s.maxHeightM===null));
 });

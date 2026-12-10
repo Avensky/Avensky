@@ -290,3 +290,25 @@ including the low-car and truck track checks. Focused strict TypeScript
 diagnostics passed on all eight mountain modules with JSON resolution
 disabled. Next, compare the spans between stations to collision faces
 for hidden holes, peaks or a reversal between cut and fill.
+
+## A5.4 face checks · parent `e5a82fe48201bcd6f8cd45f04ce1a0057b44c03b`
+
+For #542, pass the complete reservation report and the selected solid
+terrain grids to `reviewWallSpans(report, ground)`. Each pair of consecutive
+stations uses a straight design bench and the same triangle clipping as
+shoulder tie-ins. Check `unknownM`, `conflict` and `reversed` before
+reviewing heights. Any of these conditions withholds the span maximum.
+Inspect `low` and `high` for signed terrain-minus-bench extrema. The raw
+station samples remain separate. A lone station yields no span.
+
+In the synthetic cut and mirrored fill, 1 m samples reported 2 m faces.
+Clipping exposed a 4 m peak and a separate 0.5 m reversal. A 0.2 m hole
+remained unknown even with duplicate cover nearby. Agreeing coincident
+edges passed, while conflicting elevations withheld the height. The four
+suites above passed all 62 tests without skips. Strict diagnostics passed
+on all eight mountain modules with JSON resolution disabled.
+
+No measured site sections, wall construction or driving evidence. Next,
+check the reserved benches against the full banked pavement and shoulder
+footprints across tight switchbacks before combining runs or estimating
+any quantities. Keep wall decisions blocking automatic sculpting.
