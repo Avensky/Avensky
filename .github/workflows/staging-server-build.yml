@@ -1,0 +1,53 @@
+name: Staging server build comparison
+on:
+  pull_request:
+    paths:
+      - "avenlab-server/Dockerfile"
+      - ".github/workflows/staging-server-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Build the staging archive and compare application compile times
+        run: |
+          set -eo pipefail
+          git archive HEAD -- .dockerignore avenlab-server packages/wardrobe-catalog > "$RUNNER_TEMP/context.tar"
+          # Share the dependency layer and compare only Cargo's final application step.
+          for variant in staging release; do
+            args=()
+            if [[ $variant == release ]]; then args=(--build-arg SERVER_OPT_LEVEL=3); fi
+            docker build --progress=plain "${args[@]}" -t "server:$variant" \
+              -f avenlab-server/Dockerfile - < "$RUNNER_TEMP/context.tar"
+          done
+      - name: Compare two three-player rooms on each packaged image
+        run: |
+          set -eo pipefail
+          for variant in staging release; do
+            docker run --name "bench-$variant" --network none "server:$variant" --capacity-bench \
+              --map harbor_gate --players-per-world 3,3 --ticks 600 --compact-snapshots --cpu-timing \
+              --output /tmp/staging-benchmark.json
+            docker cp "bench-$variant:/tmp/staging-benchmark.json" "$RUNNER_TEMP/$variant.json"
+            docker rm "bench-$variant"
+            jq 'del(.slow_ticks)' "$RUNNER_TEMP/$variant.json"
+            jq -e '.ticks == 600 and .total_players == 6 and .mean_encoded_bytes_per_world_tick > 0 and .cpu_p95_ms > 0' \
+              "$RUNNER_TEMP/$variant.json"
+          done
+      - name: Check staged image startup and WebSocket handshake
+        run: |
+          set -e
+          id=$(docker run -d -p 127.0.0.1:9002:9001 -e AVENLAB_ENV=staging \
+            -e AVENLAB_BIND=0.0.0.0:9001 -e AVENLAB_SOCIAL_PATH=/data/staging/social.json server:staging)
+          trap 'docker rm -f "$id" >/dev/null' EXIT
+          PYTHONPATH=deploy/frontend python3 -c 'import staging_game; staging_game.wait_ready()' || {
+            docker logs "$id"
+            exit 1
+          }
