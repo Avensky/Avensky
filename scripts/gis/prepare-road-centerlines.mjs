@@ -14,7 +14,7 @@ const inRegion = ([lon,lat], bounds) => lon >= bounds[0] && lon <= bounds[2] &&
 export const roadKind = (properties={}) => {
   const classId=Number(properties.SEGCLASS ?? properties.segclass);
   if(classId===1) return "motorway";
-  if(classId===9) return "motorway_link";
+  if(classId===8 || classId===9) return "motorway_link";
   if(classId===4) return "collector";
   if(["alley","service","residential","motorway","motorway_link"].includes(properties.highway))
     return properties.highway;
@@ -57,8 +57,12 @@ export function prepareRoadCenterlines(geojson,{sourceId,project,elevation,bound
       features.push({
         id:key,name:String(raw.RD20NAME??raw.rd20name??raw.name??"Unnamed road").slice(0,96),
         road_class:roadKind(raw),one_way_verified:false,
-        source_topology:{from:raw.fnode??null,to:raw.tnode??null,from_level:raw.f_level??null,
-          to_level:raw.t_level??null,oneway:raw.oneway??null,status:raw.segstat??null},
+        source_topology:{
+          segment_class:raw.segclass??raw.SEGCLASS??null,
+          from:raw.fnode??raw.FNODE??null,to:raw.tnode??raw.TNODE??null,
+          from_level:raw.f_level??raw.F_LEVEL??null,to_level:raw.t_level??raw.T_LEVEL??null,
+          oneway:raw.oneway??raw.ONEWAY??null,status:raw.segstat??raw.SEGSTAT??null
+        },
         design_status:"survey_reference_only_not_drivable",
         source_id:sourceId,source_feature_id:String(raw.ROADSEGID??raw.roadsegid??feature.id??i),
         raw_wgs84:coords.map(p=>[p[0],p[1]]),game_frame_profile:points

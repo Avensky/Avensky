@@ -13,7 +13,8 @@
     {
       "id": "sangis_all",
       "jurisdiction": "San Diego County, California, USA",
-      "use": "street centerlines, alleys, driveways, local road records",
+      "use": "street centerlines, alleys, driveways, local road records and class 8 freeway transitions",
+      "layer": "https://geo.sandag.org/server/rest/services/hosted/Roads_All/FeatureServer/0",
       "url": "https://data.sandiego.gov/datasets/gis-roads-all/",
       "priority": "reference",
       "status": "verified_catalog_not_downloaded",
@@ -31,7 +32,7 @@
     {
       "id": "sangis_ramps",
       "jurisdiction": "San Diego County, California, USA",
-      "use": "on-ramps, off-ramps, interchanges",
+      "use": "class 9 on-ramps and off-ramps only",
       "url": "https://geo.sandag.org/server/rest/services/hosted/Roads_Freeway_Ramp/FeatureServer/0",
       "priority": "high",
       "status": "verified_catalog_not_downloaded",

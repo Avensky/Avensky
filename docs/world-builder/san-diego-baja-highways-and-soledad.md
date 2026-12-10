@@ -193,3 +193,40 @@ The example contains no measured vehicle configuration or real freeway
 deck. The I-5/SR 905 terrain receipt remains a bare-earth study. Confirm
 deck geometry, levels and travel permissions before preparing a district
 from it. No live GPS, physics solver, saved maps or deployment changed.
+
+## R05 source coverage checkpoint
+
+The [SanGIS ramp layer](https://geo.sandag.org/server/rest/services/hosted/Roads_Freeway_Ramp/FeatureServer/0)
+is limited to class 9. A class 9 survey can miss an entire freeway-to-freeway
+connector. Query [Roads_All](https://geo.sandag.org/server/rest/services/hosted/Roads_All/FeatureServer/0)
+for classes 1 (mainline), 8 (transition) and 9 (entry/exit). See the county
+[road metadata](https://www.sandiegocounty.gov/content/dam/sdc/pds/advance/activetransportationplan/Appendix%20E_Metadata.pdf#page=19)
+for the classification and relative endpoint levels. Verify current source
+terms and metadata before use or redistribution.
+
+```sh
+node scripts/gis/review-interchange.mjs --pilot
+node scripts/gis/review-interchange.mjs /path/to/local-roads-all.geojson
+node --test frontend/tests/regional-road-network.test.mjs frontend/tests/gis-centerline-intake.test.mjs
+```
+
+Use either the bounded I-5/SR 905 query or a local WGS84 export with the same
+fields. The tool prints a summary without geometry. It matches constructed
+or maintained segments by source node ID **and** relative level, requiring
+positions to agree within 1 cm at game scale. It accepts both uppercase and
+lowercase source fields. A level is an ordering label, never a deck height.
+A match identifies a possible physical connection. Direction codes alone
+cannot establish permissible travel. Verify address ordering and legal turns
+before creating directed links.
+
+Exit code 1 requires review. Open ends can indicate a clip boundary or a
+missing local road. A missing class can also be legitimate. Investigate
+before extending the survey. Never connect segments just to silence warnings.
+
+**Next run** — All 17 focused tests passed with synthetic inputs. The local
+network denied the live query, so no new source counts, connectivity or
+drivable geometry are claimed. Obtain the bounded report when accessible,
+trace the open ends to their adjoining roads, and reconcile direction, deck
+measurements, datum and usage rights. If source access remains unavailable,
+advance independent ramp taper and lane continuity tests on the synthetic
+district. Keep external survey files outside the repository.

@@ -1,3 +1,4 @@
+import {reviewInterchange, surveyURL} from "../../scripts/gis/review-interchange.mjs";
 import {reviewRamps} from "../../scripts/gis/ramp-terrain-review.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -62,4 +63,73 @@ test("3DEP matches coordinates regardless of response order and screens grades a
     assert.throws(()=>reviewRamps(roads,{...receipt,samples:invalid}),/3DEP/);
   }
   assert.throws(()=>reviewRamps({...roads,features:[...roads.features,...roads.features]},receipt),/Duplicate/);
+});
+
+function sampleInterchange() {
+  const a = [-117.078,32.564], b = [-117.077,32.564], c = [-117.076,32.565], d = [-117.075,32.566];
+  function line(properties, coordinates) {
+    return {type:"Feature", properties, geometry:{type:"LineString", coordinates}};
+  }
+  return {type:"FeatureCollection",features:[
+    line({roadsegid:1,segclass:"1",segstat:"C",oneway:"F",fnode:10,tnode:11,f_level:1,t_level:1},[a,b]),
+    line({ROADSEGID:2,SEGCLASS:"8",SEGSTAT:"M",ONEWAY:"T",FNODE:11,TNODE:12,F_LEVEL:1,T_LEVEL:2},[b,c]),
+    line({roadsegid:3,segclass:9,segstat:"C",oneway:"F",fnode:12,tnode:13,f_level:2,t_level:2},[c,d])
+  ]};
+}
+
+test("the pilot includes mainlines, transition ramps and on/off ramps without granting travel",()=>{
+  const url=surveyURL();
+  assert.match(url.pathname,/Roads_All\/FeatureServer\/0\/query$/);
+  assert.equal(url.searchParams.get("where"),"segclass IN ('1','8','9')");
+  assert.equal(url.searchParams.get("returnZ"),"false");
+  assert.equal(roadKind({SEGCLASS:"8"}),"motorway_link");
+  const r=reviewInterchange(sampleInterchange());
+  assert.deepEqual(r.counts,{"1":1,"8":1,"9":1});
+  assert.deepEqual(r.joins,[{at:"11@1",ids:["1","2"]},{at:"12@2",ids:["2","3"]}]);
+  assert.deepEqual(r.openEnds,[{at:"10@1",id:"1"},{at:"13@2",id:"3"}]);
+  assert.deepEqual(r.issues,[]);
+  assert.equal(r.directionVerified,false);
+  assert.equal(r.deckVerified,false);
+  assert.equal(r.status,"survey_reference_only");
+  assert.ok(!JSON.stringify(r).includes("-117."));
+});
+
+test("roads with coincident coordinates but different levels or node IDs never join",()=>{
+  const data=sampleInterchange(), middle=data.features[1].properties;
+  middle.F_LEVEL=0;
+  middle.TNODE=14;
+  const r=reviewInterchange(data);
+  assert.equal(r.joins.length,0);
+  assert.equal(r.openEnds.length,6);
+  middle.F_LEVEL=1;
+  data.features[1].geometry.coordinates[0]=[-117.0769,32.564];
+  const moved=reviewInterchange(data);
+  assert.equal(moved.joins.length,0);
+  assert.equal(moved.issues[0].code,"endpoint_disagreement");
+});
+
+test("proposed links and unknown levels cannot close a gap; unusual directions stay flagged",()=>{
+  const data=sampleInterchange(), middle=data.features[1].properties;
+  middle.SEGSTAT="R";
+  const unbuilt=reviewInterchange(data);
+  assert.equal(unbuilt.joins.length,0);
+  assert.equal(unbuilt.issues[0].code,"status_unconfirmed");
+  middle.SEGSTAT="C";
+  middle.F_LEVEL=null;
+  assert.equal(reviewInterchange(data).issues[0].code,"invalid_node_or_level");
+  middle.F_LEVEL=1;
+  middle.ONEWAY="B";
+  assert.equal(reviewInterchange(data).issues[0].code,"direction_needs_review");
+  data.features.splice(1,1);
+  assert.deepEqual(reviewInterchange(data).issues,[{code:"class_absent_from_clip",ids:[],at:"8"}]);
+});
+
+test("truncated data, duplicate IDs and ambiguous multipart geometry fail before matching",()=>{
+  const data=sampleInterchange();
+  assert.throws(()=>reviewInterchange({...data,properties:{exceededTransferLimit:true}}),/truncated/);
+  assert.throws(()=>reviewInterchange({...data,features:[]}),/truncated/);
+  data.features[1].properties.ROADSEGID=1;
+  assert.throws(()=>reviewInterchange(data),/Duplicate/);
+  data.features[1].geometry.type="MultiLineString";
+  assert.throws(()=>reviewInterchange(data),/split geometry/);
 });
