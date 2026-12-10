@@ -92,7 +92,7 @@ export async function apronTrial({objects}=binationalRoads()) {
           const profile=pair.length===1 ? sharedRibbonProfile(pair[0],points) : connectorProfile(pair,points);
           const rapier=screenTracks(world,profile.points,owners,{compareCenter:true});
           const {tracks}=reviewRampRun(pair,profile.points);
-          return {roads,owners,headingChangeDeg:headingChange(points),
+          return {roads,owners,sourcePath:points,headingChangeDeg:headingChange(points),
             rapier,tracks,clearance:profile.clearance};
         });
       }

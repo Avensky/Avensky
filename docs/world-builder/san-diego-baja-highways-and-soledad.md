@@ -1159,3 +1159,26 @@ Independent Tocayo direction, rights, datum and deck evidence remain open.
 Node 24.22.3 passed 78 focused tests without skips. ESLint passed on
 the changed scripts and tests and repeated CLI JSON matched. Offline
 synthetic comparison only. No installed route edits or driving evidence.
+
+### R06 · Directed local routing and closure comparison
+
+Parent `f47507990b84d8871e97a47da847f8a50e2affd4`. Run
+`node frontend/scripts/905-directed-trial.mjs`. Both synthetic 52%
+alternatives use the existing lanePath turn filter and rebind each
+arm at the connector's actual junction. A changed lane index is fine.
+A different node, GPS chord, height or collider invalidates the evidence.
+
+Allowing all supported turns connects all 12 ordered arm pairs locally.
+Excluding just the two 179.22° reversals leaves eight. I-5 and SR 905
+each retain both through directions, and I-5 retains four movements
+to/from the east. All four I-5 to/from west pairs lose their local
+path. Closing the GPS ramp alone retains four through movements.
+Closing its shared western collider retains only the two on I-5.
+No global detour or real turn permission follows from this local trial.
+
+The R06 suite plus `frontend/tests/gis-centerline-intake.test.mjs`
+passed 99 tests without skips on Node 24.22.3. ESLint and repeat CLI
+comparison passed. No installed edits or driving tests. Next, keep
+the missing western movements explicit while tracing the R05 shared
+exit onward to Tocayo. Check named, level-matched evidence separately
+from travel permission and deck heights.
