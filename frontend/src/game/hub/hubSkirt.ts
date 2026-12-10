@@ -105,10 +105,13 @@ function fitLayer(mesh: SkinnedMesh, pelvis: number, inner: boolean) {
     const knee = 1 - MathUtils.smoothstep(y, .63, .96);
     const forward = MathUtils.smoothstep(face, -.5, .64) * knee;
     const rear = MathUtils.smoothstep(-face, -.5, .64) * (1 - MathUtils.smoothstep(y, .35, .91));
-    front.setXYZ(i, 0, .62 * hem * forward, forward * (1 - .05 * hem));
-    back.setXYZ(i, 0, .35 * hem * rear, -rear);
+    // Only the wider folds have room to move less than the knee and heel.
+    // Keep the lining and deep pleats together and preserve the vertical lift.
+    const travel = inner ? 1 : 1 - .18 * MathUtils.clamp((r - .30) / .16, 0, 1);
+    front.setXYZ(i, 0, .62 * hem * forward, travel * forward * (1 - .05 * hem));
+    back.setXYZ(i, 0, .35 * hem * rear, -travel * rear);
     gather.setXYZ(i, 0, (.12 * forward + .07 * rear + .036) * hem,
-      .085 * forward - .025 * rear);
+      travel * (.085 * forward - .025 * rear));
   }
   if (!inner) shadePleats(geometry, source);
   geometry.morphTargetsRelative = true;

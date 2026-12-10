@@ -60,11 +60,14 @@ function checkSkirtLayers(root, motion) {
         assert.ok(!dress.intersectsGeometry(shoes.geometry, identity), `shoes inside the outer hem at ${pose}`);
         assert.ok(!lining.intersectsGeometry(shoes.geometry, identity), `shoes clear the lining at ${pose}`);
         for (const layer of [dress, lining]) layer.geometry.computeBoundingBox();
-        // The actor faces +Z in this preview. Bound the visible silhouette
-        // while leaving room for a higher trailing heel at running speeds.
+        // Check both ends of the silhouette, including the higher knee
+        // and trailing heel at running speeds. The actor faces +Z.
+        const frontReach = dress.geometry.boundingBox.max.z - root.position.z;
         const rearReach = root.position.z - dress.geometry.boundingBox.min.z;
-        const limit = Math.abs(speed) <= 2.45 ? .71 : .84;
-        assert.ok(rearReach < limit, `rear hem extends ${rearReach} m at ${pose}`);
+        const running = Math.abs(speed) > 2.45;
+        const frontLimit = running ? .94 : speed === 2.45 ? .78 : .66;
+        assert.ok(frontReach < frontLimit, `front hem extends ${frontReach} m at ${pose}`);
+        assert.ok(rearReach < (running ? .78 : .66), `rear hem extends ${rearReach} m at ${pose}`);
         const reveal = dress.geometry.boundingBox.min.y - lining.geometry.boundingBox.min.y;
         assert.ok(reveal > .025 && reveal < .12, `visible underskirt below the outer hem at ${pose} (${reveal})`);
       } finally {
