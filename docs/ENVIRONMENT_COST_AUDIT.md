@@ -123,3 +123,38 @@ byte for byte. Removing the new portable fields reproduced the prior report.
 No network delivery, browser, GPU or device measurements. Next, compare
 mixed close/middle/distant stands against this all-distant case and check
 whether neighboring tiles duplicate buffers as the camera crosses a boundary.
+
+## Mixed canopy detail at tile boundaries · December 10
+
+Parent `c2434ec7ac787377726223e08a3b0e4c6b8e25d4`. Run
+`node scripts/assets/canopy_crossing.mjs` alongside the environment audit.
+Two synthetic camera paths cross x = 192 and x = −480 and return, with
+seven samples each. Each uses one group in authored order and assumes all
+model sources fail but the foliage atlas loads. The probe uses nearestTrees,
+including its retention bonus, and mirrors GeographicTrees' 2 m update
+threshold and tier limits. These are layout-local samples, not drive paths.
+
+| Layout and mode | Peak matrix bytes | Peak geometry bytes | Repeated geometry bytes at peak | Peak triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Lake Aster desktop | 28,480 | 387,456 | 0 | 98,402 |
+| Lake Aster touch | 26,176 | 309,216 | 131,448 | 74,722 |
+| Lake Aster low | 25,408 | 177,768 | 0 | 68,514 |
+| American Three Cities desktop | 22,144 | 438,204 | 0 | 94,026 |
+| American Three Cities touch | 21,696 | 260,148 | 0 | 90,810 |
+| American Three Cities low | 21,632 | 217,452 | 0 | 90,466 |
+
+At the first Lake Aster touch sample, 55 species/tier/tile combinations
+use seven portable batches. Spatial boundaries alone do not duplicate
+portable geometry. Touch uses separate near and middle components with
+the same middle detail. The repeated bytes match by species, level and
+SHA-256 over attribute and index formats and contents. Sharing those
+immutable arrays could reduce 309,216 bytes to 177,768 at that sample.
+Instance matrices, wind state and selection owners remain independent.
+No renderer change or realized device saving is claimed.
+
+Node 24.22.3 passed 47 tests with zero skips using the command above.
+The environment report matched the parent byte for byte. The crossing
+report repeated identically. The catalog audit and atlas check passed,
+as did both Python tests. No private data, network delivery, browser or
+hardware tests. Next, model overlapping group lifetimes and safe disposal
+before recommending a cache across streamed groups.

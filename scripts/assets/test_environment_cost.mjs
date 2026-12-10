@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { canopyCrossing } from "./canopy_crossing.mjs";
+import { portableStandCost } from "./portable_canopy_cost.mjs";
 import { auditEnvironment, placementCost, treeOutages, railCost, sceneryCost, tunnelCost } from "./environment_cost.mjs";
 import { transportAssets } from "../../frontend/src/worldBuilder/models/modelCatalog.ts";
 import { measuredPiece } from "../../frontend/src/worldBuilder/generation/transport.ts";
@@ -139,4 +141,46 @@ test("coarse payload aliases share outage exposure but keep independent portable
   assert.equal(cost.payloads[0].stands[0].triangles,3*one.triangles);
   files.set("b",{...payload,size:43});
   assert.throws(()=>portableCanopyCost(stands,files),/Conflicting/);
+});
+
+
+const planting = (x,i) => ({
+  id:"tree-"+i, piece:"stage-tree-pine-2", position:[x,0,0], size:[3,10,3]
+});
+
+test("neighboring tiles share one portable stand across a camera crossing", () => {
+  const items = [95,96,97].map(planting);
+  const frames = canopyCrossing(items, [[94,3.5,0],[98,3.5,0],[94,3.5,0]], "desktop");
+  for (const frame of frames) {
+    assert.equal(frame.speciesTierTiles,2);
+    assert.equal(frame.batches,1);
+    assert.equal(frame.capacity,4);
+    assert.equal(frame.matrixBytes,256);
+    assert.equal(frame.changed,0);
+    assert.equal(frame.repeatedGeometryBytes,0);
+    assert.deepEqual(frame.counts,{near:3,middle:0,rest:0});
+  }
+});
+
+test("touch proxies duplicate the middle mesh but retain independent instance buffers", () => {
+  const items = [...Array(10).keys()].map(planting);
+  const probe = mode => canopyCrossing(items, [[0,3.5,0]], mode)[0];
+  const touch = probe("touch");
+  const middle = portableStandCost(items[0].piece,"middle",1);
+  assert.deepEqual(touch.counts,{near:8,middle:2,rest:0});
+  assert.equal(touch.geometryBytes,2*middle.geometryBytes);
+  assert.equal(touch.repeatedGeometryBytes,middle.geometryBytes);
+  assert.equal(touch.matrixBytes,10*64);
+  assert.equal(touch.triangles,10*middle.triangles);
+  assert.equal(probe("desktop").repeatedGeometryBytes,0);
+  assert.deepEqual(probe("low").counts,{near:0,middle:8,rest:2});
+});
+
+test("selection respects camera update distance and retention on the return trip", () => {
+  const eyes = [46,45,44,54,56,54,44].map(x => [x,3.5,0]);
+  const frames = canopyCrossing([planting(0,0)], eyes, "desktop");
+  assert.deepEqual(frames.map(f=>f.counts.near),[0,0,1,1,0,0,1]);
+  assert.deepEqual(frames.map(f=>f.changed),[0,0,1,0,1,0,1]);
+  assert.throws(()=>canopyCrossing([planting(0,0)],[[NaN,1,0]],"low"),/camera/);
+  assert.throws(()=>canopyCrossing([],eyes,"desktop"),/No geographic/);
 });
