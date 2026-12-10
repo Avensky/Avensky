@@ -414,3 +414,39 @@ comparisons passed on the same server output. No runtime changes.
 Next, reproduce a forward-side arrival through the server's actual
 patrol selection and obstruction checks before changing placement.
 The Sierra gaps and rendered hook verification remain separate.
+
+## TW-01 forward patrol approach · parent `3fc6975780225cf7930835d867745ec88869ca16`
+
+A synthetic stopped BRZ at (-321, 1, -264) on Harbor Loop passed the
+server obstruction ray. Unit 0 faced east at x = -334. Both hail and
+dispatch accepted that pose. On the dispatched packets the cable entered
+the patrol mesh again on zero-based span 1 at 15.5 s and span 3 at 16.5 s.
+
+The server now excludes leads within 45° of forward from the visual
+pulley. This conservative design margin applies at selection, route
+preview, hookup and during a pull. The Rapier ray remains required.
+The same hail declined and the call selected unit 0 at x = -299.
+At 12, 15.5, 16.5 and 17 s the replay drew 0, 12, 12 and 0 spans.
+Both slack and loaded lines exited the pulley about 154 mm from the
+first span start with no later body entry. Cancellation freed the unit.
+An existing side pull still passed. Moving its caller ahead released
+the line before another impulse.
+
+Repeat the combined server command above with both trace flags and the
+two additional driving filters. Run
+`node frontend/scripts/replay-recovery-cables.mjs --viewer --approach < /tmp/exit.log`.
+To reproduce the original failure apply only the new dispatch tests to
+the parent and run the `forward_caller` filter with tow tracing enabled.
+The immediate hail assertion fails after emitting the approach trace.
+
+31 focused server tests, 28 Node tests, two standalone brake checks,
+four cable traces and 18 skid comparisons passed offline. The 18 FR-S
+turn and nine steady driving rows matched the parent exactly. No input
+or vehicle force tuning. No browser, live session or device evidence.
+
+Next, check the patrol's swept path past a stopped caller. The patrol
+follows a fixed lane without a physics body. This test checks cable
+clearance at the stop only. Also reproduce short low leads through
+dispatch before tightening the margin. A separate synthetic probe at
+y = 0.30 m and 135° from rearward crossed the mesh at 4 and 5 m
+horizontal reach with slack. Sierra gaps and red hook identity remain open.

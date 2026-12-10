@@ -118,3 +118,80 @@ fn routed_patrol_turns_at_the_junction_and_uses_its_actual_winch() {
     assert!(room.unit_available(unit, "helper"));
     assert_eq!(room.physics.soil.fleet[unit].stopped, None);
 }
+
+#[test]
+fn forward_caller_gets_a_clear_patrol_approach_before_hookup() {
+    let (mut room, car, _) = course();
+    // Synthetic stopped BRZ just ahead of eastbound unit zero on Harbor Loop.
+    let start = vector![-321., 1., -264.];
+    let w = &mut room.physics;
+    w.bodies[car].set_translation(start, true);
+    w.bodies.propagate_modified_body_positions_to_colliders(&mut w.colliders);
+    w.query_pipeline.update(&w.colliders);
+    let rear = anchor(0, &w.soil.fleet[0]);
+    assert!(room.unobstructed(start, rear, car, &Source::Patrol(0)));
+    let hailed = room.roadside("target", "hail").is_ok();
+    if hailed {
+        room.roadside("target", "cancel").unwrap();
+    }
+    let response = room.roadside("target", "call").unwrap();
+    assert_eq!(response["dispatch"]["id"], 0);
+    let (tx, mut rx) = crate::outbox::channel();
+    room.game.clients.insert("target".into(), tx);
+    let mut frames = Vec::new();
+    for tick in 0..=1020 {
+        room.game.tick = tick;
+        room.physics.simulation_time_s = tick as f64 / 60.;
+        if tick == 1020 {
+            room.roadside("target", "cancel").unwrap();
+        }
+        room.service_roadside();
+        if tick % 30 == 0 {
+            let packet: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+            if matches!(tick, 720 | 930 | 990 | 1020) {
+                frames.push(packet);
+            }
+        }
+    }
+    if std::env::var_os("AVENSKY_TOW_TRACE").is_some() {
+        println!("TOW_APPROACH_TRACE {}", json!({"hailed": hailed, "frames": frames}));
+    }
+    assert!(!hailed, "immediate hail would run through the cab");
+    for (i, packet) in frames.iter().enumerate() {
+        let unit = packet["patrols"].as_array().unwrap().iter().find(|p| p["id"] == 0).unwrap();
+        assert_eq!(unit["stopped"], i < 3);
+        assert_eq!(unit["pulling"], i == 2);
+        assert_eq!(unit["target"].is_null(), i == 3);
+        if i < 3 {
+            assert!(unit["pose"][0].as_f64().unwrap() - 3.48 > start.x as f64);
+        }
+    }
+    assert!(room.physics.bodies[car].linvel().x > 0.);
+    assert!(room.unit_available(0, "helper"));
+}
+
+#[test]
+fn patrol_clearance_rotates_with_the_truck_and_rechecks_a_live_pull() {
+    for yaw in [0_f32, 1.2, -1.2, std::f32::consts::PI] {
+        let pose = [41., -8., yaw];
+        let (sin, cos) = yaw.sin_cos();
+        let forward = vector![sin, 0., cos];
+        let right = vector![cos, 0., -sin];
+        let origin = rear(pose);
+        assert!(patrol_lead_clear(pose, origin - forward * 12.));
+        for side in [-1., 1.] {
+            assert!(patrol_lead_clear(pose, origin + right * side * 12.));
+            assert!(!patrol_lead_clear(pose, origin + forward * 14. + right * side * 3.));
+        }
+    }
+
+    let (mut room, car, _) = course();
+    room.roadside("target", "hail").unwrap();
+    room.service_roadside();
+    room.physics.bodies[car].set_translation(vector![-321., 1., -264.], true);
+    room.physics.simulation_time_s = HOOKUP + 0.1;
+    room.service_roadside();
+    assert_eq!(room.physics.bodies[car].linvel().norm(), 0.);
+    assert!(room.unit_available(0, "helper"));
+    assert!(room.physics.soil.fleet[0].stopped.is_none());
+}

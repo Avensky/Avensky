@@ -84,6 +84,17 @@ fn rear([x,z,yaw]:[f32;3]) -> Vector<f32> {
     vector![x - 3.1*yaw.sin(), 1.1, z - 3.1*yaw.cos()]
 }
 
+// Patrols have no Rapier body for the obstruction ray to hit. Keep the
+// cable outside a 45-degree cone around forward from the rear pulley.
+// The visual pulley is 0.38 m aft of the physics anchor. Side pulls remain valid.
+fn patrol_lead_clear(pose: [f32; 3], caller: Vector<f32>) -> bool {
+    let delta = caller - rear(pose);
+    let (sin, cos) = pose[2].sin_cos();
+    let forward = delta.x * sin + delta.z * cos + 0.38;
+    let lateral = delta.x * cos - delta.z * sin;
+    forward <= lateral.abs()
+}
+
 fn hitch(body: &RigidBody, car: &Vehicle, toward: Vector<f32>) -> Vector<f32> {
     let local = body.rotation().inverse() * (toward - body.translation());
     let [w,_,l] = car.config.chassis_half_extents;
@@ -128,7 +139,7 @@ impl WorldRuntime {
                 !self.unit_available(i,id) {
                 return None;
             }
-            self.unobstructed(*p,anchor(i,u),self.physics.vehicles[id].body,&Source::Patrol(i)).then_some((i,d))
+            self.clear_line(*p,anchor(i,u),self.physics.vehicles[id].body,&Source::Patrol(i)).then_some((i,d))
         }).min_by(|a,b| a.1.total_cmp(&b.1)).map(|x| x.0)
     }
 
@@ -154,6 +165,14 @@ impl WorldRuntime {
         }
     }
 
+    fn clear_line(&self, start: Vector<f32>, end: Vector<f32>, target: RigidBodyHandle, source: &Source) -> bool {
+        if let Source::Patrol(i) = source {
+            let pose = self.physics.soil.fleet[*i].cursor(*i).pose();
+            if !patrol_lead_clear(pose, start) { return false; }
+        }
+        self.unobstructed(start, end, target, source)
+    }
+
     fn unobstructed(&self, start: Vector<f32>, end: Vector<f32>, target: RigidBodyHandle, source: &Source) -> bool {
         let other = match source { Source::Driver(_,h) => Some(*h), _ => None };
         let except = |_: ColliderHandle, c: &Collider| other.is_none() || c.parent() != other;
@@ -169,7 +188,7 @@ impl WorldRuntime {
         let v = &self.physics.vehicles[id];
         let body = &self.physics.bodies[v.body];
         let origin = *body.translation();
-        if body.linvel().norm() > 1.5 || !self.unobstructed(origin,end,v.body,&source) {
+        if body.linvel().norm() > 1.5 || !self.clear_line(origin,end,v.body,&source) {
             return Err("Stop with a clear path to the recovery vehicle.".into());
         }
         let direction = (end-origin).normalize();
@@ -322,7 +341,7 @@ impl WorldRuntime {
         let helper = match &line.source { Source::Driver(_,h) => Some(*h), _ => None };
         if length > 45. || delta.y.abs() > 5. ||
             helper.is_some_and(|h| self.physics.bodies[h].linvel().norm() > 3.) ||
-            !self.unobstructed(*b.translation(),end,h,&line.source) {
+            !self.clear_line(*b.translation(),end,h,&line.source) {
             self.release_helper(id);
             return;
         }

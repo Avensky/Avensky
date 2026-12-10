@@ -56,8 +56,10 @@ impl WorldRuntime {
             let mut cursor = rig.cursor(unit);
             let mut travel = 0.;
             while travel <= limit {
-                let end = rear(cursor.pose());
+                let pose = cursor.pose();
+                let end = rear(pose);
                 if (12.0..=34.).contains(&(end - p).norm())
+                    && patrol_lead_clear(pose, p)
                     && self.unobstructed(p, end, body, &Source::Patrol(unit))
                 {
                     best = Some(Response::Patrol {
