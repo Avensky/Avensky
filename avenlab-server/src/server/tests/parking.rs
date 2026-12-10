@@ -1102,3 +1102,33 @@ async fn regional_saved_owner_and_guest_reopen_the_same_installed_world() {
     assert_eq!(restored.profiles[account].world_resumes["other"], independent);
     cleanup(cold).await;
 }
+
+#[tokio::test]
+async fn parking_replacement_after_character_switch_retires_only_the_old_bay() {
+    let (s, player, identity, id, revision) = fixture().await;
+    let account = identity["profile_id"].as_str().unwrap();
+    let create = |name: &str| json!({"action":"character_create","name":name,"style":"street","body":"female"});
+    let reserve = json!({"action":"parking_reserve","world_id":id,"revision":revision});
+    s.handle(&player, json!({"action":"world_leave"})).await.unwrap();
+    s.handle(&player, create("First driver")).await.unwrap();
+    s.handle(&player, json!({"action":"account_register","login":"parking_careers",
+        "password":"a local test parking passphrase","name":"Parking account"})).await.unwrap();
+    s.data.lock().await.authored.main_world = Some(id);
+    join(&s, &player, id).await;
+    park(&s, &player, 12., 4.).await;
+    assert_eq!(s.handle(&player, reserve.clone()).await.unwrap()["parking"]["bay"]["id"], "upper");
+    assert!(s.data.lock().await.profiles[account].world_resumes.contains_key(account));
+    s.handle(&player, json!({"action":"world_leave"})).await.unwrap();
+    let second = s.handle(&player, create("Second driver")).await.unwrap();
+    let career = second["profile"]["active_character_id"].as_str().unwrap();
+    assert_ne!(career, account);
+    join(&s, &player, id).await;
+    park(&s, &player, 12., 0.).await;
+    assert_eq!(s.handle(&player, reserve).await.unwrap()["parking"]["bay"]["id"], "lower");
+    let saved = database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
+    let positions = &saved.profiles[account].world_resumes;
+    assert_eq!(saved.parking[&id][account], "lower");
+    assert!(positions[career].position[1] < 2.);
+    assert!(!positions.contains_key(account), "old career still points upstairs");
+    cleanup(s).await;
+}

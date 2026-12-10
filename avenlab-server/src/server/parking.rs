@@ -290,6 +290,7 @@ impl Server {
                 // checkpoint. Store it only for the configured main world.
                 // Coordinates remain read-only until the resume spawn path has
                 // a collision-checked restore implementation.
+                let mut checkpoint = None;
                 if data.authored.main_world == Some(world) {
                     let map_id = data.worlds.get(&world).map(|w| w.map.clone());
                     if let Some(map_id) = map_id {
@@ -311,15 +312,24 @@ impl Server {
                                 revision,
                             };
                             if next.valid() {
-                                previous = Some(data.clone());
-                                data.profiles.get_mut(&actor).unwrap()
-                                    .world_resumes.insert(career, next);
+                                checkpoint = Some((career, next));
                             }
                         }
                     }
                 }
+                if changed || checkpoint.is_some() {
+                    previous = Some(data.clone());
+                    let profile = data.profiles.get_mut(&actor).unwrap();
+                    // Compute the next revision before retiring the old account
+                    // claim. Reconfirming the same bay keeps other careers valid.
+                    if changed {
+                        profile.forget_parking_in(world);
+                    }
+                    if let Some((career, next)) = checkpoint {
+                        profile.world_resumes.insert(career, next);
+                    }
+                }
                 if changed {
-                    previous.get_or_insert_with(|| data.clone());
                     data.parking
                         .entry(world)
                         .or_default()

@@ -572,3 +572,25 @@ server and archive tests only. No live saves, browser or device run.
 Next, exercise switching careers before replacing a bay. Ownership is
 per account while positions are per career, and older parking records
 have no stable bay ID to distinguish a replacement from a retained claim.
+
+### Character switch and bay replacement · parent `0d7a7725e0cbba2366d51982ebcda60a0696207f`
+
+The new `parking_replacement_after_character_switch` test uses the
+server's normal character creation and parking commands in a synthetic
+two-deck garage. After the second career took the lower bay, SQLite
+still returned an upstairs checkpoint for the first career. The account
+had only one claim, so checking for a claim on load could not detect it.
+
+Reservation now computes the new revision first. A changed bay retires
+the old parking positions for that account and world before inserting
+the active career's validated position. The same transaction saves the
+claim. Confirming the same bay keeps other careers' positions intact.
+
+Add `parking_replacement_after` to the preceding Rust filters. All 17
+passed offline with three test threads. The 22 Node tests and sector
+replay passed with both terrain traces unchanged. No live accounts,
+network sessions or rendered clients were used.
+
+Next, test re-confirmation of the same bay across two careers and the
+case where a different account blocks replacement. Historical records
+with a surviving but different bay remain ambiguous without a bay ID.
