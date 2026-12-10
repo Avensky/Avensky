@@ -1,3 +1,4 @@
+import { streetAccessKits } from "../generation/streetAccess";
 import { districtKits } from "../generation/districtKits";
 import { resourceSites } from "../industry/resources";
 import { industrialModel } from "../industry/catalog";
@@ -105,6 +106,8 @@ export function SceneKitPlacement({ base, parentId, enter }: {
     <label className="ww-route-field">Scene
       <select value={currentKit} disabled={!!review} onChange={e => { setKitId(e.target.value); setError(""); }}>
         <optgroup label="Street junctions">{[...turningStreetTemplates,...circleKits].map(entry =>
+          <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
+        <optgroup label="Street access and parking">{streetAccessKits.map(entry =>
           <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
         <optgroup label="Freight, industry and city services">{districtKits.filter(k=>!k.id.startsWith("park-")).map(entry =>
           <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
