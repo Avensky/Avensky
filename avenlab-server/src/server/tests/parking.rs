@@ -896,3 +896,76 @@ async fn check_all_brz_bays(map: Value, expected: usize) {
     }
     cleanup(s).await;
 }
+
+#[tokio::test]
+async fn regional_saved_owner_and_guest_reopen_the_same_installed_world() {
+    let mut first = server(3, 8);
+    first.accounts = Some(AccountAccess::default());
+    first.data.lock().await.ensure_regional_entry().unwrap();
+    let fallback = first.data.lock().await.regional_entry().unwrap();
+    let (owner, identity, _) = client(&first, "Regional owner").await;
+    let (_, visitor, _) = client(&first, "Regional guest").await;
+    let map = "binational_practice";
+    let id = first.handle(&owner, json!({"action":"world_create","name":"Saved coast",
+        "map":map,"listed":true})).await.unwrap()["world_id"].as_u64().unwrap() as usize;
+    assert_ne!(id, fallback);
+    first.data.lock().await.authored.main_world = Some(id);
+    let enter = json!({"action":"world_join","world_id":id});
+    first.handle(&owner, enter.clone()).await.unwrap();
+    first.spawn(&owner, map, "brz").await.unwrap();
+    let room = first.runtime(&owner).await.unwrap();
+    let (revision, position, yaw, bay) = {
+        let r = room.lock().await;
+        let layout = r.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
+        let marker = layout.objects.iter().find(|o| o.piece == "parking-bay").unwrap();
+        (r.physics.map_revision().unwrap().to_owned(), marker.position, marker.yaw, marker.id.clone())
+    };
+    park_at(&first, &owner, position, yaw).await;
+    let command = |action: &str| json!({"action":action,"world_id":id,"revision":revision});
+    let saved = first.handle(&owner, command("parking_reserve")).await.unwrap();
+    assert_eq!(saved["parking"]["bay"]["id"], bay);
+    let path = first.path.clone();
+    drop(room);
+    drop(first);
+
+    let mut reopened = server(3, 8);
+    reopened.accounts = Some(AccountAccess::default());
+    reopened.path = path;
+    let mut data = database::load_or_import(&reopened.path.with_extension("sqlite3"), &reopened.path).unwrap();
+    data.ensure_regional_entry().unwrap();
+    assert_eq!(data.regional_entry(), Some(id));
+    assert!(data.worlds[&fallback].is_regional_hub());
+    let account = identity["profile_id"].as_str().unwrap();
+    assert_eq!(data.worlds[&id].owner_id.as_deref(), Some(account));
+    let profile = &data.profiles[account];
+    assert!(profile.world_resumes[profile.career_id()].for_world(id, map));
+    *reopened.data.lock().await = data;
+
+    // Admit the guest first to rule out reservation by socket or spawn order.
+    for (identity, owns) in [(visitor, false), (identity, true)] {
+        let (player, _, _) = test_socket(&reopened).await;
+        reopened.handle(&player, json!({"action":"identify","token":identity["token"]})).await.unwrap();
+        reopened.handle(&player, enter.clone()).await.unwrap();
+        reopened.spawn(&player, map, "brz").await.unwrap();
+        let info = reopened.handle(&player, command("parking_get")).await.unwrap();
+        assert_eq!(info["parking"]["revision"], revision);
+        if !owns {
+            assert!(info["parking"]["bay"].is_null());
+            assert!(reopened.handle(&player, command("parking_return")).await.is_err());
+            continue;
+        }
+        assert_eq!(info["parking"]["bay"]["id"], bay);
+        let runtime = reopened.runtime(&player).await.unwrap();
+        let mut room = runtime.lock().await;
+        for _ in 0..24 { room.physics.step(SIMULATION_DT); }
+        drop(room);
+        reopened.handle(&player, command("parking_return")).await.unwrap();
+        let mut room = runtime.lock().await;
+        for _ in 0..4 { room.physics.step(SIMULATION_DT); }
+        let h = room.physics.vehicles[&player].body;
+        let center = room.physics.bodies[h].translation();
+        assert!((center.x-position[0]).hypot(center.z-position[2]) < 0.1);
+        assert_eq!(room.physics.wheels[&h].iter().filter(|w| w.grounded).count(), 4);
+    }
+    cleanup(reopened).await;
+}

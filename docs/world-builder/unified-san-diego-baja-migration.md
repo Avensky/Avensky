@@ -244,3 +244,20 @@ All 12 focused Rust and 16 Node tests passed, plus
 against a disposable local account database. No browser or device check.
 Next, combine the far-side reconnect with a driven return, then reopen
 the saved regional world and verify owner and guest privileges.
+
+### Saved regional ownership · parent `7e8d11bc715ea146111bc2ea9f1079d66286a96b`
+
+Added a disposable SQLite restart regression for a configured, player-owned
+`binational_practice` room alongside the original regional fallback. A fresh
+server instance loads the database and admits the guest before the owner.
+The guest sees no reserved bay and cannot return to the owner's spot. The
+same owner, character checkpoint, room ID, map revision and bay survive.
+The owner returns within 0.1 m horizontally with four grounded wheels.
+
+Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml regional_saved_owner`.
+Passed locally. The fixture positions the initial car at an installed
+marker before using the normal reserve and return actions. This is a
+server-instance reload in one test process. No live database is involved.
+Sector export and readback also passed with 2,047 objects in 880 sectors.
+The 19 legacy maps still need verified alignment. Next, verify the
+replacement socket on a driven boundary crossing and return.
