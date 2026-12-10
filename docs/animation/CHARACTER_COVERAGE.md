@@ -12,8 +12,9 @@ The scripts are readable in source control. Keep personal information, private
 assets and credentials out of them. No scene appears in nearby speech or changes
 a live character, a relationship, a reward or an equipped outfit.
 
-Choose a scene and one of Rook's two replies. Stop and reset to try the other
-path. The close dance, cheek touch, cheek kiss, kiss and embrace are full-frame
+For a gesture, simulate Vesper’s invitation and Rook’s Accept or Decline.
+Accept starts the motion. Banter is optional. Decline closes it quietly.
+For a conversation, choose one of Rook’s replies. Reset to try the other path. The close dance, cheek touch, cheek kiss, kiss and embrace are full-frame
 drawn timing studies with adult stand-ins. Keep the camera on through the hold.
 The optional fitting uses Vesper Side tie 10 and illustrates swim shorts on Rook.
 Verify the actual rigs, garment meshes and contact separately before promotion.
@@ -23,6 +24,8 @@ decision only and never releases content.
 
 Run `node --test frontend/tests/pair-scenes.test.mjs` and the server's
 `game_master_controls_roster_main_world_and_matchmaking` test.
+
+See [Scenic dates and romance](SCENIC_DATES.md) for the proposed multiplayer flow and future performance pack.
 
 ## December 10 review set
 

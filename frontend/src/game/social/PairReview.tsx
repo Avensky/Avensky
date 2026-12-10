@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { setWardrobeGarment } from "../characters/wardrobeGarments";
 import type { CharacterChoice } from "../characters/characterCatalog";
-import { drawPair, isPairScene, type PairScene, type Reply } from "./pairMotion";
+import { drawPair, isPairScene, pairActions, previewReply, previewTransition,
+  type PairScene, type PreviewInput, type PreviewPhase, type Reply } from "./pairMotion";
 import type { SocialCommand } from "./types";
 
 type Mark = "Keep" | "Revise" | "Cut";
@@ -25,7 +26,11 @@ function readDraft(data: Record<string, unknown>): Draft | null {
 
 function Take({ scene, swim }: { scene: PairScene; swim: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [reply, setReply] = useState<Reply>("waiting");
+  const action = pairActions[scene.motion];
+  const [phase, setPhase] = useState<PreviewPhase>("ready");
+  const [banter, setBanter] = useState(false);
+  const [branch, setBranch] = useState<Reply>("waiting");
+  const reply = action ? previewReply(phase) : branch;
   const [playing, setPlaying] = useState(false);
   const time = useRef(0);
   useEffect(() => {
@@ -44,25 +49,54 @@ function Take({ scene, swim }: { scene: PairScene; swim: boolean }) {
   }, [scene, reply, playing, swim]);
   function choose(next: Reply) {
     time.current = 0;
-    setReply(next);
+    setBranch(next);
     setPlaying(next !== "waiting");
+  }
+  function simulate(input: PreviewInput) {
+    const next = previewTransition(phase, input);
+    setPhase(next);
+    if (next === "ready") setBanter(false);
+    time.current = 0;
+    setPlaying(next === "accepted");
   }
   return <>
     <canvas ref={canvas} width={960} height={540} style={{ width: "100%", maxHeight: "34vh", objectFit: "contain" }}
       aria-label={scene.title + " · full-body motion study"} />
-    <p>Vesper · {scene.moodA} — {scene.a}</p>
-    <small>{scene.beatA}</small>
-    {reply === "waiting" ? <>
-      <p>Choose Rook’s reply</p>
-      <button type="button" style={{ whiteSpace: "normal", height: "auto" }} onClick={() => choose("yes")}>{scene.b}</button>
-      <button type="button" style={{ whiteSpace: "normal", height: "auto" }} onClick={() => choose("no")}>{scene.no}</button>
-    </> : <div aria-live="polite">
-      <p>Rook · {reply === "yes" ? scene.moodB : "reserved"} — {reply === "yes" ? scene.b : scene.no}</p>
-      {reply === "yes" && <small>{scene.beatB}</small>}
-      <p>Vesper — {reply === "yes" ? scene.after : scene.respect}</p>
-      <button type="button" onClick={() => setPlaying(!playing)}>{playing ? "Pause" : "Resume"}</button>
-      <button type="button" onClick={() => choose("waiting")}>Stop and reset</button>
-    </div>}
+    {action ? <div aria-live="polite">
+      <p>{action} · {scene.moodA} / {scene.moodB}</p>
+      {phase === "ready" && <button type="button" onClick={() => simulate("invite")}>Vesper · Offer {action}</button>}
+      {phase === "offered" && <>
+        <p>Vesper → Rook · {action}</p>
+        <button type="button" onClick={() => simulate("accept")}>Rook · Accept</button>
+        <button type="button" onClick={() => simulate("decline")}>Decline</button>
+      </>}
+      {phase === "declined" && <p>Invitation closed quietly.</p>}
+      {phase === "accepted" && <>
+        <p>{scene.beatA} {scene.beatB}</p>
+        <button type="button" onClick={() => setPlaying(!playing)}>{playing ? "Pause" : "Resume"}</button>
+        <button type="button" aria-pressed={banter} onClick={() => setBanter(!banter)}>
+          {banter ? "Hide banter" : "Show optional banter"}
+        </button>
+        {banter && <><p>Vesper — {scene.a}</p><p>Rook — {scene.b}</p><p>Vesper — {scene.after}</p></>}
+      </>}
+      {phase !== "ready" && <button type="button" onClick={() => simulate("stop")}>
+        {phase === "offered" ? "Withdraw" : phase === "declined" ? "Reset" : "Stop and reset"}
+      </button>}
+    </div> : <>
+      <p>Vesper · {scene.moodA} — {scene.a}</p>
+      <small>{scene.beatA}</small>
+      {reply === "waiting" ? <>
+        <p>Choose Rook’s reply</p>
+        <button type="button" style={{ whiteSpace: "normal", height: "auto" }} onClick={() => choose("yes")}>{scene.b}</button>
+        <button type="button" style={{ whiteSpace: "normal", height: "auto" }} onClick={() => choose("no")}>{scene.no}</button>
+      </> : <div aria-live="polite">
+        <p>Rook · {reply === "yes" ? scene.moodB : "reserved"} — {reply === "yes" ? scene.b : scene.no}</p>
+        {reply === "yes" && <small>{scene.beatB}</small>}
+        <p>Vesper — {reply === "yes" ? scene.after : scene.respect}</p>
+        <button type="button" onClick={() => setPlaying(!playing)}>{playing ? "Pause" : "Resume"}</button>
+        <button type="button" onClick={() => choose("waiting")}>Stop and reset</button>
+      </div>}
+    </>}
   </>;
 }
 

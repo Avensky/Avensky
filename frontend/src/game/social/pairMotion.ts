@@ -15,6 +15,27 @@ export function isPairScene(value: unknown): value is PairScene {
     && motions.some(m => m === item.motion);
 }
 
+// The review simulates both inputs locally. Live invites need server authority.
+// Neither animation ticks nor dialogue can advance an invitation.
+export const pairActions = {
+  talk: null, argue: null, step: "Two-step", sway: "Close dance",
+  cheek: "Cheek touch", peck: "Cheek kiss", kiss: "Kiss", hold: "Embrace",
+} as const satisfies Record<Motion, string | null>;
+
+export type PreviewPhase = "ready" | "offered" | "accepted" | "declined";
+export type PreviewInput = "invite" | "accept" | "decline" | "stop";
+export function previewTransition(phase: PreviewPhase, input: PreviewInput): PreviewPhase {
+  if (input === "stop") return "ready";
+  if (phase === "ready" && input === "invite") return "offered";
+  if (phase === "offered" && input === "accept") return "accepted";
+  if (phase === "offered" && input === "decline") return "declined";
+  return phase;
+}
+
+export function previewReply(phase: PreviewPhase): Reply {
+  return phase === "accepted" ? "yes" : phase === "declined" ? "no" : "waiting";
+}
+
 function ease(value: number) {
   const t = Math.min(1, Math.max(0, value));
   return t * t * (3 - 2 * t);
