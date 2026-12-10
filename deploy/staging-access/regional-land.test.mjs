@@ -55,5 +55,24 @@ test("stock BRZ and Rally FR-S share the regional world with different land sett
     assert.ok(phases.every(c=>["red","amber","green"].includes(c)));
     assert.ok(phases.filter(c=>c!=="red").length<=1);
   }
+  // Portal admission restores the vehicle before the socket reader can
+  // process the returning client's snapshot_format request.
+  const before = a.vehicle().position;
+  await a.close();
+  const returning = await a.reconnect();
+  assert.equal(returning.latest.get("session_restored")?.reason,"PRESERVED");
+  assert.equal(returning.latest.get("welcome").room_id,world_id);
+  assert.equal(returning.latest.get("map_snapshot").regional_land,undefined);
+  t.diagnostic("Full map restored. Requesting a regional window on the replacement socket.");
+  const setup = returning.wait(p => p.type === "map_snapshot" && p.regional_land,10000);
+  returning.send({type:"snapshot_format",version:0,regional_land:1});
+  const resumed = await setup;
+  assert.equal(resumed.world_id,world_id);
+  assert.equal(resumed.data.map_revision,stream.data.map_revision);
+  assert.deepEqual(resumed.regional_land,stream.regional_land);
+  assert.deepEqual(objects(resumed),objects(stream));
+  await returning.wait(p=>p.type==="snapshot" && returning.vehicle());
+  assert.ok(Math.hypot(...returning.vehicle().position.map((v,i)=>v-before[i]))<1);
+  assert.equal(b.latest.get("map_snapshot"),full);
   t.diagnostic(JSON.stringify({world_id,streamed:objects(stream).length,full:objects(full).length}));
 }, 75000));

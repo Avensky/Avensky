@@ -381,7 +381,12 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                         if let Some(version) = value.get("version").and_then(Value::as_u64) {
                             if version == 0 || version == u64::from(crate::snapshot_wire::VERSION) {
                                 if let Some(v) = value.get("regional_land").and_then(Value::as_u64) {
-                                    regional_land.store(v == 1, std::sync::atomic::Ordering::Relaxed);
+                                    let was_enabled = regional_land.swap(v == 1, std::sync::atomic::Ordering::Relaxed);
+                                    if v == 1 && !was_enabled && approved.is_some()
+                                        && let Ok(room) = server.runtime(&player).await
+                                    {
+                                        room.lock().await.enable_retained_land(&player);
+                                    }
                                 }
                                 snapshot_format.store(version as u8, std::sync::atomic::Ordering::Relaxed);
                                 snapshot_reset.fetch_add(1,std::sync::atomic::Ordering::Relaxed);

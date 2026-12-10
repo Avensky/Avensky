@@ -77,17 +77,12 @@ impl RegionalStream {
         physics: &PhysicsWorld,
         room: usize,
         id: &str,
-        team: Team,
+        center: Cell,
     ) -> Option<String> {
         if physics.map_revision()? != self.revision {
             return None;
         }
         let mut map = physics.map_snapshot()?;
-        let pads = match team {
-            Team::Red => &map.team_spawns.red,
-            Team::Blue => &map.team_spawns.blue,
-        };
-        let center = cell(pads.first()?.world_xz(map.cell));
         let objects = &mut map.authored_layout.as_mut()?.objects;
         let mut index = 0;
         let end = self.start + self.bounds.len();
@@ -117,11 +112,33 @@ impl WorldRuntime {
         let room = self.game.room_id;
         if let Some(stream) = &mut self.regional {
             stream.forget(id);
-            if enabled && let Some(packet) = stream.setup(&self.physics, room, id, team) {
+            if enabled && let Some(map) = self.physics.active_map_definition()
+                && let Some(pad) = match team {
+                    Team::Red => map.team_spawns.red.first(),
+                    Team::Blue => map.team_spawns.blue.first(),
+                }
+                && let Some(packet) = stream.setup(&self.physics, room, id, cell(pad.world_xz(map.cell)))
+            {
                 return packet;
             }
         }
         self.physics.map_snapshot_packet(room)
+    }
+
+    // Portal sign-in may restore a room before the socket reads snapshot_format.
+    // Keep the complete admission until the peer opts in, then install a fresh
+    // sequence at its retained body. Never rewind a live viewer on renegotiation.
+    pub(crate) fn enable_retained_land(&mut self, id: &str) {
+        let Some(stream) = &mut self.regional else { return };
+        if stream.viewers.contains_key(id) { return; }
+        let Some(tx) = self.game.clients.get(id) else { return };
+        let Some(vehicle) = self.physics.vehicles.get(id) else { return };
+        let Some(body) = self.physics.bodies.get(vehicle.body) else { return };
+        let p = body.translation();
+        if !p.x.is_finite() || !p.z.is_finite() { return; }
+        if let Some(packet) = stream.setup(&self.physics, self.game.room_id, id, cell([p.x, p.z])) {
+            let _ = tx.send(packet);
+        }
     }
 
     pub(super) fn stream_regional_land(&mut self) {
@@ -366,6 +383,38 @@ mod tests {
         assert_eq!(peer_back["sequence"], 2);
         assert!(rx.try_recv().is_err());
         assert!(peer.try_recv().is_err());
+    }
+
+    #[test]
+    fn regional_land_late_opt_in_uses_current_cell_once_and_returns_to_original_order() {
+        let mut room = WorldRuntime::new(42, "binational_practice").unwrap();
+        let (mut rx, setup) = join(&mut room, "driver", Team::Red);
+        while rx.try_recv().is_ok() {}
+        let body = room.physics.vehicles["driver"].body;
+        let start = *room.physics.bodies[body].translation();
+        move_to(&mut room, "driver", -2000., -6000.);
+        let away: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        // Recreate a complete admission followed by the first opt-in at the
+        // retained position. Compare against the ordinary crossing's order.
+        let full = room.admission_map("driver", Team::Red, false);
+        assert_eq!(full, room.physics.map_snapshot_packet(42));
+        room.enable_retained_land("driver");
+        let resumed: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        let ids = |packet: &Value| {
+            packet["data"]["authored_layout"]["objects"].as_array().unwrap().iter()
+                .filter(|o| o["id"].as_str().unwrap().starts_with("binational-land-"))
+                .map(|o| o["id"].clone()).collect::<Vec<_>>()
+        };
+        assert_eq!(resumed["regional_land"]["sequence"], 0);
+        assert_eq!(resumed["data"]["map_revision"], away["map_revision"]);
+        assert_eq!(json!(ids(&resumed)), away["order"]);
+        room.enable_retained_land("driver");
+        room.stream_regional_land();
+        assert!(rx.try_recv().is_err());
+        move_to(&mut room, "driver", start.x, start.z);
+        let back: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(back["sequence"], 1);
+        assert_eq!(back["order"], json!(ids(&setup)));
     }
 
     #[test]

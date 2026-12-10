@@ -218,3 +218,29 @@ node --test frontend/tests/{unified-sector-packaging,unified-land-stream,world-g
 Next, capture a two-socket disconnect on the far side of a crossing, reconnect
 and drive back. Compare the received window with the full setup and verify
 saved ownership after a process restart. Keep the legacy fallback available.
+
+### Late streaming negotiation on a restored socket
+
+Parent `5b123eb1eb6babc7f04d7d0a3b45933cecf7a483`, compared with main
+`38420b5`. Main's regional manifest and readiness work remains separate.
+
+The portal restores a reservation before reading the replacement socket's
+format request. Two local WebSocket clients reproduced a retained vehicle
+that stayed on the full 2,047-object map and timed out after ten seconds
+waiting for its requested window. On first opt-in, the restored client now
+receives a sequence-zero window at the car's current cell. The initial
+complete snapshot remains available until negotiation, so this fix does
+not reduce initial reconnect bytes. An existing viewer keeps its sequence.
+Full-map peers, editor rooms and legacy maps keep their previous behavior.
+
+In the local portal test the same world ID and revision survived reconnect.
+The restored window matched all 1,503 original objects and the other
+client retained its full map. The Rust far-cell case also matched the
+ordinary crossing order and returned to the initial window at sequence one.
+
+Rebuilt the local server and ran the preceding checkpoint's commands.
+All 12 focused Rust and 16 Node tests passed, plus
+`AVENSKY_TEST_GAME_BIN=/path/to/avenlab-server node --test deploy/staging-access/regional-land.test.mjs`
+against a disposable local account database. No browser or device check.
+Next, combine the far-side reconnect with a driven return, then reopen
+the saved regional world and verify owner and guest privileges.
