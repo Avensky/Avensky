@@ -410,3 +410,35 @@ test("synthetic Tocayo contact through two exit records stays outside motorway r
   data.features[7].attributes.rd20full="OTHER AV";
   assert.throws(()=>reviewNativeSurvey(data,options),/Invalid native/);
 });
+
+test("synthetic westward Tocayo chain respects endpoint order, level and the street boundary",()=>{
+  const {data,row}=syntheticSharedExit();
+  const street=(id,a,b)=>{
+    const feature=row(id,"TOCAYO AV","3",a,b);
+    feature.attributes.oneway="B";
+    return feature;
+  };
+  data.features.push(row(7,"SR-905 WB OFF RA","9",6,8),street(8,9,8),street(9,9,10));
+  const review=()=>reviewNativeSurvey(data,{eastbound:true,westbound:true,tocayo:true});
+  // Geometric contact alone also occurs in the east-facing mirror.
+  assert.equal(review().tocayo.forwardContacts,1);
+  assert.deepEqual(review().westwardTocayo,{shortestExitRecords:null,streetRecords:0});
+  const mirror=({attributes:a,geometry})=>{
+    a.frxcoord*=-1;
+    a.toxcoord*=-1;
+    for (const p of geometry.paths[0]) p[0]*=-1;
+  };
+  data.features.forEach(mirror);
+  assert.deepEqual(review().westwardTocayo,{shortestExitRecords:2,streetRecords:2});
+  assert.equal(review().south5ToWest905.forwardSegments,null);
+  data.features[8].attributes.f_level=2;
+  assert.equal(review().westwardTocayo.streetRecords,1);
+  data.features[8].attributes.f_level=1;
+  // A second exit reachable only after entering the street cannot extend it.
+  const tail=[row(10,"SR-905 WB OFF RA","9",10,11),street(11,11,12)];
+  tail.forEach(mirror);
+  data.features.push(...tail);
+  assert.equal(review().westwardTocayo.streetRecords,2);
+  data.features[7].attributes.t_level=0;
+  assert.deepEqual(review().westwardTocayo,{shortestExitRecords:null,streetRecords:0});
+});

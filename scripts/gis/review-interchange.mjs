@@ -115,6 +115,34 @@ function tocayoContacts(edges,streets,toleranceFt) {
     meets(edge,street,toleranceFt) || meets(edge,{start:street.end},toleranceFt))).length;
 }
 
+// Independent geometric control in California zone 6. Each chord must
+// decrease easting beyond endpoint tolerance. Only the B-coded surface
+// street may be oriented either way. Keep this out of motorway routing.
+function westwardTocayo(edges,streets,toleranceFt) {
+  const west=({start,end})=>start.point[0]-end.point[0]>toleranceFt;
+  const entries=sharedExitEntries(edges,toleranceFt).filter(west);
+  const exits=edges.filter(e=>e.name==="SR-905 WB OFF RA" && e.kind==="9" && west(e));
+  const queue=entries.map(edge=>({edge,exitRecords:1}));
+  const seen=new Set(entries);
+  const links=streets.map(({start,end})=>west({start,end}) ? {start,end} : {start:end,end:start}).filter(west);
+  let shortest=null, reached=0;
+  for (const {edge,exitRecords} of queue) {
+    if (edge.kind==="9") for (const next of exits) {
+      if (seen.has(next) || !meets(edge,next,toleranceFt)) continue;
+      seen.add(next);
+      queue.push({edge:next,exitRecords:exitRecords+1});
+    }
+    for (const street of links) {
+      if (seen.has(street) || !meets(edge,street,toleranceFt)) continue;
+      seen.add(street);
+      shortest ??= exitRecords;
+      reached++;
+      queue.push({edge:street,exitRecords});
+    }
+  }
+  return {shortestExitRecords:shortest,streetRecords:reached};
+}
+
 function connectorLength(edges, toleranceFt, [source,target,ramps]) {
   const queue=edges.filter(e=>e.name===source && e.kind==="1").map(edge=>({edge,length:1}));
   const seen=new Set(queue.map(q=>q.edge));
@@ -191,7 +219,7 @@ export function reviewNativeSurvey(input,options={}) {
   const forward=nativeEdges(eligible,false), reverse=nativeEdges(eligible,true);
   return {status:"survey_reference_only",directionVerified:false,deckVerified:false,
     records:ids.size,counts,unconfirmed,toleranceFt,maxForwardErrorFt,order,codes,z,
-    ...(options.tocayo && {tocayo:{
+    ...(options.tocayo && {westwardTocayo:westwardTocayo(forward,nativeEdges(streets,false),toleranceFt),tocayo:{
       eligibleStreets:streets.length,
       forwardContacts:tocayoContacts(forward,nativeEdges(streets,false),toleranceFt),
       reverseContacts:tocayoContacts(reverse,nativeEdges(streets,false),toleranceFt)
@@ -347,7 +375,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const options={eastbound:mode!=="--native",westbound:mode==="--native-905" || tocayo,tocayo};
     const native=reviewNativeSurvey(await fetchSurvey(nativeSurveyURL(options)),options);
     console.log(JSON.stringify(native,null,2));
-    if ((tocayo && (!native.tocayo.forwardContacts || native.tocayo.reverseContacts)) ||
+    if ((tocayo && (!native.tocayo.forwardContacts || native.tocayo.reverseContacts || !native.westwardTocayo.streetRecords)) ||
         native.order.forward!==native.records || native.unconfirmed || native.codes.unknown ||
         classes.some(c=>!native.counts[c]) || Object.keys(studyMovements(options)).some(name=>
           !native[name].forwardSegments || native[name].reverseSegments!==null)) process.exitCode=1;

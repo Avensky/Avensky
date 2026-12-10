@@ -1205,3 +1205,32 @@ open. No gameplay or installation changes.
 Node 24.22.3 passed all 100 focused tests without skips, including
 synthetic controls for wrong level, name, status, direction, node and
 coordinate separation. Syntax and test ESLint checks passed.
+
+### R05 · Distinguish westward street access from mainline access
+
+Parent `f8afd6b4e1b38a97853d48c43dfdb1ba6e655256`, December 10, 2026.
+The [November 20 Caltrans notice](https://dot.ca.gov/caltrans-near-me/district-11/news/20261120-sr905i5closure)
+separately names southbound I-5 to westbound SR 905 and the westbound
+movement from I-5 to Tocayo Avenue. The [September 8 notice](https://dot.ca.gov/caltrans-near-me/district-11/news/20260908-sr905closures)
+also identifies the Tocayo exit. These historical closures corroborate
+the destination. Neither assigns a permitted turn to specific source rows.
+
+On `node scripts/gis/review-interchange.mjs --pilot --native-tocayo`,
+the new `westwardTocayo` diagnostic found two consecutive shared exit
+records followed by two reachable Tocayo street records. Require each
+endpoint chord to decrease grid easting by more than 0.01 US survey
+feet, matching node, relative level and plan coordinates at each join.
+Only bidirectional Tocayo streets may be reoriented. Never return to an
+exit from a street. This is a local geometric screen, independent of
+the six motorway searches.
+
+The command still exited 1 with three unconfirmed records, no southbound
+to westbound mainline chain and no nonzero Z observations. Keep these
+movements separate in #542. Next, review the proposed off-ramp versus
+mainline destination binding against the directed GPS alternatives.
+Publication rights, segment permissions, datum and deck heights remain
+open. No installed graph changes or vehicle evidence.
+
+Node 24 passed 133 focused tests without skips including an east-facing
+mirror, a level mismatch and attempted exit re-entry. Syntax and test
+ESLint checks passed. Only aggregate survey results are retained.
