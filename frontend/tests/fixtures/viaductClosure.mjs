@@ -24,7 +24,8 @@ function passage(map) {
 }
 
 export function probeTurn(physics,points) {
-  const tracks=[-1.15,0,1.15].map(offset=>({offset,samples:0,misses:0,owners:{}}));
+  const tracks=[-1.15,0,1.15].map(offset=>({offset,samples:0,misses:0,owners:{},gaps:[]}));
+  let station=0;
   for (let i=1;i<points.length;i++) {
     const a=points[i-1], b=points[i], dx=b.x-a.x, dz=b.z-a.z;
     const length=Math.hypot(dx,dz), steps=Math.ceil(length/.05);
@@ -45,10 +46,21 @@ export function probeTurn(physics,points) {
       } else if (!center && valid(ray(-.02)) && valid(ray(.02))) {
         track.edgeRecoveries=(track.edgeRecoveries??0)+1;
       } else {
+        // Use the actual horizontal width of each sample cell. A turn
+        // vertex need not break a gap, but even one supported cell does.
+        let gap=track.gaps.at(-1);
+        if (!gap || gap.firstSample+gap.samples!==track.samples-1) {
+          gap={firstSample:track.samples-1,startM:station+j*length/steps,samples:0,first:{x,y,z}};
+          track.gaps.push(gap);
+        }
+        gap.samples++;
+        gap.endM=station+(j+1)*length/steps;
+        gap.lengthM=gap.endM-gap.startM;
         track.misses++;
         track.firstMiss??={x,y,z,owner:center?.collider.parent().userData.id??null};
       }
     }
+    station+=length;
   }
   return tracks;
 }

@@ -1,5 +1,8 @@
 // Compare directed road pairs before and after removing another
 // exit at the same junction. Lane indexes can change across graph rebuilds.
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { makeWorld } from "./threeCityCollisionWorld.mjs";
@@ -25,6 +28,21 @@ function movements(map) {
     }
   }
   return result;
+}
+
+// The three tracks use identical horizontal station cells. Intersect
+// sorted runs without joining across an isolated supported cell.
+export function simultaneousGaps(tracks) {
+  const indices=tracks.map(()=>0), spans=[];
+  while (tracks.length) {
+    const current=tracks.map((track,i)=>track.gaps[indices[i]]);
+    if (current.some(g=>!g)) break;
+    const startM=Math.max(...current.map(g=>g.startM));
+    const endM=Math.min(...current.map(g=>g.endM));
+    if (endM>startM) spans.push({startM,endM,lengthM:endM-startM});
+    current.forEach((g,i)=>{ if (g.endM===endM) indices[i]++; });
+  }
+  return spans;
 }
 
 export async function scanJunctions() {
@@ -73,7 +91,10 @@ export async function scanJunctions() {
           row.misses+=track.misses;
         }
         if (tracks.some(t=>t.misses)) row.affected.push({from,to,unchanged,start:points[0],end:points.at(-1),
-          misses:tracks.map(t=>t.misses),firstMiss:tracks.find(t=>t.misses).firstMiss});
+          misses:tracks.map(t=>t.misses),
+          simultaneous:simultaneousGaps(tracks),
+          gaps:tracks.flatMap(t=>t.gaps.map(g=>({offset:t.offset,...g}))),
+          firstMiss:tracks.find(t=>t.misses).firstMiss});
       }
       const reopened=movements(liveDrivingMap(world,""));
       if (reopened.size!==initial.size || [...initial.keys()].some(k=>!reopened.has(k)))
@@ -88,7 +109,11 @@ export async function scanJunctions() {
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   const report=await scanJunctions();
-  console.log(JSON.stringify(report,null,2));
+  const cwd=new URL("../../../",import.meta.url);
+  const file=new URL("avenlab-server/src/assets/blocks/american_three_cities_colliders.json",cwd);
+  const revision=execFileSync("git",["rev-parse","HEAD"],{cwd,encoding:"utf8"}).trim();
+  const sha256=createHash("sha256").update(readFileSync(file)).digest("hex");
+  console.log(JSON.stringify({revision,sha256,...report},null,2));
   if (!report.openSamples || (process.argv.includes("--strict") && report.results.some(r=>r.misses)))
     process.exitCode=1;
 }

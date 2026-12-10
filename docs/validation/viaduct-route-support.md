@@ -163,3 +163,37 @@ focused Node tests and 17 Rust authored-layout tests passed. These are
 static pose checks. Next, compare a continuous approach under steering
 and braking with the intact control before inferring a moving vehicle
 failure. Wet handling and network recovery remain separate checks.
+
+## Consecutive support misses on closed junctions
+
+Tested parent `4b48ee5e202de1dcf123ad8d0b285a0afc936785`. Feature sources
+match main `38420b5ee913751ba6e0c01e8728171cc805195a`. The saved map,
+live graph wrapper and deck sampler match #520 `f27c31e`, #542 `4344cc8`
+and #547 `ba27d44`. The lane builder differs on #520 and #547. Their
+regional recovery and sidewalk tests and #542's ramp end step measurements
+exercise different contracts. Only this validation branch was executed.
+
+Run `node frontend/tests/fixtures/viaductJunctions.mjs --strict` from the
+repository root. The report includes the checkout revision and saved map
+SHA-256. Each gap records the first missed midpoint, sample count and
+horizontal distances from the start of the GPS turn. Endpoints bound the
+sample cells, each at most 5 cm long. The distance follows the centerline
+even for offset rays. A valid or recovered sample splits runs. A polyline
+vertex alone does not. The simultaneous intervals intersect runs on all
+three tracks within one movement.
+
+| Removed | Runs | Longest run (m) | All-track intervals | Longest all-track interval (m) |
+| --- | ---: | ---: | ---: | ---: |
+| ring-0 | 2 | 6.416 | 0 | 0 |
+| ring-1 | 12 | 4.018 | 4 | 3.095 |
+| ring-4 | 30 | 1.441 | 3 | 1.048 |
+| ring-7 | 28 | 0.399 | 2 | 0.294 |
+
+The 29 tests in the seven-file command above passed on Node 24 without
+skips. Changed-file ESLint passed. Default and strict CLI output matched
+byte for byte, with exit codes 0 and 1 respectively. The original 92,697
+open probes remained supported. Existing miss limits now also constrain
+the longest runs. These are static Rapier estimates. Next, use the longest
+simultaneous Gardens interval to select a continuous steering and braking
+replay in both surface conditions. No moving vehicle or network result
+is inferred from these samples.
