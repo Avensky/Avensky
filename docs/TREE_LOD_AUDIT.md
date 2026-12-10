@@ -50,7 +50,7 @@ byte count is a screening estimate. Compatible samplers, formats, color spaces,
 mipmaps, material slots and UV transforms still require review before sharing
 textures. No placement or collider identity changes.
 
-## Checkpoint
+## Initial checkpoint
 
 The catalog command ran successfully, all five focused tests passed under Node
 24.22.3 and an unavailable recovery root returned exit code 1. Synthetic buffer
@@ -60,3 +60,32 @@ verified private recovery root to measure repeated bytes. In parallel, map
 material roles and sampler settings to distinguish shareable references. Preserve
 the procedural coastal palette until geometry, alpha coverage, collision,
 delivery and measured runtime budgets have all been checked.
+
+## Texture binding checkpoint
+
+Against parent `5fda8156a88c6d741ee2f673a36d4ce57b98776e`, the optional
+local image check now reports `riverImages.bindings`. The catalog-only
+command still needs no model data. The report counts core material slots
+once per distinct file. For each image digest used in two or more slots,
+it records one outcome.
+
+- `matching` means all inspected slots agree on material role, declared PNG
+  or JPEG format, alpha mode and mask cutoff, sampler filters and wrapping,
+  UV channel and texture transform. Omitted filters stay distinct from
+  explicit choices. Matching indicates a candidate for review.
+- `conflicting` means at least one of those properties differs.
+- `withheld` covers unsupported formats or files with unhandled extensions.
+  The separate `unsupportedFiles` count includes files whose extended
+  bindings cannot be counted as core slots.
+
+Missing core texture or sampler indices fail the local check. Whole-file
+aliases do not inflate reuse. Two slots can already share a single physical
+image range, so slot matches alone provide no estimate of bytes saved.
+
+The catalog command and [environment audit](ENVIRONMENT_COST_AUDIT.md)
+passed under Node 24.22.3. The same combined test command passed 42 tests
+with zero skips. Synthetic GLBs exercised eight conflicting settings, file
+and view aliases, unknown extensions and broken references. No private
+files were inspected. The next independent check is to simulate failed
+deliveries and measure fallback coverage per tier. Actual image decoding,
+mipmaps, leaf cutouts and runtime sharing still need separate verification.

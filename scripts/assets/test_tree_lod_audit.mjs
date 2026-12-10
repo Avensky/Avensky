@@ -81,3 +81,51 @@ test("no URI resolution and no missing, overlapping or out-of-bounds image range
   check(d => d.bufferViews[1].byteOffset=3,/Overlapping/);
   check(d => d.bufferViews[1].byteLength=7,/Invalid image range/);
 });
+
+function bindings(edit) {
+  const make = (marker, change) => sample(marker, doc => {
+    doc.images.forEach(img => img.mimeType = "image/png");
+    doc.materials = [{pbrMetallicRoughness:{baseColorTexture:{index:0}}}];
+    change?.(doc, doc.materials[0], doc.materials[0].pbrMetallicRoughness.baseColorTexture);
+  });
+  const a = make("one!"), b = make("two!", edit);
+  const first = row(a);
+  return imageAudit([first, first, row(b)], r => r === first ? a : b, {compareBindings:true}).bindings;
+}
+
+test("material bindings resolve image aliases, explicit defaults and file duplicates without leaking identifiers", () => {
+  const result = bindings((doc, material, slot) => {
+    doc.textures[0] = {source:0, sampler:0};
+    doc.samplers = [{wrapS:10497}];
+    slot.extensions = {KHR_texture_transform:{offset:[0,0], texCoord:0}};
+  });
+  assert.deepEqual(result, {slots:2, matching:1, conflicting:0, withheld:0, unsupportedFiles:0});
+  assert.equal(bindings(doc => doc.textures[0].source = 2).matching, 0);
+});
+
+test("identical encoded bytes do not override role, alpha, format, filters, wrapping or UV differences", () => {
+  for (const edit of [
+    (d,m) => { delete m.pbrMetallicRoughness; m.normalTexture = {index:0}; },
+    (d,m) => m.alphaMode = "BLEND",
+    (d,m) => Object.assign(m, {alphaMode:"MASK", alphaCutoff:0.3}),
+    d => d.images[1].mimeType = "image/jpeg",
+    d => { d.samplers = [{minFilter:9987}]; d.textures[0].sampler = 0; },
+    d => { d.samplers = [{wrapT:33071}]; d.textures[0].sampler = 0; },
+    (d,m,s) => s.texCoord = 1,
+    (d,m,s) => s.extensions = {KHR_texture_transform:{scale:[0.5,1]}}
+  ]) {
+    const result = bindings(edit);
+    assert.equal(result.matching, 0);
+    assert.equal(result.conflicting, 1);
+  }
+});
+
+test("unknown extension uses withhold reuse and missing bindings fail closed", () => {
+  const result = bindings(d => d.extensionsUsed = ["KHR_materials_transmission"]);
+  assert.equal(result.withheld,1);
+  assert.equal(result.unsupportedFiles,1);
+  assert.equal(result.matching,0);
+  assert.throws(() => bindings((d,m,s) => s.index = 1), /Missing texture binding/);
+  assert.throws(() => bindings(d => d.textures[0].sampler = 1), /Missing texture binding/);
+  assert.throws(() => bindings((d,m,s) => s.extensions = {KHR_texture_transform:{offset:[1]}}), /Invalid UV/);
+});

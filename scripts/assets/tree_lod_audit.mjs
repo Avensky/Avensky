@@ -1,4 +1,5 @@
 /** Read-only coastal transfer and optional recovered river-tree image audit. */
+import { textureRoles } from "./texture_roles.mjs";
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
@@ -54,7 +55,7 @@ export function catalogAudit(catalog, dependencies, limit = pilotLimit) {
 
 // Count physical ranges once even when several image definitions share a view.
 // This deliberately measures encoded bytes only, without inferring GPU compatibility.
-export function embeddedImages(bytes, row) {
+export function embeddedImages(bytes, row, roles) {
   if (bytes.length !== row.size || sha(bytes) !== row.sha256) throw Error("Unverified tree bytes");
   if (bytes.length < 28 || bytes.readUInt32LE(0) !== 0x46546c67 || bytes.readUInt32LE(4) !== 2 ||
       bytes.readUInt32LE(8) !== bytes.length || bytes.readUInt32LE(16) !== 0x4e4f534a)
@@ -76,6 +77,7 @@ export function embeddedImages(bytes, row) {
       throw Error("Missing texture image");
   }
   const ranges = new Map();
+  const references = [];
   for (const img of model.images) {
     if ("uri" in img || !Number.isSafeInteger(img.bufferView) || img.bufferView < 0)
       throw Error("Expected embedded image");
@@ -84,21 +86,28 @@ export function embeddedImages(bytes, row) {
     if (view?.buffer !== 0 || !Number.isSafeInteger(start) || start < 0 ||
         !Number.isSafeInteger(size) || size <= 0 || start + size > length)
       throw Error("Invalid image range");
-    ranges.set(start + ":" + size, { start, size });
+    const key = start + ":" + size;
+    references.push(key);
+    ranges.set(key, { start, size });
   }
   let end = 0;
-  return [...ranges.values()].sort((a,b) => a.start - b.start).map(({start, size}) => {
+  const images = [...ranges.values()].sort((a,b) => a.start - b.start).map(({start, size}) => {
     if (start < end) throw Error("Overlapping image ranges");
     end = start + size;
-    return { digest: sha(binary.subarray(start, end)), size };
+    const digest = sha(binary.subarray(start, end));
+    ranges.get(start + ":" + size).digest = digest;
+    return { digest, size };
   });
+  roles?.add(model, references.map(key => ranges.get(key).digest));
+  return images;
 }
 
-export function imageAudit(rows, read) {
+export function imageAudit(rows, read, { compareBindings = false } = {}) {
+  const roles = compareBindings ? textureRoles() : undefined;
   const files = new Set(), payloads = new Map();
   let storedBytes = 0, ranges = 0;
   for (const row of rows) {
-    const images = embeddedImages(read(row), row);
+    const images = embeddedImages(read(row), row, files.has(row.sha256) ? undefined : roles);
     if (files.has(row.sha256)) continue;
     files.add(row.sha256);
     for (const {digest, size} of images) {
@@ -109,7 +118,7 @@ export function imageAudit(rows, read) {
   }
   const distinctBytes = [...payloads.values()].reduce((a,b) => a+b, 0);
   return { verifiedFiles: files.size, ranges, distinctImages: payloads.size, storedBytes,
-    distinctBytes, repeatedBytes: storedBytes - distinctBytes };
+    distinctBytes, repeatedBytes: storedBytes - distinctBytes, ...(roles && { bindings: roles.summary() }) };
 }
 
 export function audit(root) {
@@ -125,7 +134,7 @@ export function audit(root) {
     if (rel.startsWith("..") || isAbsolute(rel) || !statSync(path).isFile() || statSync(path).size !== row.size)
       throw Error("Invalid local tree");
     return readFileSync(path);
-  });
+  }, { compareBindings: true });
   return report;
 }
 
