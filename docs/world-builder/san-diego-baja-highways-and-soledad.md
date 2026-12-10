@@ -715,3 +715,24 @@ Synthetic controls reverse the source order and break individual joins.
 Next, seek independent corroboration for the remaining movements and
 resolve blank status records. Keep the datum, measured decks and rights
 gates open. No installed layout, physics replay or device result changed.
+
+### R06 · Continuous narrow-fork track checks
+
+Parent `365edecbf54d3641a7c86728797efad2c5fb234f`. A synthetic right-edge
+notch passed all 156 static Rapier probes at the existing spacing. Splitting
+both ±0.85 m tracks at the selected apron's triangle edges exposed a
+12.366 mm unsupported interval from z = 0.090066 to 0.102432 m. The new
+test compares its length against the two edge slopes. An overlapping
+collider cannot supply the missing apron.
+
+`reviewRampPassage` now reports `fork.tracks.gaps` with signed offset,
+endpoints and horizontal length. Consecutive chord offsets are joined by
+straight segments. The interval check uses the existing surface lookup
+tolerance and ignores splits below one micrometre. Keep the separate
+Rapier normal and height checks. All eight synthetic fork paths across
+two levels, both directions and both arms had zero gaps.
+
+Node 24.22.3 passed 84 tests across the 13 suites above with zero skips.
+No installed layout, wheel replay or device result changed. Next, extend
+the interval comparison to the wide end where two pavement owners meet.
+R05 still needs direction, status, rights, vertical datum and deck evidence.

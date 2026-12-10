@@ -97,6 +97,8 @@ for (const movement of ["merge","diverge"]) {
     for (const deck of decks) for (const {request,link} of deck.continuations) {
       const {fork}=reviewRampPassage(decks,request,map);
       assert.deepEqual(fork.colliderIds,[deck.pavement.id]);
+      assert.ok(fork.tracks.intervals>0);
+      assert.deepEqual(fork.tracks.gaps,[]);
       const {points}=fork;
       const sign=movement==="merge" ? -1 : 1;
       assert.ok(sign*points[0].z<0 && sign*points.at(-1).z>0);
@@ -135,6 +137,7 @@ test("another collider cannot hide missing tire support beside a valid fork cent
   const {fork}=reviewRampPassage([deck],request,map);
   const trace=screenTracks(world,fork.points,fork.colliderIds);
   assert.ok(trace.missing>0);
+  assert.ok(fork.tracks.gaps.length>0);
   assert.equal(trace.otherSupport[backup.id],trace.missing);
   assert.equal(trace.unsupported,0);
   apron.terrain.points[3][0]=(-.4-apron.position[0])/apron.size[0];
@@ -217,4 +220,24 @@ test("a diverging stem cannot yield to a branch as if it were a merge", () => {
   const stem=map.lanes.find(l=>l.road===deck.common.id);
   stem.yieldTo=[stem.next[0]];
   assert.throws(()=>reviewRampPassage([deck],deck.continuations[1].request,map),/priority/);
+});
+
+test("fork review locates an edge notch between successful quarter-metre probes", async t => {
+  await RAPIER.init();
+  const deck=trial("diverge",0,0), apron=deck.pavement;
+  const map=buildDrivingMap([...deck.navigation,...deck.continuations.map(c=>c.arm)]);
+  // Move only the right edge vertex. The tilted row meets the centerline
+  // before the notch. Keep the vertex on the synthetic four-percent grade.
+  apron.terrain.points[3]=[.849,.004,.1].map((v,i)=>(v-apron.position[i])/apron.size[i]);
+  const {fork}=reviewRampPassage([deck],deck.continuations[0].request,map);
+  const world=makeWorld({objects:[apron]});
+  t.after(()=>world.free());
+  const trace=screenTracks(world,fork.points,fork.colliderIds);
+  assert.equal(trace.missing,0,JSON.stringify(trace));
+  const {gaps}=fork.tracks;
+  assert.equal(gaps.length,1);
+  assert.equal(gaps[0].lateral,-.85);
+  assert.ok(Math.abs(gaps[0].lengthM - .001*30/(3.275-.849))<1e-6);
+  assert.ok(gaps[0].from.z<.1 && gaps[0].to.z>.1);
+  t.diagnostic(JSON.stringify({probes:trace.probes,gaps}));
 });

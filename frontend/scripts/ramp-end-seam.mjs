@@ -113,6 +113,58 @@ export function projectRampArm(arm, lane) {
   return projectOnPavement([arm],[lane.start,lane.end]);
 }
 
+// Membership in the pavement footprint can only change at a face edge.
+function faceCuts(faces, a, dx, dz) {
+  const cuts = [0,1];
+  for (const face of faces) for (let k=0;k<3;k++) {
+    const [x,,z] = face[k], [u,,v] = face[(k+1)%3];
+    const ex = u-x, ez = v-z, det = dx*ez-dz*ex;
+    if (Math.abs(det)<1e-12) continue;
+    const t = ((x-a.x)*ez-(z-a.z)*ex)/det;
+    const s = ((x-a.x)*dz-(z-a.z)*dx)/det;
+    if (t>0 && t<1 && s>=-1e-9 && s<=1+1e-9) cuts.push(t);
+  }
+  return cuts.sort((x,y)=>x-y);
+}
+
+// Match screenTracks on each chord. Join successive offsets by a straight
+// segment at each heading change so an unsupported corner cannot disappear.
+// Report only horizontal coverage on the selected apron, never a deck below.
+export function reviewRampFork(apron, path) {
+  const points = projectRampFork(apron,path);
+  const height = landSurvey([apron]), faces = [...terrainFaces([apron])];
+  const gaps = [];
+  let intervals = 0;
+  function check(a,b,lateral) {
+    const dx=b.x-a.x, dz=b.z-a.z, length=Math.hypot(dx,dz);
+    if (length<1e-6) return;
+    const at = t => ({x:a.x+t*dx,z:a.z+t*dz});
+    let start=0;
+    for (const end of faceCuts(faces,a,dx,dz)) {
+      const lengthM=(end-start)*length;
+      if (lengthM<1e-6) continue;
+      const mid=at((start+end)/2);
+      intervals++;
+      if (!Number.isFinite(height(mid.x,mid.z)))
+        gaps.push({lateral,from:at(start),to:at(end),lengthM});
+      start=end;
+    }
+  }
+  for (const lateral of [-.85,.85]) {
+    let previous;
+    for (let i=1; i<points.length; i++) {
+      const a=points[i-1], b=points[i], dx=b.x-a.x, dz=b.z-a.z;
+      const scale=lateral/Math.hypot(dx,dz);
+      const offset = p => ({x:p.x-dz*scale,z:p.z+dx*scale});
+      const from=offset(a), to=offset(b);
+      if (previous) check(previous,from,lateral);
+      check(from,to,lateral);
+      previous=to;
+    }
+  }
+  return {points,colliderIds:[apron.id],tracks:{intervals,gaps}};
+}
+
 function projectOnPavement(surfaces, path) {
   const height = landSurvey(surfaces), faces = [...terrainFaces(surfaces)];
   const projected = [];
@@ -120,15 +172,7 @@ function projectOnPavement(surfaces, path) {
     const a = path[i-1], b = path[i], dx = b.x-a.x, dz = b.z-a.z;
     const length = Math.hypot(dx,dz);
     if (!Number.isFinite(length) || length<1e-6) throw Error("Invalid turn chord");
-    const cuts = [0,1];
-    for (const face of faces) for (let k=0;k<3;k++) {
-      const [x,,z] = face[k], [u,,v] = face[(k+1)%3];
-      const ex = u-x, ez = v-z, det = dx*ez-dz*ex;
-      if (Math.abs(det)<1e-12) continue;
-      const t = ((x-a.x)*ez-(z-a.z)*ex)/det;
-      const s = ((x-a.x)*dz-(z-a.z)*dx)/det;
-      if (t>0 && t<1 && s>=-1e-9 && s<=1+1e-9) cuts.push(t);
-    }
+    const cuts = faceCuts(faces,a,dx,dz);
     const point = t => {
       const x=a.x+t*dx, z=a.z+t*dz, y=height(x,z);
       if (!Number.isFinite(y)) throw Error("Unsupported turn interval");
@@ -136,7 +180,7 @@ function projectOnPavement(surfaces, path) {
     };
     if (i===1) projected.push(point(0));
     let previous=0;
-    for (const t of cuts.sort((x,y)=>x-y)) {
+    for (const t of cuts) {
       if ((t-previous)*length<1e-6 || (t!==1 && (1-t)*length<1e-6)) continue;
       point((t+previous)/2);
       projected.push(point(t));

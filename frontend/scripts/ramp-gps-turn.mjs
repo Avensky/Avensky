@@ -1,7 +1,7 @@
 import { lanePath, routePoints } from "../src/navigation/lanes/laneRoute.ts";
 import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
 import { laneTurn } from "../src/navigation/lanes/drivingLanes.ts";
-import { projectOpenRampTurn, projectRampArm, projectRampFork } from "./ramp-end-seam.mjs";
+import { projectOpenRampTurn, projectRampArm, projectRampFork, reviewRampFork } from "./ramp-end-seam.mjs";
 
 // A closure can renumber every following lane. Resolve the directed pair
 // anew on the supplied driving map and require exactly one legal exit.
@@ -69,8 +69,7 @@ export function reviewRampPassage(mouths, request, map) {
   if (a.road!==(merge ? link.id : common.id) || b.road!==(merge ? common.id : link.id))
     throw Error("Unbound GPS fork");
   const yieldTo = forkPriority(map,a,path[index+1],merge && link.taperBeside,request.closed);
-  const points = projectRampFork(mouth.pavement,[a.end,...laneTurn(a,b)]);
-  const fork = {points,colliderIds:[mouth.pavement.id]};
+  const fork = reviewRampFork(mouth.pavement,[a.end,...laneTurn(a,b)]);
   // In this single-lane trial each authored link chord owns one lane.
   // A stale same-road exit can bypass several chords without leaving the
   // permitted road IDs, even when both end turns are still correct.
