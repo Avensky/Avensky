@@ -107,3 +107,41 @@ eased 8% example. No browser, driving, multiplayer or device validation.
 Next, resample the eased path and both shoulder strips together and flag
 terrain crossing the proposed pavement between sections. Real Highland
 collision sections and datum-checked Soledad surveys remain outstanding.
+
+## A5 strip survey · parent `d10239ab646afc3cff8f7bcb1e446ea447ab57c1`
+
+Use `surveyStrip(easeProfile(keys,10,.1), controls)` before cutting.
+Supply `read`, positive `halfWidthM`, `shoulderM`, `maxStepM` and
+`maxSlope`. Measured inputs require an explicit matching design `datum`
+after upstream conversion. The reader receives projected X/Z. Each row
+keeps station, center, signed bank, pavement samples and both outward
+shoulder decisions. The extra reading beyond each shoulder provides the
+tie-in slope. Outer miters govern spacing. Split large reviews with
+overlap before the 100,000 reading cap.
+
+For [#542 at 05222ae](https://github.com/Avensky/Avensky/tree/05222ae14b95d5d80ccdea5dfe0f7fbed3f9e885/frontend/src/worldBuilder/roads),
+inspect `missing` first. A nonzero count blocks a complete survey.
+Inspect each row's `cuts` for sampled ground more than 0.00001 m above
+design and each shoulder's `decision` for wall, bank or tie-in review.
+Only the supplied terrain layer is sampled. This study provides no
+measured deck height and grants no route permission.
+
+At 1 m spacing a synthetic Highland-style 0.14 m ridge at station 5 m,
+offset +2 m, appears once despite a clear centerline and endpoints. The
+Soledad example's 50 m eased center stays at 1.30 m. At 0.2 m spacing
+the 1.6 m low-car and 2 m truck track pairs match the banked design at
+that station. A high-elevation fixture guards both signs of the 6° limit.
+Real Highland sections and datum-checked Soledad records remain missing.
+
+From frontend on Node 24.22.3, all 40 tests passed without skips.
+The isolated module passed a focused TypeScript diagnostic with JSON
+resolution disabled. No browser, server replay or device results.
+
+```sh
+for suite in mountain-tools mountain-strip terrain-cuts scenic-road; do
+  node --max-old-space-size=130 --max-semi-space-size=1 --test --test-isolation=none tests/$suite.test.mjs || exit 1
+done
+```
+
+Next, intersect terrain and pavement triangles to catch narrow ridges
+between these samples. Keep holes unknown and shoulder decisions separate.
