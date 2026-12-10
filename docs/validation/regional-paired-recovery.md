@@ -119,3 +119,32 @@ saving 1,522 bytes starting west and 1,835 starting east. These are fixture
 byte counts. Native browser storage, live multiplayer and handling remain
 unmeasured. Next, force cache write failure during replacement and check
 that the peer recovers via a fresh verified response without dropping its deck.
+
+### Failed replacement writes and damaged cache hits · December 10, 2026
+
+Parent `49aa50918caf24ae2ec6df8299ecea9db4aeedb5`. The tested residency,
+transport, cache, manifest, payload and fixture files match main
+`38420b5ee913751ba6e0c01e8728171cc805195a` and #542
+`f977e94591bfc6f1ea859c6204ef0d26e3eab2a9` (synthetic terminal heights).
+#520 `48ebbbd4ec8a711ab652cc638a1802cfcc2e93c1` changes parking persistence
+and #547 `ef66a1c999b07bb675eddbd67a6ce120a68c12da` checks sidewalk bevels.
+Neither contains this controller. Draft comparisons were source-only.
+
+The six-file command above passed twice with 42 tests, zero skips and
+identical diagnostics. Changed-file ESLint passed. In the one-entry test
+cache a quota failure rolls back eviction and preserves the exact initial
+digest and index. Separately, flipping one stored byte after replacement
+disposal causes eviction before the peer refetches. The first controller's
+verified recovery still requires presentation, while its peer keeps the
+same accepted bridge object through both faults.
+
+| Cache | Fetches per direction | Bytes offered from west / east | Final stored bytes from west / east |
+| --- | ---: | ---: | ---: |
+| Disabled | 4 | 4,879 / 5,192 | 0 / 0 |
+| Warm | 3 | 3,357 / 3,357 | 1,522 / 1,835 |
+| Quota failure or damaged record | 4 | 4,879 / 5,192 | 1,522 / 1,835 |
+
+Offered bytes count verified write attempts including failed commits.
+The retained bytes were independently hashed in the IndexedDB fixture.
+No browser storage or network session was tested. Next, retire a controller
+during a pending cache transaction and check for late commits or lost owners.

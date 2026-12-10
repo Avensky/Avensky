@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { setImmediate as flush } from "node:timers/promises";
@@ -142,11 +143,27 @@ for (const start of both) for (const late of ["success", "failure"]) {
   });
 }
 
-for (const start of both) for (const warm of [false, true]) {
-  test(`corrupt shared payload leaves ${start} pinned through independent replacement retries (warm cache ${warm})`, async t => {
+function checkOnlyStored(database, payload) {
+  const key = "v1:" + payload.sha256;
+  const records = database.records;
+  assert.deepEqual([...records.keys()].sort(), ["__index", key]);
+  assert.deepEqual(records.get("__index").map(({key, size}) => [key, size]), [[key, payload.size]]);
+  const bytes = records.get(key);
+  assert.equal(bytes.byteLength, payload.size);
+  assert.equal(createHash("sha256").update(new Uint8Array(bytes)).digest("hex"), payload.sha256);
+}
+
+for (const start of both) for (const mode of ["cold", "warm", "quota", "damaged"]) {
+  test(`corrupt shared payload leaves ${start} pinned through independent replacement retries (${mode} cache)`, async t => {
     const end = both.find(id => id !== start);
     const sign = start === "u4-west" ? -1 : 1;
-    const cache = warm ? createRegionalPayloadCache({ database: createProjectIndexedDB().factory }) : undefined;
+    const initial = manifest.sectors.find(s => s.id === start).payload;
+    const recovered = manifest.sectors.find(s => s.id === end).payload;
+    const recoveredKey = "v1:" + recovered.sha256;
+    const database = mode === "cold" ? undefined : createProjectIndexedDB();
+    // A one-entry budget forces every successful replacement to evict the
+    // prior record. Storage eviction must never tear down a mounted deck.
+    const cache = database && createRegionalPayloadCache({ database: database.factory, maxEntries: 1 });
     const { transport, requests, writes, hits } = network(cache);
     // Exhaust on the first error so each owner controls its own recovery.
     const peer = session(t, transport, { maxAttempts: 1 });
@@ -189,12 +206,25 @@ for (const start of both) for (const warm of [false, true]) {
     };
     pinned();
 
+    if (database) checkOnlyStored(database, initial);
     // A successful retry must not clear or publish the other owner's state.
     for (const [c, expected] of [[next, [end]], [peer, both]]) {
       c.retry();
-      if (!warm || c === next) {
+      if (mode !== "warm" || c === next) {
         await t.waitFor(() => assert.equal(requests.length, c === next ? 3 : 4));
         assert.equal(transport.snapshot().owners, 1);
+        // Cache reads are read/write transactions too. Inject only after
+        // the miss, when the replacement response is waiting on the wire.
+        if (c === next && mode === "quota") database.failNextWrite();
+        if (c === peer) {
+          pinned();
+          assert.equal(peer.nextPublication(), null);
+          if (mode === "quota") checkOnlyStored(database, initial);
+          if (mode === "damaged") {
+            assert.equal(database.records.has(recoveredKey), false);
+            assert.deepEqual(database.records.get("__index"), []);
+          }
+        }
         requests.at(-1).deliver();
       }
       await t.waitFor(() => assert.equal(c.snapshot().preparedSectorIds.length, expected.length));
@@ -206,16 +236,25 @@ for (const start of both) for (const warm of [false, true]) {
         pinned();
         assert.deepEqual(peer.snapshot().failedSectorIds, [end]);
         next.dispose();
+        if (database) checkOnlyStored(database, mode === "quota" ? initial : recovered);
+        if (mode === "damaged") {
+          // Corrupt the committed bytes without changing the index or size.
+          new Uint8Array(database.records.get(recoveredKey))[0] ^= 1;
+        }
       }
     }
     assert.equal(peer.snapshot().residentObjects.find(o => o.id === deck), bridge);
+    if (database) checkOnlyStored(database, recovered);
+    const warm = mode === "warm";
     assert.deepEqual(requests.map(r => r.id), warm ? [start, end, end] : [start, end, end, end]);
-    assert.equal(writes.length, warm ? 2 : 3);
-    const recovered = manifest.sectors.find(s => s.id === end).payload;
-    assert.deepEqual(hits, warm ? [["v1:" + recovered.sha256, recovered.size]] : []);
+    const expectedWrites = [initial, recovered];
+    if (!warm) expectedWrites.push(recovered);
+    assert.deepEqual(writes, expectedWrites.map(p => ["v1:" + p.sha256, p.size]));
+    assert.deepEqual(hits, warm || mode === "damaged" ? [[recoveredKey, recovered.size]] : []);
     assert.equal(old.snapshot().stats.completed, 0);
     assert.deepEqual(transport.snapshot(), { active: 0, queued: 0, owners: 0 });
-    t.diagnostic(JSON.stringify({ start, warm, rejectedOwners: 2, requests: requests.length,
-      verifiedBytesWritten: writes.reduce((n, [,size]) => n + size, 0) }));
+    t.diagnostic(JSON.stringify({ start, mode, rejectedOwners: 2, requests: requests.length,
+      verifiedBytesOffered: writes.reduce((n, [,size]) => n + size, 0),
+      retainedBytes: database?.records.get(recoveredKey).byteLength ?? 0 }));
   });
 }
