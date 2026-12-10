@@ -1,3 +1,6 @@
+// Cross section at a street socket, measured from the edge of the pavement.
+export const sidewalk = { width: 2.6, bevel: .1, height: .15 } as const;
+
 export type Site={x:number;z:number;u:number;v:number;w:number;d:number};
 
 // The separating axes of both rectangles matter on diagonal streets.

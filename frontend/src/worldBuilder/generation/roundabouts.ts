@@ -3,6 +3,7 @@ import { terrainPatch, type StreetTraffic } from "../document/terrainGrid.ts";
 import { roadProfile } from "../roads/roadProfiles.ts";
 import { meterPieces, circleYieldSigns, circleYieldOffset } from "../roads/streetControls.ts";
 
+import { sidewalk } from "./urbanFootprint.ts";
 import { colliderBox } from "./excavation.ts";
 
 const rad = Math.PI / 180;
@@ -98,11 +99,11 @@ export function roundabout({lanes:count,bearings,garden}:Design) {
     return point(bearing,(r+f)*Math.cos(Math.PI/6)-(f-inset)*Math.sin(theta),
       side*(w+f-(f-inset)*Math.cos(theta)),y);
   }
-  const walkWidth=2.6;
+  const {width:walkWidth,bevel,height}=sidewalk;
   function walkEdge(angle:number,side:number,inset:number,top:boolean) {
-    const straight=[[fork+36,.15],[fork,.15],[fork-1.6,.012],[fork-4.4,.012],[fork-6,.15]];
+    const straight=[[fork+36,height],[fork,height],[fork-1.6,.012],[fork-4.4,.012],[fork-6,height]];
     return [...straight.map(([d,y])=>point(angle,d,side*(width+inset),top?y:0)),
-      ...Array.from({length:13},(_,j)=>curve(angle,side,outer,width,j/12,inset,top?.15:0))];
+      ...Array.from({length:13},(_,j)=>curve(angle,side,outer,width,j/12,inset,top?height:0))];
   }
   for(const [index,bearing] of bearings.entries()) {
     const at=(r:number,t=0,y=0)=>point(bearing,r,t,y);
@@ -111,11 +112,12 @@ export function roundabout({lanes:count,bearings,garden}:Design) {
       at(fork+profile.piece.size[2]/2,0,-profile.pavement),yaw));
     const run=(inset:number,top:boolean)=>{
       const ring:V3[]=[];
-      for(let a=bearing+37.5;a<next(index)-30;a+=7.5) ring.push(point(a,outer+inset,0,top?.15:0));
+      for(let a=bearing+37.5;a<next(index)-30;a+=7.5) ring.push(point(a,outer+inset,0,top?height:0));
       return [...walkEdge(bearing,1,inset,top),...ring,...walkEdge(next(index),-1,inset,top).reverse()];
     };
-    const toe=run(0,false), rim=run(.10,true), back=run(walkWidth,true);
-    grid("Curved outer sidewalk",back.map((p,i)=>[p,rim[i]]),"#cbbeac");
+    const toe=run(0,false), rim=run(bevel,true);
+    const back=run(walkWidth,false), outerRim=run(walkWidth-bevel,true);
+    grid("Curved outer sidewalk",back.map((p,i)=>[p,outerRim[i],rim[i]]),"#cbbeac");
     grid("Dropped curb return",rim.map((p,i)=>[p,toe[i]]),"#eee4ce");
     const gap=next(index)-bearing;
     const arrows=Math.ceil(gap/120);

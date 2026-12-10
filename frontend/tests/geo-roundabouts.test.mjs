@@ -152,7 +152,9 @@ for(const {id,bearings} of circleKits) {
       for(const o of [...walks,layout.objects.find(o=>o.name==="Circular island walk")]){
         const p=o.terrain.points.map(v=>worldPoint(o,v));
         const path=[];
-        for(let i=0;i<p.length;i+=2){
+        // The last two columns span the flat walk, excluding the outer bevel.
+        const {columns}=o.terrain;
+        for(let i=columns-2;i<p.length;i+=columns){
           assert.ok(Math.hypot(p[i][0]-p[i+1][0],p[i][2]-p[i+1][2])>1.9);
           path.push(mix(p[i],p[i+1],.2));
         }

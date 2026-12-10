@@ -8,6 +8,14 @@ The road uses the existing lane graph and socket rules. The outboard tracks, par
 
 After snapping, preview checks the entrance, visitor bays, alley and the full length of both sidewalks and bike tracks. A conflict names the affected area and existing object. Move or rotate the kit and preview again. Adjacent alleys may share an edge. The check uses solid parts, conservative bounds for catalog objects, and a 3 m design envelope above the pavement. Flush garage aprons and marked traffic ribbons count as occupied. Firm grids use only the portion of each collision triangle inside the access area. Flat supporting ground can remain. Unpaved terrain, non-solid markings, later manual edits and copied groups are outside this check.
 
+## Roundabout sidewalk continuity
+
+Verified draft #547 at `ba27d44` against its #520 base at `6c5f142`. No changed files overlapped since `617515e`. At 2.55 m from the pavement edge, a Rapier ray measured 150 mm on the circle and the street profile required 75 mm. New roundabouts now share the street's 2.6 m sidewalk with 100 mm bevels and a 2.4 m flat top. Older layouts retain their authored geometry, including any old step.
+
+Run `node --test --test-name-pattern="saved roundabouts" tests/geo-street-access.test.mjs` from `frontend`. After saving and reopening, both lot orientations on all 27 approaches passed lane connections in both directions, sidewalk heights within 1 mm and level bike tracks ending at the socket. A separate offline replay used seven layouts generated at `ba27d44`. All 54 placements preserved the prior objects through another save.
+
+All 92 tests below, 13 JSDOM and project storage tests in `world-projects.test.mjs` (five batches), frontend type checking and changed-file ESLint passed on Node 24. Browser and device checks remain open. Next, check reverse placement by snapping a roundabout to a saved street with parking, including the angled approaches.
+
 ## Sidewalk and bike access
 
 Verified draft #547 at `2217e48` against #520 at `f27c31e`. The branches share ancestor `617515e` and changed separate files. The 89 baseline tests passed. Two new cases reproduced obstructions outside the driveway before the fix.
@@ -73,5 +81,5 @@ Run from `frontend` in Bash with Node 24 and locked dependencies.
 ```sh
 node --test tests/geo-{blocks,roundabouts,street-detectors,street-profile-junctions,streets,turning-streets,street-surface}.test.mjs tests/world-scene-kits.test.mjs tests/road-kit.test.mjs tests/geo-street-access.test.mjs tests/park-kits.test.mjs tests/world-parcels.test.mjs tests/unified-scenic-boulevard.test.mjs
 npm run typecheck
-node_modules/.bin/eslint src/worldBuilder/generation/{geoBlocks,urbanFootprint,sceneKits,streetAccess}.ts src/worldBuilder/panels/SceneKitPlacement.tsx tests/geo-street-access.test.mjs
+node_modules/.bin/eslint src/worldBuilder/generation/{geoBlocks,urbanFootprint,sceneKits,streetAccess,roundabouts}.ts src/worldBuilder/panels/SceneKitPlacement.tsx tests/geo-{street-access,roundabouts}.test.mjs
 ```

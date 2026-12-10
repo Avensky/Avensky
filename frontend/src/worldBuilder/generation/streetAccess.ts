@@ -1,4 +1,4 @@
-import { overlaps, type Site } from "./urbanFootprint.ts";
+import { overlaps, sidewalk, type Site } from "./urbanFootprint.ts";
 import { localBounds } from "../roads/layoutSnapping.ts";
 import { makePieceObject, partTransform, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
 import { clipFootprint } from "./terrainCuts.ts";
@@ -7,7 +7,7 @@ import { roadProfile } from "../roads/roadProfiles.ts";
 import { colliderBox } from "./excavation.ts";
 import { laidLot } from "./surfaceParking.ts";
 
-const track = 1.8, walk = 2.6, lotWidth = 16, lotDepth = 18, alley = 6.4;
+const track = 1.8, walk = sidewalk.width, lotWidth = 16, lotDepth = 18, alley = 6.4;
 
 export const streetAccessKits = [2, 4, 6].map(lanes => ({
   id: "street-access-" + lanes,
@@ -33,13 +33,13 @@ export function streetAccess(lanes: number): LayoutObject[] {
     // The lot's central aisle is 6.4 m clear. Lower the entire opening
     // and give pedestrians a two-metre transition at each end.
     const half = span / 2, mouth = alley / 2;
-    const heights = side < 0 ? [[-half, .15], [half, .15]] :
-      [[-half, .15], [-mouth - 2, .15], [-mouth, 0], [mouth, 0], [mouth + 2, .15], [half, .15]];
+    const heights = side < 0 ? [[-half, sidewalk.height], [half, sidewalk.height]] :
+      [[-half, sidewalk.height], [-mouth - 2, sidewalk.height], [-mouth, 0], [mouth, 0], [mouth + 2, sidewalk.height], [half, sidewalk.height]];
     // Match the roundabout walk at the street socket. Keep the track
     // outboard so it never ends against a raised pedestrian curb.
     const left = side < 0 ? -edge - walk : edge;
     const rows = heights.map(([z, y]): V3[] => [
-      [left, 0, z], [left + .1, y, z], [left + walk - .1, y, z], [left + walk, 0, z],
+      [left, 0, z], [left + sidewalk.bevel, y, z], [left + walk - sidewalk.bevel, y, z], [left + walk, 0, z],
     ]);
     objects.push(terrainPatch("walk-" + side, side > 0 ? "Sidewalk · lowered entrance" : "Sidewalk",
       rows, "#cec9ba", "terrain-grid", "firm"));

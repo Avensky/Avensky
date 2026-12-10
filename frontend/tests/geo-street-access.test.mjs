@@ -272,6 +272,49 @@ test("saved roundabouts accept either lot orientation at every exposed approach"
       close(placed.origin[1],y);
       close(placed.origin[2],z);
       close(Math.cos((placed.yaw-arm.yaw-turn)*Math.PI/180),1);
+      const layout = parseLayoutText(layoutJSON(placed.layout));
+      const group = layout.groups.find(g => g.id === placed.groupId);
+      const street = layout.objects.find(o => o.piece === arm.piece && group.objectIds.includes(o.id));
+      const {lanes} = buildDrivingMap(layout.objects);
+      const label = kit.id+" approach "+arm.yaw+" lot rotation "+turn;
+      for (const [from,to] of [[arm,street],[street,arm]]) {
+        const joined = lanes.filter(l => l.road === from.id && l.next.some(i => lanes[i].road === to.id));
+        assert.equal(joined.length,kit.lanes,label+" lanes from "+from.id);
+      }
+      checkApproachPaths(layout,arm,profile,label);
     }
   }
 });
+
+function checkApproachPaths(layout,arm,profile,label) {
+  const world = makeWorld(layout);
+  try {
+    for (const side of [-1,1]) for (const dz of [-.05,.05]) {
+      const probe = offset => {
+        const [x,y,z] = profilePoint(arm,profile,[
+          side*(profile.width/2+offset),profile.pavement,profile.piece.size[2]/2+dz,
+        ]);
+        return world.castRayAndGetNormal(new RAPIER.Ray({x,y:y+1,z},{x:0,y:-1,z:0}),2,true);
+      };
+      // Check both bevels as well as the full-height path across the socket.
+      for (const offset of [.05,.2,1.3,2.4,2.55]) {
+        const hit = probe(offset);
+        const height = offset < .1 || offset > 2.5 ? .075 : .15;
+        assert.ok(hit && Math.abs(hit.toi-(1-height))<.001,
+          label+" walk at "+[side,dz,offset]+" expected "+height+" got "+(1-hit?.toi));
+      }
+      for (const offset of [2.65,3.5,4.35]) {
+        const hit = probe(offset);
+        if (dz < 0) {
+          assert.equal(hit,null,"bike track must end outside the roundabout");
+        } else {
+          assert.equal(hit?.collider.parent().userData.name,"Bike track");
+          close(hit.toi,1);
+          assert.ok(hit.normal.y > .99);
+        }
+      }
+    }
+  } finally {
+    world.free();
+  }
+}
