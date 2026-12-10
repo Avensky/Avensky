@@ -2,7 +2,7 @@
 
 This increment makes the two-sector [regional contract fixture](REGIONAL_CONTRACT_PILOT.md) exercise a live geometry lifecycle. The client prepares nearby primitive sectors, observes a completed world draw, and reports readiness for its admitted room and map revision. The authoritative server keeps the same car or walking actor on supported ground until the required sectors are ready.
 
-This is geometry residency from the **already admitted full snapshot**. It does not reduce snapshot download size, remotely fetch sector files, partition server collision, or install a real San Diego district. Existing maps without `regional_manifest` retain their current rendering and movement paths.
+The original v1 path described here derives geometry from the **already admitted full snapshot**. The subsequent [remote payload pilot](REGIONAL_PAYLOAD_PILOT.md) adds v2 sector downloads, byte/semantic verification, a bounded persistent cache and fetched-record rendering while preserving this readiness protocol. Both paths retain the full source snapshot and full server collision. Existing maps without `regional_manifest` retain their current rendering and movement paths.
 
 ## Runtime behavior
 
@@ -101,7 +101,7 @@ The admitted fixture revision was `665f4870a448df03ecbf1472da3fedb61ce67fd5fd190
 
 ## Remaining pipeline
 
-1. Version and deliver independently cached sector payloads and derived artifacts; preserve the verified source and readiness boundaries while adding actual network delay and transfer failure.
+1. The [remote payload pilot](REGIONAL_PAYLOAD_PILOT.md) now delivers independently cached primitive sector bytes and exercises real HTTP delay/failure. General external-model bundles, snapshot reduction and collision residency remain open.
 2. Extend the primitive contract to selected measured external models, then author a small real coastal district with stable geography and anchors.
 3. Prove boat, aircraft, towing, passenger and moving-deck transitions with their own occupied/support envelopes.
 4. Add durable saved-location migration and authoritative parcel permissions; source lock metadata is not a player ownership system.

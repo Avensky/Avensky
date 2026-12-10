@@ -16,6 +16,13 @@ jobs:
   verify-publisher:
     uses: ./.github/workflows/check-receiver.yml
 
+  publish-regional-payloads:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/publish-regional-payloads.yml
+
   build-staging:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -114,7 +121,7 @@ jobs:
           fi
 
   publish-staging:
-    needs: [build-staging, verify-publisher]
+    needs: [build-staging, verify-publisher, publish-regional-payloads]
     runs-on: ubuntu-latest
     environment:
       name: staging
@@ -127,6 +134,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: staging-frontend
+      - uses: actions/download-artifact@v4
+        with:
+          name: regional-payload-publication
       - name: Check branch head and publish staging
         id: publish
         env:
@@ -142,6 +152,9 @@ jobs:
             exit 0
           fi
           tar --extract --gzip --file staging.tar.gz --occurrence=1 -- bundle.json asset-release.json
+          python3 scripts/assets/regional_payload_delivery.py check-receipt \
+            --receipt regional-payload-publication.json --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" \
+            --bundle bundle.json --asset-release asset-release.json
           bash deploy/frontend/ssh-publish.sh "$GITHUB_SHA" staging.tar.gz
           node --input-type=module -e '
             import { writeFileSync } from "node:fs";
@@ -155,5 +168,6 @@ jobs:
             published.json
             bundle.json
             asset-release.json
+            regional-payload-publication.json
           if-no-files-found: error
           retention-days: 7

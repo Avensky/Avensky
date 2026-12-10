@@ -1,6 +1,6 @@
-//! Optional, bounded regional derivation contract for primitive authored maps.
-//! Input hashes bind every sector recipe to the admitted source. They do not
-//! certify separately baked artifact bytes or implement runtime sector loading.
+//! Optional, bounded regional contract for primitive authored maps.
+//! V1 binds derivation inputs. V2 also binds explicit client payload descriptors
+//! into the admitted map revision; the authoritative collision remains complete.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use anyhow::{ensure, Context, Result};
@@ -9,6 +9,8 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use super::authored_layout::{LayoutObject, PartShape};
 use super::block_colliders::{BlockColliderFile, MapLayout, WorldSky};
+
+const MAX_REGIONAL_PAYLOAD_BYTES: u64 = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -23,12 +25,31 @@ pub struct CoordinateFrame {
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+pub struct RegionalPayloadDescriptor {
+    pub format: String,
+    pub version: u32,
+    pub url: String,
+    pub sha256: String,
+    pub size: u64,
+}
+
+// An absent field preserves v1 serialization. Explicit null is not an absent
+// descriptor and must not silently turn a v2 map into local preparation.
+fn deserialize_payload<'de, D>(deserializer: D) -> std::result::Result<Option<RegionalPayloadDescriptor>, D::Error>
+where D: serde::Deserializer<'de> {
+    RegionalPayloadDescriptor::deserialize(deserializer).map(Some)
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct RegionalSector {
     pub id: String,
     pub bounds: [f32; 4],
     pub object_ids: Vec<String>,
     pub dependencies: Vec<String>,
     pub source_hash: String,
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "deserialize_payload")]
+    pub payload: Option<RegionalPayloadDescriptor>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -127,7 +148,7 @@ impl RegionalManifest {
     /// Called by the shared installed-map/editor validator before any runtime
     /// replacement or saved-map mutation. Absent manifests retain legacy paths.
     pub fn validate(&self, file: &BlockColliderFile) -> Result<()> {
-        ensure!(self.format == "avensky-regional-manifest" && self.version == 1,
+        ensure!(self.format == "avensky-regional-manifest" && matches!(self.version, 1 | 2),
             "Unsupported regional manifest format");
         ensure!(identifier(&self.map_id) && self.map_id == file.map_id && identifier(&self.world_id),
             "Regional map/world identity mismatch");
@@ -164,6 +185,15 @@ impl RegionalManifest {
                 "Invalid regional sector bounds");
             ensure!(unique_ids(&sector.object_ids) && unique_ids(&sector.dependencies)
                 && digest_id(&sector.source_hash), "Invalid regional sector membership or hash");
+            if self.version == 1 {
+                ensure!(sector.payload.is_none(), "Regional v1 cannot declare sector payloads");
+            } else {
+                let payload = sector.payload.as_ref().context("Regional v2 requires every sector payload")?;
+                ensure!(payload.format == "avensky-regional-sector" && payload.version == 1
+                    && digest_id(&payload.sha256) && payload.size > 0 && payload.size <= MAX_REGIONAL_PAYLOAD_BYTES
+                    && payload.url == format!("/models/regional/{}/{}.{}.bin", self.world_id, sector.id, payload.sha256),
+                    "Invalid or unsupported regional sector payload descriptor");
+            }
             memberships += sector.object_ids.len() + sector.dependencies.len();
             ensure!(memberships <= 8192, "Regional sector membership exceeds its budget");
             for id in &sector.object_ids {
@@ -370,6 +400,12 @@ pub(crate) fn fixture() -> BlockColliderFile {
         "/../frontend/tests/fixtures/regional-contract.json"))).expect("shared regional fixture parses")
 }
 
+#[cfg(test)]
+pub(crate) fn remote_fixture() -> BlockColliderFile {
+    serde_json::from_str(include_str!(concat!(env!("CARGO_MANIFEST_DIR"),
+        "/../frontend/tests/fixtures/regional-remote-contract.json"))).expect("shared remote regional fixture parses")
+}
+
 /// Test-only authoring helper for applying the same fixture under an installed
 /// environment ID. Production admission never repairs or trusts a stale hash.
 #[cfg(test)]
@@ -401,6 +437,82 @@ mod tests {
         assert_eq!(snapshot.regional_manifest.unwrap().source_hash, source);
         assert!(snapshot.map_revision.as_ref().is_some_and(|revision| revision.len() == 64));
         assert_eq!(world.block_world.loaded.len(), 1, "sectors do not create independent physics worlds");
+    }
+
+    #[test]
+    fn regional_remote_descriptors_bind_bytes_and_revision_without_changing_source_or_collision() {
+        let local = fixture();
+        let remote = remote_fixture();
+        assert_eq!(source_hash(&local, None).unwrap(), source_hash(&remote, None).unwrap());
+        let local_world = PhysicsWorld::from_editor_document(local.clone()).unwrap();
+        let remote_world = PhysicsWorld::from_editor_document(remote.clone()).unwrap();
+        assert_ne!(local_world.map_revision(), remote_world.map_revision());
+        assert_eq!(remote_world.block_world.loaded.len(), 1, "remote presentation does not partition server collision");
+        assert_eq!(local_world.colliders.len(), remote_world.colliders.len());
+        let legacy = serde_json::to_value(&local).unwrap();
+        assert!(legacy["regional_manifest"]["sectors"].as_array().unwrap().iter().all(|sector| sector.get("payload").is_none()));
+        let manifest = remote.regional_manifest.as_ref().unwrap();
+        for sector in &manifest.sectors {
+            let descriptor = sector.payload.as_ref().unwrap();
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../frontend/tests/fixtures/regional-payloads")
+                .join(descriptor.url.rsplit('/').next().unwrap());
+            let bytes = std::fs::read(path).expect("published fixture bytes exist");
+            assert_eq!(bytes.len() as u64, descriptor.size);
+            assert_eq!(format!("{:x}", Sha256::digest(&bytes)), descriptor.sha256);
+            let payload: Value = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(payload["world_id"], manifest.world_id);
+            assert_eq!(payload["map_id"], manifest.map_id);
+            assert_eq!(payload["sector_id"], sector.id);
+            assert_eq!(payload["source_hash"], manifest.source_hash);
+            assert_eq!(payload["input_hash"], sector.source_hash);
+            assert!(payload.get("map_revision").is_none());
+        }
+        let mut changed = remote;
+        changed.regional_manifest.as_mut().unwrap().sectors[0].payload.as_mut().unwrap().size += 1;
+        let changed_world = PhysicsWorld::from_editor_document(changed).unwrap();
+        assert_ne!(remote_world.map_revision(), changed_world.map_revision(), "the full admitted revision binds descriptor metadata");
+    }
+
+    #[test]
+    fn regional_remote_descriptor_versions_paths_and_budgets_fail_closed() {
+        let mut downgraded = remote_fixture();
+        downgraded.regional_manifest.as_mut().unwrap().version = 1;
+        assert!(PhysicsWorld::from_editor_document(downgraded).err().unwrap().to_string().contains("v1 cannot"));
+        let mut incomplete = remote_fixture();
+        incomplete.regional_manifest.as_mut().unwrap().sectors[1].payload = None;
+        assert!(PhysicsWorld::from_editor_document(incomplete).err().unwrap().to_string().contains("requires every"));
+        let mut future = remote_fixture();
+        future.regional_manifest.as_mut().unwrap().version = 3;
+        assert!(PhysicsWorld::from_editor_document(future).is_err());
+        for mutation in 0..7 {
+            let mut file = remote_fixture();
+            let payload = file.regional_manifest.as_mut().unwrap().sectors[0].payload.as_mut().unwrap();
+            match mutation {
+                0 => payload.version = 2,
+                1 => payload.format = "future-format".into(),
+                2 => payload.size = 0,
+                3 => payload.size = MAX_REGIONAL_PAYLOAD_BYTES + 1,
+                4 => payload.url = "https://external.invalid/sector.bin".into(),
+                5 => payload.url = payload.url.replace("u4-west.", "../u4-west."),
+                6 => payload.sha256 = "0".repeat(64),
+                _ => unreachable!(),
+            }
+            assert!(PhysicsWorld::from_editor_document(file).err().unwrap().to_string().contains("payload descriptor"));
+        }
+    }
+
+    #[test]
+    fn regional_remote_payload_fields_remain_strict_and_null_is_never_absent() {
+        let mut unknown = serde_json::to_value(remote_fixture()).unwrap();
+        unknown["regional_manifest"]["sectors"][0]["payload"]["future"] = json!(true);
+        assert!(serde_json::from_value::<BlockColliderFile>(unknown).is_err());
+        for version in [1, 2] {
+            let mut null = serde_json::to_value(remote_fixture()).unwrap();
+            null["regional_manifest"]["version"] = json!(version);
+            null["regional_manifest"]["sectors"][0]["payload"] = Value::Null;
+            assert!(serde_json::from_value::<BlockColliderFile>(null).is_err());
+        }
     }
 
     #[test]

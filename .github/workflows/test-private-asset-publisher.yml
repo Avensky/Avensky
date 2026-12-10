@@ -3,11 +3,21 @@ on:
   pull_request:
     paths:
       - "scripts/assets/**"
+      - ".github/workflows/publish-regional-payloads.yml"
+      - ".github/workflows/deploy-staging.yml"
+      - "frontend/scripts/staging-regional-payloads.json"
+      - "frontend/tests/fixtures/regional-remote-contract.json"
+      - "frontend/tests/fixtures/regional-payloads/**"
       - ".github/workflows/test-private-asset-publisher.yml"
   push:
     branches: [main]
     paths:
       - "scripts/assets/**"
+      - ".github/workflows/publish-regional-payloads.yml"
+      - ".github/workflows/deploy-staging.yml"
+      - "frontend/scripts/staging-regional-payloads.json"
+      - "frontend/tests/fixtures/regional-remote-contract.json"
+      - "frontend/tests/fixtures/regional-payloads/**"
       - ".github/workflows/test-private-asset-publisher.yml"
 
 permissions:

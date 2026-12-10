@@ -1,6 +1,7 @@
 import { mapExport, parseMapText } from "../document/mapDocument.ts";
 import type { WorldLayout } from "../document/layoutDocument.ts";
-import { sealRegionalMap, type RegionalManifestDraft } from "../../world/regionalManifest.ts";
+import { sealRegionalMap, verifyRegionalManifest, type RegionalManifestDraft } from "../../world/regionalManifest.ts";
+import { exportRegionalPayload, verifyRegionalPayload } from "../../world/regionalPayload.ts";
 import { regionalContractFixture, validateRegionalFixtureSeams } from "./regionalContractFixture.ts";
 
 /** Export an opt-in editor candidate. The installed road_precision map is not
@@ -28,4 +29,22 @@ export async function buildRegionalContractDocument(mapId = "road_precision") {
     protected_object_ids: fixture.protectedParcel.objectIds,
   };
   return sealRegionalMap(map, draft);
+}
+
+/** The only published remote source in this pilot is this fixed primitive
+ * fixture. The v1 source document stays unchanged; v2 binds byte descriptors
+ * into its final server revision after the independent bytes are generated. */
+export async function buildRegionalRemoteContractDocument(mapId = "road_precision") {
+  const map = await buildRegionalContractDocument(mapId);
+  const manifest = map.regional_manifest!;
+  const payloads = await Promise.all(manifest.sectors.map(sector => exportRegionalPayload(map, sector)));
+  manifest.version = 2;
+  for (const [index, sector] of manifest.sectors.entries()) {
+    const payload = payloads[index];
+    sector.payload = { format: "avensky-regional-sector", version: 1,
+      url: payload.url, sha256: payload.sha256, size: payload.size };
+  }
+  await verifyRegionalManifest(map);
+  await Promise.all(manifest.sectors.map((sector, index) => verifyRegionalPayload(map, sector, payloads[index].bytes.buffer)));
+  return { map, payloads };
 }

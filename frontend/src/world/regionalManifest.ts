@@ -1,9 +1,9 @@
 import type { MapDocument } from "../worldBuilder/document/mapDocument.ts";
 import type { LayoutObject, WorldLayout } from "../worldBuilder/document/layoutDocument.ts";
 
-/** Source compatibility for the first finite, primitive regional pilot.
- * These are derivation-input hashes, not receipts for separately baked assets.
- * map_revision remains the server-owned hash of the complete admitted map. */
+/** Source compatibility for the finite, primitive regional pilot.
+ * Artifact input hashes remain distinct from v2 payload byte receipts.
+ * map_revision is the server-owned hash of the complete admitted map. */
 export const REGIONAL_CONTRACTS = {
   geometry: "authored-primitives-v1",
   collision: "rapier-authored-primitives-v1",
@@ -11,16 +11,25 @@ export const REGIONAL_CONTRACTS = {
   water: "authored-water-v1",
 } as const;
 export type RegionalArtifactKind = keyof typeof REGIONAL_CONTRACTS;
+export const MAX_REGIONAL_PAYLOAD_BYTES = 8 * 1024 * 1024;
+export type RegionalPayloadDescriptor = {
+  format: "avensky-regional-sector";
+  version: 1;
+  url: string;
+  sha256: string;
+  size: number;
+};
 export type RegionalSector = {
   id: string;
   bounds: [number, number, number, number];
   object_ids: string[];
   dependencies: string[];
   source_hash: string;
+  payload?: RegionalPayloadDescriptor;
 };
 export type RegionalManifest = {
   format: "avensky-regional-manifest";
-  version: 1;
+  version: 1 | 2;
   world_id: string;
   map_id: string;
   coordinate_frame: {
@@ -36,7 +45,7 @@ export type RegionalManifest = {
   protected_object_ids: string[];
 };
 export type RegionalManifestDraft = Omit<RegionalManifest, "format" | "version" | "map_id" | "source_hash" | "artifacts" | "sectors"> & {
-  sectors: Omit<RegionalSector, "source_hash">[];
+  sectors: Omit<RegionalSector, "source_hash" | "payload">[];
 };
 
 type Scalar = string | number | boolean | null;
@@ -86,6 +95,20 @@ const objectBounds = (o: LayoutObject) => {
 };
 const overlaps = (a: number[], b: number[]) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 
+/** A content-addressed logical path inside the existing asset release gate. */
+export function regionalPayloadUrl(worldId: string, sectorId: string, sha256: string): string {
+  return `/models/regional/${id(worldId)}/${id(sectorId)}.${digest(sha256)}.bin`;
+}
+
+function validatePayloadDescriptor(value: unknown, worldId: string, sectorId: string): void {
+  const payload = record(value);
+  const keys = ["format", "version", "url", "sha256", "size"];
+  if (Object.keys(payload).length !== keys.length || Object.keys(payload).some(key => !keys.includes(key)) ||
+      payload.format !== "avensky-regional-sector" || payload.version !== 1 ||
+      !Number.isSafeInteger(payload.size) || Number(payload.size) <= 0 || Number(payload.size) > MAX_REGIONAL_PAYLOAD_BYTES ||
+      payload.url !== regionalPayloadUrl(worldId, sectorId, digest(payload.sha256))) fail("invalid or unsupported sector payload descriptor");
+}
+
 function primitiveLayout(map: MapDocument): WorldLayout {
   const layout = map.authored_layout as WorldLayout | undefined;
   if (!layout || layout.base !== "replace" || layout.repeat !== false || map.layout.kind !== "fixed_grid" ||
@@ -103,6 +126,14 @@ function primitiveLayout(map: MapDocument): WorldLayout {
 /** Fixed positional projection shared with world/regional_manifest.rs.
  * Optional defaults match Rust deserialization; object order is not identity.
  * All geometry numbers use the authoritative f32 representation when hashed. */
+export function regionalObjectProjection(o: LayoutObject): Projection {
+  return [
+    o.id, o.name, o.piece, o.position, o.size, o.yaw, o.color, o.locked, o.solid,
+    o.parts.map(p => [p.shape, p.rise ?? null, p.position, p.size, p.color ?? null, p.solid ?? true]),
+    o.terrain ? [o.terrain.columns, o.terrain.points, o.terrain.surface ?? null, o.terrain.trail ?? null, o.terrain.traffic ?? null] : null,
+  ];
+}
+
 export function regionalSourceProjection(map: MapDocument, objectIds?: string[]): Projection {
   const layout = primitiveLayout(map);
   const identity = map.regional_manifest as RegionalManifest | undefined;
@@ -111,11 +142,6 @@ export function regionalSourceProjection(map: MapDocument, objectIds?: string[])
   const selected = objectIds ? new Set(objectIds) : null;
   const objects = sorted(layout.objects.filter(o => !selected || selected.has(o.id)));
   if (selected && objects.length !== selected.size) fail("unknown source object");
-  const projectObject = (o: LayoutObject): Projection => [
-    o.id, o.name, o.piece, o.position, o.size, o.yaw, o.color, o.locked, o.solid,
-    o.parts.map(p => [p.shape, p.rise ?? null, p.position, p.size, p.color ?? null, p.solid ?? true]),
-    o.terrain ? [o.terrain.columns, o.terrain.points, o.terrain.surface ?? null, o.terrain.trail ?? null, o.terrain.traffic ?? null] : null,
-  ];
   const teams = map.team_spawns as { red?: { chunk: number[]; local: number[]; yaw?: number; surface_y?: number }[]; blue?: { chunk: number[]; local: number[]; yaw?: number; surface_y?: number }[] } | undefined;
   const spawns = (team: "red" | "blue"): Projection => (teams?.[team] ?? []).map(p => [p.chunk, p.local, p.yaw ?? 0, p.surface_y ?? null]);
   return [
@@ -126,7 +152,7 @@ export function regionalSourceProjection(map: MapDocument, objectIds?: string[])
     map.cell, map.surface.road_y, ["fixed_grid", [0, 0], [1, 1]],
     (map.sky as string | undefined) ?? "starry_night", spawns("red"), spawns("blue"),
     [layout.format, layout.version, layout.map_id, layout.base, layout.ground ?? true, layout.repeat ?? true,
-      objects.map(projectObject)],
+      objects.map(regionalObjectProjection)],
   ];
 }
 
@@ -154,7 +180,7 @@ export async function regionalSourceHash(map: MapDocument, objectIds?: string[])
 export function validateRegionalManifestStructure(map: MapDocument): RegionalManifest | undefined {
   if (map.regional_manifest === undefined) return undefined;
   const m = record(map.regional_manifest);
-  if (m.format !== "avensky-regional-manifest" || m.version !== 1 || m.map_id !== map.map_id) fail("unsupported version or map identity");
+  if (m.format !== "avensky-regional-manifest" || (m.version !== 1 && m.version !== 2) || m.map_id !== map.map_id) fail("unsupported version or map identity");
   id(m.world_id); id(m.map_id); digest(m.source_hash);
   const frame = record(m.coordinate_frame);
   id(frame.id); tuple(frame.origin, 3);
@@ -170,6 +196,12 @@ export function validateRegionalManifestStructure(map: MapDocument): RegionalMan
     const owned = ids(s.object_ids), dependencies = ids(s.dependencies);
     memberships += owned.length + dependencies.length;
     digest(s.source_hash);
+    if (m.version === 1) {
+      if (Object.hasOwn(s, "payload")) fail("v1 cannot declare sector payloads");
+    } else {
+      if (!Object.hasOwn(s, "payload")) fail("v2 requires every sector payload");
+      validatePayloadDescriptor(s.payload, m.world_id as string, key);
+    }
     for (const name of owned) {
       if (!objects.has(name) || owners.has(name)) fail("missing object or duplicate ownership");
       owners.set(name, key);
