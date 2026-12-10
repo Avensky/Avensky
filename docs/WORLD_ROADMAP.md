@@ -20,7 +20,7 @@ Read [AGENTS.md](../AGENTS.md) first. The newer shared-world direction in these 
 
 ## Baseline and remaining work
 
-[U4 regional contract pilot](REGIONAL_CONTRACT_PILOT.md) adds the first source-compatibility slice for the single San Diego–Baja world: optional versioned manifests, shared-feature ownership, physical saved-anchor validation, and an asset-free two-sector road/water fixture. Invalid candidates are rejected before replacing the active world. Runtime sector streaming, persistent location migration, ownership permissions, real geography and physical-phone performance remain open.
+[U4 regional contract pilot](REGIONAL_CONTRACT_PILOT.md) adds optional versioned manifests, shared-feature ownership, physical saved-anchor validation, and an asset-free two-sector road/water fixture for the single San Diego–Baja world. Invalid candidates are rejected before replacing the active world. The [regional readiness pilot](REGIONAL_READINESS_PILOT.md) now prepares and releases primitive geometry by sector, retains shared bridge geometry, and holds each car or walking actor until its occupied/swept sectors are ready. The full client source snapshot and server collision remain resident. Remote sector delivery, broader travel modes, persistent location migration, ownership permissions, real geography and physical-phone performance remain open.
 
 [Detachable roadside rails](WORLD_DESIGN.md#detachable-roadside-rails) covers independent impact panels on transport models, generated parking and the fence kit. Verify visual transitions and two-client driving on staging before signing off on mobile performance.
 

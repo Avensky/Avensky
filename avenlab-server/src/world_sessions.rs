@@ -12,6 +12,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{watch};
 
+mod regional;
+
 #[derive(Debug, Clone)]
 pub struct RoundPlayerSnapshot {
     pub player_id: String,
@@ -37,6 +39,7 @@ pub struct WorldRuntime {
     pub(crate) transport: crate::server::friend_transport::Service,
     pub(crate) yard: crate::server::yard::Service,
     pub(crate) club: crate::career_course::Club,
+    regional: regional::Readiness,
 }
 impl WorldRuntime {
     pub fn new(id: usize, map: &str) -> Result<Self, String> {
@@ -52,8 +55,10 @@ impl WorldRuntime {
         Ok(Self::from_parts(game, physics))
     }
     pub fn from_parts(game: SharedGameState, physics: PhysicsWorld) -> Self {
+        let mut regional = regional::Readiness::new(&physics);
+        for id in game.clients.keys() { regional.connect(id); }
         Self { game, physics, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
-            harbor_intel: Default::default(), hub: None, yard: Default::default(), transport: Default::default(), club: Default::default() }
+            harbor_intel: Default::default(), hub: None, yard: Default::default(), transport: Default::default(), club: Default::default(), regional }
     }
     pub fn enable_hub(&mut self) { self.hub = Some(crate::hub::Hub::default()); }
     pub fn hub_walking(&self, id: &str) -> bool { self.hub.as_ref().is_some_and(|hub| hub.walking(id)) }
@@ -131,7 +136,8 @@ impl WorldRuntime {
         if !entity.vehicle_id.as_deref().is_some_and(crate::hub::supports_vehicle) {
             return Err("Choose a supported road car in the garage before getting out.");
         }
-        hub.interact(id, target, entity.vehicle_id.as_deref().unwrap(), self.game.tick, &mut self.physics)?;
+        hub.interact_with_readiness(id, target, entity.vehicle_id.as_deref().unwrap(), self.game.tick, &mut self.physics,
+            |from, to, radius| self.regional.permits_walker(id, from, to, radius))?;
         entity.last_packet = None;
         if hub.walking(id) && let Some(vehicle) = self.physics.vehicles.get_mut(id) { vehicle.rideshare = None; }
         if let Some(frame) = hub.frame(self.game.room_id, self.game.tick, |id| self.game.clients.contains_key(id)) {
@@ -229,6 +235,7 @@ impl WorldRuntime {
         self.game.register_client(id.into(), tx, frame, input);
         self.game.add_entity(id, EntityType::Vehicle);
         self.game.apply_spawn_info(&spawn);
+        self.regional.connect(id);
         spawn.team
     }
     /// No transport remains for a leased practice body. Clear all held intent.
@@ -242,6 +249,9 @@ impl WorldRuntime {
         if let Some(hub) = &mut self.hub { hub.suspend(id); }
         self.harbor_intel.forget_connection(id);
         self.game.unregister_client(id);
+        // Keep a leased body guarded while peers remain in this room. No old
+        // socket readiness survives detach or the later connection rebind.
+        self.regional.connect(id);
         self.physics.suspend_shields(id);
         if let Some(e)=self.game.entities.get_mut(id){e.last_packet=None;}
         if let Some(v)=self.physics.vehicles.get_mut(id){v.throttle=0.0;v.steer=0.0;v.brake=1.0;v.handbrake=0.0;v.ram.cancel();}
@@ -261,9 +271,11 @@ impl WorldRuntime {
         self.round_players.remove(old); // the resumed driver now has the replacement connection ID
         let mut entity=self.game.entities.remove(old).unwrap();entity.id=new.into();entity.last_packet=None;
         self.game.entities.insert(new.into(),entity);
-        self.game.register_client(new.into(),connection.tx.clone(),connection.frame.clone(),connection.input.clone());true
+        self.game.register_client(new.into(),connection.tx.clone(),connection.frame.clone(),connection.input.clone());
+        self.regional.remove(old); self.regional.connect(new); true
     }
     pub fn leave(&mut self, id: &str) {
+        self.regional.remove(id);
         self.withdraw_team_racer(id);
         self.club.trials.remove(id);
         self.clear_kayak_seat(id);
@@ -306,6 +318,7 @@ impl WorldRuntime {
         if let Some(current) = self.physics.vehicles.get(id).filter(|_|newly_spawned) {
             self.game.broadcast_vehicle_config(id, current);
         }
+        self.send_regional_state(id);
         let tx = self.game.clients.get(id).ok_or("The connection closed.")?;
         // Map arrives on join/restore or a real map edit; spawning does not reinstall it.
         let _=tx.send(json!({"type":"spawn_ready","player_id":id,"vehicle":vehicle,"map":self.physics.active_map_id(),"newly_spawned":newly_spawned}).to_string());
@@ -395,7 +408,9 @@ impl WorldRuntime {
         // A live map replacement and a late join must see the same wave phase.
         self.physics.simulation_time_s = self.game.tick as f64 / crate::physics::SIMULATION_HZ;
         self.service_yard();
+        self.regional_before_step();
         self.physics.step(SIMULATION_DT);
+        self.regional_after_step();
         self.step_career_trials();
         self.service_roadside();
         if self.game.tick % 4 == 0 && let Some(hub) = &mut self.hub {
@@ -404,13 +419,15 @@ impl WorldRuntime {
         self.service_player_rides();
         if let Some(hub) = &mut self.hub {
             hub.service_taxis(&self.physics, self.game.tick, |id| self.yard.at_overflow(id));
-            hub.step(&self.physics, self.game.tick);
+            hub.step_with_readiness(&self.physics, self.game.tick,
+                |id, from, to, radius| self.regional.check_walker(id, from, to, radius));
             if (self.game.tick % 4 == 0 || self.game.hub_frame.is_none())
                 && let Some(frame) = hub.frame(self.game.room_id, self.game.tick, |id| self.game.clients.contains_key(id))
             {
                 self.game.hub_frame = Some(frame.into());
             }
         }
+        self.publish_regional_changes();
         self.harbor_intel.tick(&self.game,&self.physics);
         self.physics.advance_field_service(SIMULATION_DT, |id| self.game.clients.contains_key(id));
         self.physics.advance_guard_boosts(SIMULATION_DT, |id| self.game.clients.contains_key(id));
