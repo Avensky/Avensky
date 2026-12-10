@@ -837,3 +837,27 @@ Next, check vertical steps along both offset tracks across the two
 pavement owners, including where their plan footprints meet but heights
 differ between samples. R05 still needs the southbound exit review and
 independent source, direction, datum and deck evidence.
+
+### R05 · Southbound exit convergence
+
+Parent `ad4492f2cbf7e53b02baf8180fa134cb9c7b5f01`. On December 10, 2026,
+`node scripts/gis/review-interchange.mjs --pilot --native-905` reported
+one shared off-ramp entry in forward source order and zero in reverse.
+The southbound approach uses two class 1 records labelled as eastbound
+on-ramp before the class 9 southbound exit. That exit and the westbound
+mainline feed the same class 9 westbound off-ramp at the same relative
+level. This explains why treating a meeting node as a permitted turn
+would give a misleading result.
+
+The new `south5SharedExit` count stops at convergence. All six mainline
+results stayed unchanged and the command exited 1. The southbound to
+westbound mainline movement remains unresolved. The next survey check
+is the onward connection to Tocayo Avenue, with independent evidence
+for turn permissions. Rechecked the [service item](https://geo.sandag.org/portal/sharing/rest/content/items/66ca42638c794646aa85f689a613a5f2?f=pjson)
+modified December 1. Its notice addresses fine-scale accuracy and
+attribution at the 1:24,000 threshold. Retain aggregate evidence only
+pending rights review. No deck heights or vertical datum inferred.
+
+Node 24.22.3 passed 92 tests across 13 suites with zero skips, including
+synthetic reversed flow, wrong level, unknown status and wrong road
+controls. No new vehicle, multiplayer or device evidence.

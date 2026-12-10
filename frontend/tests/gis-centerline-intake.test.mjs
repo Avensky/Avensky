@@ -341,3 +341,33 @@ test("westbound exits need the matching I-5 approach, then a class 1 destination
   middle.rd20full="SR-905 EB";
   assert.equal(result().south5ToWest905.forwardSegments,null);
 });
+
+test("a shared westbound off-ramp is evidence of convergence only",()=>{
+  const data=syntheticMovement(), options={westbound:true,eastbound:true};
+  const row=(roadsegid,rd20full,segclass,fnode,tnode)=>({
+    attributes:{roadsegid,rd20full,segclass,segstat:"M",oneway:"F",
+      fnode,tnode,f_level:1,t_level:1,frxcoord:fnode*10,frycoord:0,toxcoord:tnode*10,toycoord:0},
+    geometry:{paths:[[[fnode*10,0,0],[tnode*10,0,0]]]}
+  });
+  data.features=[row(1,"I-5 SB","1",1,2),row(2,"SR-905 EB ON RA","1",2,3),
+    row(3,"SR-905 EB ON RA","1",3,4),row(4,"I-5 SB OFF RA","9",4,5),
+    row(5,"SR-905 WB OFF RA","9",5,6),row(6,"SR-905 WB","1",7,5)];
+  const review=()=>reviewNativeSurvey(data,options);
+  assert.equal(review().south5SharedExit.forwardEntries,1);
+  assert.equal(review().south5SharedExit.reverseEntries,0);
+  assert.equal(review().south5ToWest905.forwardSegments,null);
+  assert.equal(review().directionVerified,false);
+  assert.equal(reviewNativeSurvey(data).south5SharedExit,undefined);
+  for (const [i,change] of [[0,{rd20full:"I-5 NB"}],[1,{oneway:"T"}],[2,{segstat:null}],
+      [3,{t_level:2}],[4,{segclass:"8"}],[5,{t_level:0}],[5,{tnode:6}]]) {
+    const broken=structuredClone(data);
+    Object.assign(broken.features[i].attributes,change);
+    assert.equal(reviewNativeSurvey(broken,options).south5SharedExit.forwardEntries,0);
+  }
+  for (const {attributes:a,geometry} of data.features.reverse()) {
+    [a.fnode,a.tnode]=[a.tnode,a.fnode];
+    [a.frxcoord,a.toxcoord]=[a.toxcoord,a.frxcoord];
+    geometry.paths[0].reverse();
+  }
+  assert.deepEqual(review().south5SharedExit,{forwardEntries:0,reverseEntries:1});
+});

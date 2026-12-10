@@ -60,8 +60,8 @@ function studyMovements({westbound}) {
   return westbound ? {...movements,...westernMovements} : movements;
 }
 
-function connectorLength(rows, reverse, toleranceFt, [source,target,ramps]) {
-  const edges=rows.map(({a,path})=>{
+function nativeEdges(rows, reverse) {
+  return rows.map(({a,path})=>{
     const ends=[
       {node:a.fnode,level:a.f_level,point:path[0]},
       {node:a.tnode,level:a.t_level,point:path.at(-1)}
@@ -69,14 +69,40 @@ function connectorLength(rows, reverse, toleranceFt, [source,target,ramps]) {
     const [start,end]=reverse ? ends.reverse() : ends;
     return {start,end,name:a.rd20full,kind:String(a.segclass)};
   });
+}
+
+function meets({end},{start},toleranceFt) {
+  return end.node===start.node && end.level===start.level &&
+    Math.hypot(end.point[0]-start.point[0],end.point[1]-start.point[1])<=toleranceFt;
+}
+
+// Diagnostic only. The southbound exit branches off a shared approach
+// labelled eastbound. Stop at the shared off-ramp, never traverse it
+// backwards to manufacture a westbound mainline connection.
+function sharedExitEntries(edges,toleranceFt) {
+  const select=(name,kind)=>edges.filter(e=>e.name===name && e.kind===kind);
+  const starts=select("I-5 SB","1"), approach=select("SR-905 EB ON RA","1");
+  const queue=[...starts], seen=new Set(starts);
+  for (const edge of queue) for (const next of approach) {
+    if (!seen.has(next) && meets(edge,next,toleranceFt)) {
+      seen.add(next);
+      queue.push(next);
+    }
+  }
+  const exits=select("I-5 SB OFF RA","9").filter(exit=>
+    queue.some(edge=>meets(edge,exit,toleranceFt)));
+  const west=select("SR-905 WB","1");
+  return select("SR-905 WB OFF RA","9").filter(entry=>
+    exits.some(exit=>meets(exit,entry,toleranceFt)) &&
+    west.some(edge=>meets(edge,entry,toleranceFt))).length;
+}
+
+function connectorLength(edges, toleranceFt, [source,target,ramps]) {
   const queue=edges.filter(e=>e.name===source && e.kind==="1").map(edge=>({edge,length:1}));
   const seen=new Set(queue.map(q=>q.edge));
   for (const {edge,length} of queue) {
-    const {node,level,point}=edge.end;
     for (const next of edges) {
-      if (seen.has(next) || next.start.node!==node || next.start.level!==level) continue;
-      const [x,y]=next.start.point;
-      if (Math.hypot(point[0]-x,point[1]-y)>toleranceFt) continue;
+      if (seen.has(next) || !meets(edge,next,toleranceFt)) continue;
       // A class 2 mainline can extend the approach or departure. Its
       // name fixes the phase. Never skip the ramp or re-enter one on exit.
       const approach=edge.name===source;
@@ -142,12 +168,17 @@ export function reviewNativeSurvey(input,options={}) {
     } else if (reverse<=toleranceFt) order.reversed++;
     else order.unmatched++;
   }
+  const forward=nativeEdges(eligible,false), reverse=nativeEdges(eligible,true);
   return {status:"survey_reference_only",directionVerified:false,deckVerified:false,
     records:ids.size,counts,unconfirmed,toleranceFt,maxForwardErrorFt,order,codes,z,
+    ...(options.westbound && {south5SharedExit:{
+      forwardEntries:sharedExitEntries(forward,toleranceFt),
+      reverseEntries:sharedExitEntries(reverse,toleranceFt)
+    }}),
     ...Object.fromEntries(Object.entries(studyMovements(options)).map(([name,movement])=>[name,{
       eligible:eligible.length,
-      forwardSegments:connectorLength(eligible,false,toleranceFt,movement),
-      reverseSegments:connectorLength(eligible,true,toleranceFt,movement)
+      forwardSegments:connectorLength(forward,toleranceFt,movement),
+      reverseSegments:connectorLength(reverse,toleranceFt,movement)
     }]))};
 }
 
