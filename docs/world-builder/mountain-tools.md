@@ -232,3 +232,20 @@ No server replay, browser, device or real survey verification.
 Next, measure separate cut and fill volumes over non-overlapping terrain
 faces, withholding totals for missing or ambiguous coverage. Highland
 collision sections and datum-checked Soledad observations remain pending.
+
+## A5.4 earthwork · parent `bc0bd18e165dd71439260ad2f0fa40238e4b87ee`
+
+For #542, read `earthwork.cutM3` and `earthwork.fillM3` on each preview
+for the entire sculpt, including shoulders. Use `before.earthwork` for
+pavement alone. These are projected game volumes between collision faces.
+The calculation splits each overlap at zero depth. Missing or multiply
+covered ground returns `earthwork: null`. Inspect `reviewPavement` spans
+for `unknownM2` and `ambiguous`. Exclude stacked layers and independently
+check for a road doubling back over its own footprint before summing tiles.
+
+A synthetic inclined plane crossing the design gave 3.75 m³ cut and
+33.75 m³ fill. A 10 m straight with shoulders gave 8 m³ cut both whole
+and tiled. All 54 tests passed with the same serial Node 24 setup above,
+plus both focused TypeScript checks. No surveyed elevations or driving
+results. Next, check nonadjacent sculpt faces for overlap across switchbacks
+before reporting corridor totals. Real site sections remain outstanding.

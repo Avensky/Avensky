@@ -56,7 +56,7 @@ function preview(rows: V3[][], pavement: V3[][], ground: LayoutObject[], suffix:
       throw Error("Folded sculpt preview");
   }
   // Survey the whole footprint, including unsampled gaps within a shoulder.
-  const {unknownM2} = reviewPavement(proposed,ground);
+  const {unknownM2,earthwork} = reviewPavement(proposed,ground);
   if (unknownM2 > 0) return {kind:"coverage-gap",unknownM2} as const;
   const issues = reviewTieIns(proposed,ground);
   if (issues.length) return {kind:"tie-in-review",issues} as const;
@@ -67,7 +67,7 @@ function preview(rows: V3[][], pavement: V3[][], ground: LayoutObject[], suffix:
   if (after.unknownM2 > 0 || after.cuts.length || depressions.length)
     return {kind:"surface-review",after,depressions} as const;
   const before = reviewPavement(design,ground);
-  return {kind:"preview", proposed, before, after} as const;
+  return {kind:"preview", proposed, before, after, earthwork} as const;
 }
 
 export function sculptPreview(profile: Profile, ground: LayoutObject[], controls: Controls) {

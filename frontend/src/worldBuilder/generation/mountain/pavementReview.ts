@@ -80,6 +80,25 @@ function height([a,b,c]: V3[], det: number, p: V3) {
   return a[1] + ((b[1]-a[1])*cross(a,p,c) + (c[1]-a[1])*cross(a,b,p))/det;
 }
 
+// Integrate a linear ground-minus-design height over a triangle. When
+// signs differ, the lone corner on one side of zero forms a smaller
+// triangle. Its area scales by the two edge fractions to zero height.
+function addVolume(total: {cutM3:number; fillM3:number}, areaM2: number, a: number, b: number, c: number) {
+  const [low,mid,high] = [a,b,c].sort((x,y) => x-y);
+  const net = areaM2*(low+mid+high)/3;
+  if (low >= 0) total.cutM3 += net;
+  else if (high <= 0) total.fillM3 -= net;
+  else if (mid <= 0) {
+    const cut = areaM2*(high/(high-low))*(high/(high-mid))*high/3;
+    total.cutM3 += cut;
+    total.fillM3 += cut-net;
+  } else {
+    const fill = areaM2*(-low/(high-low))*(-low/(mid-low))*(-low)/3;
+    total.fillM3 += fill;
+    total.cutM3 += net+fill;
+  }
+}
+
 /** Compare actual solid terrain-grid triangles, including their collision
  * diagonal and placement. Supply only the ground layer under review.
  * Uncovered plan area stays unknown even when another part has excess.
@@ -87,31 +106,44 @@ function height([a,b,c]: V3[], det: number, p: V3) {
 export function reviewPavement(pavement: LayoutObject, ground: LayoutObject[]) {
   const candidatesFor = indexGround(ground,pavement.id);
   const spans = [];
+  const totals = {cutM3:0, fillM3:0};
   for (const triangle of terrainFaces([pavement])) {
     if (!(area(triangle)>epsilonM2)) throw Error("Collapsed pavement footprint");
     const road = bounds(triangle);
     const candidates = candidatesFor(road);
-    let remaining = [triangle];
+    let remaining = [triangle], coveredM2 = 0;
     let peak: Peak | null = null;
     for (const {id,points,det,box} of candidates) {
       if (box.x1<=road.x0 || box.x0>=road.x1 || box.z1<=road.z0 || box.z0>=road.z1) continue;
       const sign = Math.sign(det);
       const {inside} = partition(triangle,points,sign);
-      if (area(inside) <= epsilonM2) continue;
+      const overlapM2 = area(inside);
+      if (overlapM2 <= epsilonM2) continue;
+      coveredM2 += overlapM2;
       remaining = remaining.flatMap(poly => partition(poly,points,sign).outside);
       // Both planes are affine, so an overlap vertex attains the maximum.
+      const depths = [];
       for (const p of inside) {
         const y = height(points,det,p);
         const excessM = y-p[1];
+        depths.push(excessM);
         if (!peak || excessM > peak.excessM) peak = {design:p, ground:{kind:"terrain",id,y}, excessM};
+      }
+      for (let i=2; i<inside.length; i++) {
+        const areaM2 = Math.abs(cross(inside[0],inside[i-1],inside[i]))/2;
+        addVolume(totals,areaM2,depths[0],depths[i-1],depths[i]);
       }
     }
     const unknownM2 = remaining.reduce((sum,poly) => sum+area(poly),0);
-    spans.push({triangle:spans.length, peak, unknownM2});
+    // Compare summed coverage with its union on each face. A hole on
+    // one side must not cancel duplicate ground on the other.
+    const extraM2 = coveredM2-(area(triangle)-unknownM2);
+    spans.push({triangle:spans.length, peak, unknownM2, ambiguous:extraM2 > epsilonM2});
   }
   if (!spans.length) throw Error("Expected a solid terrain-grid pavement");
   return {
     spans,
+    earthwork: spans.some(s => s.unknownM2 > 0 || s.ambiguous) ? null : totals,
     cuts: spans.filter(s => s.peak && s.peak.excessM > 1e-5),
     unknownM2: spans.reduce((sum,s) => sum+s.unknownM2,0),
   };

@@ -285,3 +285,38 @@ test("outer tie-ins retain a gap even with duplicate coverage and flag a narrow 
     assert.ok(!("tiles" in result));
   }
 });
+
+test("earthwork splits a zero crossing within collision triangles without netting cut against fill", () => {
+  const ground = terrainPatch("slope","Synthetic",[-3,3].map(z =>
+    [[0,-1,z],[10,1,z]]), "#888888");
+  for (const sign of [-1,1]) {
+    const report = reviewPavement(slab("road",0,10,sign*.5),[ground]);
+    near(report.earthwork.cutM3,sign>0 ? 3.75 : 33.75);
+    near(report.earthwork.fillM3,sign>0 ? 33.75 : 3.75);
+  }
+  const split = [slab("left",0,4,.25),slab("right",4,10,-.5)];
+  const report = reviewPavement(slab("road",0,10),split);
+  near(report.earthwork.cutM3,6);
+  near(report.earthwork.fillM3,18);
+});
+
+test("ambiguous and incomplete survey areas withhold volumes even when their sizes cancel", () => {
+  const road = slab("road",0,10);
+  const left = slab("a",0,5,.1), duplicate = slab("b",0,5,.1);
+  for (const ground of [[left],[left,duplicate],[road,duplicate].map(p=>({...p,id:p.id+"-ground"}))]) {
+    const report = reviewPavement(road,ground);
+    assert.equal(report.earthwork,null);
+    if (ground.length===2) assert.ok(report.spans.some(s=>s.ambiguous));
+  }
+});
+
+test("sculpt quantities include both shoulders exactly once across tile boundaries", () => {
+  const ground = terrainPatch("raised","Synthetic",[-6,6].map(z =>
+    [0,10].map(x=>[x,.1,z])), "#888888");
+  const whole = sculptPreview(flat,[ground],dimensions);
+  const split = sculptTiles(flat,[ground],dimensions,5);
+  // 6 m of pavement at 0.1 m plus two 2 m blends averaging 0.05 m.
+  near(whole.earthwork.cutM3,8);
+  near(whole.earthwork.fillM3,0);
+  near(split.tiles.reduce((sum,t)=>sum+t.earthwork.cutM3,0),8);
+});
