@@ -6,6 +6,8 @@ import { ParcelGenerator, ParcelPicture } from "./ParcelGenerator";
 import { cityParcels } from "../generation/cityParcels";
 import { RegionalGenerator, RegionalPicture } from "./RegionalGenerator";
 import { regionalDrive, regionalMap } from "../generation/regionalDrive";
+import { CoastalRoutePilot } from "./CoastalRoutePilot";
+import { createCoastalRouteProject, driveVerifiedCoastalRoute, resumeCoastalRoutePilot } from "../state/coastalRoutePilot";
 import { DowntownGenerator, DowntownPicture } from "./DowntownGenerator";
 import { downtownCircuit } from "../generation/downtownCircuit";
 import { CrossingGenerator, CrossingPicture } from "./CrossingGenerator";
@@ -78,7 +80,7 @@ const SanDiegoPlacesPanel = lazy(() => import("./SanDiegoPlacesPanel").then(modu
 const PiecePreview = lazy(() => import("./PiecePreview"));
 const TABS = ["World", "Generate", "Connect", "Build", "Test"] as const;
 type Section = typeof TABS[number];
-type Panel = "places" | "waterfront" | "directory" | "scene-kits" | "west-ridge" | "geography" | "crossings" | "parcels" | "regional" | "downtown" | "airfield" | "parking" | "grass" | "survey" | "alpine" | "pass" | "city" | "plan" | "links" | "storm" | "valley" | "pond" | "lake" | "home" | "catalog" | "selection" | "excavation" | "details" | "test";
+type Panel = "places" | "waterfront" | "directory" | "scene-kits" | "west-ridge" | "geography" | "crossings" | "parcels" | "regional" | "coastal-route" | "downtown" | "airfield" | "parking" | "grass" | "survey" | "alpine" | "pass" | "city" | "plan" | "links" | "storm" | "valley" | "pond" | "lake" | "home" | "catalog" | "selection" | "excavation" | "details" | "test";
 type Catalog = "tunnels" | "parking" | "transport" | "strips" | "road-rails" | "all" | "terrain" | "water" | "greenery" | "roads" | "bridges" | "buildings" | "structures" | "props" | "boats";
 type Dialog = "add-scope" | "rename-scope" | "delete-scope" | "delete-object" | "reset" | "status" | null;
 const plural = (kind: string) => kind === "district" ? "Districts" : kind === "block" ? "Blocks" : "Buildings";
@@ -245,7 +247,9 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
   useEffect(() => {
     persistenceGeneration.current++; pendingWrites.current = 0; navigationPending.current = false;
     setSaving(false); setLeaving(false);
-    setSection("World"); setPanel("home"); setHidden(false); setMapOpen(false); setCameraOpen(false);
+    const coastal = stagingAssetsEnabled && resumeCoastalRoutePilot(projectId);
+    setSection(coastal ? "Generate" : "World"); setPanel(coastal ? "coastal-route" : "home");
+    setHidden(false); setMapOpen(false); setCameraOpen(false);
     useLayoutStore.setState({ wireframe: false, placing: null, tool: "select" });
   }, [projectId]);
   useEffect(() => {
@@ -438,7 +442,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
     </div>
     <aside className="ww-panel" id="world-work-panel" role="tabpanel" aria-labelledby={"world-tab-" + section.toLowerCase()} aria-busy={!!loading || leaving}
       hidden={hidden} inert={hidden || !!dialog || !!preview || mapOpen || leaving}>
-      <header className="ww-panel-heading" data-has-update={!!update}><small>{currentScope?.kind ?? "WORLD"} · {saving || leaving ? "SAVING DRAFT" : s.doc === s.saved ? "SAVED DRAFT" : "EDITING"}</small><h2>{panel === "places" ? "San Diego places" : panel === "waterfront" ? "Marinas & Beaches" : panel === "directory" ? "Building directory" : panel === "scene-kits" ? "Scene Kits" : panel === "west-ridge" ? "West Ridge Library Square" : panel === "geography" ? "Geographic District" : panel === "crossings" ? "Water Crossings" : panel === "parcels" ? "City Parcels" : panel === "regional" ? "Regional Drive" : panel === "downtown" ? "Downtown Circuit" : panel === "airfield" ? "Airfield Circuit" : panel === "parking" ? "Parking Structure" : panel === "grass" ? "Grass Creator" : panel === "survey" ? "Auto Road" : panel === "alpine" ? "Alpine Circuit" : panel === "pass" ? "Summit Crossing" : panel === "city" ? "City grid" : panel === "plan" ? "Import chunk plan" : panel === "links" ? "Connect districts" : panel === "storm" ? "Storm Route" : panel === "valley" ? "River Valley" : panel === "pond" ? "Park Ponds" : panel === "lake" ? "Lake Aster" : panel === "catalog" ? catalog==="road-rails" ? "Road Rails" : "Add " + catalog : panel === "selection" ? "Edit Object" : panel === "excavation" ? "Shape Route" : panel === "test" ? "Test & Save" : panel === "details" ? "Object Details" : section === "World" ? currentScope?.name ?? "World Overview" : section}</h2>
+      <header className="ww-panel-heading" data-has-update={!!update}><small>{currentScope?.kind ?? "WORLD"} · {saving || leaving ? "SAVING DRAFT" : s.doc === s.saved ? "SAVED DRAFT" : "EDITING"}</small><h2>{panel === "places" ? "San Diego places" : panel === "waterfront" ? "Marinas & Beaches" : panel === "directory" ? "Building directory" : panel === "scene-kits" ? "Scene Kits" : panel === "west-ridge" ? "West Ridge Library Square" : panel === "geography" ? "Geographic District" : panel === "crossings" ? "Water Crossings" : panel === "parcels" ? "City Parcels" : panel === "regional" ? "Regional Drive" : panel === "coastal-route" ? "Coastal Route" : panel === "downtown" ? "Downtown Circuit" : panel === "airfield" ? "Airfield Circuit" : panel === "parking" ? "Parking Structure" : panel === "grass" ? "Grass Creator" : panel === "survey" ? "Auto Road" : panel === "alpine" ? "Alpine Circuit" : panel === "pass" ? "Summit Crossing" : panel === "city" ? "City grid" : panel === "plan" ? "Import chunk plan" : panel === "links" ? "Connect districts" : panel === "storm" ? "Storm Route" : panel === "valley" ? "River Valley" : panel === "pond" ? "Park Ponds" : panel === "lake" ? "Lake Aster" : panel === "catalog" ? catalog==="road-rails" ? "Road Rails" : "Add " + catalog : panel === "selection" ? "Edit Object" : panel === "excavation" ? "Shape Route" : panel === "test" ? "Test & Save" : panel === "details" ? "Object Details" : section === "World" ? currentScope?.name ?? "World Overview" : section}</h2>
         {update && <><span className="ww-status-announcement" role="status" aria-atomic="true">{update}</span><WorldButton className="ww-status-trigger" label="Read editor update" onPress={() => setDialog("status")}>{/unavailable|could not|cannot|invalid|failed|rejected|limit|error/i.test(update) ? "Review" : "Update"}</WorldButton></>}
       </header>
       <div className="ww-panel-scroll" inert={!!loading || !!dialog || !!preview}>
@@ -494,6 +498,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
             <WorldTile title="Import chunk plan" detail="JSON" onPress={()=>setPanel("plan")}><Icon name="duplicate"/></WorldTile>
           </div></section>
           <section aria-label="Roads and terrain"><h3>Roads and terrain</h3><div className="ww-card-grid ww-samples">
+            {stagingAssetsEnabled && <WorldTile title="Coastal Route" detail="Harbor to hillside test course" onPress={() => setPanel("coastal-route")}><LandscapePicture scene="road"/></WorldTile>}
             <WorldTile title="Regional Drive" detail="Three connected circuits" onPress={()=>setPanel("regional")}><RegionalPicture/></WorldTile>
             <WorldTile title="Downtown Circuit" detail="Tunnel + basement garage" onPress={()=>setPanel("downtown")}><DowntownPicture/></WorldTile>
             <WorldTile title="Water Crossings" detail="Lift, overpass + tunnel" onPress={()=>setPanel("crossings")}><CrossingPicture/></WorldTile>
@@ -529,6 +534,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
         {panel === "home" && section === "Test" && <>
           {doc && <RoadPlan doc={doc} check/>}
           <div className="ww-card-grid"><WorldTile title="Test & Save" onPress={() => setPanel("test")}><Icon name="save"/></WorldTile>
+            {stagingAssetsEnabled && <WorldTile title="Coastal Route" detail="Drive the verified course" onPress={() => setPanel("coastal-route")}><LandscapePicture scene="road"/></WorldTile>}
             <WorldTile title="Detailed Tools" onPress={() => { detailOrigin.current = "home"; setPanel("details"); }}><Icon name="layers"/></WorldTile>
             <WorldTile title="Export Layout" onPress={() => { if (doc) download(doc.map_id + ".layout.json", layoutJSON(doc)); }}><Icon name="export"/></WorldTile>
             <WorldTile title="Import Layout" onPress={() => file.current?.click()}><Icon name="duplicate"/></WorldTile></div>
@@ -572,6 +578,13 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
             const layout=cityParcels(recipe);
             await createWorldProject({name:layout.title,source:lakeMap(layout,"Exchange Avenue shops and Civic Center parking"),
               layout,template:["parcels",recipe.seed,recipe.shops,recipe.below,recipe.start,recipe.split?"split":"joined",recipe.furnished?"furnished":"clear"].join("-")+(recipe.diagonal?"-diagonal":"")});
+            return true;
+          });
+        }}/>}
+        {panel==="coastal-route" && stagingAssetsEnabled && <CoastalRoutePilot action={async (mode, map) => {
+          await navigate(async () => {
+            if (mode === "drive") await driveVerifiedCoastalRoute(map);
+            else await createCoastalRouteProject(map);
             return true;
           });
         }}/>}

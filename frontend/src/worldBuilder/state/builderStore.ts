@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { activeWorldProjectId, persistProjectSource, useWorldProjectStore } from "./worldProjectStore";
 import { configureWorldProjectPreview, readStoredWorldProject } from "./worldProjectStorage";
+import { coastalRouteForAuthoring } from "../document/coastalRouteDraft";
 import {
   addBox,
   editableBoxes,
@@ -71,6 +72,7 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
   status: "Loading map definition…",
   source: "",
   load: (doc, source, saved = false) => {
+    doc = coastalRouteForAuthoring(doc);
     loadRevision++;
     set({
       doc,
@@ -91,6 +93,7 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
   commit: (doc) => {
     const s = get();
     if (!s.doc) return;
+    doc = coastalRouteForAuthoring(doc);
     set({
       doc,
       past: [...s.past, s.doc].slice(-32),

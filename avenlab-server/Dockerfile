@@ -1,9 +1,21 @@
 # Shared wardrobe data lives outside avenlab-server; build from repository root.
 FROM rust:1-bookworm AS builder
 WORKDIR /build/avenlab-server
+# Keep locked dependencies in an ordinary Docker layer across source and
+# wardrobe edits. Remove the temporary crate and its Cargo fingerprints so
+# even an older git archive must compile the real server in the next layer.
+COPY avenlab-server/Cargo.toml avenlab-server/Cargo.lock ./
+RUN mkdir src && printf 'fn main() {}\n' > src/main.rs \
+    && cargo build --release --locked --jobs 1 \
+    && cargo clean --release --package avenlab-server \
+    && rm src/main.rs
 COPY avenlab-server/ ./
 COPY packages/wardrobe-catalog/ /build/packages/wardrobe-catalog/
-RUN cargo build --release --locked --jobs 1
+# Staging only needs to rebuild the application crate. Keep the dependency
+# layer at full release optimization and preserve the single codegen unit.
+# Use --build-arg SERVER_OPT_LEVEL=3 for the previous release configuration.
+ARG SERVER_OPT_LEVEL=1
+RUN cargo rustc --release --locked --jobs 1 --bin avenlab-server -- -C opt-level=${SERVER_OPT_LEVEL}
 
 FROM debian:bookworm-slim
 RUN apt-get update \

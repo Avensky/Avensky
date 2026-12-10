@@ -454,6 +454,7 @@ impl Server {
         if !client.frame.compact() {let _=client.tx.send(json!({"type":"welcome","player_id":player,"room_id":world_id,"team":team.as_str(),"spawned":false}).to_string());}
         room.send_existing_configs(player,&client.tx);
         let _=client.tx.send(room.physics.map_snapshot_packet(world_id));
+        room.send_regional_state(player);
         Ok(json!({"world_id":world_id,"map":world.map,"staging_marina":world.is_staging_marina()}))
     }
     pub async fn saved_appearance(&self, player: &str, vehicle: &str) -> crate::alpha::appearance::HeroAppearance {

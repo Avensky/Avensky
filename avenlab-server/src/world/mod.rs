@@ -1,4 +1,5 @@
 pub mod block_colliders;
+pub mod regional_manifest;
 pub mod authored_layout;
 pub mod road_colliders;
 pub mod model_colliders;

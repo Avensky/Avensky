@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import tarfile
 import tempfile
+from threading import Event
 import unittest
 from unittest.mock import patch
 
@@ -217,6 +218,36 @@ class RetainedChunksTest(unittest.TestCase):
             warn.assert_called_once()
             self.assertEqual(json.loads((web / chunks.MANIFEST).read_text())["assets"], manifest["assets"])
 
+    def test_receipts_overlap_but_selection_stays_ordered_and_stops_after_one_batch(self):
+        runs = [{"id": i, "head_sha": f"{i:040x}", "head_branch": "main",
+                 "status": "completed", "conclusion": "success"} for i in range(1, 10)]
+        second_done = Event()
+        completed = []
+
+        def gh(*args, timeout=45):
+            if args[0] == "api":
+                if "workflows/" in args[1]:
+                    return json.dumps({"workflow_runs": runs})
+                return json.dumps({"artifacts": [{"name": "staging-frontend"}, {"name": "staging-published"}]})
+            self.assertIn("staging-published", args, "discovery must never download a bundle")
+            run = int(args[2])
+            if run == 1:
+                self.assertTrue(second_done.wait(5), "receipt requests should overlap")
+            target = Path(args[args.index("--dir") + 1])
+            target.mkdir()
+            (target / "published.json").write_text(json.dumps({"environment": "staging", "commit": f"{run:040x}"}))
+            completed.append(run)
+            if run == 2:
+                second_done.set()
+            return ""
+
+        with tempfile.TemporaryDirectory() as temp, patch.object(chunks, "gh", side_effect=gh):
+            history = chunks.published_archives("Avensky/Avensky", Path(temp))
+            self.assertEqual(next(history)[0], runs[0]["head_sha"])
+            self.assertCountEqual(completed, range(1, chunks.HISTORY_WORKERS + 1))
+            self.assertEqual(next(history)[0], runs[1]["head_sha"])
+            history.close()
+
     def test_successful_superseded_runs_do_not_consume_published_history(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -225,7 +256,7 @@ class RetainedChunksTest(unittest.TestCase):
                     for run, commit in commits.items()]
             downloaded = []
 
-            def gh(*args):
+            def gh(*args, timeout=45):
                 command = " ".join(args)
                 if "workflows/deploy-staging.yml/runs" in command:
                     return json.dumps({"workflow_runs": runs})
@@ -254,8 +285,211 @@ class RetainedChunksTest(unittest.TestCase):
 
             with patch.object(chunks, "gh", side_effect=gh), patch.object(chunks, "warning"):
                 releases = list(chunks.published_archives("Avensky/Avensky", root))
+                self.assertEqual(downloaded, [], "publication discovery should defer bundle downloads")
+                for commit, source in releases:
+                    self.assertIn(DRIVE, chunks.read_release(source.download(), commit))
+                    self.assertTrue(source.download().is_file(), "reuse the job-local archive")
             self.assertEqual(downloaded, [2, 3])
             self.assertEqual([commit for commit, _ in releases], [commits[2], commits[3]])
+
+    def test_warm_plan_skips_identical_and_oversized_archives_but_keeps_older_fit(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            index = root / "indexes"
+            index.mkdir()
+            commits = [str(i) * 40 for i in range(1, 6)]
+            files = [{ENTRY: b"new entry"}, {DRIVE: b"over budget" * 50},
+                     {SHARED: b"old"}, {SHARED: b"old"}, {DRIVE: b"never read"}]
+            reads = []
+
+            def source(i):
+                payload = archive(root / f"{i}.tar.gz", commit=commits[i], files=files[i])
+                def download():
+                    reads.append(i)
+                    return payload
+                return commits[i], chunks.PublishedArchive(download, index / f"{i}.json")
+
+            history = [source(i) for i in range(len(files))]
+            def snapshot(name):
+                web, manifest = current(root / name)
+                (web / "current-public.mp4").write_bytes(b"x" * 400)
+                with patch.object(chunks, "MAX_ARCHIVE_BYTES", 900), patch.object(chunks, "warning"):
+                    self.assertEqual(chunks.retain(web, manifest, history), [commits[i] for i in (0, 2, 3)])
+                return {f.relative_to(web): f.read_bytes() for f in web.rglob("*") if f.is_file()}
+
+            cold = snapshot("cold")
+            self.assertEqual(reads, [0, 1, 2, 3])
+            reads.clear()
+            self.assertEqual(snapshot("warm"), cold)
+            self.assertEqual(reads, [2], "only the first source of missing bytes needs a download")
+            self.assertEqual(cold[Path(SHARED)], b"old")
+            self.assertNotIn(Path(DRIVE), cold)
+
+    def test_cached_plan_checks_whole_archive_and_inventory_limits_before_download(self):
+        for budget in ("bytes", "entries"):
+            with self.subTest(budget=budget), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                web, manifest = current(root)
+                metadata = root / "bundle.json"
+                metadata.write_bytes(b"{}")
+                base, entries = chunks.current_archive_usage(web, [metadata])
+                index = chunks.PublishedArchive(lambda: self.fail("over budget"), root / "1.json")
+                index.remember(OLD, {DRIVE: chunks.record(b"x")})
+                limit = (("MAX_ARCHIVE_BYTES", base + len(chunks.inventory_bytes(manifest, [OLD])))
+                         if budget == "bytes" else ("MAX_ENTRIES", entries + 1))
+                with patch.object(chunks, *limit), patch.object(chunks, "warning"):
+                    self.assertEqual(chunks.retain(web, manifest, [(OLD, index)], include_files=[metadata]), [])
+                self.assertFalse((web / DRIVE).exists())
+
+    def test_cached_collision_is_confirmed_before_rejecting_even_an_oversized_release(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            web, manifest = current(root)
+            content = {ENTRY: b"wrong", DRIVE: b"not enough room"}
+            old = archive(root / "old.tar.gz", files=content)
+            source = chunks.PublishedArchive(lambda: old, root / "12.json")
+            source.remember(OLD, {name: chunks.record(data) for name, data in content.items()})
+            with patch.object(chunks, "MAX_ENTRIES", 5), self.assertRaisesRegex(ValueError, "collision"):
+                chunks.retain(web, manifest, [(OLD, source)])
+            self.assertFalse((web / chunks.MANIFEST).exists())
+
+    def test_missing_or_broken_inventory_falls_back_and_is_repaired(self):
+        invalid = [b"broken", b"x" * (chunks.MAX_INVENTORY_BYTES + 1),
+                   chunks.inventory_bytes({"schema": 1, "commit": CURRENT, "assets": {ENTRY: chunks.record(b"new entry")}}, [])]
+        for name, size, digest in [(ENTRY, True, "a" * 64), (ENTRY, -1, "a" * 64), (ENTRY, 1, "bad"),
+                                   ("../untrusted", 1, "a" * 64), (ENTRY, chunks.MAX_ASSET_BYTES + 1, "b" * 64)]:
+            invalid.append(chunks.inventory_bytes({"schema": 1, "commit": OLD,
+                "assets": {name: {"bytes": size, "sha256": digest}}}, []))
+        for i, value in enumerate(invalid):
+            with self.subTest(i=i), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                web, manifest = current(root)
+                old = archive(root / "old.tar.gz")
+                index = root / "37.json"
+                index.write_bytes(value)
+                source = chunks.PublishedArchive(lambda: old, index)
+                with patch.object(chunks, "warning") as warn:
+                    self.assertEqual(chunks.retain(web, manifest, [(OLD, source)]), [OLD])
+                warn.assert_called_once()
+                self.assertEqual(source.cached_assets(OLD), {DRIVE: chunks.record(b"old drive")})
+
+    def test_downloaded_bytes_are_checked_against_budget_after_cache_hit(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            web, manifest = current(root)
+            old = archive(root / "old.tar.gz", files={DRIVE: b"longer than hint"})
+            source = chunks.PublishedArchive(lambda: old, root / "42.json")
+            source.remember(OLD, {DRIVE: chunks.record(b"x")})
+            with patch.object(chunks, "MAX_ASSET_BYTES", 10), patch.object(chunks, "warning"):
+                self.assertEqual(chunks.retain(web, manifest, [(OLD, source)]), [])
+            self.assertFalse((web / DRIVE).exists())
+            self.assertEqual(source.cached_assets(OLD), {DRIVE: chunks.record(b"longer than hint")})
+
+    def test_receipt_and_exact_artifact_id_are_required_even_on_cache_hits(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            cache = root / "cache"
+            cache.mkdir()
+            web, manifest = current(root)
+            old = chunks.PublishedArchive(None, cache / "artifact-101.json")
+            old.remember(OLD, manifest["assets"])
+            fetched = []
+            def gh(*args, timeout=45):
+                if args[0] == "api":
+                    if "workflows/" in args[1]:
+                        return json.dumps({"workflow_runs": [{"id": i, "head_sha": OLD, "head_branch": "main",
+                            "status": "completed", "conclusion": "success"} for i in (1, 2, 3)]})
+                    run = int(args[1].split("/runs/")[1].split("/")[0])
+                    return json.dumps({"artifacts": [{"name": "staging-frontend", "id": 101 if run < 3 else 102,
+                        "expired": run == 2}, {"name": "staging-published"}]})
+                target = Path(args[args.index("--dir") + 1])
+                target.mkdir(parents=True)
+                fetched.append((args[2], args[args.index("--name") + 1]))
+                if "staging-published" in args:
+                    (target / "published.json").write_text(json.dumps({"environment": "staging",
+                        "commit": CURRENT if args[2] == "1" else OLD}))
+                else:
+                    archive(target / "staging.tar.gz")
+                return ""
+            with patch.object(chunks, "gh", side_effect=gh), patch.object(chunks, "warning"):
+                history = chunks.published_archives("Avensky/Avensky", root, cache)
+                self.assertEqual(chunks.retain(web, manifest, history), [OLD])
+            self.assertCountEqual(fetched[:-1], [("1", "staging-published"), ("3", "staging-published")])
+            self.assertEqual(fetched[-1], ("3", "staging-frontend"))
+            self.assertEqual((web / DRIVE).read_bytes(), b"old drive")
+            self.assertTrue((cache / "artifact-102.json").exists())
+
+    def test_build_overlaps_cold_history_and_preserves_selection_order(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            web, manifest = current(root)
+            warmed, started = Event(), Event()
+            cached = chunks.PublishedArchive(lambda: self.fail("warm download"), root / "warm.json")
+            cached.remember(OLD, manifest["assets"])
+            second = "c" * 40
+            payload = archive(root / "cold.tar.gz", commit=second)
+
+            def build():
+                started.set()
+                self.assertTrue(warmed.wait(5), "expected prefetch during build")
+                return 1.0
+
+            def download():
+                self.assertTrue(started.wait(5))
+                warmed.set()
+                return payload
+
+            def releases():
+                yield OLD, cached
+                yield second, chunks.PublishedArchive(download, root / "cold.json")
+
+            with patch.object(chunks, "build_staging", side_effect=build):
+                result = chunks.build_with_history(releases(), CURRENT)
+            self.assertTrue((root / "cold.json").exists())
+            self.assertFalse((web / DRIVE).exists(), "prefetch must not edit the bundle")
+            self.assertEqual(chunks.retain(web, manifest, result), [OLD, second])
+            self.assertEqual((web / DRIVE).read_bytes(), b"old drive")
+
+    def test_build_failure_is_fatal_and_history_credentials_do_not_reach_vite(self):
+        env = {"GH_TOKEN": "private", "GITHUB_TOKEN": "private", "VITE_DEPLOY_ENV": "staging"}
+        with patch.dict(chunks.os.environ, env), patch.object(chunks.subprocess, "run",
+                side_effect=subprocess.CalledProcessError(1, "bash")) as command:
+            with self.assertRaises(subprocess.CalledProcessError):
+                chunks.build_with_history([], CURRENT)
+        child = command.call_args.kwargs["env"]
+        self.assertNotIn("GH_TOKEN", child)
+        self.assertNotIn("GITHUB_TOKEN", child)
+        self.assertEqual(child["VITE_DEPLOY_ENV"], "staging")
+        self.assertTrue(command.call_args.kwargs["check"])
+
+    def test_corrupt_speculative_archives_are_optional(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            web, manifest = current(root)
+            source = chunks.PublishedArchive(lambda: root / "bad.tar.gz", root / "bad.json")
+            for error in (RecursionError(), chunks.zlib.error()):
+                with patch.object(chunks, "read_release", side_effect=error), patch.object(chunks, "warning"):
+                    self.assertFalse(chunks.warm_inventory(OLD, source))
+                    self.assertFalse(source.index.exists())
+            with patch.object(chunks, "read_release", side_effect=RecursionError()), patch.object(chunks, "warning"):
+                self.assertEqual(chunks.retain(web, manifest, [(OLD, source)]), [])
+            self.assertTrue((web / chunks.MANIFEST).is_file())
+
+    def test_history_request_cannot_outlast_the_remaining_budget(self):
+        with patch.object(chunks.time, "monotonic", side_effect=[0, 178]), patch.object(
+                chunks, "gh", return_value='{"workflow_runs": []}') as gh:
+            self.assertEqual(list(chunks.published_archives("Avensky/Avensky", Path("."))), [])
+        self.assertEqual(gh.call_args.kwargs["timeout"], 2)
+
+    def test_cache_keeps_room_for_the_new_upload(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for i in range(1, 24):
+                (root / f"artifact-{i}.json").touch()
+            (root / "1.json").touch()
+            chunks.prune_indexes(root)
+            self.assertTrue((root / "1.json").exists())
+            self.assertEqual({int(f.stem[9:]) for f in root.glob("artifact-*")}, set(range(5, 24)))
 
 
 if __name__ == "__main__":
