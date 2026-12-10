@@ -106,6 +106,7 @@ test('dressed rigs keep hands clear of legs and stock garments throughout traver
       assert.equal(model.root.userData.animationRigName, asset.name);
       applyVillagerLook(model, characterLook({ id: female ? 'mara-vega' : 'jules-okafor', outfit: female ? 'shop-crew' : 'race-crew' }));
       const root = model.root, rig = measureHubGait(root);
+      assert.equal(!!rig.walk, asset.name !== 'Rook', 'only Dorian and Vesper use the fitted walk');
       const clips = buildEmoteClips(root, createHubCharacterEmotes(rig, measureHubVaultRig(root))),
         mixer = new AnimationMixer(root);
       const point = name => root.getObjectByName(name).getWorldPosition(new Vector3());
@@ -174,10 +175,12 @@ test('dressed rigs keep hands clear of legs and stock garments throughout traver
           const gait = kind === 'backRun' ? 'run' : kind;
           const speed = gait === 'run' ? 5.15 : gait === 'brisk' ? 2.45 :
             gait === 'backWalk' ? 1.5 : 1.2;
-          const cadence = speed / gaitCycleDistance(gait, rig.scale);
+          const cadence = speed / gaitCycleDistance(gait, rig);
+          const fitted = gait === 'walk' && rig.walk;
+          const contact = fitted ? .5 : HUB_GAITS[gait].contact;
           const contacts = [];
           for (let index = 0; index <= 16; ++index) {
-            const phase = HUB_GAITS[gait].contact * (.2 + .45 * index / 16);
+            const phase = contact * (.2 + (fitted ? .4 : .45) * index / 16);
             action.time = phase; mixer.update(0); root.updateMatrixWorld(true);
             contacts.push(point('foot_l').z + speed * phase / cadence);
           }
@@ -190,7 +193,21 @@ test('dressed rigs keep hands clear of legs and stock garments throughout traver
           assert.ok(kneeFlex > (gait === 'run' ? .9 : .55), `${kind} has knee flexion in recovery`);
           assert.ok(opposition < -.005, `${kind} arms oppose the same-side foot`);
           assert.ok(slip < .015, `${kind} planted ankle slides less than 1.5 cm over central stance (${slip})`);
-          action.time = HUB_GAITS[gait].contact * .96; mixer.update(0); root.updateMatrixWorld(true);
+          if (fitted) {
+            // The heel rises before toe-off. Check the loaded ball through that roll.
+            for (const side of ['l', 'r']) {
+              const planted = [];
+              for (let i = 0; i <= 34; i++) {
+                const phase = (side === 'l' ? .12 : .62) + i / 100;
+                action.time = phase; mixer.update(0); root.updateMatrixWorld(true);
+                planted.push(point('ball_' + side).z + speed * phase / cadence);
+              }
+              const drift = Math.max(...planted) - Math.min(...planted);
+              t.diagnostic(`walk forefoot drift ${side} ${(1000 * drift).toFixed(2)} mm`);
+              assert.ok(drift < .015, `planted forefoot slides less than 1.5 cm through heel rise (${drift})`);
+            }
+          }
+          action.time = contact * .96; mixer.update(0); root.updateMatrixWorld(true);
           const ball = root.getObjectByName('ball_l').getWorldQuaternion(new Quaternion()).normalize();
           assert.ok(ball.angleTo(ballRest) < .035, 'toe-off bends the ball joint to keep the forefoot approximately flat');
           action.stop();

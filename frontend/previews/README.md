@@ -60,9 +60,22 @@ For FBX, keep the skeleton at rest and the action in a separate take.
 An FBX with the first stride baked into its default transforms can bias
 both feet even when the animation channels are correct.
 
-The trial used the [free Standard library](https://quaternius.itch.io/universal-animation-library)
+The forward walk uses the [free Standard library](https://quaternius.itch.io/universal-animation-library)
 by Quaternius (CC0), [no-root-motion GLB](https://github.com/Seyamalam/blood-league-kickoff/blob/aa02a4e6d8337a0604d2da131bcbbeb1f01badf0/public/assets/vendor/quaternius/universal-animation-library.glb)
 with SHA-256 `4c748767741a3e495d89667b9a218b690ba9810b9517a12e960780e3ca72c4e9`.
+
+The hub includes only the sampled CC0 `Walk_Loop` from this file. From
+`frontend/`, regenerate it with
+`node scripts/bake-hub-walk.mjs /path/to/universal-animation-library.glb`.
+The script checks the source digest before writing `src/game/hub/walkSource.ts`.
+Keep source models, private garments and fitted hero exports out of git.
+
+At rig creation, Dorian and Vesper fit the walk at 1.05 m/s using the same
+solver as the importer. Vesper's Ribbon flares add clearance only to the
+raised foot. The hub adds its wrist roll and advances the two-step cycle
+using displayed travel and fitted stride length. Rook and incomplete rigs
+keep their procedural walk. Backpedal, brisk, run and traversal retain
+their own clips. The comparison's current side follows this selection.
 
 | Source | Current | Speed |
 | --- | --- | --- |

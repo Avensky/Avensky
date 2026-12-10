@@ -72,7 +72,7 @@ async function start() {
     const speed = speeds[kind];
     const review = stop.checked ? walkStopSample(seconds, clips[0].duration) : undefined;
     const weight = review?.idleWeight ?? 0;
-    const period = pants || review || kind === "idle" ? clips[0].duration : gaitCycleDistance(kind, rig.scale) / speed;
+    const period = pants || review || kind === "idle" ? clips[0].duration : gaitCycleDistance(kind, rig) / speed;
     const angle = view.value;
     const [x, z] = cameras[angle];
     camera.position.set(x, 1.48, z);

@@ -8,7 +8,7 @@ import { createServer } from "vite";
 test("hub locomotion retargets the shipped male and female bone axes without moving the network frame", async t => {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
   try {
-    const { createHubCharacterMotion, HUB_CHARACTER_EMOTES, hubMotionWeights } = await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
+    const { createHubCharacterMotion, createHubCharacterEmotes, measureHubGait, hubMotionWeights } = await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
     const { buildEmoteClips } = await vite.ssrLoadModule("/src/game/characters/garageEmotes.ts");
     const { prepareVillager } = await vite.ssrLoadModule("/src/game/characters/villagerModel.ts");
     for (const female of [false, true]) await t.test(female ? "Vesper" : "Rook", async () => {
@@ -19,7 +19,34 @@ test("hub locomotion retargets the shipped male and female bone axes without mov
       const feet = ["foot_l", "foot_r"].map(name => root.getObjectByName(name));
       const hands = ["hand_l", "hand_r"].map(name => root.getObjectByName(name));
       assert.ok([...feet, ...hands].every(Boolean), "the fixture contains the shipped rig joints");
-      const clips = buildEmoteClips(root, HUB_CHARACTER_EMOTES);
+      const rig = measureHubGait(root);
+      assert.equal(!!rig.walk, female);
+      if (female) {
+        const incomplete = new Group();
+        incomplete.userData.animationRigName = "Vesper";
+        assert.equal(measureHubGait(incomplete).walk, undefined);
+        const flares = new Group();
+        flares.name = "wardrobe-pants-04";
+        root.add(flares);
+        const trousers = measureHubGait(root).walk;
+        assert.equal(trousers.distance, rig.walk.distance);
+        let widened = false;
+        trousers.keys.forEach(([, pose], i) => {
+          const original = rig.walk.keys[i][1];
+          assert.deepEqual(pose.wrists, original.wrists);
+          for (const side of ["l", "r"]) {
+            const foot = pose.feet[side], baseline = original.feet[side];
+            assert.deepEqual(foot.slice(1), baseline.slice(1));
+            if (foot[1] <= .065) assert.equal(foot[0], baseline[0]);
+            if (Math.abs(foot[0] - baseline[0]) > .01) widened = true;
+          }
+        });
+        assert.ok(widened, "visible Ribbon flares widen the raised foot only");
+        flares.visible = false;
+        assert.deepEqual(measureHubGait(root).walk, rig.walk);
+        root.remove(flares);
+      }
+      const clips = buildEmoteClips(root, createHubCharacterEmotes(rig));
       for (const clip of clips) {
         const positions = clip.tracks.find(track => track.name === `${root.uuid}.position`);
         assert.ok(positions);
@@ -101,13 +128,15 @@ test("hub locomotion retargets the shipped male and female bone axes without mov
         }
       }
       assert.deepEqual(outer.position.toArray(), [14, 6, -22], "floating never moves the network frame");
-      for (const [speed, direction] of [[2.45, 1], [5.15, 1], [1.35, -1], [2.45, -1], [2.8, -1], [5.15, -1]]) {
+      for (const [speed, direction] of [[1.05, 1], [2.45, 1], [5.15, 1], [1.35, -1], [2.45, -1], [2.8, -1], [5.15, -1]]) {
         outer.position.set(0, 0, 0); outer.rotation.y = 0; outer.updateMatrixWorld(true); motion.reset();
         const standing = feet.map(joint => joint.getWorldPosition(new Vector3()));
         const facing = feet.map(joint => joint.getWorldQuaternion(new Quaternion()).normalize());
         let previous;
         const velocities = [];
-        for (let frame = 0; frame < 360; ++frame) {
+        // Include at least three full strides after the fade at walking speed.
+        const frames = speed === 1.05 ? 600 : 360;
+        for (let frame = 0; frame < frames; ++frame) {
           const distance = direction * speed * frame / 120;
           outer.position.z = distance; outer.updateMatrixWorld(true);
           motion.update(1 / 120, { speed, grounded: true, feet: [0, 0, distance], yaw: 0 });

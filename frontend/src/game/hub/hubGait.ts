@@ -4,7 +4,12 @@ type Pose = Emote["keys"][number][1];
 type Point = readonly [number, number, number];
 export type GaitKind = "walk" | "brisk" | "run" | "backWalk";
 export type GaitFootRig = { hip: Point; ankle: Point; length: number; toe: Point; heel: Point };
-export type GaitRig = { scale: number; skirtRoom?: number; feet: { l: GaitFootRig; r: GaitFootRig } };
+export type GaitRig = {
+  scale: number;
+  skirtRoom?: number;
+  feet: { l: GaitFootRig; r: GaitFootRig };
+  walk?: { distance: number; keys: Emote["keys"] };
+};
 export const HUB_GAITS = {
   // Contact times and stride length stay consistent with resolved ground
   // travel. Improving the gait should not re-introduce planted-foot skating.
@@ -23,9 +28,10 @@ export const gaitPhase = (value: number) => ((value % 1) + 1) % 1;
 /** The complete cycle's represented travel distance, not just the visible
  * front/back stroke. During contact this makes foot speed cancel actor speed.
  */
-export function gaitCycleDistance(kind: GaitKind, scale = 1) {
+export function gaitCycleDistance(kind: GaitKind, rig: GaitRig = DEFAULT_GAIT_RIG) {
+  if (kind === "walk" && rig.walk) return rig.walk.distance;
   const gait = HUB_GAITS[kind];
-  return gait.stroke * scale / gait.contact;
+  return gait.stroke * rig.scale / gait.contact;
 }
 
 export function sampleGaitFoot(phase: number, kind: GaitKind, scale = 1) {
@@ -52,6 +58,11 @@ const genericFoot = (side: number): GaitFootRig => ({
   toe: [0, -.058, .112], heel: [0, -.088, -.07],
 });
 export const DEFAULT_GAIT_RIG: GaitRig = { scale: 1, feet: { l: genericFoot(1), r: genericFoot(-1) } };
+
+export function gaitWrists(phase: number): NonNullable<Pose["wrists"]> {
+  const roll = .060 * Math.sin(gaitPhase(phase) * Math.PI * 2);
+  return { l: [.018, .025, roll], r: [.018, -.025, -roll] };
+}
 
 export function sampleHubGait(phase: number, kind: GaitKind, rig: GaitRig = DEFAULT_GAIT_RIG, reverse = false): Pose {
   const gait = HUB_GAITS[kind], cycle = gaitPhase(phase), angle = cycle * Math.PI * 2;
@@ -117,10 +128,7 @@ export function sampleHubGait(phase: number, kind: GaitKind, rig: GaitRig = DEFA
       r: kind === "run" ? [.29,.53,.57,.60,.63] as const
         : [.18,.31,.34,.38,.41] as const,
     },
-    wrists: {
-      l: [.018, .025, .060 * Math.sin(angle)],
-      r: [.018, -.025, -.060 * Math.sin(angle)],
-    },
+    wrists: gaitWrists(cycle),
     knees: { l: [kind==="backWalk" ? .11 : .08, 0, 1],
       r: [kind==="backWalk" ? -.11 : -.08, 0, 1] }, feet, toes,
   };

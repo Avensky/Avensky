@@ -1,8 +1,10 @@
+import { fitMotion, fitUprightWalk, fitVesperWalk, vesperWalkStride } from "./fitMotion";
+import { walkSource } from "./walkSource";
 import { createHubHandContacts } from "./hubHandContacts";
 import { AnimationMixer, MathUtils, Vector3, type Object3D } from "three";
 import { buildEmoteClips, type Emote } from "../characters/garageEmotes";
 import type { HubActor } from "./hubStore";
-import { DEFAULT_GAIT_RIG, gaitCycleDistance, gaitPhase, sampleHubGait, type GaitFootRig, type GaitRig } from "./hubGait";
+import { DEFAULT_GAIT_RIG, gaitCycleDistance, gaitPhase, gaitWrists, sampleHubGait, type GaitFootRig, type GaitRig } from "./hubGait";
 import { createHubMotionPresentation, type HubMotionActor } from "./hubMotionPresentation";
 import { createHubVaultEmotes, vaultBlend, VAULT_MOTIONS, DEFAULT_VAULT_RIG, type VaultRig, type VaultMotion } from "./hubVaultMotion";
 import { createHubJumpEmotes, sampleJumpAirWeights, sampleJumpTransitionWeights,
@@ -27,16 +29,35 @@ const FINISHED_FADE_WEIGHT = 1e-6;
 export function measureHubGait(root: Object3D): GaitRig {
   root.updateWorldMatrix(true, true);
   const feet = { ...DEFAULT_GAIT_RIG.feet };
+  let complete = true;
   for (const side of ["l", "r"] as const) {
     const joints = ["thigh", "calf", "foot", "ball"].map(name => root.getObjectByName(`${name}_${side}`));
-    if (joints.some(joint => !joint)) continue;
+    if (joints.some(joint => !joint)) { complete = false; continue; }
     const [hip, knee, ankle, toe] = joints.map(joint => root.worldToLocal(joint!.getWorldPosition(new Vector3())));
     const length = hip.distanceTo(knee) + knee.distanceTo(ankle);
+    if (!(length > 0 && Number.isFinite(length))) { complete = false; continue; }
     feet[side] = { hip: hip.toArray(), ankle: ankle.toArray(), length,
       toe: toe.sub(ankle).toArray(), heel: [0, -Math.max(.05, ankle.y + root.position.y), -.07 * length / .81],
     } satisfies GaitFootRig;
   }
-  return { scale: (feet.l.length + feet.r.length) / 1.62, feet, skirtRoom: root.userData.skirtHandRoom };
+  const rig: GaitRig = { scale: (feet.l.length + feet.r.length) / 1.62, feet, skirtRoom: root.userData.skirtHandRoom };
+  const name = root.userData.animationRigName;
+  if (complete && (name === "Dorian" || name === "Vesper")) {
+    // Fit once at the review speed. Gameplay advances the normalized keys
+    // by resolved ground travel, so the clip cannot move the actor.
+    const speed = 1.05;
+    const upright = fitUprightWalk(fitMotion(walkSource, rig, {
+      loop: true, speed, maxStride: name === "Vesper" ? vesperWalkStride(rig) : undefined,
+    }));
+    const walk = name === "Vesper"
+      ? fitVesperWalk(upright, root.getObjectByName("wardrobe-pants-04")?.visible ? "pants-04" : undefined)
+      : upright;
+    rig.walk = {
+      distance: speed * walk.duration,
+      keys: walk.keys.map(([phase, pose]) => [phase, { ...pose, wrists: gaitWrists(phase) }]),
+    };
+  }
+  return rig;
 }
 
 /** Fit this character's two original arms to collision-derived rail contact
@@ -117,7 +138,9 @@ export const createHubCharacterEmotes = (
   rig: GaitRig = DEFAULT_GAIT_RIG, vaultRig: VaultRig = DEFAULT_VAULT_RIG,
 ): readonly Emote[] => [
   loop("idle", 4.6, idlePose),
-  ...(["walk", "brisk", "run"] as const).map(kind => loop(kind, 1, phase => sampleHubGait(phase / (Math.PI * 2), kind, rig), 64)),
+  rig.walk ? { id: "hub-walk", name: "walk", duration: 1, keys: rig.walk.keys }
+    : loop("walk", 1, phase => sampleHubGait(phase / (Math.PI * 2), "walk", rig), 64),
+  ...(["brisk", "run"] as const).map(kind => loop(kind, 1, phase => sampleHubGait(phase / (Math.PI * 2), kind, rig), 64)),
   loop("backRun", 1, phase => sampleHubGait(phase / (Math.PI * 2), "run", rig, true), 64),
   loop("backWalk", 1, phase => sampleHubGait(phase / (Math.PI * 2), "backWalk", rig, true), 64),
   // Four precompiled variants fit server-owned rail geometry; animation
@@ -283,10 +306,10 @@ export function createHubCharacterMotion(root: Object3D) {
   const rig = measureHubGait(root);
   const vaultRig = measureHubVaultRig(root);
   const contacts = createHubHandContacts(root);
-  const walkDistance = gaitCycleDistance("walk", rig.scale);
-  const briskDistance = gaitCycleDistance("brisk", rig.scale);
-  const runDistance = gaitCycleDistance("run", rig.scale);
-  const backWalkDistance = gaitCycleDistance("backWalk", rig.scale);
+  const walkDistance = gaitCycleDistance("walk", rig);
+  const briskDistance = gaitCycleDistance("brisk", rig);
+  const runDistance = gaitCycleDistance("run", rig);
+  const backWalkDistance = gaitCycleDistance("backWalk", rig);
   const clips = buildEmoteClips(root, createHubCharacterEmotes(rig, vaultRig));
   const mixer = new AnimationMixer(root);
   const actions = clips.map(clip => {

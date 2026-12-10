@@ -4,6 +4,8 @@ import test from "node:test";
 import { AnimationClip, QuaternionKeyframeTrack, VectorKeyframeTrack, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { fitUprightWalk, fitVesperWalk, importMotion, readMotionFile, walkStopSample } from "../scripts/humanoid-motion.ts";
+import { fitMotion } from "../src/game/hub/fitMotion.ts";
+import { walkSource } from "../src/game/hub/walkSource.ts";
 import { DEFAULT_GAIT_RIG } from "../src/game/hub/hubGait.ts";
 
 async function fixture() {
@@ -170,4 +172,15 @@ test("walk review smoothly reduces ground speed and holds the same native idle a
       assert.ok(Math.abs(speed - (1 - sample(t).idleWeight)) < .001);
     }
   }
+});
+
+test("fitting the shared walk for different outfits leaves the next hero's source intact", () => {
+  const source = structuredClone(walkSource);
+  const options = { loop: true, speed: 1.05 };
+  const base = fitMotion(walkSource, DEFAULT_GAIT_RIG, options);
+  const dressed = fitMotion(walkSource, { ...DEFAULT_GAIT_RIG, skirtRoom: .068 }, { ...options, maxStride: 1.18 });
+  assert.ok(dressed.duration < base.duration);
+  assert.deepEqual(walkSource, source);
+  assert.deepEqual(fitMotion(walkSource, DEFAULT_GAIT_RIG, options), base);
+  assert.deepEqual(base.keys[0][1], base.keys.at(-1)[1]);
 });
