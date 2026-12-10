@@ -29,6 +29,7 @@ export function shoulderSlopes(tiles: LayoutObject[], pavementColumn: number) {
     throw Error("Missing sculpt shoulders");
   const sides=[-1,1].map(side => ({
     side, faces:0, maxGrade:0, maxCrossfall:0,
+    gradeFace:null as Face|null, crossfallFace:null as Face|null,
     gradeChange:null as Change|null, crossfallChange:null as Change|null,
   }));
   function compare(from: Face, to: Face) {
@@ -60,8 +61,16 @@ export function shoulderSlopes(tiles: LayoutObject[], pavementColumn: number) {
         if (column!==pavementColumn) {
           const side=sides[column<pavementColumn ? 1 : 0];
           side.faces+=2;
-          side.maxGrade=Math.max(side.maxGrade,Math.abs(first.grade),Math.abs(last.grade));
-          side.maxCrossfall=Math.max(side.maxCrossfall,Math.abs(first.crossfall),Math.abs(last.crossfall));
+          for (const face of [first,last]) {
+            if (!side.gradeFace || Math.abs(face.grade)>side.maxGrade) {
+              side.gradeFace=face;
+              side.maxGrade=Math.abs(face.grade);
+            }
+            if (!side.crossfallFace || Math.abs(face.crossfall)>side.maxCrossfall) {
+              side.crossfallFace=face;
+              side.maxCrossfall=Math.abs(face.crossfall);
+            }
+          }
           compare(first,last);
           if (row) compare(outgoing[column],first);
         }

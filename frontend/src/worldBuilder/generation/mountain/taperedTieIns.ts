@@ -14,7 +14,19 @@ type Study = ReturnType<typeof studyTieIns>;
 export function taperedTieIns(profile: Inputs[0], survey: Inputs[1], available: Inputs[2],
     maxWidthRate: number): Study {
   if (!Number.isFinite(maxWidthRate) || maxWidthRate < 0) throw Error("Invalid taper rate");
+  return applyTaper(studyTieIns(profile,survey,available),survey,maxWidthRate);
+}
+
+// Keep a common baseline and release each expanded strip after review.
+export function* taperSeries(profile: Inputs[0], survey: Inputs[1], available: Inputs[2],
+    rates: readonly number[]) {
+  if (!rates.length || !Array.from(rates).every(rate=>Number.isFinite(rate) && rate>=0))
+    throw Error("Invalid taper rates");
   const study=studyTieIns(profile,survey,available);
+  for (const rate of rates) yield {rate,study:applyTaper(study,survey,rate)};
+}
+
+function applyTaper(study: Study, survey: Inputs[1], maxWidthRate: number): Study {
   if (!study.alternative) return study;
   const {original,baseline,alternative}=study;
   const blocked=(reason:string)=>({original,baseline,reason,alternative:null} as const);

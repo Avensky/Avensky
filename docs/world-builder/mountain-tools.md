@@ -458,3 +458,29 @@ slope limits, retaining blocked results for review.
 Node 24.22.3 passed 80 tests without skips in frontend with
 `node --test --test-concurrency=1 tests/{mountain-strip,mountain-taper,mountain-tools,scenic-road,terrain-cuts}.test.mjs`. Strict TypeScript on the mountain modules
 and ESLint on the changed code and tests passed.
+
+## A5.3 / A5.4 taper limits · parent `633f0c1a709f1725419d6172b6c7909fcba3adc6`
+
+For [#542 at 6df85f6](https://github.com/Avensky/Avensky/tree/6df85f6932496c1b2a5b93ba9ef3ef442f42afed),
+call `reviewTapers(profile, ground, controls, available, rates, limits, maxRows)`
+on one terrain level in projected game metres. Supply inclusive cut and
+fill limits in cubic metres and absolute grade, crossfall and change limits
+as rise/run ratios. The comparison reuses a sampled baseline. Each rate
+returns its blocking reason or all exceeded limits and the collision faces
+behind the extrema. A missing survey, required wall or ambiguous volume
+cannot qualify. No result places geometry or selects a rate automatically.
+
+Only 0.10 met the illustrative limits among the tested rates on each
+synthetic hillside. On Highland, 0.50 exceeded both slope change limits
+and constant width exceeded the 15.5 m³ cut budget. On Soledad, reducing
+the rate from 1 to 0.10 lowered peak shoulder grade from 17.16% to 9.00%
+with 11.220 m³ fill against an 11.25 m³ limit. The assumed pavement stays
+at 8% descent and 5° bank. These fixtures establish neither surveyed
+elevations nor vehicle contact. Highland collision inputs and Soledad
+observations with a verified datum remain outstanding. Next, retain the
+station and side of a blocked widening for targeted survey or wall review.
+
+From frontend on Node 24.22.3 the five-suite command above passed 80
+tests before and 85 after, including low-car and truck tracks, with no
+skips. `npm run typecheck` and ESLint on the changed modules and test
+passed. Offline checks only.
