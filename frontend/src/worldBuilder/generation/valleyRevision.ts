@@ -1,7 +1,7 @@
 import { buildDrivingMap } from "../../navigation/lanes/drivingLanes.ts";
 import { parseLayout, type WorldLayout } from "../document/layoutDocument.ts";
 import { mapExport } from "../document/mapDocument.ts";
-import type { ValleyRecipe } from "../document/valleyProfile.ts";
+import { validateValley, type ValleyRecipe } from "../document/valleyProfile.ts";
 import { riverValley, valleyMap } from "./riverValley.ts";
 
 const same = (a:unknown,b:unknown) => JSON.stringify(a)===JSON.stringify(b);
@@ -9,7 +9,10 @@ const same = (a:unknown,b:unknown) => JSON.stringify(a)===JSON.stringify(b);
 /** Compare against the last applied recipe, never against a fresh default.
  * Unaffected hand edits and group membership stay exactly as authored. */
 export function reviewValley(base: WorldLayout, recipe: ValleyRecipe, separate=false) {
-  const target = riverValley(recipe);
+  validateValley(recipe);
+  // Only an explicit Review / Apply upgrades older scenery. The old recipe
+  // below still regenerates its exact baseline for the manual-edit guard.
+  const target = riverValley({...recipe, scenery:2});
   let doc = target;
   const changed = new Set<string>();
   if (base.valley && !separate) {
@@ -38,7 +41,7 @@ export function reviewValley(base: WorldLayout, recipe: ValleyRecipe, separate=f
       const after = target.spawns?.find(o=>o.id===p.id);
       return after && same(before,p) ? after : p;
     });
-    doc = parseLayout({...base,objects:objects.concat(added),groups,spawns,valley:recipe});
+    doc = parseLayout({...base,objects:objects.concat(added),groups,spawns,valley:target.valley});
   } else {
     for (const o of target.objects) changed.add(o.id);
   }

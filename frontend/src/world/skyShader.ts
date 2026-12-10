@@ -2,10 +2,10 @@ import { weatherSchedule } from "./weather.ts";
 import { weatherField } from "./weatherShader.ts";
 
 export const skyFragment = `
-  uniform vec3 horizon, zenith, strike;
+  uniform vec3 horizon, zenith, strike, sunDirection;
   uniform sampler2D clouds;
   ${weatherField}
-  uniform float coastSunset, seconds, haze, horizonBand, clearing, night, localCloud, afterShower;
+  uniform float coastSunset, sunVisibility, seconds, haze, horizonBand, clearing, night, localCloud, afterShower;
   uniform vec3 sceneHorizon;
   varying vec3 direction;
   // The frame travels with the weather. Integer texture repeats make every
@@ -70,14 +70,15 @@ export const skyFragment = `
     float density = depth + front.y * .39 - .56;
     float cover = smoothstep(-.035, .115, density);
     vec3 sky = mix(horizon, zenith, smoothstep(0., .62, e));
-    // Low-angle sunlight through the departing shower.
-    vec3 sun = normalize(vec3(-120., mix(180., 46., smoothstep(.0,.5,afterShower)), -80.));
-    sun = normalize(mix(sun,normalize(vec3(-120.,9.,15.)),coastSunset));
+    // The visible sun, light, water and clearing shafts share this direction.
+    vec3 sun = normalize(sunDirection);
     float light = max(0., dot(ray, sun));
     float glow = coastSunset * (1. - front.y);
     vec3 dusk = mix(vec3(.95,.39,.14),vec3(.19,.33,.55),smoothstep(.0,.53,e));
     sky = mix(sky,dusk,glow*(.22+.67*pow(light,3.)));
-    sky += glow*vec3(1.0,.57,.19)*(.34*pow(light,40.)+.47*pow(light,420.)+4.*smoothstep(.99991,.99997,light));
+    sky += glow*vec3(1.0,.57,.19)*(.34*pow(light,40.)+.47*pow(light,420.));
+    sky += sunVisibility * mix(vec3(1.,.94,.78),vec3(1.,.57,.19),coastSunset)
+      * (.07*pow(light,420.) + 4.*smoothstep(.99991,.99997,light));
     float gapLight = (1. - front.y) * light * light;
     vec3 breakthrough = vec3(1., .56, .19) * clearing * gapLight;
     sky += breakthrough * (.35 + .7 * wisps);

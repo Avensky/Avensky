@@ -127,6 +127,15 @@ on:
       - "frontend/src/world/WorldRain.tsx"
       - "frontend/src/world/WeatherSky.tsx"
       - "frontend/src/world/skyShader.ts"
+      - "frontend/src/world/sunlight.ts"
+      - "frontend/src/world/sunFlare.ts"
+      - "frontend/src/world/WorldSunFlare.tsx"
+      - "frontend/src/world/skySunTransmission.ts"
+      - "frontend/src/world/worldSkyLighting.ts"
+      - "frontend/src/world/pacificSunset.ts"
+      - "frontend/tests/sunlight.test.mjs"
+      - "frontend/tests/sun-flare-gl.test.mjs"
+      - "frontend/tests/world-sky-lighting.test.mjs"
       - "frontend/tests/helpers/weatherGl.mjs"
       - "frontend/src/world/AuroraSky.tsx"
       - "frontend/src/world/aurora.ts"
@@ -172,7 +181,7 @@ on:
       - "avenlab-server/src/assets/blocks/harbor_loop_colliders.json"
       - "frontend/tests/harbor-loop.test.mjs"
       - "frontend/tests/lake-aster.test.mjs"
-      - "frontend/tests/river-valley.test.mjs"
+      - "frontend/tests/river-*.test.mjs"
       - "frontend/tests/harbor-overlook.test.mjs"
       - "frontend/src/world/cloudNoise.ts"
       - "frontend/src/world/stormFlash.ts"
@@ -241,7 +250,7 @@ jobs:
       - name: Verify the editable transport maps and first circuit
         run: |
           node scripts/build-harbor-loop.mjs --check
-          node --test --test-concurrency=1 frontend/tests/lake-aster.test.mjs frontend/tests/river-valley.test.mjs frontend/tests/harbor-loop.test.mjs frontend/tests/harbor-overlook.test.mjs frontend/tests/skid-trail.test.mjs frontend/tests/naval-*.test.mjs frontend/tests/weather-*.test.mjs
+          node --test --test-concurrency=1 frontend/tests/lake-aster.test.mjs frontend/tests/river-*.test.mjs frontend/tests/harbor-loop.test.mjs frontend/tests/harbor-overlook.test.mjs frontend/tests/skid-trail.test.mjs frontend/tests/naval-*.test.mjs frontend/tests/weather-*.test.mjs frontend/tests/sunlight.test.mjs frontend/tests/sun-flare-gl.test.mjs frontend/tests/world-sky-lighting.test.mjs
           node scripts/build-harbor-exchange.mjs --check
           node scripts/build-highway-lanes.mjs --check
           node scripts/build-driving-map.mjs --check
