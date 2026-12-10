@@ -282,3 +282,36 @@ geo-tree-render. `python3 -B scripts/assets/test_cutout_atlas.py` passed
 both tests. Synthetic placements exercised wall and roof loss with
 active pavement. Next, compare these findings against authored tunnel
 placements when available. Visual and device validation remain open.
+
+### Saved tunnel placements and joints (base 691910b)
+
+Run `node scripts/assets/authored_tunnels.mjs` from the root. It scans
+committed block collider JSON with authored layouts and reports invalid
+model revisions, placement overrides and the maximum distance between
+corresponding corners at each expected summitSpine joint. The three
+reviewed routes include the viaduct entry, the reversed ascent and
+deck zero of the Summit Crossing underpass. The audit checks those
+explicit connections even when pieces move apart. A missing member,
+inactive floor or gap over 0.0001 m fails the check. This tolerance
+matches the offline socket tests.
+
+Across 20 layouts, Alpine Circuit and Regional Drive each had four
+tunnel placements. Summit Crossing had five. Together the 13 placements
+had 14 paths and 1,046 enabled collision triangles. All 13 joints passed.
+The one decorative Wheel Stop remained unchanged. The scenery inventory
+had no missing URL slots and the rail audit found 3,455 boxes for 3,455
+default highway panels. Embedded textures in private models, live
+delivery, wheel contact, headroom and device performance remain unverified.
+
+Node 24.22.3 passed 65 tests with zero skips. Both atlas tests passed.
+The new report repeated byte for byte and the four prior reports matched
+the baseline. Synthetic faults included moved, reversed and resized bores,
+lost floors and walls, stale revisions and invalid masks.
+
+```bash
+node --test --test-concurrency=1 scripts/assets/test_{authored_tunnels,environment_cost,tree_lod_audit,canopy_lifetime,pass_through}.mjs frontend/tests/{world-rail-runs,world-transport,geo-tree-render}.test.mjs
+python3 -B scripts/assets/test_cutout_atlas.py
+```
+
+Next, trace the active tunnel LOD files to the delivery inventory and
+count unique declared bytes by route, including failure of a shared file.
