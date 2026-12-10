@@ -57,3 +57,30 @@ handling using synthetic fixtures alongside the [tree audit](TREE_LOD_AUDIT.md).
 Manifest identity cannot establish embedded texture completeness or live
 delivery. Rendered transparency, wind animation, device costs and real drives
 remain unverified.
+
+## Simulated delivery failures
+
+Against parent `f36a240a61f308048acb05f23d9af6aaa788c607`, the same audit
+now removes the first staged URL for each species and tier in turn.
+`preflight` reruns the source selector with that URL unavailable.
+`loadFailure` walks the existing candidate list after selection. Each
+replacement reports a zero-based LOD slot and declared bytes. A null value
+means the staged list is exhausted. Installed assets, portable foliage and
+procedural placeholders are outside this simulation.
+
+| Staged list | Cases | Preflight replacement | Late replacement |
+| --- | ---: | ---: | ---: |
+| Desktop close | 30 | 30 | 30 |
+| Standard middle | 30 | 24 | 24 |
+| Coarse, including touch close and low middle | 30 | 24 | 0 |
+
+Six designs have only one reduced file. For the other 24, early removal
+allows reselection of the middle file. Late failure exhausts the single
+coarse URL in all 30 cases. This is a reason to exercise the next fallback
+layer. Actual visibility and delivery remain unverified. The audit rejects
+a reduced-tier replacement pointing back to the original high-detail URL.
+
+Node 24.22.3 passed 43 tests with zero skips. The earlier report fields
+were unchanged. Next, check portable fallback dependencies and how many
+placements depend on the same staged source in each layout. No delivery
+requests or browser sessions were used.

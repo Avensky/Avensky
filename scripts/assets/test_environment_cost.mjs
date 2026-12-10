@@ -1,11 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { auditEnvironment, placementCost, railCost, sceneryCost, tunnelCost } from "./environment_cost.mjs";
+import { auditEnvironment, placementCost, treeOutages, railCost, sceneryCost, tunnelCost } from "./environment_cost.mjs";
 import { transportAssets } from "../../frontend/src/worldBuilder/models/modelCatalog.ts";
 import { measuredPiece } from "../../frontend/src/worldBuilder/generation/transport.ts";
 
 test("default fence batches, drivable tunnel floors and linked scenery retain catalog coverage", () => {
-  const {rails,tunnels,groups,maps}=auditEnvironment();
+  const {rails,tunnels,groups,maps,outages}=auditEnvironment();
+  assert.equal(outages.length,90);
+  const coarse=outages.filter(r=>r.tier==="coarse");
+  assert.equal(coarse.filter(r=>r.preflight).length,24);
+  assert.ok(coarse.every(r=>r.loadFailure===null));
+  assert.ok(outages.filter(r=>r.tier==="close").every(r=>r.loadFailure?.slot>0));
   const {american_three_cities: city, lake_aster: lake}=maps;
   assert.deepEqual(city.nonSolidProps,[{id:"taxi-fleet-fixture-4",piece:"stage-prop-214"}]);
   assert.equal(city.rails.panels,1094);
@@ -95,4 +100,19 @@ test("tile boundaries and collision masks do not multiply tree source bytes", as
   const missing=placementCost(trees,[]);
   assert.deepEqual(missing.noCatalogCoarse,[tree.id]);
   assert.equal(missing.coarseBytes,0);
+});
+
+test("preflight reselection and a late load error use different coarse fallback lists", () => {
+  const tree = {id:"a",kind:"tree",urls:["near","mid","far"]};
+  const catalog = tree.urls.map((url,i)=>({url,size:300-i*100}));
+  const cases = treeOutages([tree],catalog);
+  const coarse = cases.find(r=>r.tier==="coarse");
+  assert.deepEqual(coarse.preflight,{slot:1,bytes:200});
+  assert.equal(coarse.loadFailure,null);
+  const middle = cases.find(r=>r.tier==="middle");
+  assert.deepEqual(middle.loadFailure,{slot:2,bytes:100});
+  const missing = treeOutages([tree],catalog.filter(row=>row.url!=="mid"));
+  assert.equal(missing.find(r=>r.tier==="middle").preflight,null);
+  assert.equal(missing.find(r=>r.tier==="close").loadFailure.slot,2);
+  assert.throws(()=>treeOutages([{...tree,urls:["near","near","far"]}],catalog), /full-detail/);
 });

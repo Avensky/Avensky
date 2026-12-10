@@ -138,6 +138,40 @@ export function placementCost(objects, catalog) {
     noCatalogCoarse:[...unresolved],rails:railCost(objects)};
 }
 
+// The renderer selects candidates before loading them. A failed fetch can
+// exhaust a short list even when preflight exclusion would select a backup.
+export function treeOutages(items, catalog) {
+  const files = new Map(catalog.map(row => [row.url, row]));
+  const result = [];
+  for (const tree of items.filter(o => o.kind === "tree")) {
+    const available = url => files.has(url);
+    const baseline = treeSources(tree, available);
+    const tiers = ({close, middle, coarse}) => ({
+      close, middle: [...middle, ...coarse], coarse
+    });
+    const initial = tiers(baseline);
+    const [original, ...reduced] = tree.urls;
+    for (const [slot, failed] of tree.urls.entries()) {
+      if (!available(failed)) continue; // Already reported by sceneryCost.
+      const after = tiers(treeSources(tree, url => url !== failed && available(url)));
+      for (const [tier, candidates] of Object.entries(initial)) {
+        if (candidates[0] !== failed) continue;
+        const late = candidates.find(url => url !== failed);
+        const early = after[tier][0];
+        const describe = url => {
+          if (!url) return null;
+          if (tier !== "close" && (url === original || !reduced.includes(url)))
+            throw Error("Unexpected full-detail fallback: " + tree.id);
+          return {slot:tree.urls.indexOf(url), bytes:files.get(url).size};
+        };
+        result.push({id:tree.id, tier, slot, bytes:files.get(failed).size,
+          preflight:describe(early), loadFailure:describe(late)});
+      }
+    }
+  }
+  return result;
+}
+
 export function auditEnvironment() {
   const structures=transportAssets.map(a=>measuredPiece(a.id,a.id,[0,0,0]));
   const highways=kitAssets.filter(a=>a.id.startsWith("highway_")).map(a=>
@@ -147,7 +181,7 @@ export function auditEnvironment() {
   const groups=Object.fromEntries(Object.entries(Object.groupBy(scenery,o=>o.kind))
     .map(([kind,items])=>[kind,sceneryCost(items,models)]));
   const maps=Object.fromEntries([lake,city].map(map=>[map.map_id,placementCost(map.authored_layout.objects,models)]));
-  return {rails,tunnels,groups,maps};
+  return {rails,tunnels,groups,maps,outages:treeOutages(scenery,models)};
 }
 
 if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
