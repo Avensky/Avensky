@@ -939,17 +939,31 @@ async fn regional_saved_owner_and_guest_reopen_the_same_installed_world() {
     assert_eq!(data.worlds[&id].owner_id.as_deref(), Some(account));
     let profile = &data.profiles[account];
     assert!(profile.world_resumes[profile.career_id()].for_world(id, map));
+    let persisted = json!(profile.world_resumes[profile.career_id()]);
     *reopened.data.lock().await = data;
 
     // Admit the guest first to rule out reservation by socket or spawn order.
     let mut guest = None;
     for (identity, owns) in [(visitor, false), (identity, true)] {
-        let (player, _, mut packets) = test_socket(&reopened).await;
+        let (player, view, mut packets) = test_socket(&reopened).await;
         reopened.handle(&player, json!({"action":"identify","token":identity["token"]})).await.unwrap();
         reopened.handle(&player, enter.clone()).await.unwrap();
         reopened.spawn(&player, map, "brz").await.unwrap();
         let info = reopened.handle(&player, command("parking_get")).await.unwrap();
         assert_eq!(info["parking"]["revision"], revision);
+        // The client sees only its own server-confirmed location after restart.
+        // Require an explicit null for the guest, not a missing field.
+        reopened.publish_for(Some(&player)).await;
+        let state: Value = serde_json::from_str(view.borrow().as_ref().unwrap()).unwrap();
+        let public = &state["data"];
+        assert_eq!(public["current_world_id"], id);
+        assert_eq!(public["main_world_id"], id);
+        let checkpoint = public.get("world_resume").expect("personalized resume field");
+        if owns {
+            assert_eq!(checkpoint, &persisted);
+        } else {
+            assert!(checkpoint.is_null());
+        }
         let runtime = reopened.runtime(&player).await.unwrap();
         // Opt in at the spawn, then return without advancing the streaming timer.
         while packets.try_recv().is_ok() {}
@@ -974,6 +988,17 @@ async fn regional_saved_owner_and_guest_reopen_the_same_installed_world() {
         assert_eq!(delta["map_revision"], revision);
         assert_eq!(delta["sequence"], 1);
         assert!(!delta["added"].as_array().unwrap().is_empty());
+        // Opt-in offline replay. Emit only fixture data, never the social
+        // envelope, profile identifiers, credentials or database contents.
+        if std::env::var_os("AVENSKY_SECTOR_RESUME_TRACE").is_some() {
+            use sha2::{Digest, Sha256};
+            let bytes = include_bytes!("../../assets/blocks/binational_practice_colliders.json");
+            println!("SECTOR_RESUME {}", json!({
+                "checkpoint": checkpoint, "bay": bay, "worldId": id, "fallback": fallback,
+                "mapId": map, "sourceSha256": format!("{:x}", Sha256::digest(bytes)),
+                "order": delta["order"]
+            }));
+        }
         // The guest stays subscribed to its original window across both requests.
         let mut guest = guest.take().unwrap();
         while let Ok(text) = guest.try_recv() {

@@ -482,3 +482,39 @@ A combined run hit resource limits. ESLint passed. The previous archive
 verified unchanged. Next, compare a disposable server save after restart
 with the actual sector selection while retaining the owner and guest
 checks. No rendered or physical-device verification.
+
+### SQLite restart to sector replay · parent `82b6ccc67d83a55191a68d3561293b8f5582453f`
+
+December 10, 2026. Main `38420b5ee913751ba6e0c01e8728171cc805195a`
+already has regional presentation admission. This draft test covers the
+installed region's parking and migration path without changing admission.
+
+```sh
+log=$(mktemp)
+AVENSKY_SECTOR_RESUME_TRACE=1 cargo test --locked --manifest-path avenlab-server/Cargo.toml regional_saved_owner_and_guest -- --nocapture --test-threads=1 > "$log" &&
+  node scripts/replay-unified-sector-resume.mjs < "$log"
+rm -f "$log"
+```
+
+The disposable server fixture reopens SQLite and authenticates the guest
+first. The guest gets an explicit null checkpoint and cannot claim the
+owner's return. The owner's published checkpoint equals the persisted
+career record. The opt-in trace contains only the fixture checkpoint,
+bay, room and fallback IDs, map ID, source digest and ordered land IDs.
+The reader rejects the fallback room before restoring cell `s_0_-1`
+from six owner files. It finds the reserved Mid City bay and four local
+terrain tiles. The server's nine-cell-radius return contains 357 tiles
+in the expected order. Raw source SHA-256, runtime map revision and
+career revision remain distinct.
+
+Two runs produced identical traces. Reversing terrain order, changing
+the room or digest, removing the bay ID or shifting the checkpoint by
+2 m each failed replay. Eleven focused Rust tests passed offline with
+16 test codegen units and debug symbols disabled. All 22 Node tests in
+the four suites above passed. Export verification retained 2,047 objects,
+880 sectors and 19 pending legacy alignments.
+
+Next, exercise a second reservation in a different cell and verify only
+the newer career checkpoint and bay survive another restart. This is a
+local server and offline archive check. No live saves, browser, physical
+device, deployment or automatic checkpoint spawning were exercised.
