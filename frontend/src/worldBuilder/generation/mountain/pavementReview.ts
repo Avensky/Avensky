@@ -203,3 +203,42 @@ export function reviewTieIns(tile: LayoutObject, ground: LayoutObject[]) {
   }
   return issues;
 }
+
+/** Test an ordered strip of validated sculpt grids with shared end rows.
+ * Consecutive spans share a checked seam. Nonadjacent plan intersections
+ * require a new alignment or separate structure review at any elevation.
+ */
+export function sculptOverlap(tiles: LayoutObject[]) {
+  type Face = { row: number; points: V3[]; box: ReturnType<typeof bounds> };
+  const buckets = new Map<string,Face[]>();
+  let row = 0;
+  for (const tile of tiles) {
+    const stride = 2*(tile.terrain!.columns-1);
+    let index = 0;
+    for (const points of terrainFaces([tile])) {
+      const box = bounds(points);
+      const keys = cells(box);
+      const seen = new Set<Face>();
+      for (const key of keys) {
+        const bucket = buckets.get(key) ?? [];
+        for (const other of bucket) {
+          if (other.row >= row-1 || seen.has(other)) continue;
+          const b = other.box;
+          if (b.x1<=box.x0 || b.x0>=box.x1 || b.z1<=box.z0 || b.z0>=box.z1) continue;
+          seen.add(other);
+          const [a,c,d] = other.points;
+          const {inside} = partition(points,other.points,Math.sign(cross(a,c,d)));
+          const overlapM2 = area(inside);
+          if (overlapM2 > epsilonM2) return {firstRow:other.row,secondRow:row,overlapM2};
+        }
+      }
+      const face = {row,points,box};
+      for (const key of keys) {
+        if (!buckets.has(key)) buckets.set(key,[]);
+        buckets.get(key)!.push(face);
+      }
+      if (++index % stride === 0) row++;
+    }
+  }
+  return null;
+}

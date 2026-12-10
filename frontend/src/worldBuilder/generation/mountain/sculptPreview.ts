@@ -2,7 +2,7 @@ import type { LayoutObject, V3 } from "../../document/layoutDocument.ts";
 import { terrainPatch, validateTerrain } from "../../document/terrainGrid.ts";
 import { terrainFaces } from "../landSurvey.ts";
 import { terrainReader } from "./corridor.ts";
-import { reviewPavement, reviewTieIns } from "./pavementReview.ts";
+import { reviewPavement, reviewTieIns, sculptOverlap } from "./pavementReview.ts";
 import { surveyStrip } from "./stripSurvey.ts";
 
 type Profile = Parameters<typeof surveyStrip>[0];
@@ -73,7 +73,11 @@ function preview(rows: V3[][], pavement: V3[][], ground: LayoutObject[], suffix:
 export function sculptPreview(profile: Profile, ground: LayoutObject[], controls: Controls) {
   const data = prepare(profile,ground,controls,4096);
   if (data.kind !== "ready") return data;
-  return preview(data.rows,data.pavement,ground,"");
+  const result = preview(data.rows,data.pavement,ground,"");
+  if (result.kind !== "preview") return result;
+  const overlap = sculptOverlap([result.proposed]);
+  if (overlap) return {kind:"overlap-review",overlap} as const;
+  return result;
 }
 
 // Read back the actual normalized collision vertices. Each pair of faces
@@ -114,5 +118,13 @@ export function sculptTiles(profile: Profile, ground: LayoutObject[], controls: 
     previous = endRow(tile.proposed,true);
     tiles.push(tile);
   }
-  return {kind:"tiles",tiles,seams} as const;
+  const overlap = sculptOverlap(tiles.map(tile => tile.proposed));
+  if (overlap) return {kind:"overlap-review",overlap} as const;
+  const earthwork = {cutM3:0,fillM3:0};
+  for (const tile of tiles) {
+    if (!tile.earthwork) return {kind:"tiles",tiles,seams,earthwork:null} as const;
+    earthwork.cutM3 += tile.earthwork.cutM3;
+    earthwork.fillM3 += tile.earthwork.fillM3;
+  }
+  return {kind:"tiles",tiles,seams,earthwork} as const;
 }

@@ -318,5 +318,30 @@ test("sculpt quantities include both shoulders exactly once across tile boundari
   // 6 m of pavement at 0.1 m plus two 2 m blends averaging 0.05 m.
   near(whole.earthwork.cutM3,8);
   near(whole.earthwork.fillM3,0);
+  near(split.earthwork.cutM3,8);
   near(split.tiles.reduce((sum,t)=>sum+t.earthwork.cutM3,0),8);
+});
+
+test("a switchback crossing its earlier shoulder blocks single and tiled earthwork", () => {
+  const profile = {path:[[0,0,0],[40,0,0],[40,0,30],[10,0,30],[10,0,4]],banks:[0,0,0,0,0]};
+  const controls = {...dimensions,maxStepM:2};
+  for (const result of [sculptPreview(profile,[plain],controls),sculptTiles(profile,[plain],controls,12)]) {
+    assert.equal(result.kind,"overlap-review");
+    assert.ok(result.overlap.overlapM2>0);
+    assert.ok(result.overlap.secondRow-result.overlap.firstRow>12);
+    assert.ok(!("earthwork" in result));
+  }
+  profile.path[4][2] = 12;
+  const clear = sculptTiles(profile,[plain],controls,12);
+  assert.equal(clear.kind,"tiles");
+  assert.deepEqual(clear.earthwork,{cutM3:0,fillM3:0});
+});
+
+test("one tile with ambiguous ground withholds the entire corridor quantity", () => {
+  const duplicate = slab("buried",7,9,-.2);
+  const result = sculptTiles(flat,[plain,duplicate],dimensions,6);
+  assert.equal(result.kind,"tiles");
+  assert.equal(result.earthwork,null);
+  assert.deepEqual(result.tiles[0].earthwork,{cutM3:0,fillM3:0});
+  assert.equal(result.tiles[1].earthwork,null);
 });

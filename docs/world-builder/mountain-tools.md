@@ -249,3 +249,20 @@ and tiled. All 54 tests passed with the same serial Node 24 setup above,
 plus both focused TypeScript checks. No surveyed elevations or driving
 results. Next, check nonadjacent sculpt faces for overlap across switchbacks
 before reporting corridor totals. Real site sections remain outstanding.
+
+## A5.4 switchback review · parent `d6a9c10f7cf76417f38e5cb4d8154dd356947d02`
+
+For #542, use the corridor-level `sculptTiles(...).earthwork` after checking
+for `kind === "tiles"`. A single ambiguous tile withholds the total. Both
+preview paths now block nonadjacent spans sharing positive plan area,
+including shoulders across tile boundaries. `overlap-review` identifies
+the two strip rows and the first intersecting triangle pair's area.
+Separate vertically stacked roads for structure review. Adjacent spans
+use the shared-row checks above.
+
+A synthetic return ending 4 m from the original centerline overlapped
+its 5 m half-footprint. Ending 12 m away cleared the same test. All 56
+offline tests and both focused module checks passed as above. No real
+site or runtime evidence. Next, group contiguous wall-review sections
+by side and cut/fill direction, breaking runs at missing evidence and
+reporting reserved extents for design review only.
