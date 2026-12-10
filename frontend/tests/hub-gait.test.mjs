@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { AnimationMixer, BufferGeometry, Float32BufferAttribute, Matrix4, Quaternion, Vector3 } from 'three';
+import { AnimationMixer, Box3, BufferGeometry, Float32BufferAttribute, Matrix4, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshBVH } from 'three-mesh-bvh';
 import { createServer } from 'vite';
@@ -142,6 +142,46 @@ function checkSkirtLayers(root, motion) {
   assert.deepEqual(outer.material.normalScale, relief, 'restore the original cloth relief on handoff');
   assert.equal(outer.geometry, source[0], 'restore the authored dress for vehicle handoff');
   assert.equal(inner.geometry, source[1]);
+}
+
+function checkVaultRecovery(root, motion, female) {
+  motion.reset();
+  const dt = 1 / 60, hips = root.getObjectByName('pelvis');
+  const rest = hips.position.clone(), origin = root.position.clone();
+  const stand = { grounded: true, speed: 0, yaw: 0, feet: [0, 0, 0] };
+  const vault = { ...stand, grounded: false, vaulting: true, vault_height: .89, vault_front: .59 };
+  const identity = new Matrix4();
+  const layers = female ? ['CLOTH_BOTTOM_SKIRT', 'CLOTH_UNDER_UNDERSKIRT'].map(n => root.getObjectByName(n)) : [];
+  for (let tick = 0; tick < 70; tick++) {
+    const y = 1.06 * Math.min(tick / 22, 1, (70 - tick) / 23);
+    const z = 1.62 * clamp((tick - 22) / 25);
+    const feet = [0, y, z];
+    motion.update(dt, { ...vault, feet, presentation: { feet, yaw: 0 }, vault_progress: tick / 70 });
+    assert.ok(root.position.distanceTo(origin) < 1e-5, 'vault leaves world travel to the server');
+    if (!female || ![6, 9, 10, 11, 12, 14, 22, 34, 47, 60].includes(tick)) continue;
+    const [dress, lining] = layers.map(posedSurface);
+    try {
+      const rail = new Box3(new Vector3(-1, .81 - y, .59 - z), new Vector3(1, .89 - y, .67 - z));
+      lining.geometry.boundsTree = lining;
+      assert.ok(!dress.intersectsGeometry(lining.geometry, identity), 'separate layers at tick ' + tick);
+      for (const layer of [dress, lining])
+        assert.ok(!layer.intersectsBox(rail, identity), 'cloth clears the bar at tick ' + tick);
+    } finally { dress.geometry.dispose(); lining.geometry.dispose(); }
+  }
+  const landed = { ...stand, feet: [0, 0, 1.62] };
+  for (let tick = 0; tick < 7; tick++) motion.update(dt, landed);
+  assert.ok(hips.position.distanceTo(rest) > .04, 'knees take the landing load');
+  for (let tick = 0; tick < 60; tick++) motion.update(dt, landed);
+  assert.ok(hips.position.distanceTo(rest) < .0001, 'no accumulated crouch at idle');
+  for (const interrupted of [{ ...vault, vault_progress: .2 }, { ...stand, swimming: true },
+    { ...stand, climbing: true }, { ...stand, dead: true }, { ...stand, grounded: false }]) {
+    motion.reset();
+    motion.update(dt, { ...vault, vault_progress: .93 });
+    motion.update(dt, interrupted);
+    for (let tick = 0; tick < 7; tick++) motion.update(dt, stand);
+    assert.ok(hips.position.distanceTo(rest) < .0001, 'interrupted vault cannot queue a landing');
+  }
+  motion.reset();
 }
 
 function disposeSource(root) {
@@ -430,6 +470,7 @@ test('dressed rigs keep hands clear of legs and stock garments throughout traver
         const motion = createHubCharacterMotion(root);
         try {
           if (female) checkSkirtLayers(root, motion);
+          if (rig.runner) checkVaultRecovery(root, motion, female);
           for (const [height, front] of [[.835, .56], [.89, .59]]) {
             motion.reset();
             const check = continuity('vault brace');

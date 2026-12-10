@@ -7,7 +7,8 @@
 | Forward walk, 1.05 m/s | Dorian in Race Crew and Vesper in Shop Crew | Keep the fitted walk. Check the last step into idle whenever the upper body changes. |
 | Layered skirt during the walk | Vesper in Shop Crew at `f8d0809` | **Provisional pass.** Keep the standing flare, separate overlapping panels and visible blue-grey ruffle. Recheck the high-speed silhouette in profile. |
 | Forward walk in trousers | Vesper in Ribbon flares, pants-04 | Keep the raised-foot clearance adjustment. Check the inside cuffs from behind. |
-| Brisk jog, 2.45 m/s, and sprint, 5.15 m/s | Dorian in Race Crew, Vesper in Shop Crew and Ribbon flares | Fitted candidates on PR #541. Awaiting visual review. |
+| Brisk jog, 2.45 m/s, and sprint, 5.15 m/s | Dorian in Race Crew, Vesper in Shop Crew and Ribbon flares | Visually approved at `88673a4`. Use these as the baseline for parkour. |
+| Running turns, braking, two-hand rail vault and recovery | Dorian in Race Crew, Vesper in Shop Crew and Ribbon flares | Candidate on PR #541. Check the brace, trailing leg, first step after landing and the last step into idle. |
 | Slow and fast backpedal | Dorian and Vesper | Existing reverse clips retained. Check the change of direction separately from forward motion. |
 
 Dorian and Rook share a saved career. Select the rig by its animation rig name.
@@ -45,8 +46,43 @@ a wrist snap or a sudden head tilt at either change of pace.
 - The Ribbon flares showed no cuff contacts on either the garage or mobile mesh during the same speed changes. The smaller measured gap was about 2.6 mm on the mobile mesh. Recheck it before changing lateral foot travel.
 - These checks cover the named rigs, outfits and sampled poses. Physical phone playback, slopes, live multiplayer and other garments remain separate checks.
 
+## First parkour pass
+
+Compare against `88673a4`. Run two bends in opposite directions, slow from
+5.15 to 2.45 m/s, then replay a rail 89 cm high with its front 59 cm ahead.
+Follow the server's 22 ticks up, 25 across and 23 down at 60 Hz, covering
+1.62 m. Resume running, then stop. This is a local animation replay. It
+does not test entry into a live world.
+
+- **Bends and braking.** The two rigs lean into a running turn and look ahead.
+  Compare a short and a longer speed average to keep packet timing from
+  triggering a crouch. Lower the hips against the current ankle targets.
+- **Rail release.** The previous pose held both arms straight ahead. Keep
+  both palms on the brace, then counter the lead knee with the opposite
+  arm. The trailing shoe passes underneath before the feet open for landing.
+  Use the displayed rise for the brace, knees and cloth between snapshots.
+- **Landing.** A successful vault skips free fall. Start the recovery only
+  on confirmed ground after descent. Interruptions discard the pending
+  recovery. A subsequent fall uses its own vertical speed.
+- **Shop Crew.** Switching to the original skin on takeoff folded the
+  lining through the outer skirt. Keep both layers fitted, gather the
+  front during the brace and lift both hems through the tuck. Temporarily
+  carry the waistband with the pelvis during the deep bend. Restore its
+  authored weights on release.
+- **Limit.** A low rail 48 cm high and 34 cm ahead can already be inside
+  the flared skirt on approach. Pulling the fabric inward that far caused
+  knee and shoe intersections. Keep this case open for obstacle-aware
+  clothing work. Keep the walking silhouette and server limits intact.
+
+Repeat the real mesh checks from `frontend/` with
+`AVENSKY_REQUIRE_DORIAN=1 node --test tests/hub-gait.test.mjs tests/hub-detailed-joints.test.mjs tests/hub-motion-presentation.test.mjs`.
+The suite checks rail and garment contact, hand placement between snapshots,
+interrupted landings and braking at 30, 60 and 120 Hz. The local clip
+viewer can also scrub the fitted vault layers. Use the live mixer to
+review the final hand solve and the landing transition.
+
 ## Next review
 
-Review the jog and sprint before moving on to dedicated braking and left/right
-turns. Watch the planted foot as the actor slows or changes heading. Keep the
-approved walk and the provisionally accepted skirt as the comparison baseline.
+Review the vault alongside the approved running loops. Follow with running
+jumps into ledge catches, hanging weight transfer and the pull-up. Check
+misses, drops and interrupted grips alongside successful catches.

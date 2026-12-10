@@ -1,3 +1,4 @@
+import { createHubBalance } from "./hubBalance";
 import { fitRunning } from "./fitRunning";
 import { fitMotion, fitUprightWalk, fitVesperWalk, vesperWalkStride } from "./fitMotion";
 import { createHubSkirt } from "./hubSkirt";
@@ -8,7 +9,7 @@ import { buildEmoteClips, type Emote } from "../characters/garageEmotes";
 import type { HubActor } from "./hubStore";
 import { DEFAULT_GAIT_RIG, gaitCycleDistance, gaitPhase, gaitWrists, sampleHubGait, type GaitFootRig, type GaitRig } from "./hubGait";
 import { createHubMotionPresentation, type HubMotionActor } from "./hubMotionPresentation";
-import { createHubVaultEmotes, vaultBlend, VAULT_MOTIONS, DEFAULT_VAULT_RIG, type VaultRig, type VaultMotion } from "./hubVaultMotion";
+import { createHubVaultEmotes, displayedVaultProgress, vaultBlend, VAULT_CROSS_END, VAULT_MIN_HEIGHT, VAULT_MAX_HEIGHT, DEFAULT_VAULT_HEIGHT, VAULT_MOTIONS, DEFAULT_VAULT_RIG, type VaultRig, type VaultMotion } from "./hubVaultMotion";
 import { createHubJumpEmotes, sampleJumpAirWeights, sampleJumpTransitionWeights,
   HUB_JUMP_MOTIONS, JUMP_LAUNCH_SECONDS, JUMP_LAND_SECONDS, type HubJumpMotion } from "./hubJumpMotion";
 
@@ -148,7 +149,7 @@ export const createHubCharacterEmotes = (
   loop("backWalk", 1, phase => sampleHubGait(phase / (Math.PI * 2), "backWalk", rig, true), 64),
   // Four precompiled variants fit server-owned rail geometry; animation
   // tracks contain no translation of the physics character.
-  ...createHubVaultEmotes(vaultRig, rig.scale),
+  ...createHubVaultEmotes(vaultRig, rig.scale, !!rig.runner),
   ...createHubJumpEmotes(rig.scale),
   { id: "hub-air", name: "air", duration: 1, keys: [0, 1].map(time => [time, {
     torso: [.075, 0, 0], head: [-.04, 0, 0],
@@ -308,6 +309,7 @@ export function createHubCharacterMotion(root: Object3D) {
   root.updateMatrixWorld(true);
   const rig = measureHubGait(root);
   const vaultRig = measureHubVaultRig(root);
+  const balance = rig.runner ? createHubBalance() : undefined;
   const contacts = createHubHandContacts(root);
   const skirt = createHubSkirt(root);
   const walkDistance = gaitCycleDistance("walk", rig);
@@ -327,13 +329,15 @@ export function createHubCharacterMotion(root: Object3D) {
   let time = 0, phase = 0, disposed = false;
   // Edge-triggered visual takeoff/landing; never delays controller input.
   let knownContact = false, wasGrounded = false, wasFreeAir = false;
+  let vaultImpact = 0;
   let previousAirSpeed = 0, impactSpeed = 0;
   let launchElapsed = Infinity, landingElapsed = Infinity;
   function reset() {
     if (disposed) return;
     time = 0; phase = 0; hasFeet = false; direction = 1; priorFeet.set(0, 0, 0);
     knownContact = false; wasGrounded = false; wasFreeAir = false;
-    previousAirSpeed = 0; impactSpeed = 0;
+    previousAirSpeed = 0; impactSpeed = 0; vaultImpact = 0;
+    balance?.reset();
     launchElapsed = Infinity; landingElapsed = Infinity;
     contacts?.reset();
     skirt?.reset();
@@ -358,18 +362,25 @@ export function createHubCharacterMotion(root: Object3D) {
       const supportedGround = shown.grounded && !shown.swimming &&
         !shown.climbing && !shown.vaulting && !shown.dead;
       const serverY = shown.vertical_speed;
-      if (knownContact) {
+      const continuous = delta > 0 && delta <= .1 && (!actor.presentation || presentation.continuous);
+      if (knownContact && continuous) {
         if (freeAir && wasGrounded && typeof serverY === "number" && serverY > .45) {
           launchElapsed = 0; landingElapsed = Infinity;
+        } else if (supportedGround && vaultImpact > 0) {
+          landingElapsed = 0; impactSpeed = vaultImpact;
         } else if (supportedGround && wasFreeAir && previousAirSpeed < -1) {
           landingElapsed = 0; impactSpeed = -previousAirSpeed; launchElapsed = Infinity;
         }
       }
-      if (!freeAir) launchElapsed = Infinity;
-      if (!supportedGround) landingElapsed = Infinity;
-      if (freeAir && typeof serverY === "number" && serverY < 0)
-        previousAirSpeed = serverY;
-      if (supportedGround) previousAirSpeed = 0;
+      // The vault never enters free fall. Arm a single recovery only during
+      // the descent and consume it on confirmed support. A blocked crossing
+      // returns to ordinary airborne motion and cancels this pending load.
+      vaultImpact = balance && shown.vaulting && !shown.dead && !shown.swimming && !shown.climbing
+        && (shown.vault_progress ?? 0) >= VAULT_CROSS_END
+        ? 3.6 + 2.4 * MathUtils.smoothstep(shown.vault_height || DEFAULT_VAULT_HEIGHT, VAULT_MIN_HEIGHT, VAULT_MAX_HEIGHT) : 0;
+      if (!freeAir || !continuous) launchElapsed = Infinity;
+      if (!supportedGround || !continuous) landingElapsed = Infinity;
+      previousAirSpeed = freeAir && typeof serverY === "number" && serverY < 0 ? serverY : 0;
       knownContact = true; wasGrounded = supportedGround; wasFreeAir = freeAir;
       const transitions = sampleJumpTransitionWeights(launchElapsed, landingElapsed, impactSpeed);
       if (freeAir && transitions.launch > 0) {
@@ -399,6 +410,7 @@ export function createHubCharacterMotion(root: Object3D) {
       // reversed forward-walk blend.
       applyReverseGait(state.weights,direction < 0 && !actor.vaulting,state.speed);
       const blend = 1 - Math.exp(-dt * 14);
+      const progress = shown.vaulting ? displayedVaultProgress(actor) : 0;
       const corners = vaultBlend(shown.vault_height || .86, shown.vault_front || .56);
       for (const motion of motions) {
         const target = VAULT_MOTIONS.includes(motion as VaultMotion)
@@ -422,7 +434,7 @@ export function createHubCharacterMotion(root: Object3D) {
         action.setEffectiveWeight(weights[motion]);
         action.time = motion === "walk" || motion === "brisk" || motion === "run" ||
             motion === "backRun" || motion === "backWalk" ? phase
-          : VAULT_MOTIONS.includes(motion as VaultMotion) ? MathUtils.clamp(shown.vault_progress ?? 0,0,.999)*clips[index].duration
+          : VAULT_MOTIONS.includes(motion as VaultMotion) ? Math.min(progress, .999)*clips[index].duration
           : motion === "jumpTakeoff" ? Math.min(launchElapsed, clips[index].duration * .999)
           : motion === "jumpLand" ? Math.min(landingElapsed, clips[index].duration * .999)
           : motion === "jumpRise" || motion === "jumpApex" || motion === "jumpFall" || motion === "air" ? .5
@@ -432,9 +444,14 @@ export function createHubCharacterMotion(root: Object3D) {
       contacts?.restore();
       mixer.update(0);
       root.updateMatrixWorld(true);
-      contacts?.apply(actor, dt, time);
-      if (supportedGround) skirt?.update(weights.run + weights.backRun, dt);
-      else skirt?.reset();
+      const groundedPose = supportedGround && continuous && direction > 0 &&
+        !(state.weights.talk || state.weights.toss || state.weights.catch);
+      const load = balance?.sample(dt, groundedPose ? shown.yaw : undefined, state.speed,
+        transitions.land * MathUtils.smoothstep(landingElapsed, 0, .085));
+      contacts?.apply(actor, dt, time, progress, load);
+      if (supportedGround || (shown.vaulting && !shown.dead)) {
+        skirt?.update(weights.run + weights.backRun, dt, shown.vaulting ? progress : undefined);
+      } else skirt?.reset();
       if (launchElapsed !== Infinity) launchElapsed = Math.min(JUMP_LAUNCH_SECONDS, launchElapsed + dt);
       if (landingElapsed !== Infinity) landingElapsed = Math.min(JUMP_LAND_SECONDS, landingElapsed + dt);
     },

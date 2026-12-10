@@ -1,3 +1,4 @@
+import type { HubBalance } from "./hubBalance";
 import { MathUtils, Quaternion, Vector3, type Object3D } from "three";
 import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from "../characters/garageEmotes";
 import type { HubMotionActor } from "./hubMotionPresentation";
@@ -47,10 +48,23 @@ export function createHubHandContacts(root: Object3D) {
     pelvis!.position.copy(originalHip);
     applied = false;
   }
-  function pitch(joint: Object3D, angle: number) {
+  function rotate(joint: Object3D, angle: number, x = 1, y = 0, z = 0) {
     joint.parent!.getWorldQuaternion(parent).invert();
-    axis.set(1, 0, 0).applyQuaternion(rotation).applyQuaternion(parent);
+    axis.set(x, y, z).applyQuaternion(rotation).applyQuaternion(parent);
     joint.quaternion.premultiply(turn.setFromAxisAngle(axis, angle));
+  }
+  function lowerHips(drop: number) {
+    for (const s of sides) {
+      s.foot.getWorldPosition(s.ankle);
+      s.foot.getWorldQuaternion(s.facing);
+    }
+    pelvis!.parent!.getWorldPosition(goal);
+    goal.add(axis.set(0, -drop, 0).applyQuaternion(rotation));
+    pelvis!.position.add(pelvis!.parent!.worldToLocal(goal));
+    for (const s of sides) {
+      aimLimb(s.thigh, s.calf, s.foot, s.ankle, pole.set(s.sign * .22, 0, 1).applyQuaternion(rotation));
+      s.foot.quaternion.copy(s.calf.getWorldQuaternion(parent).invert()).multiply(s.facing);
+    }
   }
   function local(joint: Object3D, out: Vector3) {
     return joint.getWorldPosition(out).sub(origin).applyQuaternion(inverse);
@@ -58,12 +72,12 @@ export function createHubHandContacts(root: Object3D) {
   return {
     restore,
     reset() { restore(); weight = 0; },
-    apply(actor: HubMotionActor, dt: number, time: number) {
+    apply(actor: HubMotionActor, dt: number, time: number, displayedProgress: number, load?: HubBalance) {
       const contact = actor.climbing ? actor.climb_contact : undefined;
       const vault = actor.vaulting === true;
-      if (!contact && !vault && !weight) return;
+      if (!contact && !vault && !weight && !load) return;
       const progress = actor.vault_progress ?? 0;
-      let tick = progress * VAULT_DURATION * 60;
+      const tick = displayedProgress * VAULT_DURATION * 60;
       const distance = vault ? actor.vault_front : contact?.front;
       const top = vault && actor.vault_height
         ? actor.vault_height - (actor.vault_height + .17) * Math.min(1, progress / VAULT_ASCEND_END)
@@ -77,11 +91,6 @@ export function createHubHandContacts(root: Object3D) {
         if (dx * dx + dy * dy + dz * dz < .25 && Number.isFinite(yaw)) {
           forwardOffset = dx * Math.sin(yaw) + dz * Math.cos(yaw);
           riseOffset = dy;
-          // The hub publishes every fourth simulation tick. During the linear
-          // ascent, derive brace timing from the displayed rise between packets.
-          if (vault && actor.vault_height && progress < VAULT_ASCEND_END) {
-            tick -= dy * VAULT_ASCEND_END * VAULT_DURATION * 60 / (actor.vault_height + .17);
-          }
         }
       }
       const front = (distance ?? 0) + forwardOffset;
@@ -91,19 +100,36 @@ export function createHubHandContacts(root: Object3D) {
       const prior = weight;
       weight = active ? (brace ? MathUtils.smoothstep(tick + 1, 0, 6) * (1 - MathUtils.smoothstep(tick, 7, 16))
         : Math.min(1, prior + dt * 7.5)) : Math.max(0, prior - dt * 8);
-      if (weight === 0) return;
+      if (weight === 0 && !load) return;
       originalHip.copy(pelvis.position);
       for (const j of joints) {
         j.original.copy(j.bone.quaternion);
         if (!prior) j.previous.copy(j.original);
       }
       applied = true;
-      if (active) {
+      if (active || load) {
         if (root.parent) {
           root.parent.getWorldPosition(origin);
           root.parent.getWorldQuaternion(rotation);
         } else { origin.set(0, 0, 0); rotation.identity(); }
         inverse.copy(rotation).invert();
+        if (load && !weight) {
+          // Bank toward the turn and look through it. Counter-rotate the
+          // neck to keep the horizon steady as the knees absorb a landing.
+          const { brake, turn, land } = load;
+          const bend = .14 * land - .15 * brake;
+          rotate(spine, bend);
+          rotate(spine, -.22 * turn, 0, 0, 1);
+          rotate(neck, -.78 * bend);
+          rotate(neck, .15 * turn, 0, 0, 1);
+          rotate(neck, .23 * turn, 0, 1, 0);
+          const drop = .13 * land + .065 * brake;
+          if (drop > .0005) lowerHips(drop);
+          pelvis.updateWorldMatrix(true, true);
+          return;
+        }
+      }
+      if (active) {
         local(spine, pivot);
         local(left.shoulder, shoulder).lerp(local(right.shoulder, other), .5).sub(pivot);
         const reach = Math.min(left.reach, right.reach);
@@ -125,25 +151,15 @@ export function createHubHandContacts(root: Object3D) {
             + .29 * low * MathUtils.smoothstep(front, .59, VAULT_MAX_FRONT);
         }
         const bend = lean - Math.atan2(shoulder.z, shoulder.y);
-        pitch(spine, bend);
-        pitch(neck, -.68 * bend);
+        rotate(spine, bend);
+        rotate(neck, -.68 * bend);
         if (brace) {
           // Flex the knees on low rails without dragging the shoes with the hips.
-          for (const s of sides) {
-            s.foot.getWorldPosition(s.ankle);
-            s.foot.getWorldQuaternion(s.facing);
-          }
           local(left.shoulder, shoulder);
           const across = Math.hypot(shoulder.x - braceWidth, front + .032 - left.palmLength - shoulder.z);
           const vertical = Math.sqrt(Math.max(0, (.97 * reach) ** 2 - across ** 2));
           const drop = MathUtils.clamp(shoulder.y - height - .04 - Math.min(.84 * reach, vertical), 0, maxDrop);
-          pelvis.parent!.getWorldPosition(goal);
-          goal.add(axis.set(0, -drop, 0).applyQuaternion(rotation));
-          pelvis.position.add(pelvis.parent!.worldToLocal(goal));
-          for (const s of sides) {
-            aimLimb(s.thigh, s.calf, s.foot, s.ankle, pole.set(s.sign * .22, 0, 1).applyQuaternion(rotation));
-            s.foot.quaternion.copy(s.calf.getWorldQuaternion(parent).invert()).multiply(s.facing);
-          }
+          lowerHips(drop);
         }
         const phase = time * 2 * Math.PI / 1.55;
         for (const s of sides) {

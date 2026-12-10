@@ -79,11 +79,17 @@ function fitLayer(mesh: SkinnedMesh, pelvis: number, inner: boolean) {
   const front = new BufferAttribute(new Float32Array(position.count * 3), 3);
   const back = new BufferAttribute(new Float32Array(position.count * 3), 3);
   const gather = new BufferAttribute(new Float32Array(position.count * 3), 3);
+  const lift = new BufferAttribute(new Float32Array(position.count * 3), 3);
+  const fold = new BufferAttribute(new Float32Array(position.count * 3), 3);
   // The outer waistband slopes across .97 m. Stop between rows so its
   // overlapping edges keep their original skinning together on a backstep.
   const waist = inner ? .97 : .95;
   for (let i = 0; i < position.count; i++) {
     const y = position.getY(i);
+    // Round the top of the bent waist and carry the hem up with the knees.
+    // Keep each horizontal row ordered even when the tuck is at its deepest.
+    lift.setXYZ(i, 0, .14 * MathUtils.clamp((.90 - y) / .62, 0, 1), 0);
+    fold.setXYZ(i, 0, -.32 * Math.max(0, y - .79), 0);
     if (y >= waist) continue;
     const x = position.getX(i), z = position.getZ(i) - .022;
     const radius = Math.hypot(x, z);
@@ -105,6 +111,7 @@ function fitLayer(mesh: SkinnedMesh, pelvis: number, inner: boolean) {
     const knee = 1 - MathUtils.smoothstep(y, .63, .96);
     const forward = MathUtils.smoothstep(face, -.5, .64) * knee;
     const rear = MathUtils.smoothstep(-face, -.5, .64) * (1 - MathUtils.smoothstep(y, .35, .91));
+    fold.setZ(i, -.05 * forward * MathUtils.smoothstep(hem, .55, .95));
     // Only the wider folds have room to move less than the knee and heel.
     // Keep the lining and deep pleats together and preserve the vertical lift.
     const travel = inner ? 1 : 1 - .18 * MathUtils.clamp((r - .30) / .16, 0, 1);
@@ -115,9 +122,27 @@ function fitLayer(mesh: SkinnedMesh, pelvis: number, inner: boolean) {
   }
   if (!inner) shadePleats(geometry, source);
   geometry.morphTargetsRelative = true;
-  geometry.morphAttributes.position = [front, back, gather];
+  geometry.morphAttributes.position = [front, back, gather, lift, fold];
   const original = mesh.morphTargetInfluences;
   return {
+    // A deep two-hand brace folds the waistband through the front pleats.
+    // Adjust only the fitted copy, on entering and leaving the brace.
+    brace(active: boolean) {
+      const bind = source.attributes;
+      for (let i = 0; i < position.count; i++) {
+        if (position.getY(i) < waist) continue;
+        if (active) {
+          skinIndex.setXYZW(i, pelvis, 0, 0, 0);
+          skinWeight.setXYZW(i, 1, 0, 0, 0);
+        } else {
+          for (let j = 0; j < 4; j++) {
+            skinIndex.setComponent(i, j, bind.skinIndex.getComponent(i, j));
+            skinWeight.setComponent(i, j, bind.skinWeight.getComponent(i, j));
+          }
+        }
+      }
+      skinIndex.needsUpdate = skinWeight.needsUpdate = true;
+    },
     apply(weights: number[]) {
       mesh.geometry = geometry;
       mesh.morphTargetInfluences = weights;
@@ -152,8 +177,8 @@ export function createHubSkirt(root: Object3D) {
   const bind = boneInverses[pelvis].clone().invert();
   const relative = new Matrix4(), point = new Vector3();
   const forward = (joint: Object3D) => point.setFromMatrixPosition(joint.matrixWorld).applyMatrix4(relative).z;
-  const weights = [0, 0, 0];
-  let active = false;
+  const weights = [0, 0, 0, 0, 0];
+  let active = false, bracing = false;
   function reset() {
     if (!active) return;
     for (const layer of layers) layer.reset();
@@ -163,7 +188,12 @@ export function createHubSkirt(root: Object3D) {
     active = false;
   }
   return {
-    update(run: number, dt?: number) {
+    update(run: number, dt?: number, vault?: number) {
+      const brace = vault !== undefined && vault < .30;
+      if (bracing !== brace) {
+        for (const layer of layers) layer.brace(brace);
+        bracing = brace;
+      }
       if (!active) {
         for (const layer of layers) layer.apply(weights);
         if (cloth) restoreLighting = lightPleats(cloth);
@@ -181,7 +211,12 @@ export function createHubSkirt(root: Object3D) {
       // Give the step immediate clearance and let the fabric settle behind
       // it. Scrubbed previews omit dt so a seek never depends on prior poses.
       const retain = dt === undefined ? 0 : Math.exp(-7 * dt);
-      weights[0] = Math.min(.45, Math.max(front, weights[0] * retain));
+      const hold = vault === undefined ? 0 : MathUtils.smoothstep(vault, 0, .10)
+        * (1 - MathUtils.smoothstep(vault, .16, .27));
+      weights[0] = Math.min(.45, Math.max(front * (1 - .63 * hold), weights[0] * retain));
+      weights[4] = hold;
+      weights[3] = vault === undefined ? 0 : MathUtils.smoothstep(vault, .12, .31)
+        * (1 - MathUtils.smoothstep(vault, .54, .94));
       weights[1] = Math.min(.46, Math.max(rear, weights[1] * retain));
       weights[2] = run;
     },

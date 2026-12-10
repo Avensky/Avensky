@@ -1,3 +1,4 @@
+import type { HubMotionActor } from "./hubMotionPresentation";
 import type { Emote, FingerCurls } from "../characters/garageEmotes";
 
 // These dimensions are copied from the server's approved Rapier obstacle.
@@ -20,6 +21,17 @@ export const DEFAULT_VAULT_RIG: VaultRig = {
 type Pose = Emote["keys"][number][1];
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const safe = (x: number, fallback: number) => Number.isFinite(x) ? x : fallback;
+
+/** The hub sends every fourth simulation tick. The displayed height between
+ * snapshots gives us the same ascent clock for the hands, knees and cloth. */
+export function displayedVaultProgress(actor: HubMotionActor) {
+  const p = clamp(safe(actor.vault_progress ?? 0, 0), 0, 1);
+  if (!actor.feet || !actor.presentation || !actor.vault_height || p >= VAULT_ASCEND_END) return p;
+  const { feet, yaw } = actor.presentation;
+  const dx = actor.feet[0] - feet[0], dy = actor.feet[1] - feet[1], dz = actor.feet[2] - feet[2];
+  if (!(dx * dx + dy * dy + dz * dz < .25 && Number.isFinite(yaw))) return p;
+  return clamp(p - dy * VAULT_ASCEND_END / (actor.vault_height + .17), 0, VAULT_ASCEND_END);
+}
 
 /** Bilinear weights over fixed-low/high and near/far handrail poses. */
 export function vaultBlend(height: number, front: number): Record<VaultMotion, number> {
@@ -102,7 +114,7 @@ export function detailVaultPose(phase: number, pose: Pose): Pose {
 /** Compiled ONCE per character rig; the animation mixer interpolates corners.
  * Both feet remain server-owned. These clips never contain world root motion.
  */
-export function createHubVaultEmotes(rig: VaultRig = DEFAULT_VAULT_RIG, legScale = rig.scale): readonly Emote[] {
+export function createHubVaultEmotes(rig: VaultRig = DEFAULT_VAULT_RIG, legScale = rig.scale, fitted = false): readonly Emote[] {
   return VAULT_MOTIONS.map((name, index): Emote => {
     const height = index >= 2 ? VAULT_MAX_HEIGHT : VAULT_MIN_HEIGHT;
     const front = index % 2 === 1 ? VAULT_MAX_FRONT : VAULT_MIN_FRONT;
@@ -150,7 +162,45 @@ export function createHubVaultEmotes(rig: VaultRig = DEFAULT_VAULT_RIG, legScale
         right: [[-.28, -.94, .14], [-.32, -.98, .22]],
         feet: { l: [0, 0, 0], r: [0, 0, 0] } }],
     ];
+    // Drive the leading knee through as the opposite arm reaches, then
+    // sweep both arms outward to balance the staggered landing. Leave the
+    // measured palm targets and original fallback poses intact.
+    const release: readonly (readonly [number, Pose])[] = [
+      [VAULT_ASCEND_END, {
+        torso: [.50, -.14, -.095], head: [-.28, .09, .07],
+        left: [[.65, .05, -.52], [.66, -.68, .28]],
+        right: [[-.47, .12, .78], [-.24, .22, .92]],
+        knees: { l: [.10, 0, 1], r: [-.14, 0, 1] },
+        feet: { l: [0, tuck * .87, .19], r: [0, (.21 + .14 * tall) * scale, -.25] },
+      }],
+      [.49, {
+        torso: [.39, -.09, -.075], head: [-.20, .06, .04],
+        left: [[.84, -.28, -.48], [.78, -.49, .17]],
+        right: [[-.74, -.12, .65], [-.46, -.41, .78]],
+        knees: { l: [.11, 0, 1], r: [-.11, 0, 1] },
+        feet: { l: [0, (.21 + .10 * tall) * scale, .29], r: [0, tuck * .91, -.04] },
+      }],
+      [VAULT_CROSS_END, {
+        torso: [.20, .035, .025], head: [-.07, -.02, -.02],
+        left: [[.65, -.54, -.32], [.60, -.74, .24]],
+        right: [[-.68, -.46, .12], [-.62, -.65, .55]],
+        feet: { l: [0, .105 * scale, .24], r: [0, .22 * scale, .025] },
+      }],
+      [.86, {
+        torso: [.11, .04, .02], head: [-.03, -.03, -.015],
+        left: [[.50, -.73, -.12], [.48, -.89, .18]],
+        right: [[-.52, -.73, .09], [-.50, -.80, .47]],
+        feet: { l: [0, .025 * scale, .12], r: [0, .08 * scale, -.055] },
+      }],
+      [1, {
+        torso: [.20, 0, 0], head: [-.055, 0, 0],
+        left: [[.40, -.70, .26], [.42, -.76, .52]],
+        right: [[-.40, -.70, .26], [-.42, -.76, .52]],
+        feet: { l: [0, 0, .03], r: [0, 0, -.02] },
+      }],
+    ];
+    const sequence = fitted ? [...keys.slice(0, 3), ...release] : keys;
     return { id: `hub-${name}`, name, duration: VAULT_DURATION,
-      keys: keys.map(([phase, pose]) => [phase, detailVaultPose(phase, pose)] as const) };
+      keys: sequence.map(([phase, pose]) => [phase, detailVaultPose(phase, pose)] as const) };
   });
 }

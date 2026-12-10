@@ -44,6 +44,7 @@ try {
     state.model.root.updateMatrixWorld(true);
     if (["idle", "walk", "brisk", "backWalk", "run", "backRun"].includes(kind))
       state.skirt?.update(kind === "run" || kind === "backRun" ? 1 : 0);
+    else if (kind.startsWith("vault")) state.skirt?.update(0, undefined, phase);
     else state.skirt?.reset();
     camera.position.set(...(view === "side" ? [5, 1.3, 0] : view === "front" ? [0, 1.3, 5] : [3.7, 1.3, 4]) as [number, number, number]);
     camera.lookAt(target); camera.updateMatrixWorld(); if (render) renderer.render(scene, camera);
