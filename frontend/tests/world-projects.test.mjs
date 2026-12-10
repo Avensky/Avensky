@@ -512,13 +512,16 @@ test("street access rejection, retry and undo preserve a named project after reo
         menu.value = "street-access-2";
         menu.dispatchEvent(new Event("change", { bubbles: true }));
       });
-      await press("Preview on plan");
-      assert.match(document.querySelector('[role="alert"]')?.textContent ?? "", /entrance/i);
-      assert.equal(useValleyPreview.getState().preview, null);
-      assert.equal(layout.getState().doc, doc);
-      assert.equal(layout.getState().past, past);
-      assert.equal(layout.getState().future, future);
-      assert.deepEqual(await projects.readWorldProject(id), before);
+      const expectConflict = async conflict => {
+        await press("Preview on plan");
+        assert.match(document.querySelector('[role="alert"]')?.textContent ?? "", conflict);
+        assert.equal(useValleyPreview.getState().preview, null);
+        assert.equal(layout.getState().doc, doc);
+        assert.equal(layout.getState().past, past);
+        assert.equal(layout.getState().future, future);
+        assert.deepEqual(await projects.readWorldProject(id), before);
+      };
+      await expectConflict(/entrance/i);
 
       const focused = () => document.activeElement.closest('[role="button"]')?.textContent.trim();
       await press("Pick on plan");
@@ -530,6 +533,15 @@ test("street access rejection, retry and undo preserve a named project after reo
       await press("Pick on plan");
       await press("Cancel site selection");
       assert.equal(focused(), "Pick on plan");
+      // With the site at z = 12 the wall starts at x = 9, outside the entrance.
+      // Shift the street one metre to leave only the bike track obstructed.
+      for (const [x, conflict] of [[3, /sidewalk/i], [2, /bike track/i]]) {
+        await press("Pick on plan");
+        const blocked = new CustomEvent("avenlab:pick-scene-site", { cancelable: true, detail: [x, 12] });
+        await act(async () => { window.dispatchEvent(blocked); });
+        assert.equal(focused(), "Preview on plan");
+        await expectConflict(conflict);
+      }
       await press("Pick on plan");
       const site = new CustomEvent("avenlab:pick-scene-site", { cancelable: true, detail: [-30, 12] });
       await act(async () => { window.dispatchEvent(site); });

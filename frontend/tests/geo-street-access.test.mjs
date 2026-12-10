@@ -8,7 +8,8 @@ import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { colliderBox } from "../src/worldBuilder/generation/excavation.ts";
 import { placeSceneKit, reusableSceneGroups } from "../src/worldBuilder/generation/sceneKits.ts";
 import { streetAccessKits } from "../src/worldBuilder/generation/streetAccess.ts";
-import { roadProfile } from "../src/worldBuilder/roads/roadProfiles.ts";
+import { circleKits } from "../src/worldBuilder/generation/roundabouts.ts";
+import { profilePoint, roadProfile } from "../src/worldBuilder/roads/roadProfiles.ts";
 
 await RAPIER.init();
 const close = (a, b) => assert.ok(Math.abs(a - b) < .001, a + " != " + b);
@@ -113,10 +114,10 @@ const localEdge = roadProfile("section-street-2").width / 2;
 test("street access checks the final snapped entrance and keeps a rejected project intact", () => {
   const profile = roadProfile("section-street-2");
   const road = makePieceObject(profile.piece, "existing", "Street", [0,-profile.pavement,-36], 0);
-  const base = draftWith(road, wall(localEdge+1,0,-3.15));
+  const base = draftWith(road, wall(localEdge+.1,0,0));
   const before = structuredClone(base);
-  assert.doesNotThrow(() => placeSceneKit(base, localKit, null, [0,0,.5]));
-  assert.throws(() => placeSceneKit(base, localKit, null, [0,0,.5], 0, 2), /entrance.*Fence/i);
+  assert.doesNotThrow(() => placeSceneKit(base, localKit, null, [.5,0,0]));
+  assert.throws(() => placeSceneKit(base, localKit, null, [.5,0,0], 0, 2), /entrance.*Fence/i);
   assert.deepEqual(base, before);
 });
 
@@ -145,13 +146,17 @@ test("saved alleys can touch end to end or back to back without sharing pavement
 
 test("check solid parts instead of filling open gateways or counting decorations", () => {
   const x = localEdge+2;
-  const gate = colliderBox("Gate","wall",[x,0,0],[1,4,10]);
-  gate.parts = [-.4,.4].map(z => ({shape:"box",position:[0,.5,z],size:[1,1,.1]}));
+  // The gate spans the walk. Only the two posts are solid. Start with
+  // both posts touching the outer ends of the sidewalk.
+  const gate = colliderBox("Gate","wall",[x,0,0],[1,4,40]);
+  gate.parts = [-.475,.475].map(z => ({shape:"box",position:[0,.5,z],size:[1,1,.05]}));
   const paint = wall(x,0,0);
   paint.id = "paint"; paint.parts[0].solid = false;
   const preview = () => placeSceneKit(draftWith(gate,paint,wall(x,4,0)),localKit,null,[0,0,0]);
   assert.doesNotThrow(preview);
-  gate.parts[0].position[2] = -.35;
+  gate.parts[0].position[2] = -.125;
+  assert.throws(preview, /sidewalk.*Gate/i);
+  gate.parts[0].position[2] = -.1;
   assert.throws(preview, /entrance.*Gate/i);
 });
 
@@ -183,6 +188,8 @@ test("flush ground permits access but an occupied traffic ribbon or raised curb 
   strip.position[1] = .15;
   assert.throws(preview, /entrance.*Crossing/i);
   strip.position[2] = 4.2;
+  assert.throws(preview, /sidewalk.*Crossing/i);
+  strip.position[2] = 19;
   assert.doesNotThrow(preview);
 });
 
@@ -218,5 +225,53 @@ test("only the part of a graded box over the alley counts toward clearance", () 
     assert.doesNotThrow(() => preview(-2,4));
     assert.throws(() => preview(-2,-4), /alley.*Grade/i);
     assert.throws(() => preview(3.9,3), /alley.*Grade/i);
+  }
+});
+
+test("both walks and cycle tracks remain clear beyond the driveway on all street widths", () => {
+  for (const {id,lanes} of streetAccessKits) {
+    const edge = roadProfile("section-street-"+lanes).width/2;
+    for (const yaw of [0,37,180]) for (const side of [-1,1]) {
+      const a = yaw*Math.PI/180, c = Math.cos(a), s = Math.sin(a);
+      const preview = (offset,z,h=0) => {
+        const x = side*(edge+offset);
+        const obstacle = colliderBox("Post","wall",[12+c*x+s*z,8+h,-30-s*x+c*z],[.2,2,.2],"#444444",yaw);
+        return placeSceneKit(draftWith(obstacle),id,null,[12,8,-30],yaw);
+      };
+      assert.throws(() => preview(1.3,-12), /sidewalk.*Post/i);
+      assert.throws(() => preview(3.5,17.99), /bike track.*Post/i);
+      assert.doesNotThrow(() => preview(4.5,12));
+      assert.doesNotThrow(() => preview(3.5,18.1));
+      assert.doesNotThrow(() => preview(1.3,-12,3.2));
+      assert.doesNotThrow(() => preview(3.5,12,-2));
+    }
+  }
+});
+
+test("saved opposing bike tracks may share an edge without sharing surface area", () => {
+  const base = placeSceneKit(draftWith(),localKit,null,[0,0,0]).layout;
+  const saved = parseLayoutText(layoutJSON(base)), before = structuredClone(saved);
+  const distance = 2*(localEdge+4.4);
+  const preview = shift => placeSceneKit(saved,localKit,null,[-distance+shift,0,0],180);
+  assert.doesNotThrow(() => preview(0));
+  assert.throws(() => preview(.1), /bike track.*Bike track/i);
+  assert.deepEqual(saved,before);
+});
+
+test("saved roundabouts accept either lot orientation at every exposed approach", () => {
+  for (const kit of circleKits) {
+    const base = placeSceneKit(emptyLayout("circle"),kit.id,null,[145,8,-63],37).layout;
+    const saved = parseLayoutText(layoutJSON(base));
+    const arms = saved.objects.filter(o => o.name === "Roundabout approach");
+    assert.equal(arms.length,kit.bearings.length);
+    for (const arm of arms) for (const turn of [0,180]) {
+      const profile = roadProfile(arm.piece);
+      const [x,y,z] = profilePoint(arm,profile,[0,profile.pavement,profile.piece.size[2]]);
+      const placed = placeSceneKit(saved,"street-access-"+(2*kit.lanes),null,[x+.2,y+.2,z],arm.yaw+turn+1,2);
+      close(placed.origin[0],x);
+      close(placed.origin[1],y);
+      close(placed.origin[2],z);
+      close(Math.cos((placed.yaw-arm.yaw-turn)*Math.PI/180),1);
+    }
   }
 });

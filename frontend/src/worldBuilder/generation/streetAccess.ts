@@ -87,10 +87,17 @@ export function checkStreetAccess(existing: LayoutObject[], lanes: number, origi
     const offset = (left + right) / 2;
     return { name, x: x + offset*u, z: z + offset*v, u, v, w: right-left, d };
   };
+  // Keep the more specific driveway diagnostic where paths cross the
+  // lowered entrance. Both paths otherwise run all the way to each socket.
+  const span = profile.piece.size[2];
   const zones = [
     zone("Street entrance", edge, rear, alley),
     zone("Visitor parking", start, rear, lotDepth),
-    zone("Service alley", rear, rear + alley, profile.piece.size[2]),
+    zone("Service alley", rear, rear + alley, span),
+    zone("Sidewalk", edge, edge + walk, span),
+    zone("Sidewalk", -edge - walk, -edge, span),
+    zone("Bike track", edge + walk, start, span),
+    zone("Bike track", -start, -edge - walk, span),
   ];
 
   for (const item of existing) {

@@ -6,7 +6,17 @@ Each group adds 15 editable objects over a 36 m run. Reserve 4.4 m beyond the ro
 
 The road uses the existing lane graph and socket rules. The outboard tracks, parking aisle and alley are physical surfaces. Automatic bicycle routing, turns into lots and reservation of parking spaces are outside this placement tool.
 
-Preview checks the entrance, visitor bays and alley after snapping. A conflict names the affected area and existing object. Move or rotate the kit and preview again. Adjacent alleys may share an edge. The check uses solid parts, conservative bounds for catalog objects, and a 3 m design envelope above the pavement. Flush garage aprons and marked traffic ribbons count as occupied. Firm grids use only the portion of each collision triangle inside the access area. Flat supporting ground can remain. Unpaved terrain, non-solid markings, later manual edits and copied groups are outside this check.
+After snapping, preview checks the entrance, visitor bays, alley and the full length of both sidewalks and bike tracks. A conflict names the affected area and existing object. Move or rotate the kit and preview again. Adjacent alleys may share an edge. The check uses solid parts, conservative bounds for catalog objects, and a 3 m design envelope above the pavement. Flush garage aprons and marked traffic ribbons count as occupied. Firm grids use only the portion of each collision triangle inside the access area. Flat supporting ground can remain. Unpaved terrain, non-solid markings, later manual edits and copied groups are outside this check.
+
+## Sidewalk and bike access
+
+Verified draft #547 at `2217e48` against #520 at `f27c31e`. The branches share ancestor `617515e` and changed separate files. The 89 baseline tests passed. Two new cases reproduced obstructions outside the driveway before the fix.
+
+Preview now checks both sides along the full 36 m street. At the lowered crossing the entrance warning still takes priority. A saved project can reject a blocked sidewalk, reject a blocked bike track, retry at a clear site, undo, redo and reopen without retaining a failed placement.
+
+All 92 tests below passed with Node 24 and `--test-concurrency=1`, including both lot orientations at all 27 approaches across the seven roundabout layouts. The two street access project tests passed in JSDOM in separate runs. Changed-file ESLint and TypeScript for the street access module and its imports passed. Full frontend type checking exceeded local memory. Physical controller and phone verification remains open.
+
+Next, verify sidewalk continuity and bike track endings at the angled T and Y approaches. Preserve the existing road sockets and project format.
 
 ## Graded road clearance
 
