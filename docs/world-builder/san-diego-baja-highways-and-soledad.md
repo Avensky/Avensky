@@ -529,3 +529,36 @@ head's four GitHub workflows passed. Keep R05 rights, direction, datum
 and surveyed deck gates open. Next, exercise the selector against actual
 lane adjacency after closures and screen stale route requests. No live
 world, server replay, browser, device or multiplayer results changed.
+
+### R06 · GPS adjacency after closures · parent `30d507ca42d7675460c862856614b62b53c19afa`
+
+`projectMappedRampTurn` resolves a directed pair of stable road IDs
+against the current driving map. It requires one legal next lane and
+uses the existing `laneTurn` curve. The closure set can reject stale
+adjacency even before a map rebuild. The rebuilt graph also rejects the
+missing movement with an empty closure set. Closing the lower branch
+or its extension renumbered the upper lanes in both synthetic layouts.
+The other three projections retained the same coordinates and owners.
+Duplicate and missing exits were rejected.
+
+Run from the repository root with Node 24.
+
+```sh
+node --test --test-isolation=none frontend/tests/geo-ramp-gps-turn.test.mjs
+node --test --test-isolation=none frontend/tests/geo-ramp-turn-ownership.test.mjs
+```
+
+For the eight generated steering arcs, 496 merge and 496 diverge Rapier
+track probes at ±0.85 m lateral offsets found the selected pavement.
+The largest reported absolute height difference was 0.6 mm. These static
+samples omit suspension and tire dynamics. The fixtures use assumed
+heights and contain no surveyed alignment.
+
+The nine memory-limited suites from the preceding pass all passed on
+retry. Across the eleven earlier suites and two new suites, 69 tests
+passed with zero skips. Local runs used separate processes, a cache of
+Node-stripped TypeScript, reduced heap sizes and more frequent garbage
+collection. No runtime map, shared save or installed geometry changed.
+Next, check a closure on the common stem across a full directed passage.
+A legal wide-end turn alone cannot establish end-to-end reachability.
+R05 evidence and authoritative vehicle replay requirements remain open.
