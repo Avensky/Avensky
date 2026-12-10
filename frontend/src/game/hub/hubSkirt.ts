@@ -172,7 +172,9 @@ export function createHubSkirt(root: Object3D) {
       const knee = Math.max(forward(leftKnee), forward(rightKnee));
       const left = forward(leftAnkle), right = forward(rightAnkle);
       const front = Math.max(knee - .113, Math.max(left, right) - .09);
-      const rear = -Math.min(left, right) - .063;
+      // The flared hem already clears much of the trailing step. Let both
+      // layers hang closer on walks and follow more of the heel on runs.
+      const rear = (-Math.min(left, right) - .063) * MathUtils.lerp(.76, .93, run);
       // Give the step immediate clearance and let the fabric settle behind
       // it. Scrubbed previews omit dt so a seek never depends on prior poses.
       const retain = dt === undefined ? 0 : Math.exp(-7 * dt);
