@@ -428,7 +428,7 @@ test('dressed rigs keep hands clear of legs and stock garments throughout traver
         }
         // Sample the whole traversal, including the brief brace and recovery
         // where sparse midpoint checks missed hand penetration.
-        for (const kind of ['jumpTakeoff', 'jumpRise', 'jumpApex', 'jumpFall', 'jumpLand',
+        for (const kind of ['jumpTakeoff', 'jumpRise', 'jumpApex', 'jumpFall', 'jumpLand', 'runningJump', 'pullUp',
           'vault', 'vaultLowFar', 'vaultHighNear', 'vaultHighFar',
           'climb', 'hang', 'shimmy', 'corner', 'swim', 'tread']) {
           const clip = clips.find(item => item.name === `hub-${kind} ${kind}`);

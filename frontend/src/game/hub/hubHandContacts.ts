@@ -38,7 +38,7 @@ export function createHubHandContacts(root: Object3D) {
   const goal = new Vector3(), pole = new Vector3(), axis = new Vector3(), normal = new Vector3();
   const pivot = new Vector3(), shoulder = new Vector3(), other = new Vector3();
   const parent = new Quaternion(), turn = new Quaternion();
-  let applied = false, weight = 0;
+  let applied = false, weight = 0, held = 0;
 
   // A paused Three action can leave unchanged tracks untouched on the next
   // sample. Always put the original mixer result back before sampling again.
@@ -71,9 +71,13 @@ export function createHubHandContacts(root: Object3D) {
   }
   return {
     restore,
-    reset() { restore(); weight = 0; },
+    reset() { restore(); weight = held = 0; },
     apply(actor: HubMotionActor, dt: number, time: number, displayedProgress: number, load?: HubBalance) {
-      const contact = actor.climbing ? actor.climb_contact : undefined;
+      const pull = actor.grounded && !actor.climbing && !actor.swimming && !actor.dead &&
+        !actor.vaulting ? actor.presentation?.pullUp : undefined;
+      const contact = actor.climbing ? actor.climb_contact : pull && pull.progress < .53 ? pull : undefined;
+      const hanging = actor.climbing && actor.climb_mode === "hanging" && contact?.height !== undefined;
+      held = hanging ? held + dt : 0;
       const vault = actor.vaulting === true;
       if (!contact && !vault && !weight && !load) return;
       const progress = actor.vault_progress ?? 0;
@@ -85,7 +89,7 @@ export function createHubHandContacts(root: Object3D) {
       // HubAvatars eases the visible feet toward the latest snapshot. Keep
       // the surface fixed in world space while the avatar catches up.
       let forwardOffset = 0, riseOffset = 0;
-      if (distance !== undefined && actor.feet && actor.presentation) {
+      if (!pull && distance !== undefined && actor.feet && actor.presentation) {
         const { feet, yaw } = actor.presentation;
         const dx = actor.feet[0] - feet[0], dy = actor.feet[1] - feet[1], dz = actor.feet[2] - feet[2];
         if (dx * dx + dy * dy + dz * dz < .25 && Number.isFinite(yaw)) {
@@ -99,7 +103,8 @@ export function createHubHandContacts(root: Object3D) {
       const active = !actor.dead && front > .1 && (brace || !!contact);
       const prior = weight;
       weight = active ? (brace ? MathUtils.smoothstep(tick + 1, 0, 6) * (1 - MathUtils.smoothstep(tick, 7, 16))
-        : Math.min(1, prior + dt * 7.5)) : Math.max(0, prior - dt * 8);
+        : pull ? 1 - MathUtils.smoothstep(pull.progress, .39, .53)
+        : Math.min(1, prior + dt * (hanging ? 10 : 7.5))) : Math.max(0, prior - dt * 8);
       if (weight === 0 && !load) return;
       originalHip.copy(pelvis.position);
       for (const j of joints) {
@@ -117,7 +122,7 @@ export function createHubHandContacts(root: Object3D) {
           // Bank toward the turn and look through it. Counter-rotate the
           // neck to keep the horizon steady as the knees absorb a landing.
           const { brake, turn, land } = load;
-          const bend = .14 * land - .15 * brake;
+          const bend = (pull ? .27 : .14) * land - .15 * brake;
           rotate(spine, bend);
           rotate(spine, -.22 * turn, 0, 0, 1);
           rotate(neck, -.78 * bend);
@@ -132,6 +137,21 @@ export function createHubHandContacts(root: Object3D) {
         }
       }
       if (active) {
+        // Settle into the catch, then transfer a little weight between
+        // shoulders. Solve the wrists *after* this movement to pin both hands.
+        if (hanging) {
+          const settle = MathUtils.smoothstep(held, 0, .16) * (1 - MathUtils.smoothstep(held, .16, .47));
+          const sway = .028 * Math.sin(held * 4.1) * MathUtils.smoothstep(held, .12, .4);
+          // Give back vertical travel when the smoothed avatar is still
+          // approaching the wall. A long reach limits the hanging dip.
+          const load = .065 + .115 * settle;
+          const drop = load * (1 - .73 * MathUtils.smoothstep(front, .64, .81));
+          pelvis.parent!.getWorldPosition(goal);
+          goal.add(axis.set(sway, -drop, .06 * MathUtils.smoothstep(front, .67, .80)).applyQuaternion(rotation));
+          pelvis.position.add(pelvis.parent!.worldToLocal(goal));
+          rotate(spine, 1.6 * sway, 0, 0, 1);
+          rotate(neck, -sway, 0, 0, 1);
+        }
         local(spine, pivot);
         local(left.shoulder, shoulder).lerp(local(right.shoulder, other), .5).sub(pivot);
         const reach = Math.min(left.reach, right.reach);
@@ -151,6 +171,9 @@ export function createHubHandContacts(root: Object3D) {
           const low = 1 - MathUtils.smoothstep(actor.vault_height, VAULT_MIN_HEIGHT, .83);
           lean = 1.26 - .81 * high * (1 - MathUtils.smoothstep(front, VAULT_MIN_FRONT, .56))
             + .29 * low * MathUtils.smoothstep(front, .59, VAULT_MAX_FRONT);
+        }
+        if (pull) {
+          lean = MathUtils.lerp(lean, 1.24, MathUtils.smoothstep(pull.progress, 0, .46));
         }
         const bend = lean - Math.atan2(shoulder.z, shoulder.y);
         rotate(spine, bend);

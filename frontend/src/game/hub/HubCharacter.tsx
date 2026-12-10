@@ -14,6 +14,7 @@ import { applyVillagerLook, prepareVillager, villagerModelUrl } from "../charact
 import type { WardrobeRemoval } from "../characters/wardrobeGarments";
 import { resolveRetainedWardrobePreview, resolveWardrobePreview, type WardrobeAssetSources, type WardrobePreview } from "../characters/wardrobePreviewAssets";
 import { createHubCharacterMotion, type HubGesture } from "./hubCharacterMotion";
+import type { createHubPullUp, PullUpFrame } from "./hubPullUp";
 import type { HubActor } from "./hubStore";
 import { hubTransitionAssetPending, hubTransitionAssetReady, hubTransitionSeconds, setHubTransitionFocus, useHubTransitionStore } from "./hubTransitionStore";
 import { readHubVehicleRig } from "./hubVehicleRig";
@@ -39,7 +40,7 @@ export type KayakPlayback = {
   occupants: () => 1 | 2;
   stroke: () => PaddleStroke | undefined;
 };
-type Playback = { kayak?: KayakPlayback; actorId: string; readActor: () => HubActor | undefined; readVehicle?: () => RosterEntity | undefined; gesture?: HubGesture };
+type Playback = { pullUp?: ReturnType<typeof createHubPullUp>; kayak?: KayakPlayback; actorId: string; readActor: () => HubActor | undefined; readVehicle?: () => RosterEntity | undefined; gesture?: HubGesture };
 
 function HeroAsset({ url, onReady }: { url: string; onReady: AssetReady }) {
   const { scene } = useAssetGLTF(url);
@@ -66,7 +67,7 @@ function HeroStatus({ actorId, failed = false }: { actorId: string; failed?: boo
   </group>;
 }
 
-function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gesture, local, kayak }: Playback & { preview: WardrobePreview; canPrepare: boolean; local: boolean }) {
+function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicle, gesture, local, kayak }: Playback & { preview: WardrobePreview; canPrepare: boolean; local: boolean }) {
   const { scene, look, hairSource, garments, garmentBody, corsetScene, corsetSet } = preview;
   const systemMotion = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);
   const removedKey = look.removedClothing.join("|");
@@ -97,7 +98,7 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
       const faceMask = kayak && local ? createDriverViewMask(model.root, model.fittedHair) : undefined;
       let switchGrip = 0;
       const head = model.root.getObjectByName("head") ?? model.root;
-      const presentation = { feet: [0, 0, 0] as [number, number, number], yaw: 0 };
+      const presentation = { pullUp: undefined as PullUpFrame | undefined, feet: [0, 0, 0] as [number, number, number], yaw: 0 };
       const presentedActor = { feet: undefined as HubActor["feet"] | undefined, speed: 0, grounded: true, swimming: false,
         climbing: false, climb_mode:undefined as "ascending" | "hanging" | "cornering" | undefined,
         climb_contact: undefined as HubActor["climb_contact"], climb_shift:0, vaulting:false, vault_progress:0, vault_height:0, vault_front:0,
@@ -142,6 +143,7 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
           } else if (!transition && actor) {
             const parent = model.root.parent;
             if (parent) { parent.position.toArray(presentation.feet); presentation.yaw = parent.rotation.y; }
+            presentation.pullUp = pullUp?.active ? pullUp.frame : undefined;
             presentedActor.feet = actor.feet;
             presentedActor.speed = actor.speed; presentedActor.grounded = actor.grounded;
             presentedActor.swimming = actor.swimming === true;
@@ -195,7 +197,7 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
           seated?.stop(); transitionPlayback?.stop(); setHubTransitionFocus(actorId); motion?.dispose();
         },
       };
-  }, [model, actorId, local, kayak]);
+  }, [model, actorId, local, kayak, pullUp]);
   const resources = useCommittedResource(create);
   const preparing = useHubTransitionStore(s => s.preparing?.actorId === actorId);
   useLayoutEffect(() => {

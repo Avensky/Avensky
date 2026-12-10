@@ -5,6 +5,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { AnimationMixer, Group, Vector3 } from "three";
 import { hubAuditRigs, selectAuditRigs } from "../scripts/hub-audit-rigs.ts";
 import { dressedRig } from "./support/hub-dressed-rig.mjs";
+import { createHubPullUp } from "../src/game/hub/hubPullUp.ts";
 import { createServer } from "vite";
 
 const named = (root, name) => {
@@ -210,6 +211,48 @@ test("hand contacts follow the measured surface through display smoothing and re
             .map(name => point(name+"_"+side).z));
           assert.ok(Math.max(...z) > .52 && Math.max(...z) <= .551, "one hand stays at the wall");
         }
+        motion.reset();
+        if (asset.name !== "Rook") {
+          // A forward takeoff carries the lead knee toward the next grip.
+          // Scrubbing to an airborne snapshot alone must not assume a run.
+          const leap = (speed) => {
+            motion.reset();
+            for (let i=-35;i<=21;i++) {
+              const feet=[11+speed*i/60,3,-7];
+              motion.update(1/60,{...base,feet,speed,grounded:i<0,
+                vertical_speed:i<0?0:5.15-14.5*i/60,presentation:{feet,yaw:base.yaw}});
+            }
+            return point("foot_l").z-point("foot_r").z;
+          };
+          const stationary=leap(0), sprint=leap(5.15);
+          assert.ok(sprint>.32 && sprint>stationary+.15,"only a running takeoff leads with a long stride");
+          motion.reset();
+        }
+        const pull = createHubPullUp();
+        const support = {...base, grounded:true, feet:[12.6,4.375,-7]};
+        let dip, settled;
+        for (let i=0;i<60;i++) {
+          pull.update(1/60,held,parent.position);
+          motion.update(1/60,held);
+          if (i===9) dip=point("pelvis").y;
+          if (i===40) settled=point("pelvis").y;
+          if (i>=6) atop(.70,1.35);
+        }
+        assert.ok(settled-dip>.035,"the hips absorb the grip while both hands stay put");
+        for (let i=0;i<45;i++) {
+          const lifting=pull.update(1/60,support,parent.position);
+          const feet=parent.position.toArray();
+          motion.update(1/60,{...support,presentation:{feet,yaw:base.yaw,pullUp:lifting?pull.frame:undefined}});
+          if (i<12) atop(11.70-feet[0],4.35-feet[1]);
+          for (const side of ["l","r"]) {
+            const ankle=point("foot_"+side);
+            if (feet[0]+ankle.z>=11.70) assert.ok(feet[1]+ankle.y>4.35,"foot clears lip");
+          }
+          assert.deepEqual(parent.position.toArray(),feet);
+        }
+        assert.equal(pull.active,false);
+        assert.deepEqual(parent.position.toArray(),support.feet);
+        parent.position.fromArray(base.feet);
         // Include the four extreme height/distance pairs accepted by the server.
         for (const [height,front,interval] of [[.835,.56,1],[.89,.59,4],
           [.48,.34,4],[.48,.83,4],[1.18,.34,4],[1.18,.83,4]]) {

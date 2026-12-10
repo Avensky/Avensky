@@ -188,8 +188,10 @@ export function createHubSkirt(root: Object3D) {
     active = false;
   }
   return {
-    update(run: number, dt?: number, vault?: number) {
-      const brace = vault !== undefined && vault < .30;
+    update(run: number, dt?: number, vault?: number, ledge?: number) {
+      // A loaded hang and the first half of the press fold the waist
+      // much like a rail brace. Keep the pleats attached until release.
+      const brace = (vault !== undefined && vault < .30) || (ledge !== undefined && ledge < .59);
       if (bracing !== brace) {
         for (const layer of layers) layer.brace(brace);
         bracing = brace;
@@ -211,11 +213,15 @@ export function createHubSkirt(root: Object3D) {
       // Give the step immediate clearance and let the fabric settle behind
       // it. Scrubbed previews omit dt so a seek never depends on prior poses.
       const retain = dt === undefined ? 0 : Math.exp(-7 * dt);
-      const hold = vault === undefined ? 0 : MathUtils.smoothstep(vault, 0, .10)
+      const hold = ledge !== undefined ? (.24 + .25 * MathUtils.smoothstep(ledge, .05, .26))
+        * (1 - MathUtils.smoothstep(ledge, .36, .56))
+        : vault === undefined ? 0 : MathUtils.smoothstep(vault, 0, .10)
         * (1 - MathUtils.smoothstep(vault, .16, .27));
       weights[0] = Math.min(.45, Math.max(front * (1 - .63 * hold), weights[0] * retain));
       weights[4] = hold;
-      weights[3] = vault === undefined ? 0 : MathUtils.smoothstep(vault, .12, .31)
+      weights[3] = ledge !== undefined ? MathUtils.smoothstep(ledge, .34, .62) *
+        (1 - MathUtils.smoothstep(ledge, .64, .94))
+        : vault === undefined ? 0 : MathUtils.smoothstep(vault, .12, .31)
         * (1 - MathUtils.smoothstep(vault, .54, .94));
       weights[1] = Math.min(.46, Math.max(rear, weights[1] * retain));
       weights[2] = run;

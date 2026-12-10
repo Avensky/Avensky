@@ -14,7 +14,7 @@ test("source catalog preserves bag variants, static poses and separate contextua
   // explicit, tested swim/climb motion clips without invalidating its inventory.
   const movementClips = ["hub-tread","hub-swim","hub-climb","hub-hang","hub-shimmy","hub-corner",
     "hub-backWalk","hub-vault","hub-vaultLowFar","hub-vaultHighNear","hub-vaultHighFar",
-    "hub-jumpTakeoff","hub-jumpRise","hub-jumpApex","hub-jumpFall","hub-jumpLand","hub-dead"];
+    "hub-jumpTakeoff","hub-jumpRise","hub-jumpApex","hub-jumpFall","hub-jumpLand","hub-runningJump","hub-pullUp","hub-dead"];
   const installed = movementClips.filter(id => catalog.records.some(record => record.id === id));
   assert.equal(report.counts.records, 373 + installed.length);
   assert.equal(report.counts.uniqueIds, report.counts.records);

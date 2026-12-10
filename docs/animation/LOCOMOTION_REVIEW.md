@@ -87,8 +87,42 @@ interrupted landings and braking at 30, 60 and 120 Hz. The local clip
 viewer can also scrub the fitted vault layers. Use the live mixer to
 review the final hand solve and the landing transition.
 
+## Running jump and ledge catch
+
+Compare against `82d6b89`. Replay the same feet and contact samples at
+60 Hz, delivering one snapshot every four ticks. Sprint at 5.15 m/s.
+Jump at tick 52, catch at 80, then hold to tick 144. The example lip is
+70 cm ahead and 1.35 m above the hanging feet. The confirmed landing
+is 1.60 m forward and 25 mm above the roof. Repeat with a released grip
+at 144 and with the lip 1.08 m away and no catch. These are controlled
+replays on an isolated prop. Live multiplayer still needs review.
+
+- **Takeoff.** Drive Dorian and Vesper's leading knee and opposite arm
+  from forward gait and the reported vertical speed. Keep the standing
+  jump, backward jump and already falling poses separate.
+- **Catch.** The smoothed avatar may still be moving toward the wall.
+  A full hip dip at long reach pulled the fingertips below the lip.
+  Limit the drop until the shoulders are close enough, shift the load
+  between sides and solve the fingers against the measured top last.
+- **Pull-up.** The server goes directly from measured hang to supported
+  feet on the roof. A straight line between those positions cut through
+  the edge. Lift first, then step over and settle. Shorten the settle
+  during a run-out. Cancel on release, lost support, gaps or relocation.
+- **Clothing.** Keep both skirt layers fitted in the air. Support the
+  waistband through the press, then ease the folds out as the lead knee
+  rises. Too much gathering exposed the lining and caught a shoe. Moving
+  forward before halfway let the hem touch the wall for one frame.
+  Recheck Ribbon Flares on garage and mobile meshes as well as Shop Crew.
+
+Run `node --test tests/hub-ledge-hang.test.mjs` for the display path
+at 30, 60 and 120 Hz. The detailed joint suite above checks the palms,
+fingers, loaded hips and ankle clearance in a rotated coordinate frame.
+The private dress replay sampled 216 frames per outcome with no detected
+outer skirt crossings, lower skirt/lining intersections or ledge hits.
+The previous close, low rail limitation remains open.
+
 ## Next review
 
-Review the vault alongside the approved running loops. Follow with running
-jumps into ledge catches, hanging weight transfer and the pull-up. Check
-misses, drops and interrupted grips alongside successful catches.
+Review the two-hand vault and running catch before extending the route
+to a sideways shimmy, a corner transfer and a second pull-up. Check a
+blocked corner and a released grip on both sides.
