@@ -103,3 +103,34 @@ test("read back the regional export and reject missing dependencies, wrong secto
   write("manifest.json",{...manifest,coverage:manifest.coverage.slice(1)});
   assert.throws(verify,/Stored manifest/);
 });
+
+test("Harbor Loop bridge, village and strand remain connected when only neighboring owners load",()=>{
+  const source=JSON.parse(readFileSync(new URL("../../avenlab-server/src/assets/blocks/binational_practice_colliders.json",import.meta.url)));
+  const {sectors,coverage,cell_m}=partitionWorldObjects(source.authored_layout.objects);
+  const owners=new Map(sectors.map(s=>[s.id,s.objects]));
+  const cells=new Map(coverage.map(c=>[c.id,c.load_sectors]));
+  const route=["bay-bridge-0","bay-bridge-1","bay-village-0",
+    "bay-strand-0","bay-strand-1","bay-strand-2","bay-strand-3","bay-strand-4"];
+  // Decode the installed two-column decks independently of the sector bounds.
+  // At a join the receiving cell must be able to request both deck owners.
+  let previous;
+  const visited=new Set();
+  for(const id of route){
+    const deck=source.authored_layout.objects.find(o=>o.id===id);
+    assert.ok(deck?.solid && deck.yaw===0 && deck.terrain.columns===2,id);
+    const points=deck.terrain.points;
+    for(let i=0;i<points.length;i+=2){
+      const center=deck.position.map((v,k)=>v+deck.size[k]*(points[i][k]+points[i+1][k])/2);
+      const cell="s_"+Math.floor(center[0]/cell_m)+"_"+Math.floor(center[2]/cell_m);
+      visited.add(cell);
+      const loaded=cells.get(cell).flatMap(owner=>owners.get(owner));
+      assert.equal(loaded.filter(o=>o.id===id).length,1,id+" in "+cell);
+      if(i===0 && previous){
+        assert.ok(Math.hypot(...center.map((v,k)=>v-previous.center[k]))<.01,id);
+        assert.ok(loaded.some(o=>o.id===previous.id),previous.id+" into "+cell);
+      }
+      previous={id,center};
+    }
+  }
+  assert.ok(visited.size>1);
+});

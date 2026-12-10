@@ -273,7 +273,11 @@ impl WorldRuntime {
         self.round_players.remove(old); // the resumed driver now has the replacement connection ID
         let mut entity=self.game.entities.remove(old).unwrap();entity.id=new.into();entity.last_packet=None;
         self.game.entities.insert(new.into(),entity);
-        self.game.register_client(new.into(),connection.tx.clone(),connection.frame.clone(),connection.input.clone());true
+        self.game.register_client(new.into(),connection.tx.clone(),connection.frame.clone(),connection.input.clone());
+        // Admission starts at the team pad. Queue the retained body's terrain
+        // before spawn_ready instead of waiting up to six simulation ticks.
+        self.update_regional_land(Some(new));
+        true
     }
     pub fn leave(&mut self, id: &str) {
         if let Some(stream) = &mut self.regional { stream.forget(id); }

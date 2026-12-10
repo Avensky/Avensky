@@ -179,3 +179,42 @@ Next, repeat with the full catalog and compare a two-driver crossing and
 return on the opt-in terrain stream with the existing main-branch regional
 readiness tests. Keep the separate server streaming implementations apart
 until integration review.
+
+### Retained vehicle reconnect checkpoint
+
+Tested from draft head `dcde7a7` against the installed `binational_practice`
+map. Main `38420b5` has separate regional manifest, readiness and reconnect
+epoch tests. This change keeps the draft's ordered terrain stream separate.
+
+Before the fix, a reconnect at (-2000, -6000) received `spawn_ready` while
+the new connection still had the team pad's terrain. The next periodic check
+could take six simulation ticks. Resume now queues the retained car's terrain
+on that connection before spawn confirmation. It uses the same ordered delta
+builder as ordinary crossings. Unchanged cells and full-map clients need no delta.
+
+The in-process server regression moved two vehicles between windows. It checked
+body identity and pose through reassignment, compared the new connection's
+first delta with the original crossing, and checked independent sequences
+through both returns. The first car returned to its exact initial tile order.
+The test sets authoritative positions directly. It does not exercise sockets,
+rendering or a driven lap.
+
+The full 20-map catalog exported and read back 2,047 regional objects in 880
+sectors. All 19 legacy files matched their recorded sizes and SHA-256 digests.
+The package contains the regional layout and a source inventory. Retain the
+original legacy files for rollback. The selective-load test checked the eight
+installed bridge, village and strand deck sections, including both owners at
+each join. No migration or database changes were applied.
+
+All 11 focused Rust tests and 16 Node tests passed locally, including SQLite
+parking isolation, saved room recovery, and GPS return routes via either border
+crossing. Run from the repository root alongside the export and readback above.
+
+```sh
+cargo test --locked --manifest-path avenlab-server/Cargo.toml -- --test-threads=2 regional_land hub_characters_follow_walkers parking_is_exclusive_per_world profile_credentials_and_saved_worlds only_world_owner_can_switch parking_saved_edit_prunes regional_curb_parking_returns world_resume
+node --test frontend/tests/{unified-sector-packaging,unified-land-stream,world-garage-resume,binational-gps}.test.mjs
+```
+
+Next, capture a two-socket disconnect on the far side of a crossing, reconnect
+and drive back. Compare the received window with the full setup and verify
+saved ownership after a process restart. Keep the legacy fallback available.

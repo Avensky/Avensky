@@ -125,6 +125,10 @@ impl WorldRuntime {
     }
 
     pub(super) fn stream_regional_land(&mut self) {
+        self.update_regional_land(None);
+    }
+
+    pub(super) fn update_regional_land(&mut self, only: Option<&str>) {
         let Some(stream) = &mut self.regional else {
             return;
         };
@@ -144,6 +148,9 @@ impl WorldRuntime {
         // The ordered, reliable setup queue also carries these deltas. A slow
         // socket that overflows reconnects with a new complete starting window.
         for (id, window) in &mut stream.viewers {
+            if only.is_some_and(|viewer| viewer != id) {
+                continue;
+            }
             let Some(tx) = self.game.clients.get(id) else {
                 continue;
             };
@@ -295,6 +302,72 @@ mod tests {
         room.leave("a");
         assert!(room.regional.as_ref().unwrap().viewers.is_empty());
     }
+    #[test]
+    fn regional_land_resumes_at_retained_body_before_spawn_ready() {
+        let mut room = WorldRuntime::new(42, "binational_practice").unwrap();
+        let (mut old, setup) = join(&mut room, "old", Team::Red);
+        let (mut peer, _) = join(&mut room, "peer", Team::Blue);
+        while old.try_recv().is_ok() {}
+        while peer.try_recv().is_ok() {}
+        let body = room.physics.vehicles["old"].body;
+        let start = *room.physics.bodies[body].translation();
+        move_to(&mut room, "old", -2000., -6000.);
+        let away: Value = serde_json::from_str(&old.try_recv().unwrap()).unwrap();
+        assert!(!away["added"].as_array().unwrap().is_empty());
+        let retained = *room.physics.bodies[body].position();
+        room.detach("old");
+
+        let (tx, mut rx) = crate::outbox::channel();
+        let (frame, _) = watch::channel(None);
+        let (social, _) = watch::channel(None);
+        let (input_tx, input) = watch::channel(None);
+        let socket = crate::server::Connection {
+            tx, frame: frame.into(), social, input_tx, input, profile_id: None,
+            staging_session: None, world_id: Some(42), garage_departure: None, team: Team::Red,
+        };
+        room.join("new", socket.tx.clone(), socket.frame.clone(), socket.input.clone(), Some(Team::Red), 8);
+        let initial = room.admission_map("new", Team::Red, true);
+        let admission: Value = serde_json::from_str(&initial).unwrap();
+        assert_eq!(admission["regional_land"], setup["regional_land"]);
+        assert_eq!(admission["data"]["map_revision"], setup["data"]["map_revision"]);
+        while rx.try_recv().is_ok() {}
+        while peer.try_recv().is_ok() {}
+        // The peer is also due a delta. Resuming must not advance its sequence.
+        let peer_body = room.physics.vehicles["peer"].body;
+        let peer_start = *room.physics.bodies[peer_body].translation();
+        room.physics.bodies[peer_body].set_translation(retained.translation.vector, true);
+        assert!(room.resume("old", "new", &socket));
+        room.spawn("new", "brz").unwrap();
+        assert_eq!(room.physics.vehicles["new"].body, body);
+        assert_eq!(*room.physics.bodies[body].position(), retained);
+        assert!(!room.physics.vehicles.contains_key("old"));
+        let first: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(first["type"], "regional_land");
+        assert_eq!(first, away);
+        let ready: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(ready["type"], "spawn_ready");
+        assert_eq!(ready["newly_spawned"], false);
+        assert!(peer.try_recv().is_err());
+        move_to(&mut room, "new", start.x, start.z);
+        let peer_away: Value = serde_json::from_str(&peer.try_recv().unwrap()).unwrap();
+        assert_eq!(peer_away["sequence"], 1);
+        assert_eq!(peer_away["order"], away["order"]);
+        let back: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(back["sequence"], 2);
+        assert_eq!(back["map_revision"], setup["data"]["map_revision"]);
+        assert_eq!(back["world_id"], 42);
+        let first_tile = setup["regional_land"]["start"].as_u64().unwrap() as usize;
+        let count = setup["regional_land"]["count"].as_u64().unwrap() as usize;
+        let objects = setup["data"]["authored_layout"]["objects"].as_array().unwrap();
+        let ids: Vec<_> = objects[first_tile..first_tile + count].iter().map(|o| &o["id"]).collect();
+        assert_eq!(back["order"], json!(ids));
+        move_to(&mut room, "peer", peer_start.x, peer_start.z);
+        let peer_back: Value = serde_json::from_str(&peer.try_recv().unwrap()).unwrap();
+        assert_eq!(peer_back["sequence"], 2);
+        assert!(rx.try_recv().is_err());
+        assert!(peer.try_recv().is_err());
+    }
+
     #[test]
     fn regional_land_never_filters_editor_or_legacy_rooms() {
         let installed = WorldRuntime::new(7, "binational_practice").unwrap();
