@@ -355,3 +355,29 @@ failed strict mode while retaining complete costs for the other routes.
 
 Next, probe fallback lining gaps at the measured portal joints. Existing
 socket tests measure deck edges and do not cover the visual shoulders.
+
+### Visible lining at covered joints (base 14b475bdca255fa3050fe950f9c03ff28f9e6f6f)
+
+Run `node scripts/assets/tunnel_lining.mjs`. After checking the saved
+socket and collision revisions, the tool transforms the structural
+fallback triangles using the authored scale, heading and translation.
+It compares two sections 1 cm either side of each covered joint in one
+travel frame, including the reversed ascent. Horizontal probes measure
+both walls. Vertical probes measure the surfaces above and below the
+two lanes and both shoulders at offsets of 3 m and 9.3 m from center.
+Missing hits or differences over 0.1 mm fail the command.
+
+All 90 pairs across nine joints passed. The largest difference was
+0.045 mm using the offline geometry before GPU buffer conversion.
+A synthetic 10% taller bore preserved the deck sockets but exposed
+440 mm roof steps and 16 mm curb steps at both ends. Lowering the roof
+below the sample height produced eight missing upward hits. A rotated
+copy of the complete spine passed. These samples do not establish
+continuous coverage, physical shoulder support or vehicle clearance.
+
+Add `scripts/assets/test_tunnel_lining.mjs` to the 70-test command above.
+All 75 Node and two Python tests passed. The lining report repeated
+byte for byte and the delivery report stayed unchanged. No private
+geometry, renderer or device was used. Next, check guardrail placement
+overrides across saved layouts and separate deliberate visual-only runs
+from lost collision coverage.
