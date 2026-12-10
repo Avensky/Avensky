@@ -193,3 +193,21 @@ threshold, so that assertion cannot establish mark counts and is not
 included. Rerun the stock powered-exit suite with per-wheel intensity
 and receipt timing for FR-S, Camaro and Supra. The standalone harness
 also needs a 60 Hz rerun. Device and browser validation remain open.
+
+## DR-02 fading grip · parent `7fe3b35f222d5285675d5a1c966033befd3a621a`
+
+A delayed rear-wheel pose at 0.80 intensity still drew a 0.30 m segment
+when the latest matching wheel was down to 0.18. The corrected path
+retains the interpolated position and normal but caps rubber at the lower
+of the two intensities. The same receipt now emits no segment and resets
+the trail. A fresh slide must qualify again. Audio keeps its interpolated
+sample. No change to TCS, friction, packet layout or the 0.34/0.22 gates.
+
+The seven existing skid tests passed under Node 24 before editing.
+The new case failed on the original logic. All eight passed in an isolated
+V8 replay after stripping type annotations and using a local assertion
+adapter. Repeat `node --test frontend/tests/skid-trail.test.mjs` and the
+frontend typecheck in a full checkout. No rendered or device result.
+Next, measure powered exits by qualifying wheel receipts, including
+sustained real slip with TCS off. Check the rotating tow boom against
+the moving target and detach pose alongside the passing server rescues.
