@@ -76,30 +76,56 @@ function pavementBlocks(item: LayoutObject, zone: Site, floor: number, ceiling: 
   return false;
 }
 
+type AccessZone = Site & { name: string };
+
+function streetFrame(origin: V3, yaw: number, edge: number, span: number) {
+  const a = yaw * Math.PI / 180, u = Math.cos(a), v = -Math.sin(a);
+  const [x,,z] = origin;
+  const zone = (name: string, left: number, right: number, d: number) => {
+    const offset = (left + right) / 2;
+    return { name, x: x + offset*u, z: z + offset*v, u, v, w: right-left, d };
+  };
+  const walks = [
+    zone("Sidewalk", edge, edge + walk, span),
+    zone("Sidewalk", -edge - walk, -edge, span),
+  ];
+  return { zone, walks };
+}
+
+// Use the transformed straight approaches, including arms other than the
+// one that snapped. The curved returns are outside these rectangles.
+export function checkRoundaboutWalks(existing: LayoutObject[], members: LayoutObject[], pavementY: number) {
+  const zones: AccessZone[] = [];
+  for (const arm of members) {
+    if (!arm.piece.startsWith("section-street-")) continue;
+    const profile = roadProfile(arm.piece)!;
+    const { walks } = streetFrame(arm.position, arm.yaw, profile.width / 2, arm.size[2]);
+    zones.push(...walks);
+  }
+  checkZones(existing, zones, pavementY);
+}
+
 // Check after socket alignment. Keep the entrance through the parking aisle
 // clear to the alley, including where it crosses the lowered walk.
 export function checkStreetAccess(existing: LayoutObject[], lanes: number, origin: V3, yaw: number) {
   const profile = roadProfile("section-street-" + lanes)!;
   const edge = profile.width / 2, start = edge + walk + track, rear = start + lotWidth;
-  const a = yaw * Math.PI / 180, u = Math.cos(a), v = -Math.sin(a);
-  const [x,y,z] = origin;
-  const zone = (name: string, left: number, right: number, d: number) => {
-    const offset = (left + right) / 2;
-    return { name, x: x + offset*u, z: z + offset*v, u, v, w: right-left, d };
-  };
+  const span = profile.piece.size[2];
+  const { zone, walks } = streetFrame(origin, yaw, edge, span);
   // Keep the more specific driveway diagnostic where paths cross the
   // lowered entrance. Both paths otherwise run all the way to each socket.
-  const span = profile.piece.size[2];
   const zones = [
     zone("Street entrance", edge, rear, alley),
     zone("Visitor parking", start, rear, lotDepth),
     zone("Service alley", rear, rear + alley, span),
-    zone("Sidewalk", edge, edge + walk, span),
-    zone("Sidewalk", -edge - walk, -edge, span),
+    ...walks,
     zone("Bike track", edge + walk, start, span),
     zone("Bike track", -start, -edge - walk, span),
   ];
+  checkZones(existing, zones, origin[1]);
+}
 
+function checkZones(existing: LayoutObject[], zones: AccessZone[], y: number) {
   for (const item of existing) {
     if (!item.solid || (item.terrain && item.terrain.surface !== "firm")) continue;
     // Allow ground under the kit, but reserve already laid apron surfaces

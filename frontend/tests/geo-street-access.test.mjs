@@ -275,14 +275,66 @@ test("saved roundabouts accept either lot orientation at every exposed approach"
       const layout = parseLayoutText(layoutJSON(placed.layout));
       const group = layout.groups.find(g => g.id === placed.groupId);
       const street = layout.objects.find(o => o.piece === arm.piece && group.objectIds.includes(o.id));
-      const {lanes} = buildDrivingMap(layout.objects);
-      const label = kit.id+" approach "+arm.yaw+" lot rotation "+turn;
-      for (const [from,to] of [[arm,street],[street,arm]]) {
-        const joined = lanes.filter(l => l.road === from.id && l.next.some(i => lanes[i].road === to.id));
-        assert.equal(joined.length,kit.lanes,label+" lanes from "+from.id);
-      }
-      checkApproachPaths(layout,arm,profile,label);
+      checkApproach(layout,arm,street,kit,turn);
     }
+  }
+});
+
+function checkApproach(layout,arm,street,kit,turn) {
+  const {lanes} = buildDrivingMap(layout.objects);
+  const label = kit.id+" approach "+arm.yaw+" lot rotation "+turn;
+  for (const [from,to] of [[arm,street],[street,arm]]) {
+    const joined = lanes.filter(l => l.road === from.id && l.next.some(i => lanes[i].road === to.id));
+    assert.equal(joined.length,kit.lanes,label+" lanes from "+from.id);
+  }
+  checkApproachPaths(layout,arm,roadProfile(arm.piece),label);
+}
+
+test("every roundabout arm snaps back to either end of a saved street with parking", () => {
+  const center = [145,8,-63], yaw = 37;
+  for (const kit of circleKits) {
+    const circle = placeSceneKit(draftWith(),kit.id,null,center,yaw).layout;
+    const arms = circle.objects.filter(o => o.name === "Roundabout approach");
+    assert.equal(arms.length,kit.bearings.length);
+    for (const arm of arms) for (const turn of [0,180]) {
+      const profile = roadProfile(arm.piece);
+      const site = profilePoint(arm,profile,[0,profile.pavement,profile.piece.size[2]]);
+      const access = placeSceneKit(draftWith(),"street-access-"+(2*kit.lanes),null,site,arm.yaw+turn);
+      const saved = parseLayoutText(layoutJSON(access.layout));
+      const street = saved.objects.find(o => o.piece === arm.piece);
+      const placed = placeSceneKit(saved,kit.id,null,[145.2,8.2,-63],yaw+1,2);
+      placed.origin.forEach((value,i) => close(value,center[i]));
+      close(Math.cos((placed.yaw-yaw)*Math.PI/180),1);
+      const layout = parseLayoutText(layoutJSON(placed.layout));
+      assert.deepEqual(layout.objects.slice(0,saved.objects.length),saved.objects);
+      const joined = layout.objects.find(o => o.name === arm.name && Math.abs(o.yaw-arm.yaw)<.001);
+      assert.ok(joined,kit.id+" missing approach "+arm.yaw);
+      checkApproach(layout,joined,street,kit,turn);
+    }
+  }
+});
+
+test("reverse placement checks both sidewalks of the snapped Y and keeps the saved lot intact", () => {
+  const center = [145,8,-63], yaw = 37;
+  const circle = placeSceneKit(draftWith(),"circle-y",null,center,yaw).layout;
+  const arms = circle.objects.filter(o => o.name === "Roundabout approach");
+  const profile = roadProfile(arms[0].piece);
+  const site = profilePoint(arms[0],profile,[0,profile.pavement,profile.piece.size[2]]);
+  const lot = placeSceneKit(draftWith(),localKit,null,site,arms[0].yaw).layout;
+  for (const arm of arms) for (const side of [-1,1]) {
+    const [x,y,z] = profilePoint(arm,profile,[side*(profile.width/2+2.4),profile.pavement,17]);
+    const saved = parseLayoutText(layoutJSON({...lot,objects:[...lot.objects,wall(x,y,z)]}));
+    const before = structuredClone(saved);
+    // Separate the mouths by 1.5 m before snapping. The post by the
+    // attached socket is then beyond the end of the new sidewalk.
+    const a = arms[0].yaw*Math.PI/180;
+    const requested = [center[0]-1.5*Math.sin(a),center[1],center[2]-1.5*Math.cos(a)];
+    const preview = () => placeSceneKit(saved,"circle-y",null,requested,yaw,2);
+    if (arm === arms[0]) assert.doesNotThrow(() => placeSceneKit(saved,"circle-y",null,requested,yaw));
+    assert.throws(preview,/sidewalk.*Fence/i);
+    assert.deepEqual(saved,before);
+    saved.objects.at(-1).position[1] += 5;
+    assert.doesNotThrow(preview);
   }
 });
 

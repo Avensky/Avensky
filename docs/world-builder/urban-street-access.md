@@ -8,6 +8,16 @@ The road uses the existing lane graph and socket rules. The outboard tracks, par
 
 After snapping, preview checks the entrance, visitor bays, alley and the full length of both sidewalks and bike tracks. A conflict names the affected area and existing object. Move or rotate the kit and preview again. Adjacent alleys may share an edge. The check uses solid parts, conservative bounds for catalog objects, and a 3 m design envelope above the pavement. Flush garage aprons and marked traffic ribbons count as occupied. Firm grids use only the portion of each collision triangle inside the access area. Flat supporting ground can remain. Unpaved terrain, non-solid markings, later manual edits and copied groups are outside this check.
 
+## Adding a roundabout to a saved street
+
+Verified draft #547 at `ef66a1c999b07bb675eddbd67a6ce120a68c12da`. The live #520 branch was at `48ebbbd`, sharing ancestor `617515e`. The two change sets touched separate paths. Tests ran on #547 alone.
+
+A Coastal fork preview previously accepted a fence through the sidewalk after the magnet closed a 1.5 m gap. Preview now checks both sidewalks along each straight approach at the final position, including the arms away from the connection. It uses the same 3 m clearance rule as street access. Rejection leaves the saved lot untouched. Curved returns and the central island remain outside this check.
+
+From `frontend`, run `node --test --test-name-pattern="every roundabout arm|reverse placement" tests/geo-street-access.test.mjs`. All 54 reverse connections across 27 arms and both ends of saved streets passed lane, Rapier sidewalk and bike track checks after reopening. The six Y sidewalk cases rejected the fence at grade and accepted it 5 m higher.
+
+On Node 24 the 13 files below passed 92 tests before and 94 after the change with `--test-concurrency=1`. Frontend type checking and changed-file ESLint passed. Browser, physical phone and controller checks remain open. Next, check the curved outer walks for obstructions without reserving the open space inside a bend.
+
 ## Roundabout sidewalk continuity
 
 Verified draft #547 at `ba27d44` against its #520 base at `6c5f142`. No changed files overlapped since `617515e`. At 2.55 m from the pavement edge, a Rapier ray measured 150 mm on the circle and the street profile required 75 mm. New roundabouts now share the street's 2.6 m sidewalk with 100 mm bevels and a 2.4 m flat top. Older layouts retain their authored geometry, including any old step.
