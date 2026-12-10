@@ -28,6 +28,10 @@ const validId = (value: string) => /^[a-z][a-z0-9_-]*$/.test(value);
 const finite = (v: RoadV3) => Array.isArray(v) && v.length === 3 &&
   v.every(n => Number.isFinite(n) && Math.abs(n) < 1_000_000);
 const planLength = (a: RoadV3, b: RoadV3) => Math.hypot(a[0]-b[0], a[2]-b[2]);
+export function reviewGradeLimit(kind: RoadClass) {
+  return kind==="motorway" ? .09 : kind==="motorway_link" ? .12 :
+    kind==="parking_aisle" || kind==="mountain" ? .16 : .20;
+}
 export function roadGrade(a: RoadV3, b: RoadV3) {
   const horizontal = planLength(a,b);
   return horizontal < .001 ? Infinity : Math.abs(b[1]-a[1]) / horizontal;
@@ -104,8 +108,7 @@ export function auditRoadNetwork(net: RoadNetwork): RoadIssue[] {
       issue("illegal_motorway_uturn",l.id,"Use a grade-separated turnaround/interchange, not a motorway U-turn");
     const profile=pathProfile(l.path);
     if(profile.length<.1)issue("zero_length",l.id,"Road geometry needs nonzero planar length");
-    const gradeLimit=l.kind==="motorway"?.09:l.kind==="motorway_link"?.12:
-      l.kind==="parking_aisle"?.16:l.kind==="mountain"?.16:.20;
+    const gradeLimit=reviewGradeLimit(l.kind);
     if(profile.maxGrade>gradeLimit+1e-5)
       issue("steep_grade",l.id,`Maximum local grade ${(profile.maxGrade*100).toFixed(1)}% exceeds design-review ${gradeLimit*100}%`);
     if(l.structure==="tunnel" && (nodes.get(l.from)?.kind!=="tunnel_portal" &&

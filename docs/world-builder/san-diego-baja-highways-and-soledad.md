@@ -266,3 +266,49 @@ Node 24 passed 26 tests with zero skips using
 `node --test frontend/tests/{regional-road-network,gis-centerline-intake,binational-roads,geo-freeway-interchange}.test.mjs`.
 Next, measure both connector directions, pavement overlap and grades directly
 from the existing game generator while source verification remains open.
+
+### R06 generated connector comparison
+
+Parent `3e0384e`. With frontend dependencies installed, run from the root.
+
+```sh
+node frontend/scripts/review-905.mjs --compare-directions
+node --test frontend/tests/{regional-road-network,gis-centerline-intake,binational-roads,geo-freeway-interchange,geo-905-review}.test.mjs
+```
+
+The report uses the current binational generator, GPS lane turns and Rapier
+terrain colliders. The 64.5434 m connector is one two-way ribbon. Both
+straight lane tracks had support on all 816 probes. The eight GPS turns
+between the connector and its approaches have a different result.
+
+| Scenario | Turn probes | Missed both participating ribbons | Largest vertical separation on overlapping faces |
+| --- | ---: | ---: | ---: |
+| Generated two-way road | 826 | 14 | 0.1914 m |
+| Synthetic one-way toward SR 905 | 374 | 0 | 0.1821 m |
+| Synthetic one-way toward I-5 | 394 | 2 | 0.1775 m |
+
+The I-5 approach from `bi-i5-1-0` missed eight times. All eight found the
+western SR 905 surface instead. The turn from `bi-sr905-0` missed six times.
+One found the western section. Five had no qualifying pilot pavement within
+1 m vertically, starting near game x 1110.3562, z 2053.5267 at expected y
+6.2572. Overlap separation measures different surface heights at the same
+sample, not the size of a step experienced by a moving tire.
+
+The eastern section reaches +10.6496% from 339.9788 to 423.7516 m and
++9.4886% through 491.5689 m. Both exceed the shared 9% motorway screen.
+The command exits 1 for the baseline gaps and grades. All 30 tests and
+the strict district TypeScript check passed on Node 24.22.3. Tests bound
+the existing deficiencies and exercise synthetic failures independently.
+
+Samples use synthetic ±0.85 m offsets on each GPS chord at intervals up to
+0.25 m, including chord ends. Counts include repeated endpoints. The two
+one-way trials only change traffic and vertex order in separate in-memory
+layouts. They change the paths sampled and cannot establish actual direction,
+legal turns or lane count. No installed geometry changed. These static rays
+do not measure suspension, wheel loads, braking or multiplayer behavior.
+
+Next, use the shared profiles to compare tapered merge and diverge mouths
+on synthetic directed arms. Require explicit levels and movement permissions
+before real alignment work. Retain the original coastal return failure from
+the PR even though the retry on `133584e` passed. Neither outcome verifies
+vehicle contact on this connector.
