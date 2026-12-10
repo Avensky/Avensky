@@ -1,3 +1,4 @@
+import { fitRunning } from "./fitRunning";
 import { fitMotion, fitUprightWalk, fitVesperWalk, vesperWalkStride } from "./fitMotion";
 import { createHubSkirt } from "./hubSkirt";
 import { walkSource } from "./walkSource";
@@ -46,6 +47,7 @@ export function measureHubGait(root: Object3D): GaitRig {
   if (complete && (name === "Dorian" || name === "Vesper")) {
     // Fit once at the review speed. Gameplay advances the normalized keys
     // by resolved ground travel, so the clip cannot move the actor.
+    rig.runner = name;
     const speed = 1.05;
     const upright = fitUprightWalk(fitMotion(walkSource, rig, {
       loop: true, speed, maxStride: name === "Vesper" ? vesperWalkStride(rig) : undefined,
@@ -141,7 +143,7 @@ export const createHubCharacterEmotes = (
   loop("idle", 4.6, idlePose),
   rig.walk ? { id: "hub-walk", name: "walk", duration: 1, keys: rig.walk.keys }
     : loop("walk", 1, phase => sampleHubGait(phase / (Math.PI * 2), "walk", rig), 64),
-  ...(["brisk", "run"] as const).map(kind => loop(kind, 1, phase => sampleHubGait(phase / (Math.PI * 2), kind, rig), 64)),
+  ...(["brisk", "run"] as const).map(kind => loop(kind, 1, phase => fitRunning(phase / (Math.PI * 2), kind, rig), 64)),
   loop("backRun", 1, phase => sampleHubGait(phase / (Math.PI * 2), "run", rig, true), 64),
   loop("backWalk", 1, phase => sampleHubGait(phase / (Math.PI * 2), "backWalk", rig, true), 64),
   // Four precompiled variants fit server-owned rail geometry; animation

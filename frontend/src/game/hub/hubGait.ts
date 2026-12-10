@@ -8,6 +8,7 @@ export type GaitRig = {
   scale: number;
   skirtRoom?: number;
   feet: { l: GaitFootRig; r: GaitFootRig };
+  runner?: "Dorian" | "Vesper";
   walk?: { distance: number; keys: Emote["keys"] };
 };
 export const HUB_GAITS = {

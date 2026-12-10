@@ -7,7 +7,8 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { createServer } from 'vite';
 import { hubAuditRigs } from '../scripts/hub-audit-rigs.ts';
 import { dressedRig } from './support/hub-dressed-rig.mjs';
-import { HUB_GAITS, gaitCycleDistance, sampleGaitFoot, sampleHubGait } from '../src/game/hub/hubGait.ts';
+import { DEFAULT_GAIT_RIG, HUB_GAITS, gaitCycleDistance, sampleGaitFoot, sampleHubGait } from '../src/game/hub/hubGait.ts';
+import { fitRunning } from '../src/game/hub/fitRunning.ts';
 
 const clamp = value => Math.max(0, Math.min(1, value));
 function segmentDistance(a, b, c, d) {
@@ -54,6 +55,16 @@ function checkSkirtLayers(root, motion) {
       const [dress, lining, shoes] = [outer, inner, shoe].map(posedSurface);
       try {
         const pose = `${speed} m/s tick ${tick}`;
+        if (speed === 2.45 || speed === 5.15) {
+          for (const side of ['l', 'r']) {
+            const wrist = root.getObjectByName('hand_' + side).getWorldPosition(new Vector3());
+            const finger = root.getObjectByName('middle_03_' + side).getWorldPosition(new Vector3());
+            for (let i = 0; i <= 6; i++) {
+              const gap = dress.closestPointToPoint(wrist.clone().lerp(finger, i / 6)).distance - .035;
+              assert.ok(gap >= .005, `hand ${side} clears the moving skirt at ${pose} (${gap})`);
+            }
+          }
+        }
         lining.geometry.boundsTree = lining;
         shoes.geometry.boundsTree = shoes;
         assert.ok(!dress.intersectsGeometry(lining.geometry, identity), `two separate skirt layers at ${pose}`);
@@ -166,6 +177,40 @@ test('stance contact matches resolved ground speed and swing has a separate reco
   }
 });
 
+test('forward jog and sprint fit the arms and free foot without changing either support track', () => {
+  for (const pace of ['brisk', 'run']) {
+    const { contact } = HUB_GAITS[pace];
+    for (const runner of ['Dorian', 'Vesper']) {
+      const rig = { ...DEFAULT_GAIT_RIG, runner };
+      const skirt = { ...rig, skirtRoom: .068 };
+      assert.deepEqual(fitRunning(0, pace, rig), fitRunning(1, pace, rig));
+      const sample = fitRunning(.25, pace, rig);
+      assert.notDeepEqual(sample.left, sampleHubGait(.25, pace, rig).left);
+      assert.deepEqual(fitRunning(.25, pace, DEFAULT_GAIT_RIG), sampleHubGait(.25, pace));
+      for (let i = 0; i < 64; ++i) {
+        const phase = i / 64;
+        const base = sampleHubGait(phase, pace, rig);
+        const fitted = fitRunning(phase, pace, rig);
+        const dressed = fitRunning(phase, pace, skirt);
+        assert.deepEqual(dressed.pelvis, base.pelvis);
+        assert.equal(fitted.rise, base.rise);
+        assert.ok(Math.abs(fitted.head[0] + fitted.torso[0]) < .09, 'keep the gaze forward');
+        for (const side of ['l', 'r']) {
+          const p = (phase + (side === 'r' ? .5 : 0)) % 1;
+          const foot = base.feet[side];
+          assert.deepEqual(dressed.feet[side].slice(0, 3), foot.slice(0, 3));
+          if (p <= contact) {
+            assert.deepEqual(fitted.feet[side], foot);
+            assert.deepEqual(dressed.feet[side], foot);
+          } else if (p > contact + .1 && p < .7) {
+            assert.ok(fitted.feet[side][4] > dressed.feet[side][4], 'limit the heel inside the lining');
+          }
+        }
+      }
+    }
+  }
+});
+
 test('running pelvis passes through toe-off and landing without a height step', () => {
   const epsilon = 1e-6;
   for (const boundary of [0, HUB_GAITS.run.contact, .5, .5 + HUB_GAITS.run.contact]) {
@@ -208,6 +253,7 @@ test('dressed rigs keep hands clear of legs and stock garments throughout traver
       applyVillagerLook(model, characterLook({ id: female ? 'mara-vega' : 'jules-okafor', outfit: female ? 'shop-crew' : 'race-crew' }));
       const root = model.root, rig = measureHubGait(root);
       assert.equal(!!rig.walk, asset.name !== 'Rook', 'only Dorian and Vesper use the fitted walk');
+      assert.equal(rig.runner, asset.name === 'Rook' ? undefined : asset.name);
       const clips = buildEmoteClips(root, createHubCharacterEmotes(rig, measureHubVaultRig(root))),
         mixer = new AnimationMixer(root);
       const point = name => root.getObjectByName(name).getWorldPosition(new Vector3());

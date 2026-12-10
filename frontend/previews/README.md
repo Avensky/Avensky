@@ -60,22 +60,25 @@ For FBX, keep the skeleton at rest and the action in a separate take.
 An FBX with the first stride baked into its default transforms can bias
 both feet even when the animation channels are correct.
 
-The forward walk uses the [free Standard library](https://quaternius.itch.io/universal-animation-library)
+The forward gaits use the [free Standard library](https://quaternius.itch.io/universal-animation-library)
 by Quaternius (CC0), [no-root-motion GLB](https://github.com/Seyamalam/blood-league-kickoff/blob/aa02a4e6d8337a0604d2da131bcbbeb1f01badf0/public/assets/vendor/quaternius/universal-animation-library.glb)
 with SHA-256 `4c748767741a3e495d89667b9a218b690ba9810b9517a12e960780e3ca72c4e9`.
 
-The hub includes only the sampled CC0 `Walk_Loop` from this file. From
-`frontend/`, regenerate it with
+The hub samples `Walk_Loop`, `Jog_Fwd_Loop` and `Sprint_Loop`. From
+`frontend/`, regenerate all three with
 `node scripts/bake-hub-walk.mjs /path/to/universal-animation-library.glb`.
-The script checks the source digest before writing `src/game/hub/walkSource.ts`.
+The script checks the source digest before writing `src/game/hub/walkSource.ts`
+and `src/game/hub/runningSource.ts`.
 Keep source models, private garments and fitted hero exports out of git.
 
 At rig creation, Dorian and Vesper fit the walk at 1.05 m/s using the same
 solver as the importer. Vesper's Ribbon flares add clearance only to the
 raised foot. The hub adds its wrist roll and advances the two-step cycle
 using displayed travel and fitted stride length. Rook and incomplete rigs
-keep their procedural walk. Backpedal, brisk, run and traversal retain
-their own clips. The comparison's current side follows this selection.
+keep their procedural gaits. Brisk and run use compact mirrored samples for
+arm drive, trunk motion and recovery with the hub's existing contact timing.
+Backpedal and traversal retain their own clips. The comparison's current
+side follows this selection. See the [fit decisions and review notes](../../docs/animation/LOCOMOTION_REVIEW.md).
 
 | Source | Current | Speed |
 | --- | --- | --- |

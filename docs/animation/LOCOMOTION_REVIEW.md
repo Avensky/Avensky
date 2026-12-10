@@ -1,0 +1,52 @@
+# Dorian and Vesper movement review
+
+## Review record · December 10, 2026
+
+| Motion | Rig and outfit | Decision |
+| --- | --- | --- |
+| Forward walk, 1.05 m/s | Dorian in Race Crew and Vesper in Shop Crew | Keep the fitted walk. Check the last step into idle whenever the upper body changes. |
+| Layered skirt during the walk | Vesper in Shop Crew at `f8d0809` | **Provisional pass.** Keep the standing flare, separate overlapping panels and visible blue-grey ruffle. Recheck the high-speed silhouette in profile. |
+| Forward walk in trousers | Vesper in Ribbon flares, pants-04 | Keep the raised-foot clearance adjustment. Check the inside cuffs from behind. |
+| Brisk jog, 2.45 m/s, and sprint, 5.15 m/s | Dorian in Race Crew, Vesper in Shop Crew and Ribbon flares | Fitted candidates on PR #541. Awaiting visual review. |
+| Slow and fast backpedal | Dorian and Vesper | Existing reverse clips retained. Check the change of direction separately from forward motion. |
+
+Dorian and Rook share a saved career. Select the rig by its animation rig name.
+Rook remains the procedural comparison and fallback. Keep the server in control
+of travel, heading, collisions and traversal. The mixer follows displayed distance.
+
+## Fixes to carry forward
+
+| What showed up | What fixed it | What to inspect next time |
+| --- | --- | --- |
+| Hunched walk and a posture change at idle | Correct the average chest and gaze tilt while keeping nods and turns. | Watch the head from the side through acceleration and the last two steps. |
+| Vesper's stance and arm swing felt too broad | Shorten her walk cycle distance, narrow the stance and soften the arms. Keep hip drop tied to the free leg. | Check the supporting foot from the front. Keep Dorian's fit independent. |
+| Trouser cuffs touched in passing | Move only the raised foot out on the Ribbon flares. | Check both garment resolutions. Never widen the planted track to solve a passing-foot issue. |
+| Long steps split the dress or showed only the lining | Move the skirt and lining together in pelvis space with knee and heel clearance. Keep the whole waistband on its authored row of weights. | Check both heel strikes, toe-off and fast reverse steps. The ruffle should stay below the outer hem. |
+| Bright streaks looked like tears | Correct the lighting on inward pleat faces and retain the weave direction. | Orbit under a rim light. Check actual triangle intersections separately. |
+| The fix flattened the overlapping flaps | Preserve fold depth and shade tucked faces. Reduce horizontal travel on wider folds only. | Compare resting and moving profiles. Pulling the lining in equally brought back heel clipping. |
+| Raw jog and sprint leaned and twisted too far | Use the source rhythm with a smaller chest pitch and a steadier gaze. Time arm drive to the opposite knee. | Compare shoulders and wrists at the same travel speed and camera angle. |
+| Sprint hand and heel caught the skirt | Open the low arm arc to clear the waist. Keep the tested skirt hip rotation and ankle path and soften the extra shoe pitch. | Inspect the moving skirt as well as the isolated clip. Check both hands and the trailing heel through pace changes. |
+
+## Repeating the comparison
+
+Use the [motion source and local preview instructions](../../frontend/previews/README.md).
+The two new loops use Quaternius `Jog_Fwd_Loop` and `Sprint_Loop`. The bake
+samples arm and forearm swing, chest pitch and twist, pelvic roll and shoe
+pitch. The game retains its own stance, toe-off, stride length and flight
+timing. The brisk pace retains continuous support. Only the sprint has flight.
+
+Compare with `f8d0809` at the same speed. Start at 1.05 m/s, move through
+2.45 and 5.15 m/s, then return to a walk and idle. Check both profiles and
+a front three-quarter view. Look for a reaching leading foot, a delayed arm,
+a wrist snap or a sudden head tilt at either change of pace.
+
+- Run `AVENSKY_REQUIRE_DORIAN=1 node --test tests/hub-gait.test.mjs tests/humanoid-motion.test.mjs` from `frontend/` with the real rigs installed.
+- In the 672-frame local transition check at 60 Hz, Vesper's two skirt layers, exposed legs and shoes stayed clear. The ruffle reveal ranged from 5.4 to 8.1 cm. The smallest sampled hand clearance against the moving skirt was 4.8 cm using a 35 mm hand capsule.
+- The Ribbon flares showed no cuff contacts on either the garage or mobile mesh during the same speed changes. The smaller measured gap was about 2.6 mm on the mobile mesh. Recheck it before changing lateral foot travel.
+- These checks cover the named rigs, outfits and sampled poses. Physical phone playback, slopes, live multiplayer and other garments remain separate checks.
+
+## Next review
+
+Review the jog and sprint before moving on to dedicated braking and left/right
+turns. Watch the planted foot as the actor slows or changes heading. Keep the
+approved walk and the provisionally accepted skirt as the comparison baseline.
