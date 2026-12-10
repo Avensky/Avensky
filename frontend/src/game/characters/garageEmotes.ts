@@ -55,6 +55,8 @@ type Pose = {
   /** Right index contact relative to the resting head, in model-space metres. */
   rightAtHair?: XYZ;
   joinIndexTips?: boolean;
+  /** Separation in metres between the two index pads for a pointing gesture. */
+  indexPadGap?: number;
   fingers?: readonly [HandShape | null, HandShape | null];
   wristLeft?: number;
   wrist?: number;
@@ -580,6 +582,14 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
       if (pose.joinIndexTips && left && right && leftRig?.index && rightRig?.index) {
         const leftTip = leftRig.index[2].getWorldPosition(new Vector3());
         const rightTip = rightRig.index[2].getWorldPosition(new Vector3());
+        if (pose.indexPadGap !== undefined) {
+          // The last joint is the base of the distal phalanx. Include its
+          // length before solving each wrist, keeping the pads on their own
+          // side of the midpoint even when the rig or actor yaw changes.
+          const offset = new Vector3(pose.indexPadGap * .5, 0, 0).applyQuaternion(modelRotation);
+          leftTip.lerp(leftRig.index[1].getWorldPosition(new Vector3()), -.60).sub(offset);
+          rightTip.lerp(rightRig.index[1].getWorldPosition(new Vector3()), -.60).add(offset);
+        }
         const meeting = leftTip.clone().lerp(rightTip, .5);
         // Bring the fingertips together while keeping the authored elbow arc.
         for (const [arm, rig, palm, tip] of [[left, leftRig, pose.leftPalm, leftTip], [right, rightRig, pose.rightPalm, rightTip]] as const) {

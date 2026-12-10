@@ -16,6 +16,8 @@ Counts describe resolver IDs. The same motion can have more than one use.
 
 ## Playback and contact review
 
+- **Fingertip taps** in Shy (031, Fingertip fidget) and Expressions (051, Fingertip plea) turn both palms toward the torso, keep the thumb side up and bring only the index fingers together twice. The skeleton check estimates each fingertip beyond its last joint and allows 8 mm for each pad. Review the actual finger meshes at both contacts.
+
 - **Taxi pickup** uses Hail a cab while waiting and Thank the driver when ready. Both reuse the standing keys with separate hub IDs. The first stationary frame starts the gesture. Walking interrupts it. The same stage cannot repeatedly start it while the controller remains active. Riding has no standing cue. Taxi authority stays with the server.
 - **Solo interactions** include Double knock, Press elevator button, Offer a handshake and High five. They play in Wardrobe. The hub has separate contact-aware clips for handshakes and high fives.
 - **Social gestures** include After you, Wait for me, Keep it quiet, No idea, Double fist pump and Stretch break. Search by name or action. Check the palms, lips, hair, sleeves and waistband on dressed characters before signing off.

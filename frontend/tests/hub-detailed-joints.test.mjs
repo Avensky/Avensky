@@ -302,6 +302,53 @@ test("paired greetings align palms or curled knuckles across body sizes and fade
   } finally {await vite.close();}
 });
 
+test("Fingertip fidget and plea tap twice with inward palms, raised thumbs and separated pads", async () => {
+  const vite=await createServer({
+    mode:"staging",server:{middlewareMode:true,hmr:false,ws:false},
+    appType:"custom",logLevel:"error",optimizeDeps:{noDiscovery:true,include:[]},
+  });
+  try {
+    const {buildEmoteClips,driverHand,findGaragePreviewEmote}=await vite.ssrLoadModule("/src/game/characters/garageEmotes.ts");
+    for (const gender of ["female","male"]) {
+      const path=new URL(`./fixtures/villager-${gender}-rig.json`,import.meta.url);
+      const {scene}=await new GLTFLoader().parseAsync(await readFile(path,"utf8"),"");
+      const parent=new Group(), mixer=new AnimationMixer(scene);
+      parent.add(scene);
+      parent.rotation.y=gender==="male" ? .69 : 0;
+      parent.updateMatrixWorld(true);
+      const hands=["l","r"].map(side=>driverHand(scene,side));
+      const point=bone=>parent.worldToLocal(bone.getWorldPosition(new Vector3()));
+      for (const id of ["031","051"]) {
+        const [clip]=buildEmoteClips(scene,[findGaragePreviewEmote(id,false)]);
+        const action=mixer.clipAction(clip);
+        action.play(); action.paused=true;
+        let taps=0, touching=false;
+        for (let i=0;i<200;i++) {
+          action.time=clip.duration*i/200;
+          mixer.update(0); parent.updateMatrixWorld(true);
+          const tips=hands.map((hand,k)=>{
+            const pad=point(hand.index[2]).lerp(point(hand.index[1]),-.60);
+            if (i>=66 && i<=138) {
+              const normal=hand.palm.clone().transformDirection(hand.hand.matrixWorld);
+              const forward=new Vector3(0,0,1).applyQuaternion(parent.quaternion);
+              assert.ok(normal.dot(forward)<-.85,"palm toward torso");
+              assert.ok(point(hand.thumb[0]).y > point(named(scene,k?"pinky_01_r":"pinky_01_l")).y+.03);
+              assert.ok(pad.clone().sub(point(hand.index[0])).normalize().x*(k?1:-1)>.93);
+            }
+            return pad;
+          });
+          assert.ok(tips[0].x-tips[1].x>.014,`${gender} ${id} crossed fingers at ${i}`);
+          const close=tips[0].distanceTo(tips[1])<.019;
+          if (close && !touching) taps++;
+          touching=close;
+        }
+        assert.equal(taps,2,`${gender} ${id}`);
+        mixer.stopAllAction(); mixer.uncacheClip(clip);
+      }
+    }
+  } finally {await vite.close();}
+});
+
 test("Roadside carrying variants keep the fitted fallback bag on the left knuckle and clear of both legs", async () => {
   const vite=await createServer({
     mode:"staging",server:{middlewareMode:true,hmr:false,ws:false},
