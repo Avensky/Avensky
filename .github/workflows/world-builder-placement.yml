@@ -5,6 +5,12 @@ on:
       - 'frontend/src/worldBuilder/**'
       - 'frontend/src/world/*hreeCity*.ts*'
       - 'frontend/src/world/CityScene.tsx'
+      - 'frontend/src/world/regionalManifest.ts'
+      - 'frontend/tests/regional-*.test.mjs'
+      - 'frontend/tests/fixtures/regional-contract.json'
+      - 'scripts/build-regional-contract.mjs'
+      - 'avenlab-server/src/world/regional_manifest.rs'
+      - 'avenlab-server/src/server/tests/regional.rs'
       - 'frontend/src/store/presentation/renderSettingsStore.ts'
       - 'frontend/src/game/alpha/ModeSelection.tsx'
       - 'frontend/scripts/staging-tricity-models.json'
@@ -95,6 +101,10 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci
+      - name: Verify regional source contracts and the two-sector fixture
+        run: |
+          node scripts/build-regional-contract.mjs --check
+          node --test frontend/tests/regional-manifest.test.mjs frontend/tests/regional-contract-fixture.test.mjs
       - run: node scripts/build-three-city-properties.mjs --check
       - run: node scripts/build-binational-practice.mjs --check
       - run: node scripts/build-driving-map.mjs binational_practice --check
@@ -141,6 +151,8 @@ jobs:
           node-version: 24
       - name: Verify district spawns, individual building colliders and the P1 ramp
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml three_cities
+      - name: Verify regional candidate admission and preservation on failure
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional
       - run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
       - name: Drive the district starts, underground ramps and four-lane viaduct with two players
         env:

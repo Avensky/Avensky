@@ -358,7 +358,13 @@ impl PhysicsWorld {
     /// Fresh isolated editor physics, constructed before replacing its old runtime.
     pub fn from_editor_document(file: crate::world::block_colliders::BlockColliderFile) -> anyhow::Result<Self> {
         let file=crate::world::block_colliders::validate_block_collider_file(file)?;
-        let mut world=Self::new();world.block_world.tile_size=Some(file.cell);world.install_map(Arc::new(file));world.update_loaded_blocks_around_players();Ok(world)
+        let manifest = file.regional_manifest.clone();
+        let mut world=Self::new();world.block_world.tile_size=Some(file.cell);world.install_map(Arc::new(file));world.update_loaded_blocks_around_players();
+        if let Some(manifest) = manifest {
+            world.query_pipeline.update(&world.colliders);
+            manifest.validate_anchor_support(&world)?;
+        }
+        Ok(world)
     }
 
     pub fn for_harbor_room(world:usize,map:&str)->anyhow::Result<Self>{
@@ -403,6 +409,12 @@ impl PhysicsWorld {
             );
         }
 
+        // Opt-in regional maps also prove their saved anchors against candidate
+        // Rapier bodies before any current chunks are removed. Legacy maps do
+        // not pay for this additional candidate build.
+        if file.regional_manifest.is_some() {
+            Self::from_editor_document(file.clone())?;
+        }
         let requested = Arc::new(file);
 
         // New definition is valid. Now remove previous chunks.

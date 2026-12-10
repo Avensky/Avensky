@@ -1,0 +1,645 @@
+{
+  "schema_version": 2,
+  "map_id": "road_precision",
+  "coordinate_system": {
+    "units": "meters",
+    "up_axis": "y",
+    "forward_axis": "+z"
+  },
+  "cell": [
+    288,
+    200
+  ],
+  "surface": {
+    "road_y": 6
+  },
+  "layout": {
+    "kind": "fixed_grid",
+    "origin": [
+      0,
+      0
+    ],
+    "size": [
+      1,
+      1
+    ]
+  },
+  "visuals": [],
+  "roads": [],
+  "buildings": [],
+  "authored_layout": {
+    "format": "avenlab-world-layout",
+    "version": 1,
+    "map_id": "road_precision",
+    "title": "U4 two-sector contract fixture",
+    "base": "replace",
+    "objects": [
+      {
+        "id": "u4-land-west",
+        "name": "u4-land-west",
+        "piece": "terrain-grid",
+        "position": [
+          -64,
+          0.6799999999999999,
+          -20
+        ],
+        "size": [
+          128,
+          5.12,
+          88
+        ],
+        "color": "#708749",
+        "terrain": {
+          "surface": "grass",
+          "columns": 2,
+          "points": [
+            [
+              -0.5,
+              0,
+              -0.5
+            ],
+            [
+              0.5,
+              1,
+              -0.5
+            ],
+            [
+              -0.5,
+              0,
+              0.5
+            ],
+            [
+              0.5,
+              1,
+              0.5
+            ]
+          ]
+        },
+        "parts": [],
+        "yaw": 0,
+        "solid": true,
+        "locked": false
+      },
+      {
+        "id": "u4-road-west",
+        "name": "u4-road-west",
+        "piece": "terrain-grid",
+        "position": [
+          -48,
+          2.16,
+          0
+        ],
+        "size": [
+          96,
+          3.84,
+          8.5
+        ],
+        "color": "#505457",
+        "terrain": {
+          "surface": "firm",
+          "columns": 2,
+          "points": [
+            [
+              -0.5,
+              0,
+              0.5
+            ],
+            [
+              -0.5,
+              0,
+              -0.5
+            ],
+            [
+              0,
+              0.5,
+              0.5
+            ],
+            [
+              0,
+              0.5,
+              -0.5
+            ],
+            [
+              0.5,
+              1,
+              0.5
+            ],
+            [
+              0.5,
+              1,
+              -0.5
+            ]
+          ],
+          "traffic": "two-way"
+        },
+        "parts": [],
+        "yaw": 0,
+        "solid": true,
+        "locked": false
+      },
+      {
+        "id": "u4-water-west",
+        "name": "u4-water-west",
+        "piece": "coastal-water-visual",
+        "position": [
+          -64,
+          -2,
+          44
+        ],
+        "size": [
+          128,
+          2,
+          40
+        ],
+        "yaw": 0,
+        "color": "#2b7187",
+        "locked": false,
+        "solid": false,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "u4-land-east",
+        "name": "u4-land-east",
+        "piece": "terrain-grid",
+        "position": [
+          64,
+          5.8,
+          -20
+        ],
+        "size": [
+          128,
+          5.120000000000002,
+          88
+        ],
+        "color": "#708749",
+        "terrain": {
+          "surface": "grass",
+          "columns": 2,
+          "points": [
+            [
+              -0.5,
+              0,
+              -0.5
+            ],
+            [
+              0.5,
+              1,
+              -0.5
+            ],
+            [
+              -0.5,
+              0,
+              0.5
+            ],
+            [
+              0.5,
+              1,
+              0.5
+            ]
+          ]
+        },
+        "parts": [],
+        "yaw": 0,
+        "solid": true,
+        "locked": false
+      },
+      {
+        "id": "u4-road-east",
+        "name": "u4-road-east",
+        "piece": "terrain-grid",
+        "position": [
+          48,
+          6,
+          0
+        ],
+        "size": [
+          96,
+          3.84,
+          8.5
+        ],
+        "color": "#505457",
+        "terrain": {
+          "surface": "firm",
+          "columns": 2,
+          "points": [
+            [
+              -0.5,
+              0,
+              0.5
+            ],
+            [
+              -0.5,
+              0,
+              -0.5
+            ],
+            [
+              0,
+              0.5,
+              0.5
+            ],
+            [
+              0,
+              0.5,
+              -0.5
+            ],
+            [
+              0.5,
+              1,
+              0.5
+            ],
+            [
+              0.5,
+              1,
+              -0.5
+            ]
+          ],
+          "traffic": "two-way"
+        },
+        "parts": [],
+        "yaw": 0,
+        "solid": true,
+        "locked": false
+      },
+      {
+        "id": "u4-water-east",
+        "name": "u4-water-east",
+        "piece": "coastal-water-visual",
+        "position": [
+          64,
+          -2,
+          44
+        ],
+        "size": [
+          128,
+          2,
+          40
+        ],
+        "yaw": 0,
+        "color": "#2b7187",
+        "locked": false,
+        "solid": false,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "u4-bridge-deck",
+        "name": "Shared upper deck",
+        "piece": "terrain-grid",
+        "position": [
+          0,
+          14,
+          0
+        ],
+        "size": [
+          54.01040764008565,
+          0.02,
+          54.01040764008565
+        ],
+        "color": "#6b7075",
+        "terrain": {
+          "surface": "firm",
+          "columns": 2,
+          "points": [
+            [
+              -0.5,
+              0,
+              -0.3887176
+            ],
+            [
+              -0.3887176,
+              0,
+              -0.5
+            ],
+            [
+              0.3887176,
+              0,
+              0.5
+            ],
+            [
+              0.5,
+              0,
+              0.3887176
+            ]
+          ],
+          "traffic": "two-way"
+        },
+        "parts": [],
+        "yaw": 0,
+        "solid": true,
+        "locked": false
+      },
+      {
+        "id": "u4-protected-plot",
+        "name": "Protected parcel",
+        "piece": "terrain-grid",
+        "position": [
+          -64,
+          2.94,
+          -32
+        ],
+        "size": [
+          16,
+          0.6399999999999997,
+          16
+        ],
+        "color": "#87985f",
+        "terrain": {
+          "surface": "grass",
+          "columns": 2,
+          "points": [
+            [
+              -0.5,
+              0,
+              -0.5
+            ],
+            [
+              0.5,
+              1,
+              -0.5
+            ],
+            [
+              -0.5,
+              0,
+              0.5
+            ],
+            [
+              0.5,
+              1,
+              0.5
+            ]
+          ]
+        },
+        "parts": [],
+        "yaw": 0,
+        "solid": true,
+        "locked": true
+      }
+    ],
+    "ground": false,
+    "repeat": false,
+    "spawns": [
+      {
+        "id": "spawn-u4-west",
+        "team": "red",
+        "position": [
+          -80,
+          2.8,
+          -2
+        ],
+        "yaw": 90
+      },
+      {
+        "id": "spawn-u4-east",
+        "team": "blue",
+        "position": [
+          80,
+          9.2,
+          2
+        ],
+        "yaw": -90
+      }
+    ],
+    "groups": [
+      {
+        "id": "u4-west",
+        "name": "West sector",
+        "kind": "district",
+        "parentId": null,
+        "objectIds": [
+          "u4-land-west",
+          "u4-road-west",
+          "u4-water-west",
+          "u4-bridge-deck"
+        ]
+      },
+      {
+        "id": "u4-east",
+        "name": "East sector",
+        "kind": "district",
+        "parentId": null,
+        "objectIds": [
+          "u4-land-east",
+          "u4-road-east",
+          "u4-water-east"
+        ]
+      },
+      {
+        "id": "u4-parcel",
+        "name": "Protected parcel",
+        "kind": "block",
+        "parentId": "u4-west",
+        "objectIds": [
+          "u4-protected-plot"
+        ],
+        "bounds": {
+          "min": [
+            -72,
+            2,
+            -40
+          ],
+          "max": [
+            -56,
+            5,
+            -24
+          ]
+        }
+      }
+    ]
+  },
+  "team_spawns": {
+    "red": [
+      {
+        "chunk": [
+          0,
+          0
+        ],
+        "local": [
+          -80,
+          -2
+        ],
+        "yaw": 1.5707963267948966,
+        "surface_y": 2.8
+      }
+    ],
+    "blue": [
+      {
+        "chunk": [
+          0,
+          0
+        ],
+        "local": [
+          80,
+          2
+        ],
+        "yaw": -1.5707963267948966,
+        "surface_y": 9.2
+      }
+    ]
+  },
+  "metadata": {
+    "building_collider_count": 0,
+    "road_collider_count": 0
+  },
+  "regional_manifest": {
+    "world_id": "avensky-u4-pilot",
+    "coordinate_frame": {
+      "id": "u4-local-y-up-v1",
+      "units": "meters",
+      "up_axis": "y",
+      "horizontal_scale": 1,
+      "vertical_scale": 1,
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "sectors": [
+      {
+        "id": "u4-west",
+        "bounds": [
+          -128,
+          -64,
+          0,
+          64
+        ],
+        "object_ids": [
+          "u4-land-west",
+          "u4-road-west",
+          "u4-water-west",
+          "u4-bridge-deck",
+          "u4-protected-plot"
+        ],
+        "dependencies": [],
+        "source_hash": "5c23b83785186848136048e956b5607cc802a79bf42a0312c180856ec35cea0d"
+      },
+      {
+        "id": "u4-east",
+        "bounds": [
+          0,
+          -64,
+          128,
+          64
+        ],
+        "object_ids": [
+          "u4-land-east",
+          "u4-road-east",
+          "u4-water-east"
+        ],
+        "dependencies": [
+          "u4-bridge-deck"
+        ],
+        "source_hash": "51b730709e1d3e0b95e4e68fa1abeefad99a1de1dd89a90fa57fe0011a20fff0"
+      }
+    ],
+    "shared_features": [
+      {
+        "object_id": "u4-bridge-deck",
+        "owner_sector_id": "u4-west",
+        "sector_ids": [
+          "u4-west",
+          "u4-east"
+        ]
+      }
+    ],
+    "anchors": [
+      {
+        "id": "u4-saved-upper-deck",
+        "sector_id": "u4-west",
+        "surface_id": "u4-bridge-deck",
+        "deck_id": "u4-bridge-deck",
+        "position": [
+          -8,
+          14,
+          -8
+        ]
+      }
+    ],
+    "protected_object_ids": [
+      "u4-protected-plot"
+    ],
+    "format": "avensky-regional-manifest",
+    "version": 1,
+    "map_id": "road_precision",
+    "source_hash": "fdbcc837ae81a8487a4fe5042ff4027db677f892859c379ba9398286846e3460",
+    "artifacts": [
+      {
+        "sector_id": "u4-west",
+        "kind": "geometry",
+        "contract": "authored-primitives-v1",
+        "input_hash": "5c23b83785186848136048e956b5607cc802a79bf42a0312c180856ec35cea0d"
+      },
+      {
+        "sector_id": "u4-west",
+        "kind": "collision",
+        "contract": "rapier-authored-primitives-v1",
+        "input_hash": "5c23b83785186848136048e956b5607cc802a79bf42a0312c180856ec35cea0d"
+      },
+      {
+        "sector_id": "u4-west",
+        "kind": "navigation",
+        "contract": "driving-lanes-v1",
+        "input_hash": "5c23b83785186848136048e956b5607cc802a79bf42a0312c180856ec35cea0d"
+      },
+      {
+        "sector_id": "u4-west",
+        "kind": "water",
+        "contract": "authored-water-v1",
+        "input_hash": "5c23b83785186848136048e956b5607cc802a79bf42a0312c180856ec35cea0d"
+      },
+      {
+        "sector_id": "u4-east",
+        "kind": "geometry",
+        "contract": "authored-primitives-v1",
+        "input_hash": "51b730709e1d3e0b95e4e68fa1abeefad99a1de1dd89a90fa57fe0011a20fff0"
+      },
+      {
+        "sector_id": "u4-east",
+        "kind": "collision",
+        "contract": "rapier-authored-primitives-v1",
+        "input_hash": "51b730709e1d3e0b95e4e68fa1abeefad99a1de1dd89a90fa57fe0011a20fff0"
+      },
+      {
+        "sector_id": "u4-east",
+        "kind": "navigation",
+        "contract": "driving-lanes-v1",
+        "input_hash": "51b730709e1d3e0b95e4e68fa1abeefad99a1de1dd89a90fa57fe0011a20fff0"
+      },
+      {
+        "sector_id": "u4-east",
+        "kind": "water",
+        "contract": "authored-water-v1",
+        "input_hash": "51b730709e1d3e0b95e4e68fa1abeefad99a1de1dd89a90fa57fe0011a20fff0"
+      }
+    ]
+  }
+}
