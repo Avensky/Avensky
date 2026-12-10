@@ -32,3 +32,40 @@ suite passed 48. No skips. Both CLI outputs matched, with exits 0 and 1.
 ESLint passed for both new modules. These are synthetic static ray
 screens. Next, compare the same poses with the server suspension and
 keep moving, weather and multiplayer evidence separate.
+
+## Matched server suspension checks
+
+Validation parent `9964f91fb8e600ff88f3beb3065a1a4d6139d048`. Compared
+main `38420b5`, #520 `48ebbbd`, #542 `28575b8` and #547 `12dcb76`.
+The saved Three Cities fixture, live graph wrapper, deck sampler, vehicle
+setup and wheel solver match all four. The lane builder and authored
+layout implementation differ on #520 and #547. Only this branch ran.
+
+From the repository root on Linux with Node 24, frontend dependencies,
+stable Rust and the locked server dependencies cached locally, run
+
+```sh
+node scripts/validation/viaduct-wheel-contact.mjs --from-gardens
+node scripts/validation/viaduct-wheel-contact.mjs --from-gardens --pickup
+```
+
+Each command uses the same 1,365 GPS poses as the static footprint
+screen above. The BRZ and Sierra use their server axle positions and
+track widths. The report lists front and rear axle Z followed by front
+and rear track width, in metres. For each vehicle the server refreshes
+suspension snapshots at nominal ride height and tangent yaw on both
+the intact layout and the in-memory copy without ring-1. Each turn
+reports the histogram from zero to four grounded wheels, the first loss
+and the first zero-contact pose, with zero-based sample indices.
+
+The outbound commands exit 1 on any loss. The default command keeps
+the earlier ring-0 closure and its separate regression limits. There
+is no steering, braking, weather simulation or network session here.
+
+Node 24.22.3 passed all 32 road tests and 48 paired recovery tests.
+The 17 Rust authored-layout tests passed. The matched offline server
+checks completed for the BRZ and Sierra. Both controls retained all
+four contacts at every pose. Review the outbound diagnostics before
+using these turns with a closed panel. Next, use the recorded index
+and yaw to trace individual wheel support by collider and compare with
+moving braking passes. Keep those results separate from the static screen.
