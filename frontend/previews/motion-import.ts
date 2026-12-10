@@ -3,7 +3,7 @@ import { AnimationMixer, Color, LoopOnce, DirectionalLight, GridHelper, Hemisphe
 import { buildEmoteClips, type Emote } from "../src/game/characters/garageEmotes";
 import { createHubCharacterEmotes, measureHubGait, measureHubVaultRig } from "../src/game/hub/hubCharacterMotion";
 import { gaitCycleDistance } from "../src/game/hub/hubGait";
-import { importMotion, readMotionFile } from "../scripts/humanoid-motion";
+import { fitUprightWalk, fitVesperWalk, importMotion, readMotionFile, vesperWalkStride, walkStopSample } from "../scripts/humanoid-motion";
 import { selectAuditRigs } from "../scripts/hub-audit-rigs";
 import { loadAuditHero } from "./audit-hero";
 
@@ -12,6 +12,7 @@ const status = get("status"), file = get<HTMLInputElement>("file"), clip = get<H
 const gait = get<HTMLSelectElement>("gait"), view = get<HTMLSelectElement>("view");
 const play = get<HTMLButtonElement>("play"), save = get<HTMLButtonElement>("save");
 const seek = get<HTMLInputElement>("time"), slow = get<HTMLInputElement>("slow"), loop = get<HTMLInputElement>("loop");
+const stop = get<HTMLInputElement>("stop");
 const speeds = { idle: 0, walk: 1.05, brisk: 2.45, run: 5.15 };
 const canvas = document.querySelector("canvas")!;
 const ctx = canvas.getContext("2d")!;
@@ -44,38 +45,49 @@ async function start() {
     ctx.font = "600 " + size + "px Arial, sans-serif";
     ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(text, x, y, 576);
   };
+  const repeats = () => loop.checked && !stop.checked;
+  const length = (motion: Emote) => stop.checked ? walkStopSample(0, clips[0].duration).length : motion.duration;
   function render(seconds: number) {
     if (!candidate) return;
     const kind = gait.value as keyof typeof speeds;
     const speed = speeds[kind];
-    const period = kind === "idle" ? clips[0].duration : gaitCycleDistance(kind, rig.scale) / speed;
+    const review = stop.checked ? walkStopSample(seconds, clips[0].duration) : undefined;
+    const weight = review?.idleWeight ?? 0;
+    const period = review || kind === "idle" ? clips[0].duration : gaitCycleDistance(kind, rig.scale) / speed;
     const angle = view.value;
     camera.position.set(angle === "Side" ? 7 : angle === "Front" ? 0 : 4, 1.48, angle === "Side" ? 0 : 6);
     camera.lookAt(0, .9, 0);
     // The same prepared mesh and camera serve both halves. Stop and restore
     // all bindings between samples so neither pose can bleed into the other.
-    grid.position.z = -((seconds * speed) % .5);
+    grid.position.z = -(((review?.walkingSeconds ?? seconds) * speed) % .5);
     ctx.fillStyle = "#0d1a20"; ctx.fillRect(0, 0, 1280, 720);
     label("AVENSKY     /     MOTION COMPARISON", 24, 34, 17, "#7beac6");
-    label(hero.name + "    /    " + gait.selectedOptions[0].text.split(" · ")[0], 24, 83, 34);
-    label(angle + "     •     " + speed.toFixed(2) + " m/s     •     " + (slow.checked ? "0.5×" : "1×"), 1256, 79, 20, "#b7cccd", "right");
-    for (const [i, motion] of clips.entries()) {
+    label(hero.name + "    /    " + (review ? "Walk to idle" : gait.selectedOptions[0].text.split(" · ")[0]), 24, 83, 34);
+    label(angle + "     •     " + (speed * (1 - weight)).toFixed(2) + " m/s     •     " + (slow.checked ? "0.5×" : "1×"), 1256, 79, 20, "#b7cccd", "right");
+    for (const [i, motion] of clips.slice(0, 2).entries()) {
       const action = mixer.clipAction(motion);
       action.play(); action.paused = true;
       action.time = !i ? (seconds % period) / period * motion.duration :
         loop.checked ? seconds % motion.duration : Math.min(seconds, motion.duration);
       if (i && !loop.checked) { action.clampWhenFinished = true; action.setLoop(LoopOnce, 1); }
+      const idle = review ? mixer.clipAction(clips[2]) : undefined;
+      if (idle) {
+        action.setEffectiveWeight(1 - weight);
+        idle.play(); idle.paused = true;
+        idle.time = seconds % clips[2].duration;
+        idle.setEffectiveWeight(weight);
+      }
       mixer.update(0); root.updateMatrixWorld(true); renderer.render(scene, camera);
       ctx.drawImage(renderer.domElement, 24 + i * 620, 104);
-      action.stop();
+      action.stop(); idle?.stop();
     }
     ctx.fillStyle = "#80edd0"; ctx.fillRect(24, 645, 612, 4);
     ctx.fillStyle = "#f6be77"; ctx.fillRect(644, 645, 612, 4);
-    label("CURRENT", 24, 690, 20, "#80edd0");
-    label("Avensky", 154, 690, 22);
-    label("IMPORTED", 644, 690, 20, "#f6be77");
-    label(candidate.name.replace(/_Loop$/i, "").replaceAll("_", " "), 780, 690, 22);
-    seek.valueAsNumber = loop.checked ? (seconds / candidate.duration) % 1 : Math.min(1, seconds / candidate.duration);
+    label(review ? "BEFORE" : "CURRENT", 24, 690, 20, "#80edd0");
+    label(review ? "Imported walk" : "Avensky", 154, 690, 22);
+    label(review ? "AFTER" : "IMPORTED", 644, 690, 20, "#f6be77");
+    label(review ? hero.name + " · Revised walk" : candidate.name.replace(/_Loop$/i, "").replaceAll("_", " "), 780, 690, 22);
+    seek.valueAsNumber = repeats() ? (seconds / candidate.duration) % 1 : Math.min(1, seconds / length(candidate));
   }
   function clear() {
     pause(true);
@@ -86,14 +98,30 @@ async function start() {
   }
   function fit() {
     clear();
+    const walk = gait.value === "walk" && loop.checked;
+    stop.disabled = !walk;
+    if (!walk) stop.checked = false;
     if (!source) return;
     try {
       const kind = gait.value as keyof typeof speeds;
       const original = motions.find(motion => motion.name === kind)!;
-      candidate = importMotion(source.scene, source.animations[clip.selectedIndex], rig, {
+      const sourceClip = source.animations[clip.selectedIndex];
+      const options = {
         loop: loop.checked, speed: loop.checked && speeds[kind] ? speeds[kind] : undefined,
+      };
+      const vesper = walk && hero.name === "Vesper";
+      const fitted = importMotion(source.scene, sourceClip, rig, {
+        ...options, maxStride: vesper ? vesperWalkStride(rig) : undefined,
       });
-      clips = buildEmoteClips(root, [original, candidate]);
+      candidate = walk ? fitUprightWalk(fitted) : fitted;
+      if (vesper) candidate = fitVesperWalk(candidate);
+      const before = stop.checked && vesper ? importMotion(source.scene, sourceClip, rig, options) : fitted;
+      clips = buildEmoteClips(root, stop.checked
+        ? [before, candidate, motions.find(motion => motion.name === "idle")!]
+        : [original, candidate]);
+      canvas.setAttribute("aria-label", stop.checked
+        ? "Imported and revised walks blending into the same idle"
+        : "Current animation on the left and imported candidate on the right");
       play.disabled = save.disabled = false;
       status.textContent = hero.name + " · " + candidate.duration.toFixed(2) + " s per imported clip · Local preview only";
       pause(false); render(0);
@@ -115,11 +143,11 @@ async function start() {
     } catch (error) { status.textContent = String(error); }
     finally { file.disabled = false; }
   };
-  gait.onchange = clip.onchange = loop.onchange = fit;
+  gait.onchange = clip.onchange = loop.onchange = stop.onchange = fit;
   view.onchange = slow.onchange = () => render(elapsed);
-  seek.oninput = () => { if (candidate) { pause(true); elapsed = seek.valueAsNumber * candidate.duration; render(elapsed); } };
+  seek.oninput = () => { if (candidate) { pause(true); elapsed = seek.valueAsNumber * length(candidate); render(elapsed); } };
   play.onclick = () => {
-    if (candidate && elapsed >= candidate.duration && !loop.checked) elapsed = 0;
+    if (candidate && !repeats() && elapsed >= length(candidate)) elapsed = 0;
     pause(!paused);
   };
   save.onclick = () => {
@@ -132,7 +160,7 @@ async function start() {
   function tick(now: number) {
     if (candidate && !paused) {
       elapsed += Math.min(.1, (now - last) / 1000) * (slow.checked ? .5 : 1);
-      if (!loop.checked && elapsed >= candidate.duration) { elapsed = candidate.duration; pause(true); }
+      if (!repeats() && elapsed >= length(candidate)) { elapsed = length(candidate); pause(true); }
       render(elapsed);
     }
     last = now; requestAnimationFrame(tick);

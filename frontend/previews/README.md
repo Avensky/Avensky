@@ -67,6 +67,14 @@ Use the camera, half-speed, pause and scrub controls to inspect toe contact,
 elbow clearance and the loop seam. Turning Loop off preserves the final
 sample and source timing. Choose Idle for a stationary clip.
 
+Looped Walk imports correct excessive forward lean while keeping the
+source nod and arm swing. Vesper uses a narrower stance, softer arm swing,
+a slight hip drop and a shorter stride limit. Her cadence adjusts to keep
+the same ground speed. **Compare walk to idle** shows the original import
+on the left and the fitted walk on the right. Both ease into Avensky's
+existing idle. Replay or scrub to inspect the last step. This stop is
+preview-only and the exported walk still loops.
+
 **Export fitted JSON** writes an Emote for the selected rig. Bind it with
 `buildEmoteClips` on that rig. Keep licensed inputs and outputs outside git.
 The importer samples body rotations, arm directions, finger bend, vertical

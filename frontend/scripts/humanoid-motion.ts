@@ -72,12 +72,14 @@ function skeleton(scene: Object3D) {
 // Resolve limb directions in model space. Local bone axes and the bind-pose
 // angle of the arms differ between a source T pose and the playable A poses.
 export function importMotion(scene: Object3D, clip: AnimationClip, target: GaitRig, options: {
-  loop: boolean; speed?: number;
+  loop: boolean; speed?: number; maxStride?: number;
 }): Emote {
   if (!clip || !clip.validate() || !Number.isFinite(clip.duration) || clip.duration <= 0 || clip.duration > 60)
     throw new Error("Expected a valid clip of up to 60 seconds");
   if (options.speed !== undefined && !(options.speed > 0 && options.speed <= 10 && options.loop))
     throw new Error("Speed matching requires a forward loop and a speed in (0, 10] m/s");
+  if (options.maxStride !== undefined && !(options.speed && options.maxStride > 0 && Number.isFinite(options.maxStride)))
+    throw new Error("A stride limit requires a positive distance and speed matching");
   scene.updateMatrixWorld(true);
   const bones = skeleton(scene);
   const origin = position(bones.pelvis);
@@ -158,7 +160,10 @@ export function importMotion(scene: Object3D, clip: AnimationClip, target: GaitR
   sweeps.sort((a, b) => a - b);
   const stride = sweeps[Math.floor(sweeps.length / 2)];
   if (options.speed && !stride) throw new Error("No forward stance detected");
-  const reach = options.speed ? MathUtils.clamp(options.speed * clip.duration / stride, .55, 1.18) : 1;
+  // Shorten travel and duration together before solving leg reach. The toe
+  // still sweeps backwards at the selected speed during contact.
+  const reach = options.speed ? Math.min(MathUtils.clamp(options.speed * clip.duration / stride, .55, 1.18),
+    (options.maxStride ?? Infinity) / stride) : 1;
   const duration = options.speed ? stride * reach / options.speed : clip.duration;
   // Fit a straight, constant-speed ground track over each contiguous toe
   // plant, including one crossing the seam. Fade back to the authored swing.
@@ -213,4 +218,66 @@ export function importMotion(scene: Object3D, clip: AnimationClip, target: GaitR
     if (!values.every(Number.isFinite)) throw new Error("Invalid motion sample");
   }
   return { id: "import-" + nameKey(clip.name), name: clip.name, duration, keys };
+}
+
+// Imported neutral poses can have a constant forward bias. Adjust the mean
+// sagittal pitch of a walk, keeping the stride's nods, roll and counter-turn.
+// Angles are added along the pelvis -> chest -> head chain for small pitches.
+export function fitUprightWalk(walk: Emote): Emote {
+  const cycle = walk.keys.slice(0, -1); // the end key duplicates the start
+  if (!cycle.length) return walk;
+  let chest = 0, gaze = 0;
+  for (const [, pose] of cycle) {
+    const pitch = (pose.pelvis?.[0] ?? 0) + (pose.torso?.[0] ?? 0);
+    chest += pitch;
+    gaze += pitch + (pose.head?.[0] ?? 0);
+  }
+  const rad = MathUtils.degToRad;
+  const lift = MathUtils.clamp(chest / cycle.length - rad(4), 0, rad(20));
+  if (!lift) return walk;
+  // A walk that already looks straight ahead needs a compensating neck
+  // rotation as the chest comes up. Preserve intentional head movement.
+  const level = MathUtils.clamp(gaze / cycle.length - rad(1), 0, lift + rad(4));
+  const tilt = ([pitch, yaw, roll]: XYZ = [0, 0, 0], amount: number): XYZ => [pitch + amount, yaw, roll];
+  return { ...walk, keys: walk.keys.map(([time, pose]) => [time, {
+    ...pose, torso: tilt(pose.torso, -lift), head: tilt(pose.head, lift - level),
+  }] as const) };
+}
+
+// One complete cycle includes both steps. Limit overreach on this rig
+// before contact fitting, especially under the long Shop Crew skirt.
+export const vesperWalkStride = (rig: GaitRig) => 1.18 * rig.scale;
+
+// Vesper carries her weight over a narrower base. Drop the free hip as its
+// foot rises, counter-rotate the chest and keep the head steady. Stance moves
+// the rest anchors, leaving the fitted foot trajectories and timing intact.
+export function fitVesperWalk(walk: Emote): Emote {
+  const soften = (arm: Pose["left"]): Pose["left"] => {
+    if (!arm || arm[0][1] >= 0) return arm;
+    const [[x, y, z], [a, b, c]] = arm;
+    return [[x * .88, y, z * .8], [a, b, c * .76]];
+  };
+  const lifted = (height = 0) => MathUtils.smoothstep(height, .025, .20);
+  return { ...walk, keys: walk.keys.map(([time, pose]) => {
+    const [pitch, yaw, roll] = pose.pelvis ?? [0, 0, 0];
+    const [lean, twist, bank] = pose.torso ?? [0, 0, 0];
+    const drop = MathUtils.degToRad(2) * (lifted(pose.feet?.r?.[1]) - lifted(pose.feet?.l?.[1]));
+    return [time, {
+      ...pose, stance: .74, pelvis: [pitch, yaw, roll + drop], torso: [lean, twist, bank - drop],
+      left: soften(pose.left), right: soften(pose.right),
+    }] as const;
+  }) };
+}
+
+// Blend into the native idle at the end of the review. The grid travels by
+// the integral of the walk weight, so it stops smoothly even while scrubbing.
+export function walkStopSample(seconds: number, duration: number) {
+  const fade = Math.min(.52, duration * .36);
+  const start = 2.72 * duration - fade / 2;
+  const u = MathUtils.clamp((seconds - start) / fade, 0, 1);
+  return {
+    idleWeight: u * u * (3 - 2 * u),
+    walkingSeconds: Math.min(seconds, start) + fade * (u - u ** 3 + .5 * u ** 4),
+    length: start + fade + 1.6,
+  };
 }
