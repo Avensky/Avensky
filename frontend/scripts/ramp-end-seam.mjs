@@ -1,5 +1,5 @@
 import { landSurvey, terrainFaces } from "../src/worldBuilder/generation/landSurvey.ts";
-import { crestIntrusion } from "../src/worldBuilder/roads/roadClearance.ts";
+import { crestIntrusion, pavementCrossings } from "../src/worldBuilder/roads/roadClearance.ts";
 import { pathProfile, reviewGradeLimit } from "../src/worldBuilder/roads/regionalRoadNetwork.ts";
 
 // A point sampler can step over a gap even when the GPS joins both ends.
@@ -129,4 +129,48 @@ export function projectRampTurn(apron, arms, movement, armId, path) {
     if (!Number.isFinite(delta) || Math.abs(delta)>1e-5) throw Error("Turn endpoint on a different deck");
   }
   return projected;
+}
+
+// Resolve a directed wide-end GPS pair before sampling any heights. Each
+// continuation explicitly binds a DistrictLink to its outer terrain ribbon.
+// The whole apron is shared, but closing one lane leaves its sibling open.
+export function projectOpenRampTurn(mouths, {from, to, level, closed}, path) {
+  if (!Number.isSafeInteger(level) || typeof closed?.has !== "function")
+    throw Error("Explicit level and closure set required");
+  const identities = new Set();
+  let selected;
+  for (const {pavement, continuations} of mouths) {
+    if (continuations.length !== 2) throw Error("Expected two ramp continuations");
+    const links = continuations.map(c => c.link);
+    const arms = continuations.map(c => c.arm);
+    for (const {id} of [pavement,...links,...arms]) {
+      if (!id || identities.has(id)) throw Error("Missing or duplicate ramp identity");
+      identities.add(id);
+    }
+    const branch = links.find(l => l.taperBeside);
+    if (!branch) throw Error("Missing taper binding");
+    pavementCrossings(links); // Shared contract checks plane, direction, width and levels.
+    const main = links.find(l => l.id === branch.taperBeside);
+    const merge = branch.to === main.to;
+    for (const {link,arm} of continuations) {
+      const [a,b] = endRow(arm,merge ? -1 : 0);
+      const seam = link.path.at(merge ? 0 : -1);
+      if (!a.every((v,i) => Math.abs((v+b[i])/2-seam[i]) <= 1e-5))
+        throw Error("Arm does not meet its bound link");
+      if (from !== (merge ? arm.id : link.id) || to !== (merge ? link.id : arm.id)) continue;
+      if (link.fromLevel !== level || link.toLevel !== level) throw Error("Wrong ramp level");
+      if ([from,to,pavement.id].some(id => closed.has(id))) throw Error("Closed ramp turn");
+      selected = {pavement, arms, movement:merge ? "merge" : "diverge", arm};
+    }
+  }
+  if (!selected) throw Error("No directed ramp connection");
+  const {pavement, arms, movement, arm} = selected;
+  const points = projectRampTurn(pavement,arms,movement,arm.id,path);
+  const owners = [pavement,arm];
+  if (movement === "merge") owners.reverse();
+  for (const [i,item] of owners.entries()) {
+    const p = points.at(i ? -1 : 0);
+    if (!Number.isFinite(landSurvey([item])(p.x,p.z))) throw Error("Reversed ramp path");
+  }
+  return {points, colliderIds:owners.map(item => item.id)};
 }

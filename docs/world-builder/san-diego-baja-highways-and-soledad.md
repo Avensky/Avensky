@@ -504,3 +504,28 @@ All 61 focused tests passed with the same one-suite-per-process command.
 Next, check closure and opposite-level exclusions when more than one
 apron occupies the same plan. Preserve the source gates and require
 vehicle replays before making handling claims.
+
+### R06 · Directed turns on stacked aprons · parent `87b422944ad801265cdb73649f156b538bd4dc68`
+
+`projectOpenRampTurn` in `frontend/scripts/ramp-end-seam.mjs` resolves
+the requested incoming and outgoing road IDs before height projection.
+Supply both link-to-arm bindings per mouth, the explicit level and the
+same closed-ID set used for GPS. A link or outer-arm closure excludes
+that movement. Closing an apron excludes both movements on that deck.
+A reversed turn, ambiguous ID, mismatched arm or other level cannot
+substitute for a closed route. This is an offline review helper.
+
+Run `node --test --test-isolation=none frontend/tests/geo-ramp-turn-ownership.test.mjs`
+under Node 24. Six tests passed. Synthetic merges and diverges used
+72 m tapers and 4% grades. The 0 m and 6 m deck trials gave 48 matching
+Rapier owner hits across eight movements, probing 1 mm, 25 cm and 75 cm
+either side of the join. Equal-height negative controls isolate the
+level check. These are static rays. The tests supply short synthetic
+paths and do not demonstrate a vehicle drive or full GPS route search.
+
+The network and GIS suites passed 19 tests. Nine larger suites were
+terminated by the local memory limit before completion. The previous
+head's four GitHub workflows passed. Keep R05 rights, direction, datum
+and surveyed deck gates open. Next, exercise the selector against actual
+lane adjacency after closures and screen stale route requests. No live
+world, server replay, browser, device or multiplayer results changed.
