@@ -324,6 +324,8 @@ impl Server {
                 let id = saved.ok_or("Reserve a space in this world first.")?;
                 let (_, pose) = room.checked_parking_pose(player, Some(id))?;
                 room.physics.relocate_vehicle(player, pose);
+                // Queue the destination window before replying, even between streaming ticks.
+                room.update_regional_land(Some(player));
             }
             "parking_release" => {
                 if saved.is_some() {

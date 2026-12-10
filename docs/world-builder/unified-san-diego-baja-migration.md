@@ -285,3 +285,23 @@ One local two-socket test passed in 164 s with the debug server. No
 rendered client or physical device was exercised. Next, confirm the
 subsequent position frame on both peers and exercise a second disconnect
 with the other driver streaming. Keep the complete-map fallback.
+
+### Saved bay terrain delivery · parent `74230f97c21da8f7426f5e22925e23a3ba97fa80`
+
+After SQLite reload, a successful cross-cell parking return previously left
+the owner's terrain queue empty until the periodic update. The return now
+queues that driver's destination window immediately after relocation.
+The existing stream handles unchanged cells and full-map clients. No save
+schema, map, admission or fallback changes.
+
+The extended `regional_saved_owner` test failed on the empty queue before
+the fix. With both clients streaming, the owner now gets sequence 1 for
+the saved room and revision before the handler returns. The guest gets
+no terrain change and cannot use the reservation. The BRZ settles on
+four wheels within 10 cm of the saved bay in the server fixture.
+
+13 focused Rust tests passed (the command above plus `regional_saved_owner`)
+and all 16 focused Node tests passed, including Harbor Loop neighbor loading
+and archive restoration. Main at `38420b5` already has the coastal sector
+pilot. This branch still uses regional land windows. Next, verify the
+return pose and sequential socket replacements on the driven route.

@@ -145,7 +145,7 @@ impl WorldRuntime {
         self.update_regional_land(None);
     }
 
-    pub(super) fn update_regional_land(&mut self, only: Option<&str>) {
+    pub(crate) fn update_regional_land(&mut self, only: Option<&str>) {
         let Some(stream) = &mut self.regional else {
             return;
         };

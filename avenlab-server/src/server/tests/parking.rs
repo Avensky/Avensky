@@ -942,24 +942,44 @@ async fn regional_saved_owner_and_guest_reopen_the_same_installed_world() {
     *reopened.data.lock().await = data;
 
     // Admit the guest first to rule out reservation by socket or spawn order.
+    let mut guest = None;
     for (identity, owns) in [(visitor, false), (identity, true)] {
-        let (player, _, _) = test_socket(&reopened).await;
+        let (player, _, mut packets) = test_socket(&reopened).await;
         reopened.handle(&player, json!({"action":"identify","token":identity["token"]})).await.unwrap();
         reopened.handle(&player, enter.clone()).await.unwrap();
         reopened.spawn(&player, map, "brz").await.unwrap();
         let info = reopened.handle(&player, command("parking_get")).await.unwrap();
         assert_eq!(info["parking"]["revision"], revision);
+        let runtime = reopened.runtime(&player).await.unwrap();
+        // Opt in at the spawn, then return without advancing the streaming timer.
+        while packets.try_recv().is_ok() {}
+        runtime.lock().await.enable_retained_land(&player);
+        let initial: Value = serde_json::from_str(&packets.try_recv().unwrap()).unwrap();
+        assert_eq!(initial["regional_land"]["sequence"], 0);
         if !owns {
             assert!(info["parking"]["bay"].is_null());
             assert!(reopened.handle(&player, command("parking_return")).await.is_err());
+            guest = Some(packets);
             continue;
         }
         assert_eq!(info["parking"]["bay"]["id"], bay);
-        let runtime = reopened.runtime(&player).await.unwrap();
         let mut room = runtime.lock().await;
         for _ in 0..24 { room.physics.step(SIMULATION_DT); }
         drop(room);
         reopened.handle(&player, command("parking_return")).await.unwrap();
+        let packet = packets.try_recv().expect("bay window must be queued before parking_return completes");
+        let delta: Value = serde_json::from_str(&packet).unwrap();
+        assert_eq!(delta["type"], "regional_land");
+        assert_eq!(delta["world_id"], id);
+        assert_eq!(delta["map_revision"], revision);
+        assert_eq!(delta["sequence"], 1);
+        assert!(!delta["added"].as_array().unwrap().is_empty());
+        // The guest stays subscribed to its original window across both requests.
+        let mut guest = guest.take().unwrap();
+        while let Ok(text) = guest.try_recv() {
+            let message: Value = serde_json::from_str(&text).unwrap();
+            assert!(!matches!(message["type"].as_str(), Some("regional_land" | "map_snapshot")));
+        }
         let mut room = runtime.lock().await;
         for _ in 0..4 { room.physics.step(SIMULATION_DT); }
         let h = room.physics.vehicles[&player].body;
