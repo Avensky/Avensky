@@ -23,6 +23,36 @@ function passage(map) {
   return routePoints(map,path.slice(j,j+2),lanes[j].end,lanes[j+1].start);
 }
 
+export function probeTurn(physics,points) {
+  const tracks=[-1.15,0,1.15].map(offset=>({offset,samples:0,misses:0,owners:{}}));
+  for (let i=1;i<points.length;i++) {
+    const a=points[i-1], b=points[i], dx=b.x-a.x, dz=b.z-a.z;
+    const length=Math.hypot(dx,dz), steps=Math.ceil(length/.05);
+    if (!(length>0 && Number.isFinite(length))) throw Error("Invalid turn segment "+JSON.stringify({a,b}));
+    for (let j=0;j<steps;j++) for (const track of tracks) {
+      const t=(j+.5)/steps, y=a.y+(b.y-a.y)*t;
+      const x=a.x+t*dx-track.offset*dz/length, z=a.z+t*dz+track.offset*dx/length;
+      function ray(along) {
+        return physics.castRayAndGetNormal(new RAPIER.Ray(
+          {x:x+along*dx/length,y:y+.7,z:z+along*dz/length},{x:0,y:-1,z:0}),1.2,true);
+      }
+      const valid=hit=>hit && hit.normal.y>.8 && Math.abs(hit.toi-.7)<.16;
+      const center=ray(0);
+      track.samples++;
+      if (valid(center)) {
+        const owner=center.collider.parent().userData.id;
+        track.owners[owner]=(track.owners[owner]??0)+1;
+      } else if (!center && valid(ray(-.02)) && valid(ray(.02))) {
+        track.edgeRecoveries=(track.edgeRecoveries??0)+1;
+      } else {
+        track.misses++;
+        track.firstMiss??={x,y,z,owner:center?.collider.parent().userData.id??null};
+      }
+    }
+  }
+  return tracks;
+}
+
 function survey(closed) {
   const map=liveDrivingMap(world,closed);
   const ringLanes=map.lanes.filter(l=>l.road===ring).length;
@@ -31,32 +61,7 @@ function survey(closed) {
   const physics=makeWorld({...world.authored_layout,
     objects:world.authored_layout.objects.filter(o=>o.id!==closed)});
   try {
-    const tracks=[-1.15,0,1.15].map(offset=>({offset,samples:0,misses:0,owners:{}}));
-    for (let i=1;i<points.length;i++) {
-      const a=points[i-1], b=points[i], dx=b.x-a.x, dz=b.z-a.z;
-      const length=Math.hypot(dx,dz), steps=Math.ceil(length/.05);
-      if (!(length>0 && Number.isFinite(length))) throw Error("Invalid turn segment");
-      for (let j=0;j<steps;j++) for (const track of tracks) {
-        const t=(j+.5)/steps, y=a.y+(b.y-a.y)*t;
-        const x=a.x+t*dx-track.offset*dz/length, z=a.z+t*dz+track.offset*dx/length;
-        function ray(along) {
-          return physics.castRayAndGetNormal(new RAPIER.Ray(
-            {x:x+along*dx/length,y:y+.7,z:z+along*dz/length},{x:0,y:-1,z:0}),1.2,true);
-        }
-        const valid=hit=>hit && hit.normal.y>.8 && Math.abs(hit.toi-.7)<.16;
-        const center=ray(0);
-        track.samples++;
-        if (valid(center)) {
-          const owner=center.collider.parent().userData.id;
-          track.owners[owner]=(track.owners[owner]??0)+1;
-        } else if (!center && valid(ray(-.02)) && valid(ray(.02))) {
-          track.edgeRecoveries=(track.edgeRecoveries??0)+1;
-        } else {
-          track.misses++;
-          track.firstMiss??={x,y,z,owner:center?.collider.parent().userData.id??null};
-        }
-      }
-    }
+    const tracks=probeTurn(physics,points);
     return {ringLanes,usesTurn:true,tracks};
   } finally {
     physics.free();

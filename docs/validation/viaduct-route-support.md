@@ -76,3 +76,45 @@ tests passed without skips, including 40,392 existing open-map tire probes.
 Normal and strict JSON matched. No world edits or vehicle simulation.
 Next, scan other junction closures for the same dependency, then compare
 against authoritative wheel contacts when a replay fixture is available.
+
+## Junction closure sweep
+
+Parent `f3de06a7f051a08793f27915a33c2d77b125a4f8`. Run the same combined
+test command above and the following from the root.
+
+```sh
+node frontend/tests/fixtures/viaductJunctions.mjs --strict
+```
+
+The probe finds cross-road deck turns with a third legal deck exit.
+It removes one such exit road at a time in memory and rebuilds both the
+GPS graph and Rapier world. It matches directed road pairs and measures
+every remaining laneTurn, including changed polylines. The report gives
+start, end, per-track miss counts (−1.15, center, +1.15 m) and first miss
+for each affected turn. This covers neither all street turns nor all
+possible combinations of simultaneous damage.
+
+All 92,697 open probes passed. Across ten single-road removals, 208 turn
+polylines stayed identical and eight changed. Of 166,347 closure probes,
+1,323 missed across 29 of the 216 movements. Six removals had no misses.
+
+| Removed section | Affected movements | Misses | Junction |
+| --- | ---: | ---: | --- |
+| ring-0 | 1 | 183 | Gardens |
+| ring-1 | 4 | 555 | Gardens |
+| ring-4 | 12 | 446 | West |
+| ring-7 | 12 | 139 | East |
+
+Prioritize Gardens. After removing ring-0, the changed ring-1 to Gardens
+turn misses 52 center probes and 131 on the positive offset. Inspect near
+(449.669, 41.879, 474.653). Removing ring-1 instead leaves four affected
+turns in the opposite direction. Check exit eligibility against remaining
+support after trimming, including turns whose geometry changed.
+
+The strict command exits 1. Without the flag it prints identical JSON
+for comparison. The regression test limits affected counts and misses
+per closure. These are static ray results, not a vehicle fall or proof of
+server behavior. Reopening after each removal restored the original set
+of directed cross-road GPS polylines. Node 24.22.3 passed 27 focused tests
+with no skips. Next, check the server collision path for the same closure
+dependencies and compare authoritative wheel contacts where supported.
