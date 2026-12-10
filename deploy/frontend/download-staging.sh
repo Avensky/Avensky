@@ -8,7 +8,9 @@ set -euo pipefail
 }
 zip=$(mktemp)
 trap 'rm -f "$zip"' EXIT
-gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARCHIVE_ID/zip" > "$zip"
+if ! python3 "$(dirname "$0")/download_staging.py" "$zip"; then
+  gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARCHIVE_ID/zip" > "$zip" 2>/dev/null
+fi
 printf '%s  %s\n' "$ARCHIVE_DIGEST" "$zip" | sha256sum --check --status
 [[ "$(unzip -Z1 "$zip")" == staging.tar.gz ]]
 unzip -p "$zip" staging.tar.gz > staging.tar.gz

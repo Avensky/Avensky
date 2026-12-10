@@ -45,12 +45,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: frontend/node_modules/.tmp/*.tsbuildinfo
-          key: staging-ts-${{ runner.os }}-node24-${{ hashFiles('frontend/package-lock.json', 'frontend/tsconfig*.json') }}-${{ github.sha }}
+          key: staging-ts-incremental-v1-${{ runner.os }}-node24-${{ hashFiles('frontend/package-lock.json', 'frontend/tsconfig*.json') }}-${{ github.sha }}
           restore-keys: |
-            staging-ts-${{ runner.os }}-node24-${{ hashFiles('frontend/package-lock.json', 'frontend/tsconfig*.json') }}-
+            staging-ts-incremental-v1-${{ runner.os }}-node24-${{ hashFiles('frontend/package-lock.json', 'frontend/tsconfig*.json') }}-
       - name: Type-check the staging revision alongside both smoke suites
         run: |
-          (cd frontend && ./node_modules/.bin/tsc -b) &
+          (cd frontend && ./node_modules/.bin/tsc -b --incremental) &
           compiler=$!
           node --test frontend/tests/cloud-assets.test.mjs frontend/tests/deployment-environment.test.mjs frontend/tests/staging-react-cache.test.mjs &
           frontend=$!
@@ -166,6 +166,7 @@ jobs:
           sparse-checkout: |
             /deploy/frontend/ssh-publish.sh
             /deploy/frontend/download-staging.sh
+            /deploy/frontend/download_staging.py
             /scripts/assets/regional_payload_delivery.py
             /scripts/assets/verify_rook_storage.py
             /frontend/scripts/staging-regional-payloads.json

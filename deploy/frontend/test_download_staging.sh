@@ -4,6 +4,7 @@ script="$(cd "$(dirname "$0")" && pwd)/download-staging.sh"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
+unset GH_TOKEN  # Exercise the single-transfer fallback without any network calls.
 export ARCHIVE_ID=123 GITHUB_REPOSITORY=example/repo
 gh() {
   [[ "$*" == "api repos/example/repo/actions/artifacts/123/zip" ]] || exit 2
