@@ -734,3 +734,33 @@ Rust brake tests and 18 powered-exit skid receipt comparisons passed.
 Next pass these short-tap snapshots through the client rubber gate at
 30 and 60 Hz and compare the final emitted segments with this table.
 Physical controls and visible red-hook identification remain open.
+
+## DR-02 · Rubber after a short tap with the displayed pose one packet behind
+
+Parent `c6381f106ddf88f2289c57598d5c911cfa11d2b1`. The FR-S turn
+replay optionally exports the four short-tap traces. Reproduce with:
+
+```sh
+AVENSKY_SKID_TRACE=1 cargo test --locked --manifest-path avenlab-server/Cargo.toml drift_brake_frs_turn_in -- --nocapture > /tmp/drift-recovery.log
+node scripts/physics/replay-drift-recovery.mjs < /tmp/drift-recovery.log
+```
+
+The offline client replay supplies the previous packet's wheel poses to
+the production skid filter and rubber sampler alongside the latest
+authoritative wheels and cluster mask. It exercises 60 Hz and both 30 Hz
+sampling phases with ideal packet timing. All 12 comparisons passed,
+including eight observations per comparison where the displayed wheel
+still carried a skid contact after its current wheel had cleared.
+
+| Cable duration | Last front segment tick, either side | Last rear segment tick at 60 Hz | Last rear segment tick at 30 Hz | Last rear skid receipt |
+| --- | ---: | ---: | ---: | ---: |
+| 3 ticks | 45–46 | 130 | 129–130 | 140 |
+| 4 ticks | 45–46 | 136 | 135–136 | 145 |
+
+The table takes the later wheel on each axle. A front wheel can emit zero
+segments at 30 Hz. The last rear mark precedes the last rear skid receipt
+by 9–11 ticks in all tested cases. The fixture exercises positive rear
+marks during the turn as well as release. It gives offline evidence of
+when segment generation stops. Browser rendering, network jitter, wet-road
+recovery and the red tow hook's visual fit remain open. Next compare this
+short-tap release on independently configured wet and dry pavement.

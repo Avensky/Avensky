@@ -228,10 +228,13 @@ fn drift_brake_frs_turn_in() {
         let mut half_lock = None;
         let mut rear_scrub = 0_f32;
         let follow_recovery = steer.abs() == 0.34 && matches!(pull_ticks, 3 | 4) && speed == 19.;
+        let trace = follow_recovery && std::env::var_os("AVENSKY_SKID_TRACE").is_some();
+        let mut frames = Vec::new();
         let mut last_contact_tick = [0; 4];
         let mut observe_skid = |world: &PhysicsWorld, tick: usize| {
             let mut seen = [false; 4];
-            for wheel in world.wheel_snapshots_for_body(h, 0.) {
+            let wheels = world.wheel_snapshots_for_body(h, 0.);
+            for wheel in &wheels {
                 let index = match wheel.id.as_str() {
                     "fl" => 0, "fr" => 1, "rl" => 2, "rr" => 3,
                     id => panic!("unexpected wheel {id} at {tick}"),
@@ -244,6 +247,9 @@ fn drift_brake_frs_turn_in() {
                 }
             }
             assert_eq!(seen, [true; 4], "missing wheel at {tick}");
+            if trace {
+                frames.push((world.vehicles["driver"].cockpit.cluster_mask(0.), wheels));
+            }
         };
         for i in 0..145 {
             let v = w.vehicles.get_mut("driver").unwrap();
@@ -307,6 +313,12 @@ fn drift_brake_frs_turn_in() {
                 }
             }
             assert!(recovery_confirmed_step.is_some(), "no sustained recovery: steer={steer} pull={pull_ticks}");
+        }
+        if trace {
+            println!("DRIFT_RECOVERY {}", serde_json::json!({
+                "hz": crate::physics::SIMULATION_HZ, "steer": steer, "pull": pull_ticks,
+                "confirmed": recovery_confirmed_step, "frames": frames,
+            }));
         }
         let turn = Turn { slip, yaw, pitch, marks, end_slip, half_lock: half_lock.unwrap_or(0), rear_scrub, recovery_confirmed_step, last_contact_tick };
         println!("speed={speed} steer={steer} pull={pull_ticks} {turn:?}");
