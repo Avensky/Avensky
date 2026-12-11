@@ -870,3 +870,41 @@ the new `driving-control-capture.jsx` recorder, `physical-controls.test.mjs`,
 tester, capture one keyboard gesture on the isolated fixture. DR-01 replays
 it on the same commit before comparing the opposite steering direction,
 controller and touch. The physical acceptance gate remains open.
+
+### DR-01 · Automated Chromium keyboard captures replayed on the FR-S server
+
+On `pipeline/driving-and-towing` at `66d6c9c8007cbc70babdeded684c7f199a088f26`,
+the standalone browser fixture recorded two separate neutral → steer → B tap
+→ release gestures. Headless Chromium 143.0.7499.0 received Playwright
+keyboard events. The native FR-S replay started at 19 m/s and applied each
+captured sample stream twice with identical steering and pedals.
+
+| Direction | Samples | Full cable samples, raw / buffered | First drift tick, raw / buffered | Peak absolute yaw rate, raw / buffered (rad/s) |
+| --- | ---: | ---: | ---: | ---: |
+| Left | 189 | 1 / 4 | 33 / 36 | 0.748 / 0.769 |
+| Right | 188 | 1 / 3 | 33 / 35 | 0.755 / 0.769 |
+
+Both cable paths activated drift and returned to zero in these runs. The
+browser timer determines whether it samples the short raw tap. The runner
+checks the selected direction, buffered pull, neutral release and build
+revision. Timing and yaw measurements are observations for these recordings.
+
+Changed files are `frontend/scripts/audit-towing-controls.mjs` and this
+checkpoint. With the frontend dependencies and Playwright Chromium installed,
+run from the repository root on the revision to be measured:
+
+```sh
+scratch=$(mktemp -d)
+node frontend/scripts/audit-towing-controls.mjs --keyboard-replay "$scratch/keyboard"
+for direction in left right; do
+  AVENSKY_CONTROL_CAPTURE="$scratch/keyboard/$direction.json" cargo test --locked --manifest-path avenlab-server/Cargo.toml frs_control_sample_replay -- --nocapture || exit 1
+done
+```
+
+The existing `CHROME_BIN` and `PLAYWRIGHT_MODULE` overrides select an
+installed browser and driver. Keep raw captures local. All 31 focused client
+tests passed. Verification covers automated browser events and offline native
+server physics. The next owner is the physical-control tester: capture one
+human keyboard tap on the same-build fixture, then hand its JSON to DR-01
+for matched replay. Controller, touch and the later two-player tow gate remain
+open.
