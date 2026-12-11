@@ -2,6 +2,7 @@ import { Bone, Matrix4, MeshStandardMaterial, Object3D, Skeleton, SkinnedMesh } 
 import { isCompleteRookDorian, ROOK_STARTER_PIECES } from "./rookDorian";
 import { hasBindableRookOriginalOutfit } from "./rookOriginalOutfits";
 import { getWardrobeGarment } from "./wardrobeGarments";
+import { inspectGarmentClearance, type GarmentCollision } from "./rookGarmentClearance";
 import { coverRookSkin } from "./rookWardrobeCoverage";
 import { getRookLayer, ROOK_LAYER_FOCUS, rookLayerModelUrl, ROOK_TUCKED_HAIR_URL, type RookLayerPiece, type RookWardrobe } from "./rookWardrobe";
 
@@ -15,10 +16,29 @@ const coatlessShirts: Record<string, string> = {
 };
 
 /** The coat-specific native tops contain cut torsos and separate cuffs. */
-function sourcePiece(id: string, state: RookWardrobe) {
-  const item = getRookLayer(id);
+/**
+ * Match a selected dress shirt to its original, coat-cut counterpart when a
+ * matching Dorian coat is worn. Dorian 06 is the full, uncropped reference;
+ * Dorian 03/04 are the native assemblies authored with those coats.
+ *
+ * Do not globally scale the shirt: doing so would move its collar and cuffs
+ * away from the actor's native bind and make the leather jacket fit worse.
+ */
+export function rookNativeShirtDonor(id: string, outer?: string): string {
+  if (id === "dorian-original-06:shirt") {
+    if (outer === "dorian-original-03:coat") return "dorian-original-03:shirt";
+    if (outer === "dorian-original-04:coat") return "dorian-original-04:shirt";
+  }
+  if (id === "dorian-original-03:shirt" && outer === "dorian-original-03:coat") return id;
+  if (id === "dorian-original-04:shirt" && outer === "dorian-original-04:coat") return id;
+  // The full 06 shirt remains selected beneath the leather jacket; it must
+  // pass a separate actual-mesh clearance review before declaring that pairing fitted.
   const full = coatlessShirts[id];
-  return full && state.slots.outer !== item?.donorOutfit + ":coat" ? getRookLayer(full) : item;
+  return full && outer !== getRookLayer(id)?.donorOutfit + ":coat" ? full : id;
+}
+
+function sourcePiece(id: string, state: RookWardrobe) {
+  return getRookLayer(rookNativeShirtDonor(id, state.slots.outer));
 }
 
 export function rookWardrobeHasHood(state?: RookWardrobe) {
@@ -165,7 +185,46 @@ export function prepareRookLayers(root: Object3D, state: RookWardrobe, sources: 
     if (originalHair) originalHair.visible = false;
     attach(tuckedHair, donors.get(tuckedHair)!);
   }
-  return { hasHood, dispose: releaseCoverage, applyDyes(next?: RookWardrobe) {
+  // Developer-only: inspect the ACTOR'S attached, posed meshes on demand.
+  // A manual rerun after raising an arm or taking the wheel samples that pose.
+  let releaseFitAudit: (() => void) | undefined;
+  if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("rookFitAudit")
+    && state.slots.top === "dorian-original-06:shirt"
+    && state.slots.outer === "rook-leather-jacket:coat") {
+    const shirt: SkinnedMesh[] = [], jacket: SkinnedMesh[] = [];
+    root.traverse(part => {
+      if (!(part instanceof SkinnedMesh)) return;
+      if (part.userData.rookLayerId === state.slots.top) shirt.push(part);
+      if (part.userData.rookLayerId === state.slots.outer) jacket.push(part);
+    });
+    const audit = () => {
+      let pairs: GarmentCollision[] = [];
+      let error: string | undefined;
+      try {
+        if (!shirt.length || !jacket.length) throw new Error("Selected shirt and jacket were not attached");
+        root.updateWorldMatrix(true, true);
+        pairs = inspectGarmentClearance(shirt, jacket);
+      } catch (cause) {
+        error = cause instanceof Error ? cause.message : "Unknown clearance diagnostic error";
+      }
+      const collisions = pairs.filter(pair => pair.trianglesIntersect);
+      const report = { shirt: state.slots.top, jacket: state.slots.outer,
+        shirtMeshes: shirt.length, jacketMeshes: jacket.length,
+        testedPairs: pairs.length, crossingPairs: collisions.length, collisions,
+        ...(error ? { error } : {}) };
+      root.userData.rookFitAudit = report;
+      // Report only mesh names and counts; the licensed geometry stays local.
+      console.info("[Rook wardrobe fit audit]", report);
+      return report;
+    };
+    const inspector = window as Window & { __avenskyRookFitAudit?: typeof audit };
+    inspector.__avenskyRookFitAudit = audit;
+    releaseFitAudit = () => {
+      if (inspector.__avenskyRookFitAudit === audit) delete inspector.__avenskyRookFitAudit;
+    };
+    audit();
+  }
+  return { hasHood, dispose: () => { releaseFitAudit?.(); releaseCoverage(); }, applyDyes(next?: RookWardrobe) {
     for (const { id, mesh, original } of dyeMeshes) {
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (let i = 0; i < materials.length; i++) {
