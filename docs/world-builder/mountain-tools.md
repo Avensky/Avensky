@@ -1017,3 +1017,28 @@ source-cleared pavement strip with frame, datum and reviewed station and
 column coverage. Include centerline stations at the measured sections.
 A5 can then replace the synthetic input and report the limiting vehicle,
 station, pavement point and margin on the first contiguous hillside segment.
+
+#### Sparse centerline handoff
+
+On `52646f417aa151ef546fbc3c1769e0ad7448dfbf`, removing the middle
+alignment vertex made the same low car pass despite unchanged pavement.
+The review now checks a cross-section wherever the plan crosses a collision
+triangle edge, as well as at the supplied alignment vertices. This keeps
+the check at station 5 m when the centerline runs straight from 0 to 10 m.
+The low car fails at −40 mm and the truck clears by 160 mm, including when
+the regression reverses the alignment. These are sampled axle sections.
+
+Changed files: `vehicleReview.ts`, `mountain-hillside-support.test.mjs`
+and this checkpoint. Reproduce the sparse alignment and the missing
+transverse pavement control from the repository root:
+
+```sh
+node --test frontend/tests/mountain-hillside-support.test.mjs
+```
+
+All 125 focused tests above passed with zero skips. The sparse two-vertex
+fixture also returned exit 1 using the pinned #542 solvers. The shared
+track study, changed-file lint and strict module typecheck passed. #542
+survey intake can hand over the Via Capri alignment at its reviewed
+vertices together with the contiguous, source-cleared pavement rows and
+their datum. A5's next site test is the same CLI against that survey.

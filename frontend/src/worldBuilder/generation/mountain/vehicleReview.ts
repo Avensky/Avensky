@@ -36,7 +36,7 @@ export function reviewSculptTracks(profile: Parameters<typeof wheelTracks>[0], t
   return {passes:vehicles.every(v=>v.passes),vehicles};
 }
 
-// Static axle section at each supplied plan station. At a corner, screen
+// Static axle section at each centerline mesh breakpoint. At a corner, screen
 // both incident headings at the actual track width. Heights along a cut
 // are piecewise linear, so one of its mesh breakpoints limits clearance.
 function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType<typeof collisionTrackReader>) {
@@ -47,14 +47,16 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
     const dx = b[0]-a[0], dz = b[2]-a[2];
     const length = Math.hypot(dx,dz);
     const nx = -dz/length, nz = dx/length;
-    for (const [end, center] of [a,b].entries()) {
-      const atM = stationM + end*length;
+    const centerline = read([a,b]);
+    if (centerline.issue) return {passes:false, segmentStartM:stationM, segment, cut:"centerline", evidence:centerline};
+    for (const center of centerline.path) {
+      const atM = stationM + Math.hypot(center[0]-a[0],center[2]-a[2]);
       const half = probe.trackWidthM/2;
       const section = read([
         [center[0]-nx*half, 0, center[2]-nz*half],
         [center[0]+nx*half, 0, center[2]+nz*half],
       ]);
-      if (section.issue) return {passes:false, stationM:atM, segment, evidence:section};
+      if (section.issue) return {passes:false, stationM:atM, segment, cut:"transverse", evidence:section};
       const first = section.path[0], last = section.path.at(-1)!;
       for (const point of section.path) {
         const fraction = ((point[0]-first[0])*nx + (point[2]-first[2])*nz)/probe.trackWidthM;

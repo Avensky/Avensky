@@ -5,7 +5,7 @@ import {hillsideSupport} from "../scripts/mountain-hillside-support.mjs";
 
 const fixture=JSON.parse(readFileSync(new URL("./fixtures/mountain-synthetic-pavement.json",import.meta.url)));
 const review={
-  pathProfile:path=>({maxGrade:Math.abs(path.at(-1)[1]-path[0][1])/(path.at(-1)[0]-path[0][0])}),
+  pathProfile:path=>({maxGrade:Math.abs(path.at(-1)[1]-path[0][1])/Math.hypot(path.at(-1)[0]-path[0][0],path.at(-1)[2]-path[0][2])}),
   crestIntrusion:()=>({intrusionM:0,stationM:0}),
 };
 test("separate low-car and truck tracks follow the hillside surface despite a level plan",()=>{
@@ -65,11 +65,25 @@ test("an off-center pavement ridge can ground a low car between two fully suppor
 
 test("supported tire tracks on separate strips leave transverse clearance unresolved",()=>{
   const strip=(near,far)=>[0,5,10].map(x=>[near,far].map(z=>[x,.08*x+.02*z,z]));
-  const result=hillsideSupport({...fixture,strips:[strip(-2,-.2),strip(.2,2)]},review);
+  const result=hillsideSupport({...fixture,strips:[strip(-2,.2),strip(.4,2)]},review);
   for (const vehicle of result.vehicles) {
     assert.ok(vehicle.tracks.every(track=>track.passes));
     assert.equal(vehicle.passes,false);
     assert.equal(vehicle.transverse.evidence.issue,"coverage-gap");
+    assert.equal(vehicle.transverse.cut,"transverse");
     assert.equal(vehicle.transverse.stationM,0);
+  }
+});
+
+test("a surveyed row between sparse alignment vertices still gets a transverse clearance check",()=>{
+  const ridge=JSON.parse(readFileSync(new URL("./fixtures/mountain-synthetic-crown.json",import.meta.url)));
+  const [start,,end]=ridge.centerXZ;
+  for (const centerXZ of [[start,end],[end,start]]) {
+    const result=hillsideSupport({...ridge,centerXZ},review);
+    const [low,truck]=result.vehicles;
+    assert.equal(low.transverse.passes,false);
+    assert.equal(truck.transverse.passes,true);
+    assert.equal(low.transverse.worst.stationM,5);
+    assert.ok(Math.abs(low.transverse.worst.point[2]-.35)<1e-6);
   }
 });
