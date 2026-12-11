@@ -1,6 +1,7 @@
 import type { LayoutObject, V3 } from "../../document/layoutDocument.ts";
 import { terrainPointReview, type GroundConflict } from "./pavementReview.ts";
 import { landSurvey } from "../landSurvey.ts";
+import { curveReach } from "./profile.ts";
 import { distance } from "../linkCurves.ts";
 
 // All heights in projected game metres. An edited collision grid may itself
@@ -62,20 +63,35 @@ function sampleFractions(count:number, lengthM:number, stations?:number[]) {
   return result;
 }
 
+// Absolute change of fractional grade per horizontal metre on the
+// symmetric parabola. This limits both crests and sags before sculpting.
+export type CurveLimit = { halfCurveM: number; maxGradeChangePerM: number };
+type Step = {
+  point: Candidate; delta: number; interior: Candidate[]; cost: number; run: number;
+  prev?: Step; spanM: number; grade: number;
+};
+
+function cheaper(a: Step, b?: Step) {
+  return !b || a.cost < b.cost || (a.cost === b.cost && a.run < b.run);
+}
+
 // One ordered row of alternatives per cross-section. Minimize integrated
 // absolute vertical correction, breaking ties by shorter length then input
 // order. A missing section breaks the route, even if its design Y is known.
 export function contourPath(rows: readonly (readonly Candidate[])[], maxGrade = .16,
-    survey?: SpanSurvey) {
+    survey?: SpanSurvey, curve?: CurveLimit) {
+  if (curve && ![curve.halfCurveM, curve.maxGradeChangePerM].every(v => Number.isFinite(v) && v > 0))
+    throw Error("Invalid vertical curve limit");
   if (survey && (!Number.isFinite(survey.maxStepM) || survey.maxStepM <= 0))
     throw Error("Invalid survey spacing");
   if (rows.length < 2 || rows[0].length !== 1 || rows.at(-1)!.length !== 1 ||
       !Number.isFinite(maxGrade) || maxGrade <= 0 || maxGrade > .16)
     throw Error("Supply fixed endpoints and a positive grade limit up to 16%");
-  type Step = { point: Candidate; delta: number; interior: Candidate[]; cost: number; run: number; prev?: Step };
-  let frontier: Step[] = [];
+  // Group by current candidate. With a curve limit, keep one best
+  // arrival per incoming chord until the outgoing grade is known.
+  let frontier: Step[][] = [];
   for (const [i, row] of rows.entries()) {
-    const next: Step[] = [];
+    const next: Step[][] = [];
     for (const point of row) {
       const { design } = point;
       if (design.length !== 3 || !design.every(v => Number.isFinite(v) && Math.abs(v) < 1e6))
@@ -83,11 +99,22 @@ export function contourPath(rows: readonly (readonly Candidate[])[], maxGrade = 
       const y = groundHeight(point.ground);
       if (y === null) continue;
       const delta = design[1] - y;
-      let best: Step | undefined;
-      if (!i) best = { point, delta, interior: [], cost: 0, run: 0 };
-      span: for (const prev of frontier) {
-        const a = prev.point.design, d = distance(a, design);
-        if (d < .001 || Math.abs(design[1] - a[1]) > maxGrade * d + 1e-9) continue;
+      const arrivals: Step[] = [];
+      if (!i) arrivals.push({ point, delta, interior: [], cost: 0, run: 0, spanM: 0, grade: 0 });
+      span: for (const group of frontier) {
+        const a = group[0].point.design, d = distance(a, design);
+        if (d < (curve ? .01 : .001) || Math.abs(design[1] - a[1]) > maxGrade * d + 1e-9) continue;
+        const grade = (design[1] - a[1]) / d;
+        if (curve && Math.abs(grade) > maxGrade + 1e-9) continue;
+        let prev: Step | undefined;
+        for (const arrival of group) {
+          if (curve && arrival.prev) {
+            const reach = curveReach(curve.halfCurveM, arrival.spanM, d);
+            if (Math.abs(grade - arrival.grade) / (2 * reach) > curve.maxGradeChangePerM + 1e-12) continue;
+          }
+          if (cheaper(arrival, prev)) prev = arrival;
+        }
+        if (!prev) continue;
         const count = survey ? Math.ceil(d / survey.maxStepM) : 1;
         if (count > 100_000) throw Error("Too many samples per span");
         // Cost quadrature can step over a hole or a second surface.
@@ -115,15 +142,16 @@ export function contourPath(rows: readonly (readonly Candidate[])[], maxGrade = 
           lastT = t;
         }
         const run = prev.run + d;
-        if (!best || cost < best.cost || (cost === best.cost && run < best.run))
-          best = { point, delta, interior, cost, run, prev };
+        const step = { point, delta, interior, cost, run, prev, spanM: d, grade };
+        if (curve && i < rows.length - 1) arrivals.push(step);
+        else if (cheaper(step, arrivals[0])) arrivals[0] = step;
       }
-      if (best) next.push(best);
+      if (arrivals.length) next.push(arrivals);
     }
     if (!next.length) return { blockedRow: i } as const;
     frontier = next;
   }
-  const end = frontier[0], samples: Candidate[] = [];
+  const end = frontier[0][0], samples: Candidate[] = [];
   const observations: Candidate[] = [];
   for (let step: Step | undefined = end; step; step = step.prev) {
     samples.push(step.point);

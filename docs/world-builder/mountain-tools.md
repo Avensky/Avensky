@@ -637,3 +637,41 @@ ESLint, strict mountain TypeScript and both frontend project type checks
 passed. Offline synthetic evidence only. Next check contour selection
 against the vertical curve constraints before choosing a path to sculpt.
 The Highland and Soledad source dependencies remain open.
+
+## A5.2 → A5.3 · Select contours with vertical limits · parent `2f2297f0732f880cafb108edd1020b12e4ad8399`
+
+December 10, 2026. For #542 pass an optional fourth argument to
+`contourPath(rows, .16, survey, {halfCurveM, maxGradeChangePerM})`.
+Use the same half-length in `easeProfile`. The limit is absolute change
+in fractional grade per horizontal metre on the design parabola.
+Both adjacent spans constrain the available length. A route can now
+keep a costlier arrival at a shared point when the cheapest arrival
+cannot take the next grade. The solver checks one history per incoming
+chord and shares each outgoing survey across histories at that point.
+Use narrow rows since checking triples scales cubically with row width.
+
+The synthetic 30 m descent drops 2.4 m. With 1 m half-lengths, the
+cheap approach requires 0.08/m at station 20. The alternative needs
+0.04/m. For this study only, use 8 × clearance / wheelbase² as a rate
+budget from the midpoint deviation of a constant-curvature vertical
+parabola in plan station. This conservative screen also limits sags.
+It cannot establish contact, underbody clearance or suspension travel.
+
+| Assumed profile | Wheelbase / track / clearance (m) | Selected Y at 10 m before easing | Correction before easing | Eased crest intrusion on each track |
+| --- | --- | --- | --- | --- |
+| Low car | 2.6 / 1.6 / 0.10 | 0 m | 9.6 m² | 64 mm |
+| Truck | 6 / 2 / 0.30 | 0.8 m | 17.6 m² | 100 mm |
+
+Read-only comparison with #542 at `986eb4b8263e7c405f0301c11e82632578cf1c4f`
+used `pathProfile` on each eased centerline (16% maximum) and
+`crestIntrusion` on both zero-bank `wheelTracks`. Keep measured inputs
+separate from design controls and resurvey after easing. Highland and
+Soledad ground and access evidence remain outstanding.
+
+Node 24.22.3 passed 101 tests, zero skips, with
+`node --test --test-concurrency=1 tests/{mountain-strip,mountain-taper,mountain-tools,scenic-road,terrain-cuts}.test.mjs`
+from frontend. The new tests compare 12 curve settings against 81
+exhaustive alternatives per setting. Changed-file ESLint and strict
+mountain TypeScript passed. Offline only. No installed edits, server,
+browser or device results. Next compare correction on the eased path
+against the linear estimate using collision face breaks before sculpting.

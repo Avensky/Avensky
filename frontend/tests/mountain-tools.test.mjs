@@ -257,3 +257,68 @@ test("a narrow synthetic ridge changes contour cost and route even with coarse s
     near(detour.correctionM2,0);
   }
 });
+
+test("synthetic downhill retains a costlier arrival until the next grade is known", () => {
+  const rows = [[point(0,.8,0)], [point(10,0,0), point(10,.8,0,terrain(0))],
+    [point(20,0,0)], [point(30,-1.6,0)]];
+  // At station 20 the cheaper arrival is level. It needs 0.08/m to
+  // turn downhill, twice the rate of the descending alternative.
+  const survey = {read: () => terrain(0), maxStepM: 2};
+  const direct = contourPath(rows,.16,survey);
+  assert.equal(direct.samples[1],rows[1][0]);
+  for (const [base,clearance,index] of [[2.6,.10,0],[6,.30,1]]) {
+    const curve = {halfCurveM: 1, maxGradeChangePerM: 8*clearance/base**2};
+    const result = contourPath(rows,.16,survey,curve);
+    assert.equal(result.samples[1],rows[1][index]);
+    assert.equal(result.observations.length,16);
+    near(result.correctionM2,direct.correctionM2 + 8*index);
+    const keys = result.samples.map(({design}) => ({design,bankDeg:0}));
+    const {path,inDescentBand} = easeProfile(keys,curve.halfCurveM,1);
+    assert.ok(inDescentBand);
+    const y = x => path.find(p => p[0] === x)[1];
+    near(y(20),index ? -.02 : -.04);
+    const reverse = contourPath([...rows].reverse(),.16,survey,curve);
+    assert.deepEqual(reverse.samples,[...result.samples].reverse());
+    near(reverse.correctionM2,result.correctionM2);
+  }
+});
+
+test("vertical limits use the shorter available tangent on either side of a break", () => {
+  const curve = {halfCurveM: 10, maxGradeChangePerM: .04};
+  for (const sign of [-1,1]) {
+    const rows = [[point(0,0,0)],[point(2,0,0)],[point(12,sign,0)]];
+    for (const order of [rows,[...rows].reverse()]) {
+      assert.deepEqual(contourPath(order,.16,undefined,curve),{blockedRow:2});
+      assert.equal(contourPath(order,.16,undefined,{...curve,maxGradeChangePerM:.05}).lengthM,12);
+    }
+  }
+  const short = [[point(0,0,0)],[point(.005,0,0)]];
+  assert.deepEqual(contourPath(short,.16,undefined,curve),{blockedRow:1});
+  for (const value of [0,-1,NaN,Infinity]) {
+    for (const field of Object.keys(curve))
+      assert.throws(()=>contourPath(short,.16,undefined,{...curve,[field]:value}),/curve limit/);
+  }
+});
+
+test("contour cost matches exhaustive eased profiles across four synthetic cross-sections", () => {
+  const rows = [0,.4,-.4,.4,-.4,0].map((y,i) =>
+    (i === 0 || i === 5 ? [0] : [-.4,0,.4]).map(h => point(i*10,h,0,terrain(y))));
+  const paths = rows.reduce((paths,row) => paths.flatMap(p => row.map(q => [...p,q])),[[]]);
+  assert.equal(paths.length,81);
+  // Recover grade change independently from the 0.5 m samples around
+  // each parabola midpoint. Score the original, uneased row controls.
+  for (const halfCurveM of [1,3,5]) {
+    const trials = paths.map(samples => {
+      const {path} = easeProfile(samples.map(({design}) => ({design,bankDeg:0})),halfCurveM,1);
+      const rates = [10,20,30,40].map(x => {
+        const y = s => path.find(p => p[0] === s)[1];
+        return Math.abs(y(x-.5)-2*y(x)+y(x+.5))/.25;
+      });
+      return {peak:Math.max(...rates),cost:contourPath(samples.map(p => [p])).correctionM2};
+    });
+    for (const maxGradeChangePerM of [.005,.015,.03,.08]) {
+      const best = Math.min(...trials.filter(t => t.peak <= maxGradeChangePerM+1e-12).map(t => t.cost));
+      near(contourPath(rows,.16,undefined,{halfCurveM,maxGradeChangePerM}).correctionM2,best);
+    }
+  }
+});

@@ -3,6 +3,11 @@ import { distance } from "../linkCurves.ts";
 
 export type Control = { design: V3; bankDeg: number };
 
+// Each neighbouring tangent can donate at most half its length.
+export function curveReach(halfCurveM: number, incomingM: number, outgoingM: number) {
+  return Math.min(halfCurveM, incomingM / 2, outgoingM / 2);
+}
+
 // Replace each interior grade break with a symmetric parabola. Use plan
 // station, preserving X/Z corners. Adjacent curves may touch but never overlap.
 // Bank keys are signed, positive raising the (-dz, dx) side of the path.
@@ -20,7 +25,7 @@ export function easeProfile(keys: readonly Control[], halfCurveM: number, maxRol
     if (Math.abs(bankDeg - a.bankDeg) > maxRollDegPerM * d + 1e-9) throw Error("Abrupt bank");
     runs.push(d);
     slopes.push(slope);
-    if (i > 1) radii[i - 1] = Math.min(halfCurveM, runs[i - 2] / 2, d / 2);
+    if (i > 1) radii[i - 1] = curveReach(halfCurveM, runs[i - 2], d);
   }
 
   const path: V3[] = [], banks: number[] = [];
