@@ -8,6 +8,28 @@ The road uses the existing lane graph and socket rules. The outboard tracks, par
 
 After snapping, preview checks the entrance, visitor bays, alley and the full length of both sidewalks and bike tracks. A conflict names the affected area and existing object. Move or rotate the kit and preview again. Adjacent alleys may share an edge. The check uses solid parts, conservative bounds for catalog objects, and a 3 m design envelope above the pavement. Flush garage aprons and marked traffic ribbons count as occupied. Firm grids use only the portion of each collision triangle inside the access area. Flat supporting ground can remain. Unpaved terrain, non-solid markings, later manual edits and copied groups are outside this check.
 
+## Measuring overhead clearance from the sidewalk
+
+Parent `5b247ca0d1dd5692b9c5bbdd9b2e1f342bba51ec`. A synthetic
+overhang with its underside 3.08 m above pavement passed preview over
+a 0.15 m raised sidewalk, leaving 2.93 m of the 3 m design clearance.
+After final kit alignment the preview clips the actual walking triangles
+to each near-ceiling box, including the box's local slope. Flat driveways,
+curb bevels and tangent returns keep their own surface elevations.
+This change affects placement review only. Saved meshes and colliders
+are unchanged.
+
+The 15-file suite described below passed all 134 tests on Node 24.24.0.
+The `headroom follows` regression checks a 37° street, both sides of
+the curb bevel, a lowered entrance, and opposing overhead slopes.
+The curved-walk test covers a rotated Y roundabout. Both project
+rejection/reopen tests passed in JSDOM. Frontend type checking and
+changed-file lint passed. No browser, controller or physical-phone run.
+
+Next, check an overhead authored terrain mesh spanning two frontages.
+The raised-walk refinement covers box bounds. Existing terrain-against-
+zone checks still use the reference pavement height.
+
 ## Placing a street beside a saved storefront
 
 Parent `cd73cf12210efa6ce501e2f32b4719ba59a67f2d`, #520 base

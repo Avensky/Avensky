@@ -359,6 +359,10 @@ test("roundabout preview checks curved walks without reserving the open side of 
   const before=structuredClone(obstructed);
   assert.throws(()=>placeSceneKit(obstructed,"circle-y",null,center,yaw),/sidewalk.*Fence/i);
   assert.deepEqual(obstructed,before);
+  const canopy=wall(blocked[0],center[1]+3.08,blocked[2]);
+  assert.throws(()=>placeSceneKit(draftWith(canopy),"circle-y",null,center,yaw),/sidewalk headroom/i);
+  canopy.position[1]=center[1]+3.16;
+  assert.doesNotThrow(()=>placeSceneKit(draftWith(canopy),"circle-y",null,center,yaw));
   const crossing=wall(blocked[0],center[1],blocked[2]);
   crossing.name="Bike track";
   assert.throws(()=>placeSceneKit(draftWith(crossing),"circle-y",null,center,yaw),
@@ -417,5 +421,30 @@ test("new streets respect a saved shop's low frontage while leaving overhead tri
     assert.doesNotThrow(()=>preview(.60,0));
     assert.throws(()=>preview(.60,-.4),/bike track/i);
     assert.doesNotThrow(()=>preview(2,-.4));
+  }
+});
+
+test("headroom follows the raised walking surface and drops through the entrance",()=>{
+  for(const yaw of [0,37]){
+    const a=yaw*Math.PI/180;
+    function preview(z,underside,x=localEdge+1.3,width=.04,rise=0) {
+      const o=colliderBox("shop-overhang","city-building",
+        [x*Math.cos(a)+z*Math.sin(a),underside,-x*Math.sin(a)+z*Math.cos(a)],
+        [width,.2,.04],"#eeeeee",yaw);
+      if(rise)o.parts[0].rise=rise/o.size[1];
+      const saved=parseLayoutText(layoutJSON(draftWith(o)));
+      const before=structuredClone(saved);
+      try {return placeSceneKit(saved,localKit,null,[0,0,0],yaw);}
+      finally {assert.deepEqual(saved,before);}
+    }
+    assert.throws(()=>preview(12,3.08),/sidewalk.*overhang/i);
+    assert.doesNotThrow(()=>preview(12,3.16));
+    assert.doesNotThrow(()=>preview(0,3.08));
+    // Same projected strip and range of heights. Only the low end of
+    // the reversed canopy is over the raised portion of the walk.
+    assert.doesNotThrow(()=>preview(12,3.17,localEdge-.2,.8,.20));
+    assert.throws(()=>preview(12,3.17,localEdge-.2,.8,-.20),/sidewalk.*overhang/i);
+    assert.doesNotThrow(()=>preview(12,3.08,localEdge+.027));
+    assert.throws(()=>preview(12,3.08,localEdge+.073),/sidewalk.*overhang/i);
   }
 });

@@ -188,7 +188,6 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
     }
     if (best) {origin=best.origin; yaw=best.yaw;}
   }
-  if (access) checkStreetAccess(base.objects, access.lanes, origin, yaw);
   const objects: LayoutObject[] = template.objects.map((member, i) => {
     const offset = rotate(member.position, yaw);
     const position=origin.map((v,axis) => v+offset[axis]) as V3;
@@ -199,6 +198,7 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
     }
     return { ...member, id: id + "-" + (i + 1), yaw: degrees(yaw + member.yaw), position };
   });
+  if (access) checkStreetAccess(base.objects, access.lanes, origin, yaw, objects);
   if (circle) checkRoundaboutWalks(base.objects, objects, origin[1]);
   const objectIds = objects.map(o => o.id);
   const updatedGroups = kind ? [...groups, { id, name: template.name, kind, parentId: owner, objectIds }]

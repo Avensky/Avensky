@@ -65,7 +65,7 @@ function pavementMesh(item: LayoutObject) {
   return {points, indices: terrainIndices(grid)};
 }
 
-function pavementBlocks(mesh: ReturnType<typeof pavementMesh>, zone: AccessZone, floor: number, ceiling: number) {
+function pavementBlocks(mesh: ReturnType<typeof pavementMesh>, zone: AccessZone, floor: number, ceiling: number, grade = 0) {
   const {points,indices}=mesh;
   // Leave shared edges open despite rounding of normalized grid vertices.
   const halfW = zone.w/2 - .0001, halfD = zone.d/2 - .0001;
@@ -75,7 +75,8 @@ function pavementBlocks(mesh: ReturnType<typeof pavementMesh>, zone: AccessZone,
       ? clipToPolygon(face,zone.polygon)
       : clipFootprint(face.map(([px,py,pz])=>{
         const dx=px-zone.x,dz=pz-zone.z;
-        return [zone.u*dx+zone.v*dz,py,zone.u*dz-zone.v*dx] as V3;
+        const along=zone.u*dx+zone.v*dz;
+        return [along,py-grade*along,zone.u*dz-zone.v*dx] as V3;
       }), -halfW, halfW, -halfD, halfD);
     if (cut.some(p => p[1] > floor) && cut.some(p => p[1] < ceiling)) return true;
   }
@@ -141,10 +142,14 @@ function zoneOverlaps(zone: AccessZone, site: Site) {
   return overlaps(zone,site) && (!zone.polygon || polygonOverlaps(zone.polygon,rectangle(site)));
 }
 
-function polygonZone(name: string, polygon: PlanPoint[]): AccessZone {
-  const xs=polygon.map(p=>p[0]), zs=polygon.map(p=>p[1]);
+function planBounds(points: PlanPoint[]): Site {
+  const xs=points.map(p=>p[0]), zs=points.map(p=>p[1]);
   const minX=Math.min(...xs), maxX=Math.max(...xs), minZ=Math.min(...zs), maxZ=Math.max(...zs);
-  return {name,polygon,x:(minX+maxX)/2,z:(minZ+maxZ)/2,u:1,v:0,w:maxX-minX,d:maxZ-minZ};
+  return {x:(minX+maxX)/2,z:(minZ+maxZ)/2,u:1,v:0,w:maxX-minX,d:maxZ-minZ};
+}
+
+function polygonZone(name: string, polygon: PlanPoint[]): AccessZone {
+  return {...planBounds(polygon),name,polygon};
 }
 
 function worldPoint(item: LayoutObject, point: V3): V3 {
@@ -202,12 +207,12 @@ export function checkRoundaboutWalks(existing: LayoutObject[], members: LayoutOb
     const { walks } = streetFrame(arm.position, arm.yaw, profile.width / 2, arm.size[2]);
     zones.push(...walks);
   }
-  checkZones(existing, zones, pavementY);
+  checkZones(existing, zones, pavementY, members);
 }
 
 // Check after socket alignment. Keep the entrance through the parking aisle
 // clear to the alley, including where it crosses the lowered walk.
-export function checkStreetAccess(existing: LayoutObject[], lanes: number, origin: V3, yaw: number) {
+export function checkStreetAccess(existing: LayoutObject[], lanes: number, origin: V3, yaw: number, members: LayoutObject[]) {
   const profile = roadProfile("section-street-" + lanes)!;
   const edge = profile.width / 2, start = edge + walk + track, rear = start + lotWidth;
   const span = profile.piece.size[2];
@@ -222,10 +227,21 @@ export function checkStreetAccess(existing: LayoutObject[], lanes: number, origi
     zone("Bike track", edge + walk, start, span),
     zone("Bike track", -start, -edge - walk, span),
   ];
-  checkZones(existing, zones, origin[1]);
+  checkZones(existing, zones, origin[1], members);
 }
 
-function checkZones(existing: LayoutObject[], zones: AccessZone[], y: number) {
+function checkZones(existing: LayoutObject[], zones: AccessZone[], y: number, members: LayoutObject[]) {
+  // Only near-ceiling objects need the generated walk's exact bevels and
+  // driveway drops. Use the same triangles as the saved collision surface.
+  function raisedWalks() {
+    return members.filter(o=>o.terrain && (o.name.startsWith("Sidewalk") ||
+      o.name==="Curved outer sidewalk" || o.name==="Dropped curb return")).map(o=>{
+      const mesh=pavementMesh(o);
+      const bounds=planBounds(mesh.points.map(([x,,z])=>[x,z]));
+      return {mesh,bounds};
+    });
+  }
+  let raised:ReturnType<typeof raisedWalks> | undefined;
   for (const item of existing) {
     if (!item.solid || (item.terrain && item.terrain.surface !== "firm")) continue;
     // Allow ground under the kit, but reserve already laid apron surfaces
@@ -236,6 +252,14 @@ function checkZones(existing: LayoutObject[], zones: AccessZone[], y: number) {
     let mesh: ReturnType<typeof pavementMesh> | undefined;
     function check(cx: number, cz: number, w: number, d: number, low: number, high: number, rise = 0) {
       const site: Site = {x:cx, z:cz, u:c, v:-s, w, d};
+      if (!item.terrain && low+Math.abs(rise)/2>=ceiling &&
+          low-Math.abs(rise)/2<ceiling+sidewalk.height) {
+        const footprint = {...site,name:"Sidewalk"};
+        if ((raised ??= raisedWalks()).some(({mesh,bounds})=>overlaps(bounds,site) &&
+            pavementBlocks(mesh,footprint,low-accessHeadroom+1e-6,high,rise/w))) {
+          throw Error("Sidewalk headroom overlaps " + item.name + ". Move or raise the obstruction.");
+        }
+      }
       if (rise) {
         // A graded box rises along its local X axis. Keep only the interval
         // where its top clears the floor and its underside is below headroom.
