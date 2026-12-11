@@ -41,6 +41,10 @@ for (const [label, change, reason] of [
   ["partial samples", (_, warm) => warm.runs[0].frameSamplesMs.pop(), /frame intervals/],
   ["same capture twice", (cold, warm) => { warm.runs = cold.runs; }, /overlap/],
   ["unknown cache", (_, __, p) => { p.warm.texture.encodedBodySize = 0; }, /opaque/],
+  ["small revalidated cold texture", (_, __, p) => {
+    p.cold.texture.encodedBodySize = p.warm.texture.encodedBodySize = 90;
+    p.cold.texture.transferSize = 300;
+  }, /cold texture body transfer/],
   ["warm revalidation", (_, __, p) => { p.warm.texture.transferSize = 300; }, /cache hit/],
   ["service worker", (_, __, p) => { p.cold.texture.workerStart = 2; }, /direct request/],
   ["earlier cached entry", (_, __, p) => { p.warm.texture.navigationStartMs = p.cold.texture.navigationStartMs; }, /new navigation/],

@@ -51,7 +51,8 @@ function textureReceipt(texture, warm, startedAt) {
   for (const key of ["encodedBodySize", "transferSize"])
     assert.ok(Number.isSafeInteger(texture[key]) && texture[key] >= 0, "missing texture byte count");
   assert.ok(texture.encodedBodySize > 0, "empty or opaque resource timing");
-  assert.ok(warm ? texture.transferSize === 0 : texture.transferSize >= texture.encodedBodySize,
+  // Resource Timing reports 300 for a validated cache entry, even for a tiny body.
+  assert.ok(warm ? texture.transferSize === 0 : texture.transferSize === texture.encodedBodySize + 300,
     warm ? "warm texture transfer was not a cache hit" : "cold texture body transfer unconfirmed");
   assert.match(texture.sha256, /^[a-f0-9]{64}$/, "use the content digest of the selected asset");
   return { encodedBodyBytes: texture.encodedBodySize, transferBytes: texture.transferSize };

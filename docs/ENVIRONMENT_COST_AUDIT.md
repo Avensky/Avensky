@@ -664,3 +664,20 @@ playable-block comparison remains open. **Next owner:** the capture operator
 supplies the two museum-block exports and receipts from an authorized session.
 The asset lane can then run the comparison and record measured frame intervals.
 Screenshots, staged timing and physical-device results remain outstanding.
+
+### Small texture revalidation during a cold capture
+
+On parent `afed0cccce788f0550b68a26fd8251230279c3ff`, the comparison
+accepted a revalidated 90-byte texture as a cold download. On loopback,
+Chromium 143.0.7499.0 reported transfer sizes of 390 bytes for the first
+body, zero for the fresh cache hit and 300 for a conditional request
+answered with HTTP 304. The 304 retained the 90-byte encoded size.
+The comparator now requires the Resource Timing full-body value for cold
+evidence. [Resource Timing transferSize](https://www.w3.org/TR/resource-timing/#dom-performanceresourcetiming-transfersize)
+
+The regression failed on the parent. All 15 checks passed with Node 24 and
+Chromium using the two test commands above. Changed files are the pair
+comparator, its test, the loopback browser test and this checkpoint.
+The next owner is the playable-block capture operator. Collect the same
+parked museum view twice on one build and apply the comparison before
+reporting gameplay frame percentiles. Image quality needs a separate review.
