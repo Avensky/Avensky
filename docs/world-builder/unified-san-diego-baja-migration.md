@@ -982,3 +982,30 @@ Ysidro Port as part of the same trip, then continue toward the named bay.
 Parking and reconnect from the real garage departure, staging and iPhone
 verification remain open. The earlier Mid City restore used a positioned
 start.
+
+### First district trip · damaged terrain tile on reconnect
+
+On parent `4583495551e1596d78456fc9cdc68ff9a582374e`, a reconnect
+snapshot was accepted when it contained a copy of `binational-land-4-0`
+outside the streamed window with its terrain payload missing. When the
+next crossing added the intact tile, both objects survived under the same
+ID. The regression uses installed tile records and deliberately damages
+one copy.
+
+The receiver in `frontend/src/net/regionalLand.ts` now identifies a
+regional tile by its piece and ID before checking its geometry. The
+damaged snapshot and the delta applied to that snapshot both request
+readmission. A clean replacement accepts the crossing and retains one
+copy. The regression is in `frontend/tests/unified-land-stream.test.mjs`.
+
+All 22 offline tests passed. Reproduce from the checkout root in Bash:
+
+```sh
+node --test --test-concurrency=1 frontend/tests/{regional-garage-trip-route,unified-land-stream,unified-sector-packaging,world-garage-resume}.test.mjs
+```
+
+The integrated trip remains open at the Internacional deck exit to
+Ysidro Port. Road integration owns the traversable connector. World Core
+then repeats the garage departure, crosses the seam, parks the same BRZ
+at `curb-park-bin-ib-palm-3-0-0` and reconnects. This batch verified
+offline streaming recovery only.

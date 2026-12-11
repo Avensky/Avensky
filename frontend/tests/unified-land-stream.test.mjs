@@ -88,3 +88,14 @@ test("a fresh regional window validates every tile before the first delta",()=>{
   assert.ok(validRegionalAdmission({...map,authored_layout:layout,
     regionalLand:{start:layout.objects.indexOf(a),count:land.length,sequence:0}}));
 });
+
+test("a damaged tile outside the reconnect window cannot survive the next crossing",()=>{
+  const damaged={...c,terrain:undefined};
+  const snapshot={...map,authored_layout:{...layout,objects:[road,a,b,water,damaged]}};
+  const before=structuredClone(snapshot);
+  assert.equal(validRegionalAdmission(snapshot),false);
+  assert.equal(applyRegionalLand(snapshot,d),null);
+  assert.deepEqual(snapshot,before);
+  const repaired=applyRegionalLand(map,d);
+  assert.deepEqual(repaired.authored_layout.objects,[road,b,c,water]);
+});

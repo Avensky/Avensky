@@ -6,15 +6,15 @@ export type LandWindow = { start: number; count: number; sequence: number };
 type Delta = {
   world_id: number; map_revision: string; sequence: number; order: string[]; added: LayoutObject[];
 };
-const tile = (o: LayoutObject) => o?.piece === "terrain-grid" && typeof o.id === "string"
-  && o.id.startsWith("binational-land-") && Array.isArray(o.terrain?.points);
+const isRegionalTile = (o: LayoutObject) => o?.piece === "terrain-grid" && typeof o.id === "string"
+  && o.id.startsWith("binational-land-");
 
 const vector = (v: number[]) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
 
 // The installed stream computes coverage from unrotated bounds. Validate
 // newly received grids once, before replacing any retained tile references.
 function incomingTile(o: LayoutObject) {
-  if (!tile(o) || o.yaw !== 0 || !vector(o.position) || !vector(o.size) ||
+  if (!isRegionalTile(o) || o.yaw !== 0 || !vector(o.position) || !vector(o.size) ||
       o.size.some(n => n <= 0)) return false;
   try {
     validateTerrain(o.terrain);
@@ -32,9 +32,10 @@ function indexWindow(objects: LayoutObject[], {start, count}: LandWindow, admitt
   const available = new Map<string, LayoutObject>();
   for (const [index, object] of objects.entries()) {
     const retained = index >= start && index < start + count;
-    if (tile(object) !== retained) return null;
+    if (isRegionalTile(object) !== retained) return null;
     if (!retained) continue;
-    if (available.has(object.id) || (admitting && !incomingTile(object))) return null;
+    if (!Array.isArray(object.terrain?.points) || available.has(object.id) ||
+        (admitting && !incomingTile(object))) return null;
     available.set(object.id, object);
   }
   return available;
