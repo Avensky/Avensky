@@ -8,6 +8,31 @@ The road uses the existing lane graph and socket rules. The outboard tracks, par
 
 After snapping, preview checks the entrance, visitor bays, alley and the full length of both sidewalks and bike tracks. A conflict names the affected area and existing object. Move or rotate the kit and preview again. Adjacent alleys may share an edge. The check uses solid parts, conservative bounds for catalog objects, and a 3 m design envelope above the pavement. Flush garage aprons and marked traffic ribbons count as occupied. Firm grids use only the portion of each collision triangle inside the access area. Flat supporting ground can remain. Unpaved terrain, non-solid markings, later manual edits and copied groups are outside this check.
 
+## U2 parcel boundaries at diagonal dead ends
+
+December 10, 2026. Draft #547 started at `ffb9b3cfe0ae5b7e60c83efaa877128d68aa934c`.
+The live #520 base was `4753632497f872f4a61b3d4483bb52ecdcd14900`.
+The two branches share `617515e` and changed separate files. Tests ran
+on the draft alone. The original 13-file suite passed 107 checks.
+
+In two synthetic 45° GeoJSON blocks the 8 m street setback let a
+building, tree and lamp overlap the corner of a 12.36 m square landing.
+Both reload regressions failed on the parent. District generation now
+passes the actual junction rectangles to the shared footprint test
+before placing lots or fixtures. The street network and lane count match
+Streets only. A clear lamp 9.4 m from the landing center stays in place.
+Existing saved documents are unchanged.
+
+From `frontend`, run the U1 command below with `--test-concurrency=1`
+and append `tests/{geo-district,geo-streets,waterfront-district}.test.mjs`.
+Node 24.24.0 passed all 130 tests without skips. Frontend type checking
+and ESLint on geoBlocks.ts, geoDistrict.ts and geo-district.test.mjs
+passed. No browser, touch, controller or physical-device checks.
+
+Next review setbacks on narrow infill lots where the facade or canopy
+extends past the solid core. Keep the walking path open and distinguish
+overhead decoration from ground-level obstruction.
+
 ## Curved roundabout walk clearance
 
 Verified draft #547 from `12dcb76` against its live #520 base at `94c948e`. The branches still share ancestor `617515e`, their changed paths do not overlap, and no branch integration was performed.
@@ -15,8 +40,6 @@ Verified draft #547 from `12dcb76` against its live #520 base at `94c948e`. The 
 Roundabout preview now derives exact plan-view quads from each curved outer sidewalk grid and checks them after final socket alignment. This catches a fence or unrelated bike track on a tangent return without reserving the open wedge inside the bend. A saved straight sidewalk remains a continuous compatible walking surface. An existing bike track may meet only the first or last lowered quad at a street socket. Rejection does not modify the saved layout.
 
 The street-access file passed 35 offline tests, including both lot orientations on every exposed approach and reverse roundabout placement at either end of a saved street. The 13-file U1 contract suite passed 107 tests with `--test-concurrency=1`. Frontend type checking and changed-file ESLint also passed. These are geometry, document and Rapier checks only. Browser rendering, touch, controller and physical-device workflows remain unverified.
-
-Next, begin the next isolated U2 parcel-boundary regression while preserving the shared road profiles, project format and installed worlds.
 
 ## Adding a roundabout to a saved street
 

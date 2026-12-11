@@ -37,7 +37,7 @@ function streets(ring:Point[]):Site[] {
 }
 
 export function fillBlock(id:string,ring:Point[],height:(x:number,z:number)=>number,seed:number,
-    landmark?:Landmark,obstacles:[Point,Point][]=[]):LayoutObject[] {
+    landmark?:Landmark,obstacles:[Point,Point][]=[],aprons:readonly Site[]=[]):LayoutObject[] {
   const edges=streets(ring),taken:Site[]=[],items:LayoutObject[]=[];
   // Spurs may lie inside a face without appearing in its perimeter ring.
   const obstructions=obstacles.map(([a,b])=>segment(a,b));
@@ -55,8 +55,11 @@ export function fillBlock(id:string,ring:Point[],height:(x:number,z:number)=>num
       const dz=edge.v*edge.w/2;
       if((edge.z-dz>s.z)!==(edge.z+dz>s.z) && edge.x+(s.z-edge.z)*edge.u/edge.v>s.x)inside=!inside;
     }
+    // The actual junction pad can project beyond the 8 m street buffer
+    // on a diagonal. It already includes the landing, so do not pad it again.
+    if(!inside || aprons.some(pad=>overlaps(s,pad)))return false;
     const spaced={...s,w:s.w+4.2,d:s.d+4.2};
-    return inside && taken.every(other=>!overlaps(spaced,other)) && !obstructions.some(e=>overlaps(buffer,e));
+    return taken.every(other=>!overlaps(spaced,other)) && !obstructions.some(e=>overlaps(buffer,e));
   }
 
   // Keep the shop floor level and extend the solid foundation down to the
