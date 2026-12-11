@@ -12,7 +12,7 @@ export function measureRailTraces(objects,traces) {
       assert.ok(half.length===3 && half.every(v=>Number.isFinite(v) && v>0) && poses.length);
       const shape=new RAPIER.Cuboid(...half),radius=Math.hypot(...half);
       let minimum=null,contactTicks=0;
-      for (const [i,pose] of poses.entries()) {
+      function nearest(pose) {
         assert.ok(pose.length===7 && pose.every(Number.isFinite));
         const [x,y,z,qx,qy,qz,qw]=pose,position={x,y,z},rotation={x:qx,y:qy,z:qz,w:qw};
         assert.ok(Math.abs(Math.hypot(qx,qy,qz,qw)-1)<1e-4);
@@ -32,10 +32,54 @@ export function measureRailTraces(objects,traces) {
           });
         }
         assert.ok(closest,"no rail within the synthetic fixture search area");
+        return closest;
+      }
+
+      // This bounds a rigid box only on the specified interpolation:
+      // linear centre travel and shortest-arc rotation between recorded poses.
+      const intervals={clear:0,overlap:0,unresolved:0,firstConcern:null,minCertifiedM:null};
+      function inspect(a,b,left,right,depth,start,end) {
+        if (left.distanceM<=0) return {kind:"overlap",rail:left.id,fraction:start};
+        if (right.distanceM<=0) return {kind:"overlap",rail:right.id,fraction:end};
+        const qa=a.slice(3),qb=b.slice(3);
+        const normA=Math.hypot(...qa),normB=Math.hypot(...qb);
+        const cosine=qa.reduce((sum,v,i)=>sum+v*qb[i],0)/(normA*normB);
+        const angle=2*Math.acos(Math.min(1,Math.abs(cosine)));
+        const travel=Math.hypot(...a.slice(0,3).map((v,i)=>b[i]-v));
+        // Every interpolated point is at most half a translation plus
+        // the half-interval rotation chord away from its nearer endpoint.
+        const movement=travel/2+2*radius*Math.sin(angle/4);
+        const lowerM=Math.min(left.distanceM,right.distanceM)-movement-.001;
+        if (lowerM>0) return {kind:"clear",lowerM};
+        if (depth===8 || movement===0) return {kind:"unresolved",fractionRange:[start,end]};
+        const midQ=qa.map((v,i)=>v/normA+(cosine<0?-1:1)*qb[i]/normB);
+        const norm=Math.hypot(...midQ);
+        const mid=[...a.slice(0,3).map((v,i)=>(v+b[i])/2),...midQ.map(v=>v/norm)];
+        const middle=nearest(mid),halfway=(start+end)/2;
+        if (middle.distanceM<=0) return {kind:"overlap",rail:middle.id,fraction:halfway};
+        const first=inspect(a,mid,left,middle,depth+1,start,halfway);
+        if (first.kind==="overlap") return first;
+        const second=inspect(mid,b,middle,right,depth+1,halfway,end);
+        if (second.kind!=="clear") return second;
+        if (first.kind!=="clear") return first;
+        return {kind:"clear",lowerM:Math.min(first.lowerM,second.lowerM)};
+      }
+      let previous;
+      for (const [i,pose] of poses.entries()) {
+        const closest=nearest(pose);
+        if (previous) {
+          const result=inspect(poses[i-1],pose,previous,closest,0,0,1);
+          intervals[result.kind]++;
+          if (result.kind==="clear")
+            intervals.minCertifiedM=Math.min(intervals.minCertifiedM??Infinity,result.lowerM);
+          if (result.kind!=="clear" && !intervals.firstConcern)
+            intervals.firstConcern={fromTick:i,toTick:i+1,...result};
+        }
+        previous=closest;
         if (closest.distanceM<=0) contactTicks++;
         if (!minimum || closest.distanceM<minimum.distanceM) minimum={...closest,tick:i+1};
       }
-      return {samples:poses.length,contactTicks,minimum};
+      return {samples:poses.length,contactTicks,minimum,intervals};
     });
   } finally { world.free(); }
 }

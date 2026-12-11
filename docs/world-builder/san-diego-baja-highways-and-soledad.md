@@ -1722,3 +1722,45 @@ replay byte for byte. The two synthetic matching tests and all 184
 geographic Node tests passed with zero skips. This does not identify a
 deck surface owner. Next obtain an independent footprint or station line
 for the two separation records before assigning lidar to either carriageway.
+
+### R06 · Clearance between recorded chassis poses
+
+Parent `1db2916412cfce35f5aa12b6d1eee6dd1f027247`. The moving replay's
+`--rails` report now checks every consecutive pair of recorded poses.
+It interpolates the chassis centre linearly and the orientation along
+the shortest quaternion arc. For an interval with translation length
+*d*, rotation angle *a* and chassis corner radius *r*, every point is
+within *d*/2 + 2*r* sin(*a*/4) of its position at the nearer endpoint.
+Subtracting this distance and a 1 mm numerical allowance from the smaller
+endpoint clearance gives a lower bound. A positive bound clears the interval.
+
+Otherwise the check measures the midpoint against the fitted rail scene
+and repeats on the two halves. A measured overlap records the rail ID,
+bounding ticks and fraction. After eight subdivisions an unproven interval
+stays unresolved. Either outcome fails the shared-pavement fitted-rail
+check. `minCertifiedM` covers cleared intervals only. This measures the
+interpolated trace from the first recorded tick onward. Physics substeps
+and rail impact responses remain unmeasured.
+
+Both moving server replays completed on Node 24.24.0 with the locked Rust
+dependencies. All 7,945 interpolated intervals in the twelve shared-pavement
+trials cleared the fitted panels and caps. All twelve trajectories overlapped
+the uncut control. Across both alignments, the conservative lower bounds
+in metres (rounded down to millimetres) were:
+
+| Movement | BRZ | Sierra |
+| --- | ---: | ---: |
+| I-5 to eastbound SR 905 | 0.891 | 0.347 |
+| Westbound SR 905 to northbound I-5 | 0.604 | 0.135 |
+| Westbound SR 905 to southbound I-5 | 0.389 | 0.130 |
+
+Reproduce with `node frontend/scripts/905-suspension.mjs --moving --rails`
+and `node frontend/scripts/905-suspension.mjs --moving-west --rails` using
+the preceding replay setup. All 46 focused junction tests and changed-file
+lint passed. Fixtures cover contact confined to a quarter tick, rotation
+through a rail, equivalent signed quaternions, a clear parallel sweep and
+an unresolved near-touch.
+
+The next synthetic integration check is to include the terminal median
+in the same clearance review. The survey still needs independent deck
+ownership and station evidence for 57 0784L/R. No geometry was installed.

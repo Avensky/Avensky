@@ -115,7 +115,7 @@ const results=data.map(({duplicate,keepWest,paths},i)=>{
           row.rails??={};
           row.rails[name]=measurements[k];
           assert.equal(row.ticks,measurements[k].samples);
-          if (!duplicate && name==="fitted" && measurements[k].contactTicks>0) process.exitCode=1;
+          if (!duplicate && name==="fitted" && (measurements[k].contactTicks>0 || measurements[k].intervals.clear!==measurements[k].samples-1)) process.exitCode=1;
         });
       }
       for (const row of rows) delete row.railTrace;

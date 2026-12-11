@@ -19,3 +19,29 @@ test("server collider poses preserve rotation and elevation when measuring signe
   assert.ok(Math.abs(high.minimum.distanceM-4)<.001);
   assert.throws(()=>measure([[1,0,0,0,0,0,0]]));
 });
+
+test("between-tick translation and rotation can cross a rail with both endpoint poses clear",async()=>{
+  await RAPIER.init();
+  const run=(objects,poses)=>measureRailTraces(objects,[{half:[.15,.2,2],poses}])[0];
+  const left=[-3,0,0,0,0,0,1],right=[3,0,0,0,0,0,1];
+  const crossing=run([box("median",0)],[left,right]);
+  assert.equal(crossing.contactTicks,0);
+  assert.deepEqual(crossing.intervals.firstConcern,{fromTick:1,toTick:2,kind:"overlap",rail:"median",fraction:.5});
+  // The wide crossing hits at a quarter tick and clears again before halfway.
+  const early=run([box("early",-3)],[[-6,0,0,0,0,0,1],[6,0,0,0,0,0,1]]);
+  assert.equal(early.contactTicks,0);
+  assert.equal(early.intervals.firstConcern.fraction,.25);
+  const alongside=run([box("parallel",1.5)],[[0,0,-4,0,0,0,1],[0,0,4,0,0,0,1]]);
+  assert.equal(alongside.intervals.clear,1);
+  assert.ok(alongside.intervals.minCertifiedM>0 && alongside.intervals.minCertifiedM<.85);
+  const s=Math.sin(Math.PI/8),c=Math.cos(Math.PI/8);
+  const rotation=run([box("end",1.9)],[[0,0,0,0,s,0,c],[0,0,0,0,c,0,s]]);
+  assert.equal(rotation.contactTicks,0);
+  assert.equal(rotation.intervals.overlap,1);
+  const equivalent=run([box("median",0)],[right,[3,0,0,0,0,0,-1]]);
+  assert.equal(equivalent.intervals.clear,1);
+  assert.equal(equivalent.intervals.firstConcern,null);
+  assert.ok(Math.abs(equivalent.intervals.minCertifiedM-(equivalent.minimum.distanceM-.001))<1e-6);
+  const grazing=run([box("median",0)],[[.6505,0,0,0,0,0,1],[.6505,0,0,0,0,0,1]]);
+  assert.equal(grazing.intervals.unresolved,1);
+});
