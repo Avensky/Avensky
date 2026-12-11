@@ -1,4 +1,4 @@
-import { accessHeadroom, geographicWalkHeight, overlaps, type Site } from "./urbanFootprint.ts";
+import { accessHeadroom, geographicWalkHeight, overlaps, projectsPastFootprint, type Site } from "./urbanFootprint.ts";
 import { partTransform, pieceById, type LayoutObject } from "../document/layoutDocument.ts";
 import { shop } from "./cityParcels.ts";
 import { building } from "./downtownBlocks.ts";
@@ -75,8 +75,7 @@ export function fillBlock(id:string,ring:Point[],height:(x:number,z:number)=>num
     // individual parts so an isolated door does not reserve an entire facade.
     const frontage:Site[]=[];
     for(const part of o.parts){
-      const [px,,pz]=part.position,[sw,,sd]=part.size;
-      if(Math.abs(px)+sw/2<=.5 && Math.abs(pz)+sd/2<=.5)continue;
+      if(!projectsPastFootprint(part))continue;
       const {position:[x,y,z],size:[w,h,d]}=partTransform(o,part);
       const outline={...s,x,z,w,d};
       const corners=[];

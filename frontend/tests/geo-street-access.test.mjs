@@ -7,6 +7,7 @@ import { emptyLayout, layoutJSON, makePieceObject, parseLayoutText } from "../sr
 import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { colliderBox } from "../src/worldBuilder/generation/excavation.ts";
 import { placeSceneKit, reusableSceneGroups } from "../src/worldBuilder/generation/sceneKits.ts";
+import { shop } from "../src/worldBuilder/generation/cityParcels.ts";
 import { streetAccessKits } from "../src/worldBuilder/generation/streetAccess.ts";
 import { circleKits } from "../src/worldBuilder/generation/roundabouts.ts";
 import { profilePoint, roadProfile } from "../src/worldBuilder/roads/roadProfiles.ts";
@@ -398,3 +399,23 @@ function checkApproachPaths(layout,arm,profile,label) {
     world.free();
   }
 }
+
+test("new streets respect a saved shop's low frontage while leaving overhead trim clear",()=>{
+  for(const yaw of [0,37,180]){
+    const a=yaw*Math.PI/180;
+    function preview(gap,lift){
+      // Put the shop across the non-parking side, with its front toward the track.
+      const x=-(localEdge+4.4+gap+10);
+      const o=shop("infill-shop",x*Math.cos(a),-x*Math.sin(a),1,17,3);
+      o.yaw=90+yaw; o.position[1]=lift;
+      const saved=parseLayoutText(layoutJSON(draftWith(o)));
+      const before=structuredClone(saved);
+      try { return placeSceneKit(saved,localKit,null,[0,0,0],yaw); }
+      finally { assert.deepEqual(saved,before); }
+    }
+    assert.throws(()=>preview(.08,0),/bike track/i);
+    assert.doesNotThrow(()=>preview(.60,0));
+    assert.throws(()=>preview(.60,-.4),/bike track/i);
+    assert.doesNotThrow(()=>preview(2,-.4));
+  }
+});

@@ -1,4 +1,4 @@
-import { accessHeadroom, overlaps, sidewalk, type Site } from "./urbanFootprint.ts";
+import { accessHeadroom, overlaps, projectsPastFootprint, sidewalk, type Site } from "./urbanFootprint.ts";
 import { localBounds } from "../roads/layoutSnapping.ts";
 import { makePieceObject, partTransform, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
 import { clipFootprint } from "./terrainCuts.ts";
@@ -260,8 +260,11 @@ function checkZones(existing: LayoutObject[], zones: AccessZone[], y: number) {
       if (hit) throw Error(hit.name + " overlaps " + item.name + ". Move or rotate the street and preview again.");
     }
     if (item.parts.length) {
+      // A saved storefront may have non-colliding door trim or a canopy
+      // outside its structural core. Other markings keep their pass-through behavior.
+      const frontage = item.piece === "parcel-shop" || item.piece === "city-building";
       for (const part of item.parts) {
-        if (part.solid === false) continue;
+        if (part.solid === false && !(frontage && projectsPastFootprint(part))) continue;
         const {position:[px,py,pz], size:[w,h,d]} = partTransform(item, part);
         check(px,pz,w,d,py-h/2,py+h/2,(part.rise ?? 0) * item.size[1]);
       }

@@ -8,6 +8,29 @@ The road uses the existing lane graph and socket rules. The outboard tracks, par
 
 After snapping, preview checks the entrance, visitor bays, alley and the full length of both sidewalks and bike tracks. A conflict names the affected area and existing object. Move or rotate the kit and preview again. Adjacent alleys may share an edge. The check uses solid parts, conservative bounds for catalog objects, and a 3 m design envelope above the pavement. Flush garage aprons and marked traffic ribbons count as occupied. Firm grids use only the portion of each collision triangle inside the access area. Flat supporting ground can remain. Unpaved terrain, non-solid markings, later manual edits and copied groups are outside this check.
 
+## Placing a street beside a saved storefront
+
+Parent `cd73cf12210efa6ce501e2f32b4719ba59a67f2d`, #520 base
+`4fc82266`. On the parent, placing a street accepted a bike track
+through low shop trim on a reopened layout. The street and roundabout
+preview now include projecting facade parts on parcel shops and city
+buildings. These parts keep their existing non-solid physics flags.
+Unrelated paint and pass-through props retain the existing rules.
+
+From `frontend`, reproduce with
+`node --test --test-name-pattern="saved shop" tests/geo-street-access.test.mjs`.
+At 0°, 37° and 180° the review rejected the overlapping trim, allowed
+clearance under the canopy, and rejected the same canopy after lowering
+the shop by 40 cm. Moving the shop clear allowed placement. Each review
+left the saved source layout unchanged.
+
+The 15-file geometry suite passed all 133 tests. Both street-access
+JSDOM project tests passed, including undo, reopen and stale preview
+rejection. Type checking and changed-file ESLint passed. These are
+offline editor checks. Next, check the usable passage between two
+saved frontages on an angled approach, including the elevation of the
+raised walk. Rendered and physical-device checks remain open.
+
 ## U2 storefront clearance on narrow infill sites
 
 Parent `c5fb496088b7d7db62807f79733140e42d3f7eaf`. Draft #547 and
