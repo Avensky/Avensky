@@ -207,15 +207,24 @@ export function terrainPointReview(ground:LayoutObject[]) {
     }
     return faces;
   };
-  // Project pavement vertices within the axle span onto its straight travel
-  // segment. A skewed row can put a ridge ahead of its centerline crossing.
-  const axleVertexStations=(a:V3,b:V3,halfWidth:number)=>{
+  // A skewed edge can change either tire's support height before it reaches
+  // the centerline. Clip both tire paths against the same collision faces.
+  const axleMeshStations=(a:V3,b:V3,halfWidth:number)=>{
     const dx=b[0]-a[0], dz=b[2]-a[2], length=Math.hypot(dx,dz);
     const ux=dx/length, uz=dz/length;
     const box=bounds([a,b]);
     const padX=Math.abs(uz)*halfWidth, padZ=Math.abs(ux)*halfWidth;
+    const offset=(p:V3,side:number):V3=>[p[0]-uz*side,p[1],p[2]+ux*side];
+    const tirePaths=[-halfWidth,halfWidth].map(side=>[offset(a,side),offset(b,side)]);
     const stations=new Set<number>();
     for (const face of candidatesFor({x0:box.x0-padX,x1:box.x1+padX,z0:box.z0-padZ,z1:box.z1+padZ})) {
+      for (const [from,to] of tirePaths) {
+        const span=clipSegment(from,to,face);
+        if (span) {
+          stations.add(span.lo*length);
+          stations.add(span.hi*length);
+        }
+      }
       for (const [x,,z] of face.points) {
         const along=(x-a[0])*ux+(z-a[2])*uz;
         const across=(z-a[2])*ux-(x-a[0])*uz;
@@ -224,7 +233,7 @@ export function terrainPointReview(ground:LayoutObject[]) {
     }
     return stations;
   };
-  return Object.assign(read,{reviewSpan:edgeReader(candidatesFor,true),supportAtFraction,axleVertexStations});
+  return Object.assign(read,{reviewSpan:edgeReader(candidatesFor,true),supportAtFraction,axleMeshStations});
 }
 
 // Height differences are linear between endpoints. Compare the full

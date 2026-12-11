@@ -116,3 +116,20 @@ test("a skewed pavement row checks the ridge at its own station between the whee
     }
   }
 });
+
+test("a skewed mesh edge lowering one tire exposes an axle obstruction between surveyed rows",()=>{
+  const input=JSON.parse(readFileSync(new URL("./fixtures/mountain-synthetic-tire-edge.json",import.meta.url)));
+  for (const reverse of [false,true]) {
+    const centerXZ=reverse ? input.centerXZ.toReversed() : input.centerXZ;
+    const {vehicles}=hillsideSupport({...input,centerXZ},review);
+    assert.deepEqual(vehicles.map(v=>v.passes),[false,true]);
+    for (const [i,vehicle] of vehicles.entries()) {
+      assert.ok(vehicle.tracks.every(t=>t.passes));
+      const {worst}=vehicle.transverse;
+      const x=[23/6,35/12][i];
+      assert.ok(Math.abs(worst.stationM-(reverse ? 10-x : x))<1e-6);
+      assert.ok(Math.abs(worst.point[0]-x)<1e-6);
+      assert.ok(Math.abs(worst.marginM-[-.0386666667,.1266666667][i])<1e-6);
+    }
+  }
+});

@@ -36,7 +36,7 @@ export function reviewSculptTracks(profile: Parameters<typeof wheelTracks>[0], t
   return {passes:vehicles.every(v=>v.passes),vehicles};
 }
 
-// Sample centerline mesh breaks and pavement vertices between the tires. At a corner, screen
+// Sample mesh breaks on the centerline and both tire paths, plus vertices between the tires. At a corner, screen
 // both incident headings at the actual track width. Heights along a cut
 // are piecewise linear, so one of its mesh breakpoints limits clearance.
 function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType<typeof collisionTrackReader>) {
@@ -50,7 +50,7 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
     const centerline = read([a,b]);
     if (centerline.issue) return {passes:false, segmentStartM:stationM, segment, cut:"centerline", evidence:centerline};
     const half = probe.trackWidthM/2;
-    const stations = read.axleVertexStations(a,b,half);
+    const stations = read.axleMeshStations(a,b,half);
     for (const center of centerline.path) stations.add(Math.hypot(center[0]-a[0],center[2]-a[2]));
     for (const along of [...stations].sort((u,v)=>u-v)) {
       const atM = stationM + along;

@@ -1115,3 +1115,36 @@ the next input is one contiguous, source-cleared strip of observed lane
 pavement with alignment, projected frame, vertical datum and reviewed
 spacing. A5 can then run the same command on that strip. Site clearance,
 moving wheel contact and physical-device verification remain open.
+
+#### Via Capri handoff — a tire crosses a skewed pavement edge
+
+The synthetic control `frontend/tests/fixtures/mountain-synthetic-tire-edge.json`
+places a low outer vertex on a 2% grade. On parent
+`113dc92af855192c54340955b956991a3c97fa0f` both longitudinal tire tracks
+passed and the low car appeared to clear the pavement by 62.5 mm.
+The axle now samples where either tire crosses a collision triangle edge.
+The low car's limiting sampled section is at 3.833 m, with **−38.7 mm**
+of clearance. The truck retains **+126.7 mm** at 2.917 m. Both profiles
+retain support under both tires. Reversing the alignment reproduces the
+same physical points and margins in the focused test.
+
+From the repository root, use Node 24 and the #542 road modules at
+`23482110ff703206dabab9ddc15a5312ff8b284f`:
+
+```sh
+node --test frontend/tests/mountain-hillside-support.test.mjs
+roads="$ROAD_CHECKOUT/frontend/src/worldBuilder/roads"
+node frontend/scripts/mountain-hillside-support.mjs frontend/tests/fixtures/mountain-synthetic-tire-edge.json "$roads/regionalRoadNetwork.ts" "$roads/roadClearance.ts"
+```
+
+The CLI exits 1 for the deliberately obstructed low car. The report contains
+both profiles and the input and solver digests. The change covers the mesh
+station query in `pavementReview.ts`, its use in `collisionTrack.ts` and
+`vehicleReview.ts`, the named fixture and its regression. These are static
+sections of synthetic pavement.
+
+**Site dependency for #542.** The City-hosted [Rue Adrianne survey, page 34](https://www.sandiego.gov/sites/default/files/2026-05/prj-1145966-2349-rue-adrianne-pamela-magnus-addition_0.pdf#page=34)
+identifies an NGVD 29 curb benchmark at Via Capri. The surveyor limits the
+map's intended use to the design project. The benchmark supplies a datum
+reference only. The next site test still needs source-cleared pavement
+observations spanning both wheel paths on SS-027627.

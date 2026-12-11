@@ -57,5 +57,5 @@ export function collisionTrackReader(tiles: readonly {proposed: LayoutObject; pa
     }
     return {path} as const;
   };
-  return Object.assign(read,{axleVertexStations:surface.axleVertexStations});
+  return Object.assign(read,{axleMeshStations:surface.axleMeshStations});
 }
