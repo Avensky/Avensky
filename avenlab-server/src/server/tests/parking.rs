@@ -1103,32 +1103,119 @@ async fn regional_saved_owner_and_guest_reopen_the_same_installed_world() {
     cleanup(cold).await;
 }
 
-#[tokio::test]
-async fn parking_replacement_after_character_switch_retires_only_the_old_bay() {
+async fn switched_driver() -> (Server, String, Value, usize, Value, String) {
     let (s, player, identity, id, revision) = fixture().await;
     let account = identity["profile_id"].as_str().unwrap();
     let create = |name: &str| json!({"action":"character_create","name":name,"style":"street","body":"female"});
     let reserve = json!({"action":"parking_reserve","world_id":id,"revision":revision});
     s.handle(&player, json!({"action":"world_leave"})).await.unwrap();
     s.handle(&player, create("First driver")).await.unwrap();
-    s.handle(&player, json!({"action":"account_register","login":"parking_careers",
+    let registered = s.handle(&player, json!({"action":"account_register","login":"parking_careers",
         "password":"a local test parking passphrase","name":"Parking account"})).await.unwrap();
+    assert_eq!(registered["profile_id"], account);
     s.data.lock().await.authored.main_world = Some(id);
     join(&s, &player, id).await;
     park(&s, &player, 12., 4.).await;
-    assert_eq!(s.handle(&player, reserve.clone()).await.unwrap()["parking"]["bay"]["id"], "upper");
+    assert_eq!(s.handle(&player, reserve).await.unwrap()["parking"]["bay"]["id"], "upper");
     assert!(s.data.lock().await.profiles[account].world_resumes.contains_key(account));
     s.handle(&player, json!({"action":"world_leave"})).await.unwrap();
     let second = s.handle(&player, create("Second driver")).await.unwrap();
     let career = second["profile"]["active_character_id"].as_str().unwrap();
     assert_ne!(career, account);
     join(&s, &player, id).await;
+    (s, player, registered, id, revision, career.to_owned())
+}
+
+#[tokio::test]
+async fn parking_replacement_after_character_switch_retires_only_the_old_bay() {
+    let (s, player, identity, id, revision, career) = switched_driver().await;
+    let account = identity["profile_id"].as_str().unwrap();
+    let reserve = json!({"action":"parking_reserve","world_id":id,"revision":revision});
     park(&s, &player, 12., 0.).await;
     assert_eq!(s.handle(&player, reserve).await.unwrap()["parking"]["bay"]["id"], "lower");
     let saved = database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
     let positions = &saved.profiles[account].world_resumes;
     assert_eq!(saved.parking[&id][account], "lower");
-    assert!(positions[career].position[1] < 2.);
+    assert!(positions[&career].position[1] < 2.);
     assert!(!positions.contains_key(account), "old career still points upstairs");
     cleanup(s).await;
+}
+
+#[tokio::test]
+async fn parking_shared_career_claim_survives_reconfirmation_and_a_denied_swap() {
+    let (s, player, identity, id, revision, career) = switched_driver().await;
+    let account = identity["profile_id"].as_str().unwrap();
+    let command = |action: &str| json!({"action":action,"world_id":id,"revision":revision});
+    let first = s.data.lock().await.profiles[account].world_resumes[account].clone();
+    assert_eq!(first.revision, 1);
+    park(&s, &player, 12., 4.).await;
+    for revision in 1..=2 {
+        let reply = s.handle(&player, command("parking_reserve")).await.unwrap();
+        assert_eq!(reply["parking"]["bay"]["id"], "upper");
+        let data = database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
+        assert_eq!(data.parking[&id].len(), 1);
+        let points = &data.profiles[account].world_resumes;
+        assert_eq!(points.len(), 2);
+        assert_eq!(points[account], first);
+        assert_eq!(points[&career].revision, revision);
+        assert!(points[&career].position[1] > 4.);
+    }
+
+    // Move the other driver off the marker. The reservation alone must
+    // prevent replacement even with a valid, unobstructed parking pose.
+    let (other, guest, _) = client(&s, "Lower deck driver").await;
+    let guest_id = guest["profile_id"].as_str().unwrap();
+    join(&s, &other, id).await;
+    park(&s, &other, 12., 0.).await;
+    let reply = s.handle(&other, command("parking_reserve")).await.unwrap();
+    assert_eq!(reply["parking"]["bay"]["id"], "lower");
+    park(&s, &other, -12., 0.).await;
+    park(&s, &player, 12., 0.).await;
+    let load = || database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
+    let before = load();
+    let error = s.handle(&player, command("parking_reserve")).await.unwrap_err();
+    assert!(error.contains("reserved"), "{error}");
+    let check = |data: &SocialData| {
+        assert_eq!(data.parking, before.parking);
+        assert_eq!(data.parking[&id][account], "upper");
+        assert_eq!(data.parking[&id][guest_id], "lower");
+        for owner in [account, guest_id] {
+            assert_eq!(data.profiles[owner].world_resumes, before.profiles[owner].world_resumes);
+        }
+    };
+    check(&*s.data.lock().await);
+    s.disconnect(&player).await;
+    s.disconnect(&other).await;
+    let restored = load();
+    check(&restored);
+    let mut cold = server(3, 8);
+    cold.accounts = Some(AccountAccess::default());
+    cold.path = s.path.clone();
+    *cold.data.lock().await = restored;
+    drop(s);
+
+    // Use fresh connections, admitting the lower deck owner first.
+    for (login, owner, slot, bay) in [
+        (&guest, guest_id, guest_id, "lower"),
+        (&identity, account, career.as_str(), "upper"),
+    ] {
+        let (socket, view, _packets) = test_socket(&cold).await;
+        cold.handle(&socket, json!({"action":"identify","token":login["token"]})).await.unwrap();
+        join(&cold, &socket, id).await;
+        let reply = cold.handle(&socket, command("parking_get")).await.unwrap();
+        assert_eq!(reply["parking"]["bay"]["id"], bay);
+        cold.publish_for(Some(&socket)).await;
+        let state: Value = serde_json::from_str(view.borrow().as_ref().unwrap()).unwrap();
+        assert_eq!(state["data"]["current_world_id"], id);
+        assert_eq!(state["data"]["world_resume"], json!(before.profiles[owner].world_resumes[slot]));
+        if owner == account {
+            cold.handle(&socket, json!({"action":"world_leave"})).await.unwrap();
+            cold.handle(&socket, json!({"action":"character_select","character_id":account})).await.unwrap();
+            join(&cold, &socket, id).await;
+            cold.publish_for(Some(&socket)).await;
+            let state: Value = serde_json::from_str(view.borrow().as_ref().unwrap()).unwrap();
+            assert_eq!(state["data"]["world_resume"], json!(first));
+        }
+    }
+    cleanup(cold).await;
 }

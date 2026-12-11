@@ -594,3 +594,23 @@ network sessions or rendered clients were used.
 Next, test re-confirmation of the same bay across two careers and the
 case where a different account blocks replacement. Historical records
 with a surviving but different bay remain ambiguous without a bay ID.
+
+### Shared bay across careers · parent `48ebbbd4ec8a711ab652cc638a1802cfcc2e93c1`
+
+Main `38420b5` already covers regional readiness and residency. This
+draft adds the account and career case on the local SQLite server.
+Run the preceding Rust filters with `parking_replacement_after` and
+`parking_shared_career` included. In a synthetic two-deck garage, the
+second career confirmed the same upper bay twice. Its revision advanced
+to 2 while the original stayed at 1. A second account reserved the lower
+bay and was relocated clear of the marker by the fixture. The attempted
+swap was denied. Both reservations and all three checkpoints survived
+disconnect and SQLite reload. Reconnecting the other account first and
+switching back to the original career exposed the correct private records.
+
+18 focused Rust tests and 22 Node tests passed. The two ordered regional
+terrain traces matched the parent byte for byte (357 and 378 tiles).
+The offline export retained 880 sectors and 19 pending legacy alignments.
+No live data, rendered client, network driving or device check. Next,
+test a saved marker moved under the same ID against a cached room.
+Historical parking positions still lack a stable bay identifier.
