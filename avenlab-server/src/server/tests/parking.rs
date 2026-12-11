@@ -1426,7 +1426,8 @@ async fn parking_retained_driver_cannot_restore_removed_support_after_saved_edit
         let room = runtime.lock().await;
         assert!(room.physics.bodies[room.physics.vehicles[&back].body].translation().x < -11.);
     }
-    let load = || database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
+    let path = s.path.clone();
+    let load = || database::load_or_import(&path.with_extension("sqlite3"), &path).unwrap();
     let saved = load();
     assert_eq!(saved.parking[&id][actor], "upper");
     assert!(saved.profiles[actor].world_resumes.is_empty());
@@ -1438,5 +1439,46 @@ async fn parking_retained_driver_cannot_restore_removed_support_after_saved_edit
     let saved = load();
     assert_eq!(saved.parking[&id][actor], "lower");
     assert_eq!(saved.profiles[actor].world_resumes.len(), 1);
+    // Repairing the slab in a preview or a failed save must not change the
+    // retained room. Keep the original SQLite file available for readback.
+    let repair = garage();
+    let save_repair = || json!({"action":"editor_apply","world_id":id,"document":repair});
+    s.handle(&editor, json!({"action":"editor_apply","document":repair})).await.unwrap();
+    park(&s, &back, 12., 4.).await;
+    assert!(s.handle(&back, command("parking_reserve")).await.unwrap_err().contains("no parking surface"));
+    assert_eq!(s.handle(&editor, save_repair()).await.unwrap_err(), "Save when the target world is empty.");
+    s.disconnect(&back).await;
+    // A database file cannot be the parent directory of another SQLite file.
+    s.path = path.with_extension("sqlite3").join("unwritable.json");
+    let failed = s.handle(&editor, save_repair()).await;
+    s.path = path.clone();
+    assert_eq!(failed.unwrap_err(), "Could not commit the player database.");
+    let (back, _, _rx) = test_socket(&s).await;
+    s.handle(&back, json!({"action":"identify","token":identity["token"]})).await.unwrap();
+    park(&s, &back, 12., 4.).await;
+    assert_eq!(s.data.lock().await.authored.documents[&id], saved.authored.documents[&id]);
+    assert!(s.handle(&back, command("parking_reserve")).await.unwrap_err().contains("no parking surface"));
+    assert_eq!(load().profiles[actor].world_resumes, saved.profiles[actor].world_resumes);
+
+    s.disconnect(&back).await;
+    s.handle(&editor, save_repair()).await.unwrap();
+    let (back, _, _rx) = test_socket(&s).await;
+    s.handle(&back, json!({"action":"identify","token":identity["token"]})).await.unwrap();
+    park(&s, &back, 12., 4.).await;
+
+    assert_eq!(load().parking[&id][actor], "lower");
+    let upper = s.handle(&back, command("parking_reserve")).await.unwrap();
+    assert_eq!(upper["parking"]["bay"]["id"], "upper");
+    park(&s, &back, -12., 0.).await;
+    let returned = s.handle(&back, command("parking_return")).await.unwrap();
+    assert_eq!(returned["parking"]["bay"]["id"], "upper");
+    let restored = load();
+    assert_eq!(restored.parking[&id][actor], "upper");
+    let checkpoint = restored.profiles[actor].world_resumes.values().next().unwrap();
+    let room = runtime.lock().await;
+    let pos = room.physics.bodies[room.physics.vehicles[&back].body].translation();
+    assert!((pos.x - 12.).abs() < 0.05 && pos.y > 4.);
+    assert!((pos.y - checkpoint.position[1]).abs() < 0.05);
+    drop(room);
     cleanup(s).await;
 }

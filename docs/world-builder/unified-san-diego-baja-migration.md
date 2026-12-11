@@ -770,3 +770,25 @@ physical-device crossings were not exercised.
 Next, verify that merely previewing a repaired deck leaves the retained
 room protected and that saving the repair allows a fresh checked return.
 A center probe does not establish clearance or support at every wheel.
+
+### Restoring a repaired deck after reconnect
+
+Parent `8a522b5b4eaaadd3e9b57f33122798321ccc52c4`. The retained-room
+regression now goes through an unsaved repair, a save denied while the
+driver is present, a failed SQLite commit while the driver is away, and
+a successful retry. The failure is injected by directing the disposable
+server's write beneath a regular file. The real test database remains
+readable at its original path.
+
+After the failed save, the room document stayed unchanged, the upper
+space still refused reservation, and SQLite retained the lower checkpoint.
+After a successful repair the lower claim stayed intact until the driver
+explicitly reserved upstairs. A checked return then placed the BRZ at the
+upper marker within 5 cm of the newly saved height. Automatic XYZ spawning
+remains disabled. No runtime or schema change was needed for the repair.
+
+Use the preceding retained-driver command. All 23 focused Rust tests
+passed with zero skips, and the SQLite-to-sector replay reproduced the
+357- and 378-tile returns. This fixture uses local server calls and no
+rendered client. Next, exercise a partially removed slab whose center
+still supports the bay but whose edge no longer supports a wheel.
