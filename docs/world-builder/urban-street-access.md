@@ -251,3 +251,37 @@ node --test tests/geo-{blocks,roundabouts,street-detectors,street-profile-juncti
 npm run typecheck
 node_modules/.bin/eslint src/worldBuilder/generation/{geoBlocks,urbanFootprint,sceneKits,streetAccess,roundabouts}.ts src/worldBuilder/panels/SceneKitPlacement.tsx tests/geo-{street-access,roundabouts}.test.mjs
 ```
+
+## Junction Block handoff to World Core
+
+The synthetic Junction Block fixture places a Canyon T and a two-lane access
+street in the same editor block. The magnet brings the south socket to game
+XYZ (100, 4, 512). The east approach is `scene-circle-t-1-7`, the south arm
+is `scene-circle-t-1-34`, and the access street is `scene-street-access-2-1-1`.
+The named-project storage test saves the placement and reads it back through
+the editor's storage functions using in-memory storage. Both directed trips
+use a circulating lane and the south arm after reopen. Eight visitor bays
+survive. N1 (`scene-street-access-2-1-7`) is at (112.01, 4.008, 487.9).
+
+Nine downward Rapier rays verify the supporting object and level pavement
+at Y = 4 m across the socket, lowered walk, bike crossing, parking aisle,
+N1 and rear alley. The lane graph reaches the street beside the entrance.
+Turning into N1 and returning still need a driven replay. This fixture
+does not exercise player or car persistence.
+
+Run from `frontend` with Node 24 and the locked dependencies:
+
+```sh
+node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
+node --test --test-name-pattern="Junction Block" tests/world-projects.test.mjs
+node tests/fixtures/junctionBlock.mjs > /tmp/junction-block.layout.json
+```
+
+The first command passed 62 tests and the second passed one, with zero skips.
+The exported layout SHA-256 is
+`0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
+The tested changes are the fixture and two test files. The source was
+#547 head `50c443c392e826435757f9457a4e27500bed7fcf` with the live
+#520 base branch at `4583495551e1596d78456fc9cdc68ff9a582374e`.
+World Core can use the export in an isolated replay. Rendered placement,
+phone and controller checks remain open.

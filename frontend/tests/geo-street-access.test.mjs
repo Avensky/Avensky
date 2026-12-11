@@ -476,3 +476,27 @@ test("a saved overhead mesh can dip over the lowered entrance without blocking e
     assert.throws(()=>preview(-.02,0,[[18,3.04],[20,3.04]]),/sidewalk.*Gallery canopy/i);
   }
 });
+
+test("Junction Block hands off level pavement across the socket and through the parking entrance", async () => {
+  const { junctionBlockLayout } = await import("./fixtures/junctionBlock.mjs");
+  const world = makeWorld(parseLayoutText(junctionBlockLayout()));
+  const street = "scene-street-access-2-1-";
+  const probes = [
+    [98, 512.05, "scene-circle-t-1-34"], [102, 512.05, "scene-circle-t-1-34"],
+    [98, 511.95, street + "1"], [102, 511.95, street + "1"],
+    [105.26, 494, street + "5"], // lowered sidewalk
+    [107.46, 494, street + "4"], // bike track
+    [110, 494, street + "6"], [112.01, 487.9, street + "6"], // aisle and N1
+    [127.56, 494, street + "15"], // service alley
+  ];
+  try {
+    for (const [x, z, id] of probes) {
+      const hit = world.castRayAndGetNormal(new RAPIER.Ray({ x, y: 5, z }, { x: 0, y: -1, z: 0 }), 2, true);
+      assert.equal(hit?.collider.parent().userData.id, id, "support at " + [x, z]);
+      close(5 - hit.toi, 4);
+      assert.ok(hit.normal.y > .99);
+    }
+  } finally {
+    world.free();
+  }
+});

@@ -737,3 +737,50 @@ test("district link review belongs to the selected named project", async () => {
     }
   });
 });
+
+test("Junction Block saves snapped placement and reopens both directed trips", async () => {
+  const { blockId, junctionBlockLayout, emptyJunctionBlock } = await import("./fixtures/junctionBlock.mjs");
+  const storage = new MemoryStorage();
+  const base = source();
+  base.cell = [2048, 2048];
+  base.authored_layout = emptyJunctionBlock();
+  const project = writeStoredWorldProject(makeWorldProject({ name: "Junction Block", source: base }), storage);
+  const placed = parseLayoutText(junctionBlockLayout());
+  writeStoredWorldProject(updateWorldProjectDocument(project, base, placed), storage);
+  const reopened = readStoredWorldProject(project.project.id, storage);
+  const doc = reopened.document.authored_layout;
+  assert.equal(layoutJSON(doc), layoutJSON(placed));
+  assert.equal(reopened.document.source_revision, base.source_revision);
+  const circle = doc.groups.find(g => g.id === "scene-circle-t-1");
+  const access = doc.groups.find(g => g.id === "scene-street-access-2-1");
+  assert.equal(circle.parentId, blockId);
+  assert.equal(access.parentId, blockId);
+  const owned = doc.objects.filter(o => access.objectIds.includes(o.id));
+  assert.equal(owned.filter(o => o.piece === "parking-bay").length, 8);
+  const bay = owned.find(o => o.id === "scene-street-access-2-1-7");
+  assert.equal(bay.name, "Visitor parking · N1");
+  assert.ok(Math.hypot(bay.position[0] - 112.01, bay.position[1] - 4.008, bay.position[2] - 487.9) < .001);
+
+  const { buildDrivingMap } = await import("../src/navigation/lanes/drivingLanes.ts");
+  const { lanePath } = await import("../src/navigation/lanes/laneRoute.ts");
+  const graph = buildDrivingMap(doc.objects);
+  const east = "scene-circle-t-1-7", south = "scene-circle-t-1-34", street = "scene-street-access-2-1-1";
+  assert.ok(circle.objectIds.includes(east) && circle.objectIds.includes(south));
+  assert.ok(access.objectIds.includes(street));
+  const lane = (road, match) => {
+    const index = graph.lanes.findIndex(l => l.road === road && match(l));
+    assert.ok(index >= 0, road);
+    return { lane: index, t: .5 };
+  };
+  const trips = [
+    [lane(east, l => l.end.x < l.start.x), lane(street, l => l.end.z < l.start.z)],
+    [lane(street, l => l.end.z > l.start.z), lane(east, l => l.end.x > l.start.x)],
+  ];
+  for (const [from, to] of trips) {
+    const path = lanePath(graph, from, to);
+    assert.ok(path, "no directed route after reopening");
+    const roads = path.map(index => graph.lanes[index].road);
+    assert.ok(roads.includes(south));
+    assert.ok(roads.some(id => doc.objects.find(o => o.id === id)?.name.startsWith("Circulating lane")));
+  }
+});
