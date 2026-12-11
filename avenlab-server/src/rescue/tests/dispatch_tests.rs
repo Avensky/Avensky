@@ -496,6 +496,18 @@ fn recall_patrol(cancel_at_stop: bool) {
 
 #[test]
 fn stopped_patrol_handoff_to_second_caller() {
+    replay_patrol_handoff(false);
+}
+
+#[test]
+fn detached_second_caller_frees_the_unit_without_despawning_the_car() {
+    replay_patrol_handoff(true);
+}
+
+fn replay_patrol_handoff(detach: bool) {
+    // Disconnect immediately after the first pull packet. Room departure
+    // would despawn the Sierra and cannot exercise retained-body recovery.
+    let release = if detach {2251} else {2370};
     let (mut room, first, start) = denied_low_hail("target", 1.);
     let second = room.physics.vehicles["helper"].body;
     let dest = start + vector![7., 0., -2.];
@@ -511,7 +523,7 @@ fn stopped_patrol_handoff_to_second_caller() {
     let mut cancelled_ticket = None;
     let mut released = None;
     let mut frames = Vec::new();
-    for tick in 0..=2400 {
+    for tick in 0..=if detach {2310} else {2400} {
         room.game.tick = tick;
         room.physics.simulation_time_s = tick as f64/60.;
         match tick {
@@ -534,15 +546,21 @@ fn stopped_patrol_handoff_to_second_caller() {
                 room.roadside("target", "cancel").unwrap();
                 assert!(room.rescue_command("helper", "rescue_accept", cancelled_ticket.as_ref().unwrap()).is_err());
             }
-            2370 => {
+            t if t == release => {
                 released = Some(*room.physics.bodies[second].linvel());
-                room.roadside("helper", "cancel").unwrap();
+                if detach {
+                    room.detach("helper");
+                    assert!(!room.game.clients.contains_key("helper"));
+                    assert_eq!(room.physics.vehicles["helper"].body, second);
+                } else {
+                    room.roadside("helper", "cancel").unwrap();
+                }
             }
             _ => {}
         }
         room.service_roadside();
         if tick >= 1260 {
-            assert_eq!(room.unit_available(3, "target"), !(1290..2370).contains(&tick));
+            assert_eq!(room.unit_available(3, "target"), !(1290..release).contains(&tick));
             assert!(room.physics.vehicles["target"].tires.request.is_none());
         }
         assert_eq!(room.physics.bodies[first].linvel().norm(), 0., "former caller pulled at {tick}");
@@ -552,14 +570,21 @@ fn stopped_patrol_handoff_to_second_caller() {
         else { assert!(velocity.dot(&(anchor(3, &room.physics.soil.fleet[3]) - dest)) > 0.); }
         if tick % 30 != 0 { continue; }
         let packet: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
-        let second_packet: Value = serde_json::from_str(&second_rx.try_recv().unwrap()).unwrap();
+        let second_packet = if !detach || tick < release {
+            Some(serde_json::from_str::<Value>(&second_rx.try_recv().unwrap()).unwrap())
+        } else { None };
         if tick >= 1230 {
             let unit = |packet: &Value| packet["patrols"].as_array().unwrap().iter()
                 .find(|p| p["id"] == 3).cloned().unwrap();
-            assert_eq!(unit(&packet), unit(&second_packet), "viewers disagree at {tick}");
+            if let Some(other) = second_packet {
+                assert_eq!(unit(&packet), unit(&other), "viewers disagree at {tick}");
+            } else {
+                assert_eq!(unit(&packet)["stopped"], false);
+                assert!(room.physics.vehicles["helper"].tires.request.is_none());
+            }
             let patrols = packet["patrols"].as_array().unwrap();
             let attached: Vec<_> = patrols.iter().filter(|p| !p["target"].is_null()).collect();
-            assert_eq!(attached.len(), usize::from((2010..2370).contains(&tick)));
+            assert_eq!(attached.len(), usize::from((2010..release).contains(&tick)));
             if let Some(p) = attached.first() {
                 assert_eq!(p["id"], 3);
                 assert_eq!(p["pulling"], tick >= 2250);
@@ -570,12 +595,14 @@ fn stopped_patrol_handoff_to_second_caller() {
             }
             assert_eq!(packet["cables"], json!([]));
         }
-        if matches!(tick, 1170 | 1230 | 1260 | 1290 | 1350 | 1980 | 2010 | 2220 | 2250 | 2370 | 2400) {
+        if matches!(tick, 1170 | 1230 | 1260 | 1290 | 1350 | 1980 | 2010 | 2220 | 2250)
+            || if detach {matches!(tick, 2280 | 2310)} else {matches!(tick, 2370 | 2400)} {
             frames.push(packet);
         }
     }
     assert!(room.physics.soil.completed_rescues.is_empty());
     if std::env::var_os("AVENSKY_TOW_TRACE").is_some() {
-        println!("TOW_HANDOFF {}", json!({"frames":frames}));
+        let tag = if detach {"TOW_HANDOFF_DETACH"} else {"TOW_HANDOFF"};
+        println!("{tag} {}", json!({"frames":frames}));
     }
 }

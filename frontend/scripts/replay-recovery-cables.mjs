@@ -4,6 +4,7 @@
 // Add --recall to check cancellation in transit and a fresh call to the same unit.
 // Add --stop-recall to cancel a stopped patrol before hookup, then call again.
 // Add --handoff to check the stopped patrol serving a different caller.
+// Add --handoff-detach for transport loss after the first pull packet.
 // Add --viewer to require the concurrent Sierra disconnect/radius replay too.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -15,23 +16,24 @@ import { patrolContact, patrolReentry } from "./patrol-cable-contact.mjs";
 const requireApproach = process.argv.includes("--approach");
 const requireLowRoute = process.argv.includes("--low-route");
 const requireRecall = process.argv.includes("--recall");
-const requireStopRecall = process.argv.includes("--stop-recall");
-const requireHandoff = process.argv.includes("--handoff");
+const stoppedCases = new Map([
+  ["TOW_STOP_RECALL", {flag:"--stop-recall", label:"Stopped recall", end:[39.5,40]}],
+  ["TOW_HANDOFF", {flag:"--handoff", label:"Caller handoff", end:[39.5,40]}],
+  ["TOW_HANDOFF_DETACH", {flag:"--handoff-detach", label:"Detached caller", end:[38,38.5]}],
+]);
 const requireViewer = process.argv.includes("--viewer");
 const pending = new Set(["Patrol", "Sierra"]);
 if (requireLowRoute) pending.add("Low route");
 if (requireRecall) pending.add("Recall");
-if (requireStopRecall) pending.add("Stopped recall");
-if (requireHandoff) pending.add("Caller handoff");
+for (const {flag,label} of stoppedCases.values()) if (process.argv.includes(flag)) pending.add(label);
 if (requireViewer) pending.add("Observer");
 if (requireApproach) pending.add("Approach");
 for (const line of readFileSync(0, "utf8").split("\n")) {
   const observer = line.startsWith("TOW_VIEWER_TRACE ");
   const approach = line.startsWith("TOW_APPROACH_TRACE ");
-  const handoff = line.startsWith("TOW_HANDOFF ");
-  const stoppedRecall = handoff || line.startsWith("TOW_STOP_RECALL ");
-  const recall = stoppedRecall || line.startsWith("TOW_RECALL ");
-  if (recall && !(handoff ? requireHandoff : stoppedRecall ? requireStopRecall : requireRecall)) continue;
+  const stoppedRecall = stoppedCases.get(line.slice(0,line.indexOf(" ")));
+  const recall = Boolean(stoppedRecall) || line.startsWith("TOW_RECALL ");
+  if (recall && !(stoppedRecall ? process.argv.includes(stoppedRecall.flag) : requireRecall)) continue;
   const lowRoute = line.startsWith("TOW_LOW_ROUTE ");
   if (lowRoute && !requireLowRoute) continue;
   if (!recall && !lowRoute && !observer && !approach && !line.startsWith("TOW_TRACE ")) continue;
@@ -42,10 +44,10 @@ for (const line of readFileSync(0, "utf8").split("\n")) {
   else if (!observer && !lowRoute && !recall) assert.equal(typeof trace.patrol, "boolean");
   const patrol = recall || lowRoute || approach || (!observer && trace.patrol);
   const frames = observer ? trace : trace.frames;
-  const label = handoff ? "Caller handoff" : stoppedRecall ? "Stopped recall" : recall ? "Recall" : lowRoute ? "Low route" : approach ? "Approach" : observer ? "Observer" : patrol ? "Patrol" : "Sierra";
+  const label = stoppedRecall ? stoppedRecall.label : recall ? "Recall" : lowRoute ? "Low route" : approach ? "Approach" : observer ? "Observer" : patrol ? "Patrol" : "Sierra";
   assert.ok(pending.delete(label), "unexpected recovery trace");
   assert.deepEqual(frames.map(f => f.time),
-    stoppedRecall ? [19.5, 20.5, 21, 21.5, 22.5, 33, 33.5, 37, 37.5, 39.5, 40] :
+    stoppedRecall ? [19.5, 20.5, 21, 21.5, 22.5, 33, 33.5, 37, 37.5, ...stoppedRecall.end] :
     recall ? [10, 10.5, 19.5, 22.5, 26, 26.5, 27.5, 28] :
     lowRoute ? [19.5, 23, 23.5, 24] :
     approach ? [12, 15.5, 16.5, 17] :

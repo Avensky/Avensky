@@ -661,3 +661,23 @@ Next, check a Sierra disconnect after the replacement patrol has attached.
 The departed car must not leave an occupied unit or a stale cable in the
 other viewer's next packet. The in-game identity of the reported red
 hook and the Sierra's visible attachment fit remain unverified.
+
+## TW-01 · Sierra disconnects immediately after first pull
+
+Parent `158933f7b02d53d6b53dd4a6e59cf4950b793e63`. Patrol 3 attached
+to the replacement Sierra caller at 33.5 s and started pulling at 37.5 s.
+The test disconnects the caller one physics tick later while retaining
+its car. The patrol became available immediately. The remaining BRZ
+observer saw a moving patrol with a clear target at 38 and 38.5 s, and
+the retained Sierra received no subsequent recovery impulse.
+
+Add `--handoff-detach` to the cable replay alongside the preceding
+handoff flags. The generated cable had 12 segments at slack and first
+pull and zero at both post-disconnect samples. Its maximum endpoint
+error was 2.50 mm rounded up. The combined server replay passed 36
+tests, and the 23 steering, tap, skid and fleet frontend tests passed.
+The separate Rust input-timing replay and changed-script ESLint passed.
+Evidence covers service ticks, packets and generated geometry in the
+offline fixture. Red hook identification and physical-device control
+remain open. Next measure how long partial-steer drift takes to settle
+after the previously observed 145-tick window.
