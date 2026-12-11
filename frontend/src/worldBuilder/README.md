@@ -12,6 +12,12 @@ In private staging, open **World Editor → World Projects → Templates → Sta
 
 Private staging also includes the same scenery in the placement catalog. In an editable world, use **Build → Props** for street props, **Generate → Planting** for trees, or **Build → Structure** for the refinery. Search for “Staging” to find the new collections. Use the normal Add Object, place, rotate, resize, and save controls. The models use simplified collision shapes. Trees collide at the trunks, and the refinery uses separate obstacles around major machinery and buildings.
 
+### Auto Trolley
+
+Open **Connect → Auto Trolley**. Set start and end pins 48–384 m apart on supported terrain. Green dots mark open track ends. Snap connects to an end within 6 m. Choose **Preview trolley track** to compare the colored spans and peak grade with the 3D preview. **Add trolley track** commits one undoable edit and starts the next section at the exit. Keep using **Trolley** for manual work.
+
+The planner compares direct and curved alignments, limits grades to 6%, and chooses surface track, lined tunnels, viaducts or clear water spans. Give road crossings long approaches. A flat 360 m run across a street at its midpoint gives room for a 7 m rise and descent. Inspect imported assets in 3D before saving. The lane map checks both directions. This tool authors track geometry only. Stations, schedules and moving trains on custom routes require separate work.
+
 ### Driving and measuring Times Square
 
 On private staging, choose **Explore → Sandbox → Times Square** to drive the installed district. World Builder can open the same map. It contains two boulevards, connecting cross streets, measured asphalt and sidewalks, two vehicle starts, and 19 named building or façade groups. Seventeen visible barriers mark street ends at the edge of the original artwork. In the editor, open a building group and select its survey object to inspect its footprint and world elevation. Collision view draws the fitted surfaces. The normal view draws the textured source once. At low detail, the street and building geometry stays visible as a simplified mesh.
