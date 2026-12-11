@@ -31,12 +31,41 @@ test("each synthetic exit cuts both untrimmed runs and clears the fitted panels 
   assert.deepEqual(alternatives.map(a=>a.keepWest).sort(),[false,true]);
   for (const {edges} of alternatives) {
     assert.deepEqual(edges.map(e=>e.key),["bi-i5-1-0-edge-1","bi-sr905-west-0-edge-1"]);
-    for (const {panels,caps,intact,trimmed} of edges) {
+    for (const {key,panels,caps,intact,trimmed,local,combined} of edges) {
       assert.ok(panels>2);
       assert.equal(caps,2);
       assert.deepEqual(intact.map(p=>[p.id,p.setbackM]),[["brz",8],["sierra",8],["brz",12],["sierra",12]]);
       assert.ok(intact.every(p=>p.hits>0 && p.firstPanel && p.samples>4000));
       assert.deepEqual(trimmed,intact.map(p=>({...p,hits:0,firstPanel:null})));
+
+      const i5=key.startsWith("bi-i5");
+      assert.equal(local.length,16);
+      assert.equal(new Set(local.map(p=>[p.id,...p.roads].join())).size,16);
+      const through=local.filter(p=>p.roads.length===2);
+      assert.equal(through.length,8);
+      assert.ok(through.every(p=>p.withinLock));
+      assert.equal(through.filter(p=>p.hits>0).length,i5 ? 2 : 4);
+      assert.equal(local.filter(p=>!p.withinLock).length,5);
+      for (const {roads} of local.filter(p=>p.roads.length===3)) {
+        assert.equal(roads[1],"bi-i5-905-ramp-0");
+        assert.ok(!roads.includes("bi-sr905-west-0"));
+      }
+      if (i5) {
+        assert.equal(combined.fromM,0);
+        assert.equal(combined.caps,1);
+      } else {
+        assert.ok(combined.toM>25 && combined.toM<26);
+        assert.equal(combined.caps,2);
+      }
+      assert.deepEqual(combined.probes,[...trimmed,...local].map(p=>({...p,hits:0,firstPanel:null})));
     }
   }
+});
+
+test("an occupied start leaves only the downstream cap and panel run",()=>{
+  const {caps,panels}=fitOpening(run,[review(4,6),review(0,2)]);
+  assert.equal(caps.length,1);
+  assert.equal(caps[0].id,"test-out-cap");
+  assert.ok(panels.length && panels.every(p=>p.id.includes("test-out")));
+  assert.throws(()=>fitOpening(run,[review(0,10)]),/remnant/);
 });

@@ -1383,3 +1383,33 @@ Changed-file ESLint passed and two trial outputs matched byte for byte.
 No installed edits, server drive or device verification. Next check the
 remaining through and connector movements against both fitted edges
 before selecting an opening. R05 permissions and deck evidence remain open.
+
+### R06 · Through traffic and connector rail clearance
+
+Parent `020718da24fd9133adc8707803a55ffdae196d3f`, December 10, 2026.
+Run `node frontend/scripts/905-rail-trial.mjs`. On each synthetic
+alignment, the four through and four filtered connector routes now
+carry BRZ and Sierra headings continuously over the shared lane.
+The exit-only rails intercepted 4,258 sampled poses across both layouts
+(`edges[].local`). Eastbound SR 905 occupies the start of the I-5 run.
+Both I-5 through directions cross the SR 905 run.
+
+The combined fit reserves all eight movements plus both exit setbacks.
+It drops the upstream I-5 remnant and cap, leaving stations 0–7.126 m
+open. SR 905 needs 15.916–25.476 m with west retained or 15.905–25.493 m
+with west adjusted. See `edges[].combined` for unrounded cuts. Across
+both layouts the 586,020 sampled Rapier plan boxes hit no refitted
+panels or caps. This checks only the two edge-1 runs.
+
+Five of 16 local vehicle paths per layout exceed steering lock.
+Both vehicles fail northbound I-5 to eastbound SR 905 (73.42° BRZ,
+80.37° Sierra) and westbound SR 905 to northbound I-5. The Sierra
+also fails westbound SR 905 to southbound I-5. Next ease the tight
+northbound departure and recheck pavement, steering and barriers.
+Keep R05 rights, permitted turns, datum and deck evidence open.
+
+Node 24.22.3 passed 129 tests without skips using the previous suite
+with test concurrency 2, including separate reruns of the surface seam
+and regional network files after fetching their JSON fixtures.
+Changed-file ESLint passed and two reports matched byte for byte.
+No installed changes, dynamic drives, server replays or device checks.

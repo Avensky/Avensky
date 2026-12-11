@@ -81,6 +81,12 @@ export const stock = [
   {id:"sierra",frontZ:2.0058,rearZ:-1.703,halfWidth:1.045,halfLength:2.934,lockRad:.66},
 ];
 
+export function sweepBarriers(barriers,poses,stepM,{halfLength,halfWidth,frontZ,rearZ}) {
+  const boxes=poses.map(({front,yaw})=>[-halfLength,halfLength].flatMap(end=>
+    [-1,1].map(side=>offset(front,yaw,end-frontZ,side*Math.sign(end)*halfWidth))));
+  return barrierReview(barriers,boxes,stepM,Math.hypot(frontZ+halfLength,halfWidth),frontZ-rearZ);
+}
+
 // Check the pavement under each box corner, including both overhangs.
 // This cannot exclude obstacles inside the swept area or predict handling.
 export function chassisPaths(owners,points,stepM=.1,barriers=[]) {
@@ -108,9 +114,7 @@ export function chassisPaths(owners,points,stepM=.1,barriers=[]) {
     const supported=corners.every(c=>c.intervals>0 && !c.gaps.length && !c.steps.length);
     const result={id,peakSteerDeg,lockDeg,corners,supported,withinLock:peakSteerDeg<=lockDeg};
     if (barriers.length && supported && result.withinLock) {
-      const boxes=poses.map(({front,yaw})=>[-halfLength,halfLength].flatMap(end=>
-        [-1,1].map(side=>offset(front,yaw,end-frontZ,side*Math.sign(end)*halfWidth))));
-      result.barriers=barrierReview(barriers,boxes,stepM,Math.hypot(frontZ+halfLength,halfWidth),wheelbaseM);
+      result.barriers=sweepBarriers(barriers,poses,stepM,{halfLength,halfWidth,frontZ,rearZ});
     }
     return result;
   });
