@@ -21,12 +21,18 @@ export function DrivingControlCapture({vehicle,revision}) {
     const disconnect=()=>{
       if (device==="gamepad") cancel("Controller disconnected during capture. Reconnect and record again.");
     };
+    const cancelTouch=event=>{
+      if (device==="touch" && event.pointerType==="touch")
+        cancel("Touch gesture cancelled. Record the turn and cable release again.");
+    };
     const visibilityChanged=()=>{ if (document.hidden) interrupt(); };
+    window.addEventListener("pointercancel",cancelTouch,true);
     window.addEventListener("blur",interrupt);
     window.addEventListener("gamepaddisconnected",disconnect);
     document.addEventListener("visibilitychange",visibilityChanged);
     return ()=>{
       clearInterval(timer.current);
+      window.removeEventListener("pointercancel",cancelTouch,true);
       window.removeEventListener("blur",interrupt);
       window.removeEventListener("gamepaddisconnected",disconnect);
       document.removeEventListener("visibilitychange",visibilityChanged);

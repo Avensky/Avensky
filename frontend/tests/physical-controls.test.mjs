@@ -322,7 +322,7 @@ test("physical switches release contact independently of their confirmed system 
       assert.match(document.querySelector("[role=status]").textContent,/gamepad/i);
       await act(async()=>root.render(null));
     });
-    await t.test("two touch pointers record a steering turn and moving cable pull", async ctx => {
+    await t.test("a cancelled touch pull is discarded and a two-pointer retry records steering and cable release", async ctx => {
       const {DrivingControlCapture} = await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
       const {TouchStick} = await load("controls/TouchControls.tsx");
       let ms = 0, sample;
@@ -342,13 +342,22 @@ test("physical switches release contact independently of their confirmed system 
         select.dispatchEvent(new Event("change",{bubbles:true}));
       });
       const record=[...document.querySelectorAll("button")].find(b=>b.textContent==="Record controls");
-      await act(async()=>record.click());
-      for (ms=20;ms<=3000;ms+=20) {
-        if (ms===180) await pointer("Steering wheel","pointerdown",1,"touch");
-        if (ms===320) await pointer("Parking brake","pointerdown",2,"touch");
-        if (ms===400) await pointer("Parking brake","pointerup",2,"touch");
-        if (ms===720) await pointer("Steering wheel","pointerup",1,"touch");
-        await act(async()=>sample());
+      for (const release of ["pointercancel","pointerup"]) {
+        const began=ms;
+        await act(async()=>record.click());
+        for (let elapsed=20;elapsed<=3000;elapsed+=20) {
+          ms=began+elapsed;
+          if (elapsed===180) await pointer("Steering wheel","pointerdown",1,"touch");
+          if (elapsed===320) await pointer("Parking brake","pointerdown",2,"touch");
+          if (elapsed===400) await pointer("Parking brake",release,2,"touch");
+          if (elapsed===720) await pointer("Steering wheel","pointerup",1,"touch");
+          if (record.disabled) await act(async()=>sample());
+        }
+        if (release==="pointercancel") {
+          assert.ok(!document.querySelector("a[download]"),"cancelled cable gesture was exported");
+          assert.match(document.querySelector("[role=status]").textContent,/touch.*cancel/i);
+          assert.equal(record.disabled,false);
+        }
       }
       const link=document.querySelector('a[download="frs-touch-controls.json"]');
       assert.ok(link,document.querySelector("[role=status]").textContent);

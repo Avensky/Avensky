@@ -1085,3 +1085,32 @@ fixture locally with `python3 -m http.server 4178 --bind 127.0.0.1 --directory "
 and open `/tests/fixtures/towing-controls.html?driving-replay`. DR-01 replays
 the saved file on that revision before comparing actual controller and touch
 gestures. The red tow truck's two-player attachment gate remains pending.
+
+### DR-01 · Interrupted touch release
+
+On #578 parent `ce7768963381679a3aad9f041df5a8d59f485ab3`, a simulated
+touch cancellation on the moving cable exported a recording. Its neutral
+ending could be mistaken for the driver's release. The standalone driving
+recorder now discards an active touch trace when the browser cancels a touch
+pointer. A new recording can begin immediately.
+
+The regression holds the steering pointer, pulls the cable with a second
+pointer and cancels that pull at 400 ms. The cancelled attempt produced no
+download. An uninterrupted retry produced 151 samples, four full cable
+samples from 320 through 380 ms, and neutral axes at 3000 ms. All 36
+focused client tests passed and the fixture built. Only the driving recorder
+fixture, its physical-controls test and this checkpoint changed.
+
+Reproduce from the #578 checkout on Node 24 with the locked frontend dependencies:
+
+```sh
+run=$(mktemp -d)
+(cd frontend && AVENSKY_TOUCH_TEST_OUTPUT="$run/touch.json" node --test --test-concurrency=1 tests/{physical-controls,driving-ebrake-tap,driver-steering,ebrake-isolation,skid-trail}.test.mjs)
+node frontend/scripts/audit-towing-controls.mjs --build "$run/fixture"
+```
+
+Verification used simulated DOM input. The next owner is the physical-control
+tester. Record one human keyboard turn and cable tap in the fixture built
+from this revision. The DR-01 owner then runs the authoritative FR-S replay
+on that recording. Physical controller and touch recordings and the two-player
+red tow-truck check remain open.
