@@ -76,6 +76,17 @@ const results=data.map(({duplicate,keepWest,paths},i)=>{
       assert.equal(row.minimumWheelLoadN.length,4);
       assert.equal(new Set(row.wheelOrder).size,4);
       assert.ok(row.minimumWheelLoadN.every(v=>Number.isFinite(v) && v>=0));
+      assert.equal(row.zeroLoadTicks.length,4);
+      assert.deepEqual(row.zeroLoadTicks.map(n=>n>0),row.minimumWheelLoadN.map(n=>n===0));
+      assert.equal(row.firstZeroLoad!==null,row.zeroLoadTicks.some(n=>n>0));
+      if (row.firstZeroLoad) {
+        assert.ok(row.firstZeroLoad.tick>=1 && row.firstZeroLoad.tick<=row.ticks);
+        assert.deepEqual(row.firstZeroLoad.wheels.map(w=>w.id),row.wheelOrder);
+        assert.ok(row.firstZeroLoad.wheels.some(w=>w.loadN===0));
+        for (const wheel of row.firstZeroLoad.wheels) {
+          assert.ok(wheel.verticalFaces.every((f,j,a)=>Number.isFinite(f.y) && (!j || f.y<=a[j-1].y)));
+        }
+      }
       if (!duplicate && (row.minimumWheelLoadN.includes(0) || row.stationM<row.targetM || row.nearestAnchorM>1 ||
           row.maxPathErrorM>1 || row.counts[4]!==row.ticks)) process.exitCode=1;
     }

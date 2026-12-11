@@ -1587,3 +1587,26 @@ data changed. No browser, multiplayer or physical-device run.
 Next, locate the first zero-load tick by wheel and surface on both
 alignments. Exercise the two westbound approaches before extending a
 driving claim beyond this 25 m section.
+
+### R06 · Which wheel unloads at the overlap
+
+Parent `3d45363e399f484c65e338385a680edf4b8364ec`. The moving command
+now counts zero-load ticks by wheel and records the first incident with
+the chassis position and four post-step wheel centers. A vertical query
+at each center lists upward-facing fixed collider hits by authored object
+ID and height. It samples the integrated pose and does not identify the
+contact responsible for the preceding substep's force.
+
+On both duplicate alignments, the BRZ first unloaded its right front at
+moving tick 124. A ramp face lay at Y 4.889 m below that wheel, above
+the two shared faces at 4.570 m. The Sierra first unloaded its left rear
+at tick 147. Only shared faces at 4.570 m lay below that wheel. The other
+three wheels had a higher ramp face below them. Each affected wheel logged
+eight zero-load ticks even though its grounded flag stayed true. No shared
+run recorded a zero load. Coordinates and heights are synthetic.
+
+The moving replay passed all eight rows. Earlier measurements remained
+identical. Changed-script lint passed. Next apply the same diagnostics
+to the westbound exits under matched inputs. This result does not
+authorize a real connector, establish wheel contact on a surveyed deck,
+or verify a multiplayer or device drive.

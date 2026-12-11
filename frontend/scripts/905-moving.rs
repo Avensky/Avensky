@@ -9,6 +9,30 @@ pub(super) type Controls = [f32; 3];
 
 fn distance(a: &Pose, x: f32, z: f32) -> f32 { (a[0]-x).hypot(a[2]-z) }
 
+// A vertical section at the final wheel center, after integration. This
+// identifies nearby authored faces. It does not identify which pre-step
+// spring or tire contact produced the reported load.
+fn surfaces(world: &PhysicsWorld, [x, y, z]: [f32; 3]) -> Vec<Value> {
+    let layout = world.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
+    let ray = Ray::new(point![x, y + 2., z], -Vector::y());
+    let mut hits = Vec::new();
+    world.query_pipeline.intersections_with_ray(
+        &world.bodies, &world.colliders, &ray, 4., false,
+        QueryFilter::only_fixed().exclude_sensors().groups(crate::physics::vehicle_collision_groups(false)),
+        |handle, hit| {
+            if hit.normal.y <= 0. { return true; }
+            let owner = world.colliders[handle].parent()
+                .and_then(|h| usize::try_from(world.bodies[h].user_data).ok())
+                .and_then(|tag| tag.checked_sub(1)).and_then(|i| layout.objects.get(i))
+                .map(|obj| obj.id.as_str());
+            hits.push((ray.origin.y - hit.time_of_impact, owner));
+            true
+        },
+    );
+    hits.sort_by(|a,b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    hits.into_iter().map(|(height,owner)| json!({"y":height,"owner":owner})).collect()
+}
+
 pub(super) fn drive(world: &mut PhysicsWorld, car: &str, path: &[Pose], playback: Option<&[Controls]>) -> (Value, Vec<Controls>) {
     let anchor = path.iter().enumerate().min_by(|(_,a),(_,b)|
         distance(a,1072.973,2079.129).total_cmp(&distance(b,1072.973,2079.129))).unwrap().0;
@@ -45,6 +69,8 @@ pub(super) fn drive(world: &mut PhysicsWorld, car: &str, path: &[Pose], playback
     let mut min_load = [f32::INFINITY;4];
     let mut counts = [0usize;5];
     let mut first_loss = None;
+    let mut first_zero_load = None;
+    let mut zero_load_ticks = [0usize;4];
     let mut station = start;
     for step in 0..playback.map_or(600, |cmd| cmd.len()) {
         let body = &world.bodies[h];
@@ -77,7 +103,14 @@ pub(super) fn drive(world: &mut PhysicsWorld, car: &str, path: &[Pose], playback
         counts[n] += 1;
         if n < 4 && first_loss.is_none() { first_loss = Some(json!({"tick":step+1,"xyz":[p.x,p.y,p.z],
             "wheels":wheels.iter().filter(|w| !w.grounded).map(|w| &w.debug_id).collect::<Vec<_>>()})); }
-        for (min,w) in min_load.iter_mut().zip(wheels) {
+        if first_zero_load.is_none() && wheels.iter().any(|w| w.normal_force == 0.) {
+            first_zero_load = Some(json!({"tick":step+1,"chassis":[p.x,p.y,p.z],"stationM":s[station]-s[start],
+                "wheels":wheels.iter().map(|w| json!({"id":w.debug_id,"grounded":w.grounded,
+                    "loadN":w.normal_force,"center":w.world_center,"verticalFaces":surfaces(world,w.world_center)
+                })).collect::<Vec<_>>() }));
+        }
+        for (k,(min,w)) in min_load.iter_mut().zip(wheels).enumerate() {
+            zero_load_ticks[k] += usize::from(w.normal_force == 0.);
             assert!(w.normal_force.is_finite() && w.normal_force >= 0.);
             *min = min.min(w.normal_force);
         }
@@ -87,7 +120,7 @@ pub(super) fn drive(world: &mut PhysicsWorld, car: &str, path: &[Pose], playback
         if playback.is_none() && station >= end {break;}
     }
     let report = json!({"car":car,"settleTicks":120,"launchMps":4,"ticks":cmds.len(),"counts":counts,
-        "firstLoss":first_loss,"stationM":s[station]-s[start],"targetM":s[end]-s[start],
+        "firstLoss":first_loss,"firstZeroLoad":first_zero_load,"zeroLoadTicks":zero_load_ticks,"stationM":s[station]-s[start],"targetM":s[end]-s[start],
         "nearestAnchorM":near,"maxPathErrorM":max_error,"peakRackDegPerS":peak_rate.to_degrees(),
         "minimumWheelLoadN":min_load,"wheelOrder":world.wheels[&h].iter().map(|w| &w.debug_id).collect::<Vec<_>>()});
     world.despawn_vehicle_for_player(car);
