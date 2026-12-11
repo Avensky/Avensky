@@ -610,3 +610,57 @@ The renderer counts mounted Three geometry using a stub renderer. Browser
 pixels, physical-device timing and real service delivery remain unmeasured.
 Next, verify that a missing node in a successfully parsed shared file affects
 only its own placements.
+
+### Compare one stationary block across cold and warm texture loads
+
+Branch `pipeline/asset-lod-tools`, parent `2ad716b919f66b854a245af9c5dd1a011ce81008`.
+The comparison reads two JSON exports from the game's Performance recorder
+and a local pair manifest. It reports the selected texture's transfer bytes
+separately from frame interval p50/p95/p99, intervals of at least 100 ms and
+peak sampled renderer texture count. The recorder waits for assets and three
+seconds of readiness before sampling. These frame intervals therefore describe
+the stationary view after loading. Visual quality requires its own image review.
+
+**Capture handoff.** Use a permitted test session on a known build. Start with
+a new browser profile with caching enabled. Park one vehicle at the Mini San
+Diego museum block. Fix the camera, weather, quality, viewport and device.
+Select one same-origin texture used by the block with a known content digest
+from the exact build. Complete a Performance recording and export JSON.
+Read its timing in the same page before leaving. The standalone function in
+`scripts/assets/texture_timing_receipt.mjs` can be pasted into a DevTools
+snippet as a function declaration (omit `export`) and called locally:
+
+```js
+await textureTimingReceipt(resourceUrl, contentSha256)
+```
+
+Return to the same block in a **new navigation in the same profile**, with
+the cache enabled. Repeat using the same view and recording length. A receipt
+reads the existing Resource Timing entry without fetching the texture again.
+It hashes the request URL and records the caller-supplied artifact digest.
+A missing, ambiguous, opaque or service-worker response cannot qualify.
+
+Create `pair.json` with top-level `cold` and `warm` objects. Each contains
+its recorder `runId`, exact 40-character build `revision`, the same nonempty
+`block`, `device`, `view` and `weather` labels, and its own `texture` receipt.
+Keep the JSON exports and manifest local. Run from the repository root:
+
+```sh
+node scripts/assets/block_capture_pair.mjs cold.json warm.json pair.json
+node --test scripts/assets/test_block_capture_pair.mjs
+node --test scripts/assets/test_texture_timing_browser.mjs
+```
+
+The last command needs Playwright and Chromium. Set `PLAYWRIGHT_MODULE` to
+an installed Playwright module path and `CHROME_BIN` to an installed browser
+executable when using separate installations. All 14 checks passed on Node
+24.24.0, including a real loopback HTTP cache experiment in headless
+Chromium 143.0.7499.0. A generated 90-byte SVG yielded 390 transfer bytes
+cold and zero warm; the server received one texture request across both pages.
+The frame comparison tests used synthetic recorder data.
+
+Changed files are the four scripts named above and this checkpoint. The
+playable-block comparison remains open. **Next owner:** the capture operator
+supplies the two museum-block exports and receipts from an authorized session.
+The asset lane can then run the comparison and record measured frame intervals.
+Screenshots, staged timing and physical-device results remain outstanding.

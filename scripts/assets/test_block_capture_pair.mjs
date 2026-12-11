@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { compareBlockCaptures } from "./block_capture_pair.mjs";
+
+function example() {
+  const location = { chunk: [0, 0], position: [-130, 2, 17], yaw: 0 };
+  const run = { id: 1, startedAt: "2026-12-11T00:00:00Z", durationMs: 5000, frameCount: 250, snapshotHz: 30,
+    frameSamplesMs: Array(250).fill(20), startLocation: location, endLocation: location,
+    timeline: [0, 4900].map(timeMs => ({ timeMs, location, metrics: { textures: 12 } })),
+    settings: { map: "mini_san_diego", roster: [["first", "brz"]], camera: "driver", cityQuality: "high",
+      viewport: [800, 600], devicePixelRatio: 1, userAgent: "synthetic", sky: "day" } };
+  const cold = { schemaVersion: 1, runs: [run] }, warm = structuredClone(cold);
+  warm.runs[0].startedAt = "2026-12-11T00:00:10Z";
+  warm.runs[0].settings.roster[0][0] = "reconnected";
+  const receipt = { runId: 1, revision: "a".repeat(40), block: "museum", device: "fixture", view: "fixed", weather: "clear",
+    texture: { sameOrigin: true, workerStart: 0, urlSha256: "d".repeat(64),
+      navigationStartMs: Date.parse(run.startedAt) - 6000, responseEndMs: Date.parse(run.startedAt) - 4000, sha256: "b".repeat(64), encodedBodySize: 1000, transferSize: 1300 } };
+  const pair = { cold: receipt, warm: structuredClone(receipt) };
+  pair.warm.texture.transferSize = 0;
+  pair.warm.texture.navigationStartMs += 12000;
+  pair.warm.texture.responseEndMs += 12000;
+  return [cold, warm, pair];
+}
+
+test("paired exports distinguish delivery, post-ready frames and visual review", () => {
+  const [cold, warm, pair] = example();
+  cold.runs[0].frameSamplesMs[0] = 110;
+  const result = compareBlockCaptures(cold, warm, pair);
+  assert.deepEqual([result.cold.stalls100Ms, result.warm.stalls100Ms], [1, 0]);
+  assert.deepEqual([result.cold.transferBytes, result.warm.transferBytes], [1300, 0]);
+  assert.equal(result.warm.frameP95Ms, 20);
+  assert.equal(result.cold.peakSampledTextures, 12);
+  assert.equal(result.visualQuality, "unassessed");
+});
+
+for (const [label, change, reason] of [
+  ["excursion", (_, warm) => { warm.runs[0].timeline[1].location = { chunk: [0, 0], position: [-124, 2, 17], yaw: 0 }; }, /one metre/],
+  ["quality", (_, warm) => { warm.runs[0].settings.cityQuality = "low"; }, /conditions differ/],
+  ["missing snapshots", (_, warm) => { warm.runs[0].snapshotHz = 0; }, /server snapshots/],
+  ["missing heading", (_, warm) => { warm.runs[0].startLocation.yaw = null; }, /heading/],
+  ["partial samples", (_, warm) => warm.runs[0].frameSamplesMs.pop(), /frame intervals/],
+  ["same capture twice", (cold, warm) => { warm.runs = cold.runs; }, /overlap/],
+  ["unknown cache", (_, __, p) => { p.warm.texture.encodedBodySize = 0; }, /opaque/],
+  ["warm revalidation", (_, __, p) => { p.warm.texture.transferSize = 300; }, /cache hit/],
+  ["service worker", (_, __, p) => { p.cold.texture.workerStart = 2; }, /direct request/],
+  ["earlier cached entry", (_, __, p) => { p.warm.texture.navigationStartMs = p.cold.texture.navigationStartMs; }, /new navigation/],
+  ["URL aliases", (_, __, p) => { p.warm.texture.urlSha256 = "e".repeat(64); }, /URLs differ/],
+  ["different textures", (_, __, p) => { p.warm.texture.sha256 = "c".repeat(64); }, /texture changed/],
+]) test("reject " + label, () => {
+  const args = example();
+  change(...args);
+  assert.throws(() => compareBlockCaptures(...args), reason);
+});

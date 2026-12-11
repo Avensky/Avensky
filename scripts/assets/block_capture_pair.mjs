@@ -1,0 +1,100 @@
+// Compare two stationary captures from the built-in Performance recorder.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { summarize } from "../../frontend/src/performance/measurements.ts";
+
+function readRun(archive, id) {
+  assert.equal(archive?.schemaVersion, 1, "expected a Performance JSON export");
+  assert.ok(Number.isSafeInteger(id) && id > 0 && Array.isArray(archive.runs), "missing run ID or runs");
+  const matches = archive.runs.filter(run => run.id === id);
+  assert.equal(matches.length, 1, "run ID must select exactly one capture");
+  const run = matches[0];
+  assert.ok(!run.stoppedEarly && Number.isFinite(run.durationMs) && run.durationMs >= 5000, "incomplete capture");
+  assert.ok(run.frameCount >= 30 && run.frameSamplesMs?.length === run.frameCount &&
+    run.frameSamplesMs.every(ms => Number.isFinite(ms) && ms > 0), "missing raw frame intervals");
+  assert.ok(Number.isFinite(run.snapshotHz) && run.snapshotHz > 0, "missing server snapshots");
+  assert.ok(run.timeline?.length >= 2, "missing block observations");
+  return run;
+}
+
+function renderSettings(run) {
+  const settings = { ...run.settings };
+  // The recorder appends these observations to the actual experiment settings.
+  for (const key of ["alignment", "playerPose", "endPlayerPose", "playerResources", "endPlayerResources"])
+    delete settings[key];
+  // IDs change on a new connection. Vehicle types and population still matter.
+  assert.ok(Array.isArray(settings.roster) && settings.roster.length === 1, "use one stationary vehicle");
+  settings.roster = settings.roster.map(([, model]) => model);
+  for (const key of ["map", "camera", "cityQuality", "viewport", "devicePixelRatio", "userAgent", "sky"])
+    assert.ok(settings[key] !== undefined && settings[key] !== null, "missing setting " + key);
+  return settings;
+}
+
+function stationary(run, origin) {
+  for (const location of [run.startLocation, ...run.timeline.map(p => p.location), run.endLocation]) {
+    assert.ok(location?.position?.length === 3 && location.position.every(Number.isFinite), "missing player position");
+    assert.deepEqual(location.chunk, origin.chunk, "capture left its chunk");
+    assert.ok(Math.hypot(...location.position.map((v, i) => v - origin.position[i])) <= 1,
+      "capture moved more than one metre from the reference");
+    assert.ok(Number.isFinite(location.yaw), "missing heading");
+    const angle = location.yaw - origin.yaw;
+    assert.ok(Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) <= Math.PI / 180, "heading changed");
+  }
+}
+
+function textureReceipt(texture, warm, startedAt) {
+  assert.ok(Number.isFinite(texture?.navigationStartMs) && Number.isFinite(texture?.responseEndMs) &&
+    texture.navigationStartMs <= texture.responseEndMs && texture.responseEndMs <= Date.parse(startedAt),
+    "texture response must precede this recording in its navigation");
+  assert.match(texture.urlSha256, /^[a-f0-9]{64}$/, "missing request URL digest");
+  assert.ok(texture?.sameOrigin === true && texture.workerStart === 0, "texture timing needs a same-origin direct request");
+  for (const key of ["encodedBodySize", "transferSize"])
+    assert.ok(Number.isSafeInteger(texture[key]) && texture[key] >= 0, "missing texture byte count");
+  assert.ok(texture.encodedBodySize > 0, "empty or opaque resource timing");
+  assert.ok(warm ? texture.transferSize === 0 : texture.transferSize >= texture.encodedBodySize,
+    warm ? "warm texture transfer was not a cache hit" : "cold texture body transfer unconfirmed");
+  assert.match(texture.sha256, /^[a-f0-9]{64}$/, "use the content digest of the selected asset");
+  return { encodedBodyBytes: texture.encodedBodySize, transferBytes: texture.transferSize };
+}
+
+function costs(run) {
+  const frames = summarize(run.frameSamplesMs);
+  const textures = run.timeline.map(p => p.metrics?.textures).filter(n => n !== undefined);
+  assert.ok(textures.length && textures.every(n => Number.isSafeInteger(n) && n >= 0), "missing renderer texture counts");
+  return { frames: frames.count, frameP50Ms: frames.p50, frameP95Ms: frames.p95, frameP99Ms: frames.p99,
+    stalls100Ms: run.frameSamplesMs.filter(ms => ms >= 100).length, peakSampledTextures: Math.max(...textures) };
+}
+
+export function compareBlockCaptures(coldExport, warmExport, pair) {
+  const cold = readRun(coldExport, pair.cold.runId), warm = readRun(warmExport, pair.warm.runId);
+  assert.match(pair.cold.revision, /^[a-f0-9]{40}$/, "missing exact commit");
+  assert.equal(pair.cold.revision, pair.warm.revision, "build revisions differ");
+  for (const key of ["block", "device", "view", "weather"]) {
+    assert.ok(typeof pair.cold[key] === "string" && pair.cold[key].trim(), "missing " + key);
+    assert.equal(pair.warm[key], pair.cold[key], key + " differs");
+  }
+  assert.ok(Date.parse(warm.startedAt) >= Date.parse(cold.startedAt) + cold.durationMs, "captures overlap or are reversed");
+  assert.deepEqual(renderSettings(cold), renderSettings(warm), "render conditions differ");
+  assert.equal(cold.durationMs, warm.durationMs, "capture lengths differ");
+  assert.ok(cold.startLocation?.chunk?.length === 2 && cold.startLocation.chunk.every(Number.isInteger), "unknown chunk");
+  stationary(cold, cold.startLocation);
+  stationary(warm, cold.startLocation);
+  const coldTexture = textureReceipt(pair.cold.texture, false, cold.startedAt);
+  const warmTexture = textureReceipt(pair.warm.texture, true, warm.startedAt);
+  assert.ok(pair.warm.texture.navigationStartMs >= Date.parse(cold.startedAt) + cold.durationMs,
+    "warm run needs a new navigation after the cold capture");
+  assert.equal(pair.cold.texture.urlSha256, pair.warm.texture.urlSha256, "texture request URLs differ");
+  assert.equal(pair.cold.texture.sha256, pair.warm.texture.sha256, "selected texture changed");
+  assert.equal(coldTexture.encodedBodyBytes, warmTexture.encodedBodyBytes, "encoded texture size changed");
+  return { revision: pair.cold.revision, map: cold.settings.map, block: pair.cold.block, position: cold.startLocation.position,
+    device: pair.cold.device, view: pair.cold.view, weather: pair.cold.weather, durationMs: cold.durationMs,
+    textureSha256: pair.cold.texture.sha256, cold: { ...coldTexture, ...costs(cold) }, warm: { ...warmTexture, ...costs(warm) },
+    frameWindow: "after recorder warm-up", visualQuality: "unassessed" };
+}
+
+if (import.meta.main) {
+  const paths = process.argv.slice(2);
+  assert.equal(paths.length, 3, "usage: node scripts/assets/block_capture_pair.mjs cold.json warm.json pair.json");
+  const inputs = await Promise.all(paths.map(async path => JSON.parse(await readFile(path, "utf8"))));
+  console.log(JSON.stringify(compareBlockCaptures(...inputs), null, 2));
+}
