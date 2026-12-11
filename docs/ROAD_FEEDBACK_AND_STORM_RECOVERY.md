@@ -764,3 +764,28 @@ marks during the turn as well as release. It gives offline evidence of
 when segment generation stops. Browser rendering, network jitter, wet-road
 recovery and the red tow hook's visual fit remain open. Next compare this
 short-tap release on independently configured wet and dry pavement.
+
+## DR-02 · Short-tap recovery on wet pavement
+
+Parent `ffc48103d8b14f7429e4e57d5b84d5fbed214b04`. The FR-S replay
+now tags the synthetic pad as pavement and samples the server's road
+wetness at the chassis each tick. The dry clock read 0 throughout. The
+second clock read 0.58 throughout. Both used the same 19 m/s entry and
+driver commands. Changing the weather clock also changes wind.
+
+| Cable ticks and steer | Last rear rubber tick at 60 Hz, dry → wet | Last rear skid receipt, dry → wet | Sustained recovery tick, dry → wet |
+| --- | ---: | ---: | ---: |
+| 3, +0.34 | 130 → 134 | 140 → 145 | 195 → 201 |
+| 3, −0.34 | 130 → 130 | 140 → 141 | 195 → 198 |
+| 4, +0.34 | 136 → 141 | 145 → 151 | 199 → 206 |
+| 4, −0.34 | 136 → 136 | 145 → 146 | 199 → 201 |
+
+Run the previous Cargo trace command, then
+`node scripts/physics/replay-drift-recovery.mjs --weather < /tmp/drift-recovery.log`.
+All eight server runs reached the 30-tick recovery criterion. All 24
+client receipt comparisons passed at 60 Hz and both 30 Hz phases. The
+18 original dry turn summaries matched the parent. The 28 focused client
+tests and 18 server rescue tests passed. These measurements cover offline
+physics and client segment generation. Next isolate wet grip from wind
+before attributing the left/right difference or changing steering.
+Physical input feel and red-hook visual fit still need device evidence.

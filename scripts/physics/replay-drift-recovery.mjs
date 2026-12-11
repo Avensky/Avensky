@@ -4,14 +4,26 @@ import {readFileSync} from "node:fs";
 import {currentSkid,SkidTrail} from "../../frontend/src/vehicles/effects/skidTrail.ts";
 
 const ids=["fl","fr","rl","rr"];
-const expected=new Set(["3:negative","3:positive","4:negative","4:positive"]);
+const turns=["3:negative","3:positive","4:negative","4:positive"];
+const expected=new Set(turns.map(turn=>"dry:"+turn));
+const expectWeather=process.argv.includes("--weather");
+if (expectWeather) for (const turn of turns) expected.add("wet:"+turn);
 for (const line of readFileSync(0,"utf8").split("\n")) {
   if (!line.startsWith("DRIFT_RECOVERY ")) continue;
-  const {hz,steer,pull,confirmed,frames}=JSON.parse(line.slice("DRIFT_RECOVERY ".length));
+  const {hz,steer,pull,confirmed,frames,weatherStartS,wetnessRange}=JSON.parse(line.slice("DRIFT_RECOVERY ".length));
   assert.equal(hz,60);
   assert.equal(frames.length,confirmed);
   assert.ok(Math.abs(Math.abs(steer)-.34)<1e-6);
-  const turn=pull+":"+(steer<0?"negative":"positive");
+  // Legacy dry-only logs predate weather telemetry.
+  const wet=weatherStartS===90;
+  if (wet && !expectWeather) continue;
+  if (expectWeather || weatherStartS!==undefined) {
+    assert.ok(weatherStartS===0 || wet);
+    assert.ok(wetnessRange.length===2 && wetnessRange.every(Number.isFinite));
+    if (wet) assert.ok(wetnessRange[0]>0 && wetnessRange[0]<=wetnessRange[1] && wetnessRange[1]<=1);
+    else assert.deepEqual(wetnessRange,[0,0]);
+  }
+  const turn=(wet?"wet:":"dry:")+pull+":"+(steer<0?"negative":"positive");
   assert.ok(expected.delete(turn),"unexpected or duplicate "+turn);
   // The raw server receipt cutoff is measured at all 60 physics ticks,
   // independent of the packet cadence used to sample rubber below.
@@ -55,7 +67,7 @@ for (const line of readFileSync(0,"utf8").split("\n")) {
     assert.ok(Math.max(marks.fl.lastTick,marks.fr.lastTick)<Math.min(marks.rl.lastTick,marks.rr.lastTick),
       "front rubber persisted through rear recovery on "+turn);
     assert.ok(clearedWhilePoseSliding>0,"missing stale-pose release "+turn);
-    console.log(JSON.stringify({turn,hz:hz/stride,phase,marks,lastContact,clearedWhilePoseSliding}));
+    console.log(JSON.stringify({turn,wetnessRange,confirmed,hz:hz/stride,phase,marks,lastContact,clearedWhilePoseSliding}));
   }
 }
 assert.equal(expected.size,0,"missing recovery traces: enable AVENSKY_SKID_TRACE and --nocapture");

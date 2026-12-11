@@ -199,15 +199,17 @@ fn drift_brake_frs_turn_in() {
         // Protocol order: front left/right, rear left/right. Zero means unseen.
         last_contact_tick: [usize; 4],
     }
-    let run = |steer: f32, pull_ticks: usize, speed: f32| {
+    let run = |steer: f32, pull_ticks: usize, speed: f32, weather_start_s: f64| {
         let mut w = PhysicsWorld::new();
         w.select_map("road_precision").unwrap();
+        w.simulation_time_s = weather_start_s;
         let h = w
             .spawn_vehicle_for_player("driver".into(), [0.; 3], "frs", "red")
             .unwrap();
         w.colliders.insert(
             ColliderBuilder::cuboid(65., 0.5, 80.)
                 .translation(vector![0., 24.5, 0.])
+                .user_data(crate::weather::pavement::PAVEMENT_TAG)
                 .collision_groups(vehicle_collision_groups(false))
                 .build(),
         );
@@ -231,7 +233,12 @@ fn drift_brake_frs_turn_in() {
         let trace = follow_recovery && std::env::var_os("AVENSKY_SKID_TRACE").is_some();
         let mut frames = Vec::new();
         let mut last_contact_tick = [0; 4];
+        let mut wetness_range = [1_f32, 0_f32];
         let mut observe_skid = |world: &PhysicsWorld, tick: usize| {
+            let p = world.bodies[h].translation();
+            let wetness = crate::weather::road_wetness(world.simulation_time_s, p.x, p.z);
+            wetness_range[0] = wetness_range[0].min(wetness);
+            wetness_range[1] = wetness_range[1].max(wetness);
             let mut seen = [false; 4];
             let wheels = world.wheel_snapshots_for_body(h, 0.);
             for wheel in &wheels {
@@ -314,20 +321,25 @@ fn drift_brake_frs_turn_in() {
             }
             assert!(recovery_confirmed_step.is_some(), "no sustained recovery: steer={steer} pull={pull_ticks}");
         }
+        if follow_recovery {
+            if weather_start_s == 0. { assert_eq!(wetness_range, [0., 0.]); }
+            else { assert!(wetness_range[0] > 0., "wet replay sampled {wetness_range:?}"); }
+        }
         if trace {
             println!("DRIFT_RECOVERY {}", serde_json::json!({
                 "hz": crate::physics::SIMULATION_HZ, "steer": steer, "pull": pull_ticks,
-                "confirmed": recovery_confirmed_step, "frames": frames,
+                "weatherStartS": weather_start_s, "wetnessRange": wetness_range, "confirmed": recovery_confirmed_step, "frames": frames,
             }));
         }
         let turn = Turn { slip, yaw, pitch, marks, end_slip, half_lock: half_lock.unwrap_or(0), rear_scrub, recovery_confirmed_step, last_contact_tick };
         println!("speed={speed} steer={steer} pull={pull_ticks} {turn:?}");
         turn
     };
-    let normal = run(0.34, 0, 19.);
-    let entry = run(0.34, 6, 19.);
-    let straight = run(0., 6, 19.);
-    let fast = run(-0.34, 6, 29.);
+    let dry = |steer, ticks, speed| run(steer, ticks, speed, 0.);
+    let normal = dry(0.34, 0, 19.);
+    let entry = dry(0.34, 6, 19.);
+    let straight = dry(0., 6, 19.);
+    let fast = dry(-0.34, 6, 29.);
     assert!(entry.slip > normal.slip + 3. && entry.yaw.abs() > normal.yaw.abs());
     assert!(entry.pitch > 0. && entry.marks > 0 && entry.rear_scrub > normal.rear_scrub);
     assert!(entry.slip < 20. && entry.end_slip < entry.slip);
@@ -337,8 +349,8 @@ fn drift_brake_frs_turn_in() {
     // A 60 ms tap sampled at 30 Hz lasts one or two sends (2 or 4 physics
     // ticks). At 60 Hz it spans 3 or 4 ticks. Keep the 100 ms reference.
     for (steer, ticks) in [(1., 6), (1., 2), (1., 3), (1., 4), (0.34, 2), (0.34, 3), (0.34, 4)] {
-        let a = run(steer, ticks, 19.);
-        let b = run(-steer, ticks, 19.);
+        let a = dry(steer, ticks, 19.);
+        let b = dry(-steer, ticks, 19.);
         for turn in [&a, &b] {
             assert!(turn.pitch > 0. && turn.slip < 20. && turn.end_slip < turn.slip);
             assert!((4..=6).contains(&turn.half_lock));
@@ -358,5 +370,10 @@ fn drift_brake_frs_turn_in() {
         assert!(a.yaw * b.yaw < 0. && (a.yaw + b.yaw).abs() < 0.03);
         assert!((a.slip - b.slip).abs() < 1.);
         assert!((a.rear_scrub - b.rear_scrub).abs() < 0.5);
+    }
+    for steer in [0.34, -0.34] {
+        for ticks in [3, 4] {
+            run(steer, ticks, 19., 90.);
+        }
     }
 }
