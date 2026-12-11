@@ -498,11 +498,12 @@ test("street access rejection, retry and undo preserve a named project after reo
     dom.window.HTMLCanvasElement.prototype.getContext = () => null;
     const root = createRoot(document.getElementById("root"));
     const entered = [];
-    const press = async name => {
-      const button = [...document.querySelectorAll('[role="button"]')].find(b => b.textContent.trim() === name);
-      assert.ok(button, name);
-      await act(async () => button.click());
+    const button = name => {
+      const control = [...document.querySelectorAll('[role="button"]')].find(b => b.textContent.trim() === name);
+      assert.ok(control, name);
+      return control;
     };
+    const press = name => act(async () => button(name).click());
     try {
       await act(async () => root.render(h(SceneKitPlacement, {
         base: doc, parentId: null, enter: group => entered.push(group),
@@ -555,11 +556,21 @@ test("street access rejection, retry and undo preserve a named project after reo
       await press("Preview on plan");
       assert.equal(document.activeElement.textContent.trim(), "Adjust placement");
       const cancel = new Event("avenlab:cancel-authoring", { cancelable: true });
-      await act(async () => { window.dispatchEvent(cancel); });
+      await act(async () => {
+        const place = button("Place scene");
+        window.dispatchEvent(cancel);
+        place.click();
+      });
       assert.equal(cancel.defaultPrevented, true);
+      assert.deepEqual(entered, [], "a queued confirm after Back must not place the street");
       assert.equal(focused(), "Preview on plan");
       await press("Preview on plan");
-      await press("Adjust placement");
+      await act(async () => {
+        const place = button("Place scene");
+        button("Adjust placement").click();
+        place.click();
+      });
+      assert.deepEqual(entered, [], "a queued confirm after Adjust must not place the street");
       assert.equal(focused(), "Preview on plan");
       assert.equal(useValleyPreview.getState().preview, null);
       assert.equal(layout.getState().past, past);

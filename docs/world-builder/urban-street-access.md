@@ -317,3 +317,31 @@ The runner mounts the production placement panel in an isolated synthetic projec
 World Core's next test is to drive from the east approach via the south socket
 (100, 4, 512) into N1 and return using the exported block. Staging, physical
 phone/controller input and player/car restoration need their own evidence.
+
+### Cancelled Junction Block placement
+
+On parent `c30144050a260b67413725d26370494f26985730`, pressing Back on a
+two-lane street preview and immediately confirming the old button could add
+the cancelled group to the project. Back and Adjust placement now release
+that preview immediately. The regression sends both inputs before React
+renders again, then checks that a fresh preview still places, saves and reopens.
+
+Changed files are `SceneKitPlacement.tsx`, `world-projects.test.mjs` and this
+checkpoint. Three focused project tests, 62 geometry tests and changed-file
+ESLint passed. Local Chromium 143.0.7499.0 placed the Canyon T and access
+street and reopened their exact layout from IndexedDB. Run from `frontend`:
+
+```sh
+node --test --test-name-pattern="street access|Junction Block" tests/world-projects.test.mjs
+node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
+node scripts/check-junction-block.mjs
+node tests/fixtures/junctionBlock.mjs > /tmp/junction-block.layout.json
+```
+
+The Node export SHA-256 remains
+`0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
+World Core can use that synthetic block for its east approach → south socket
+(100, 4, 512) → N1 (112.01, 4.008, 487.9) → east approach drive. Physical
+phone and controller input remain open. The verified stack base was #520 at
+`49ad5d5aefdd7ed8c988de97fb1da0ac20c9ee3e`, with common ancestor
+`617515eea48194bb2dff137e5fda79773518238c`.

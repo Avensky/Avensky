@@ -7,7 +7,7 @@ import { IndustryInstaller } from "../industry/Industry";
 import { parkKits } from "../generation/parkKits";
 import { circleKits } from "../generation/roundabouts";
 import { turningStreetTemplates } from "../generation/turningStreets";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { WorldButton, WorldGeometryPicture } from "../components/WorldEditorChrome";
 import type { LayoutObject, V3, WorldLayout } from "../document/layoutDocument";
@@ -70,21 +70,23 @@ export function SceneKitPlacement({ base, parentId, enter }: {
     setPicking(null);
     setError("The map changed. Preview this placement again.");
   }
-  function adjust() {
+  const adjust = useCallback(() => {
+    // A second input can arrive before React removes the confirmation button.
+    if (useValleyPreview.getState().preview === review) useValleyPreview.setState({ preview: null });
     returnFocus.current = previewId;
     setReview(null);
-  }
+  }, [review, previewId]);
   useEffect(() => {
     if (!review || base !== review.base) return;
     useValleyPreview.setState({ preview: review });
-    const cancel = (e: Event) => { e.preventDefault(); returnFocus.current = previewId; setReview(null); };
+    const cancel = (e: Event) => { e.preventDefault(); adjust(); };
     window.addEventListener("avenlab:cancel-authoring", cancel);
     cancelRef.current?.querySelector<HTMLElement>('button, [role="button"]')?.focus({ preventScroll: true });
     return () => {
       window.removeEventListener("avenlab:cancel-authoring", cancel);
       if (useValleyPreview.getState().preview === review) useValleyPreview.setState({ preview: null });
     };
-  }, [base, review, previewId]);
+  }, [base, review, adjust]);
 
   useEffect(() => {
     if (!picking) return;
