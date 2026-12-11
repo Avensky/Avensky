@@ -199,7 +199,7 @@ fn drift_brake_frs_turn_in() {
         // Protocol order: front left/right, rear left/right. Zero means unseen.
         last_contact_tick: [usize; 4],
     }
-    let run = |steer: f32, pull_ticks: usize, speed: f32, weather_start_s: f64| {
+    let run = |steer: f32, pull_ticks: usize, speed: f32, weather_start_s: f64, tagged_pad: bool| {
         let mut w = PhysicsWorld::new();
         w.select_map("road_precision").unwrap();
         w.simulation_time_s = weather_start_s;
@@ -209,7 +209,7 @@ fn drift_brake_frs_turn_in() {
         w.colliders.insert(
             ColliderBuilder::cuboid(65., 0.5, 80.)
                 .translation(vector![0., 24.5, 0.])
-                .user_data(crate::weather::pavement::PAVEMENT_TAG)
+                .user_data(if tagged_pad { crate::weather::pavement::PAVEMENT_TAG } else { 0 })
                 .collision_groups(vehicle_collision_groups(false))
                 .build(),
         );
@@ -230,11 +230,16 @@ fn drift_brake_frs_turn_in() {
         let mut half_lock = None;
         let mut rear_scrub = 0_f32;
         let follow_recovery = steer.abs() == 0.34 && matches!(pull_ticks, 3 | 4) && speed == 19.;
-        let trace = follow_recovery && std::env::var_os("AVENSKY_SKID_TRACE").is_some();
+        let trace = tagged_pad && follow_recovery && std::env::var_os("AVENSKY_SKID_TRACE").is_some();
         let mut frames = Vec::new();
         let mut last_contact_tick = [0; 4];
+        let mut peak_water_lift = [0_f32; 4];
         let mut wetness_range = [1_f32, 0_f32];
         let mut observe_skid = |world: &PhysicsWorld, tick: usize| {
+            for (peak, lift) in peak_water_lift.iter_mut().zip(world.vehicles["driver"].water_lift) {
+                assert!(lift.is_finite() && (0. ..=1.).contains(&lift));
+                *peak = peak.max(lift);
+            }
             let p = world.bodies[h].translation();
             let wetness = crate::weather::road_wetness(world.simulation_time_s, p.x, p.z);
             wetness_range[0] = wetness_range[0].min(wetness);
@@ -324,6 +329,14 @@ fn drift_brake_frs_turn_in() {
         if follow_recovery {
             if weather_start_s == 0. { assert_eq!(wetness_range, [0., 0.]); }
             else { assert!(wetness_range[0] > 0., "wet replay sampled {wetness_range:?}"); }
+            // At this entry speed the tag can change puddle grip even when
+            // no wheel loses suspension support to water film.
+            assert_eq!(peak_water_lift, [0.; 4], "water-film support loss at 19 m/s");
+            println!("PAD_RECOVERY {}", serde_json::json!({
+                "tagged": tagged_pad, "startS": weather_start_s, "steer": steer, "pull": pull_ticks,
+                "peakWaterLift": peak_water_lift, "lastContact": last_contact_tick,
+                "confirmed": recovery_confirmed_step,
+            }));
         }
         if trace {
             println!("DRIFT_RECOVERY {}", serde_json::json!({
@@ -335,7 +348,7 @@ fn drift_brake_frs_turn_in() {
         println!("speed={speed} steer={steer} pull={pull_ticks} {turn:?}");
         turn
     };
-    let dry = |steer, ticks, speed| run(steer, ticks, speed, 0.);
+    let dry = |steer, ticks, speed| run(steer, ticks, speed, 0., true);
     let normal = dry(0.34, 0, 19.);
     let entry = dry(0.34, 6, 19.);
     let straight = dry(0., 6, 19.);
@@ -373,7 +386,8 @@ fn drift_brake_frs_turn_in() {
     }
     for steer in [0.34, -0.34] {
         for ticks in [3, 4] {
-            run(steer, ticks, 19., 90.);
+            run(steer, ticks, 19., 90., true);
+            run(steer, ticks, 19., 90., false);
         }
     }
 }

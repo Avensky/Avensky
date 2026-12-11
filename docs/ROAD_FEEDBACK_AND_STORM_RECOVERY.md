@@ -789,3 +789,29 @@ tests and 18 server rescue tests passed. These measurements cover offline
 physics and client segment generation. Next isolate wet grip from wind
 before attributing the left/right difference or changing steering.
 Physical input feel and red-hook visual fit still need device evidence.
+
+## DR-02 · Matched wet-clock pavement control
+
+Parent `676c29100905905903cbede1fa039ade0ef27a6e`. The FR-S now repeats
+each wet short-tap server replay on an otherwise identical untagged pad.
+Both runs start at 90 s, enter at 19 m/s and receive the same steering,
+throttle and cable inputs. Only the collider's pavement tag changes.
+Run the Cargo trace command above, then
+`node scripts/physics/compare-drift-pad.mjs < /tmp/drift-recovery.log`.
+
+| Cable ticks | Steer | Recovery tick, untagged | Recovery tick, tagged | Change in last rear skid-contact tick |
+| ---: | ---: | ---: | ---: | ---: |
+| 3 | +0.34 | 200 | 201 | +2 |
+| 3 | −0.34 | 200 | 198 | −2 |
+| 4 | +0.34 | 204 | 206 | +3 |
+| 4 | −0.34 | 204 | 201 | −3 |
+
+Every wheel's peak water-lift fraction was zero. The directional difference
+appeared on tagged pavement at the same weather clock. This experiment
+does not isolate individual wheel grip, wind along the resulting paths or
+device input feel. Steering and tire parameters were unchanged.
+
+Five server road-assist tests passed. All 24 client skid comparisons matched
+the parent receipts byte for byte. Removing the untagged runs caused the
+comparison to fail. Next sample per-wheel wet grip and patch position around
+the first divergent skid receipt to locate the source of the asymmetry.
