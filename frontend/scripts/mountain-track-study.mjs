@@ -1,0 +1,37 @@
+// Reproduce the A5 handoff with road modules from a verified #542 revision.
+import assert from "node:assert/strict";
+import {resolve} from "node:path";
+import {pathToFileURL} from "node:url";
+import {terrainPatch} from "../src/worldBuilder/document/terrainGrid.ts";
+import {contourReader} from "../src/worldBuilder/generation/mountain/corridor.ts";
+import {rankProfileCosts} from "../src/worldBuilder/generation/mountain/profileRanking.ts";
+import {reviewRankedTracks} from "../src/worldBuilder/generation/mountain/vehicleReview.ts";
+
+import {sculptPreview} from "../src/worldBuilder/generation/mountain/sculptPreview.ts";
+
+const files=process.argv.slice(2);
+assert.equal(files.length,2,"Supply regionalRoadNetwork.ts and roadClearance.ts from the same checkout");
+const [{pathProfile},{crestIntrusion}]=await Promise.all(files.map(file=>import(pathToFileURL(resolve(file)).href)));
+const makeTerrain=width=>terrainPatch("synthetic","Synthetic descent",[-width,width].map(z=>
+  [[0,1.6,z],[10,1.5,z],[20,0,z]]),"#888888");
+const terrain=makeTerrain(2);
+const controls=(height)=>[
+  {design:[0,1.6,0],bankDeg:0},{design:[10,height,0],bankDeg:2},{design:[20,0,0],bankDeg:0},
+];
+const ranking=rankProfileCosts([{id:"match",keys:controls(1.5)},{id:"raised",keys:controls(1.54)}],
+  {halfCurveM:5,maxGradeChangePerM:.02},.25,contourReader([terrain]),1);
+const probes=[
+  {id:"low-car",wheelbaseM:2.6,trackWidthM:1.6,clearanceM:.10},
+  {id:"truck",wheelbaseM:6,trackWidthM:2,clearanceM:.30},
+];
+const review=reviewRankedTracks(ranking,probes,.155,{pathProfile,crestIntrusion});
+assert.equal(ranking.ranked[0].id,"raised");
+assert.equal(review.selected,"match");
+const selected=ranking.ranked.find(option=>option.id===review.selected);
+const shoulder={halfWidthM:3,shoulderM:2,maxStepM:.5,maxSlope:.25};
+const narrow=sculptPreview(selected.cost.profile,[terrain],shoulder);
+assert.equal(narrow.kind,"unsurveyed");
+const wide=sculptPreview(selected.cost.profile,[makeTerrain(6)],shoulder);
+assert.equal(wide.kind,"preview");
+console.log(JSON.stringify({basis:"synthetic_assumed_design",maxTrackGrade:.155,...review,
+  shoulder:{missingOnNarrow:narrow.missing,wideEarthwork:wide.earthwork}},null,2));

@@ -729,3 +729,39 @@ Changed-file ESLint and strict mountain TypeScript passed. Next apply
 both track grades and crest margins before handing a ranked route to
 shoulder sculpting. Highland and Soledad survey and access evidence
 remain open. No installed geometry or changes to #542.
+
+## A5.3 to A5.4 · Select both vehicle tracks before sculpting
+
+Parent `e5120c6ce4c0ebc5a52dde6cb7e61caf09421a08`. Pass the output of
+`rankProfileCosts`, assumed vehicle dimensions, a maximum absolute grade
+and #542's `{pathProfile,crestIntrusion}` to `reviewRankedTracks`.
+It returns the lowest-cost profile ID that passes both sides for every
+vehicle. Each side reports grade, crest intrusion and available clearance.
+A folded track, insufficient axle span or zero clearance blocks that
+candidate. An empty selection leaves the shoulder preview pending.
+
+The synthetic 20 m descent used a 15.5% track limit. The cheapest
+centerline exceeded the limit on the positive-offset track of both
+vehicles. The selected alternative reached 15.28% for the low car and
+15.35% for the truck, with minimum static crest margins of 84 and 226 mm.
+These checks describe the assumed banked wheel paths. The narrow terrain
+fixture left 574 cross-section observations unsurveyed. A separate
+synthetic fixture extending 6 m to either side supported a 3 m pavement
+half-width and two 2 m shoulders. Its collision preview required 6.049 m³
+of cut and 1.359 m³ of fill.
+
+Reproduce with Node 24 from the A5 repository root, supplying the
+read-only road modules from #542 at
+`1db2916412cfce35f5aa12b6d1eee6dd1f027247`.
+
+```sh
+node frontend/scripts/mountain-track-study.mjs \
+  "$ROAD_CHECKOUT/frontend/src/worldBuilder/roads/regionalRoadNetwork.ts" \
+  "$ROAD_CHECKOUT/frontend/src/worldBuilder/roads/roadClearance.ts"
+(cd frontend && node --test --test-concurrency=1 tests/mountain-*.test.mjs tests/scenic-road.test.mjs tests/terrain-cuts.test.mjs)
+```
+
+All 109 tests passed with zero skips. Changed-file lint and strict mountain
+TypeScript passed. Next resample the selected wheel paths on the final
+collision triangles before accepting their grades. Site surveys, access
+verification and moving suspension evidence remain outstanding.
