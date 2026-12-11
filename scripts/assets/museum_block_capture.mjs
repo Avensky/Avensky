@@ -35,13 +35,16 @@ export function compareMuseumCaptures(cold, warm, pair, target) {
   assert.equal(result.textureSha256, target.textureSha256, "expected the museum terrain texture digest");
   for (const [archive, side] of [[cold, pair.cold], [warm, pair.warm]]) {
     assert.equal(side.texture.decodedBodySize, target.fileBytes, "museum texture response size differs from the build artifact");
+    if (side.texture.cachedBodySha256 !== undefined)
+      assert.equal(side.texture.cachedBodySha256, target.textureSha256, "cached texture digest differs from the build artifact");
     const run = archive.runs.find(run => run.id === side.runId);
     for (const location of [run.startLocation, ...run.timeline.map(point => point.location), run.endLocation]) {
       assert.ok(Math.hypot(location.position[0] - target.position[0], location.position[2] - target.position[2])
         <= target.horizontalToleranceM, "capture outside the museum station");
     }
   }
-  return { ...result, target };
+  const verifiedCachedBodies = [pair.cold, pair.warm].filter(side => side.texture.cachedBodySha256 === target.textureSha256).length;
+  return { ...result, target, verifiedCachedBodies };
 }
 
 if (import.meta.main) {

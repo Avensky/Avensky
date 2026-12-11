@@ -122,6 +122,13 @@ test("museum comparison binds both stationary recordings to the installed spawn,
   assert.throws(compare, /outside the museum station/);
   for (const archive of [cold, warm]) archive.runs[0].startLocation.position = [...target.position];
   assert.equal(compare().target.spawn, "spawn-red-1");
+  assert.equal(compare().verifiedCachedBodies, 0);
+  pair.cold.texture.cachedBodySha256 = target.textureSha256;
+  assert.equal(compare().verifiedCachedBodies, 1);
+  pair.warm.texture.cachedBodySha256 = "0".repeat(64);
+  assert.throws(compare, /cached texture digest differs/);
+  pair.warm.texture.cachedBodySha256 = target.textureSha256;
+  assert.equal(compare().verifiedCachedBodies, 2);
   const point = structuredClone(warm.runs[0].startLocation);
   for (const archive of [cold, warm]) archive.runs[0].startLocation.position[0] += target.horizontalToleranceM;
   point.position[0] += target.horizontalToleranceM + 0.5;

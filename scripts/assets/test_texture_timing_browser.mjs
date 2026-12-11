@@ -14,11 +14,19 @@ test("Chromium records separate cold transfer and warm cache receipts", async t 
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><path d="M0 0h2v2H0z"/></svg>';
   const terrain = await readFile(new URL("../../frontend/src/assets/worlds/mini-san-diego-satellite.webp", import.meta.url));
   const digest = createHash("sha256").update(terrain).digest("hex");
+  const otherTerrain = Buffer.from(terrain);
+  otherTerrain[otherTerrain.length - 1] ^= 1;
+  const otherDigest = createHash("sha256").update(otherTerrain).digest("hex");
   const controlDigest = createHash("sha256").update(svg).digest("hex");
-  let textureRequests = 0, missingRequests = 0, revalidations = 0;
+  let uncachedRequests = 0, textureRequests = 0, missingRequests = 0, revalidations = 0;
   const server = createServer((req, res) => {
     if (req.url === "/museum.webp") {
       textureRequests++;
+      res.writeHead(200, { "Content-Type": "image/webp", "Cache-Control": "public, max-age=3600" }).end(terrain);
+    } else if (req.url === "/uncached.webp") {
+      uncachedRequests++;
+      res.writeHead(200, { "Content-Type": "image/webp", "Cache-Control": "no-store" }).end(terrain);
+    } else if (req.url === "/same-size.webp") {
       res.writeHead(200, { "Content-Type": "image/webp", "Cache-Control": "public, max-age=3600" }).end(terrain);
     } else if (req.url === "/revalidate.svg") {
       const headers = { "Content-Type": "image/svg+xml", "Cache-Control": "no-cache", ETag: '"small-texture"' };
@@ -60,8 +68,14 @@ test("Chromium records separate cold transfer and warm cache receipts", async t 
         return [entry.responseStatus, entry.encodedBodySize, entry.transferSize];
       });
       await assert.rejects(page.evaluate(sha => window.readReceipt("/missing.svg", sha), digest), /HTTP 404/);
+      await page.evaluate(async () => (await fetch("/uncached.webp")).arrayBuffer());
+      await page.waitForFunction(() => performance.getEntriesByName(new URL("/uncached.webp", location.href).href).length === 1);
+      await assert.rejects(page.evaluate(sha => window.readReceipt("/uncached.webp", sha, { verifyCachedBody: true }), digest), /HTTP cache/);
+      await page.evaluate(async () => (await fetch("/same-size.webp")).arrayBuffer());
+      await page.waitForFunction(() => performance.getEntriesByName(new URL("/same-size.webp", location.href).href).length === 1);
+      await assert.rejects(page.evaluate(sha => window.readReceipt("/same-size.webp", sha, { verifyCachedBody: true }), otherDigest), /digest differs/);
       const receipt = await page.evaluate(([terrainDigest, svgDigest]) => Promise.all([
-        window.readReceipt("/museum.webp", terrainDigest), window.readReceipt("/revalidate.svg", svgDigest),
+        window.readReceipt("/museum.webp", terrainDigest, { verifyCachedBody: true }), window.readReceipt("/revalidate.svg", svgDigest),
       ]), [digest, controlDigest]);
       await page.close();
       return { receipt, missingTiming };
@@ -76,6 +90,9 @@ test("Chromium records separate cold transfer and warm cache receipts", async t 
     assert.equal(validated.encodedBodySize, Buffer.byteLength(svg));
     assert.equal(validated.transferSize, 300);
     assert.equal(textureRequests, 1);
+    assert.equal(uncachedRequests, 2, "cache verification must never fetch a missing body from the server");
+    assert.equal(cold.cachedBodySha256, digest);
+    assert.equal(warm.cachedBodySha256, digest);
     assert.equal(cold.encodedBodySize, terrain.length);
     assert.equal(cold.decodedBodySize, terrain.length);
     assert.equal(warm.decodedBodySize, terrain.length);

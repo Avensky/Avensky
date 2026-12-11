@@ -780,3 +780,44 @@ The third command awaits two recorder exports and their matching receipts.
 The capture operator owns the next run in a permitted playable session.
 The asset lane can then report frame percentiles and stalls. Keep any image
 review and physical-device timing as separate results.
+
+### Museum texture identity on cold and warm navigations
+
+On parent `f6788d2e1e1853073b768526dd80c29b8cb057e1` a caller could supply
+the SHA-256 of a different, equal-length file and receive a successful
+texture receipt. The timing API reports sizes but cannot identify those
+bytes. The optional body check hashes the selected URL's current cached
+HTTP response and compares it to the build artifact. It fails on a cache
+miss, a digest mismatch or a controlling service worker. It leaves the
+original navigation's transfer and response timestamps in the receipt.
+
+After finishing the frame recording on each navigation, collect its receipt
+once, before navigating away:
+
+```js
+await textureTimingReceipt(resourceUrl, contentSha256, { verifyCachedBody: true })
+```
+
+The museum report's `verifiedCachedBodies` counts matching body digests
+across the two receipts. Existing timing-only receipts still compare and
+contribute zero to that count. A cache-body match does not assess image
+quality or establish which texture was bound to a draw call.
+
+Changed files are the timing collector, museum comparator, their two tests
+under `scripts/assets`, and this checkpoint. Reproduce from the root with
+Node 24, Playwright and Chromium:
+
+```sh
+node --test scripts/assets/test_block_capture_pair.mjs scripts/assets/test_texture_timing_browser.mjs
+```
+
+All 22 tests passed. Local Chromium 143.0.7499.0 verified both cached museum
+bodies against the build digest with a single terrain request reaching the
+loopback server. The cold transfer was 951,954 bytes and the warm transfer
+was zero. The same-size wrong digest failed, and verification of a
+no-store response failed without another server request.
+
+The capture operator still owns the two Performance exports from the same
+stationary Embarcadero driver view. With those exports and corresponding
+receipts, run the museum command above to measure frame percentiles and stalls.
+Playable frame timing and visual review remain open.
