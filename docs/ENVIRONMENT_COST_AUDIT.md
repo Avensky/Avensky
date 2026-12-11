@@ -593,3 +593,20 @@ for byte. The next check is a deliberately rejected close-detail request
 through the actual error boundary, followed by a change in detail level.
 The low-tier mount establishes proxy availability only. Browser pixels,
 GPU and physical-device measurements remain open.
+
+### Shared city-prop request failure (parent 65f229f8d9072ebf3265760342c84c27822b5be1)
+
+Run `node --test frontend/tests/city-prop-proxy-cost.test.mjs` with the
+frontend dependencies installed. The offline test moves the saved Lake Aster
+duck-pond and Mini San Diego museum benches near one camera. The detailed
+tier requests their shared file once. A synthetic rejection reaches both real
+asset boundaries. The visible proxy triangle counts stay at 48 and 12 during
+the pending request, after rejection and through a low/high detail cycle.
+Both remounted boundaries receive the cached failure without another request.
+
+Both renderer scenarios and the 99 focused geometry and metadata tests passed
+on Node 24.24.0. Two city-prop delivery reports had identical SHA-256 digests.
+The renderer counts mounted Three geometry using a stub renderer. Browser
+pixels, physical-device timing and real service delivery remain unmeasured.
+Next, verify that a missing node in a successfully parsed shared file affects
+only its own placements.
