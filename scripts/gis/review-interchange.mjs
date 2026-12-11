@@ -263,7 +263,7 @@ export function reviewStructures(input) {
     directionVerified:false,deckVerified:false,publicationRightsVerified:false};
 }
 
-async function fetchSurvey(url) {
+export async function fetchSurvey(url) {
   const response = await fetch(url, { signal: AbortSignal.timeout(45000), redirect: "error" });
   if (!response.ok) throw Error("Survey request failed: " + response.status);
   const chunks = [];

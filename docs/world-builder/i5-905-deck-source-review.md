@@ -80,3 +80,37 @@ The next survey step is to identify structure-specific station lines and
 cross-sections using permissible geometry, verify that each sample follows
 one continuous deck, and review post-survey changes before binding heights
 to a lane or collider. Do not import this table into the road generator.
+
+## Which road lines are near the markers?
+
+Run `node scripts/gis/review-structure-roads.mjs --pilot`. It reads the same
+Caltrans marker points and the existing bounded Roads_All pilot in EPSG:6340.
+It calculates the shortest planar distance to each surveyed polyline part,
+keeping separate road IDs, endpoints and levels. The 12 m radius is a
+search setting. A road outside it still appears as the nearest candidate if
+none are inside. The tool makes no direction or deck assignment.
+
+| Structure | Nearest line in the queried road set | Horizontal distance | Records within 12 m |
+| --- | --- | ---: | ---: |
+| 57 0782L | SR-905 WB | 4.4 m | 1 |
+| 57 0783F | SR-905 EB ON RA | 13.7 m | 0 |
+| 57 0784L | SR-905 WB | 4.1 m | 3 |
+| 57 0784R | SR-905 EB | 1.4 m | 1 |
+
+These distances compare two datasets. They are not survey accuracy
+estimates. In particular, Caltrans lists the facility of 57 0784R as
+westbound, while the nearest road line carries an eastbound label.
+The 57 0784L window has multiple plausible lines. Proximity cannot
+select the owner in either case. Keep the lidar heights out of the
+graph until the deck footprints and individual carriageways can be
+identified independently.
+
+[California Open Data](https://publish.data.ca.gov/dataset/state-highway-bridges)
+lists Caltrans as the inventory publisher and the licence as Creative
+Commons Attribution. This covers the inventory; it does not give reuse
+rights for road lines or design plans. Review the
+[SanGIS end-user notice](https://gis.sangis.org/Documents/documents/SanGIS%20Legal%20Notice.pdf)
+before any derived map release. It warns about precision at scales
+finer than 1:24,000, sets attribution conditions and restricts presenting
+modified data as an original SanGIS product. The comparison above is a
+source review. It distributes neither geometry nor a licensed road map.

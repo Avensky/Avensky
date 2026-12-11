@@ -1710,3 +1710,15 @@ Two offline tests passed. The dated bridge log also distinguishes the
 two separation structures by the postmile of I-5 under each one. Neither
 the observed heights nor the log establishes a current ramp profile.
 Next isolate each deck along its station line. No real geometry was installed.
+
+### R05 · Why the nearest road cannot select a deck
+
+Parent `a82e8ef453463f047f3a2e2131306f96479d41e3`. The
+[structure-to-road comparison](i5-905-deck-source-review.md#which-road-lines-are-near-the-markers)
+keeps line parts and levels separate. At 57 0784R the nearest line's
+direction label conflicts with the structure inventory. At 57 0784L three
+lines enter the search radius. The live public query matched a local
+replay byte for byte. The two synthetic matching tests and all 184
+geographic Node tests passed with zero skips. This does not identify a
+deck surface owner. Next obtain an independent footprint or station line
+for the two separation records before assigning lidar to either carriageway.
