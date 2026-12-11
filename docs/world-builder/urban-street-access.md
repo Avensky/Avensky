@@ -8,6 +8,16 @@ The road uses the existing lane graph and socket rules. The outboard tracks, par
 
 After snapping, preview checks the entrance, visitor bays, alley and the full length of both sidewalks and bike tracks. A conflict names the affected area and existing object. Move or rotate the kit and preview again. Adjacent alleys may share an edge. The check uses solid parts, conservative bounds for catalog objects, and a 3 m design envelope above the pavement. Flush garage aprons and marked traffic ribbons count as occupied. Firm grids use only the portion of each collision triangle inside the access area. Flat supporting ground can remain. Unpaved terrain, non-solid markings, later manual edits and copied groups are outside this check.
 
+## Curved roundabout walk clearance
+
+Verified draft #547 from `12dcb76` against its live #520 base at `94c948e`. The branches still share ancestor `617515e`, their changed paths do not overlap, and no branch integration was performed.
+
+Roundabout preview now derives exact plan-view quads from each curved outer sidewalk grid and checks them after final socket alignment. This catches a fence or unrelated bike track on a tangent return without reserving the open wedge inside the bend. A saved straight sidewalk remains a continuous compatible walking surface. An existing bike track may meet only the first or last lowered quad at a street socket. Rejection does not modify the saved layout.
+
+The street-access file passed 35 offline tests, including both lot orientations on every exposed approach and reverse roundabout placement at either end of a saved street. The 13-file U1 contract suite passed 107 tests with `--test-concurrency=1`. Frontend type checking and changed-file ESLint also passed. These are geometry, document and Rapier checks only. Browser rendering, touch, controller and physical-device workflows remain unverified.
+
+Next, begin the next isolated U2 parcel-boundary regression while preserving the shared road profiles, project format and installed worlds.
+
 ## Adding a roundabout to a saved street
 
 Verified draft #547 at `ef66a1c999b07bb675eddbd67a6ce120a68c12da`. The live #520 branch was at `48ebbbd`, sharing ancestor `617515e`. The two change sets touched separate paths. Tests ran on #547 alone.

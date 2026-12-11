@@ -56,27 +56,122 @@ export function streetAccess(lanes: number): LayoutObject[] {
 
 // A ramp can pass above the driveway even when its low end is at street
 // height. Clip the actual collision triangles in the zone's local frame.
-function pavementBlocks(item: LayoutObject, zone: Site, floor: number, ceiling: number) {
+function pavementMesh(item: LayoutObject) {
   const grid = item.terrain!;
   const a = item.yaw * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
   const [w,h,d] = item.size, [x,y,z] = item.position;
-  const points = grid.points.map(([px,py,pz]): V3 => {
-    const dx = x-zone.x + c*px*w + s*pz*d;
-    const dz = z-zone.z - s*px*w + c*pz*d;
-    return [zone.u*dx + zone.v*dz, y + py*h, zone.u*dz - zone.v*dx];
-  });
-  const indices = terrainIndices(grid);
+  const points = grid.points.map(([px,py,pz]): V3 =>
+    [x+c*px*w+s*pz*d,y+py*h,z-s*px*w+c*pz*d]);
+  return {points, indices: terrainIndices(grid)};
+}
+
+function pavementBlocks(mesh: ReturnType<typeof pavementMesh>, zone: AccessZone, floor: number, ceiling: number) {
+  const {points,indices}=mesh;
   // Leave shared edges open despite rounding of normalized grid vertices.
   const halfW = zone.w/2 - .0001, halfD = zone.d/2 - .0001;
   for (let i = 0; i < indices.length; i += 3) {
     const face = [points[indices[i]], points[indices[i+1]], points[indices[i+2]]];
-    const cut = clipFootprint(face, -halfW, halfW, -halfD, halfD);
+    const cut = zone.polygon
+      ? clipToPolygon(face,zone.polygon)
+      : clipFootprint(face.map(([px,py,pz])=>{
+        const dx=px-zone.x,dz=pz-zone.z;
+        return [zone.u*dx+zone.v*dz,py,zone.u*dz-zone.v*dx] as V3;
+      }), -halfW, halfW, -halfD, halfD);
     if (cut.some(p => p[1] > floor) && cut.some(p => p[1] < ceiling)) return true;
   }
   return false;
 }
 
-type AccessZone = Site & { name: string };
+function clipToPolygon(face: V3[], boundary: PlanPoint[]) {
+  const area=boundary.reduce((sum,p,i)=>sum+p[0]*boundary[(i+1)%boundary.length][1]-p[1]*boundary[(i+1)%boundary.length][0],0);
+  const sign=Math.sign(area);
+  if (!sign) return [];
+  let result=face;
+  for(let i=0;i<boundary.length && result.length;i++) {
+    const a=boundary[i],b=boundary[(i+1)%boundary.length];
+    const side=(p:V3)=>sign*((b[0]-a[0])*(p[2]-a[1])-(b[1]-a[1])*(p[0]-a[0]));
+    const next:V3[]=[];
+    for(let j=0;j<result.length;j++) {
+      const p=result[j],q=result[(j+1)%result.length],dp=side(p),dq=side(q);
+      if(dp>=-1e-9) next.push(p);
+      if((dp<0)!==(dq<0)) {
+        const t=dp/(dp-dq);
+        next.push(p.map((value,axis)=>value+t*(q[axis]-value)) as V3);
+      }
+    }
+    result=next;
+  }
+  return result;
+}
+
+type PlanPoint = [number, number];
+type AccessZone = Site & { name: string; polygon?: PlanPoint[]; bikeJoin?: boolean };
+
+function rectangle(site: Site): PlanPoint[] {
+  const x = site.u * site.w / 2, z = site.v * site.w / 2;
+  const px = -site.v * site.d / 2, pz = site.u * site.d / 2;
+  return [[site.x-x-px,site.z-z-pz],[site.x+x-px,site.z+z-pz],
+    [site.x+x+px,site.z+z+pz],[site.x-x+px,site.z-z+pz]];
+}
+
+function polygonOverlaps(a: readonly PlanPoint[], b: readonly PlanPoint[]) {
+  const separated = (polygon: readonly PlanPoint[], other: readonly PlanPoint[]) => {
+    for (let i = 0; i < polygon.length; i++) {
+      const p = polygon[i], q = polygon[(i+1)%polygon.length];
+      const x = q[1]-p[1], z = p[0]-q[0];
+      let oneMin=Infinity,oneMax=-Infinity,twoMin=Infinity,twoMax=-Infinity;
+      for(const v of polygon) {
+        const projection=v[0]*x+v[1]*z;
+        oneMin=Math.min(oneMin,projection);
+        oneMax=Math.max(oneMax,projection);
+      }
+      for(const v of other) {
+        const projection=v[0]*x+v[1]*z;
+        twoMin=Math.min(twoMin,projection);
+        twoMax=Math.max(twoMax,projection);
+      }
+      if(oneMax<=twoMin+1e-6 || twoMax<=oneMin+1e-6) return true;
+    }
+    return false;
+  };
+  return !separated(a,b) && !separated(b,a);
+}
+
+function zoneOverlaps(zone: AccessZone, site: Site) {
+  return overlaps(zone,site) && (!zone.polygon || polygonOverlaps(zone.polygon,rectangle(site)));
+}
+
+function polygonZone(name: string, polygon: PlanPoint[]): AccessZone {
+  const xs=polygon.map(p=>p[0]), zs=polygon.map(p=>p[1]);
+  const minX=Math.min(...xs), maxX=Math.max(...xs), minZ=Math.min(...zs), maxZ=Math.max(...zs);
+  return {name,polygon,x:(minX+maxX)/2,z:(minZ+maxZ)/2,u:1,v:0,w:maxX-minX,d:maxZ-minZ};
+}
+
+function worldPoint(item: LayoutObject, point: V3): V3 {
+  const a=item.yaw*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  const [x,y,z]=point.map((value,axis)=>value*item.size[axis]) as V3;
+  return [item.position[0]+c*x+s*z,item.position[1]+y,item.position[2]-s*x+c*z];
+}
+
+function curvedWalkZones(item: LayoutObject) {
+  const {columns,points}=item.terrain!;
+  if (columns!==3 || points.length<6) throw Error("Invalid curved sidewalk grid");
+  const world=points.map(point=>worldPoint(item,point));
+  const zones:AccessZone[]=[];
+  const last=points.length/columns-2;
+  for(let row=0;row<=last;row++) {
+    const a=row*columns,b=a+columns;
+    const zone=polygonZone("Sidewalk",[
+      [world[a][0],world[a][2]],[world[b][0],world[b][2]],
+      [world[b+2][0],world[b+2][2]],[world[a+2][0],world[a+2][2]],
+    ]);
+    // The first and last quads meet a street socket. Its existing cycle
+    // track may touch the lowered return there, but not elsewhere on the arc.
+    zone.bikeJoin=row===0 || row===last;
+    zones.push(zone);
+  }
+  return zones;
+}
 
 function streetFrame(origin: V3, yaw: number, edge: number, span: number) {
   const a = yaw * Math.PI / 180, u = Math.cos(a), v = -Math.sin(a);
@@ -93,10 +188,15 @@ function streetFrame(origin: V3, yaw: number, edge: number, span: number) {
 }
 
 // Use the transformed straight approaches, including arms other than the
-// one that snapped. The curved returns are outside these rectangles.
+// one that snapped, plus the exact curved walk strips between them. Do not
+// reserve the open wedge inside a tangent return.
 export function checkRoundaboutWalks(existing: LayoutObject[], members: LayoutObject[], pavementY: number) {
   const zones: AccessZone[] = [];
   for (const arm of members) {
+    if (arm.name === "Curved outer sidewalk" && arm.terrain) {
+      zones.push(...curvedWalkZones(arm));
+      continue;
+    }
     if (!arm.piece.startsWith("section-street-")) continue;
     const profile = roadProfile(arm.piece)!;
     const { walks } = streetFrame(arm.position, arm.yaw, profile.width / 2, arm.size[2]);
@@ -133,6 +233,7 @@ function checkZones(existing: LayoutObject[], zones: AccessZone[], y: number) {
     const floor = y + (item.piece === "garage-apron" || item.terrain?.traffic ? -.001 : .001);
     const angle = item.yaw * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
     const ceiling = y + 3;
+    let mesh: ReturnType<typeof pavementMesh> | undefined;
     function check(cx: number, cz: number, w: number, d: number, low: number, high: number, rise = 0) {
       const site: Site = {x:cx, z:cz, u:c, v:-s, w, d};
       if (rise) {
@@ -148,7 +249,14 @@ function checkZones(existing: LayoutObject[], zones: AccessZone[], y: number) {
         site.z -= s * shift;
         site.w = (right - left) * w;
       } else if (high <= floor || low >= ceiling) return;
-      const hit = zones.find(zone => overlaps(zone, site) && (!item.terrain || pavementBlocks(item, zone, floor, ceiling)));
+      // A saved straight sidewalk and its bike track deliberately continue
+      // beneath the first rows of a curved return. Road ribbons, curbs and
+      // props still conflict with the pedestrian route.
+      const compatible = (zone:AccessZone) => zone.polygon && zone.bikeJoin &&
+        ((item.terrain?.surface === "firm" && item.name.startsWith("Sidewalk")) ||
+          item.name === "Bike track");
+      const hit = zones.find(zone => !compatible(zone) && zoneOverlaps(zone, site) &&
+        (!item.terrain || pavementBlocks(mesh ??= pavementMesh(item), zone, floor, ceiling)));
       if (hit) throw Error(hit.name + " overlaps " + item.name + ". Move or rotate the street and preview again.");
     }
     if (item.parts.length) {

@@ -258,8 +258,8 @@ test("saved opposing bike tracks may share an edge without sharing surface area"
   assert.deepEqual(saved,before);
 });
 
-test("saved roundabouts accept either lot orientation at every exposed approach", () => {
-  for (const kit of circleKits) {
+for (const kit of circleKits) {
+  test("saved "+kit.id+" roundabout accepts either lot orientation at every exposed approach", () => {
     const base = placeSceneKit(emptyLayout("circle"),kit.id,null,[145,8,-63],37).layout;
     const saved = parseLayoutText(layoutJSON(base));
     const arms = saved.objects.filter(o => o.name === "Roundabout approach");
@@ -277,8 +277,8 @@ test("saved roundabouts accept either lot orientation at every exposed approach"
       const street = layout.objects.find(o => o.piece === arm.piece && group.objectIds.includes(o.id));
       checkApproach(layout,arm,street,kit,turn);
     }
-  }
-});
+  });
+}
 
 function checkApproach(layout,arm,street,kit,turn) {
   const {lanes} = buildDrivingMap(layout.objects);
@@ -290,9 +290,9 @@ function checkApproach(layout,arm,street,kit,turn) {
   checkApproachPaths(layout,arm,roadProfile(arm.piece),label);
 }
 
-test("every roundabout arm snaps back to either end of a saved street with parking", () => {
+for (const kit of circleKits) {
+  test(kit.id+" roundabout arms snap back to either end of a saved street with parking", () => {
   const center = [145,8,-63], yaw = 37;
-  for (const kit of circleKits) {
     const circle = placeSceneKit(draftWith(),kit.id,null,center,yaw).layout;
     const arms = circle.objects.filter(o => o.name === "Roundabout approach");
     assert.equal(arms.length,kit.bearings.length);
@@ -311,8 +311,8 @@ test("every roundabout arm snaps back to either end of a saved street with parki
       assert.ok(joined,kit.id+" missing approach "+arm.yaw);
       checkApproach(layout,joined,street,kit,turn);
     }
-  }
-});
+  });
+}
 
 test("reverse placement checks both sidewalks of the snapped Y and keeps the saved lot intact", () => {
   const center = [145,8,-63], yaw = 37;
@@ -336,6 +336,34 @@ test("reverse placement checks both sidewalks of the snapped Y and keeps the sav
     saved.objects.at(-1).position[1] += 5;
     assert.doesNotThrow(preview);
   }
+});
+
+test("roundabout preview checks curved walks without reserving the open side of a bend", () => {
+  const center=[145,8,-63],yaw=37;
+  const reference=placeSceneKit(draftWith(),"circle-y",null,center,yaw).layout;
+  const walk=reference.objects.find(o=>o.name==="Curved outer sidewalk");
+  const {columns,points}=walk.terrain;
+  const rows=points.length/columns,row=Math.floor(rows*.58);
+  const worldPoint=point=>{
+    const local=point.map((value,axis)=>value*walk.size[axis]);
+    const a=walk.yaw*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    return [walk.position[0]+c*local[0]+s*local[2],walk.position[1]+local[1],
+      walk.position[2]-s*local[0]+c*local[2]];
+  };
+  const ends=[worldPoint(points[row*columns]),worldPoint(points[row*columns+2])];
+  const blocked=ends[0].map((value,axis)=>(value+ends[1][axis])/2);
+  const dx=blocked[0]-center[0],dz=blocked[2]-center[2],length=Math.hypot(dx,dz);
+  const inside=[blocked[0]-4*dx/length,blocked[1],blocked[2]-4*dz/length];
+  const obstructed=draftWith(wall(blocked[0],center[1],blocked[2]));
+  const before=structuredClone(obstructed);
+  assert.throws(()=>placeSceneKit(obstructed,"circle-y",null,center,yaw),/sidewalk.*Fence/i);
+  assert.deepEqual(obstructed,before);
+  const crossing=wall(blocked[0],center[1],blocked[2]);
+  crossing.name="Bike track";
+  assert.throws(()=>placeSceneKit(draftWith(crossing),"circle-y",null,center,yaw),
+    /sidewalk.*Bike track/i);
+  assert.doesNotThrow(()=>placeSceneKit(draftWith(wall(inside[0],center[1],inside[2])),
+    "circle-y",null,center,yaw));
 });
 
 function checkApproachPaths(layout,arm,profile,label) {
