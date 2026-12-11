@@ -74,8 +74,28 @@ function costs(run) {
   const frames = summarize(run.frameSamplesMs);
   const textures = run.timeline.map(p => p.metrics?.textures).filter(n => n !== undefined);
   assert.ok(textures.length && textures.every(n => Number.isSafeInteger(n) && n >= 0), "missing renderer texture counts");
+  const stalls100Ms = countStalls(run);
+  const longest = run.frameSamplesMs.reduce((max, ms) => Math.max(max, ms), 0);
+  let timeInStallsMs = null;
+  if (stalls100Ms !== null) {
+    // The count identifies how many rounded 100 ms frames actually qualified.
+    const above = run.frameSamplesMs.filter(ms => ms > 100);
+    timeInStallsMs = above.reduce((sum, ms) => sum + ms, 0) + 100 * (stalls100Ms - above.length);
+  }
+  // Exports round each interval to 0.001 ms. Prefer the recorder's unrounded
+  // totals after checking them within the corresponding rounding error.
+  const longestFrameMs = run.stalls?.longestFrameMs ?? longest;
+  assert.ok(Number.isFinite(longestFrameMs) && Math.abs(longestFrameMs - longest) <= .000500001,
+    "recorder longest frame is inconsistent with frame intervals");
+  if (run.stalls?.timeInStallsMs !== undefined) {
+    const total = run.stalls.timeInStallsMs;
+    assert.ok(Number.isFinite(total) && total >= 0 &&
+      Math.abs(total - timeInStallsMs) <= stalls100Ms * .000500001,
+      "recorder time in stalls is inconsistent with frame intervals");
+    timeInStallsMs = total;
+  }
   return { frames: frames.count, frameP50Ms: frames.p50, frameP95Ms: frames.p95, frameP99Ms: frames.p99,
-    stalls100Ms: countStalls(run), peakSampledTextures: Math.max(...textures) };
+    stalls100Ms, timeInStallsMs, longestFrameMs, peakSampledTextures: Math.max(...textures) };
 }
 
 export function compareBlockCaptures(coldExport, warmExport, pair) {

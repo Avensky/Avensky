@@ -879,3 +879,30 @@ facing beyond the permitted heading difference. Playable frame timing and
 visual review remain open. The capture operator still owns the cold and warm
 Performance exports and matching texture receipts from the same authorized
 Mini San Diego museum session.
+
+### Museum frame pacing · duration of freezes
+
+The cold/warm comparator now reports the longest frame and total time in
+frames lasting at least 100 ms for each navigation. On synthetic 250-frame
+inputs with the same 20 ms p99 and one stall apiece, it distinguishes a
+500.0004 ms cold freeze from a 120.0004 ms warm freeze. The values describe
+the offline regression. The museum block still needs a playable capture.
+
+The comparator checks unrounded recorder totals against the exported frame
+samples, allowing for each sample's 0.001 ms precision. Older exports use
+the rounded samples. If a legacy run has a 100 ms sample and no recorder
+count, total stall time and count are unknown. Visual quality remains a
+separate review.
+
+Parent was `e4de5d773ca1bfff7deeba03f62ae3a50613e1c5`. Changed files are
+`scripts/assets/block_capture_pair.mjs`, `scripts/assets/test_block_capture_pair.mjs`
+and this checkpoint. All 22 offline tests passed. Reproduce from the repo root:
+
+```sh
+node --test scripts/assets/test_block_capture_pair.mjs
+node scripts/assets/museum_block_capture.mjs "$tested_build_sha" cold.json warm.json pair.json
+```
+
+The capture operator owns the next test. Supply the two Performance exports
+and paired texture receipts from the same authorized first-person view at
+`spawn-red-1` on `sd-city-embarcadero-road-11`.

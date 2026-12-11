@@ -85,13 +85,16 @@ test("the recorder preserves which side of 100 ms a rounded frame fell on", asyn
   assert.equal(cold.runs[0].frameSamplesMs[0], 100);
   const result = compareBlockCaptures(cold, warm, pair);
   assert.deepEqual([result.cold.stalls100Ms, result.warm.stalls100Ms], [0, 1]);
+  assert.deepEqual([result.cold.timeInStallsMs, result.warm.timeInStallsMs], [0, 100.0004]);
 });
 
-test("legacy intervals at the threshold leave only the stall count unknown", () => {
+test("legacy intervals at the threshold leave stall count and time unknown", () => {
   const [cold, warm, pair] = example();
   cold.runs[0].frameSamplesMs[0] = 100;
   const result = compareBlockCaptures(cold, warm, pair);
   assert.equal(result.cold.stalls100Ms, null);
+  assert.equal(result.cold.timeInStallsMs, null);
+  assert.equal(result.cold.longestFrameMs, 100);
   assert.equal(result.cold.frameP95Ms, 20);
   assert.equal(result.warm.stalls100Ms, 0);
 });
@@ -168,4 +171,23 @@ test("museum comparison binds both stationary recordings to the installed spawn,
   assert.throws(compare, /terrain texture digest/);
   pair.warm.revision = pair.cold.revision = "0".repeat(40);
   assert.throws(compare, /capture build/);
+});
+
+test("equal stall counts and p99 can conceal a much longer freeze", () => {
+  const [cold,warm,pair]=example();
+  for (const [archive,ms] of [[cold,500.0004],[warm,120.0004]]) {
+    const run=archive.runs[0];
+    run.frameSamplesMs[0]=Math.round(ms);
+    run.stalls={count:1,longestFrameMs:ms,timeInStallsMs:ms};
+  }
+  const report=compareBlockCaptures(cold,warm,pair);
+  assert.equal(report.cold.frameP99Ms,report.warm.frameP99Ms);
+  assert.equal(report.cold.stalls100Ms,report.warm.stalls100Ms);
+  assert.equal(report.cold.longestFrameMs,500.0004);
+  assert.equal(report.warm.timeInStallsMs,120.0004);
+  for (const field of ["timeInStallsMs","longestFrameMs"]) {
+    const invalid=structuredClone(cold);
+    invalid.runs[0].stalls[field]+=1;
+    assert.throws(()=>compareBlockCaptures(invalid,warm,pair),/inconsistent/);
+  }
 });
