@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
 
 import { screenSideAlignment } from "./ysidro-side-alignment.mjs";
-import { portMovement } from "./ysidro-port-movement.mjs";
+import { approachTransitions, portMovement } from "./ysidro-port-movement.mjs";
 import { compoundPortBudget } from "./ysidro-compound-turn.mjs";
 
 const mapPath = "avenlab-server/src/assets/blocks/binational_practice_colliders.json";
@@ -72,6 +72,23 @@ export async function exitProfile(root, sweepPortTies = false) {
   const budget=tieInBudget(deckY,port(b.x,b.z),Math.hypot(b.x-edge.x,b.z-edge.z),.115);
   // Continue only along this route's port pavement. Do not count distance on I-5.
   const lastPort = path.findLastIndex(id=>map.lanes[id].road===portId);
+  const onwardId = path[lastPort+1];
+  assert.equal(map.lanes[onwardId].road, "bi-i5-0-0", "recheck the port exit target");
+  const receiving = approachTransitions(map,onwardId);
+  const paseo = bajaCorridors.flatMap(c => c.sections).find(s => s.id === "paseo-heroes");
+  assert.equal(paseo?.from, "centro", "recheck the Paseo survey anchor");
+  const centro = region.project(...paseo.points[0]);
+  const starts = map.lanes.flatMap((lane,id) => {
+    const node = map.junctions[lane.to];
+    return lane.road === "bi-paseo-heroes-0" && Math.hypot(node.x-centro.x,node.z-centro.z) <= .02 ? [id] : [];
+  });
+  assert.ok(starts.length, "no inbound Paseo lane at Centro");
+  const routes = starts.flatMap(startId => receiving.map(({lane:endId}) => {
+    const route = lanePath(map,{lane:startId,t:.5},{lane:endId,t:.5});
+    const roads = route?.map(id => map.lanes[id].road);
+    return {startId,endId, roads:roads?.filter((road,i) => road !== roads[i-1]) ?? null};
+  }));
+  const paseoApproach = {fixture:"paseo-centro-to-ysidro-northbound", receiving, routes};
   const portEnd = map.lanes[path[lastPort]].end;
   const lastPoint = points.findIndex(p=>p===portEnd);
   assert.ok(lastPoint>=22,"port lane end missing from the route");
@@ -98,7 +115,7 @@ export async function exitProfile(root, sweepPortTies = false) {
   const departures = sweepPortTies ? Array.from({length:21}, (_, i) => i+1) : [17,18,19,20,21];
   const compound = arrivals.flatMap(arrival => departures.map(
     departure => compoundPortBudget(points,sideDeck,port,departure,arrival)));
-  return {revision,mapBlob,movement,compound,sideAlignments,portToes:toes,bestPortWaypoint:bestTie,lastPortWaypoint:downstream.at(-1),fixture:"internacional-ysidro-exit-21-22",waypoints:[a,b],
+  return {revision,mapBlob,movement,paseoApproach,compound,sideAlignments,portToes:toes,bestPortWaypoint:bestTie,lastPortWaypoint:downstream.at(-1),fixture:"internacional-ysidro-exit-21-22",waypoints:[a,b],
     witness:{...witness,parapet:parapetId,parapetY,deckY:deck(witness.x,witness.z),portY:port(witness.x,witness.z)},
     edge:{...edge,fraction:lo,deckY,portY,dropWithoutParapetM:deckY-portY},
     waypoint22:{portY:port(b.x,b.z),gradeLimit:.115,...budget}};

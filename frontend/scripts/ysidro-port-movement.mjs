@@ -33,3 +33,16 @@ export function portMovement(map, path, object, section, project) {
     routeSegmentCount: lanes.length,
   };
 }
+
+// Inspect the incoming transitions of every onward lane at this port exit.
+// Road identity alone is insufficient: the same I-5 object has other nodes.
+export function approachTransitions(map, onwardId) {
+  const onward = map.lanes[onwardId];
+  const result = [];
+  for (const [id, lane] of map.lanes.entries()) {
+    if (lane.road !== onward.road || lane.from !== onward.from || lane.to !== onward.to) continue;
+    const incomingRoads = [...new Set(map.lanes.filter(prev => prev.next.includes(id)).map(prev => prev.road))].sort();
+    result.push({lane:id, incomingRoads});
+  }
+  return result;
+}

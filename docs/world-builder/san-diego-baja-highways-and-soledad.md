@@ -2251,3 +2251,40 @@ checkpoint are the changed files from parent
 test is to match a documented northbound passenger-vehicle approach and
 permitted turn to these endpoints before fitting another descent. World
 Core's driven crossing and native parapet attribution remain pending.
+
+### Paseo de los Héroes approach to the northbound I-5 lanes
+
+On World Core `746b99e07df095840efd5a4aa58920160a372abc` (installed map blob
+`6a1fb1df60a31d0362bb5683525f90302a0285dd`), the synthetic network has
+three lanes on the authored Paseo approach ending at Centro. All nine routes
+from those lanes to the three receiving northbound I-5 lanes go through
+`bi-chaparral-centro-0` and then `bi-ysidro-port-0`. The immediate incoming
+road for each receiving lane (3576–3578) is exclusively `bi-ysidro-port-0`.
+Starting the route on the named boulevard therefore still uses the reverse
+schematic port movement. This result concerns this specific game crossing.
+
+The municipal pilot notice identifies Paseo de los Héroes for general
+traffic. A northbound travel guide identifies the westbound approach from
+the CECUT roundabout. These are survey leads. The directed lane transitions
+between that approach and passenger inspection, their levels, and the
+permitted connection from the Internacional deck remain unresolved.
+[Municipal notice](https://apps.tijuana.gob.mx/webpanel/comunicado/comunicadoCompleto.aspx?iIdComunicado=+35804)
+· [Northbound approach guide](https://www.bajabound.com/travel-guide/border-crossing/san-ysidro-tijuana-northbound)
+
+**World Core and Independent Validation handoff.** Reproduce the source-only
+fixture `paseo-centro-to-ysidro-northbound` from #542 with Node 24, locked
+frontend dependencies and CORE at the SHA above:
+
+```sh
+node --test frontend/tests/geo-ysidro*.test.mjs
+node frontend/scripts/ysidro-exit-profile.mjs "$CORE" > port-profile.json
+node -e "const r=require('./port-profile.json'); console.log(r.revision,r.mapBlob,r.paseoApproach)"
+```
+
+Eleven offline tests passed, including a control that gives only one
+northbound lane a second approach. Changed files are the port movement
+module, exit-profile command, port movement test and this checkpoint.
+Road Integration owns tracing the westbound general approach through
+inspection to the receiving I-5 road in reuse-cleared, directed source
+geometry. The 21–22 connector, native parapet attribution and driven
+crossing remain open.

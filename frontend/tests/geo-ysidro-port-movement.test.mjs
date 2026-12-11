@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {portMovement} from "../scripts/ysidro-port-movement.mjs";
+import {approachTransitions, portMovement} from "../scripts/ysidro-port-movement.mjs";
 
 const object = {id:"port",terrain:{traffic:"two-way"}};
 const section = {id:"test-port",from:"north",to:"south",points:[[0,0],[0,10]],
@@ -25,4 +25,16 @@ test("a partial route, a broken chain and coincident source endpoints cannot est
   assert.throws(()=>portMovement(map,[0,2],object,section,project),/discontinuous/);
   const coincident={...section,points:[[0,0],[0,0]]};
   assert.throws(()=>portMovement(map,[0,3],object,coincident,project),/both authored/);
+});
+
+test("inspect every receiving lane and distinguish a separate approach to just one lane",()=>{
+  const lanes=[
+    {road:"port",from:0,to:1,next:[1,2]},
+    {road:"i5",from:1,to:2,next:[]}, {road:"i5",from:1,to:2,next:[]},
+    {road:"i5",from:2,to:1,next:[]}, {road:"i5",from:1,to:3,next:[]},
+    {road:"alternate",from:4,to:1,next:[2]},
+  ];
+  assert.deepEqual(approachTransitions({lanes},1),[
+    {lane:1,incomingRoads:["port"]}, {lane:2,incomingRoads:["alternate","port"]},
+  ]);
 });
