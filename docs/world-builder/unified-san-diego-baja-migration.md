@@ -890,3 +890,22 @@ The offline two-session test passed, including the expected database error.
 
 Next exercise the failed replacement of a regional curb reservation between
 Mid City and Imperial Beach Palm, then verify which sector is restored.
+
+### Cold restart after a failed curb reservation replacement
+
+Parent `7c6dc5eb08b8c6ce97bd71ac2fa70bc7368bc1d7`. The two-session regression now drives the owner
+from Mid City to Imperial Beach Palm before forcing the replacement
+reservation's SQLite write to fail. After reopening the database and
+admitting the guest first, the owner recovered the complete previous
+career checkpoint and the same 357 land tiles in the same order. Retrying
+the write, then reopening again, restored the Imperial Beach bay at
+revision 2 with 378 tiles. The guest retained its own window throughout.
+
+Reproduce with `cargo test --locked --manifest-path avenlab-server/Cargo.toml regional_saved_owner_and_guest_reopen -- --nocapture`. Use the sector
+receipt command above to check the two committed returns. Both receipt
+outputs matched the original successful-path replay. The restart case,
+15 adjacent server regressions and 23 focused Node tests passed locally.
+These tests exercise SQLite and in-process sessions. Live network and
+physical-device crossings remain unverified. Next test a guest retaining
+a connection across an owner's failed save and immediate disconnect,
+before that owner rejoins the running room.

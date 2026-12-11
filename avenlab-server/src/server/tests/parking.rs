@@ -955,11 +955,23 @@ async fn regional_saved_owner_and_guest_reopen_the_same_installed_world() {
     drop(room);
     let mut owner = owner;
     let command = |action: &str| json!({"action":action,"world_id":id,"revision":revision});
-    for (index, (position, yaw, bay)) in bays.into_iter().enumerate() {
-        park_at(&first, &owner, position, yaw).await;
-        let saved = first.handle(&owner, command("parking_reserve")).await.unwrap();
-        assert_eq!(saved["parking"]["bay"]["id"], bay);
+    let mut first_return = None;
+    // A failed replacement must reopen at Mid City even though the car
+    // reached Imperial Beach before the save. Then retry the same claim.
+    for (target, expected, fail_save) in [(0,0,false), (1,0,true), (1,1,false)] {
+        let (at, yaw, _) = &bays[target];
+        park_at(&first, &owner, *at, *yaw).await;
         let path = first.path.clone();
+        if fail_save {
+            first.path = path.with_extension("sqlite3").join("unwritable.json");
+            let failed = first.handle(&owner, command("parking_reserve")).await;
+            first.path = path.clone();
+            assert_eq!(failed.unwrap_err(), "Could not commit the player database.");
+        } else {
+            let saved = first.handle(&owner, command("parking_reserve")).await.unwrap();
+            assert_eq!(saved["parking"]["bay"]["id"], bays[target].2);
+        }
+        let (position, _, bay) = &bays[expected];
         drop(first);
 
         let mut reopened = server(3, 8);
@@ -974,9 +986,9 @@ async fn regional_saved_owner_and_guest_reopen_the_same_installed_world() {
         let profile = &data.profiles[account];
         assert!(profile.world_resumes[profile.career_id()].for_world(id, map));
         let persisted = json!(profile.world_resumes[profile.career_id()]);
-        assert_eq!(persisted["revision"], index + 1);
+        assert_eq!(persisted["revision"], expected + 1);
         assert_eq!(data.parking[&id].len(), 1);
-        assert_eq!(data.parking[&id][account], bay);
+        assert_eq!(&data.parking[&id][account], bay);
         *reopened.data.lock().await = data;
 
         // Admit the guest first to rule out reservation by socket or spawn order.
@@ -1014,7 +1026,7 @@ async fn regional_saved_owner_and_guest_reopen_the_same_installed_world() {
                 continue;
             }
             owner = player.clone();
-            assert_eq!(info["parking"]["bay"]["id"], bay);
+            assert_eq!(info["parking"]["bay"]["id"], bay.as_str());
             let mut room = runtime.lock().await;
             for _ in 0..24 { room.physics.step(SIMULATION_DT); }
             drop(room);
@@ -1026,9 +1038,15 @@ async fn regional_saved_owner_and_guest_reopen_the_same_installed_world() {
             assert_eq!(delta["map_revision"], revision);
             assert_eq!(delta["sequence"], 1);
             assert!(!delta["added"].as_array().unwrap().is_empty());
+            let receipt = (persisted.clone(), delta["order"].clone());
+            if fail_save {
+                assert_eq!(Some(&receipt), first_return.as_ref(), "failed replacement changed the restored checkpoint or tile order");
+            } else if expected == 0 {
+                first_return = Some(receipt);
+            }
             // Opt-in offline replay. Emit only fixture data, never the social
             // envelope, profile identifiers, credentials or database contents.
-            if std::env::var_os("AVENSKY_SECTOR_RESUME_TRACE").is_some() {
+            if !fail_save && std::env::var_os("AVENSKY_SECTOR_RESUME_TRACE").is_some() {
                 use sha2::{Digest, Sha256};
                 let bytes = include_bytes!("../../assets/blocks/binational_practice_colliders.json");
                 println!("SECTOR_RESUME {}", json!({
