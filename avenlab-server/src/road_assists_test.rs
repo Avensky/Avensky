@@ -196,6 +196,8 @@ fn drift_brake_frs_turn_in() {
         half_lock: usize,
         rear_scrub: f32,
         recovery_confirmed_step: Option<usize>,
+        // Protocol order: front left/right, rear left/right. Zero means unseen.
+        last_contact_tick: [usize; 4],
     }
     let run = |steer: f32, pull_ticks: usize, speed: f32| {
         let mut w = PhysicsWorld::new();
@@ -225,12 +227,33 @@ fn drift_brake_frs_turn_in() {
         let (mut slip, mut yaw, mut pitch, mut marks) = (0.0_f32, 0.0_f32, 0.0_f32, 0);
         let mut half_lock = None;
         let mut rear_scrub = 0_f32;
+        let follow_recovery = steer.abs() == 0.34 && matches!(pull_ticks, 3 | 4) && speed == 19.;
+        let mut last_contact_tick = [0; 4];
+        let mut observe_skid = |world: &PhysicsWorld, tick: usize| {
+            let mut seen = [false; 4];
+            for wheel in world.wheel_snapshots_for_body(h, 0.) {
+                let index = match wheel.id.as_str() {
+                    "fl" => 0, "fr" => 1, "rl" => 2, "rr" => 3,
+                    id => panic!("unexpected wheel {id} at {tick}"),
+                };
+                assert!(!seen[index], "duplicate {} at {tick}", wheel.id);
+                seen[index] = true;
+                if let Some(contact) = wheel.tire_contact {
+                    assert!(wheel.grounded && contact[6].is_finite() && contact[6] > 0.);
+                    last_contact_tick[index] = tick;
+                }
+            }
+            assert_eq!(seen, [true; 4], "missing wheel at {tick}");
+        };
         for i in 0..145 {
             let v = w.vehicles.get_mut("driver").unwrap();
             v.throttle = 0.32;
             v.steer = if (10..44).contains(&i) { steer } else { 0. };
             v.handbrake = if (15..15 + pull_ticks).contains(&i) { 1. } else { 0. };
             w.step(SIMULATION_DT);
+            if follow_recovery {
+                observe_skid(&w, i + 1);
+            }
             let v = &w.vehicles["driver"];
             let body = &w.bodies[h];
             let velocity = body.rotation().inverse() * body.linvel();
@@ -263,10 +286,11 @@ fn drift_brake_frs_turn_in() {
         // sample. Steering and cable are released; maintain the entry throttle.
         // A single zero crossing in sideslip is insufficient to show recovery.
         let mut recovery_confirmed_step = None;
-        if steer.abs() == 0.34 && matches!(pull_ticks, 3 | 4) && speed == 19. {
+        if follow_recovery {
             let mut stable_steps = 0;
             for step in 146..=215 {
                 w.step(SIMULATION_DT);
+                observe_skid(&w, step);
                 let body = &w.bodies[h];
                 let local = body.rotation().inverse() * body.linvel();
                 let sideslip = local.x.abs().atan2(local.z).to_degrees();
@@ -284,7 +308,7 @@ fn drift_brake_frs_turn_in() {
             }
             assert!(recovery_confirmed_step.is_some(), "no sustained recovery: steer={steer} pull={pull_ticks}");
         }
-        let turn = Turn { slip, yaw, pitch, marks, end_slip, half_lock: half_lock.unwrap_or(0), rear_scrub, recovery_confirmed_step };
+        let turn = Turn { slip, yaw, pitch, marks, end_slip, half_lock: half_lock.unwrap_or(0), rear_scrub, recovery_confirmed_step, last_contact_tick };
         println!("speed={speed} steer={steer} pull={pull_ticks} {turn:?}");
         turn
     };
@@ -308,6 +332,14 @@ fn drift_brake_frs_turn_in() {
             assert!((4..=6).contains(&turn.half_lock));
         }
         if let (Some(left), Some(right)) = (a.recovery_confirmed_step, b.recovery_confirmed_step) {
+            for (turn, confirmed) in [(&a, left), (&b, right)] {
+                let [fl, fr, rl, rr] = turn.last_contact_tick;
+                assert!(fl.min(fr) > 0 && fl.max(fr) < rl.min(rr), "axle recovery: {turn:?}");
+                assert!(rl.max(rr) <= confirmed - 30, "skid during stable window: {turn:?}");
+            }
+            for (left_tick, mirror) in a.last_contact_tick.iter().zip([1, 0, 3, 2]) {
+                assert!(left_tick.abs_diff(b.last_contact_tick[mirror]) <= 2, "wheel recovery: {a:?} vs {b:?}");
+            }
             assert!(left.abs_diff(right) <= 2, "uneven recovery: {left} vs {right}");
         }
         assert_eq!(a.half_lock, b.half_lock);

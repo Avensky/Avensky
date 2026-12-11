@@ -709,3 +709,28 @@ fleet frontend cases and both standalone Rust brake cases passed. There
 was no handling retune. Physical controls, wet-road recovery and visible
 red-hook identification still need evidence. Next check when individual
 wheel skid receipts clear during the measured recovery.
+
+## DR-02 · Wheel skid contacts during DR-01 recovery
+
+Parent `8809cc2b68ae3f2df2bc099247206058ab54c18a`. The same 19 m/s
+FR-S replay now observes all four protocol wheel IDs after every physics
+tick through sustained recovery. The table gives the last tick carrying
+a positive tire contact for +0.34 steer. The opposite steer exchanged
+left and right exactly. Tick 1 is the first step after the speed reset.
+
+| Cable duration | Front left | Front right | Rear left | Rear right | Sustained recovery confirmed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 3 ticks | 107 | 112 | 139 | 140 | 195 |
+| 4 ticks | 118 | 121 | 144 | 145 | 199 |
+
+The final skid contact preceded the start of the 30-tick stable window
+by 26 and 25 ticks respectively. Each row uses authoritative outgoing
+wheel snapshots on the synthetic flat pad. Even a weak contact counts
+here. The renderer applies separate strength, duration and distance gates.
+
+Run the preceding Cargo command to reproduce. All 18 original turn rows
+matched the parent exactly. The 36 combined Rust driving and towing tests, 23 focused frontend cases, two standalone
+Rust brake tests and 18 powered-exit skid receipt comparisons passed.
+Next pass these short-tap snapshots through the client rubber gate at
+30 and 60 Hz and compare the final emitted segments with this table.
+Physical controls and visible red-hook identification remain open.
