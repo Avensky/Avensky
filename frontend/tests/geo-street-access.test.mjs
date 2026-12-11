@@ -522,3 +522,35 @@ test("Junction Block hands off level pavement across the socket and through the 
     world.free();
   }
 });
+
+test("Junction Block supports a car-sized turn from the lowered entrance into N1", async () => {
+  const {junctionBlockLayout,junctionBlockParkingApproach}=await import("./fixtures/junctionBlock.mjs");
+  const layout=parseLayoutText(junctionBlockLayout());
+  const bay=layout.objects.find(o=>o.name==="Visitor parking · N1");
+  const [bayX,,bayZ]=bay.position;
+  const poses=junctionBlockParkingApproach(bay);
+  // Synthetic 2.6 m wheelbase, 1.6 m track and 4.4 x 1.8 m body envelope.
+  const body=new RAPIER.Cuboid(2.2,.65,.9);
+  function screen(doc) {
+    const world=makeWorld(doc);
+    try {
+      for (const [x,z,angle] of poses) {
+        const c=Math.cos(angle),s=Math.sin(angle);
+        for (const along of [-1.3,1.3]) for (const across of [-.8,.8]) {
+          const origin={x:x+along*c+across*s,y:5,z:z-along*s+across*c};
+          const hit=world.castRayAndGetNormal(new RAPIER.Ray(origin,{x:0,y:-1,z:0}),2,true);
+          assert.ok(hit && hit.normal.y>.99,"missing level support at "+JSON.stringify(origin));
+          close(5-hit.toi,4);
+        }
+        const rotation={x:0,y:Math.sin(angle/2),z:0,w:Math.cos(angle/2)};
+        const obstacle=world.intersectionWithShape({x,y:4.8,z},rotation,body);
+        if (obstacle) return obstacle.parent().userData.id;
+      }
+      return null;
+    } finally { world.free(); }
+  }
+  assert.equal(screen(layout),null);
+  // A narrow post beside the final pose clears both tire lines but clips the body.
+  const post=colliderBox("bay-post","wall",[bayX+.89,4,bayZ-1.8],[.04,.7,.04]);
+  assert.equal(screen(parseLayoutText(layoutJSON({...layout,objects:[...layout.objects,post]}))),post.id);
+});

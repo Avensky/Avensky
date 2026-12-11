@@ -403,3 +403,35 @@ SHA-256 is `0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
 World Core's next test is the east approach → south socket (100, 4, 512)
 → N1 (112.01, 4.008, 487.9) → east approach drive on this fixture.
 A staged drive and physical phone/controller input remain unverified.
+
+### Junction Block · car-sized access from the entrance to N1
+
+The synthetic parking approach starts at game X/Z (103, 494), crosses the
+lowered walk and bike track, turns on a 4.5 m radius and finishes at N1,
+X/Z (112.01, 487.9), facing −Z. World Core can import
+`junctionBlockParkingApproach(bay)` from `frontend/tests/fixtures/junctionBlock.mjs`.
+It returns 63 ordered [X, Z, heading] poses for the saved block.
+
+At each pose, four downward Rapier rays found level pavement at Y 4 m
+under a 2.6 m wheelbase and 1.6 m track. A 4.4 × 1.8 × 1.3 m body with
+0.15 m ground clearance cleared the saved colliders at all 63 samples.
+A 4 cm post beside the bay tripped the body check while clearing the
+wheel lines. These are sampled static checks. Driving and reversing out
+remain open.
+
+Changed files are the Junction Block fixture, the street access regression
+and this checkpoint. From `frontend`, run:
+
+```sh
+node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
+node --test --test-name-pattern='street access|Junction Block' tests/world-projects.test.mjs
+node tests/fixtures/junctionBlock.mjs | sha256sum
+```
+
+All 64 geometry tests and three editor project tests passed. The exported
+layout SHA-256 is `0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
+The verified parent was `757324f71170facc411009dca5c4c5c20ecb01a6`,
+stacked on the #520 branch whose fetched tip was
+`160cff9bd59b09d1f431bb28122f1b9929976952`. The next World Core test
+is a driven entry from the east approach through the south socket at
+(100, 4, 512), into N1 and back out. Staging and device checks remain open.

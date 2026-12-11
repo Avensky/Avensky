@@ -26,4 +26,19 @@ export function junctionBlockLayout() {
   return layoutJSON(doc);
 }
 
+// Saved block fixture, game metres. Each sample is [x, z, heading radians]
+// with zero along +X and a positive turn toward -Z.
+export function junctionBlockParkingApproach(bay) {
+  const [bayX,,bayZ]=bay.position, aisleZ=494, radius=4.5;
+  const poses=[];
+  for (let x=103;x<bayX-radius;x+=.25) poses.push([x,aisleZ,0]);
+  for (let step=0;step<=36;step++) {
+    const angle=step*Math.PI/72;
+    poses.push([bayX-radius+radius*Math.sin(angle),aisleZ-radius+radius*Math.cos(angle),angle]);
+  }
+  for (let z=aisleZ-radius-.25;z>bayZ;z-=.25) poses.push([bayX,z,Math.PI/2]);
+  poses.push([bayX,bayZ,Math.PI/2]);
+  return poses;
+}
+
 if (import.meta.main) process.stdout.write(junctionBlockLayout());
