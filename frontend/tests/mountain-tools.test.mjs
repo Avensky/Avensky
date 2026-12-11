@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { wheelTracks } from "../src/worldBuilder/generation/mountain/tracks.ts";
 import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
+import { compareProfileCost } from "../src/worldBuilder/generation/mountain/profileCost.ts";
 import { contourPath, contourReader, terrainReader } from "../src/worldBuilder/generation/mountain/corridor.ts";
 import { easeProfile } from "../src/worldBuilder/generation/mountain/profile.ts";
 import { shoulderSection } from "../src/worldBuilder/generation/mountain/shoulder.ts";
@@ -321,4 +322,37 @@ test("contour cost matches exhaustive eased profiles across four synthetic cross
       near(contourPath(rows,.16,undefined,{halfCurveM,maxGradeChangePerM}).correctionM2,best);
     }
   }
+});
+
+test("easing a synthetic terrain crest requires cut and its mirror requires fill", () => {
+  for (const sign of [-1,1]) {
+    const keys = [key(0,0),key(10,sign),key(20,0)];
+    const land = terrainPatch("fold","Fold",[-1,1].map(z =>
+      keys.map(({design:[x,y]}) => [x,y,z])),"#888888");
+    const read = contourReader([land]);
+    for (const step of [.1,100]) {
+      const result = compareProfileCost(keys,2,1,read,step);
+      near(result.linear.correctionM2,0);
+      // Trapezoids across the emitted half-metre chords, both sides.
+      near(result.deltaM2,.1375);
+      near(result.eased.cutM2,sign > 0 ? .1375 : 0);
+      near(result.eased.fillM2,sign < 0 ? .1375 : 0);
+      near(keys[1].design[1],sign);
+      assert.ok(result.eased.observations.every(p => p.ground.kind === "terrain"));
+    }
+  }
+});
+
+test("profile comparison splits signs at terrain breaks and withholds totals across holes", () => {
+  const keys = [key(0,0),key(10,0)];
+  const ridge = terrainPatch("ridge","Ridge",[-1,1].map(z =>
+    [0,3.1,3.2,3.3,10].map(x => [x,x===3.2 ? 1 : -1,z])),"#888888");
+  assert.throws(() => compareProfileCost(keys,2,1,terrainReader([ridge]),100),/span evidence/);
+  const result = compareProfileCost(keys,2,1,contourReader([ridge]),100);
+  near(result.eased.cutM2,.05);
+  near(result.eased.fillM2,9.85);
+  near(result.deltaM2,0);
+  const slab = (id,a,b) => terrainPatch(id,id,[-1,1].map(z=>[[a,0,z],[b,0,z]]),"#888888");
+  const read = contourReader([slab("left",-1,3.1),slab("right",3.2,11)]);
+  assert.deepEqual(compareProfileCost(keys,2,1,read,100),{blocked:"linear",row:1});
 });

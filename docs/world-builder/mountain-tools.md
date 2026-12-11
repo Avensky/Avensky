@@ -675,3 +675,27 @@ exhaustive alternatives per setting. Changed-file ESLint and strict
 mountain TypeScript passed. Offline only. No installed edits, server,
 browser or device results. Next compare correction on the eased path
 against the linear estimate using collision face breaks before sculpting.
+
+## A5.3 → A5.4 · Reprice the eased centerline · parent `0cae46537a088d2a74b6025010bb96205f888834`
+
+December 10, 2026. For #542 call
+`compareProfileCost(keys, halfCurveM, maxRollDegPerM, contourReader(objects), maxStepM)`
+from `mountain/profileCost.ts` before shoulder sculpting. Both estimates
+use fresh collision terrain on the chosen alignment. Retain the source
+observations separately. A blocked result identifies the profile and
+zero-based row without returning partial totals. Use the returned
+`profile` for track checks. Inspect `linear` and `eased` for separate
+cut and fill areas and `deltaM2` for change in total correction.
+These are projected centerline areas on emitted chords, not volumes.
+
+A synthetic 20 m crest matched the original ground. Easing over 2 m
+each side added 0.1375 m² of cut at both 0.1 and 100 m probe spacing.
+The mirrored sag needed the same fill. A separate narrow ridge split
+0.05 m² of cut from 9.85 m² of fill. A 100 mm gap blocked the estimate.
+
+The same five Node 24 suites passed 103 tests without skips, plus
+changed-file ESLint and strict mountain TypeScript. Offline synthetic
+results only. No new site measurements, live edits, server, browser
+or device verification. Next compare feasible alternatives after
+easing where the linear cost ranking changes. Highland and Soledad
+still require verified source profiles.
