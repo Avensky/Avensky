@@ -254,15 +254,63 @@ test("both public rigs play the whole library with bounded wrists and stable par
       }
     }
     const { pullOn, waistFit } = await vite.ssrLoadModule("/src/game/characters/clothingChange.ts");
-    for (const take of [pullOn, waistFit]) {
+    const dressingJoints = ["index_01_l","index_01_r","thumb_01_l","thumb_01_r"]
+      .map(joint => root.getObjectByName(joint));
+    const dressingRest = {
+      hands: ["l","r"].map(side => root.getObjectByName("hand_"+side).getWorldPosition(new Vector3())),
+      feet: ["l","r"].flatMap(side => ["foot_","ball_"].map(prefix =>
+        root.getObjectByName(prefix+side).getWorldPosition(new Vector3()))),
+      fingers: dressingJoints.map(joint => joint.quaternion.clone()),
+    };
+    for (const [take, contact, area] of [[pullOn,.36,"upper"],[waistFit,.39,"waist"]]) {
       const [clip] = garage.buildEmoteClips(root, [take]);
       assert.ok(clip.validate());
       const action = mixer.clipAction(clip).setLoop(LoopOnce, 1).play();
       action.clampWhenFinished = true;
+      let previous = dressingRest.hands.map(point => point.clone()), largestStep = 0;
       for (let frame = 0; frame <= 90; frame++) {
         mixer.setTime(clip.duration * frame / 90);
         sample(take.id, parent);
+        const hands = ["l","r"].map(side =>
+          root.getObjectByName("hand_"+side).getWorldPosition(new Vector3()));
+        for (const [index, hand] of hands.entries()) {
+          largestStep = Math.max(largestStep, hand.distanceTo(previous[index]));
+          previous[index].copy(hand);
+        }
+        const feet = ["l","r"].flatMap(side => ["foot_","ball_"].map(prefix =>
+          root.getObjectByName(prefix+side).getWorldPosition(new Vector3())));
+        for (const [index, foot] of feet.entries())
+          assert.ok(foot.distanceTo(dressingRest.feet[index]) < .012,
+            `${name} ${take.id} keeps the foot and toe planted`);
+        if (frame === Math.round(contact * 90)) {
+          const anchor = root.getObjectByName(area === "upper" ? "spine_05" : "pelvis")
+            .getWorldPosition(new Vector3());
+          assert.ok(Math.abs(hands[0].y-hands[1].y) < .04,
+            `${name} ${take.id} reaches both sides together`);
+          for (const hand of hands) {
+            if (area === "upper")
+              assert.ok(hand.y > root.getObjectByName("spine_04").getWorldPosition(new Vector3()).y
+                && hand.y < root.getObjectByName("neck_01").getWorldPosition(new Vector3()).y+.035,
+                `${name} reaches the collar and hem zone`);
+            else assert.ok(Math.abs(hand.y-anchor.y) < .16,
+              `${name} reaches the waistband zone`);
+          }
+          const curl = dressingJoints.reduce((sum,joint,index) =>
+            sum + joint.quaternion.angleTo(dressingRest.fingers[index]),0);
+          assert.ok(curl > .25,`${name} ${take.id} closes the contact fingers`);
+          for (const side of ["l","r"]) {
+            const fitted = garage.driverHand(root,side);
+            const normal = fitted.palm.clone().transformDirection(fitted.hand.matrixWorld);
+            const towardBody = anchor.clone().sub(fitted.hand.getWorldPosition(new Vector3())).normalize();
+            assert.ok(Math.abs(normal.dot(towardBody)) > .18,
+              `${name} ${take.id} turns the palm plane toward the garment`);
+          }
+        }
       }
+      assert.ok(largestStep < .07,`${name} ${take.id} hand step ${largestStep} m`);
+      for (const [index,side] of ["l","r"].entries())
+        assert.ok(root.getObjectByName("hand_"+side).getWorldPosition(new Vector3())
+          .distanceTo(dressingRest.hands[index]) < .018,`${name} ${take.id} releases to rest`);
       mixer.stopAllAction();
       mixer.uncacheClip(clip);
     }

@@ -16,9 +16,17 @@ an identical change. Dyes, hairstyle changes, occupied hands, reduced motion,
 cockpit work and active emotes bypass the dressing transition.
 
 Run the dressing-and-dates, wardrobe-preview and animation-catalog frontend
-tests. Inspect both body types with actual shirt hems, long skirts and shoes
-before signing off on fit. The mesh switches as a unit at the contact pose.
-This is a dressing gesture without simulated fabric threading or a stat bonus.
+tests. The December 11 skeleton checkpoint samples both internal takes through
+91 frames on the public Vesper and Rook rigs. It checks planted feet and toes,
+the upper or waist reach at the mesh-switch frame, contact finger closure,
+the palm plane, bounded per-frame hand travel and release to the neutral hand
+position. This is structurally checked playback on the two public skeletons.
+
+Inspect both body types with actual shirt hems, long skirts and shoes before
+signing off on fit. The mesh switches as a unit at the contact pose. Dorian,
+private garments, rendered cloth clearance and physical-device playback remain
+unverified. This is a dressing gesture without simulated fabric threading or
+a stat bonus.
 
 ## Two-person scene review
 
