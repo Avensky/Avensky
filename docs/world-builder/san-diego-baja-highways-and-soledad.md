@@ -2169,3 +2169,46 @@ reproduce the 24/32 m edge budget. Road Integration retains the connector:
 move the departure earlier on the incoming tangent or use a compound curve,
 then test a locally bounded opening, eased grade and chassis clearance.
 World Core's driven crossing remains pending.
+
+### Internacional deck to Ysidro Port — compound turn and descent budget
+
+Road Integration tested forward right-arc, straight, left-arc paths on the
+route through waypoints 21–22. Each path matches the incoming and outgoing
+lane tangents with a 20 m centerline radius on both arcs. Turns of 180 degrees
+or more are excluded. These are candidate game alignments. Heights come from
+the installed road meshes on World Core commit
+`746b99e07df095840efd5a4aa58920160a372abc`, map blob
+`6a1fb1df60a31d0362bb5683525f90302a0285dd`.
+
+The sweep paired departures 1–21 with the 18 receiving waypoints that passed
+the existing three-track toe-grade check. Of 378 pairs, 61 admitted this turn
+geometry and 47 yielded budgets on all three tracks. None provided sufficient
+descent distance across the lane at the 11.5% grade limit, even before easing.
+Each track was sampled at intervals of at most 0.02 m along the centerline.
+The distance budget starts at its last supported deck sample.
+
+Independent Validation can reproduce **ysidro-compound-19-44-r20**, the
+closest fully supported candidate. Its −1.8 m edge had 45.524 m available
+and required 51.835 m. The center and +1.8 m edge lacked 5.483 m and
+4.868 m respectively. Moving departure earlier to waypoint 17 and tying at
+47 also failed. At game X 1562.519, Z 2438.385 the +1.8 m departure edge
+had no support from either Internacional deck mesh.
+
+From #542 with the locked frontend dependencies and Node 24, set CORE to a
+clean checkout of the World Core commit above and run:
+
+```sh
+node --test frontend/tests/geo-ysidro*.test.mjs
+node frontend/scripts/ysidro-exit-profile.mjs "$CORE" --sweep-port-ties > port-ties.json
+node -e "console.log(require('./port-ties.json').compound.find(f => f.fixture === 'ysidro-compound-19-44-r20'))"
+```
+
+Eight focused tests passed, including synthetic tangent, edge-support and
+signed-distance controls. Changes from parent
+`4c413ee64f6d279996d5a71615c3a32e65ed8f01` are the compound-turn script
+and test, the exit-profile command and this checkpoint. Road Integration's
+next test is a longer port-side path with an intermediate tangent that adds
+at least the measured deficit and room for easing. Check neighboring pavement
+and parapets before proposing a local opening. World Core's driven crossing
+is pending. This offline screen establishes neither native contact attribution
+nor a traversable connector.

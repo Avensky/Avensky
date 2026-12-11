@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
 
 import { screenSideAlignment } from "./ysidro-side-alignment.mjs";
+import { compoundPortBudget } from "./ysidro-compound-turn.mjs";
 
 const mapPath = "avenlab-server/src/assets/blocks/binational_practice_colliders.json";
 const deckId = "bi-internacional-deck-1", portId = "bi-ysidro-port-0";
@@ -33,7 +34,7 @@ export function portToe(port, point, next, maxGrade) {
   return { baselineM, grades, withinBudget:grades.every(g => g !== null && Math.abs(g) <= maxGrade) };
 }
 
-export async function exitProfile(root) {
+export async function exitProfile(root, sweepPortTies = false) {
   const git = (...args) => execFileSync("git", ["-C",root,...args], {encoding:"utf8",maxBuffer:8*1024*1024}).trim();
   const revision = git("rev-parse","HEAD"), mapBlob = git("rev-parse","HEAD:"+mapPath);
   assert.equal(git("status","--porcelain","--untracked-files=no","--","frontend/src","packages"), "", "modified target route code");
@@ -86,12 +87,16 @@ export async function exitProfile(root) {
   const handles = [8,16,24,32,40,48];
   const sideAlignments = handles.flatMap(departure => handles.map(arrival =>
     screenSideAlignment(points,sideDeck,port,departure,arrival)));
-  return {revision,mapBlob,sideAlignments,portToes:toes,bestPortWaypoint:bestTie,lastPortWaypoint:downstream.at(-1),fixture:"internacional-ysidro-exit-21-22",waypoints:[a,b],
+  const arrivals = sweepPortTies ? toes.filter(toe => toe.withinBudget).map(toe => toe.waypoint) : [47];
+  const departures = sweepPortTies ? Array.from({length:21}, (_, i) => i+1) : [17,18,19,20,21];
+  const compound = arrivals.flatMap(arrival => departures.map(
+    departure => compoundPortBudget(points,sideDeck,port,departure,arrival)));
+  return {revision,mapBlob,compound,sideAlignments,portToes:toes,bestPortWaypoint:bestTie,lastPortWaypoint:downstream.at(-1),fixture:"internacional-ysidro-exit-21-22",waypoints:[a,b],
     witness:{...witness,parapet:parapetId,parapetY,deckY:deck(witness.x,witness.z),portY:port(witness.x,witness.z)},
     edge:{...edge,fraction:lo,deckY,portY,dropWithoutParapetM:deckY-portY},
     waypoint22:{portY:port(b.x,b.z),gradeLimit:.115,...budget}};
 }
 if(import.meta.main) {
   assert.ok(process.argv[2],"supply the isolated World Core source checkout");
-  console.log(JSON.stringify(await exitProfile(resolve(process.argv[2])),null,2));
+  console.log(JSON.stringify(await exitProfile(resolve(process.argv[2]), process.argv.includes("--sweep-port-ties")),null,2));
 }
