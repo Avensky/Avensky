@@ -1759,7 +1759,7 @@ async fn regional_mid_city_seam_drive_parks_and_restores_after_reconnect() {
     assert_eq!(setup["regional_land"]["sequence"],0);
     let h = r.physics.vehicles[&p].body;
     r.physics.vehicles.get_mut(&p).unwrap().powertrain.engine_requested = true;
-    let mut crossed = false;
+    let mut destination_order = None;
     let mut stop = 0;
     for tick in 1..=2400 {
         let body = &r.physics.bodies[h];
@@ -1778,7 +1778,7 @@ async fn regional_mid_city_seam_drive_parks_and_restores_after_reconnect() {
         v.steer = (0.18 * (pos.z - bay[2]) + 0.9 * forward.z).clamp(-0.35, 0.35);
         r.physics.step(SIMULATION_DT);
         r.update_regional_land(Some(&p));
-        if !crossed && r.physics.bodies[h].translation().x<512. {
+        if destination_order.is_none() && r.physics.bodies[h].translation().x<512. {
             let delta: Value = serde_json::from_str(&messages.try_recv().unwrap()).unwrap();
             assert_eq!(delta["type"],"regional_land");
             assert_eq!(delta["world_id"],world);
@@ -1802,11 +1802,13 @@ async fn regional_mid_city_seam_drive_parks_and_restores_after_reconnect() {
             let additions: Vec<_>=delta["added"].as_array().unwrap().iter().map(|o|o["id"].as_str().unwrap()).collect();
             assert_eq!(additions,after.iter().copied().filter(|id|!before.contains(id)).collect::<Vec<_>>());
             println!("DISTRICT_SEAM tick={tick} tiles_before={} tiles_after={} added={}",before.len(),after.len(),additions.len());
-            crossed = true;
+            destination_order = Some(delta["order"].clone());
         }
     }
-    assert!(crossed && stop>0,"failed to reach bay: {:?}",r.physics.bodies[h].translation());
+    let destination_order = destination_order.expect("driver must cross the sector seam");
+    assert!(stop>0,"failed to reach bay: {:?}",r.physics.bodies[h].translation());
     assert!(r.physics.wheels[&h].iter().all(|w| w.grounded));
+    let parked_pose = *r.physics.bodies[h].position();
     drop(r);
     let command = |action:&str| json!({"action":action,"world_id":world,"revision":revision});
     assert_eq!(s.handle(&p,command("parking_reserve")).await.unwrap()["parking"]["bay"]["id"],BAY);
@@ -1817,8 +1819,50 @@ async fn regional_mid_city_seam_drive_parks_and_restores_after_reconnect() {
     assert_eq!(checkpoint.kind, crate::social::world_resume::ResumeKind::Parking);
     assert_eq!(saved.parking[&world][account], BAY);
     assert!((checkpoint.position[0] - bay[0]).hypot(checkpoint.position[2] - bay[2]) < 0.1);
-    s.handle(&p,json!({"action":"world_leave"})).await.unwrap();
+    // A socket loss preserves the parked car. Negotiate streaming before
+    // identify so the replacement receives its destination window before spawn_ready.
     s.disconnect(&p).await;
+    let (retained, _, mut packets) = test_socket(&s).await;
+    s.connections.lock().await[&retained].frame.regional_land.store(true, std::sync::atomic::Ordering::Relaxed);
+    let login = s.handle(&retained,json!({"action":"identify","token":identity["token"]})).await.unwrap();
+    assert_eq!(login["profile_id"],account);
+    let mut window_ready = false;
+    let mut car_ready = false;
+    let mut preserved = false;
+    while let Ok(packet) = packets.try_recv() {
+        let packet: Value = serde_json::from_str(&packet).unwrap();
+        match packet["type"].as_str() {
+            Some("regional_land") => {
+                assert_eq!(packet["world_id"],world);
+                assert_eq!(packet["map_revision"],revision);
+                assert_eq!(packet["sequence"],1);
+                assert_eq!(packet["order"],destination_order);
+                window_ready = true;
+            }
+            Some("spawn_ready") => {
+                assert!(window_ready, "the parked sector must arrive before the retained car");
+                assert_eq!(packet["player_id"],retained);
+                assert_eq!(packet["newly_spawned"],false);
+                assert_eq!(packet["vehicle"],"brz");
+                car_ready = true;
+            }
+            Some("session_restored") => preserved = packet["preserved"] == true,
+            _ => {}
+        }
+    }
+    assert!(car_ready && preserved);
+    {
+        let r = runtime.lock().await;
+        assert!(!r.physics.vehicles.contains_key(&p));
+        assert_eq!(r.physics.vehicles[&retained].body,h);
+        assert_eq!(*r.physics.bodies[h].position(),parked_pose);
+        assert_eq!(r.game.entities[&retained].appearance.body,paint);
+    }
+    assert_eq!(s.handle(&retained,command("parking_get")).await.unwrap()["parking"]["bay"]["id"],BAY);
+    println!("PARKED_RECONNECT bay={BAY} retained_tiles={} same_body=true",destination_order.as_array().unwrap().len());
+    // Explicit quit releases the lease; keep the separate saved-bay restore below.
+    s.handle(&retained,json!({"action":"world_leave"})).await.unwrap();
+    s.disconnect(&retained).await;
     let (next,_,_) = test_socket(&s).await;
     assert_ne!(next,p);
     let identified = s.handle(&next,json!({"action":"identify","token":identity["token"]})).await.unwrap();

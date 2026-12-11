@@ -1009,3 +1009,36 @@ Ysidro Port. Road integration owns the traversable connector. World Core
 then repeats the garage departure, crosses the seam, parks the same BRZ
 at `curb-park-bin-ib-palm-3-0-0` and reconnects. This batch verified
 offline streaming recovery only.
+
+### First district trip · reconnect to the parked Mid City BRZ
+
+On `plan/san-diego-baja-world-consolidation`, the server regression in
+`avenlab-server/src/server/tests/parking.rs` now drops the driver's connection
+after the BRZ parks at `curb-park-bin-mid-city-0-2-4`. A replacement connection
+opts into regional streaming and identifies with the same profile token.
+Before reporting the BRZ ready, the server sends the same ordered 357 tiles
+seen after the westbound crossing. The test checks the physics body handle
+and exact parked pose, saved paint, bay reservation and account identity.
+The replacement connection took over the existing car without a spawn request.
+
+The replay starts its driving leg at the existing positioned Mid City start
+(X 516 m). It crossed X 512 m at tick 83 and stopped at tick 987. After the
+retained reconnect, the separate explicit-quit path also passed: the driver
+requested the same model and returned it to the saved bay at X 430.676 m,
+Z −453.457 m. This is an in-process server test using disposable SQLite data.
+
+Parent `b80e6bf27430e9366e33fbb428b163e6cd29ba9b`. Main was
+`372cebda7f0ee3f1dd29edd617692ce8efae2dd7` and did not include this Mid
+City regression. The native replay and all 22 adjacent offline checks passed.
+From the repository root in Bash:
+
+```sh
+cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_mid_city_seam_drive_parks_and_restores_after_reconnect -- --nocapture
+node --test --test-concurrency=1 frontend/tests/{regional-garage-trip-route,unified-land-stream,unified-sector-packaging,world-garage-resume}.test.mjs
+```
+
+The continuous trip from the garage remains open. Road integration owns the
+traversable exit from the Internacional deck to Ysidro Port. World Core's
+next route test is to drive through that connector from the installed spawn
+without repositioning, then continue to the Imperial Beach bay. Staging
+and physical-device verification remain pending.
