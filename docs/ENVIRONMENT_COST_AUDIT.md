@@ -737,3 +737,46 @@ operator's cold and warm exports and matching texture receipts from the
 same parked museum view. The asset lane's next test is to run
 `node scripts/assets/block_capture_pair.mjs cold.json warm.json pair.json`
 on that pair. Visual review and device timings remain open.
+
+### Repeat the capture at the Embarcadero museum spawn
+
+On `pipeline/asset-lod-tools`, the generic pair check at
+`ba438e1fada33ae3e51427b0b0b35f57d7f6674a` accepted two stationary
+recordings elsewhere on the map when both were labeled “museum”. The museum
+command now resolves the road, spawn and terrain image from the supplied game
+commit. It checks both recordings' map and every sampled horizontal position
+against a three-metre radius around the spawn. The existing one-metre
+stationarity and heading checks still apply. The operator can print the
+capture target before recording.
+
+At that revision, park at `spawn-red-1` beside `sd-city-embarcadero-road-11`
+in Mini San Diego (X −109.491, Z 38.997). The source spawn yaw is −154.864°.
+Use the same stationary driver view both times. Select the request for
+`frontend/src/assets/worlds/mini-san-diego-satellite.webp`, which
+`MiniSanDiegoSurface` loads for the terrain. Its 951,654 bytes hash to
+`5d35aaaa8d18a18fad26781f82aff9bc0553ff6e476459cb7be16c1cf9d23f2d`.
+The museum check matches the specified digest and checks the browser's
+decoded HTTP body size against the file length. The timing entry alone
+cannot hash a response body.
+
+From the repository root, with the tested game commit available locally:
+
+```sh
+revision=ba438e1fada33ae3e51427b0b0b35f57d7f6674a
+node scripts/assets/museum_block_capture.mjs "$revision"
+node --test scripts/assets/test_block_capture_pair.mjs scripts/assets/test_texture_timing_browser.mjs
+node scripts/assets/museum_block_capture.mjs "$revision" cold.json warm.json pair.json
+```
+
+The first two commands passed. The Chromium 143 loopback test decoded the
+actual museum terrain image in two navigations of one profile. Resource
+Timing recorded 951,954 transfer bytes cold and zero warm, with one image
+request at the server. All 22 automated tests passed. The wrong-map,
+off-station, wrong-build, mismatched digest and wrong response-size checks
+used synthetic recorder exports. Changed files are the new museum command,
+the timing receipt collector, the two tests above and this checkpoint.
+
+The third command awaits two recorder exports and their matching receipts.
+The capture operator owns the next run in a permitted playable session.
+The asset lane can then report frame percentiles and stalls. Keep any image
+review and physical-device timing as separate results.

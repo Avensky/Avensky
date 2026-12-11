@@ -1,6 +1,7 @@
-// Standalone browser contract test. Serves only a generated SVG on loopback.
+// Standalone browser contract test. Serves the public museum terrain image and generated controls on loopback.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { pathToFileURL } from "node:url";
@@ -11,12 +12,14 @@ test("Chromium records separate cold transfer and warm cache receipts", async t 
   const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?
     pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : "playwright");
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><path d="M0 0h2v2H0z"/></svg>';
-  const digest = createHash("sha256").update(svg).digest("hex");
+  const terrain = await readFile(new URL("../../frontend/src/assets/worlds/mini-san-diego-satellite.webp", import.meta.url));
+  const digest = createHash("sha256").update(terrain).digest("hex");
+  const controlDigest = createHash("sha256").update(svg).digest("hex");
   let textureRequests = 0, missingRequests = 0, revalidations = 0;
   const server = createServer((req, res) => {
-    if (req.url === "/texture.svg") {
+    if (req.url === "/museum.webp") {
       textureRequests++;
-      res.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=3600" }).end(svg);
+      res.writeHead(200, { "Content-Type": "image/webp", "Cache-Control": "public, max-age=3600" }).end(terrain);
     } else if (req.url === "/revalidate.svg") {
       const headers = { "Content-Type": "image/svg+xml", "Cache-Control": "no-cache", ETag: '"small-texture"' };
       if (req.headers["if-none-match"] === headers.ETag) {
@@ -29,7 +32,7 @@ test("Chromium records separate cold transfer and warm cache receipts", async t 
       missingRequests++;
       res.writeHead(404, { "Content-Type": "text/plain", "Cache-Control": "public, max-age=3600" }).end("missing texture");
     } else if (req.url === "/") {
-      res.writeHead(200, { "Content-Type": "text/html", "Cache-Control": "no-store" }).end('<img src="/texture.svg"><img src="/revalidate.svg">');
+      res.writeHead(200, { "Content-Type": "text/html", "Cache-Control": "no-store" }).end('<img src="/museum.webp"><img src="/revalidate.svg">');
     } else res.writeHead(404).end();
   });
   server.listen(0, "127.0.0.1");
@@ -57,7 +60,9 @@ test("Chromium records separate cold transfer and warm cache receipts", async t 
         return [entry.responseStatus, entry.encodedBodySize, entry.transferSize];
       });
       await assert.rejects(page.evaluate(sha => window.readReceipt("/missing.svg", sha), digest), /HTTP 404/);
-      const receipt = await page.evaluate(sha => Promise.all(["/texture.svg", "/revalidate.svg"].map(url => window.readReceipt(url, sha))), digest);
+      const receipt = await page.evaluate(([terrainDigest, svgDigest]) => Promise.all([
+        window.readReceipt("/museum.webp", terrainDigest), window.readReceipt("/revalidate.svg", svgDigest),
+      ]), [digest, controlDigest]);
       await page.close();
       return { receipt, missingTiming };
     }
@@ -71,7 +76,9 @@ test("Chromium records separate cold transfer and warm cache receipts", async t 
     assert.equal(validated.encodedBodySize, Buffer.byteLength(svg));
     assert.equal(validated.transferSize, 300);
     assert.equal(textureRequests, 1);
-    assert.equal(cold.encodedBodySize, Buffer.byteLength(svg));
+    assert.equal(cold.encodedBodySize, terrain.length);
+    assert.equal(cold.decodedBodySize, terrain.length);
+    assert.equal(warm.decodedBodySize, terrain.length);
     assert.equal(warm.encodedBodySize, cold.encodedBodySize);
     assert.ok(cold.transferSize === cold.encodedBodySize + 300);
     assert.equal(warm.transferSize, 0);

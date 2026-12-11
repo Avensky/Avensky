@@ -105,3 +105,37 @@ test("reject recorder counts outside the possible range after rounding", () => {
     assert.throws(() => compareBlockCaptures(...args), /stall count/);
   }
 });
+
+test("museum comparison binds both stationary recordings to the installed spawn, map, build and texture", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { museumTarget, compareMuseumCaptures } = await import("./museum_block_capture.mjs");
+  const target = museumTarget(execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", cwd: new URL("../../", import.meta.url) }).trim());
+  const [cold, warm, pair] = example();
+  for (const side of [pair.cold, pair.warm]) {
+    side.revision = target.revision;
+    side.texture.sha256 = target.textureSha256;
+    side.texture.decodedBodySize = target.fileBytes;
+  }
+  // The generic comparison permits the same stationary block elsewhere on the map.
+  assert.equal(compareBlockCaptures(cold, warm, pair).block, "museum");
+  const compare = () => compareMuseumCaptures(cold, warm, pair, target);
+  assert.throws(compare, /outside the museum station/);
+  for (const archive of [cold, warm]) archive.runs[0].startLocation.position = [...target.position];
+  assert.equal(compare().target.spawn, "spawn-red-1");
+  const point = structuredClone(warm.runs[0].startLocation);
+  for (const archive of [cold, warm]) archive.runs[0].startLocation.position[0] += target.horizontalToleranceM;
+  point.position[0] += target.horizontalToleranceM + 0.5;
+  warm.runs[0].timeline[1].location = point;
+  assert.throws(compare, /outside the museum station/);
+  warm.runs[0].timeline[1].location = warm.runs[0].startLocation;
+  cold.runs[0].settings.map = warm.runs[0].settings.map = "other-district";
+  assert.throws(compare, /capture map/);
+  cold.runs[0].settings.map = warm.runs[0].settings.map = target.map;
+  pair.warm.texture.decodedBodySize--;
+  assert.throws(compare, /response size/);
+  pair.warm.texture.decodedBodySize = target.fileBytes;
+  pair.warm.texture.sha256 = pair.cold.texture.sha256 = "0".repeat(64);
+  assert.throws(compare, /terrain texture digest/);
+  pair.warm.revision = pair.cold.revision = "0".repeat(40);
+  assert.throws(compare, /capture build/);
+});

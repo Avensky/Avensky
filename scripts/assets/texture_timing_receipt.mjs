@@ -18,6 +18,6 @@ export async function textureTimingReceipt(resourceUrl, contentSha256) {
     urlSha256: Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, "0")).join(""),
     sha256: contentSha256, navigationStartMs: performance.timeOrigin,
     responseEndMs: performance.timeOrigin + entry.responseEnd,
-    encodedBodySize: entry.encodedBodySize, transferSize: entry.transferSize,
+    encodedBodySize: entry.encodedBodySize, decodedBodySize: entry.decodedBodySize, transferSize: entry.transferSize,
   };
 }
