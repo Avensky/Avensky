@@ -1,4 +1,4 @@
-import { overlaps, sidewalk, type Site } from "./urbanFootprint.ts";
+import { accessHeadroom, overlaps, sidewalk, type Site } from "./urbanFootprint.ts";
 import { localBounds } from "../roads/layoutSnapping.ts";
 import { makePieceObject, partTransform, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
 import { clipFootprint } from "./terrainCuts.ts";
@@ -232,7 +232,7 @@ function checkZones(existing: LayoutObject[], zones: AccessZone[], y: number) {
     // at this level. Three metres is a draft clearance for local access.
     const floor = y + (item.piece === "garage-apron" || item.terrain?.traffic ? -.001 : .001);
     const angle = item.yaw * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
-    const ceiling = y + 3;
+    const ceiling = y + accessHeadroom;
     let mesh: ReturnType<typeof pavementMesh> | undefined;
     function check(cx: number, cz: number, w: number, d: number, low: number, high: number, rise = 0) {
       const site: Site = {x:cx, z:cz, u:c, v:-s, w, d};

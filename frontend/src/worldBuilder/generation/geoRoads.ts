@@ -1,3 +1,4 @@
+import { geographicWalkHeight } from "./urbanFootprint.ts";
 import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
 import type { Point, StreetGraph } from "./geoStreets.ts";
 import { colliderBox } from "./excavation.ts";
@@ -10,7 +11,7 @@ export function sidewalk(id:string,a:V3,b:V3,side:number,lo:number,hi:number){
   const dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz),t=(lo+hi)/2/len;
   const rise=(b[1]-a[1])*(hi-lo)/len,h=Math.max(.62,Math.abs(rise)/3.98);
   const walk=colliderBox(id,"sidewalk",
-    [a[0]+dx*t+side*dz*7.05/len,a[1]+(b[1]-a[1])*t+.12-h,a[2]+dz*t-side*dx*7.05/len],
+    [a[0]+dx*t+side*dz*7.05/len,a[1]+(b[1]-a[1])*t+geographicWalkHeight-h,a[2]+dz*t-side*dx*7.05/len],
     [hi-lo,h,1.9],"#c6bba3",-Math.atan2(dz,dx)*180/Math.PI);
   walk.name="Sidewalk";
   walk.parts[0].rise=rise/h;

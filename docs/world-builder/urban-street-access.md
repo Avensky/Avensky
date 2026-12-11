@@ -8,6 +8,29 @@ The road uses the existing lane graph and socket rules. The outboard tracks, par
 
 After snapping, preview checks the entrance, visitor bays, alley and the full length of both sidewalks and bike tracks. A conflict names the affected area and existing object. Move or rotate the kit and preview again. Adjacent alleys may share an edge. The check uses solid parts, conservative bounds for catalog objects, and a 3 m design envelope above the pavement. Flush garage aprons and marked traffic ribbons count as occupied. Firm grids use only the portion of each collision triangle inside the access area. Flat supporting ground can remain. Unpaved terrain, non-solid markings, later manual edits and copied groups are outside this check.
 
+## U2 storefront clearance on narrow infill sites
+
+Parent `c5fb496088b7d7db62807f79733140e42d3f7eaf`. Draft #547 and
+its #520 base at `4fc82266` share `617515ee`. Their changed paths did
+not overlap. No branch integration or installed layout edits.
+
+The structural lot cleared a synthetic landing by 8 cm on the parent,
+but a low door trim entered the pedestrian space. Newly generated
+parcels now test individual projecting parts against the existing
+street setback, junction landing and other lots. Paint is unchanged.
+The existing 3 m draft access height and the imported walk's 12 cm
+rise determine which projections matter. Floor height is sampled at
+the four corners of each projecting part. If a candidate fails, the
+generator tries its smaller lot sizes. Saved projects are not rewritten.
+
+Run the U1 suite below plus `tests/{geo-district,waterfront-district}.test.mjs`
+with Node 24 and `--test-concurrency=1`. All 132 tests passed with zero
+skips. The infill cases exercised straight and rotated placements after
+document parsing, an overhead cornice and a retail canopy along an internal
+spur. Frontend type checking and changed-file ESLint passed. No rendered
+client, controller or phone checks. Next, test the reverse placement:
+previewing a new street beside the projecting trim of a saved shop.
+
 ## U2 parcel boundaries at diagonal dead ends
 
 December 10, 2026. Draft #547 started at `ffb9b3cfe0ae5b7e60c83efaa877128d68aa934c`.
