@@ -1699,3 +1699,14 @@ Both replay commands, all 45 focused junction tests and changed-script
 lint passed. No installed or surveyed road, median, multiplayer session
 or device was tested. Next examine motion between ticks near the pickup's
 narrowest opening before changing the fit or proposing installation.
+
+### R05 · Historical bridge-deck returns near the four inventory markers
+
+Parent `c04eaa2b716e212dda3e7a86dfa3e9999dda84ea`. The
+[reproducible deck-source review](i5-905-deck-source-review.md) found
+eligible class-17 returns in every marker window on the QL2 delivery.
+The script verifies the input hashes, coordinate systems and point flags.
+Two offline tests passed. The dated bridge log also distinguishes the
+two separation structures by the postmile of I-5 under each one. Neither
+the observed heights nor the log establishes a current ramp profile.
+Next isolate each deck along its station line. No real geometry was installed.
