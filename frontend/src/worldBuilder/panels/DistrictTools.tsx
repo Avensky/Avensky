@@ -55,8 +55,10 @@ export function RoadPlan({doc,highlight,check=false}:{doc:WorldLayout;highlight?
 
 export function ConnectDistricts({base,initial,enter}:{base:WorldLayout;initial?:string;enter:(id:string)=>void}) {
   const districts=scopeChildren(base,null);
-  const [from,setFrom]=useState(initial??districts[0]?.id);
-  const [to,setTo]=useState(districts.find(d=>d.id!==from)?.id);
+  const [fromChoice,setFrom]=useState(initial);
+  const [toChoice,setTo]=useState<string>();
+  const from=districts.find(d=>d.id===fromChoice)?.id ?? districts[0]?.id;
+  const to=districts.find(d=>d.id===toChoice && d.id!==from)?.id ?? districts.find(d=>d.id!==from)?.id;
   const selectionRevision=useWorldProjectStore(s=>s.selectionRevision);
   const [review,set]=useState<(ReturnType<typeof linkDistricts> & {selectionRevision:number})|null>(null);
   const [error,fail]=useState("");

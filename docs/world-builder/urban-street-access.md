@@ -8,6 +8,21 @@ The road uses the existing lane graph and socket rules. The outboard tracks, par
 
 After snapping, preview checks the entrance, visitor bays, alley and the full length of both sidewalks and bike tracks. A conflict names the affected area and existing object. Move or rotate the kit and preview again. Adjacent alleys may share an edge. The check uses solid parts, conservative bounds for catalog objects, and a 3 m design envelope above the pavement. Flush garage aprons and marked traffic ribbons count as occupied. Firm grids use only the portion of each collision triangle inside the access area. Flat supporting ground can remain. Unpaved terrain, non-solid markings, later manual edits and copied groups are outside this check.
 
+## District selectors after opening another draft
+
+On `f81e7ed1c79895d850a7de96cf0f549b8139d579`, opening a second named
+project in the mounted panel left its From and To controls pointing at
+the first project's district IDs. Preview rejected the two visible
+districts. The controls now retain a choice while it exists and select
+distinct available districts when it disappears. The project test opens
+the second draft from storage and verifies both endpoint IDs and the
+preview's source document. It leaves the second project unmodified.
+
+The 13 existing project tests passed in the combined run. The runner
+exited before finishing the new test, which passed in its own process.
+Next check the one-district case and keyboard focus as districts are
+added or removed in an open panel.
+
 ## U2 district-link project switching
 
 On parent `47940c3d23f5ccbdd5ebbe310d43748927067324`, confirming a

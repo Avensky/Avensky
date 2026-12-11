@@ -681,7 +681,9 @@ test("district link review belongs to the selected named project", async () => {
       objectIds: pieces.map(o => o.id),
     }));
     const first = await actions.createWorldProject({ name: "First", source: base });
-    const other = await projects.persistWorldProject(makeWorldProject({ name: "Second", source: base }));
+    const secondSource = structuredClone(base);
+    for (const group of secondSource.authored_layout.groups) group.id = "new-"+group.id;
+    const other = await projects.persistWorldProject(makeWorldProject({ name: "Second", source: secondSource }));
     const { doc, past } = layout.getState();
     const { ConnectDistricts } = await load("worldBuilder/panels/DistrictTools.tsx");
     const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
@@ -721,6 +723,15 @@ test("district link review belongs to the selected named project", async () => {
       assert.equal(layout.getState().past.length, past.length+1);
       layout.getState().undo();
       assert.equal(layout.getState().doc, doc);
+      await act(async () => actions.openWorldProject(other.project.id));
+      const secondDoc = layout.getState().doc;
+      await act(async () => root.render(h(ConnectDistricts, { base: secondDoc, enter: id => entered.push(id) })));
+      await act(async () => button("Preview road link").click());
+      const newReview = useValleyPreview.getState().preview;
+      assert.ok(newReview, document.body.textContent);
+      assert.equal(newReview.base, secondDoc);
+      assert.deepEqual([newReview.from,newReview.to], ["new-district-0","new-district-1"]);
+      assert.equal(layout.getState().doc, secondDoc);
     } finally {
       await act(async () => root.unmount());
     }
