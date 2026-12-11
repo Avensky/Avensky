@@ -973,3 +973,47 @@ All 122 offline tests passed with zero skips. The shared study passed with
 source-cleared pavement rows, datum, frame and reviewed spacing in both
 directions. A5's next site test is to run one contiguous strip against those
 solver files and report the first unsupported interval or the measured margins.
+
+### A5 · Clearance between supported tires on a hillside
+
+Branch `pipeline/mountain-road-tools`, parent
+`ac687c1cacb785e4436bb4d8e5e9e3b755c2c1e2`. On the synthetic crown
+fixture the parent passed both vehicles. Both longitudinal tire tracks clear
+the crest, but a pavement ridge 0.35 m off center rises 0.14 m above the
+line joining the tires at station 5 m. The low car has only 0.10 m of
+assumed clearance.
+
+The hillside CLI now cuts the reconstructed collision mesh across the
+vehicle at each supplied alignment station and checks the vertical margin
+at every triangle crossing. At a bend it checks both incident headings.
+The lowest margin is **−40 mm for the low car** and **+160 mm for the
+truck**, rounded to the nearest millimetre. The separate gap control leaves
+both tire tracks supported but returns unknown transverse coverage. This
+is static evidence at the specified stations. Full swept-body clearance,
+suspension travel and driving remain open.
+
+Files changed: `frontend/scripts/mountain-hillside-support.mjs`,
+`frontend/src/worldBuilder/generation/mountain/vehicleReview.ts`,
+`frontend/tests/mountain-hillside-support.test.mjs`,
+`frontend/tests/fixtures/mountain-synthetic-crown.json` and this checkpoint.
+Use Node 24 and the read-only #542 solver checkout at
+`23482110ff703206dabab9ddc15a5312ff8b284f`:
+
+```sh
+roads="$ROAD_CHECKOUT/frontend/src/worldBuilder/roads"
+node --test --test-concurrency=1 frontend/tests/mountain-*.test.mjs frontend/tests/terrain-cut*.test.mjs frontend/tests/scenic-road*.test.mjs
+node frontend/scripts/mountain-track-study.mjs "$roads/regionalRoadNetwork.ts" "$roads/roadClearance.ts"
+node frontend/scripts/mountain-hillside-support.mjs frontend/tests/fixtures/mountain-synthetic-crown.json "$roads/regionalRoadNetwork.ts" "$roads/roadClearance.ts"
+```
+
+The first two commands passed, including 124 tests with zero skips.
+The last command intentionally exits 1 on the low-car obstruction and
+emits both vehicle results. Fixture SHA-256:
+`ff13c834d4664ae2e30a5aa297c2447cf83ee40efe26a01ffd4e32a1d01bab69`.
+Changed-file lint and strict TypeScript checking of the review module passed.
+
+**Site blocker — Via Capri pavement survey.** #542 survey intake owns a
+source-cleared pavement strip with frame, datum and reviewed station and
+column coverage. Include centerline stations at the measured sections.
+A5 can then replace the synthetic input and report the limiting vehicle,
+station, pavement point and margin on the first contiguous hillside segment.

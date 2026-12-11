@@ -57,7 +57,7 @@ export function hillsideSupport(input,review) {
   // The profile supplies only the horizontal plan. The collision reader
   // obtains each signed wheel track's height from the actual mesh triangles.
   const profile={path:centerXZ.map(([x,z])=>[x,0,z]),banks:centerXZ.map(()=>0)};
-  const result=reviewSculptTracks(profile,tiles,probes,.16,review);
+  const result=reviewSculptTracks(profile,tiles,probes,.16,review,{transverseStations:true});
   return {segment,basis,source,datum,frame,units:input.units,maxRowSpacingM:input.maxRowSpacingM,maxColumnSpacingM:maxColumnSpacingM ?? null,probes,maxGrade:.16,...result};
 }
 

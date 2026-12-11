@@ -49,3 +49,27 @@ test("survey intake requires a transverse coverage limit and rejects collapsed r
   const duplicate=fixture.strips.map(rows=>rows.map(row=>[row[0],row[0],row[2]]));
   assert.throws(()=>hillsideSupport({...fixture,maxColumnSpacingM:4,strips:duplicate},review),/strip 0 row 0 columns 0-1.*0 m/);
 });
+
+test("an off-center pavement ridge can ground a low car between two fully supported tire tracks",()=>{
+  const ridge=JSON.parse(readFileSync(new URL("./fixtures/mountain-synthetic-crown.json",import.meta.url)));
+  const result=hillsideSupport(ridge,review);
+  assert.deepEqual(result.vehicles.map(v=>v.passes),[false,true]);
+  for (const [i,vehicle] of result.vehicles.entries()) {
+    assert.ok(vehicle.tracks.every(track=>track.passes));
+    const {worst}=vehicle.transverse;
+    assert.equal(worst.stationM,5);
+    assert.ok(Math.abs(worst.point[2]-.35)<1e-6);
+    assert.ok(Math.abs(worst.marginM-[-.04,.16][i])<1e-6);
+  }
+});
+
+test("supported tire tracks on separate strips leave transverse clearance unresolved",()=>{
+  const strip=(near,far)=>[0,5,10].map(x=>[near,far].map(z=>[x,.08*x+.02*z,z]));
+  const result=hillsideSupport({...fixture,strips:[strip(-2,-.2),strip(.2,2)]},review);
+  for (const vehicle of result.vehicles) {
+    assert.ok(vehicle.tracks.every(track=>track.passes));
+    assert.equal(vehicle.passes,false);
+    assert.equal(vehicle.transverse.evidence.issue,"coverage-gap");
+    assert.equal(vehicle.transverse.stationM,0);
+  }
+});

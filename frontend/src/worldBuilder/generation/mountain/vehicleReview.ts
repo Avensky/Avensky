@@ -24,10 +24,48 @@ export function reviewRankedTracks(result: ReturnType<typeof rankProfileCosts>,
 
 /** Review only the chosen profile on its own disposable sculpt. */
 export function reviewSculptTracks(profile: Parameters<typeof wheelTracks>[0], tiles: Parameters<typeof collisionTrackReader>[0],
-    probes: readonly Probe[], maxGrade: number, review: Review) {
+    probes: readonly Probe[], maxGrade: number, review: Review, options: { transverseStations?: boolean } = {}) {
   validate(probes,maxGrade);
-  const vehicles=screen(profile,probes,maxGrade,review,collisionTrackReader(tiles));
+  const read = collisionTrackReader(tiles);
+  const results = screen(profile,probes,maxGrade,review,read);
+  const vehicles = options.transverseStations ? results.map((vehicle, i) => {
+    if (vehicle.geometry) return vehicle;
+    const transverse = transverseClearance(profile.path, probes[i], read);
+    return {...vehicle, transverse, passes: vehicle.passes && transverse.passes};
+  }) : results;
   return {passes:vehicles.every(v=>v.passes),vehicles};
+}
+
+// Static axle section at each supplied plan station. At a corner, screen
+// both incident headings at the actual track width. Heights along a cut
+// are piecewise linear, so one of its mesh breakpoints limits clearance.
+function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType<typeof collisionTrackReader>) {
+  let stationM = 0;
+  let worst: {stationM: number; segment: number; point: V3; marginM: number} | null = null;
+  for (let segment = 0; segment < path.length - 1; segment++) {
+    const a = path[segment], b = path[segment+1];
+    const dx = b[0]-a[0], dz = b[2]-a[2];
+    const length = Math.hypot(dx,dz);
+    const nx = -dz/length, nz = dx/length;
+    for (const [end, center] of [a,b].entries()) {
+      const atM = stationM + end*length;
+      const half = probe.trackWidthM/2;
+      const section = read([
+        [center[0]-nx*half, 0, center[2]-nz*half],
+        [center[0]+nx*half, 0, center[2]+nz*half],
+      ]);
+      if (section.issue) return {passes:false, stationM:atM, segment, evidence:section};
+      const first = section.path[0], last = section.path.at(-1)!;
+      for (const point of section.path) {
+        const fraction = ((point[0]-first[0])*nx + (point[2]-first[2])*nz)/probe.trackWidthM;
+        const supportY = first[1] + fraction*(last[1]-first[1]);
+        const marginM = supportY + probe.clearanceM - point[1];
+        if (!worst || marginM < worst.marginM) worst = {stationM:atM,segment,point,marginM};
+      }
+    }
+    stationM += length;
+  }
+  return {passes:worst !== null && worst.marginM > 0, worst};
 }
 
 function validate(probes: readonly Probe[], maxGrade: number) {
