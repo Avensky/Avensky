@@ -582,3 +582,42 @@ test("the saved N1 approach clears a continuous body envelope inbound and in rev
     for (const path of [poses,reverse]) assert.equal(junctionParkingSweep(blocked,path)?.objectId,post.id);
   } finally { blocked.free(); }
 });
+
+test("Junction Block turns from the inbound lane into N1 and backs out facing the return lane", async () => {
+  const {junctionBlockLayout,junctionBlockStreetTrip} = await import("./fixtures/junctionBlock.mjs");
+  const {junctionParkingSweep} = await import("./fixtures/junctionParkingSweep.mjs");
+  const layout = parseLayoutText(junctionBlockLayout());
+  const lanes = buildDrivingMap(layout.objects).lanes.filter(l => l.road === "scene-street-access-2-1-1");
+  const inbound = lanes.find(l => l.end.z < l.start.z);
+  const outbound = lanes.find(l => l.end.z > l.start.z);
+  const bay = layout.objects.find(o => o.name === "Visitor parking · N1");
+  const trip = junctionBlockStreetTrip(bay,inbound,outbound);
+  assert.deepEqual(trip.entry.at(-1),[bay.position[0],bay.position[2],Math.PI/2]);
+  assert.deepEqual(trip.entry.at(-1),trip.reverse[0]);
+  assert.deepEqual(trip.reverse.at(-1),trip.departure[0]);
+  assert.deepEqual(trip.entry[0],[inbound.start.x,inbound.start.z,Math.PI/2]);
+  assert.deepEqual(trip.departure.at(-1),[outbound.end.x,outbound.end.z,-Math.PI/2]);
+  const world = makeWorld(layout);
+  try {
+    for (const [leg, poses] of Object.entries(trip)) {
+      assert.equal(junctionParkingSweep(world,poses),null,leg+" body clearance");
+      for (let i = 1; i < poses.length; i++) {
+        const [x,z,a] = poses[i-1], [nextX,nextZ,b] = poses[i];
+        const heading = (a+b)/2;
+        const dx = nextX-x, dz = nextZ-z;
+        assert.ok(Math.hypot(dx,dz) <= .251,leg+" pose spacing");
+        assert.ok(Math.abs(dx*Math.sin(heading)+dz*Math.cos(heading)) < .00001,leg+" lateral jump");
+        const forward = dx*Math.cos(heading)-dz*Math.sin(heading);
+        assert.ok(leg==="reverse" ? forward < 0 : forward > 0,leg+" direction");
+      }
+      for (const [x,z,a] of poses) {
+        for (const along of [-1.3,1.3]) for (const side of [-.8,.8]) {
+          const origin = {x:x+along*Math.cos(a)+side*Math.sin(a), y:5, z:z-along*Math.sin(a)+side*Math.cos(a)};
+          const hit = world.castRayAndGetNormal(new RAPIER.Ray(origin,{x:0,y:-1,z:0}),2,true);
+          assert.ok(hit && hit.normal.y>.99,leg+" wheel support "+JSON.stringify(origin));
+          close(5-hit.toi,4);
+        }
+      }
+    }
+  } finally { world.free(); }
+});

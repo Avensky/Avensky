@@ -471,3 +471,38 @@ node tests/fixtures/junctionBlock.mjs | sha256sum
 65 geometry and three editor project tests passed offline. Export SHA-256
 was `0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
 Driven, staged and physical-device verification remain open.
+
+### Junction Block · return to the directed street
+
+The parking fixture now connects both directed GPS lanes of the reopened
+two-lane access street to bay N1. From lane 133 at X/Z (101.835, 505),
+the car heads toward decreasing Z and turns left into the lowered entrance.
+After parking at (112.01, 487.9), it backs into lane 132 at (98.165, 489.5)
+facing increasing Z, then travels forward to (98.165, 505). Each turn uses
+a 4.5 m centerline radius. The fixture assumes the opposite lane is clear.
+
+The offline Rapier check covers 112 entry poses, 101 backing poses and
+63 departure poses. Four wheel probes found level support at each pose.
+The existing conservative body sweep cleared all 273 intervals. The test
+also checks heading continuity at the gear changes and the direction of
+motion between samples. Layout export SHA-256 remains
+`0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
+
+World Core can import `junctionBlockStreetTrip(bay, inbound, outbound)`
+from `frontend/tests/fixtures/junctionBlock.mjs`. Supply the saved N1
+object and the two directed lanes of `scene-street-access-2-1-1`.
+Next test: drive the east approach through the south socket, follow the
+entry, stop at N1, reverse to the return lane and depart forward. This
+fixture supplies a geometric reference for that replay.
+
+Changes from #547 parent `f5ea83aca4d6d69463e3297d65db9437f9bc009a`
+are the fixture, `frontend/tests/geo-street-access.test.mjs` and this
+checkpoint. Draft base #520 was `160cff9bd59b09d1f431bb28122f1b9929976952`,
+with common ancestor `617515eea48194bb2dff137e5fda79773518238c`.
+Reproduce with Node 24 from `frontend`:
+
+```sh
+node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
+node --test --test-name-pattern='street access|Junction Block' tests/world-projects.test.mjs
+node tests/fixtures/junctionBlock.mjs | sha256sum
+```

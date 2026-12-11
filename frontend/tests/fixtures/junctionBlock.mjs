@@ -42,3 +42,37 @@ export function junctionBlockParkingApproach(bay) {
 }
 
 if (import.meta.main) process.stdout.write(junctionBlockLayout());
+
+// Connect the saved street's directed lane endpoints to N1. Back out onto the
+// return lane, then change to forward travel with the car still facing +Z.
+export function junctionBlockStreetTrip(bay, inbound, outbound) {
+  const radius = 4.5, aisleZ = 494;
+  const parking = junctionBlockParkingApproach(bay);
+  function straight(a, b) {
+    const steps = Math.ceil(Math.hypot(b[0]-a[0], b[1]-a[1]) / .25);
+    return Array.from({length: steps}, (_, i) => [
+      a[0]+(b[0]-a[0])*i/steps, a[1]+(b[1]-a[1])*i/steps, a[2],
+    ]);
+  }
+  const entryX = inbound.start.x, returnX = outbound.end.x;
+  const entryArc = [], reverseArc = [];
+  for (let i = 0; i <= 36; i++) {
+    const t = Math.PI/2*i/36;
+    entryArc.push([entryX+radius*(1-Math.cos(t)), aisleZ+radius*(1-Math.sin(t)), Math.PI/2-t]);
+    reverseArc.push([returnX+radius*(1-Math.sin(t)), aisleZ-radius*(1-Math.cos(t)), -t]);
+  }
+  const entryTie = entryArc.at(-1);
+  const next = parking.findIndex(p => p[0]>entryTie[0]);
+  if (next < 0 || parking[next][2] !== 0 || parking[next][1] !== aisleZ) {
+    throw Error("Street turn must meet the straight parking aisle");
+  }
+  const back = [...parking].reverse();
+  const stop = reverseArc.at(-1);
+  const end = [returnX, outbound.end.z, -Math.PI/2];
+  return {
+    entry: [...straight([entryX,inbound.start.z,Math.PI/2], entryArc[0]), ...entryArc.slice(0,-1),
+      ...straight(entryTie,parking[next]), ...parking.slice(next)],
+    reverse: [...back, ...straight(back.at(-1),reverseArc[0]).slice(1), ...reverseArc],
+    departure: [...straight(stop,end),end],
+  };
+}
