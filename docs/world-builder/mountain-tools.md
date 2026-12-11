@@ -1080,3 +1080,38 @@ Next smallest site test: #542 survey intake supplies one contiguous strip
 within SS-027627, its alignment, projected frame, datum and reviewed spacing.
 A5 runs the hillside CLI against both vehicle profiles and reports the first
 unsupported interval or minimum static clearance.
+
+#### Via Capri handoff — clearance at a skewed pavement row
+
+On parent `859acd99687692c710b31da4dedd8a19972e5a5b`, a synthetic
+8% hillside with a skewed cross-section passed the low car by 20 mm.
+The row crosses the centerline at station 5 m, but its 120 mm ridge
+lies at station 2.5 m, 0.35 m off center. Both tire paths have full
+pavement support. The axle review now also samples at the projected
+station of each pavement vertex between the tires. It measures **−20 mm
+for the low car and +180 mm for the truck** at the ridge. Reversing the
+10 m alignment locates the same point at station 7.5 m.
+
+The spatial query is in `pavementReview.ts`, the collision reader in
+`collisionTrack.ts`, and the axle check in `vehicleReview.ts`. The named
+control is `frontend/tests/fixtures/mountain-synthetic-skew.json`; it is
+covered by `frontend/tests/mountain-hillside-support.test.mjs`.
+From the repository root, with `ROAD_CHECKOUT` pointing to #542 at
+`23482110ff703206dabab9ddc15a5312ff8b284f`, run:
+
+```sh
+node --test --test-concurrency=1 frontend/tests/mountain-*.test.mjs frontend/tests/terrain-cut*.test.mjs frontend/tests/scenic-road*.test.mjs
+roads="$ROAD_CHECKOUT/frontend/src/worldBuilder/roads"
+node frontend/scripts/mountain-hillside-support.mjs frontend/tests/fixtures/mountain-synthetic-skew.json "$roads/regionalRoadNetwork.ts" "$roads/roadClearance.ts"
+```
+
+All 128 offline tests passed with zero skips. The CLI exits 1 for the
+low-car obstruction and prints both profiles. The shared track study,
+changed-file lint and strict review-module typecheck passed. This measures
+static axle sections of the reconstructed synthetic mesh.
+
+**Site blocker for #542 survey intake.** For Via Capri segment SS-027627,
+the next input is one contiguous, source-cleared strip of observed lane
+pavement with alignment, projected frame, vertical datum and reviewed
+spacing. A5 can then run the same command on that strip. Site clearance,
+moving wheel contact and physical-device verification remain open.

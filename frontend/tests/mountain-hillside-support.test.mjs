@@ -102,3 +102,17 @@ test("a vertical triangle cannot supply a pavement footprint",()=>{
   const rows=[[[0,0,0],[1,0,0]],[[2,.1,0],[2,.1,1]]];
   assert.throws(()=>hillsideSupport({...fixture,strips:[rows]},review),/strip 0 row 0 column 0.*collapsed/);
 });
+
+test("a skewed pavement row checks the ridge at its own station between the wheels",()=>{
+  const input=JSON.parse(readFileSync(new URL("./fixtures/mountain-synthetic-skew.json",import.meta.url)));
+  for (const [alignment,station] of [[input.centerXZ,2.5],[input.centerXZ.toReversed(),7.5]]) {
+    const {vehicles}=hillsideSupport({...input,centerXZ:alignment},review);
+    assert.deepEqual(vehicles.map(v=>v.passes),[false,true]);
+    for (const [i,v] of vehicles.entries()) {
+      assert.ok(v.tracks.every(t=>t.passes));
+      assert.ok(Math.abs(v.transverse.worst.stationM-station)<1e-6);
+      assert.ok(Math.abs(v.transverse.worst.point[2]-.35)<1e-6);
+      assert.ok(Math.abs(v.transverse.worst.marginM-[-.02,.18][i])<1e-6);
+    }
+  }
+});

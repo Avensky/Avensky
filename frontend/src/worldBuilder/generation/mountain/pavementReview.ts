@@ -207,7 +207,24 @@ export function terrainPointReview(ground:LayoutObject[]) {
     }
     return faces;
   };
-  return Object.assign(read,{reviewSpan:edgeReader(candidatesFor,true),supportAtFraction});
+  // Project pavement vertices within the axle span onto its straight travel
+  // segment. A skewed row can put a ridge ahead of its centerline crossing.
+  const axleVertexStations=(a:V3,b:V3,halfWidth:number)=>{
+    const dx=b[0]-a[0], dz=b[2]-a[2], length=Math.hypot(dx,dz);
+    const ux=dx/length, uz=dz/length;
+    const box=bounds([a,b]);
+    const padX=Math.abs(uz)*halfWidth, padZ=Math.abs(ux)*halfWidth;
+    const stations=new Set<number>();
+    for (const face of candidatesFor({x0:box.x0-padX,x1:box.x1+padX,z0:box.z0-padZ,z1:box.z1+padZ})) {
+      for (const [x,,z] of face.points) {
+        const along=(x-a[0])*ux+(z-a[2])*uz;
+        const across=(z-a[2])*ux-(x-a[0])*uz;
+        if (along>0 && along<length && Math.abs(across)<=halfWidth) stations.add(along);
+      }
+    }
+    return stations;
+  };
+  return Object.assign(read,{reviewSpan:edgeReader(candidatesFor,true),supportAtFraction,axleVertexStations});
 }
 
 // Height differences are linear between endpoints. Compare the full

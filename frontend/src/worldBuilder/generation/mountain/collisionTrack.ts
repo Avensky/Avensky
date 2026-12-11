@@ -15,7 +15,7 @@ export function collisionTrackReader(tiles: readonly {proposed: LayoutObject; pa
     return {...proposed, terrain:{...grid,columns:2,points}};
   });
   const surface = terrainPointReview(pavement);
-  return (track: readonly V3[]) => {
+  const read = (track: readonly V3[]) => {
     const path: V3[] = [];
     let segmentStartM=0;
     for (let i = 1; i < track.length; i++) {
@@ -57,4 +57,5 @@ export function collisionTrackReader(tiles: readonly {proposed: LayoutObject; pa
     }
     return {path} as const;
   };
+  return Object.assign(read,{axleVertexStations:surface.axleVertexStations});
 }
