@@ -686,3 +686,35 @@ Repeat the SQLite restart trace above on a larger runner. No new server,
 network, rendered or physical-device results. The first room-specific
 edit over stock terrain still needs a server comparison with the
 installed bay's original deck and pose before retiring stale coordinates.
+
+### First room save over installed parking · parent `94c948ed3fe318293cf0e77e46e22af660f8e906`
+
+December 10, 2026. Current main `372cebd` already handles regional
+readiness and residency. This fix stays in draft #520's save path.
+On the parent, `parking_saved_edit_over_stock` failed after SQLite
+reload. A disposable edit raised one installed bay by 4 m without
+changing its ID and the old coordinates survived.
+
+When a room has claims but no saved or inherited document, the server
+now loads the validated installed definition outside the account lock.
+Reconciliation compares anchored XYZ, heading and dimensions in the save
+transaction. The changed deck lost its stale checkpoint. Both accounts
+kept their reservations and the second bay's rename preserved its
+checkpoint. A missing baseline blocks the save instead of guessing.
+No map or save format changes. This compares the installed definition
+at edit time and cannot reconstruct an earlier installation.
+
+Repeat the wider Rust command above with `parking_saved_edit` replacing
+`parking_saved_edit_prunes` and add `parking_replacement_after`,
+`parking_shared_career` and `retired_fleet_preserves`. Use
+`AVENSKY_SECTOR_RESUME_TRACE=1`, `--nocapture` and the SQLite replay
+above. With test debug symbols off and 16 codegen units, 22 Rust tests
+passed. Both restart traces matched the parent byte for byte (357 and
+378 returned tiles). All 23 Node tests passed. Export retained 2,047
+objects, 880 sectors and 19 pending alignments. No live network,
+rendered client or device checks.
+
+Next, cover a first edit that changes the support under an unchanged
+marker. Preserve the account claim and check the existing supported
+parking return before accepting a new pose. Automatic XYZ spawning
+remains disabled.

@@ -828,6 +828,7 @@ impl Server {
         physics.set_tire_thermals(world.tire_thermals);
         let room = WorldRuntime::from_parts(game, physics);
         let packet = room.physics.map_snapshot_packet(world.id);
+        let stock = self.stock_parking_source(target, &world.map).await?;
         // Environment switches update this editor slot only, after successful validation.
         // A preview changes only the editor slot. An explicit save targets one authorized world.
         // Commit before swapping the runtime; a failed disk write keeps both
@@ -836,7 +837,7 @@ impl Server {
             let mut data=self.data.lock().await;
             let previous=data.clone();
             if let Some(id) = target {
-                room.reconcile_parking(&mut data, id);
+                room.reconcile_parking(&mut data, id, stock.as_ref())?;
                 data.authored.documents.insert(id, saved_document);
                 data.authored.classic_fleet_rooms.remove(&id);
                 data.authored.approved.remove(&id);

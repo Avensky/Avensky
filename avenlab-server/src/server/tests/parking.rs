@@ -1321,3 +1321,53 @@ async fn parking_saved_edit_over_shared_map_keeps_other_world_and_legacy_source(
     assert!(saved.profiles[owner].world_resumes.is_empty(), "old shared-map pose survived");
     cleanup(s).await;
 }
+
+#[tokio::test]
+async fn parking_saved_edit_over_stock_retires_changed_deck_but_preserves_renamed_bay() {
+    use crate::social::world_resume::{ResumeKind, WorldResume};
+    let s = alpha_server();
+    let (editor, identity, _) = client(&s, "Editor").await;
+    let (_, visitor, _) = client(&s, "Visitor").await;
+    mode(&s, &editor, "editor", "brz").await;
+    let map = "binational_practice";
+    let id = s.handle(&editor, json!({"action":"world_create","name":"Stock",
+        "map":map,"listed":true})).await.unwrap()["world_id"].as_u64().unwrap() as usize;
+    let owner = identity["profile_id"].as_str().unwrap();
+    let guest = visitor["profile_id"].as_str().unwrap();
+    let mut doc: Value = serde_json::from_str(include_str!(
+        "../../assets/blocks/binational_practice_colliders.json")).unwrap();
+    // Keep only two stock markers in this disposable edit. No staging scenery.
+    let markers = doc["authored_layout"]["objects"].as_array_mut().unwrap();
+    markers.retain(|m| m["piece"] == "parking-bay");
+    markers.truncate(2);
+    let mut expected = Vec::new();
+    {
+        let mut data = s.data.lock().await;
+        assert!(data.world_document(id, map).is_none());
+        for (actor, marker) in [owner, guest].into_iter().zip(markers.iter()) {
+            let bay = marker["id"].as_str().unwrap().to_owned();
+            data.parking.entry(id).or_default().insert(actor.into(), bay.clone());
+            let profile = data.profiles.get_mut(actor).unwrap();
+            let mut position: [f32; 3] = serde_json::from_value(marker["position"].clone()).unwrap();
+            position[1] += 0.8;
+            let checkpoint = WorldResume {
+                world_id: id, world_map: map.into(), district_id: "world".into(), position,
+                yaw: (marker["yaw"].as_f64().unwrap() as f32).to_radians(),
+                garage_id: None, kind: ResumeKind::Parking, revision: 1,
+            };
+            expected.push((bay, checkpoint.clone()));
+            profile.world_resumes.insert(profile.career_id().to_owned(), checkpoint);
+        }
+    }
+    markers[0]["position"][1] = json!(markers[0]["position"][1].as_f64().unwrap() + 4.);
+    markers[1]["name"] = json!("Visitor bay");
+    s.handle(&editor, json!({"action":"editor_apply","world_id":id,"document":doc})).await.unwrap();
+    let saved = SocialData::load(&s.path).unwrap();
+    assert_eq!(saved.world_document(id, map), Some(&doc));
+    assert_eq!(saved.parking[&id][owner], expected[0].0);
+    assert_eq!(saved.parking[&id][guest], expected[1].0);
+    let visitor = &saved.profiles[guest];
+    assert_eq!(visitor.world_resumes[visitor.career_id()], expected[1].1);
+    assert!(saved.profiles[owner].world_resumes.is_empty(), "old stock deck survived");
+    cleanup(s).await;
+}
