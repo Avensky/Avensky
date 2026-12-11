@@ -1850,3 +1850,75 @@ async fn regional_mid_city_seam_drive_parks_and_restores_after_reconnect() {
     drop(r);
     cleanup(s).await;
 }
+
+#[tokio::test]
+async fn regional_garage_departure_drives_from_installed_spawn_to_next_window() {
+    let s = server(3, 8);
+    s.data.lock().await.ensure_regional_entry().unwrap();
+    let world = s.data.lock().await.regional_entry().unwrap();
+    let (driver, _, mut packets) = test_socket(&s).await;
+    s.handle(&driver, json!({"action":"identify","name":"Deck driver"})).await.unwrap();
+    let token = "first-district-trip";
+    s.handle(&driver, json!({"action":"world_join","world_id":world,"garage_departure":token})).await.unwrap();
+    s.spawn_for_departure(&driver, "binational_practice", "brz", Some(token)).await.unwrap();
+    s.handle(&driver, json!({"action":"garage_departure_finish","world_id":world,
+        "garage_departure":token,"entered":true})).await.unwrap();
+
+    let runtime = s.runtime(&driver).await.unwrap();
+    let mut room = runtime.lock().await;
+    let map = room.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
+    let deck = map.objects.iter().find(|o| o.id == "bi-internacional-deck-0").unwrap();
+    assert_eq!(deck.yaw, 0.);
+    let route: Vec<_> = deck.terrain.as_ref().unwrap().points.chunks_exact(2).map(|row| {
+        let point = |axis: usize| deck.position[axis] + 0.5*(row[0][axis]+row[1][axis])*deck.size[axis];
+        (point(0), point(2))
+    }).collect();
+    assert!(route.windows(2).all(|w| w[1].0 > w[0].0));
+    let handle = room.physics.vehicles[&driver].body;
+    let start = *room.physics.bodies[handle].translation();
+    let spawn = map.spawns.as_ref().unwrap().iter().find(|p| p.id == "spawn-internacional-deck").unwrap();
+    assert!((start.x-spawn.position[0]).hypot(start.z-spawn.position[2]) < 0.1);
+    let seam = ((start.x / 512.).floor()+1.)*512.;
+    assert!(route.last().unwrap().0 > seam + 3.);
+    while packets.try_recv().is_ok() {}
+    room.enable_retained_land(&driver);
+    let setup: Value = serde_json::from_str(&packets.try_recv().unwrap()).unwrap();
+    assert_eq!(setup["regional_land"]["sequence"],0);
+    let revision = room.physics.map_revision().unwrap().to_owned();
+    room.physics.vehicles.get_mut(&driver).unwrap().powertrain.engine_requested = true;
+    let mut reached = false;
+    for tick in 1..=2600 {
+        let body = &room.physics.bodies[handle];
+        let pos = body.translation();
+        let forward = body.rotation()*Vector::z();
+        let target_x = (pos.x+9.).min(route.last().unwrap().0);
+        let window = route.windows(2).find(|w| w[1].0 >= target_x).unwrap();
+        let [(ax,az),(bx,bz)] = [window[0],window[1]];
+        let target_z = az+(bz-az)*(target_x-ax)/(bx-ax);
+        let error = forward.x.atan2(forward.z) - (target_x-pos.x).atan2(target_z-pos.z);
+        let speed = body.linvel().dot(&forward);
+        let v = room.physics.vehicles.get_mut(&driver).unwrap();
+        v.steer = (1.7*error.sin().atan2(error.cos())).clamp(-1.,1.);
+        v.throttle = (0.18+0.3*(13.-speed)).clamp(0.,0.85);
+        v.brake = (0.5*(speed-13.)).clamp(0.,1.);
+        room.physics.step(SIMULATION_DT);
+        room.update_regional_land(Some(&driver));
+        let p = room.physics.bodies[handle].translation();
+        if p.x >= seam {
+            assert!(room.physics.wheels[&handle].iter().all(|wheel| wheel.grounded));
+            let delta: Value = serde_json::from_str(&packets.try_recv().unwrap()).unwrap();
+            assert_eq!(delta["type"],"regional_land");
+            assert_eq!(delta["world_id"],world);
+            assert_eq!(delta["map_revision"],revision);
+            assert_eq!(delta["sequence"],1);
+            assert!(!delta["order"].as_array().unwrap().is_empty());
+            println!("DEPARTURE_SEAM start=({:.3},{:.3}) end=({:.3},{:.3}) tick={tick} added={}",
+                start.x,start.z,p.x,p.z,delta["added"].as_array().unwrap().len());
+            reached = true;
+            break;
+        }
+    }
+    assert!(reached,"departure stopped before seam at {:?}",room.physics.bodies[handle].translation());
+    drop(room);
+    cleanup(s).await;
+}

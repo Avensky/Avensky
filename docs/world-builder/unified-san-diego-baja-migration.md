@@ -947,3 +947,38 @@ a seam without a test pose reset. The full garage-to-bay drive, automatic
 vehicle selection on reconnect, browser staging and physical-device
 verification remain outstanding. Restoration here used an explicit
 parking return and the same requested model.
+
+### First district trip · installed garage departure to the first sector seam
+
+On `plan/san-diego-baja-world-consolidation`, parent
+`85e40d030443f163c63306caf3df1fd7e3db97cd`, the native replay joins
+the regional world through the garage departure handshake and spawns the
+BRZ at `spawn-internacional-deck`. It follows the installed
+`bi-internacional-deck-0` centerline using steering, throttle and brakes
+without resetting the car's pose. At tick 1,157 the BRZ crossed X 1,536 m,
+from (1308.561, 2437.774) to (1536.044, 2435.048) in game X/Z. All four
+wheels were grounded at the crossing. The server emitted the first land
+delta for the same world and map revision with 21 additions.
+
+From that crossing the installed directed lane graph supplies 20 lanes
+over 1,116.91 m to the curb lane beside `curb-park-bin-ib-palm-3-0-0`.
+The route uses Internacional decks 0 and 1, Ysidro Port, I-5, then Palm
+streets 0 through 3. The bay is 2.814 m from the lane projection. Only
+the departure-to-seam leg was driven in this replay. The remaining
+distance is a graph measurement.
+
+Changed files are `avenlab-server/src/server/tests/parking.rs`,
+`frontend/tests/regional-garage-trip-route.test.mjs` and this checkpoint.
+Run from the repository root:
+
+```sh
+cargo test --locked --manifest-path avenlab-server/Cargo.toml regional_garage_departure_drives_from_installed_spawn_to_next_window -- --nocapture
+node --test frontend/tests/{regional-garage-trip-route,unified-land-stream,unified-sector-packaging,world-garage-resume}.test.mjs
+```
+
+The native departure replay and all 21 offline client checks passed.
+Next owner is World Core. Drive the end of the Internacional deck onto
+Ysidro Port as part of the same trip, then continue toward the named bay.
+Parking and reconnect from the real garage departure, staging and iPhone
+verification remain open. The earlier Mid City restore used a positioned
+start.
