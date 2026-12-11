@@ -1484,3 +1484,33 @@ datum and surveyed deck heights remain open.
 Next project the three complete eased paths across their bound surfaces
 and check grades, crests and wheel tracks. No installed change, driving
 replay, multiplayer or physical-device verification.
+
+### R06 · Eased turn grades, crests and wheel tracks
+
+Parent `62ea08549bc8aa3dd4dd0376364205f8294b883a`, December 10, 2026.
+Run `node frontend/scripts/905-rail-trial.mjs` and inspect
+`alternatives[].shared.turns[].profile`. Project each 8 m turn across
+three bound synthetic ribbons. Reject missing owners, triple overlaps,
+gaps and vertical steps before computing crest clearance across joins.
+The plan can omit Y. Only the bound collision triangles supply height.
+
+Across six paths the steepest absolute grade was 3.9721%. The minimum
+crest margins were 96.35 mm for the 2.6 m wheelbase with 100 mm clearance
+and 291.83 mm for the 6 m wheelbase with 300 mm clearance. The 1.7 m
+and 2.3 m track fixtures covered 105,872 wheel intervals without a gap
+or step. All 19,017 static Rapier centre and lateral samples had support.
+These generic probes are separate from the stock chassis sweeps.
+
+Keeping the original connector collider alongside the shared surface
+covered 4,332 lateral samples. The largest rise was 0.5765 m near
+X 1072.1671, Z 2072.8745 on the adjusted alignment. Reproduce using
+`duplicateControl`. Keep the connector's GPS identity and use only the
+shared west pavement in the synthetic candidate. The old collider stays
+in the negative control. Nothing changed in installed geometry.
+
+Node 24.24.0 passed 133 tests with zero skips using the preceding suite.
+Changed-file ESLint passed. Previous rail results matched exactly.
+Next exercise the shared binding in an isolated server suspension replay
+with stock wheel mounts, comparing the duplicate control at identical
+poses. R05 source rights, legal direction, datum and deck heights remain
+unresolved. No server drive, multiplayer or physical-device results.

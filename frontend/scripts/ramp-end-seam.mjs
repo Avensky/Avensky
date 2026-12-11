@@ -301,11 +301,11 @@ function projectConnector(owners, points) {
   return projectBoundPath(owners,points);
 }
 
-function projectBoundPath(owners,points) {
+function projectBoundPath(owners,points,planOnly=false) {
   if (owners.some(o=>!o.id || !o.solid || o.piece!=="terrain-grid" ||
         o.terrain?.columns!==2 || o.terrain.surface!=="firm" || o.terrain.traffic!=="two-way"))
     throw Error("Expected two distinct connector pavements or one bound shared pavement");
-  if (points.length<2 || points.some(p=>![p.x,p.y,p.z].every(Number.isFinite)))
+  if (points.length<2 || points.some(p=>!(planOnly ? [p.x,p.z] : [p.x,p.y,p.z]).every(Number.isFinite)))
     throw Error("Invalid connector path");
   const faces = [...terrainFaces(owners)];
   const surveys = owners.map(o=>landSurvey([o]));
@@ -330,6 +330,7 @@ function projectBoundPath(owners,points) {
         lines.push({id:owners[j].id,y0,y1});
       }
       if (!lines.length) throw Error("Unsupported connector interval");
+      if (lines.length>2) throw Error("Ambiguous triple pavement overlap");
       const [u,v]=lines;
       const cuts=[1];
       if (v) {
@@ -383,6 +384,16 @@ function axleMargins(path) {
 
 export function connectorProfile(owners, points) {
   return continuousProfile(projectConnector(owners,points));
+}
+
+// Synthetic plan spanning two junctions. Heights come solely from the
+// bound ribbons. A missing middle owner cannot be hidden by an overlap.
+export function twoTurnProfile(owners,points) {
+  if (owners.length!==3 || new Set(owners.map(o=>o.id)).size!==3)
+    throw Error("Expected three distinct pavement owners");
+  const result=projectBoundPath(owners,points,true);
+  if (!result.spans.some(s=>s.owner===owners[1].id)) throw Error("Unused middle pavement");
+  return continuousProfile(result);
 }
 
 // Two directed GPS roads can share a single physical ribbon.

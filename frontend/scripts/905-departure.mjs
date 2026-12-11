@@ -1,4 +1,6 @@
-import { chassisPaths, stock, sweepAxles } from "./905-wheel-paths.mjs";
+import { chassisPaths, stock, sweepAxles, wheelPaths } from "./905-wheel-paths.mjs";
+import { reviewRampRun, twoTurnProfile } from "./ramp-end-seam.mjs";
+import { screenTracks } from "./review-905.mjs";
 
 // Synthetic plan geometry only. No inferred deck height or turn permission.
 // Intersect the two directed tangent lines and trim equal distances back
@@ -67,5 +69,18 @@ function evaluate(roads,owners,pavement,points,radiusM,stepM) {
     const {poses,peakSteerDeg}=sweepAxles(points,frontZ-rearZ,stepM,halfLength+rearZ);
     return {...body,poses,roads,peakSteerDeg};
   });
-  return {radiusM,owners,cars,paths,edges:[]};
+  return {radiusM,owners,cars,paths,points,edges:[]};
+}
+
+// Project the whole route once so crest chords can straddle either join.
+// Wheel tracks retain the original XZ chords and continuous axle heading.
+export function reviewTwoTurns(world,duplicate,surfaces,{owners,points}) {
+  const pavement=owners.map(id=>surfaces.get(id));
+  const {lengthM,spans,clearance,points:projected}=twoTurnProfile(pavement,points);
+  const worst=spans.reduce((a,b)=>Math.abs(a.grade)>Math.abs(b.grade) ? a : b);
+  const rapier=screenTracks(world,projected,owners,{compareCenter:true});
+  const {worstCover,coveredBy}=screenTracks(duplicate,projected,owners);
+  const {tracks}=reviewRampRun(pavement,projected);
+  return {lengthM,worst,clearance,rapier,tracks,duplicateControl:{worstCover,coveredBy},
+    wheelPaths:[wheelPaths(pavement,points,2.6,1.7),wheelPaths(pavement,points,6,2.3)]};
 }

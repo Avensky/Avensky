@@ -32,6 +32,18 @@ test("each synthetic exit cuts both untrimmed runs and clears the fitted panels 
   for (const {edges,eased,shared} of alternatives) {
     assert.ok(clearSharedFit(shared));
     assert.equal(shared.radiusM,8);
+    for (const {profile,roads} of shared.turns) {
+      const {worst,rapier,duplicateControl,clearance,wheelPaths}=profile;
+      assert.ok(rapier.center.probes>1000 && rapier.center.maxErrorM<=.0001);
+      assert.equal(rapier.maxCoverM,0);
+      assert.equal(duplicateControl.worstCover.id,roads[1]);
+      assert.ok(duplicateControl.coveredBy[roads[1]]>0);
+      assert.ok(Math.abs(worst.grade)<.04);
+      assert.equal(Math.sign(worst.grade),roads[0]==="bi-sr905-0" ? -1 : 1);
+      assert.ok(clearance[0].marginM>.096 && clearance[1].marginM>.291);
+      assert.deepEqual(wheelPaths.map(w=>[w.wheelbaseM,w.trackM]),[[2.6,1.7],[6,2.3]]);
+      assert.ok(wheelPaths.every(p=>p.wheels.every(w=>w.intervals>2000)));
+    }
     const [north,south]=shared.turns.slice(1);
     for (const [turn,exit] of [[north,"bi-i5-1-0"],[south,"bi-i5-0-1"]]) {
       assert.deepEqual(turn.roads,["bi-sr905-0","bi-i5-905-ramp-0",exit]);
@@ -65,6 +77,10 @@ test("each synthetic exit cuts both untrimmed runs and clears the fitted panels 
       s=>s.rails[2].toM--,
       s=>s.turns[2].cars[0].supported=false,
       s=>s.medians.pop(),
+      s=>s.turns[1].profile.wheelPaths[0].wheels[1].gaps.push({}),
+      s=>s.turns[0].profile.rapier.maxCoverM=.1,
+      s=>s.turns[2].profile.worst.grade=-.2,
+      s=>s.turns[1].profile.clearance[0].marginM=-.01,
     ]) {
       const copy=structuredClone(shared);
       breakFit(copy);

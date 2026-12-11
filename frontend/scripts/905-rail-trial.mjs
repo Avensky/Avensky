@@ -3,15 +3,16 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { buildDrivingMap } from "../src/navigation/lanes/drivingLanes.ts";
+import { reviewGradeLimit } from "../src/worldBuilder/roads/regionalRoadNetwork.ts";
 import { binationalRoads } from "../src/worldBuilder/roads/binationalRoads.ts";
 import { fencePieces } from "../src/worldBuilder/fences/catalog.ts";
 import { railObjects } from "../src/worldBuilder/fences/railRuns.ts";
 import { railChord } from "../src/worldBuilder/generation/roadEdges.ts";
 import { makeWorld } from "../tests/fixtures/threeCityCollisionWorld.mjs";
-import { apronSurfaces, apronTrial } from "./905-apron-trial.mjs";
+import { apronSurfaces, apronTrial, supportedProjection } from "./905-apron-trial.mjs";
 import { apronBarriers } from "./905-barrier-screen.mjs";
 import { localRoutes } from "./905-directed-trial.mjs";
-import { departureTrials, westboundTurn } from "./905-departure.mjs";
+import { departureTrials, reviewTwoTurns, westboundTurn } from "./905-departure.mjs";
 import { exitPlan } from "./905-exit-trial.mjs";
 import { chassisPaths, stock, sweepAxles, sweepBarriers } from "./905-wheel-paths.mjs";
 
@@ -134,13 +135,28 @@ function sharedFit(trial,surfaces,runs,paths,local,departure,edges) {
     rails.push({key,before,fromM,toM,panels:panels.length,caps:caps.length,
       probes:probe([...panels,...caps],candidates,run.start[1])});
   }
-  return {radiusM:departure.radiusM,turns:turns.map(({paths,owners,cars})=>({roads:paths[0].roads,owners,cars})),
-    medians,rails};
+  // As in apronTrial, keep the connector in GPS and bind its physical
+  // surface to west. Retain the old collider only as a negative control.
+  const ramp=departure.paths[0].roads[1];
+  const objects=[...surfaces.values()];
+  const world=makeWorld({objects:objects.filter(o=>o.id!==ramp)});
+  const duplicate=makeWorld({objects});
+  try {
+    const movements=turns.map(t=>({roads:t.paths[0].roads,owners:t.owners,cars:t.cars,
+      profile:reviewTwoTurns(world,duplicate,surfaces,t)}));
+    return {radiusM:departure.radiusM,turns:movements,medians,rails};
+  } finally { duplicate.free(); world.free(); }
+}
+
+function clearProfile(profile) {
+  return supportedProjection(profile) && Math.abs(profile.worst.grade)<=reviewGradeLimit("motorway") &&
+    profile.wheelPaths.length===2 && profile.wheelPaths.every(p=>p.wheels.length===4 &&
+      p.wheels.every(w=>w.intervals>0 && !w.gaps.length && !w.steps.length));
 }
 
 export function clearSharedFit({turns,rails,medians}) {
   const unique=(items,n)=>items.length===n && new Set(items.map(r=>r.key)).size===n;
-  return turns.length===3 && turns.every(t=>stock.every(({id})=>
+  return turns.length===3 && turns.every(t=>clearProfile(t.profile) && stock.every(({id})=>
     t.cars.some(c=>c.id===id && c.supported && c.withinLock))) &&
     unique(medians,2) && medians.every(m=>m.fromM>=0 && m.toM>m.fromM) &&
     unique(rails,4) && rails.every(({fromM,toM,before,probes})=>
@@ -218,7 +234,7 @@ export async function railTrial(built=binationalRoads()) {
     });
     const shared=sharedFit(trial,surfaces,runs,paths,local,eased.find(t=>t.radiusM===8),edges);
     return {keepWest:trial.keepWest,edges,shared,
-      eased:eased.map(({paths,...candidate})=>({...candidate,vehicles:paths.length}))};
+      eased:eased.map(({paths,points,...candidate})=>({...candidate,vehicles:paths.length}))};
   });
   return {basis:"synthetic_exit_rail_panels",alternatives};
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compareConnector, connectorProfile, sharedRibbonProfile } from "../scripts/ramp-end-seam.mjs";
+import { compareConnector, connectorProfile, sharedRibbonProfile, twoTurnProfile } from "../scripts/ramp-end-seam.mjs";
 
 // Synthetic unbanked two-column strips with a 16 m normalization box.
 function ribbon(id,start,end,left,right) {
@@ -86,4 +86,26 @@ test("projected GPS retains plan breaks and distinguishes one shared surface fro
   assert.throws(()=>sharedRibbonProfile(ribbon("short",0,12,0,1),route),/Unsupported/);
   const {points:valley}=connectorProfile([ribbon("fall",0,12,1.2,0),ribbon("rise",4,16,0,2.4)],path);
   assert.ok(valley.some(p=>Math.abs(p.z-20/3)<1e-8 && Math.abs(p.y-8/15)<1e-8));
+});
+
+test("a synthetic crest spans the middle ribbon without borrowing height from a GPS vertex",()=>{
+  const strips=[ribbon("in",0,7,0,1.4),ribbon("middle",7,9,1.4,1.4),ribbon("out",9,16,1.4,0)];
+  const plan=[{x:0,z:0},{x:0,y:90,z:8},{x:0,z:16}];
+  const {points,spans,clearance}=twoTurnProfile(strips,plan);
+  assert.deepEqual([...new Set(spans.map(s=>s.owner))],["in","middle","out"]);
+  assert.ok(points.some(p=>p.z===8 && Math.abs(p.y-1.4)<1e-6));
+  near(spans[0].grade,.2);
+  near(spans.at(-1).grade,-.2);
+  assert.ok(clearance[1].marginM<0);
+  assert.equal(plan[1].y,90);
+});
+
+test("three owners must contribute and ambiguous overlaps cannot hide a gap or a step",()=>{
+  const a=ribbon("a",0,6,0,0), b=ribbon("b",6,10,0,0), c=ribbon("c",10,16,0,0);
+  assert.throws(()=>twoTurnProfile([a,a,c],path),/distinct/);
+  assert.throws(()=>twoTurnProfile([a,ribbon("b",6.002,10,0,0),c],path),/Unsupported/);
+  assert.throws(()=>twoTurnProfile([a,ribbon("b",6,10,0,.1),c],path),/step/);
+  assert.throws(()=>twoTurnProfile([a,b,ribbon("c",5,16,.2,.2)],path),/Unused middle/);
+  assert.throws(()=>twoTurnProfile([a,ribbon("b",1,3,0,0),ribbon("c",6,16,0,0)],path),/Unused middle/);
+  assert.throws(()=>twoTurnProfile([a,ribbon("b",4,10,0,0),ribbon("c",5,16,0,0)],path),/triple/);
 });
