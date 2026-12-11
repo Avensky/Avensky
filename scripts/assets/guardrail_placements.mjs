@@ -14,7 +14,7 @@ const templates = new Map([...harborPieces,...fencePieces].filter(p=>isFence(p.i
 
 // Compare corresponding box corners in metres, including the signed
 // rise along local X. This measures authored envelopes before physics.
-function corners(panel, part) {
+export function corners(panel, part) {
   const {position:[x,y,z],size:[w,h,d],yaw}=partTransform(panel,part);
   const c=Math.cos(yaw), s=Math.sin(yaw), rise=(part.rise ?? 0)*panel.size[1];
   const points=[];

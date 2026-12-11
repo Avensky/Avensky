@@ -465,3 +465,29 @@ timings, server impacts or physical-device tests.
 
 Next, compare the actual editor and Rust collision box transforms. Matching
 identities and counts cannot rule out a shifted, tilted or resized box.
+
+### Guardrail collision geometry (base 782b4648d25ce5f14d9daeae1dea66bde44a856e)
+
+Repeat the preceding parity command. After expanding each layout, the
+test now isolates the metal objects and calls `AuthoredLayout::spawn`
+at zero origin with all interaction groups. It reads each Rapier cuboid
+or graded convex hull through its parent body index. The report compares
+the eight transformed vertices to editor box corners without assuming
+vertex order. Missing and extra colliders fail separately. The offline
+threshold is 1 mm to allow for 32-bit transforms out to about 3 km.
+
+Across 20 saved layouts the audit compared 14,820 boxes (118,560
+corners). The largest measured discrepancy was 0.3564 mm in Mini San
+Diego. Harbor Loop had 717 boxes and a maximum discrepancy of 0.0501 mm
+rounded up. No inactive parent produced a collider. The five synthetic
+cases added 532 boxes and no mismatches. A deliberately shifted 60 mm
+beam, a duplicated corner and missing or extra boxes failed as expected.
+
+The expanded suite passed 88 Node tests and two Python tests. The Rust
+test used only local source and cached dependencies. This checks isolated
+static geometry before damage. It does not establish continuous coverage
+between panels, streaming behavior, impact response or device performance.
+
+Next, measure adjoining fitted panel ends within each authored run.
+Preserve intentional openings between separate runs and distinguish
+visual seams from collision gaps. Tunnel byte sizes remain unverified.

@@ -6,6 +6,7 @@ import {join, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {isFence} from "../../frontend/src/worldBuilder/fences/catalog.ts";
 import {railObjects} from "../../frontend/src/worldBuilder/fences/railRuns.ts";
+import {corners} from "./guardrail_placements.mjs";
 import {savedLayouts} from "./authored_tunnels.mjs";
 
 const root=fileURLToPath(new URL("../../",import.meta.url));
@@ -91,9 +92,60 @@ export function parityReport(cases,exported) {
   return report;
 }
 
+// Rust stores world positions as f32. At the largest current rail coordinate
+// (about 3 km), a 1 mm screen allows rounding in both placement and rotation.
+const toleranceM=.001;
+
+function hullError(expected,actual) {
+  if (!Array.isArray(actual) || actual.length!==8 || actual.some(v=>
+      !Array.isArray(v) || v.length!==3 || !v.every(Number.isFinite)))
+    throw Error("Expected eight finite rail corners");
+  // Convex hull vertex order is independent of the authoring order.
+  const remaining=actual.slice();
+  let worst=0;
+  for (const [x,y,z] of expected) {
+    const distances=remaining.map(([a,b,c])=>Math.hypot(x-a,y-b,z-c));
+    const nearest=Math.min(...distances);
+    remaining.splice(distances.indexOf(nearest),1);
+    worst=Math.max(worst,nearest);
+  }
+  return worst;
+}
+
+export function collisionReport(cases,exported) {
+  const report=parityReport(cases,exported.map(([masks])=>masks));
+  return report.map((entry,i)=>{
+    const [masks,hulls]=exported[i];
+    if (!Array.isArray(hulls) || hulls.length!==masks.length) throw Error("Incomplete rail hull export");
+    const byId=new Map(railObjects(cases[i].layout.objects).filter(metal).map(o=>[o.id,o]));
+    let checkedBoxes=0, maxCornerErrorM=0;
+    for (const [index,[id]] of masks.entries()) {
+      const panel=byId.get(id);
+      const expected=panel?.solid ? panel.parts.filter(p=>p.shape==="box" && p.solid!==false) : [];
+      const actual=hulls[index];
+      if (!Array.isArray(actual)) throw Error("Malformed rail hull list");
+      if (actual.length!==expected.length) {
+        entry.issues.push({id,expectedBoxes:expected.length,installedBoxes:actual.length});
+        continue;
+      }
+      const remaining=actual.slice();
+      for (const part of expected) {
+        const target=corners(panel,part);
+        const errors=remaining.map(hull=>hullError(target,hull));
+        const errorM=Math.min(...errors);
+        remaining.splice(errors.indexOf(errorM),1);
+        checkedBoxes++;
+        maxCornerErrorM=Math.max(maxCornerErrorM,errorM);
+        if (errorM>toleranceM) entry.issues.push({id,errorM});
+      }
+    }
+    return {...entry,checkedBoxes,maxCornerErrorM,toleranceM};
+  });
+}
+
 if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const cases=railCases();
-  const report=parityReport(cases,exportMasks(cases));
+  const report=collisionReport(cases,exportMasks(cases));
   console.log(JSON.stringify(report,null,2));
   if (report.some(r=>r.issues.length)) process.exitCode=1;
 }

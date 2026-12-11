@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {compareMasks,editorMasks,parityReport,railCases} from "./guardrail_parity.mjs";
+import {collisionReport,compareMasks,editorMasks,parityReport,railCases} from "./guardrail_parity.mjs";
 
 test("equal totals cannot hide missing, extra, disabled or changed rail masks",()=>{
   const rows=["a","b","c","d"].map(id=>[id,"rail-bend-a",true,7]);
@@ -56,4 +56,27 @@ test("a synthetic pass cannot replace missing saved output or count a non-box as
     assert.throws(()=>parityReport([saved],[malformed]),/Malformed/);
   const mismatch=parityReport([saved],[[]]);
   assert.equal(mismatch[0].issues[0].id,"downtown");
+});
+
+test("a rotated graded beam checks every installed vertex and rejects stale or extra hulls",()=>{
+  const rail={id:"beam",piece:"downtown-metal-barrier",solid:true,position:[10,2,7],yaw:90,
+    size:[4,2,1],parts:[{shape:"box",position:[0,.5,0],size:[1,.5,.4],rise:.25}]};
+  const cases=[{name:"fixture",layout:{objects:[rail]}}];
+  const masks=editorMasks([rail]);
+  const check=boxes=>collisionReport(cases,[[masks,[boxes]]])[0];
+  const points=[];
+  for (const end of [-1,1]) for (const y of [2.5,3.5]) for (const x of [9.8,10.2])
+    points.push([x,y+.25*end,7-2*end]);
+  const good=check([points.toReversed()]);
+  assert.equal(good.checkedBoxes,1);
+  assert.ok(good.maxCornerErrorM<1e-10);
+  assert.deepEqual(good.issues,[]);
+  const shifted=points.map(([x,y,z])=>[x+.06,y,z]);
+  assert.ok(Math.abs(check([shifted]).issues[0].errorM-.06)<1e-9);
+  const duplicate=structuredClone(points);
+  duplicate[0]=duplicate[1];
+  assert.equal(check([duplicate]).issues.length,1);
+  for (const boxes of [[],[points,points]]) assert.equal(check(boxes).issues[0].installedBoxes,boxes.length);
+  assert.throws(()=>check([points.slice(1)]),/eight finite/);
+  assert.throws(()=>collisionReport(cases,[[masks,[]]]),/Incomplete/);
 });
