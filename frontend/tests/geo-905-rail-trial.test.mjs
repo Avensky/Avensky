@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { makeWorld } from "./fixtures/threeCityCollisionWorld.mjs";
-import { clearSharedFit, clearFittedEdges, fitOpening, railTrial } from "../scripts/905-rail-trial.mjs";
+import { clearSharedFit, clearFittedEdges, fitOpening, medianOpening, railTrial } from "../scripts/905-rail-trial.mjs";
 
 const run={key:"test",start:[5,2,9],end:[5,2,-1],widthM:.4};
 const review=(fromM,toM)=>({runs:[{key:run.key,lengthM:10,widthM:.4,exclude:{fromM,toM}}]});
@@ -142,4 +142,24 @@ test("an occupied start leaves only the downstream cap and panel run",()=>{
   assert.equal(caps[0].id,"test-out-cap");
   assert.ok(panels.length && panels.every(p=>p.id.includes("test-out")));
   assert.throws(()=>fitOpening(run,[review(0,10)]),/remnant/);
+});
+
+test("median openings retain the full two-tier divider only outside the swept interval",async()=>{
+  await RAPIER.init();
+  const pieces=medianOpening(run,2,7);
+  assert.deepEqual(pieces.map(p=>p.id),["barrier-foot-test-in","barrier-top-test-in",
+    "barrier-foot-test-out","barrier-top-test-out"]);
+  const world=makeWorld({objects:pieces});
+  try {
+    const top=(station,side)=>world.castRay(new RAPIER.Ray({x:5+side,y:4,z:9-station},{x:0,y:-1,z:0}),3,true);
+    for (const station of [1.99,7.01]) {
+      assert.ok(Math.abs(top(station,0).toi-1.11)<.001);
+      assert.ok(Math.abs(top(station,.38).toi-1.71)<.001);
+      assert.equal(top(station,.45),null);
+    }
+    for (const station of [2.01,4.5,6.99]) assert.equal(top(station,0),null);
+  } finally {world.free();}
+  assert.equal(medianOpening(run,0,3).length,2);
+  assert.equal(medianOpening(run,0,10).length,0);
+  assert.throws(()=>medianOpening(run,7,2),/interval/);
 });

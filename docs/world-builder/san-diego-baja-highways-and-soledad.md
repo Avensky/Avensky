@@ -1764,3 +1764,32 @@ an unresolved near-touch.
 The next synthetic integration check is to include the terminal median
 in the same clearance review. The survey still needs independent deck
 ownership and station evidence for 57 0784L/R. No geometry was installed.
+
+### R06 · Terminal median foot and top
+
+Parent `94bc6b00d6a55a62702a1ae567606e70a69285c0`. The moving rail review
+now also builds both hypothetical terminal medians in its isolated Rapier
+scene. Each uses the same two solid boxes as the freeway generator: a
+0.84 m wide, 0.29 m high foot beneath a 0.50 m wide, 0.60 m high top.
+The fit retains only the portions outside the existing 20-path exclusion.
+A cut starting at station zero has no upstream remnant.
+
+Use the two preceding moving replay commands and inspect `rails.medianFitted`
+and `rails.medianIntact` separately. The test probes both cut ends, both
+tiers and the empty opening on a reversed run. The 50 junction and freeway
+study tests passed. Across 11 corridors, three lane counts and two deck
+settings, all 66 generated study outputs matched the parent exactly.
+
+The BRZ and Sierra completed all 12 nonduplicate synthetic moving runs
+(three movements and two median layouts). Every fitted median interval
+cleared the interpolated chassis and all four wheels stayed loaded. The
+tightest case was the Sierra turning from westbound SR 905 to southbound
+I-5. Its smallest sampled gap to the median foot was 39.3 mm at tick 498.
+The conservative between-tick clearance bound was 2.12 mm. Leaving that
+median intact produced 131 chassis contact ticks on the same poses.
+These are postprocessed server poses; the hypothetical divider did not
+apply forces to the vehicles. This does not establish a survey clearance.
+
+Next localize the controlling between-tick interval and distinguish its
+conservative bound from the sampled distance before revising the opening.
+Deck ownership and measured station elevations for 57 0784L/R remain open.

@@ -5,6 +5,7 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import { buildDrivingMap } from "../src/navigation/lanes/drivingLanes.ts";
 import { reviewGradeLimit } from "../src/worldBuilder/roads/regionalRoadNetwork.ts";
 import { binationalRoads } from "../src/worldBuilder/roads/binationalRoads.ts";
+import { flatConcreteDivider } from "../src/worldBuilder/roads/freewaySurvey.ts";
 import { fencePieces } from "../src/worldBuilder/fences/catalog.ts";
 import { railObjects } from "../src/worldBuilder/fences/railRuns.ts";
 import { railChord } from "../src/worldBuilder/generation/roadEdges.ts";
@@ -51,6 +52,18 @@ export function fitOpening(run,reviews) {
     size:cap.size,parts:cap.parts,solid:true,
   }));
   return {fromM,toM,panels:railObjects(chords),caps};
+}
+
+export function medianOpening({key,start,end},fromM,toM) {
+  const length=Math.hypot(end[0]-start[0],end[2]-start[2]);
+  if (![length,fromM,toM,...start,...end].every(Number.isFinite) ||
+      Math.abs(start[1]-end[1])>.005 || fromM<0 || toM<=fromM || toM>length)
+    throw Error("Invalid terminal median interval");
+  const at=m=>start.map((v,i)=>v+(end[i]-v)*m/length);
+  return [
+    ...(fromM>0?flatConcreteDivider(key+"-in",start,at(fromM)):[]),
+    ...(toM<length?flatConcreteDivider(key+"-out",at(toM),end):[]),
+  ];
 }
 
 function probe(objects,paths,y) {
@@ -124,7 +137,9 @@ function sharedFit(trial,surfaces,runs,paths,local,departure,edges,collect) {
     const rows=screens.map(s=>s.runs.find(r=>r.key===key)).filter(r=>r.exclude);
     if (!rows.length) throw Error("Missing shared exclusion for "+key);
     if (key.endsWith("-median")) {
-      medians.push({key,fromM:Math.min(...rows.map(r=>r.exclude.fromM)),toM:Math.max(...rows.map(r=>r.exclude.toM))});
+      const fromM=Math.min(...rows.map(r=>r.exclude.fromM)),toM=Math.max(...rows.map(r=>r.exclude.toM));
+      medians.push({key,fromM,toM});
+      collect?.(trial.keepWest,medianOpening(run,fromM,toM),flatConcreteDivider(key,run.start,run.end),"median");
       continue;
     }
     const prior=previous.find(e=>e.key===key);

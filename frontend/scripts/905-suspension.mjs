@@ -20,11 +20,11 @@ const data=[];
 const alignments=new Map();
 if (rails) {
   const {railTrial,clearSharedFit}=await import("./905-rail-trial.mjs");
-  const {alternatives}=await railTrial(built,(keepWest,fitted,intact)=>{
-    if (!alignments.has(keepWest)) alignments.set(keepWest,{fitted:[],intact:[]});
+  const {alternatives}=await railTrial(built,(keepWest,fitted,intact,kind)=>{
+    if (!alignments.has(keepWest)) alignments.set(keepWest,{fitted:[],intact:[],medianFitted:[],medianIntact:[]});
     const group=alignments.get(keepWest);
-    group.fitted.push(...fitted);
-    group.intact.push(...intact);
+    group[kind==="median"?"medianFitted":"fitted"].push(...fitted);
+    group[kind==="median"?"medianIntact":"intact"].push(...intact);
   });
   assert.equal(alignments.size,2);
   assert.ok(alternatives.every(a=>clearSharedFit(a.shared)));
@@ -115,7 +115,7 @@ const results=data.map(({duplicate,keepWest,paths},i)=>{
           row.rails??={};
           row.rails[name]=measurements[k];
           assert.equal(row.ticks,measurements[k].samples);
-          if (!duplicate && name==="fitted" && (measurements[k].contactTicks>0 || measurements[k].intervals.clear!==measurements[k].samples-1)) process.exitCode=1;
+          if (!duplicate && (name==="fitted" || name==="medianFitted") && (measurements[k].contactTicks>0 || measurements[k].intervals.clear!==measurements[k].samples-1)) process.exitCode=1;
         });
       }
       for (const row of rows) delete row.railTrace;

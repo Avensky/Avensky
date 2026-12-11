@@ -4,6 +4,8 @@ import { clip } from "./905-footprint.mjs";
 import { vertices } from "./905-terminal-trial.mjs";
 import { railChord } from "../src/worldBuilder/generation/roadEdges.ts";
 
+import { dividerFootWidth } from "../src/worldBuilder/roads/freewaySurvey.ts";
+
 function section(id,[a,b,c,d]) {
   const mid=(p,q)=>p.map((v,i)=>(v+q[i])/2);
   if (![a,b,c,d].every(p=>Math.abs(p[1]-a[1])<.005))
@@ -13,7 +15,7 @@ function section(id,[a,b,c,d]) {
     return {key,start,end,widthM:railChord(key,start,end).size[2]};
   };
   // Match the wider divider foot in freewaySurvey.ts.
-  return [edge(0,a,c),edge(1,b,d),{key:id+"-median",start:mid(a,b),end:mid(c,d),widthM:.84}];
+  return [edge(0,a,c),edge(1,b,d),{key:id+"-median",start:mid(a,b),end:mid(c,d),widthM:dividerFootWidth}];
 }
 
 export function apronBarriers([north,west]) {
