@@ -934,3 +934,36 @@ owns the next input: one human keyboard steering and e-brake recording
 from the clean revision, using the fixture launch command above. DR-01
 then replays that file on the matching server revision. Opposite-direction
 and other-device captures follow. The two-player tow gate remains open.
+
+### DR-01 · Discard an interrupted physical-control recording
+
+On parent `5f3bfc0b94887dea9b35fbe2413822eeaa067b30`, a window blur
+followed by focus between two samples allowed a keyboard gesture to be saved.
+The keyboard releases held inputs on blur, so the recorded release could be
+mistaken for the driver's action. The recorder now cancels on window blur or
+a transition to a hidden document, even if focus returns before the next sample.
+
+The changed files are `frontend/tests/fixtures/driving-control-capture.jsx`,
+`frontend/tests/physical-controls.test.mjs` and this checkpoint. The focused
+regression rejected both interrupted gestures and accepted a fresh uninterrupted
+attempt in the same fixture. All 33 client tests passed and the fixture built.
+The native FR-S server replayed 151 simulated keyboard samples at a 19 m/s
+entry. The raw cable missed the tap. The buffered cable activated drift on
+tick 23 and ended at zero pressure.
+
+From the repository root with Node 24 and the locked Rust dependencies:
+
+```sh
+run=$(mktemp -d)
+(cd frontend && AVENSKY_CONTROL_TEST_OUTPUT="$run/events.json" node --test --test-concurrency=1 tests/physical-controls.test.mjs tests/driving-ebrake-tap.test.mjs tests/driver-steering.test.mjs tests/ebrake-isolation.test.mjs tests/skid-trail.test.mjs)
+AVENSKY_CONTROL_CAPTURE="$run/events.json" cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server frs_control_sample_replay -- --nocapture
+node frontend/scripts/audit-towing-controls.mjs --build "$run/fixture"
+python3 -m http.server 4178 --bind 127.0.0.1 --directory "$run/fixture"
+```
+
+**Next owner and smallest test.** The physical-control tester opens
+`/tests/fixtures/towing-controls.html?driving-replay` on the local server
+and records one human keyboard turn and e-brake tap on this revision.
+DR-01 then replays that capture on the matching revision. This checkpoint
+covers simulated DOM input and offline native server physics. The human
+recording and the red tow truck's later two-player gate remain open.

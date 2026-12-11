@@ -212,6 +212,45 @@ test("physical switches release contact independently of their confirmed system 
       }
       await act(async()=>root.render(null));
     });
+    await t.test("focus loss between samples invalidates the gesture and permits a new recording", async ctx => {
+      const { DrivingControlCapture } = await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
+      let now = 0, sample;
+      ctx.mock.method(performance, "now", () => now);
+      ctx.mock.method(globalThis, "setInterval", fn => { sample = fn; return 1001; });
+      ctx.mock.method(globalThis, "clearInterval", () => { sample = undefined; });
+      let hidden = false;
+      ctx.mock.getter(document, "hidden", () => hidden);
+      await render(() => h(DrivingControlCapture, {vehicle:{kind:"car",speed:19}, revision:"a".repeat(40)}));
+      const button = [...document.querySelectorAll("button")].find(b => b.textContent === "Record controls");
+      const axes = (steer, handbrake) => input.getState().setAnalogFromSource("keyboard", {steer,handbrake});
+      for (const interruption of ["blur", "hidden", "uninterrupted"]) {
+        await act(async () => { axes(0, 0); button.click(); });
+        for (let tick = 1; tick <= 30; tick++) {
+          now += 100;
+          await act(async () => {
+            axes(tick < 8 ? 1 : 0, tick === 5 ? 1 : 0);
+            sample?.();
+            if (tick === 5 && interruption === "blur") {
+              window.dispatchEvent(new Event("blur"));
+              window.dispatchEvent(new Event("focus"));
+            }
+            if (tick === 5 && interruption === "hidden") {
+              hidden = true;
+              document.dispatchEvent(new Event("visibilitychange"));
+              hidden = false;
+              document.dispatchEvent(new Event("visibilitychange"));
+            }
+          });
+        }
+        assert.equal(Boolean(document.querySelector("a[download]")), interruption === "uninterrupted", interruption);
+        assert.equal(button.disabled, false);
+        if (interruption !== "uninterrupted") {
+          assert.match(document.querySelector("[role=status]").textContent, /interrupted/i);
+        }
+        now += 300;
+      }
+      await act(async () => root.render(null));
+    });
     await t.test("capture exports a detected keyboard tap between sample times", async (ctx) => {
       const {DrivingControlCapture}=await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
       const vehicle={kind:"car",speed:19};

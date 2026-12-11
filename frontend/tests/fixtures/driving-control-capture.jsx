@@ -10,7 +10,22 @@ export function DrivingControlCapture({vehicle,revision}) {
   const [status,setStatus]=useState("Ready");
   const [download,setDownload]=useState(null);
   const timer=useRef(null);
-  useEffect(()=>()=>clearInterval(timer.current),[]);
+  useEffect(()=>{
+    const interrupt=()=>{
+      if (timer.current===null) return;
+      clearInterval(timer.current);
+      timer.current=null;
+      setStatus("Capture interrupted. Keep the fixture visible and focused, then retry.");
+    };
+    const visibilityChanged=()=>{ if (document.hidden) interrupt(); };
+    window.addEventListener("blur",interrupt);
+    document.addEventListener("visibilitychange",visibilityChanged);
+    return ()=>{
+      clearInterval(timer.current);
+      window.removeEventListener("blur",interrupt);
+      document.removeEventListener("visibilitychange",visibilityChanged);
+    };
+  },[]);
   useEffect(()=>()=>{if (download) URL.revokeObjectURL(download.url);},[download]);
 
   function record() {
