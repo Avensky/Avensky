@@ -40,6 +40,7 @@ export function SceneKitPlacement({ base, parentId, enter }: {
   const [review, setReview] = useState<Review | null>(null);
   const selectionRevision = useWorldProjectStore(s => s.selectionRevision);
   const [picking, setPicking] = useState<PlacementContext | null>(null);
+  const activePick = useRef<PlacementContext | null>(null);
   const pickId = useId(), previewId = useId();
   const returnFocus = useRef<string | null>(null);
   useEffect(() => {
@@ -88,23 +89,30 @@ export function SceneKitPlacement({ base, parentId, enter }: {
     };
   }, [base, review, adjust]);
 
+  const finishPick = useCallback((context: PlacementContext, focusId: string) => {
+    if (activePick.current !== context) return false;
+    activePick.current = null;
+    returnFocus.current = focusId;
+    setPicking(null);
+    return true;
+  }, []);
   useEffect(() => {
     if (!picking) return;
     const picked = (event: Event) => {
-      if (!isCurrentPlacement(picking.base, picking.selectionRevision)) return;
+      if (!isCurrentPlacement(picking.base, picking.selectionRevision) || !finishPick(picking, previewId)) return;
       const [x, z] = (event as CustomEvent<[number, number]>).detail;
       event.preventDefault();
       setCoordinates(values => [String(x), values[1], String(z), values[3]]);
-      returnFocus.current = previewId; setPicking(null); setError("");
+      setError("");
     };
-    const cancel = (e: Event) => { e.preventDefault(); returnFocus.current = pickId; setPicking(null); };
+    const cancel = (e: Event) => { if (finishPick(picking, pickId)) e.preventDefault(); };
     window.addEventListener("avenlab:pick-scene-site", picked);
     window.addEventListener("avenlab:cancel-authoring", cancel);
     return () => {
       window.removeEventListener("avenlab:pick-scene-site", picked);
       window.removeEventListener("avenlab:cancel-authoring", cancel);
     };
-  }, [picking, pickId, previewId]);
+  }, [picking, pickId, previewId, finishPick]);
 
   function preview() {
     try {
@@ -166,7 +174,7 @@ export function SceneKitPlacement({ base, parentId, enter }: {
       </div>
     </> : picking ? <>
       <p className="ww-route-note" role="status">Click or tap the plan to set the scene anchor.</p>
-      <WorldButton id={pickId} onPress={() => { returnFocus.current = pickId; setPicking(null); }}>Cancel site selection</WorldButton>
+      <WorldButton id={pickId} onPress={() => { finishPick(picking, pickId); }}>Cancel site selection</WorldButton>
     </> : <>
       <div className="ww-route-curves">{["X (m)", "Y (m)", "Z (m)", "Rotation (°)"].map((label, i) =>
         <label key={label} className="ww-route-field">{label}
@@ -174,7 +182,10 @@ export function SceneKitPlacement({ base, parentId, enter }: {
             onChange={e => editCoordinate(i, e.target.value)}/>
         </label>)}</div>
       <div className="ww-route-actions"><WorldButton id={pickId} onPress={() => {
-        useLayoutStore.setState({ view: "plan", placing: null, navigation: "orbit" }); setPicking({ base, parentId, selectionRevision });
+        const context = { base, parentId, selectionRevision };
+        activePick.current = context;
+        useLayoutStore.setState({ view: "plan", placing: null, navigation: "orbit" });
+        setPicking(context);
       }}>Pick on plan</WorldButton>
       <WorldButton onPress={() => {
         const cursor: V3 = useLayoutStore.getState().cursor;

@@ -525,15 +525,24 @@ test("street access rejection, retry and undo preserve a named project after reo
       await expectConflict(/entrance/i);
 
       const focused = () => document.activeElement.closest('[role="button"]')?.textContent.trim();
+      const coordinates = () => [...document.querySelectorAll(".ww-scene-kit input")].map(field => field.value);
+      const original = coordinates();
       await press("Pick on plan");
       assert.equal(focused(), "Cancel site selection");
       const back = new Event("avenlab:cancel-authoring", { cancelable: true });
-      await act(async () => { window.dispatchEvent(back); });
+      const lateSite = () => new CustomEvent("avenlab:pick-scene-site", { cancelable: true, detail: [177, 233] });
+      const lateAfterBack = lateSite();
+      await act(async () => { window.dispatchEvent(back); window.dispatchEvent(lateAfterBack); });
+      assert.equal(lateAfterBack.defaultPrevented, false, "a cancelled picker consumed the next map tap");
       assert.equal(back.defaultPrevented, true);
       assert.equal(focused(), "Pick on plan");
+      assert.deepEqual(coordinates(), original);
       await press("Pick on plan");
-      await press("Cancel site selection");
+      const lateAfterCancel = lateSite();
+      await act(async () => { button("Cancel site selection").click(); window.dispatchEvent(lateAfterCancel); });
+      assert.equal(lateAfterCancel.defaultPrevented, false);
       assert.equal(focused(), "Pick on plan");
+      assert.deepEqual(coordinates(), original);
       // With the site at z = 12 the wall starts at x = 9, outside the entrance.
       // Shift the street one metre to leave only the bike track obstructed.
       for (const [x, conflict] of [[3, /sidewalk/i], [2, /bike track/i]]) {
@@ -545,8 +554,10 @@ test("street access rejection, retry and undo preserve a named project after reo
       }
       await press("Pick on plan");
       const site = new CustomEvent("avenlab:pick-scene-site", { cancelable: true, detail: [-30, 12] });
-      await act(async () => { window.dispatchEvent(site); });
+      const duplicateSite = lateSite();
+      await act(async () => { window.dispatchEvent(site); window.dispatchEvent(duplicateSite); });
       assert.equal(site.defaultPrevented, true);
+      assert.equal(duplicateSite.defaultPrevented, false);
       assert.equal(focused(), "Preview on plan");
       const fields = document.querySelectorAll(".ww-scene-kit input");
       assert.deepEqual([fields[0].value, fields[2].value], ["-30", "12"]);

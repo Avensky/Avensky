@@ -345,3 +345,31 @@ World Core can use that synthetic block for its east approach → south socket
 phone and controller input remain open. The verified stack base was #520 at
 `49ad5d5aefdd7ed8c988de97fb1da0ac20c9ee3e`, with common ancestor
 `617515eea48194bb2dff137e5fda79773518238c`.
+
+### Junction Block site selection accepts one response
+
+On #547 parent `e0af23005ac8c221cce0c2d482c06d0025a895d3`, Back
+followed by a plan tap before React's next render consumed the tap and
+replaced the cancelled anchor. Site selection now releases its active
+request on the first pick, Back, or Cancel site selection. A later map
+tap can go to its normal handler. The project test checks both cancellation
+paths, the original coordinates and focus, and a successful pick followed
+immediately by a second tap. The saved group uses the first accepted anchor.
+
+The actual PR base was #520 at `746b99e07df095840efd5a4aa58920160a372abc`.
+Changed files are `SceneKitPlacement.tsx`, `world-projects.test.mjs` and
+this checkpoint. From `frontend` run:
+
+```sh
+node --test --test-name-pattern="street access|Junction Block" tests/world-projects.test.mjs
+node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
+node tests/fixtures/junctionBlock.mjs | sha256sum
+```
+
+Three project tests and 62 geometry tests passed, as did app TypeScript
+and changed-file ESLint. The browser fixture built, but the Chromium
+launcher could not find its executable for a rendered rerun. Physical
+input remains unverified. World Core can use the synthetic east approach
+→ south socket (100, 4, 512) → bay N1 (112.01, 4.008, 487.9) → east approach.
+The exported layout SHA-256 is
+`0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
