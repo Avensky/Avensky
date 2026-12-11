@@ -558,3 +558,38 @@ flags. The 34 server tests, 47 frontend tests (local hub preview),
 two standalone brake tests, five cable traces, both low leads and 18
 skid comparisons passed. The FR-S turn rows, two 9.30 m climbs,
 six powered exits and nine steady turns matched the initial probe.
+
+## TW-01 · Cancel during approach and call again
+
+Parent `fa904fba62e2b5ba377842431da444a687aae0ef`, December 10, 2026.
+The same fixed Harbor BRZ now cancels at 10 s and calls again at
+10.5 s. Patrol 3 becomes available during that half-second and returns
+with a fresh ticket. The old ticket cannot claim the replacement.
+The initial probe and regression agree. No dispatch or tuning change.
+
+| Service time | Original call | Replacement call |
+| --- | ---: | ---: |
+| Displayed ETA at request | 20 s | 12 s |
+| Attachment | 19.5 s | 22.5 s |
+| First pull | 23.5 s | 26.5 s |
+| Release | 24 s | 27.5 s |
+
+No target appeared at the cancelled arrival time. The replacement
+observed its own 12 s driver window. The cable had 12 spans at 26 and
+26.5 s with maximum endpoint error 2.51 mm rounded up. Release left
+zero spans at 27.5 and 28 s with no further impulse or reward. Replacing
+the release patrols with the previous loaded frame correctly failed
+the count assertion.
+
+Repeat the low-route commands above with `--recall` added to the
+cable replay. The combined server filter above passed 32 tests on
+the parent and 33 after the change. All 35 steering, climb, steady
+turn and powered exit rows and 18 skid comparisons matched. Both
+standalone brake checks, 69 frontend tests with local hub preview,
+six cable traces, both low leads and changed-script ESLint passed.
+
+This checks service ticks and generated geometry with fixed chassis
+poses. Red hook identity, Sierra mesh fit, physical inputs and live
+clients remain unverified. Next cancel after arrival while the patrol
+is stopped but before the driver window expires. Verify the truck
+resumes and any new request waits for a fresh attachment.

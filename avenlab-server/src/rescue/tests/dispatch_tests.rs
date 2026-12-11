@@ -302,18 +302,23 @@ fn short_low_patrol_lead_checks_the_hitch_before_attachment_and_during_a_pull() 
     assert_eq!(unsafe_hails, 0, "short lead would re-enter the patrol body");
 }
 
+fn denied_low_hail(id: &str, side: f32) -> (WorldRuntime, RigidBodyHandle, Vector<f32>) {
+    let (mut room, _, _) = course();
+    let w = &mut room.physics;
+    let car = w.vehicles[id].body;
+    w.vehicles.get_mut(id).unwrap().tires.depth = 0.8;
+    let start = anchor(0, &w.soil.fleet[0]) + vector![4.74, -0.68, side * 5.14];
+    w.bodies[car].set_position(Isometry::new(start, Vector::y() * 4.74_f32.atan2(side * 5.14)), true);
+    w.bodies.propagate_modified_body_positions_to_colliders(&mut w.colliders);
+    w.query_pipeline.update(&w.colliders);
+    assert!(room.roadside(id, "hail").is_err());
+    (room, car, start)
+}
+
 #[test]
 fn routed_low_lead_uses_opposite_patrol_or_falls_back_without_a_cable() {
     for (id, side) in [("target", 1.), ("helper", -1.)] {
-        let (mut room, _, _) = course();
-        let w = &mut room.physics;
-        let car = w.vehicles[id].body;
-        w.vehicles.get_mut(id).unwrap().tires.depth = 0.8;
-        let start = anchor(0, &w.soil.fleet[0]) + vector![4.74, -0.68, side * 5.14];
-        w.bodies[car].set_position(Isometry::new(start, Vector::y() * 4.74_f32.atan2(side * 5.14)), true);
-        w.bodies.propagate_modified_body_positions_to_colliders(&mut w.colliders);
-        w.query_pipeline.update(&w.colliders);
-        assert!(room.roadside(id, "hail").is_err());
+        let (mut room, car, start) = denied_low_hail(id, side);
         let response = room.roadside(id, "call").unwrap();
         let routed = id == "target";
         if routed {
@@ -373,5 +378,75 @@ fn routed_low_lead_uses_opposite_patrol_or_falls_back_without_a_cable() {
             assert_ne!(*room.physics.bodies[car].translation(), start);
             assert_eq!(room.physics.vehicles[id].tires.depth, 0.);
         }
+    }
+}
+
+#[test]
+fn cancelled_approach_reuses_patrol_with_a_fresh_hookup_window() {
+    let (mut room, car, start) = denied_low_hail("target", 1.);
+    let first = room.roadside("target", "call").unwrap();
+    assert_eq!(first["dispatch"]["id"], 3);
+    assert_eq!(first["dispatch"]["eta"], 20);
+    let request = |room: &WorldRuntime| room.physics.vehicles["target"].tires.request
+        .as_ref().map(|job| job.ticket.clone());
+    let old = request(&room).unwrap();
+    let (tx, mut rx) = crate::outbox::channel();
+    room.game.clients.insert("target".into(), tx);
+    let mut frames = Vec::new();
+    let mut released = None;
+    for tick in 0..=1680 {
+        room.game.tick = tick;
+        room.physics.simulation_time_s = tick as f64 / 60.;
+        if tick == 600 {
+            assert!(!room.unit_available(3, "helper"));
+            assert!(room.physics.soil.fleet[3].stopped.is_none());
+            room.roadside("target", "cancel").unwrap();
+        }
+        if tick == 630 {
+            let second = room.roadside("target", "call").unwrap();
+            assert_eq!(second["dispatch"]["id"], 3);
+            assert_eq!(second["dispatch"]["eta"], 12);
+            assert_ne!(request(&room).unwrap(), old);
+            assert!(room.rescue_command("helper", "rescue_accept", &old).is_err());
+        }
+        if tick == 1650 {
+            released = Some(*room.physics.bodies[car].linvel());
+            room.roadside("target", "cancel").unwrap();
+        }
+        room.service_roadside();
+        let free = (600..630).contains(&tick) || tick >= 1650;
+        assert_eq!(room.unit_available(3, "helper"), free);
+        assert_eq!(room.physics.vehicles["target"].tires.request.is_none(), free);
+        let body = &room.physics.bodies[car];
+        assert_eq!(*body.translation(), start);
+        if let Some(velocity) = released {
+            assert_eq!(*body.linvel(), velocity, "extra impulse after release");
+        } else if tick < 1590 {
+            assert_eq!(body.linvel().norm(), 0., "premature tension at {tick}");
+        } else {
+            let toward = anchor(3, &room.physics.soil.fleet[3]) - start;
+            assert!(body.linvel().dot(&toward) > 0.);
+        }
+        if tick % 30 != 0 { continue; }
+        let packet: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(packet["cables"], json!([]));
+        let attached: Vec<_> = packet["patrols"].as_array().unwrap().iter()
+            .filter(|p| !p["target"].is_null()).collect();
+        // The first dispatch would have attached at 1170. Only the
+        // replacement may attach, after its own 12 s driver window.
+        if (1350..1650).contains(&tick) {
+            assert_eq!(attached.len(), 1);
+            assert_eq!(attached[0]["id"], 3);
+            assert_eq!(attached[0]["pulling"], tick >= 1590);
+        } else {
+            assert!(attached.is_empty());
+        }
+        if matches!(tick, 600 | 630 | 1170 | 1350 | 1560 | 1590 | 1650 | 1680) {
+            frames.push(packet);
+        }
+    }
+    assert!(room.physics.soil.completed_rescues.is_empty());
+    if std::env::var_os("AVENSKY_TOW_TRACE").is_some() {
+        println!("TOW_RECALL {}", json!({"frames":frames}));
     }
 }

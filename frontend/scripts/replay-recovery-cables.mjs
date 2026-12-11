@@ -1,6 +1,7 @@
 // Read the recovery_packets server test log on stdin with AVENSKY_TOW_TRACE=1.
 // Add --approach to require the routed forward-caller replay.
 // Add --low-route to require the opposite-lane recovery after a denied short hail.
+// Add --recall to check cancellation in transit and a fresh call to the same unit.
 // Add --viewer to require the concurrent Sierra disconnect/radius replay too.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -11,27 +12,33 @@ import { patrolContact, patrolReentry } from "./patrol-cable-contact.mjs";
 
 const requireApproach = process.argv.includes("--approach");
 const requireLowRoute = process.argv.includes("--low-route");
+const requireRecall = process.argv.includes("--recall");
 const requireViewer = process.argv.includes("--viewer");
 const pending = new Set(["Patrol", "Sierra"]);
 if (requireLowRoute) pending.add("Low route");
+if (requireRecall) pending.add("Recall");
 if (requireViewer) pending.add("Observer");
 if (requireApproach) pending.add("Approach");
 for (const line of readFileSync(0, "utf8").split("\n")) {
   const observer = line.startsWith("TOW_VIEWER_TRACE ");
   const approach = line.startsWith("TOW_APPROACH_TRACE ");
+  const recall = line.startsWith("TOW_RECALL ");
+  if (recall && !requireRecall) continue;
   const lowRoute = line.startsWith("TOW_LOW_ROUTE ");
   if (lowRoute && !requireLowRoute) continue;
-  if (!lowRoute && !observer && !approach && !line.startsWith("TOW_TRACE ")) continue;
+  if (!recall && !lowRoute && !observer && !approach && !line.startsWith("TOW_TRACE ")) continue;
   if (approach && !requireApproach) continue;
   if (observer && !requireViewer) continue;
   const trace = JSON.parse(line.slice(line.indexOf(" ") + 1));
   if (approach) assert.equal(trace.hailed, false, "unsafe immediate patrol hail");
-  else if (!observer && !lowRoute) assert.equal(typeof trace.patrol, "boolean");
-  const patrol = lowRoute || approach || (!observer && trace.patrol);
+  else if (!observer && !lowRoute && !recall) assert.equal(typeof trace.patrol, "boolean");
+  const patrol = recall || lowRoute || approach || (!observer && trace.patrol);
   const frames = observer ? trace : trace.frames;
-  const label = lowRoute ? "Low route" : approach ? "Approach" : observer ? "Observer" : patrol ? "Patrol" : "Sierra";
+  const label = recall ? "Recall" : lowRoute ? "Low route" : approach ? "Approach" : observer ? "Observer" : patrol ? "Patrol" : "Sierra";
   assert.ok(pending.delete(label), "unexpected recovery trace");
-  assert.deepEqual(frames.map(f => f.time), lowRoute ? [19.5, 23, 23.5, 24] :
+  assert.deepEqual(frames.map(f => f.time),
+    recall ? [10, 10.5, 19.5, 22.5, 26, 26.5, 27.5, 28] :
+    lowRoute ? [19.5, 23, 23.5, 24] :
     approach ? [12, 15.5, 16.5, 17] :
     observer ? [0, 4.5, 5, 5.5, 6.5, 7] : [0, 3.5, 4.5, 5]);
   const { update, root, dispose } = buildRecoveryFleet();
@@ -63,7 +70,7 @@ for (const line of readFileSync(0, "utf8").split("\n")) {
       if (patrol) {
         const index = state.patrols.findIndex(p => p.target);
         const unit = state.patrols[index];
-        if (lowRoute) assert.equal(unit.id, 3);
+        if (lowRoute || recall) assert.equal(unit.id, 3);
         if (approach) assert.equal(unit.id, 0);
         const contact = patrolContact(root.getObjectByName("Tow trucks"), index, lines);
         assert.ok(contact !== null && contact > .003, "first cable span misses the patrol body");
@@ -80,7 +87,8 @@ for (const line of readFileSync(0, "utf8").split("\n")) {
       }
     }
     // The patrol crew walks to the winch first. A player cable appears immediately.
-    assert.deepEqual(counts, observer ? [24, 24, 12, 0, 12, 0] : [patrol ? 0 : 12, 12, 12, 0]);
+    assert.deepEqual(counts, recall ? [0, 0, 0, 0, 12, 12, 0, 0] :
+      observer ? [24, 24, 12, 0, 12, 0] : [patrol ? 0 : 12, 12, 12, 0]);
     if (patrol) {
       assert.deepEqual(contacts.map(c => c.pulling), [false,true]);
       console.log("Patrol shell crossings from first span start (m)", contacts);
