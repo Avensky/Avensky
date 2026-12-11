@@ -854,3 +854,28 @@ node scripts/assets/museum_block_capture.mjs "$tested_build_sha" cold.json warm.
 ```
 
 Playable frame timing and visual review are both pending.
+
+### Bind museum captures to the authored level and heading
+
+On parent `7376250881333c5c76a518f6a2f4c6aa9ef1afed`, two stationary
+first-person recordings could share the museum X/Z coordinates while sitting
+on another vertical level or facing a different direction. The museum target
+now includes a two-metre vertical diagnostic envelope and a five-degree
+heading envelope around the authored red spawn. Every recorded location must
+stay inside both, in addition to the existing three-metre horizontal station
+and one-metre pairwise movement limits. These tolerances qualify the capture;
+they are not road, deck or survey measurements.
+
+Changed files are the museum comparator, its focused test and this checkpoint.
+Reproduce from the repository root with Node 24:
+
+```sh
+node --test scripts/assets/test_block_capture_pair.mjs
+node scripts/assets/museum_block_capture.mjs "$(git rev-parse HEAD)"
+```
+
+The offline fixture rejects a matched pair on the wrong level and a pair
+facing beyond the permitted heading difference. Playable frame timing and
+visual review remain open. The capture operator still owns the cold and warm
+Performance exports and matching texture receipts from the same authorized
+Mini San Diego museum session.

@@ -11,6 +11,10 @@ const mapPath = "avenlab-server/src/assets/blocks/mini_san_diego_colliders.json"
 const driverCamera = "FIRST_PERSON";
 const texturePath = "frontend/src/assets/worlds/mini-san-diego-satellite.webp";
 
+function angleDifference(a, b) {
+  return Math.atan2(Math.sin(a - b), Math.cos(a - b));
+}
+
 export function museumTarget(revision) {
   assert.match(revision, /^[0-9a-f]{40}$/, "supply the full tested commit SHA");
   const blob = path => execFileSync("git", ["show", revision + ":" + path], { cwd: root, maxBuffer: 32 * 1024 * 1024 });
@@ -25,7 +29,8 @@ export function museumTarget(revision) {
   assert.equal(texture.toString("ascii", 0, 4), "RIFF", "expected a checked-in WebP");
   assert.equal(texture.toString("ascii", 8, 12), "WEBP");
   return { revision, map: map.map_id, road: road.id, spawn: spawn.id, position: spawn.position,
-    camera: driverCamera, spawnYawDegrees: spawn.yaw, horizontalToleranceM: 3, texturePath, fileBytes: texture.length,
+    camera: driverCamera, spawnYawDegrees: spawn.yaw, horizontalToleranceM: 3, verticalToleranceM: 2,
+    headingToleranceDegrees: 5, texturePath, fileBytes: texture.length,
     textureSha256: createHash("sha256").update(texture).digest("hex") };
 }
 
@@ -44,6 +49,10 @@ export function compareMuseumCaptures(cold, warm, pair, target) {
     for (const location of [run.startLocation, ...run.timeline.map(point => point.location), run.endLocation]) {
       assert.ok(Math.hypot(location.position[0] - target.position[0], location.position[2] - target.position[2])
         <= target.horizontalToleranceM, "capture outside the museum station");
+      assert.ok(Math.abs(location.position[1] - target.position[1]) <= target.verticalToleranceM,
+        "capture outside the museum level");
+      assert.ok(Math.abs(angleDifference(location.yaw, target.spawnYawDegrees * Math.PI / 180))
+        <= target.headingToleranceDegrees * Math.PI / 180, "capture faces away from the museum view");
     }
   }
   const verifiedCachedBodies = [pair.cold, pair.warm].filter(side => side.texture.cachedBodySha256 === target.textureSha256).length;

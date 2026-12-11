@@ -121,7 +121,11 @@ test("museum comparison binds both stationary recordings to the installed spawn,
   assert.equal(compareBlockCaptures(cold, warm, pair).block, "museum");
   const compare = () => compareMuseumCaptures(cold, warm, pair, target);
   assert.throws(compare, /outside the museum station/);
-  for (const archive of [cold, warm]) archive.runs[0].startLocation.position = [...target.position];
+  const spawnYaw = target.spawnYawDegrees * Math.PI / 180;
+  for (const archive of [cold, warm]) {
+    archive.runs[0].startLocation.position = [...target.position];
+    archive.runs[0].startLocation.yaw = spawnYaw;
+  }
   assert.equal(compare().target.spawn, "spawn-red-1");
   // Both runs can agree with each other and still be the wrong view.
   for (const camera of ["GALLERY", "DEFAULT", "BIRDS_EYE"]) {
@@ -133,6 +137,13 @@ test("museum comparison binds both stationary recordings to the installed spawn,
   cold.runs[0].settings.editor = warm.runs[0].settings.editor = true;
   assert.throws(compare, /editor/);
   cold.runs[0].settings.editor = warm.runs[0].settings.editor = false;
+
+  for (const archive of [cold, warm]) archive.runs[0].startLocation.position[1] += target.verticalToleranceM + 0.1;
+  assert.throws(compare, /museum level/);
+  for (const archive of [cold, warm]) archive.runs[0].startLocation.position[1] = target.position[1];
+  for (const archive of [cold, warm]) archive.runs[0].startLocation.yaw += (target.headingToleranceDegrees + 0.1) * Math.PI / 180;
+  assert.throws(compare, /faces away/);
+  for (const archive of [cold, warm]) archive.runs[0].startLocation.yaw = spawnYaw;
 
   assert.equal(compare().verifiedCachedBodies, 0);
   pair.cold.texture.cachedBodySha256 = target.textureSha256;
