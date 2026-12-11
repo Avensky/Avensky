@@ -998,3 +998,39 @@ node frontend/scripts/audit-towing-controls.mjs --build "$run/fixture"
 turn and tap with the standalone fixture on the tested revision. DR-01
 then replays that file. Physical controller, touch and two-player tow
 acceptance remain open.
+
+### DR-01 · Mid-turn gamepad disconnect and retry
+
+On parent `9ce9b39eba40aac3c5033806c73df3ab9e6eedda`, dropping the
+gamepad after a cable pull allowed the recorder to export a completed turn.
+The controller's reset to neutral could stand in for a driver's release.
+The standalone recorder now discards the active gamepad recording on a
+browser gamepad-disconnect event. The capture records a control family, so
+a disconnect from any pad during a gamepad recording requires a retry.
+An unrelated pad disconnect during keyboard capture still allows that
+keyboard gesture to finish.
+
+Changed files are the driving recorder fixture, its physical-controls test
+and this checkpoint. All 35 focused client tests passed and the fixture
+built. The rejected trace produced no download. The same simulated operator
+could then save an uninterrupted 31-sample gamepad trace. The offline native
+FR-S server replay at 19 m/s entered drift on tick 37 with both raw and
+buffered cable input. For the 151-sample keyboard control it entered on
+tick 23 with the buffer and missed the raw tap. Both finished with zero
+cable pressure. These timings belong to the two different simulated gestures.
+
+From the clean tested checkout with the locked dependencies:
+
+```sh
+run=$(mktemp -d)
+(cd frontend && AVENSKY_GAMEPAD_TEST_OUTPUT="$run/gamepad.json" AVENSKY_CONTROL_TEST_OUTPUT="$run/keyboard.json" node --test --test-concurrency=1 tests/{physical-controls,driving-ebrake-tap,driver-steering,ebrake-isolation,skid-trail}.test.mjs)
+for device in keyboard gamepad; do
+  AVENSKY_CONTROL_CAPTURE="$run/$device.json" cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server frs_control_sample_replay -- --nocapture || exit 1
+done
+node frontend/scripts/audit-towing-controls.mjs --build "$run/fixture"
+```
+
+The physical-control tester owns the next input: record one human keyboard
+turn and tap in the standalone fixture on this revision. DR-01 replays that
+file before comparing opposite turns and physical controller and touch.
+The red tow truck's two-player attachment and release gate remains pending.

@@ -1,4 +1,6 @@
 import test from "node:test";
+import {execFileSync} from "node:child_process";
+import {writeFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { createServer } from "vite";
@@ -7,6 +9,13 @@ import { createRoot } from "react-dom/client";
 import { SpotLight } from "three";
 import { createStarterRelayAudio } from "../src/ui/Cockpit/starterRelayAudio.ts";
 import { applyHeadlightBeam } from "../src/vehicles/tools/headlightBeam.ts";
+
+const captureRevision = () => execFileSync("git", ["rev-parse","HEAD"], {
+  cwd:new URL("../../",import.meta.url), encoding:"utf8",
+}).trim();
+function saveSimulatedCapture(path, capture) {
+  if (path) writeFileSync(path, JSON.stringify({...capture,basis:"simulated-dom"}), {flag:"wx"});
+}
 
 test("relay clicks share one scheduler and stop all voices on confirmed release", () => {
   const timers = new Map(),
@@ -251,6 +260,43 @@ test("physical switches release contact independently of their confirmed system 
       }
       await act(async () => root.render(null));
     });
+    await t.test("a controller disconnect cancels its recording and permits a clean retry", async ctx => {
+      const {DrivingControlCapture}=await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
+      let ms=0, sample;
+      ctx.mock.method(performance,"now",()=>ms);
+      ctx.mock.method(globalThis,"setInterval",fn=>{sample=fn;return 1001;});
+      ctx.mock.method(globalThis,"clearInterval",()=>{sample=undefined;});
+      await render(()=>h(DrivingControlCapture,{vehicle:{kind:"car",speed:19},revision:captureRevision()}));
+      const button=[...document.querySelectorAll("button")].find(b=>b.textContent==="Record controls");
+      const select=document.querySelector("select");
+      for (const [device,disconnect,ready] of [["gamepad",true,false],["gamepad",false,true],["keyboard",true,true]]) {
+        await act(async()=>{
+          select.value=device;
+          select.dispatchEvent(new Event("change",{bubbles:true}));
+        });
+        await act(async()=>button.click());
+        for (let tick=1;tick<=30;tick++) {
+          ms+=100;
+          await act(async()=>{
+            input.getState().setAnalogFromSource(device,{steer:tick<=6?1:0,handbrake:tick===5?1:0});
+            sample?.();
+            if (disconnect && tick===6) {
+              input.getState().releaseInputSource("gamepad");
+              window.dispatchEvent(new Event("gamepaddisconnected"));
+            }
+          });
+        }
+        assert.equal(Boolean(document.querySelector("a[download]")),ready,device);
+        if (!ready) assert.match(document.querySelector("[role=status]").textContent,/disconnect/i);
+        if (device==="gamepad" && ready) {
+          const result=await (await fetch(document.querySelector("a[download]").href)).json();
+          assert.equal(result.device,"gamepad");
+          saveSimulatedCapture(process.env.AVENSKY_GAMEPAD_TEST_OUTPUT,result);
+        }
+        ms+=300;
+      }
+      await act(async()=>root.render(null));
+    });
     await t.test("a keyboard recording rejects a buffered gamepad tap between samples", async ctx => {
       const {DrivingControlCapture}=await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
       let now=1000, sample;
@@ -284,8 +330,7 @@ test("physical switches release contact independently of their confirmed system 
       ctx.mock.method(globalThis,"setInterval",fn=>{sample=fn;return 1001;});
       ctx.mock.method(globalThis,"clearInterval",()=>{});
       ctx.mock.method(document,"hasFocus",()=>true);
-      const {execFileSync}=await import("node:child_process");
-      const revision=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
+      const revision=captureRevision();
       await render(()=>h(DrivingControlCapture,{vehicle,revision}));
       const button=[...document.querySelectorAll("button")].find(b=>b.textContent==="Record controls");
       await act(async()=>button.click());
@@ -307,10 +352,7 @@ test("physical switches release contact independently of their confirmed system 
       assert.equal(result.samples.length,151);
       assert.ok(result.samples.every(row=>row[4]===0));
       assert.deepEqual(result.samples.filter(row=>row[5]===1).map(row=>[row[0],row[1]]),[[300,1],[320,1],[340,1]]);
-      if (process.env.AVENSKY_CONTROL_TEST_OUTPUT) {
-        const {writeFileSync}=await import("node:fs");
-        writeFileSync(process.env.AVENSKY_CONTROL_TEST_OUTPUT,JSON.stringify({...result,basis:"simulated-dom"}),{flag:"wx"});
-      }
+      saveSimulatedCapture(process.env.AVENSKY_CONTROL_TEST_OUTPUT,result);
       await act(async()=>root.render(null));
     });
     await t.test(

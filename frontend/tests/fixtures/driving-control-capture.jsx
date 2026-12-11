@@ -11,21 +11,27 @@ export function DrivingControlCapture({vehicle,revision}) {
   const [download,setDownload]=useState(null);
   const timer=useRef(null);
   useEffect(()=>{
-    const interrupt=()=>{
+    const cancel=message=>{
       if (timer.current===null) return;
       clearInterval(timer.current);
       timer.current=null;
-      setStatus("Capture interrupted. Keep the fixture visible and focused, then retry.");
+      setStatus(message);
+    };
+    const interrupt=()=>cancel("Capture interrupted. Keep the fixture visible and focused, then retry.");
+    const disconnect=()=>{
+      if (device==="gamepad") cancel("Controller disconnected during capture. Reconnect and record again.");
     };
     const visibilityChanged=()=>{ if (document.hidden) interrupt(); };
     window.addEventListener("blur",interrupt);
+    window.addEventListener("gamepaddisconnected",disconnect);
     document.addEventListener("visibilitychange",visibilityChanged);
     return ()=>{
       clearInterval(timer.current);
       window.removeEventListener("blur",interrupt);
+      window.removeEventListener("gamepaddisconnected",disconnect);
       document.removeEventListener("visibilitychange",visibilityChanged);
     };
-  },[]);
+  },[device]);
   useEffect(()=>()=>{if (download) URL.revokeObjectURL(download.url);},[download]);
 
   function record() {
