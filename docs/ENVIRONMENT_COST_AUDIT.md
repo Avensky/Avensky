@@ -544,3 +544,27 @@ collision and declared resources. Impact behavior and device costs remain open.
 
 Next, compare individual city-prop collision parts on the saved maps.
 A placement can retain collision while using different parts from the catalog.
+
+### City prop collision parts (parent ec0a51fbc5d0975c81036986efdf24ad7de0603c)
+
+Run `node scripts/assets/city_prop_collision.mjs` and
+`node --test scripts/assets/test_city_prop_collision.mjs`. The report compares
+the active parts of each saved prop with its catalog template in the object's
+local frame. It lists missing template indices and added placement indices.
+Order and color have no effect. Duplicate shapes count separately. Overrides
+are advisory. An unregistered staged prop or a corpus with no props fails the CLI.
+
+The 20 saved layouts contain 70 placements in five maps, with 119 active
+parts and one pass-through wheel stop. Three Binational Practice parasols
+retain one active pole while the canopy is pass-through. Four park benches
+across Lake Aster and Mini San Diego use four active parts in place of the
+stock box. All seven overrides still register as solid in an object-level
+check. No unknown staged prop was found.
+
+Two reports matched byte for byte. All 97 Node tests in the expanded suite
+passed with zero skips. These are authored collision definitions. Rendered
+opacity, actual player impacts and physical-device performance remain open.
+
+Next, trace the shared city-prop model to its public delivery inventory.
+Measure how many saved placements depend on a failed file and which have
+independent proxy coverage.
