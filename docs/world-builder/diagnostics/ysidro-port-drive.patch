@@ -1,8 +1,8 @@
 diff --git a/avenlab-server/src/server/tests/parking.rs b/avenlab-server/src/server/tests/parking.rs
-index e537b69..a39746f 100644
+index e537b69..099015f 100644
 --- a/avenlab-server/src/server/tests/parking.rs
 +++ b/avenlab-server/src/server/tests/parking.rs
-@@ -1963,6 +1963,57 @@ async fn regional_garage_departure_drives_from_installed_spawn_to_next_window()
+@@ -1963,6 +1963,78 @@ async fn regional_garage_departure_drives_from_installed_spawn_to_next_window()
          }
      }
      assert!(reached,"departure stopped before seam at {:?}",room.physics.bodies[handle].translation());
@@ -26,6 +26,7 @@ index e537b69..a39746f 100644
 +    assert!((points[0][0]-pos.x).hypot(points[0][2]-pos.z) < 5., "route starts away from seam");
 +    println!("PORT_TRACE source={} map_blob={} bay={}", trace["revision"], trace["mapBlob"], trace["bay"]);
 +    let mut next = 0;
++    let mut contacts = std::collections::BTreeMap::new();
 +    let mut tick = 0;
 +    while tick < 1800 {
 +        let body = &room.physics.bodies[handle];
@@ -49,10 +50,30 @@ index e537b69..a39746f 100644
 +        v.throttle = (0.16+0.3*(4.-speed)).clamp(0.,0.65);
 +        v.brake = (0.5*(speed-4.)).clamp(0.,1.);
 +        room.physics.step(SIMULATION_DT);
++        if next >= 21 {
++            let physics = &room.physics;
++            let layout = physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
++            for collider in physics.bodies[handle].colliders() {
++                for pair in physics.narrow_phase.contact_pairs_with(*collider) {
++                    let impulse = pair.total_impulse_magnitude();
++                    if !pair.has_any_active_contact || impulse <= 0. { continue; }
++                    let other = if pair.collider1 == *collider { pair.collider2 } else { pair.collider1 };
++                    let Some(id) = physics.colliders[other].parent()
++                        .and_then(|h| physics.bodies[h].user_data.checked_sub(1))
++                        .and_then(|i| layout.objects.get(i as usize)).map(|o| &o.id)
++                        else { continue; };
++                    let peak = contacts.entry(id.clone()).or_insert((tick, next, impulse));
++                    peak.2 = peak.2.max(impulse);
++                }
++            }
++        }
 +        room.update_regional_land(Some(&driver));
 +        tick += 1;
 +    }
 +    let pos = room.physics.bodies[handle].translation();
++    for (id,(first_tick,target,peak_impulse)) in contacts {
++        println!("PORT_CONTACT object={id} first_tick={first_tick} target={target} peak_pair_impulse={peak_impulse:.3}");
++    }
 +    let horizontal_exit_error = (points[exit][0]-pos.x).hypot(points[exit][2]-pos.z);
 +    println!("PORT_TRACE ticks={tick} final_target={next} position={pos:?} horizontal_exit_error={horizontal_exit_error:.3}");
 +    assert!(next == exit && horizontal_exit_error < 2., "BRZ did not reach the horizontal waypoint 22 witness");

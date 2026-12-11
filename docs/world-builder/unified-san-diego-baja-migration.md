@@ -1115,3 +1115,45 @@ garage spawn, crosses the seam, parks at `curb-park-bin-ib-palm-3-0-0`, then
 quits and reconnects to verify the same player, BRZ and bay. The positioned
 Mid City reconnect remains a separate partial pass. Staging and iPhone
 acceptance are open.
+
+### Native readback of the first garage departure
+
+On `c6c2e7f5da359af3bd1ba3e2f666be3898fd8498`, the retained diagnostic
+compiled and ran from a second isolated checkout using the installed map
+blob `6a1fb1df60a31d0362bb5683525f90302a0285dd`. All 23 offline route,
+streaming, packaging and garage-resume tests passed. The route export
+contained 204 waypoints. Current main `372cebda7f0ee3f1dd29edd617692ce8efae2dd7`
+still lacks this trip regression.
+
+The native BRZ left its installed garage spawn at X/Z (1308.561, 2437.774).
+It crossed the first 512 m sector boundary at (1536.044, 2435.048) on
+departure tick 1157. All four wheels were grounded. The same-world,
+same-revision stream delta had sequence 1 and added 21 tiles.
+
+**Exit acceptance failed in the diagnostic driver.** The BRZ came within
+2 m of waypoint 0 on continuation tick 395. After 1,800 continuation ticks
+it was still targeting waypoint 1, at (1545.603, 17.595, 2438.816), 16.897 m
+horizontally from waypoint 22. This reproduction stopped before the 21–22
+contact measurement. It supplies no native evidence about which object
+blocks the exit. Parking, reconnect, staging and device acceptance remain open.
+
+Changed files are this checkpoint and `diagnostics/ysidro-port-drive.patch`.
+The optional patch records the first tick and peak positive pair impulse
+for named authored objects in active BRZ body contacts while pursuing
+waypoints 21–22. To reproduce, use the route export above and apply the
+patch in a disposable checkout at the same revision. Keep the route export
+outside the checkout:
+
+```sh
+run=$(mktemp -d)
+export AVENSKY_GARAGE_TRIP_ROUTE="$run/route.json"
+node --test --test-concurrency=1 frontend/tests/{regional-garage-trip-route,unified-land-stream,unified-sector-packaging,world-garage-resume}.test.mjs
+git apply --check docs/world-builder/diagnostics/ysidro-port-drive.patch &&
+git apply docs/world-builder/diagnostics/ysidro-port-drive.patch
+CARGO_INCREMENTAL=0 CARGO_PROFILE_TEST_DEBUG=0 cargo test -j 2 --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_garage_departure_drives_from_installed_spawn_to_next_window -- --nocapture
+```
+
+World Core owns the diagnostic follower. The next check is whether it can
+acquire the outgoing lane while decelerating at the seam without circling a
+passed waypoint. Road Integration owns the traversable connector. The full
+garage-to-Palm trip still depends on its handoff.
