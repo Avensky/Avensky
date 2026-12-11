@@ -383,6 +383,15 @@ fn routed_low_lead_uses_opposite_patrol_or_falls_back_without_a_cable() {
 
 #[test]
 fn cancelled_approach_reuses_patrol_with_a_fresh_hookup_window() {
+    recall_patrol(false);
+}
+
+#[test]
+fn cancel_at_patrol_stop_before_driver_window() {
+    recall_patrol(true);
+}
+
+fn recall_patrol(cancel_at_stop: bool) {
     let (mut room, car, start) = denied_low_hail("target", 1.);
     let first = room.roadside("target", "call").unwrap();
     assert_eq!(first["dispatch"]["id"], 3);
@@ -394,7 +403,9 @@ fn cancelled_approach_reuses_patrol_with_a_fresh_hookup_window() {
     room.game.clients.insert("target".into(), tx);
     let mut frames = Vec::new();
     let mut released = None;
-    for tick in 0..=1680 {
+    let (attach, pull, release) = if cancel_at_stop { (2010, 2250, 2370) } else { (1350, 1590, 1650) };
+    let mut cancelled_stop = None;
+    for tick in 0..=release + 30 {
         room.game.tick = tick;
         room.physics.simulation_time_s = tick as f64 / 60.;
         if tick == 600 {
@@ -409,19 +420,41 @@ fn cancelled_approach_reuses_patrol_with_a_fresh_hookup_window() {
             assert_ne!(request(&room).unwrap(), old);
             assert!(room.rescue_command("helper", "rescue_accept", &old).is_err());
         }
-        if tick == 1650 {
+        if cancel_at_stop && tick == 1260 {
+            let fleet = &room.physics.soil.fleet[3];
+            assert!(fleet.stopped.is_some());
+            let ticket = request(&room).unwrap();
+            assert_ne!(ticket, old);
+            cancelled_stop = Some((fleet.cursor(3).pose(), ticket));
+            room.roadside("target", "cancel").unwrap();
+        }
+        if cancel_at_stop && tick == 1290 {
+            let (pose, ticket) = cancelled_stop.as_ref().unwrap();
+            let moving = room.physics.soil.fleet[3].cursor(3).pose();
+            let travel = (moving[0]-pose[0]).hypot(moving[1]-pose[1]);
+            assert!((travel-3.5).abs()<0.002, "patrol moved {travel} m");
+            let third = room.roadside("target", "call").unwrap();
+            assert_eq!(third["dispatch"]["id"], 3);
+            assert_eq!(third["dispatch"]["eta"], 12);
+            let current = request(&room).unwrap();
+            assert_ne!(&current, ticket);
+            assert_ne!(current, old);
+            assert!(room.rescue_command("helper", "rescue_accept", ticket).is_err());
+        }
+        if tick == release {
             released = Some(*room.physics.bodies[car].linvel());
             room.roadside("target", "cancel").unwrap();
         }
         room.service_roadside();
-        let free = (600..630).contains(&tick) || tick >= 1650;
+        let free = (600..630).contains(&tick) || tick >= release
+            || (cancel_at_stop && (1260..1290).contains(&tick));
         assert_eq!(room.unit_available(3, "helper"), free);
         assert_eq!(room.physics.vehicles["target"].tires.request.is_none(), free);
         let body = &room.physics.bodies[car];
         assert_eq!(*body.translation(), start);
         if let Some(velocity) = released {
             assert_eq!(*body.linvel(), velocity, "extra impulse after release");
-        } else if tick < 1590 {
+        } else if tick < pull {
             assert_eq!(body.linvel().norm(), 0., "premature tension at {tick}");
         } else {
             let toward = anchor(3, &room.physics.soil.fleet[3]) - start;
@@ -432,21 +465,31 @@ fn cancelled_approach_reuses_patrol_with_a_fresh_hookup_window() {
         assert_eq!(packet["cables"], json!([]));
         let attached: Vec<_> = packet["patrols"].as_array().unwrap().iter()
             .filter(|p| !p["target"].is_null()).collect();
-        // The first dispatch would have attached at 1170. Only the
-        // replacement may attach, after its own 12 s driver window.
-        if (1350..1650).contains(&tick) {
+        // Arrival itself cannot consume the replacement's driver window.
+        if cancel_at_stop && (1170..release).contains(&tick) {
+            let unit = packet["patrols"].as_array().unwrap().iter().find(|p| p["id"] == 3).unwrap();
+            let moving = (1260..1290).contains(&tick);
+            assert_eq!(unit["stopped"], !moving);
+            assert_eq!(unit["since"].is_null(), moving);
+            assert_eq!(unit["pose"] == unit["next"], !moving);
+        }
+        if (attach..release).contains(&tick) {
             assert_eq!(attached.len(), 1);
             assert_eq!(attached[0]["id"], 3);
-            assert_eq!(attached[0]["pulling"], tick >= 1590);
+            assert_eq!(attached[0]["pulling"], tick >= pull);
         } else {
             assert!(attached.is_empty());
         }
-        if matches!(tick, 600 | 630 | 1170 | 1350 | 1560 | 1590 | 1650 | 1680) {
+        let capture = if cancel_at_stop {
+            matches!(tick, 1170 | 1230 | 1260 | 1290 | 1350 | 1980 | 2010 | 2220 | 2250 | 2370 | 2400)
+        } else { matches!(tick, 600 | 630 | 1170 | 1350 | 1560 | 1590 | 1650 | 1680) };
+        if capture {
             frames.push(packet);
         }
     }
     assert!(room.physics.soil.completed_rescues.is_empty());
     if std::env::var_os("AVENSKY_TOW_TRACE").is_some() {
-        println!("TOW_RECALL {}", json!({"frames":frames}));
+        let tag = if cancel_at_stop { "TOW_STOP_RECALL" } else { "TOW_RECALL" };
+        println!("{tag} {}", json!({"frames":frames}));
     }
 }

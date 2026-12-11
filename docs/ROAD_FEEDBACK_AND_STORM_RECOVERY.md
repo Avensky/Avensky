@@ -593,3 +593,41 @@ poses. Red hook identity, Sierra mesh fit, physical inputs and live
 clients remain unverified. Next cancel after arrival while the patrol
 is stopped but before the driver window expires. Verify the truck
 resumes and any new request waits for a fresh attachment.
+
+## TW-01 · Cancel a stopped patrol before hookup
+
+Parent `43d90cadd6e9755dd612055020ecb014257bd504`, December 10, 2026.
+The Harbor BRZ replay now covers a patrol that has reached its stop while
+the nearest driver's 12 s opportunity is still open. Patrol 3 was stopped
+at 19.5 s with no target. At 21 s cancellation cleared its reservation
+and it resumed its lane, covering 3.5 m in half a second. Calling at
+21.5 s issued a new ticket with a fresh 12 s window. The previous
+ticket could not claim it.
+
+| Event | Server time | Generated cable spans |
+| --- | ---: | ---: |
+| Old window expires after cancellation | 22.5 s | 0 |
+| Replacement attaches | 33.5 s | 0 |
+| Slack line visible | 37 s | 12 |
+| First pull | 37.5 s | 12 |
+| Release and next packet | 39.5 and 40 s | 0 |
+
+The initial probe and regression agreed. The stopped patrol advertised
+no movement in its preview. Cancellation restored the moving preview.
+The fixed chassis received no premature or post-release impulse and
+earned no reward. Slack and loaded cable endpoints agreed with the
+packets within 2.50 mm. Substituting the loaded patrol frame into the
+release packet failed the span-count assertion.
+
+Run the combined DR/TW server command above with both trace flags.
+Add `--stop-recall` to the existing cable command with `--recall`,
+`--low-route`, `--approach` and `--viewer`. The 34 focused Rust tests,
+two standalone brake checks, 84 frontend tests with local preview,
+seven cable traces, both low leads, 18 skid comparisons and changed-file
+ESLint passed. The 35 steering, climb and corner rows matched the
+initial probe. No tuning or dispatch change was needed.
+
+Next exercise a second distressed caller claiming the freed patrol
+during the cancellation window. This run verified service ticks and
+generated geometry. Red hook identity, Sierra mesh fit, live clients
+and physical controls remain unverified.
