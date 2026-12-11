@@ -22,6 +22,10 @@ export function hillsideSupport(input,review) {
     throw Error("Supply the plan alignment in the pavement frame");
   if (!Number.isFinite(input.maxRowSpacingM) || input.maxRowSpacingM<=0)
     throw Error("Supply the maximum supported survey row spacing in projected metres");
+  const {maxColumnSpacingM}=input;
+  if ((basis==="survey" || maxColumnSpacingM!==undefined) &&
+      (!Number.isFinite(maxColumnSpacingM) || maxColumnSpacingM<=0))
+    throw Error("Supply the maximum supported survey column spacing in projected metres");
   if (!Array.isArray(strips) || !strips.length) throw Error("Missing contiguous pavement survey strips");
   const tiles=[];
   for (const [index,rows] of strips.entries()) {
@@ -35,6 +39,18 @@ export function hillsideSupport(input,review) {
       if (spacing===0 || spacing>input.maxRowSpacingM)
         throw Error("Survey row spacing outside coverage; split at missing coverage");
     }
+    // Every adjacent pair becomes a mesh edge. A missing column must not
+    // fabricate wheel support across the unobserved width of the roadway.
+    if (maxColumnSpacingM!==undefined) {
+      for (const [rowIndex,row] of rows.entries()) {
+        for (let j=1;j<columns;j++) {
+          const [x,,z]=row[j], [previousX,,previousZ]=row[j-1];
+          const spacing=Math.hypot(x-previousX,z-previousZ);
+          if (spacing===0 || spacing>maxColumnSpacingM)
+            throw Error(`Pavement strip ${index} row ${rowIndex} columns ${j-1}-${j} span ${spacing} m; expected (0, ${maxColumnSpacingM}] m`);
+        }
+      }
+    }
     const proposed=terrainPatch("support-"+index,segment,rows,"#888888");
     for (let pavementColumn=0;pavementColumn<columns-1;pavementColumn++) tiles.push({proposed,pavementColumn});
   }
@@ -42,7 +58,7 @@ export function hillsideSupport(input,review) {
   // obtains each signed wheel track's height from the actual mesh triangles.
   const profile={path:centerXZ.map(([x,z])=>[x,0,z]),banks:centerXZ.map(()=>0)};
   const result=reviewSculptTracks(profile,tiles,probes,.16,review);
-  return {segment,basis,source,datum,frame,units:input.units,maxRowSpacingM:input.maxRowSpacingM,probes,maxGrade:.16,...result};
+  return {segment,basis,source,datum,frame,units:input.units,maxRowSpacingM:input.maxRowSpacingM,maxColumnSpacingM:maxColumnSpacingM ?? null,probes,maxGrade:.16,...result};
 }
 
 if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {

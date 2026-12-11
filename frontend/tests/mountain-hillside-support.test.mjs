@@ -33,3 +33,19 @@ test("a dropped intermediate row cannot become a ten metre pavement chord",()=>{
   const [[start,,end]]=fixture.strips;
   assert.throws(()=>hillsideSupport({...fixture,strips:[[start,end]]},review),/spacing outside coverage/);
 });
+
+test("missing pavement columns cannot supply interpolated support across an unsurveyed lane",()=>{
+  const input={...fixture,maxColumnSpacingM:2};
+  const dropped=input.strips.map(rows=>rows.map(row=>[row[0],row[2]]));
+  assert.throws(()=>hillsideSupport({...input,strips:dropped},review),/strip 0 row 0 columns 0-1.*4 m/);
+  const complete=hillsideSupport(input,review);
+  assert.deepEqual(complete.vehicles.map(v=>v.passes),[true,true]);
+  assert.equal(complete.maxColumnSpacingM,2);
+});
+
+test("survey intake requires a transverse coverage limit and rejects collapsed returns",()=>{
+  for (const maxColumnSpacingM of [undefined,null,NaN,0,-1])
+    assert.throws(()=>hillsideSupport({...fixture,basis:"survey",maxColumnSpacingM},review),/column spacing/i);
+  const duplicate=fixture.strips.map(rows=>rows.map(row=>[row[0],row[0],row[2]]));
+  assert.throws(()=>hillsideSupport({...fixture,maxColumnSpacingM:4,strips:duplicate},review),/strip 0 row 0 columns 0-1.*0 m/);
+});

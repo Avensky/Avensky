@@ -942,3 +942,34 @@ With the pinned #542 solvers above, each track had nine mesh samples and
 crest witnesses were at station 5 m. The 120 focused tests, shared study
 and changed-file lint passed. The real Via Capri segment still requires
 the pavement survey described above.
+
+### A5 · Transverse pavement coverage for the Via Capri handoff
+
+On parent `5fcac483c60cb837139544522b48300d294c4c19`, dropping the center
+observation from every row of the synthetic hillside left a 4 m transverse
+span. The previous reader accepted both vehicle tracks because longitudinal
+row spacing was still 5 m. Both new regressions failed on that parent.
+
+Survey inputs now declare `maxColumnSpacingM` from the reviewed transverse
+sampling coverage. The reader checks every neighboring column in projected XZ
+before building collision triangles. With a 2 m limit, the complete synthetic
+control passes for the low car and truck. Removing the middle column fails at
+strip 0, row 0, columns 0–1 (4 m). Coincident samples also fail. Older synthetic
+fixtures can omit the limit. Passing these bounds alone does not establish the
+origin, accuracy or completeness of the survey.
+
+Changed files are `frontend/scripts/mountain-hillside-support.mjs`,
+`frontend/tests/mountain-hillside-support.test.mjs` and this checkpoint.
+Reproduce on Node 24 from the repository root:
+
+```sh
+node --test --test-concurrency=1 frontend/tests/mountain-*.test.mjs frontend/tests/terrain-cut*.test.mjs frontend/tests/scenic-road*.test.mjs
+node frontend/scripts/mountain-track-study.mjs "$ROAD_CHECKOUT/frontend/src/worldBuilder/roads/regionalRoadNetwork.ts" "$ROAD_CHECKOUT/frontend/src/worldBuilder/roads/roadClearance.ts"
+```
+
+All 122 offline tests passed with zero skips. The shared study passed with
+#542 at `23482110ff703206dabab9ddc15a5312ff8b284f`. Changed-file lint passed.
+**Via Capri pavement survey remains open.** #542 survey intake owns the
+source-cleared pavement rows, datum, frame and reviewed spacing in both
+directions. A5's next site test is to run one contiguous strip against those
+solver files and report the first unsupported interval or the measured margins.
