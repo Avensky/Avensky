@@ -12,6 +12,8 @@ export async function textureTimingReceipt(resourceUrl, contentSha256, { verifyC
     throw Error("Expected a complete HTTP 200 texture response, observed HTTP " + (entry.responseStatus ?? "unknown"));
   if (entry.workerStart !== 0 || !entry.encodedBodySize || !entry.responseEnd)
     throw Error("Expected a completed direct texture request with readable timing");
+  if (!Number.isFinite(entry.startTime) || entry.startTime < 0 || entry.startTime > entry.responseEnd)
+    throw Error("Expected texture resource start before response completion");
   const digest = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
     n => n.toString(16).padStart(2, "0")).join("");
   let cachedBodySha256;
@@ -30,6 +32,7 @@ export async function textureTimingReceipt(resourceUrl, contentSha256, { verifyC
     urlSha256: await digest(new TextEncoder().encode(url.href)),
     ...(verifyCachedBody && { cachedBodySha256 }),
     sha256: contentSha256, navigationStartMs: performance.timeOrigin,
+    resourceStartMs: performance.timeOrigin + entry.startTime,
     responseEndMs: performance.timeOrigin + entry.responseEnd,
     encodedBodySize: entry.encodedBodySize, decodedBodySize: entry.decodedBodySize, transferSize: entry.transferSize,
   };

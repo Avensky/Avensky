@@ -906,3 +906,34 @@ node scripts/assets/museum_block_capture.mjs "$tested_build_sha" cold.json warm.
 The capture operator owns the next test. Supply the two Performance exports
 and paired texture receipts from the same authorized first-person view at
 `spawn-red-1` on `sd-city-embarcadero-road-11`.
+
+### Museum texture fetch duration
+
+The paired report now includes `resourceDurationMs` for each navigation.
+It runs from the selected texture's Resource Timing start to response end.
+It includes cache lookup on a warm hit. Image decode, GPU upload, frame
+pacing after warm-up and visual quality are separate observations.
+
+On parent `2578935115964a05c555090af8f3a6c4ab2f27a6`, the receipt
+retained navigation start and response end only. In the synthetic control,
+the request started 1,200 ms into the navigation and lasted 42.5 ms.
+The updated comparator reports 42.5 ms, accepts a zero-duration warm
+hit at the timer's resolution, and returns null for older receipts
+whose resource start is unavailable. Inconsistent timestamps fail validation.
+
+Changed files are `scripts/assets/texture_timing_receipt.mjs`,
+`scripts/assets/block_capture_pair.mjs`, their paired and loopback browser
+tests, and this checkpoint. On Node 24, run:
+
+```sh
+node --test scripts/assets/test_block_capture_pair.mjs
+node --test scripts/assets/test_texture_timing_browser.mjs
+node scripts/assets/museum_block_capture.mjs "$tested_build_sha" cold.json warm.json pair.json
+```
+
+24 offline tests passed. The loopback browser test could not launch its
+Chromium executable here. The capture operator's next test is one cold
+navigation and one warm navigation in the same permitted first-person
+museum session at `spawn-red-1` on `sd-city-embarcadero-road-11`.
+Save both Performance exports and resource receipts. Playable timing and
+visual review remain open.

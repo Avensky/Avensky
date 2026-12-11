@@ -191,3 +191,36 @@ test("equal stall counts and p99 can conceal a much longer freeze", () => {
     assert.throws(()=>compareBlockCaptures(invalid,warm,pair),/inconsistent/);
   }
 });
+
+test("time each texture request from resource start independently of page startup", () => {
+  const args = example();
+  const {cold,warm} = args[2];
+  cold.texture.resourceStartMs = cold.texture.responseEndMs - 42.5;
+  warm.texture.resourceStartMs = warm.texture.responseEndMs;
+  const report = compareBlockCaptures(...args);
+  assert.equal(report.cold.resourceDurationMs,42.5);
+  assert.equal(report.warm.resourceDurationMs,0);
+  delete cold.texture.resourceStartMs;
+  assert.equal(compareBlockCaptures(...args).cold.resourceDurationMs,null);
+  for (const value of [null,NaN,cold.texture.navigationStartMs-1,cold.texture.responseEndMs+1]) {
+    cold.texture.resourceStartMs = value;
+    assert.throws(()=>compareBlockCaptures(...args),/resource start/);
+  }
+});
+
+test("receipt uses the resource entry's start and end in the navigation clock", async t => {
+  const {textureTimingReceipt} = await import("./texture_timing_receipt.mjs");
+  const location = new URL("https://example.invalid/museum");
+  t.mock.method(performance,"getEntriesByName",(url,kind)=>{
+    assert.equal(url,new URL("/terrain.webp",location).href);
+    assert.equal(kind,"resource");
+    return [{responseStatus:200,workerStart:0,encodedBodySize:128,decodedBodySize:128,
+      transferSize:428,startTime:1200,responseEnd:1242.5}];
+  });
+  const previous=Object.getOwnPropertyDescriptor(globalThis,"location");
+  Object.defineProperty(globalThis,"location",{value:location,configurable:true});
+  t.after(()=>previous ? Object.defineProperty(globalThis,"location",previous) : Reflect.deleteProperty(globalThis,"location"));
+  const receipt = await textureTimingReceipt("/terrain.webp","b".repeat(64));
+  assert.equal(receipt.resourceStartMs-receipt.navigationStartMs,1200);
+  assert.equal(receipt.responseEndMs-receipt.resourceStartMs,42.5);
+});

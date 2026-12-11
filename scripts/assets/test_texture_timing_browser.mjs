@@ -101,6 +101,10 @@ test("Chromium records separate cold transfer and warm cache receipts", async t 
     assert.equal(warm.transferSize, 0);
     assert.equal(cold.urlSha256, warm.urlSha256);
     assert.ok(warm.navigationStartMs >= cold.responseEndMs);
+    for (const receipt of [cold,warm]) {
+      assert.ok(receipt.resourceStartMs >= receipt.navigationStartMs);
+      assert.ok(receipt.responseEndMs >= receipt.resourceStartMs);
+    }
     t.diagnostic(JSON.stringify({ browser: browser.version(), encodedBytes: cold.encodedBodySize,
       coldTransferBytes: cold.transferSize, warmTransferBytes: warm.transferSize, validatedTransferBytes: validated.transferSize, textureRequests, coldError, warmError }));
   } finally {
