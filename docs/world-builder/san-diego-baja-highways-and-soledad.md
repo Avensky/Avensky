@@ -1838,3 +1838,32 @@ server poses against the synthetic divider.
 Keep the opening for a force-coupled replay with the divider physically
 present. This study supplies neither a construction clearance criterion
 nor the missing lane-level deck survey for 57 0784L/R.
+
+### R06 · Drive against physical terminal medians
+
+Parent `9e410bcb5d8df8c20c816235bac101dc24e2528e`. Both divider tiers
+now participate in the isolated server simulation. The replay counts ticks
+with an active Rapier contact between the chassis and a loaded fixed
+divider. Run these alongside the earlier interpolated clearance screen:
+
+```sh
+node frontend/scripts/905-suspension.mjs --moving --solid-median
+node frontend/scripts/905-suspension.mjs --moving-west --solid-median
+node frontend/scripts/905-suspension.mjs --moving-west --intact-median
+```
+
+Six fitted colliders loaded in each layout. Across the three movements,
+two layouts and two vehicles, all 12 nonduplicate runs reached their
+target. All four wheels stayed loaded for all 7,957 ticks, with zero
+chassis-to-median contact ticks. The lowest wheel load was 2,306 N and
+the largest path deviation was 0.452 m.
+
+The intact control loaded four colliders. On the westbound SR 905 to
+southbound I-5 turn, the Sierra touched at tick 466 or 468 depending on
+layout and remained in contact for 735 or 728 ticks respectively out of
+1,200. The BRZ also struck that divider. Both vehicles cleared the
+northbound turn. All 55 junction/freeway tests and changed-file lint
+passed. This establishes physical collision behavior on the synthetic
+4 m/s approach. Site deck ownership and surveyed station elevations
+remain outstanding. Next add the fitted side rails and their terminal
+caps to the same force-coupled review before placing district geometry.

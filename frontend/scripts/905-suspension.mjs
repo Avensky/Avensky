@@ -14,11 +14,14 @@ import {landSurvey} from "../src/worldBuilder/generation/landSurvey.ts";
 const westbound=process.argv.includes("--moving-west");
 const moving=westbound || process.argv.includes("--moving");
 const rails=process.argv.includes("--rails");
+const medianFlags=process.argv.filter(arg=>arg==="--solid-median" || arg==="--intact-median");
+if (medianFlags.length>1 || (medianFlags.length && !moving)) throw Error("Choose one median layout and a moving replay");
+const medianMode=medianFlags[0]==="--solid-median"?"medianFitted":medianFlags.length?"medianIntact":null;
 if (rails && !moving) throw Error("Use --rails with --moving or --moving-west");
 const built=binationalRoads(),{trials}=await apronTrial(built);
 const data=[];
 const alignments=new Map();
-if (rails) {
+if (rails || medianMode) {
   const {railTrial,clearSharedFit}=await import("./905-rail-trial.mjs");
   const {alternatives}=await railTrial(built,(keepWest,fitted,intact,kind)=>{
     if (!alignments.has(keepWest)) alignments.set(keepWest,{fitted:[],intact:[],medianFitted:[],medianIntact:[]});
@@ -49,6 +52,7 @@ for(const trial of trials.filter(a=>a.fraction===.52)){
   for(const duplicate of [false,true]){
     const id="binational_practice";
     const objects=[...surfaces.values()].filter(o=>duplicate||o.id!==ramp);
+    if (medianMode) objects.push(...alignments.get(trial.keepWest)[medianMode]);
     const layout=parseLayout({...emptyLayout(id),title:"Synthetic 905",base:"replace",repeat:false,ground:false,spawns:built.spawns,objects});
     const map=parseMapDocument(withLayoutMap({schema_version:2,map_id:id,sky:"foggy_day",
       coordinate_system:{units:"meters",up_axis:"y",forward_axis:"+z"},cell:[1000,1000],surface:{road_y:0},
@@ -104,7 +108,15 @@ const results=data.map(({duplicate,keepWest,paths},i)=>{
           assert.ok(wheel.verticalFaces.every((f,j,a)=>Number.isFinite(f.y) && (!j || f.y<=a[j-1].y)));
         }
       }
-      if (!duplicate && (row.minimumWheelLoadN.includes(0) || row.stationM<row.targetM || row.nearestAnchorM>1 ||
+      const blockedControl=medianMode==="medianIntact" && westbound && k>=2;
+      if (medianMode) {
+        const expected=alignments.get(data[i].keepWest)[medianMode];
+        assert.equal(row.medianCollision.colliderCount,expected.length,"loaded fixed median colliders");
+        if (!duplicate && !blockedControl) assert.equal(row.medianCollision.contactTicks,0);
+        if (!duplicate && blockedControl)
+          assert.ok(row.medianCollision.contactTicks>0,"intact median must obstruct the southbound turn");
+      }
+      if (!duplicate && !blockedControl && (row.minimumWheelLoadN.includes(0) || row.stationM<row.targetM || row.nearestAnchorM>1 ||
           row.maxPathErrorM>1 || row.counts[4]!==row.ticks)) process.exitCode=1;
     }
     if (rails) {
@@ -135,5 +147,5 @@ const results=data.map(({duplicate,keepWest,paths},i)=>{
   return {duplicate,keepWest,rows};
 });
 console.log(JSON.stringify({basis:moving?"synthetic_moving_server_suspension":"synthetic_static_server_suspension",
-  revision:execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}).trim(),
+  ...(medianMode?{medianMode}:{}),revision:execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}).trim(),
   sha256:createHash("sha256").update(bytes).digest("hex"),results},null,2));

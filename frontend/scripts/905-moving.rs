@@ -76,6 +76,16 @@ pub(super) fn drive(world: &mut PhysicsWorld, car: &str, path: &[Pose], westboun
     let mut zero_load_ticks = [0usize;4];
     let record_rails = std::env::var_os("JUNCTION_RAIL_TRACE").is_some();
     let mut collider_poses = Vec::new();
+    let objects = &world.active_map_definition().unwrap().authored_layout.as_ref().unwrap().objects;
+    let mut median = std::collections::HashSet::new();
+    for (_, body) in world.bodies.iter().filter(|(_, b)| b.is_fixed()) {
+        let object = body.user_data.checked_sub(1).and_then(|tag| objects.get(tag as usize));
+        if object.is_some_and(|o| o.piece == "concrete-divider") {
+            median.extend(body.colliders().iter().copied());
+        }
+    }
+    let mut median_ticks = 0;
+    let mut first_median_tick = None;
     let mut station = start;
     for step in 0..playback.map_or(if westbound {1200} else {600}, |cmd| cmd.len()) {
         let body = &world.bodies[h];
@@ -96,6 +106,13 @@ pub(super) fn drive(world: &mut PhysicsWorld, car: &str, path: &[Pose], westboun
         cmds.push(control);
         world.apply_player_input_packet(car,input(step as u32+1,control));
         world.step(dt);
+        if !median.is_empty() && world.bodies[h].colliders().iter().any(|&chassis| {
+            world.narrow_phase.contact_pairs_with(chassis).any(|pair| pair.has_any_active_contact &&
+                (median.contains(&pair.collider1) || median.contains(&pair.collider2)))
+        }) {
+            median_ticks += 1;
+            first_median_tick.get_or_insert(step + 1);
+        }
         if record_rails {
             let handles = world.bodies[h].colliders();
             assert_eq!(handles.len(), 1, "extend the trace before measuring a compound chassis");
@@ -136,6 +153,10 @@ pub(super) fn drive(world: &mut PhysicsWorld, car: &str, path: &[Pose], westboun
         "firstLoss":first_loss,"firstZeroLoad":first_zero_load,"zeroLoadTicks":zero_load_ticks,"stationM":s[station]-s[start],"targetM":s[end]-s[start],
         "nearestAnchorM":near,"maxPathErrorM":max_error,"peakRackDegPerS":peak_rate.to_degrees(),
         "minimumWheelLoadN":min_load,"wheelOrder":world.wheels[&h].iter().map(|w| &w.debug_id).collect::<Vec<_>>()});
+    if !median.is_empty() {
+        report["medianCollision"] = json!({"colliderCount":median.len(),"contactTicks":median_ticks,
+            "firstContactTick":first_median_tick});
+    }
     if record_rails {
         let c = &world.colliders[world.bodies[h].colliders()[0]];
         let half = c.shape().as_cuboid().expect("expected the stock chassis box").half_extents;
