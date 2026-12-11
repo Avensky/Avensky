@@ -17,11 +17,12 @@ export function collisionTrackReader(tiles: readonly {proposed: LayoutObject; pa
   const surface = terrainPointReview(pavement);
   return (track: readonly V3[]) => {
     const path: V3[] = [];
+    let segmentStartM=0;
     for (let i = 1; i < track.length; i++) {
       const a = track[i - 1], b = track[i];
       const span = surface.reviewSpan(a, b);
       if (span.conflictAt) return { issue: "conflicting-surfaces", segment:i-1, witness:span.conflictAt } as const;
-      if (span.unknownM > 1e-9) return { issue: "coverage-gap", segment:i-1, gaps:span.gaps } as const;
+      if (span.unknownM > 1e-9) return { issue: "coverage-gap", segment:i-1, segmentStartM, gaps:span.gaps } as const;
       const length = distance(a,b);
       const stations = [0, ...span.stations!, 1].sort((u,v)=>u-v);
       let previous = -Infinity;
@@ -36,10 +37,16 @@ export function collisionTrackReader(tiles: readonly {proposed: LayoutObject; pa
         const p: V3 = [x,upper.y,z];
         // #542 requires millimetre-long axle solver intervals. Preserve a
         // shorter distinct crease as unresolved evidence instead of smoothing it.
-        if (path.length && distance(path[path.length-1],p)<.001)
-          return { issue: "short-interval", segment:i-1, x,z } as const;
+        if (path.length) {
+          const lengthM=distance(path[path.length-1],p);
+          if (lengthM<.001) {
+            const toM=segmentStartM+t*length;
+            return {issue:"short-interval",segment:i-1,fromM:toM-lengthM,toM,lengthM,x,z} as const;
+          }
+        }
         path.push(p);
       }
+      segmentStartM+=length;
     }
     return {path} as const;
   };

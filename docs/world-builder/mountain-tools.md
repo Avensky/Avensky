@@ -796,3 +796,30 @@ has survey evidence from this study. Moving suspension, wheel contact and
 device runs are still pending. Next compare the same selected design across
 tile splits on a curved descent and locate any failing grade by station
 for the road reviewer.
+
+### A5 handoff for #542 — curved descent and grade locations
+
+Parent `9c02e33504230a801da7b8b6ed7e8d283ed3963a`. Reproduce with
+the two commands above using the read-only road interface from #542
+at `e424d5ba6d237d69f26087b92236f5c2d57eae13`. Each over-limit track
+now reports its steepest mesh interval, with world coordinates and
+horizontal stations measured from the start of that wheel path.
+On the straight 2° bank fixture, the low-car negative-offset track reached
+16.047% at stations 16.500–16.683 m. The corresponding truck track
+reached that grade at 15.000–15.167 m. All four 0.8° tracks passed.
+
+A separate assumed 50 m radius arc on an 8% plane was sculpted with
+identical controls and three tile sizes. Neither probe could establish
+a grade on the curved pavement. With four or eight tiles, all four
+tracks encountered a distinct face interval below the shared axle
+solver's 1 mm minimum at wheel stations 1.980–2.020 m. With one tile,
+both positive-offset tracks instead reported uncovered pavement at the
+entry. The low-car entry gap was about 0.00031 mm. A short interval or
+gap interrupts the review before crest margin can be established.
+Inspect the emitted mesh edges at those stations before altering the bank
+or accepting a tile split. Retain the existing minimum solver interval.
+
+114 focused tests passed with zero skips. Changed-file lint and focused
+strict TypeScript passed. This study used static synthetic collision
+geometry. Surveyed Highland and Mount Soledad heights, moving wheel
+contact and device handling remain open.

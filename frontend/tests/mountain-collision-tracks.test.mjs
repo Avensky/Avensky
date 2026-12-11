@@ -32,7 +32,10 @@ test("accepts a continuous shared row but rejects a hole and a second level",()=
 });
 
 test("a submillimetre face interval is unresolved for the shared crest solver",()=>{
-  assert.equal(read([tile([0,.0008,10])]).issue,"short-interval");
+  const result=read([tile([0,.0008,10])]);
+  assert.equal(result.issue,"short-interval");
+  assert.ok(result.fromM>=0 && result.toM<.001 && result.lengthM>0);
+  assert.ok(Math.abs(result.toM-result.fromM-result.lengthM)<1e-12);
 });
 
 test("a truck on the shoulder fails even when the low car fits the pavement",()=>{
@@ -43,4 +46,23 @@ test("a truck on the shoulder fails even when the low car fits the pavement",()=
   assert.equal(result.passes,false);
   assert.equal(result.vehicles[0].passes,true);
   assert.deepEqual(result.vehicles[1].tracks.map(side=>side.issue),["coverage-gap","coverage-gap"]);
+});
+
+test("locates excessive grade in wheel-path metres on final triangles across a split",()=>{
+  const profile={path:[line(0),line(10)],banks:[0,0]};
+  const height=x=>x<=4?0:(x-4)*.2;
+  const review={pathProfile:path=>({maxGrade:Math.max(...path.slice(1).map((b,i)=>
+    Math.abs(b[1]-path[i][1])/Math.hypot(b[0]-path[i][0],b[2]-path[i][2])))}),
+    crestIntrusion:()=>({stationM:0,intrusionM:0})};
+  for (const tiles of [[tile([0,4,10],height)],[tile([0,4],height),tile([4,10],height)]]) {
+    const result=reviewSculptTracks(profile,tiles,[{id:"truck",wheelbaseM:6,trackWidthM:1.8,clearanceM:.3}],.15,review);
+    for (const side of result.vehicles[0].tracks) {
+      const peak=side.failingGradeInterval;
+      assert.equal(side.passes,false);
+      assert.ok(Math.abs(peak.grade-.2)<1e-6);
+      assert.equal(peak.grade,side.grade);
+      assert.ok(peak.fromM>=4-1e-6 && peak.toM<=10+1e-6 && peak.fromM<peak.toM);
+      assert.ok(Math.abs(peak.fromM-peak.from[0])<1e-6 && Math.abs(peak.toM-peak.to[0])<1e-6);
+    }
+  }
 });

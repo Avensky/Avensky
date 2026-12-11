@@ -7,7 +7,7 @@ import {contourReader} from "../src/worldBuilder/generation/mountain/corridor.ts
 import {rankProfileCosts} from "../src/worldBuilder/generation/mountain/profileRanking.ts";
 import {reviewRankedTracks,reviewSculptTracks} from "../src/worldBuilder/generation/mountain/vehicleReview.ts";
 
-import {sculptPreview} from "../src/worldBuilder/generation/mountain/sculptPreview.ts";
+import {sculptPreview,sculptTiles} from "../src/worldBuilder/generation/mountain/sculptPreview.ts";
 
 const files=process.argv.slice(2);
 assert.equal(files.length,2,"Supply regionalRoadNetwork.ts and roadClearance.ts from the same checkout");
@@ -42,5 +42,28 @@ const revisedSculpt=sculptPreview(revised.cost.profile,[makeTerrain(6)],shoulder
 assert.equal(revisedSculpt.kind,"preview");
 const reducedBank=reviewSculptTracks(revised.cost.profile,[revisedSculpt],probes,.155,{pathProfile,crestIntrusion});
 assert.equal(reducedBank.passes,true);
-console.log(JSON.stringify({basis:"synthetic_assumed_design",maxTrackGrade:.155,...review,collision,reducedBank,
+// Same assumed arc, terrain and bank in every split. Only tile row limits change.
+const ground=terrainPatch("curve-ground","Synthetic sloped plane",[-10,20].map(z=>
+  [-10,35].map(x=>[x,2-.08*x,z])),"#888888");
+const curve={path:[],banks:[]};
+for (let i=0;i<=12;i++) {
+  const angle=i*.04,x=50*Math.sin(angle);
+  curve.path.push([x,2-.08*x,50*(1-Math.cos(angle))]);
+  curve.banks.push(1.5*Math.sin(i*Math.PI/12));
+}
+const curvedSplits=[64,17,9].map(maxRows=>{
+  const sculpt=sculptTiles(curve,[ground],shoulder,maxRows);
+  assert.equal(sculpt.kind,"tiles");
+  const result=reviewSculptTracks(curve,sculpt.tiles,probes,.08,{pathProfile,crestIntrusion});
+  return {maxRows,tiles:sculpt.tiles.length,...result};
+});
+assert.deepEqual(curvedSplits.map(run=>run.tiles),[1,4,8]);
+for (const run of curvedSplits) {
+  assert.equal(run.passes,false);
+  for (const vehicle of run.vehicles) for (const side of vehicle.tracks) {
+    assert.ok(["short-interval","coverage-gap"].includes(side.issue));
+    if (side.issue==="short-interval") assert.ok(side.lengthM>0 && side.lengthM<.001);
+  }
+}
+console.log(JSON.stringify({curvedSplits,basis:"synthetic_assumed_design",maxTrackGrade:.155,...review,collision,reducedBank,
   shoulder:{missingOnNarrow:narrow.missing,wideEarthwork:wide.earthwork}},null,2));

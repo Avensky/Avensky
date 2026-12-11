@@ -37,6 +37,22 @@ function validate(probes: readonly Probe[], maxGrade: number) {
   if (!Number.isFinite(maxGrade) || maxGrade<=0 || maxGrade>.16) throw Error("Invalid track grade limit");
 }
 
+// Stations are horizontal metres along this wheel's path, starting at its
+// first mesh sample. On a bend these differ from centreline stations.
+function steepestInterval(path: readonly V3[], review: Review) {
+  let stationM=0;
+  let peak: {fromM:number; toM:number; from:V3; to:V3; grade:number} | null=null;
+  for (let i=1;i<path.length;i++) {
+    const from=path[i-1],to=path[i];
+    const endM=stationM+Math.hypot(to[0]-from[0],to[2]-from[2]);
+    const grade=review.pathProfile([from,to]).maxGrade;
+    if (!Number.isFinite(grade) || grade<0) throw Error("Invalid segment grade");
+    if (!peak || grade>peak.grade) peak={fromM:stationM,toM:endM,from,to,grade};
+    stationM=endM;
+  }
+  return peak;
+}
+
 function screen(profile: Parameters<typeof wheelTracks>[0], probes: readonly Probe[],
     maxGrade: number, review: Review, read?: ReturnType<typeof collisionTrackReader>) {
   return probes.map(probe=>{
@@ -57,7 +73,8 @@ function screen(profile: Parameters<typeof wheelTracks>[0], probes: readonly Pro
           (![crest.intrusionM,crest.stationM].every(v=>Number.isFinite(v) && v>=0))))
         throw Error("Invalid track review evidence");
       const marginM=crest===null ? null : probe.clearanceM-crest.intrusionM;
-      return {offsetM,grade,crest,marginM,samples:evaluated.length,passes:grade<=maxGrade+1e-9 && marginM!==null && marginM>0};
+      const failingGradeInterval=grade>maxGrade+1e-9 ? steepestInterval(evaluated,review) : null;
+      return {offsetM,grade,failingGradeInterval,crest,marginM,samples:evaluated.length,passes:grade<=maxGrade+1e-9 && marginM!==null && marginM>0};
     });
     return {id:probe.id,passes:sides.every(t=>t.passes),tracks:sides};
   });
