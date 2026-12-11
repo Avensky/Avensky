@@ -184,6 +184,34 @@ test("physical switches release contact independently of their confirmed system 
           }),
         ),
       );
+    await t.test("the recorder offers a retry for gestures the server cannot replay", async ctx => {
+      const {DrivingControlCapture}=await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
+      let ms=0, sample;
+      ctx.mock.method(performance,"now",()=>ms);
+      ctx.mock.method(globalThis,"setInterval",fn=>{sample=fn;return 1001;});
+      ctx.mock.method(globalThis,"clearInterval",()=>{});
+      await render(()=>h(DrivingControlCapture,{vehicle:{kind:"car",speed:19},revision:"a".repeat(40)}));
+      const axes=(steer,handbrake)=>input.getState().setAnalogFromSource("keyboard",{steer,handbrake});
+      const button=[...document.querySelectorAll("button")].find(b=>b.textContent==="Record controls");
+      for (const [start,turn,pull,end,message] of [
+        [0,0,1,0,/steer/i], [1,1,1,0,/start.*neutral/i],
+        [0,1,0,0,/tap/i], [0,1,1,1,/release/i],
+      ]) {
+        await act(async()=>{axes(start,0);button.click();});
+        if (!start) {
+          for (let tick=1;tick<=30;tick++) {
+            ms+=100;
+            await act(async()=>{axes(tick===30?end:turn,tick===5?pull:0);sample();});
+          }
+        }
+        assert.ok(!document.querySelector("a[download]"),"invalid gesture was offered for replay");
+        assert.match(document.querySelector("[role=status]").textContent,message);
+        assert.equal(button.disabled,false);
+        await act(async()=>axes(0,0));
+        ms+=300;
+      }
+      await act(async()=>root.render(null));
+    });
     await t.test("capture exports a detected keyboard tap between sample times", async (ctx) => {
       const {DrivingControlCapture}=await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
       const vehicle={kind:"car",speed:19};

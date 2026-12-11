@@ -18,26 +18,44 @@ export function DrivingControlCapture({vehicle,revision}) {
     const started=performance.now(),samples=[];
     setDownload(null);
     setStatus("Recording for 3 seconds");
-    const abort=()=>{
+    const stop=message=>{
       clearInterval(timer.current);
       timer.current=null;
-      setStatus("Capture interrupted. Keep the fixture visible and retry.");
+      setStatus(message);
     };
     const sample=()=>{
       const now=performance.now(),ms=now-started;
       if (document.hidden || ms>4000 || (samples.length && ms-samples.at(-1)[0]>250)) {
-        abort();
+        stop("Capture interrupted. Keep the fixture visible and retry.");
         return;
       }
       const {steer,throttle,brake,handbrake}=inputRef.current;
       const buffered=handbrakeAtSend(inputRef.current,vehicle,now);
-      samples.push([ms,steer,throttle,brake,handbrake,buffered]);
+      // frs_control_sample_replay checks both endpoints and uses the
+      // send-buffered cable for a tap that fell between samples.
+      const axes=[steer,throttle,brake,handbrake,buffered];
+      const neutral=axes.every(value=>Math.abs(value)<.001);
+      if (!samples.length && !neutral) {
+        stop("Start with all controls neutral and record again.");
+        return;
+      }
+      samples.push([ms,...axes]);
       if (ms<3000) return;
-      clearInterval(timer.current);
-      timer.current=null;
+      if (!neutral) {
+        stop("Release all controls before the recording ends and try again.");
+        return;
+      }
+      if (!samples.some(row=>Math.abs(row[1])>.05)) {
+        stop("Steer into the turn during the recording and try again.");
+        return;
+      }
+      if (!samples.some(row=>row[5]>=.95)) {
+        stop("Tap the e-brake fully during the recording and try again.");
+        return;
+      }
+      stop("Capture ready");
       const data={version:1,basis:"browser-sample",revision,device,samples};
       setDownload({device,url:URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}))});
-      setStatus("Capture ready");
     };
     timer.current=setInterval(sample,1000/60);
     sample();

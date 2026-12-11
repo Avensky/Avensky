@@ -908,3 +908,29 @@ server physics. The next owner is the physical-control tester: capture one
 human keyboard tap on the same-build fixture, then hand its JSON to DR-01
 for matched replay. Controller, touch and the later two-player tow gate remain
 open.
+
+### DR-01 · Catch an unusable control recording before download
+
+On parent `9756f421a33c9f2238cdd07153c15026e6c3d82b`, the standalone
+recorder offered a replay file for a cable pull with no steering. The FR-S
+replay rejects that gesture. The recorder now checks the same four input
+conditions locally. It asks the tester to retry a nonneutral start, a held
+input at the end, missing steering, or a missing buffered cable pull. A short
+keyboard tap can still qualify when it falls between raw samples.
+
+Changed files are `frontend/tests/fixtures/driving-control-capture.jsx`,
+`frontend/tests/physical-controls.test.mjs` and this checkpoint. All 32
+focused client tests passed, including the four rejection cases and the
+valid between-sample tap. To reproduce from the repository root:
+
+```sh
+scratch=$(mktemp -d)
+(cd frontend && AVENSKY_CONTROL_TEST_OUTPUT="$scratch/events.json" node --test --test-concurrency=1 tests/physical-controls.test.mjs tests/driving-ebrake-tap.test.mjs tests/driver-steering.test.mjs tests/ebrake-isolation.test.mjs tests/skid-trail.test.mjs)
+AVENSKY_CONTROL_CAPTURE="$scratch/events.json" cargo test --locked --manifest-path avenlab-server/Cargo.toml frs_control_sample_replay -- --nocapture
+```
+
+The test export is marked `simulated-dom`. The physical-control tester
+owns the next input: one human keyboard steering and e-brake recording
+from the clean revision, using the fixture launch command above. DR-01
+then replays that file on the matching server revision. Opposite-direction
+and other-device captures follow. The two-player tow gate remains open.
