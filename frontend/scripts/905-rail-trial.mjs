@@ -1,4 +1,4 @@
-// Synthetic southbound exit only. Never add these panels to the installed map.
+// Synthetic junction only. Never add these panels to the installed map.
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import RAPIER from "@dimforge/rapier3d-compat";
@@ -11,6 +11,7 @@ import { makeWorld } from "../tests/fixtures/threeCityCollisionWorld.mjs";
 import { apronSurfaces, apronTrial } from "./905-apron-trial.mjs";
 import { apronBarriers } from "./905-barrier-screen.mjs";
 import { localRoutes } from "./905-directed-trial.mjs";
+import { departureTrials } from "./905-departure.mjs";
 import { exitPlan } from "./905-exit-trial.mjs";
 import { chassisPaths, stock, sweepAxles, sweepBarriers } from "./905-wheel-paths.mjs";
 
@@ -123,30 +124,72 @@ export async function railTrial(built=binationalRoads()) {
     }
     const local=localSweeps(map,trial);
     if (local.length!==8*stock.length) throw Error("Incomplete local route set");
+    const departure=local.find(p=>p.roads.join()==="bi-i5-0-1,bi-i5-905-ramp-0,bi-sr905-0");
+    if (!departure) throw Error("Missing northbound departure");
+    const eased=departureTrials(trial,surfaces,departure.roads,stepM);
     const targets=runs.filter(r=>r.key.endsWith("-edge-1"));
     // Reserve even the paths beyond steering lock. A collision-free
     // opening must not be taken as approval of those GPS turns.
     const screens=local.map(path=>sweepBarriers(targets,path.poses,stepM,path));
+    const otherRuns=runs.filter(r=>!targets.includes(r));
+    // The northbound turn enters SR 905 across the opposite edge.
+    // Refit it independently for each radius with all other paths retained.
+    const opposite=otherRuns.find(r=>r.key==="bi-sr905-west-0-edge-0");
+    const unchanged=[...paths,...local.filter(p=>p.roads.join()!==departure.roads.join())];
+    const reserve=path=>sweepBarriers([opposite],path.poses,stepM,path);
+    const fixed=unchanged.map(reserve);
+    const uncut=railObjects([railChord(opposite.key,opposite.start,opposite.end)]);
+    for (const candidate of eased) {
+      const exclusions=[...fixed,...candidate.paths.map(reserve)].filter(s=>s.runs[0].exclude);
+      const {fromM,toM,panels,caps}=fitOpening(opposite,exclusions);
+      candidate.opposite={key:opposite.key,fromM,toM,panels:panels.length,caps:caps.length,
+        intact:probe(uncut,candidate.paths,opposite.start[1]),
+        probes:probe([...panels,...caps],[...unchanged,...candidate.paths],opposite.start[1])};
+      candidate.otherStrips=candidate.paths.map(path=>({
+        id:path.id,...sweepBarriers(otherRuns.filter(r=>r!==opposite),path.poses,stepM,path),
+      }));
+    }
     const edges=targets.map(run=>{
       const {fromM,toM,panels,caps}=fitOpening(run,reviews);
       const crossing=screens.filter(s=>s.runs.find(r=>r.key===run.key).exclude!==null);
       const fit=fitOpening(run,[...reviews,...crossing]);
       const combined={fromM:fit.fromM,toM:fit.toM,panels:fit.panels.length,caps:fit.caps.length,
         probes:probe([...fit.panels,...fit.caps],[...paths,...local],run.start[1])};
+      for (const candidate of eased) {
+        const probes=probe([...fit.panels,...fit.caps],candidate.paths,run.start[1]);
+        // Bound motion between samples against the original opening.
+        // Do not silently widen the cut for the new turn.
+        const bounds=candidate.paths.map(path=>{
+          const {runs:[{exclude}]}=sweepBarriers([run],path.poses,stepM,path);
+          return {id:path.id,exclude,contained:!exclude || (exclude.fromM>=fit.fromM && exclude.toM<=fit.toM)};
+        });
+        candidate.edges.push({key:run.key,probes,bounds});
+      }
       const intact=railObjects([railChord(run.key,run.start,run.end)]);
       return {key:run.key,fromM,toM,panels:panels.length,caps:caps.length,
         intact:probe(intact,paths,run.start[1]),trimmed:probe([...panels,...caps],paths,run.start[1]),
         local:probe([...panels,...caps],local,run.start[1]),combined};
     });
-    return {keepWest:trial.keepWest,edges};
+    return {keepWest:trial.keepWest,edges,
+      eased:eased.map(({paths,...candidate})=>({...candidate,vehicles:paths.length}))};
   });
   return {basis:"synthetic_exit_rail_panels",alternatives};
+}
+
+export function clearFittedEdges(candidate) {
+  const {opposite,otherStrips}=candidate;
+  return opposite.probes.length===20 && opposite.probes.every(p=>p.samples>0 && p.hits===0) &&
+    otherStrips.length===stock.length && otherStrips.every(s=>s.runs.length===3 && s.runs.every(r=>!r.exclude)) &&
+    candidate.cars.length===stock.length && candidate.edges.length===2 &&
+    stock.every(({id})=>candidate.cars.some(c=>c.id===id && c.supported && c.withinLock) &&
+      candidate.edges.every(e=>e.probes.some(p=>p.id===id && p.samples>0 && !p.hits && p.withinLock) &&
+        e.bounds.some(b=>b.id===id && b.contained)));
 }
 
 if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const report=await railTrial();
   console.log(JSON.stringify(report,null,2));
-  if (report.alternatives.length!==2 || report.alternatives.some(a=>a.edges.length!==2 ||
+  if (report.alternatives.length!==2 || report.alternatives.some(a=>a.edges.length!==2 || !a.eased.some(clearFittedEdges) ||
       a.edges.some(e=>e.intact.length!==4 || e.intact.some(p=>!p.hits) || e.trimmed.some(p=>p.hits) ||
         e.combined.probes.length!==20 || e.combined.probes.some(p=>p.hits))))
     process.exitCode=1;

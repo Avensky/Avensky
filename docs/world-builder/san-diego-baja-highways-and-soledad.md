@@ -1413,3 +1413,40 @@ with test concurrency 2, including separate reruns of the surface seam
 and regional network files after fetching their JSON fixtures.
 Changed-file ESLint passed and two reports matched byte for byte.
 No installed changes, dynamic drives, server replays or device checks.
+
+### R06 · Northbound I-5 to eastbound SR 905
+
+Parent `986eb4b8263e7c405f0301c11e82632578cf1c4f`, December 10, 2026.
+Run `node frontend/scripts/905-rail-trial.mjs` and inspect
+`alternatives[].eased`. The synthetic trial trims the two directed
+tangents and inserts a circular arc sampled at most one degree apart.
+It preserves the remainder of the shared lane and the second GPS turn.
+
+| Radius | BRZ peak steer | Sierra peak steer | Static lock screen |
+| --- | ---: | ---: | --- |
+| 5 m | 30.83° | 42.58° | Sierra exceeds lock |
+| 6 m | 25.83° | 36.25° | Both pass |
+| 8 m | 19.42° | 27.59° | Both pass |
+
+Both apron variants supported all four chassis corner tracks at 0.1 m
+sampling. Neither existing edge-1 opening needed widening. The opposite
+SR 905 edge intercepted 2,269 poses for the 6 and 8 m turns. Refitting
+that edge separately for each radius and alignment gave zero hits in
+584,610 Rapier plan-box queries across the four fits, each carrying
+20 vehicle paths at up to 0.025 m spacing. For 6 m the edge-0 opening
+runs from 26.114 to 35.867 m with west retained or 26.086 to 35.880 m
+with west adjusted. At 8 m its far end moves to 37.403 or 37.435 m.
+The two median strips and remaining I-5 edge cleared the new turns
+with padding for motion between samples.
+
+Node 24.24.0 passed 131 tests without skips using the preceding suite
+with concurrency 2, including a separate rerun of the 21 GIS tests
+after fetching the missing scripts/gis modules. Changed-file ESLint
+passed and two JSON outputs matched byte for byte.
+
+Next ease westbound SR 905 to northbound and southbound I-5 against
+these same openings. Reproject the selected paths for grade, crest
+and wheel checks before proposing any installed change. These plan
+trials establish neither steering rate nor driving performance.
+R05 rights, legal turns, vertical datum and deck elevations remain open.
+No installed GPS changes, server replay, multiplayer or device evidence.
