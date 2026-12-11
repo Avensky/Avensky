@@ -568,3 +568,28 @@ opacity, actual player impacts and physical-device performance remain open.
 Next, trace the shared city-prop model to its public delivery inventory.
 Measure how many saved placements depend on a failed file and which have
 independent proxy coverage.
+
+### Shared city-prop delivery and proxy cost (parent a1fc10173b29e73d4ac866e0d7dc0b3663351594)
+
+Run `node scripts/assets/city_prop_delivery.mjs` to list potential close-detail
+requests, their selected nodes and every consuming placement. The 70 saved
+placements select 29 props in one registered 50,388,424-byte file. A late
+failure of its URL affects all 70 potential requests across five maps. None
+has an alternate URL. An unavailable node has a narrower effect. Node 166
+(the park bench) serves 11 placements. These counts describe dependencies
+across the corpus. Actual transfers depend on visibility and cache state.
+
+Run `node --test scripts/assets/test_city_prop_delivery.mjs frontend/tests/city-prop-proxy-cost.test.mjs`.
+The delivery tests cover URL aliases, node selection, missing inventory and
+preflight fallback. The proxy test mounts the real distance-limited low-tier
+component in React Three Fiber with a stub renderer. It found visible geometry
+for all 70 placements without an asset fetch. Summed across the maps, the
+Three scenes held 104 meshes, 2,556 triangles after instancing and 6,720 bytes
+of instance matrices. These are CPU-side scene counts, not frame timings.
+
+The expanded metadata and geometry suite passed all 99 tests and the proxy
+mount passed separately on Node 24.24.0. The delivery reports matched byte
+for byte. The next check is a deliberately rejected close-detail request
+through the actual error boundary, followed by a change in detail level.
+The low-tier mount establishes proxy availability only. Browser pixels,
+GPU and physical-device measurements remain open.
