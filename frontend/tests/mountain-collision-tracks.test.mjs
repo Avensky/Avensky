@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {terrainPatch} from "../src/worldBuilder/document/terrainGrid.ts";
+import {collisionTrackReader} from "../src/worldBuilder/generation/mountain/collisionTrack.ts";
+import {reviewSculptTracks} from "../src/worldBuilder/generation/mountain/vehicleReview.ts";
+
+function tile(xs, height=()=>0) {
+  const rows=xs.map(x=>[3,1,-1,-3].map(z=>[x,height(x,z),z]));
+  return {proposed:terrainPatch("fixture","Synthetic pavement",rows,"#888888"),pavementColumn:1};
+}
+const line=(x,z=0)=>[x,99,z];
+const read=tiles=>collisionTrackReader(tiles)([line(0),line(10)]);
+
+test("reads the normalized pavement diagonal and preserves interior crests",()=>{
+  const result=read([tile([0,10],(x,z)=>x===0 && z>0 ? 2 : 0)]);
+  assert.equal(result.path.length,3);
+  assert.deepEqual(result.path.map(p=>p[0]),[0,5,10]);
+  assert.deepEqual(result.path.map(p=>p[1]),[1,0,0]);
+  const crest=read([tile([0,3,10],x=>x===3 ? 1 : 0)]);
+  assert.ok(crest.path.some(([x,y])=>Math.abs(x-3)<1e-6 && y===1));
+});
+
+test("accepts a continuous shared row but rejects a hole and a second level",()=>{
+  const joined=read([tile([0,4]),tile([4,10])]);
+  assert.equal(joined.path.filter(p=>p[0]===4).length,1);
+  const hole=read([tile([0,4]),tile([4.1,10])]);
+  assert.equal(hole.issue,"coverage-gap");
+  assert.ok(Math.abs(hole.gaps[0].lengthM-.1)<1e-6);
+  const overlap=read([tile([0,10]),tile([4,6],()=>1)]);
+  assert.equal(overlap.issue,"conflicting-surfaces");
+  assert.ok(overlap.witness.upper.y>overlap.witness.lower.y);
+});
+
+test("a submillimetre face interval is unresolved for the shared crest solver",()=>{
+  assert.equal(read([tile([0,.0008,10])]).issue,"short-interval");
+});
+
+test("a truck on the shoulder fails even when the low car fits the pavement",()=>{
+  const probes=[{id:"car",wheelbaseM:2.6,trackWidthM:1.6,clearanceM:.1},
+    {id:"truck",wheelbaseM:6,trackWidthM:2.4,clearanceM:.3}];
+  const review={pathProfile:()=>({maxGrade:0}),crestIntrusion:()=>({stationM:0,intrusionM:0})};
+  const result=reviewSculptTracks({path:[line(0),line(10)],banks:[0,0]},[tile([0,10])],probes,.16,review);
+  assert.equal(result.passes,false);
+  assert.equal(result.vehicles[0].passes,true);
+  assert.deepEqual(result.vehicles[1].tracks.map(side=>side.issue),["coverage-gap","coverage-gap"]);
+});

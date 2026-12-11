@@ -1,0 +1,46 @@
+import type { LayoutObject, V3 } from "../../document/layoutDocument.ts";
+import { distance } from "../linkCurves.ts";
+import { terrainPointReview } from "./pavementReview.ts";
+
+/** Build one index over the selected proposal's normalized collision tiles.
+ * Heights come exclusively from the mesh. The ideal track supplies plan coordinates. */
+export function collisionTrackReader(tiles: readonly {proposed: LayoutObject; pavementColumn: number}[]) {
+  // Slice the physical grid in its existing local frame. This preserves
+  // its triangle diagonal and excludes adjacent shoulder cells.
+  const pavement = tiles.map(({proposed,pavementColumn}) => {
+    const grid = proposed.terrain;
+    if (!grid || !Number.isInteger(pavementColumn) || pavementColumn < 0 || pavementColumn >= grid.columns-1)
+      throw Error("Invalid sculpt pavement column");
+    const points = grid.points.filter((_,i) => i%grid.columns===pavementColumn || i%grid.columns===pavementColumn+1);
+    return {...proposed, terrain:{...grid,columns:2,points}};
+  });
+  const surface = terrainPointReview(pavement);
+  return (track: readonly V3[]) => {
+    const path: V3[] = [];
+    for (let i = 1; i < track.length; i++) {
+      const a = track[i - 1], b = track[i];
+      const span = surface.reviewSpan(a, b);
+      if (span.conflictAt) return { issue: "conflicting-surfaces", segment:i-1, witness:span.conflictAt } as const;
+      if (span.unknownM > 1e-9) return { issue: "coverage-gap", segment:i-1, gaps:span.gaps } as const;
+      const length = distance(a,b);
+      const stations = [0, ...span.stations!, 1].sort((u,v)=>u-v);
+      let previous = -Infinity;
+      for (const t of stations) {
+        if ((t-previous)*length <= 1e-9 || (t!==1 && (1-t)*length <= 1e-9)) continue;
+        previous = t;
+        if (i>1 && t===0) continue;
+        const x = a[0]+t*(b[0]-a[0]), z = a[2]+t*(b[2]-a[2]);
+        const {upper,conflictAt} = surface(x,z);
+        if (conflictAt) return { issue: "conflicting-surfaces", segment:i-1, witness:conflictAt } as const;
+        if (!upper) return { issue: "missing-surface", segment:i-1, x,z } as const;
+        const p: V3 = [x,upper.y,z];
+        // #542 requires millimetre-long axle solver intervals. Preserve a
+        // shorter distinct crease as unresolved evidence instead of smoothing it.
+        if (path.length && distance(path[path.length-1],p)<.001)
+          return { issue: "short-interval", segment:i-1, x,z } as const;
+        path.push(p);
+      }
+    }
+    return {path} as const;
+  };
+}

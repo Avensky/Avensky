@@ -5,7 +5,7 @@ import {pathToFileURL} from "node:url";
 import {terrainPatch} from "../src/worldBuilder/document/terrainGrid.ts";
 import {contourReader} from "../src/worldBuilder/generation/mountain/corridor.ts";
 import {rankProfileCosts} from "../src/worldBuilder/generation/mountain/profileRanking.ts";
-import {reviewRankedTracks} from "../src/worldBuilder/generation/mountain/vehicleReview.ts";
+import {reviewRankedTracks,reviewSculptTracks} from "../src/worldBuilder/generation/mountain/vehicleReview.ts";
 
 import {sculptPreview} from "../src/worldBuilder/generation/mountain/sculptPreview.ts";
 
@@ -15,8 +15,8 @@ const [{pathProfile},{crestIntrusion}]=await Promise.all(files.map(file=>import(
 const makeTerrain=width=>terrainPatch("synthetic","Synthetic descent",[-width,width].map(z=>
   [[0,1.6,z],[10,1.5,z],[20,0,z]]),"#888888");
 const terrain=makeTerrain(2);
-const controls=(height)=>[
-  {design:[0,1.6,0],bankDeg:0},{design:[10,height,0],bankDeg:2},{design:[20,0,0],bankDeg:0},
+const controls=(height,bankDeg=2)=>[
+  {design:[0,1.6,0],bankDeg:0},{design:[10,height,0],bankDeg},{design:[20,0,0],bankDeg:0},
 ];
 const ranking=rankProfileCosts([{id:"match",keys:controls(1.5)},{id:"raised",keys:controls(1.54)}],
   {halfCurveM:5,maxGradeChangePerM:.02},.25,contourReader([terrain]),1);
@@ -33,5 +33,14 @@ const narrow=sculptPreview(selected.cost.profile,[terrain],shoulder);
 assert.equal(narrow.kind,"unsurveyed");
 const wide=sculptPreview(selected.cost.profile,[makeTerrain(6)],shoulder);
 assert.equal(wide.kind,"preview");
-console.log(JSON.stringify({basis:"synthetic_assumed_design",maxTrackGrade:.155,...review,
+const collision=reviewSculptTracks(selected.cost.profile,[wide],probes,.155,{pathProfile,crestIntrusion});
+assert.equal(collision.passes,false);
+assert.ok(collision.vehicles.every(vehicle=>vehicle.tracks.every(side=>side.grade>.16 && side.marginM>0)));
+const revised=rankProfileCosts([{id:"reduced-bank",keys:controls(1.5,.8)}],
+  {halfCurveM:5,maxGradeChangePerM:.02},.25,contourReader([terrain]),1).ranked[0];
+const revisedSculpt=sculptPreview(revised.cost.profile,[makeTerrain(6)],shoulder);
+assert.equal(revisedSculpt.kind,"preview");
+const reducedBank=reviewSculptTracks(revised.cost.profile,[revisedSculpt],probes,.155,{pathProfile,crestIntrusion});
+assert.equal(reducedBank.passes,true);
+console.log(JSON.stringify({basis:"synthetic_assumed_design",maxTrackGrade:.155,...review,collision,reducedBank,
   shoulder:{missingOnNarrow:narrow.missing,wideEarthwork:wide.earthwork}},null,2));

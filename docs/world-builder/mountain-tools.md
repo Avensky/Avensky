@@ -765,3 +765,34 @@ All 109 tests passed with zero skips. Changed-file lint and strict mountain
 TypeScript passed. Next resample the selected wheel paths on the final
 collision triangles before accepting their grades. Site surveys, access
 verification and moving suspension evidence remain outstanding.
+
+### A5 handoff for #542 — grade on final pavement triangles
+
+From A5 parent `b13864afccd0325078eb2dd2158a525b8d64d629`, the study above
+now also runs `reviewSculptTracks` on the selected sculpt. Supply
+`[preview]` from a successful `sculptPreview`, or `result.tiles` from a
+successful tiled preview, along with the selected profile, vehicle probes,
+grade limit and the two #542 solvers. Each tile carries its pavement column.
+The review intersects each wheel path with the final normalized pavement
+faces, including the diagonal. It records gaps, conflicting surfaces and
+intervals below the axle solver's 1 mm resolution. Shoulder cells cannot
+supply missing pavement.
+
+Run the same two commands above with #542 at
+`94bc6b00d6a55a62702a1ae567606e70a69285c0`. On the synthetic 20 m
+descent, the 2° bank control passed ideal track screening but all four
+final pavement tracks exceeded the 15.5% test limit. Rebuilding with a
+0.8° bank control kept the endpoint heights and both shoulders fixed.
+
+| Synthetic peak bank control | Max final track grade | Minimum low-car crest margin | Minimum truck crest margin |
+| --- | ---: | ---: | ---: |
+| 2° | 16.047% | 82.4 mm | 224.7 mm |
+| 0.8° | 15.419% | 85.9 mm | 232.1 mm |
+
+Each track had 81 mesh stations. All 113 focused tests passed with zero
+skips, along with changed-file lint and strict mountain TypeScript. The
+elevations and probe dimensions in this fixture are assumed. Neither site
+has survey evidence from this study. Moving suspension, wheel contact and
+device runs are still pending. Next compare the same selected design across
+tile splits on a curved descent and locate any failing grade by station
+for the road reviewer.

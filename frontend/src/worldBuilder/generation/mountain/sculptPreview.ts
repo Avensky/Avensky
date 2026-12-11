@@ -55,7 +55,7 @@ function prepareStrip({sections,missing}: ReturnType<typeof surveyStrip>, limit:
   return {kind:"ready", rows, pavement, columns, pavementColumn:counts[1]-1} as const;
 }
 
-function preview(rows: V3[][], pavement: V3[][], ground: LayoutObject[], suffix: string) {
+function preview(rows: V3[][], pavement: V3[][], ground: LayoutObject[], suffix: string, pavementColumn: number) {
   const proposed = terrainPatch("a5-sculpt"+suffix,"Mountain preview",rows,"#817c64","terrain-grid","firm");
   const design = terrainPatch("a5-design"+suffix,"Pavement comparison",pavement,"#454545","terrain-grid","firm");
   // Round the independent pavement edges in the same horizontal frame
@@ -87,13 +87,13 @@ function preview(rows: V3[][], pavement: V3[][], ground: LayoutObject[], suffix:
   if (after.unknownM2 > 0 || after.cuts.length || depressions.length)
     return {kind:"surface-review",after,depressions} as const;
   const before = reviewPavement(design,ground);
-  return {kind:"preview", proposed, before, after, earthwork} as const;
+  return {kind:"preview", proposed, pavementColumn, before, after, earthwork} as const;
 }
 
 export function sculptPreview(profile: Profile, ground: LayoutObject[], controls: Controls) {
   const data = prepare(profile,ground,controls,4096);
   if (data.kind !== "ready") return data;
-  const result = preview(data.rows,data.pavement,ground,"");
+  const result = preview(data.rows,data.pavement,ground,"",data.pavementColumn);
   if (result.kind !== "preview") return result;
   const overlap = sculptOverlap([result.proposed]);
   if (overlap) return {kind:"overlap-review",overlap} as const;
@@ -136,7 +136,7 @@ function tileStrip(data: ReturnType<typeof prepareStrip>, ground: LayoutObject[]
   let previous: V3[] | undefined;
   for (let start=0; start<data.rows.length-1; start+=stride) {
     const end = start+stride+1;
-    const tile = preview(data.rows.slice(start,end),data.pavement.slice(start,end),ground,"-"+start);
+    const tile = preview(data.rows.slice(start,end),data.pavement.slice(start,end),ground,"-"+start,data.pavementColumn);
     if (tile.kind !== "preview") return {...tile,start};
     if (previous) {
       const incoming = endRow(tile.proposed,false);
