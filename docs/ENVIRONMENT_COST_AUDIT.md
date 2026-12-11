@@ -519,3 +519,28 @@ rendered appearance, damage simulation or device timing was measured.
 Next compare the same joints using the Rust export's rounded collider
 vertices. Retain intentional openings and report the responsible panel IDs.
 Tunnel delivery sizes remain unverified.
+
+### Installed guardrail joints (parent 5ca90f788c9f2883748cd5e8989796e0144322ef)
+
+Run the offline Cargo and Node parity command above. The report now gives
+the largest projected separation between installed Rapier hulls within
+each authored run, with both panel IDs. Vertex order comes from matching
+the exported coordinates to the editor corners. Missing boxes are reported
+individually and break the chain. The existing 1 mm review threshold applies
+to joints as well as individual boxes.
+
+Across 20 saved layouts, 14,820 installed boxes supplied 7,060 internal
+joints. The largest projected gap was 0.200 mm rounded up, between
+`@sd-coast-link-rail-1-91:2` and `@sd-coast-link-rail-1-91:3` in Mini
+San Diego. The five synthetic layouts supplied 260 additional joints.
+A separate fault fixture shifted two beams by 0.75 mm each. Both corner
+checks passed individually, and the joint check caught their 1.50 mm gap.
+
+Two Rust exports produced byte-identical reports. All 93 Node tests in
+the preceding suite (including the guardrail parity and joint files) and
+both Python atlas tests passed. The environment audit still counted 3,455
+kit panels and 221,120 instance-matrix bytes. These results cover static
+collision and declared resources. Impact behavior and device costs remain open.
+
+Next, compare individual city-prop collision parts on the saved maps.
+A placement can retain collision while using different parts from the catalog.

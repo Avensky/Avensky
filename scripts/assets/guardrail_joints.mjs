@@ -57,46 +57,53 @@ function end(panel,sign) {
   return [x+along*Math.cos(yaw),y+sign*(panel.parts[0].rise??0)*panel.size[1]/2,z-along*Math.sin(yaw)];
 }
 
-export function railJoints(objects,emitted=railObjects(objects)) {
-  const actual=new Map(emitted.map(o=>[o.id,o]));
-  if (actual.size!==emitted.length) throw Error("Duplicate rail identity");
+export function* fittedRuns(objects,panels=railObjects(objects)) {
   const groups=new Map();
-  for (const panel of railObjects(objects)) {
+  for (const panel of panels) {
     if (!panel.id.startsWith("@")) continue;
     const parent=railParent(panel.id);
     if (!groups.has(parent)) groups.set(parent,[]);
     groups.get(parent).push(panel);
   }
-  const report={runs:0,joints:0,solid:0,maxEndOffsetM:0,maxSeparationM:0,issues:[]};
   for (const o of objects) {
     const expected=groups.get(o.id);
     if (!expected) continue;
     let index=0;
     for (const n of runLengths(o,objects,expected.length)) {
       if (!n) continue;
-      report.runs++;
-      let previous;
-      for (let i=0;i<n;i++) {
-        const ref=expected[index++],panel=actual.get(ref.id);
-        if (!panel || panel.solid!==ref.solid) throw Error("Missing panel or changed mask "+ref.id);
-        const parts=panel.parts.filter(p=>p.shape==="box" && p.solid!==false);
-        if (panel.solid && (parts.length!==1 || ![...panel.size,...parts[0].size].every(v=>Number.isFinite(v) && v>0))) throw Error("Expected one fitted beam "+ref.id);
-        const box=panel.solid?corners(panel,parts[0]):null;
-        if (previous) {
-          const offset=Math.hypot(...difference(end(previous.panel,1),end(panel,-1)));
-          if (!Number.isFinite(offset)) throw Error("Invalid panel end "+ref.id);
-          const gap=box?separation(previous.box,box):null;
-          report.joints++;
-          report.maxEndOffsetM=Math.max(report.maxEndOffsetM,offset);
-          if (box) {
-            report.solid++;
-            report.maxSeparationM=Math.max(report.maxSeparationM,gap);
-          }
-          if (offset>.001 || (gap!==null && gap>.001))
-            report.issues.push({before:previous.panel.id,after:panel.id,endOffsetM:offset,separationM:gap});
+      yield expected.slice(index,index+n);
+      index+=n;
+    }
+  }
+}
+
+export function railJoints(objects,emitted=railObjects(objects)) {
+  const actual=new Map(emitted.map(o=>[o.id,o]));
+  if (actual.size!==emitted.length) throw Error("Duplicate rail identity");
+  const report={runs:0,joints:0,solid:0,maxEndOffsetM:0,maxSeparationM:0,issues:[]};
+  for (const run of fittedRuns(objects)) {
+    report.runs++;
+    let previous;
+    for (const ref of run) {
+      const panel=actual.get(ref.id);
+      if (!panel || panel.solid!==ref.solid) throw Error("Missing panel or changed mask "+ref.id);
+      const parts=panel.parts.filter(p=>p.shape==="box" && p.solid!==false);
+      if (panel.solid && (parts.length!==1 || ![...panel.size,...parts[0].size].every(v=>Number.isFinite(v) && v>0))) throw Error("Expected one fitted beam "+ref.id);
+      const box=panel.solid?corners(panel,parts[0]):null;
+      if (previous) {
+        const offset=Math.hypot(...difference(end(previous.panel,1),end(panel,-1)));
+        if (!Number.isFinite(offset)) throw Error("Invalid panel end "+ref.id);
+        const gap=box?separation(previous.box,box):null;
+        report.joints++;
+        report.maxEndOffsetM=Math.max(report.maxEndOffsetM,offset);
+        if (box) {
+          report.solid++;
+          report.maxSeparationM=Math.max(report.maxSeparationM,gap);
         }
-        previous={panel,box};
+        if (offset>.001 || (gap!==null && gap>.001))
+          report.issues.push({before:previous.panel.id,after:panel.id,endOffsetM:offset,separationM:gap});
       }
+      previous={panel,box};
     }
   }
   return report;

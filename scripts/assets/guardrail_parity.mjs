@@ -6,6 +6,7 @@ import {join, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {isFence} from "../../frontend/src/worldBuilder/fences/catalog.ts";
 import {railObjects} from "../../frontend/src/worldBuilder/fences/railRuns.ts";
+import {fittedRuns,separation} from "./guardrail_joints.mjs";
 import {corners} from "./guardrail_placements.mjs";
 import {savedLayouts} from "./authored_tunnels.mjs";
 
@@ -96,20 +97,21 @@ export function parityReport(cases,exported) {
 // (about 3 km), a 1 mm screen allows rounding in both placement and rotation.
 const toleranceM=.001;
 
-function hullError(expected,actual) {
+function matchHull(expected,actual) {
   if (!Array.isArray(actual) || actual.length!==8 || actual.some(v=>
       !Array.isArray(v) || v.length!==3 || !v.every(Number.isFinite)))
     throw Error("Expected eight finite rail corners");
   // Convex hull vertex order is independent of the authoring order.
   const remaining=actual.slice();
+  const vertices=[];
   let worst=0;
   for (const [x,y,z] of expected) {
     const distances=remaining.map(([a,b,c])=>Math.hypot(x-a,y-b,z-c));
     const nearest=Math.min(...distances);
-    remaining.splice(distances.indexOf(nearest),1);
+    vertices.push(remaining.splice(distances.indexOf(nearest),1)[0]);
     worst=Math.max(worst,nearest);
   }
-  return worst;
+  return {errorM:worst,vertices};
 }
 
 export function collisionReport(cases,exported) {
@@ -117,7 +119,10 @@ export function collisionReport(cases,exported) {
   return report.map((entry,i)=>{
     const [masks,hulls]=exported[i];
     if (!Array.isArray(hulls) || hulls.length!==masks.length) throw Error("Incomplete rail hull export");
-    const byId=new Map(railObjects(cases[i].layout.objects).filter(metal).map(o=>[o.id,o]));
+    const objects=cases[i].layout.objects;
+    const panels=railObjects(objects);
+    const byId=new Map(panels.filter(metal).map(o=>[o.id,o]));
+    const fittedHulls=new Map();
     let checkedBoxes=0, maxCornerErrorM=0;
     for (const [index,[id]] of masks.entries()) {
       const panel=byId.get(id);
@@ -131,15 +136,34 @@ export function collisionReport(cases,exported) {
       const remaining=actual.slice();
       for (const part of expected) {
         const target=corners(panel,part);
-        const errors=remaining.map(hull=>hullError(target,hull));
-        const errorM=Math.min(...errors);
-        remaining.splice(errors.indexOf(errorM),1);
+        const matches=remaining.map(hull=>matchHull(target,hull));
+        const best=matches.reduce((a,b)=>a.errorM<=b.errorM?a:b);
+        const {errorM,vertices}=best;
+        remaining.splice(matches.indexOf(best),1);
+        if (id.startsWith("@") && expected.length===1) fittedHulls.set(id,vertices);
         checkedBoxes++;
         maxCornerErrorM=Math.max(maxCornerErrorM,errorM);
         if (errorM>toleranceM) entry.issues.push({id,errorM});
       }
     }
-    return {...entry,checkedBoxes,maxCornerErrorM,toleranceM};
+    let installedJoints=0, maxJointSeparationM=0, worstJoint=null;
+    for (const run of fittedRuns(objects,panels)) {
+      for (let j=1;j<run.length;j++) {
+        const before=run[j-1].id, after=run[j].id;
+        const first=fittedHulls.get(before), second=fittedHulls.get(after);
+        // Missing solid boxes already have a per-panel failure. Visual-only
+        // panels and separate runs do not create physical joints.
+        if (!first || !second) continue;
+        const separationM=separation(first,second);
+        installedJoints++;
+        if (separationM>maxJointSeparationM) {
+          maxJointSeparationM=separationM;
+          worstJoint={before,after};
+        }
+        if (separationM>toleranceM) entry.issues.push({before,after,separationM});
+      }
+    }
+    return {...entry,checkedBoxes,maxCornerErrorM,installedJoints,maxJointSeparationM,worstJoint,toleranceM};
   });
 }
 

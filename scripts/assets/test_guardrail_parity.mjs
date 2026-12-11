@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import {railChord} from "../../frontend/src/worldBuilder/generation/roadEdges.ts";
+import {railObjects} from "../../frontend/src/worldBuilder/fences/railRuns.ts";
+import {corners} from "./guardrail_placements.mjs";
 import {collisionReport,compareMasks,editorMasks,parityReport,railCases} from "./guardrail_parity.mjs";
 
 test("equal totals cannot hide missing, extra, disabled or changed rail masks",()=>{
@@ -79,4 +82,32 @@ test("a rotated graded beam checks every installed vertex and rejects stale or e
   for (const boxes of [[],[points,points]]) assert.equal(check(boxes).issues[0].installedBoxes,boxes.length);
   assert.throws(()=>check([points.slice(1)]),/eight finite/);
   assert.throws(()=>collisionReport(cases,[[masks,[]]]),/Incomplete/);
+});
+
+test("two submillimetre panel shifts can open a failing installed joint",()=>{
+  const source=[
+    railChord("west",[0,2,0],[5,2,0]),
+    railChord("east",[10,3,4],[15,4,4]),
+  ];
+  const panels=railObjects(source);
+  const masks=editorMasks(source).toReversed();
+  const offsets=new Map([["@west:0",-.00075],["@west:1",.00075]]);
+  const boxes=masks.map(([id,,solid])=>{
+    if(!solid) return [];
+    const panel=panels.find(o=>o.id===id);
+    const shift=offsets.get(id)??0;
+    return [corners(panel,panel.parts[0]).toReversed().map(([x,y,z])=>[x+shift,y,z])];
+  });
+  const [row]=collisionReport([{name:"joint fixture",layout:{objects:source}}],[[masks,boxes]]);
+  assert.ok(row.maxCornerErrorM<row.toleranceM);
+  assert.equal(row.installedJoints,2);
+  assert.ok(Math.abs(row.maxJointSeparationM-.0015)<1e-9);
+  assert.equal(row.issues.length,1);
+  assert.deepEqual(row.worstJoint,{before:"@west:0",after:"@west:1"});
+  assert.deepEqual(row.issues[0],{...row.worstJoint,separationM:row.maxJointSeparationM});
+
+  boxes[masks.findIndex(([id])=>id==="@west:1")]=[];
+  const [missing]=collisionReport([{name:"missing beam",layout:{objects:source}}],[[masks,boxes]]);
+  assert.equal(missing.installedJoints,1);
+  assert.deepEqual(missing.issues,[{id:"@west:1",expectedBoxes:1,installedBoxes:0}]);
 });
