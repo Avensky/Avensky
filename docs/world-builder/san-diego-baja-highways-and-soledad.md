@@ -2062,3 +2062,45 @@ node frontend/scripts/ysidro-exit-profile.mjs "$CORE"
 The JSON reports the target revision and blob, both waypoints, barrier
 witness, deck edge and downstream tie-in budgets. The script, its two
 focused tests and this checkpoint constitute the branch handoff.
+
+### Internacional terminal-mouth descent to port waypoint 47
+
+Road Integration rejected the source-only one-way fixture
+`candidate-internacional-mouth-to-port-47` for installation. The alternative
+continues along the incoming lane to the terminal deck mouth, makes a 20 m
+radius right turn and rejoins the port lane tangent at waypoint 47. It leaves
+the side parapet at the original 21–22 chord intact.
+
+On World Core `c6c2e7f5da359af3bd1ba3e2f666be3898fd8498`, the 3.6 m wide
+trial has 100.660 m of run. The greatest sampled longitudinal grade across
+the two edges and center was 8.746%, within the 11.5% design budget. Clearance
+failed. At station 9.741 m (X 1570.295, Z 2437.886), the candidate is at
+Y 16.339 and the solid Aeropuerto pavement is at Y 16.650. Its surface
+lies 0.311 m above the proposed pavement there. The probe also
+flags the airport parapet and Centro pavement for review. It samples authored
+triangles every 0.25 m or less along three tracks. Distances describe the
+game mesh. Native vehicle contacts, a directed GPS integration, real-world
+turn permissions and a driven crossing remain outstanding.
+
+From the #542 checkout, set CORE to the #520 checkout above, with Node 24
+and locked frontend dependencies in both. Run in Bash:
+
+```bash
+flags=(--v8-pool-size=1 --wasm-num-compilation-tasks=1 --liftoff-only --max-semi-space-size=1 --max-old-space-size=128)
+run=$(mktemp -d)
+AVENSKY_GARAGE_TRIP_ROUTE="$run/route.json" node "${flags[@]}" "$CORE/frontend/tests/regional-garage-trip-route.test.mjs"
+for suite in frontend/tests/geo-{ysidro-mouth-candidate,ysidro-exit-profile,ramp-end-seam,road-surface-seams}.test.mjs; do
+  node "${flags[@]}" "$suite" || exit 1
+done
+node frontend/scripts/ysidro-mouth-candidate.mjs "$CORE" "$run/route.json"
+node frontend/scripts/ysidro-mouth-candidate.mjs "$CORE" "$run/route.json" --mesh > "$run/candidate.json"
+```
+
+The route export and 11 focused checks passed. The report and mesh are
+diagnostic exports. The three changed files from parent
+`750e9e4331243c9dbd1d42d5f3e28989d4b2907d` are the candidate script,
+its clear/blocked control test and this checkpoint. Independent Validation
+can replay the named mesh against the Aeropuerto pavement at the reported
+station. Road Integration retains the connector: next test a departure on
+the port side of the junction with a local opening and enough run to ease
+both ends. World Core's driven crossing still depends on a clear connector.
