@@ -23,11 +23,12 @@ export function terrainReader(objects: LayoutObject[]) {
 // for previews which separately quantify overlapping area on every tile.
 export function contourReader(objects: LayoutObject[]) {
   const survey = terrainPointReview(objects);
-  return (x: number, z: number): Ground => {
+  const read = (x: number, z: number): Ground => {
     const { upper, conflictAt } = survey(x, z);
     if (conflictAt) return { kind: "unsurveyed", conflictAt };
     return upper ? { kind: "terrain", y: upper.y } : { kind: "unsurveyed" };
   };
+  return Object.assign(read, { reviewSpan: survey.reviewSpan });
 }
 
 export function groundHeight(g: Ground) {
@@ -38,7 +39,10 @@ export function groundHeight(g: Ground) {
   return g.y;
 }
 
-type SpanSurvey = { read: (x: number, z: number) => Ground; maxStepM: number };
+type SpanSurvey = {
+  read: ((x:number,z:number)=>Ground) & { reviewSpan?: ReturnType<typeof contourReader>["reviewSpan"] };
+  maxStepM: number;
+};
 
 // One ordered row of alternatives per cross-section. Minimize integrated
 // absolute vertical correction, breaking ties by shorter length then input
@@ -68,6 +72,10 @@ export function contourPath(rows: readonly (readonly Candidate[])[], maxGrade = 
         if (d < .001 || Math.abs(design[1] - a[1]) > maxGrade * d + 1e-9) continue;
         const count = survey ? Math.ceil(d / survey.maxStepM) : 1;
         if (count > 100_000) throw Error("Too many samples per span");
+        // Cost quadrature can step over a hole or a second surface.
+        // Readers backed by collision triangles can check the entire chord.
+        const coverage = survey?.read.reviewSpan?.(a,design);
+        if (coverage && (coverage.conflict || coverage.unknownM > 1e-9)) continue;
         const interior: Candidate[] = [];
         let cost = prev.cost, last = prev.delta;
         for (let j = 1; j <= count; j++) {

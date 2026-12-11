@@ -208,3 +208,33 @@ test("point survey distinguishes an empty cell, an agreeing seam and a three-lay
   near(contourReader([base,high])(32,2).y,.000008);
   assert.deepEqual(contourReader([base,{...low,solid:false}])(32,2),terrain(0));
 });
+
+test("contour spans reject narrow conflicting layers between samples and keep a clear detour",()=>{
+  const patch=(id,y,x0,x1,z0,z1)=>terrainPatch(id,id,[z0,z1].map(z=>
+    [x0,x1].map(x=>[x,y,z])),"#888888");
+  const base=patch("base",0,0,20,-1,5), lens=patch("buried",-2,3.1,3.2,-1,.5);
+  const rows=[[point(0,0,0)],[point(10,0,0),point(10,0,4)],[point(20,0,0)]];
+  const read=contourReader([base,lens]);
+  for (const maxStepM of [100,1,.05]) {
+    const result=contourPath(rows,.16,{read,maxStepM});
+    assert.equal(result.samples[1],rows[1][1]);
+  }
+  const review=read.reviewSpan(rows[0][0].design,rows[1][0].design);
+  near(review.conflictAt.fraction,.31);
+  assert.equal(review.conflictAt.lower.id,"buried");
+  near(review.unknownM,0);
+});
+
+test("a narrow hole blocks a terrain chord in both directions without inventing ground",()=>{
+  const slab=(id,a,b)=>terrainPatch(id,id,[-1,1].map(z=>[[a,0,z],[b,0,z]]),"#888888");
+  const rows=[[point(0,0,0)],[point(10,0,0)]];
+  const read=contourReader([slab("left",-1,3.1),slab("right",3.2,11)]);
+  for (const path of [rows,rows.toReversed()]) {
+    assert.deepEqual(contourPath(path,.16,{read,maxStepM:1}),{blockedRow:1});
+    const span=read.reviewSpan(path[0][0].design,path[1][0].design);
+    near(span.unknownM,.1);
+    assert.equal(span.conflictAt,null);
+  }
+  const continuous=contourReader([slab("left",-1,3.1),slab("right",3.1,11)]);
+  near(contourPath(rows,.16,{read:continuous,maxStepM:1}).lengthM,10);
+});

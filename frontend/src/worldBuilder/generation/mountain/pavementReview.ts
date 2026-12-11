@@ -187,7 +187,7 @@ function layerRange(faces:Iterable<GroundFace>, p:V3) {
 // single ground layer, including at shared triangle edges and vertices.
 export function terrainPointReview(ground:LayoutObject[]) {
   const candidatesFor=indexGround(ground);
-  return (x:number,z:number)=>{
+  const read=(x:number,z:number)=>{
     const p:V3=[x,0,z];
     const active=[];
     for (const face of candidatesFor(bounds([p]))) {
@@ -197,6 +197,7 @@ export function terrainPointReview(ground:LayoutObject[]) {
     }
     return layerRange(active,p);
   };
+  return Object.assign(read,{reviewSpan:edgeReader(candidatesFor)});
 }
 
 // Height differences are linear between endpoints. Compare the full
@@ -232,7 +233,10 @@ export function atStation(witness:Conflict|null, fromM:number, toM:number) {
 /** One spatial index for a batch of projected edge segments. Preserve
  * both signed extremes since a smaller opposite face can reverse a cut. */
 export function terrainEdgeReview(ground: LayoutObject[], exclude?: string) {
-  const candidatesFor = indexGround(ground,exclude);
+  return edgeReader(indexGround(ground,exclude));
+}
+
+function edgeReader(candidatesFor:ReturnType<typeof indexGround>) {
   return (a: V3, b: V3) => {
     const intervals = [];
     const point = (t:number) => a.map((v,k) => v+t*(b[k]-v)) as V3;

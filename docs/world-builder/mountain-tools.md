@@ -22,8 +22,10 @@ No district geometry, GIS, link permissions or runtime changes.
 3. A5.2 calls `contourPath(rows, .16, { read: contourReader(objects), maxStepM: 1 })` with one fixed candidate at each end.
    Alternatives should form a narrow corridor with legal transitions
    between successive rows. The integrated absolute correction
-   is a centerline area proxy. It cannot detect gaps between samples,
-   crossing roads, switchback radius or swept clearance. A blocked row
+   is a sampled centerline area proxy. Pass the contour reader directly
+   to check triangle coverage between samples. Plain callbacks only
+   check sample points. Neither checks switchback radius or swept
+   clearance. A blocked row
    needs evidence or a new alignment. The row controls remain in
    `samples`. Archive `observations` for the winning spans, including
    intermediate terrain and linearly interpolated design positions.
@@ -595,3 +597,22 @@ plus changed-file ESLint and strict mountain TypeScript. Reproduce with
 offline synthetic checks. No Highland or Soledad survey, installed
 geometry, driving or device results. Next check a narrow conflicting
 interval between point samples before accepting a contour span.
+
+## A5.2 · Continuous contour coverage · parent `98d917d662402b633dbe2848c3a0bb7924a7975c`
+
+Two synthetic 100 mm intervals passed between metre-spaced probes.
+One had no ground, the other a buried second layer. Reusing the point
+reader's triangle index for each candidate chord now blocks the hole
+in both directions and selects the supported detour around the buried
+layer at 0.05, 1 and 100 m probe spacing. Adjacent slabs still connect.
+
+For #542 call `read.reviewSpan(a,b)` on design endpoints in projected
+metres to inspect `gaps`, `unknownM` and `conflictAt`. A plain callback
+has no triangle evidence. Correction costs still use sampled heights.
+The check covers the centerline only. Keep the strip and vehicle reviews.
+
+The same five suites passed 97 tests without skips on Node 24.22.3.
+Changed-file ESLint and strict mountain TypeScript passed. Both new
+cases are in `tests/mountain-tools.test.mjs`. No live or survey changes.
+Next compare contour costs across a narrow ridge between samples using
+the clipped face endpoints. Highland and Soledad still need surveyed inputs.
