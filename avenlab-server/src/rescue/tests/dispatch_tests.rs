@@ -493,3 +493,89 @@ fn recall_patrol(cancel_at_stop: bool) {
         println!("{tag} {}", json!({"frames":frames}));
     }
 }
+
+#[test]
+fn stopped_patrol_handoff_to_second_caller() {
+    let (mut room, first, start) = denied_low_hail("target", 1.);
+    let second = room.physics.vehicles["helper"].body;
+    let dest = start + vector![7., 0., -2.];
+    room.physics.bodies[second].set_position(Isometry::translation(dest.x, dest.y, dest.z), true);
+    room.physics.bodies.propagate_modified_body_positions_to_colliders(&mut room.physics.colliders);
+    room.physics.query_pipeline.update(&room.physics.colliders);
+    room.physics.vehicles.get_mut("helper").unwrap().tires.depth = 0.8;
+    assert_eq!(room.roadside("target", "call").unwrap()["dispatch"]["id"], 3);
+    let (tx, mut rx) = crate::outbox::channel();
+    room.game.clients.insert("target".into(), tx);
+    let (tx, mut second_rx) = crate::outbox::channel();
+    room.game.clients.insert("helper".into(), tx);
+    let mut cancelled_ticket = None;
+    let mut released = None;
+    let mut frames = Vec::new();
+    for tick in 0..=2400 {
+        room.game.tick = tick;
+        room.physics.simulation_time_s = tick as f64/60.;
+        match tick {
+            600 => { room.roadside("target", "cancel").unwrap(); }
+            630 => { assert_eq!(room.roadside("target", "call").unwrap()["dispatch"]["id"], 3); }
+            1260 => {
+                cancelled_ticket = Some(room.physics.vehicles["target"].tires.request.as_ref().unwrap().ticket.clone());
+                room.roadside("target", "cancel").unwrap();
+                assert!(room.unit_available(3, "helper"));
+            }
+            1290 => {
+                let reply = room.roadside("helper", "call").unwrap();
+                assert_eq!(reply["dispatch"]["id"], 3);
+                assert_eq!(reply["dispatch"]["eta"], 12);
+                let job = room.physics.vehicles["helper"].tires.request.as_ref().unwrap();
+                assert_ne!(&job.ticket, cancelled_ticket.as_ref().unwrap());
+            }
+            1320 => {
+                assert!(room.roadside("target", "call").unwrap()["dispatch"].is_null());
+                room.roadside("target", "cancel").unwrap();
+                assert!(room.rescue_command("helper", "rescue_accept", cancelled_ticket.as_ref().unwrap()).is_err());
+            }
+            2370 => {
+                released = Some(*room.physics.bodies[second].linvel());
+                room.roadside("helper", "cancel").unwrap();
+            }
+            _ => {}
+        }
+        room.service_roadside();
+        if tick >= 1260 {
+            assert_eq!(room.unit_available(3, "target"), !(1290..2370).contains(&tick));
+            assert!(room.physics.vehicles["target"].tires.request.is_none());
+        }
+        assert_eq!(room.physics.bodies[first].linvel().norm(), 0., "former caller pulled at {tick}");
+        let velocity = room.physics.bodies[second].linvel();
+        if let Some(v) = released { assert_eq!(*velocity, v); }
+        else if tick < 2250 { assert_eq!(velocity.norm(), 0.); }
+        else { assert!(velocity.dot(&(anchor(3, &room.physics.soil.fleet[3]) - dest)) > 0.); }
+        if tick % 30 != 0 { continue; }
+        let packet: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        let second_packet: Value = serde_json::from_str(&second_rx.try_recv().unwrap()).unwrap();
+        if tick >= 1230 {
+            let unit = |packet: &Value| packet["patrols"].as_array().unwrap().iter()
+                .find(|p| p["id"] == 3).cloned().unwrap();
+            assert_eq!(unit(&packet), unit(&second_packet), "viewers disagree at {tick}");
+            let patrols = packet["patrols"].as_array().unwrap();
+            let attached: Vec<_> = patrols.iter().filter(|p| !p["target"].is_null()).collect();
+            assert_eq!(attached.len(), usize::from((2010..2370).contains(&tick)));
+            if let Some(p) = attached.first() {
+                assert_eq!(p["id"], 3);
+                assert_eq!(p["pulling"], tick >= 2250);
+                let lead = anchor(3, &room.physics.soil.fleet[3]);
+                let endpoint: [f32; 3] = hitch(&room.physics.bodies[second],
+                    &room.physics.vehicles["helper"], lead).into();
+                assert_eq!(p["target"], json!(endpoint), "wrong vehicle hitch at {tick}");
+            }
+            assert_eq!(packet["cables"], json!([]));
+        }
+        if matches!(tick, 1170 | 1230 | 1260 | 1290 | 1350 | 1980 | 2010 | 2220 | 2250 | 2370 | 2400) {
+            frames.push(packet);
+        }
+    }
+    assert!(room.physics.soil.completed_rescues.is_empty());
+    if std::env::var_os("AVENSKY_TOW_TRACE").is_some() {
+        println!("TOW_HANDOFF {}", json!({"frames":frames}));
+    }
+}

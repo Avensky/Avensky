@@ -631,3 +631,33 @@ Next exercise a second distressed caller claiming the freed patrol
 during the cancellation window. This run verified service ticks and
 generated geometry. Red hook identity, Sierra mesh fit, live clients
 and physical controls remain unverified.
+
+## TW-01 · Released patrol serves a second caller
+
+Parent `b141a33610d7061000b81fa90063a9ae9b359b06`. The first Harbor
+BRZ cancelled while patrol 3 was stopped. Half a second later a
+distressed Sierra offset by +7 m in X and −2 m in Z received the unit
+and a new 12 s driver window. A subsequent BRZ call received no unit.
+Cancelling that call left the Sierra's ticket active.
+
+The exploratory server trace and the regression agreed. The replacement
+attached at 33.5 s and pulled at 37.5 s. The BRZ received no impulse at
+any service tick. The two vehicle observers received matching patrol
+records, and the advertised endpoint matched the Sierra hitch. Releasing
+at 39.5 s cleared the line and stopped further impulses. No reward was
+issued. No dispatch or input tuning was necessary.
+
+Run the rescue and trailer command above with the tow trace enabled.
+Add `--handoff` to the cable replay alongside `--stop-recall`, `--recall`,
+`--low-route`, `--approach` and `--viewer`. The renderer produced 12
+segments at slack and at first pull, then zero at release. Maximum
+endpoint error was 2.50 mm rounded up, including the segment overlap.
+The combined DR/TW replay exercised 35 Rust tests. All 20 focused
+keyboard/gamepad/touch, tire-mark and recovery-fleet tests passed, as did
+changed-script ESLint. This is offline server service and generated mesh
+evidence with fixed chassis positions. No live sockets or physical devices.
+
+Next, check a Sierra disconnect after the replacement patrol has attached.
+The departed car must not leave an occupied unit or a stale cable in the
+other viewer's next packet. The in-game identity of the reported red
+hook and the Sierra's visible attachment fit remain unverified.
