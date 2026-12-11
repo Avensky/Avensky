@@ -554,3 +554,31 @@ test("Junction Block supports a car-sized turn from the lowered entrance into N1
   const post=colliderBox("bay-post","wall",[bayX+.89,4,bayZ-1.8],[.04,.7,.04]);
   assert.equal(screen(parseLayoutText(layoutJSON({...layout,objects:[...layout.objects,post]}))),post.id);
 });
+
+test("the saved N1 approach clears a continuous body envelope inbound and in reverse", async () => {
+  const {junctionBlockLayout,junctionBlockParkingApproach}=await import("./fixtures/junctionBlock.mjs");
+  const {junctionParkingSweep}=await import("./fixtures/junctionParkingSweep.mjs");
+  const layout=parseLayoutText(junctionBlockLayout());
+  const bay=layout.objects.find(o=>o.name==="Visitor parking · N1");
+  const poses=junctionBlockParkingApproach(bay);
+  const reverse=[...poses].reverse();
+  const clear=makeWorld(layout);
+  try {
+    assert.equal(junctionParkingSweep(clear,poses),null);
+    assert.equal(junctionParkingSweep(clear,reverse),null);
+  } finally { clear.free(); }
+
+  // A thin post at the outer front corner halfway between two arc samples.
+  const post=colliderBox("turn-post","wall",[112.92644,4,491.64509],[.1,.7,.1]);
+  post.parts[0].size=[.1,1,.1];
+  const blocked=makeWorld(parseLayoutText(layoutJSON({...layout,objects:[...layout.objects,post]})));
+  const body=new RAPIER.Cuboid(2.2,.65,.9);
+  const intersects=([x,z,a])=>blocked.intersectionWithShape({x,y:4.8,z},
+    {x:0,y:Math.sin(a/2),z:0,w:Math.cos(a/2)},body)?.parent().userData.id;
+  try {
+    assert.ok(poses.every(p=>intersects(p)===undefined),"post must clear all original samples");
+    const a=18.5*Math.PI/72;
+    assert.equal(intersects([bay.position[0]-4.5+4.5*Math.sin(a),489.5+4.5*Math.cos(a),a]),post.id);
+    for (const path of [poses,reverse]) assert.equal(junctionParkingSweep(blocked,path)?.objectId,post.id);
+  } finally { blocked.free(); }
+});

@@ -435,3 +435,39 @@ stacked on the #520 branch whose fetched tip was
 `160cff9bd59b09d1f431bb28122f1b9929976952`. The next World Core test
 is a driven entry from the east approach through the south socket at
 (100, 4, 512), into N1 and back out. Staging and device checks remain open.
+
+### Junction Block · body clearance between parking poses
+
+On #547 parent `a447b04c39ad7057e4bd6ed9a7a4257c0c83a2b7`, a synthetic
+1 cm square post at X/Z (112.92644, 491.64509) cleared all 63 sampled
+body poses. Halfway through one arc interval the outer front corner
+intersected it. The saved-layout regression now checks the gaps between
+poses in both travel directions. Along each chord it casts a level Rapier
+box at the midpoint heading. The horizontal allowance encloses both the
+centerline arc's deviation from its chord and the corners' rotation.
+A clear cast establishes static body clearance throughout that interval.
+A hit identifies a candidate for an exact intersection check.
+
+For World Core, the saved east approach connects to the south socket
+(100, 4, 512). From the lowered entrance at X/Z (103, 494), the
+4.4 × 1.8 m body clears all 62 intervals to N1 (112.01, 4.008, 487.9)
+and all 62 backing out along the same path. The control post was detected
+both ways. Wheel support was checked at the original sampled poses.
+The next dependency is a driven entry, park and reverse exit on this block.
+
+Changed files are `frontend/tests/fixtures/junctionParkingSweep.mjs`,
+`frontend/tests/geo-street-access.test.mjs` and this checkpoint.
+The fetched #520 tip was `160cff9bd59b09d1f431bb28122f1b9929976952`;
+its common ancestor with the tested #547 parent was
+`617515eea48194bb2dff137e5fda79773518238c`.
+From `frontend` with Node 24 and locked dependencies:
+
+```sh
+node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
+node --test --test-name-pattern='street access|Junction Block' tests/world-projects.test.mjs
+node tests/fixtures/junctionBlock.mjs | sha256sum
+```
+
+65 geometry and three editor project tests passed offline. Export SHA-256
+was `0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
+Driven, staged and physical-device verification remain open.
