@@ -16,7 +16,12 @@ mod junction {
     mod approach { include!("905-moving.rs"); }
 
     #[test]
-    fn moving() {
+    fn moving() { run_moving(false); }
+
+    #[test]
+    fn moving_west() { run_moving(true); }
+
+    fn run_moving(westbound: bool) {
         let input = std::fs::read(std::env::var("JUNCTION_INPUT").unwrap()).unwrap();
         let trials: Vec<Trial> = serde_json::from_slice(&input).unwrap();
         let mut reports = Vec::new();
@@ -25,8 +30,8 @@ mod junction {
             let mut world = PhysicsWorld::from_editor_document(trial.map).unwrap();
             if i % 2 == 0 { controls.clear(); }
             let mut rows = Vec::new();
-            for (k,(car,path)) in trial.paths.iter().take(2).enumerate() {
-                let (row,cmd) = approach::drive(&mut world,car,path,
+            for (k,(car,path)) in trial.paths[if westbound {2..6} else {0..2}].iter().enumerate() {
+                let (row,cmd) = approach::drive(&mut world,car,path,westbound,
                     (i % 2 == 1).then(|| controls[k].as_slice()));
                 if i % 2 == 0 { controls.push(cmd); } else { assert_eq!(controls[k],cmd); }
                 rows.push(row);

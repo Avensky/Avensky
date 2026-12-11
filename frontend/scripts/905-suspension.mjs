@@ -11,7 +11,8 @@ import {departureTrials,westboundTurn} from "./905-departure.mjs";
 import {emptyLayout,parseLayout} from "../src/worldBuilder/document/layoutDocument.ts";
 import {parseMapDocument,withLayoutMap} from "../src/worldBuilder/document/mapDocument.ts";
 import {landSurvey} from "../src/worldBuilder/generation/landSurvey.ts";
-const moving=process.argv.includes("--moving");
+const westbound=process.argv.includes("--moving-west");
+const moving=westbound || process.argv.includes("--moving");
 const built=binationalRoads(),{trials}=await apronTrial(built);
 const data=[];
 const ramp="bi-i5-905-ramp-0",n="bi-i5-1-0",s="bi-i5-0-1",e="bi-sr905-0";
@@ -59,7 +60,7 @@ writeFileSync(manifest,readFileSync(join(server,"Cargo.toml"),"utf8")+
 const input=join(crate,"input.json"), bytes=JSON.stringify(data);
 writeFileSync(input,bytes);
 const log=execFileSync("cargo",["test","--locked","--offline","--manifest-path",manifest,
-  "--bin","junction","--","--exact",moving?"junction::moving":"junction::suspension","--nocapture"],{
+  "--bin","junction","--","--exact",westbound?"junction::moving_west":moving?"junction::moving":"junction::suspension","--nocapture"],{
   cwd:root,encoding:"utf8",stdio:["ignore","pipe","inherit"],env:{...process.env,JUNCTION_INPUT:input}
 });
 const reports=JSON.parse(log.match(/^JUNCTION (.*)$/m)?.[1]??"null");
@@ -69,9 +70,10 @@ const results=data.map(({duplicate,keepWest,paths},i)=>{
   if (moving) {
     assert.equal(duplicate,i%2===1);
     if (duplicate) assert.equal(keepWest,data[i-1].keepWest);
-    assert.equal(rows.length,2);
+    assert.equal(rows.length,westbound?4:2);
     for (const [k,row] of rows.entries()) {
-      assert.equal(row.car,paths[k][0]);
+      assert.equal(row.car,paths[(westbound?2:0)+k][0]);
+      if (westbound) row.roads=[e,ramp,k<2?n:s];
       assert.equal(row.counts.reduce((a,b)=>a+b,0),row.ticks);
       assert.equal(row.minimumWheelLoadN.length,4);
       assert.equal(new Set(row.wheelOrder).size,4);
@@ -90,7 +92,7 @@ const results=data.map(({duplicate,keepWest,paths},i)=>{
       if (!duplicate && (row.minimumWheelLoadN.includes(0) || row.stationM<row.targetM || row.nearestAnchorM>1 ||
           row.maxPathErrorM>1 || row.counts[4]!==row.ticks)) process.exitCode=1;
     }
-    return {duplicate,keepWest,roads:[s,ramp,e],rows};
+    return westbound?{duplicate,keepWest,rows}:{duplicate,keepWest,roads:[s,ramp,e],rows};
   }
   assert.equal(rows.length,6);
   for (const [k,row] of rows.entries()) {

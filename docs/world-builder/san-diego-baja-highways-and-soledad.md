@@ -1639,3 +1639,34 @@ All 22 focused GIS tests passed. A synthetic test excludes the unrelated
 905/805 separation and rejects incomplete or repeated records. Next use
 the four numbers to cross-check an authorized profile or as-built revision
 with stationing and vertical control. Keep generated heights separate.
+
+### R06 · Both westbound exits under matched steering and pedals
+
+Parent `1831123a17796d0cefc61cf05c8220ff1fca818c`. Reproduce with
+`node frontend/scripts/905-suspension.mjs --moving-west` using the same
+offline Cargo setup as the eastbound replay. Each synthetic alignment
+uses the existing server BRZ and Sierra. Start 17 m before the overlap
+reference and drive 39 m past it onto each separate 8 m radius turn.
+Record controls on the shared pavement and replay the same packets with
+the duplicate ramp collider present. Input fixture SHA-256 is
+`776ae6071fad54ad616751dc4b8930a93ca38709b9f600cdcde6a32ebd25c6da`.
+
+All eight shared-pavement runs finished 56.00–56.07 m with four grounded
+wheels under positive load throughout 6,465 moving ticks. Maximum path
+error stayed below 0.132 m. Minimum individual wheel loads were 2,441 N
+on the BRZ and 4,942 N on the Sierra. With the extra collider, peak
+path errors ranged from 3.240 to 4.328 m across the eight matching runs.
+
+| Duplicate collider, three-wheel ticks | Northbound I-5, both alignments | Southbound I-5, both alignments |
+| --- | --- | --- |
+| BRZ | 22 / 24 | 11 / 12 |
+| Sierra | 11 / 12 | 0 / 0 |
+
+On both southbound Sierra trials three separate wheels reached zero load
+during the drive despite their grounded flags. The eastbound replay
+retained its previous results. All 138 focused road and GIS tests and
+changed-script lint passed. These are offline server-physics results for
+generated pavement. They establish neither surveyed deck heights nor legal
+turns. No world installation, browser, multiplayer or device run occurred.
+Next compare clearance against fitted rails along the driven paths. The
+survey still needs a permitted, dated deck profile with vertical control.

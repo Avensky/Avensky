@@ -33,14 +33,17 @@ fn surfaces(world: &PhysicsWorld, [x, y, z]: [f32; 3]) -> Vec<Value> {
     hits.into_iter().map(|(height,owner)| json!({"y":height,"owner":owner})).collect()
 }
 
-pub(super) fn drive(world: &mut PhysicsWorld, car: &str, path: &[Pose], playback: Option<&[Controls]>) -> (Value, Vec<Controls>) {
+pub(super) fn drive(world: &mut PhysicsWorld, car: &str, path: &[Pose], westbound: bool, playback: Option<&[Controls]>) -> (Value, Vec<Controls>) {
+    // Both westbound exits approach the same overlap, then separate on
+    // their own 8 m turns. Continue far enough to test the separate exits.
+    let (ax,az,exit_m) = if westbound { (1074.93,2072.41,39.) } else { (1072.973,2079.129,8.) };
     let anchor = path.iter().enumerate().min_by(|(_,a),(_,b)|
-        distance(a,1072.973,2079.129).total_cmp(&distance(b,1072.973,2079.129))).unwrap().0;
-    assert!(distance(&path[anchor],1072.973,2079.129) < 0.5);
+        distance(a,ax,az).total_cmp(&distance(b,ax,az))).unwrap().0;
+    assert!(distance(&path[anchor],ax,az) < 0.5);
     let mut s = vec![0.];
     for ab in path.windows(2) { s.push(s.last().unwrap() + distance(&ab[0], ab[1][0], ab[1][2])); }
     let start = s.partition_point(|d| *d < s[anchor] - 17.);
-    let end = s.partition_point(|d| *d < s[anchor] + 8.);
+    let end = s.partition_point(|d| *d < s[anchor] + exit_m);
     assert!(start < anchor && end < path.len());
     let [x,y,z,yaw] = path[start];
     let h = world.spawn_vehicle_for_player(car.into(), [0.;3], car, "red").unwrap();
@@ -72,7 +75,7 @@ pub(super) fn drive(world: &mut PhysicsWorld, car: &str, path: &[Pose], playback
     let mut first_zero_load = None;
     let mut zero_load_ticks = [0usize;4];
     let mut station = start;
-    for step in 0..playback.map_or(600, |cmd| cmd.len()) {
+    for step in 0..playback.map_or(if westbound {1200} else {600}, |cmd| cmd.len()) {
         let body = &world.bodies[h];
         let f = body.rotation() * Vector::z();
         let p = body.translation();
