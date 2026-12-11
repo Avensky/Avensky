@@ -69,3 +69,34 @@ four contacts at every pose. Review the outbound diagnostics before
 using these turns with a closed panel. Next, use the recorded index
 and yaw to trace individual wheel support by collider and compare with
 moving braking passes. Keep those results separate from the static screen.
+
+## Per-wheel closure trace
+
+Validation parent `f6186af9de85e6a06379d4ef125b882443678c53`.
+Compared main `38420b5`, #520 `7a83f40`, #542 `6df85f6` and #547
+`12dcb76`. All four share the saved collider input, live map wrapper and
+vehicle force code with this parent. #520 and #547 differ in lane generation,
+authored layout and server physics. Only the validation branch ran here.
+
+Run `node --test scripts/validation/check-wheel-trace.test.mjs` and the
+two outbound commands above. Omit both options for the inbound BRZ control.
+Capture stdout separately from Cargo's stderr. A complete report includes
+the revision, collider SHA-256, vehicle and eight turn records. Preserve
+the exit status when saving JSON. The contact limits are unchanged.
+
+Each turn's `byWheel` gives the missed pose count and first missed index
+per wheel. Compare `intactGrounded` at that same pose with the server's
+loss. The separate `intactRay` and `ray` fields trace 64 m down from the
+transformed wheel mount through fixed geometry using vehicle collision
+groups. A positive `dropFromGpsM` means the hit is below the route.
+A null ray means no hit in range. A null object means a hit without an
+authored ID. Pavement tags describe collider material. The centre ray
+cannot identify the pickup's tread contact or replace a suspension result.
+
+Checkpoint on December 10, 2026. Passed 32 road, 48 paired recovery,
+17 authored-layout and two trace tests. Compared both outbound reports
+against the prior suspension histograms and first losses. The paired
+recovery tests use local readers. No live session or device was exercised.
+Next, compare moving dry and wet braking from a supported approach using
+the existing server controls. Retain the closed-panel diagnostic as a
+separate route check before interpreting any stopping distance.

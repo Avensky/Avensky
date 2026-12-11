@@ -8,6 +8,7 @@ import {fileURLToPath} from "node:url";
 import {liveDrivingMap} from "../../frontend/src/navigation/lanes/liveDrivingMap.ts";
 import {gardensPaths} from "../../frontend/tests/fixtures/gardensFootprint.mjs";
 import {laneTurn} from "../../frontend/src/navigation/lanes/drivingLanes.ts";
+import {checkWheelTrace} from "./check-wheel-trace.mjs";
 
 const root=fileURLToPath(new URL("../../",import.meta.url));
 const server=join(root,"avenlab-server");
@@ -74,6 +75,7 @@ for(const [i,row] of results.entries()) {
       !counts.every(n=>Number.isSafeInteger(n)&&n>=0) ||
       counts.reduce((sum,n)=>sum+n,0)!==paths[turn].length)
     throw Error("Invalid wheel sample accounting");
+  checkWheelTrace(row,paths[turn],removed);
   const losses=paths[turn].length-counts[4];
   const known=!outbound && closed && turn===3 && !process.argv.includes("--strict");
   if(counts[0]+counts[1]>0 || counts[2]>(known?16:0) || losses>(known?36:0)) process.exitCode=1;
