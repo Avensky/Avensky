@@ -46,6 +46,7 @@ function textureReceipt(texture, warm, startedAt) {
   assert.ok(Number.isFinite(texture?.navigationStartMs) && Number.isFinite(texture?.responseEndMs) &&
     texture.navigationStartMs <= texture.responseEndMs && texture.responseEndMs <= Date.parse(startedAt),
     "texture response must precede this recording in its navigation");
+  assert.equal(texture.responseStatus, 200, "expected HTTP 200 for the complete texture");
   assert.match(texture.urlSha256, /^[a-f0-9]{64}$/, "missing request URL digest");
   assert.ok(texture?.sameOrigin === true && texture.workerStart === 0, "texture timing needs a same-origin direct request");
   for (const key of ["encodedBodySize", "transferSize"])

@@ -13,7 +13,7 @@ function example() {
   warm.runs[0].startedAt = "2026-12-11T00:00:10Z";
   warm.runs[0].settings.roster[0][0] = "reconnected";
   const receipt = { runId: 1, revision: "a".repeat(40), block: "museum", device: "fixture", view: "fixed", weather: "clear",
-    texture: { sameOrigin: true, workerStart: 0, urlSha256: "d".repeat(64),
+    texture: { responseStatus: 200, sameOrigin: true, workerStart: 0, urlSha256: "d".repeat(64),
       navigationStartMs: Date.parse(run.startedAt) - 6000, responseEndMs: Date.parse(run.startedAt) - 4000, sha256: "b".repeat(64), encodedBodySize: 1000, transferSize: 1300 } };
   const pair = { cold: receipt, warm: structuredClone(receipt) };
   pair.warm.texture.transferSize = 0;
@@ -36,6 +36,9 @@ test("paired exports distinguish delivery, post-ready frames and visual review",
 for (const [label, change, reason] of [
   ["excursion", (_, warm) => { warm.runs[0].timeline[1].location = { chunk: [0, 0], position: [-124, 2, 17], yaw: 0 }; }, /one metre/],
   ["quality", (_, warm) => { warm.runs[0].settings.cityQuality = "low"; }, /conditions differ/],
+  ["missing texture on cold load", (_, __, p) => { p.cold.texture.responseStatus = 404; }, /HTTP 200/],
+  ["partial texture on warm load", (_, __, p) => { p.warm.texture.responseStatus = 206; }, /HTTP 200/],
+  ["unverified legacy status", (_, __, p) => { delete p.cold.texture.responseStatus; }, /HTTP 200/],
   ["missing snapshots", (_, warm) => { warm.runs[0].snapshotHz = 0; }, /server snapshots/],
   ["missing heading", (_, warm) => { warm.runs[0].startLocation.yaw = null; }, /heading/],
   ["partial samples", (_, warm) => warm.runs[0].frameSamplesMs.pop(), /frame intervals/],

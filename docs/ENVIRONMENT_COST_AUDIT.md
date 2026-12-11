@@ -681,3 +681,33 @@ comparator, its test, the loopback browser test and this checkpoint.
 The next owner is the playable-block capture operator. Collect the same
 parked museum view twice on one build and apply the comparison before
 reporting gameplay frame percentiles. Image quality needs a separate review.
+
+### Cached missing texture in the museum-block comparison
+
+Parent `1717e66dd15902739741820a5b483e574fc4fe09` accepted an HTTP 404
+as evidence of texture delivery. In a local Chromium 143.0.7499.0 test, a
+15-byte error body registered 315 transfer bytes on the first navigation
+and zero on the second. The server received one request. Those byte counts
+alone satisfied both cache checks, even with the expected digest supplied.
+
+The timing collector now records the same-origin HTTP response status, and
+the comparison requires 200 in both receipts. Older receipts without a status
+need recapture. The supplied SHA-256 still identifies the expected artifact;
+these receipts establish HTTP delivery and cache behavior only.
+
+From the repository root with Node 24, Playwright and Chromium installed:
+
+```sh
+node --test scripts/assets/test_block_capture_pair.mjs scripts/assets/test_texture_timing_browser.mjs
+```
+
+All 18 tests passed, including cold and cached 404s in Chromium, an offline
+206 case and a receipt missing the status. Changed files are the receipt
+collector, pair comparator, their two tests and this checkpoint.
+
+**Open measurement.** The capture operator owns the next pair of stationary
+Mini San Diego museum recordings in an authorized playable session. Keep the
+camera and settings fixed, export both frame timelines and read one matching
+HTTP 200 texture receipt per navigation. The asset lane can then compare frame
+P50/P95/P99 and stalls. The loopback run supplies neither museum frame timings
+nor a visual-quality assessment. Physical-device evidence remains outstanding.

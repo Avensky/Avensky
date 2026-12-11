@@ -12,7 +12,7 @@ test("Chromium records separate cold transfer and warm cache receipts", async t 
     pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : "playwright");
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><path d="M0 0h2v2H0z"/></svg>';
   const digest = createHash("sha256").update(svg).digest("hex");
-  let textureRequests = 0, revalidations = 0;
+  let textureRequests = 0, missingRequests = 0, revalidations = 0;
   const server = createServer((req, res) => {
     if (req.url === "/texture.svg") {
       textureRequests++;
@@ -25,6 +25,9 @@ test("Chromium records separate cold transfer and warm cache receipts", async t 
       } else {
         res.writeHead(200, headers).end(svg);
       }
+    } else if (req.url === "/missing.svg") {
+      missingRequests++;
+      res.writeHead(404, { "Content-Type": "text/plain", "Cache-Control": "public, max-age=3600" }).end("missing texture");
     } else if (req.url === "/") {
       res.writeHead(200, { "Content-Type": "text/html", "Cache-Control": "no-store" }).end('<img src="/texture.svg"><img src="/revalidate.svg">');
     } else res.writeHead(404).end();
@@ -41,11 +44,29 @@ test("Chromium records separate cold transfer and warm cache receipts", async t 
       await page.goto(url);
       await page.locator("img").evaluateAll(images => Promise.all(images.map(img => img.decode())));
       await page.addScriptTag({ content: "window.readReceipt = " + textureTimingReceipt.toString() });
+      // An error body also has a nonzero size and can be cached across navigations.
+      const missing = await page.evaluate(async () => {
+        const response = await fetch("/missing.svg");
+        await response.arrayBuffer();
+        return response.status;
+      });
+      assert.equal(missing, 404);
+      await page.waitForFunction(() => performance.getEntriesByName(new URL("/missing.svg", location.href).href).length === 1);
+      const missingTiming = await page.evaluate(() => {
+        const [entry] = performance.getEntriesByName(new URL("/missing.svg", location.href).href);
+        return [entry.responseStatus, entry.encodedBodySize, entry.transferSize];
+      });
+      await assert.rejects(page.evaluate(sha => window.readReceipt("/missing.svg", sha), digest), /HTTP 404/);
       const receipt = await page.evaluate(sha => Promise.all(["/texture.svg", "/revalidate.svg"].map(url => window.readReceipt(url, sha))), digest);
       await page.close();
-      return receipt;
+      return { receipt, missingTiming };
     }
-    const [cold] = await capture(), [warm, validated] = await capture();
+    const { receipt: [cold], missingTiming: coldError } = await capture();
+    const { receipt: [warm, validated], missingTiming: warmError } = await capture();
+    const errorBytes = Buffer.byteLength("missing texture");
+    assert.deepEqual(coldError, [404, errorBytes, errorBytes + 300]);
+    assert.deepEqual(warmError, [404, errorBytes, 0]);
+    assert.equal(missingRequests, 1);
     assert.equal(revalidations, 1);
     assert.equal(validated.encodedBodySize, Buffer.byteLength(svg));
     assert.equal(validated.transferSize, 300);
@@ -57,7 +78,7 @@ test("Chromium records separate cold transfer and warm cache receipts", async t 
     assert.equal(cold.urlSha256, warm.urlSha256);
     assert.ok(warm.navigationStartMs >= cold.responseEndMs);
     t.diagnostic(JSON.stringify({ browser: browser.version(), encodedBytes: cold.encodedBodySize,
-      coldTransferBytes: cold.transferSize, warmTransferBytes: warm.transferSize, validatedTransferBytes: validated.transferSize, textureRequests }));
+      coldTransferBytes: cold.transferSize, warmTransferBytes: warm.transferSize, validatedTransferBytes: validated.transferSize, textureRequests, coldError, warmError }));
   } finally {
     await browser.close();
   }
