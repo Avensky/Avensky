@@ -11,7 +11,7 @@ import { makeWorld } from "../tests/fixtures/threeCityCollisionWorld.mjs";
 import { apronSurfaces, apronTrial } from "./905-apron-trial.mjs";
 import { apronBarriers } from "./905-barrier-screen.mjs";
 import { localRoutes } from "./905-directed-trial.mjs";
-import { departureTrials } from "./905-departure.mjs";
+import { departureTrials, westboundTurn } from "./905-departure.mjs";
 import { exitPlan } from "./905-exit-trial.mjs";
 import { chassisPaths, stock, sweepAxles, sweepBarriers } from "./905-wheel-paths.mjs";
 
@@ -103,6 +103,52 @@ function localSweeps(map,trial) {
 
 const stepM=.025;
 
+// Compare the three eased turns together against the previous cuts.
+// Preserve every prior reservation, even if its original path exceeded lock.
+function sharedFit(trial,surfaces,runs,paths,local,departure,edges) {
+  const turns=[departure];
+  for (const exit of ["bi-i5-1-0","bi-i5-0-1"]) {
+    const route=local.find(p=>p.roads.join()===["bi-sr905-0","bi-i5-905-ramp-0",exit].join());
+    if (!route) throw Error("Missing westbound movement");
+    turns.push(westboundTurn(trial,surfaces,route.roads,departure.radiusM,stepM));
+  }
+  const replaced=new Set(turns.map(t=>t.paths[0].roads.join()));
+  const candidates=[...paths,...local.filter(p=>!replaced.has(p.roads.join())),...turns.flatMap(t=>t.paths)];
+  if (candidates.length!==20) throw Error("Incomplete eased route set");
+  const screens=candidates.map(p=>sweepBarriers(runs,p.poses,stepM,p));
+  const previous=[...edges.map(e=>({key:e.key,...e.combined})),departure.opposite];
+  const medians=[],rails=[];
+  for (const run of runs) {
+    const {key}=run;
+    const rows=screens.map(s=>s.runs.find(r=>r.key===key)).filter(r=>r.exclude);
+    if (!rows.length) throw Error("Missing shared exclusion for "+key);
+    if (key.endsWith("-median")) {
+      medians.push({key,fromM:Math.min(...rows.map(r=>r.exclude.fromM)),toM:Math.max(...rows.map(r=>r.exclude.toM))});
+      continue;
+    }
+    const prior=previous.find(e=>e.key===key);
+    const before=prior ? {fromM:prior.fromM,toM:prior.toM} : null;
+    const reviews=rows.map(row=>({runs:[row]}));
+    if (before) reviews.push({runs:[{...rows[0],exclude:before}]});
+    const {fromM,toM,panels,caps}=fitOpening(run,reviews);
+    rails.push({key,before,fromM,toM,panels:panels.length,caps:caps.length,
+      probes:probe([...panels,...caps],candidates,run.start[1])});
+  }
+  return {radiusM:departure.radiusM,turns:turns.map(({paths,owners,cars})=>({roads:paths[0].roads,owners,cars})),
+    medians,rails};
+}
+
+export function clearSharedFit({turns,rails,medians}) {
+  const unique=(items,n)=>items.length===n && new Set(items.map(r=>r.key)).size===n;
+  return turns.length===3 && turns.every(t=>stock.every(({id})=>
+    t.cars.some(c=>c.id===id && c.supported && c.withinLock))) &&
+    unique(medians,2) && medians.every(m=>m.fromM>=0 && m.toM>m.fromM) &&
+    unique(rails,4) && rails.every(({fromM,toM,before,probes})=>
+      (!before || (fromM<=before.fromM && toM>=before.toM)) &&
+      probes.length===20 && new Set(probes.map(p=>[p.id,p.roads??p.setbackM].join())).size===20 &&
+      probes.every(p=>p.samples>0 && p.hits===0 && (!p.roads || p.withinLock)));
+}
+
 export async function railTrial(built=binationalRoads()) {
   const map=buildDrivingMap(built.objects);
   const {trials}=await apronTrial(built);
@@ -170,7 +216,8 @@ export async function railTrial(built=binationalRoads()) {
         intact:probe(intact,paths,run.start[1]),trimmed:probe([...panels,...caps],paths,run.start[1]),
         local:probe([...panels,...caps],local,run.start[1]),combined};
     });
-    return {keepWest:trial.keepWest,edges,
+    const shared=sharedFit(trial,surfaces,runs,paths,local,eased.find(t=>t.radiusM===8),edges);
+    return {keepWest:trial.keepWest,edges,shared,
       eased:eased.map(({paths,...candidate})=>({...candidate,vehicles:paths.length}))};
   });
   return {basis:"synthetic_exit_rail_panels",alternatives};
@@ -189,7 +236,7 @@ export function clearFittedEdges(candidate) {
 if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const report=await railTrial();
   console.log(JSON.stringify(report,null,2));
-  if (report.alternatives.length!==2 || report.alternatives.some(a=>a.edges.length!==2 || !a.eased.some(clearFittedEdges) ||
+  if (report.alternatives.length!==2 || report.alternatives.some(a=>!clearSharedFit(a.shared) || a.edges.length!==2 || !a.eased.some(clearFittedEdges) ||
       a.edges.some(e=>e.intact.length!==4 || e.intact.some(p=>!p.hits) || e.trimmed.some(p=>p.hits) ||
         e.combined.probes.length!==20 || e.combined.probes.some(p=>p.hits))))
     process.exitCode=1;

@@ -1450,3 +1450,37 @@ and wheel checks before proposing any installed change. These plan
 trials establish neither steering rate nor driving performance.
 R05 rights, legal turns, vertical datum and deck elevations remain open.
 No installed GPS changes, server replay, multiplayer or device evidence.
+
+### R06 · Shared openings for both westbound turns
+
+Parent `1d663009aea318d666f94bd75412aa6197e4f092`, December 10, 2026.
+Run `node frontend/scripts/905-rail-trial.mjs` and inspect
+`alternatives[].shared`. This synthetic comparison uses the 8 m radius
+for all three tight turns. Both westbound movements retain the first
+GPS turn and trim only the far end of the connector. Steering and
+rear axle heading carry through the two junctions.
+
+| Westbound SR 905 exit | BRZ peak steer | Sierra peak steer |
+| --- | ---: | ---: |
+| Northbound I-5 | 19.17° | 26.43° |
+| Southbound I-5 | 19.42° | 27.59° |
+
+All three eased paths retained chassis corner support on both aprons.
+The five local steering limit failures fell to zero per alignment.
+The four rails reserve prior cuts and all 20 paths including both exit
+setbacks. I-5 edge 0 needs an opening from 0 to 2.472 m. SR 905 edge 1
+needs another 0.153 m with west retained or 0.156 m with west adjusted.
+The other two cuts held. Across both fits, 1,167,808 Rapier chassis
+queries hit no fitted panel or cap at a maximum step of 0.025 m.
+Median exclusions are padded plan estimates only. No divider was built.
+
+Node 24.24.0 passed the same 131 tests at concurrency 2 with no skips.
+Changed-file ESLint passed. Reports matched byte for byte and the
+previous alternatives stayed identical. The native Tocayo survey
+command again returned exit 1 with 76 records, three unconfirmed
+statuses and 1,434 zero Z values. Publication rights, legal movements,
+datum and surveyed deck heights remain open.
+
+Next project the three complete eased paths across their bound surfaces
+and check grades, crests and wheel tracks. No installed change, driving
+replay, multiplayer or physical-device verification.

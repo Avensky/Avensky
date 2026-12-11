@@ -43,12 +43,29 @@ export function departureTrials(trial,surfaces,roads,stepM) {
   return [5,6,8].map(radiusM=>{
     const arc=tangentArc(approach,onward,radiusM);
     const points=[approach[0],...arc,...onward.slice(1)];
-    const cars=chassisPaths(pavement,points,.1);
-    const paths=stock.map(body=>{
-      const {frontZ,rearZ,halfLength}=body;
-      const {poses,peakSteerDeg}=sweepAxles(points,frontZ-rearZ,stepM,halfLength+rearZ);
-      return {...body,poses,roads,peakSteerDeg};
-    });
-    return {radiusM,owners,cars,paths,edges:[]};
+    return evaluate(roads,owners,pavement,points,radiusM,stepM);
   });
+}
+
+// Westbound movements share the first turn. Trim only the far end
+// of the connector so the rear axle carries its heading into the arc.
+export function westboundTurn(trial,surfaces,roads,radiusM,stepM) {
+  const [east,ramp,exit]=roads;
+  const find=(a,b)=>trial.projections.find(p=>p.roads[0]===a && p.roads[1]===b);
+  const first=find(east,ramp), second=find(ramp,exit);
+  const owners=[...new Set([...first.owners,...second.owners])];
+  const approach=first.sourcePath, onward=second.sourcePath;
+  const arc=tangentArc(onward,onward.slice(-2),radiusM);
+  const points=[...approach.slice(0,-1),...arc,onward.at(-1)];
+  return evaluate(roads,owners,owners.map(id=>surfaces.get(id)),points,radiusM,stepM);
+}
+
+function evaluate(roads,owners,pavement,points,radiusM,stepM) {
+  const cars=chassisPaths(pavement,points,.1);
+  const paths=stock.map(body=>{
+    const {frontZ,rearZ,halfLength}=body;
+    const {poses,peakSteerDeg}=sweepAxles(points,frontZ-rearZ,stepM,halfLength+rearZ);
+    return {...body,poses,roads,peakSteerDeg};
+  });
+  return {radiusM,owners,cars,paths,edges:[]};
 }

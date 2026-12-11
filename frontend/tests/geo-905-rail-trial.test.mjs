@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { makeWorld } from "./fixtures/threeCityCollisionWorld.mjs";
-import { clearFittedEdges, fitOpening, railTrial } from "../scripts/905-rail-trial.mjs";
+import { clearSharedFit, clearFittedEdges, fitOpening, railTrial } from "../scripts/905-rail-trial.mjs";
 
 const run={key:"test",start:[5,2,9],end:[5,2,-1],widthM:.4};
 const review=(fromM,toM)=>({runs:[{key:run.key,lengthM:10,widthM:.4,exclude:{fromM,toM}}]});
@@ -29,7 +29,48 @@ test("missing evidence and remnants too short to fit a cap fail closed",()=>{
 test("each synthetic exit cuts both untrimmed runs and clears the fitted panels and caps",async()=>{
   const {alternatives}=await railTrial();
   assert.deepEqual(alternatives.map(a=>a.keepWest).sort(),[false,true]);
-  for (const {edges,eased} of alternatives) {
+  for (const {edges,eased,shared} of alternatives) {
+    assert.ok(clearSharedFit(shared));
+    assert.equal(shared.radiusM,8);
+    const [north,south]=shared.turns.slice(1);
+    for (const [turn,exit] of [[north,"bi-i5-1-0"],[south,"bi-i5-0-1"]]) {
+      assert.deepEqual(turn.roads,["bi-sr905-0","bi-i5-905-ramp-0",exit]);
+      assert.deepEqual(turn.owners,["bi-sr905-0","bi-sr905-west-0",exit]);
+      assert.deepEqual(turn.cars.map(c=>c.id),["brz","sierra"]);
+      assert.ok(turn.cars.every(c=>c.peakSteerDeg<28 && c.corners.length===4));
+    }
+    const [newEdge,oldEdge,opposite,widened]=shared.rails;
+    assert.deepEqual(shared.rails.map(r=>r.caps),[1,1,2,2]);
+    assert.equal(newEdge.before,null);
+    assert.equal(newEdge.fromM,0);
+    assert.ok(newEdge.toM>2.47 && newEdge.toM<2.48);
+    for (const r of [oldEdge,opposite]) assert.deepEqual(r.before,{fromM:r.fromM,toM:r.toM});
+    assert.equal(widened.key,"bi-sr905-west-0-edge-1");
+    assert.equal(widened.fromM,widened.before.fromM);
+    const extra=widened.toM-widened.before.toM;
+    assert.ok(extra>.15 && extra<.16);
+    assert.equal(shared.medians[0].fromM,0);
+    assert.ok(shared.medians[0].toM<4.59 && shared.medians[1].toM<33.54);
+    for (const r of shared.rails) {
+      assert.equal(r.probes.filter(p=>p.roads).length,16);
+      for (const turn of shared.turns) {
+        const probes=r.probes.filter(p=>p.roads?.join()===turn.roads.join());
+        assert.deepEqual(probes.map(p=>p.id),["brz","sierra"]);
+        assert.ok(probes.every(p=>p.peakSteerDeg<28));
+      }
+    }
+    for (const breakFit of [
+      s=>s.rails[0].probes[0].hits++,
+      s=>s.rails[1].probes.splice(0,1,s.rails[1].probes[1]),
+      s=>s.rails[2].toM--,
+      s=>s.turns[2].cars[0].supported=false,
+      s=>s.medians.pop(),
+    ]) {
+      const copy=structuredClone(shared);
+      breakFit(copy);
+      assert.equal(clearSharedFit(copy),false);
+    }
+
     assert.deepEqual(eased.map(c=>c.radiusM),[5,6,8]);
     assert.deepEqual(eased.map(clearFittedEdges),[false,true,true]);
     for (const {radiusM,cars,owners,opposite,edges:original} of eased) {
