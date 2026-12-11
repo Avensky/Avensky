@@ -191,15 +191,17 @@ function worldPoint(item: LayoutObject, point: V3): V3 {
 
 function curvedWalkZones(item: LayoutObject) {
   const {columns,points}=item.terrain!;
-  if (columns!==3 || points.length<6) throw Error("Invalid curved sidewalk grid");
+  const expectedColumns = item.name === "Dropped curb return" ? 2 : 3;
+  if (columns !== expectedColumns || points.length < 2 * columns) throw Error("Invalid curved sidewalk grid");
   const world=points.map(point=>worldPoint(item,point));
   const zones:AccessZone[]=[];
   const last=points.length/columns-2;
+  const outerEdge = columns - 1;
   for(let row=0;row<=last;row++) {
     const a=row*columns,b=a+columns;
     const zone=polygonZone("Sidewalk",[
       [world[a][0],world[a][2]],[world[b][0],world[b][2]],
-      [world[b+2][0],world[b+2][2]],[world[a+2][0],world[a+2][2]],
+      [world[b+outerEdge][0],world[b+outerEdge][2]],[world[a+outerEdge][0],world[a+outerEdge][2]],
     ]);
     // The first and last quads meet a street socket. Its existing cycle
     // track may touch the lowered return there, but not elsewhere on the arc.
@@ -229,7 +231,7 @@ function streetFrame(origin: V3, yaw: number, edge: number, span: number) {
 export function checkRoundaboutWalks(existing: LayoutObject[], members: LayoutObject[], pavementY: number) {
   const zones: AccessZone[] = [];
   for (const arm of members) {
-    if (arm.name === "Curved outer sidewalk" && arm.terrain) {
+    if ((arm.name === "Curved outer sidewalk" || arm.name === "Dropped curb return") && arm.terrain) {
       zones.push(...curvedWalkZones(arm));
       continue;
     }

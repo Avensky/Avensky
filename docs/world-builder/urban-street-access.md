@@ -373,3 +373,33 @@ input remains unverified. World Core can use the synthetic east approach
 → south socket (100, 4, 512) → bay N1 (112.01, 4.008, 487.9) → east approach.
 The exported layout SHA-256 is
 `0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
+
+### Saved railing at the Canyon T curb return
+
+On #547 parent `4861b5fd7cd2aafbb2a0cec2457fd91df01dd3be`, preview
+accepted a saved 0.9 m railing inside the beveled strip of the east
+approach. In the synthetic Junction Block its base is at
+(116.70482, 4, 577.76576), tangent yaw −117.5°. Preview now checks
+the curb's two-column collision strip alongside the sidewalk mesh. It
+rejects the overlap at both 0° and 37° block rotation, preserves the saved
+draft after rejection, and accepts the placement when the rail is raised
+3.2 m. The stacked base checked was #520 at
+`746b99e07df095840efd5a4aa58920160a372abc`.
+
+Changed files are `streetAccess.ts`, `geo-street-access.test.mjs` and this
+checkpoint. From `frontend`, reproduce the failure on the parent with
+the new regression, or run these checks on the fixed revision:
+
+```sh
+node --test --test-name-pattern='Canyon T curb return' tests/geo-street-access.test.mjs
+node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
+node --test --test-name-pattern='street access|Junction Block' tests/world-projects.test.mjs
+node tests/fixtures/junctionBlock.mjs > /tmp/junction-block.layout.json
+```
+
+Offline acceptance covered 63 geometry tests and three editor project
+tests, including reopening the snapped placement. The exported layout's
+SHA-256 is `0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
+World Core's next test is the east approach → south socket (100, 4, 512)
+→ N1 (112.01, 4.008, 487.9) → east approach drive on this fixture.
+A staged drive and physical phone/controller input remain unverified.

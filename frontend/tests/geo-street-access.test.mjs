@@ -477,6 +477,28 @@ test("a saved overhead mesh can dip over the lowered entrance without blocking e
   }
 });
 
+test("Junction Block rejects a saved railing on the Canyon T curb return", async () => {
+  const { blockId, emptyJunctionBlock, placements } = await import("./fixtures/junctionBlock.mjs");
+  const { kit, cursor } = placements[0];
+  // Midpoint of the beveled curb on the east approach. The narrow railing
+  // follows the tangent and fits wholly between the pavement and sidewalk top.
+  for (const yaw of [0, 37]) {
+    const a = yaw * Math.PI / 180;
+    const dx = 116.70482 - cursor[0], dz = 577.76576 - cursor[2];
+    const rail = colliderBox("curb-rail", "wall",
+      [cursor[0] + dx*Math.cos(a) + dz*Math.sin(a), cursor[1],
+       cursor[2] - dx*Math.sin(a) + dz*Math.cos(a)],
+      [.04, .9, .65], "#aaaaaa", yaw - 117.5);
+    const saved = parseLayoutText(layoutJSON({ ...emptyJunctionBlock(), objects: [rail] }));
+    const before = layoutJSON(saved);
+    const preview = () => placeSceneKit(saved, kit, blockId, cursor, yaw);
+    assert.throws(preview, /sidewalk.*curb-rail/i);
+    assert.equal(layoutJSON(saved), before);
+    saved.objects[0].position[1] += 3.2;
+    assert.doesNotThrow(preview);
+  }
+});
+
 test("Junction Block hands off level pavement across the socket and through the parking entrance", async () => {
   const { junctionBlockLayout } = await import("./fixtures/junctionBlock.mjs");
   const world = makeWorld(parseLayoutText(junctionBlockLayout()));
