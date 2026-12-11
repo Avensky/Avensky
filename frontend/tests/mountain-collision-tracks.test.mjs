@@ -74,3 +74,18 @@ test("a short-interval witness identifies the original pavement face in the seco
   // two of the original 4-column grid, after the left shoulder cell.
   assert.deepEqual(result.faces,[{tileIndex:1,tileId:"fixture",row:0,pavementColumn:1,faceIndex:2}]);
 });
+
+test("emitted wheel rows retain the bank, pavement side and a real tile gap",async()=>{
+  const {emittedRowTrack}=await import("../src/worldBuilder/generation/mountain/rowTrack.ts");
+  const tiles=[tile([0,4],(_,z)=>z),tile([4.1,10],(_,z)=>z)];
+  for (const offset of [-.8,0,.8]) {
+    const paths=tiles.map(t=>emittedRowTrack(t,1,offset));
+    for (const path of paths) for (const [,y,z] of path) {
+      assert.ok(Math.abs(z-offset)<.00001 && Math.abs(y-offset)<.00001);
+    }
+    const result=collisionTrackReader(tiles)(paths.flat());
+    assert.equal(result.issue,"coverage-gap");
+    assert.ok(Math.abs(result.gaps[0].lengthM-.1)<.00001);
+  }
+  assert.throws(()=>emittedRowTrack(tiles[0],1,1.01),/offset/);
+});

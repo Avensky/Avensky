@@ -1,5 +1,7 @@
 // Reproduce the A5 handoff with road modules from a verified #542 revision.
 import {wheelTracks} from "../src/worldBuilder/generation/mountain/tracks.ts";
+import {emittedRowTrack} from "../src/worldBuilder/generation/mountain/rowTrack.ts";
+import {collisionTrackReader} from "../src/worldBuilder/generation/mountain/collisionTrack.ts";
 import {terrainFaces} from "../src/worldBuilder/generation/landSurvey.ts";
 import assert from "node:assert/strict";
 import {resolve} from "node:path";
@@ -69,9 +71,34 @@ const curvedSplits=[64,17,9].map(maxRows=>{
   assert.ok(fraction>=0 && fraction<=1,"wheel vertex must project onto the row edge");
   const signedOffsetM=((vertex[0]-a[0])*dz-(vertex[2]-a[2])*dx)/lengthM;
   const firstBend={row,faceIndex,vertex,edge:[a,b],fraction,signedOffsetM};
-  return {maxRows,tiles:sculpt.tiles.length,firstBend,...result};
+  const read=collisionTrackReader(sculpt.tiles);
+  const localReaders=sculpt.tiles.map(tile=>collisionTrackReader([tile]));
+  const emitted=probes.flatMap(probe=>[-1,1].map(side=>{
+    const offsetM=side*probe.trackWidthM/2;
+    const paths=sculpt.tiles.map(tile=>emittedRowTrack(tile,shoulder.halfWidthM,offsetM));
+    const joins=paths.slice(1).map((path,i)=>{
+      const previous=paths[i].at(-1);
+      return Math.hypot(...path[0].map((v,k)=>v-previous[k]));
+    });
+    // Keep each normalized tile separate. A local grade cannot clear a joint.
+    const tiles=paths.map((path,i)=>{
+      const sample=read(path);
+      if (sample.issue) {
+        const local=localReaders[i](path);
+        return {issue:sample.issue,segment:sample.segment,
+          owningTile:local.issue ? {issue:local.issue} : {maxGrade:pathProfile(local.path).maxGrade}};
+      }
+      return {samples:sample.path.length,maxGrade:pathProfile(sample.path).maxGrade};
+    });
+    return {vehicle:probe.id,offsetM,joinsM:joins,tiles};
+  }));
+  return {maxRows,tiles:sculpt.tiles.length,firstBend,emitted,...result};
 });
 assert.deepEqual(curvedSplits.map(run=>run.tiles),[1,4,8]);
+for (const run of curvedSplits.slice(0,2)) for (const track of run.emitted) {
+  assert.ok(track.tiles.every(tile=>Number.isFinite(tile.maxGrade)));
+  assert.ok(Math.max(...track.tiles.map(tile=>tile.maxGrade))>.08);
+}
 for (const run of curvedSplits) {
   assert.equal(run.passes,false);
   for (const vehicle of run.vehicles) for (const side of vehicle.tracks) {

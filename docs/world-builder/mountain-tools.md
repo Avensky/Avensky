@@ -858,3 +858,27 @@ synthetic serialized mesh, below the resolution of the axle solver.
 The study and changed-script lint passed. Next evaluate using the emitted
 row geometry to construct a companion wheel path, retaining the original
 design-path result for comparison and explicit rejection of real gaps.
+
+### A5 handoff for #542 · wheel paths on the emitted pavement rows
+
+Parent `5330768643c8cbbcd141b486b3d208a2c518a878`. Rerun the mountain
+track study above with the two road modules from #542 at
+`2281462eb2a63ba1f1e6199fa53fd549a9570cff`. The new
+`curvedSplits[].emitted` entries follow a fixed lateral fraction of each
+exported row on the same assumed 50 m radius curve. Each wheel path is
+sampled against all tiles. The original design paths remain in the report.
+
+On the one- and four-tile layouts both low-car and truck paths reached
+8.779% grade, exceeding this fixture's 8% limit. The four-tile maximum
+displacement between corresponding wheel endpoints was 0.552 µm.
+On eight tiles, 24 of the 32 individual wheel/tile checks found distinct
+intervals below 1 mm with neighboring tiles present. All 24 could be
+sampled on their owning tile alone. That local result cannot establish
+continuous axle support across the seam. The separate 0.1 m gap fixture
+was rejected for the center and both signed offsets.
+
+116 focused offline tests passed on Node 24 with zero skips. The study,
+changed-file lint and strict type checking of the new module passed.
+Next, locate the neighboring faces involved at each rejected seam before
+changing the sculpt. Actual Highland or Soledad survey and moving contact
+remain open.
