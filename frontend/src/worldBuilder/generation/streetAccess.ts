@@ -83,14 +83,45 @@ function pavementBlocks(mesh: ReturnType<typeof pavementMesh>, zone: AccessZone,
   return false;
 }
 
-function clipToPolygon(face: V3[], boundary: PlanPoint[]) {
+// Both surfaces are piecewise planar. On their clipped intersection the
+// smallest vertical gap occurs at a vertex, including new edge crossings.
+function meshBlocksWalk(overhead: ReturnType<typeof pavementMesh>, walkMesh: ReturnType<typeof pavementMesh>, ceiling: number) {
+  const faces = [];
+  for (let j = 0; j < walkMesh.indices.length; j += 3) {
+    const [a, b, c] = walkMesh.indices.slice(j, j+3).map(index => walkMesh.points[index]);
+    const bx = b[0]-a[0], bz = b[2]-a[2], cx = c[0]-a[0], cz = c[2]-a[2];
+    const det = bx*cz-bz*cx;
+    if (Math.abs(det) < 1e-10) continue;
+    const polygon: PlanPoint[] = [[a[0],a[2]], [b[0],b[2]], [c[0],c[2]]];
+    faces.push({a, polygon, bounds: planBounds(polygon),
+      gradeX: ((b[1]-a[1])*cz-(c[1]-a[1])*bz)/det,
+      gradeZ: (bx*(c[1]-a[1])-cx*(b[1]-a[1]))/det});
+  }
+  for (let i = 0; i < overhead.indices.length; i += 3) {
+    const face = overhead.indices.slice(i, i+3).map(index => overhead.points[index]);
+    if (face.every(p => p[1] < ceiling) || face.every(p => p[1] >= ceiling+sidewalk.height)) continue;
+    const bounds = planBounds(face.map(([x,,z]) => [x,z]));
+    for (const walk of faces) {
+      if (!overlaps(walk.bounds,bounds)) continue;
+      // Normalized saved vertices can round across a shared socket edge.
+      const cut = clipToPolygon(face,walk.polygon,.00001);
+      if (!cut.some(p => p[1] >= ceiling)) continue;
+      const [wx,wy,wz] = walk.a;
+      if (cut.some(([x,y,z]) => y-wy-(x-wx)*walk.gradeX-(z-wz)*walk.gradeZ < accessHeadroom-1e-6)) return true;
+    }
+  }
+  return false;
+}
+
+function clipToPolygon(face: V3[], boundary: PlanPoint[], inset = 0) {
   const area=boundary.reduce((sum,p,i)=>sum+p[0]*boundary[(i+1)%boundary.length][1]-p[1]*boundary[(i+1)%boundary.length][0],0);
   const sign=Math.sign(area);
   if (!sign) return [];
   let result=face;
   for(let i=0;i<boundary.length && result.length;i++) {
     const a=boundary[i],b=boundary[(i+1)%boundary.length];
-    const side=(p:V3)=>sign*((b[0]-a[0])*(p[2]-a[1])-(b[1]-a[1])*(p[0]-a[0]));
+    const dx=b[0]-a[0], dz=b[1]-a[1], margin=inset*Math.hypot(dx,dz);
+    const side=(p:V3)=>sign*(dx*(p[2]-a[1])-dz*(p[0]-a[0]))-margin;
     const next:V3[]=[];
     for(let j=0;j<result.length;j++) {
       const p=result[j],q=result[(j+1)%result.length],dp=side(p),dq=side(q);
@@ -296,7 +327,13 @@ function checkZones(existing: LayoutObject[], zones: AccessZone[], y: number, me
       // Catalog objects may have an off-centre pivot.
       const {min,max} = localBounds(item), [ox,oy,oz] = item.position;
       const dx = (min[0]+max[0])/2, dz = (min[2]+max[2])/2;
-      check(ox+c*dx+s*dz, oz-s*dx+c*dz, max[0]-min[0], max[2]-min[2], oy+min[1], oy+max[1]);
+      const site = {x: ox+c*dx+s*dz, z: oz-s*dx+c*dz, w: max[0]-min[0], d: max[2]-min[2], u: c, v: -s};
+      check(site.x, site.z, site.w, site.d, oy+min[1], oy+max[1]);
+      if (item.terrain && oy+max[1] >= ceiling && oy+min[1] < ceiling+sidewalk.height) {
+        const blocked = (raised ??= raisedWalks()).some(({mesh: walkMesh,bounds}) => overlaps(bounds,site) &&
+          meshBlocksWalk(mesh ??= pavementMesh(item), walkMesh, ceiling));
+        if (blocked) throw Error("Sidewalk headroom overlaps " + item.name + ". Move or raise the obstruction.");
+      }
     }
   }
 }

@@ -8,6 +8,29 @@ The road uses the existing lane graph and socket rules. The outboard tracks, par
 
 After snapping, preview checks the entrance, visitor bays, alley and the full length of both sidewalks and bike tracks. A conflict names the affected area and existing object. Move or rotate the kit and preview again. Adjacent alleys may share an edge. The check uses solid parts, conservative bounds for catalog objects, and a 3 m design envelope above the pavement. Flush garage aprons and marked traffic ribbons count as occupied. Firm grids use only the portion of each collision triangle inside the access area. Flat supporting ground can remain. Unpaved terrain, non-solid markings, later manual edits and copied groups are outside this check.
 
+## Saved mesh clearance at a street entrance
+
+Draft #547 parent `efb0f3db38ca9bf235b64f8d4b99e2d97684937d`, with #520 at
+`68911d327c89dfa2a5e8d4be3c47a2a6767d2796`. The drafts changed separate paths
+relative to `617515ee`. On the parent, sliding a synthetic canopy's 3.04 m
+underside from the lowered driveway over a 0.15 m sidewalk still passed
+preview. The resulting 2.89 m gap fell short of the kit's 3 m requirement.
+
+Preview now measures the gap across the overlapping collision triangles
+of the saved mesh and the proposed walk. The fixture passes above the
+driveway, fails over the raised frontage and passes after a 0.12 m lift.
+It also distinguishes touching the socket from entering it by 0.02 m
+at five orientations. A second fixture covers a curved Y-roundabout walk.
+
+From `frontend`, reproduce with
+`node --test --test-name-pattern="saved overhead mesh|curved walks" tests/geo-street-access.test.mjs`.
+The 15-file geometry suite passed all 135 tests on Node 24.24.0. Both
+street-access project tests passed in JSDOM. Changed-file ESLint and
+frontend type checking passed. Rendered and physical-device checks remain open.
+
+Next, exercise the U2 district-link preview while switching between named
+projects on the same map. Verify that only a fresh review can enter history.
+
 ## Measuring overhead clearance from the sidewalk
 
 Parent `5b247ca0d1dd5692b9c5bbdd9b2e1f342bba51ec`. A synthetic

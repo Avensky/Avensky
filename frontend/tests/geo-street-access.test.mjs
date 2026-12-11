@@ -363,6 +363,11 @@ test("roundabout preview checks curved walks without reserving the open side of 
   assert.throws(()=>placeSceneKit(draftWith(canopy),"circle-y",null,center,yaw),/sidewalk headroom/i);
   canopy.position[1]=center[1]+3.16;
   assert.doesNotThrow(()=>placeSceneKit(draftWith(canopy),"circle-y",null,center,yaw));
+  const roof=terrainPatch("awning","Stone awning",[-.2,.2].map(dz=>[-.2,.2].map(dx=>
+    [blocked[0]+dx,center[1]+3.08,blocked[2]+dz])),"#555555","terrain-grid","firm");
+  assert.throws(()=>placeSceneKit(draftWith(roof),"circle-y",null,center,yaw),/sidewalk.*Stone awning/i);
+  roof.position[1]+=.08;
+  assert.doesNotThrow(()=>placeSceneKit(draftWith(roof),"circle-y",null,center,yaw));
   const crossing=wall(blocked[0],center[1],blocked[2]);
   crossing.name="Bike track";
   assert.throws(()=>placeSceneKit(draftWith(crossing),"circle-y",null,center,yaw),
@@ -446,5 +451,28 @@ test("headroom follows the raised walking surface and drops through the entrance
     assert.throws(()=>preview(12,3.17,localEdge-.2,.8,-.20),/sidewalk.*overhang/i);
     assert.doesNotThrow(()=>preview(12,3.08,localEdge+.027));
     assert.throws(()=>preview(12,3.08,localEdge+.073),/sidewalk.*overhang/i);
+  }
+});
+
+test("a saved overhead mesh can dip over the lowered entrance without blocking either raised frontage",()=>{
+  for(const yaw of [0,37,45,90,131]){
+    const a=yaw*Math.PI/180;
+    function preview(offset,lift,rows=[[-25,3.2],[-6,3.2],[-2.8,3.04],[2.8,3.04],[6,3.2],[25,3.2]]){
+      const points=rows.map(([z,y])=>[-.9,.9].map(dx=>{
+        const x=localEdge+1.3+dx;
+        return [x*Math.cos(a)+(z+offset)*Math.sin(a),y+lift,(z+offset)*Math.cos(a)-x*Math.sin(a)];
+      }));
+      const mesh=terrainPatch("canopy","Gallery canopy",points,"#707070","terrain-grid","firm");
+      const saved=parseLayoutText(layoutJSON(draftWith(mesh)));
+      const before=structuredClone(saved);
+      try {return placeSceneKit(saved,localKit,null,[0,0,0],yaw);}
+      finally {assert.deepEqual(saved,before);}
+    }
+    assert.doesNotThrow(()=>preview(0,0));
+    assert.throws(()=>preview(12,0),/sidewalk.*Gallery canopy/i);
+    assert.doesNotThrow(()=>preview(12,.12));
+    // Sharing the end of the socket is legal, including after rotation.
+    assert.doesNotThrow(()=>preview(0,0,[[18,3.04],[20,3.04]]));
+    assert.throws(()=>preview(-.02,0,[[18,3.04],[20,3.04]]),/sidewalk.*Gallery canopy/i);
   }
 });
