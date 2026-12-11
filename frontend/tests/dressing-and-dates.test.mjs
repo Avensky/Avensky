@@ -15,6 +15,9 @@ test("select a dressing gesture from the changed clothing, including Rook layers
   assert.equal(change({removedClothing:["sleeves"]}), "109");
   assert.equal(change({garments:{shoes:"local-wave-wedges"}}), "110");
   assert.equal(change({removedClothing:["hat"]}), "188");
+  assert.equal(clothingChange({...initial, appearance:{color:"#826911"}}, {
+    ...initial, appearance:{hair:"natural"}, garments:{skirt:"skirt-01"},
+  })?.id, waistFit.id);
   const rook = {...initial, character:{id:"jules-okafor"}, rookWardrobe:{slots:{}}};
   assert.equal(clothingChange(rook,{...rook,rookWardrobe:{slots:{outer:"coat"}}}).id,pullOn.id);
   for (const patch of [{}, {appearance:{hair:"braid",color:"#ffffff"}}, {bag:true,removedClothing:["hat"]},

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { SocialCommand } from "./types";
 import { RomanceJournal } from "./RomanceJournal";
 import { GameButton } from "../../components/GameButton";
 import { MenuIcon, type MenuIconName } from "../../components/menus/MenuIcon";
@@ -31,7 +32,7 @@ function loadBook(key: string) {
 
 export function ContactsPage({ owner, slot, speaker, personality, command, busy }: {
   owner: string; slot: string; speaker: string; personality?: CharacterPersonality; busy: boolean;
-  command: (action: string, fields: Record<string, unknown>, success: string) => Promise<Record<string, unknown> | null>;
+  command: SocialCommand;
 }) {
   const [journal] = useState(() => loadBook("avensky-relationships-v1:" + JSON.stringify([owner, slot])));
   const [time, setTime] = useState(() => calendar(lifeKey(owner, slot)));

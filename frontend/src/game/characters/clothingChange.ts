@@ -45,7 +45,7 @@ function changed(a: object | undefined, b: object | undefined, keys: string[]) {
   return keys.some(k => (a as Record<string, unknown> | undefined)?.[k] !== (b as Record<string, unknown> | undefined)?.[k]);
 }
 export function clothingChange(a: CharacterLook, b: CharacterLook): DressingTake | null {
-  if (a.character.id !== b.character.id || a.bag || b.bag || a.appearance.hair !== b.appearance.hair) return null;
+  if (a.character.id !== b.character.id || a.bag || b.bag || (a.appearance.hair ?? "natural") !== (b.appearance.hair ?? "natural")) return null;
   const different = (...keys: string[]) => changed(a.garments, b.garments, keys)
     || changed(a.rookWardrobe?.slots, b.rookWardrobe?.slots, keys)
     || keys.some(k => a.removedClothing.some(id => id === k) !== b.removedClothing.some(id => id === k));

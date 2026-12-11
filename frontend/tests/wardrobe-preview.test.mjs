@@ -968,14 +968,24 @@ test("the fitting room keeps the last complete outfit until the latest selection
     assert.deepEqual(assetReads, [], "redyeing leaves the completed asset loaders unmounted");
 
     const { tick } = await vite.ssrLoadModule("virtual:wardrobe-preview");
-    await act(async () => preview.setState({ dressingRoom: true, camera: "Full body", playbackPaused: false, emote: null }));
+    const { usePreferencesStore: preferences } = await vite.ssrLoadModule("/src/store/preferences/preferencesStore.ts");
+    await act(async () => {
+      preferences.setState({ reducedMotion: false });
+      preview.setState({ dressingRoom: true, camera: "Full body", playbackPaused: false, emote: null, insideCar: false });
+    });
     await choose("skirt-01");
     assert.equal(model(), withoutHat, "keep the old outfit for the reaching pose");
     await act(async () => tick(3));
     assert.equal(model(), withoutHat, "a long first frame cannot skip the reach");
     await act(async () => { for (let i=0; i<42; i++) tick(1/60); });
     assert.deepEqual(rendered(), ["village skirt-01 bowtie-01"]);
-    await act(async () => preview.setState({ dressingRoom: false }));
+    await act(async () => preferences.setState({ reducedMotion: true }));
+    await choose("skirt-03");
+    assert.deepEqual(rendered(), ["village skirt-03 bowtie-01"], "reduced motion skips the gesture");
+    await act(async () => {
+      preview.setState({ dressingRoom: false });
+      preferences.setState({ reducedMotion: false });
+    });
 
     const secondGothic = getWardrobeGarment("gothic-skirt-02");
     const thirdGothic = getWardrobeGarment("gothic-skirt-03");
