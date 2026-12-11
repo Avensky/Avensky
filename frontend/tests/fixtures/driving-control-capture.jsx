@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {Keyboard} from "../../src/controls/Keyboard";
 import {ProgressiveParking} from "../../src/ui/Cockpit/mechanical/ProgressiveParking";
 import {inputRef} from "../../src/store/input/inputStore";
-import {handbrakeAtSend} from "../../src/store/input/deviceAnalog";
+import {activeAnalogSources,handbrakeAtSend} from "../../src/store/input/deviceAnalog";
 
 export function DrivingControlCapture({vehicle,revision}) {
   const [device,setDevice]=useState("keyboard");
@@ -46,6 +46,14 @@ export function DrivingControlCapture({vehicle,revision}) {
       }
       const {steer,throttle,brake,handbrake}=inputRef.current;
       const buffered=handbrakeAtSend(inputRef.current,vehicle,now);
+      const other=activeAnalogSources(now).find(source=>{
+        const family=source==="keyboard" || source==="gamepad" ? source : "touch";
+        return family!==device;
+      });
+      if (other) {
+        stop("Capture used "+other+" input. Use only the selected controls and retry.");
+        return;
+      }
       // frs_control_sample_replay checks both endpoints and uses the
       // send-buffered cable for a tap that fell between samples.
       const axes=[steer,throttle,brake,handbrake,buffered];

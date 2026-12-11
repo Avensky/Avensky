@@ -75,6 +75,14 @@ function mergedAnalog(): VehicleControlInput {
   return merged;
 }
 
+/** Active request owners at the send sample, including retained digital taps. */
+export function activeAnalogSources(now: number): InputSource[] {
+  return sourcePriority.filter(source =>
+    axes.some(axis => analogSources[source][axis] !== 0) ||
+    ((source === "keyboard" || source === "gamepad") && now < tapUntil[source])
+  );
+}
+
 export function clearAnalogSources() {
   tapUntil.keyboard = tapUntil.gamepad = 0;
   for (const source of sourcePriority) analogSources[source] = neutralControls();

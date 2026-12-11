@@ -967,3 +967,34 @@ and records one human keyboard turn and e-brake tap on this revision.
 DR-01 then replays that capture on the matching revision. This checkpoint
 covers simulated DOM input and offline native server physics. The human
 recording and the red tow truck's later two-player gate remain open.
+
+### DR-01 · Reject a gamepad tap in a keyboard recording
+
+Parent `2deab953456d57554ca374cbef8c6e20f70955ea` offered a keyboard
+replay after keyboard steering and a gamepad cable tap. The gamepad button
+was released before the next sample. Its 60 ms buffer still supplied the
+pull that qualified the gesture. The recorder now checks the active analog
+sources, including pending digital taps, at each send sample. A request
+from another control family cancels the capture and identifies the source
+for the tester. The existing control sources identify a software input path.
+They cannot establish physical hardware or distinguish an emulated event.
+
+Changed files are `deviceAnalog.ts`, `driving-control-capture.jsx`,
+`physical-controls.test.mjs` and this checkpoint. All 34 focused client
+tests passed. An uninterrupted simulated keyboard capture retained all 151
+samples. The existing native FR-S test binary activated buffered drift at
+tick 23 at the 19 m/s entry. The raw cable missed the tap.
+
+From the repository root, use Node 24 and the locked Cargo dependencies:
+
+```sh
+run=$(mktemp -d)
+(cd frontend && AVENSKY_CONTROL_TEST_OUTPUT="$run/events.json" node --test --test-concurrency=1 tests/{physical-controls,driving-ebrake-tap,driver-steering,ebrake-isolation,skid-trail}.test.mjs)
+AVENSKY_CONTROL_CAPTURE="$run/events.json" cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server frs_control_sample_replay -- --nocapture
+node frontend/scripts/audit-towing-controls.mjs --build "$run/fixture"
+```
+
+**Next owner:** the physical-control tester records one uninterrupted keyboard
+turn and tap with the standalone fixture on the tested revision. DR-01
+then replays that file. Physical controller, touch and two-player tow
+acceptance remain open.

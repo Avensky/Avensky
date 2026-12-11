@@ -251,6 +251,30 @@ test("physical switches release contact independently of their confirmed system 
       }
       await act(async () => root.render(null));
     });
+    await t.test("a keyboard recording rejects a buffered gamepad tap between samples", async ctx => {
+      const {DrivingControlCapture}=await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
+      let now=1000, sample;
+      ctx.mock.method(performance,"now",()=>now);
+      ctx.mock.method(globalThis,"setInterval",fn=>{sample=fn;return 1001;});
+      ctx.mock.method(globalThis,"clearInterval",()=>{sample=undefined;});
+      await render(()=>h(DrivingControlCapture,{vehicle:{kind:"car",speed:19},revision:"a".repeat(40)}));
+      const button=[...document.querySelectorAll("button")].find(b=>b.textContent==="Record controls");
+      await act(async()=>button.click());
+      for (let tick=1;tick<=30;tick++) {
+        now+=100;
+        await act(async()=>{
+          input.getState().setAnalogFromSource("keyboard",{steer:tick<8?1:0});
+          if (tick===5) {
+            input.getState().setAnalogFromSource("gamepad",{handbrake:1});
+            input.getState().setAnalogFromSource("gamepad",{handbrake:0});
+          }
+          sample?.();
+        });
+      }
+      assert.ok(!document.querySelector("a[download]"),"mixed recording was labeled keyboard");
+      assert.match(document.querySelector("[role=status]").textContent,/gamepad/i);
+      await act(async()=>root.render(null));
+    });
     await t.test("capture exports a detected keyboard tap between sample times", async (ctx) => {
       const {DrivingControlCapture}=await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
       const vehicle={kind:"car",speed:19};
