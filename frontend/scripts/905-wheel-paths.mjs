@@ -13,17 +13,18 @@ function separation(p,a,b) {
   return Math.hypot(p.x-a.x-t*dx,p.z-a.z-t*dz);
 }
 
-export function sweepAxles(points,wheelbaseM,stepM=.1) {
-  if (points.length<2 || ![wheelbaseM,stepM].every(n=>Number.isFinite(n) && n>0))
+export function sweepAxles(points,wheelbaseM,stepM=.1,rearAllowanceM=0) {
+  if (!Number.isFinite(rearAllowanceM) || rearAllowanceM<0 ||
+      points.length<2 || ![wheelbaseM,stepM].every(n=>Number.isFinite(n) && n>0))
     throw Error("Invalid wheel path inputs");
   let yaw, peakSteerDeg=0, maxOfftrackM=0;
   const poses=[];
   for (let i=1;i<points.length;i++) {
     const a=points[i-1], b=points[i], dx=b.x-a.x, dz=b.z-a.z;
     const heading=Math.atan2(dz,dx), length=Math.hypot(dx,dz);
-    // Start with the rear axle on the first point. Do not assume support
+    // Start with the rear axle or bumper at the first point. Do not assume support
     // behind the approach, or extrapolate past the stub at the other end.
-    const begin=i===1 ? wheelbaseM : 0;
+    const begin=i===1 ? wheelbaseM+rearAllowanceM : 0;
     if (!Number.isFinite(length) || length<=begin) throw Error("Short or invalid approach chord");
     yaw ??= heading;
     const diff=heading-yaw;
@@ -69,4 +70,41 @@ export function wheelPaths(owners,points,wheelbaseM,trackM,stepM=.1) {
     wheels.push({axle,lateral,...tracks});
   }
   return {wheelbaseM,trackM,stepM,poses:poses.length,peakSteerDeg,maxOfftrackM,wheels};
+}
+
+// Stock cuboids from avenlab-server/src/vehicle_setup.rs at e3f1187.
+// Both have zero longitudinal and lateral collider translation. BRZ
+// inherits its central steering limit via GT86 from AE86.
+const stock = [
+  {id:"brz",frontZ:1.38,rearZ:-1.22,halfWidth:.89,halfLength:2.12,lockRad:.60},
+  {id:"sierra",frontZ:2.0058,rearZ:-1.703,halfWidth:1.045,halfLength:2.934,lockRad:.66},
+];
+
+// Check the pavement under each box corner, including both overhangs.
+// This cannot exclude obstacles inside the swept area or predict handling.
+export function chassisPaths(owners,points,stepM=.1) {
+  return stock.map(({id,frontZ,rearZ,halfWidth,halfLength,lockRad})=>{
+    const wheelbaseM=frontZ-rearZ;
+    const {poses,peakSteerDeg}=sweepAxles(points,wheelbaseM,stepM,halfLength+rearZ);
+    const dx=points[1].x-points[0].x, dz=points[1].z-points[0].z;
+    const length=Math.hypot(dx,dz);
+    const corners=[];
+    for (const end of [-halfLength,halfLength]) for (const lateral of [-halfWidth,halfWidth]) {
+      const {check,tracks}=trackReview(owners);
+      let previous;
+      for (const {front,yaw} of poses) {
+        // The first rear bumper lies exactly across the start point.
+        // Avoid subtracting the full length at the boundary of a grid cell.
+        const current=!previous && end<0
+          ? {x:points[0].x-lateral*dz/length,z:points[0].z+lateral*dx/length}
+          : offset(front,yaw,end-frontZ,lateral);
+        if (previous) check(previous,current,lateral);
+        previous=current;
+      }
+      corners.push({end,lateral,...tracks});
+    }
+    const lockDeg=lockRad*180/Math.PI;
+    const supported=corners.every(c=>c.intervals>0 && !c.gaps.length && !c.steps.length);
+    return {id,peakSteerDeg,lockDeg,corners,supported,withinLock:peakSteerDeg<=lockDeg};
+  });
 }

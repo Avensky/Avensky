@@ -79,6 +79,20 @@ test("both terminal alignments support the exit tracks but diverge placement cha
     assert.ok(at(0).peakTurnDeg>29 && at(0).minSampleRadiusM<2.3);
     assert.ok(at(8).peakTurnDeg<11 && at(8).minSampleRadiusM>7.6);
     assert.ok(at(12).minSampleRadiusM<at(8).minSampleRadiusM);
+    const within=candidates.filter(c=>c.chassis.every(p=>p.supported && p.withinLock));
+    assert.deepEqual(within.map(c=>[c.setbackM,c.reachM]),[[8,4],[12,4]]);
+    assert.deepEqual(at(4).chassis.map(p=>p.withinLock),[true,false]);
+    const [brz,sierra]=at(8).chassis;
+    assert.ok(brz.peakSteerDeg>23.9 && brz.peakSteerDeg<24);
+    assert.ok(sierra.peakSteerDeg>30.4 && sierra.peakSteerDeg<30.5);
+    for (const c of candidates) {
+      assert.deepEqual(c.chassis.map(p=>p.id),["brz","sierra"]);
+      for (const p of c.chassis) {
+        assert.equal(p.corners.length,4);
+        assert.ok(p.supported);
+        assert.equal(p.withinLock,p.peakSteerDeg<=p.lockDeg);
+      }
+    }
     const [car,truck]=at(8).wheelPaths;
     assert.ok(at(0).wheelPaths[1].maxOfftrackM>3.15);
     assert.ok(car.maxOfftrackM>.43 && car.maxOfftrackM<.45);

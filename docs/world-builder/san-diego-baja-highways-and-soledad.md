@@ -1295,3 +1295,33 @@ returned exit 1. The 76 records still include three unconfirmed statuses,
 1,434 zero Z values and no southbound to westbound mainline chain.
 Source publication rights, legal directions, datum and measured deck
 heights remain open. No installed edits, driving replay or device results.
+
+### R06 · Chassis overhang and steering limits
+
+Parent `e3f11874bbf0cdf60884e0ddb3003d4cdab326ab`, December 10, 2026.
+`node frontend/scripts/905-exit-trial.mjs` now also compares stock
+BRZ and Sierra collider corners. Dimensions and steering limits are
+a snapshot of `avenlab-server/src/vehicle_setup.rs` at this parent.
+The BRZ inherits 0.60 rad via GT86 and AE86. Sierra uses 0.66 rad at
+low speed. Recheck those values when the vehicle definitions change.
+
+All 241,875 corner intervals retained pavement with no vertical steps.
+For either synthetic apron, only 4 m reach with 8 or 12 m setback kept
+both equivalent steering angles within stock limits. At 8 m setback
+the peaks were 23.93° and 30.42° respectively. At 4 m setback the
+Sierra required 39.08°, above its 37.82° limit. The CLI requires
+at least one supported pair within both limits on each apron. The
+tighter cases remain in the comparison.
+
+Node 24.22.3 passed 109 tests with no skips. Two trial reports matched
+byte for byte. Changed-file ESLint passed. Reproduce from the root in Bash.
+
+```sh
+node --test --test-concurrency=1 frontend/tests/geo-{905-*,binational-survey,freeway-*,ramp-*,road-surface-seams}.test.mjs frontend/tests/{regional-road-network,gis-centerline-intake}.test.mjs
+(cd frontend && ./node_modules/.bin/eslint scripts/905-{wheel-paths,exit-trial}.mjs tests/geo-905-{wheel-paths,exit-trial}.test.mjs)
+```
+
+These are static plan checks. Steering response, speed-dependent pickup
+lock and collisions inside the footprint remain untested. Next, check
+the two surviving alternatives against rail ends and divider clearance
+before any server replay. All R05 source restrictions still apply.

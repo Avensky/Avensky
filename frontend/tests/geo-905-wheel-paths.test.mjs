@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sweepAxles, wheelPaths } from "../scripts/905-wheel-paths.mjs";
+import { chassisPaths, sweepAxles, wheelPaths } from "../scripts/905-wheel-paths.mjs";
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} differs from ${b}`);
 const straight=[{x:0,z:0},{x:10,z:0}];
@@ -56,4 +56,26 @@ test("each wheel detects a sub-sample gap separately from a vertical seam",()=>{
     assert.equal(wheel.steps.length,1);
     near(wheel.steps[0].riseM,.04);
   }
+});
+
+test("the front bumper extends past the guided axle and the rear starts on the approach",()=>{
+  const path=[{x:0,z:0},{x:0,z:16}];
+  const road=strip("road",0,16.8);
+  const [car,pickup]=chassisPaths([road],path);
+  assert.ok(car.supported);
+  assert.equal(pickup.supported,false);
+  for (const corner of pickup.corners) {
+    if (corner.end<0) assert.deepEqual(corner.gaps,[]);
+    else near(corner.gaps.reduce((sum,g)=>sum+g.lengthM,0),2.934-2.0058-.8);
+  }
+  near(sweepAxles(path,2.6,.1,.9).poses[0].rear.z,.9);
+  assert.throws(()=>sweepAxles(path,2,.1,-1),/inputs/);
+});
+
+test("a narrower road loses both pickup sides while retaining the car",()=>{
+  const road=strip("road",0,18);
+  road.size[0]=2;
+  const [car,pickup]=chassisPaths([road],[{x:0,z:0},{x:0,z:16}]);
+  assert.ok(car.supported);
+  assert.ok(pickup.corners.every(c=>c.gaps.length>0));
 });
