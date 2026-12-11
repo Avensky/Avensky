@@ -1,0 +1,80 @@
+import {execFileSync} from "node:child_process";
+import {createHash} from "node:crypto";
+import {copyFileSync,mkdirSync,mkdtempDisposableSync,readFileSync,symlinkSync,writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {fileURLToPath} from "node:url";
+import assert from "node:assert/strict";
+import {apronTrial,apronSurfaces} from "./905-apron-trial.mjs";
+import {binationalRoads} from "../src/worldBuilder/roads/binationalRoads.ts";
+import {departureTrials,westboundTurn} from "./905-departure.mjs";
+import {emptyLayout,parseLayout} from "../src/worldBuilder/document/layoutDocument.ts";
+import {parseMapDocument,withLayoutMap} from "../src/worldBuilder/document/mapDocument.ts";
+import {landSurvey} from "../src/worldBuilder/generation/landSurvey.ts";
+const built=binationalRoads(),{trials}=await apronTrial(built);
+const data=[];
+const ramp="bi-i5-905-ramp-0",n="bi-i5-1-0",s="bi-i5-0-1",e="bi-sr905-0";
+for(const trial of trials.filter(a=>a.fraction===.52)){
+  const pavement=new Map(built.objects.filter(o=>o.solid && o.terrain?.traffic).map(o=>[o.id,o]));
+  const surfaces=apronSurfaces(pavement,"bi-sr905-west-0",trial.keepWest,trial.fraction);
+  const paths=[];
+  for(const roads of [[s,ramp,e],[e,ramp,n],[e,ramp,s]]){
+    const turn=roads[0]===s?departureTrials(trial,surfaces,roads,.1).find(c=>c.radiusM===8):westboundTurn(trial,surfaces,roads,8,.1);
+    const height=landSurvey(turn.owners.map(id=>surfaces.get(id)));
+    for(const {id,poses,frontZ} of turn.paths){
+      paths.push([id,poses.map(({front,yaw})=>{
+        const x=front.x-frontZ*Math.cos(yaw), z=front.z-frontZ*Math.sin(yaw);
+        const y=height(x,z);
+        if(!Number.isFinite(y))throw Error("No centre support");
+        return [x,y,z,Math.PI/2-yaw];
+      })]);
+    }
+  }
+  for(const duplicate of [false,true]){
+    const id="binational_practice";
+    const objects=[...surfaces.values()].filter(o=>duplicate||o.id!==ramp);
+    const layout=parseLayout({...emptyLayout(id),title:"Synthetic 905",base:"replace",repeat:false,ground:false,spawns:built.spawns,objects});
+    const map=parseMapDocument(withLayoutMap({schema_version:2,map_id:id,sky:"foggy_day",
+      coordinate_system:{units:"meters",up_axis:"y",forward_axis:"+z"},cell:[1000,1000],surface:{road_y:0},
+      layout:{kind:"fixed_grid",origin:[0,0],size:[1,1]},visuals:[],roads:[],buildings:[],
+      metadata:{name:layout.title,description:"Offline test"}},layout));
+    data.push({keepWest:trial.keepWest,duplicate,map,paths});
+  }
+}
+
+const root=fileURLToPath(new URL("../../",import.meta.url));
+const server=join(root,"avenlab-server");
+using temp=mkdtempDisposableSync(join(tmpdir(),"junction-"));
+const crate=join(temp.path,"avenlab-server");
+mkdirSync(crate);
+symlinkSync(join(root,"frontend"),join(temp.path,"frontend"),"dir");
+symlinkSync(join(server,"src"),join(crate,"src"),"dir");
+copyFileSync(join(server,"Cargo.lock"),join(crate,"Cargo.lock"));
+copyFileSync(new URL("./905-suspension.rs",import.meta.url),join(crate,"junction.rs"));
+const manifest=join(crate,"Cargo.toml");
+writeFileSync(manifest,readFileSync(join(server,"Cargo.toml"),"utf8")+
+  '\n[[bin]]\nname="junction"\npath="junction.rs"\n');
+const input=join(crate,"input.json"), bytes=JSON.stringify(data);
+writeFileSync(input,bytes);
+const log=execFileSync("cargo",["test","--locked","--offline","--manifest-path",manifest,
+  "--bin","junction","--","--exact","junction::suspension","--nocapture"],{
+  cwd:root,encoding:"utf8",stdio:["ignore","pipe","inherit"],env:{...process.env,JUNCTION_INPUT:input}
+});
+const reports=JSON.parse(log.match(/^JUNCTION (.*)$/m)?.[1]??"null");
+assert.equal(reports?.length,4);
+const results=data.map(({duplicate,keepWest,paths},i)=>{
+  const rows=reports[i];
+  assert.equal(rows.length,6);
+  for (const [k,row] of rows.entries()) {
+    const movement=k%3;
+    const [car,poses]=paths[movement*2+Math.floor(k/3)];
+    assert.equal(row.car,car);
+    row.roads=[[s,ramp,e],[e,ramp,n],[e,ramp,s]][movement];
+    assert.equal(row.counts.reduce((a,b)=>a+b,0),poses.length);
+    if (!duplicate && row.counts[4]!==poses.length) process.exitCode=1;
+  }
+  return {duplicate,keepWest,rows};
+});
+console.log(JSON.stringify({basis:"synthetic_static_server_suspension",
+  revision:execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}).trim(),
+  sha256:createHash("sha256").update(bytes).digest("hex"),results},null,2));

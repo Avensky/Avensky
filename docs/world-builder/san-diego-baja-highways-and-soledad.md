@@ -1514,3 +1514,36 @@ Next exercise the shared binding in an isolated server suspension replay
 with stock wheel mounts, comparing the duplicate control at identical
 poses. R05 source rights, legal direction, datum and deck heights remain
 unresolved. No server drive, multiplayer or physical-device results.
+
+### R06 · Offline stock suspension comparison
+
+Parent `6981582f6c0cd2282beb9483c731354886dd35bc`, December 10, 2026.
+With Node 24, frontend dependencies and the locked stable Rust
+dependencies cached, run from the repository root
+
+```sh
+export CARGO_TARGET_DIR="$(mktemp -d)"
+export CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_TEST_CODEGEN_UNITS=16 CARGO_INCREMENTAL=0
+node frontend/scripts/905-suspension.mjs > "$CARGO_TARGET_DIR/905.json"
+```
+
+Keep the exit code, revision and input digest. The temporary test crate
+uses the checkout's server modules. The 8 m synthetic turns guide the
+front axle at intervals up to 0.1 m. Convert the stock front offset and
+heading to a chassis position at nominal ride height, with zero pitch and
+roll. The server refreshes suspension snapshots without advancing time.
+The same poses run with and without the extra ramp collider. Counts are
+indexed by number of grounded wheels from zero to four. A loss in the
+shared candidate fails the command. The duplicate is diagnostic only.
+
+Both vehicles kept four contacts at all 26,364 shared poses across
+both alignments. With the duplicate present, the BRZ lost at least
+one contact at 20 poses with west retained and 19 with west adjusted.
+The Sierra kept four throughout. Inspect the northbound departure at
+index 1344 near X 1072.973, Z 2079.129 for the first left front loss.
+
+The offline Rust probe and the existing exposed braking test passed.
+Changed-file ESLint passed. Next compare settled moving approaches with
+steering rate limits and measured wheel loads. The snapshot result
+does not establish handling, multiplayer, browser or device performance.
+The synthetic geometry remains isolated pending R05 evidence.
