@@ -253,6 +253,19 @@ test("both public rigs play the whole library with bounded wrists and stable par
         mixer.stopAllAction(); mixer.uncacheClip(clip);
       }
     }
+    const { pullOn, waistFit } = await vite.ssrLoadModule("/src/game/characters/clothingChange.ts");
+    for (const take of [pullOn, waistFit]) {
+      const [clip] = garage.buildEmoteClips(root, [take]);
+      assert.ok(clip.validate());
+      const action = mixer.clipAction(clip).setLoop(LoopOnce, 1).play();
+      action.clampWhenFinished = true;
+      for (let frame = 0; frame <= 90; frame++) {
+        mixer.setTime(clip.duration * frame / 90);
+        sample(take.id, parent);
+      }
+      mixer.stopAllAction();
+      mixer.uncacheClip(clip);
+    }
     const car=new Group(), world=new Group(), group=new Group();
     world.add(parent,car,group);
     const player=cockpit.prepareGarageCockpit(car,[],undefined,station)(root,group,true);

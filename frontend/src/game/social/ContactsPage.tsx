@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { RomanceJournal } from "./RomanceJournal";
 import { GameButton } from "../../components/GameButton";
 import { MenuIcon, type MenuIconName } from "../../components/menus/MenuIcon";
 import type { CharacterPersonality } from "../characters/characterPersonality";
@@ -134,6 +135,8 @@ export function ContactsPage({ owner, slot, speaker, personality, command, busy 
             <GameButton key={action} variant="menu" disabled={busy} onPress={() => void talk(action)}>{labels[action]}</GameButton>
           )}
         </div>
+        <RomanceJournal key={selected} book={book} resident={selected} name={contact.name}
+          command={command} busy={busy} owner={owner} />
         {rumor && <p className="contact-notice"><strong>Harbor gossip · </strong>{gossipLine(rumor)}</p>}
         {past && <p className="contact-notice">Earlier device journal · {friendshipLabel(past.rapport)} · {past.romance === "dating" ? "Former local date" : past.romance === "ex" ? "Exes" : "Friends"} · Archived before shared dating</p>}
       </section>

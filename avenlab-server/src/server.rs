@@ -741,6 +741,26 @@ impl Server {
                 return Ok(json!({"track":track,"vote":vote}));
             }
 
+            "harbor_romance" => {
+                use crate::social::relationships::romance::{Op, Turn};
+                let actor = self.actor(player).await?;
+                let turn: Turn = serde_json::from_value(value).map_err(|_| "Invalid story request.")?;
+                let mut data = self.data.lock().await;
+                let profile = data.profile(&actor)?;
+                if profile.active_character.as_ref() != Some(&turn.career) || !profile.characters.contains_key(&turn.career) {
+                    return Err("Select the character who started this story.".into());
+                }
+                let op = turn.op;
+                if op == Op::Open {
+                    return data.relationships.romance(turn, timestamp());
+                }
+                let previous = data.clone();
+                let result = data.relationships.romance(turn, timestamp())?;
+                drop(data);
+                self.commit(previous).await?;
+                if op == Op::Equip { self.publish().await; } else { self.publish_for(Some(player)).await; }
+                return Ok(result);
+            }
             "harbor_contact" => {
                 let actor = self.actor(player).await?;
                 let request: crate::social::relationships::Request =

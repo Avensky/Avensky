@@ -4,6 +4,22 @@ Run `node frontend/scripts/audit-animation-catalog.mjs --format markdown` for th
 Run `node frontend/scripts/build-animation-thumbnails.mjs --check` for the standing, held and makeup drawings.
 Counts describe resolver IDs. The same motion can have more than one use.
 
+## Wardrobe change
+
+Select a garment in Apparel or Accessories. When a compatible replacement is
+ready, the fitting actor reaches in the previous look, changes at hand or
+foot contact and settles in the new one. Upper garments and waist pieces
+use separate internal takes. Cuffs, hats and footwear use 109, 188 and 110.
+The dressing takes stay out of the selectable emote inventory. Discard
+restores the previous look. Equip saves the current draft without repeating
+an identical change. Dyes, hairstyle changes, occupied hands, reduced motion,
+cockpit work and active emotes bypass the dressing transition.
+
+Run the dressing-and-dates, wardrobe-preview and animation-catalog frontend
+tests. Inspect both body types with actual shirt hems, long skirts and shoes
+before signing off on fit. The mesh switches as a unit at the contact pose.
+This is a dressing gesture without simulated fabric threading or a stat bonus.
+
 ## Two-person scene review
 
 In Social → Profile, the registered Game Master can open **Review adult cast**.

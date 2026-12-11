@@ -32,7 +32,7 @@ export function TeammatesPage({
         {view.teammates.map((person) => (
           <article className="social-person" key={person.id}>
             <div>
-              <strong>{formatCharacterName(person.name)}</strong>
+              <strong>{formatCharacterName(person.name)}{person.title && <small> · {person.title}</small>}</strong>
               <small>
                 {person.online ? "ONLINE" : "OFFLINE"}
                 {person.team ? ` · TEAM ${person.team.toUpperCase()}` : ""}
@@ -130,7 +130,7 @@ export function TeammatesPage({
           .map((person) => (
             <article className="social-person" key={person.id}>
               <div>
-                <strong>{formatCharacterName(person.name)}</strong>
+                <strong>{formatCharacterName(person.name)}{person.title && <small> · {person.title}</small>}</strong>
                 <small>
                   {person.id.slice(0, 8)}
                   {person.team ? ` · ${person.team.toUpperCase()}` : ""}

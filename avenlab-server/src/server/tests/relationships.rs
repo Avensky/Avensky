@@ -89,3 +89,69 @@ async fn simultaneous_relationships_commit_once_and_restore_the_same_partner() {
     let ended = s.handle(loser, request(other, 9, "breakup")).await.unwrap();
     assert_eq!(ended["relationships"]["contacts"]["inez"]["romance"], "ex");
 }
+
+#[tokio::test]
+async fn harbor_romance_checks_owner_turns_and_persists_earned_titles() {
+    for (ending, title, required) in [("accept", "chad", 10), ("decline", "heartbreaker", 5)] {
+        let mut s = server(3, 8);
+        s.accounts = Some(AccountAccess::default());
+        let (a, _, _) = client(&s, "East").await;
+        let (b, _, _) = client(&s, "West").await;
+        let career = meet(&s, &a, "East Harbor").await;
+        let _other = meet(&s, &b, "West Harbor").await;
+        let choose = |revision: u64, op: &str, id: &str| {
+            json!({"action":"harbor_romance","career":career,"revision":revision,
+                "resident":"inez","op":op,"id":id})
+        };
+        s.handle(&a, request(&career, 7, "date")).await.unwrap();
+        let mut rev = 8;
+        let open = s.handle(&a, choose(rev, "open", "")).await.unwrap();
+        assert_eq!(open["relationships"]["revision"], rev);
+        assert!(open["relationships"]["title"].is_null());
+        let stories = open["stories"].as_array().unwrap();
+        assert!(stories.len() >= required);
+        let first = stories[0]["id"].as_str().unwrap();
+        assert!(s.handle(&b, choose(rev, "playful", first)).await.is_err());
+        assert!(s.handle(&a, choose(rev, ending, first)).await.is_err());
+
+        for (i, story) in stories.iter().take(required).enumerate() {
+            let id = story["id"].as_str().unwrap();
+            let approach = if i % 2 == 0 { "playful" } else { "sincere" };
+            if i + 1 == required {
+                assert!(s.handle(&a, choose(rev, "equip", title)).await.is_err());
+            }
+            let pending = s.handle(&a, choose(rev, approach, id)).await.unwrap();
+            rev += 1;
+            assert_eq!(pending["relationships"]["revision"], rev);
+            let finish = choose(rev, ending, id);
+            let done = s.handle(&a, finish.clone()).await.unwrap();
+            rev += 1;
+            assert_eq!(done["relationships"]["revision"], rev);
+            if i == 0 {
+                assert!(s.handle(&a, finish).await.is_err());
+                // A replay may explore the other ending, never mint the same one twice.
+                s.handle(&a, choose(rev, approach, id)).await.unwrap();
+                rev += 1;
+                assert!(s.handle(&a, choose(rev, ending, id)).await.is_err());
+                s.handle(&a, choose(rev, "cancel", "")).await.unwrap();
+                rev += 1;
+            }
+        }
+        let result = s.handle(&a, choose(rev, "equip", title)).await.unwrap();
+        rev += 1;
+        let book = &result["relationships"];
+        assert_eq!(book["revision"], rev);
+        assert_eq!(book["title"].as_str().unwrap().to_lowercase(), title);
+        let db = database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
+        let saved = db.relationships.view(&career, timestamp());
+        assert_eq!(saved["revision"], rev);
+        assert_eq!(saved["title"], book["title"]);
+        let removed = s.handle(&a, choose(rev, "equip", "")).await.unwrap();
+        assert!(removed["relationships"]["title"].is_null());
+        assert_eq!(removed["relationships"]["revision"], rev + 1);
+        s.handle(&a, request(&career, rev + 1, "breakup")).await.unwrap();
+        assert!(s.handle(&a, choose(rev + 2, "sincere", first)).await.is_err());
+        s.handle(&a, choose(rev + 2, "equip", title)).await.unwrap();
+        cleanup(s).await;
+    }
+}

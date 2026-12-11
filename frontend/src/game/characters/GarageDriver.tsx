@@ -1,3 +1,4 @@
+import { clothingChange, stepDressing, type DressingClock } from "./clothingChange";
 import type { MirrorCheckFit } from "./mirrorCheck";
 import { useGarageParking } from "../preview/garageParkingStore";
 import { RosterRigHandoff } from "./RosterRigHandoff";
@@ -79,6 +80,51 @@ function MissingCharacterModel({ cockpit, onSettled }: { cockpit?: GarageCockpit
   return <PreviewLoadingStatus label="Character model unavailable" />;
 }
 
+// Keep one complete outfit visible while the hands reach. This controller
+// survives a replacement body, so both skeletons sample the same gesture time.
+function useDressingPreview(ready: WardrobePreview | undefined, enabled: boolean, loading: boolean) {
+  const [shown, setShown] = useState(ready);
+  const dressing = useRef<DressingClock["current"]>(null);
+  const invalidate = useThree(state => state.invalidate);
+  const reduced = usePreferencesStore(s => enabled && s.reducedMotion);
+  const system = useMemo(() => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)"), []);
+  const allowed = useCharacterPreviewStore(s => enabled && s.dressingRoom && !s.insideCar && !s.brzExiting
+    && !s.emote && !s.playbackPaused && (s.camera === "Full body" || s.camera === "Selected item" || s.camera === "Hands"));
+  const animate = allowed && !reduced && !system?.matches;
+  const cue = useMemo(() => animate && shown && ready && shown !== ready
+    ? clothingChange(shown.look, ready.look) : null, [animate, shown, ready]);
+  if (shown !== ready && !cue) setShown(ready);
+
+  useLayoutEffect(() => {
+    const current = dressing.current;
+    if (!animate || !shown || !ready || (current && current.progress < current.swap && !cue)) {
+      dressing.current = null;
+    }
+    if (current || cue) invalidate();
+  }, [animate, shown, ready, cue, invalidate]);
+
+  useFrame((_, delta) => {
+    if (!animate || !ready || !shown) return;
+    if (system?.matches) {
+      dressing.current = null;
+      if (cue) setShown(ready);
+      return;
+    }
+    // A second selection can supersede a still-loading or pre-contact look.
+    let take = dressing.current;
+    if (loading && take && take.progress < take.swap) dressing.current = take = null;
+    if (cue && !loading && (!take || (take.progress < take.swap && take.id !== cue.id))) {
+      dressing.current = take = { ...cue };
+    }
+    if (!take) return;
+    const phase = stepDressing(take, delta);
+    if (phase === "swap" && cue && !loading) setShown(ready);
+    if (phase === "done") dressing.current = null;
+    invalidate();
+  }, -1.7);
+  return { displayed: animate ? shown : ready, dressing };
+}
+
 function VillagerDriver({ url: preferredUrl, look, kind, villageKind, fallback, ...playback }: VillagerPlayback & {
   url: string; look: CharacterLook; kind: WardrobeAssetTier; villageKind: WardrobeAssetTier; fallback: ReactNode;
 }) {
@@ -107,6 +153,9 @@ function VillagerDriver({ url: preferredUrl, look, kind, villageKind, fallback, 
     if ((playback.rosterPreview || playback.previewPacks) && look.character.id === ROOK_ID
       && active?.look.character.id === look.character.id) commitRookVisual(Boolean(rookDorianRoot(active.scene)));
   }, [active, look.character.id, playback.rosterPreview, playback.previewPacks]);
+  const { displayed, dressing } = useDressingPreview(active,
+    Boolean(playback.previewPacks && !playback.rosterPreview && !playback.victory && !playback.paused),
+    pendingUrls.length > 0);
   const failedRig = scene === null && active && active.look.character.id !== look.character.id;
   const onSettled = playback.onSettled;
   useLayoutEffect(() => {
@@ -116,7 +165,7 @@ function VillagerDriver({ url: preferredUrl, look, kind, villageKind, fallback, 
   const status = scene === null ? "Character model unavailable"
     : pendingUrls.length ? "Loading garments" : unavailable ? "Garment unavailable" : undefined;
   const renderActor = (shown: WardrobePreview, coverage?: { value: number }) => <AssetBoundary key={shown.scene.uuid} fallback={fallback}>
-    <ReadyVillager preview={shown} requestedHair={look.appearance.hair} {...playback} coverage={coverage} />
+    <ReadyVillager dressing={dressing} preview={shown} requestedHair={look.appearance.hair} {...playback} coverage={coverage} />
   </AssetBoundary>;
   return <>
     {optionalHairUrl && <AssetBoundary key={optionalHairUrl} fallback={<MissingRosterHair url={optionalHairUrl} onReady={onReady} />}>
@@ -125,10 +174,10 @@ function VillagerDriver({ url: preferredUrl, look, kind, villageKind, fallback, 
     {pendingUrls.map(asset => <AssetBoundary key={asset} fallback={<MissingWardrobeAsset url={asset} onReady={onReady} />}>
       <Suspense fallback={null}><WardrobeAsset url={asset} onReady={onReady} /></Suspense>
     </AssetBoundary>)}
-    {active ? <>
-      {playback.rosterPreview ? <RosterRigHandoff preview={active} requested={look.character.id} creating={Boolean(playback.creatorEmotes)}>
+    {displayed ? <>
+      {playback.rosterPreview ? <RosterRigHandoff preview={displayed} requested={look.character.id} creating={Boolean(playback.creatorEmotes)}>
         {renderActor}
-      </RosterRigHandoff> : renderActor(active)}
+      </RosterRigHandoff> : renderActor(displayed)}
       {status && !(playback.rosterPreview && pendingUrls.length) && <PreviewLoadingStatus label={status} />}
     </> : scene === null ? fallback : playback.victory ? <CharacterLoadingEffect />
       : <PreviewLoadingStatus label={scene ? "Loading garments" : "Loading driver"} />}
@@ -141,7 +190,7 @@ function HighCollarMotion({ update }: { update: () => void }) {
   return null;
 }
 
-function ReadyVillager({ preview, requestedHair, previewPacks, leanFit, mirrorFit, victory, cockpit, paused, upright, rosterPreview, creatorEmotes, onSettled, coverage }: VillagerPlayback & { preview: WardrobePreview; requestedHair: string }) {
+function ReadyVillager({ preview, dressing, requestedHair, previewPacks, leanFit, mirrorFit, victory, cockpit, paused, upright, rosterPreview, creatorEmotes, onSettled, coverage }: VillagerPlayback & { preview: WardrobePreview; dressing: DressingClock; requestedHair: string }) {
   const creator = Boolean(creatorEmotes);
   const animateHair = Boolean((previewPacks || creator) && !victory);
   const { shown, turn: hairTurn } = useHairstylePreviewTurn(preview, requestedHair, animateHair, creator, paused);
@@ -179,7 +228,7 @@ function ReadyVillager({ preview, requestedHair, previewPacks, leanFit, mirrorFi
       <WedgeSandalMotion root={model.root} active={Boolean(previewPacks)} />
       {model.fittedHair && look.appearance.hair === "Space_Buns" && <SpaceBunsMotion root={model.root} hair={model.fittedHair} />}
       {model.ponySway && <PonyMotion sway={model.ponySway} paused={paused} />}
-      <PreparedVillager model={model} look={look} bag={bag} previewPacks={previewPacks}
+      <PreparedVillager dressing={dressing} model={model} look={look} bag={bag} previewPacks={previewPacks}
         leanFit={leanFit} mirrorFit={mirrorFit} victory={victory} cockpit={cockpit} paused={paused} upright={upright} rosterPreview={rosterPreview} creatorEmotes={creatorEmotes} />
     </>}
   </>;
@@ -228,8 +277,8 @@ function LiveIrisMist({ sample, paused }: { sample: (seconds: number) => void; p
   return null;
 }
 
-function PreparedVillager({ model, look, bag, previewPacks, leanFit, mirrorFit, victory, cockpit, paused, upright, rosterPreview, creatorEmotes }:
-  VillagerPlayback & { model: ReturnType<typeof prepareVillager>; look: CharacterLook }) {
+function PreparedVillager({ dressing, model, look, bag, previewPacks, leanFit, mirrorFit, victory, cockpit, paused, upright, rosterPreview, creatorEmotes }:
+  VillagerPlayback & { dressing: DressingClock; model: ReturnType<typeof prepareVillager>; look: CharacterLook }) {
   const invalidate = useThree(s => s.invalidate);
   const departing = useGarageParking(s => Boolean(rosterPreview && s.departurePhase));
   const stage = useRef<Group>(null);
@@ -257,7 +306,7 @@ function PreparedVillager({ model, look, bag, previewPacks, leanFit, mirrorFit, 
     {look.appearance.eye_effect === "soft-glow" && <LiveIrisMist sample={model.applyFaceColors.sampleEyeEffect} paused={Boolean(paused)} />}
     {model.detachedCorset?.updateShoulders && <HighCollarMotion update={model.detachedCorset.updateShoulders} />}
     {departing ? <primitive object={model.root} dispose={null} /> : rosterPreview ? <RosterEmotePlayer root={model.root} look={look} bag={bag} paused={paused} creatorEmotes={creatorEmotes} />
-      : <GarageEmotePlayer root={model.root} bag={bag} personality={look.appearance.personality} bagColors={clothingColors(look, "bag")} previewPacks={previewPacks} leanFit={leanFit} mirrorFit={mirrorFit} victory={victory} cockpit={cockpit} paused={paused} />}
+      : <GarageEmotePlayer dressing={dressing} root={model.root} bag={bag} personality={look.appearance.personality} bagColors={clothingColors(look, "bag")} previewPacks={previewPacks} leanFit={leanFit} mirrorFit={mirrorFit} victory={victory} cockpit={cockpit} paused={paused} />}
   </group>;
 }
 

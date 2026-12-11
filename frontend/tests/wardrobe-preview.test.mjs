@@ -967,6 +967,16 @@ test("the fitting room keeps the last complete outfit until the latest selection
     assert.equal(appliedLooks.at(-1).appearance.color, "#826911", "the new dye still reaches the mounted rig");
     assert.deepEqual(assetReads, [], "redyeing leaves the completed asset loaders unmounted");
 
+    const { tick } = await vite.ssrLoadModule("virtual:wardrobe-preview");
+    await act(async () => preview.setState({ dressingRoom: true, camera: "Full body", playbackPaused: false, emote: null }));
+    await choose("skirt-01");
+    assert.equal(model(), withoutHat, "keep the old outfit for the reaching pose");
+    await act(async () => tick(3));
+    assert.equal(model(), withoutHat, "a long first frame cannot skip the reach");
+    await act(async () => { for (let i=0; i<42; i++) tick(1/60); });
+    assert.deepEqual(rendered(), ["village skirt-01 bowtie-01"]);
+    await act(async () => preview.setState({ dressingRoom: false }));
+
     const secondGothic = getWardrobeGarment("gothic-skirt-02");
     const thirdGothic = getWardrobeGarment("gothic-skirt-03");
     makeGarmentAvailable(secondGothic.url);

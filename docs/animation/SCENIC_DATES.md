@@ -10,6 +10,35 @@ It uses two drawn adults. The invitation controls simulate both roles locally.
 Everything below about live dates, player memory, destinations, additional
 clips or performance systems is a proposal. Release stays under owner review.
 
+## Contacts journal · Development branch
+
+Social → Contacts → Stories & titles opens the character's private journal.
+The twelve short text stories are independent of the 50 Game Master studies.
+They use the existing Harbor NPC dating state. They do not assert a physical
+trip, change a relationship preference or authorize a player gesture.
+
+Start a story with a current partner. Choose a playful or sincere line and
+answer the invitation. Revisit for the other ending. Completing one story
+with multiple contacts still counts once. The first accepted ending records
+the partner and delivery. A finished story remains on that career after a
+breakup. Leaving, expiring and declining multiplayer interactions earn nothing.
+The only public field is the title the player deliberately chooses to show.
+
+| Milestone | Available titles |
+| --- | --- |
+| 1, 5, 10 and 12 distinct accepted stories | First Spark, Hopeless Romantic, Player / Chad / Baddie, Love Legend |
+| Decline 5 distinct scripted NPC dates | Heartbreaker |
+| 3 neighborhood dates | Girl Next Door / Boy Next Door / Local Sweetheart |
+| Each set of 3 coastal, music or rivalry dates | Sunset Chaser, Mixtape Muse, Perfect Match |
+| All four themes | City Lights |
+| 5 dates with one partner | Going Steady |
+| 3 or 6 playful first endings | Comic Relief, Smooth Talker |
+| 3 or 6 sincere first endings | Open Heart, Old Soul |
+
+Aliases are player choices for the same milestone. The body rig never imposes
+a label. No paid unlock, stat bonus or repeated invitation grinding is required.
+Current awards track text story choices. The physical outings below are future work.
+
 ## The first drive worth building
 
 **The long way home** begins with two friends at the garage. Either player
