@@ -838,3 +838,14 @@ saved edits and restart. The SQLite-to-sector replay reproduced the ordered
 357- and 378-tile returns. All 23 focused Node cases passed. These checks
 used an offline server and synthetic garage. Next exercise fixed geometry
 which crosses the bay boundary from a neighbouring parcel after an edit.
+
+### Obstruction extending into the bay from outside its boundary
+
+Parent `54c454629c274edde2f1a4c1b73ceb9e0878b812`. The same retained-driver
+regression now applies two more edits. A 6 m beam centred 3.8 m from the
+bay centre reached the BRZ at 90° yaw. Return and reserve both refused it,
+with the saved claim and checkpoint intact. Rotating it to 0° at the same
+height and position cleared the chassis and the original reservation
+accepted the return. All four save/reconnect cases passed in the focused
+offline Rust test. Next cover competing drivers when a blocked reservation
+is released and the edited space becomes clear again.

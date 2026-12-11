@@ -1523,11 +1523,18 @@ async fn parking_retained_driver_checks_saved_overhead_obstructions() {
     let command = |action: &str| json!({"action":action,"world_id":id,"revision":revision});
     let actor = identity["profile_id"].as_str().unwrap();
     let load = || database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
-    for (height, blocked) in [(5.0, true), (8.0, false)] {
+    // The last two edits keep the beam's centre outside the bay. Turn
+    // its long axis across the parked car, then parallel to the bay end.
+    for (x, height, width, depth, yaw, blocked) in [
+        (12., 5., 4., 4., 0., true),
+        (12., 8., 4., 4., 0., false),
+        (15.8, 5., 0.18, 6., 90., true),
+        (15.8, 5., 0.18, 6., 0., false),
+    ] {
         let mut doc = garage();
         doc["authored_layout"]["objects"].as_array_mut().unwrap().push(json!({
-            "id":"overhead","name":"Overhead beam","piece":"garage-apron","position":[12,height,0],
-            "size":[4,0.15,4],"yaw":0,"color":"#646966","locked":false,"solid":true,
+            "id":"overhead","name":"Overhead beam","piece":"garage-apron","position":[x,height,0],
+            "size":[width,0.15,depth],"yaw":yaw,"color":"#646966","locked":false,"solid":true,
             "parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":true}]
         }));
         s.handle(&editor, json!({"action":"editor_apply","world_id":id,"document":doc})).await.unwrap();
