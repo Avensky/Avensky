@@ -298,6 +298,59 @@ test("physical switches release contact independently of their confirmed system 
       }
       await act(async()=>root.render(null));
     });
+    await t.test("standard gamepad polls carry opposite stick turns and a between-sample B tap into the replay", async ctx => {
+      const {GameController}=await load("controls/GameController.ts");
+      const {DrivingControlCapture}=await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
+      const revision=captureRevision();
+      const pad={connected:true,index:1,id:"synthetic standard pad",mapping:"standard",axes:[0,0,0,0],
+        buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+      const descriptor=Object.getOwnPropertyDescriptor(navigator,"getGamepads");
+      Object.defineProperty(navigator,"getGamepads",{configurable:true,value:()=>[null,pad]});
+      let now=10000, poll, sample;
+      ctx.mock.method(document,"hasFocus",()=>true);
+      ctx.mock.method(performance,"now",()=>now);
+      ctx.mock.method(globalThis,"requestAnimationFrame",fn=>{poll=fn;return 1;});
+      ctx.mock.method(globalThis,"cancelAnimationFrame",()=>{});
+      ctx.mock.method(globalThis,"setInterval",fn=>{sample=fn;return 2;});
+      ctx.mock.method(globalThis,"clearInterval",()=>{});
+      try {
+        await render(()=>h("div",null,h(GameController),h(DrivingControlCapture,{vehicle:{kind:"car",speed:19},revision})));
+        const selector=document.querySelector("select");
+        await act(async()=>{
+          selector.value="gamepad";
+          selector.dispatchEvent(new Event("change",{bubbles:true}));
+          poll();
+        });
+        for (const sign of [-1,1]) {
+          const start=now;
+          const record=[...document.querySelectorAll("button")].find(b=>b.textContent==="Record controls");
+          await act(async()=>record.click());
+          for (let ms=10;ms<=3000;ms+=10) {
+            now=start+ms;
+            pad.axes[0]=ms>=160 && ms<700 ? sign*.65 : 0;
+            pad.buttons[1]={pressed:ms===310,value:Number(ms===310)};
+            await act(async()=>{ poll(); if (ms%20===0) sample(); });
+          }
+          const link=document.querySelector('a[download="frs-gamepad-controls.json"]');
+          assert.ok(link,document.querySelector("[role=status]").textContent);
+          const capture=await (await fetch(link.href)).json();
+          assert.equal(capture.device,"gamepad");
+          assert.equal(capture.samples.length,151);
+          assert.ok(capture.samples.every(row=>row[4]===0));
+          const pulls=capture.samples.filter(row=>row[5]===1);
+          assert.deepEqual(pulls.map(row=>row[0]),[320,340,360]);
+          assert.ok(pulls.every(row=>Math.abs(row[1]-sign*.65)<1e-6));
+          assert.deepEqual(capture.samples.at(-1).slice(1),[0,0,0,0,0]);
+          const output=sign<0 ? process.env.AVENSKY_PAD_LEFT_TEST_OUTPUT : process.env.AVENSKY_PAD_RIGHT_TEST_OUTPUT;
+          saveSimulatedCapture(output,capture);
+          now+=300;
+        }
+      } finally {
+        await act(async()=>root.render(null));
+        if (descriptor) Object.defineProperty(navigator,"getGamepads",descriptor);
+        else delete navigator.getGamepads;
+      }
+    });
     await t.test("a keyboard recording rejects a buffered gamepad tap between samples", async ctx => {
       const {DrivingControlCapture}=await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
       let now=1000, sample;

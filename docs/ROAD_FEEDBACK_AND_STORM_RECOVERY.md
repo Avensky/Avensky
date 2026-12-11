@@ -1114,3 +1114,34 @@ tester. Record one human keyboard turn and cable tap in the fixture built
 from this revision. The DR-01 owner then runs the authoritative FR-S replay
 on that recording. Physical controller and touch recordings and the two-player
 red tow-truck check remain open.
+
+### DR-01 · Capture a sampled stick turn through the standard gamepad mapping
+
+At #578 parent `3a29eb5303550614a8997dc2952e39fcea3d7dac`, the recorder's
+gamepad trace started at the shared analog store. The new fixture supplies
+a simulated standard pad in slot 1 through `navigator.getGamepads()` and
+mounts the production controller and recorder. Two separate three-second
+gestures hold the left stick at −0.65 or +0.65. Each depresses button 1
+(B) for one 10 ms poll between the recorder's 20 ms samples.
+
+Both traces contained 151 samples. Neither raw cable trace saw the tap.
+The buffered cable reached 1 at 320, 340 and 360 ms with the matching signed
+steering in all three samples. Each trace ended neutral. The test exports
+the gestures as `simulated-dom` with their source SHA. All 37 focused client
+tests passed. Changed files are `frontend/tests/physical-controls.test.mjs`
+and this checkpoint. The standalone operator fixture also built.
+
+From the repository root on Node 24 with the locked frontend dependencies:
+
+```sh
+run=$(mktemp -d)
+(cd frontend && AVENSKY_PAD_LEFT_TEST_OUTPUT="$run/left.json" AVENSKY_PAD_RIGHT_TEST_OUTPUT="$run/right.json" node --test --test-concurrency=1 tests/{physical-controls,driving-ebrake-tap,driver-steering,ebrake-isolation,skid-trail}.test.mjs)
+node frontend/scripts/audit-towing-controls.mjs --build "$run/fixture"
+```
+
+The DR-01 replay owner can run each exported trace through
+`frs_control_sample_replay` by setting `AVENSKY_CONTROL_CAPTURE` to the
+respective file in the Cargo command above. This batch verified DOM input
+and the fixture build only. The local runner lacks the native Rust toolchain
+and Chromium executable. The physical-control tester still owns the first
+human keyboard recording. The two-player red tow-truck gate follows DR-01.
