@@ -172,3 +172,17 @@ test("a changing crossfall can exhaust clearance between mesh events",()=>{
   for (const row of input.strips[0]) for (const p of row) p[1]=.02*p[0]+.04*p[2];
   assert.ok(hillsideSupport(input,review).passes);
 });
+
+test("four-wheel support reveals a combined crest and crown under the midbody",()=>{
+  const input=JSON.parse(readFileSync(new URL("./fixtures/mountain-synthetic-crest-crown.json",import.meta.url)));
+  for (const centerXZ of [input.centerXZ, [[10,0],[5,0],[0,0]]]) {
+    const {vehicles}=hillsideSupport({...input,centerXZ},review);
+    for (const [i,v] of vehicles.entries()) {
+      assert.ok(v.transverse.worst.marginM>0);
+      assert.equal(v.passes,i===1);
+      const witness=v.transverse.midbodyWorst;
+      assert.ok(Math.abs(witness.stationM-5)<1e-6);
+      assert.ok(Math.abs(witness.marginM-[-.02,.18][i])<1e-6);
+    }
+  }
+});

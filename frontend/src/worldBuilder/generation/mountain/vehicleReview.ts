@@ -36,12 +36,29 @@ export function reviewSculptTracks(profile: Parameters<typeof wheelTracks>[0], t
   return {passes:vehicles.every(v=>v.passes),vehicles};
 }
 
+// Distance from each vertex to the next bend. Collinear survey stations
+// do not interrupt a vehicle pose; a heading change does.
+function forwardRuns(path: readonly V3[]) {
+  const runs = Array<number>(path.length).fill(0);
+  let nextX=0, nextZ=0;
+  for (let i=path.length-2; i>=0; i--) {
+    const dx=path[i+1][0]-path[i][0], dz=path[i+1][2]-path[i][2];
+    const length=Math.hypot(dx,dz), x=dx/length, z=dz/length;
+    runs[i]=length+(Math.hypot(x-nextX,z-nextZ)<1e-10 ? runs[i+1] : 0);
+    nextX=x; nextZ=z;
+  }
+  return runs;
+}
+
 // Sample mesh breaks on the centerline and both tire paths, plus vertices between the tires. At a corner, screen
 // both incident headings at the actual track width. Heights along a cut
 // are piecewise linear, so one of its mesh breakpoints limits clearance.
 function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType<typeof collisionTrackReader>) {
   let stationM = 0;
-  let worst: {stationM: number; segment: number; point: V3; marginM: number} | null = null;
+  type Witness = {stationM:number; segment:number; point:V3; marginM:number};
+  let worst: Witness | null = null;
+  let midbodyWorst: Witness | null = null;
+  const ahead=forwardRuns(path), behind=forwardRuns([...path].reverse()).reverse();
   for (let segment = 0; segment < path.length - 1; segment++) {
     const a = path[segment], b = path[segment+1];
     const dx = b[0]-a[0], dz = b[2]-a[2];
@@ -78,16 +95,35 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
       const section=read(axleAt(along));
       if (section.issue) return {passes:false, stationM:atM, segment, cut:"transverse", evidence:section};
       const first = section.path[0], last = section.path.at(-1)!;
+      // Keep both axles on this straight run when checking the chassis midpoint.
+      const halfBase=probe.wheelbaseM/2;
+      let corners: number[] | undefined;
+      if (ahead[segment]-along >= halfBase && behind[segment+1]-length+along >= halfBase) {
+        const heights=[...axleAt(along-halfBase),...axleAt(along+halfBase)]
+          .map(([x,,z])=>read.supportHeight(x,z));
+        if (heights.every((y): y is number=>y!==undefined)) corners=heights;
+      }
       for (const point of section.path) {
         const fraction = ((point[0]-first[0])*nx + (point[2]-first[2])*nz)/probe.trackWidthM;
         const supportY = first[1] + fraction*(last[1]-first[1]);
         const marginM = supportY + probe.clearanceM - point[1];
+        if (corners) {
+          const [rl,rr,fl,fr]=corners;
+          const f=Math.min(1,Math.max(0,fraction));
+          // Upper of the two support triangulations at wheelbase midpoint.
+          // This avoids choosing a favorable chassis diagonal on a twisted road.
+          const upper=(1-f)*(rl+fl)/2+f*(rr+fr)/2+
+            Math.min(f,1-f)*Math.abs((rr-rl)-(fr-fl))/2;
+          const marginM=upper+probe.clearanceM-point[1];
+          if (!midbodyWorst || marginM<midbodyWorst.marginM)
+            midbodyWorst={stationM:atM,segment,point,marginM};
+        }
         if (!worst || marginM < worst.marginM) worst = {stationM:atM,segment,point,marginM};
       }
     }
     stationM += length;
   }
-  return {passes:worst !== null && worst.marginM > 0, worst};
+  return {passes:worst !== null && worst.marginM > 0 && (!midbodyWorst || midbodyWorst.marginM > 0), worst, midbodyWorst};
 }
 
 function validate(probes: readonly Probe[], maxGrade: number) {

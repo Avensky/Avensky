@@ -1212,3 +1212,43 @@ type checking passed. **Via Capri survey blocker:** the SS-027627 test still
 needs a reuse-cleared, datum-referenced strip of observed roadway covering
 both wheel paths and the pavement between them. #542 survey intake owns the
 input. A5's next site test is to run the same command on that strip.
+
+#### Via Capri handoff — four-wheel support over a combined crest and crown
+
+At parent `7360339a6421634e5ee22a3e4683608895f9b6c9`, the low car passed a
+synthetic six-centimetre crest with a six-centimetre center crown. Testing
+each longitudinal tire path and the transverse axle separately left 40 mm
+of clearance in each check. At station 5 m, however, the middle of the car
+sits over both features while all four wheels rest lower on the pavement.
+
+The hillside report now includes `transverse.midbodyWorst`. At sampled cuts
+with a full wheelbase on one straight run, it reads the four wheel heights
+from the same collision triangles. At the wheelbase midpoint it checks each
+pavement breakpoint against the higher of the two possible triangulations of
+those supports, plus the assumed ground clearance. Collinear alignment
+vertices preserve the pose. Cuts spanning a bend or beyond an alignment end
+are excluded from this measurement. It is a sampled static screen. A
+positive result does not establish full swept-body or suspension clearance.
+
+Against #542 `4c413ee64f6d279996d5a71615c3a32e65ed8f01`, the low car
+failed at **−20 mm** and the truck retained **+180 mm**, both at station 5 m.
+The reversed alignment with an extra vertex at the crest reproduced both
+results. The collision reader, vehicle review, hillside test, named fixture
+and this checkpoint changed. From the root with Node 24:
+
+```sh
+node --test --test-concurrency=1 frontend/tests/mountain-*.test.mjs frontend/tests/terrain-cut*.test.mjs frontend/tests/scenic-road*.test.mjs
+roads="$ROAD_CHECKOUT/frontend/src/worldBuilder/roads"
+node frontend/scripts/mountain-hillside-support.mjs frontend/tests/fixtures/mountain-synthetic-crest-crown.json "$roads/regionalRoadNetwork.ts" "$roads/roadClearance.ts"
+```
+
+All 132 offline tests passed. The CLI exits 1 for the deliberate low-car
+obstruction. No site or driven result is available.
+
+**Via Capri survey blocker (SS-027627).** The City field-book index identifies
+B-10 for a preliminary drain survey with intersection elevations near Hidden
+Valley Road and Via Barletta. It separately lists cross-sections for a proposed
+extension. #542 survey intake can use B-10 as a retrieval lead. Before A5
+can run the site test, identify existing traffic-lane pavement observations,
+their coverage, date, datum, frame and reuse terms. [City field-book index,
+page 169](https://www.sandiego.gov/sites/default/files/legacy/publicworks/pdf/survey_field_books/books_index/U-Z.pdf#page=169)
