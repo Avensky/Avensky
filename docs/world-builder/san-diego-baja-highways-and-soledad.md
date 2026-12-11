@@ -2104,3 +2104,34 @@ can replay the named mesh against the Aeropuerto pavement at the reported
 station. Road Integration retains the connector: next test a departure on
 the port side of the junction with a local opening and enough run to ease
 both ends. World Core's driven crossing still depends on a clear connector.
+
+### Receiving grade for a port-side opening
+
+The source fixture `internacional-ysidro-exit-21-22` now reports the outgoing
+grade on three tracks across a 3.6 m receiving lane. Each track samples the
+first 0.25 m along the next port segment. The final waypoint has no outgoing
+port segment and is excluded. These measurements use the installed game mesh.
+
+On World Core `746b99e07df095840efd5a4aa58920160a372abc` (map blob
+`6a1fb1df60a31d0362bb5683525f90302a0285dd`), 18 of 26 waypoint toes
+met the 11.5% grade budget on all three tracks. At waypoints 32 and 39 the
+center descends 9.90% and 7.17%, respectively, but the positive-offset edge
+descends 13.74% and 14.08%. Reject both ties for a tangent-matched descent.
+Waypoint 47 descends 9.45% on all three tracks and remains eligible for a
+port-side profile. A toe check by itself establishes neither an opening nor
+a clear path. All parapets remain installed.
+
+From #542 with Node 24 and the locked frontend dependencies, set CORE to a
+clean checkout of the World Core revision above, then run:
+
+```sh
+node --test frontend/tests/geo-{ysidro-mouth-candidate,ysidro-exit-profile,ramp-end-seam,road-surface-seams}.test.mjs
+node frontend/scripts/ysidro-exit-profile.mjs "$CORE"
+```
+
+All 12 offline tests passed, including the missing-edge and excessive-edge-grade
+controls. The World Core GPS route test passed separately. This batch changes
+the exit-profile script, its focused test and this checkpoint from #542 parent
+`f4156286a09ce78543165574af8c2fc79c664fc6`. Road Integration owns the
+next profile from a local side opening to waypoint 47, matching its outgoing
+grade and checking clearance before World Core drives it.

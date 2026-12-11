@@ -17,6 +17,20 @@ export function tieInBudget(departureY, tieY, runM, maxGrade) {
   return { runM, minRunM, missingRunM: Math.max(0, minRunM - runM), requiredMeanGrade: rise / runM };
 }
 
+// Sample the first quarter metre of receiving pavement along the outgoing lane.
+export function portToe(port, point, next, maxGrade) {
+  const length = Math.hypot(next.x-point.x, next.z-point.z);
+  assert.ok(length > 0, "coincident port stations");
+  const dx = (next.x-point.x)/length, dz = (next.z-point.z)/length;
+  const baselineM = Math.min(0.25, length);
+  const grades = [-1.8, 0, 1.8].map(offset => {
+    const x = point.x - offset*dz, z = point.z + offset*dx;
+    const a = port(x,z), b = port(x+dx*baselineM,z+dz*baselineM);
+    return Number.isFinite(a) && Number.isFinite(b) ? (b-a)/baselineM : null;
+  });
+  return { baselineM, grades, withinBudget:grades.every(g => g !== null && Math.abs(g) <= maxGrade) };
+}
+
 export async function exitProfile(root) {
   const git = (...args) => execFileSync("git", ["-C",root,...args], {encoding:"utf8",maxBuffer:8*1024*1024}).trim();
   const revision = git("rev-parse","HEAD"), mapBlob = git("rev-parse","HEAD:"+mapPath);
@@ -59,8 +73,12 @@ export async function exitProfile(root) {
     downstream.push({waypoint:i,...tieInBudget(deckY,tieY,runM,.115)});
     last=p;
   }
+  // The final port waypoint has no outgoing port segment on this route.
+  const toes = downstream.slice(0,-1).map(({waypoint}) => ({
+    waypoint, ...portToe(port,points[waypoint],points[waypoint+1],.115)
+  }));
   const bestTie=downstream.reduce((a,b)=>a.requiredMeanGrade<b.requiredMeanGrade?a:b);
-  return {revision,mapBlob,bestPortWaypoint:bestTie,lastPortWaypoint:downstream.at(-1),fixture:"internacional-ysidro-exit-21-22",waypoints:[a,b],
+  return {revision,mapBlob,portToes:toes,bestPortWaypoint:bestTie,lastPortWaypoint:downstream.at(-1),fixture:"internacional-ysidro-exit-21-22",waypoints:[a,b],
     witness:{...witness,parapet:parapetId,parapetY,deckY:deck(witness.x,witness.z),portY:port(witness.x,witness.z)},
     edge:{...edge,fraction:lo,deckY,portY,dropWithoutParapetM:deckY-portY},
     waypoint22:{portY:port(b.x,b.z),gradeLimit:.115,...budget}};
