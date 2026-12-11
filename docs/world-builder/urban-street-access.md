@@ -285,3 +285,35 @@ The tested changes are the fixture and two test files. The source was
 #520 base branch at `4583495551e1596d78456fc9cdc68ff9a582374e`.
 World Core can use the export in an isolated replay. Rendered placement,
 phone and controller checks remain open.
+
+### Rendered placement and project-switch checkpoint
+
+On `world/tijuana-roundabouts` from `0a7f6f7ce2661436e54a868182055ffda7e53b50`,
+the placement panel accepted a late site pick after the user switched projects
+on the same map, before React rendered the new selection. A regression reproduced
+the consumed event. Picking, previewing and applying now check the current
+document and project selection. The previous project's pick leaves X and Z alone.
+
+Local Chromium 143.0.7499.0 rendered the Canyon T and two-lane access street
+portraits at a 390 × 844 viewport. The test tapped Preview, pressed Enter to
+place each kit, saved the named project, cleared the isolated origin's
+localStorage and reloaded. The entire reopened layout matched the expected
+fixture generated in that browser, including N1 at (112.01, 4.008, 487.9).
+Floating-point serialization of one decorative palm's X differed between
+Node 24 and Chromium by about 7e-15 m. Use the Node export above for the
+published hash and compare the saved browser layout within the same engine.
+
+From `frontend`, with Playwright and Chromium installed:
+
+```sh
+node scripts/check-junction-block.mjs
+node --test --test-name-pattern="street access|Junction Block" tests/world-projects.test.mjs
+node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
+```
+
+Set `PLAYWRIGHT_MODULE` and `CHROME_BIN` to existing local installations if needed.
+The rendered check, all three selected project tests and all 62 geometry tests passed.
+The runner mounts the production placement panel in an isolated synthetic project.
+World Core's next test is to drive from the east approach via the south socket
+(100, 4, 512) into N1 and return using the exported block. Staging, physical
+phone/controller input and player/car restoration need their own evidence.

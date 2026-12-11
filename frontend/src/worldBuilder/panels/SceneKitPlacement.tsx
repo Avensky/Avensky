@@ -22,6 +22,13 @@ import "./excavationTools.css";
 type PlacementContext = { selectionRevision: number; parentId: string | null; base: WorldLayout };
 type Review = PlacementContext & { doc: WorldLayout; groupId: string; addedPieces: LayoutObject[]; origin: V3; yaw: number };
 
+// Selection can change before the replacement layout arrives or React renders.
+function isCurrentPlacement(base: WorldLayout, selectionRevision: number) {
+  const { doc, projectId } = useLayoutStore.getState();
+  return doc === base && projectId === activeWorldProjectId(base.map_id) &&
+    selectionRevision === useWorldProjectStore.getState().selectionRevision;
+}
+
 export function SceneKitPlacement({ base, parentId, enter }: {
   base: WorldLayout; parentId: string | null; enter: (id: string) => void;
 }) {
@@ -82,6 +89,7 @@ export function SceneKitPlacement({ base, parentId, enter }: {
   useEffect(() => {
     if (!picking) return;
     const picked = (event: Event) => {
+      if (!isCurrentPlacement(picking.base, picking.selectionRevision)) return;
       const [x, z] = (event as CustomEvent<[number, number]>).detail;
       event.preventDefault();
       setCoordinates(values => [String(x), values[1], String(z), values[3]]);
@@ -99,9 +107,8 @@ export function SceneKitPlacement({ base, parentId, enter }: {
   function preview() {
     try {
       const [x, y, z, yaw] = coordinates.map(value => value.trim() ? Number(value) : NaN);
-      const { magnet, magnetRadius, doc, projectId } = useLayoutStore.getState();
-      if (doc !== base || projectId !== activeWorldProjectId(base.map_id) ||
-          selectionRevision !== useWorldProjectStore.getState().selectionRevision) {
+      const { magnet, magnetRadius } = useLayoutStore.getState();
+      if (!isCurrentPlacement(base, selectionRevision)) {
         setError("Project changed. Wait for the map to load and preview again.");
         return;
       }
@@ -116,10 +123,8 @@ export function SceneKitPlacement({ base, parentId, enter }: {
   }
   function apply() {
     const state = useLayoutStore.getState();
-    // A project can change before its layout arrives or React rerenders.
-    if (!review || state.doc !== review.base || useValleyPreview.getState().preview !== review ||
-        review.selectionRevision !== useWorldProjectStore.getState().selectionRevision ||
-        state.projectId !== activeWorldProjectId(review.base.map_id)) return;
+    if (!review || !isCurrentPlacement(review.base, review.selectionRevision) ||
+        useValleyPreview.getState().preview !== review) return;
     state.commit(review.doc, "Placed " + kit.name + ". Undo removes this placement.");
     enter(review.groupId);
   }

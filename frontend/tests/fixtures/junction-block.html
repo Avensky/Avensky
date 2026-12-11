@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Junction Block placement test</title>
+<div id="root"></div>
+<script type="module">
+import { createElement as h } from "react";
+import { createRoot } from "react-dom/client";
+import { SceneKitPlacement } from "../../src/worldBuilder/panels/SceneKitPlacement.tsx";
+import { createWorldProject, openWorldProject, saveActiveWorldProject } from "../../src/worldBuilder/state/builderActions.ts";
+import { useLayoutStore } from "../../src/worldBuilder/state/layoutStore.ts";
+import { layoutJSON } from "../../src/worldBuilder/document/layoutDocument.ts";
+import { parseMapDocument } from "../../src/worldBuilder/document/mapDocument.ts";
+import { blockId, emptyJunctionBlock, junctionBlockLayout } from "./junctionBlock.mjs";
+
+const id = new URL(location.href).searchParams.get("project");
+if (id) {
+  await openWorldProject(id);
+} else {
+  const source = parseMapDocument({
+    schema_version: 2, map_id: "coastal_district",
+    coordinate_system: { units: "meters", up_axis: "y", forward_axis: "-z" },
+    cell: [2048, 2048], surface: { road_y: 0 },
+    layout: { kind: "fixed_grid", origin: [0, 0], size: [1, 1] },
+    visuals: [], roads: [], buildings: [], authored_layout: emptyJunctionBlock(),
+  });
+  const project = await createWorldProject({ name: "Junction Block", source });
+  history.replaceState(null, "", "?project=" + encodeURIComponent(project.id));
+}
+useLayoutStore.setState({ magnet: true, magnetRadius: 2 });
+function Panel() {
+  const base = useLayoutStore(s => s.doc);
+  return h(SceneKitPlacement, { base, parentId: blockId, enter() {} });
+}
+createRoot(document.getElementById("root")).render(h(Panel));
+window.junctionBlockTest = {
+  expected: junctionBlockLayout,
+  save: saveActiveWorldProject,
+  layout: () => layoutJSON(useLayoutStore.getState().doc),
+};
+</script>

@@ -641,7 +641,14 @@ test("street access cannot apply a stale preview while another project on the sa
       assert.equal(useValleyPreview.getState().preview, null);
       await act(async () => projects.activateWorldProject(first));
       await act(async () => button("Pick on plan").click());
-      await act(async () => projects.activateWorldProject(other.project));
+      await act(async () => {
+        projects.activateWorldProject(other.project);
+        const stalePick = new CustomEvent("avenlab:pick-scene-site", { cancelable: true, detail: [25, 75] });
+        window.dispatchEvent(stalePick);
+        assert.equal(stalePick.defaultPrevented, false, "ignore the previous project's pending pick before render");
+      });
+      const fields = document.querySelectorAll(".ww-scene-kit input");
+      assert.deepEqual([fields[0].value, fields[2].value], ["-45", "0"]);
       const latePick = new CustomEvent("avenlab:pick-scene-site", { cancelable: true, detail: [0, 0] });
       await act(async () => { window.dispatchEvent(latePick); });
       assert.equal(latePick.defaultPrevented, false);
