@@ -1867,3 +1867,39 @@ passed. This establishes physical collision behavior on the synthetic
 4 m/s approach. Site deck ownership and surveyed station elevations
 remain outstanding. Next add the fitted side rails and their terminal
 caps to the same force-coupled review before placing district geometry.
+
+### R06 · Westbound clearance fixture for independent validation
+
+On `feature/sd-baja-highway-soledad-design`, based on
+`2281462eb2a63ba1f1e6199fa53fd549a9570cff`, fixture
+`r06-sr905-west-to-i5-south` exports the western apron at fraction 0.52
+and the 8 m design turn. From a clean checkout of the fixture revision:
+
+```sh
+node frontend/scripts/905-westbound-clearance-fixture.mjs > /tmp/r06-westbound.json
+node --test frontend/tests/geo-905-westbound-clearance-fixture.test.mjs
+```
+
+The JSON envelope gives the checkout revision and SHA-256 of the compact
+JSON fixture payload. Expected payload digest:
+`7490750afd16c7c254838401278e053115bf895176f4ef55822087f54e03bb50`.
+It includes the directed road IDs, three supporting pavement objects,
+42 fitted panels, six terminal caps, six fitted median pieces, and a
+separate four-piece intact median control. Panel IDs are expanded runtime
+IDs. Load the fitted objects directly in the collision fixture. Each
+vehicle pose gives center X, synthetic pavement Y, center Z and body yaw
+in radians from +X toward +Z. The connector uses the western pavement
+owner without adding a second collider.
+
+Offline Rapier acceptance: all 2,299 BRZ and 2,284 Sierra center rays
+found the three pavement owners in route order and agreed with the
+fixture heights within 0.005 m. The plan footprint extended vertically
+from 0.5 m below to 1.5 m above pavement overlapped no fitted barrier at
+any sampled pose. Restoring intact medians in the control produced 110
+overlapping poses for the BRZ and 137 for the Sierra.
+
+Next owner: independent validation (F), reproduce the fitted and control
+results against the exported revision and digest. B retains the
+force-coupled side-rail/cap replay. These synthetic samples establish
+neither continuous clearance between poses nor wheel loads, site deck
+elevations, staging behavior or physical-device results.
