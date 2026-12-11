@@ -1610,3 +1610,32 @@ identical. Changed-script lint passed. Next apply the same diagnostics
 to the westbound exits under matched inputs. This result does not
 authorize a real connector, establish wheel contact on a surveyed deck,
 or verify a multiplayer or device drive.
+
+### R05 · Structure identifiers for the deck survey
+
+Parent `9ed5418c6dda34278328f7a915067ec1ee545804`. Run
+`node scripts/gis/review-interchange.mjs --pilot --structures` to
+look up candidate structure records in the existing pilot envelope.
+The [Caltrans State Highway Bridges inventory](https://caltrans-gis.dot.ca.gov/arcgis/rest/services/CHhighway/State_Highway_Bridges/FeatureServer/0)
+describes a March 12, 2024 extraction. The lookup requests only bridge
+number, structure name and facility, with geometry disabled.
+
+On December 10, 2026 the service returned seven records. Four names
+identified candidates for locating dated plans or survey control.
+
+| Structure number | Inventory reference |
+| --- | --- |
+| 57 0782L | Westbound 905 to northbound 5 connector undercrossing |
+| 57 0783F | Southbound 5 to eastbound 905 connector overcrossing |
+| 57 0784L and 57 0784R | Route 905/5 separation |
+
+Both separation records list the facility as westbound. Keep both
+identifiers and do not assign an eastbound deck from an L/R suffix.
+The inventory gives no deck elevations in a named vertical datum and
+does not establish current legal turns or publication rights. The query
+does not write source data, change the lane graph or replace Roads_All.
+
+All 22 focused GIS tests passed. A synthetic test excludes the unrelated
+905/805 separation and rejects incomplete or repeated records. Next use
+the four numbers to cross-check an authorized profile or as-built revision
+with stationing and vertical control. Keep generated heights separate.

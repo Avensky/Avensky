@@ -1,4 +1,4 @@
-import {reviewInterchange, nativeSurveyURL, reviewNativeSurvey, surveyURL, adjoiningURL, traceOpenEnds} from "../../scripts/gis/review-interchange.mjs";
+import {reviewStructures, structureURL, reviewInterchange, nativeSurveyURL, reviewNativeSurvey, surveyURL, adjoiningURL, traceOpenEnds} from "../../scripts/gis/review-interchange.mjs";
 import {reviewRamps} from "../../scripts/gis/ramp-terrain-review.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -441,4 +441,22 @@ test("synthetic westward Tocayo chain respects endpoint order, level and the str
   assert.equal(review().westwardTocayo.streetRecords,2);
   data.features[7].attributes.t_level=0;
   assert.deepEqual(review().westwardTocayo,{shortestExitRecords:null,streetRecords:0});
+});
+
+test("bridge references use the pilot envelope and cannot certify a deck or legal turn",()=>{
+  const query=structureURL().searchParams;
+  assert.equal(query.get("geometry"),surveyURL().searchParams.get("geometry"));
+  assert.equal(query.get("returnGeometry"),"false");
+  assert.equal(query.get("outFields"),"BRIDGE,NAME,FAC");
+  const record=(BRIDGE,NAME,FAC="fixture facility")=>({attributes:{BRIDGE,NAME,FAC}});
+  const features=[record("z","ROUTE 905/5 SEPARATION"),record("a","S5-E905 CONNECTOR  OC"),
+    record("c","HOWARD LANE UC"),record("d","ROUTE 905/805 SEPARATION")];
+  const found=reviewStructures({features});
+  assert.equal(found.records,4);
+  assert.deepEqual(found.candidates.map(c=>c.id),["a","z"]);
+  assert.ok(!found.deckVerified && !found.directionVerified && !found.publicationRightsVerified);
+  assert.deepEqual(reviewStructures({features:features.toReversed()}),found);
+  assert.throws(()=>reviewStructures({features,exceededTransferLimit:true}),/Incomplete/);
+  assert.throws(()=>reviewStructures({features:[...features,features[1]]}),/Repeated/);
+  assert.throws(()=>reviewStructures({features:[record("x","")]}),/Missing/);
 });

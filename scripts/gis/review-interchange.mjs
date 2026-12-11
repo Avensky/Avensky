@@ -235,9 +235,37 @@ export function reviewNativeSurvey(input,options={}) {
     }]))};
 }
 
+// A separate Caltrans inventory can identify drawings to look for. No
+// geometry or Z values are requested and a structure name cannot grant a turn.
+export function structureURL() {
+  const url=new URL("https://caltrans-gis.dot.ca.gov/arcgis/rest/services/CHhighway/State_Highway_Bridges/FeatureServer/0/query");
+  url.search=new URLSearchParams({where:"1=1",geometry:bounds.join(","),geometryType:"esriGeometryEnvelope",
+    spatialRel:"esriSpatialRelIntersects",inSR:"4326",outFields:"BRIDGE,NAME,FAC",returnGeometry:"false",f:"json"});
+  return url;
+}
+
+export function reviewStructures(input) {
+  if (input?.error || input?.exceededTransferLimit || !Array.isArray(input?.features))
+    throw Error("Incomplete Caltrans structure response");
+  const seen=new Set(), candidates=[];
+  for (const {attributes:a} of input.features) {
+    if (![a?.BRIDGE,a?.NAME,a?.FAC].every(v=>typeof v==="string" && v.trim()))
+      throw Error("Missing structure identification");
+    const id=a.BRIDGE.trim().replace(/\s+/g," ");
+    if (seen.has(id)) throw Error("Repeated structure identifier");
+    seen.add(id);
+    const name=a.NAME.trim().replace(/\s+/g," ");
+    if (/^(?:[NS]5-[EW]905 CONNECTOR|[EW]905-[NS]5 CONNECTOR|ROUTE (?:905\/5|5\/905) SEPARATION)(?: |$)/.test(name))
+      candidates.push({id,name,facility:a.FAC.trim()});
+  }
+  candidates.sort((a,b)=>a.id.localeCompare(b.id,"en"));
+  return {status:"structure_references_only",records:seen.size,candidates,
+    directionVerified:false,deckVerified:false,publicationRightsVerified:false};
+}
+
 async function fetchSurvey(url) {
   const response = await fetch(url, { signal: AbortSignal.timeout(45000), redirect: "error" });
-  if (!response.ok) throw Error("Roads_All request failed: " + response.status);
+  if (!response.ok) throw Error("Survey request failed: " + response.status);
   const chunks = [];
   let bytes = 0;
   for await (const chunk of response.body) {
@@ -368,9 +396,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const [file,mode,...extra] = process.argv.slice(2);
   const modes=["--native","--native-east","--native-905","--native-tocayo"];
   if (!file || extra.length || (mode!==undefined &&
-      (file!=="--pilot" || mode!=="--trace" && !modes.includes(mode))))
-    throw Error("Usage: node scripts/gis/review-interchange.mjs --pilot [--native | --native-east | --native-905 | --native-tocayo | --trace] | INPUT.geojson");
-  if (file==="--pilot" && modes.includes(mode)) {
+      (file!=="--pilot" || mode!=="--trace" && mode!=="--structures" && !modes.includes(mode))))
+    throw Error("Usage: node scripts/gis/review-interchange.mjs --pilot [--native | --native-east | --native-905 | --native-tocayo | --structures | --trace] | INPUT.geojson");
+  if (mode==="--structures") {
+    const report=reviewStructures(await fetchSurvey(structureURL()));
+    console.log(JSON.stringify(report,null,2));
+    if (!report.candidates.length) process.exitCode=1;
+  } else if (file==="--pilot" && modes.includes(mode)) {
     const tocayo=mode==="--native-tocayo";
     const options={eastbound:mode!=="--native",westbound:mode==="--native-905" || tocayo,tocayo};
     const native=reviewNativeSurvey(await fetchSurvey(nativeSurveyURL(options)),options);
