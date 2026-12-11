@@ -1516,3 +1516,42 @@ async fn parking_retained_driver_requires_wheel_support_on_the_saved_deck() {
     assert!(s.handle(&back, command("parking_reserve")).await.is_err());
     cleanup(s).await;
 }
+
+#[tokio::test]
+async fn parking_retained_driver_checks_saved_overhead_obstructions() {
+    let (s, editor, identity, id, revision) = retained_upper_driver().await;
+    let command = |action: &str| json!({"action":action,"world_id":id,"revision":revision});
+    let actor = identity["profile_id"].as_str().unwrap();
+    let load = || database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
+    for (height, blocked) in [(5.0, true), (8.0, false)] {
+        let mut doc = garage();
+        doc["authored_layout"]["objects"].as_array_mut().unwrap().push(json!({
+            "id":"overhead","name":"Overhead beam","piece":"garage-apron","position":[12,height,0],
+            "size":[4,0.15,4],"yaw":0,"color":"#646966","locked":false,"solid":true,
+            "parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":true}]
+        }));
+        s.handle(&editor, json!({"action":"editor_apply","world_id":id,"document":doc})).await.unwrap();
+        let (back, _, _rx) = test_socket(&s).await;
+        s.handle(&back, json!({"action":"identify","token":identity["token"]})).await.unwrap();
+        park(&s, &back, -12., 0.).await;
+        assert_eq!(s.handle(&back, command("parking_get")).await.unwrap()["parking"]["bay"]["id"], "upper");
+        let before = load();
+        let result = s.handle(&back, command("parking_return")).await;
+        if blocked {
+            assert!(result.unwrap_err().contains("blocked"));
+            let runtime = s.runtime(&back).await.unwrap();
+            let room = runtime.lock().await;
+            assert!(room.physics.bodies[room.physics.vehicles[&back].body].translation().x < -11.);
+            drop(room);
+            park(&s, &back, 12., 4.).await;
+            assert!(s.handle(&back, command("parking_reserve")).await.unwrap_err().contains("blocked"));
+            let after = load();
+            assert_eq!(after.parking[&id][actor], "upper");
+            assert_eq!(after.profiles[actor].world_resumes, before.profiles[actor].world_resumes);
+        } else {
+            assert_eq!(result.unwrap()["parking"]["bay"]["id"], "upper");
+        }
+        s.disconnect(&back).await;
+    }
+    cleanup(s).await;
+}

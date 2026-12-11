@@ -6,6 +6,8 @@ use crate::world_sessions::parking_support::{self, ParkingSupport};
 use rapier3d::prelude::*;
 use std::collections::{HashMap, HashSet};
 
+const CHASSIS_PADDING_M: f32 = 0.08;
+
 #[derive(serde::Serialize)]
 struct Bay<'a> {
     id: &'a str,
@@ -128,9 +130,15 @@ impl WorldRuntime {
 
     pub(super) fn saved_parking_surfaces(&self) -> ParkingSupport {
         ParkingSupport::capture(&self.physics, self.parking_bays().map(|bay| {
-            // Enclose the full vertical segment of each downward support
-            // ray, across the rotated footprint including both axles.
-            Cuboid::new(vector![bay.size[0] * 0.5, 0.6, bay.size[2] * 0.5]).compute_aabb(&bay.frame())
+            // The returning vehicle can differ from the one that reserved
+            // the bay. Keep fixed geometry above the whole padded footprint;
+            // the actual vehicle hull determines which shapes obstruct it.
+            let mut column = Cuboid::new(vector![
+                bay.size[0] * 0.5 + CHASSIS_PADDING_M, 0.6,
+                bay.size[2] * 0.5 + CHASSIS_PADDING_M,
+            ]).compute_aabb(&bay.frame());
+            column.maxs.y = f32::MAX;
+            column
         }))
     }
 
@@ -275,6 +283,10 @@ impl WorldRuntime {
                 return Err("This space needs a clear, level parking surface.".into());
             }
         }
+        let clearance = Cuboid::new(vector![hx + CHASSIS_PADDING_M, hy, hz + CHASSIS_PADDING_M]);
+        if self.saved_parking_support.as_ref().is_some_and(|saved| saved.obstructs(&hull, &clearance)) {
+            return Err("The parking space is blocked in the updated world.".into());
+        }
         if physics.coast.as_ref().is_some_and(|coast| {
             coast
                 .hazard(&pose.translation.vector, hull.translation.y - hy)
@@ -285,7 +297,7 @@ impl WorldRuntime {
                 &physics.bodies,
                 &physics.colliders,
                 &hull,
-                &Cuboid::new(vector![hx + 0.08, hy, hz + 0.08]),
+                &clearance,
                 QueryFilter::default()
                     .exclude_sensors()
                     .exclude_rigid_body(handle),

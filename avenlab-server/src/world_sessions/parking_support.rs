@@ -39,6 +39,12 @@ impl ParkingSupport {
         Self { queries, colliders, bodies: RigidBodySet::new() }
     }
 
+    pub(crate) fn obstructs(&self, hull: &Isometry<f32>, clearance: &Cuboid) -> bool {
+        self.queries.intersection_with_shape(
+            &self.bodies, &self.colliders, hull, clearance, QueryFilter::default(),
+        ).is_some()
+    }
+
     pub(crate) fn supports(&self, frame: &Isometry<f32>, x: f32, z: f32) -> bool {
         level_support(&self.queries, &self.bodies, &self.colliders, frame, x, z)
     }

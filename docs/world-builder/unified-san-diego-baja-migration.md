@@ -815,3 +815,26 @@ the beam case. The pre-fix regression failed at the attempted return. All
 reproduced the ordered 357- and 378-tile returns. These are offline
 server and persistence checks. Next test an edit that introduces a fixed
 obstruction above a still-supported reserved bay.
+
+### Retained parking bay obstructed by an empty-world edit
+
+Parent `68911d327c89dfa2a5e8d4be3c47a2a6767d2796`. Main at
+`372cebda7f0ee3f1dd29edd617692ce8efae2dd7` already ships regional
+payload and residency coverage. This fix concerns the retained Free Drive
+room when the editor saves new geometry above a reserved bay.
+
+Reproduce with `cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_retained_driver_checks_saved_overhead`.
+The parent returned a BRZ to a 4 m deck after an editor saved a solid
+beam at 5 m. All five deck probes still had support. The retained room
+now also checks its actual padded chassis against fixed shapes from the
+latest successful save. In the disposable fixture, both return and reserve
+refused the blocked bay. The car stayed at its previous parking location
+after the denied return, and SQLite preserved the driver's private claim
+and checkpoint after both refusals. Raising the beam to 8 m restored
+return access to the same reservation.
+
+All 25 focused server tests passed, exercising local reconnects, private ownership,
+saved edits and restart. The SQLite-to-sector replay reproduced the ordered
+357- and 378-tile returns. All 23 focused Node cases passed. These checks
+used an offline server and synthetic garage. Next exercise fixed geometry
+which crosses the bay boundary from a neighbouring parcel after an edit.
