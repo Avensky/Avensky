@@ -347,6 +347,17 @@ async fn parking_saved_edit_prunes_only_deleted_bays_in_the_target_world() {
         !s.data.lock().await.parking[&target].contains_key(owner),
         "recreating an ID must not restore an old claim"
     );
+    // Moving an existing ID keeps its claim, but only the saved edit
+    // invalidates the private checkpoint at the previous destination.
+    let mut moved = garage();
+    moved["authored_layout"]["objects"][1]["position"][2] = json!(1.);
+    s.handle(&editor, json!({"action":"editor_apply","document":moved})).await.unwrap();
+    assert_eq!(s.data.lock().await.profiles[guest].world_resumes.len(), 1);
+    s.handle(&editor, save(moved)).await.unwrap();
+    let persisted = SocialData::load(&s.path).unwrap();
+    assert_eq!(persisted.parking[&target][guest], "upper");
+    assert_eq!(persisted.parking[&other].len(), 2);
+    assert!(persisted.profiles[guest].world_resumes.is_empty());
     let mut no_bays = garage();
     no_bays["authored_layout"]["objects"]
         .as_array_mut()
@@ -1218,4 +1229,48 @@ async fn parking_shared_career_claim_survives_reconfirmation_and_a_denied_swap()
         }
     }
     cleanup(cold).await;
+}
+
+#[tokio::test]
+async fn parking_old_runtime_refuses_moved_marker_but_allows_release() {
+    let (s, driver, identity, id, revision) = fixture().await;
+    let account = identity["profile_id"].as_str().unwrap();
+    let command = |action: &str| json!({"action":action,"world_id":id,"revision":revision});
+    let mut edit = garage();
+    edit["authored_layout"]["objects"][0]["name"] = json!("Renamed");
+    {
+        let mut data = s.data.lock().await;
+        data.authored.main_world = Some(id);
+        data.authored.documents.insert(id, edit.clone());
+    }
+    park(&s, &driver, 12., 0.).await;
+    s.handle(&driver, command("parking_reserve")).await.unwrap();
+    let before = s.data.lock().await.profiles[account].world_resumes.clone();
+    // Same stable bay, different saved placement. A reconnect lease still
+    // references the old room and supplies its otherwise valid revision.
+    for (path, replacement) in [
+        ("/authored_layout/objects/0/yaw", json!(0.)),
+        ("/authored_layout/objects/0/size/0", json!(2.5)),
+        ("/layout/origin/0", json!(1)),
+        ("/authored_layout/objects/0/position/0", json!(22.)),
+    ] {
+        let mut changed = edit.clone();
+        *changed.pointer_mut(path).unwrap() = replacement;
+        s.data.lock().await.authored.documents.insert(id, changed);
+        let denied = s.handle(&driver, command("parking_reserve")).await.unwrap_err();
+        assert!(denied.contains("Rejoin"), "{path}: {denied}");
+        assert_eq!(s.data.lock().await.profiles[account].world_resumes, before);
+    }
+    park(&s, &driver, -12., 0.).await;
+    assert!(s.handle(&driver, command("parking_return")).await.unwrap_err().contains("Rejoin"));
+    let runtime = s.runtime(&driver).await.unwrap();
+    {
+        let room = runtime.lock().await;
+        assert!(room.physics.bodies[room.physics.vehicles[&driver].body].translation().x < -11.);
+    }
+    s.handle(&driver, command("parking_release")).await.unwrap();
+    let saved = database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
+    assert!(!saved.parking.contains_key(&id));
+    assert!(saved.profiles[account].world_resumes.is_empty());
+    cleanup(s).await;
 }

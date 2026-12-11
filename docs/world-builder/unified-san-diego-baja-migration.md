@@ -614,3 +614,27 @@ The offline export retained 880 sectors and 19 pending legacy alignments.
 No live data, rendered client, network driving or device check. Next,
 test a saved marker moved under the same ID against a cached room.
 Historical parking positions still lack a stable bay identifier.
+
+### Cached parking after saved movement · parent `341d95089787f6717b0da8ddcd318dce3b0823fb`
+
+Reproduce with `cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_old_runtime_refuses`
+using the new regression against the parent server. In a disposable
+two-deck fixture, a cached room confirmed x=12 after the saved lower bay
+moved to x=22 under the same ID. The room revision alone remained valid.
+
+Confirmation and return now compare the saved marker's anchored position,
+yaw and dimensions with the active bay. A rename still works. A stale
+room cannot write a new checkpoint or relocate the car. Release remains
+available. Saving a moved bay over a previous authored document keeps
+the account claim and retires parking positions for that account and room.
+A preview leaves the positions intact. Removing the bay still ends the
+claim, with other rooms unchanged.
+
+The preceding filters passed 19 local Rust tests and 22 Node tests. The
+SQLite replay matched the initial `48ebbbd` traces byte for byte. Export
+verification retained 2,047 objects and 880 sectors with 19 alignments
+pending. No live saves, network drive, rendered client or device tests.
+
+Next, check the first custom save over an installed map with no previous
+authored document. Older position records cannot prove bay identity on
+their own. Keep automatic position spawning disabled pending validation.

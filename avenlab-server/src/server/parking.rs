@@ -2,7 +2,7 @@
 use super::*;
 use crate::world::authored_layout::LayoutObject;
 use rapier3d::prelude::*;
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 #[derive(serde::Serialize)]
 struct Bay<'a> {
@@ -14,7 +14,22 @@ struct Bay<'a> {
     size: [f32; 3],
 }
 
-impl Bay<'_> {
+impl<'a> Bay<'a> {
+    fn from_marker(o: &'a LayoutObject, [x, z]: [i32; 2], cell: [f32; 2]) -> Self {
+        Self {
+            id: &o.id,
+            name: &o.name,
+            yaw: o.yaw,
+            size: o.size,
+            // passParking draws its marker 3 mm above the driving surface.
+            position: [
+                o.position[0] + x as f32 * cell[0],
+                o.position[1] - 0.003,
+                o.position[2] + z as f32 * cell[1],
+            ],
+        }
+    }
+
     fn frame(&self) -> Isometry<f32> {
         Isometry::new(
             Vector::from(self.position),
@@ -30,16 +45,25 @@ pub(super) fn eligible_marker(o: &LayoutObject) -> bool {
         && (4.0..=8.0).contains(&o.size[2])
 }
 
-// A reconnect lease can keep the previous room alive while an empty world
-// is edited. Do not allow that old room to recreate a deleted reservation.
-fn saved_marker_exists(document: &Value, id: &str) -> bool {
+// A reconnect lease can outlive a saved edit. Compare the physical
+// destination, including the grid anchor, without rejecting a rename.
+fn saved_marker_matches(document: &Value, bay: &Bay<'_>) -> bool {
+    use crate::world::block_colliders::MapLayout;
     let layout = &document["authored_layout"];
-    layout["repeat"] == false
-        && layout["objects"]
-            .as_array()
-            .and_then(|objects| objects.iter().find(|o| o["id"] == id))
-            .and_then(|o| serde_json::from_value::<LayoutObject>(o.clone()).ok())
-            .is_some_and(|o| eligible_marker(&o))
+    if layout["repeat"] != false { return false; }
+    let Some(marker) = layout["objects"].as_array()
+        .and_then(|objects| objects.iter().find(|o| o["id"] == bay.id))
+        .and_then(|o| serde_json::from_value::<LayoutObject>(o.clone()).ok())
+        .filter(eligible_marker)
+    else { return false; };
+    let anchor = match serde_json::from_value::<MapLayout>(document["layout"].clone()) {
+        Ok(MapLayout::FixedGrid { origin, .. }) => origin,
+        Ok(MapLayout::Streamed { .. }) => [0, 0],
+        Err(_) => return false,
+    };
+    let Ok(cell) = serde_json::from_value(document["cell"].clone()) else { return false; };
+    let saved = Bay::from_marker(&marker, anchor, cell);
+    saved.position == bay.position && saved.yaw == bay.yaw && saved.size == bay.size
 }
 
 impl WorldRuntime {
@@ -54,18 +78,7 @@ impl WorldRuntime {
                     .filter(|l| !l.repeat)
                     .flat_map(|l| &l.objects)
                     .filter(|o| eligible_marker(o))
-                    .map(move |o| Bay {
-                        id: &o.id,
-                        name: &o.name,
-                        yaw: o.yaw,
-                        size: o.size,
-                        // passParking draws its marker 3 mm above the driving surface.
-                        position: [
-                            o.position[0] + x as f32 * map.cell[0],
-                            o.position[1] - 0.003,
-                            o.position[2] + z as f32 * map.cell[1],
-                        ],
-                    })
+                    .map(move |o| Bay::from_marker(o, [x, z], map.cell))
             })
     }
 
@@ -73,14 +86,20 @@ impl WorldRuntime {
     /// Removing a bay ends its reservation even if the ID is reused later.
     pub(super) fn reconcile_parking(&self, data: &mut SocialData, world: usize) {
         if let Some(owners) = data.parking.get_mut(&world) {
-            let bays: HashSet<_> = self.parking_bays().map(|b| b.id).collect();
+            let bays: HashMap<_, _> = self.parking_bays().map(|b| (b.id, b)).collect();
+            let previous = data.authored.documents.get(&world);
             let profiles = &mut data.profiles;
             owners.retain(|actor, id| {
-                if bays.contains(id.as_str()) { return true; }
+                let bay = bays.get(id.as_str());
+                if bay.is_some_and(|b| previous.is_none_or(|doc| saved_marker_matches(doc, b))) {
+                    return true;
+                }
+                // A moved marker retains the account claim. Retire coordinates
+                // until the driver confirms a new supported pose.
                 if let Some(profile) = profiles.get_mut(actor) {
                     profile.forget_parking_in(world);
                 }
-                false
+                bay.is_some()
             });
             if owners.is_empty() {
                 data.parking.remove(&world);
@@ -94,6 +113,7 @@ impl WorldRuntime {
         &mut self,
         player: &str,
         saved: Option<&str>,
+        document: Option<&Value>,
     ) -> Result<(String, Isometry<f32>), String> {
         if self.hub_walking(player)
             || self.physics.is_defeated(player)
@@ -163,6 +183,9 @@ impl WorldRuntime {
                 .ok_or("Park inside a marked space, facing in or out.")?
                 .1
         };
+        if document.is_some_and(|doc| !saved_marker_matches(doc, &bay)) {
+            return Err("The space was removed or changed. Rejoin the updated world.".into());
+        }
         if hx + cx.abs() > bay.size[0] * 0.5 || hz + cz.abs() > bay.size[2] * 0.5 {
             return Err("This car is too large for that space.".into());
         }
@@ -267,21 +290,14 @@ impl Server {
         if action != "parking_get" && request["revision"].as_str() != Some(&revision) {
             return Err("The map changed. Refresh parking and try again.".into());
         }
+        let document = data.authored.documents.get(&world);
         let owners = data.parking.get(&world);
         let saved = owners.and_then(|owners| owners.get(&actor));
         let mut previous = None;
         match action {
             "parking_get" => {}
             "parking_reserve" => {
-                let (id, parked_pose) = room.checked_parking_pose(player, None)?;
-                if data
-                    .authored
-                    .documents
-                    .get(&world)
-                    .is_some_and(|doc| !saved_marker_exists(doc, &id))
-                {
-                    return Err("The space was removed. Rejoin the updated world.".into());
-                }
+                let (id, parked_pose) = room.checked_parking_pose(player, None, document)?;
                 let changed = saved != Some(&id);
                 if changed && owners.is_some_and(|owners| owners.values().any(|b| b == &id)) {
                     return Err("Another player reserved this space.".into());
@@ -339,7 +355,7 @@ impl Server {
             "parking_return" => {
                 if room.transport_loaded(player) { return Err("Unload the flatbed before returning to a reserved space.".into()); }
                 let id = saved.ok_or("Reserve a space in this world first.")?;
-                let (_, pose) = room.checked_parking_pose(player, Some(id))?;
+                let (_, pose) = room.checked_parking_pose(player, Some(id), document)?;
                 room.physics.relocate_vehicle(player, pose);
                 // Queue the destination window before replying, even between streaming ticks.
                 room.update_regional_land(Some(player));
