@@ -1,5 +1,5 @@
 import type { LayoutObject, V3 } from "../../document/layoutDocument.ts";
-import { terrainEdgeReview } from "./pavementReview.ts";
+import { stationGap, terrainEdgeReview } from "./pavementReview.ts";
 import { groundHeight } from "./corridor.ts";
 import { shoulderSection } from "./shoulder.ts";
 import { surveyStrip } from "./stripSurvey.ts";
@@ -143,9 +143,7 @@ export function reviewWiderEdges(study: ReturnType<typeof studyTieIns>, ground: 
       checked++;
       const {unknownM,worst,conflict,gaps} = inspect(start,end);
       if (!worst || unknownM>1e-9 || conflict || Math.abs(worst.excessM)>1e-5) {
-        // Station follows the centerline. A tapered edge has its own plan length.
-        const station=(t:number)=>a.stationM+t*(b.stationM-a.stationM);
-        const missing=gaps.map(({lo,hi,lengthM})=>({fromM:station(lo),toM:station(hi),lengthM}));
+        const missing=gaps.map(gap=>stationGap(gap,a.stationM,b.stationM));
         issues.push({...span,kind:"tie-in-review" as const,unknownM,worst,conflict,missing});
       }
     }

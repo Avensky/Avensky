@@ -681,3 +681,55 @@ test("the two physical triangles reveal a twisted shoulder and its pavement edge
   near(slope.crossfallChange.magnitude,.1);
   assert.deepEqual([slope.crossfallChange.from.column,slope.crossfallChange.to.column],[1,2]);
 });
+
+test("synthetic Highland wall gaps follow mitered bench length and centerline station separately",()=>{
+  const bend={path:[[0,0,0],[10,0,0],[10,0,10]],banks:[0,0,0]};
+  const report=wallRuns(surveyStrip(bend,{...controls,read:()=>terrain(2)}));
+  // Both sides cross this same plan gap, at different centerline stations.
+  const patch=(id,a,b)=>terrainPatch(id,id,[-10,20].map(z=>
+    [a,b].map(x=>[x,2,z])),"#888888");
+  const ground=[patch("left",-2,2.1),patch("right",2.2,18)];
+  const spans=reviewWallSpans(report,ground).filter(s=>s.unknownM>1e-8);
+  // The inside gap straddles a station. Both fragments must survive.
+  assert.deepEqual(spans.map(s=>s.side),[-1,1,1]);
+  for (const [i,span] of spans.entries()) {
+    const stretch=span.side===1 ? .5 : 1.5;
+    const [x0,x1]=[[2.1,2.2],[2.1,2.1875],[2.1875,2.2]][i];
+    assert.equal(span.maxHeightM,null);
+    assert.equal(span.missing.length,1);
+    const [gap]=span.missing;
+    near(gap.fromM,x0/stretch);
+    near(gap.toM,x1/stretch);
+    near(gap.lengthM,x1-x0);
+    near(gap.fromXZ[0],x0);
+    near(gap.toXZ[0],x1);
+    near(gap.fromXZ[1],5*span.side);
+    near(gap.toXZ[1],5*span.side);
+  }
+});
+
+test("synthetic Soledad wall gaps preserve disjoint intervals and measured endpoints on a descent",()=>{
+  const design={path:[[10,8,0],[0,7.2,0]],banks:[5,5]};
+  const read=(x,z)=>({kind:"measured",source:"synthetic",datum:"fixture",y:7.2+.08*x+Math.sign(z)*2});
+  const report=wallRuns(surveyStrip(design,{...controls,datum:"fixture",read}));
+  const before=structuredClone(report);
+  const patch=(id,a,b)=>terrainPatch(id,id,[-7,7].map(z=>
+    [a,b].map(x=>[x,7.2+.08*x+Math.sign(z)*2,z])),"#888888");
+  const ground=[patch("top",5.9,10),patch("bottom",0,5.3),patch("island",5.5,5.7)];
+  const spans=reviewWallSpans(report,ground).filter(s=>s.fromM===4);
+  assert.deepEqual(spans.map(s=>s.work),["cut","fill"]);
+  for (const span of spans) {
+    assert.equal(span.maxHeightM,null);
+    assert.equal(span.missing.length,2);
+    near(span.unknownM,.4);
+    for (const [i,gap] of span.missing.entries()) {
+      near(gap.fromM,4.1+.4*i);
+      near(gap.toM,4.3+.4*i);
+      near(gap.lengthM,.2);
+      near(gap.fromXZ[0],10-gap.fromM);
+      near(gap.toXZ[0],10-gap.toM);
+      near(gap.toXZ[1],-5*span.side);
+    }
+  }
+  assert.deepEqual(report,before);
+});

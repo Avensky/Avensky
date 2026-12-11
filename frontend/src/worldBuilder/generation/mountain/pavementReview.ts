@@ -212,6 +212,13 @@ export function terrainEdgeReview(ground: LayoutObject[], exclude?: string) {
   };
 }
 
+/** Station follows the centerline. Preserve the actual plan length on
+ * a mitered wall or tapered shoulder instead of using station difference. */
+export function stationGap({lo,hi,lengthM}: {lo:number; hi:number; lengthM:number}, fromM:number, toM:number) {
+  const station=(t:number)=>fromM+t*(toM-fromM);
+  return {fromM:station(lo),toM:station(hi),lengthM};
+}
+
 /** Compare the two outside collision edges with the selected ground layer.
  * Conflicting overlapping faces require review even if one agrees.
  */

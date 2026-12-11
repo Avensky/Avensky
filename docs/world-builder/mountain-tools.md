@@ -519,3 +519,29 @@ Strict TypeScript on the mountain modules and changed-file ESLint passed.
 Offline only. Next, carry the same interval evidence into proposed
 retaining wall runs. Highland collision strips and verified Soledad
 ground observations are still needed before site review.
+
+## A5.1 / A5.4 wall survey gaps · parent `727c654c3653489d91114946a394960482742d65`
+
+December 10, 2026. Reviewed #542 at `70cb451`. For each proposed cut or
+fill span, `reviewWallSpans` now returns `missing` in travel order. Use
+`fromM` and `toM` along the centerline, `lengthM` along the horizontal
+bench, and `fromXZ` and `toXZ` for the ends of each survey request in
+projected game metres. Keep the span's side and work type. A gap can
+cross a station boundary. Ground Y remains unknown and wall sizing
+stays blocked. The shoulder report retains its existing field set.
+
+On the synthetic Highland bend, a 0.10 m gap in the collision surface
+spanned one outside interval and two inside fragments (0.0875 and
+0.0125 m). On the synthetic banked Soledad descent, each side had two
+separate 0.20 m gaps. The tests preserved the fixture's source and
+datum and kept assumed benches separate from observations. Next, trace
+conflicting terrain layers to their source faces and stations. Actual
+Highland strips and verified Soledad survey data remain outstanding.
+
+From frontend, Node 24.22.3 passed 88 tests before and 90 after with
+the same five suites, including low-car and truck profiles. No skips.
+Changed-file ESLint and the strict mountain TypeScript command above
+passed. Both frontend TypeScript projects passed with
+`node_modules/.bin/tsc --project tsconfig.<scope>.json --noEmit --incremental --tsBuildInfoFile ../<scope>.tsbuildinfo`
+for node and app. Offline geometry only. No installed changes or driving
+and device verification.
