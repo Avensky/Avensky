@@ -3,6 +3,7 @@ import test from "node:test";
 import { wheelTracks } from "../src/worldBuilder/generation/mountain/tracks.ts";
 import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { compareProfileCost } from "../src/worldBuilder/generation/mountain/profileCost.ts";
+import { rankProfileCosts } from "../src/worldBuilder/generation/mountain/profileRanking.ts";
 import { contourPath, contourReader, terrainReader } from "../src/worldBuilder/generation/mountain/corridor.ts";
 import { easeProfile } from "../src/worldBuilder/generation/mountain/profile.ts";
 import { shoulderSection } from "../src/worldBuilder/generation/mountain/shoulder.ts";
@@ -355,4 +356,63 @@ test("profile comparison splits signs at terrain breaks and withholds totals acr
   const slab = (id,a,b) => terrainPatch(id,id,[-1,1].map(z=>[[a,0,z],[b,0,z]]),"#888888");
   const read = contourReader([slab("left",-1,3.1),slab("right",3.2,11)]);
   assert.deepEqual(compareProfileCost(keys,2,1,read,100),{blocked:"linear",row:1});
+});
+
+// Assumed 8% Soledad-style descent, entirely synthetic collision terrain.
+const downhill = (id,y,bank=2) => ({id,keys:[key(0,1.6),key(10,y,bank),key(20,0)]});
+const slopeReader = () => contourReader([terrainPatch("hill","Hill",[-2,2].map(z =>
+  [[0,1.6,z],[10,1.5,z],[20,0,z]]),"#888888")]);
+const limit = {halfCurveM:5,maxGradeChangePerM:.02};
+
+test("easing reverses the linear ranking on a banked downhill for both vehicle screens", () => {
+  const options = [downhill("match",1.5),downhill("raised",1.54)];
+  const original = structuredClone(options);
+  for (const [base,width,clearance] of [[2.6,1.6,.10],[6,2,.30]]) {
+    const curve = {...limit,maxGradeChangePerM:8*clearance/base**2};
+    for (const spacing of [.1,100]) {
+      const {linearOrder,ranked,blocked}=rankProfileCosts(options,curve,.25,slopeReader(),spacing);
+      assert.deepEqual(blocked,[]);
+      assert.deepEqual(linearOrder,["match","raised"]);
+      assert.deepEqual(ranked.map(r=>r.id),["raised","match"]);
+      const [best,other]=ranked.map(r=>r.cost);
+      near(best.linear.correctionM2,.4);
+      near(other.linear.correctionM2,0);
+      near(best.eased.correctionM2,.53058379);
+      near(other.eased.correctionM2,.58625);
+      near(best.eased.cutM2+best.eased.fillM2,best.eased.correctionM2);
+      assert.ok(best.eased.observations.every(p=>p.ground.kind==="terrain"));
+      near(best.profile.descent,.08);
+      const tracks=wheelTracks(best.profile,width);
+      assert.deepEqual(tracks.map(t=>t.offsetM),[-width/2,width/2]);
+      assert.ok(tracks.every(t=>t.path.length===best.profile.path.length));
+    }
+  }
+  assert.deepEqual(options,original);
+});
+
+test("a tighter curve or roll limit blocks only the affected profiles before ranking", () => {
+  const options=[downhill("sharp",1.54),downhill("steep",1.61),downhill("abrupt",1.5,3),
+    downhill("smooth",1.5),downhill("tie",1.5)];
+  const result=rankProfileCosts(options,{...limit,maxGradeChangePerM:.014},.25,slopeReader(),1);
+  assert.deepEqual(result.blocked,[
+    {id:"sharp",blocked:"controls",row:2},{id:"steep",blocked:"controls",row:2},
+    {id:"abrupt",blocked:"roll",row:1},
+  ]);
+  assert.deepEqual(result.linearOrder,["smooth","tie"]);
+  assert.deepEqual(result.ranked.map(r=>r.id),result.linearOrder);
+});
+
+test("Highland-style terrain gaps cannot win as zero earthwork or produce partial totals", () => {
+  const slab=(id,a,b)=>terrainPatch(id,id,[-2,2].map(z=>[[a,0,z],[b,0,z]]),"#888888");
+  const read=contourReader([slab("left",-1,3.1),slab("right",3.2,21)]);
+  const options=[downhill("a",1.5),downhill("b",1.54)];
+  assert.deepEqual(rankProfileCosts(options,limit,.25,read,100),{
+    linearOrder:[],ranked:[],blocked:options.map(({id})=>({id,blocked:"linear",row:1})),
+  });
+  const b=options[1];
+  assert.throws(()=>rankProfileCosts([b,b],limit,.25,read,1),/distinct/);
+  for (const end of [key(20,.1),key(20,0,1),key(21,0)]) {
+    b.keys[2]=end;
+    assert.throws(()=>rankProfileCosts(options,limit,.25,read,1),/endpoints/);
+  }
 });

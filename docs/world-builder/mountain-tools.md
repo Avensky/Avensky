@@ -699,3 +699,33 @@ results only. No new site measurements, live edits, server, browser
 or device verification. Next compare feasible alternatives after
 easing where the linear cost ranking changes. Highland and Soledad
 still require verified source profiles.
+
+## A5.2 → A5.4 · Rank complete alternatives after easing
+
+Parent `c7e54de74fc34163b20f013b299ac0adf4e24d8c`, December 10, 2026.
+Call `rankProfileCosts(options, curve, maxRollDegPerM, contourReader(objects), maxStepM)`
+from `mountain/profileRanking.ts` with distinct IDs and complete design
+controls between identical end pins and banks. Read `ranked[0]?.cost.profile`
+for the lowest eased correction among the feasible inputs. `linearOrder`
+shows the ranking before easing. Retain the blocked alternatives and row
+indices for review. An empty ranking means none passed. The shortlist
+does not claim an optimum outside the supplied alternatives.
+
+On a synthetic 8% descent with a 2° bank key, the matching 1.50 m pin
+had zero linear correction but needed 0.58625 m² after easing. A 1.54 m
+pin had 0.40 m² linear correction and only 0.53058 m² after easing.
+Both 0.1 m and 100 m survey steps gave the same order on this collision
+mesh. These are centerline areas. The heights are assumed design inputs.
+
+Read-only check against #542 at `efd03c6ca734ae2b53b42dbabcd9745a775b5e47`
+used its `pathProfile` and `crestIntrusion` on both banked `wheelTracks`
+of the winning profile. With the 2.6 m wheelbase and 1.6 m track,
+intrusion was 12.95 and 16.58 mm against 100 mm clearance. The 6 m
+wheelbase and 2 m track gave 64.03 and 77.30 mm against 300 mm.
+Maximum track grade was 15.75%. No suspension, gameplay or site evidence.
+
+The five preceding Node 24 suites passed 106 tests without skips.
+Changed-file ESLint and strict mountain TypeScript passed. Next apply
+both track grades and crest margins before handing a ranked route to
+shoulder sculpting. Highland and Soledad survey and access evidence
+remain open. No installed geometry or changes to #542.
