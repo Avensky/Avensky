@@ -6,15 +6,14 @@ export type LandWindow = { start: number; count: number; sequence: number };
 type Delta = {
   world_id: number; map_revision: string; sequence: number; order: string[]; added: LayoutObject[];
 };
-const isRegionalTile = (o: LayoutObject) => o?.piece === "terrain-grid" && typeof o.id === "string"
-  && o.id.startsWith("binational-land-");
+const hasLandId = (o: LayoutObject) => typeof o?.id === "string" && o.id.startsWith("binational-land-");
 
 const vector = (v: number[]) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
 
 // The installed stream computes coverage from unrotated bounds. Validate
 // newly received grids once, before replacing any retained tile references.
 function incomingTile(o: LayoutObject) {
-  if (!isRegionalTile(o) || o.yaw !== 0 || !vector(o.position) || !vector(o.size) ||
+  if (!hasLandId(o) || o.piece !== "terrain-grid" || o.yaw !== 0 || !vector(o.position) || !vector(o.size) ||
       o.size.some(n => n <= 0)) return false;
   try {
     validateTerrain(o.terrain);
@@ -24,20 +23,28 @@ function incomingTile(o: LayoutObject) {
   }
 }
 
-function indexWindow(objects: LayoutObject[], {start, count}: LandWindow, admitting: boolean) {
+function indexWindow(objects: LayoutObject[], {start, count}: LandWindow, admitting: boolean, nextOrder?: string[]) {
   if (!Array.isArray(objects) || !Number.isSafeInteger(start) || start < 0 ||
       !Number.isSafeInteger(count) || count < 0 || start + count > objects.length) return null;
   // The server replaces one contiguous run. A tile outside it would survive
   // every splice and could appear twice when the driver returns.
   const available = new Map<string, LayoutObject>();
+  const globalTileIds = new Set<string>();
   for (const [index, object] of objects.entries()) {
     const retained = index >= start && index < start + count;
-    if (isRegionalTile(object) !== retained) return null;
-    if (!retained) continue;
+    const landId = hasLandId(object);
+    if ((landId && object.piece === "terrain-grid") !== retained) return null;
+    if (!retained) {
+      // Globals survive the splice. A different piece can still own the same ID.
+      if (landId) globalTileIds.add(object.id);
+      continue;
+    }
     if (!Array.isArray(object.terrain?.points) || available.has(object.id) ||
         (admitting && !incomingTile(object))) return null;
     available.set(object.id, object);
   }
+  for (const id of globalTileIds) if (available.has(id)) return null;
+  if (globalTileIds.size && nextOrder?.some(id => globalTileIds.has(id))) return null;
   return available;
 }
 
@@ -65,7 +72,7 @@ export function applyRegionalLand(map: MapSnapshot | null, delta: Delta): MapSna
   if (delta.sequence !== sequence + 1 ||
       !Array.isArray(delta.order) || !Array.isArray(delta.added) ||
       delta.order.length > 2048 || delta.added.length > delta.order.length) return null;
-  const available = indexWindow(layout.objects, window, false);
+  const available = indexWindow(layout.objects, window, false, delta.order);
   if (!available) return null;
   for (const o of delta.added) {
     if (!incomingTile(o) || available.has(o.id)) return null;

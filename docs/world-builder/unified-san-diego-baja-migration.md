@@ -1042,3 +1042,33 @@ traversable exit from the Internacional deck to Ysidro Port. World Core's
 next route test is to drive through that connector from the installed spawn
 without repositioning, then continue to the Imperial Beach bay. Staging
 and physical-device verification remain pending.
+
+### First district trip · duplicate object ID after a reconnect crossing
+
+Parent `49ad5d5aefdd7ed8c988de97fb1da0ac20c9ee3e` accepted a crossing
+that gave an arriving terrain tile the same ID as a global object already
+in the reconnect snapshot. The offline regression uses installed object
+records and deliberately assigns the incoming tile's ID to a different
+piece. The parent kept both objects after advancing the window sequence.
+
+The receiver now rejects that delta before replacing the map. It also
+rejects a reconnect snapshot that already contains the collision. A global
+object with a similarly named but distinct ID remains valid. The test checks
+that the rejected update leaves the old map intact and that readmission
+with the original layout accepts the same crossing at sequence 1.
+
+Changed files are `frontend/src/net/regionalLand.ts`,
+`frontend/tests/unified-land-stream.test.mjs` and this checkpoint. On
+main `372cebda7f0ee3f1dd29edd617692ce8efae2dd7` the draft's regional
+stream receiver and trip regression had not landed. All 23 offline tests
+passed, as did lint on both changed source files. Run from the root in Bash:
+
+```sh
+node --test --test-concurrency=1 frontend/tests/{regional-garage-trip-route,unified-land-stream,unified-sector-packaging,world-garage-resume}.test.mjs
+```
+
+The integrated route remains garage departure → Internacional deck seam →
+Ysidro Port → Imperial Beach Palm curb bay → quit and restore the same
+player and BRZ. Road integration owns the traversable deck exit. World
+Core's next driven test is the connector from the installed spawn without
+repositioning. This batch exercised the offline stream receiver only.

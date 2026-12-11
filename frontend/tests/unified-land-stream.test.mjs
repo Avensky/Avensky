@@ -99,3 +99,18 @@ test("a damaged tile outside the reconnect window cannot survive the next crossi
   const repaired=applyRegionalLand(map,d);
   assert.deepEqual(repaired.authored_layout.objects,[road,b,c,water]);
 });
+
+test("a retained global object cannot share an ID with an arriving terrain tile",()=>{
+  // A global object's piece stays global even when its ID aliases a future tile.
+  const alias={...layout.objects.find(o=>o.piece!=="terrain-grid"),id:c.id};
+  const snapshot={...map,authored_layout:{...layout,objects:[alias,a,b,water]}};
+  const original=structuredClone(snapshot);
+  assert.ok(validRegionalAdmission(snapshot),"the first window has distinct identities");
+  assert.equal(applyRegionalLand(snapshot,d),null);
+  assert.deepEqual(snapshot,original);
+  const collided={...snapshot,authored_layout:{...layout,objects:[alias,b,c,water]}};
+  assert.equal(validRegionalAdmission(collided),false);
+  const repaired=applyRegionalLand(map,d);
+  assert.deepEqual(repaired.authored_layout.objects,[road,b,c,water]);
+  assert.equal(repaired.regionalLand.sequence,1);
+});
