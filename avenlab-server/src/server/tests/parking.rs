@@ -1382,8 +1382,7 @@ async fn parking_saved_edit_over_stock_retires_changed_deck_but_preserves_rename
     cleanup(s).await;
 }
 
-#[tokio::test]
-async fn parking_retained_driver_cannot_restore_removed_support_after_saved_edit() {
+async fn retained_upper_driver() -> (Server, String, Value, usize, Value) {
     let mut s = alpha_server();
     s.accounts = Some(AccountAccess::default());
     let (editor, editor_id, _) = client(&s, "Editor").await;
@@ -1394,7 +1393,7 @@ async fn parking_retained_driver_cannot_restore_removed_support_after_saved_edit
     mode(&s, &editor, "editor", "brz").await;
     let id = world(&s, &editor, "Deck", "", true).await;
     let actor = identity["profile_id"].as_str().unwrap();
-    let mut doc = garage();
+    let doc = garage();
     {
         let mut data = s.data.lock().await;
         data.authored.documents.insert(id, doc.clone());
@@ -1408,6 +1407,15 @@ async fn parking_retained_driver_cannot_restore_removed_support_after_saved_edit
     s.handle(&driver, command("parking_reserve")).await.unwrap();
     assert!(!s.data.lock().await.profiles[actor].world_resumes.is_empty());
     s.disconnect(&driver).await;
+    (s, editor, identity, id, revision)
+}
+
+#[tokio::test]
+async fn parking_retained_driver_cannot_restore_removed_support_after_saved_edit() {
+    let (mut s, editor, identity, id, revision) = retained_upper_driver().await;
+    let actor = identity["profile_id"].as_str().unwrap();
+    let command = |action: &str| json!({"action":action,"world_id":id,"revision":revision});
+    let mut doc = garage();
     doc["authored_layout"]["objects"].as_array_mut().unwrap().retain(|o| o["id"] != "slab");
     s.handle(&editor, json!({"action":"editor_apply","world_id":id,"document":doc})).await.unwrap();
     let (back, _, _rx) = test_socket(&s).await;
@@ -1480,5 +1488,31 @@ async fn parking_retained_driver_cannot_restore_removed_support_after_saved_edit
     assert!((pos.x - 12.).abs() < 0.05 && pos.y > 4.);
     assert!((pos.y - checkpoint.position[1]).abs() < 0.05);
     drop(room);
+    cleanup(s).await;
+}
+
+#[tokio::test]
+async fn parking_retained_driver_requires_wheel_support_on_the_saved_deck() {
+    let (s, editor, identity, id, revision) = retained_upper_driver().await;
+    let mut doc = garage();
+    let slab = doc["authored_layout"]["objects"].as_array_mut().unwrap().iter_mut()
+        .find(|o| o["id"] == "slab").unwrap();
+    // A narrow beam keeps the marker center at the same elevation. The
+    // BRZ wheels straddle it. The old retained room still has the full deck.
+    slab["size"][2] = json!(0.45);
+    s.handle(&editor, json!({"action":"editor_apply","world_id":id,"document":doc})).await.unwrap();
+    let (back, _, _rx) = test_socket(&s).await;
+    s.handle(&back, json!({"action":"identify","token":identity["token"]})).await.unwrap();
+    park(&s, &back, -12., 0.).await;
+    let command = |action: &str| json!({"action":action,"world_id":id,"revision":revision});
+    assert_eq!(s.handle(&back, command("parking_get")).await.unwrap()["parking"]["bay"]["id"], "upper");
+    assert!(s.handle(&back, command("parking_return")).await.is_err(), "retained BRZ returned to a beam narrower than its track");
+    let runtime = s.runtime(&back).await.unwrap();
+    {
+        let room = runtime.lock().await;
+        assert!(room.physics.bodies[room.physics.vehicles[&back].body].translation().x < -11.);
+    }
+    park(&s, &back, 12., 4.).await;
+    assert!(s.handle(&back, command("parking_reserve")).await.is_err());
     cleanup(s).await;
 }

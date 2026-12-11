@@ -792,3 +792,26 @@ passed with zero skips, and the SQLite-to-sector replay reproduced the
 357- and 378-tile returns. This fixture uses local server calls and no
 rendered client. Next, exercise a partially removed slab whose center
 still supports the bay but whose edge no longer supports a wheel.
+
+### Returning to a bay after a partial deck removal
+
+Parent `9ff899a8b328fab4741bd720f5991a8673d38c72`. Main at
+`372cebda7f0ee3f1dd29edd617692ce8efae2dd7` already carries regional
+payload delivery and sector residency checks. This regression concerns
+the saved support under a disconnected driver's retained parking bay.
+
+In a disposable save, a 0.45 m beam supported the upstairs marker while
+the BRZ wheels straddled it. The parent accepted a return using the old
+slab. After a successful save, the retained room now keeps fixed collision
+shapes around the edited bays and probes the saved surface under the center
+and four vehicle-specific axle points. The private reservation survives.
+Both return and reserve reject the unsupported destination, and a rejected
+return leaves the BRZ at its previous position. Failed saves preserve the
+previous support snapshot.
+
+Run the preceding parking suite with `parking_retained_driver` to include
+the beam case. The pre-fix regression failed at the attempted return. All
+24 focused server tests subsequently passed. The SQLite restart replay
+reproduced the ordered 357- and 378-tile returns. These are offline
+server and persistence checks. Next test an edit that introduces a fixed
+obstruction above a still-supported reserved bay.

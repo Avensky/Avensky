@@ -832,7 +832,7 @@ impl Server {
         let retained = if let Some(id) = target {
             self.runtimes.lock().await.get(&id).cloned()
         } else { None };
-        let mut unsupported = Default::default();
+        let mut support = None;
         // Environment switches update this editor slot only, after successful validation.
         // A preview changes only the editor slot. An explicit save targets one authorized world.
         // Commit before swapping the runtime; a failed disk write keeps both
@@ -841,8 +841,11 @@ impl Server {
             let mut data=self.data.lock().await;
             let previous=data.clone();
             if let Some(id) = target {
-                if retained.is_some() || data.parking.contains_key(&id) {
-                    unsupported = room.unsupported_parking_bays()?;
+                let unsupported = if retained.is_some() || data.parking.contains_key(&id) {
+                    room.unsupported_parking_bays()?
+                } else { Default::default() };
+                if retained.is_some() {
+                    support = Some(room.saved_parking_surfaces());
                 }
                 room.reconcile_parking(&mut data, id, stock.as_ref(), &unsupported)?;
                 data.authored.documents.insert(id, saved_document);
@@ -855,7 +858,7 @@ impl Server {
             self.commit(previous).await?;
         }
         if let Some(retained) = retained {
-            retained.lock().await.unsupported_saved_parking = unsupported;
+            retained.lock().await.saved_parking_support = support;
         }
         // Only the editor slot is replaced, and only after the full build succeeded.
         let runtime = Arc::new(Mutex::new(room));

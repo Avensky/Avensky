@@ -2,6 +2,7 @@
 use super::*;
 use crate::world::authored_layout::LayoutObject;
 use crate::world::block_colliders::{BlockColliderFile, load_block_collider_file};
+use crate::world_sessions::parking_support::{self, ParkingSupport};
 use rapier3d::prelude::*;
 use std::collections::{HashMap, HashSet};
 
@@ -81,18 +82,7 @@ fn map_bays(map: &BlockColliderFile) -> impl Iterator<Item = Bay<'_>> {
 // Both checkpoint reconciliation and a live return require fixed, level
 // support at the marker height. Only the live car supplies axle locations.
 fn level_support(physics: &crate::physics::PhysicsWorld, frame: &Isometry<f32>, x: f32, z: f32) -> bool {
-    let ray = Ray::new(frame * point![x, 0.5, z], -Vector::y());
-    physics
-        .query_pipeline
-        .cast_ray_and_get_normal(
-            &physics.bodies,
-            &physics.colliders,
-            &ray,
-            0.58,
-            true,
-            QueryFilter::only_fixed().exclude_sensors(),
-        )
-        .is_some_and(|(_, hit)| hit.normal.y > 0.95 && hit.time_of_impact >= 0.42)
+    parking_support::level_support(&physics.query_pipeline, &physics.bodies, &physics.colliders, frame, x, z)
 }
 
 impl Server {
@@ -134,6 +124,14 @@ impl WorldRuntime {
         self.physics.query_pipeline.update(&self.physics.colliders);
         Ok(self.parking_bays().filter(|b| !level_support(&self.physics, &b.frame(), 0., 0.))
             .map(|b| b.id.to_owned()).collect())
+    }
+
+    pub(super) fn saved_parking_surfaces(&self) -> ParkingSupport {
+        ParkingSupport::capture(&self.physics, self.parking_bays().map(|bay| {
+            // Enclose the full vertical segment of each downward support
+            // ray, across the rotated footprint including both axles.
+            Cuboid::new(vector![bay.size[0] * 0.5, 0.6, bay.size[2] * 0.5]).compute_aabb(&bay.frame())
+        }))
     }
 
     /// Apply only on a saved edit, in the same transaction as the document.
@@ -251,9 +249,6 @@ impl WorldRuntime {
                 .ok_or("Park inside a marked space, facing in or out.")?
                 .1
         };
-        if self.unsupported_saved_parking.contains(bay.id) {
-            return Err("The updated world has no parking surface here.".into());
-        }
         if document.is_some_and(|doc| !saved_marker_matches(doc, &bay)) {
             return Err("The space was removed or changed. Rejoin the updated world.".into());
         }
@@ -272,6 +267,9 @@ impl WorldRuntime {
             (config.rear_track_width * 0.5, config.rear_axle_z),
             (-config.rear_track_width * 0.5, config.rear_axle_z),
         ] {
+            if self.saved_parking_support.as_ref().is_some_and(|saved| !saved.supports(&frame, x, z)) {
+                return Err("The updated world has no parking surface here.".into());
+            }
             if !level_support(physics, &frame, x, z)
             {
                 return Err("This space needs a clear, level parking surface.".into());

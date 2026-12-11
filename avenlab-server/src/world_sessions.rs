@@ -1,6 +1,7 @@
 //! One immutable map and one isolated Rapier world per occupied game world.
 //! The server's existing 60 Hz scheduler ticks all worlds; idle worlds are dropped.
 mod regional;
+pub(crate) mod parking_support;
 mod horton_signal;
 use crate::{
     physics::{PhysicsWorld, SIMULATION_DT},
@@ -30,7 +31,7 @@ pub struct CompletedRound {
 pub struct WorldRuntime {
     // A saved edit may replace a deck while a disconnected driver retains
     // this physics room. Never reconfirm that bay using superseded support.
-    pub(crate) unsupported_saved_parking: std::collections::HashSet<String>,
+    pub(crate) saved_parking_support: Option<parking_support::ParkingSupport>,
     regional: Option<regional::RegionalStream>,
     horton: Option<horton_signal::Signal>,
     pub game: SharedGameState,
@@ -63,7 +64,7 @@ impl WorldRuntime {
     pub fn from_parts(game: SharedGameState, physics: PhysicsWorld) -> Self {
         // Editor Test Drive uses the same authored approaches as a shared room.
         let horton = horton_signal::Signal::installed(&physics);
-        Self { game, physics, unsupported_saved_parking: Default::default(), regional: None, horton, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
+        Self { game, physics, saved_parking_support: None, regional: None, horton, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
             harbor_intel: Default::default(), hub: None, yard: Default::default(), transport: Default::default(), club: Default::default() }
     }
     pub fn enable_hub(&mut self) { self.hub = Some(crate::hub::Hub::default()); }
