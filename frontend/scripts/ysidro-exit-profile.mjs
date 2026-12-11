@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
 
+import { detourJoins } from "./ysidro-detour-joins.mjs";
 import { screenSideAlignment } from "./ysidro-side-alignment.mjs";
 import { approachTransitions, portDetours, portMovement, sampleExitTrace } from "./ysidro-port-movement.mjs";
 import { compoundPortBudget } from "./ysidro-compound-turn.mjs";
@@ -133,7 +134,8 @@ export async function exitProfile(root, sweepPortTies = false) {
   const departures = sweepPortTies ? Array.from({length:21}, (_, i) => i+1) : [17,18,19,20,21];
   const compound = arrivals.flatMap(arrival => departures.map(
     departure => compoundPortBudget(points,sideDeck,port,departure,arrival)));
-  return {revision,mapBlob,movement,detours,departuresAtDeck,paseoApproach,compound,sideAlignments,portToes:toes,bestPortWaypoint:bestTie,lastPortWaypoint:downstream.at(-1),fixture:"internacional-ysidro-exit-21-22",waypoints:[a,b],
+  const otayJoins = detours.withoutReversePort && detourJoins(map, detours.withoutReversePort.lanes, byId, routePoints);
+  return {revision,mapBlob,movement,detours,otayJoins,departuresAtDeck,paseoApproach,compound,sideAlignments,portToes:toes,bestPortWaypoint:bestTie,lastPortWaypoint:downstream.at(-1),fixture:"internacional-ysidro-exit-21-22",waypoints:[a,b],
     witness:{...witness,parapet:parapetId,parapetY,deckY:deck(witness.x,witness.z),portY:port(witness.x,witness.z)},
     edge:{...edge,fraction:lo,deckY,portY,dropWithoutParapetM:deckY-portY},
     waypoint22:{portY:port(b.x,b.z),gradeLimit:.115,...budget}};

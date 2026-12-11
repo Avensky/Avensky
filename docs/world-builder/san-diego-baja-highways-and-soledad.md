@@ -2374,3 +2374,45 @@ All 15 focused offline tests passed. Independent Validation's next test is
 to replay the four BRZ wheel tracks on both exported decks alongside the
 original Centro pavement and parapets. Road Integration retains the direct
 exit survey. World Core's original-spawn drive awaits a traversable route.
+
+### Airport Road to Otay port pavement check
+
+Road Integration screened the installed detour at each road change between
+garage seam lane 176 and Palm bay lane 5110 on World Core
+`160cff9bd59b09d1f431bb28122f1b9929976952`, map blob
+`6a1fb1df60a31d0362bb5683525f90302a0285dd`. At each GPS sample the two
+participating solid terrain ribbons are queried separately. Either road can
+support the route within the 5 mm tolerance. The probe includes both lane
+segments of each transition with at most 0.25 m between samples. Heights
+are authored game coordinates.
+
+Of 18 road changes, 14 used supported terrain shapes. Across 5,650 samples,
+14 missed both ribbons and another 13 differed by more than 5 mm from every
+available ribbon. Four Palm transitions use other shape families and remain
+unmeasured. The Aeropuerto deck-to-approach and approach-to-airport-road
+transitions passed at all 103 and 317 samples respectively.
+
+**Independent Validation fixture:** `otayJoins`, directed lanes 3448 → 3518,
+Airport Road → Otay port. Of 453 samples, eight missed both ribbons and
+five differed in height. The first miss is game XYZ (2624.098, 43.036,
+2356.671). Next test: cast the four BRZ wheel rays on both roads and nearby
+installed pavement around that point. Additional surfaces could supply
+support. These are geometric findings without a driven replay.
+
+From #542, with CORE at the pinned revision, use Node 24 and locked frontend
+dependencies. The 18 focused tests passed. Changes from Road Integration
+parent `c88fdc5cb9edf0d2358d8b687723e2a0180f644b` are this checkpoint,
+the detour-joins script and test, and its call from the exit profile.
+
+```sh
+node --test frontend/tests/geo-ysidro*.test.mjs
+node frontend/scripts/ysidro-exit-profile.mjs "$CORE" > port-profile.json
+node -e 'const p=require("./port-profile.json"); console.log(p.revision,p.otayJoins.find(j=>j.pair[0]===3448),p.departuresAtDeck.baseline)'
+```
+
+World Core's direct Ysidro gate remains open. The municipal police crossing
+directory identifies separate SENTRI and FastLane entrances. It supplies
+no general-traffic turn or reusable deck-to-inspection alignment for
+waypoints 21–22. Road Integration retains that survey. The source-only
+profile still reproduces the two direct parapet overlaps.
+[Municipal crossing directory](https://policia.tijuana.gob.mx/UbicaGaritas.aspx)
