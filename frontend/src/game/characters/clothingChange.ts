@@ -5,8 +5,13 @@ import type { Emote } from "./garageEmotes";
 // clearance as standing emotes. They aren't selectable or network emote IDs.
 const grip = {
   fingers: ["pinch", "pinch"],
-  leftPalm: [[-.18,.87,.2],[-.75,-.24,.48]],
-  rightPalm: [[.18,.87,.2],[.75,-.24,.48]],
+  leftPalm: [[-.18,.87,.2],[0,0,-1]],
+  rightPalm: [[.18,.87,.2],[0,0,-1]],
+} as const;
+const waistGrip = {
+  fingers: ["pinch", "pinch"],
+  leftPalm: [[-.85,.25,.15],[0,0,-1]],
+  rightPalm: [[.85,.25,.15],[0,0,-1]],
 } as const;
 export const pullOn: Emote = {
   id: "fitting-pull-on", name: "Settle shoulders and hem", duration: 1.62, keys: [
@@ -28,9 +33,9 @@ export const waistFit: Emote = {
   id: "fitting-waist", name: "Adjust waistband", duration: 1.46, keys: [
     [.14, { head: [.16,.05,0], torso: [.045,.03,0] }],
     [.29, { leftHand: [1.02,-.82,.48], rightHand: [-.94,-.78,.49], head: [.22,.08,0], rise: -.018 }],
-    [.39, { leftHand: [.87,-.72,.4], rightHand: [-.86,-.7,.42], fingers: ["pinch","pinch"],
+    [.39, { ...waistGrip, leftHand: [.87,-.72,.4], rightHand: [-.86,-.7,.42],
       torso: [.087,.034,.015], head: [.24,.025,0], rise: -.033 }],
-    [.55, { leftHand: [.9,-.59,.43], rightHand: [-.92,-.6,.41], fingers: ["pinch","pinch"],
+    [.55, { ...waistGrip, leftHand: [.9,-.59,.43], rightHand: [-.92,-.6,.41],
       torso: [-.017,-.03,0], head: [.18,-.055,0], sway: .013 }],
     [.73, { leftHand: [1.02,-.81,.34], rightHand: [-1,-.8,.32], fingers: ["cup","cup"],
       head: [.15,.04,.03], torso: [.024,.045,0], sway: -.011 }],

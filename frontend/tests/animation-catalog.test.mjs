@@ -302,7 +302,7 @@ test("both public rigs play the whole library with bounded wrists and stable par
             const fitted = garage.driverHand(root,side);
             const normal = fitted.palm.clone().transformDirection(fitted.hand.matrixWorld);
             const towardBody = anchor.clone().sub(fitted.hand.getWorldPosition(new Vector3())).normalize();
-            assert.ok(Math.abs(normal.dot(towardBody)) > .18,
+            assert.ok(normal.dot(towardBody) > .45,
               `${name} ${take.id} turns the palm plane toward the garment`);
           }
         }
