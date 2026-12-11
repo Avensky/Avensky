@@ -909,3 +909,41 @@ These tests exercise SQLite and in-process sessions. Live network and
 physical-device crossings remain unverified. Next test a guest retaining
 a connection across an owner's failed save and immediate disconnect,
 before that owner rejoins the running room.
+
+### First district trip · Mid City crossing and owner return
+
+On `plan/san-diego-baja-world-consolidation`, parent
+`8182e590a92dd20ba32c8e19c945654402b6d1e0`, the new server regression
+joins the installed regional room through the garage departure handshake.
+The BRZ initially spawns at the Internacional deck. To isolate the Mid City
+leg the test positions it once on the installed road at X 516 m, aligned
+with curb bay `curb-park-bin-mid-city-0-2-4`. From there steering, throttle
+and brakes drive the car to the bay. The test uses disposable accounts and
+SQLite storage.
+
+The BRZ crossed west of X 512 m at tick 83. Its retained land window went
+from 378 to 357 tiles with zero additions. The order matched the destination
+window. At tick 987 it stopped in the bay with four grounded wheels. The
+test verified the owner's reservation and career checkpoint in SQLite,
+left the world, disconnected, and authenticated a new connection with the
+same profile token. After spawning the same BRZ model and settling it for
+24 physics ticks, the normal parking-return action restored it to
+X 430.676 m, Z −453.457 m. The world ID, saved paint and grounded wheels
+passed. An immediate return before the spawn had settled was refused by
+the existing parking check.
+
+Changed files are `avenlab-server/src/server/tests/parking.rs` and this
+checkpoint. Reproduce the in-process server trip and the adjacent offline
+client checks from the repository root:
+
+```sh
+cargo test --locked --manifest-path avenlab-server/Cargo.toml regional_mid_city_seam_drive_parks_and_restores_after_reconnect -- --nocapture
+node --test frontend/tests/{unified-land-stream,unified-sector-packaging,world-garage-resume}.test.mjs
+```
+
+One server trip and 20 client checks passed. The integrated trip remains
+open. World Core's next test starts at the real departure spawn and crosses
+a seam without a test pose reset. The full garage-to-bay drive, automatic
+vehicle selection on reconnect, browser staging and physical-device
+verification remain outstanding. Restoration here used an explicit
+parking return and the same requested model.

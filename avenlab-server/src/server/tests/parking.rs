@@ -1718,3 +1718,135 @@ async fn parking_release_rollback_and_overlapping_guest_claim_preserve_one_owner
     check_new(&load());
     cleanup(s).await;
 }
+
+#[tokio::test]
+async fn regional_mid_city_seam_drive_parks_and_restores_after_reconnect() {
+    const MAP: &str = "binational_practice";
+    const BAY: &str = "curb-park-bin-mid-city-0-2-4";
+    let mut s = server(3, 8);
+    s.accounts = Some(AccountAccess::default());
+    s.data.lock().await.ensure_regional_entry().unwrap();
+    let world = s.data.lock().await.regional_entry().unwrap();
+    s.data.lock().await.authored.main_world = Some(world);
+    let (p, _, mut messages) = test_socket(&s).await;
+    let identity = s.handle(&p, json!({"action":"identify","name":"District driver"})).await.unwrap();
+    let account = identity["profile_id"].as_str().unwrap();
+    let paint = "#186a8c";
+    {
+        let mut data = s.data.lock().await;
+        let profile = data.profiles.get_mut(account).unwrap();
+        profile.progression.hero_loadouts.entry("brz".into()).or_default().body = paint.into();
+    }
+    let joined = s.handle(&p,json!({"action":"world_join","world_id":world,"garage_departure":"mid-city"})).await.unwrap();
+    assert_eq!(joined["garage_departure"],"mid-city");
+    s.spawn_for_departure(&p,MAP,"brz",Some("mid-city")).await.unwrap();
+    s.handle(&p,json!({"action":"garage_departure_finish","world_id":world,"garage_departure":"mid-city","entered":true})).await.unwrap();
+    let runtime = s.runtime(&p).await.unwrap();
+    let (revision, bay, yaw) = {
+        let r = runtime.lock().await;
+        let m = r.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap()
+            .objects.iter().find(|o| o.id == BAY).unwrap();
+        assert_eq!(r.game.entities[&p].appearance.body,paint);
+        (r.physics.map_revision().unwrap().to_owned(),m.position,m.yaw)
+    };
+    // This regression starts the driving leg on an installed road, east
+    // of the 512 m boundary. No pose corrections after this setup point.
+    park_at(&s,&p,[516.,30.65,bay[2]],yaw).await;
+    let mut r = runtime.lock().await;
+    while messages.try_recv().is_ok() {}
+    r.enable_retained_land(&p);
+    let setup: Value = serde_json::from_str(&messages.try_recv().unwrap()).unwrap();
+    assert_eq!(setup["regional_land"]["sequence"],0);
+    let h = r.physics.vehicles[&p].body;
+    r.physics.vehicles.get_mut(&p).unwrap().powertrain.engine_requested = true;
+    let mut crossed = false;
+    let mut stop = 0;
+    for tick in 1..=2400 {
+        let body = &r.physics.bodies[h];
+        let pos = *body.translation();
+        let forward = body.rotation() * Vector::z();
+        let speed = body.linvel().dot(&forward);
+        let ahead = pos.x - bay[0];
+        if ahead.abs() < 0.95 && body.linvel().norm() < 0.35 {
+            stop = tick;
+            break;
+        }
+        let desired = (ahead.max(0.) * 0.85).min(6.);
+        let v = r.physics.vehicles.get_mut(&p).unwrap();
+        v.throttle = if desired > 0.3 { (0.12 + 0.34 * (desired - speed)).clamp(0., 0.75) } else { 0. };
+        v.brake = ((speed - desired) * 0.7).clamp(0., 1.);
+        v.steer = (0.18 * (pos.z - bay[2]) + 0.9 * forward.z).clamp(-0.35, 0.35);
+        r.physics.step(SIMULATION_DT);
+        r.update_regional_land(Some(&p));
+        if !crossed && r.physics.bodies[h].translation().x<512. {
+            let delta: Value = serde_json::from_str(&messages.try_recv().unwrap()).unwrap();
+            assert_eq!(delta["type"],"regional_land");
+            assert_eq!(delta["world_id"],world);
+            assert_eq!(delta["map_revision"],revision);
+            assert_eq!(delta["sequence"],1);
+            // This westbound delta can evict tiles without adding any.
+            // Compare the ordered destination against the complete installed map.
+            let layout = r.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
+            let window = |cx: i32| -> Vec<&str> {
+                layout.objects.iter().filter(|o| o.piece == "terrain-grid" && o.id.starts_with("binational-land-")
+                    && [(0,cx),(2,-1)].iter().all(|&(axis,center)| {
+                        let half = o.size[axis] / 2.;
+                        ((o.position[axis]-half)/512.).floor() as i32 <= center + 9 &&
+                        ((o.position[axis]+half)/512.).floor() as i32 >= center - 9
+                    })).map(|o|o.id.as_str()).collect()
+            };
+            let before = window(1);
+            let after = window(0);
+            assert_ne!(before,after);
+            assert_eq!(delta["order"],json!(after));
+            let additions: Vec<_>=delta["added"].as_array().unwrap().iter().map(|o|o["id"].as_str().unwrap()).collect();
+            assert_eq!(additions,after.iter().copied().filter(|id|!before.contains(id)).collect::<Vec<_>>());
+            println!("DISTRICT_SEAM tick={tick} tiles_before={} tiles_after={} added={}",before.len(),after.len(),additions.len());
+            crossed = true;
+        }
+    }
+    assert!(crossed && stop>0,"failed to reach bay: {:?}",r.physics.bodies[h].translation());
+    assert!(r.physics.wheels[&h].iter().all(|w| w.grounded));
+    drop(r);
+    let command = |action:&str| json!({"action":action,"world_id":world,"revision":revision});
+    assert_eq!(s.handle(&p,command("parking_reserve")).await.unwrap()["parking"]["bay"]["id"],BAY);
+    let saved = database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
+    let profile = &saved.profiles[account];
+    let checkpoint = &profile.world_resumes[profile.career_id()];
+    assert!(checkpoint.for_world(world, MAP));
+    assert_eq!(checkpoint.kind, crate::social::world_resume::ResumeKind::Parking);
+    assert_eq!(saved.parking[&world][account], BAY);
+    assert!((checkpoint.position[0] - bay[0]).hypot(checkpoint.position[2] - bay[2]) < 0.1);
+    s.handle(&p,json!({"action":"world_leave"})).await.unwrap();
+    s.disconnect(&p).await;
+    let (next,_,_) = test_socket(&s).await;
+    assert_ne!(next,p);
+    let identified = s.handle(&next,json!({"action":"identify","token":identity["token"]})).await.unwrap();
+    assert_eq!(identified["profile_id"],account);
+    s.handle(&next,json!({"action":"world_join","world_id":world})).await.unwrap();
+    s.spawn(&next,MAP,"brz").await.unwrap();
+    assert_eq!(s.handle(&next,command("parking_get")).await.unwrap()["parking"]["bay"]["id"],BAY);
+    // A fresh spawn has not had a simulation tick yet. Exercise the actual
+    // stopped-and-grounded gate before asking to return to the saved bay.
+    {
+        let room = s.runtime(&next).await.unwrap();
+        let mut room = room.lock().await;
+        for _ in 0..24 { room.physics.step(SIMULATION_DT); }
+        let spawn_body = room.physics.vehicles[&next].body;
+        assert!(room.physics.wheels[&spawn_body].iter().all(|wheel| wheel.grounded));
+    }
+    s.handle(&next,command("parking_return")).await.unwrap();
+    let room = s.runtime(&next).await.unwrap();
+    let mut r = room.lock().await;
+    assert_eq!(r.game.room_id,world);
+    assert_eq!(r.game.entities[&next].vehicle_id.as_deref(),Some("brz"));
+    assert_eq!(r.game.entities[&next].appearance.body,paint);
+    for _ in 0..20 { r.physics.step(SIMULATION_DT); }
+    let h = r.physics.vehicles[&next].body;
+    let pos = r.physics.bodies[h].translation();
+    assert!((pos.x-bay[0]).hypot(pos.z-bay[2])<0.1);
+    assert!(r.physics.wheels[&h].iter().all(|w| w.grounded));
+    println!("DISTRICT_TRIP map={MAP} bay={BAY} seam_x=512 stop_tick={stop} restored=({:.3},{:.3})",pos.x,pos.z);
+    drop(r);
+    cleanup(s).await;
+}
