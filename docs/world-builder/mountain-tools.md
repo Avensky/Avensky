@@ -1360,3 +1360,38 @@ checks passed. **SS-027627 survey blocker** remains open. #542 survey intake
 owns a dated, reuse-cleared Via Capri pavement strip in a known projected
 frame and vertical datum. A5's next site test uses that strip in the same
 command. These synthetic results provide no site or device measurements.
+
+#### Via Capri handoff — a crest between the midpoint and the front axle
+
+At #579 parent `7c10afb82a1a9c627691024907037da146c630d3`, the low car
+passed a synthetic 2% hillside with 20 mm of sampled midpoint clearance.
+The two axles can occupy separate 50 mm dips while a ridge projects into
+the underside 0.600 m ahead of the midpoint. The former test checked the
+wheel tracks and the transverse midpoint and missed this pose.
+
+The static screen now tests the pavement centerline breakpoints between
+the axles at each sampled four-wheel pose, including across collinear
+alignment vertices. It uses the existing wheel support model and reports
+the pose station, pavement point and signed distance ahead of the midpoint.
+The low car fails with **−30 mm at pose station 5.300 m**. The truck
+retains **175.8 mm** at its worst sampled longitudinal point. The reverse
+test finds the same ridge behind the midpoint. These are assumed vehicle
+profiles on generated geometry. The test samples the chassis centerline,
+and dynamic suspension and the full underbody remain unverified.
+
+Changed files are `centerlineCrestReview.ts`, `vehicleReview.ts`,
+`mountain-hillside-support.test.mjs`, `mountain-synthetic-offset-crest.json`
+and this checkpoint. From this branch on Node 24, set ROAD_CHECKOUT to
+an isolated #542 checkout at `c88fdc5cb9edf0d2358d8b687723e2a0180f644b`.
+
+```sh
+node --test --test-concurrency=1 frontend/tests/mountain-*.test.mjs frontend/tests/terrain-cut*.test.mjs frontend/tests/scenic-road*.test.mjs
+roads="$ROAD_CHECKOUT/frontend/src/worldBuilder/roads"
+node frontend/scripts/mountain-hillside-support.mjs frontend/tests/fixtures/mountain-synthetic-offset-crest.json "$roads/regionalRoadNetwork.ts" "$roads/roadClearance.ts"
+```
+
+All 136 offline tests passed. The fixture command exits 1 for the low-car
+obstruction. Focused lint and strict mountain-module type checks passed.
+**SS-027627 — observed Via Capri pavement missing.** #542 survey intake
+owns the dated, reuse-cleared pavement strip with a known frame and vertical
+datum. A5 can run this same command on that strip for site acceptance.

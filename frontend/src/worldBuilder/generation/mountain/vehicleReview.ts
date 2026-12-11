@@ -1,3 +1,4 @@
+import { centerlineCrestReview } from "./centerlineCrestReview.ts";
 import { collisionTrackReader } from "./collisionTrack.ts";
 import type { V3 } from "../../document/layoutDocument.ts";
 import type { rankProfileCosts } from "./profileRanking.ts";
@@ -58,6 +59,8 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
   type Witness = {stationM:number; segment:number; point:V3; marginM:number};
   let worst: Witness | null = null;
   let midbodyWorst: Witness | null = null;
+  const centerCuts = path.slice(1).map((b,i) => read([path[i],b]));
+  const crests = centerlineCrestReview(path,centerCuts.map(cut => cut.issue ? [] : cut.path),probe);
   let runStartM=0, runStartSegment=0, runHasPose=false;
   let firstMissingRun: {issue:string; fromM:number; toM:number} | undefined;
   const halfBase = probe.wheelbaseM / 2;
@@ -67,7 +70,7 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
     const dx = b[0]-a[0], dz = b[2]-a[2];
     const length = Math.hypot(dx,dz);
     const nx = -dz/length, nz = dx/length;
-    const centerline = read([a,b]);
+    const centerline = centerCuts[segment];
     if (centerline.issue) return {passes:false, segmentStartM:stationM, segment, cut:"centerline", evidence:centerline};
     const half = probe.trackWidthM/2;
     const stations = read.axleMeshStations(a,b,half);
@@ -122,12 +125,15 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
           .map(([x,,z])=>read.supportHeight(x,z));
         if (heights.every((y): y is number=>y!==undefined)) corners=heights;
       }
+      if (corners) {
+        runHasPose=true;
+        crests.measure(atM,segment,corners);
+      }
       for (const point of section.path) {
         const fraction = ((point[0]-first[0])*nx + (point[2]-first[2])*nz)/probe.trackWidthM;
         const supportY = first[1] + fraction*(last[1]-first[1]);
         const marginM = supportY + probe.clearanceM - point[1];
         if (corners) {
-          runHasPose=true;
           const [rl,rr,fl,fr]=corners;
           const f=Math.min(1,Math.max(0,fraction));
           // Upper of the two support triangulations at wheelbase midpoint.
@@ -154,11 +160,13 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
       runHasPose=false;
     }
   }
+  const longitudinalWorst = crests.worst();
   if (firstMissingRun) {
     const longestStraightM = ahead.reduce((longest, run) => Math.max(longest, run), 0);
-    return {passes:false, cut:"midbody", worst, midbodyWorst, evidence:{...firstMissingRun, longestStraightM, wheelbaseM:probe.wheelbaseM}};
+    return {passes:false, cut:"midbody", worst, midbodyWorst, longitudinalWorst, evidence:{...firstMissingRun, longestStraightM, wheelbaseM:probe.wheelbaseM}};
   }
-  return {passes:worst !== null && worst.marginM > 0 && midbodyWorst !== null && midbodyWorst.marginM > 0, worst, midbodyWorst};
+  return {passes:worst !== null && worst.marginM > 0 && midbodyWorst !== null && midbodyWorst.marginM > 0 &&
+    (!longitudinalWorst || longitudinalWorst.marginM > 0), worst, midbodyWorst, longitudinalWorst};
 }
 
 function validate(probes: readonly Probe[], maxGrade: number) {

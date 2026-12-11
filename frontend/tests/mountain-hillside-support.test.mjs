@@ -238,3 +238,21 @@ test("a supported truck pose on one tangent cannot certify the next short tangen
     assert.ok(Math.abs(toM-fromM-Math.hypot(3,.3))<1e-9);
   }
 });
+
+test("a ridge between the midpoint and an axle intersects the low chassis on a two-percent grade",()=>{
+  const input=JSON.parse(readFileSync(new URL("./fixtures/mountain-synthetic-offset-crest.json",import.meta.url)));
+  for (const reverse of [false,true]) {
+    // The ridge and the pose midpoint belong to different survey segments.
+    const centerXZ=[[0,0],[5.6,0],[10,0]];
+    const [car,truck]=hillsideSupport({...input,centerXZ:reverse ? centerXZ.reverse() : centerXZ},review).vehicles;
+    assert.ok(car.tracks.every(t=>t.passes));
+    assert.ok(car.transverse.midbodyWorst.marginM>0);
+    assert.equal(car.passes,false);
+    const witness=car.transverse.longitudinalWorst;
+    assert.ok(Math.abs(witness.point[0]-5.9)<1e-6);
+    assert.ok(Math.abs(witness.marginM+.030)<1e-6);
+    assert.ok(Math.abs(witness.aheadOfMidpointM-(reverse ? -.6 : .6))<1e-6);
+    assert.equal(truck.passes,true);
+    assert.ok(Math.abs(truck.transverse.longitudinalWorst.marginM-.17583333)<1e-6);
+  }
+});
