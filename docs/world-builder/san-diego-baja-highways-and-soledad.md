@@ -1355,3 +1355,31 @@ caps. Source and deck gates remain open.
 Node 24.22.3 passed 112 tests without skips with the previous command.
 ESLint passed for all changed scripts and tests. Two JSON reports were
 byte-identical. No moving vehicle, network or device tests ran.
+
+### R06 · Fitted exit panels and end caps
+
+Parent `70cb451dc0386f861035947ae0112ca7cc6f7162`, December 10, 2026.
+Run `node frontend/scripts/905-rail-trial.mjs`. This synthetic comparison
+combines BRZ and Sierra exclusions for the two 4 m reach exit paths
+(8 and 12 m setbacks). Each alignment gets its own cuts. Both flat caps
+sit inside the remaining rail lengths. Distances follow edge 1 from its
+first vertex. Use the JSON for full precision.
+
+| Alignment | I-5 opening (m) | SR 905 opening (m) |
+| --- | --- | --- |
+| Retain west | 4.000–7.126 | 15.916–19.620 |
+| Adjust west | 4.000–7.126 | 15.905–19.613 |
+
+Each alignment used 10 I-5 and 13 SR 905 fitted panels plus four flat
+caps. The intact positive controls registered 2,838 intersecting poses.
+The trimmed runs had zero in 78,200 Rapier plan-box queries at up to
+0.025 m spacing. A separate reversed run checks both cap faces with rays.
+These are sampled chassis footprints extruded through rail height. They
+do not establish driver tolerance, crash safety or dynamic wheel support.
+
+Node 24.22.3 passed 128 tests without skips. Run the previous R06 test
+command with `frontend/tests/world-rail-{runs,rebuild}.test.mjs` appended.
+Changed-file ESLint passed and two trial outputs matched byte for byte.
+No installed edits, server drive or device verification. Next check the
+remaining through and connector movements against both fitted edges
+before selecting an opening. R05 permissions and deck evidence remain open.

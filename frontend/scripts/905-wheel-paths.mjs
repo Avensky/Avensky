@@ -76,7 +76,7 @@ export function wheelPaths(owners,points,wheelbaseM,trackM,stepM=.1) {
 // Stock cuboids from avenlab-server/src/vehicle_setup.rs at e3f1187.
 // Both have zero longitudinal and lateral collider translation. BRZ
 // inherits its central steering limit via GT86 from AE86.
-const stock = [
+export const stock = [
   {id:"brz",frontZ:1.38,rearZ:-1.22,halfWidth:.89,halfLength:2.12,lockRad:.60},
   {id:"sierra",frontZ:2.0058,rearZ:-1.703,halfWidth:1.045,halfLength:2.934,lockRad:.66},
 ];
