@@ -1562,3 +1562,78 @@ async fn parking_retained_driver_checks_saved_overhead_obstructions() {
     }
     cleanup(s).await;
 }
+
+#[tokio::test]
+async fn parking_retained_drivers_release_blocked_bay_before_new_owner_claims_it() {
+    let (s, editor, first, id, revision) = retained_upper_driver().await;
+    let command = |action: &str| json!({"action":action,"world_id":id,"revision":revision});
+    let first_actor = first["profile_id"].as_str().unwrap();
+    let mut blocked = garage();
+    blocked["authored_layout"]["objects"].as_array_mut().unwrap().push(json!({
+        "id":"overhead","name":"Overhead beam","piece":"garage-apron","position":[12.,5.,0],
+        "size":[4.,0.15,4.],"yaw":0,"color":"#646966","locked":false,"solid":true,
+        "parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":true}]
+    }));
+    s.handle(&editor, json!({"action":"editor_apply","world_id":id,"document":blocked})).await.unwrap();
+    let (owner, _, _rx) = test_socket(&s).await;
+    s.handle(&owner, json!({"action":"identify","token":first["token"]})).await.unwrap();
+    park(&s, &owner, -12., 0.).await;
+    assert_eq!(s.handle(&owner, command("parking_get")).await.unwrap()["parking"]["bay"]["id"], "upper");
+    assert!(s.handle(&owner, command("parking_return")).await.unwrap_err().contains("blocked"));
+    s.handle(&owner, command("parking_release")).await.unwrap();
+    s.handle(&owner, json!({"action":"world_leave"})).await.unwrap();
+
+    // The local alpha Free Drive room has one seat. Hand it over normally.
+    let (guest, second, _guest_rx) = client(&s, "Guest").await;
+    let second_actor = second["profile_id"].as_str().unwrap();
+    join(&s, &guest, id).await;
+    park(&s, &guest, 12., 4.).await;
+    let parking = s.handle(&guest, json!({"action":"parking_get","world_id":id})).await.unwrap();
+    assert!(parking["parking"]["bay"].is_null());
+    let blocked_claim = json!({"action":"parking_reserve","world_id":id,"revision":parking["parking"]["revision"]});
+    assert!(s.handle(&guest, blocked_claim).await.unwrap_err().contains("blocked"));
+    let load = || database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
+    let released = load();
+    assert!(!released.parking.contains_key(&id));
+    assert!(released.profiles[first_actor].world_resumes.is_empty());
+    assert!(released.profiles[second_actor].world_resumes.is_empty());
+    s.disconnect(&guest).await;
+    s.disconnect(&owner).await;
+
+    s.handle(&editor, json!({"action":"editor_apply","world_id":id,"document":garage()})).await.unwrap();
+    // Reopen the saved world on the same local two-driver server used by
+    // the regional return test. Both accounts must explicitly join it.
+    let path = s.path.clone();
+    drop(s);
+    let mut s = server(3, 8);
+    s.accounts = Some(AccountAccess::default());
+    s.path = path;
+    let load = || database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
+    *s.data.lock().await = load();
+    let (new_owner, _, _packets) = test_socket(&s).await;
+    s.handle(&new_owner, json!({"action":"identify","token":second["token"]})).await.unwrap();
+    join(&s, &new_owner, id).await;
+    let parking = s.handle(&new_owner, json!({"action":"parking_get","world_id":id})).await.unwrap();
+    let command = |action: &str| json!({"action":action,"world_id":id,"revision":parking["parking"]["revision"]});
+    park(&s, &new_owner, 12., 4.).await;
+    assert_eq!(s.handle(&new_owner, command("parking_reserve")).await.unwrap()["parking"]["bay"]["id"], "upper");
+    park(&s, &new_owner, -12., 0.).await;
+    let claimed = load();
+    assert_eq!(claimed.parking[&id].len(), 1);
+    assert_eq!(claimed.parking[&id][second_actor], "upper");
+    let resume = &claimed.profiles[second_actor].world_resumes;
+    assert_eq!(resume[claimed.profiles[second_actor].career_id()].world_id, id);
+
+    let (former, _, _former_rx) = test_socket(&s).await;
+    s.handle(&former, json!({"action":"identify","token":first["token"]})).await.unwrap();
+    join(&s, &former, id).await;
+    assert!(s.handle(&former, command("parking_return")).await.is_err());
+    park(&s, &former, 12., 4.).await;
+    assert!(s.handle(&former, command("parking_reserve")).await.unwrap_err().contains("reserved"));
+    park(&s, &former, -22., 0.).await;
+    assert_eq!(s.handle(&new_owner, command("parking_return")).await.unwrap()["parking"]["bay"]["id"], "upper");
+    let restored = load();
+    assert_eq!(restored.parking[&id], claimed.parking[&id]);
+    assert!(restored.profiles[first_actor].world_resumes.is_empty());
+    cleanup(s).await;
+}

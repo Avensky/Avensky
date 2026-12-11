@@ -849,3 +849,26 @@ height and position cleared the chassis and the original reservation
 accepted the return. All four save/reconnect cases passed in the focused
 offline Rust test. Next cover competing drivers when a blocked reservation
 is released and the edited space becomes clear again.
+
+### Release and reassignment of a previously obstructed bay
+
+Parent `cbdeb13ead5466bf1e2639e6d5b96927f8b47f67`. Main at
+`372cebda7f0ee3f1dd29edd617692ce8efae2dd7` already covers
+regional residency and payload delivery. This regression exercises
+ownership across a saved garage edit and a local SQLite restart.
+
+The original BRZ driver reconnected, was refused a return under the
+beam, released the upstairs reservation and left the single-seat alpha
+room. A second driver was refused a new claim while the beam remained.
+SQLite contained neither a bay owner nor a parking checkpoint for either
+driver. After the editor cleared the beam, the same saved world reopened
+on the two-driver test server. The second account claimed and returned
+to the bay. The former owner could neither return nor reclaim it, even
+when parked on the marker. The sole persisted claim belonged to the new owner.
+
+Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_retained_driver`.
+All four retained-driver cases passed. The separate regional restart and
+sector replay returned the ordered 357- and 378-tile windows. All 23
+focused Node cases passed. Evidence covers offline server sessions and
+SQLite. Next test competing claim requests against an initially free bay
+and a failed transfer commit before reconnect.
