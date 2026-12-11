@@ -1,3 +1,4 @@
+import { createHubPullUp } from "./hubPullUp";
 import { useHubAvatarLook } from "./useHubAvatarLook";
 import { useCallback, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -26,6 +27,7 @@ export function HubAvatar({ id, pose, appearance, look: authoredLook, gesture, d
   id: string; pose?: HubActor; appearance?: DriverAppearance; look?: CharacterLook; gesture?: HubGesture; drivingCar?: RosterEntity;
 }) {
   const root = useRef<Group>(null);
+  const pullUp = useMemo(() => createHubPullUp(), []);
   const destination = useRef(new Vector3());
   const posed = useRef(false);
   const { look, local } = useHubAvatarLook(id, appearance, authoredLook);
@@ -37,6 +39,7 @@ export function HubAvatar({ id, pose, appearance, look: authoredLook, gesture, d
   useFrame((_, delta) => {
     const state = readActor();
     if (!root.current) return;
+    const lifting = pullUp.update(delta, state, root.current.position);
     const vehicle = !state && readVehicle() ? readPose(id) : undefined;
     root.current.visible = Boolean(state || vehicle) && state?.taxi?.stage !== "riding";
     if (state?.taxi?.stage === "riding") { posed.current = false; return; }
@@ -50,7 +53,7 @@ export function HubAvatar({ id, pose, appearance, look: authoredLook, gesture, d
     }
     if (!state) return;
     const alpha = state.transition || !posed.current ? 1 : 1 - Math.exp(-delta * 16);
-    root.current.position.lerp(destination.current.fromArray(state.feet), alpha);
+    if (!lifting) root.current.position.lerp(destination.current.fromArray(state.feet), alpha);
     const yaw = root.current.rotation.y + Math.atan2(Math.sin(state.yaw - root.current.rotation.y), Math.cos(state.yaw - root.current.rotation.y)) * alpha;
     // A preparing presenter may have just followed a pitched/rolled vehicle.
     // Authoritative walking actors are upright, with yaw as their only angle.
@@ -58,7 +61,7 @@ export function HubAvatar({ id, pose, appearance, look: authoredLook, gesture, d
     posed.current = true;
   }, -20);
   return <group ref={root} name={`hub-avatar-${id}`}>
-    <HubCharacter look={look} actorId={id} readActor={readActor} readVehicle={drivingCar ? readVehicle : undefined}
+    <HubCharacter pullUp={pullUp} look={look} actorId={id} readActor={readActor} readVehicle={drivingCar ? readVehicle : undefined}
       gesture={gesture} allowLocalAssetFiles={local} />
   </group>;
 }

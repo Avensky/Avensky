@@ -1,6 +1,7 @@
 import { Bone, Box3, Group, MathUtils, Mesh, Object3D, Quaternion, Vector3, type MeshPhysicalMaterial } from "three";
 import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from "../characters/garageEmotes";
-import type { CockpitTake } from "../characters/cockpitEmotes";
+import { sampleCityDriving } from "./cityDrivingMotion";
+import { needsDrivingSet, type CockpitTake } from "../characters/cockpitEmotes";
 import { driverFaceTargets } from "../characters/villagerFace";
 import type { BrzExitPose, DriveOutPose } from "./garageDriveMotion";
 import type { VehiclePartHinge } from "./vehiclePartRig";
@@ -40,7 +41,11 @@ const TAKE_HAND_CONTROLS: Partial<Record<TakeId, HandControl>> = {
   "drive-signals": "signal", "drive-wipers": "wipers", "drive-cruise": "cruise",
 };
 
-export function sampleCockpitMotion(id: TakeId | null, phase: number) {
+export function sampleCockpitMotion(id: TakeId | null, phase: number, steeringSide = 1) {
+  const city = sampleCityDriving(id, phase, steeringSide);
+  if (city) return { ...city, firstGearGate: 0, firstGearForward: 0, handControl: undefined,
+    reachControl: 0, actuate: 0, horn: false, travel: 0, heading: 0, across: 0, along: 0,
+    focus: .65 * MathUtils.smoothstep(phase, 0, .2) * (1 - MathUtils.smoothstep(phase, .78, 1)), closeShot: true };
   const ease = (from: number, to: number) => MathUtils.smoothstep(phase, from, to);
   const pulse = (start: number, full: number, release: number, done: number) => ease(start, full) - ease(release, done);
   const mirrors = id === "086";
@@ -85,7 +90,7 @@ export function sampleCockpitMotion(id: TakeId | null, phase: number) {
     : id === "drive-brake" ? pulse(.07, .19, .87, 1) : brake;
   const stare = pulse(.05, .22, .90, 1);
   const brakeNod = .27 * pulse(.73, .80, .83, .93) - .045 * pulse(.88, .93, .95, 1);
-  return { brakeFoot, firstGearGate, firstGearForward, handControl, reachControl, actuate, clutch, throttle, horn, travel, heading, across: (1 - Math.cos(heading)) / curve, along: Math.sin(heading) / curve, steering, brake,
+  return { bodyPitch: 0, bodyYaw: 0, brakeFoot, firstGearGate, firstGearForward, handControl, reachControl, actuate, clutch, throttle, horn, travel, heading, across: (1 - Math.cos(heading)) / curve, along: Math.sin(heading) / curve, steering, brake,
     lookYaw: raceStart ? .46 * pulse(.05, .17, .24, .34) : steeringTest ? steering * .66 : sideCheck + farMirror + steering * .24 - gesture * .12,
     lookPitch: raceStart ? -.085 * throttle + brakeNod : steeringTest ? 0 : nod + reachControl * .10,
     focus: raceStart ? stare : focus * (1 - gesture * .65),
@@ -322,10 +327,10 @@ export function prepareGarageCockpit(
       exitDoor: characterPreview && door?.interiorHandle ? door : undefined,
       sample(id, phase, drive, exit) {
         if (passengerSeat) id = null;
-        if (id === "drive-race-start" && !pedalRig) id = null;
+        if (id && needsDrivingSet(id) && !pedalRig) id = null;
         if (!drive && !exit && id === null && parked) return;
         parked = !drive && !exit && id === null;
-        const pose = sampleCockpitMotion(id, phase);
+        const pose = sampleCockpitMotion(id, phase, steeringSide);
         const raceStart = Boolean(pedalRig && id === "drive-race-start");
         const shiftShot = raceStart && phase >= .235 && phase < .375;
         const pedalsShot = raceStart && phase >= .375 && phase < .64;
@@ -448,10 +453,11 @@ export function prepareGarageCockpit(
           if (driverShadow) driverShadow.visible = enter < .52;
         }
         const bodyPitch = raceStart ? -.055 * pose.throttle + .14 * pose.brake
-          : pedalRig && id === "drive-brake" ? .095 * pose.brake : 0;
-        if (torso && (pose.reachControl || bodyPitch || leanToPull)) {
+          : pedalRig && id === "drive-brake" ? .095 * pose.brake : pose.bodyPitch;
+        if (torso && (pose.reachControl || bodyPitch || pose.bodyYaw || leanToPull)) {
           torso.getWorldQuaternion(headAxes).invert().multiply(carRotation);
           const lean = pose.handControl === "horn" ? .17 : .06;
+          if (pose.bodyYaw) torso.rotateOnAxis(localAxis.copy(UP).applyQuaternion(headAxes), pose.bodyYaw);
           torso.rotateOnAxis(localAxis.copy(AXLE).applyQuaternion(headAxes), pose.reachControl * lean + bodyPitch + .28 * leanToPull);
           torso.rotateOnAxis(localAxis.set(0, 0, 1).applyQuaternion(headAxes), -doorSide * .58 * leanToPull);
         }
@@ -547,7 +553,8 @@ export function prepareGarageCockpit(
           // the fingers wrap down over the far side of the rim.
           const grip = levers ? new Vector3(...levers.grips[side > 0 ? 0 : 1]) : radial.clone().multiplyScalar(radius + .036).add(center);
           const release = road && side === steeringSide ? pose.gesture : 0;
-          const wave = id === "101" ? Math.sin((phase - .44) * Math.PI * 25) : 0;
+          const wave = id === "101" ? Math.sin((phase - .44) * Math.PI * 25)
+            : id === "drive-yield" ? Math.sin((phase - .38) * Math.PI * 7) : 0;
           const gripDirection = levers ? new Vector3(0, -.15, 1).normalize()
             : new Vector3(-side * .11, -.04, .99).applyQuaternion(rimTurn).projectOnPlane(radial).normalize();
           const wrist = grip.clone().addScaledVector(gripDirection, -palmReach);
@@ -563,7 +570,11 @@ export function prepareGarageCockpit(
               : control === "shift" && shiftKnob ? shiftKnob.clone() : controls[control].clone();
             if (control === "shift" && !shiftKnob) target.z += pose.actuate * (id === "drive-shift-down" ? -.045 : .045);
             if (control === "handbrake" && !road?.parkingBrake) target.y += pose.actuate * .065;
-            controlDirection = control === "horn" ? up.clone() : new Vector3(0, -.28, .96);
+            // Use the direction of the reaching forearm before backing the
+            // wrist off the control by the driver's measured palm length.
+            controlDirection = control === "horn" ? up.clone().lerp(new Vector3(0, 0, 1), .24).normalize()
+              : control === "handbrake" ? new Vector3(side * .63, -.52, .62).normalize()
+              : new Vector3(0, -.28, .96);
             controlNormal = control === "horn" ? axis.clone().negate() : new Vector3(-side, -.35, 0).normalize();
             if (control === "ignition") {
               controlDirection.applyAxisAngle(AXLE, pose.actuate * .25);
@@ -582,6 +593,9 @@ export function prepareGarageCockpit(
             wrist.lerp(car.localToWorld(reach.copy(entryHip).add(new Vector3(side * .17, .16, .16))), tuck);
           }
           const pole = new Vector3(side * (road ? .19 : .47), -1, road ? .39 : -.16).applyQuaternion(carRotation);
+          // Avoid an elbow flip as the reaching hand passes below the shoulder.
+          if (control === "handbrake" && controlWeight)
+            pole.lerp(new Vector3(side * .32, -1, .05).applyQuaternion(carRotation), controlWeight);
           aimLimb(shoulder, elbow, hand, wrist, pole, shoulder instanceof Bone ? ELBOW_HINGE : undefined);
           if (!rig || sit === 0) continue;
           const standingHand = sit < 1 ? hand.quaternion.clone() : null;
@@ -603,7 +617,7 @@ export function prepareGarageCockpit(
           if (standingHand) hand.quaternion.slerp(standingHand, 1 - sit);
           for (const { joint, axis, name, segment } of rig.fingers) {
             const gripCurl = RIM_FINGER_CURL[name][segment];
-            const gestureCurl = id === "101" ? .05 : name === "thumb" ? .04 : [1.04, 1.27, .64][segment];
+            const gestureCurl = id === "101" || id === "drive-yield" ? .05 : name === "thumb" ? .04 : [1.04, 1.27, .64][segment];
             const controlCurl = control === "horn" ? (name === "thumb" ? .05 : .10)
               : name === "thumb" ? .35 : [.48, .88, .65][segment];
             joint.rotateOnAxis(axis, sit * MathUtils.lerp(MathUtils.lerp(gripCurl, gestureCurl, release), controlCurl, controlWeight));

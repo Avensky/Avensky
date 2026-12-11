@@ -14,8 +14,26 @@ pub(super) const HANG_HOLD_TICKS: u8 = 22;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum GripMode { Ascending, Hanging, Cornering }
 
+/// Read-only visual anchors in the actor's facing plane, measured in metres.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub(super) struct Handhold {
+    pub(super) front: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) height: Option<f32>,
+}
+
+impl Handhold {
+    pub(super) fn measured(front: f32, landing: Option<Vector<f32>>, feet: Vector<f32>) -> Self {
+        // Mantle targets leave 25 mm of clearance above the supported roof.
+        let height = landing.map(|p| p.y - 0.025 - feet.y)
+            .filter(|h| (0.25..=1.55).contains(h));
+        Self { front, height }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Grip {
+    pub(super) handhold: Option<Handhold>,
     pub(super) normal: Vector<f32>,
     pub(super) remaining: f32,
     pub(super) mode: GripMode,
@@ -160,6 +178,9 @@ pub(super) fn plan_corner(physics:&PhysicsWorld,player:&str,
         origin:feet,start_normal:normal,target_normal:new_normal,
         radius,edge_distance,sign,step:0,previous_mode,
     };
+    // The exposed end cap of a thin wall is not another facade. Check
+    // beyond the corner handhold for a full capsule width of usable wall.
+    let along = Vector::new(-new_normal.z, 0.0, new_normal.x) * sign;
     let old_point=static_face(physics,player,feet+tangent*edge_distance,normal)?;
     let end=transfer.point(CORNER_STEPS);
     let next_point=static_face(physics,player,end,new_normal)?;
@@ -167,6 +188,11 @@ pub(super) fn plan_corner(physics:&PhysicsWorld,player:&str,
     // scenery with a small air gap is not a transferable handhold.
     if (old_point-next_point).norm()>0.28 ||
         contact(physics,player,end,-new_normal).is_none() {return None}
+    for offset in [RADIUS, 2.0 * RADIUS] {
+        let probe = end + along * offset;
+        let face = static_face(physics, player, probe, new_normal)?;
+        if (face - next_point - along * offset).norm() > 0.05 { return None; }
+    }
     let mut at=feet;
     for i in 1..=CORNER_STEPS {
         at=sweep_corner(physics,player,controller,capsule,at,transfer.point(i))?;
@@ -267,9 +293,12 @@ pub(super) fn mantle(physics:&PhysicsWorld,player:&str,
     for distance in [0.50,0.76,1.03,1.30,1.60,1.85,2.15] {
         let candidate=feet+dir*distance;
         let from=Point::new(candidate.x,feet.y+2.05,candidate.z);
-        let Some((_,hit))=physics.query_pipeline.cast_ray_and_get_normal(
+        let Some((support,hit))=physics.query_pipeline.cast_ray_and_get_normal(
             &physics.bodies,&physics.colliders,
             &Ray::new(from,-Vector::y()),2.2,true,filter) else {continue};
+        if physics.colliders[support].parent().is_some_and(|b| !physics.bodies[b].is_fixed()) {
+            continue;
+        }
         if hit.normal.y<WALKABLE_NORMAL {continue}
         let surface=from.y-hit.time_of_impact;
         let climb=surface-feet.y;
@@ -277,6 +306,22 @@ pub(super) fn mantle(physics:&PhysicsWorld,player:&str,
         if physics.coast.as_ref().and_then(|c|c.water_surface_at(candidate.x,candidate.z))
             .is_some_and(|water|surface<water+0.02) {continue}
         let landing=Vector::new(candidate.x,surface+0.025,candidate.z);
+        // A clear capsule above a thin parapet is not a landing. Require
+        // solid footing across the stance and along the pull-up approach.
+        let side = Vector::new(-dir.z, 0.0, dir.x);
+        let offsets = [dir * RADIUS, -dir * RADIUS, side * RADIUS,
+            -side * RADIUS, -dir * (2.0 * RADIUS + 0.04)];
+        if !offsets.iter().all(|offset| {
+            let from = Point::from(landing + offset + Vector::y() * 0.20);
+            physics.query_pipeline.cast_ray_and_get_normal(
+                &physics.bodies, &physics.colliders, &Ray::new(from, -Vector::y()),
+                0.36, true, filter,
+            ).is_some_and(|(handle, ground)| {
+                ground.normal.y >= WALKABLE_NORMAL &&
+                (ground.time_of_impact - 0.225).abs() <= 0.12 &&
+                physics.colliders[handle].parent().is_none_or(|b| physics.bodies[b].is_fixed())
+            })
+        }) { continue; }
         if physics.query_pipeline.intersection_with_shape(
             &physics.bodies,&physics.colliders,
             &Isometry::translation(landing.x,landing.y+CENTER,landing.z),
@@ -297,20 +342,27 @@ pub(super) fn mantle(physics:&PhysicsWorld,player:&str,
 /// clears the lip. Use the lower hand/chest probe for *the same static face*.
 pub(super) fn hand_contact(physics:&PhysicsWorld,player:&str,
     feet:Vector<f32>,normal:Vector<f32>) -> bool {
+    hand_distance(physics, player, feet, normal).is_some()
+}
+
+// Keep the same fixed-face probe for contact validation and animation.
+pub(super) fn hand_distance(physics: &PhysicsWorld, player: &str,
+    feet: Vector<f32>, normal: Vector<f32>) -> Option<f32> {
     let filter=QueryFilter::default().exclude_sensors();
     let filter=if let Some(car)=physics.vehicles.get(player) {
         filter.exclude_rigid_body(car.body)
     } else {filter};
     let toward=-normal;
     let origin=Point::from(feet+Vector::y()*0.72);
-    let Some((handle,hit))=physics.query_pipeline.cast_ray_and_get_normal(
+    let (handle,hit)=physics.query_pipeline.cast_ray_and_get_normal(
         &physics.bodies,&physics.colliders,&Ray::new(origin,toward),
-        WALL_REACH,true,filter) else {return false};
-    let Some(collider)=physics.colliders.get(handle) else {return false};
+        WALL_REACH,true,filter)?;
+    let collider=physics.colliders.get(handle)?;
     if collider.parent().is_some_and(|body|!physics.bodies[body].is_fixed()) {
-        return false;
+        return None;
     }
-    hit.normal.y.abs()<=0.23 && hit.normal.dot(&normal)>=0.92
+    (hit.normal.y.abs()<=0.23 && hit.normal.dot(&normal)>=0.92)
+        .then_some(hit.time_of_impact * normal.x.hypot(normal.z))
 }
 
 /// Move sideways on the current wall's tangent. A swept capsule protects the
@@ -368,7 +420,7 @@ pub(super) fn walkable_contact(physics:&PhysicsWorld,player:&str,
     physics.query_pipeline.cast_ray_and_get_normal(&physics.bodies,&physics.colliders,
         &Ray::new(origin,-Vector::y()),0.60,true,filter)
         .is_some_and(|(_,hit)|hit.normal.y>=WALKABLE_NORMAL &&
-            (hit.time_of_impact-0.30).abs()<0.16)
+            (hit.time_of_impact-0.30).abs()<0.04)
 }
 
 /// The hand grip is a real affordance, not a recover-from-anywhere cheat.

@@ -31,3 +31,85 @@ physical-phone performance evidence. See the [animation audit](../../docs/animat
 `harbor-world-editor.html` runs the real World Projects, layered editor and WebGL scene against the generated Harbor Loop document. Its project namespace is isolated from player device drafts. Run the Vite app and open `/previews/harbor-world-editor.html`. Create two Harbor Loop projects, navigate district → block → building, place an object, Undo/Redo, return to projects and reopen each draft. Check the common top header with the public entry stylesheet in both load orders. Inspect 844×390 and 667×375 landscape phones, 390×844 and 320×568 portrait, and desktop with enlarged menu text. This fixture does not admit a multiplayer session or prove physical-device performance.
 
 Run the app Vite server and open the relevant preview path. The road kit virtual bundle needs its dedicated build script. For full gameplay, start Rust. Preview source must use the same store/document/render modules as the app.
+
+## Compare imported motion against the current hub
+
+From `frontend/` with dependencies and local hero assets installed, run
+`AVENSKY_LOCAL_HUB_PREVIEW=1 npx vite --host 127.0.0.1 --mode staging`.
+Open `/previews/motion-import.html?hero=Dorian` or use `?hero=Vesper`.
+Dorian requires the private [playable export](../../docs/assets/ROOK_DORIAN_CHARACTER.md).
+Vesper uses the Git LFS portrait GLB. Both use the locomotion audit's prepared,
+dressed model. Switching hero reloads the page, so reselect the source file.
+This page is separate from the game and requires no socket or save.
+
+On Vesper, the outfit selector lists installed trousers. Select a pair
+to compare the same fitted import in the Shop Crew skirt (left) and pants
+(right). Outfit changes keep the source file, playback time and camera.
+Use Back to inspect the waistband and cuffs. Export writes the pants fit
+with the garment ID in the filename. Default comparison restores the
+original view. To start with Ribbon flares, use `?hero=Vesper&pants=pants-04`.
+Install the private trousers and a compatible wardrobe body
+(`vesper-body.glb` or the Git LFS `gothic-02.mobile.glb`) before starting Vite.
+
+Select a self-contained humanoid GLB or animation FBX. Start with a neutral
+A or T pose, both shoes level, Y up and the actor facing +Z after loading.
+The importer recognizes the Quaternius mannequin and common Mixamo names.
+Keep one skeleton and one unambiguous name per joint. A Unity controller or
+a standalone Unity animation asset must first be exported by its owner.
+For FBX, keep the skeleton at rest and the action in a separate take.
+An FBX with the first stride baked into its default transforms can bias
+both feet even when the animation channels are correct.
+
+The forward gaits use the [free Standard library](https://quaternius.itch.io/universal-animation-library)
+by Quaternius (CC0), [no-root-motion GLB](https://github.com/Seyamalam/blood-league-kickoff/blob/aa02a4e6d8337a0604d2da131bcbbeb1f01badf0/public/assets/vendor/quaternius/universal-animation-library.glb)
+with SHA-256 `4c748767741a3e495d89667b9a218b690ba9810b9517a12e960780e3ca72c4e9`.
+
+The hub samples `Walk_Loop`, `Jog_Fwd_Loop` and `Sprint_Loop`. From
+`frontend/`, regenerate all three with
+`node scripts/bake-hub-walk.mjs /path/to/universal-animation-library.glb`.
+The script checks the source digest before writing `src/game/hub/walkSource.ts`
+and `src/game/hub/runningSource.ts`.
+Keep source models, private garments and fitted hero exports out of git.
+
+At rig creation, Dorian and Vesper fit the walk at 1.05 m/s using the same
+solver as the importer. Vesper's Ribbon flares add clearance only to the
+raised foot. The hub adds its wrist roll and advances the two-step cycle
+using displayed travel and fitted stride length. Rook and incomplete rigs
+keep their procedural gaits. Brisk and run use compact mirrored samples for
+arm drive, trunk motion and recovery with the hub's existing contact timing.
+Backpedal and traversal retain their own clips. The comparison's current
+side follows this selection. See the [fit decisions and review notes](../../docs/animation/LOCOMOTION_REVIEW.md).
+
+| Source | Current | Speed |
+| --- | --- | --- |
+| Idle_Loop | Idle | stationary |
+| Walk_Loop or Walk_Formal_Loop | Walk | 1.05 m/s |
+| Jog_Fwd_Loop | Brisk | 2.45 m/s |
+| Sprint_Loop | Run | 5.15 m/s |
+
+The grid moves at the selected speed. Each side plays at its own cadence.
+Use the camera, half-speed, pause and scrub controls to inspect toe contact,
+elbow clearance and the loop seam. Turning Loop off preserves the final
+sample and source timing. Choose Idle for a stationary clip.
+
+Looped Walk imports correct excessive forward lean while keeping the
+source nod and arm swing. Vesper uses a narrower stance, softer arm swing,
+a slight hip drop and a shorter stride limit. Her cadence adjusts to keep
+the same ground speed. **Compare walk to idle** shows the original import
+on the left and the fitted walk on the right. Both ease into Avensky's
+existing idle. Replay or scrub to inspect the last step. This stop is
+preview-only and the exported walk still loops.
+
+**Export fitted JSON** writes an Emote for the selected rig. Bind it with
+`buildEmoteClips` on that rig. Keep licensed inputs and outputs outside git.
+The importer samples body rotations, arm directions, finger bend, vertical
+bob and foot roll, then fits the gait to the measured leg lengths. Horizontal
+travel is removed and the existing game solver handles the fitted limbs.
+Wrist twist, facial curves, props, root turns, contact-dependent traversal
+and lane changes are outside this forward gait preview. Check the result on
+each outfit before adding any motion to the game. No catalog or server state
+changes when previewing or exporting.
+
+Run `node --test tests/humanoid-motion.test.mjs` for source restoration, loop
+closure, travel removal, ground sweep and malformed input tests. These tests
+use a public rig fixture and do not require the source pack.

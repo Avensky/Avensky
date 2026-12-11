@@ -95,6 +95,9 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const root = clone(scene);
   root.name = female ? "garage-villager-female" : "garage-villager-male";
   const rookDorian = prepareRookDorian(root);
+  // The live actor and its fallback share an account ID. Identify the
+  // loaded rig for animation tools without changing the player's name.
+  root.userData.animationRigName = rookDorian ? "Dorian" : female ? "Vesper" : "Rook";
   const layers = rookDorian && rookWardrobe ? prepareRookLayers(root, rookWardrobe, rookLayers) : undefined;
   const originalOutfit = rookDorian && !rookWardrobe ? prepareRookOriginalOutfit(root, garments) : false;
   const disposeRookShirtFit = rookDorian && !originalOutfit && (!layers || rookWardrobe?.slots.top === "rook-base:shirt") ? prepareRookShirtFit(root) : undefined;

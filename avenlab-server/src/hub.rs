@@ -4,6 +4,10 @@ mod swimming;
 mod climbing;
 mod fall_damage;
 mod surface_follow;
+mod ledge_catch;
+mod vaulting;
+mod parkour;
+mod greetings;
 use crate::physics::{PhysicsWorld, SIMULATION_DT};
 use rapier3d::{control::KinematicCharacterController, prelude::*};
 use rapier3d::na::{Quaternion, UnitQuaternion};
@@ -18,6 +22,10 @@ const HALF_SEGMENT: f32 = 0.52;
 const CENTER: f32 = RADIUS + HALF_SEGMENT;
 const WALK: f32 = 2.45;
 const RUN: f32 = 5.15;
+// Slower backward steps are a deliberate human movement mode, not forward
+// walking with a negative animation clock. They keep the body facing forward.
+const BACK_WALK: f32 = 1.35;
+const BACK_RUN: f32 = 2.80;
 const INPUT_TICKS: u64 = 18;
 const EXIT_TICKS: u64 = 348; // 3.75 s exit, 1.8 s exterior close, 0.25 s settle.
 const ENTER_TICKS: u64 = 342; // 0.65 s approach, 4.85 s entry/close, 0.20 s settle.
@@ -53,6 +61,8 @@ pub struct Motion {
     climb_lateral: f32,
     #[serde(default)]
     yaw: Option<f32>,
+    #[serde(default)]
+    greeting: Option<greetings::Request>,
 }
 
 #[derive(Clone, Serialize)]
@@ -78,7 +88,16 @@ struct Walker {
     grounded: bool,
     swimming: bool,
     grip: Option<climbing::Grip>,
+    /// Short supported traversal over a physically low obstacle. Never
+    /// entered on a client-supplied world position.
+    vault: Option<vaulting::Vault>,
+    parkour: Option<parkour::Action>,
     grip_reserve: f32,
+    /// Consecutive early-fall frames, never a client-supplied value.
+    fall_ticks: u16,
+    caught_this_fall: bool,
+    catch_grace_until: Option<u64>,
+    catch_lockout_until: u64,
     health: u8,
     deaths: u32,
     dead_until: Option<u64>,
@@ -98,15 +117,32 @@ struct Actor<'a> {
     yaw: f32,
     speed: f32,
     grounded: bool,
+    /// Signed Y speed of a free airborne actor, in m/s. Zero during
+    /// walking, swimming, wall climbing, vaulting, or vehicle transitions.
+    vertical_speed: f32,
     swimming: bool,
     climbing: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
+    parkour: Option<parkour::Frame>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    greeting: Option<greetings::Frame<'a>>,
+    vaulting: bool,
+    vault_progress: f32,
+    /// Real obstacle-top height above the initial feet; zero when not vaulting.
+    vault_height: f32,
+    /// Forward distance to the front collider face; zero when not vaulting.
+    vault_front: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
     climb_mode: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    climb_contact: Option<climbing::Handhold>,
     climb_shift: f32,
     health: u8,
     dead: bool,
     deaths: u32,
     grip_seconds: f32,
+    /// After a real mid-fall catch, the player has under one second to hold Jump.
+    catch_seconds: f32,
     #[serde(skip_serializing_if = "Option::is_none")]
     transition: Option<&'a VehicleTransition>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -116,6 +152,7 @@ struct Actor<'a> {
 #[derive(Default)]
 pub struct Hub {
     walkers: HashMap<String, Walker>,
+    greetings: greetings::Greetings,
     sent_empty_frame: bool,
     characters: Vec<(String, Arc<PublicCharacterChoice>)>,
     characters_world: Option<usize>,
@@ -178,7 +215,7 @@ impl Hub {
     pub fn walking(&self, id: &str) -> bool { self.walkers.contains_key(id) }
     pub(crate) fn ready_for_kayak(&self, id: &str) -> bool {
         self.walkers.get(id).is_none_or(|actor| actor.grounded && !actor.swimming &&
-            actor.grip.is_none() && actor.dead_until.is_none() &&
+            actor.grip.is_none() && actor.vault.is_none() && actor.dead_until.is_none() &&
             actor.transition.is_none() && actor.taxi.is_none())
     }
     pub fn feet(&self, id: &str) -> Option<[f32; 3]> {
@@ -189,7 +226,8 @@ impl Hub {
     pub fn validate_reach(&self, id: &str, target: [f32; 3], physics: &PhysicsWorld, reach: f32) -> Result<(), &'static str> {
         let actor = self.walkers.get(id).ok_or("Step out of your car to interact.")?;
         if actor.transition.is_some() { return Err("Finish getting in or out of your car first."); }
-        if !actor.grounded || actor.swimming || actor.grip.is_some() || actor.dead_until.is_some() ||
+        if !actor.grounded || actor.swimming || actor.grip.is_some() ||
+            actor.vault.is_some() || actor.dead_until.is_some() ||
             physics.is_defeated(id) { return Err("Stand on safe ground to interact."); }
         Self::reach_from(actor.feet, id, target, physics, reach)
     }
@@ -223,24 +261,41 @@ impl Hub {
     pub(crate) fn place_test_walker(&mut self, id: &str, feet: [f32; 3], grounded: bool) {
         let feet = Vector::from(feet);
         self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw: 0.0, vertical: 0.0,
-            speed: 0.0, grounded, swimming:false, grip:None, grip_reserve:climbing::GRIP_SECONDS,
+            speed: 0.0, grounded, swimming:false, grip:None, vault:None, parkour:None, grip_reserve:climbing::GRIP_SECONDS,
+            fall_ticks:0,caught_this_fall:false,catch_grace_until:None,catch_lockout_until:0,
                 health:fall_damage::HUMAN_MAX_HEALTH,
             deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
             motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
     }
-    pub fn remove(&mut self, id: &str) { self.walkers.remove(id); }
+    pub fn remove(&mut self, id: &str) {
+        self.greetings.clear_actor(id);
+        self.walkers.remove(id);
+    }
     pub fn suspend(&mut self, id: &str) {
+        self.greetings.clear_actor(id);
         if let Some(walker) = self.walkers.get_mut(id) {
             walker.last_input = None;
             walker.motion = Motion::default();
+            walker.parkour = None;
+            if walker.vault.take().is_some() {
+                walker.grounded=false;
+                walker.vertical=-0.15;
+            }
             walker.transition = None;
         }
     }
     pub fn resume(&mut self, old: &str, new: &str) {
+        self.greetings.clear_actor(old);
+        self.greetings.clear_actor(new);
         if let Some(mut walker) = self.walkers.remove(old) {
             walker.last_input = None;
             walker.motion = Motion::default();
             walker.jump = 0;
+            walker.parkour = None;
+            if walker.vault.take().is_some() {
+                walker.grounded=false;
+                walker.vertical=-0.15;
+            }
             walker.transition = None;
             self.walkers.insert(new.into(), walker);
         }
@@ -251,7 +306,7 @@ impl Hub {
             !motion.climb_vertical.is_finite() || !motion.climb_lateral.is_finite() ||
             motion.yaw.is_some_and(|yaw| !yaw.is_finite()) { return; }
         if let Some(actor) = self.walkers.get_mut(id) {
-            if actor.transition.is_some() || actor.dead_until.is_some() ||
+            if actor.vault.is_some() || actor.transition.is_some() || actor.dead_until.is_some() ||
                 actor.taxi.as_ref().is_some_and(taxi::Ride::riding) { return; }
             motion.x = motion.x.clamp(-1.0, 1.0);
             motion.z = motion.z.clamp(-1.0, 1.0);
@@ -260,8 +315,12 @@ impl Hub {
             motion.climb_vertical=motion.climb_vertical.clamp(-1.0,1.0);
             motion.climb_lateral=motion.climb_lateral.clamp(-1.0,1.0);
             motion.yaw = motion.yaw.map(|yaw| yaw.sin().atan2(yaw.cos()));
+            let greeting = motion.greeting.take();
             actor.motion = motion;
             actor.last_input = Some(tick);
+            if let Some(request) = greeting {
+                self.greetings.request(id, request, tick, &self.walkers);
+            }
         }
     }
 
@@ -310,7 +369,8 @@ impl Hub {
                 }
                 true
             });
-            if !actor.grounded || actor.swimming || actor.grip.is_some() || actor.dead_until.is_some() ||
+            if !actor.grounded || actor.swimming || actor.grip.is_some() ||
+            actor.vault.is_some() || actor.dead_until.is_some() ||
                 !nearby { return Err("Stand beside your car door."); }
             if !animated { self.remove(id); }
         } else {
@@ -320,7 +380,9 @@ impl Hub {
                 .map(|(feet, yaw)| (side, feet, yaw)));
             let (side, feet, yaw) = chosen.ok_or("No clear ground beside your car door.")?;
             self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw, vertical: 0.0,
-                speed: 0.0, grounded: true, swimming:false, grip:None, health:fall_damage::HUMAN_MAX_HEALTH,
+                speed: 0.0, grounded: true, swimming:false, grip:None, vault:None, parkour:None, grip_reserve:climbing::GRIP_SECONDS,
+                fall_ticks:0,caught_this_fall:false,catch_grace_until:None,catch_lockout_until:0,
+                health:fall_damage::HUMAN_MAX_HEALTH,
                 deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
                 motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
             if animated { self.walkers.get_mut(id).unwrap().yaw = yaw - side * 0.59; }
@@ -368,13 +430,31 @@ impl Hub {
                     walker.dead_until=Some(tick.saturating_add(60));
                     continue;
                 };
+                // Checkpoints include a small clearance above the floor.
+                // Settle it with the normal capsule sweep before publishing
+                // grounded, so the next tick cannot synthesize a second fall.
+                let settle = controller.move_shape(dt, &physics.bodies, &physics.colliders,
+                    &physics.query_pipeline, &shape,
+                    &Isometry::translation(home.x, home.y + CENTER, home.z),
+                    -Vector::y() * 0.22, QueryFilter::default().exclude_sensors(), |_| {});
+                if !settle.grounded {
+                    walker.dead_until = Some(tick.saturating_add(60));
+                    continue;
+                }
+                let home = home + settle.translation;
                 walker.feet=home;
                 walker.grounded_at=home;
                 walker.checkpoint=home;
                 walker.grounded=true;
                 walker.swimming=false;
                 walker.grip=None;
+                walker.vault=None;
+                walker.parkour=None;
                 walker.grip_reserve=climbing::GRIP_SECONDS;
+                walker.fall_ticks=0;
+                walker.caught_this_fall=false;
+                walker.catch_grace_until=None;
+                walker.catch_lockout_until=tick;
                 walker.health=fall_damage::HUMAN_MAX_HEALTH;
                 walker.vertical=0.0;
                 walker.dead_until=None;
@@ -383,6 +463,45 @@ impl Hub {
                 // Require fresh controls after respawn; held old buttons
                 // cannot repeat the climb or walk back off the same ledge.
                 continue;
+            }
+            if let Some(plan)=walker.vault {
+                // No client input can skip or accelerate this scripted
+                // obstacle crossing. Rapier still checks collisions each tick.
+                let (step,updated)=vaulting::advance(physics,id,&controller,
+                    &shape,walker.feet,plan);
+                match step {
+                    vaulting::VaultStep::Moving(feet)=>{
+                        walker.feet=feet;
+                        walker.vault=Some(updated);
+                        walker.grounded=false;
+                        walker.vertical=0.0;
+                        walker.speed=vaulting::VAULT_SPEED;
+                        continue;
+                    }
+                    vaulting::VaultStep::Landed(feet)=>{
+                        walker.feet=feet;
+                        walker.grounded_at=feet;
+                        walker.vault=None;
+                        walker.grounded=true;
+                        walker.swimming=false;
+                        walker.vertical=0.0;
+                        walker.speed=0.0;
+                        walker.safe_stand_ticks=0;
+                        walker.fall_ticks=0;
+                        walker.last_input=None;
+                        // Real ground support has been rechecked, but the
+                        // ordinary stable-checkpoint rule still applies.
+                        continue;
+                    }
+                    vaulting::VaultStep::Blocked=>{
+                        // A new obstruction or removed platform ends the
+                        // vault in a real fall, not a position reset.
+                        walker.vault=None;
+                        walker.grounded=false;
+                        walker.vertical=-0.15;
+                        walker.speed=0.0;
+                    }
+                }
             }
             if walker.taxi.as_ref().is_some_and(taxi::Ride::riding) { continue; }
             if let Some(transition) = &walker.transition {
@@ -399,22 +518,68 @@ impl Hub {
                 let intent = Vector::new(walker.motion.x, 0.0, walker.motion.z);
                 intent / intent.norm().max(1.0)
             } else { Vector::zeros() };
+            // One short, automatic ledge assist is available during the first
+            // moments of an actual fall. It requires a real static wall AND a
+            // fully supported roof within hand reach. A cliff-height drop,
+            // deliberate release, exhaustion, or recent respawn is not saved.
+            if !walker.grounded && !walker.swimming && walker.grip.is_none() && walker.parkour.is_none() &&
+                walker.vertical <= -ledge_catch::MIN_CATCH_SPEED {
+                walker.fall_ticks=walker.fall_ticks.saturating_add(1);
+                let falling_speed=-walker.vertical;
+                let locked=tick<walker.catch_lockout_until;
+                if ledge_catch::eligible(falling_speed,walker.fall_ticks,
+                    walker.grip_reserve,walker.caught_this_fall,locked) {
+                    let forward=if fresh && direction.norm_squared()>0.20 {
+                        direction
+                    } else {
+                        Vector::new(walker.yaw.sin(),0.0,walker.yaw.cos())
+                    };
+                    if let Some((normal, handhold))=ledge_catch::nearby_ledge(physics,id,
+                        walker.feet,forward,&shape) {
+                        walker.grip_reserve=(walker.grip_reserve-
+                            ledge_catch::CATCH_COST).max(0.0);
+                        walker.grip=Some(climbing::Grip{
+                            normal,remaining:walker.grip_reserve,
+                            mode:climbing::GripMode::Hanging,
+                            hang_ticks:0,lateral:0.0,corner:None,inner:None,
+                            corner_retry:0,handhold:Some(handhold),
+                        });
+                        walker.catch_grace_until=Some(tick.saturating_add(
+                            ledge_catch::REACTION_TICKS));
+                        walker.caught_this_fall=true;
+                        walker.fall_ticks=0;
+                        walker.vertical=0.0;
+                        walker.speed=0.0;
+                        walker.jump=walker.motion.jump;
+                        walker.yaw=(-normal.x).atan2(-normal.z);
+                        // This is a genuine stationary grip, not a positional
+                        // correction or escape from solid-ground fall damage.
+                        continue;
+                    }
+                }
+            } else if walker.grounded || walker.swimming {
+                walker.fall_ticks=0;
+            }
             // Grip is held independently of movement, so a player can hang
             // under a lip without drifting, and shimmy along the wall.
-            if walker.grip.is_none() && fresh && walker.motion.climb &&
+            if walker.grip.is_none() && walker.parkour.is_none() && fresh && walker.motion.climb &&
                 // Older cached clients sent only world-space motion.
                 // Preserve their forward wall grip without trusting a height.
                 (walker.motion.climb_vertical>0.25 ||
                     (walker.motion.climb_vertical.abs()<0.05 &&
                         direction.norm_squared()>0.25)) &&
                 walker.grip_reserve>0.0 &&
+                // A deliberate drop or missed automatic catch cannot restart
+                // an endless sequence of manual wall grabs mid-fall.
+                (walker.swimming || (!walker.caught_this_fall &&
+                    tick>=walker.catch_lockout_until)) &&
                 (walker.vertical> -5.0 || walker.swimming) &&
                 direction.norm_squared()>0.25 {
                 if let Some(normal)=climbing::contact(physics,id,walker.feet,direction) {
                     walker.grip=Some(climbing::Grip {
                         normal, remaining:walker.grip_reserve,
                         mode:climbing::GripMode::Ascending,hang_ticks:0,lateral:0.0,
-                        corner:None,inner:None,corner_retry:0,
+                        corner:None,inner:None,corner_retry:0,handhold:None,
                     });
                     walker.swimming=false;
                     walker.grounded=false;
@@ -470,6 +635,9 @@ impl Hub {
                     }
                 }
                 walker.grip=None;
+                walker.catch_grace_until=None;
+                walker.caught_this_fall=true;
+                walker.catch_lockout_until=tick.saturating_add(ledge_catch::RELEASE_LOCKOUT_TICKS);
                 walker.vertical=-0.15;
             }
             // A concave corner remains supported by *two* colliding wall
@@ -519,13 +687,23 @@ impl Hub {
                 // falls; the fall-damage and swimming pipelines still decide
                 // what happens at the bottom.
                 walker.grip=None;
+                walker.catch_grace_until=None;
+                walker.caught_this_fall=true;
+                walker.catch_lockout_until=tick.saturating_add(ledge_catch::RELEASE_LOCKOUT_TICKS);
                 walker.vertical=-0.15;
+            }
+            if fresh && walker.grip.is_some() && tick % 3 == 0 {
+                parkour::try_leap(walker, physics, id, &shape, &controller);
             }
             if let Some(mut grip)=walker.grip {
                 grip.corner_retry=grip.corner_retry.saturating_sub(1);
                 let held=fresh && walker.motion.climb;
-                let wall=climbing::hand_contact(physics,id,walker.feet,grip.normal);
-                if held && wall && grip.remaining>0.0 {
+                if held {walker.catch_grace_until=None;}
+                let assisted=walker.catch_grace_until.is_some_and(|until|tick<=until);
+                if (held || assisted) && grip.remaining>0.0 &&
+                    let Some(front) = climbing::hand_distance(physics, id, walker.feet, grip.normal) {
+                    let prior_feet = walker.feet;
+                    let prior_normal = grip.normal;
                     let forward=-grip.normal;
                     let legacy=direction.dot(&forward);
                     let up=if walker.motion.climb_vertical.abs()>0.05 {
@@ -544,7 +722,7 @@ impl Hub {
                         if walker.motion.run {1.65} else if grip.mode==climbing::GripMode::Hanging {0.75} else {1.0})
                         .max(0.0);
                     walker.grip_reserve=grip.remaining;
-                    if climbing::can_pull_up(grip.mode,grip.hang_ticks,up) {
+                    if held && climbing::can_pull_up(grip.mode,grip.hang_ticks,up) {
                         if let Some(landing)=top {
                             walker.feet=landing;
                             walker.grounded_at=landing;
@@ -654,6 +832,15 @@ impl Hub {
                         walker.speed=0.0;
                     }
                     if grip.remaining>0.0 {
+                        grip.handhold = match grip.mode {
+                            climbing::GripMode::Cornering => None,
+                            _ => {
+                                // Reuse the measured plane during this tick's tiny swept step.
+                                let distance = front + (walker.feet - prior_feet).dot(&prior_normal);
+                                let landing = top.filter(|_| grip.mode == climbing::GripMode::Hanging);
+                                Some(climbing::Handhold::measured(distance.clamp(0.0, 0.85), landing, walker.feet))
+                            }
+                        };
                         walker.grip=Some(grip);
                         walker.grounded=false;
                         walker.vertical=0.0;
@@ -667,6 +854,9 @@ impl Hub {
                 // Releasing Jump, exhausting grip, or losing the real wall
                 // resumes gravity. The next dry impact can cause fall damage.
                 walker.grip=None;
+                walker.catch_grace_until=None;
+                walker.caught_this_fall=true;
+                walker.catch_lockout_until=tick.saturating_add(ledge_catch::RELEASE_LOCKOUT_TICKS);
                 walker.vertical=-0.15;
             }
             // Water is an authored, non-solid region. If the capsule reaches
@@ -705,25 +895,61 @@ impl Hub {
                 walker.swimming=false;
                 walker.vertical=0.;
             }
+            let jump_edge = fresh && walker.motion.jump != walker.jump;
             if walker.motion.jump != walker.jump {
-                walker.jump = walker.motion.jump;
-                if fresh && walker.grounded && !walker.swimming { walker.vertical = 5.15; walker.grounded = false; }
+                walker.jump=walker.motion.jump;
+                if fresh && walker.grounded && !walker.swimming {
+                    // Normal Jump remains unchanged when there is no real
+                    // low rail/fence and supported landing.
+                    let facing=Vector::new(walker.yaw.sin(),0.0,walker.yaw.cos());
+                    if direction.dot(&facing)>0.65 {
+                        if let Some(plan)=vaulting::preview(physics,id,&controller,
+                            &shape,walker.feet,direction) {
+                            walker.vault=Some(plan);
+                            walker.grounded=false;
+                            walker.vertical=0.0;
+                            walker.speed=0.0;
+                            walker.catch_grace_until=None;
+                            continue;
+                        }
+                    }
+                    parkour::takeoff(walker, physics, id, direction);
+                    walker.vertical=5.15;
+                    walker.grounded=false;
+                }
             }
-            walker.vertical = (walker.vertical - 14.5 * dt).max(-24.0);
-            let pace = if walker.motion.run { RUN } else { WALK };
+
+            let facing=Vector::new(walker.yaw.sin(),0.0,walker.yaw.cos());
+            let backwards=direction.norm_squared()>0.20 &&
+                direction.dot(&facing) < -0.65;
+            let pace=if backwards {
+                if walker.motion.run {BACK_RUN} else {BACK_WALK}
+            } else if walker.motion.run {RUN} else {WALK};
+            let (velocity, gravity) = parkour::advance(walker, physics, id, fresh,
+                jump_edge, direction).unwrap_or((direction * pace, parkour::GRAVITY));
+            walker.vertical = (walker.vertical - gravity * dt).max(-24.0);
+            let wanted = (velocity + Vector::y() * walker.vertical) * dt;
             let prior = walker.feet;
             let position = Isometry::translation(prior.x, prior.y + CENTER, prior.z);
             let fall_speed=(-walker.vertical).max(0.0);
             let was_grounded=walker.grounded;
             let movement = controller.move_shape(dt, &physics.bodies, &physics.colliders, &physics.query_pipeline,
-                &shape, &position, (direction * pace + Vector::y() * walker.vertical) * dt,
+                &shape, &position, wanted,
                 QueryFilter::default().exclude_sensors(), |_| {});
             walker.feet += movement.translation;
-            walker.grounded = movement.grounded;
+            // The controller can briefly lose contact on level ground or at
+            // vault touchdown. Its default skin is 1% of capsule height.
+            // Confirm support at the soles without moving the actor or
+            // granting a new ground contact to an airborne player.
+            let soles = walker.feet - Vector::y() * (0.01 * 2.0 * CENTER);
+            walker.grounded = movement.grounded || (was_grounded && walker.vertical <= 0.0 &&
+                climbing::walkable_contact(physics, id, soles));
             let in_water=swimming::wet_surface(physics,walker.feet).is_some();
             if in_water {
                 walker.swimming=true;
                 walker.grounded=false;
+                walker.fall_ticks=0;
+                walker.catch_grace_until=None;
                 walker.vertical=0.0; // water is never a solid-ground fall impact
                 walker.safe_stand_ticks=0;
             } else if walker.grounded {
@@ -745,6 +971,13 @@ impl Hub {
                 if walker.dead_until.is_none() &&
                     fall_damage::checkpoint_safe(physics,id,walker.feet) {
                     walker.safe_stand_ticks=walker.safe_stand_ticks.saturating_add(1);
+                    if walker.safe_stand_ticks>=20 {
+                        // Restore catch eligibility only after genuine, stable
+                        // dry footing, never by tapping a collision edge.
+                        walker.caught_this_fall=false;
+                        walker.fall_ticks=0;
+                        walker.catch_grace_until=None;
+                    }
                     if walker.safe_stand_ticks>=fall_damage::SAFE_CHECKPOINT_TICKS {
                         walker.checkpoint=walker.feet;
                         // Gripping a new wall does not magically restore
@@ -763,22 +996,41 @@ impl Hub {
             walker.speed=movement.translation.x.hypot(movement.translation.z)/dt;
             if fresh && let Some(yaw) = walker.motion.yaw { walker.yaw = yaw; }
             else if direction.norm_squared() > 0.01 { walker.yaw = direction.x.atan2(direction.z); }
+            parkour::finish_step(walker, physics, id, &shape, movement.translation, wanted);
             if walker.feet.y < walker.grounded_at.y - 18.0 &&
                 !swimming::water_below(physics,walker.feet) &&
                 !fall_damage::ground_below(physics,id,walker.feet) {
                 // Only true world falls use the existing neutral recovery.
                 // Open water never sends a person back to the same cliff edge.
+                walker.parkour = None;
                 walker.feet = walker.grounded_at;
                 walker.vertical = 0.0;
             }
         }
         for id in entered { self.walkers.remove(&id); }
+        self.greetings.advance(&self.walkers, physics, tick);
     }
 
     pub fn frame(&mut self, world: usize, tick: u64, connected: impl Fn(&str) -> bool) -> Option<String> {
         let actors: Vec<_> = self.walkers.iter().filter(|(id, _)| connected(id)).map(|(id, actor)| Actor {
             id, feet: [actor.feet.x, actor.feet.y, actor.feet.z], yaw: actor.yaw, speed: actor.speed, grounded: actor.grounded,
+            vertical_speed: if actor.grounded || actor.swimming || actor.grip.is_some() ||
+                actor.vault.is_some() || actor.dead_until.is_some() ||
+                actor.transition.is_some() || actor.taxi.as_ref().is_some_and(taxi::Ride::riding) {
+                0.0
+            } else {
+                actor.vertical.clamp(-24.0, 5.15)
+            },
             swimming: actor.swimming, climbing: actor.grip.is_some(),
+            parkour:actor.parkour.map(parkour::Action::frame),
+            greeting:self.greetings.frame(id,tick).filter(|g|connected(g.peer)),
+            vaulting:actor.vault.is_some(),
+            vault_progress:actor.vault.as_ref().map_or(0.0,|v|v.progress()),
+            vault_height:actor.vault.as_ref().map_or(0.0,|v|v.height),
+            vault_front:actor.vault.as_ref().map_or(0.0,|v|v.front),
+            catch_seconds:actor.catch_grace_until.map_or(0.0,|until|
+                until.saturating_sub(tick) as f32*SIMULATION_DT),
+            climb_contact: actor.grip.and_then(|g| g.handhold),
             climb_mode: actor.grip.map(|g| match g.mode {
                 climbing::GripMode::Ascending => "ascending",
                 climbing::GripMode::Hanging => "hanging",
@@ -844,17 +1096,19 @@ mod tests {
         let mut hub = Hub::default();
         let feet = Vector::new(0.0, 0.025, 0.0);
         hub.walkers.insert("avatar".into(), Walker { feet, grounded_at: feet, yaw: 0.0, vertical: 0.0,
-            speed: 0.0, grounded: true, swimming:false, grip:None, health:fall_damage::HUMAN_MAX_HEALTH,
+            speed: 0.0, grounded: true, swimming:false, grip:None, vault:None, parkour:None, grip_reserve:climbing::GRIP_SECONDS,
+                fall_ticks:0,caught_this_fall:false,catch_grace_until:None,catch_lockout_until:0,
+                health:fall_damage::HUMAN_MAX_HEALTH,
                 deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
                 motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
         for tick in 0..60 {
-            hub.input("avatar", Motion { x: 0.0, z: 1.0, run: false, jump: 0, climb:false, climb_vertical:0.0, climb_lateral:0.0, yaw: None }, tick);
+            hub.input("avatar", Motion { z: 1.0, ..Motion::default() }, tick);
             hub.step(&physics, tick);
         }
         let walked = hub.walkers["avatar"].feet.z;
         assert!(walked > 2.2 && walked < 2.6, "{walked}");
         for tick in 60..120 {
-            hub.input("avatar", Motion { x: 0.0, z: 1.0, run: true, jump: 0, climb:false, climb_vertical:0.0, climb_lateral:0.0, yaw: None }, tick);
+            hub.input("avatar", Motion { z: 1.0, run: true, ..Motion::default() }, tick);
             hub.step(&physics, tick);
         }
         assert!(hub.walkers["avatar"].feet.z - walked > 4.7);
@@ -922,7 +1176,10 @@ mod tests {
         }
         let actor = &hub.walkers["walker"];
         assert!((actor.yaw - yaw).abs() < 0.001);
-        assert!(actor.feet.x < -1.4 && actor.feet.z < -1.7, "backward displacement retains forward facing");
+        assert!(actor.feet.x < -0.70 && actor.feet.z < -0.85,
+            "short backward steps retain the forward-facing body");
+        assert!(BACK_WALK<WALK && BACK_RUN<RUN,
+            "backpedaling must be slower than traveling forward");
         hub.input("walker", Motion { yaw: Some(f32::NAN), x: 1.0, ..Motion::default() }, 61);
         assert_eq!(hub.walkers["walker"].last_input, Some(60), "invalid yaw rejects the whole input");
         hub.input("walker", Motion { x: 1.0, ..Motion::default() }, 62);
@@ -1148,7 +1405,10 @@ mod swimming_tests {
         let mut hub=Hub::default();
         hub.place_test_walker("climber",[0.0,0.025,0.0],true);
         let mut high=0.0_f32;
-        for tick in 0..1120 {
+        // Release while the 17-second grip is still active. Waiting 1120
+        // ticks at 60 Hz would already have exhausted the climber.
+        let release_tick = (14.0 / SIMULATION_DT) as u64;
+        for tick in 0..release_tick {
             hub.input("climber",Motion{x:1.0,climb:true,climb_vertical:1.0,..Motion::default()},tick);
             hub.step(&physics,tick);
             high=high.max(hub.walkers["climber"].feet.y);
@@ -1156,7 +1416,7 @@ mod swimming_tests {
         assert!(high>13.0,"climbing builds real risky height");
         assert!(hub.walkers["climber"].grip.is_some());
         let mut fatal=None;
-        for tick in 1120..1490 {
+        for tick in release_tick..release_tick + 370 {
             hub.input("climber",Motion::default(),tick);
             hub.step(&physics,tick);
             if hub.walkers["climber"].dead_until.is_some(){fatal=Some(tick);break}
@@ -1173,7 +1433,8 @@ mod swimming_tests {
         assert!(actor.dead_until.is_none());
         assert_eq!(actor.health,100);
         assert_eq!(actor.deaths,1);
-        assert!(actor.grounded && actor.feet.y>=0.0 && actor.feet.y<0.5);
+        assert!(actor.grounded && actor.feet.y>=0.0 && actor.feet.y<0.5,
+            "respawn must stay grounded at the checkpoint: {:?}, {}", actor.feet, actor.grounded);
     }
 
     #[test]
@@ -1324,7 +1585,7 @@ mod corner_transfer_tests {
         person.grip=Some(climbing::Grip{
             normal,remaining:climbing::GRIP_SECONDS,
             mode:climbing::GripMode::Hanging,hang_ticks:30,
-            lateral:0.0,corner:None,inner:None,corner_retry:0,
+            lateral:0.0,corner:None,inner:None,corner_retry:0,handhold:None,
         });
         hub
     }
@@ -1405,7 +1666,7 @@ mod corner_transfer_tests {
             hub.walkers["human"].feet,Vector::x()).unwrap();
         hub.walkers.get_mut("human").unwrap().grip=Some(climbing::Grip{
             normal,remaining:climbing::GRIP_SECONDS,
-            mode:climbing::GripMode::Hanging,hang_ticks:30,lateral:0.0,corner:None,inner:None,corner_retry:0,
+            mode:climbing::GripMode::Hanging,hang_ticks:30,lateral:0.0,corner:None,inner:None,corner_retry:0,handhold:None,
         });
         for tick in 0..100 {
             hub.input("human",Motion{climb:true,climb_lateral:1.0,
@@ -1442,7 +1703,7 @@ mod curved_inside_traversal_tests {
         hub.walkers.get_mut("human").unwrap().grip=Some(climbing::Grip {
             normal,remaining:climbing::GRIP_SECONDS,
             mode:climbing::GripMode::Hanging,hang_ticks:25,lateral:0.0,
-            corner:None,inner:None,corner_retry:0,
+            corner:None,inner:None,corner_retry:0,handhold:None,
         });
         hub
     }
@@ -1525,7 +1786,7 @@ mod curved_inside_traversal_tests {
         hub.walkers.get_mut("human").unwrap().grip=Some(climbing::Grip {
             normal:initial,remaining:climbing::GRIP_SECONDS,
             mode:climbing::GripMode::Hanging,hang_ticks:25,lateral:0.0,
-            corner:None,inner:None,corner_retry:0,
+            corner:None,inner:None,corner_retry:0,handhold:None,
         });
         let mut previous=initial;
         let mut largest=0.0_f32;
@@ -1548,5 +1809,326 @@ mod curved_inside_traversal_tests {
         assert!(previous.dot(&initial)<0.997);
         assert!(largest<0.09,"curved facade traversal must not teleport");
         assert_eq!(actor.health,100);
+    }
+}
+
+
+#[cfg(test)]
+mod ledge_catch_tests {
+    use super::*;
+
+    fn ledge(roof:bool,ground:bool)->PhysicsWorld {
+        let mut physics=PhysicsWorld::new();
+        physics.colliders.insert(ColliderBuilder::cuboid(0.25,4.0,3.0)
+            .translation(Vector::new(0.95,3.8,0.0)).build());
+        if roof {
+            physics.colliders.insert(ColliderBuilder::cuboid(2.0,0.15,3.0)
+                .translation(Vector::new(3.0,7.65,0.0)).build());
+        }
+        if ground {
+            physics.colliders.insert(ColliderBuilder::cuboid(15.0,0.2,15.0)
+                .translation(Vector::new(0.0,-0.2,0.0)).build());
+        }
+        physics.query_pipeline.update(&physics.colliders);
+        physics
+    }
+
+    fn falling()->Hub {
+        let mut hub=Hub::default();
+        hub.place_test_walker("human",[0.0,6.45,0.0],false);
+        let walker=hub.walkers.get_mut("human").unwrap();
+        walker.yaw=std::f32::consts::FRAC_PI_2; // face the real wall (+X)
+        walker.vertical=-3.7;
+        walker.fall_ticks=7;
+        hub
+    }
+
+    #[test]
+    fn assisted_catch_stops_early_fall_only_at_authored_walkable_ledge() {
+        let physics=ledge(true,true);
+        let mut hub=falling();
+        let original=hub.walkers["human"].feet;
+        hub.step(&physics,0);
+        let person=&hub.walkers["human"];
+        assert!(person.grip.is_some(),"supported real ledge triggers catch");
+        assert_eq!(person.grip.unwrap().mode,climbing::GripMode::Hanging);
+        assert_eq!(person.feet,original,"no position teleport upon catching");
+        assert_eq!(person.vertical,0.0);
+        assert!(person.caught_this_fall);
+        assert_eq!(person.grip_reserve,climbing::GRIP_SECONDS-ledge_catch::CATCH_COST);
+        assert_eq!(person.catch_grace_until,Some(ledge_catch::REACTION_TICKS));
+        let frame:serde_json::Value=serde_json::from_str(
+            &hub.frame(7,0,|_|true).unwrap()).unwrap();
+        assert_eq!(frame["actors"][0]["climb_mode"],"hanging");
+        let contact = &frame["actors"][0]["climb_contact"];
+        assert!((contact["front"].as_f64().unwrap() - 0.70).abs() < 0.001);
+        assert!((contact["height"].as_f64().unwrap() - 1.35).abs() < 0.001);
+        assert!(frame["actors"][0]["catch_seconds"].as_f64().unwrap()>0.50);
+        assert_eq!(frame["actors"][0]["health"],100);
+    }
+
+    #[test]
+    fn holding_jump_during_grace_keeps_hang_and_uses_existing_pull_up_physics() {
+        let physics=ledge(true,true);
+        let mut hub=falling();
+        hub.step(&physics,0);
+        hub.input("human",Motion{climb:true,climb_vertical:0.0,
+            ..Motion::default()},1);
+        for tick in 1..ledge_catch::REACTION_TICKS+15 {
+            hub.input("human",Motion{climb:true,climb_vertical:0.0,
+                ..Motion::default()},tick);
+            hub.step(&physics,tick);
+        }
+        let person=&hub.walkers["human"];
+        assert!(person.grip.is_some(),"a timely held Jump secures the catch");
+        assert_eq!(person.grip.unwrap().mode,climbing::GripMode::Hanging);
+        assert!(person.catch_grace_until.is_none());
+        assert!(!person.grounded);
+        assert!(person.grip_reserve>0.0);
+        assert!(person.grip_reserve<climbing::GRIP_SECONDS-ledge_catch::CATCH_COST);
+        assert_eq!(person.deaths,0);
+    }
+
+    #[test]
+    fn no_grab_input_within_reaction_window_results_in_a_fall_not_a_free_rescue() {
+        let physics=ledge(true,true);
+        let mut hub=falling();
+        hub.step(&physics,0);
+        for tick in 1..ledge_catch::REACTION_TICKS+5 {
+            hub.step(&physics,tick);
+        }
+        let person=&hub.walkers["human"];
+        assert!(person.grip.is_none(),"assisted catch is time-limited");
+        assert!(person.caught_this_fall,"only one automatic catch is allowed per fall");
+        assert_eq!(person.catch_grace_until,None);
+        assert!(person.vertical<0.0);
+        assert!(person.feet.y<6.45);
+        let frame: serde_json::Value = serde_json::from_str(
+            &hub.frame(7, ledge_catch::REACTION_TICKS + 5, |_| true).unwrap()).unwrap();
+        assert!(frame["actors"][0].get("climb_contact").is_none());
+    }
+
+    #[test]
+    fn deliberate_grip_release_cannot_be_recaught_in_the_same_airborne_fall() {
+        let physics=ledge(true,true);
+        let mut hub=falling();
+        hub.step(&physics,0);
+        hub.input("human",Motion{climb:true,..Motion::default()},1);
+        hub.step(&physics,1);
+        hub.input("human",Motion::default(),2);
+        hub.step(&physics,2);
+        assert!(hub.walkers["human"].grip.is_none());
+        for tick in 3..24 {
+            // Even an attempt to grab again manually with forward + Jump
+            // cannot extend the missed reaction window indefinitely.
+            hub.input("human",Motion{
+                x:1.0,climb:true,climb_vertical:1.0,..Motion::default()
+            },tick);
+            hub.step(&physics,tick);
+            assert!(hub.walkers["human"].grip.is_none(),
+                "released grip cannot be automatically or manually recaught in this fall");
+            assert!(hub.walkers["human"].caught_this_fall);
+        }
+    }
+
+    #[test]
+    fn long_or_high_speed_roof_fall_and_missing_roof_are_not_saved() {
+        let mut too_fast=falling();
+        too_fast.walkers.get_mut("human").unwrap().vertical=-18.0;
+        too_fast.step(&ledge(true,true),0);
+        assert!(too_fast.walkers["human"].grip.is_none());
+        let mut too_late=falling();
+        too_late.walkers.get_mut("human").unwrap().fall_ticks=
+            ledge_catch::MAX_FALL_TICKS;
+        too_late.step(&ledge(true,true),0);
+        assert!(too_late.walkers["human"].grip.is_none());
+        let mut unsupported=falling();
+        unsupported.step(&ledge(false,true),0);
+        assert!(unsupported.walkers["human"].grip.is_none());
+        let mut exhausted=falling();
+        exhausted.walkers.get_mut("human").unwrap().grip_reserve=2.0;
+        exhausted.step(&ledge(true,true),0);
+        assert!(exhausted.walkers["human"].grip.is_none());
+    }
+
+    #[test]
+    fn stable_safe_ground_is_required_before_another_fall_can_get_assistance() {
+        let physics=ledge(true,true);
+        let mut hub=falling();
+        hub.step(&physics,0);
+        let person=hub.walkers.get_mut("human").unwrap();
+        person.grip=None;
+        person.catch_grace_until=None;
+        person.feet=Vector::new(-4.0,0.025,0.0);
+        person.grounded=true;
+        person.vertical=0.0;
+        for tick in 1..25 {
+            hub.step(&physics,tick);
+        }
+        assert!(!hub.walkers["human"].caught_this_fall,
+            "safe grounded rest resets the one-catch-per-airborne-spell budget");
+        assert_eq!(hub.walkers["human"].fall_ticks,0);
+    }
+}
+
+
+#[cfg(test)]
+mod human_vault_tests {
+    use super::*;
+
+    fn fenced_floor(height:f32,landing:bool)->PhysicsWorld {
+        let mut physics=PhysicsWorld::new();
+        if landing {
+            physics.colliders.insert(ColliderBuilder::cuboid(8.0,0.25,8.0)
+                .translation(Vector::new(0.0,-0.25,0.0)).build());
+        } else {
+            physics.colliders.insert(ColliderBuilder::cuboid(8.0,0.25,0.70)
+                .translation(Vector::new(0.0,-0.25,-0.50)).build());
+        }
+        physics.colliders.insert(ColliderBuilder::cuboid(1.8,height*0.5,0.09)
+            .translation(Vector::new(0.0,height*0.5,0.65)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        physics
+    }
+
+    #[test]
+    fn human_jump_vaults_low_rail_and_finishes_on_supported_ground() {
+        let physics=fenced_floor(0.86,true);
+        let mut hub=Hub::default();
+        hub.place_test_walker("walker",[0.0,0.025,0.0],true);
+        hub.input("walker",Motion{z:1.0,jump:1,..Motion::default()},0);
+        hub.step(&physics,0);
+        assert!(hub.walkers["walker"].vault.is_some(),
+            "a grounded forward Jump should vault the real waist-height rail");
+        assert!(!hub.walkers["walker"].grounded);
+        let first=hub.walkers["walker"].feet;
+        let frame:serde_json::Value=serde_json::from_str(
+            &hub.frame(9,0,|_|true).unwrap()).unwrap();
+        assert_eq!(frame["actors"][0]["vaulting"],true);
+        assert!(frame["actors"][0]["vault_progress"].as_f64().unwrap()<=0.01);
+        let height=frame["actors"][0]["vault_height"].as_f64().unwrap();
+        let front=frame["actors"][0]["vault_front"].as_f64().unwrap();
+        assert!((height-0.835).abs()<0.02,
+            "rail height is measured above the initial feet, not the world origin");
+        assert!((0.34..=0.83).contains(&front),"front face must be a real collision hit");
+        let mut peak=first.y;
+        let mut largest=0.0_f32;
+        for tick in 1..=vaulting::VAULT_TICKS as u64 {
+            // A second Jump edge or movement packet cannot accelerate this
+            // server-authored vault once it has started.
+            hub.input("walker",Motion{z:1.0,jump:2,..Motion::default()},tick);
+            hub.step(&physics,tick);
+            let p=&hub.walkers["walker"];
+            largest=largest.max((p.feet-first).norm());
+            peak=peak.max(p.feet.y);
+        }
+        let person=&hub.walkers["walker"];
+        assert!(person.vault.is_none());
+        assert!(person.grounded);
+        assert!(person.feet.z>1.55 && person.feet.z<1.72);
+        assert!(person.feet.y>=0.0 && person.feet.y<0.12);
+        assert!(peak>0.95,"vault must physically lift the capsule over the railing");
+        assert_eq!(person.health,100);
+        assert_eq!(person.deaths,0);
+        assert!(largest>1.5,"vault crossed a real ground distance");
+        assert_eq!(person.jump,1,"queued Jump does not start a new vault");
+        let landed:serde_json::Value=serde_json::from_str(
+            &hub.frame(9,vaulting::VAULT_TICKS as u64,|_|true).unwrap()).unwrap();
+        assert_eq!(landed["actors"][0]["vault_height"],0.0);
+        assert_eq!(landed["actors"][0]["vault_front"],0.0);
+        assert_eq!(landed["actors"][0]["vault_progress"],0.0);
+        for tick in 1..=12 {
+            hub.step(&physics,vaulting::VAULT_TICKS as u64+tick);
+            assert!(hub.walkers["walker"].grounded, "lost floor after landing at +{tick}");
+        }
+    }
+
+    #[test]
+    fn dry_ground_is_continuous_in_both_directions_but_never_invented() {
+        let mut physics=PhysicsWorld::new();
+        physics.colliders.insert(ColliderBuilder::cuboid(36.0,0.25,36.0)
+            .translation(Vector::new(0.0,-0.25,0.0)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        let void=PhysicsWorld::new();
+        for (z,run) in [(1.0,false),(1.0,true),(-1.0,false),(-1.0,true)] {
+            let mut hub=Hub::default();
+            hub.place_test_walker("walker",[0.0,0.025,0.0],true);
+            for tick in 0..165 {
+                hub.input("walker",Motion{z,run,yaw:Some(0.0),..Motion::default()},tick);
+                hub.step(&physics,tick);
+                let person=&hub.walkers["walker"];
+                assert!(person.grounded, "lost floor at {tick}, z={z}, run={run}, feet={:?}",person.feet);
+                assert_eq!(person.vertical,0.0);
+            }
+            hub.step(&void,165);
+            let person=&hub.walkers["walker"];
+            assert!(!person.grounded && person.vertical<0.0, "lost support must start a real fall");
+        }
+    }
+
+    #[test]
+    fn tall_wall_and_missing_far_side_ground_keep_normal_jumping() {
+        for (height,landing) in [(1.65,true),(0.86,false)] {
+            let physics=fenced_floor(height,landing);
+            let mut hub=Hub::default();
+            hub.place_test_walker("walker",[0.0,0.025,0.0],true);
+            hub.input("walker",Motion{z:1.0,jump:1,..Motion::default()},0);
+            hub.step(&physics,0);
+            let avatar=&hub.walkers["walker"];
+            assert!(avatar.vault.is_none(),
+                "unsupported barrier or missing far-side floor does not enable a teleport vault");
+            assert!(avatar.vertical>4.0,"normal Jump stays functional");
+        }
+    }
+
+    #[test]
+    fn ordinary_jump_reports_signed_server_velocity_and_clears_it_on_landing() {
+        let physics=fenced_floor(1.65,true);
+        let mut hub=Hub::default();
+        hub.place_test_walker("walker",[0.0,0.025,-1.2],true);
+        hub.input("walker",Motion{jump:1,..Motion::default()},0);
+        hub.step(&physics,0);
+        let takeoff:serde_json::Value=serde_json::from_str(
+            &hub.frame(9,0,|_|true).unwrap()).unwrap();
+        assert_eq!(takeoff["actors"][0]["grounded"],false);
+        assert!(takeoff["actors"][0]["vertical_speed"].as_f64().unwrap()>4.7,
+            "normal jumping exposes upward server Y motion");
+        assert_eq!(takeoff["actors"][0]["vaulting"],false);
+        let mut falling=false;
+        let mut landed=false;
+        for tick in 1..100 {
+            hub.step(&physics,tick);
+            let status:serde_json::Value=serde_json::from_str(
+                &hub.frame(9,tick,|_|true).unwrap()).unwrap();
+            let row=&status["actors"][0];
+            if !row["grounded"].as_bool().unwrap() &&
+                row["vertical_speed"].as_f64().unwrap() < -1.0 {
+                falling=true;
+            }
+            if row["grounded"].as_bool().unwrap() {
+                assert_eq!(row["vertical_speed"],0.0,
+                    "the landing animation must not inherit stale falling velocity");
+                landed=true;
+                break;
+            }
+        }
+        assert!(falling,"the jumping arc must pass through a descending phase");
+        assert!(landed,"the server must report a supported landing");
+    }
+
+    #[test]
+    fn backwards_movement_preserves_forward_facing_without_fence_vaults() {
+        let physics=fenced_floor(0.86,true);
+        let mut hub=Hub::default();
+        hub.place_test_walker("walker",[0.0,0.025,0.0],true);
+        for tick in 0..45 {
+            hub.input("walker",Motion{z:-1.0,yaw:Some(0.0),..Motion::default()},tick);
+            hub.step(&physics,tick);
+        }
+        let person=&hub.walkers["walker"];
+        assert!(person.feet.z< -0.85);
+        assert!(person.yaw.abs()<0.02,"backpedal does not turn the human around");
+        assert!(person.grounded);
+        assert!(person.vault.is_none());
     }
 }

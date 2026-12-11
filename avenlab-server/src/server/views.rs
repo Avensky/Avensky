@@ -71,7 +71,9 @@ impl Server {
                     super::uri::view(&data, profile, player, world, definition, now)));
             let person = |id: &String| {
                 let online = by_profile.get(id.as_str()).copied();
-                json!({"id":id,"name":data.profiles.get(id).map(|p|p.display_name()).unwrap_or("Unavailable player"),"online":online.is_some(),"team":online.filter(|peer|peer.world_id==client.world_id && client.world_id.is_some()).map(|peer|peer.team.as_str())})
+                let title = data.profiles.get(id).and_then(|p| p.active_character.as_deref())
+                    .and_then(|career| data.relationships.title(career));
+                json!({"id":id,"title":title,"name":data.profiles.get(id).map(|p|p.display_name()).unwrap_or("Unavailable player"),"online":online.is_some(),"team":online.filter(|peer|peer.world_id==client.world_id && client.world_id.is_some()).map(|peer|peer.team.as_str())})
             };
             let players: Vec<Value> = clients
                 .values()

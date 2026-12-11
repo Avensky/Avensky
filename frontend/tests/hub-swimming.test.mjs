@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hubMotionWeights, createHubCharacterEmotes } from "../src/game/hub/hubCharacterMotion.ts";
-import { createHubMotionPresentation } from "../src/game/hub/hubMotionPresentation.ts";
+import { hubMotionWeights, createHubCharacterEmotes, createHubMotionPresentation } from "./support/hub-motion-modules.mjs";
 
 test("treading and swimming take priority over airborne and walking animations",()=>{
   const tread=hubMotionWeights({speed:0,grounded:false,swimming:true});

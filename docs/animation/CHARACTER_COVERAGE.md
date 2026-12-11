@@ -1,0 +1,133 @@
+# Character animation coverage
+
+Run `node frontend/scripts/audit-animation-catalog.mjs --format markdown` for the current inventory.
+Run `node frontend/scripts/build-animation-thumbnails.mjs --check` for the standing, held and makeup drawings.
+Counts describe resolver IDs. The same motion can have more than one use.
+
+## Wardrobe change
+
+Select a garment in Apparel or Accessories. When a compatible replacement is
+ready, the fitting actor reaches in the previous look, changes at hand or
+foot contact and settles in the new one. Upper garments and waist pieces
+use separate internal takes. Cuffs, hats and footwear use 109, 188 and 110.
+The dressing takes stay out of the selectable emote inventory. Discard
+restores the previous look. Equip saves the current draft without repeating
+an identical change. Dyes, hairstyle changes, occupied hands, reduced motion,
+cockpit work and active emotes bypass the dressing transition.
+
+Run the dressing-and-dates, wardrobe-preview and animation-catalog frontend
+tests. The December 11 skeleton checkpoint samples both internal takes through
+91 frames on the public Vesper and Rook rigs. It checks planted feet and toes,
+the upper or waist reach at the mesh-switch frame, contact finger closure,
+the palm plane, bounded per-frame hand travel and release to the neutral hand
+position. This is structurally checked playback on the two public skeletons.
+
+Inspect both body types with actual shirt hems, long skirts and shoes before
+signing off on fit. The mesh switches as a unit at the contact pose. Dorian,
+private garments, rendered cloth clearance and physical-device playback remain
+unverified. This is a dressing gesture without simulated fabric threading or
+a stat bonus.
+
+## Two-person scene review
+
+In Social → Profile, the registered Game Master can open **Review adult cast**.
+The server checks the connection's account before returning the scene catalog.
+The scripts are readable in source control. Keep personal information, private
+assets and credentials out of them. No scene appears in nearby speech or changes
+a live character, a relationship, a reward or an equipped outfit.
+
+For a gesture, simulate Vesper’s invitation and Rook’s Accept or Decline.
+Accept starts the motion. Banter is optional. Decline closes it quietly.
+For a conversation, choose one of Rook’s replies. Reset to try the other path. The close dance, cheek touch, cheek kiss, kiss and embrace are full-frame
+drawn timing studies with adult stand-ins. Keep the camera on through the hold.
+The optional fitting uses Vesper Side tie 10 and illustrates swim shorts on Rook.
+Verify the actual rigs, garment meshes and contact separately before promotion.
+These studies add no playable clip IDs to the inventory. Review marks stay in
+memory until leaving Profile. Export them before leaving. Keep is a review
+decision only and never releases content.
+
+Run `node --test frontend/tests/pair-scenes.test.mjs` and the server's
+`game_master_controls_roster_main_world_and_matchmaking` test.
+
+See [Scenic dates and romance](SCENIC_DATES.md) for the proposed multiplayer flow and future performance pack.
+
+## December 10 review set
+
+| Surface | IDs | What to try |
+| --- | ---: | --- |
+| Hub | 43 | Run alongside a wall and jump. Tap jump again to push off. From a hang, keep jump held and use run plus lateral input to cross a gap. Also test descending, releasing, missing the next ledge and landing. See [locomotion review](LOCOMOTION_REVIEW.md) and the paired greetings below. |
+| Standing motions | 223 | Open Wardrobe → Emotes → Roadside. Try the twelve gestures below with and without the bag. The pose sequencer retains the original free-hand motions. |
+| Cockpit | 29 | Choose a car with a fitted driving set. Try both shoulder checks, the passenger greeting, pedestrian wave, hill start and intersection stop. These six takes are parked previews. |
+| Held poses | 124 | Check a pose before and after a moving gesture. |
+| Makeup | 6 | Review in the existing mirror context. |
+
+## Playback and contact review
+
+- **Fingertip taps** in Shy (031, Fingertip fidget) and Expressions (051, Fingertip plea) turn both palms toward the torso, keep the thumb side up and bring only the index fingers together twice. The skeleton check estimates each fingertip beyond its last joint and allows 8 mm for each pad. Review the actual finger meshes at both contacts.
+
+- **Taxi pickup** uses Hail a cab while waiting and Thank the driver when ready. Both reuse the standing keys with separate hub IDs. The first stationary frame starts the gesture. Walking interrupts it. The same stage cannot repeatedly start it while the controller remains active. Riding has no standing cue. Taxi authority stays with the server.
+- **Solo interactions** include Double knock, Press elevator button, Offer a handshake and High five. They play in Wardrobe. The hub has separate contact-aware clips for handshakes and high fives.
+- **Social gestures** include After you, Wait for me, Keep it quiet, No idea, Double fist pump and Stretch break. Search by name or action. Check the palms, lips, hair, sleeves and waistband on dressed characters before signing off.
+- **Carrying variants** for all twelve new Roadside motions leave the left hand on the bag. Both pumps use the free hand. The wave, shrug and stretch retain their original timing and IDs. The catalog has 128 bag-enabled standing choices. The public skeleton check uses the fallback bag dimensions and a thigh proxy. The fitted mesh, sleeves and skirts still need visual review.
+- **Driving** uses the existing seat, steering grip and pedal solver. Observe the mirror glance before a shoulder check, the hand returning to the rim after yielding and the right foot clearing the brake before throttle. Preview controls never change the live vehicle.
+- **Landings** use the articulated leg solver for hard impacts on rigs without custom running cycles. Confirm both feet stay near the ground and the pelvis recovers. Server damage and recovery timing remain independent.
+
+## Paired greetings
+
+Face another player on foot, 0.70–0.90 m apart on the same level. Stop moving.
+The interaction button defaults to Handshake. Tap Shift, press the left stick
+or tap Next greeting to cycle through Handshake, High five and Fist bump.
+This leaves your existing run setting intact. The solo Crew fist bump retains its saved ID.
+Press F, controller Y or the action button. The other player must accept the named
+gesture with their own interaction button within four seconds. An incoming offer
+overrides the recipient's selection. Use the same button to cancel or walk away.
+Leave a vehicle door or quest interaction first if that action is still selected.
+
+The server checks ground, reach, obstruction, facing, freshness and both requests.
+It supplies a shared phase for a 2.10 s handshake, 1.50 s high five or 1.60 s fist bump. The client
+derives the wrist targets from both confirmed feet positions and measured hand
+lengths. The bump also measures the curled middle finger before allowing 9 mm
+of skin on either side. If cancelled during contact the arm relaxes over 160 ms.
+An empty or one-sided offer cannot drive a hand. No actor translation,
+relationship change, reward or saved emote is attached to the gesture.
+
+Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml hub::greetings`.
+From frontend run `node --test tests/hub-detailed-joints.test.mjs tests/hub-movement-controls.test.mjs`.
+The skeleton test uses 20 Hz pose snapshots at 30, 60 and 120 Hz display rates.
+The open-hand target has 21 mm of palm thickness on each side. All three greetings
+made contact and released in 126 local server replay cases with Vesper and Rook,
+including 10 Hz snapshots and simulated loss of every fourth 20 Hz update.
+Inspect dressed hands and
+finger intersections separately before approving the fit.
+
+## Library upgrade pass
+
+Run `node --test frontend/tests/animation-catalog.test.mjs` with the frontend dependencies installed.
+The test resolves every ID, samples both public skeletons and reports wrist bend,
+elbow speed and coverage. The limits are regression checks for these fixtures.
+They do not establish the fit of an outfit or a real vehicle.
+
+| Family | First pass | Further review |
+| --- | --- | --- |
+| 223 standing | Ease reversals and release. Soften excessive free wrist bend. Keep contact fingers, prop grips and eye events on their authored keys. | Review each prop with its mesh, fast dances and gestures with a carried bag. |
+| 124 held | Fit extreme free wrist angles. Static holds stay fixed. | Check seated poses against furniture and review skirts. |
+| 29 cockpit | Test every take at the BRZ station. Adjust the horn and parking brake reaches, including drift. | Verify left and right steering, actual handles and elbow clearance for each fitted vehicle. |
+| 6 makeup | Sample the mirror poses and carry the prop and hand on one timing curve. | Verify each brush and facial contact on dressed rigs. |
+| 43 hub | Keep the simulation clock for locomotion and shared contacts. Test paired gestures separately. | Continue the live interaction, boarding and traversal work below. |
+
+The Wardrobe drawings show the authored key pose. Playback adds per-rig wrist
+fitting and eases sparse direction changes. Inspect the moving pose as well as
+its drawing. The two public rigs are Vesper and Rook. Dorian, full clothing,
+physical controls and live multiplayer still require separate validation.
+
+## Remaining integration and review
+
+| Area | Next acceptance check |
+| --- | --- |
+| World contacts | Review paired greetings on two live clients with clothing, then bind knocks and button presses to measured surfaces. |
+| Vehicle interactions | Review reach in each fitted cockpit, check rear passenger seating and boarding, then evaluate which previews have corresponding live signals. |
+| Wardrobe | Check both starter body types and Dorian with fitted clothing, bag, long skirts and hair. Only enable a bag variant after checking its grip. |
+| Network and devices | Review mirrored transfers at low snapshot rates and run the sequence on phone and controller. Record the tested build and outfit with the result. |
+
+The audit covers the five resolver families above. Dialogue, NPC-only behavior,
+individual vehicle fits and gameplay interactions outside those resolvers require separate review.
