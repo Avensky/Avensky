@@ -826,7 +826,7 @@ impl Server {
             entity.character=self.saved_character(player).await.map(Arc::new);
         }
         physics.set_tire_thermals(world.tire_thermals);
-        let room = WorldRuntime::from_parts(game, physics);
+        let mut room = WorldRuntime::from_parts(game, physics);
         let packet = room.physics.map_snapshot_packet(world.id);
         let stock = self.stock_parking_source(target, &world.map).await?;
         // Environment switches update this editor slot only, after successful validation.

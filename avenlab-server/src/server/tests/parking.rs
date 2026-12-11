@@ -1336,15 +1336,22 @@ async fn parking_saved_edit_over_stock_retires_changed_deck_but_preserves_rename
     let guest = visitor["profile_id"].as_str().unwrap();
     let mut doc: Value = serde_json::from_str(include_str!(
         "../../assets/blocks/binational_practice_colliders.json")).unwrap();
-    // Keep only two stock markers in this disposable edit. No staging scenery.
+    // Retain the installed pavement under the first two bays. A third
+    // marker on another road survives unchanged, without its road.
+    let (_, third, _) = client(&s, "Third").await;
+    let third = third["profile_id"].as_str().unwrap();
     let markers = doc["authored_layout"]["objects"].as_array_mut().unwrap();
+    let road = markers.iter().find(|m| m["id"] == "bin-mid-city-0").unwrap().clone();
+    let unsupported = markers.iter().find(|m| m["piece"] == "parking-bay"
+        && !m["id"].as_str().unwrap().starts_with("curb-park-bin-mid-city-0-")).unwrap().clone();
     markers.retain(|m| m["piece"] == "parking-bay");
     markers.truncate(2);
+    markers.push(unsupported);
     let mut expected = Vec::new();
     {
         let mut data = s.data.lock().await;
         assert!(data.world_document(id, map).is_none());
-        for (actor, marker) in [owner, guest].into_iter().zip(markers.iter()) {
+        for (actor, marker) in [owner, guest, third].into_iter().zip(markers.iter()) {
             let bay = marker["id"].as_str().unwrap().to_owned();
             data.parking.entry(id).or_default().insert(actor.into(), bay.clone());
             let profile = data.profiles.get_mut(actor).unwrap();
@@ -1361,6 +1368,7 @@ async fn parking_saved_edit_over_stock_retires_changed_deck_but_preserves_rename
     }
     markers[0]["position"][1] = json!(markers[0]["position"][1].as_f64().unwrap() + 4.);
     markers[1]["name"] = json!("Visitor bay");
+    markers.push(road);
     s.handle(&editor, json!({"action":"editor_apply","world_id":id,"document":doc})).await.unwrap();
     let saved = SocialData::load(&s.path).unwrap();
     assert_eq!(saved.world_document(id, map), Some(&doc));
@@ -1369,5 +1377,7 @@ async fn parking_saved_edit_over_stock_retires_changed_deck_but_preserves_rename
     let visitor = &saved.profiles[guest];
     assert_eq!(visitor.world_resumes[visitor.career_id()], expected[1].1);
     assert!(saved.profiles[owner].world_resumes.is_empty(), "old stock deck survived");
+    assert_eq!(saved.parking[&id][third], expected[2].0);
+    assert!(saved.profiles[third].world_resumes.is_empty(), "unsupported stock bay retained coordinates");
     cleanup(s).await;
 }

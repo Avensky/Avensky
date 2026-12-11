@@ -78,6 +78,23 @@ fn map_bays(map: &BlockColliderFile) -> impl Iterator<Item = Bay<'_>> {
         .map(move |o| Bay::from_marker(o, anchor, map.cell))
 }
 
+// Both checkpoint reconciliation and a live return require fixed, level
+// support at the marker height. Only the live car supplies axle locations.
+fn level_support(physics: &crate::physics::PhysicsWorld, frame: &Isometry<f32>, x: f32, z: f32) -> bool {
+    let ray = Ray::new(frame * point![x, 0.5, z], -Vector::y());
+    physics
+        .query_pipeline
+        .cast_ray_and_get_normal(
+            &physics.bodies,
+            &physics.colliders,
+            &ray,
+            0.58,
+            true,
+            QueryFilter::only_fixed().exclude_sensors(),
+        )
+        .is_some_and(|(_, hit)| hit.normal.y > 0.95 && hit.time_of_impact >= 0.42)
+}
+
 impl Server {
     // The save path has already validated the map ID and edit permission.
     // Read the original definition off the async executor, without holding
@@ -108,9 +125,14 @@ impl WorldRuntime {
 
     /// Apply only on a saved edit, in the same transaction as the document.
     /// Removing a bay ends its reservation even if the ID is reused later.
-    pub(super) fn reconcile_parking(&self, data: &mut SocialData, world: usize,
+    pub(super) fn reconcile_parking(&mut self, data: &mut SocialData, world: usize,
         stock: Option<&BlockColliderFile>) -> Result<(), String> {
         let Some(owners) = data.parking.get(&world) else { return Ok(()); };
+        let map = self.physics.active_map_definition().ok_or("Parking map unavailable.")?;
+        if !map.initial_chunks().iter().all(|key| self.physics.block_world.loaded.contains_key(key)) {
+            return Err("Cannot verify parking support until the edited map has loaded.".into());
+        }
+        self.physics.query_pipeline.update(&self.physics.colliders);
         let bays: HashMap<_, _> = self.parking_bays().map(|b| (b.id, b)).collect();
         // Resolve the same legacy fallback as admission before installing
         // the first room-specific document. Never edit the shared source.
@@ -124,7 +146,7 @@ impl WorldRuntime {
         } else { HashMap::new() };
         let stale: Vec<_> = owners.iter().filter_map(|(actor, id)| {
             let bay = bays.get(id.as_str());
-            let unchanged = bay.is_some_and(|b| match previous {
+            let unchanged = bay.is_some_and(|b| level_support(&self.physics, &b.frame(), 0., 0.) && match previous {
                 Some(doc) => saved_marker_matches(doc, b),
                 None => original.get(b.id).is_some_and(|old| old.same_destination(b)),
             });
@@ -239,18 +261,7 @@ impl WorldRuntime {
             (config.rear_track_width * 0.5, config.rear_axle_z),
             (-config.rear_track_width * 0.5, config.rear_axle_z),
         ] {
-            let ray = Ray::new(frame * point![x, 0.5, z], -Vector::y());
-            if !physics
-                .query_pipeline
-                .cast_ray_and_get_normal(
-                    &physics.bodies,
-                    &physics.colliders,
-                    &ray,
-                    0.58,
-                    true,
-                    QueryFilter::only_fixed().exclude_sensors(),
-                )
-                .is_some_and(|(_, hit)| hit.normal.y > 0.95 && hit.time_of_impact >= 0.42)
+            if !level_support(physics, &frame, x, z)
             {
                 return Err("This space needs a clear, level parking surface.".into());
             }

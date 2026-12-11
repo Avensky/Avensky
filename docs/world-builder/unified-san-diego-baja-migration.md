@@ -718,3 +718,28 @@ Next, cover a first edit that changes the support under an unchanged
 marker. Preserve the account claim and check the existing supported
 parking return before accepting a new pose. Automatic XYZ spawning
 remains disabled.
+
+### Parking support on the first saved regional edit
+
+Parent `4753632497f872f4a61b3d4483bb52ecdcd14900`, with main checked at
+`372cebda`. The expanded `parking_saved_edit_over_stock` regression failed
+on the parent after SQLite reload. Removing the road under an unchanged
+stock bay left its private parking coordinates intact.
+
+A saved edit now uses the live parking return's fixed-surface ray at the
+marker center before retaining a parking checkpoint. Incomplete collider
+loading fails the save. In a disposable regional edit, the driver with
+missing pavement kept their reservation and lost the stale position. A
+second driver kept the coordinates for a renamed bay on its original
+pavement. A raised marker lost its old coordinates. Installed files and
+save schema are unchanged. The center probe is necessary for every car.
+Wheel, chassis and occupancy checks still belong to the actual return.
+
+The preceding 22 Rust filters passed offline with no failures. The SQLite
+restart replay returned 357 and 378 ordered tiles. All 23 Node checks
+passed with zero skips. The sector export retained 2,047 objects, 880
+sectors and 19 pending alignments. No live network or device run.
+
+Next, exercise a disconnected driver whose retained runtime still has
+the removed support. A stale lease must not recreate retired coordinates
+or relocate the car using that deck. Automatic position spawning stays off.
