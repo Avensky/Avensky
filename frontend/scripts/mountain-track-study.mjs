@@ -1,4 +1,6 @@
 // Reproduce the A5 handoff with road modules from a verified #542 revision.
+import {wheelTracks} from "../src/worldBuilder/generation/mountain/tracks.ts";
+import {terrainFaces} from "../src/worldBuilder/generation/landSurvey.ts";
 import assert from "node:assert/strict";
 import {resolve} from "node:path";
 import {pathToFileURL} from "node:url";
@@ -55,7 +57,19 @@ const curvedSplits=[64,17,9].map(maxRows=>{
   const sculpt=sculptTiles(curve,[ground],shoulder,maxRows);
   assert.equal(sculpt.kind,"tiles");
   const result=reviewSculptTracks(curve,sculpt.tiles,probes,.08,{pathProfile,crestIntrusion});
-  return {maxRows,tiles:sculpt.tiles.length,...result};
+  // The first low-car bend lands at design row 5. Recover the same
+  // cross-section from the emitted faces after per-tile normalization.
+  const first=sculpt.tiles[0],row=5;
+  const faceIndex=2*(row*(first.proposed.terrain.columns-1)+first.pavementColumn);
+  const [a,,b]=[...terrainFaces([first.proposed])][faceIndex];
+  const vertex=wheelTracks(curve,probes[0].trackWidthM)[0].path[1];
+  const dx=b[0]-a[0],dz=b[2]-a[2];
+  const lengthM=Math.hypot(dx,dz);
+  const fraction=((vertex[0]-a[0])*dx+(vertex[2]-a[2])*dz)/(lengthM*lengthM);
+  assert.ok(fraction>=0 && fraction<=1,"wheel vertex must project onto the row edge");
+  const signedOffsetM=((vertex[0]-a[0])*dz-(vertex[2]-a[2])*dx)/lengthM;
+  const firstBend={row,faceIndex,vertex,edge:[a,b],fraction,signedOffsetM};
+  return {maxRows,tiles:sculpt.tiles.length,firstBend,...result};
 });
 assert.deepEqual(curvedSplits.map(run=>run.tiles),[1,4,8]);
 for (const run of curvedSplits) {

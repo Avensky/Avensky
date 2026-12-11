@@ -844,3 +844,17 @@ unresolved until that discrepancy is understood.
 115 focused offline tests passed, with zero skips, including a second-tile
 case with repeated IDs. Strict TypeScript across the mountain modules and
 changed-file lint passed. Measurements remain synthetic.
+
+At parent `343b262e743cf7f6f5333aa50d768cd29b13c82c`, the same study
+now projects the identical first negative-offset low-car bend vertex onto
+the actual row 5 pavement edge. Read `curvedSplits[].firstBend` for the
+vertex, both edge endpoints, projection fraction and signed perpendicular
+distance. The projection fell inside the edge in all three layouts.
+Signed offsets were +0.318 µm on one tile, −0.067 µm on four tiles and
+−0.050 µm on eight. The change of side explains why the first short span
+falls on face 99 versus 120. These are numerical displacements in the
+synthetic serialized mesh, below the resolution of the axle solver.
+
+The study and changed-script lint passed. Next evaluate using the emitted
+row geometry to construct a companion wheel path, retaining the original
+design-path result for comparison and explicit rejection of real gaps.
