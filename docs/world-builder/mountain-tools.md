@@ -1252,3 +1252,41 @@ extension. #542 survey intake can use B-10 as a retrieval lead. Before A5
 can run the site test, identify existing traffic-lane pavement observations,
 their coverage, date, datum, frame and reuse terms. [City field-book index,
 page 169](https://www.sandiego.gov/sites/default/files/legacy/publicworks/pdf/survey_field_books/books_index/U-Z.pdf#page=169)
+
+#### Via Capri hillside handoff — minimum evidence for four-wheel support
+
+On parent `adc525ae1165dfa5c6afeb21e8b3514e0338f50f`, the static screen
+passed both vehicles on a synthetic five-percent hillside although it had
+evaluated zero four-wheel poses. Every straight section between bends was
+2.005617 m long. The assumed low-car wheelbase is 2.6 m and the truck's is
+6 m. Both tire paths were supported, but neither vehicle fit on a straight
+section for the existing midbody measurement.
+
+The review now returns `passes: false` and `short-straight-run` in that
+case, including the available length and required wheelbase. That result
+means insufficient evidence for clearance. It does not predict grounding on
+a bend. On a straight run the screen also evaluates the first and last
+possible wheelbase midpoints. A 6 m control with an intermediate collinear
+vertex produces a supported truck pose at station 3 m in both directions.
+
+Changed files are `vehicleReview.ts`, `mountain-hillside-support.test.mjs`,
+`mountain-synthetic-short-tangents.json` and this checkpoint. Run from the
+repository root with Node 24 and ROAD_CHECKOUT set to #542 at
+`261d7ebe0932dd5ead37e875e100f9e7a682fcb6`:
+
+```sh
+node --test --test-concurrency=1 frontend/tests/mountain-*.test.mjs frontend/tests/terrain-cut*.test.mjs frontend/tests/scenic-road*.test.mjs
+roads="$ROAD_CHECKOUT/frontend/src/worldBuilder/roads"
+node frontend/scripts/mountain-hillside-support.mjs frontend/tests/fixtures/mountain-synthetic-short-tangents.json "$roads/regionalRoadNetwork.ts" "$roads/roadClearance.ts"
+```
+
+All 133 offline tests passed. The CLI exits 1 for insufficient pose evidence
+on the named fixture. Focused lint and strict module type checks passed.
+
+**SS-027627 survey blocker.** Sheet G1.5 at the Via Capri/Hidden Valley
+frontage identifies a May 1, 2018 parcel survey and the curb and gutter.
+The review did not establish reusable pavement observations spanning the
+traffic lane. No survey elevations were imported. #542 survey intake owns
+that input. A5's next site test is the command above with one dated,
+datum-referenced, reuse-cleared strip covering both wheel tracks and the
+pavement between them. [City-hosted survey sheet](https://www.sandiego.gov/sites/default/files/attachment_-_3_0.pdf#page=4)

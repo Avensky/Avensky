@@ -58,6 +58,7 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
   type Witness = {stationM:number; segment:number; point:V3; marginM:number};
   let worst: Witness | null = null;
   let midbodyWorst: Witness | null = null;
+  const halfBase = probe.wheelbaseM / 2;
   const ahead=forwardRuns(path), behind=forwardRuns([...path].reverse()).reverse();
   for (let segment = 0; segment < path.length - 1; segment++) {
     const a = path[segment], b = path[segment+1];
@@ -81,6 +82,14 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
       for (const t of read.axleClearanceExtrema(centerAt(lo),centerAt(hi),half))
         stations.add(lo+t*(hi-lo));
     }
+    // A sparse planar face can span the entire range of valid chassis poses.
+    // Include its first and last possible midpoint even without a mesh break.
+    const firstPose = Math.max(0, halfBase - (behind[segment+1] - length));
+    const lastPose = Math.min(length, ahead[segment] - halfBase);
+    if (firstPose <= lastPose) {
+      stations.add(firstPose);
+      stations.add(lastPose);
+    }
     let previous=0;
     for (const along of [...stations].sort((u,v)=>u-v)) {
       // The cuts at either end of a missing strip can both be fully supported.
@@ -96,9 +105,8 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
       if (section.issue) return {passes:false, stationM:atM, segment, cut:"transverse", evidence:section};
       const first = section.path[0], last = section.path.at(-1)!;
       // Keep both axles on this straight run when checking the chassis midpoint.
-      const halfBase=probe.wheelbaseM/2;
       let corners: number[] | undefined;
-      if (ahead[segment]-along >= halfBase && behind[segment+1]-length+along >= halfBase) {
+      if (along >= firstPose && along <= lastPose) {
         const heights=[...axleAt(along-halfBase),...axleAt(along+halfBase)]
           .map(([x,,z])=>read.supportHeight(x,z));
         if (heights.every((y): y is number=>y!==undefined)) corners=heights;
@@ -123,7 +131,12 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
     }
     stationM += length;
   }
-  return {passes:worst !== null && worst.marginM > 0 && (!midbodyWorst || midbodyWorst.marginM > 0), worst, midbodyWorst};
+  if (!midbodyWorst) {
+    const longestStraightM = ahead.reduce((longest, run) => Math.max(longest, run), 0);
+    const issue = longestStraightM < probe.wheelbaseM ? "short-straight-run" : "missing-four-wheel-support";
+    return {passes:false, cut:"midbody", worst, midbodyWorst, evidence:{issue, longestStraightM, wheelbaseM:probe.wheelbaseM}};
+  }
+  return {passes:worst !== null && worst.marginM > 0 && midbodyWorst.marginM > 0, worst, midbodyWorst};
 }
 
 function validate(probes: readonly Probe[], maxGrade: number) {

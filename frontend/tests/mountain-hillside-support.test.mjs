@@ -186,3 +186,23 @@ test("four-wheel support reveals a combined crest and crown under the midbody",(
     }
   }
 });
+
+test("passing tire tracks on short bends require a supported four-wheel pose",()=>{
+  const input=JSON.parse(readFileSync(new URL("./fixtures/mountain-synthetic-short-tangents.json",import.meta.url)));
+  for (const centerXZ of [input.centerXZ,input.centerXZ.toReversed()]) {
+    const report=hillsideSupport({...input,centerXZ},review);
+    assert.equal(report.passes,false);
+    for (const vehicle of report.vehicles) {
+      assert.ok(vehicle.tracks.every(t=>t.passes));
+      assert.equal(vehicle.transverse.midbodyWorst,null);
+      assert.equal(vehicle.transverse.evidence.issue,"short-straight-run");
+      assert.ok(Math.abs(vehicle.transverse.evidence.longestStraightM-Math.hypot(2,.15))<1e-9);
+    }
+  }
+  // This single planar face admits exactly one truck pose on the 6 m run.
+  for (const centerXZ of [[[2.25,0],[4,0],[8.25,0]],[[8.25,0],[4,0],[2.25,0]]]) {
+    const report=hillsideSupport({...input,centerXZ},review);
+    assert.equal(report.passes,true);
+    assert.ok(Math.abs(report.vehicles[1].transverse.midbodyWorst.stationM-3)<1e-9);
+  }
+});
