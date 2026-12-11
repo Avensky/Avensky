@@ -238,3 +238,22 @@ test("a narrow hole blocks a terrain chord in both directions without inventing 
   const continuous=contourReader([slab("left",-1,3.1),slab("right",3.1,11)]);
   near(contourPath(rows,.16,{read:continuous,maxStepM:1}).lengthM,10);
 });
+
+test("a narrow synthetic ridge changes contour cost and route even with coarse spacing",()=>{
+  const patch=terrainPatch("crest","Crest",[0,1,4].map(z=>
+    [0,3.1,3.2,3.3,20].map(x=>[x,x===3.2 && z===0?2:0,z])),"#888888");
+  const read=contourReader([patch]);
+  const rows=[[point(0,0,0)],[point(10,0,0),point(10,0,4)],[point(20,0,0)]];
+  for (const maxStepM of [100,1,.05]) {
+    const survey={read,maxStepM};
+    for (const endpoints of [[rows[0],rows[2]],[rows[2],rows[0]]]) {
+      const direct=contourPath(endpoints,.16,survey);
+      near(direct.correctionM2,.2);
+      assert.equal(direct.observations.filter(p=>Math.abs(p.design[0]-3.2)<1e-8).length,1);
+      near(Math.max(...direct.observations.map(p=>p.ground.y)),2);
+    }
+    const detour=contourPath(rows,.16,survey);
+    assert.equal(detour.samples[1],rows[1][1]);
+    near(detour.correctionM2,0);
+  }
+});

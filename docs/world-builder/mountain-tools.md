@@ -616,3 +616,24 @@ Changed-file ESLint and strict mountain TypeScript passed. Both new
 cases are in `tests/mountain-tools.test.mjs`. No live or survey changes.
 Next compare contour costs across a narrow ridge between samples using
 the clipped face endpoints. Highland and Soledad still need surveyed inputs.
+
+## A5.2 · Terrain breaks in contour cost · parent `e60694f286a2b15f1657b8712e43d89206ee2ada`
+
+December 10, 2026. The parent passed the coverage gate on a synthetic
+20 m chord but reported zero vertical correction across a triangular
+ridge 0.2 m wide and 2 m high. The integration now splits at clipped
+collision face endpoints in addition to regular probes. Coincident
+stations within a nanometre merge. The 100,000 interval limit remains.
+
+The direct route now costs 0.2 m² in both directions at 0.05, 1 and
+100 m maximum spacing. The solver selects the zero-correction detour.
+For #542 inspect `observations` for these additional terrain samples
+and keep `samples` as the selected row controls. The area is a
+centerline comparison. Use the strip review for cut and fill volumes.
+
+All 98 tests in the five suites passed without skips. Reproduce with
+`node --test tests/mountain-tools.test.mjs` from frontend. Changed-file
+ESLint, strict mountain TypeScript and both frontend project type checks
+passed. Offline synthetic evidence only. Next check contour selection
+against the vertical curve constraints before choosing a path to sculpt.
+The Highland and Soledad source dependencies remain open.

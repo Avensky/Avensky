@@ -44,6 +44,24 @@ type SpanSurvey = {
   maxStepM: number;
 };
 
+// Split at each collision face boundary as well as the requested spacing.
+// Merge coincident stations from the two faces sharing an edge.
+function sampleFractions(count:number, lengthM:number, stations?:number[]) {
+  const samples=Array.from({length:count-1},(_,i)=>(i+1)/count);
+  if (stations) {
+    for (const t of stations) if (t>0 && t<1) samples.push(t);
+    samples.sort((a,b)=>a-b);
+  }
+  const result:number[]=[];
+  for (const t of samples) {
+    if (stations && ((t-(result.at(-1)??0))*lengthM<=1e-9 || (1-t)*lengthM<=1e-9)) continue;
+    if (result.length>=99_999) throw Error("Too many samples per span");
+    result.push(t);
+  }
+  result.push(1);
+  return result;
+}
+
 // One ordered row of alternatives per cross-section. Minimize integrated
 // absolute vertical correction, breaking ties by shorter length then input
 // order. A missing section breaks the route, even if its design Y is known.
@@ -77,11 +95,10 @@ export function contourPath(rows: readonly (readonly Candidate[])[], maxGrade = 
         const coverage = survey?.read.reviewSpan?.(a,design);
         if (coverage && (coverage.conflict || coverage.unknownM > 1e-9)) continue;
         const interior: Candidate[] = [];
-        let cost = prev.cost, last = prev.delta;
-        for (let j = 1; j <= count; j++) {
+        let cost = prev.cost, last = prev.delta, lastT = 0;
+        for (const t of sampleFractions(count,d,coverage?.stations)) {
           let nextDelta = delta;
-          if (survey && j < count) {
-            const t = j / count;
+          if (survey && t < 1) {
             const sample: V3 = [0, 1, 2].map(k => a[k] + t * (design[k] - a[k])) as V3;
             const ground = survey.read(sample[0], sample[2]);
             const height = groundHeight(ground);
@@ -92,9 +109,10 @@ export function contourPath(rows: readonly (readonly Candidate[])[], maxGrade = 
           // Integrate absolute correction exactly for a linear interval,
           // splitting opposite signs at the point the road meets ground.
           const sum = Math.abs(last) + Math.abs(nextDelta);
-          cost += d / (2 * count) * (last * nextDelta < 0
+          cost += d * (t-lastT) / 2 * (last * nextDelta < 0
             ? (last ** 2 + nextDelta ** 2) / sum : sum);
           last = nextDelta;
+          lastT = t;
         }
         const run = prev.run + d;
         if (!best || cost < best.cost || (cost === best.cost && run < best.run))

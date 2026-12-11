@@ -197,7 +197,7 @@ export function terrainPointReview(ground:LayoutObject[]) {
     }
     return layerRange(active,p);
   };
-  return Object.assign(read,{reviewSpan:edgeReader(candidatesFor)});
+  return Object.assign(read,{reviewSpan:edgeReader(candidatesFor,true)});
 }
 
 // Height differences are linear between endpoints. Compare the full
@@ -236,7 +236,7 @@ export function terrainEdgeReview(ground: LayoutObject[], exclude?: string) {
   return edgeReader(indexGround(ground,exclude));
 }
 
-function edgeReader(candidatesFor:ReturnType<typeof indexGround>) {
+function edgeReader(candidatesFor:ReturnType<typeof indexGround>, includeStations=false) {
   return (a: V3, b: V3) => {
     const intervals = [];
     const point = (t:number) => a.map((v,k) => v+t*(b[k]-v)) as V3;
@@ -268,7 +268,8 @@ function edgeReader(candidatesFor:ReturnType<typeof indexGround>) {
     }
     gap(end,1);
     const unknownM=gaps.reduce((sum,g)=>sum+g.lengthM,0);
-    return {unknownM,gaps,low,high,worst,conflict:conflictAt!==null,conflictAt};
+    const stations=includeStations ? intervals.flatMap(({lo,hi})=>[lo,hi]) : undefined;
+    return {unknownM,gaps,low,high,worst,stations,conflict:conflictAt!==null,conflictAt};
   };
 }
 
