@@ -56,6 +56,14 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
       const x=a[0]+along*dx/length, z=a[2]+along*dz/length;
       return [[x-nx*half,0,z-nz*half],[x+nx*half,0,z+nz*half]];
     };
+    const breaks=[...stations].sort((u,v)=>u-v);
+    const centerAt=(s:number):V3=>[a[0]+s*dx/length,0,a[2]+s*dz/length];
+    for (let i=1;i<breaks.length;i++) {
+      const lo=breaks[i-1], hi=breaks[i];
+      if (hi-lo<=1e-9) continue;
+      for (const t of read.axleClearanceExtrema(centerAt(lo),centerAt(hi),half))
+        stations.add(lo+t*(hi-lo));
+    }
     let previous=0;
     for (const along of [...stations].sort((u,v)=>u-v)) {
       // The cuts at either end of a missing strip can both be fully supported.

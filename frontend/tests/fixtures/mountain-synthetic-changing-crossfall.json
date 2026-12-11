@@ -1,0 +1,16 @@
+{
+  "segment": "Synthetic hillside with changing crossfall",
+  "basis": "synthetic",
+  "source": "Two generated stations, 2% uphill with a falling right wheel path",
+  "datum": "Assumed local zero",
+  "frame": "Local metres, X uphill, Y up, Z across",
+  "units": "projected-game-metres",
+  "surface": "pavement",
+  "maxRowSpacingM": 10,
+  "maxColumnSpacingM": 1.3,
+  "centerXZ": [[0,0],[10,0]],
+  "strips": [[
+    [[0,0,-2],[0,0,-0.8],[0,0,0.4],[0,0,0.8],[0,0,2]],
+    [[10,0.2,-2],[10,0.2,-0.8],[10,-0.344,0.4],[10,-0.344,0.8],[10,-0.344,2]]
+  ]]
+}

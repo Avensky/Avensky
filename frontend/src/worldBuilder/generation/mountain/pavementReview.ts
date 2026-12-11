@@ -233,7 +233,42 @@ export function terrainPointReview(ground:LayoutObject[]) {
     }
     return stations;
   };
-  return Object.assign(read,{reviewSpan:edgeReader(candidatesFor,true),supportAtFraction,axleMeshStations});
+  // Between mesh events the tire heights and each intersected edge's lateral
+  // fraction are affine. Their product makes axle clearance quadratic.
+  const axleClearanceExtrema=(a:V3,b:V3,half:number)=>{
+    const dx=b[0]-a[0], dz=b[2]-a[2], length=Math.hypot(dx,dz);
+    const ux=dx/length, uz=dz/length;
+    const wheel=(p:V3,side:number):V3=>[p[0]-uz*side,0,p[2]+ux*side];
+    const [left0,right0,left1,right1]=[a,b].flatMap(p=>[-half,half].map(side=>{
+      const [x,,z]=wheel(p,side);
+      return read(x,z).upper?.y;
+    }));
+    if (left0===undefined || right0===undefined || left1===undefined || right1===undefined) return [];
+    const tilt=right0-left0, tiltChange=(right1-left1)-tilt;
+    if (tiltChange===0) return [];
+    const middle:V3=[a[0]+dx/2,0,a[2]+dz/2];
+    const result=new Set<number>();
+    for (const face of candidatesFor(bounds([wheel(middle,-half),wheel(middle,half)]))) {
+      for (let i=0;i<3;i++) {
+        const p=face.points[i], q=face.points[(i+1)%3];
+        const ex=q[0]-p[0], ez=q[2]-p[2], along=ex*ux+ez*uz;
+        if (Math.abs(along)<1e-12) continue;
+        const atMid=((middle[0]-p[0])*ux+(middle[2]-p[2])*uz)/along;
+        if (atMid<0 || atMid>1) continue;
+        const across=-(p[0]+atMid*ex-middle[0])*uz+(p[2]+atMid*ez-middle[2])*ux;
+        if (Math.abs(across)>half) continue;
+        const fraction=(across+half)/(2*half);
+        const drift=(ez*ux-ex*uz)*length/(along*2*half);
+        const quadratic=drift*tiltChange;
+        if (quadratic<=0) continue;
+        const slope=(left1-left0)+drift*(tilt+tiltChange/2)+fraction*tiltChange-(q[1]-p[1])*length/along;
+        const t=.5-slope/(2*quadratic);
+        if (t>0 && t<1) result.add(t);
+      }
+    }
+    return [...result];
+  };
+  return Object.assign(read,{reviewSpan:edgeReader(candidatesFor,true),supportAtFraction,axleMeshStations,axleClearanceExtrema});
 }
 
 // Height differences are linear between endpoints. Compare the full

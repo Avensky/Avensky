@@ -153,3 +153,22 @@ test("an interior survey gap between supported axle sections remains unknown",()
     assert.ok(hillsideSupport({...filled,centerXZ},review).passes);
   }
 });
+
+test("a changing crossfall can exhaust clearance between mesh events",()=>{
+  const input=JSON.parse(readFileSync(new URL("./fixtures/mountain-synthetic-changing-crossfall.json",import.meta.url)));
+  for (const reverse of [false,true]) {
+    const centerXZ=reverse ? input.centerXZ.toReversed() : input.centerXZ;
+    const report=hillsideSupport({...input,centerXZ},review);
+    assert.deepEqual(report.vehicles.map(v=>v.passes),[false,true]);
+    for (const [i,v] of report.vehicles.entries()) {
+      assert.ok(v.tracks.every(t=>t.passes));
+      const {stationM,marginM,point}=v.transverse.worst;
+      const x=i===0 ? 5 : 35/6;
+      assert.ok(Math.abs(point[0]-x)<1e-6);
+      assert.ok(Math.abs(stationM-(reverse ? 10-x : x))<1e-6);
+      assert.ok(Math.abs(marginM-[-.002,.188933333333333][i])<1e-6);
+    }
+  }
+  for (const row of input.strips[0]) for (const p of row) p[1]=.02*p[0]+.04*p[2];
+  assert.ok(hillsideSupport(input,review).passes);
+});

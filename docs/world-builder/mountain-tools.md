@@ -1178,3 +1178,37 @@ survey intake still needs a reuse-cleared, datum-referenced strip of actual
 pavement on SS-027627 covering the full axle width. A5's next site test is
 the same command with that strip, recording the first unsupported station
 or the limiting clearance for each profile.
+
+#### Via Capri handoff — changing crossfall between sampled axle sections
+
+At parent `6ed5e6113c7ce22f7459b5e45d2e9c1364046218`, a synthetic
+10 m strip reported +9.33 mm low-car clearance. The wheels stayed on pavement,
+but the section at 5.00 m had **−2.00 mm** clearance. The right wheel path
+falls relative to the left while a diagonal pavement edge moves across the
+axle. On this fixture its clearance in metres is
+`0.10 − 0.408 t (1 − t)`, where `t` runs from zero to one along the strip.
+The minimum lies between the old sampled stations.
+
+The axle review now evaluates interior minima along intersected mesh edges
+between wheel and mesh events. On the same input the truck's limiting section
+is at 5.833 m with +188.93 mm clearance. Reversing the alignment reproduces
+both physical locations and margins. A constant-crossfall control clears
+both profiles. These are static measurements on generated pavement.
+
+Changed files are the mountain modules `pavementReview.ts`, `collisionTrack.ts`
+and `vehicleReview.ts`, the named fixture below, the focused hillside test and
+this checkpoint. Run from the repository root using Node 24 and a #542 checkout
+at `750e9e4331243c9dbd1d42d5f3e28989d4b2907d`:
+
+```sh
+node --test --test-concurrency=1 frontend/tests/mountain-*.test.mjs frontend/tests/terrain-cut*.test.mjs frontend/tests/scenic-road*.test.mjs
+roads="$ROAD_CHECKOUT/frontend/src/worldBuilder/roads"
+node frontend/scripts/mountain-hillside-support.mjs frontend/tests/fixtures/mountain-synthetic-changing-crossfall.json "$roads/regionalRoadNetwork.ts" "$roads/roadClearance.ts"
+```
+
+The CLI exits 1 for the deliberate low-car obstruction. All 131 offline
+regressions passed with zero skips. Changed-file lint and strict review-module
+type checking passed. **Via Capri survey blocker:** the SS-027627 test still
+needs a reuse-cleared, datum-referenced strip of observed roadway covering
+both wheel paths and the pavement between them. #542 survey intake owns the
+input. A5's next site test is to run the same command on that strip.
