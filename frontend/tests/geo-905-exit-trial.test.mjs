@@ -4,6 +4,7 @@ import { binationalRoads } from "../src/worldBuilder/roads/binationalRoads.ts";
 import { buildDrivingMap } from "../src/navigation/lanes/drivingLanes.ts";
 import { apronTrial, supportedProjection } from "../scripts/905-apron-trial.mjs";
 import { localRoutes } from "../scripts/905-directed-trial.mjs";
+import { sweepAxles } from "../scripts/905-wheel-paths.mjs";
 import { exitPlan, exitTrial } from "../scripts/905-exit-trial.mjs";
 
 const north="bi-i5-1-0", west="bi-sr905-west-0", ramp="bi-i5-905-ramp-0";
@@ -55,10 +56,19 @@ test("both terminal alignments support the exit tracks but diverge placement cha
   const report=await exitTrial(built);
   assert.equal(report.basis,"synthetic_exit_only");
   assert.deepEqual(built.objects,before);
-  for (const {candidates} of report.alternatives) {
+  for (const {candidates,keepWest} of report.alternatives) {
     assert.equal(candidates.length,12);
     for (const c of candidates) {
       assert.ok(supportedProjection(c));
+      assert.deepEqual(c.wheelPaths.map(p=>[p.wheelbaseM,p.trackM]),[[2.6,1.7],[6,2.3]]);
+      for (const p of c.wheelPaths) {
+        assert.equal(p.wheels.length,4);
+        for (const w of p.wheels) {
+          assert.ok(w.intervals>=p.poses-1);
+          assert.deepEqual(w.gaps,[]);
+          assert.deepEqual(w.steps,[]);
+        }
+      }
       assert.deepEqual(c.owners,[north,west]);
       assert.ok(c.rapier.center.probes>500);
       assert.equal(c.rapier.probes,c.rapier.center.probes*2);
@@ -69,5 +79,18 @@ test("both terminal alignments support the exit tracks but diverge placement cha
     assert.ok(at(0).peakTurnDeg>29 && at(0).minSampleRadiusM<2.3);
     assert.ok(at(8).peakTurnDeg<11 && at(8).minSampleRadiusM>7.6);
     assert.ok(at(12).minSampleRadiusM<at(8).minSampleRadiusM);
+    const [car,truck]=at(8).wheelPaths;
+    assert.ok(at(0).wheelPaths[1].maxOfftrackM>3.15);
+    assert.ok(car.maxOfftrackM>.43 && car.maxOfftrackM<.45);
+    assert.ok(truck.maxOfftrackM>1.97 && truck.maxOfftrackM<1.99);
+    assert.ok(car.peakSteerDeg>23 && car.peakSteerDeg<24);
+    assert.ok(truck.peakSteerDeg>41 && truck.peakSteerDeg<42);
+    const trial=alternatives.find(t=>t.keepWest===keepWest);
+    const {points}=exitPlan(map,trial,4,8);
+    for (const p of [car,truck]) {
+      const finer=sweepAxles(points,p.wheelbaseM,.025);
+      assert.ok(Math.abs(finer.maxOfftrackM-p.maxOfftrackM)<.005);
+      assert.equal(finer.peakSteerDeg,p.peakSteerDeg);
+    }
   }
 });

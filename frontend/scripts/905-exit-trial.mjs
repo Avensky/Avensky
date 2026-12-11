@@ -10,6 +10,7 @@ import { apronSurfaces, apronTrial, supportedProjection } from "./905-apron-tria
 import { bindLocalTurns } from "./905-directed-trial.mjs";
 import { connectorProfile, reviewRampRun } from "./ramp-end-seam.mjs";
 import { screenTracks } from "./review-905.mjs";
+import { wheelPaths } from "./905-wheel-paths.mjs";
 
 const north="bi-i5-1-0", west="bi-sr905-west-0", ramp="bi-i5-905-ramp-0";
 const exit="synthetic-tocayo-exit";
@@ -89,7 +90,8 @@ export async function exitTrial(built=binationalRoads()) {
         const rapier=screenTracks(world,profile.points,owners,{compareCenter:true});
         return {reachM,setbackM,owners,...turnShape(points),lengthM:profile.lengthM,
           maxGrade:Math.max(...profile.spans.map(s=>Math.abs(s.grade))),
-          clearance:profile.clearance,tracks,rapier};
+          clearance:profile.clearance,tracks,rapier,
+          wheelPaths:[wheelPaths(pair,points,2.6,1.7),wheelPaths(pair,points,6,2.3)]};
       }));
       // Topology is independent of the measured turn length. Exercise a split.
       const {routes}=exitPlan(map,trial,4,8);
@@ -102,5 +104,7 @@ export async function exitTrial(built=binationalRoads()) {
 if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const report=await exitTrial();
   console.log(JSON.stringify(report,null,2));
-  if (report.alternatives.some(a=>!a.candidates.every(supportedProjection))) process.exitCode=1;
+  const supported=c=>supportedProjection(c) && c.wheelPaths.every(p=>
+    p.wheels.every(w=>w.intervals>0 && !w.gaps.length && !w.steps.length));
+  if (report.alternatives.some(a=>!a.candidates.every(supported))) process.exitCode=1;
 }

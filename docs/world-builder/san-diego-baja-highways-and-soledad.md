@@ -1267,3 +1267,31 @@ No installed changes, vehicle replay, multiplayer or device verification.
 Node 24.22.3 passed 104 tests without skips using the R06 suite above
 plus `frontend/tests/gis-centerline-intake.test.mjs`. Changed-file ESLint
 passed and two exit trial reports matched byte for byte.
+
+### R06 · Southbound exit wheel paths
+
+Parent `6df85f6932496c1b2a5b93ba9ef3ef442f42afed`, December 10, 2026.
+Run `node frontend/scripts/905-exit-trial.mjs`. The existing synthetic
+GPS polyline now guides the front axle midpoint. The rear axle follows
+a planar no-slip model, integrated analytically along each straight
+chord. Each of four wheel paths uses the same two pavement owners and
+triangle boundary checks as the connector. The 0.1 m spacing bounds
+front travel per sample. Wheel trajectories between samples use chords.
+
+Across 24 options and two assumed wheelbase/track pairs (2.6/1.7 m
+and 6/2.3 m), 241,748 wheel intervals had no gaps or steps. At 4 m
+reach the 8 m setback reduced peak rear axle deviation from 1.021 to
+0.441 m for the short profile and from 3.161 to 1.978 m for the long
+one. The latter still needs 41.74° peak equivalent steering. Reducing
+the spacing to 0.025 m changed the two selected peaks in deviation
+by less than 5 mm. This screen excludes body overhang, steering rate
+and suspension. Next compare the actual vehicle envelopes and steering
+limits before selecting a split.
+
+Node 24.22.3 passed 107 tests with no skips in the R06 suite plus GIS
+intake. Changed-file ESLint passed and both trial outputs matched byte
+for byte. Repeating `node scripts/gis/review-interchange.mjs --pilot --native-tocayo`
+returned exit 1. The 76 records still include three unconfirmed statuses,
+1,434 zero Z values and no southbound to westbound mainline chain.
+Source publication rights, legal directions, datum and measured deck
+heights remain open. No installed edits, driving replay or device results.

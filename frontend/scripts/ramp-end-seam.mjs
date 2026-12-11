@@ -131,7 +131,7 @@ function faceCuts(faces, a, dx, dz) {
 // segment at each heading change so an unsupported corner cannot disappear.
 // Reuse the same physical owners as the centerline projection. Only a
 // wide-end turn can span two owners, never its sibling or another deck.
-function trackReview(owners) {
+export function trackReview(owners) {
   const heights = owners.map(owner=>({id:owner.id,height:landSurvey([owner])}));
   const faces = [...terrainFaces(owners)];
   const tracks = {intervals:0,gaps:[],steps:[],maxOverlapM:0,maxStepM:0};
