@@ -1072,3 +1072,46 @@ Ysidro Port → Imperial Beach Palm curb bay → quit and restore the same
 player and BRZ. Road integration owns the traversable deck exit. World
 Core's next driven test is the connector from the installed spawn without
 repositioning. This batch exercised the offline stream receiver only.
+
+### First district trip · recover the installed-spawn route diagnostics
+
+World Core reconstructed the route probe and optional native trace on
+`plan/san-diego-baja-world-consolidation` from parent
+`5f37deeefb270ef87936c33d2631cf844f3134b0`. The earlier temporary
+patch and log were unavailable. The checked-in route test can now export
+all 204 directed waypoints, the source revision and the installed map blob
+(`6a1fb1df60a31d0362bb5683525f90302a0285dd` on that parent). It samples
+the three named solid meshes through the shared terrain survey. On the
+21–22 segment at fraction 0.615, X 1551.938 and Z 2425.605, the route is
+at Y 15.438 m, the deck at 16.650 m, the port at 15.185 m and the parapet
+at 17.450 m. These are game mesh heights. Native contact attribution is open.
+
+From an isolated checkout of this revision with Node 24 and the locked
+frontend dependencies, run in Bash:
+
+```sh
+run=$(mktemp -d)
+export AVENSKY_GARAGE_TRIP_ROUTE="$run/route.json"
+node --test --test-concurrency=1 frontend/tests/{regional-garage-trip-route,unified-land-stream,unified-sector-packaging,world-garage-resume}.test.mjs
+git apply --check docs/world-builder/diagnostics/ysidro-port-drive.patch
+```
+
+For the optional native diagnostic, use a disposable checkout at the same
+SHA. Its test starts at the installed garage spawn, crosses the seam and
+continues the same BRZ toward waypoint 22 without changing its pose.
+The patch prints target index, chassis position and horizontal error. A
+miss exits the patched test with a failure. Reaching the horizontal target
+alone would leave parking, player/car restoration and contact attribution
+unverified.
+
+```sh
+git apply docs/world-builder/diagnostics/ysidro-port-drive.patch
+cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_garage_departure_drives_from_installed_spawn_to_next_window -- --nocapture
+```
+
+Road Integration owns the traversable Internacional deck → Ysidro Port
+connector. World Core's next trip after that handoff starts at the original
+garage spawn, crosses the seam, parks at `curb-park-bin-ib-palm-3-0-0`, then
+quits and reconnects to verify the same player, BRZ and bay. The positioned
+Mid City reconnect remains a separate partial pass. Staging and iPhone
+acceptance are open.

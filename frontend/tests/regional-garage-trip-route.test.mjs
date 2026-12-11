@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import test from "node:test";
+import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
 import { buildDrivingMap, distance } from "../src/navigation/lanes/drivingLanes.ts";
 import { locateLane, lanePath, routePoints } from "../src/navigation/lanes/laneRoute.ts";
 
@@ -22,6 +24,31 @@ test("the first departure seam has a directed route to an Imperial Beach curb ba
   assert.ok(path, "no directed connection from the seam to the curb lane");
   const points = routePoints(map, path, start.point, end.point);
   const lengthM = points.slice(1).reduce((sum, point, i) => sum + distance(points[i], point), 0);
+  const output = process.env.AVENSKY_GARAGE_TRIP_ROUTE;
+  if (output) {
+    const root = new URL("../../", import.meta.url);
+    const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+    const mapPath = "avenlab-server/src/assets/blocks/binational_practice_colliders.json";
+    git("diff", "--quiet", "HEAD", "--", mapPath, "frontend/src", "packages");
+    const a = points[21], b = points[22];
+    // These indices identify the archived deck-to-port turn only on this alignment.
+    assert.ok(a && b && Math.hypot(a.x - 1558.491, a.z - 2431.256, b.x - 1547.836, b.z - 2422.067) < 0.02,
+      "the route changed; identify the deck exit again before using this diagnostic");
+    const fraction = 0.615;
+    const x = a.x + fraction * (b.x - a.x), z = a.z + fraction * (b.z - a.z);
+    const heights = {};
+    for (const id of ["bi-internacional-deck-1", "bi-ysidro-port-0", "bi-internacional-deck-parapet--1-20"]) {
+      const object = objects.find(o => o.id === id);
+      heights[id] = object ? landSurvey([object])(x, z) ?? null : null;
+    }
+    const report = {
+      revision: git("rev-parse", "HEAD"), mapBlob: git("rev-parse", "HEAD:" + mapPath),
+      bay: bay.id, waypoints: points.map(({ x, y, z }) => [x, y, z]),
+      meshWitness: { segment: [21, 22], fraction, x, z, routeY: a.y + fraction * (b.y - a.y), heights },
+    };
+    writeFileSync(output, JSON.stringify(report, null, 2) + "\n", { flag: "wx" });
+    t.diagnostic(JSON.stringify(report.meshWitness));
+  }
   t.diagnostic(JSON.stringify({ bay: bay.id, lanes: path.length, lengthM, curbOffsetM: end.distance,
     roads: [...new Set(path.map(i => map.lanes[i].road))] }));
 });
