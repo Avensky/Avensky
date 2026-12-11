@@ -8,6 +8,7 @@ import { compareBlockCaptures } from "./block_capture_pair.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const mapPath = "avenlab-server/src/assets/blocks/mini_san_diego_colliders.json";
+const driverCamera = "FIRST_PERSON";
 const texturePath = "frontend/src/assets/worlds/mini-san-diego-satellite.webp";
 
 export function museumTarget(revision) {
@@ -24,7 +25,7 @@ export function museumTarget(revision) {
   assert.equal(texture.toString("ascii", 0, 4), "RIFF", "expected a checked-in WebP");
   assert.equal(texture.toString("ascii", 8, 12), "WEBP");
   return { revision, map: map.map_id, road: road.id, spawn: spawn.id, position: spawn.position,
-    spawnYawDegrees: spawn.yaw, horizontalToleranceM: 3, texturePath, fileBytes: texture.length,
+    camera: driverCamera, spawnYawDegrees: spawn.yaw, horizontalToleranceM: 3, texturePath, fileBytes: texture.length,
     textureSha256: createHash("sha256").update(texture).digest("hex") };
 }
 
@@ -38,6 +39,8 @@ export function compareMuseumCaptures(cold, warm, pair, target) {
     if (side.texture.cachedBodySha256 !== undefined)
       assert.equal(side.texture.cachedBodySha256, target.textureSha256, "cached texture digest differs from the build artifact");
     const run = archive.runs.find(run => run.id === side.runId);
+    assert.equal(run.settings.camera, driverCamera, "museum capture requires the first-person driver view");
+    assert.equal(run.settings.editor, false, "museum capture requires the editor to be closed");
     for (const location of [run.startLocation, ...run.timeline.map(point => point.location), run.endLocation]) {
       assert.ok(Math.hypot(location.position[0] - target.position[0], location.position[2] - target.position[2])
         <= target.horizontalToleranceM, "capture outside the museum station");

@@ -821,3 +821,36 @@ The capture operator still owns the two Performance exports from the same
 stationary Embarcadero driver view. With those exports and corresponding
 receipts, run the museum command above to measure frame percentiles and stalls.
 Playable frame timing and visual review remain open.
+
+### Verify the recorded driver view at the museum station
+
+At `41397c4f8a6bebf1bcf11243e299e7b57977f12c`, two museum runs in gallery
+view passed the comparator even when the operator requested the driver view.
+The museum comparator now reads the camera and editor settings exported by
+the Performance recorder for each selected run. Both must record
+`FIRST_PERSON` with the editor closed. The target command prints the
+required camera alongside the red spawn and Embarcadero road ID.
+
+Reproduce the offline check from the repository root:
+
+```sh
+node --test scripts/assets/test_block_capture_pair.mjs
+node scripts/assets/museum_block_capture.mjs "$(git rev-parse HEAD)"
+```
+
+All 21 offline tests passed. The museum fixture accepts a first-person pair
+and rejects matched gallery, default and bird’s-eye pairs, plus first-person
+runs with the editor open. Changed files are the museum comparator, its
+paired-capture test and this checkpoint. The separate loopback test could
+not launch Chromium in this run because the browser executable was missing.
+
+The capture operator owns the next measurement. Record a cold and a warm
+navigation at `spawn-red-1` on `sd-city-embarcadero-road-11` in the same
+permitted playable session. Use the tested build SHA with both Performance
+exports and their receipts:
+
+```sh
+node scripts/assets/museum_block_capture.mjs "$tested_build_sha" cold.json warm.json pair.json
+```
+
+Playable frame timing and visual review are both pending.

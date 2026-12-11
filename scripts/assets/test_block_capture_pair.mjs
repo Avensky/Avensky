@@ -7,7 +7,7 @@ function example() {
   const run = { id: 1, startedAt: "2026-12-11T00:00:00Z", durationMs: 5000, frameCount: 250, snapshotHz: 30,
     frameSamplesMs: Array(250).fill(20), startLocation: location, endLocation: location,
     timeline: [0, 4900].map(timeMs => ({ timeMs, location, metrics: { textures: 12 } })),
-    settings: { map: "mini_san_diego", roster: [["first", "brz"]], camera: "driver", cityQuality: "high",
+    settings: { map: "mini_san_diego", roster: [["first", "brz"]], camera: "FIRST_PERSON", editor: false, cityQuality: "high",
       viewport: [800, 600], devicePixelRatio: 1, userAgent: "synthetic", sky: "day" } };
   const cold = { schemaVersion: 1, runs: [run] }, warm = structuredClone(cold);
   warm.runs[0].startedAt = "2026-12-11T00:00:10Z";
@@ -112,6 +112,7 @@ test("museum comparison binds both stationary recordings to the installed spawn,
   const target = museumTarget(execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", cwd: new URL("../../", import.meta.url) }).trim());
   const [cold, warm, pair] = example();
   for (const side of [pair.cold, pair.warm]) {
+    side.view = "driver";
     side.revision = target.revision;
     side.texture.sha256 = target.textureSha256;
     side.texture.decodedBodySize = target.fileBytes;
@@ -122,6 +123,17 @@ test("museum comparison binds both stationary recordings to the installed spawn,
   assert.throws(compare, /outside the museum station/);
   for (const archive of [cold, warm]) archive.runs[0].startLocation.position = [...target.position];
   assert.equal(compare().target.spawn, "spawn-red-1");
+  // Both runs can agree with each other and still be the wrong view.
+  for (const camera of ["GALLERY", "DEFAULT", "BIRDS_EYE"]) {
+    cold.runs[0].settings.camera = warm.runs[0].settings.camera = camera;
+    assert.doesNotThrow(() => compareBlockCaptures(cold, warm, pair));
+    assert.throws(compare, /first-person driver view/);
+  }
+  cold.runs[0].settings.camera = warm.runs[0].settings.camera = "FIRST_PERSON";
+  cold.runs[0].settings.editor = warm.runs[0].settings.editor = true;
+  assert.throws(compare, /editor/);
+  cold.runs[0].settings.editor = warm.runs[0].settings.editor = false;
+
   assert.equal(compare().verifiedCachedBodies, 0);
   pair.cold.texture.cachedBodySha256 = target.textureSha256;
   assert.equal(compare().verifiedCachedBodies, 1);
