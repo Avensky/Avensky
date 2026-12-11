@@ -1670,3 +1670,32 @@ generated pavement. They establish neither surveyed deck heights nor legal
 turns. No world installation, browser, multiplayer or device run occurred.
 Next compare clearance against fitted rails along the driven paths. The
 survey still needs a permitted, dated deck profile with vertical control.
+
+### R06 · Rail clearance along the driven chassis paths
+
+Parent `91d6f2ba3d5840a921429116ae7b37ce008fb692`. Add `--rails` to
+either moving replay command. The server records the stock chassis
+collider's world transform after each tick, including its centre offset,
+pitch and roll. A separate Rapier scene measures signed separation from
+the fitted panels and caps. The same poses also run against the four
+uncut rails. A negative separation means the shapes overlap at that tick.
+These are sampled poses. Neither rail impulses nor motion between ticks
+are simulated by the clearance query.
+
+| Movement on shared pavement | Closest BRZ clearance | Closest Sierra clearance |
+| --- | ---: | ---: |
+| I-5 to eastbound SR 905 | 0.939 m | 0.397 m |
+| Westbound SR 905 to northbound I-5 | 0.645 m | 0.176 m |
+| Westbound SR 905 to southbound I-5 | 0.435 m | 0.179 m |
+
+Values are the smaller result across the two synthetic alignments.
+All 12 shared-pavement trials cleared the fitted rails at every sampled
+tick. All 12 intersected the intact control. The duplicate road collider
+caused the northbound BRZ trajectory to overlap fitted rails on 61 ticks
+in each alignment and the Sierra on 82 and 83 ticks. All 24 suspension
+results matched the previous reports exactly with the rail fields removed.
+
+Both replay commands, all 45 focused junction tests and changed-script
+lint passed. No installed or surveyed road, median, multiplayer session
+or device was tested. Next examine motion between ticks near the pickup's
+narrowest opening before changing the fit or proposing installation.

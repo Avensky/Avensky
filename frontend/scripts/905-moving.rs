@@ -74,6 +74,8 @@ pub(super) fn drive(world: &mut PhysicsWorld, car: &str, path: &[Pose], westboun
     let mut first_loss = None;
     let mut first_zero_load = None;
     let mut zero_load_ticks = [0usize;4];
+    let record_rails = std::env::var_os("JUNCTION_RAIL_TRACE").is_some();
+    let mut collider_poses = Vec::new();
     let mut station = start;
     for step in 0..playback.map_or(if westbound {1200} else {600}, |cmd| cmd.len()) {
         let body = &world.bodies[h];
@@ -94,6 +96,14 @@ pub(super) fn drive(world: &mut PhysicsWorld, car: &str, path: &[Pose], westboun
         cmds.push(control);
         world.apply_player_input_packet(car,input(step as u32+1,control));
         world.step(dt);
+        if record_rails {
+            let handles = world.bodies[h].colliders();
+            assert_eq!(handles.len(), 1, "extend the trace before measuring a compound chassis");
+            let c = &world.colliders[handles[0]];
+            let p = c.translation();
+            let q = c.rotation().quaternion();
+            collider_poses.push([p.x,p.y,p.z,q.i,q.j,q.k,q.w]);
+        }
         let p = world.bodies[h].translation();
         // Local closest station avoids jumping to another leg at a crossing.
         let search = station.saturating_sub(4).max(start)..(station+20).min(path.len());
@@ -122,10 +132,15 @@ pub(super) fn drive(world: &mut PhysicsWorld, car: &str, path: &[Pose], westboun
         last_angle = angle;
         if playback.is_none() && station >= end {break;}
     }
-    let report = json!({"car":car,"settleTicks":120,"launchMps":4,"ticks":cmds.len(),"counts":counts,
+    let mut report = json!({"car":car,"settleTicks":120,"launchMps":4,"ticks":cmds.len(),"counts":counts,
         "firstLoss":first_loss,"firstZeroLoad":first_zero_load,"zeroLoadTicks":zero_load_ticks,"stationM":s[station]-s[start],"targetM":s[end]-s[start],
         "nearestAnchorM":near,"maxPathErrorM":max_error,"peakRackDegPerS":peak_rate.to_degrees(),
         "minimumWheelLoadN":min_load,"wheelOrder":world.wheels[&h].iter().map(|w| &w.debug_id).collect::<Vec<_>>()});
+    if record_rails {
+        let c = &world.colliders[world.bodies[h].colliders()[0]];
+        let half = c.shape().as_cuboid().expect("expected the stock chassis box").half_extents;
+        report["railTrace"] = json!({"half":[half.x,half.y,half.z],"poses":collider_poses});
+    }
     world.despawn_vehicle_for_player(car);
     (report,cmds)
 }

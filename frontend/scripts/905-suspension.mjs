@@ -13,8 +13,22 @@ import {parseMapDocument,withLayoutMap} from "../src/worldBuilder/document/mapDo
 import {landSurvey} from "../src/worldBuilder/generation/landSurvey.ts";
 const westbound=process.argv.includes("--moving-west");
 const moving=westbound || process.argv.includes("--moving");
+const rails=process.argv.includes("--rails");
+if (rails && !moving) throw Error("Use --rails with --moving or --moving-west");
 const built=binationalRoads(),{trials}=await apronTrial(built);
 const data=[];
+const alignments=new Map();
+if (rails) {
+  const {railTrial,clearSharedFit}=await import("./905-rail-trial.mjs");
+  const {alternatives}=await railTrial(built,(keepWest,fitted,intact)=>{
+    if (!alignments.has(keepWest)) alignments.set(keepWest,{fitted:[],intact:[]});
+    const group=alignments.get(keepWest);
+    group.fitted.push(...fitted);
+    group.intact.push(...intact);
+  });
+  assert.equal(alignments.size,2);
+  assert.ok(alternatives.every(a=>clearSharedFit(a.shared)));
+}
 const ramp="bi-i5-905-ramp-0",n="bi-i5-1-0",s="bi-i5-0-1",e="bi-sr905-0";
 for(const trial of trials.filter(a=>a.fraction===.52)){
   const pavement=new Map(built.objects.filter(o=>o.solid && o.terrain?.traffic).map(o=>[o.id,o]));
@@ -61,10 +75,11 @@ const input=join(crate,"input.json"), bytes=JSON.stringify(data);
 writeFileSync(input,bytes);
 const log=execFileSync("cargo",["test","--locked","--offline","--manifest-path",manifest,
   "--bin","junction","--","--exact",westbound?"junction::moving_west":moving?"junction::moving":"junction::suspension","--nocapture"],{
-  cwd:root,encoding:"utf8",stdio:["ignore","pipe","inherit"],env:{...process.env,JUNCTION_INPUT:input}
+  cwd:root,encoding:"utf8",maxBuffer:8*1024*1024,stdio:["ignore","pipe","inherit"],env:{...process.env,JUNCTION_INPUT:input,JUNCTION_RAIL_TRACE:rails?"1":undefined}
 });
 const reports=JSON.parse(log.match(/^JUNCTION (.*)$/m)?.[1]??"null");
 assert.equal(reports?.length,4);
+const {measureRailTraces}=rails?await import("./905-driven-rails.mjs"):{};
 const results=data.map(({duplicate,keepWest,paths},i)=>{
   const rows=reports[i];
   if (moving) {
@@ -91,6 +106,19 @@ const results=data.map(({duplicate,keepWest,paths},i)=>{
       }
       if (!duplicate && (row.minimumWheelLoadN.includes(0) || row.stationM<row.targetM || row.nearestAnchorM>1 ||
           row.maxPathErrorM>1 || row.counts[4]!==row.ticks)) process.exitCode=1;
+    }
+    if (rails) {
+      const layout=alignments.get(keepWest);
+      for (const [name,objects] of Object.entries(layout)) {
+        const measurements=measureRailTraces(objects,rows.map(row=>row.railTrace));
+        rows.forEach((row,k)=>{
+          row.rails??={};
+          row.rails[name]=measurements[k];
+          assert.equal(row.ticks,measurements[k].samples);
+          if (!duplicate && name==="fitted" && measurements[k].contactTicks>0) process.exitCode=1;
+        });
+      }
+      for (const row of rows) delete row.railTrace;
     }
     return westbound?{duplicate,keepWest,rows}:{duplicate,keepWest,roads:[s,ramp,e],rows};
   }

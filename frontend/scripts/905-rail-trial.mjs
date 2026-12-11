@@ -106,7 +106,7 @@ const stepM=.025;
 
 // Compare the three eased turns together against the previous cuts.
 // Preserve every prior reservation, even if its original path exceeded lock.
-function sharedFit(trial,surfaces,runs,paths,local,departure,edges) {
+function sharedFit(trial,surfaces,runs,paths,local,departure,edges,collect) {
   const turns=[departure];
   for (const exit of ["bi-i5-1-0","bi-i5-0-1"]) {
     const route=local.find(p=>p.roads.join()===["bi-sr905-0","bi-i5-905-ramp-0",exit].join());
@@ -132,6 +132,7 @@ function sharedFit(trial,surfaces,runs,paths,local,departure,edges) {
     const reviews=rows.map(row=>({runs:[row]}));
     if (before) reviews.push({runs:[{...rows[0],exclude:before}]});
     const {fromM,toM,panels,caps}=fitOpening(run,reviews);
+    collect?.(trial.keepWest,[...panels,...caps],railObjects([railChord(key,run.start,run.end)]));
     rails.push({key,before,fromM,toM,panels:panels.length,caps:caps.length,
       probes:probe([...panels,...caps],candidates,run.start[1])});
   }
@@ -165,7 +166,7 @@ export function clearSharedFit({turns,rails,medians}) {
       probes.every(p=>p.samples>0 && p.hits===0 && (!p.roads || p.withinLock)));
 }
 
-export async function railTrial(built=binationalRoads()) {
+export async function railTrial(built=binationalRoads(),collect) {
   const map=buildDrivingMap(built.objects);
   const {trials}=await apronTrial(built);
   const pavement=new Map(built.objects.filter(o=>o.solid && o.terrain?.traffic).map(o=>[o.id,o]));
@@ -232,7 +233,7 @@ export async function railTrial(built=binationalRoads()) {
         intact:probe(intact,paths,run.start[1]),trimmed:probe([...panels,...caps],paths,run.start[1]),
         local:probe([...panels,...caps],local,run.start[1]),combined};
     });
-    const shared=sharedFit(trial,surfaces,runs,paths,local,eased.find(t=>t.radiusM===8),edges);
+    const shared=sharedFit(trial,surfaces,runs,paths,local,eased.find(t=>t.radiusM===8),edges,collect);
     return {keepWest:trial.keepWest,edges,shared,
       eased:eased.map(({paths,points,...candidate})=>({...candidate,vehicles:paths.length}))};
   });
