@@ -681,3 +681,31 @@ Evidence covers service ticks, packets and generated geometry in the
 offline fixture. Red hook identification and physical-device control
 remain open. Next measure how long partial-steer drift takes to settle
 after the previously observed 145-tick window.
+
+## DR-01 · Sustained recovery after a short partial-steer tap
+
+Parent `e73a0ec8d99b28054a813c7dff618a0d9bd34ab1`. The FR-S replay
+continues the same 19 m/s flat-pad run beyond tick 145 with TCS on,
+32% throttle and steering released after tick 44. For the two 60 Hz
+tap lengths, recovery requires 30 consecutive ticks at or below 1°
+absolute sideslip and 0.1 rad/s absolute yaw rate. All four wheels must
+stay grounded throughout follow-up and forward speed must exceed 5 m/s.
+These thresholds define the regression on this fixture.
+
+| Cable duration at ±0.34 steer | Sideslip at tick 145 | First qualifying tick | Confirmed after 30 ticks | Forward speed at confirmation |
+| --- | ---: | ---: | ---: | ---: |
+| 3 ticks | 5.55° | 166 | 195 | 14.25 m/s |
+| 4 ticks | 6.58° | 170 | 199 | 14.05 m/s |
+
+Both directions produced the same confirmation tick. The longer tap took
+four extra ticks (67 ms) to settle. The baseline and extended replays
+matched on all 18 original steering rows. The regression allows two
+ticks of left/right difference and requires confirmation by tick 215.
+
+Reproduce with `cargo test --locked --manifest-path avenlab-server/Cargo.toml drift_brake_frs_turn_in -- --nocapture`.
+The offline comparison exercised the actual server physics and FR-S test
+body with an isolated entry point. The 23 steering, tap, skid and recovery
+fleet frontend cases and both standalone Rust brake cases passed. There
+was no handling retune. Physical controls, wet-road recovery and visible
+red-hook identification still need evidence. Next check when individual
+wheel skid receipts clear during the measured recovery.

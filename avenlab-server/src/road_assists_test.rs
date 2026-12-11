@@ -195,6 +195,7 @@ fn drift_brake_frs_turn_in() {
         end_slip: f32,
         half_lock: usize,
         rear_scrub: f32,
+        recovery_confirmed_step: Option<usize>,
     }
     let run = |steer: f32, pull_ticks: usize, speed: f32| {
         let mut w = PhysicsWorld::new();
@@ -258,7 +259,32 @@ fn drift_brake_frs_turn_in() {
         assert_eq!(v.cockpit.parking_force(), 0.);
         let end = w.bodies[h].rotation().inverse() * w.bodies[h].linvel();
         let end_slip = end.x.abs().atan2(end.z).to_degrees();
-        let turn = Turn { slip, yaw, pitch, marks, end_slip, half_lock: half_lock.unwrap_or(0), rear_scrub };
+        // Continue the same partial-lock tap after the original 145-step
+        // sample. Steering and cable are released; maintain the entry throttle.
+        // A single zero crossing in sideslip is insufficient to show recovery.
+        let mut recovery_confirmed_step = None;
+        if steer.abs() == 0.34 && matches!(pull_ticks, 3 | 4) && speed == 19. {
+            let mut stable_steps = 0;
+            for step in 146..=215 {
+                w.step(SIMULATION_DT);
+                let body = &w.bodies[h];
+                let local = body.rotation().inverse() * body.linvel();
+                let sideslip = local.x.abs().atan2(local.z).to_degrees();
+                assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded), "lost contact at {step}");
+                assert!(local.z > 5., "vehicle stopped advancing at {step}");
+                if sideslip <= 1. && body.angvel().y.abs() <= 0.1 {
+                    stable_steps += 1;
+                    if stable_steps == 30 {
+                        recovery_confirmed_step = Some(step);
+                        break;
+                    }
+                } else {
+                    stable_steps = 0;
+                }
+            }
+            assert!(recovery_confirmed_step.is_some(), "no sustained recovery: steer={steer} pull={pull_ticks}");
+        }
+        let turn = Turn { slip, yaw, pitch, marks, end_slip, half_lock: half_lock.unwrap_or(0), rear_scrub, recovery_confirmed_step };
         println!("speed={speed} steer={steer} pull={pull_ticks} {turn:?}");
         turn
     };
@@ -280,6 +306,9 @@ fn drift_brake_frs_turn_in() {
         for turn in [&a, &b] {
             assert!(turn.pitch > 0. && turn.slip < 20. && turn.end_slip < turn.slip);
             assert!((4..=6).contains(&turn.half_lock));
+        }
+        if let (Some(left), Some(right)) = (a.recovery_confirmed_step, b.recovery_confirmed_step) {
+            assert!(left.abs_diff(right) <= 2, "uneven recovery: {left} vs {right}");
         }
         assert_eq!(a.half_lock, b.half_lock);
         assert!(a.yaw * b.yaw < 0. && (a.yaw + b.yaw).abs() < 0.03);
