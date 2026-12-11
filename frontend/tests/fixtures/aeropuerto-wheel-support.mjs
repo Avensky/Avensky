@@ -1,6 +1,9 @@
 // Independent static BRZ wheel-ray screen of the proposed Otay detour's first join.
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
+import {createHash} from "node:crypto";
+import {readFileSync} from "node:fs";
+import {sweep} from "./905-opening-sweep.mjs";
 import {resolve} from "node:path";
 import {pathToFileURL} from "node:url";
 import RAPIER from "@dimforge/rapier3d-compat";
@@ -26,9 +29,8 @@ const ids=[from.road,to.road,"bi-chaparral-centro-0"];
 const selected=ids.map(id=>objects.find(o=>o.id===id && o.solid && o.terrain));
 assert.ok(selected.every(Boolean));
 await RAPIER.init();
-const decks=makeWorld({objects:selected.slice(0,2)}), pavement=makeWorld({objects:selected});
-const tracks={};
-try {
+function wheelTracks(points, decks, pavement) {
+  const tracks = {};
   for (const [axle,along,width] of [["F",1.38,1.68],["R",-1.22,1.78]]) {
     for (const [side,sign] of [["L",-1],["R",1]]) {
       const stats={rays:0,missingDeck:0,missingPavement:0,maxErrorM:0,worst:null,maxAdjacentStepM:0,step:null};
@@ -66,7 +68,67 @@ try {
       }
     }
   }
+  return tracks;
+}
+
+function railSweep(points, rails) {
+  const poses = [];
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i-1], b = points[i];
+    const yaw = Math.atan2(b.z-a.z, b.x-a.x);
+    // At each corner also sweep the change in heading about the shared waypoint.
+    poses.push([a.x, a.y, a.z, yaw], [b.x, b.y, b.z, yaw]);
+  }
+  return sweep(rails, {halfLength: 2.12, halfWidth: 0.89, poses});
+}
+
+function measure(routes, surfaces) {
+  const decks = makeWorld({objects: surfaces.slice(0, 2)});
+  const pavement = makeWorld({objects: surfaces});
+  const parapets = objects.filter(o => o.solid && /^bi-(internacional|aeropuerto)-deck-parapet-/.test(o.id));
+  assert.equal(parapets.length, 6);
+  const rails = makeWorld({objects: parapets});
+  try {
+    return Object.fromEntries(Object.entries(routes).map(([name, trace]) => [name, {
+      waypoints: trace.length,
+      tracks: wheelTracks(trace, decks, pavement),
+      parapets: railSweep(trace, rails),
+    }]));
+  } finally {
+    decks.free();
+    pavement.free();
+    rails.free();
+  }
+}
+
+const exportPath = process.argv[3];
+if (exportPath) {
+  const trial = JSON.parse(readFileSync(exportPath, "utf8"));
+  const candidate = "c88fdc5cb9edf0d2358d8b687723e2a0180f644b";
+  assert.equal(trial.fixture, "internacional-aeropuerto-through-miter");
+  assert.equal(trial.revision, target);
+  assert.equal(trial.mapBlob, blob);
+  const digest = createHash("sha256").update(JSON.stringify(trial.pavement)).digest("hex");
+  assert.equal(digest, "402aedaf81a79abab412487637e12a409bec05d8cbc097b3f84dc5bf9278f563");
+  assert.deepEqual(trial.pavement.map(o => o.id), ids.slice(0, 2));
+  const replacements = new Map(trial.pavement.map(o => [o.id, o]));
+  const rebuiltMap = buildDrivingMap(objects.map(o => replacements.get(o.id) ?? o));
+  const [entry, exit] = pair.map(i => rebuiltMap.lanes[i]);
+  assert.deepEqual([entry.road, exit.road], ids.slice(0, 2));
+  assert.ok(entry.next.includes(pair[1]));
+  const rebuilt = routePoints(rebuiltMap, pair, entry.start, exit.end);
+  const routes = measure({original: points, rebuilt}, [...trial.pavement, selected[2]]);
+  console.log(JSON.stringify({target, candidate, blob, digest, pair, toleranceM: .005, routes}, null, 2));
+  for (const [name, result] of Object.entries(routes)) {
+    assert.equal(result.parapets.hitIntervals, 0, name + " parapet clearance");
+    for (const [wheel, t] of Object.entries(result.tracks)) {
+      assert.ok(t.rays > 0 && !t.missingDeck && !t.missingPavement && t.maxErrorM <= .005
+        && t.maxAdjacentStepM <= .005, name + " " + wheel + " through-deck support");
+    }
+  }
+} else {
+  const {tracks} = measure({installed: points}, selected).installed;
   console.log(JSON.stringify({target,blob,pair,toleranceM:.005,tracks},null,2));
   assert.ok(Object.values(tracks).every(t=>!t.missingPavement && t.maxAdjacentStepM<=.005),
     "sampled wheel track exceeds the pavement join tolerance");
-} finally {decks.free();pavement.free();}
+}
