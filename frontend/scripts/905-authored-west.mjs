@@ -29,23 +29,30 @@ const map=parseMapDocument(withLayoutMap({
   cell:[1000,1000],surface:{road_y:0},layout:{kind:"fixed_grid",origin:[0,0],size:[1,1]},
   visuals:[],roads:[],buildings:[],
 },{...layout,spawns}));
-const {reports,root}=nativeReplay("junction::authored_west",{map,paths});
-console.log(JSON.stringify({fixture:fixture.fixtureId,basis:"synthetic_native_replay",revision:
-  execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}).trim(),
-  strikeControl,fixtureSha256:createHash("sha256").update(JSON.stringify(fixture)).digest("hex"),reports},null,2));
-assert.deepEqual(reports.map(r=>r.car),["brz","sierra"]);
-for (const r of reports) {
-  assert.equal(r.sideCollision.panelColliders,42);
-  assert.equal(r.sideCollision.capColliders,6);
-  if (strikeControl) {
-    assert.ok(r.sideCollision.contactTicks>0,r.car+" must strike a side rail");
-    assert.ok(r.sideCollision.firstId?.startsWith("@"+chord+":"),r.car+" must strike the moved chord");
-    continue;
+const input={map,paths};
+if (process.argv.includes("--export-input")) {
+  // Preserve the exact bytes consumed by the Rust replay, including its spawn and heading convention.
+  process.stdout.write(JSON.stringify(input));
+} else {
+  const {reports,root}=nativeReplay("junction::authored_west",input);
+  console.log(JSON.stringify({fixture:fixture.fixtureId,basis:"synthetic_native_replay",revision:
+    execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}).trim(),
+    strikeControl,replayInputSha256:createHash("sha256").update(JSON.stringify(input)).digest("hex"),
+    fixtureSha256:createHash("sha256").update(JSON.stringify(fixture)).digest("hex"),reports},null,2));
+  assert.deepEqual(reports.map(r=>r.car),["brz","sierra"]);
+  for (const r of reports) {
+    assert.equal(r.sideCollision.panelColliders,42);
+    assert.equal(r.sideCollision.capColliders,6);
+    if (strikeControl) {
+      assert.ok(r.sideCollision.contactTicks>0,r.car+" must strike a side rail");
+      assert.ok(r.sideCollision.firstId?.startsWith("@"+chord+":"),r.car+" must strike the moved chord");
+      continue;
+    }
+    assert.equal(r.sideCollision.contactTicks,0);
+    assert.equal(r.sideCollision.firstId,null);
+    assert.equal(r.medianCollision.colliderCount,6);
+    assert.equal(r.medianCollision.contactTicks,0);
+    assert.ok(r.stationM>=r.targetM && r.maxPathErrorM<=1 && r.nearestAnchorM<=1,r.car+" route");
+    assert.ok(r.ticks>0 && r.counts[4]===r.ticks && r.minimumWheelLoadN.every(n=>n>0),r.car+" wheel support");
   }
-  assert.equal(r.sideCollision.contactTicks,0);
-  assert.equal(r.sideCollision.firstId,null);
-  assert.equal(r.medianCollision.colliderCount,6);
-  assert.equal(r.medianCollision.contactTicks,0);
-  assert.ok(r.stationM>=r.targetM && r.maxPathErrorM<=1 && r.nearestAnchorM<=1,r.car+" route");
-  assert.ok(r.ticks>0 && r.counts[4]===r.ticks && r.minimumWheelLoadN.every(n=>n>0),r.car+" wheel support");
 }

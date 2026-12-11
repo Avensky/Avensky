@@ -1988,3 +1988,36 @@ This batch changes the authored-west runner, moving contact probe and this
 record. Independent validation owns reproduction of the original and control
 on the same revision. B's remaining real-site dependency is a permitted,
 datum-referenced deck/soffit source with a confirmed carriageway association.
+
+### R06 · Portable native input for the clear and strike-control runs
+
+On parent `fa060c955dced4f11b59ba190c7ba4639c2c4c02`, both native reports
+identified the same base fixture digest. Independent validation can now
+export the exact native input for either case, including the spawns, rail
+poses and heading conversion. The regular replay also reports its input
+digest. The clear and strike-control exports differ only in the position
+and yaw of `bi-i5-1-0-edge-0-out`.
+
+From the repository root with Node 24 and locked frontend dependencies:
+
+```sh
+node frontend/scripts/905-authored-west.mjs --export-input > /tmp/r06-clear.json
+node frontend/scripts/905-authored-west.mjs --strike-control --export-input > /tmp/r06-strike.json
+sha256sum /tmp/r06-clear.json /tmp/r06-strike.json
+node --test frontend/tests/geo-905-{replay-input,westbound-clearance-fixture,rail-trial}.test.mjs
+```
+
+| Native input | SHA-256 | BRZ side-contact ticks | Sierra side-contact ticks |
+| --- | --- | ---: | ---: |
+| Clear | `eeb22eb3e89ba05ff29d68d3e16ff6936741d0ae55e9ffe05d07baadcefa43f4` | 0 | 0 |
+| Strike control | `3957d0577717efe570039c5530be8f86df15c40970150085977cdbdd9ce7afbe` | 113 | 1 |
+
+The two exports were consumed directly by the existing offline Rust
+`junction::authored_west` test binary using `JUNCTION_INPUT`. Both vehicles
+first struck panel `@bi-i5-1-0-edge-0-out:5` in the control. Neither hit a
+median. The changed files are the authored-west runner, its new replay-input
+test and this checkpoint. The next owner is independent validation, which
+can regenerate both inputs and check contact identity without reconstructing
+the moved rail. The real site still needs carriageway-specific soffit
+evidence with a vertical datum. These synthetic replays cover local server
+physics only.
