@@ -87,3 +87,18 @@ test("a surveyed row between sparse alignment vertices still gets a transverse c
     assert.ok(Math.abs(low.transverse.worst.point[2]-.35)<1e-6);
   }
 });
+
+test("pavement rows that double back cannot certify either vehicle",()=>{
+  const rows=[0,5,3,8,10].map(x=>[-2,0,2].map(z=>[x,.08*x+.02*z,z]));
+  const input={...fixture,strips:[rows],maxColumnSpacingM:2};
+  assert.throws(()=>hillsideSupport(input,review),/strip 0 row 1 column 0.*folded/);
+  // Ordering the complete strip downhill or from the opposite shoulder is valid.
+  const ordered=[rows[0],rows[2],rows[1],rows[3],rows[4]];
+  for (const strip of [ordered.toReversed(),ordered.map(row=>row.toReversed())])
+    assert.ok(hillsideSupport({...input,strips:[strip]},review).passes);
+});
+
+test("a vertical triangle cannot supply a pavement footprint",()=>{
+  const rows=[[[0,0,0],[1,0,0]],[[2,.1,0],[2,.1,1]]];
+  assert.throws(()=>hillsideSupport({...fixture,strips:[rows]},review),/strip 0 row 0 column 0.*collapsed/);
+});

@@ -1042,3 +1042,41 @@ track study, changed-file lint and strict module typecheck passed. #542
 survey intake can hand over the Via Capri alignment at its reviewed
 vertices together with the contiguous, source-cleared pavement rows and
 their datum. A5's next site test is the same CLI against that survey.
+
+#### Via Capri handoff — reject a folded survey strip before checking clearance
+
+On parent `02c72b20782903808148e270aea34ebe6a92c553`, synthetic pavement
+rows at X = 0, 5, 3, 8 and 10 m passed both the low-car and truck checks with
+the #542 solvers at `23482110ff703206dabab9ddc15a5312ff8b284f`. Rows
+overlapped on the same plane, so neither vehicle reported conflicting heights.
+The revised reader checks the projected winding of each collision face after
+mesh normalization. The same input now stops at strip 0, row 1, column 0,
+face 0. A vertical face also fails. Both vehicles pass when the complete
+rows are correctly ordered, including a downhill or opposite-shoulder ordering.
+
+Changed files are `frontend/scripts/mountain-hillside-support.mjs`,
+`frontend/tests/mountain-hillside-support.test.mjs` and this checkpoint.
+Reproduce from the root with Node 24:
+
+```sh
+node --test frontend/tests/mountain-hillside-support.test.mjs
+node --test --test-concurrency=1 frontend/tests/mountain-*.test.mjs frontend/tests/terrain-cut*.test.mjs frontend/tests/scenic-road*.test.mjs
+```
+
+All 127 offline tests passed with zero skips. The shared track study also
+passed against the #542 revision above. This establishes rejection of local
+mesh folds. A physical drive and site clearance remain unverified.
+
+**Survey dependency for #542.** The City's overlay history identifies
+Via Capri from Hidden Valley Road to Senn Way as street segment SS-027627.
+Use that identifier to locate source-cleared pavement observations. The
+published condition table supplies scores and the 2014 La Jolla contour
+service describes bare earth. Neither supplies the transverse pavement
+stations required here. [City overlay history, page 970](https://www.sandiego.gov/sites/default/files/overlayhistoryreport2017-11-03_0.pdf#page=970)
+· [Pavement Condition Assessments](https://data.sandiego.gov/datasets/pavement-condition-assessment/)
+· [La Jolla contour metadata](https://geo.sandag.org/server/rest/services/hosted/Topo_2014_2Ft_LaJolla/FeatureServer).
+
+Next smallest site test: #542 survey intake supplies one contiguous strip
+within SS-027627, its alignment, projected frame, datum and reviewed spacing.
+A5 runs the hillside CLI against both vehicle profiles and reports the first
+unsupported interval or minimum static clearance.

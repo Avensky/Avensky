@@ -3,7 +3,7 @@ import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {resolve} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
-import {terrainPatch} from "../src/worldBuilder/document/terrainGrid.ts";
+import {terrainIndices,terrainPatch} from "../src/worldBuilder/document/terrainGrid.ts";
 import {reviewSculptTracks} from "../src/worldBuilder/generation/mountain/vehicleReview.ts";
 
 const probes=[
@@ -12,6 +12,24 @@ const probes=[
 ];
 const vector=(v,n)=>Array.isArray(v) && v.length===n && v.every(Number.isFinite);
 const named=v=>typeof v==="string" && v.trim().length>0;
+
+// Check the projected faces after normalization using the collider's diagonal.
+// Reversing an entire strip is valid. Reversing within one folds the pavement.
+function validateFootprint(grid,stripIndex) {
+  const indices=terrainIndices(grid);
+  let winding=0;
+  for (let i=0;i<indices.length;i+=3) {
+    const [a,b,c]=indices.slice(i,i+3).map(index=>grid.points[index]);
+    const area=(b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0]);
+    const sign=Math.sign(area);
+    if (sign===0 || (winding!==0 && sign!==winding)) {
+      const cell=Math.floor(i/6);
+      const row=Math.floor(cell/(grid.columns-1)), column=cell%(grid.columns-1);
+      throw Error(`Pavement strip ${stripIndex} row ${row} column ${column} face ${(i/3)%2} has a ${sign===0?"collapsed":"folded"} footprint`);
+    }
+    winding=sign;
+  }
+}
 
 export function hillsideSupport(input,review) {
   const {segment,basis,source,datum,frame,surface,centerXZ,strips}=input;
@@ -52,6 +70,7 @@ export function hillsideSupport(input,review) {
       }
     }
     const proposed=terrainPatch("support-"+index,segment,rows,"#888888");
+    validateFootprint(proposed.terrain,index);
     for (let pavementColumn=0;pavementColumn<columns-1;pavementColumn++) tiles.push({proposed,pavementColumn});
   }
   // The profile supplies only the horizontal plan. The collision reader
