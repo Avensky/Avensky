@@ -820,6 +820,25 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.equal(layout.getState().doc, before);
     });
 
+    await t.test("Auto Trolley previews a track, cancels and undoes one complete edit", async () => {
+      await createAPI();
+      const { useValleyPreview: view } = await load("worldBuilder/state/excavationPreview.ts");
+      const { emptyLayout } = await load("worldBuilder/document/layoutDocument.ts");
+      const before = emptyLayout(layout.getState().doc.map_id);
+      await act(async () => layout.setState({doc:before,cursor:[0,0,0],past:[],future:[]}));
+      await click(named("Connect")); await click(tile("Auto Trolley"));
+      await click(named("Preview trolley track"));
+      assert.equal(view.getState().preview.base,before);
+      await click(named("Cancel preview"));
+      assert.equal(view.getState().preview,null);
+      assert.equal(layout.getState().doc,before);
+      await click(named("Preview trolley track")); await click(named("Add trolley track"));
+      assert.ok(layout.getState().doc.objects.some(o=>o.piece==="trolley-track"));
+      assert.equal(layout.getState().past.length,1);
+      await act(async()=>layout.getState().undo());
+      assert.deepEqual(layout.getState().doc,before);
+    });
+
     await t.test("two-pin road and grass previews cancel, apply and undo independently", async () => {
       await createAPI();
       const { useValleyPreview: view } = await load("worldBuilder/state/excavationPreview.ts");
