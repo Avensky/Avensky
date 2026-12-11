@@ -1968,3 +1968,23 @@ wheels at (289.34253, 7.90016, 42.03879), speed 11.55 m/s, on the outbound
 leg. Reproduction uses `node --test deploy/staging-access/regional-coastal.test.mjs`
 with the workflow's release server binary. Keep that result with the
 coastal replay owner. [Failed CI step](https://github.com/Avensky/Avensky/actions/runs/48794047248/job/150014382679)
+
+### R06 · Positive control for side-panel contact
+
+From parent `126950cb90c6125fe058622fcbf3692f486142d0`, run
+`node frontend/scripts/905-authored-west.mjs --strike-control`. This test
+moves only the existing chord `bi-i5-1-0-edge-0-out` across the BRZ guide
+in memory. It uses the same steering and pedal controller and native collider tags
+as the clear-layout command above. The fixture digest identifies the original
+export and the report's `strikeControl` flag identifies the variation.
+
+Both vehicles first contacted panel `@bi-i5-1-0-edge-0-out:5`. Native
+Rapier reported active chassis contacts with the side geometry on 113 BRZ
+ticks and one Sierra tick. Neither chassis contacted a median. Removing the
+control restores the original 42 fitted panels and their geometry. The two
+checks together distinguish a clear turn from a detector that misses panels.
+
+This batch changes the authored-west runner, moving contact probe and this
+record. Independent validation owns reproduction of the original and control
+on the same revision. B's remaining real-site dependency is a permitted,
+datum-referenced deck/soffit source with a confirmed carriageway association.

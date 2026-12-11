@@ -83,6 +83,7 @@ pub(super) fn drive(world: &mut PhysicsWorld, car: &str, path: &[Pose], westboun
     let mut panel_count = 0;
     let mut cap_count = 0;
     let mut side_ticks = 0;
+    let mut first_side_id = None;
     let mut median = std::collections::HashSet::new();
     for (_, body) in world.bodies.iter().filter(|(_, b)| b.is_fixed()) {
         let object = body.user_data.checked_sub(1).and_then(|tag| objects.get(tag as usize));
@@ -123,10 +124,21 @@ pub(super) fn drive(world: &mut PhysicsWorld, car: &str, path: &[Pose], westboun
         cmds.push(control);
         world.apply_player_input_packet(car,input(step as u32+1,control));
         world.step(dt);
-        if !side.is_empty() && world.bodies[h].colliders().iter().any(|&chassis| {
-            world.narrow_phase.contact_pairs_with(chassis).any(|pair| pair.has_any_active_contact &&
-                (side.contains(&pair.collider1) || side.contains(&pair.collider2)))
-        }) { side_ticks += 1; }
+        if !side.is_empty() {
+            let hit = world.bodies[h].colliders().iter().find_map(|&chassis| {
+                world.narrow_phase.contact_pairs_with(chassis).find_map(|pair| {
+                    let other = if chassis == pair.collider1 { pair.collider2 } else { pair.collider1 };
+                    (pair.has_any_active_contact && side.contains(&other)).then_some(other)
+                })
+            });
+            if let Some(handle) = hit {
+                side_ticks += 1;
+                first_side_id.get_or_insert_with(|| {
+                    let body = world.colliders[handle].parent().unwrap();
+                    &objects[world.bodies[body].user_data as usize - 1].id
+                });
+            }
+        }
         if !median.is_empty() && world.bodies[h].colliders().iter().any(|&chassis| {
             world.narrow_phase.contact_pairs_with(chassis).any(|pair| pair.has_any_active_contact &&
                 (median.contains(&pair.collider1) || median.contains(&pair.collider2)))
@@ -174,7 +186,7 @@ pub(super) fn drive(world: &mut PhysicsWorld, car: &str, path: &[Pose], westboun
         "firstLoss":first_loss,"firstZeroLoad":first_zero_load,"zeroLoadTicks":zero_load_ticks,"stationM":s[station]-s[start],"targetM":s[end]-s[start],
         "nearestAnchorM":near,"maxPathErrorM":max_error,"peakRackDegPerS":peak_rate.to_degrees(),
         "minimumWheelLoadN":min_load,"wheelOrder":world.wheels[&h].iter().map(|w| &w.debug_id).collect::<Vec<_>>()});
-    report["sideCollision"] = json!({"panelColliders":panel_count,"capColliders":cap_count,"contactTicks":side_ticks});
+    report["sideCollision"] = json!({"panelColliders":panel_count,"capColliders":cap_count,"contactTicks":side_ticks,"firstId":first_side_id});
     if !median.is_empty() {
         report["medianCollision"] = json!({"colliderCount":median.len(),"contactTicks":median_ticks,
             "firstContactTick":first_median_tick});
