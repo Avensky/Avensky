@@ -221,3 +221,43 @@ test("a cold resume binds a saved spot to its room and exact archive before load
   assert.deepEqual(cold.snapshot(),expected);
   assert.deepEqual(reader.snapshot(),reader.load("s_0_0"));
 });
+
+test("a replacement parking claim cannot load the old career window after reconnect",t=>{
+  const temp=mkdtempDisposableSync(join(tmpdir(),"avensky-claim-"));
+  t.after(()=>temp.remove());
+  const manifest=buildUnifiedSectorPackage({out:temp.path});
+  const source=JSON.parse(readFileSync(new URL(
+    "../../avenlab-server/src/assets/blocks/binational_practice_colliders.json",import.meta.url),"utf8"));
+  const bays=source.authored_layout.objects.filter(o=>o.piece==="parking-bay");
+  const mid=bays.find(o=>o.id.startsWith("curb-park-bin-mid-city-"));
+  const palm=bays.find(o=>o.id.startsWith("curb-park-bin-ib-palm-"));
+  const binding={worldId:7,mapId:manifest.world_map,sourceSha256:manifest.source_map_sha256};
+  // Synthetic records. Y is deliberately not vehicle spawn evidence.
+  const saved=bay=>({world_id:7,world_map:binding.mapId,district_id:"world",kind:"parking",
+    position:bay.position.map(Math.fround),yaw:Math.fround(Math.atan2(
+      Math.sin(bay.yaw*Math.PI/180),Math.cos(bay.yaw*Math.PI/180))),garage_id:null,revision:1});
+  const a=openSectorReader(temp.path), b=openSectorReader(temp.path);
+  const old=saved(mid), current=saved(palm);
+  const first=a.resume(old,{...binding,bayId:mid.id});
+  const other=b.resume(current,{...binding,bayId:palm.id});
+  assert.notEqual(first.cell,other.cell);
+  for(const bayId of [undefined,null,"missing",first.objects.find(o=>o.piece!=="parking-bay").id,
+      bays[1].id,palm.id]){
+    assert.throws(()=>a.resume(old,{...binding,bayId}),/parking/);
+    assert.deepEqual(a.snapshot(),first);
+  }
+  const cold=openSectorReader(temp.path);
+  const claim={...binding,bayId:palm.id};
+  for(const stale of [old,{...current,yaw:current.yaw+Math.PI},
+      {...current,position:[current.position[0]+.01,...current.position.slice(1)]}]) {
+    assert.throws(()=>cold.resume(stale,claim),/parking/);
+    assert.equal(cold.snapshot(),null);
+  }
+  assert.deepEqual(cold.resume(current,claim),other);
+  assert.deepEqual(a.resume(current,claim),other);
+  assert.deepEqual(b.snapshot(),other);
+  for(const bay of bays) {
+    const window=a.resume(saved(bay),{...binding,bayId:bay.id});
+    assert.deepEqual(window.objects.find(o=>o.id===bay.id),bay);
+  }
+});

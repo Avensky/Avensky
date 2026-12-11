@@ -25,9 +25,11 @@ function replay({checkpoint,bay,worldId,fallback,mapId,sourceSha256,order},direc
   assert.equal(mapId,source.map_id);
   assert.ok(Number.isSafeInteger(fallback) && fallback>0 && fallback!==worldId);
   assert.equal(sourceSha256,manifest.source_map_sha256,"server and export source digests differ");
-  const binding={worldId,mapId,sourceSha256};
+  const binding={worldId,mapId,sourceSha256,bayId:bay};
   const reader=openSectorReader(directory);
   assert.throws(()=>reader.resume(checkpoint,{...binding,worldId:fallback}),/checkpoint/);
+  const other=bay===first.bay ? second : first;
+  assert.throws(()=>reader.resume(other.checkpoint,binding),/parking/);
   assert.equal(reader.snapshot(),null);
   const window=reader.resume(checkpoint,binding);
   const [x,,z]=marker.position;

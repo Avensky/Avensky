@@ -217,17 +217,23 @@ export function verifySavedSectorPackage(directory) {
  * Pin the source revision at open and validate each newly loaded owner
  * before evicting any part of the previous window. */
 export function openSectorReader(directory) {
-  const {manifest,readSector}=openArchive(directory);
+  const {manifest,sourceMap,readSector}=openArchive(directory);
+  const bays=new Map(sourceMap.authored_layout.objects
+    .filter(o=>o.piece==="parking-bay" && o.solid===false && Number.isFinite(o.yaw) &&
+      o.size[0]>=2 && o.size[0]<=4 && o.size[2]>=4 && o.size[2]<=8)
+    .map(o=>[o.id,o]));
   const cells=new Map(manifest.coverage.map(c=>[c.id,c.load_sectors]));
   const order=new Map(manifest.original_object_order.map((id,i)=>[id,i]));
   let resident=new Map(), current=null;
   const snapshot=()=>structuredClone(current);
-  function load(cell) {
+  function load(cell,requiredBay=null) {
     const required=cells.get(cell);
     if(!required) throw Error("No sector coverage for "+cell);
     const next=new Map();
     for(const id of required) next.set(id,resident.get(id)??readSector(id).objects);
     const objects=[...next.values()].flat().sort((a,b)=>order.get(a.id)-order.get(b.id));
+    if(requiredBay && !objects.some(o=>o.id===requiredBay))
+      throw Error("Missing parking bay in resumed sector");
     current={cell,world_map:manifest.world_map,source_map_sha256:manifest.source_map_sha256,
       owners:required,objects};
     resident=next;
@@ -236,14 +242,28 @@ export function openSectorReader(directory) {
   // Offline lookup only. The server provides a character checkpoint and
   // current room. The migration caller pins the export digest separately
   // because the checkpoint revision is not a map content hash.
-  function resume(checkpoint,{worldId,mapId,sourceSha256}) {
+  function resume(checkpoint,{worldId,mapId,sourceSha256,bayId}) {
     if(mapId!==manifest.world_map || sourceSha256!==manifest.source_map_sha256)
       throw Error("Resume archive mismatch");
     const saved=confirmedResume(checkpoint,worldId,mapId);
     if(!saved) throw Error("Invalid checkpoint for this world");
     const [x,,z]=saved.position;
     const cell=sectorKey(Math.floor(x/manifest.cell_m),Math.floor(z/manifest.cell_m));
-    return load(cell);
+    if(saved.kind!=="parking") return load(cell);
+    // The account reservation comes from the server independently of the
+    // career checkpoint. This offline export uses a zero-origin fixed grid.
+    // checked_parking_pose centers the car with the bay yaw, even on reverse
+    // entries. Its Y includes vehicle-specific suspension and stays server-owned.
+    const bay=bays.get(bayId);
+    if(!bay || sourceMap.layout?.kind!=="fixed_grid" || !isDeepStrictEqual(sourceMap.layout.origin,[0,0]))
+      throw Error("Missing parking reservation or unsupported grid");
+    const angle=saved.yaw-bay.yaw*Math.PI/180;
+    if(Math.fround(x)!==Math.fround(bay.position[0]) ||
+        Math.fround(z)!==Math.fround(bay.position[2]) ||
+        Math.abs(saved.yaw)>Math.PI+1e-6 ||
+        Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle)))>1e-6)
+      throw Error("Missing or stale parking reservation for this checkpoint");
+    return load(cell,bayId);
   }
   return {load,snapshot,resume};
 }

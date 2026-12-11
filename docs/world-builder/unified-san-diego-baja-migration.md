@@ -659,3 +659,30 @@ used disposable saves, with no network, visual or device verification.
 Next, isolate a first edit over a stock installed map without either
 saved document. That case needs evidence from the installed definition
 to compare the original deck and pose. Preserve unrelated checkpoints.
+
+### Check the account bay before loading a career window · parent `7a83f40e42791e89fd6e108967913b6f7a12d25b`
+
+Current main `372cebd` already has regional readiness and residency.
+This change is confined to the draft's offline archive reader and tests.
+On the parent the new regression failed because a parking checkpoint
+could load without a current reservation. Pass the server's independent
+account claim as `binding.bayId`. The reader checks the stock zero-origin
+grid, eligible marker, server float X/Z and wrapped bay heading before
+loading. The selected owners must contain the bay before replacing the
+window. Rejected claims leave both readers' previous windows intact.
+This does not validate suspension height, identify historical decks or
+authorize spawning. Street checkpoints retain their existing path.
+
+Node 24.22.3 passed 23 tests with no skips using
+`node --test --test-concurrency=1 frontend/tests/{unified-sector-packaging,unified-land-stream,world-garage-resume,binational-gps}.test.mjs`.
+All 20 installed bays passed with synthetic checkpoints. The replay
+script rejected exchanged Mid-City and Imperial Beach reservations and
+accepted synthetic orders of 357 and 378 tiles. Both scripts passed
+syntax checks. The export check retained 2,047 objects, 880 sectors
+and 19 pending alignments.
+
+Rust compilation was killed under memory pressure even with one job.
+Repeat the SQLite restart trace above on a larger runner. No new server,
+network, rendered or physical-device results. The first room-specific
+edit over stock terrain still needs a server comparison with the
+installed bay's original deck and pose before retiring stale coordinates.
