@@ -1,0 +1,58 @@
+// Static support on a pavement mesh reconstructed from contiguous cross-sections.
+import {createHash} from "node:crypto";
+import {readFileSync} from "node:fs";
+import {resolve} from "node:path";
+import {fileURLToPath,pathToFileURL} from "node:url";
+import {terrainPatch} from "../src/worldBuilder/document/terrainGrid.ts";
+import {reviewSculptTracks} from "../src/worldBuilder/generation/mountain/vehicleReview.ts";
+
+const probes=[
+  {id:"low-car",wheelbaseM:2.6,trackWidthM:1.6,clearanceM:.10},
+  {id:"truck",wheelbaseM:6,trackWidthM:2,clearanceM:.30},
+];
+const vector=(v,n)=>Array.isArray(v) && v.length===n && v.every(Number.isFinite);
+const named=v=>typeof v==="string" && v.trim().length>0;
+
+export function hillsideSupport(input,review) {
+  const {segment,basis,source,datum,frame,surface,centerXZ,strips}=input;
+  if (![segment,source,datum,frame].every(named) || !["survey","synthetic"].includes(basis) ||
+      surface!=="pavement" || input.units!=="projected-game-metres")
+    throw Error("Identify segment, evidence basis, pavement source, datum and projected game frame");
+  if (!Array.isArray(centerXZ) || centerXZ.length<2 || !centerXZ.every(p=>vector(p,2)))
+    throw Error("Supply the plan alignment in the pavement frame");
+  if (!Number.isFinite(input.maxRowSpacingM) || input.maxRowSpacingM<=0)
+    throw Error("Supply the maximum supported survey row spacing in projected metres");
+  if (!Array.isArray(strips) || !strips.length) throw Error("Missing contiguous pavement survey strips");
+  const tiles=[];
+  for (const [index,rows] of strips.entries()) {
+    const columns=rows?.[0]?.length;
+    if (!Array.isArray(rows) || rows.length<2 || !Number.isInteger(columns) || columns<2 ||
+        rows.length*columns>16384 || !rows.every(row=>Array.isArray(row) && row.length===columns &&
+          row.every(p=>vector(p,3)))) throw Error("Incomplete pavement strip; split at missing coverage");
+    for (let i=1;i<rows.length;i++) for (const [j,[x,,z]] of rows[i].entries()) {
+      const [px,,pz]=rows[i-1][j];
+      const spacing=Math.hypot(x-px,z-pz);
+      if (spacing===0 || spacing>input.maxRowSpacingM)
+        throw Error("Survey row spacing outside coverage; split at missing coverage");
+    }
+    const proposed=terrainPatch("support-"+index,segment,rows,"#888888");
+    for (let pavementColumn=0;pavementColumn<columns-1;pavementColumn++) tiles.push({proposed,pavementColumn});
+  }
+  // The profile supplies only the horizontal plan. The collision reader
+  // obtains each signed wheel track's height from the actual mesh triangles.
+  const profile={path:centerXZ.map(([x,z])=>[x,0,z]),banks:centerXZ.map(()=>0)};
+  const result=reviewSculptTracks(profile,tiles,probes,.16,review);
+  return {segment,basis,source,datum,frame,units:input.units,maxRowSpacingM:input.maxRowSpacingM,probes,maxGrade:.16,...result};
+}
+
+if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
+  const [file,network,clearance]=process.argv.slice(2);
+  if (!file || !network || !clearance) throw Error("Supply pavement JSON, regionalRoadNetwork.ts and roadClearance.ts");
+  const load=file=>import(pathToFileURL(resolve(file)).href);
+  const [{pathProfile},{crestIntrusion}]=await Promise.all([load(network),load(clearance)]);
+  const bytes=readFileSync(file);
+  const digest=bytes=>createHash("sha256").update(bytes).digest("hex");
+  const result=hillsideSupport(JSON.parse(bytes),{pathProfile,crestIntrusion});
+  console.log(JSON.stringify({inputSha256:digest(bytes),solverSha256:[network,clearance].map(f=>digest(readFileSync(f))),...result},null,2));
+  if (!result.passes) process.exitCode=1;
+}

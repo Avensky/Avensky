@@ -882,3 +882,45 @@ changed-file lint and strict type checking of the new module passed.
 Next, locate the neighboring faces involved at each rejected seam before
 changing the sculpt. Actual Highland or Soledad survey and moving contact
 remain open.
+
+### A5 · Via Capri low-car pavement support handoff to #542
+
+**Site acceptance is blocked on the Via Capri pavement survey.** The
+Soledad route plan at #542 revision `23482110ff703206dabab9ddc15a5312ff8b284f`
+lists Via Capri for survey. It supplies a summit reference but no paired
+pavement sections for this road. Parent A5 revision
+`659717cbb8354694ef4885564e9a85893cf06113` likewise has no verified
+strip for the site. A real-world wheel-support or clearance result remains open.
+
+From the A5 root, set `ROAD_CHECKOUT` to a read-only checkout of that #542
+revision. This command reproduces the offline control:
+
+```sh
+node frontend/scripts/mountain-hillside-support.mjs \
+  frontend/tests/fixtures/mountain-synthetic-pavement.json \
+  "$ROAD_CHECKOUT/frontend/src/worldBuilder/roads/regionalRoadNetwork.ts" \
+  "$ROAD_CHECKOUT/frontend/src/worldBuilder/roads/roadClearance.ts"
+node --test frontend/tests/mountain-hillside-support.test.mjs
+```
+
+The JSON result includes the input and solver file hashes. The synthetic
+control input SHA-256 is `b46093a8d1b887e2fd126d6aedd1d28a8f9b6bdf829188d5bf7c76a915e9650a`.
+The low-car and truck each found five collision samples on each wheel
+track. Both tracks followed the 8% grade, with minimum static crest
+margins of 100 mm and 300 mm respectively, rounded to the nearest mm.
+A separate 0.25 m longitudinal gap blocked both tracks on both vehicles.
+Removing the middle survey row also failed the declared 5 m spacing check.
+All 120 mountain, terrain-cut and scenic-road tests passed, with zero skips.
+Changed-file lint passed.
+
+**Next dependency and owner.** #542 survey intake supplies one contiguous
+Via Capri road segment, with source-use clearance, identified pavement
+returns, horizontal frame, vertical datum and station limits. Use the survey basis only after checking that evidence. Supply ordered cross-section
+rows in projected game XYZ metres, with corresponding columns following
+the road. Set the maximum row spacing from the reviewed coverage, split
+strips at missing observations, and provide the center alignment in XZ.
+Keep source data outside Git when its terms require it. A5 reruns the
+command with that local input and returns the grades, crest margins and
+any missing support to #542. This test screens a reconstructed pavement
+mesh and assumed vehicle dimensions. Suspension, staged driving and
+physical-device verification remain open.
