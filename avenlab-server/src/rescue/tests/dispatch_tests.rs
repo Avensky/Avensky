@@ -301,3 +301,77 @@ fn short_low_patrol_lead_checks_the_hitch_before_attachment_and_during_a_pull() 
     }
     assert_eq!(unsafe_hails, 0, "short lead would re-enter the patrol body");
 }
+
+#[test]
+fn routed_low_lead_uses_opposite_patrol_or_falls_back_without_a_cable() {
+    for (id, side) in [("target", 1.), ("helper", -1.)] {
+        let (mut room, _, _) = course();
+        let w = &mut room.physics;
+        let car = w.vehicles[id].body;
+        w.vehicles.get_mut(id).unwrap().tires.depth = 0.8;
+        let start = anchor(0, &w.soil.fleet[0]) + vector![4.74, -0.68, side * 5.14];
+        w.bodies[car].set_position(Isometry::new(start, Vector::y() * 4.74_f32.atan2(side * 5.14)), true);
+        w.bodies.propagate_modified_body_positions_to_colliders(&mut w.colliders);
+        w.query_pipeline.update(&w.colliders);
+        assert!(room.roadside(id, "hail").is_err());
+        let response = room.roadside(id, "call").unwrap();
+        let routed = id == "target";
+        if routed {
+            assert_eq!(response["dispatch"]["id"], 3);
+            assert_eq!(response["dispatch"]["eta"], 20);
+        } else {
+            assert!(response["dispatch"].is_null());
+            assert_eq!(response["eta"], 15);
+        }
+
+        let (tx, mut rx) = crate::outbox::channel();
+        room.game.clients.insert(id.into(), tx);
+        let mut frames = Vec::new();
+        let last = if routed { 1440 } else { 900 };
+        for tick in 0..=last {
+            room.game.tick = tick;
+            room.physics.simulation_time_s = tick as f64 / 60.;
+            if routed && tick == last {
+                room.roadside(id, "cancel").unwrap();
+            }
+            room.service_roadside();
+            if tick < last {
+                assert_eq!(*room.physics.bodies[car].translation(), start);
+                if tick < 1410 {
+                    assert_eq!(room.physics.bodies[car].linvel().norm(), 0.);
+                } else {
+                    let to_truck = anchor(3, &room.physics.soil.fleet[3]) - start;
+                    assert!(room.physics.bodies[car].linvel().dot(&to_truck.normalize()) > 0.);
+                }
+            }
+            if tick % 30 != 0 { continue; }
+            let packet: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+            assert_eq!(packet["cables"], json!([]));
+            let attached: Vec<_> = packet["patrols"].as_array().unwrap().iter()
+                .filter(|p| !p["target"].is_null()).collect();
+            if (1170..1440).contains(&tick) {
+                assert_eq!(attached.len(), 1);
+                assert_eq!(attached[0]["id"], 3);
+                assert_eq!(attached[0]["stopped"], true);
+                assert_eq!(attached[0]["pulling"], tick >= 1410);
+            } else {
+                assert!(attached.is_empty());
+            }
+            if matches!(tick, 1170 | 1380 | 1410 | 1440) {
+                frames.push(packet);
+            }
+        }
+        assert!(room.physics.vehicles[id].tires.request.is_none());
+        assert!(room.physics.soil.completed_rescues.is_empty());
+        if routed {
+            assert!(room.unit_available(3, "helper"));
+            assert!(room.physics.soil.fleet[3].stopped.is_none());
+            if std::env::var_os("AVENSKY_TOW_TRACE").is_some() {
+                println!("TOW_LOW_ROUTE {}", json!({"frames":frames}));
+            }
+        } else {
+            assert_ne!(*room.physics.bodies[car].translation(), start);
+            assert_eq!(room.physics.vehicles[id].tires.depth, 0.);
+        }
+    }
+}

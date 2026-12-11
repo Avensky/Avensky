@@ -523,3 +523,38 @@ from fixed chassis poses. It does not demonstrate a rendered red hook,
 cable radius clearance or live client behavior. Next, check the routed
 stop when the initial short hail is denied. Sierra mesh gaps and hardware
 identity still require independent evidence.
+
+## TW-01 routed recovery after a rejected hail · parent `b16d9d1539bad94efa589cb4847795dea1984da0`
+
+The parent checked the rejected lead and then moved each caller to a
+safe spot. Keep both callers at their original low hitch positions and
+request a tow instead. The initial probe and final regression agree on
+the two outcomes. No dispatch rules, steering or tire forces changed.
+
+| Harbor fixture | Dispatch | Outcome |
+| --- | --- | --- |
+| BRZ | Patrol 3, displayed ETA 20 s | Attached at 19.5 s, first pull at 23.5 s, cancelled and free at 24 s |
+| Sierra | No route | No cable or pull before the 15 s spawn fallback. Rut depth cleared and no rescue reward issued. |
+
+At 19.5, 23, 23.5 and 24 s the BRZ replay produced 0, 12, 12 and
+0 cable spans. Slack and loaded centerlines exited the assigned truck
+194 and 175 mm from the first span start, with no re-entry and at most
+2.50 mm endpoint error. Use packet times because the phone rounds ETA up.
+
+```sh
+AVENSKY_TOW_TRACE=1 cargo test --locked --manifest-path avenlab-server/Cargo.toml rescue::tests -- --nocapture --test-threads=1 > /tmp/low-route.log
+node frontend/scripts/replay-recovery-cables.mjs --viewer --approach --low-route < /tmp/low-route.log
+node frontend/scripts/replay-low-patrol-leads.mjs < /tmp/low-route.log
+```
+
+This service replay holds chassis poses fixed and checks impulses, packets
+and generated triangles. It cannot identify the red hook or establish
+Sierra mesh fit, rendered appearance, live multiplayer or physical input.
+Next, test cancellation while the opposite patrol is still approaching
+and verify a subsequent call can reuse it without a stale cable.
+
+Local checks passed with the combined filters above and both trace
+flags. The 34 server tests, 47 frontend tests (local hub preview),
+two standalone brake tests, five cable traces, both low leads and 18
+skid comparisons passed. The FR-S turn rows, two 9.30 m climbs,
+six powered exits and nine steady turns matched the initial probe.
