@@ -28,6 +28,9 @@ pub struct CompletedRound {
     pub players: Vec<RoundPlayerSnapshot>,
 }
 pub struct WorldRuntime {
+    // A saved edit may replace a deck while a disconnected driver retains
+    // this physics room. Never reconfirm that bay using superseded support.
+    pub(crate) unsupported_saved_parking: std::collections::HashSet<String>,
     regional: Option<regional::RegionalStream>,
     horton: Option<horton_signal::Signal>,
     pub game: SharedGameState,
@@ -60,7 +63,7 @@ impl WorldRuntime {
     pub fn from_parts(game: SharedGameState, physics: PhysicsWorld) -> Self {
         // Editor Test Drive uses the same authored approaches as a shared room.
         let horton = horton_signal::Signal::installed(&physics);
-        Self { game, physics, regional: None, horton, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
+        Self { game, physics, unsupported_saved_parking: Default::default(), regional: None, horton, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
             harbor_intel: Default::default(), hub: None, yard: Default::default(), transport: Default::default(), club: Default::default() }
     }
     pub fn enable_hub(&mut self) { self.hub = Some(crate::hub::Hub::default()); }

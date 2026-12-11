@@ -1381,3 +1381,62 @@ async fn parking_saved_edit_over_stock_retires_changed_deck_but_preserves_rename
     assert!(saved.profiles[third].world_resumes.is_empty(), "unsupported stock bay retained coordinates");
     cleanup(s).await;
 }
+
+#[tokio::test]
+async fn parking_retained_driver_cannot_restore_removed_support_after_saved_edit() {
+    let mut s = alpha_server();
+    s.accounts = Some(AccountAccess::default());
+    let (editor, editor_id, _) = client(&s, "Editor").await;
+    s.handle(&editor, json!({"action":"account_register","login":"deck_editor",
+        "password":"test parking editor passphrase","name":"Editor"})).await.unwrap();
+    s.staff.worlds.insert(editor_id["profile_id"].as_str().unwrap().into());
+    let (driver, identity, _) = client(&s, "Driver").await;
+    mode(&s, &editor, "editor", "brz").await;
+    let id = world(&s, &editor, "Deck", "", true).await;
+    let actor = identity["profile_id"].as_str().unwrap();
+    let mut doc = garage();
+    {
+        let mut data = s.data.lock().await;
+        data.authored.documents.insert(id, doc.clone());
+        data.authored.main_world = Some(id);
+    }
+    join(&s, &driver, id).await;
+    park(&s, &driver, 12., 4.).await;
+    let revision = s.handle(&driver, json!({"action":"parking_get","world_id":id})).await
+        .unwrap()["parking"]["revision"].clone();
+    let command = |action: &str| json!({"action":action,"world_id":id,"revision":revision});
+    s.handle(&driver, command("parking_reserve")).await.unwrap();
+    assert!(!s.data.lock().await.profiles[actor].world_resumes.is_empty());
+    s.disconnect(&driver).await;
+    doc["authored_layout"]["objects"].as_array_mut().unwrap().retain(|o| o["id"] != "slab");
+    s.handle(&editor, json!({"action":"editor_apply","world_id":id,"document":doc})).await.unwrap();
+    let (back, _, _rx) = test_socket(&s).await;
+    s.handle(&back, json!({"action":"identify","token":identity["token"]})).await.unwrap();
+    let view = s.handle(&back, command("parking_get")).await.unwrap();
+    assert_eq!(view["parking"]["revision"], revision);
+    assert_eq!(view["parking"]["bay"]["id"], "upper");
+    // Settle on the old physical deck, which is still present in this lease.
+    park(&s, &back, 12., 4.).await;
+    let result = s.handle(&back, command("parking_reserve")).await;
+    assert!(result.unwrap_err().contains("no parking surface"));
+    park(&s, &back, -12., 0.).await;
+    assert!(s.handle(&back, command("parking_return")).await.unwrap_err().contains("no parking surface"));
+    let runtime = s.runtime(&back).await.unwrap();
+    {
+        let room = runtime.lock().await;
+        assert!(room.physics.bodies[room.physics.vehicles[&back].body].translation().x < -11.);
+    }
+    let load = || database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
+    let saved = load();
+    assert_eq!(saved.parking[&id][actor], "upper");
+    assert!(saved.profiles[actor].world_resumes.is_empty());
+    s.handle(&back, command("parking_release")).await.unwrap();
+    assert!(!load().parking.contains_key(&id));
+    park(&s, &back, 12., 0.).await;
+    let lower = s.handle(&back, command("parking_reserve")).await.unwrap();
+    assert_eq!(lower["parking"]["bay"]["id"], "lower");
+    let saved = load();
+    assert_eq!(saved.parking[&id][actor], "lower");
+    assert_eq!(saved.profiles[actor].world_resumes.len(), 1);
+    cleanup(s).await;
+}

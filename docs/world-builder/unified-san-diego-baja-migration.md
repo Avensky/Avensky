@@ -743,3 +743,30 @@ sectors and 19 pending alignments. No live network or device run.
 Next, exercise a disconnected driver whose retained runtime still has
 the removed support. A stale lease must not recreate retired coordinates
 or relocate the car using that deck. Automatic position spawning stays off.
+
+### Reconnect after a saved deck removal
+
+Parent `4fc82266c6104b3a75afad48908caa4bb37884b8`. Main fetched at
+`372cebda` already includes regional delivery and client residency checks.
+On the parent, a disconnected driver's retained physics room accepted a
+new reservation upstairs after a saved edit removed the supporting slab.
+The marker and room ID had stayed the same.
+
+A saved edit now records the bays that lack level support at their center
+on the retained room, after the save commits. Reconnecting to that room
+can still show and release the original claim. Neither reserve nor return
+can use the removed deck. The disposable server regression checks that
+the car stays put, SQLite retains the claim without coordinates, and
+reserving the still-supported lower bay records a new checkpoint.
+There are no changes to installed maps or the save format.
+
+Reproduce with `cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_retained_driver_cannot_restore`.
+All 23 focused Rust tests and 23 Node tests passed. The owner and guest
+restart replay returned 357 and 378 ordered land tiles. The sector export
+still contains 2,047 objects in 880 sectors with 19 pending alignments.
+These are offline server, SQLite and archive checks. Live network and
+physical-device crossings were not exercised.
+
+Next, verify that merely previewing a repaired deck leaves the retained
+room protected and that saving the repair allows a fresh checked return.
+A center probe does not establish clearance or support at every wheel.

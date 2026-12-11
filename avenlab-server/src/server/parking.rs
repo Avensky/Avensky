@@ -3,7 +3,7 @@ use super::*;
 use crate::world::authored_layout::LayoutObject;
 use crate::world::block_colliders::{BlockColliderFile, load_block_collider_file};
 use rapier3d::prelude::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 #[derive(serde::Serialize)]
 struct Bay<'a> {
@@ -123,16 +123,24 @@ impl WorldRuntime {
         self.physics.active_map_definition().into_iter().flat_map(map_bays)
     }
 
-    /// Apply only on a saved edit, in the same transaction as the document.
-    /// Removing a bay ends its reservation even if the ID is reused later.
-    pub(super) fn reconcile_parking(&mut self, data: &mut SocialData, world: usize,
-        stock: Option<&BlockColliderFile>) -> Result<(), String> {
-        let Some(owners) = data.parking.get(&world) else { return Ok(()); };
+    /// Query the edited collision world once, including unclaimed bays
+    /// that a disconnected driver could try to reserve after reconnect.
+    pub(super) fn unsupported_parking_bays(&mut self) -> Result<HashSet<String>, String> {
+        if self.parking_bays().next().is_none() { return Ok(HashSet::new()); }
         let map = self.physics.active_map_definition().ok_or("Parking map unavailable.")?;
         if !map.initial_chunks().iter().all(|key| self.physics.block_world.loaded.contains_key(key)) {
             return Err("Cannot verify parking support until the edited map has loaded.".into());
         }
         self.physics.query_pipeline.update(&self.physics.colliders);
+        Ok(self.parking_bays().filter(|b| !level_support(&self.physics, &b.frame(), 0., 0.))
+            .map(|b| b.id.to_owned()).collect())
+    }
+
+    /// Apply only on a saved edit, in the same transaction as the document.
+    /// Removing a bay ends its reservation even if the ID is reused later.
+    pub(super) fn reconcile_parking(&self, data: &mut SocialData, world: usize,
+        stock: Option<&BlockColliderFile>, unsupported: &HashSet<String>) -> Result<(), String> {
+        let Some(owners) = data.parking.get(&world) else { return Ok(()); };
         let bays: HashMap<_, _> = self.parking_bays().map(|b| (b.id, b)).collect();
         // Resolve the same legacy fallback as admission before installing
         // the first room-specific document. Never edit the shared source.
@@ -146,7 +154,7 @@ impl WorldRuntime {
         } else { HashMap::new() };
         let stale: Vec<_> = owners.iter().filter_map(|(actor, id)| {
             let bay = bays.get(id.as_str());
-            let unchanged = bay.is_some_and(|b| level_support(&self.physics, &b.frame(), 0., 0.) && match previous {
+            let unchanged = bay.is_some_and(|b| !unsupported.contains(b.id) && match previous {
                 Some(doc) => saved_marker_matches(doc, b),
                 None => original.get(b.id).is_some_and(|old| old.same_destination(b)),
             });
@@ -243,6 +251,9 @@ impl WorldRuntime {
                 .ok_or("Park inside a marked space, facing in or out.")?
                 .1
         };
+        if self.unsupported_saved_parking.contains(bay.id) {
+            return Err("The updated world has no parking surface here.".into());
+        }
         if document.is_some_and(|doc| !saved_marker_matches(doc, &bay)) {
             return Err("The space was removed or changed. Rejoin the updated world.".into());
         }
