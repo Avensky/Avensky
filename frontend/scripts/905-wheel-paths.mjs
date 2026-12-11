@@ -1,5 +1,6 @@
 // Planar no-slip screen only. The GPS path guides the front axle midpoint.
 // No steering rate, suspension, body overhang, tire patch or speed model.
+import { barrierReview } from "./905-barrier-screen.mjs";
 import { trackReview } from "./ramp-end-seam.mjs";
 
 const offset=(p,yaw,along,across)=>({
@@ -82,7 +83,7 @@ const stock = [
 
 // Check the pavement under each box corner, including both overhangs.
 // This cannot exclude obstacles inside the swept area or predict handling.
-export function chassisPaths(owners,points,stepM=.1) {
+export function chassisPaths(owners,points,stepM=.1,barriers=[]) {
   return stock.map(({id,frontZ,rearZ,halfWidth,halfLength,lockRad})=>{
     const wheelbaseM=frontZ-rearZ;
     const {poses,peakSteerDeg}=sweepAxles(points,wheelbaseM,stepM,halfLength+rearZ);
@@ -105,6 +106,12 @@ export function chassisPaths(owners,points,stepM=.1) {
     }
     const lockDeg=lockRad*180/Math.PI;
     const supported=corners.every(c=>c.intervals>0 && !c.gaps.length && !c.steps.length);
-    return {id,peakSteerDeg,lockDeg,corners,supported,withinLock:peakSteerDeg<=lockDeg};
+    const result={id,peakSteerDeg,lockDeg,corners,supported,withinLock:peakSteerDeg<=lockDeg};
+    if (barriers.length && supported && result.withinLock) {
+      const boxes=poses.map(({front,yaw})=>[-halfLength,halfLength].flatMap(end=>
+        [-1,1].map(side=>offset(front,yaw,end-frontZ,side*Math.sign(end)*halfWidth))));
+      result.barriers=barrierReview(barriers,boxes,stepM,Math.hypot(frontZ+halfLength,halfWidth),wheelbaseM);
+    }
+    return result;
   });
 }

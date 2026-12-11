@@ -1325,3 +1325,33 @@ These are static plan checks. Steering response, speed-dependent pickup
 lock and collisions inside the footprint remain untested. Next, check
 the two surviving alternatives against rail ends and divider clearance
 before any server replay. All R05 source restrictions still apply.
+
+### R06 · Rail openings on the synthetic exit
+
+Parent `0b483c671710cc3856822d57a1e1b5df84adfa3b`, December 10, 2026.
+Run `node frontend/scripts/905-exit-trial.mjs` and inspect
+`chassis[].barriers` on the 4 m reach with 8 and 12 m setbacks.
+The generator currently paints the centreline here. The screen adds
+hypothetical 0.40 m rail strips on both edges and a 0.84 m median foot
+on each flat approach for comparison only. Each run starts at the first
+row of its flat cell. Distances follow that edge in vertex order.
+
+Both vehicles cross edge 1 on both roads in both apron alternatives.
+The other edges and medians stayed clear of the screened rectangles.
+At 8 m setback the Sierra on the retained west alignment intersects
+the I-5 strip near 4.14 m and the SR 905 strip near 16.61 m. The
+conservative spans are approximately 4.01–7.08 m and 16.45–19.62 m.
+Use the unrounded JSON for that candidate. Keep the approaches separate.
+
+`sampled` clips the entire chassis rectangle against the finite strip.
+`exclude` pads across and along it for motion between samples using
+the maximum corner radius from the guided axle and the no-slip yaw
+bound. Use this to reserve space for the modelled vehicle
+sweep. It includes no driver tolerance or rail terminal treatment.
+No rails have been installed. Next combine exclusions across permitted
+movements and check trimmed panel colliders in Rapier, including end
+caps. Source and deck gates remain open.
+
+Node 24.22.3 passed 112 tests without skips with the previous command.
+ESLint passed for all changed scripts and tests. Two JSON reports were
+byte-identical. No moving vehicle, network or device tests ran.

@@ -13,7 +13,7 @@ function area(poly) {
 
 // Preserve the first face's Y through every cut. The second face is affine,
 // so even a tilted crossing can be split exactly at a given height difference.
-function clip(poly, distance) {
+export function clip(poly, distance) {
   const result = [];
   let a = poly.at(-1);
   for (const b of poly) {
