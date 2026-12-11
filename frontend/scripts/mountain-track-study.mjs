@@ -4,6 +4,8 @@ import {emittedRowTrack} from "../src/worldBuilder/generation/mountain/rowTrack.
 import {collisionTrackReader} from "../src/worldBuilder/generation/mountain/collisionTrack.ts";
 import {terrainFaces} from "../src/worldBuilder/generation/landSurvey.ts";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {hillsideSupport} from "./mountain-hillside-support.mjs";
 import {resolve} from "node:path";
 import {pathToFileURL} from "node:url";
 import {terrainPatch} from "../src/worldBuilder/document/terrainGrid.ts";
@@ -106,5 +108,18 @@ for (const run of curvedSplits) {
     if (side.issue==="short-interval") assert.ok(side.lengthM>0 && side.lengthM<.001);
   }
 }
-console.log(JSON.stringify({curvedSplits,basis:"synthetic_assumed_design",maxTrackGrade:.155,...review,collision,reducedBank,
+// A fully supported track can still ground the low car. Check the reconstructed
+// crest with the same sliding-axle solver used by the road reviewer.
+const crestFixture=JSON.parse(readFileSync(new URL("../tests/fixtures/mountain-synthetic-crest.json",import.meta.url)));
+const hillsideCrest=hillsideSupport(crestFixture,{pathProfile,crestIntrusion});
+assert.deepEqual(hillsideCrest.vehicles.map(v=>[v.id,v.passes]),[["low-car",false],["truck",true]]);
+for (const vehicle of hillsideCrest.vehicles) {
+  const expectedMargin=vehicle.id==="low-car"?-.02:.18;
+  for (const track of vehicle.tracks) {
+    assert.ok(track.samples>=5 && track.grade<hillsideCrest.maxGrade);
+    assert.ok(Math.abs(track.crest.stationM-5)<.001);
+    assert.ok(Math.abs(track.marginM-expectedMargin)<.001);
+  }
+}
+console.log(JSON.stringify({hillsideCrest,curvedSplits,basis:"synthetic_assumed_design",maxTrackGrade:.155,...review,collision,reducedBank,
   shoulder:{missingOnNarrow:narrow.missing,wideEarthwork:wide.earthwork}},null,2));

@@ -924,3 +924,21 @@ command with that local input and returns the grades, crest margins and
 any missing support to #542. This test screens a reconstructed pavement
 mesh and assumed vehicle dimensions. Suspension, staged driving and
 physical-device verification remain open.
+
+The clearance control at parent `d0ebfa690b8f66420133c1abfe38575f66685e34`
+adds a 0.12 m synthetic crest at station 5 m on a 1% uphill tangent.
+Run the same CLI with `frontend/tests/fixtures/mountain-synthetic-crest.json`.
+Expected exit status is 1. The shared integration study asserts that result:
+
+```sh
+node frontend/scripts/mountain-track-study.mjs \
+  "$ROAD_CHECKOUT/frontend/src/worldBuilder/roads/regionalRoadNetwork.ts" \
+  "$ROAD_CHECKOUT/frontend/src/worldBuilder/roads/roadClearance.ts"
+```
+
+With the pinned #542 solvers above, each track had nine mesh samples and
+11% maximum grade, within the 16% screen. The low-car crest margin was
+−20 mm on both tracks and the truck retained 180 mm on both. All four
+crest witnesses were at station 5 m. The 120 focused tests, shared study
+and changed-file lint passed. The real Via Capri segment still requires
+the pavement survey described above.
