@@ -85,25 +85,27 @@ impl WorldRuntime {
     /// Apply only on a saved edit, in the same transaction as the document.
     /// Removing a bay ends its reservation even if the ID is reused later.
     pub(super) fn reconcile_parking(&self, data: &mut SocialData, world: usize) {
-        if let Some(owners) = data.parking.get_mut(&world) {
-            let bays: HashMap<_, _> = self.parking_bays().map(|b| (b.id, b)).collect();
-            let previous = data.authored.documents.get(&world);
-            let profiles = &mut data.profiles;
-            owners.retain(|actor, id| {
-                let bay = bays.get(id.as_str());
-                if bay.is_some_and(|b| previous.is_none_or(|doc| saved_marker_matches(doc, b))) {
-                    return true;
-                }
-                // A moved marker retains the account claim. Retire coordinates
-                // until the driver confirms a new supported pose.
-                if let Some(profile) = profiles.get_mut(actor) {
-                    profile.forget_parking_in(world);
-                }
-                bay.is_some()
-            });
-            if owners.is_empty() {
-                data.parking.remove(&world);
+        let Some(owners) = data.parking.get(&world) else { return; };
+        let bays: HashMap<_, _> = self.parking_bays().map(|b| (b.id, b)).collect();
+        // Resolve the same legacy fallback as admission before installing
+        // the first room-specific document. Never edit the shared source.
+        let previous = data.worlds.get(&world).and_then(|w| data.world_document(world, &w.map));
+        let stale: Vec<_> = owners.iter().filter_map(|(actor, id)| {
+            let bay = bays.get(id.as_str());
+            let unchanged = bay.is_some_and(|b| previous.is_none_or(|doc| saved_marker_matches(doc, b)));
+            (!unchanged).then(|| actor.clone())
+        }).collect();
+        // A moved marker retains the account claim. Retire coordinates
+        // until the driver confirms a new supported pose.
+        for actor in stale {
+            if let Some(profile) = data.profiles.get_mut(&actor) {
+                profile.forget_parking_in(world);
             }
+        }
+        let owners = data.parking.get_mut(&world).unwrap();
+        owners.retain(|_, id| bays.contains_key(id.as_str()));
+        if owners.is_empty() {
+            data.parking.remove(&world);
         }
     }
 
@@ -290,7 +292,7 @@ impl Server {
         if action != "parking_get" && request["revision"].as_str() != Some(&revision) {
             return Err("The map changed. Refresh parking and try again.".into());
         }
-        let document = data.authored.documents.get(&world);
+        let document = data.world_document(world, &data.worlds[&world].map);
         let owners = data.parking.get(&world);
         let saved = owners.and_then(|owners| owners.get(&actor));
         let mut previous = None;

@@ -638,3 +638,24 @@ pending. No live saves, network drive, rendered client or device tests.
 Next, check the first custom save over an installed map with no previous
 authored document. Older position records cannot prove bay identity on
 their own. Keep automatic position spawning disabled pending validation.
+
+### First room save over a shared legacy map · parent `41e218427a1bde482bddfe9719a12572f882140a`
+
+The `parking_saved_edit_over_shared_map` regression failed on the parent.
+Two test rooms inherited one shared map. A room-specific save moved
+the lower bay from x=12 to x=22, yet SQLite retained the old position.
+Both save reconciliation and cached parking commands now resolve the
+effective document with `world_document`, as room admission does.
+After restart, the edited room kept its claim without stale coordinates.
+The other room kept its claim and the original shared document. A room
+override takes precedence even when the legacy marker disagrees.
+
+Add `parking_saved_edit_over_shared_map` and `retired_fleet_preserves` to
+the preceding filters. 21 local Rust tests and 22 Node tests passed.
+Both sector traces remained byte-identical to `48ebbbd`. The offline
+export still has 880 sectors and 19 pending alignments. These tests
+used disposable saves, with no network, visual or device verification.
+
+Next, isolate a first edit over a stock installed map without either
+saved document. That case needs evidence from the installed definition
+to compare the original deck and pose. Preserve unrelated checkpoints.

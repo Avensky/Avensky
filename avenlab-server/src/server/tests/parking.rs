@@ -1245,6 +1245,18 @@ async fn parking_old_runtime_refuses_moved_marker_but_allows_release() {
     }
     park(&s, &driver, 12., 0.).await;
     s.handle(&driver, command("parking_reserve")).await.unwrap();
+    // A legacy shared document is authoritative only until this room has
+    // its own save. Rejoining must use the same precedence as admission.
+    {
+        let mut data = s.data.lock().await;
+        data.authored.documents.remove(&id);
+        let mut legacy = garage();
+        legacy["authored_layout"]["objects"][0]["position"][0] = json!(32.);
+        data.saved_maps.insert("road_precision".into(), legacy);
+    }
+    assert!(s.handle(&driver, command("parking_reserve")).await.unwrap_err().contains("Rejoin"));
+    s.data.lock().await.authored.documents.insert(id, edit.clone());
+    s.handle(&driver, command("parking_reserve")).await.unwrap();
     let before = s.data.lock().await.profiles[account].world_resumes.clone();
     // Same stable bay, different saved placement. A reconnect lease still
     // references the old room and supplies its otherwise valid revision.
@@ -1272,5 +1284,40 @@ async fn parking_old_runtime_refuses_moved_marker_but_allows_release() {
     let saved = database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
     assert!(!saved.parking.contains_key(&id));
     assert!(saved.profiles[account].world_resumes.is_empty());
+    cleanup(s).await;
+}
+
+#[tokio::test]
+async fn parking_saved_edit_over_shared_map_keeps_other_world_and_legacy_source() {
+    let s = alpha_server();
+    let (editor, identity, _) = client(&s, "Editor").await;
+    mode(&s, &editor, "editor", "brz").await;
+    let target = world(&s, &editor, "Drive", "", true).await;
+    let other = world(&s, &editor, "Legacy", "", true).await;
+    let owner = identity["profile_id"].as_str().unwrap();
+    let original = garage();
+    {
+        let mut data = s.data.lock().await;
+        data.saved_maps.insert("road_precision".into(), original.clone());
+        for id in [target, other] {
+            assert_eq!(data.world_document(id, "road_precision"), Some(&original));
+            data.parking.entry(id).or_default().insert(owner.into(), "lower".into());
+        }
+        let profile = data.profiles.get_mut(owner).unwrap();
+        profile.world_resumes.insert(profile.career_id().to_owned(), crate::social::world_resume::WorldResume {
+            world_id: target, world_map: "road_precision".into(), district_id: "world".into(),
+            position: [12., 0.8, 0.], yaw: std::f32::consts::FRAC_PI_2, garage_id: None,
+            kind: crate::social::world_resume::ResumeKind::Parking, revision: 1,
+        });
+    }
+    let mut moved = original.clone();
+    moved["authored_layout"]["objects"][0]["position"][0] = json!(22.);
+    s.handle(&editor, json!({"action":"editor_apply","world_id":target,"document":moved})).await.unwrap();
+    let saved = SocialData::load(&s.path).unwrap();
+    assert_eq!(saved.world_document(other, "road_precision"), Some(&original));
+    assert_eq!(saved.world_document(target, "road_precision"), Some(&moved));
+    assert_eq!(saved.parking[&target][owner], "lower");
+    assert_eq!(saved.parking[&other][owner], "lower");
+    assert!(saved.profiles[owner].world_resumes.is_empty(), "old shared-map pose survived");
     cleanup(s).await;
 }
