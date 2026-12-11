@@ -2021,3 +2021,44 @@ can regenerate both inputs and check contact identity without reconstructing
 the moved rail. The real site still needs carriageway-specific soffit
 evidence with a vertical datum. These synthetic replays cover local server
 physics only.
+
+### Internacional deck to Ysidro Port · direct exit feasibility
+
+Road integration tested World Core `5f37deeefb270ef87936c33d2631cf844f3134b0`
+(map blob `6a1fb1df60a31d0362bb5683525f90302a0285dd`) from #542 parent
+`2f2ef36784baa92f0d3927459be7a444dbef3b5c`. #542's own installed map
+has a different blob and lacks the Palm curb destination. The source-only
+fixture `internacional-ysidro-exit-21-22` runs the target checkout's lane
+builder and route finder against its committed installed map. It isolates
+the directed deck-to-port turn from the garage seam to the Palm curb.
+
+At fraction 0.615 the solid parapet top is Y 17.450 m, the upper pavement
+16.650 m and the port pavement 15.185 m. The upper pavement ends at fraction
+0.636181, at X 1551.713, Z 2425.410. Even with a rail opening, the lower
+surface there is 1.493 m below the deck. Rejoining unchanged port pavement
+at waypoint 22 would descend 1.972 m in 5.119 m, a mean grade of 38.51%.
+Using the generator's 11.5% approach grade budget requires at least 17.144 m
+before adding a crest or toe transition. Of the remaining emitted port
+waypoints, the least demanding tie is waypoint 48 at 12.95%. Its existing
+55.951 m run needs at least 7.051 m more. These are distances on the game
+route and elevations of authored triangles.
+
+**Acceptance:** the existing straight-chord opening fails the profile check.
+Keep the parapet in place. B owns the next candidate: fit a longer turn and
+descent in the port approach, preserving the adjacent deck barrier and the
+I-5 tie. Check the full width, grade transitions and chassis sweep before
+handing a driven trial to World Core. Actual native contact attribution,
+turn authorization at the real site, staging and device results remain open.
+
+From the #542 checkout with Node 24 and the locked frontend dependencies,
+set `CORE` to the isolated #520 checkout at the revision above:
+
+```sh
+node --test frontend/tests/geo-{ysidro-exit-profile,ramp-end-seam,road-surface-seams}.test.mjs
+node --test "$CORE/frontend/tests/regional-garage-trip-route.test.mjs"
+node frontend/scripts/ysidro-exit-profile.mjs "$CORE"
+```
+
+The JSON reports the target revision and blob, both waypoints, barrier
+witness, deck edge and downstream tie-in budgets. The script, its two
+focused tests and this checkpoint constitute the branch handoff.

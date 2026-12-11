@@ -1,0 +1,71 @@
+// Review a local repair on the installed port approach, independently of SR-905.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
+
+const mapPath = "avenlab-server/src/assets/blocks/binational_practice_colliders.json";
+const deckId = "bi-internacional-deck-1", portId = "bi-ysidro-port-0";
+const parapetId = "bi-internacional-deck-parapet--1-20";
+
+// A necessary condition even for a straight grade with no crest or toe easing.
+export function tieInBudget(departureY, tieY, runM, maxGrade) {
+  assert.ok([departureY, tieY, runM, maxGrade].every(Number.isFinite) && runM > 0 && maxGrade > 0);
+  const rise = Math.abs(departureY - tieY);
+  const minRunM = rise / maxGrade;
+  return { runM, minRunM, missingRunM: Math.max(0, minRunM - runM), requiredMeanGrade: rise / runM };
+}
+
+export async function exitProfile(root) {
+  const git = (...args) => execFileSync("git", ["-C",root,...args], {encoding:"utf8",maxBuffer:8*1024*1024}).trim();
+  const revision = git("rev-parse","HEAD"), mapBlob = git("rev-parse","HEAD:"+mapPath);
+  assert.equal(git("status","--porcelain","--untracked-files=no","--","frontend/src","packages"), "", "modified target route code");
+  const {objects} = JSON.parse(git("show","HEAD:"+mapPath)).authored_layout;
+  const load = name => import(pathToFileURL(resolve(root,"frontend/src/navigation/lanes",name)));
+  const {buildDrivingMap} = await load("drivingLanes.ts");
+  const {locateLane,lanePath,routePoints} = await load("laneRoute.ts");
+  const byId = id => { const o = objects.find(o=>o.id===id); assert.ok(o,id); return o; };
+  const map=buildDrivingMap(objects), [x,y,z]=byId("curb-park-bin-ib-palm-3-0-0").position;
+  const start=locateLane(map,{x:1536.044,z:2435.048},Math.PI/2,"road","bi-internacional-deck-0");
+  const end=locateLane(map,{x,y,z}), path=lanePath(map,start,end);
+  assert.ok(path && path.some((id,i)=>map.lanes[id].road===deckId && map.lanes[path[i+1]]?.road===portId));
+  const points=routePoints(map,path,start.point,end.point);
+  const a=points[21], b=points[22];
+  assert.ok(Math.hypot(a.x-1558.491,a.z-2431.256,b.x-1547.836,b.z-2422.067)<.01,"re-establish waypoint attribution");
+  const at = t => ({x:a.x+(b.x-a.x)*t, z:a.z+(b.z-a.z)*t});
+  const deck=landSurvey([byId(deckId)]), port=landSurvey([byId(portId)]), rail=landSurvey([byId(parapetId)]);
+  // Locate the outer edge on this chord; the elevated road ends before waypoint 22.
+  let lo=0, hi=1;
+  assert.ok(Number.isFinite(deck(a.x,a.z)) && deck(b.x,b.z)===undefined,"unexpected deck extent");
+  for(let i=0;i<40;i++) {
+    const mid=(lo+hi)/2, p=at(mid);
+    if(deck(p.x,p.z)===undefined) hi=mid; else lo=mid;
+  }
+  const edge=at(lo), deckY=deck(edge.x,edge.z), portY=port(edge.x,edge.z);
+  const witness=at(.615), parapetY=rail(witness.x,witness.z);
+  assert.ok(Number.isFinite(parapetY) && Number.isFinite(portY), "witness geometry changed");
+  const budget=tieInBudget(deckY,port(b.x,b.z),Math.hypot(b.x-edge.x,b.z-edge.z),.115);
+  // Continue only along this route's port pavement. Do not count distance on I-5.
+  const lastPort = path.findLastIndex(id=>map.lanes[id].road===portId);
+  const portEnd = map.lanes[path[lastPort]].end;
+  const lastPoint = points.findIndex(p=>p===portEnd);
+  assert.ok(lastPoint>=22,"port lane end missing from the route");
+  let runM=budget.runM, last=b;
+  const downstream=[];
+  for(let i=22;i<=lastPoint;i++) {
+    const p=points[i], tieY=port(p.x,p.z);
+    runM+=Math.hypot(p.x-last.x,p.z-last.z);
+    downstream.push({waypoint:i,...tieInBudget(deckY,tieY,runM,.115)});
+    last=p;
+  }
+  const bestTie=downstream.reduce((a,b)=>a.requiredMeanGrade<b.requiredMeanGrade?a:b);
+  return {revision,mapBlob,bestPortWaypoint:bestTie,lastPortWaypoint:downstream.at(-1),fixture:"internacional-ysidro-exit-21-22",waypoints:[a,b],
+    witness:{...witness,parapet:parapetId,parapetY,deckY:deck(witness.x,witness.z),portY:port(witness.x,witness.z)},
+    edge:{...edge,fraction:lo,deckY,portY,dropWithoutParapetM:deckY-portY},
+    waypoint22:{portY:port(b.x,b.z),gradeLimit:.115,...budget}};
+}
+if(import.meta.main) {
+  assert.ok(process.argv[2],"supply the isolated World Core source checkout");
+  console.log(JSON.stringify(await exitProfile(resolve(process.argv[2])),null,2));
+}
