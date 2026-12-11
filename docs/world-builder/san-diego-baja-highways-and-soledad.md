@@ -2288,3 +2288,47 @@ Road Integration owns tracing the westbound general approach through
 inspection to the receiving I-5 road in reuse-cleared, directed source
 geometry. The 21–22 connector, native parapet attribution and driven
 crossing remain open.
+
+### Internacional exit 21–22 and the Otay detour
+
+Road Integration fixture `garage-seam-to-palm-with-port-restrictions`,
+from #542 parent `11df20b5ffef2e0ac3168fd5a00ea75604ea7a30`.
+Tested World Core `160cff9bd59b09d1f431bb28122f1b9929976952` and map blob
+`6a1fb1df60a31d0362bb5683525f90302a0285dd`. From lane 176 at the garage
+seam to lane 5110 at `curb-park-bin-ib-palm-3-0-0`, the installed GPS found
+the same 86-lane alternative under two restrictions. One excludes the deck
+exit onto the first port segment. The other excludes entry to all eight
+lanes across the four segments used in reverse on the schematic Ysidro
+approach. Both retain the opposing direction. The alternative follows the
+Aeropuerto deck, airport road, Otay port and SR 905 to I-5 and Palm.
+Otay port access is itself schematic.
+
+| Centerline screen at deck departure | Direct Ysidro | Toward Aeropuerto |
+| --- | ---: | ---: |
+| Lane pair | 184 → 3486 | 184 → 188 |
+| Samples, at most 0.25 m apart horizontally | 145 | 79 |
+| Samples overlapping the named parapet in plan | 2 | 0 |
+| Samples outside the two participating pavement meshes | 0 | 3 |
+
+The direct trace overlaps `bi-internacional-deck-parapet--1-20`. At the
+first missing deck sample on the alternative, game coordinates
+(1561.697, 16.650, 2440.580), a separate solid terrain mesh
+`bi-chaparral-centro-0` lies 0.056 m below the GPS centerline. This
+point lookup leaves wheel support, chassis clearance and the rest of the
+Otay trip unverified.
+
+Reproduce from #542 with Node 24 and the locked frontend dependencies.
+Set CORE to an isolated checkout at the World Core revision above.
+
+```sh
+node --test frontend/tests/geo-ysidro*.test.mjs
+node frontend/scripts/ysidro-exit-profile.mjs "$CORE" > port-profile.json
+node -e "const p=require('./port-profile.json'); console.log(p.revision,p.mapBlob,p.detours,p.departuresAtDeck)"
+```
+
+All 13 offline tests passed. Changes are in the port movement and exit
+profile scripts, the port movement test and this checkpoint. Independent
+Validation can replay the fixture at these revisions. Road Integration
+still owns the direct connector. Its next test needs a reuse-cleared
+northbound general-traffic alignment through passenger inspection.
+World Core's original-spawn trip and native contact attribution remain open.

@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
 
 import { screenSideAlignment } from "./ysidro-side-alignment.mjs";
-import { approachTransitions, portMovement } from "./ysidro-port-movement.mjs";
+import { approachTransitions, portDetours, portMovement, sampleExitTrace } from "./ysidro-port-movement.mjs";
 import { compoundPortBudget } from "./ysidro-compound-turn.mjs";
 
 const mapPath = "avenlab-server/src/assets/blocks/binational_practice_colliders.json";
@@ -54,11 +54,29 @@ export async function exitProfile(root, sweepPortTies = false) {
   const section = bajaCorridors.flatMap(corridor => corridor.sections).find(s => s.id === "ysidro-port");
   assert.ok(section, "missing authored port approach");
   const movement = portMovement(map,path,byId(portId),section,region.project);
+  assert.deepEqual(movement.routeEndpoints, [...movement.authoredEndpoints].reverse(), "recheck port direction");
+  const detours = portDetours(map,start,end,path,deckId,portId,lanePath);
   const points=routePoints(map,path,start.point,end.point);
   const a=points[21], b=points[22];
   assert.ok(Math.hypot(a.x-1558.491,a.z-2431.256,b.x-1547.836,b.z-2422.067)<.01,"re-establish waypoint attribution");
   const at = t => ({x:a.x+(b.x-a.x)*t, z:a.z+(b.z-a.z)*t});
   const deck=landSurvey([byId(deckId)]), port=landSurvey([byId(portId)]), rail=landSurvey([byId(parapetId)]);
+  function traceDeparture(lanes) {
+    const i = lanes.findIndex((id,j) => map.lanes[id].road === deckId && map.lanes[lanes[j+1]]?.road !== deckId);
+    if (i < 0 || i+1 === lanes.length) return null;
+    const pair = lanes.slice(i,i+2), [from,to] = pair.map(id => map.lanes[id]);
+    const trace = routePoints(map,pair,from.start,to.end);
+    const pavement = landSurvey([byId(from.road),byId(to.road)]);
+    const screen = sampleExitTrace(trace,pavement,rail);
+    const witness = screen.firstUnsupported;
+    const terrainAtGap = witness && objects.filter(o => o.solid && o.piece === "terrain-grid").flatMap(o => {
+      const y = landSurvey([o])(witness.x,witness.z);
+      return y === undefined ? [] : [{id:o.id, y, belowRouteM:witness.y-y}];
+    }).sort((a,b) => b.y-a.y);
+    return {pair, roads:[from.road,to.road], parapetId, ...screen, terrainAtGap};
+  }
+  const departuresAtDeck = {baseline:traceDeparture(path),
+    withoutReversePort:detours.withoutReversePort && traceDeparture(detours.withoutReversePort.lanes)};
   // Locate the outer edge on this chord; the elevated road ends before waypoint 22.
   let lo=0, hi=1;
   assert.ok(Number.isFinite(deck(a.x,a.z)) && deck(b.x,b.z)===undefined,"unexpected deck extent");
@@ -115,7 +133,7 @@ export async function exitProfile(root, sweepPortTies = false) {
   const departures = sweepPortTies ? Array.from({length:21}, (_, i) => i+1) : [17,18,19,20,21];
   const compound = arrivals.flatMap(arrival => departures.map(
     departure => compoundPortBudget(points,sideDeck,port,departure,arrival)));
-  return {revision,mapBlob,movement,paseoApproach,compound,sideAlignments,portToes:toes,bestPortWaypoint:bestTie,lastPortWaypoint:downstream.at(-1),fixture:"internacional-ysidro-exit-21-22",waypoints:[a,b],
+  return {revision,mapBlob,movement,detours,departuresAtDeck,paseoApproach,compound,sideAlignments,portToes:toes,bestPortWaypoint:bestTie,lastPortWaypoint:downstream.at(-1),fixture:"internacional-ysidro-exit-21-22",waypoints:[a,b],
     witness:{...witness,parapet:parapetId,parapetY,deckY:deck(witness.x,witness.z),portY:port(witness.x,witness.z)},
     edge:{...edge,fraction:lo,deckY,portY,dropWithoutParapetM:deckY-portY},
     waypoint22:{portY:port(b.x,b.z),gradeLimit:.115,...budget}};
