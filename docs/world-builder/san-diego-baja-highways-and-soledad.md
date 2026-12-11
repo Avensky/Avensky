@@ -2332,3 +2332,45 @@ Validation can replay the fixture at these revisions. Road Integration
 still owns the direct connector. Its next test needs a reuse-cleared
 northbound general-traffic alignment through passenger inspection.
 World Core's original-spawn trip and native contact attribution remain open.
+
+### Chaparral through-deck trial and direct-exit control
+
+Road Integration fixture `internacional-aeropuerto-through-miter` fits a shared
+edge to copies of the two through decks on World Core
+`160cff9bd59b09d1f431bb28122f1b9929976952`, map blob
+`6a1fb1df60a31d0362bb5683525f90302a0285dd`. The trial uses the existing
+road-edge miter at the 16.65 m authored landing. It replaces the two end
+rows in memory. The export contains only those two candidate pavement
+objects. This is game geometry with an assumed deck height.
+
+Across the interior 98% of the seam, the test probes 99 stations on each
+of two lines 2 cm from the joint. Initially 98 probes missed both decks
+and 98 hit both. After fitting, all 198 hit exactly one deck within 5 mm
+of the landing. Rebuilding GPS preserved the direction and connectivity
+of all 5,160 lanes. The original 184 → 188 trace has 11 waypoints and the
+rebuilt trace has 10. All 79 original and 77 rebuilt centerline samples
+landed on the trial pavement at the route height.
+
+**Direct exit remains blocked.** The rebuilt 184 → 3486 trace still overlaps
+`bi-internacional-deck-parapet--1-20` at two plan-view samples. Native contact
+attribution and the legal alignment through passenger inspection remain open.
+The September account from the local civil engineers' college identifies a
+descent for traffic arriving from Playas and a separate ascent from the US.
+It narrows the search to the Centro descent without supplying lane geometry,
+elevations or permitted turns to northbound inspection.
+[September 6 interview](https://afntijuana.info/informacion_general/181319_proponen_adecuaciones_al_viaducto_elevado)
+
+Parent on #542 was `8d0f08093e31a72ea0c3eb4441523fe0edeb2ce4`.
+Changed files are this checkpoint, `frontend/scripts/ysidro-through-deck.mjs`
+and `frontend/tests/geo-ysidro-through-deck.test.mjs`. With Node 24,
+locked frontend dependencies and CORE at the World Core SHA above:
+
+```sh
+node --test frontend/tests/geo-ysidro*.test.mjs
+node frontend/scripts/ysidro-through-deck.mjs "$CORE" --export-pavement > through-deck.json
+```
+
+All 15 focused offline tests passed. Independent Validation's next test is
+to replay the four BRZ wheel tracks on both exported decks alongside the
+original Centro pavement and parapets. Road Integration retains the direct
+exit survey. World Core's original-spawn drive awaits a traversable route.
