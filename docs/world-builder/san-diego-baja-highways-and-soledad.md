@@ -1547,3 +1547,43 @@ Changed-file ESLint passed. Next compare settled moving approaches with
 steering rate limits and measured wheel loads. The snapshot result
 does not establish handling, multiplayer, browser or device performance.
 The synthetic geometry remains isolated pending R05 evidence.
+
+### R06 · Moving suspension at the duplicate connector
+
+Parent `efd03c6ca734ae2b53b42dbabcd9745a775b5e47`. The previous
+static probe still reproduced the first BRZ loss at pose 1344. To
+exercise that location in motion, run the same command with
+`--moving`. It uses the same generated input and input SHA-256
+`776ae6071fad54ad616751dc4b8930a93ca38709b9f600cdcde6a32ebd25c6da`.
+
+The fixture settles each stock car for 120 server ticks, starts it at
+4 m/s, and steers from 17 m before the diagnostic point to 8 m beyond
+it. After launch, only normal control packets move the car. The driver
+uses 3 m lookahead and a normalized steer input slew of 1.5/s. Each
+duplicate-collider run replays the exact shared-pavement control packets.
+Station measures progress along the sampled game path. This is one
+synthetic approach, using both west alignments, in dry offline physics.
+
+| Vehicle | Shared ticks per alignment | Lowest wheel load on shared pavement | Lowest with duplicate | Duplicate progress deficit at final tick |
+| --- | ---: | ---: | ---: | ---: |
+| BRZ | 368 | 2,295 N | 0 N | 1.90–2.00 m |
+| Sierra | 378 | 3,951 N | 0 N | 1.00 m |
+
+All four grounded flags stayed set on every sampled outer tick even
+with the duplicate present. The force readings distinguish the two
+surfaces. Both shared runs per vehicle finished within 0.46 m of the
+path throughout. Peak measured rack rates were 51.44°/s for the BRZ
+and 56.65°/s for the Sierra. The command fails a shared run on contact
+loss, zero wheel load, missed finish or more than 1 m of path error.
+Duplicate results are reported separately.
+
+The 120 road, ramp and GIS tests plus 17 binational road and rail tests
+passed without skips. Changed-script ESLint passed. The native Tocayo
+reference again reported 76 records, three unconfirmed statuses and
+1,434 zero Z values. Rights, legal movements, datum and deck survey
+remain unresolved. No installed geometry, GPS, vehicle tuning or live
+data changed. No browser, multiplayer or physical-device run.
+
+Next, locate the first zero-load tick by wheel and surface on both
+alignments. Exercise the two westbound approaches before extending a
+driving claim beyond this 25 m section.

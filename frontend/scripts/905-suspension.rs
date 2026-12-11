@@ -13,6 +13,29 @@ mod junction {
         paths: Vec<(String, Vec<[f32; 4]>)>,
     }
 
+    mod approach { include!("905-moving.rs"); }
+
+    #[test]
+    fn moving() {
+        let input = std::fs::read(std::env::var("JUNCTION_INPUT").unwrap()).unwrap();
+        let trials: Vec<Trial> = serde_json::from_slice(&input).unwrap();
+        let mut reports = Vec::new();
+        let mut controls: Vec<Vec<approach::Controls>> = Vec::new();
+        for (i,trial) in trials.into_iter().enumerate() {
+            let mut world = PhysicsWorld::from_editor_document(trial.map).unwrap();
+            if i % 2 == 0 { controls.clear(); }
+            let mut rows = Vec::new();
+            for (k,(car,path)) in trial.paths.iter().take(2).enumerate() {
+                let (row,cmd) = approach::drive(&mut world,car,path,
+                    (i % 2 == 1).then(|| controls[k].as_slice()));
+                if i % 2 == 0 { controls.push(cmd); } else { assert_eq!(controls[k],cmd); }
+                rows.push(row);
+            }
+            reports.push(rows);
+        }
+        println!("JUNCTION {}",json!(reports));
+    }
+
     #[test]
     fn suspension() {
         let input = std::fs::read(std::env::var("JUNCTION_INPUT").unwrap()).unwrap();

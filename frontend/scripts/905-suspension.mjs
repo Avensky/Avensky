@@ -11,6 +11,7 @@ import {departureTrials,westboundTurn} from "./905-departure.mjs";
 import {emptyLayout,parseLayout} from "../src/worldBuilder/document/layoutDocument.ts";
 import {parseMapDocument,withLayoutMap} from "../src/worldBuilder/document/mapDocument.ts";
 import {landSurvey} from "../src/worldBuilder/generation/landSurvey.ts";
+const moving=process.argv.includes("--moving");
 const built=binationalRoads(),{trials}=await apronTrial(built);
 const data=[];
 const ramp="bi-i5-905-ramp-0",n="bi-i5-1-0",s="bi-i5-0-1",e="bi-sr905-0";
@@ -51,19 +52,35 @@ symlinkSync(join(root,"frontend"),join(temp.path,"frontend"),"dir");
 symlinkSync(join(server,"src"),join(crate,"src"),"dir");
 copyFileSync(join(server,"Cargo.lock"),join(crate,"Cargo.lock"));
 copyFileSync(new URL("./905-suspension.rs",import.meta.url),join(crate,"junction.rs"));
+copyFileSync(new URL("./905-moving.rs",import.meta.url),join(crate,"905-moving.rs"));
 const manifest=join(crate,"Cargo.toml");
 writeFileSync(manifest,readFileSync(join(server,"Cargo.toml"),"utf8")+
   '\n[[bin]]\nname="junction"\npath="junction.rs"\n');
 const input=join(crate,"input.json"), bytes=JSON.stringify(data);
 writeFileSync(input,bytes);
 const log=execFileSync("cargo",["test","--locked","--offline","--manifest-path",manifest,
-  "--bin","junction","--","--exact","junction::suspension","--nocapture"],{
+  "--bin","junction","--","--exact",moving?"junction::moving":"junction::suspension","--nocapture"],{
   cwd:root,encoding:"utf8",stdio:["ignore","pipe","inherit"],env:{...process.env,JUNCTION_INPUT:input}
 });
 const reports=JSON.parse(log.match(/^JUNCTION (.*)$/m)?.[1]??"null");
 assert.equal(reports?.length,4);
 const results=data.map(({duplicate,keepWest,paths},i)=>{
   const rows=reports[i];
+  if (moving) {
+    assert.equal(duplicate,i%2===1);
+    if (duplicate) assert.equal(keepWest,data[i-1].keepWest);
+    assert.equal(rows.length,2);
+    for (const [k,row] of rows.entries()) {
+      assert.equal(row.car,paths[k][0]);
+      assert.equal(row.counts.reduce((a,b)=>a+b,0),row.ticks);
+      assert.equal(row.minimumWheelLoadN.length,4);
+      assert.equal(new Set(row.wheelOrder).size,4);
+      assert.ok(row.minimumWheelLoadN.every(v=>Number.isFinite(v) && v>=0));
+      if (!duplicate && (row.minimumWheelLoadN.includes(0) || row.stationM<row.targetM || row.nearestAnchorM>1 ||
+          row.maxPathErrorM>1 || row.counts[4]!==row.ticks)) process.exitCode=1;
+    }
+    return {duplicate,keepWest,roads:[s,ramp,e],rows};
+  }
   assert.equal(rows.length,6);
   for (const [k,row] of rows.entries()) {
     const movement=k%3;
@@ -75,6 +92,6 @@ const results=data.map(({duplicate,keepWest,paths},i)=>{
   }
   return {duplicate,keepWest,rows};
 });
-console.log(JSON.stringify({basis:"synthetic_static_server_suspension",
+console.log(JSON.stringify({basis:moving?"synthetic_moving_server_suspension":"synthetic_static_server_suspension",
   revision:execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}).trim(),
   sha256:createHash("sha256").update(bytes).digest("hex"),results},null,2));
