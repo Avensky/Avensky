@@ -167,8 +167,37 @@ function clipSegment(a: V3, b: V3, {points,det}: GroundFace) {
 }
 
 type Surface = Peak["ground"] & {triangle:number};
-type Conflict = {fraction:number; xz:[number,number]; lower:Surface; upper:Surface};
+export type GroundConflict = {xz:[number,number]; lower:Surface; upper:Surface};
+type Conflict = GroundConflict & {fraction:number};
 type Interval = {lo:number; hi:number; face:GroundFace};
+
+function layerRange(faces:Iterable<GroundFace>, p:V3) {
+  let lower:Surface|undefined, upper:Surface|undefined;
+  for (const {id,triangle,points,det} of faces) {
+    const y=height(points,det,p);
+    if (!lower || y<lower.y) lower={kind:"terrain",id,triangle,y};
+    if (!upper || y>upper.y) upper={kind:"terrain",id,triangle,y};
+  }
+  const conflictAt:GroundConflict|null=lower && upper && upper.y-lower.y>1e-5
+    ? {xz:[p[0],p[2]],lower,upper} : null;
+  return {upper,conflictAt};
+}
+
+// The general land survey picks the topmost surface. A contour needs a
+// single ground layer, including at shared triangle edges and vertices.
+export function terrainPointReview(ground:LayoutObject[]) {
+  const candidatesFor=indexGround(ground);
+  return (x:number,z:number)=>{
+    const p:V3=[x,0,z];
+    const active=[];
+    for (const face of candidatesFor(bounds([p]))) {
+      const {points:[a,b,c],det}=face;
+      const v=cross(a,p,c)/det, w=cross(a,b,p)/det;
+      if (Math.min(v,w,1-v-w)>=-1e-7) active.push(face);
+    }
+    return layerRange(active,p);
+  };
+}
 
 // Height differences are linear between endpoints. Compare the full
 // range at each endpoint. A middle layer may agree with both extremes
@@ -188,15 +217,8 @@ function layerConflict(intervals:Interval[], point:(t:number)=>V3): Conflict | n
     }
     // End faces still participate at a shared seam.
     if (active.size>1) {
-      const p=point(t);
-      let lower:Surface|undefined, upper:Surface|undefined;
-      for (const {id,triangle,points,det} of active) {
-        const y=height(points,det,p);
-        if (!lower || y<lower.y) lower={kind:"terrain",id,triangle,y};
-        if (!upper || y>upper.y) upper={kind:"terrain",id,triangle,y};
-      }
-      if (lower && upper && upper.y-lower.y>1e-5)
-        return {fraction:t,xz:[p[0],p[2]],lower,upper};
+      const {conflictAt}=layerRange(active,point(t));
+      if (conflictAt) return {fraction:t,...conflictAt};
     }
     for (;i<j;i++) if (!events[i].enter) active.delete(events[i].face);
   }

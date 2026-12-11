@@ -1,4 +1,5 @@
 import type { LayoutObject, V3 } from "../../document/layoutDocument.ts";
+import { terrainPointReview, type GroundConflict } from "./pavementReview.ts";
 import { landSurvey } from "../landSurvey.ts";
 import { distance } from "../linkCurves.ts";
 
@@ -7,7 +8,7 @@ import { distance } from "../linkCurves.ts";
 export type Ground =
   | { kind: "measured"; y: number; source: string; datum: string }
   | { kind: "terrain"; y: number }
-  | { kind: "unsurveyed" };
+  | { kind: "unsurveyed"; conflictAt?: GroundConflict };
 export type Candidate = { design: V3; ground: Ground };
 
 export function terrainReader(objects: LayoutObject[]) {
@@ -15,6 +16,17 @@ export function terrainReader(objects: LayoutObject[]) {
   return (x: number, z: number): Ground => {
     const y = survey(x, z);
     return y === undefined ? { kind: "unsurveyed" } : { kind: "terrain", y };
+  };
+}
+
+// Contours cannot choose a deck by height alone. Preserve terrainReader
+// for previews which separately quantify overlapping area on every tile.
+export function contourReader(objects: LayoutObject[]) {
+  const survey = terrainPointReview(objects);
+  return (x: number, z: number): Ground => {
+    const { upper, conflictAt } = survey(x, z);
+    if (conflictAt) return { kind: "unsurveyed", conflictAt };
+    return upper ? { kind: "terrain", y: upper.y } : { kind: "unsurveyed" };
   };
 }
 

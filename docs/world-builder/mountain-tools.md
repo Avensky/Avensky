@@ -19,7 +19,7 @@ No district geometry, GIS, link permissions or runtime changes.
    observations carry `kind: "measured"`, source and datum. Every candidate
    keeps its assumed `design: [x,y,z]` separate. Neither ground nor the
    approximate Soledad summit establishes a deck height.
-3. A5.2 calls `contourPath(rows, .16, { read: terrainReader(objects), maxStepM: 1 })` with one fixed candidate at each end.
+3. A5.2 calls `contourPath(rows, .16, { read: contourReader(objects), maxStepM: 1 })` with one fixed candidate at each end.
    Alternatives should form a narrow corridor with legal transitions
    between successive rows. The integrated absolute correction
    is a centerline area proxy. It cannot detect gaps between samples,
@@ -570,3 +570,28 @@ checks passed. Reproduce the new cases from frontend with
 `node --test tests/mountain-strip.test.mjs`. Offline only. Next, compare
 the contour candidate selection against ambiguous ground before
 sculpting. Actual Highland and Soledad inputs remain outstanding.
+
+## A5.2 · Conflicting contour samples · parent `e583f67fbc542315cf5b94d727f09ecb4e1967e8`
+
+For #542 at `020718da24fd9133adc8707803a55ffdae196d3f`, build one
+`read = contourReader(objects)` per projected ground selection. Use
+`read(x,z)` both for terrain-derived row candidates and for interior
+samples. Keep independently measured observations separate. A conflict
+returns `kind: "unsurveyed"` with `conflictAt` giving the plan coordinates,
+both terrain IDs, triangle indices and heights. A hole has no witness.
+The contour solver skips either reading. The ordinary highest-surface
+reader stays available for sculpt previews that separately report
+ambiguous earthwork.
+
+The parent selected a straight synthetic route despite an overlapping
+lower grid 3 m beneath it. Both input orders now select the supported
+detour. With the detour removed, row 1 blocks. The point and edge
+reviews share the 10 micrometre height spread check. An agreeing middle
+layer cannot mask disagreement on either side of it.
+
+Node 24.22.3 passed all 95 tests in the five suites above with no skips,
+plus changed-file ESLint and strict mountain TypeScript. Reproduce with
+`node --test tests/mountain-tools.test.mjs` from frontend. These are
+offline synthetic checks. No Highland or Soledad survey, installed
+geometry, driving or device results. Next check a narrow conflicting
+interval between point samples before accepting a contour span.

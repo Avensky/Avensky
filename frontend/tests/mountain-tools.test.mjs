@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { wheelTracks } from "../src/worldBuilder/generation/mountain/tracks.ts";
 import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
-import { contourPath, terrainReader } from "../src/worldBuilder/generation/mountain/corridor.ts";
+import { contourPath, contourReader, terrainReader } from "../src/worldBuilder/generation/mountain/corridor.ts";
 import { easeProfile } from "../src/worldBuilder/generation/mountain/profile.ts";
 import { shoulderSection } from "../src/worldBuilder/generation/mountain/shoulder.ts";
 
@@ -173,3 +173,38 @@ for (const [name,width,base,clearance] of [["low car",1.6,2.6,.10],["truck",2,6,
     assert.equal(peak(high) > clearance,name === "low car");
   });
 }
+
+test("conflicting collision layers block the cheap contour before sculpting",()=>{
+  const patch=(id,y,x0,x1,z0,z1)=>terrainPatch(id,id,[z0,z1].map(z=>
+    [x0,x1].map(x=>[x,y,z])),"#888888");
+  const base=patch("ground",0,0,20,-1,5);
+  const buried=patch("lower",-3,4,6,-1,1);
+  const rows=[[point(0,0,0)],[point(10,0,0),point(10,0,4)],[point(20,0,0)]];
+  for (const pieces of [[base,buried],[buried,base]]) {
+    assert.deepEqual(terrainReader(pieces)(5,0),terrain(0));
+    const read=contourReader(pieces);
+    const survey={read,maxStepM:6};
+    assert.equal(contourPath(rows,.16,survey).samples[1],rows[1][1]);
+    assert.deepEqual(contourPath([rows[0],[rows[1][0]],rows[2]],.16,survey),{blockedRow:1});
+    const sample=read(5,0);
+    assert.equal(sample.kind,"unsurveyed");
+    assert.ok(!("y" in sample));
+    assert.deepEqual(sample.conflictAt.xz,[5,0]);
+    assert.equal(sample.conflictAt.lower.id,"lower");
+    assert.equal(sample.conflictAt.upper.id,"ground");
+    assert.equal(sample.conflictAt.lower.y,-3);
+    assert.ok(Number.isInteger(sample.conflictAt.upper.triangle));
+    assert.deepEqual(read(5,2),terrain(0));
+  }
+});
+
+test("point survey distinguishes an empty cell, an agreeing seam and a three-layer conflict",()=>{
+  const layer=(id,y)=>terrainPatch(id,id,[[[30,y,0],[34,y,0]],[[30,y,4],[34,y,4]]],"#888888");
+  const base=layer("base",0), high=layer("high",.000008), low=layer("low",-.000008);
+  const read=contourReader([base,high,low]);
+  assert.deepEqual(read(35,2),missing);
+  assert.equal(read(32,2).kind,"unsurveyed");
+  assert.deepEqual(contourPath([[point(32,0,2,read(32,2))],[point(33,0,2)]]),{blockedRow:0});
+  near(contourReader([base,high])(32,2).y,.000008);
+  assert.deepEqual(contourReader([base,{...low,solid:false}])(32,2),terrain(0));
+});
