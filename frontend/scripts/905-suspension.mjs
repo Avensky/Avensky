@@ -110,7 +110,8 @@ const results=data.map(({duplicate,keepWest,paths},i)=>{
     if (rails) {
       const layout=alignments.get(keepWest);
       for (const [name,objects] of Object.entries(layout)) {
-        const measurements=measureRailTraces(objects,rows.map(row=>row.railTrace));
+        const measurements=measureRailTraces(objects,rows.map(row=>row.railTrace),
+          {clearanceToleranceM:name === "medianFitted" ? .003 : null});
         rows.forEach((row,k)=>{
           row.rails??={};
           row.rails[name]=measurements[k];

@@ -1816,3 +1816,25 @@ cover recorded offline server poses and interpolated chassis screening.
 Next subdivide the near-minimum intervals to narrow the clearance range
 before deciding whether the synthetic opening needs adjustment. Surveyed
 deck ownership and station heights for 57 0784L/R remain outstanding.
+
+### R06 · Bound the minimum between recorded poses
+
+Parent `e424d5ba6d237d69f26087b92236f5c2d57eae13`. Both moving replay
+commands above now request a 3 mm bracket for each fitted median. The
+screen subdivides intervals whose motion allowance could still affect
+the minimum. It reports the achieved lower and sampled upper bounds,
+including whether the requested width was met at the subdivision limit.
+
+All 12 nonduplicate BRZ/Sierra runs met the requested width, retained four
+loaded wheels, and matched their parent server measurements. Across the
+runs the smallest minimum was bounded between 36.180 and 39.146 mm,
+rounded outwards. It belongs to the Sierra turning from westbound SR 905
+to southbound I-5 with the western layout retained. The controlling lower
+bound came from the first sixteenth of ticks 501–502. The largest bracket
+width across all runs was 2.996 mm. All 55 focused tests and changed-file
+lint passed. These values apply to the specified interpolation of offline
+server poses against the synthetic divider.
+
+Keep the opening for a force-coupled replay with the divider physically
+present. This study supplies neither a construction clearance criterion
+nor the missing lane-level deck survey for 57 0784L/R.

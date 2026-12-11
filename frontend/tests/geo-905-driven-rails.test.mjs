@@ -64,3 +64,15 @@ test("the controlling clear interval identifies the limiting sample and subdivis
   assert.equal(witness.lowerM,intervals.minCertifiedM);
   assert.ok(Math.abs(witness.sample.distanceM-witness.movementAllowanceM-.001-witness.lowerM)<1e-9);
 });
+
+test("refinement brackets the interior minimum and reports unattained precision",async()=>{
+  await RAPIER.init();
+  const trace={half:[.5,.5,.5],poses:[[-2,1.1,0,0,0,0,1],[2,1.1,0,0,0,0,1]]};
+  const measure=tol=>measureRailTraces([box("foot",0)],[trace],{clearanceToleranceM:tol})[0];
+  const {minimum,intervals}=measure(.012);
+  const bracket=intervals.minimumClearance;
+  assert.ok(minimum.distanceM>1);
+  assert.ok(bracket.lowerM<=.10001 && bracket.upperM>=.09999);
+  assert.ok(bracket.upperM-bracket.lowerM<=.012 && bracket.withinTolerance);
+  assert.equal(measure(.0001).intervals.minimumClearance.withinTolerance,false);
+});

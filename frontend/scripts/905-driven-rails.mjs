@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { makeWorld } from "../tests/fixtures/threeCityCollisionWorld.mjs";
 
-export function measureRailTraces(objects,traces) {
+export function measureRailTraces(objects,traces,{clearanceToleranceM=null}={}) {
   assert.ok(objects.length && objects.every(o=>o.solid));
+  assert.ok(clearanceToleranceM===null || (Number.isFinite(clearanceToleranceM) && clearanceToleranceM>0));
   const world=makeWorld({objects});
   try {
     return traces.map(({half,poses})=>{
@@ -38,6 +39,8 @@ export function measureRailTraces(objects,traces) {
       // This bounds a rigid box only on the specified interpolation:
       // linear centre travel and shortest-arc rotation between recorded poses.
       const intervals={clear:0,overlap:0,unresolved:0,firstConcern:null,minCertifiedM:null,controllingClearInterval:null};
+      const endpoints=poses.map(nearest);
+      let sampledUpperM=endpoints.reduce((best,hit)=>Math.min(best,hit.distanceM),Infinity);
       function inspect(a,b,left,right,depth,start,end) {
         if (left.distanceM<=0) return {kind:"overlap",rail:left.id,fraction:start};
         if (right.distanceM<=0) return {kind:"overlap",rail:right.id,fraction:end};
@@ -50,7 +53,10 @@ export function measureRailTraces(objects,traces) {
         // the half-interval rotation chord away from its nearer endpoint.
         const movement=travel/2+2*radius*Math.sin(angle/4);
         const lowerM=Math.min(left.distanceM,right.distanceM)-movement-.001;
-        if (lowerM>0) {
+        // Refine only leaves that could control the global minimum. If the
+        // depth cap intervenes, retain the actual bracket achieved.
+        const needsRefinement=clearanceToleranceM!==null && sampledUpperM-lowerM>clearanceToleranceM;
+        if (lowerM>0 && (!needsRefinement || depth===8 || movement===0)) {
           const useLeft=left.distanceM<=right.distanceM;
           const endpoint=useLeft?left:right;
           return {kind:"clear",lowerM,fractionRange:[start,end],sample:{
@@ -62,6 +68,7 @@ export function measureRailTraces(objects,traces) {
         const norm=Math.hypot(...midQ);
         const mid=[...a.slice(0,3).map((v,i)=>(v+b[i])/2),...midQ.map(v=>v/norm)];
         const middle=nearest(mid),halfway=(start+end)/2;
+        sampledUpperM=Math.min(sampledUpperM,middle.distanceM);
         if (middle.distanceM<=0) return {kind:"overlap",rail:middle.id,fraction:halfway};
         const first=inspect(a,mid,left,middle,depth+1,start,halfway);
         if (first.kind==="overlap") return first;
@@ -71,8 +78,8 @@ export function measureRailTraces(objects,traces) {
         return first.lowerM<=second.lowerM?first:second;
       }
       let previous;
-      for (const [i,pose] of poses.entries()) {
-        const closest=nearest(pose);
+      for (const [i,closest] of endpoints.entries()) {
+        const pose=poses[i];
         if (previous) {
           const result=inspect(poses[i-1],pose,previous,closest,0,0,1);
           intervals[result.kind]++;
@@ -86,6 +93,11 @@ export function measureRailTraces(objects,traces) {
         previous=closest;
         if (closest.distanceM<=0) contactTicks++;
         if (!minimum || closest.distanceM<minimum.distanceM) minimum={...closest,tick:i+1};
+      }
+      if (clearanceToleranceM!==null && intervals.clear>0 && intervals.clear===poses.length-1) {
+        const lowerM=intervals.minCertifiedM;
+        intervals.minimumClearance={lowerM,upperM:sampledUpperM,toleranceM:clearanceToleranceM,
+          withinTolerance:sampledUpperM-lowerM<=clearanceToleranceM};
       }
       return {samples:poses.length,contactTicks,minimum,intervals};
     });
