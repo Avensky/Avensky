@@ -15,14 +15,19 @@ export function collisionTrackReader(tiles: readonly {proposed: LayoutObject; pa
     return {...proposed, terrain:{...grid,columns:2,points}};
   });
   const surface = terrainPointReview(pavement);
+  function coverageIssue(span: ReturnType<typeof surface.reviewSpan>, segment: number, segmentStartM: number) {
+    if (span.conflictAt) return {issue:"conflicting-surfaces",segment,witness:span.conflictAt} as const;
+    if (span.unknownM>1e-9) return {issue:"coverage-gap",segment,segmentStartM,gaps:span.gaps} as const;
+  }
+  const sectionCoverageIssue=(a:V3,b:V3)=>coverageIssue(surface.reviewSpan(a,b),0,0);
   const read = (track: readonly V3[]) => {
     const path: V3[] = [];
     let segmentStartM=0;
     for (let i = 1; i < track.length; i++) {
       const a = track[i - 1], b = track[i];
       const span = surface.reviewSpan(a, b);
-      if (span.conflictAt) return { issue: "conflicting-surfaces", segment:i-1, witness:span.conflictAt } as const;
-      if (span.unknownM > 1e-9) return { issue: "coverage-gap", segment:i-1, segmentStartM, gaps:span.gaps } as const;
+      const issue=coverageIssue(span,i-1,segmentStartM);
+      if (issue) return issue;
       const length = distance(a,b);
       const stations = [0, ...span.stations!, 1].sort((u,v)=>u-v);
       let previous = -Infinity;
@@ -57,5 +62,5 @@ export function collisionTrackReader(tiles: readonly {proposed: LayoutObject; pa
     }
     return {path} as const;
   };
-  return Object.assign(read,{axleMeshStations:surface.axleMeshStations});
+  return Object.assign(read,{axleMeshStations:surface.axleMeshStations,sectionCoverageIssue});
 }

@@ -133,3 +133,23 @@ test("a skewed mesh edge lowering one tire exposes an axle obstruction between s
     }
   }
 });
+
+test("an interior survey gap between supported axle sections remains unknown",()=>{
+  const input=JSON.parse(readFileSync(new URL("./fixtures/mountain-synthetic-interior-gap.json",import.meta.url)));
+  for (const reverse of [false,true]) {
+    const centerXZ=reverse ? input.centerXZ.toReversed() : input.centerXZ;
+    const report=hillsideSupport({...input,centerXZ},review);
+    for (const v of report.vehicles) {
+      assert.ok(v.tracks.every(t=>t.passes));
+      assert.equal(v.passes,false);
+      assert.equal(v.transverse.evidence.issue,"coverage-gap");
+      const station=v.transverse.stationM;
+      assert.ok(Math.abs((reverse ? 10-station : station)-2.0625)<1e-5);
+      const missingM=v.transverse.evidence.gaps.reduce((sum,gap)=>sum+gap.lengthM,0);
+      assert.ok(Math.abs(missingM-.375)<1e-5);
+    }
+    const filled=structuredClone(input);
+    filled.strips[3][0]=filled.strips[2][1];
+    assert.ok(hillsideSupport({...filled,centerXZ},review).passes);
+  }
+});

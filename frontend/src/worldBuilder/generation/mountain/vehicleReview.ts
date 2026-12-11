@@ -52,13 +52,22 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
     const half = probe.trackWidthM/2;
     const stations = read.axleMeshStations(a,b,half);
     for (const center of centerline.path) stations.add(Math.hypot(center[0]-a[0],center[2]-a[2]));
+    const axleAt=(along:number):[V3,V3]=>{
+      const x=a[0]+along*dx/length, z=a[2]+along*dz/length;
+      return [[x-nx*half,0,z-nz*half],[x+nx*half,0,z+nz*half]];
+    };
+    let previous=0;
     for (const along of [...stations].sort((u,v)=>u-v)) {
-      const atM = stationM + along;
-      const center = [a[0]+along*dx/length, 0, a[2]+along*dz/length];
-      const section = read([
-        [center[0]-nx*half, 0, center[2]-nz*half],
-        [center[0]+nx*half, 0, center[2]+nz*half],
-      ]);
+      // The cuts at either end of a missing strip can both be fully supported.
+      // Probe the open interval for missing or conflicting pavement evidence.
+      if (along-previous>1e-9) {
+        const mid=(previous+along)/2;
+        const evidence=read.sectionCoverageIssue(...axleAt(mid));
+        if (evidence) return {passes:false,stationM:stationM+mid,segment,cut:"transverse",evidence};
+      }
+      previous=along;
+      const atM=stationM+along;
+      const section=read(axleAt(along));
       if (section.issue) return {passes:false, stationM:atM, segment, cut:"transverse", evidence:section};
       const first = section.path[0], last = section.path.at(-1)!;
       for (const point of section.path) {

@@ -1148,3 +1148,33 @@ identifies an NGVD 29 curb benchmark at Via Capri. The surveyor limits the
 map's intended use to the design project. The benchmark supplies a datum
 reference only. The next site test still needs source-cleared pavement
 observations spanning both wheel paths on SS-027627.
+
+#### Via Capri handoff — missing pavement between supported axle sections
+
+On validation parent `8ca5cb850f45e328daded1d2ebb74a6e017af8dc`, both
+vehicle profiles passed a synthetic hillside with a hole between their
+tire paths. The hole was 0.125 m long by 0.375 m wide. Its leading and
+trailing edges both had support. The axle review now checks transverse
+coverage halfway between successive mesh stations as well as at the
+stations. In both directions, both vehicles report a coverage gap at the
+same physical point, 2.0625 m from the uphill alignment's start. Filling
+the missing strip makes the control pass. This is a static coverage check.
+
+Changed files are the mountain modules `collisionTrack.ts` and
+`vehicleReview.ts`, `mountain-hillside-support.test.mjs`, its new
+`mountain-synthetic-interior-gap.json` fixture and this record.
+All 130 offline tests passed with zero skips. Reproduce from the repository
+root with Node 24 and a #542 checkout at
+`2f2ef36784baa92f0d3927459be7a444dbef3b5c`:
+
+```sh
+node --test --test-concurrency=1 frontend/tests/mountain-*.test.mjs frontend/tests/terrain-cut*.test.mjs frontend/tests/scenic-road*.test.mjs
+roads="$ROAD_CHECKOUT/frontend/src/worldBuilder/roads"
+node frontend/scripts/mountain-hillside-support.mjs frontend/tests/fixtures/mountain-synthetic-interior-gap.json "$roads/regionalRoadNetwork.ts" "$roads/roadClearance.ts"
+```
+
+The CLI exits 1 for this deliberate gap. **Via Capri survey blocker:** #542
+survey intake still needs a reuse-cleared, datum-referenced strip of actual
+pavement on SS-027627 covering the full axle width. A5's next site test is
+the same command with that strip, recording the first unsupported station
+or the limiting clearance for each profile.
