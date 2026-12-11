@@ -815,3 +815,58 @@ Five server road-assist tests passed. All 24 client skid comparisons matched
 the parent receipts byte for byte. Removing the untagged runs caused the
 comparison to fail. Next sample per-wheel wet grip and patch position around
 the first divergent skid receipt to locate the source of the asymmetry.
+
+## DR-01 · Replay a recorded control gesture on the server
+
+Branch `pipeline/driving-and-towing`, parent
+`9ffb49996b64a4a59967f4ee77fd08ebc8abe4c4`. The standalone controls
+fixture can now record a three-second steering and e-brake gesture.
+Its local JSON contains relative times, steer, throttle, brake, raw and
+send-buffered cable, the selected device and the fixture build's Git revision.
+It samples the production input controls on a local timer. The server
+replays the two cable channels separately on the same 19 m/s FR-S entry,
+with matched steering and pedals. The receipt reports first drift tick,
+peak absolute yaw rate and the input evidence type.
+
+| Offline input | Raw first drift tick | Buffered first drift tick | Peak yaw rate, raw / buffered (rad/s) |
+| --- | --- | ---: | ---: |
+| 90-sample synthetic control | No activation | 20 | 0.417 / 0.774 |
+| 151-sample simulated keyboard DOM capture | No activation | 23 | 0.442 / 0.693 |
+
+The simulated keyboard pressed and released B between timer samples. Three
+buffered cable samples spanned 300–340 ms. Both isolated server replays
+passed and ended with zero cable pressure. All 31 focused client tests
+passed. The isolated browser fixture built successfully. These are offline
+results with synthetic input. Physical input feel, browser scheduling on
+hardware and the red tow truck's two-player attachment remain open.
+
+Reproduce the keyboard DOM capture and server comparison from the repo root:
+
+```sh
+scratch=$(mktemp -d)
+(cd frontend && AVENSKY_CONTROL_TEST_OUTPUT="$scratch/events.json" node --test tests/physical-controls.test.mjs tests/driving-ebrake-tap.test.mjs tests/driver-steering.test.mjs tests/ebrake-isolation.test.mjs tests/skid-trail.test.mjs)
+cargo test --locked --manifest-path avenlab-server/Cargo.toml frs_control_sample_replay -- --nocapture
+AVENSKY_CONTROL_CAPTURE="$scratch/events.json" cargo test --locked --manifest-path avenlab-server/Cargo.toml frs_control_sample_replay -- --nocapture
+```
+
+For the device handoff, build from a clean checkout of the tested revision:
+
+```sh
+fixture=$(mktemp -d)
+node frontend/scripts/audit-towing-controls.mjs --build "$fixture"
+python3 -m http.server 4178 --bind 127.0.0.1 --directory "$fixture"
+```
+
+Open `http://127.0.0.1:4178/tests/fixtures/towing-controls.html?driving-replay`
+on the test host. Choose the input being used, start neutral, steer, tap the
+cable, then release all inputs before recording ends. Save the JSON locally
+and run the last Cargo command with its path. The device field records the
+operator's selection. Report the actual device, gesture direction, capture
+revision and replay commit with each result.
+
+Changed files are the existing towing fixture build script and JSX entry,
+the new `driving-control-capture.jsx` recorder, `physical-controls.test.mjs`,
+`road_assists_test.rs` and this checkpoint. **Next owner:** physical-control
+tester, capture one keyboard gesture on the isolated fixture. DR-01 replays
+it on the same commit before comparing the opposite steering direction,
+controller and touch. The physical acceptance gate remains open.

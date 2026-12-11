@@ -391,3 +391,97 @@ fn drift_brake_frs_turn_in() {
         }
     }
 }
+
+#[test]
+fn frs_control_sample_replay() {
+    #[derive(serde::Deserialize)]
+    struct Capture {
+        version: u32, basis: String, device: String, revision: Option<String>,
+        // Relative milliseconds, steer, throttle, brake, raw cable, buffered cable.
+        samples: Vec<[f64; 6]>,
+    }
+    let file = std::env::var_os("AVENSKY_CONTROL_CAPTURE");
+    let capture: Capture = if let Some(path) = &file {
+        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+    } else {
+        // A detected digital tap entirely between two browser samples.
+        let samples = (0..90).map(|i| [
+            i as f64 * 1000. / 60., if (10..44).contains(&i) { 0.34 } else { 0. },
+            if (1..80).contains(&i) { 0.32 } else { 0. }, 0., 0.,
+            if (15..19).contains(&i) { 1. } else { 0. },
+        ]).collect();
+        Capture { version:1, basis:"synthetic".into(), revision:None, device:"keyboard".into(), samples }
+    };
+    assert_eq!(capture.version, 1);
+    if file.is_some() {
+        assert!(matches!(capture.basis.as_str(), "browser-sample" | "simulated-dom"));
+        assert!(capture.revision.as_ref().is_some_and(|s| s.len()==40 && s.bytes().all(|b| b.is_ascii_hexdigit())),
+            "capture must identify its source revision");
+    }
+    assert!(matches!(capture.device.as_str(),"keyboard" | "gamepad" | "touch"));
+    let samples = &capture.samples;
+    assert!((2..=1000).contains(&samples.len()));
+    assert!((0. ..=50.).contains(&samples[0][0]) && samples.last().unwrap()[0] <= 4000.);
+    for sample in samples {
+        assert!(sample.iter().all(|x| x.is_finite()));
+        assert!(sample[1..3].iter().all(|v| (-1. ..=1.).contains(v)));
+        assert!(sample[3..].iter().all(|v| (0. ..=1.).contains(v)));
+    }
+    if file.is_some() {
+        assert!(samples.last().unwrap()[0] >= 3000., "incomplete capture");
+    }
+    assert!(samples.windows(2).all(|w| w[1][0]>w[0][0] && w[1][0]-w[0][0]<=250.));
+    assert!(samples[0][1..].iter().chain(&samples.last().unwrap()[1..]).all(|v| v.abs()<0.001),
+        "repeat capture with neutral start and end");
+    assert!(samples.iter().any(|r| r[1].abs()>0.05) && samples.iter().any(|r| r[5]>=0.95),
+        "steer and tap the cable during the capture");
+
+    let drive = |cable: usize| {
+        let mut world = PhysicsWorld::new();
+        world.select_map("road_precision").unwrap();
+        let h = world.spawn_vehicle_for_player("driver".into(),[0.;3],"frs","red").unwrap();
+        world.colliders.insert(ColliderBuilder::cuboid(150.,0.5,150.)
+            .translation(vector![0.,24.5,0.]).collision_groups(vehicle_collision_groups(false)).build());
+        world.step(SIMULATION_DT);
+        let v = world.vehicles.get_mut("driver").unwrap();
+        v.cockpit.enabled = true;
+        v.powertrain.engine_requested = true;
+        v.vehicle_flags.insert(VehicleStateFlags::TCS);
+        world.bodies[h].set_position(Isometry::translation(0.,25.+v.config.nominal_chassis_y(0.),-25.),true);
+        for _ in 0..100 { world.step(SIMULATION_DT); }
+        world.bodies[h].set_linvel(Vector::z()*19.,true);
+        let mut next=0;
+        let mut first_drift_tick=None;
+        let mut peak_yaw=0_f32;
+        let hz=crate::physics::SIMULATION_HZ;
+        let ticks=(samples.last().unwrap()[0]*hz/1000.).ceil() as usize+hz as usize+1;
+        for tick in 0..ticks {
+            let ms=tick as f64*1000./hz;
+            while next<samples.len() && samples[next][0]<=ms {
+                let row=samples[next];
+                let packet=crate::state::InputPacket {
+                    r#type:"input".into(), seq:next as u32, dt:SIMULATION_DT,
+                    steer:row[1] as f32,throttle:row[2] as f32,brake:row[3] as f32,handbrake:row[cable] as f32,
+                    vehicleMask:(VehicleStateFlags::ENGINE_ON | VehicleStateFlags::TCS).bits(),
+                    playerMask:0,cockpit_mask:None,parking_brake:None,cabin_mask:None,debug_mask:None,combat:None,
+                };
+                world.apply_player_input_packet("driver",packet);
+                next+=1;
+            }
+            world.step(SIMULATION_DT);
+            if world.vehicles["driver"].cockpit.drift.pitch>0. { first_drift_tick.get_or_insert(tick+1); }
+            peak_yaw=peak_yaw.max(world.bodies[h].angvel().y.abs());
+        }
+        assert_eq!(next,samples.len());
+        assert_eq!(world.vehicles["driver"].cockpit.drift.pressure,0.);
+        serde_json::json!({"firstDriftTick":first_drift_tick,"peakAbsYawRadS":peak_yaw})
+    };
+    let raw=drive(4);
+    let buffered=drive(5);
+    println!("CONTROL {}",serde_json::json!({"device":capture.device,"basis":capture.basis,
+        "captureRevision":capture.revision,"samples":samples.len(),"raw":raw,"buffered":buffered}));
+    if file.is_none() {
+        assert!(raw["firstDriftTick"].is_null());
+    }
+    assert!(buffered["firstDriftTick"].is_number(), "buffered capture did not enter drift on the server");
+}

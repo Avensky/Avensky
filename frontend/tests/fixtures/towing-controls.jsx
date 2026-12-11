@@ -1,3 +1,4 @@
+import { DrivingControlCapture } from './driving-control-capture';
 import { createRoot } from 'react-dom/client';
 import { useEffect } from 'react';
 import { CockpitPanel } from '../../src/ui/Cockpit/CockpitPanel';
@@ -19,6 +20,8 @@ import { encodePackedInput } from '../../src/net/packedInput';
 const entity = { id:'driver', kind:'car', room_id:12, vehicle_id:'sierra',
   position:[0,1,0], rotation:[0,0,0,1], vehicle_mask:0, telemetry_mask:127,
   cockpit_mask:2 << 7, resource_mask:0 };
+const captureControls=new URLSearchParams(window.location.search).has('driving-replay');
+if (captureControls) Object.assign(entity,{vehicle_id:'frs',speed:19,gear:3});
 let tick = 0;
 const frame = () => {
   useNetworkStore.getState().setSnapshot({tick:++tick, entities:[{...entity}]},performance.now());
@@ -84,6 +87,6 @@ function Fixture() {
   },[]);
   return <><GameController/><main className="driving-hud"><section className="audit-controls">
     <Steering showStalks={false}/><Pedals/>
-  </section><VehicleStatusPage/><CombatNotices/></main>{cockpit && <CockpitPanel/>}</>;
+  </section>{captureControls && <DrivingControlCapture vehicle={entity} revision={import.meta.env.VITE_CONTROL_REVISION}/>}<VehicleStatusPage/><CombatNotices/></main>{cockpit && <CockpitPanel/>}</>;
 }
 createRoot(document.querySelector('#root')).render(<Fixture/>);

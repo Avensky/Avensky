@@ -16,7 +16,9 @@ if (process.argv[2] === '--build') {
   const { config } = await loadConfigFromFile(
     { command: 'serve', mode: 'development' }, resolve(root, 'vite.config.ts'));
   await build({
-    configFile: false, root, define: config.define, logLevel: 'error',
+    configFile: false, root, logLevel: 'error',
+    define: { ...config.define, 'import.meta.env.VITE_CONTROL_REVISION': JSON.stringify(
+      execFileSync('git', ['rev-parse', 'HEAD'], { cwd:root, encoding:'utf8' }).trim()) },
     // The driving controls do not mount any of the lazy-loaded worlds or menu
     // editors. An attempt to open one fails against the isolated fixture.
     plugins: [{ name: 'omit-unmounted-scenes',

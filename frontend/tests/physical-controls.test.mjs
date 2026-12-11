@@ -184,6 +184,44 @@ test("physical switches release contact independently of their confirmed system 
           }),
         ),
       );
+    await t.test("capture exports a detected keyboard tap between sample times", async (ctx) => {
+      const {DrivingControlCapture}=await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
+      const vehicle={kind:"car",speed:19};
+      const now=Math.ceil(performance.now());
+      let ms=0, sample;
+      ctx.mock.method(performance,"now",()=>now+ms);
+      ctx.mock.method(globalThis,"setInterval",fn=>{sample=fn;return 1001;});
+      ctx.mock.method(globalThis,"clearInterval",()=>{});
+      ctx.mock.method(document,"hasFocus",()=>true);
+      const {execFileSync}=await import("node:child_process");
+      const revision=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
+      await render(()=>h(DrivingControlCapture,{vehicle,revision}));
+      const button=[...document.querySelectorAll("button")].find(b=>b.textContent==="Record controls");
+      await act(async()=>button.click());
+      const event=(type,code)=>window.dispatchEvent(new dom.window.KeyboardEvent(type,{code,bubbles:true,cancelable:true}));
+      for (ms=20;ms<=3000;ms+=20) {
+        await act(async()=>{
+          if (ms===180) event("keydown","KeyD");
+          if (ms===300) { event("keydown","KeyB"); event("keyup","KeyB"); }
+          if (ms===700) event("keyup","KeyD");
+          sample();
+        });
+      }
+      const link=document.querySelector('a[download="frs-keyboard-controls.json"]');
+      assert.ok(link,document.querySelector("[role=status]")?.textContent);
+      const result=await (await fetch(link.href)).json();
+      assert.equal(result.basis,"browser-sample");
+      assert.equal(result.revision,revision);
+      assert.equal(result.device,"keyboard");
+      assert.equal(result.samples.length,151);
+      assert.ok(result.samples.every(row=>row[4]===0));
+      assert.deepEqual(result.samples.filter(row=>row[5]===1).map(row=>[row[0],row[1]]),[[300,1],[320,1],[340,1]]);
+      if (process.env.AVENSKY_CONTROL_TEST_OUTPUT) {
+        const {writeFileSync}=await import("node:fs");
+        writeFileSync(process.env.AVENSKY_CONTROL_TEST_OUTPUT,JSON.stringify({...result,basis:"simulated-dom"}),{flag:"wx"});
+      }
+      await act(async()=>root.render(null));
+    });
     await t.test(
       "TCS contact clears on release, pointer cancellation, keyup and blur while enabled state remains accessible",
       async () => {
