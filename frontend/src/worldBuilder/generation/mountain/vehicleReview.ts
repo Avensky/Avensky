@@ -89,6 +89,15 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
     if (firstPose <= lastPose) {
       stations.add(firstPose);
       stations.add(lastPose);
+      // A wheel entering a dip changes the support plane half a wheelbase
+      // away from the mesh edge. Its midpoint can lie within a planar face.
+      if (lastPose - firstPose > 1e-9) {
+        for (const offset of [-halfBase, halfBase]) {
+          const start = centerAt(firstPose + offset), end = centerAt(lastPose + offset);
+          for (const travel of read.axleMeshStations(start, end, half))
+            stations.add(Math.min(lastPose, firstPose + travel));
+        }
+      }
     }
     let previous=0;
     for (const along of [...stations].sort((u,v)=>u-v)) {

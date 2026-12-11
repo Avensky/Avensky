@@ -1290,3 +1290,40 @@ traffic lane. No survey elevations were imported. #542 survey intake owns
 that input. A5's next site test is the command above with one dated,
 datum-referenced, reuse-cleared strip covering both wheel tracks and the
 pavement between them. [City-hosted survey sheet](https://www.sandiego.gov/sites/default/files/attachment_-_3_0.pdf#page=4)
+
+#### Via Capri handoff — wheel support when an axle enters a dip
+
+On #579 parent `6b935d8bbc1c19e0e6e92cf87fe38e035c979899`, the
+synthetic crowned tangent in `mountain-synthetic-axle-dip.json` passed
+the low car with 14 mm of midbody clearance. The probe sampled the
+middle of the car as it crossed pavement rows. It missed the pose when
+one axle reached the 100 mm dip and the middle was between rows.
+
+The static screen now also samples wheelbase midpoints at front and rear
+axle mesh crossings on straight runs. Using #542's geometry interface at
+`d3ce93caf1e0250047202a76409017efd61e6178`, the low car's smallest
+sampled margin was **−1 mm at 7.3 m**, while the truck retained **199 mm
+at 9 m**. The individual tire tracks passed on both profiles. The focused
+test also checks the reversed alignment with an extra collinear station.
+
+Changed files are `vehicleReview.ts`, `mountain-hillside-support.test.mjs`,
+the named JSON fixture and this checkpoint. Reproduce from the #579
+repository root on Node 24, with ROAD_CHECKOUT pointing at the #542 revision above.
+
+```sh
+node --test --test-concurrency=1 frontend/tests/mountain-*.test.mjs frontend/tests/terrain-cut*.test.mjs frontend/tests/scenic-road*.test.mjs
+roads="$ROAD_CHECKOUT/frontend/src/worldBuilder/roads"
+node frontend/scripts/mountain-hillside-support.mjs frontend/tests/fixtures/mountain-synthetic-axle-dip.json "$roads/regionalRoadNetwork.ts" "$roads/roadClearance.ts"
+```
+
+All 134 offline tests passed, with zero skips. The CLI exits 1 for the
+fixture's deliberate car obstruction. Fixture SHA-256 is
+`aa9fe4ae5d8e6fbb2eccf008d23c87c74ddd46702050486465f031b136f30e2c`.
+These sampled static margins apply only to the generated fixture.
+
+**SS-027627 survey blocker.** The #542 route plan still identifies a
+concept. The Via Capri site test needs a dated, reuse-cleared strip of
+observed pavement with frame, vertical datum and coverage across both
+tire paths and the pavement between them. #542 survey intake owns that
+strip. A5 can then run the command above on the surveyed input. Site,
+driven and physical-device acceptance remain open.

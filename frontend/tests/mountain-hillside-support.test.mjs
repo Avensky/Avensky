@@ -206,3 +206,19 @@ test("passing tire tracks on short bends require a supported four-wheel pose",()
     assert.ok(Math.abs(report.vehicles[1].transverse.midbodyWorst.stationM-3)<1e-9);
   }
 });
+
+test("an axle in a dip reduces midbody clearance between pavement rows",()=>{
+  const input=JSON.parse(readFileSync(new URL("./fixtures/mountain-synthetic-axle-dip.json",import.meta.url)));
+  for (const centerXZ of [input.centerXZ, [[12,0],[6.5,0],[0,0]]]) {
+    const [car,truck]=hillsideSupport({...input,centerXZ},review).vehicles;
+    assert.ok(car.tracks.every(track=>track.passes));
+    assert.ok(car.transverse.worst.marginM>0);
+    assert.equal(car.passes,false);
+    assert.equal(truck.passes,true);
+    for (const [vehicle,halfBase,margin] of [[car,1.3,-.001],[truck,3,.199]]) {
+      const witness=vehicle.transverse.midbodyWorst;
+      assert.ok(Math.abs(Math.abs(witness.point[0]-6)-halfBase)<1e-5);
+      assert.ok(Math.abs(witness.marginM-margin)<1e-6);
+    }
+  }
+});
