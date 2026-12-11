@@ -429,3 +429,39 @@ The preceding commands passed 83 Node tests and two Python tests.
 The report repeated byte for byte. No browser or physical contact test.
 Next, check the emitted rail IDs and solid masks against an independent
 server export, with special attention to prefix-based bridge replacements.
+
+### Editor and server guardrail comparison (base 75553596d7e385519ce8ddab5178c728acd562b7)
+
+Run from the repository root with Node 24.22.3, frontend dependencies,
+stable Cargo, the server's locked dependencies cached locally and
+directory symlinks available. The comparison runs one Rust test in a
+temporary project. It uses the server's own rail expansion and never
+starts a game server. The JSON report lists discrepancies by layout and
+rail ID. A mismatch, duplicate identity or incomplete export fails the run.
+
+```bash
+CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_TEST_CODEGEN_UNITS=16 CARGO_INCREMENTAL=0 node scripts/assets/guardrail_parity.mjs
+node --test scripts/assets/test_guardrail_parity.mjs
+```
+
+Across 20 saved layouts, all 16,369 records agreed on ID, piece, solid
+flag and number of solid boxes. The 14,820 active records include 14,764
+highway panels and 56 downtown barriers. The server keeps 1,549 compact
+parents inactive to preserve indices. The audit accounts for those parents
+separately from the panels that replace them.
+
+Five extra synthetic cases cover Summit Crossing. A matching embedded
+prefix kept 134 editable shoulder panels plus 65 fitted panels. An unrelated
+prefix retained all 199 fitted panels. Hidden walls emitted none. Both
+visual-only variants emitted 199 panels with collision disabled.
+
+Two Rust exports matched byte for byte. The expanded Node suite passed
+87 tests. Both Python
+atlas tests passed. The catalog audit found no gaps at 3,006 tunnel floor
+probes. The four tunnel file sizes remain unavailable. The coastal budget
+still leaves 280,960 bytes against a smallest registered tree of 5,142,280
+bytes. These are metadata and offline checks. No texture downloads, GPU
+timings, server impacts or physical-device tests.
+
+Next, compare the actual editor and Rust collision box transforms. Matching
+identities and counts cannot rule out a shifted, tilted or resized box.

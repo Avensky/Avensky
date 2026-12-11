@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {compareMasks,editorMasks,parityReport,railCases} from "./guardrail_parity.mjs";
+
+test("equal totals cannot hide missing, extra, disabled or changed rail masks",()=>{
+  const rows=["a","b","c","d"].map(id=>[id,"rail-bend-a",true,7]);
+  assert.deepEqual(compareMasks(rows,rows.toReversed()),{rows:4,active:4,issues:[]});
+  const altered=structuredClone(rows);
+  altered[0][0]="extra";
+  altered[1][1]="rail-bend-b";
+  altered[2][2]=false;
+  altered[3][3]--;
+  const issues=compareMasks(rows,altered).issues;
+  assert.deepEqual(issues.map(i=>i.id),["a","b","c","d","extra"]);
+  assert.equal(issues[0].server,null);
+  assert.equal(issues[4].editor,null);
+  assert.throws(()=>compareMasks(rows,[...rows,rows[0]]),/Duplicate/);
+  assert.throws(()=>compareMasks(rows,[["a","rail-bend-a",1,7]]),/Malformed/);
+});
+
+test("embedded Summit shoulders suppress only the matching bridge's outer runs",()=>{
+  const cases=railCases();
+  const masks=name=>editorMasks(cases.find(c=>c.name===name).layout.objects);
+  const fitted=rows=>rows.filter(([id])=>id.startsWith("@"));
+  const own=masks("prefixed"), foreign=masks("foreign-prefix");
+  assert.equal(fitted(own).length,65);
+  assert.equal(fitted(foreign).length,199);
+  assert.equal(own.filter(([id])=>id.startsWith("land-12-river-rail-")).length,134);
+  assert.ok(own.every(r=>r[2] && r[3]===1));
+  for (const name of ["visual-only","disabled"]) {
+    const rows=masks(name);
+    assert.equal(rows.length,199);
+    assert.ok(rows.every(r=>!r[2]));
+  }
+  assert.deepEqual(masks("hidden"),[]);
+});
+
+test("server retains deactivated compact parents alongside the editor's active panels",()=>{
+  const {layout}=railCases().find(c=>c.name==="summit_crossing");
+  const rows=editorMasks(layout.objects);
+  assert.equal(rows.filter(r=>r[2]).length,920);
+  const parents=rows.filter(r=>!r[2]);
+  assert.equal(parents.length,134);
+  for (const [id] of parents) assert.ok(rows.some(r=>r[0]==="@"+id+":0" && r[2]));
+});
+
+test("a synthetic pass cannot replace missing saved output or count a non-box as coverage",()=>{
+  const rail={id:"downtown",piece:"downtown-metal-barrier",solid:true,
+    parts:[{shape:"box"},{shape:"box",solid:false},{shape:"wedge"}]};
+  const saved={name:"test-map",layout:{objects:[rail]}};
+  const mask=editorMasks([rail]);
+  assert.deepEqual(mask,[["downtown","downtown-metal-barrier",true,1]]);
+  assert.throws(()=>parityReport([saved],[]),/Incomplete/);
+  assert.throws(()=>parityReport([{...saved,synthetic:true}],[mask]),/No active/);
+  for (const malformed of [null,{},[null],[[2,"rail",true,1]],[["a",1,true,1]]])
+    assert.throws(()=>parityReport([saved],[malformed]),/Malformed/);
+  const mismatch=parityReport([saved],[[]]);
+  assert.equal(mismatch[0].issues[0].id,"downtown");
+});
