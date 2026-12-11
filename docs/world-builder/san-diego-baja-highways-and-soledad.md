@@ -2212,3 +2212,42 @@ at least the measured deficit and room for easing. Check neighboring pavement
 and parapets before proposing a local opening. World Core's driven crossing
 is pending. This offline screen establishes neither native contact attribution
 nor a traversable connector.
+
+### Internacional exit — verify the port movement before selecting an opening
+
+On World Core `746b99e07df095840efd5a4aa58920160a372abc`, the garage-to-Palm
+route follows four consecutive GPS segments on `bi-ysidro-port-0` from
+`chaparral` to `i5-san-ysidro`. The authored section lists the endpoints
+in the opposite order. The installed pavement allows two-way traffic. The
+source labels the alignment illustrative and the lane count an authoring
+preset. The new probe independently matches the route's entry and exit
+junctions to the projected source endpoints. The differences are 0.000492
+and 0.000322 game metres. These compare two representations in the game.
+
+**Direction evidence outstanding.** GSA's completed-project fact sheet
+identifies the realigned southbound I-5 vehicle connection to Mexico's El
+Chaparral facility and separately describes the northbound inspection lanes.
+It supplies no authorization for a private vehicle to take the reverse of
+the schematic approach directly from the Internacional deck. The geometry
+budget and permission for that particular movement are both unresolved.
+Keep the parapet at the 21–22 chord for this handoff.
+[GSA San Ysidro fact sheet](https://www.gsa.gov/system/files/Overarching%20San%20Ysidro%20Fact%20Sheet%20-%20Dec%2011%202019.pdf#page=1)
+
+Independent Validation can reproduce `chaparral-to-i5-port-direction`
+from #542 using Node 24, the locked frontend dependencies, and CORE set
+to the World Core SHA above:
+
+```sh
+node --test frontend/tests/geo-ysidro*.test.mjs
+node frontend/scripts/ysidro-exit-profile.mjs "$CORE" > port-profile.json
+node -e "const r=require('./port-profile.json'); console.log(r.revision, r.mapBlob, r.movement)"
+```
+
+Ten offline tests passed. Controls cover both travel directions, an
+incomplete route, a discontinuous lane chain and ambiguous endpoints.
+The new movement probe and its test, the exit-profile command and this
+checkpoint are the changed files from parent
+`261d7ebe0932dd5ead37e875e100f9e7a682fcb6`. Road Integration's next
+test is to match a documented northbound passenger-vehicle approach and
+permitted turn to these endpoints before fitting another descent. World
+Core's driven crossing and native parapet attribution remain pending.

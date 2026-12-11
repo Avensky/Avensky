@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
 
 import { screenSideAlignment } from "./ysidro-side-alignment.mjs";
+import { portMovement } from "./ysidro-port-movement.mjs";
 import { compoundPortBudget } from "./ysidro-compound-turn.mjs";
 
 const mapPath = "avenlab-server/src/assets/blocks/binational_practice_colliders.json";
@@ -47,6 +48,12 @@ export async function exitProfile(root, sweepPortTies = false) {
   const start=locateLane(map,{x:1536.044,z:2435.048},Math.PI/2,"road","bi-internacional-deck-0");
   const end=locateLane(map,{x,y,z}), path=lanePath(map,start,end);
   assert.ok(path && path.some((id,i)=>map.lanes[id].road===deckId && map.lanes[path[i+1]]?.road===portId));
+  const targetModule = file => import(pathToFileURL(resolve(root,"frontend/src/worldBuilder",file)));
+  const {bajaCorridors} = await targetModule("roads/bajaCaliforniaCorridors.ts");
+  const {region} = await targetModule("generation/binationalGeo.ts");
+  const section = bajaCorridors.flatMap(corridor => corridor.sections).find(s => s.id === "ysidro-port");
+  assert.ok(section, "missing authored port approach");
+  const movement = portMovement(map,path,byId(portId),section,region.project);
   const points=routePoints(map,path,start.point,end.point);
   const a=points[21], b=points[22];
   assert.ok(Math.hypot(a.x-1558.491,a.z-2431.256,b.x-1547.836,b.z-2422.067)<.01,"re-establish waypoint attribution");
@@ -91,7 +98,7 @@ export async function exitProfile(root, sweepPortTies = false) {
   const departures = sweepPortTies ? Array.from({length:21}, (_, i) => i+1) : [17,18,19,20,21];
   const compound = arrivals.flatMap(arrival => departures.map(
     departure => compoundPortBudget(points,sideDeck,port,departure,arrival)));
-  return {revision,mapBlob,compound,sideAlignments,portToes:toes,bestPortWaypoint:bestTie,lastPortWaypoint:downstream.at(-1),fixture:"internacional-ysidro-exit-21-22",waypoints:[a,b],
+  return {revision,mapBlob,movement,compound,sideAlignments,portToes:toes,bestPortWaypoint:bestTie,lastPortWaypoint:downstream.at(-1),fixture:"internacional-ysidro-exit-21-22",waypoints:[a,b],
     witness:{...witness,parapet:parapetId,parapetY,deckY:deck(witness.x,witness.z),portY:port(witness.x,witness.z)},
     edge:{...edge,fraction:lo,deckY,portY,dropWithoutParapetM:deckY-portY},
     waypoint22:{portY:port(b.x,b.z),gradeLimit:.115,...budget}};
