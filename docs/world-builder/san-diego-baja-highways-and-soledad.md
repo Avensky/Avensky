@@ -2135,3 +2135,37 @@ the exit-profile script, its focused test and this checkpoint from #542 parent
 `f4156286a09ce78543165574af8c2fc79c664fc6`. Road Integration owns the
 next profile from a local side opening to waypoint 47, matching its outgoing
 grade and checking clearance before World Core drives it.
+
+### Port-side alignment from waypoint 19 to 47
+
+The source-only fixture `ysidro-side-alignment` starts on the port side of
+the existing turn, with the incoming tangent at waypoint 19 and outgoing port
+tangent at 47. Its 36 cubic paths vary each endpoint handle from 8 through
+48 m in 8 m increments. For each path the exit-profile command reports
+sampled minimum centerline radius and the downhill distance available after
+each of three tracks leaves the installed deck. The grade calculation uses
+the full 11.5% budget with no allowance for easing. It samples the centerline
+at roughly 0.1 m intervals and uses the last supported sample on each track.
+
+**Offline result on #520 `746b99e07df095840efd5a4aa58920160a372abc`:**
+none of the 36 paths matched both the prior study’s 20 m radius and the
+minimum descent distance across the lane. The 24/32 m handles gave the
+widest minimum radius (19.173 m), but one edge lacked 4.982 m of run.
+Only two curves had enough run on all tracks. The gentler of those, 40/48 m,
+tightened to 7.328 m radius. These results cover this family of illustrative
+game paths only. No barrier opening or installed geometry was changed.
+
+With CORE set as above, reproduce from #542:
+
+```sh
+node frontend/scripts/ysidro-exit-profile.mjs "$CORE"
+node --test frontend/tests/geo-{ysidro-side-alignment,ysidro-mouth-candidate,ysidro-exit-profile,ramp-end-seam,road-surface-seams}.test.mjs
+```
+
+All 14 focused offline tests passed. The new alignment script and its
+controls, exit-profile integration and this checkpoint are the changes from
+`23efc21b0d1b2883e9bfb727a737e95cce072d8e`. Independent Validation can
+reproduce the 24/32 m edge budget. Road Integration retains the connector:
+move the departure earlier on the incoming tangent or use a compound curve,
+then test a locally bounded opening, eased grade and chassis clearance.
+World Core's driven crossing remains pending.

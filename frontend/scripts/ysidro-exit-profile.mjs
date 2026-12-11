@@ -5,6 +5,8 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
 
+import { screenSideAlignment } from "./ysidro-side-alignment.mjs";
+
 const mapPath = "avenlab-server/src/assets/blocks/binational_practice_colliders.json";
 const deckId = "bi-internacional-deck-1", portId = "bi-ysidro-port-0";
 const parapetId = "bi-internacional-deck-parapet--1-20";
@@ -78,7 +80,13 @@ export async function exitProfile(root) {
     waypoint, ...portToe(port,points[waypoint],points[waypoint+1],.115)
   }));
   const bestTie=downstream.reduce((a,b)=>a.requiredMeanGrade<b.requiredMeanGrade?a:b);
-  return {revision,mapBlob,portToes:toes,bestPortWaypoint:bestTie,lastPortWaypoint:downstream.at(-1),fixture:"internacional-ysidro-exit-21-22",waypoints:[a,b],
+  // Start on the port side of the existing turn. Use the last deck sample on
+  // each track to give these plans the most generous available descent length.
+  const sideDeck = landSurvey([byId("bi-internacional-deck-0"),byId(deckId)]);
+  const handles = [8,16,24,32,40,48];
+  const sideAlignments = handles.flatMap(departure => handles.map(arrival =>
+    screenSideAlignment(points,sideDeck,port,departure,arrival)));
+  return {revision,mapBlob,sideAlignments,portToes:toes,bestPortWaypoint:bestTie,lastPortWaypoint:downstream.at(-1),fixture:"internacional-ysidro-exit-21-22",waypoints:[a,b],
     witness:{...witness,parapet:parapetId,parapetY,deckY:deck(witness.x,witness.z),portY:port(witness.x,witness.z)},
     edge:{...edge,fraction:lo,deckY,portY,dropWithoutParapetM:deckY-portY},
     waypoint22:{portY:port(b.x,b.z),gradeLimit:.115,...budget}};
