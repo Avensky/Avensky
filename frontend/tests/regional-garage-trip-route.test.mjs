@@ -52,3 +52,18 @@ test("the first departure seam has a directed route to an Imperial Beach curb ba
   t.diagnostic(JSON.stringify({ bay: bay.id, lanes: path.length, lengthM, curbOffsetM: end.distance,
     roads: [...new Set(path.map(i => map.lanes[i].road))] }));
 });
+
+test("garage diagnostic separates a passed target plane from a lateral miss",async()=>{
+  const {measureApproach}=await import("../../docs/world-builder/diagnostics/garage-trip-approach.mjs");
+  const path=[[0,16,0],[3,15,4]];
+  // Four metres beyond the plane, three metres along the perpendicular.
+  const result=measureApproach(path,1,3,9);
+  assert.equal(result.horizontalDistanceM,5);
+  assert.equal(result.pastTargetM,4);
+  assert.equal(result.crossTrackM,3);
+  const before=measureApproach(path,1,0,0);
+  assert.equal(before.pastTargetM,-5);
+  assert.equal(before.crossTrackM,0);
+  assert.throws(()=>measureApproach(path,0,0,0),/preceding/);
+  assert.throws(()=>measureApproach([path[0],path[0]],1,0,0),/Coincident/);
+});

@@ -1157,3 +1157,43 @@ World Core owns the diagnostic follower. The next check is whether it can
 acquire the outgoing lane while decelerating at the seam without circling a
 passed waypoint. Road Integration owns the traversable connector. The full
 garage-to-Palm trip still depends on its handoff.
+
+### Garage seam diagnostic · localize the stalled waypoint
+
+The stopped BRZ in the native readback above was **4.027 m beyond waypoint
+1's perpendicular plane** and **0.035 m from the extended incoming line**.
+Its horizontal distance to the target was 4.027 m. At the recorded stop
+the diagnostic driver still steered toward waypoint 1 because it required
+a position within 2 m. These measurements describe the final chassis
+position in plan view. They do not establish its path between samples,
+contact with the parapet, or arrival at waypoint 22.
+
+The new source-only command takes the route export, native source SHA,
+current target index and measured chassis X/Z. It rejects a revision
+mismatch. Reproduce the historical observation in Bash from the #520
+checkout, with the same locked frontend dependencies available in the
+isolated observation checkout:
+
+```sh
+native=c6c2e7f5da359af3bd1ba3e2f666be3898fd8498
+run=$(mktemp -d)
+git worktree add --detach "$run/source" "$native"
+(cd "$run/source" && AVENSKY_GARAGE_TRIP_ROUTE="$run/route.json" node --test frontend/tests/regional-garage-trip-route.test.mjs)
+node docs/world-builder/diagnostics/garage-trip-approach.mjs "$run/route.json" "$native" 1 1545.603 2438.816
+node --test --test-concurrency=1 frontend/tests/{regional-garage-trip-route,unified-land-stream,unified-sector-packaging,world-garage-resume}.test.mjs
+```
+
+On parent `746b99e07df095840efd5a4aa58920160a372abc`, a second checkout
+reopened the retained route test and diagnostic patch, passed
+`git apply --check docs/world-builder/diagnostics/ysidro-port-drive.patch`
+and regenerated a byte-identical route report. The historical and current
+exports have the same installed map blob and all 204 waypoints match.
+All 24 offline tests passed with the added approach measurement.
+Changed files are the diagnostic command, native diagnostic patch, garage route test and this checkpoint.
+
+The optional native patch now logs every tick while pursuing waypoint 1.
+It passed the application check. This batch did not execute the native
+driver. World Core's next native test uses the launch command above to
+check consecutive positions as the BRZ approaches target 1's plane. Its steering target can then be evaluated against the observed
+crossing. Road Integration still owns the 21–22 connector. The original
+garage-to-Palm drive, parking and same-player/BRZ reconnect remain open.

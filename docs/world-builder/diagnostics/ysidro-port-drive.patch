@@ -34,7 +34,7 @@ index e537b69..099015f 100644
 +        let [x, road_y, z] = points[next];
 +        let dx = x-pos.x;
 +        let dz = z-pos.z;
-+        if tick % 120 == 0 || dx.hypot(dz) < 2. {
++        if next == 1 || tick % 120 == 0 || dx.hypot(dz) < 2. {
 +            println!("PORT_TRACE tick={tick} target={next} position={pos:?} target_road_y={road_y} horizontal_error={:.3}", dx.hypot(dz));
 +        }
 +        if dx.hypot(dz) < 2. {
