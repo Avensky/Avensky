@@ -51,7 +51,7 @@ export function fitOpening(run,reviews) {
     id:chords[i].id+"-cap",piece:cap.id,position:at(m),yaw:chords[i].yaw,
     size:cap.size,parts:cap.parts,solid:true,
   }));
-  return {fromM,toM,panels:railObjects(chords),caps};
+  return {fromM,toM,chords,panels:railObjects(chords),caps};
 }
 
 export function medianOpening({key,start,end},fromM,toM) {
@@ -146,8 +146,8 @@ function sharedFit(trial,surfaces,runs,paths,local,departure,edges,collect) {
     const before=prior ? {fromM:prior.fromM,toM:prior.toM} : null;
     const reviews=rows.map(row=>({runs:[row]}));
     if (before) reviews.push({runs:[{...rows[0],exclude:before}]});
-    const {fromM,toM,panels,caps}=fitOpening(run,reviews);
-    collect?.(trial.keepWest,[...panels,...caps],railObjects([railChord(key,run.start,run.end)]));
+    const {fromM,toM,chords,panels,caps}=fitOpening(run,reviews);
+    collect?.(trial.keepWest,[...panels,...caps],railObjects([railChord(key,run.start,run.end)]),"rail",chords);
     rails.push({key,before,fromM,toM,panels:panels.length,caps:caps.length,
       probes:probe([...panels,...caps],candidates,run.start[1])});
   }

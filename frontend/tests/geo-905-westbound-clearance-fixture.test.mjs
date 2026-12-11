@@ -2,10 +2,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import RAPIER from "@dimforge/rapier3d-compat";
 import {westboundClearanceFixture} from "../scripts/905-westbound-clearance-fixture.mjs";
+import {railObjects} from "../src/worldBuilder/fences/railRuns.ts";
+import {parseLayout} from "../src/worldBuilder/document/layoutDocument.ts";
 import {makeWorld} from "./fixtures/threeCityCollisionWorld.mjs";
 
 test("portable westbound 905 fixture preserves shared pavement, fitted barriers and opposite control",async()=>{
-  const f=JSON.parse(JSON.stringify(await westboundClearanceFixture()));
+  const f=JSON.parse(JSON.stringify(await westboundClearanceFixture({authoredLayout:true})));
+  const saved=parseLayout(f.layout);
+  const panels=f.fitted.filter(o=>o.piece==="highway-guardrail");
+  assert.deepEqual(railObjects(saved.objects.filter(o=>o.piece==="highway-guardrail")),panels);
+  assert.deepEqual(saved.objects.filter(o=>o.terrain),f.support);
+  for (const part of f.fitted.filter(o=>o.piece!=="highway-guardrail")) {
+    const stored=saved.objects.find(o=>o.id===part.id);
+    assert.ok(stored?.solid);
+    for (const key of ["position","size","yaw","parts"]) assert.deepEqual(stored[key],part[key]);
+  }
   assert.equal(f.fixtureId,"r06-sr905-west-to-i5-south");
   assert.deepEqual(f.roads,["bi-sr905-0","bi-i5-905-ramp-0","bi-i5-0-1"]);
   assert.deepEqual(f.support.map(o=>o.id),["bi-sr905-0","bi-sr905-west-0","bi-i5-0-1"]);

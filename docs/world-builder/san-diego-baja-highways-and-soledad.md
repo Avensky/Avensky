@@ -1903,3 +1903,31 @@ results against the exported revision and digest. B retains the
 force-coupled side-rail/cap replay. These synthetic samples establish
 neither continuous clearance between poses nor wheel loads, site deck
 elevations, staging behavior or physical-device results.
+
+### R06 · Authored layout for the westbound clearance replay
+
+On parent `23482110ff703206dabab9ddc15a5312ff8b284f`, submitting the
+expanded guardrails as layout objects failed the piece-ID check at
+`@bi-i5-1-0-edge-0-out:0`. The optional authored-layout export of
+`r06-sr905-west-to-i5-south` now includes the six original rail chords.
+Alongside the three supporting pavement objects, six caps and six median
+pieces, these form a 21-object standalone synthetic layout. Parsing its
+serialized layout and expanding those chords reproduces all 42 previously
+tested panel IDs, dimensions, orientations and collision parts.
+
+```sh
+node frontend/scripts/905-westbound-clearance-fixture.mjs --authored-layout > /tmp/r06-authored.json
+node --test frontend/tests/geo-905-{rail-trial,westbound-clearance-fixture}.test.mjs
+```
+
+The authored fixture payload SHA-256 is
+`d41e983654952c5105ebe01da3c0d902766d3ca7734ff8db8554b9c85c8d2c8b`.
+Validation can load `fixture.layout` through the authored-layout reader
+and compare its expanded collision geometry with `fixture.fitted`. The
+default export keeps the earlier payload digest. The two scripts and
+the westbound fixture test named above contain the changes.
+
+Acceptance covers offline layout parsing, panel equivalence and the
+sampled BRZ/Sierra clearance check. B's next test is the moving server
+replay with those side rails and terminal caps loaded together. This
+fixture supplies no surveyed deck elevations or physical-device evidence.
