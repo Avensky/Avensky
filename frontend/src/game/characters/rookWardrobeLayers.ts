@@ -36,20 +36,35 @@ export function rookLayerAssetRequests(state: RookWardrobe | undefined, kind: "g
   return requests;
 }
 
-function layerMeshes(scene: Object3D, item: RookLayerPiece | undefined, hair: boolean) {
+/**
+ * Resolve the actual garment meshes, not only the first tagged metal clasp.
+ * The five kaftan exports are single-piece GLBs; their fabric and trim may
+ * be siblings of a tagged buckle beneath the verified RookLayer contract.
+ * A separately installed kaftan belt is its own GLB and is NOT swept in.
+ */
+export function layerMeshes(scene: Object3D, item: RookLayerPiece | undefined, hair: boolean) {
   const meshes: SkinnedMesh[] = [];
+  const container = scene.getObjectByName("RookLayer");
+  const kaftan = Boolean(item?.source === "medieval" && /^kaftan-0[1-5]$/.test(item.meshPiece)
+    && container?.userData.characterId === "jules-okafor");
   scene.traverse(mesh => {
     if (!(mesh instanceof SkinnedMesh)) return;
     if (hair && mesh.name === "Rook_Tucked_Hair") meshes.push(mesh);
     if (item?.source === "original" && mesh.userData.originalOutfitId === item.donorOutfit
       && mesh.userData.rookOriginalOutfitPart && mesh.userData.clothingPiece === item.meshPiece) meshes.push(mesh);
     if (item?.source === "medieval") {
-      // GLTFLoader puts the node extras on a Group when a material creates several primitives.
+      // GLTFLoader may put ownership extras on a Group when it splits a
+      // material into multiple primitives. Never include foreign owners.
       let node: Object3D | null = mesh;
+      let owned = false, foreign = false, withinContainer = false;
       while (node && node !== scene) {
-        if (node.userData.rookLayer === item.meshPiece && node.userData.nativeRig === "rook-dorian-v1") { meshes.push(mesh); break; }
+        const owner = node.userData.rookLayer;
+        if (typeof owner === "string" && owner !== item.meshPiece) foreign = true;
+        if (owner === item.meshPiece && node.userData.nativeRig === "rook-dorian-v1") owned = true;
+        if (node === container) withinContainer = true;
         node = node.parent;
       }
+      if (!foreign && !mesh.userData.bodyPart && (owned || (kaftan && withinContainer))) meshes.push(mesh);
     }
   });
   return meshes;

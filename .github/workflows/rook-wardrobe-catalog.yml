@@ -67,6 +67,7 @@ jobs:
           tests/rook-original-outfits.test.mjs
           tests/rook-dorian.test.mjs
           tests/rook-props-wardrobe.test.mjs
+          tests/rook-kaftan-selection.test.mjs
           tests/hub-characters.test.mjs
           tests/dressing-room.test.mjs
 
