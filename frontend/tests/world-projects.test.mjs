@@ -668,3 +668,61 @@ test("street access cannot apply a stale preview while another project on the sa
     }
   });
 });
+
+test("district link review belongs to the selected named project", async () => {
+  await withEditor(async ({ load, actions, projects, layout }) => {
+    const { landscapeRoad } = await load("worldBuilder/generation/lakeAster.ts");
+    const base = source();
+    const roads = [[-90,-50],[50,90]].map(([a,b],i) =>
+      landscapeRoad([[a,5,0],[b,5,0]], "street-"+i, () => "District street"));
+    base.authored_layout.objects = roads.flat();
+    base.authored_layout.groups = roads.map((pieces,i) => ({
+      id: "district-"+i, name: "District "+i, kind: "district", parentId: null,
+      objectIds: pieces.map(o => o.id),
+    }));
+    const first = await actions.createWorldProject({ name: "First", source: base });
+    const other = await projects.persistWorldProject(makeWorldProject({ name: "Second", source: base }));
+    const { doc, past } = layout.getState();
+    const { ConnectDistricts } = await load("worldBuilder/panels/DistrictTools.tsx");
+    const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
+    const root = createRoot(document.getElementById("root"));
+    const entered = [];
+    const button = label => [...document.querySelectorAll('[role="button"]')].find(b => b.textContent.trim() === label);
+    try {
+      await act(async () => root.render(h(ConnectDistricts, { base: doc, enter: id => entered.push(id) })));
+      await act(async () => button("Preview road link").click());
+      const apply = button("Add road link");
+      assert.ok(apply, document.body.textContent);
+      await act(async () => {
+        projects.activateWorldProject(other.project);
+        apply.click();
+      });
+      assert.deepEqual(entered, []);
+      assert.equal(layout.getState().past, past);
+      assert.equal(layout.getState().doc, doc);
+      assert.equal(useValleyPreview.getState().preview, null);
+      await act(async () => button("Preview road link").click());
+      assert.equal(useValleyPreview.getState().preview, null);
+      await act(async () => projects.activateWorldProject(first));
+      await act(async () => button("Preview road link").click());
+      const previousApply = button("Add road link");
+      await act(async () => {
+        projects.activateWorldProject(other.project);
+        projects.activateWorldProject(first);
+        previousApply.click();
+      });
+      assert.deepEqual(entered, []);
+      assert.equal(layout.getState().past, past);
+      assert.equal(useValleyPreview.getState().preview, null);
+      await act(async () => button("Preview road link").click());
+      const fresh = useValleyPreview.getState().preview;
+      await act(async () => button("Add road link").click());
+      assert.deepEqual(entered, [fresh.id]);
+      assert.equal(layout.getState().past.length, past.length+1);
+      layout.getState().undo();
+      assert.equal(layout.getState().doc, doc);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+});

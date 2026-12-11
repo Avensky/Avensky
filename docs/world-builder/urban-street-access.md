@@ -8,6 +8,25 @@ The road uses the existing lane graph and socket rules. The outboard tracks, par
 
 After snapping, preview checks the entrance, visitor bays, alley and the full length of both sidewalks and bike tracks. A conflict names the affected area and existing object. Move or rotate the kit and preview again. Adjacent alleys may share an edge. The check uses solid parts, conservative bounds for catalog objects, and a 3 m design envelope above the pavement. Flush garage aprons and marked traffic ribbons count as occupied. Firm grids use only the portion of each collision triangle inside the access area. Flat supporting ground can remain. Unpaved terrain, non-solid markings, later manual edits and copied groups are outside this check.
 
+## U2 district-link project switching
+
+On parent `47940c3d23f5ccbdd5ebbe310d43748927067324`, confirming a
+review while a second named project opened on the same map added
+`link-1` to the old layout's history. The district-link panel now checks
+the selected project, selection revision, layout and active preview
+before applying. Switching away and immediately back also expires the
+review. A fresh review adds one undoable connection.
+
+Reproduce from `frontend` with
+`node --test --test-name-pattern="district link review" tests/world-projects.test.mjs`.
+The JSDOM test failed on the parent and passed after the change. All
+135 focused street, roundabout and parcel tests, frontend type checking
+and changed-file ESLint passed locally. The panel on the parent matched
+the stacked base at `8182e590a92dd20ba32c8e19c945654402b6d1e0`.
+Device focus and browser rendering remain open. Next check the district
+selectors when opening a layout with different district IDs while the
+panel stays mounted.
+
 ## Saved mesh clearance at a street entrance
 
 Draft #547 parent `efb0f3db38ca9bf235b64f8d4b99e2d97684937d`, with #520 at
