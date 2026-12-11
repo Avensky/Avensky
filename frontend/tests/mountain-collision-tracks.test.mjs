@@ -66,3 +66,11 @@ test("locates excessive grade in wheel-path metres on final triangles across a s
     }
   }
 });
+
+test("a short-interval witness identifies the original pavement face in the second tile",()=>{
+  const result=read([tile([0,4]),tile([4,4.0008,10])]);
+  assert.equal(result.issue,"short-interval");
+  // Both tiles share the fixture ID. The first pavement triangle is face
+  // two of the original 4-column grid, after the left shoulder cell.
+  assert.deepEqual(result.faces,[{tileIndex:1,tileId:"fixture",row:0,pavementColumn:1,faceIndex:2}]);
+});

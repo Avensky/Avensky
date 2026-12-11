@@ -41,7 +41,14 @@ export function collisionTrackReader(tiles: readonly {proposed: LayoutObject; pa
           const lengthM=distance(path[path.length-1],p);
           if (lengthM<.001) {
             const toM=segmentStartM+t*length;
-            return {issue:"short-interval",segment:i-1,fromM:toM-lengthM,toM,lengthM,x,z} as const;
+            const midpoint=t-lengthM/(2*length);
+            const faces=surface.supportAtFraction(a,b,midpoint).map(({sourceIndex,triangle})=>{
+              const {proposed,pavementColumn}=tiles[sourceIndex];
+              const row=Math.floor(triangle/2);
+              const faceIndex=2*(row*(proposed.terrain!.columns-1)+pavementColumn)+triangle%2;
+              return {tileIndex:sourceIndex,tileId:proposed.id,row,pavementColumn,faceIndex};
+            });
+            return {issue:"short-interval",segment:i-1,fromM:toM-lengthM,toM,lengthM,x,z,faces} as const;
           }
         }
         path.push(p);

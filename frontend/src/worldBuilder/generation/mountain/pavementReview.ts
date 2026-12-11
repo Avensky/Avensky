@@ -38,7 +38,7 @@ function partition(poly: V3[], triangle: V3[], sign: number) {
   return {inside,outside};
 }
 
-type GroundFace = { id: string; triangle: number; points: V3[]; det: number; box: ReturnType<typeof bounds> };
+type GroundFace = { sourceIndex:number; id: string; triangle: number; points: V3[]; det: number; box: ReturnType<typeof bounds> };
 type Peak = { design: V3; ground: {kind: "terrain"; id: string; y: number}; excessM: number };
 
 function bounds(points: V3[]) {
@@ -60,14 +60,14 @@ function cells({x0,x1,z0,z1}: ReturnType<typeof bounds>) {
 
 function indexGround(ground: LayoutObject[], exclude?: string) {
   const buckets = new Map<string,GroundFace[]>();
-  for (const item of ground) {
+  for (const [sourceIndex,item] of ground.entries()) {
     if (item.id === exclude) throw Error("Exclude the proposed pavement from the survey");
     let triangle = 0;
     for (const points of terrainFaces([item])) {
       const index = triangle++;
       const det = cross(points[0],points[1],points[2]);
       if (Math.abs(det) < epsilonM2) continue;
-      const face = {id:item.id,triangle:index,points,det,box:bounds(points)};
+      const face = {sourceIndex,id:item.id,triangle:index,points,det,box:bounds(points)};
       for (const key of cells(face.box)) {
         if (!buckets.has(key)) buckets.set(key,[]);
         buckets.get(key)!.push(face);
@@ -197,7 +197,17 @@ export function terrainPointReview(ground:LayoutObject[]) {
     }
     return layerRange(active,p);
   };
-  return Object.assign(read,{reviewSpan:edgeReader(candidatesFor,true)});
+  // Use the same clipped intervals as the coverage audit when attributing
+  // a short span. Point lookup allows a small barycentric tolerance at seams.
+  const supportAtFraction=(a:V3,b:V3,t:number)=>{
+    const faces=[];
+    for (const face of candidatesFor(bounds([a,b]))) {
+      const span=clipSegment(a,b,face);
+      if (span && span.lo<=t && t<=span.hi) faces.push({sourceIndex:face.sourceIndex,triangle:face.triangle});
+    }
+    return faces;
+  };
+  return Object.assign(read,{reviewSpan:edgeReader(candidatesFor,true),supportAtFraction});
 }
 
 // Height differences are linear between endpoints. Compare the full

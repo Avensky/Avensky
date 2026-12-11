@@ -823,3 +823,24 @@ or accepting a tile split. Retain the existing minimum solver interval.
 strict TypeScript passed. This study used static synthetic collision
 geometry. Surveyed Highland and Mount Soledad heights, moving wheel
 contact and device handling remain open.
+
+### A5 handoff for #542 — original collider faces at short intervals
+
+Parent `8df28287c634aa9ba4478b34a2b041b4a1a8eb89`. The collision-track
+review now reports which original sculpt triangles cover the midpoint of
+each rejected short interval. Use the tile index and ID, row, pavement
+column and zero-based face index in the full terrain grid. The index
+accounts for shoulder columns omitted from wheel-path sampling.
+
+Rerunning the curved study above located the first low-car negative-offset
+failure on tile 0, pavement column 5 in all three layouts. On the single
+tile it falls on face 99 (row 4). With four or eight tiles it falls on
+face 120 (row 5). In the split layouts this occurs near wheel station
+2.016 m, inside the first tile. Changing a join between tiles would miss
+that witness. Next compare the emitted row 4/5 edge against the wheel
+path vertex in each normalization frame. Keep the short-interval result
+unresolved until that discrepancy is understood.
+
+115 focused offline tests passed, with zero skips, including a second-tile
+case with repeated IDs. Strict TypeScript across the mountain modules and
+changed-file lint passed. Measurements remain synthetic.
