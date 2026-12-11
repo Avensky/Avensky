@@ -872,3 +872,21 @@ sector replay returned the ordered 357- and 378-tile windows. All 23
 focused Node cases passed. Evidence covers offline server sessions and
 SQLite. Next test competing claim requests against an initially free bay
 and a failed transfer commit before reconnect.
+
+### Failed release and overlapping claim requests
+
+Parent `35881754f0b5ff4800cb34c4243e156a0944e804`. The server test now
+forces a SQLite write failure while an owner tries to release the upper
+bay. The owner was parked elsewhere and the guest was stopped on the bay.
+The failed release preserved the original claim and career checkpoint
+in memory and on disk. The guest's claim was denied.
+
+The test then submits the release and guest claim together through the
+normal request handler. Either lock order is valid. A guest arriving
+first must retry after release. The final state in both stores contained
+one owner, the guest's upper-deck checkpoint and no former-owner checkpoint.
+Reproduce with `cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_release_rollback`.
+The offline two-session test passed, including the expected database error.
+
+Next exercise the failed replacement of a regional curb reservation between
+Mid City and Imperial Beach Palm, then verify which sector is restored.

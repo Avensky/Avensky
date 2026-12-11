@@ -1637,3 +1637,66 @@ async fn parking_retained_drivers_release_blocked_bay_before_new_owner_claims_it
     assert!(restored.profiles[first_actor].world_resumes.is_empty());
     cleanup(s).await;
 }
+
+#[tokio::test]
+async fn parking_release_rollback_and_overlapping_guest_claim_preserve_one_owner() {
+    use crate::social::world_resume::ResumeKind;
+    let (mut s, owner, first, id, revision) = fixture().await;
+    let command = |action: &str| json!({"action":action,"world_id":id,"revision":revision});
+    let first_id = first["profile_id"].as_str().unwrap();
+    s.data.lock().await.authored.main_world = Some(id);
+    park(&s, &owner, 12., 4.).await;
+    s.handle(&owner, command("parking_reserve")).await.unwrap();
+    park(&s, &owner, -12., 0.).await;
+    let (guest, second, _rx) = client(&s, "Second driver").await;
+    let second_id = second["profile_id"].as_str().unwrap();
+    join(&s, &guest, id).await;
+    park(&s, &guest, 12., 4.).await;
+
+    let path = s.path.clone();
+    let load = || database::load_or_import(&path.with_extension("sqlite3"), &path).unwrap();
+    let before = load();
+    let original = &before.profiles[first_id].world_resumes;
+    assert_eq!(original[before.profiles[first_id].career_id()].kind, ResumeKind::Parking);
+    s.path = path.with_extension("sqlite3").join("unwritable.json");
+    let failed = s.handle(&owner, command("parking_release")).await;
+    s.path = path.clone();
+    assert_eq!(failed.unwrap_err(), "Could not commit the player database.");
+    assert!(s.handle(&guest, command("parking_reserve")).await.unwrap_err().contains("reserved"));
+    let check_original = |data: &SocialData| {
+        assert_eq!(data.parking[&id], before.parking[&id]);
+        assert_eq!(&data.profiles[first_id].world_resumes, original);
+        assert!(data.profiles[second_id].world_resumes.is_empty());
+    };
+    check_original(&*s.data.lock().await);
+    check_original(&load());
+
+    // The ordinary request lock serializes these. A claim reaching it first
+    // must be denied, then succeeds on retry once the release has committed.
+    let (claim, release) = tokio::join!(
+        s.handle(&guest, command("parking_reserve")),
+        s.handle(&owner, command("parking_release")),
+    );
+    assert!(release.unwrap()["parking"]["bay"].is_null());
+    let claimed = match claim {
+        Ok(response) => response,
+        Err(error) => {
+            assert!(error.contains("reserved"), "{error}");
+            s.handle(&guest, command("parking_reserve")).await.unwrap()
+        }
+    };
+    assert_eq!(claimed["parking"]["bay"]["id"], "upper");
+    let check_new = |data: &SocialData| {
+        assert_eq!(data.parking[&id].len(), 1);
+        assert_eq!(data.parking[&id][second_id], "upper");
+        assert!(data.profiles[first_id].world_resumes.is_empty());
+        let new = &data.profiles[second_id];
+        let checkpoint = &new.world_resumes[new.career_id()];
+        assert_eq!(checkpoint.world_id, id);
+        assert_eq!(checkpoint.kind, ResumeKind::Parking);
+        assert!(checkpoint.position[1] > 4.);
+    };
+    check_new(&*s.data.lock().await);
+    check_new(&load());
+    cleanup(s).await;
+}
