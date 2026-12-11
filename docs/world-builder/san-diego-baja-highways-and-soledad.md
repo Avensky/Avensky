@@ -1931,3 +1931,40 @@ Acceptance covers offline layout parsing, panel equivalence and the
 sampled BRZ/Sierra clearance check. B's next test is the moving server
 replay with those side rails and terminal caps loaded together. This
 fixture supplies no surveyed deck elevations or physical-device evidence.
+
+### R06 · Moving chassis clearance with fitted side rails
+
+On #542 parent `5f49b6d622e0040c1f8965039b530c2e8f912156` the native
+Rapier replay loaded the synthetic `r06-sr905-west-to-i5-south` layout
+(digest `d41e983654952c5105ebe01da3c0d902766d3ca7734ff8db8554b9c85c8d2c8b`).
+The wrapper supplies test spawns, settles each stock vehicle in a fresh world
+for 120 ticks and launches at 4 m/s. Both reached the exit using steering
+and pedal inputs. The probe resolves native body tags against the expanded
+layout, including the 42 enabled guardrail panel colliders and six caps.
+
+| Vehicle | Distance along path | Four grounded wheels | Lowest wheel load | Maximum path error | Chassis contact ticks with panels, caps or six median colliders |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| BRZ | 56.070 m | 801/801 ticks | 2,566 N | 0.130 m | 0 |
+| Sierra | 56.047 m | 815/815 ticks | 4,970 N | 0.115 m | 0 |
+
+From the repository root with Node 24, frontend dependencies and locked
+Cargo dependencies available offline:
+
+```sh
+node frontend/scripts/905-authored-west.mjs
+node --test frontend/tests/geo-905-{rail-trial,westbound-clearance-fixture}.test.mjs
+```
+
+The native check and six offline geometry tests passed. Changes are in
+`frontend/scripts/905-authored-west.mjs`, the shared `905-native-runner.mjs`,
+`905-moving.rs`, both suspension harness files and this checkpoint.
+Independent validation can replay this named fixture and compare the
+collider counts, wheel loads and path completion. Next smallest test for B
+is a side-panel strike control on the same compact rail layout. Surveyed
+deck elevations, wet handling, staging and physical devices remain open.
+
+A separate two-client coastal CI run on the parent recorded three grounded
+wheels at (289.34253, 7.90016, 42.03879), speed 11.55 m/s, on the outbound
+leg. Reproduction uses `node --test deploy/staging-access/regional-coastal.test.mjs`
+with the workflow's release server binary. Keep that result with the
+coastal replay owner. [Failed CI step](https://github.com/Avensky/Avensky/actions/runs/48794047248/job/150014382679)

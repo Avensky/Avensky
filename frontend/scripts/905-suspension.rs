@@ -21,6 +21,19 @@ mod junction {
     #[test]
     fn moving_west() { run_moving(true); }
 
+    #[test]
+    fn authored_west() {
+        let input = std::fs::read(std::env::var("JUNCTION_INPUT").unwrap()).unwrap();
+        let trial: Trial = serde_json::from_slice(&input).unwrap();
+        let mut rows = Vec::new();
+        for (car, path) in &trial.paths {
+            let mut world = PhysicsWorld::from_editor_document(trial.map.clone()).unwrap();
+            let (row, _) = approach::drive(&mut world, car, path, true, None);
+            rows.push(row);
+        }
+        println!("JUNCTION {}", json!(rows));
+    }
+
     fn run_moving(westbound: bool) {
         let input = std::fs::read(std::env::var("JUNCTION_INPUT").unwrap()).unwrap();
         let trials: Vec<Trial> = serde_json::from_slice(&input).unwrap();

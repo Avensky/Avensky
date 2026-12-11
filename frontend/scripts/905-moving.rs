@@ -12,8 +12,7 @@ fn distance(a: &Pose, x: f32, z: f32) -> f32 { (a[0]-x).hypot(a[2]-z) }
 // A vertical section at the final wheel center, after integration. This
 // identifies nearby authored faces. It does not identify which pre-step
 // spring or tire contact produced the reported load.
-fn surfaces(world: &PhysicsWorld, [x, y, z]: [f32; 3]) -> Vec<Value> {
-    let layout = world.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
+fn surfaces(world: &PhysicsWorld, layout: &crate::world::authored_layout::AuthoredLayout, [x, y, z]: [f32; 3]) -> Vec<Value> {
     let ray = Ray::new(point![x, y + 2., z], -Vector::y());
     let mut hits = Vec::new();
     world.query_pipeline.intersections_with_ray(
@@ -76,10 +75,28 @@ pub(super) fn drive(world: &mut PhysicsWorld, car: &str, path: &[Pose], westboun
     let mut zero_load_ticks = [0usize;4];
     let record_rails = std::env::var_os("JUNCTION_RAIL_TRACE").is_some();
     let mut collider_poses = Vec::new();
-    let objects = &world.active_map_definition().unwrap().authored_layout.as_ref().unwrap().objects;
+    // Native body tags index the expanded layout, while the public map snapshot stays compact.
+    let mut layout = world.active_map_definition().unwrap().authored_layout.as_ref().unwrap().clone();
+    if crate::world::rails::needs_expansion(&layout) { crate::world::rails::expand(&mut layout); }
+    let objects = &layout.objects;
+    let mut side = std::collections::HashSet::new();
+    let mut panel_count = 0;
+    let mut cap_count = 0;
+    let mut side_ticks = 0;
     let mut median = std::collections::HashSet::new();
     for (_, body) in world.bodies.iter().filter(|(_, b)| b.is_fixed()) {
         let object = body.user_data.checked_sub(1).and_then(|tag| objects.get(tag as usize));
+        if let Some(o) = object {
+            let panel = o.piece == "highway-guardrail" && o.id.starts_with('@');
+            let cap = o.piece == "rail-cap";
+            if panel || cap {
+                for &handle in body.colliders().iter().filter(|h| world.colliders[**h].is_enabled()) {
+                    side.insert(handle);
+                    panel_count += usize::from(panel);
+                    cap_count += usize::from(cap);
+                }
+            }
+        }
         if object.is_some_and(|o| o.piece == "concrete-divider") {
             median.extend(body.colliders().iter().copied());
         }
@@ -106,6 +123,10 @@ pub(super) fn drive(world: &mut PhysicsWorld, car: &str, path: &[Pose], westboun
         cmds.push(control);
         world.apply_player_input_packet(car,input(step as u32+1,control));
         world.step(dt);
+        if !side.is_empty() && world.bodies[h].colliders().iter().any(|&chassis| {
+            world.narrow_phase.contact_pairs_with(chassis).any(|pair| pair.has_any_active_contact &&
+                (side.contains(&pair.collider1) || side.contains(&pair.collider2)))
+        }) { side_ticks += 1; }
         if !median.is_empty() && world.bodies[h].colliders().iter().any(|&chassis| {
             world.narrow_phase.contact_pairs_with(chassis).any(|pair| pair.has_any_active_contact &&
                 (median.contains(&pair.collider1) || median.contains(&pair.collider2)))
@@ -136,7 +157,7 @@ pub(super) fn drive(world: &mut PhysicsWorld, car: &str, path: &[Pose], westboun
         if first_zero_load.is_none() && wheels.iter().any(|w| w.normal_force == 0.) {
             first_zero_load = Some(json!({"tick":step+1,"chassis":[p.x,p.y,p.z],"stationM":s[station]-s[start],
                 "wheels":wheels.iter().map(|w| json!({"id":w.debug_id,"grounded":w.grounded,
-                    "loadN":w.normal_force,"center":w.world_center,"verticalFaces":surfaces(world,w.world_center)
+                    "loadN":w.normal_force,"center":w.world_center,"verticalFaces":surfaces(world,&layout,w.world_center)
                 })).collect::<Vec<_>>() }));
         }
         for (k,(min,w)) in min_load.iter_mut().zip(wheels).enumerate() {
@@ -153,6 +174,7 @@ pub(super) fn drive(world: &mut PhysicsWorld, car: &str, path: &[Pose], westboun
         "firstLoss":first_loss,"firstZeroLoad":first_zero_load,"zeroLoadTicks":zero_load_ticks,"stationM":s[station]-s[start],"targetM":s[end]-s[start],
         "nearestAnchorM":near,"maxPathErrorM":max_error,"peakRackDegPerS":peak_rate.to_degrees(),
         "minimumWheelLoadN":min_load,"wheelOrder":world.wheels[&h].iter().map(|w| &w.debug_id).collect::<Vec<_>>()});
+    report["sideCollision"] = json!({"panelColliders":panel_count,"capColliders":cap_count,"contactTicks":side_ticks});
     if !median.is_empty() {
         report["medianCollision"] = json!({"colliderCount":median.len(),"contactTicks":median_ticks,
             "firstContactTick":first_median_tick});
