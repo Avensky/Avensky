@@ -59,12 +59,23 @@ function textureReceipt(texture, warm, startedAt) {
   return { encodedBodyBytes: texture.encodedBodySize, transferBytes: texture.transferSize };
 }
 
+function countStalls(run) {
+  // The recorder counts before rounding exported intervals to 0.001 ms.
+  const definite = run.frameSamplesMs.filter(ms => ms > 100).length;
+  const boundary = run.frameSamplesMs.filter(ms => ms === 100).length;
+  if (run.stalls === undefined) return boundary ? null : definite;
+  const count = run.stalls?.count;
+  assert.ok(Number.isSafeInteger(count) && count >= definite && count <= definite + boundary,
+    "recorder stall count is inconsistent with frame intervals");
+  return count;
+}
+
 function costs(run) {
   const frames = summarize(run.frameSamplesMs);
   const textures = run.timeline.map(p => p.metrics?.textures).filter(n => n !== undefined);
   assert.ok(textures.length && textures.every(n => Number.isSafeInteger(n) && n >= 0), "missing renderer texture counts");
   return { frames: frames.count, frameP50Ms: frames.p50, frameP95Ms: frames.p95, frameP99Ms: frames.p99,
-    stalls100Ms: run.frameSamplesMs.filter(ms => ms >= 100).length, peakSampledTextures: Math.max(...textures) };
+    stalls100Ms: countStalls(run), peakSampledTextures: Math.max(...textures) };
 }
 
 export function compareBlockCaptures(coldExport, warmExport, pair) {

@@ -58,3 +58,50 @@ for (const [label, change, reason] of [
   change(...args);
   assert.throws(() => compareBlockCaptures(...args), reason);
 });
+
+test("the recorder preserves which side of 100 ms a rounded frame fell on", async () => {
+  const { PerformanceRecorder } = await import("../../frontend/src/performance/measurements.ts");
+  const [cold, warm, pair] = example();
+  function record(archive, interval) {
+    const original = archive.runs[0];
+    const context = { key: "museum", ready: true, settings: original.settings, location: original.startLocation };
+    const recorder = new PerformanceRecorder();
+    recorder.start("block", false, 5, context, 0);
+    recorder.tick(context, 0);
+    recorder.tick(context, 3000);
+    for (let tick = 1; tick <= 246; tick++) {
+      const now = 3000 + tick * 20;
+      recorder.record("frameMs", tick === 1 ? interval : 20, now);
+      recorder.record("textures", 12, now);
+      recorder.packet("snapshot", 32, 0, now);
+      recorder.tick(context, now);
+    }
+    recorder.tick(context, 8000);
+    archive.runs[0] = { ...recorder.runs[0], startedAt: original.startedAt };
+  }
+  record(cold, 99.9996);
+  record(warm, 100.0004);
+  assert.deepEqual(cold.runs[0].frameSamplesMs, warm.runs[0].frameSamplesMs);
+  assert.equal(cold.runs[0].frameSamplesMs[0], 100);
+  const result = compareBlockCaptures(cold, warm, pair);
+  assert.deepEqual([result.cold.stalls100Ms, result.warm.stalls100Ms], [0, 1]);
+});
+
+test("legacy intervals at the threshold leave only the stall count unknown", () => {
+  const [cold, warm, pair] = example();
+  cold.runs[0].frameSamplesMs[0] = 100;
+  const result = compareBlockCaptures(cold, warm, pair);
+  assert.equal(result.cold.stalls100Ms, null);
+  assert.equal(result.cold.frameP95Ms, 20);
+  assert.equal(result.warm.stalls100Ms, 0);
+});
+
+test("reject recorder counts outside the possible range after rounding", () => {
+  const args = example();
+  const run = args[0].runs[0];
+  run.frameSamplesMs.splice(0, 3, 100.001, 100, 99.999);
+  for (const count of [0, 3, 1.5, null]) {
+    run.stalls = { count };
+    assert.throws(() => compareBlockCaptures(...args), /stall count/);
+  }
+});

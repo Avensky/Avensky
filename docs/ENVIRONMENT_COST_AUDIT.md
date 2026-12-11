@@ -711,3 +711,29 @@ camera and settings fixed, export both frame timelines and read one matching
 HTTP 200 texture receipt per navigation. The asset lane can then compare frame
 P50/P95/P99 and stalls. The loopback run supplies neither museum frame timings
 nor a visual-quality assessment. Physical-device evidence remains outstanding.
+
+### Counting 100 ms stalls in the museum comparison
+
+On parent `7caf7901bf2c811535d00082b7a1707800defc99`, the comparator
+reported one stall in each of two synthetic recordings. The production
+recorder received 99.9996 ms in the first and 100.0004 ms in the second.
+Both exported intervals rounded to 100 ms. The revised comparison reports
+zero stalls and one stall respectively, using the recorder's full-precision
+count after checking it against the exported intervals. For older exports
+with an ambiguous interval and no recorded count, `stalls100Ms` is null.
+Their frame percentiles and texture measurements remain available.
+
+Changed files are `scripts/assets/block_capture_pair.mjs`,
+`scripts/assets/test_block_capture_pair.mjs` and this checkpoint.
+From the repository root, run:
+
+```sh
+node --test scripts/assets/test_block_capture_pair.mjs scripts/assets/test_texture_timing_browser.mjs
+```
+
+All 21 tests passed, including 20 offline comparisons and one loopback
+Chromium cache test. The playable-block milestone awaits the capture
+operator's cold and warm exports and matching texture receipts from the
+same parked museum view. The asset lane's next test is to run
+`node scripts/assets/block_capture_pair.mjs cold.json warm.json pair.json`
+on that pair. Visual review and device timings remain open.
