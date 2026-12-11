@@ -491,3 +491,31 @@ between panels, streaming behavior, impact response or device performance.
 Next, measure adjoining fitted panel ends within each authored run.
 Preserve intentional openings between separate runs and distinguish
 visual seams from collision gaps. Tunnel byte sizes remain unverified.
+
+### Adjoining guardrail ends (base abbcb2e2e17c2acf998211c3ace64b4904113ee6)
+
+Run `node scripts/assets/guardrail_joints.mjs` and
+`node --test scripts/assets/test_guardrail_joints.mjs` from the root.
+The audit reconstructs profile run boundaries from scaled stations.
+It measures the offset between nominal panel ends independently of
+the separation between solid beams. Face normals and edge cross products
+test the graded boxes for a separating plane. The largest projected gap
+is a lower bound on distance. Either metric over 1 mm fails the audit.
+
+Of 20 saved layouts, 11 had internal joints. Across 1,627 fitted runs,
+all 7,060 internal joints had active collision on both sides and both
+metrics stayed below 0.001 mm. Separate runs and standalone placements
+are never joined by proximity. A synthetic 50 mm beam gap failed with
+aligned panel ends. A 30 mm vertical panel offset failed while the
+collision boxes still overlapped.
+
+Node 24 passed the previous 88 tests plus four joint tests, with no skips.
+Two audit outputs matched byte for byte. Both Python atlas tests passed.
+The environment cost command still reported 3,455 panels, 221,120 matrix
+bytes in the kit sample and zero gaps in 3,006 tunnel floor probes.
+These are editor transforms and public metadata. No private mesh,
+rendered appearance, damage simulation or device timing was measured.
+
+Next compare the same joints using the Rust export's rounded collider
+vertices. Retain intentional openings and report the responsible panel IDs.
+Tunnel delivery sizes remain unverified.
