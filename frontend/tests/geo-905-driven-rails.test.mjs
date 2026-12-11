@@ -45,3 +45,22 @@ test("between-tick translation and rotation can cross a rail with both endpoint 
   const grazing=run([box("median",0)],[[.6505,0,0,0,0,0,1],[.6505,0,0,0,0,0,1]]);
   assert.equal(grazing.intervals.unresolved,1);
 });
+
+test("the controlling clear interval identifies the limiting sample and subdivision",async()=>{
+  await RAPIER.init();
+  const pose=z=>[0,0,z,0,0,0,1];
+  const measure=poses=>measureRailTraces([box("foot",1.5)],[{half:[.15,.2,2],poses}])[0];
+  assert.equal(measure([pose(-4)]).intervals.controllingClearInterval,null);
+  const toward=measure([[0,0,0,0,0,0,1],[.2,0,0,0,0,0,1]]).intervals.controllingClearInterval;
+  assert.equal(toward.sample.fraction,1);
+  assert.ok(Math.abs(toward.sample.distanceM-.65)<.001);
+  const {intervals}=measure([pose(-4),pose(-4),pose(4)]);
+  const witness=intervals.controllingClearInterval;
+  assert.deepEqual([witness.fromTick,witness.toTick],[2,3]);
+  const [start,end]=witness.fractionRange;
+  assert.ok(start>=0 && end<=1 && end-start<1);
+  assert.ok([start,end].includes(witness.sample.fraction));
+  assert.equal(witness.sample.rail,"foot");
+  assert.equal(witness.lowerM,intervals.minCertifiedM);
+  assert.ok(Math.abs(witness.sample.distanceM-witness.movementAllowanceM-.001-witness.lowerM)<1e-9);
+});

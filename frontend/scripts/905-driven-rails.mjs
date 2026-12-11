@@ -37,7 +37,7 @@ export function measureRailTraces(objects,traces) {
 
       // This bounds a rigid box only on the specified interpolation:
       // linear centre travel and shortest-arc rotation between recorded poses.
-      const intervals={clear:0,overlap:0,unresolved:0,firstConcern:null,minCertifiedM:null};
+      const intervals={clear:0,overlap:0,unresolved:0,firstConcern:null,minCertifiedM:null,controllingClearInterval:null};
       function inspect(a,b,left,right,depth,start,end) {
         if (left.distanceM<=0) return {kind:"overlap",rail:left.id,fraction:start};
         if (right.distanceM<=0) return {kind:"overlap",rail:right.id,fraction:end};
@@ -50,7 +50,13 @@ export function measureRailTraces(objects,traces) {
         // the half-interval rotation chord away from its nearer endpoint.
         const movement=travel/2+2*radius*Math.sin(angle/4);
         const lowerM=Math.min(left.distanceM,right.distanceM)-movement-.001;
-        if (lowerM>0) return {kind:"clear",lowerM};
+        if (lowerM>0) {
+          const useLeft=left.distanceM<=right.distanceM;
+          const endpoint=useLeft?left:right;
+          return {kind:"clear",lowerM,fractionRange:[start,end],sample:{
+            fraction:useLeft?start:end,rail:endpoint.id,distanceM:endpoint.distanceM,
+          },movementAllowanceM:movement};
+        }
         if (depth===8 || movement===0) return {kind:"unresolved",fractionRange:[start,end]};
         const midQ=qa.map((v,i)=>v/normA+(cosine<0?-1:1)*qb[i]/normB);
         const norm=Math.hypot(...midQ);
@@ -62,7 +68,7 @@ export function measureRailTraces(objects,traces) {
         const second=inspect(mid,b,middle,right,depth+1,halfway,end);
         if (second.kind!=="clear") return second;
         if (first.kind!=="clear") return first;
-        return {kind:"clear",lowerM:Math.min(first.lowerM,second.lowerM)};
+        return first.lowerM<=second.lowerM?first:second;
       }
       let previous;
       for (const [i,pose] of poses.entries()) {
@@ -70,8 +76,10 @@ export function measureRailTraces(objects,traces) {
         if (previous) {
           const result=inspect(poses[i-1],pose,previous,closest,0,0,1);
           intervals[result.kind]++;
-          if (result.kind==="clear")
-            intervals.minCertifiedM=Math.min(intervals.minCertifiedM??Infinity,result.lowerM);
+          if (result.kind==="clear" && (intervals.minCertifiedM===null || result.lowerM<intervals.minCertifiedM)) {
+            intervals.minCertifiedM=result.lowerM;
+            intervals.controllingClearInterval={fromTick:i,toTick:i+1,...result};
+          }
           if (result.kind!=="clear" && !intervals.firstConcern)
             intervals.firstConcern={fromTick:i,toTick:i+1,...result};
         }

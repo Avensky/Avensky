@@ -1793,3 +1793,26 @@ apply forces to the vehicles. This does not establish a survey clearance.
 Next localize the controlling between-tick interval and distinguish its
 conservative bound from the sampled distance before revising the opening.
 Deck ownership and measured station elevations for 57 0784L/R remain open.
+
+### R06 · Locate the controlling interval at the terminal median
+
+Parent `d10b6305221a9bd81165ab83a196e6aaac1a4232`. In the synthetic
+westbound SR 905 to southbound I-5 Sierra replay with `keepWest=true`,
+ticks **492–493** control the fitted median clearance certificate. At tick
+493 the chassis was 44.246 mm from the outgoing median foot. Subtracting
+41.122 mm of possible rigid-body motion and the 1 mm numerical allowance
+gives the 2.124 mm lower bound for that interval. The smallest recorded
+chassis-to-foot distance was 39.261 mm five ticks later, at tick 498.
+The lower bound and the sampled minimum answer different questions.
+
+Both moving replay commands above completed. All 12 nonduplicate runs
+retained four loaded wheels and certified every fitted median interval.
+Each report now includes the controlling tick pair, fractional interval,
+limiting endpoint, collider ID and motion allowance under
+`rails.medianFitted.intervals.controllingClearInterval`. The 48 focused
+905 tests, six freeway tests and changed-file lint passed. These results
+cover recorded offline server poses and interpolated chassis screening.
+
+Next subdivide the near-minimum intervals to narrow the clearance range
+before deciding whether the synthetic opening needs adjustment. Surveyed
+deck ownership and station heights for 57 0784L/R remain outstanding.
