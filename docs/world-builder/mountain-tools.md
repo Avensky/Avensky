@@ -1327,3 +1327,36 @@ observed pavement with frame, vertical datum and coverage across both
 tire paths and the pavement between them. #542 survey intake owns that
 strip. A5 can then run the command above on the surveyed input. Site,
 driven and physical-device acceptance remain open.
+
+#### Via Capri handoff — check each straight run for a complete vehicle pose
+
+At #579 parent `0d918432a96a868334cbf3b1da780f5c4b1a3f41`, one
+supported truck pose on the first 6 m of an alignment allowed the entire
+alignment to pass. In the synthetic mixed-tangent fixture, a bend separates
+those 6 m from a final 3.015 m straight. The latter cannot contain a 6 m
+wheelbase. The regression reproduced the incorrect pass before the fix.
+
+The report now gives the start and end stations of the first straight run
+without a complete sampled pose. Collinear survey vertices still share
+wheelbase evidence. On the fixture, the low car retained 0.100 m sampled
+clearance. The truck retained 0.300 m at its supported pose, but its result
+is incomplete from station 6.000 to 9.015 m. This is a coverage failure.
+Driving clearance through the bend remains unknown.
+
+Changed files are `vehicleReview.ts`, `mountain-hillside-support.test.mjs`,
+`mountain-synthetic-mixed-tangents.json` and this checkpoint. With Node 24
+and ROAD_CHECKOUT at #542 `8d0f08093e31a72ea0c3eb4441523fe0edeb2ce4`,
+run from the #579 repository root:
+
+```sh
+node --test --test-concurrency=1 frontend/tests/mountain-*.test.mjs frontend/tests/terrain-cut*.test.mjs frontend/tests/scenic-road*.test.mjs
+roads="$ROAD_CHECKOUT/frontend/src/worldBuilder/roads"
+node frontend/scripts/mountain-hillside-support.mjs frontend/tests/fixtures/mountain-synthetic-mixed-tangents.json "$roads/regionalRoadNetwork.ts" "$roads/roadClearance.ts"
+```
+
+135 offline tests passed, including both travel directions. The CLI exits
+1 for the truck's incomplete coverage. Focused lint and strict TypeScript
+checks passed. **SS-027627 survey blocker** remains open. #542 survey intake
+owns a dated, reuse-cleared Via Capri pavement strip in a known projected
+frame and vertical datum. A5's next site test uses that strip in the same
+command. These synthetic results provide no site or device measurements.

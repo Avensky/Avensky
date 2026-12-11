@@ -1,0 +1,15 @@
+{
+  "segment": "Mixed hillside tangents on a synthetic paved strip",
+  "basis": "synthetic",
+  "source": "Analytic five percent uphill plane",
+  "datum": "Assumed local zero",
+  "frame": "Local X uphill, Y up, Z across",
+  "surface": "pavement",
+  "units": "projected-game-metres",
+  "maxRowSpacingM": 12,
+  "centerXZ": [[1,0],[4,0],[7,0],[10,0.3]],
+  "strips": [[
+    [[0,0,-2],[0,0,2]],
+    [[12,0.6,-2],[12,0.6,2]]
+  ]]
+}

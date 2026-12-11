@@ -58,6 +58,8 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
   type Witness = {stationM:number; segment:number; point:V3; marginM:number};
   let worst: Witness | null = null;
   let midbodyWorst: Witness | null = null;
+  let runStartM=0, runStartSegment=0, runHasPose=false;
+  let firstMissingRun: {issue:string; fromM:number; toM:number} | undefined;
   const halfBase = probe.wheelbaseM / 2;
   const ahead=forwardRuns(path), behind=forwardRuns([...path].reverse()).reverse();
   for (let segment = 0; segment < path.length - 1; segment++) {
@@ -125,6 +127,7 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
         const supportY = first[1] + fraction*(last[1]-first[1]);
         const marginM = supportY + probe.clearanceM - point[1];
         if (corners) {
+          runHasPose=true;
           const [rl,rr,fl,fr]=corners;
           const f=Math.min(1,Math.max(0,fraction));
           // Upper of the two support triangulations at wheelbase midpoint.
@@ -139,13 +142,23 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
       }
     }
     stationM += length;
+    // forwardRuns ends at a bend or at the final vertex. Interior collinear
+    // vertices share the same wheelbase evidence.
+    if (ahead[segment] === length) {
+      if (!runHasPose && !firstMissingRun) {
+        const issue = ahead[runStartSegment] < probe.wheelbaseM ? "short-straight-run" : "missing-four-wheel-support";
+        firstMissingRun={issue,fromM:runStartM,toM:stationM};
+      }
+      runStartM=stationM;
+      runStartSegment=segment+1;
+      runHasPose=false;
+    }
   }
-  if (!midbodyWorst) {
+  if (firstMissingRun) {
     const longestStraightM = ahead.reduce((longest, run) => Math.max(longest, run), 0);
-    const issue = longestStraightM < probe.wheelbaseM ? "short-straight-run" : "missing-four-wheel-support";
-    return {passes:false, cut:"midbody", worst, midbodyWorst, evidence:{issue, longestStraightM, wheelbaseM:probe.wheelbaseM}};
+    return {passes:false, cut:"midbody", worst, midbodyWorst, evidence:{...firstMissingRun, longestStraightM, wheelbaseM:probe.wheelbaseM}};
   }
-  return {passes:worst !== null && worst.marginM > 0 && midbodyWorst.marginM > 0, worst, midbodyWorst};
+  return {passes:worst !== null && worst.marginM > 0 && midbodyWorst !== null && midbodyWorst.marginM > 0, worst, midbodyWorst};
 }
 
 function validate(probes: readonly Probe[], maxGrade: number) {

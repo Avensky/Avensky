@@ -222,3 +222,19 @@ test("an axle in a dip reduces midbody clearance between pavement rows",()=>{
     }
   }
 });
+
+test("a supported truck pose on one tangent cannot certify the next short tangent",()=>{
+  const input=JSON.parse(readFileSync(new URL("./fixtures/mountain-synthetic-mixed-tangents.json",import.meta.url)));
+  for (const reverse of [false,true]) {
+    const centerXZ=reverse ? [...input.centerXZ].reverse() : input.centerXZ;
+    const [car,truck]=hillsideSupport({...input,centerXZ},review).vehicles;
+    assert.equal(car.passes,true);
+    assert.ok(truck.tracks.every(track=>track.passes));
+    assert.ok(truck.transverse.midbodyWorst.marginM>0);
+    assert.equal(truck.passes,false);
+    const {issue,fromM,toM}=truck.transverse.evidence;
+    assert.equal(issue,"short-straight-run");
+    assert.equal(fromM,reverse ? 0 : 6);
+    assert.ok(Math.abs(toM-fromM-Math.hypot(3,.3))<1e-9);
+  }
+});
