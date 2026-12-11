@@ -1034,3 +1034,54 @@ The physical-control tester owns the next input: record one human keyboard
 turn and tap in the standalone fixture on this revision. DR-01 replays that
 file before comparing opposite turns and physical controller and touch.
 The red tow truck's two-player attachment and release gate remains pending.
+
+### DR-01 · Replay the same turn with opposite steering
+
+The FR-S native replay now runs the buffered trace twice at its existing
+19 m/s entry speed, negating only steering for the second run. It reports
+the drift-entry tick in each direction and the largest absolute sum of the
+two signed yaw rates at matching physics ticks, in rad/s. A zero sum means
+equal yaw in opposite directions. Both buffered runs must enter drift.
+The built-in synthetic reference also checks equal entry ticks and a peak
+opposed-yaw error below 0.03 rad/s. A mirrored trace is derived in the
+solver; it is not a second operator recording.
+
+The DOM control adds an 80 ms moving e-brake pull using a second touch
+pointer while the first holds the production steering wheel control. It saves
+the sampled trace with the same simulated-input label as the keyboard and
+gamepad controls. The server consumes its five control axes through the
+existing input packet interface.
+
+| Simulated source | Samples | Raw drift tick | Buffered tick | Mirrored buffered tick | Max opposed-yaw error (rad/s) |
+|---|---:|---:|---:|---:|---:|
+| Keyboard | 151 | No entry | 23 | 23 | 0.00000469 |
+| Gamepad | 31 | 37 | 37 | 37 | 0.00000401 |
+| Touch | 151 | 25 | 25 | 25 | 0.00000039 |
+
+These results use distinct gestures. On parent
+`a48681cbd43537017400d313c668a24cfe4fd681` the keyboard and gamepad
+raw and buffered entry ticks and peak yaw rates were identical to the
+original-direction rows in this run. The new touch control and the mirrored
+comparison extend verification. Driving controls and tuning were unchanged.
+
+Changed files are the native road-assists replay, the physical-controls
+test, and this checkpoint. All 36 focused client tests, four native replay
+cases (including the built-in reference), and the standalone fixture build
+passed. From the repository root with Node 24 and the locked dependencies:
+
+```sh
+run=$(mktemp -d)
+(cd frontend && AVENSKY_CONTROL_TEST_OUTPUT="$run/keyboard.json" AVENSKY_GAMEPAD_TEST_OUTPUT="$run/gamepad.json" AVENSKY_TOUCH_TEST_OUTPUT="$run/touch.json" node --test --test-concurrency=1 tests/{physical-controls,driving-ebrake-tap,driver-steering,ebrake-isolation,skid-trail}.test.mjs)
+cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server frs_control_sample_replay -- --nocapture
+for device in keyboard gamepad touch; do
+  AVENSKY_CONTROL_CAPTURE="$run/$device.json" cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server frs_control_sample_replay -- --nocapture || exit 1
+done
+node frontend/scripts/audit-towing-controls.mjs --build "$run/fixture"
+```
+
+**Next owner and smallest test.** The physical-control tester records one
+human keyboard turn and e-brake tap on this revision. Serve the built
+fixture locally with `python3 -m http.server 4178 --bind 127.0.0.1 --directory "$run/fixture"`
+and open `/tests/fixtures/towing-controls.html?driving-replay`. DR-01 replays
+the saved file on that revision before comparing actual controller and touch
+gestures. The red tow truck's two-player attachment gate remains pending.

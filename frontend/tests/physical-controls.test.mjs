@@ -170,11 +170,12 @@ test("physical switches release contact independently of their confirmed system 
       await act(async () => root.render(h(Component)));
     };
     const by = (label) => document.querySelector(`[aria-label="${label}"]`);
-    const pointer = async (label, type, id = 4) =>
+    const pointer = async (label, type, id = 4, pointerType = "mouse") =>
       act(async () => {
         const event = new Event(type, { bubbles: true, cancelable: true });
         Object.assign(event, {
           pointerId: id,
+          pointerType,
           button: 0,
           clientX: 0,
           clientY: 0,
@@ -320,6 +321,44 @@ test("physical switches release contact independently of their confirmed system 
       assert.ok(!document.querySelector("a[download]"),"mixed recording was labeled keyboard");
       assert.match(document.querySelector("[role=status]").textContent,/gamepad/i);
       await act(async()=>root.render(null));
+    });
+    await t.test("two touch pointers record a steering turn and moving cable pull", async ctx => {
+      const {DrivingControlCapture} = await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
+      const {TouchStick} = await load("controls/TouchControls.tsx");
+      let ms = 0, sample;
+      const start = performance.now();
+      ctx.mock.method(performance,"now",()=>start+ms);
+      ctx.mock.method(globalThis,"setInterval",fn=>{sample=fn; return 1001;});
+      ctx.mock.method(globalThis,"clearInterval",()=>{});
+      live({speedKph:68.4});
+      await render(()=>h("div",null,
+        h(TouchStick,{axis:"steer",wheel:true}),
+        h(DrivingControlCapture,{vehicle:{kind:"car",speed:19},revision:captureRevision()})));
+      const wheel=by("Steering wheel");
+      ctx.mock.method(wheel,"getBoundingClientRect",()=>({x:-130,y:-100,width:200,height:200}));
+      const select=document.querySelector("select");
+      await act(async()=>{
+        select.value="touch";
+        select.dispatchEvent(new Event("change",{bubbles:true}));
+      });
+      const record=[...document.querySelectorAll("button")].find(b=>b.textContent==="Record controls");
+      await act(async()=>record.click());
+      for (ms=20;ms<=3000;ms+=20) {
+        if (ms===180) await pointer("Steering wheel","pointerdown",1,"touch");
+        if (ms===320) await pointer("Parking brake","pointerdown",2,"touch");
+        if (ms===400) await pointer("Parking brake","pointerup",2,"touch");
+        if (ms===720) await pointer("Steering wheel","pointerup",1,"touch");
+        await act(async()=>sample());
+      }
+      const link=document.querySelector('a[download="frs-touch-controls.json"]');
+      assert.ok(link,document.querySelector("[role=status]").textContent);
+      const result=await (await fetch(link.href)).json();
+      const pull=result.samples.filter(row=>row[4]===1);
+      assert.deepEqual(pull.map(row=>row[0]),[320,340,360,380]);
+      assert.ok(pull.every(row=>row[1]>.14 && row[5]===1));
+      saveSimulatedCapture(process.env.AVENSKY_TOUCH_TEST_OUTPUT,result);
+      await act(async()=>root.render(null));
+      live();
     });
     await t.test("capture exports a detected keyboard tap between sample times", async (ctx) => {
       const {DrivingControlCapture}=await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");

@@ -436,7 +436,7 @@ fn frs_control_sample_replay() {
     assert!(samples.iter().any(|r| r[1].abs()>0.05) && samples.iter().any(|r| r[5]>=0.95),
         "steer and tap the cable during the capture");
 
-    let drive = |cable: usize| {
+    let drive = |cable: usize, steer_sign: f32| {
         let mut world = PhysicsWorld::new();
         world.select_map("road_precision").unwrap();
         let h = world.spawn_vehicle_for_player("driver".into(),[0.;3],"frs","red").unwrap();
@@ -452,7 +452,7 @@ fn frs_control_sample_replay() {
         world.bodies[h].set_linvel(Vector::z()*19.,true);
         let mut next=0;
         let mut first_drift_tick=None;
-        let mut peak_yaw=0_f32;
+        let mut yaw_by_tick = Vec::new();
         let hz=crate::physics::SIMULATION_HZ;
         let ticks=(samples.last().unwrap()[0]*hz/1000.).ceil() as usize+hz as usize+1;
         for tick in 0..ticks {
@@ -461,7 +461,7 @@ fn frs_control_sample_replay() {
                 let row=samples[next];
                 let packet=crate::state::InputPacket {
                     r#type:"input".into(), seq:next as u32, dt:SIMULATION_DT,
-                    steer:row[1] as f32,throttle:row[2] as f32,brake:row[3] as f32,handbrake:row[cable] as f32,
+                    steer:steer_sign * row[1] as f32,throttle:row[2] as f32,brake:row[3] as f32,handbrake:row[cable] as f32,
                     vehicleMask:(VehicleStateFlags::ENGINE_ON | VehicleStateFlags::TCS).bits(),
                     playerMask:0,cockpit_mask:None,parking_brake:None,cabin_mask:None,debug_mask:None,combat:None,
                 };
@@ -470,18 +470,30 @@ fn frs_control_sample_replay() {
             }
             world.step(SIMULATION_DT);
             if world.vehicles["driver"].cockpit.drift.pitch>0. { first_drift_tick.get_or_insert(tick+1); }
-            peak_yaw=peak_yaw.max(world.bodies[h].angvel().y.abs());
+            yaw_by_tick.push(world.bodies[h].angvel().y);
         }
         assert_eq!(next,samples.len());
         assert_eq!(world.vehicles["driver"].cockpit.drift.pressure,0.);
-        serde_json::json!({"firstDriftTick":first_drift_tick,"peakAbsYawRadS":peak_yaw})
+        assert!(yaw_by_tick.iter().all(|yaw| yaw.is_finite()));
+        let peak_yaw = yaw_by_tick.iter().copied().map(f32::abs).fold(0., f32::max);
+        (serde_json::json!({"firstDriftTick":first_drift_tick,"peakAbsYawRadS":peak_yaw}), yaw_by_tick)
     };
-    let raw=drive(4);
-    let buffered=drive(5);
+    let (raw, _) = drive(4, 1.);
+    let (buffered, original_yaw) = drive(5, 1.);
+    // Same packets, timestamps, entry speed and surface. Reflect only steering.
+    let (mirrored, mirrored_yaw) = drive(5, -1.);
+    assert_eq!(original_yaw.len(), mirrored_yaw.len());
+    let (worst_tick, yaw_error) = original_yaw.iter().zip(&mirrored_yaw)
+        .enumerate().map(|(tick,(a,b))| (tick+1, (a+b).abs()))
+        .max_by(|a,b| a.1.total_cmp(&b.1)).unwrap();
     println!("CONTROL {}",serde_json::json!({"device":capture.device,"basis":capture.basis,
-        "captureRevision":capture.revision,"samples":samples.len(),"raw":raw,"buffered":buffered}));
+        "captureRevision":capture.revision,"samples":samples.len(),"raw":raw,"buffered":buffered,
+        "derivedSteeringMirror":{"buffered":mirrored,"maxOpposedYawErrorRadS":yaw_error,"worstTick":worst_tick}}));
     if file.is_none() {
         assert!(raw["firstDriftTick"].is_null());
+        assert_eq!(buffered["firstDriftTick"], mirrored["firstDriftTick"]);
+        assert!(yaw_error < 0.03, "synthetic mirrored yaw diverged by {yaw_error} rad/s at tick {worst_tick}");
     }
     assert!(buffered["firstDriftTick"].is_number(), "buffered capture did not enter drift on the server");
+    assert!(mirrored["firstDriftTick"].is_number(), "mirrored buffered capture did not enter drift on the server");
 }
