@@ -2,7 +2,7 @@ import type { LayoutObject, V3 } from "../../document/layoutDocument.ts";
 import { distance } from "../linkCurves.ts";
 import type { Ground } from "./corridor.ts";
 import type { surveyStrip } from "./stripSurvey.ts";
-import { stationGap, stripOverlap, terrainEdgeReview } from "./pavementReview.ts";
+import { atStation, stationGap, stripOverlap, terrainEdgeReview } from "./pavementReview.ts";
 
 type WallStation = {
   stationM: number;
@@ -76,7 +76,7 @@ export function reviewWallSpans(report: ReturnType<typeof wallRuns>, ground: Lay
   const review = terrainEdgeReview(ground);
   return report.runs.flatMap(({ side, work, samples }) => samples.slice(1).map((b,i) => {
     const a = samples[i];
-    const { unknownM, gaps, low, high, conflict } = review(a.designBench,b.designBench);
+    const { unknownM, gaps, low, high, conflict, conflictAt } = review(a.designBench,b.designBench);
     // Locate survey requests in plan only. No ground Y is known in a gap.
     const [x,,z] = a.designBench, [endX,,endZ] = b.designBench;
     const xz = (t:number) => [x+t*(endX-x),z+t*(endZ-z)] as const;
@@ -87,6 +87,7 @@ export function reviewWallSpans(report: ReturnType<typeof wallRuns>, ground: Lay
     const reversed = opposite !== null && (work === "cut" ? opposite.excessM < -1e-5 : opposite.excessM > 1e-5);
     const peak = work === "cut" ? high : low;
     const maxHeightM = report.overlap || unknownM > 1e-9 || conflict || reversed || !peak ? null : Math.abs(peak.excessM);
-    return { side, work, fromM:a.stationM, toM:b.stationM, unknownM, missing, low, high, conflict, reversed, maxHeightM };
+    return { side, work, fromM:a.stationM, toM:b.stationM, unknownM, missing, low, high, conflict,
+      conflictAt:atStation(conflictAt,a.stationM,b.stationM), reversed, maxHeightM };
   }));
 }

@@ -38,7 +38,7 @@ function partition(poly: V3[], triangle: V3[], sign: number) {
   return {inside,outside};
 }
 
-type GroundFace = { id: string; points: V3[]; det: number; box: ReturnType<typeof bounds> };
+type GroundFace = { id: string; triangle: number; points: V3[]; det: number; box: ReturnType<typeof bounds> };
 type Peak = { design: V3; ground: {kind: "terrain"; id: string; y: number}; excessM: number };
 
 function bounds(points: V3[]) {
@@ -62,10 +62,12 @@ function indexGround(ground: LayoutObject[], exclude?: string) {
   const buckets = new Map<string,GroundFace[]>();
   for (const item of ground) {
     if (item.id === exclude) throw Error("Exclude the proposed pavement from the survey");
+    let triangle = 0;
     for (const points of terrainFaces([item])) {
+      const index = triangle++;
       const det = cross(points[0],points[1],points[2]);
       if (Math.abs(det) < epsilonM2) continue;
-      const face = {id:item.id,points,det,box:bounds(points)};
+      const face = {id:item.id,triangle:index,points,det,box:bounds(points)};
       for (const key of cells(face.box)) {
         if (!buckets.has(key)) buckets.set(key,[]);
         buckets.get(key)!.push(face);
@@ -164,6 +166,47 @@ function clipSegment(a: V3, b: V3, {points,det}: GroundFace) {
   if (hi > lo) return {lo,hi};
 }
 
+type Surface = Peak["ground"] & {triangle:number};
+type Conflict = {fraction:number; xz:[number,number]; lower:Surface; upper:Surface};
+type Interval = {lo:number; hi:number; face:GroundFace};
+
+// Height differences are linear between endpoints. Compare the full
+// range at each endpoint. A middle layer may agree with both extremes
+// independently even when the extremes disagree with each other.
+function layerConflict(intervals:Interval[], point:(t:number)=>V3): Conflict | null {
+  if (intervals.length<2) return null;
+  const events=intervals.flatMap(({lo,hi,face})=>[
+    {t:lo,enter:true,face},{t:hi,enter:false,face},
+  ]).sort((a,b)=>a.t-b.t);
+  const active=new Set<GroundFace>();
+  for (let i=0; i<events.length;) {
+    const t=events[i].t;
+    let j=i;
+    while (j<events.length && events[j].t===t) {
+      if (events[j].enter) active.add(events[j].face);
+      j++;
+    }
+    // End faces still participate at a shared seam.
+    if (active.size>1) {
+      const p=point(t);
+      let lower:Surface|undefined, upper:Surface|undefined;
+      for (const {id,triangle,points,det} of active) {
+        const y=height(points,det,p);
+        if (!lower || y<lower.y) lower={kind:"terrain",id,triangle,y};
+        if (!upper || y>upper.y) upper={kind:"terrain",id,triangle,y};
+      }
+      if (lower && upper && upper.y-lower.y>1e-5)
+        return {fraction:t,xz:[p[0],p[2]],lower,upper};
+    }
+    for (;i<j;i++) if (!events[i].enter) active.delete(events[i].face);
+  }
+  return null;
+}
+
+export function atStation(witness:Conflict|null, fromM:number, toM:number) {
+  return witness && {...witness,stationM:fromM+witness.fraction*(toM-fromM)};
+}
+
 /** One spatial index for a batch of projected edge segments. Preserve
  * both signed extremes since a smaller opposite face can reverse a cut. */
 export function terrainEdgeReview(ground: LayoutObject[], exclude?: string) {
@@ -192,23 +235,14 @@ export function terrainEdgeReview(ground: LayoutObject[], exclude?: string) {
       if (hi>lo) gaps.push({lo,hi,lengthM:(hi-lo)*lengthM});
     }
     let end = 0;
-    let covering: GroundFace | undefined, conflict = false;
-    for (const {lo,hi,face} of intervals.sort((u,v) => u.lo-v.lo)) {
+    const conflictAt=layerConflict(intervals,point);
+    for (const {lo,hi} of intervals.sort((u,v) => u.lo-v.lo)) {
       gap(end,lo);
-      // Compare against the face reaching furthest so far. Coincident
-      // triangle edges are common and harmless when their heights agree.
-      if (covering && lo <= end) {
-        for (const t of [lo,Math.min(end,hi)]) {
-          const p = point(t);
-          if (Math.abs(height(face.points,face.det,p)-height(covering.points,covering.det,p)) > 1e-5)
-            conflict = true;
-        }
-      }
-      if (hi > end) { end = hi; covering = face; }
+      end=Math.max(end,hi);
     }
     gap(end,1);
     const unknownM=gaps.reduce((sum,g)=>sum+g.lengthM,0);
-    return {unknownM,gaps,low,high,worst,conflict};
+    return {unknownM,gaps,low,high,worst,conflict:conflictAt!==null,conflictAt};
   };
 }
 
@@ -232,9 +266,9 @@ export function reviewTieIns(tile: LayoutObject, ground: LayoutObject[]) {
     const [leftA,leftB] = faces[i];
     const [rightA,,rightB] = faces[i+stride-1];
     for (const [side,a,b] of [[1,leftA,leftB],[-1,rightA,rightB]] as const) {
-      const {unknownM,worst} = review(a,b);
-      if (unknownM > 1e-9 || (worst && Math.abs(worst.excessM)>1e-5))
-        issues.push({row:i/stride,side,unknownM,worst});
+      const {unknownM,worst,conflictAt} = review(a,b);
+      if (conflictAt || unknownM > 1e-9 || (worst && Math.abs(worst.excessM)>1e-5))
+        issues.push({row:i/stride,side,unknownM,worst,conflictAt});
     }
   }
   return issues;

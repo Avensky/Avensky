@@ -1,5 +1,5 @@
 import type { LayoutObject, V3 } from "../../document/layoutDocument.ts";
-import { stationGap, terrainEdgeReview } from "./pavementReview.ts";
+import { atStation, stationGap, terrainEdgeReview } from "./pavementReview.ts";
 import { groundHeight } from "./corridor.ts";
 import { shoulderSection } from "./shoulder.ts";
 import { surveyStrip } from "./stripSurvey.ts";
@@ -141,10 +141,11 @@ export function reviewWiderEdges(study: ReturnType<typeof studyTieIns>, ground: 
         continue;
       }
       checked++;
-      const {unknownM,worst,conflict,gaps} = inspect(start,end);
+      const {unknownM,worst,conflict,conflictAt,gaps} = inspect(start,end);
       if (!worst || unknownM>1e-9 || conflict || Math.abs(worst.excessM)>1e-5) {
         const missing=gaps.map(gap=>stationGap(gap,a.stationM,b.stationM));
-        issues.push({...span,kind:"tie-in-review" as const,unknownM,worst,conflict,missing});
+        issues.push({...span,kind:"tie-in-review" as const,unknownM,worst,conflict,missing,
+          conflictAt:atStation(conflictAt,a.stationM,b.stationM)});
       }
     }
   }

@@ -545,3 +545,28 @@ passed. Both frontend TypeScript projects passed with
 `node_modules/.bin/tsc --project tsconfig.<scope>.json --noEmit --incremental --tsBuildInfoFile ../<scope>.tsbuildinfo`
 for node and app. Offline geometry only. No installed changes or driving
 and device verification.
+
+## A5.1 / A5.4 conflicting collision layers · parent `ceffd68d19b015c07c0e0cd6bd65430377e7be4b`
+
+December 10, 2026. A synthetic tie-in with heights 8 micrometres
+above and below the design passed each individual 10 micrometre
+tolerance. The two layers disagree by 16 micrometres. Before the fix
+the preview returned zero issues across 20 edges. An agreeing middle
+layer could also hide the disagreement. These values exercise the
+numerical tolerance only.
+
+The review now compares the lowest and highest active face at each
+clipped endpoint, including touching seams. All 20 edges flag the
+conflict with or without the middle layer. For #542, inspect
+`conflictAt` for plan coordinates, span fraction and both terrain IDs,
+heights and zero-based triangle numbers in each object's collision
+index order. Wall and widened shoulder reports also include the
+centerline station. This is one witness. It conveys no preferred
+surface or measured elevation. A missing interval still has no height.
+
+The five suites passed 93 tests with no skips on Node 24.22.3.
+The previous ESLint, strict mountain and both frontend TypeScript
+checks passed. Reproduce the new cases from frontend with
+`node --test tests/mountain-strip.test.mjs`. Offline only. Next, compare
+the contour candidate selection against ambiguous ground before
+sculpting. Actual Highland and Soledad inputs remain outstanding.

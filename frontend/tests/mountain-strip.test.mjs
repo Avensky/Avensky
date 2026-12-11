@@ -733,3 +733,69 @@ test("synthetic Soledad wall gaps preserve disjoint intervals and measured endpo
   }
   assert.deepEqual(report,before);
 });
+
+test("overlapping layers within the tie-in tolerance individually can disagree with each other",()=>{
+  const {proposed}=sculptPreview(flat,[plain],dimensions);
+  const layer=(id,y)=>terrainPatch(id,id,[-7,7].map(z=>[0,10].map(x=>[x,y,z])),"#888888");
+  const lower=layer("below",-8e-6), upper=layer("above",8e-6);
+  for (const surface of [lower,upper]) assert.deepEqual(reviewTieIns(proposed,[surface]),[]);
+  const middle=layer("middle",0);
+  for (const layers of [[lower,upper],[upper,lower],[middle,lower,upper]]) {
+    const issues=reviewTieIns(proposed,layers);
+    assert.equal(issues.length,20);
+    for (const {conflictAt,unknownM,worst} of issues) {
+      near(unknownM,0);
+      assert.ok(Math.abs(worst.excessM)<1e-5);
+      assert.equal(conflictAt.lower.id,"below");
+      assert.equal(conflictAt.upper.id,"above");
+      near(conflictAt.upper.y-conflictAt.lower.y,16e-6);
+    }
+  }
+});
+
+test("a wall conflict locates both terrain triangles where overlapping heights disagree",()=>{
+  const patch=(id,lo,hi,y)=>terrainPatch(id,id,[-7,7].map(z=>
+    [lo,hi].map(x=>[x,y,z])),"#888888");
+  const base=patch("base",0,10,2), high=patch("upper",4.125,4.25,3);
+  const report=wallRuns(surveyStrip(flat,{...controls,read:terrainReader([base])}));
+  const spans=reviewWallSpans(report,[high,base]);
+  const blocked=spans.filter(s=>s.conflict);
+  assert.equal(blocked.length,2);
+  assert.ok(spans.filter(s=>!s.conflict).every(s=>s.conflictAt===null));
+  for (const {side,conflictAt,maxHeightM,missing} of blocked) {
+    assert.equal(maxHeightM,null);
+    assert.deepEqual(missing,[]);
+    near(conflictAt.stationM,4.125);
+    near(conflictAt.xz[0],4.125);
+    near(conflictAt.xz[1],5*side);
+    assert.equal(conflictAt.lower.id,"base");
+    assert.equal(conflictAt.upper.id,"upper");
+    near(conflictAt.lower.y,2);
+    near(conflictAt.upper.y,3);
+    for (const face of [conflictAt.lower,conflictAt.upper]) {
+      assert.equal(face.kind,"terrain");
+      assert.ok([0,1].includes(face.triangle));
+    }
+  }
+});
+
+test("a shared wall seam compares both endpoint heights without extending a face over a hole",()=>{
+  const patch=(id,a,b,y)=>terrainPatch(id,id,[-8,8].map(z=>
+    [a,b].map(x=>[x,y,z])),"#888888");
+  const report=wallRuns(surveyStrip(flat,{...controls,read:()=>terrain(2)}));
+  const left=patch("west",0,4.25,2);
+  const inspect=start=>reviewWallSpans(report,[left,patch("east",start,10,3)])
+    .filter(s=>s.fromM===4);
+  const joined=inspect(4.25);
+  assert.equal(joined.length,2);
+  for (const span of joined) {
+    near(span.unknownM,0);
+    near(span.conflictAt.stationM,4.25);
+    assert.equal(span.maxHeightM,null);
+  }
+  for (const span of inspect(4.3)) {
+    near(span.unknownM,.05);
+    assert.equal(span.conflictAt,null);
+    assert.equal(span.maxHeightM,null);
+  }
+});
