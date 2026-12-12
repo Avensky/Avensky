@@ -6,6 +6,10 @@ The general uploader, `staging_upload.py`, accepts list-based URL/hash/size mani
 
 **Staging deploys do not require an independent approval ceremony per asset.** A missing asset can fail that preview while the site and other updates still deploy. Keep restricted source files private and follow the original creator's terms for evaluation.
 
+## Prepare interior archives locally
+
+Use [`interior_intake.py`](interior_intake.py) to inventory an explicitly selected private interior batch, verify cached stages, and prepare supported embedded GLBs for review. The [interior intake guide](INTERIOR_INTAKE.md) covers source pairing, dependencies, resume behavior, and the distinction between preparation and game readiness. Keep its inputs, outputs and cache outside this public checkout.
+
 ## Choose the existing storage route
 
 **GitHub Actions already has private storage access.** The existing `AvenskyStagingWardrobePublisher` role is selected through the staging environment variable `STAGING_ASSET_ROLE_ARN`. Use it for authorized, narrowly scoped storage jobs. SSH and AWS credentials in the fitting workspace are not prerequisites to a GitHub-side read or upload. A blocked direct S3 request describes that execution environment; it does not remove GitHub's or the operator server's storage authority.
