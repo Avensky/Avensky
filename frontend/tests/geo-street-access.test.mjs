@@ -3,6 +3,7 @@ import test from "node:test";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { makeWorld } from "./fixtures/threeCityCollisionWorld.mjs";
 import { buildDrivingMap } from "../src/navigation/lanes/drivingLanes.ts";
+import { lanePath, routePoints } from "../src/navigation/lanes/laneRoute.ts";
 import { emptyLayout, layoutJSON, makePieceObject, parseLayoutText } from "../src/worldBuilder/document/layoutDocument.ts";
 import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
 import { colliderBox } from "../src/worldBuilder/generation/excavation.ts";
@@ -13,6 +14,47 @@ import { circleKits } from "../src/worldBuilder/generation/roundabouts.ts";
 import { profilePoint, roadProfile } from "../src/worldBuilder/roads/roadProfiles.ts";
 
 await RAPIER.init();
+test("saved Canyon T east entry and south exit keep each BRZ wheel within the 5 mm ring join tolerance", async t => {
+  const { junctionBlockLayout } = await import("./fixtures/junctionBlock.mjs");
+  const layout = parseLayoutText(junctionBlockLayout());
+  const map = buildDrivingMap(layout.objects);
+  const route = lanePath(map, { lane: 49, t: .5 }, { lane: 133, t: .5 });
+  assert.ok(route?.includes(76), "route must cross the south socket");
+  const midpoint = ({ start, end }) => ({
+    x: (start.x + end.x)/2, y: (start.y + end.y)/2, z: (start.z + end.z)/2,
+  });
+  const points = routePoints(map, route, midpoint(map.lanes[49]), midpoint(map.lanes[133]));
+  const world = makeWorld(layout);
+  try {
+    // Stock BRZ axle offsets and half tracks in metres.
+    for (const [along, halfTrack] of [[1.38, .84], [-1.22, .89]]) for (const across of [-halfTrack, halfTrack]) {
+      let worst = 0;
+      let previous;
+      const joins = new Set();
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i-1], b = points[i];
+        const dx = b.x-a.x, dz = b.z-a.z, length = Math.hypot(dx, dz);
+        if (!length) continue;
+        const steps = Math.ceil(length/.025);
+        for (let j = 0; j <= steps; j++) {
+          const x = a.x+dx*j/steps+(dx*along+dz*across)/length;
+          const z = a.z+dz*j/steps+(dz*along-dx*across)/length;
+          const hit = world.castRay(new RAPIER.Ray({x, y: 5, z}, {x: 0, y: -1, z: 0}), 2, true);
+          assert.ok(hit, "missing wheel support on the saved block");
+          const name = hit.collider.parent().userData.name;
+          if (previous && name !== previous.name && [previous.name, name].includes("Circulating lane 1")) {
+            joins.add(previous.name+" → "+name);
+            worst = Math.max(worst, Math.abs(hit.toi-previous.toi));
+          }
+          previous = { name, toi: hit.toi };
+        }
+      }
+      assert.ok(joins.has("Yield entry 1 → Circulating lane 1") && joins.has("Circulating lane 1 → Exit 1"), [...joins].join(", "));
+      t.diagnostic(`axle ${along} m, lateral ${across} m: largest ring step ${(worst*1000).toFixed(2)} mm`);
+      assert.ok(worst <= .005, `ring join step ${worst} m`);
+    }
+  } finally { world.free(); }
+});
 const close = (a, b) => assert.ok(Math.abs(a - b) < .001, a + " != " + b);
 
 for (const {id, lanes} of streetAccessKits) {

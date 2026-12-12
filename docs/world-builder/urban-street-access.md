@@ -592,3 +592,34 @@ World Core's next street test, when ready, is the saved block's east yield
 entry through the ring to the south exit and socket (100, 4, 512), lane
 133 into N1, then reverse into lane 132 and depart. The editor tests use a
 synthetic block. Driven, staged and physical-device verification remain open.
+
+### Canyon T entry and exit pavement heights
+
+On parent `b75106a81b7ace8d4f36576e3c5b5b5da860f9f8`, the new saved-block
+regression measured a 7.82 mm front-left step at the ring. In
+`roundabouts.ts`, newly generated entry, exit and shoulder strips now dip
+2 mm beneath the ring at their overlapping ends (previously 12 mm).
+The generator does not rewrite saved objects.
+
+From `frontend`, run:
+
+```sh
+node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
+node --test --test-name-pattern='street access|Junction Block' tests/world-projects.test.mjs
+node tests/fixtures/junctionBlock.mjs | sha256sum
+```
+
+The regression in `tests/geo-street-access.test.mjs` casts four static
+BRZ tire-center rays against the saved synthetic block at up to 25 mm
+intervals along each GPS chord. All four tracks found support from the
+middle of lane 49 to the middle of lane 133. Maximum sampled ring steps
+were 1.30, 0.94, 1.32 and 0.94 mm (FL, FR, RL, RR). All 72 geometry
+tests, three project tests and focused ESLint passed on Node 24.
+Generated layout SHA-256:
+`4b148f9371b1d8062c8401e473ee44dfaa2d96f058005a43e64d22d86304a309`.
+Draft base: #520 at `160cff9bd59b09d1f431bb28122f1b9929976952`.
+
+Independent Validation can repeat its 1 mm sweep on the new digest.
+World Core's driven handoff is the east yield entry through the ring and
+south exit, socket (100, 4, 512), lane 133 into bay N1, then reverse to
+lane 132 and depart. Native vehicle, staging and device checks remain open.

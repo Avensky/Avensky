@@ -11,6 +11,8 @@ const asphalt = "#474c4d", paint = "#f2f0dd";
 const cross = [0, 90, 180, 270];
 const steps = 48;
 const lane = 3.65;
+// Keep overlapping asphalt below the ring while limiting the vertical wheel step.
+const ringUnderlapM = .002;
 
 // Local +Z points south. Positive tangential distance is the approaching driver's right.
 function point(angle:number, r:number, t=0, y=0):V3 {
@@ -150,13 +152,13 @@ export function roundabout({lanes:count,bearings,garden}:Design) {
       plant(bearing+side*Math.atan2(offset,d)/rad,Math.hypot(d,offset),garden!=="grove",8+step%5,0);
     }
     function edge(side:number,i:number,t:number) {
-      return curve(bearing,side,inner+i*lane,halfMedian+i*profile.laneWidth,t,0,-.012*t);
+      return curve(bearing,side,inner+i*lane,halfMedian+i*profile.laneWidth,t,0,-ringUnderlapM*t);
     }
     for(const side of [1,-1]) {
       function swept(i:number,shoulder=false) {
         const w=shoulder?width:halfMedian+i*profile.laneWidth;
         return [at(fork,side*w),...Array.from({length:13},(_,j)=>shoulder?
-          curve(bearing,side,outer,width,j/12,0,-.012*j/12):edge(side,i,j/12))];
+          curve(bearing,side,outer,width,j/12,0,-ringUnderlapM*j/12):edge(side,i,j/12))];
       }
       // The two shoulders converge at a common tangent. Stop one sample
       // short to avoid a zero-area triangle at the shared endpoint.
