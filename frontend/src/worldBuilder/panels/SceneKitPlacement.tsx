@@ -5,8 +5,8 @@ import { WorldButton, WorldGeometryPicture } from "../components/WorldEditorChro
 import type { LayoutObject, V3, WorldLayout } from "../document/layoutDocument";
 import { selectionBounds } from "../document/layoutScopes";
 import { placeSceneKit, reusableSceneGroups, sceneKits, sceneTemplate, SHOPPING_MALL_SCENE_ID } from "../generation/sceneKits";
-import { shoppingMallAvailable, useShoppingMallReady } from "../models/shoppingMallArt";
-import { SHOPPING_MALL_ID, shoppingMallDescriptor } from "../models/shoppingMallCatalog";
+import { shoppingMallAvailable, shoppingMallDeliveryAvailable, useShoppingMallReady } from "../models/shoppingMallArt";
+import { SHOPPING_MALL_ID } from "../models/shoppingMallCatalog";
 import { stagingSceneryFor } from "../props/stagingScenery";
 import { modelAsset } from "../models/modelCatalog";
 import { isLoftInterior13Asset } from "../models/loftInterior13";
@@ -32,6 +32,7 @@ export function SceneKitPlacement({ base, parentId, enter }: {
   const currentKit = kitId.startsWith("group:") && !samples.some(s => "group:" + s.id === kitId) ? sceneKits[0].id : kitId;
   const kit = useMemo(() => sceneTemplate(base, currentKit), [base, currentKit]);
   const usesMall = kit.objects.some(member => member.model?.asset === SHOPPING_MALL_ID);
+  const mallDeliveryAvailable = shoppingMallDeliveryAvailable();
   const mallReady = useShoppingMallReady(usesMall);
   const mallPending = usesMall && !mallReady;
   const bounds = useMemo(() => selectionBounds({ ...base, objects: kit.objects }, kit.objects.map(o => o.id))!, [base, kit]);
@@ -111,9 +112,9 @@ export function SceneKitPlacement({ base, parentId, enter }: {
         <optgroup label="Street junctions">{turningStreetTemplates.map(entry =>
           <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
         <optgroup label="Scene kits">{sceneKits.map(entry =>
-          <option key={entry.id} value={entry.id} disabled={entry.id === SHOPPING_MALL_SCENE_ID && !shoppingMallDescriptor.ready}>{entry.name}</option>)}</optgroup>
+          <option key={entry.id} value={entry.id} disabled={entry.id === SHOPPING_MALL_SCENE_ID && !mallDeliveryAvailable}>{entry.name}</option>)}</optgroup>
         {samples.length > 0 && <optgroup label="Copy from this map">{samples.map(group =>
-          <option key={group.id} value={"group:" + group.id} disabled={!shoppingMallDescriptor.ready && base.objects.some(member => group.objectIds.includes(member.id) && member.model?.asset === SHOPPING_MALL_ID)}>{group.name} · {group.objectIds.length} pieces ({group.id})</option>)}</optgroup>}
+          <option key={group.id} value={"group:" + group.id} disabled={!mallDeliveryAvailable && base.objects.some(member => group.objectIds.includes(member.id) && member.model?.asset === SHOPPING_MALL_ID)}>{group.name} · {group.objectIds.length} pieces ({group.id})</option>)}</optgroup>}
       </select>
     </label>
     <WorldGeometryPicture objects={kit.objects} label={kit.name + " arrangement"}/>

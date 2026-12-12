@@ -22,6 +22,28 @@ already matched, so existing sessions continued. The deployment's three gateway
 probes covered existing entry models, not mall URLs; live mall requests remain
 unverified.
 
+[PR #587](https://github.com/Avensky/Avensky/pull/587) merged the separate public
+integration-test server at `1004a315ac11494d3727ad5a6d5e9f28345ebf73` after all
+five PR workflows passed. This preserves the existing authentication and driving
+checks without giving PR jobs access to purchased geometry. The merged tree also
+preserves the newer Loft and yacht-pier integrations.
+[Deployment 48941799449](https://github.com/Avensky/Avensky/actions/runs/48941799449)
+published that exact revision at 2026-12-12 06:38:41 UTC and confirmed WebSockets
+on the new game image. Its sealed installed asset release
+`fd5255e14f66a3b6641d6faa8ceac35ab08d1f2b1d6e7994ff6c4bf697357d9a`
+retains all 337 mall URLs with exact manifest hash/size parity. This publication
+still leaves `ready:false`; the operator-owned helper installation is unconfirmed.
+
+The current production proof is
+[native run 48941799464](https://github.com/Avensky/Avensky/actions/runs/48941799464)
+at that merged revision: exact private readback, **18/18 mall movement checks,
+3/3 planar controls, and 1/1 production authentication/session-transfer test with
+zero skips**. The private collider was removed afterward. Artifact `16602858720`
+contains only the two nonsecret native/readback reports; its 31,025-byte archive
+has SHA-256 `b3679563572751678c5708940843d7501458baef69802aa8c4492bbaee117d3c`.
+The session test establishes production startup and account/device transfer;
+it does not walk networked players through the mall.
+
 The owner authorized collider creation, integration, and continued work until the
 mall is usable. A dedicated continuation task owns this scope. Before changing
 anything, check the branch, PR, workflow runs, current checkpoint and any active
@@ -77,6 +99,13 @@ The existing route is **World Editor → Build → Scene Kits → Shopping mall*
 The kit places one editable `prefab-shopping-mall-galleria` at native scale. It
 does not fit the 280 × 360-metre site into the much smaller existing procedural
 retail halls or replace an installed map.
+
+Activation also requires a configured asset-release catalog containing every
+mall chunk, texture and collider. Public builds without that catalog keep the
+mall kit and copies unavailable and do not fetch or retry imported mall drafts.
+An explicit complete local review catalog uses the same route; the generic
+local-file fallback does not establish mall delivery. Selecting an available kit
+loads collision lazily, and placement still waits for its verified bytes.
 
 The browser verifies private collision length and SHA-256 before allowing mall
 placement or testing. Cached/imported drafts receive the same guard. The server
@@ -206,6 +235,20 @@ It keeps the existing main-only role, publishes only nonsecret reports, and
 deletes the private fixture. No PR storage grant is needed for the public tests.
 The operator-owned host helper installation and live mall acceptance remain
 separate activation prerequisites.
+
+The trusted-main workflow also contains a dedicated real-mall socket walk. It
+reuses the exact private readback and generated review, saves and reopens the
+layout through normal editor APIs, exits two cars on the supported apron, and
+walks both entrances plus the full 31-waypoint upper-gallery round trip. Both
+clients must observe grounded feet at the expected elevation on advancing ticks.
+An upper-floor reconnect must preserve the world, map revision and walking
+position while removing the old actor. Ordinary inputs use no jump, teleport or
+replacement floor. Its separate `mall-network-walk.json` report contains hashes
+and route observations only. Missing inputs and protocol failures fail the test;
+they cannot become skipped success. Local itinerary and negative-input checks
+passed, but the first trusted-main network execution remains pending at this
+source checkpoint. Record its actual outcome before claiming networked mall
+movement acceptance.
 
 ## Evidence and remaining checks
 
