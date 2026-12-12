@@ -25,6 +25,8 @@ import {
 } from "../document/mapDocument";
 import type { LayoutSpawn } from "../document/spawnDocument";
 import { modelAsset, modelSolid } from "../models/modelCatalog";
+import { SHOPPING_MALL_ID, shoppingMallAssets } from "../models/shoppingMallCatalog";
+import { ShoppingMallPlan } from "../models/ShoppingMallPlan";
 import {
   localBounds,
   snapLayoutPosition,
@@ -126,6 +128,10 @@ function PieceFootprint({
   }
   if (item.model) {
     const a = modelAsset(item.model.asset)!;
+    if (item.model.asset === SHOPPING_MALL_ID) {
+      const mall = shoppingMallAssets[0];
+      return mall ? <ShoppingMallPlan asset={mall} item={item} ghost={ghost} collisionOnly={collisionOnly}/> : null;
+    }
     return (
       <g
         transform={`translate(${item.position[0]} ${item.position[2]}) rotate(${-item.yaw}) scale(${item.size[0] / a.size[0]} ${item.size[2] / a.size[2]})`}

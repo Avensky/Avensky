@@ -69,13 +69,23 @@ and amenity grounds are generated at full size through Marinas & Beaches.
 
 ## Delivery and review
 
-This integration is prepared for review. Its runtime manifest remains outside
-the active private-asset registry: automatic approval review rejected the first
-private transfer because explicit owner permission for the `caring-vegan`
-staging destination was required. The retained receipt has zero confirmed
-readbacks. Do not merge or describe the detailed art as installed until the owner
-authorizes that transfer, all 91 objects pass full verification, and the manifest
-is activated in the focused integration change.
+The owner explicitly authorized the private staging transfer and release.
+All 91 immutable model objects (258,598,648 bytes) passed complete remote
+GET, SHA-256 and exact-byte-count verification using authorization run
+[48933509654, attempt 2](https://github.com/Avensky/Avensky/actions/runs/48933509654).
+The verified manifest is now included in the active private-asset registry.
+Its canonical SHA-256 is
+`495daa4f7605aed0e5474b88a84889fd21c25341353f2a4e41e8c537b56ebafe`.
+The [publication receipt](assets/landing-stage-pier-publication.json) records the
+verified URL, digest and size of every object. The first attempt was held for
+destination authorization; the successful second attempt uses the same reviewed
+manifest and existing storage route.
+
+The source integration preserves the separately merged Shopping Mall and Loft
+Interior 13 catalogs, rendering, collision and validation. The Rainy City
+interior collection is a later source for detailed clubhouse furnishings;
+those furnishing replacements and the optional Pool Garden and Restaurant
+scenes are not included in this release.
 
 The collection publisher and exact immutable object manifest are documented in
 [asset publication](../scripts/assets/README.md#publish-the-landing-stage-pier-collection). It reuses

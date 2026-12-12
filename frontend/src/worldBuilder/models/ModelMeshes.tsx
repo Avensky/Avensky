@@ -2,13 +2,14 @@ import { CityExteriorBatch } from "./CityExteriorBatch";
 import { LandingStageBatch, LandingStageVisual } from "./LandingStageBatch";
 import { isLandingStageAsset, landingStageDistance, landingStageLod } from "./landingStageModel";
 import { fittedCityModels } from "./timesSquareFit.mjs";
+import { detailedLoftPlacements, isLoftInterior13Asset } from "./loftInterior13";
 import { rememberCityShell, useCityShell } from "./cityShellArt";
 import { cityExteriorMaterial, exterior } from "./cityExteriorGeometry";
 import { useTriCityScene } from "./triCityScenes";
 import { DeckFinish } from "../scene/streetSurface";
 import { linedTunnel, tunnelProxyColliders } from "./tunnelProxy";
 import { detailedCityPlacements, isCityBuilding, threeCityRanges } from "../../world/threeCityStreaming";
-import { structureDistance } from "../scene/transitFit";
+import { footprintDistance, structureDistance } from "../scene/transitFit";
 import { useTransportScene } from "./transportArt";
 import { generatedFrontage } from "../generation/depotFrontages";
 import { depotElevation } from "./depotElevations";
@@ -41,12 +42,14 @@ import {
   type ModelAsset,
 } from "./modelCatalog";
 import { modelDraws, releaseModelDraws, type ModelDraw } from "./modelDraws";
-const collisionCache = new Map<string, { role: "floor" | "walls" | "roof"; geometry: BufferGeometry }[]>();
+import { ShoppingMallMesh } from "./ShoppingMallMesh";
+import { SHOPPING_MALL_ID } from "./shoppingMallCatalog";
+const collisionCache = new Map<string, { key: string; role: "floor" | "walls" | "roof"; geometry: BufferGeometry }[]>();
 function collisionDraws(a: ModelAsset, lining = false) {
   const key = lining ? a.id + "-visual-lining" : a.id;
   let cached = collisionCache.get(key);
   if (cached) return cached;
-  cached = (lining ? tunnelProxyColliders(a) : a.colliders).map((c) => {
+  cached = (lining ? tunnelProxyColliders(a) : a.colliders).map((c, index) => {
     const geometry = new BufferGeometry();
     geometry.setAttribute(
       "position",
@@ -57,7 +60,7 @@ function collisionDraws(a: ModelAsset, lining = false) {
     );
     geometry.setIndex(c.indices.flat());
     geometry.computeVertexNormals();
-    return { role: c.role, geometry };
+    return { key: `${c.role}-${index}`, role: c.role, geometry };
   });
   collisionCache.set(key, cached);
   return cached;
@@ -127,7 +130,7 @@ export function ModelCollision({
         .filter((d) => modelSolid(d.role, item.model!))
         .map((d) => (
           <mesh
-            key={d.role}
+            key={d.key}
             name={`prefab-collision-${d.role}`}
             geometry={d.geometry}
           >
@@ -175,7 +178,7 @@ function ModelProxy({
       {draws
         .filter((d) => item.model!.visible[d.role])
         .map((d) => (
-          <mesh key={d.role} geometry={d.role === "walls" && elevation ? elevation.geometry : d.geometry}>
+          <mesh key={d.key} geometry={d.role === "walls" && elevation ? elevation.geometry : d.geometry}>
             <meshStandardMaterial
               map={d.role === "walls" && elevation ? elevation.map : undefined}
               color={colors[d.role]}
@@ -252,6 +255,8 @@ export function ModelMesh({
   proxy?: boolean;
 }) {
   const regional = useContext(RegionalModelContext);
+  if (item.model!.asset === SHOPPING_MALL_ID)
+    return <ShoppingMallMesh item={item} proxy={proxy} ghost={ghost} collisionOnly={collisionOnly} wireframe={wireframe}/>;
   if (collisionOnly)
     return <ModelCollision item={item} wireframe={wireframe} ghost={ghost} />;
   // These exact draws were verified and retained before sector installation.
@@ -260,7 +265,7 @@ export function ModelMesh({
   if (fittedCityModels.has(item.model!.asset))
     return wireframe || ghost ? <ModelCollision item={item} wireframe ghost={ghost}/> : null;
   const frontage = generatedFrontage(item);
-  if (proxy || ghost || (frontage && !assetAvailable(modelAsset(item.model!.asset)!.lods[0].url))) return <ModelProxy item={item} ghost={ghost} />;
+  if (proxy || ghost || ((frontage || isLoftInterior13Asset(item.model!.asset)) && !assetAvailable(modelAsset(item.model!.asset)!.lods[0].url))) return <ModelProxy item={item} ghost={ghost} />;
   if (item.model!.asset.startsWith("tricities-")) return <TriCityVisual key={item.model!.asset} item={item}/>;
   if (item.model!.asset.startsWith("wb-")) return <TransportVisual item={item}/>;
   if (isLandingStageAsset(item.model!.asset)) return <LandingStageVisual item={item} fallback={<ModelProxy item={item}/>}/>;
@@ -341,16 +346,22 @@ export function ModelInstances({
     const middleRadius = threeCityRanges(Infinity, true, touch).middle;
     const nextMiddle: string[] = [];
     const nextPierLevels: Record<string,number> = {};
+    const loftCandidates: { id: string; asset: string; distance: number }[] = [];
     const nearest: { id: string; asset: string; distance: number; onScreen: boolean }[] = [];
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const item of items) {
       const id = item.id, asset = item.model!.asset, building = isCityBuilding(asset);
-      const distance = isLandingStageAsset(asset)
-        ? landingStageDistance(modelAsset(asset)!,item,local) : structureDistance(item, local);
       if (isLandingStageAsset(asset)) {
-        nextPierLevels[id] = landingStageLod(modelAsset(asset)!,distance,detail,pierLevels[id]);
+        const definition = modelAsset(asset)!;
+        const distance = landingStageDistance(definition, item, local);
+        nextPierLevels[id] = landingStageLod(definition, distance, detail, pierLevels[id]);
         continue;
       }
+      if (isLoftInterior13Asset(asset)) {
+        loftCandidates.push({ id, asset, distance: footprintDistance(item, local) });
+        continue;
+      }
+      const distance = structureDistance(item, local);
       if (detail !== "low" && building && distance < middleRadius * (middleSet.has(id) ? 1.12 : 1)) nextMiddle.push(id);
       const fullRadius = building && !touch ? (detail === "high" ? 360 : 220) : range;
       if (distance >= fullRadius * (fullSet.has(id) ? 1.25 : 1)) continue;
@@ -364,6 +375,7 @@ export function ModelInstances({
         Object.entries(nextPierLevels).some(([id,lod]) => pierLevels[id] !== lod)) setPierLevels(nextPierLevels);
     nearest.sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id));
     const next = nearest.filter(o => !o.asset.startsWith("tricities-")).slice(0, limit).map(o => o.id);
+    next.push(...detailedLoftPlacements(loftCandidates, detail, fullSet));
     // Keep the city in front of the driver refining even while parked next to
     // several nearer buildings behind the camera.
     const city = nearest.filter(o => o.asset.startsWith("tricities-"));
@@ -401,7 +413,7 @@ export function ModelInstances({
             item={item}
             wireframe={wireframe}
             collisionOnly={collisionOnly}
-            proxy={!fullSet.has(item.id)}
+            proxy={item.model!.asset !== SHOPPING_MALL_ID && !fullSet.has(item.id)}
           />
         </group>
       ))}

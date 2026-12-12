@@ -9,6 +9,7 @@ import { createProjectIndexedDB } from "../../frontend/tests/helpers/projectInde
 import { regionalDriverSession } from "../../frontend/tests/helpers/regionalDriverSession.mjs";
 import { deferred, regionalPayloadGateway } from "../../frontend/tests/helpers/regionalPayloadGateway.mjs";
 import { binary, observedVehicle, spawnGroundedPair, withDrivers } from "./driver-fixture.mjs";
+import { measureCoastalSupport } from "./coastal-surface-measurement.mjs";
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const pose = car => {
@@ -178,8 +179,8 @@ test("two BRZs use coastal rest stops, recover a failed sector, reconnect and ph
           assert.equal(car.room_id, world_id);
           assert.equal(car.id, driver.self(), "Each connection observes the current authenticated driver: " + at);
           assert.equal(car.vehicle_id, originalModels[index], "Driving/reconnect retains the BRZ model: " + at);
-          const support = route.supportAt(x, z);
-          assert(support, "Chassis left the authored road/apron: " + at);
+          const surfaceProbe = measureCoastalSupport(route.supportAt, x, z), support = surfaceProbe.support;
+          assert(support, "Chassis left the authored road/apron: " + at + ", surface probe " + JSON.stringify(surfaceProbe));
           const clearance = y - support.y;
           minClearance = Math.min(minClearance, clearance); maxClearance = Math.max(maxClearance, clearance);
           minRoad = Math.min(minRoad, support.y); maxRoad = Math.max(maxRoad, support.y);
@@ -187,13 +188,15 @@ test("two BRZs use coastal rest stops, recover a failed sector, reconnect and ph
           roadElevationByDriver[index][1] = Math.max(roadElevationByDriver[index][1], support.y);
           assert.ok(clearance > .55 && clearance < 1.3, "Road clearance " + clearance + ": " + at);
           assert.equal(car.wheels.filter(wheel => wheel.grounded).length, 4, "Lost four-wheel contact: " + at);
-          for (const wheel of car.wheels) {
-            const road = route.supportAt(wheel.position[0], wheel.position[2]);
-            assert(road, "A tire left the measured road or firm ribbon: " + at);
+          for (const [wheelIndex, wheel] of car.wheels.entries()) {
+            const wheelAt = `wheel ${wheelIndex} at ${JSON.stringify(wheel.position)}: ${at}`;
+            const surfaceProbe = measureCoastalSupport(route.supportAt, wheel.position[0], wheel.position[2]), road = surfaceProbe.support;
+            assert(road, "A tire left the measured road or firm ribbon: " + wheelAt + ", surface probe " + JSON.stringify(surfaceProbe));
             surfaces[observerIndex][index].add(road.surfaceId);
             const error = Math.abs(wheel.position[1] - wheel.radius - road.y);
             maxWheelError = Math.max(maxWheelError, error);
-            assert.ok(error < .09, "Tire support disagrees with the authored surface by " + error + ": " + at);
+            assert.ok(error < .09, "Tire support disagrees with the authored surface by " + error + ": " + wheelAt
+              + ", surface probe " + JSON.stringify(surfaceProbe));
             // tire_contact is a skid-mark sample; ordinary rolling snapshots
             // need not contain it. Grounded wheel centers remain authoritative.
           }

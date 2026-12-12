@@ -1,0 +1,2361 @@
+[
+  {
+    "url": "/models/world/shopping-mall/shell.v1.glb",
+    "sha256": "257e486746d10a72880b3a0d4a4609a52279161eb7c18b2bb3f0f25f9c8f7a4b",
+    "size": 3124476,
+    "family": "Shopping mall",
+    "label": "shell.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/circulation.v1.glb",
+    "sha256": "8b19f389f8e4041754c8f2cf938fce77d4d84f44b4211a3e23c043e985bc6a7c",
+    "size": 812204,
+    "family": "Shopping mall",
+    "label": "circulation.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/common-center.v1.glb",
+    "sha256": "af0ed08f45a56fa5e70c9bd81e4ec91e9a0662985f611f78bc788f34a5530aae",
+    "size": 5634780,
+    "family": "Shopping mall",
+    "label": "common-center.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/common-north.v1.glb",
+    "sha256": "f523ed316ceed7c443f82d71b46fc4167f4e15b870f1ef65572ce60776231f7e",
+    "size": 2421140,
+    "family": "Shopping mall",
+    "label": "common-north.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/common-south.v1.glb",
+    "sha256": "5ec93a964e8b7d353bdc2bed415523724037c2b516dde9d1f5e62c6f2d997ccc",
+    "size": 2147940,
+    "family": "Shopping mall",
+    "label": "common-south.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/exterior-center-north.v1.glb",
+    "sha256": "943a4eb22e1d38a66fa593130c33344446687d7353e316ab6be32af21f640941",
+    "size": 2801492,
+    "family": "Shopping mall",
+    "label": "exterior-center-north.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/exterior-center-south.v1.glb",
+    "sha256": "a7ecb3f2cc4d1debccd106d42271951d5932f992bc1db1828749103000c0e0f5",
+    "size": 1088612,
+    "family": "Shopping mall",
+    "label": "exterior-center-south.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/exterior-east-north.v1.glb",
+    "sha256": "20b16824832a9d462a99ce69d955354b149a7979e89b015d33a0645f75393ac7",
+    "size": 2140092,
+    "family": "Shopping mall",
+    "label": "exterior-east-north.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/exterior-east-south.v1.glb",
+    "sha256": "d7743f60b596fdf168508c1577f76beb2df4669dcc2a5436892981df7d058bda",
+    "size": 2029152,
+    "family": "Shopping mall",
+    "label": "exterior-east-south.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/exterior-west-north.v1.glb",
+    "sha256": "b2be2d14ba870a0f7946fe668a25bf4470417d6f8cd45839af9fccac13ce0cef",
+    "size": 1996184,
+    "family": "Shopping mall",
+    "label": "exterior-west-north.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/food-court.v1.glb",
+    "sha256": "06859e25d95ef3ff159a8f50d765782694f61bee3d6501640e80ee52d2d18339",
+    "size": 3097064,
+    "family": "Shopping mall",
+    "label": "food-court.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/roof.v1.glb",
+    "sha256": "07166f73a190dd1f761757276e6a1b56e9c383fa29cd7fa0a45e76ed0f415cb1",
+    "size": 2824392,
+    "family": "Shopping mall",
+    "label": "roof.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ge01.v1.glb",
+    "sha256": "20ab254bf95ebfd710c99be26c6095dae4a077226676bf7a12933fac88f04b12",
+    "size": 1458988,
+    "family": "Shopping mall",
+    "label": "unit-ge01.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ge02.v1.glb",
+    "sha256": "c4eb114474d5a47c7e28e75adb3040824954fa27ec071f47291fe64bddb71437",
+    "size": 17512,
+    "family": "Shopping mall",
+    "label": "unit-ge02.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ge03.v1.glb",
+    "sha256": "b1ef2b4121134c0628f060bbb01110d57134b215107fdb7c167ebe18ca38c5fc",
+    "size": 1863616,
+    "family": "Shopping mall",
+    "label": "unit-ge03.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ge04.v1.glb",
+    "sha256": "d863ea0716f83cb8d8d5f292a47810146cc41c6604c9b54e999bf5d59f4f2cf0",
+    "size": 120116,
+    "family": "Shopping mall",
+    "label": "unit-ge04.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ge05.v1.glb",
+    "sha256": "20c20256cbdec07664c18742501b34ac1df171bda99d02d2dda997dc0c6f6515",
+    "size": 20216,
+    "family": "Shopping mall",
+    "label": "unit-ge05.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ge09.v1.glb",
+    "sha256": "58a4b2922d12471f56e9ebc615e82996c123a61eca6dbdf76378aa7e140d9e5d",
+    "size": 2644004,
+    "family": "Shopping mall",
+    "label": "unit-ge09.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ge10.v1.glb",
+    "sha256": "becab1c0a87e8731595bc1f08b5bae4cebbc805d52c5213925f26ad03daa18ee",
+    "size": 108012,
+    "family": "Shopping mall",
+    "label": "unit-ge10.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ge11.v1.glb",
+    "sha256": "59cab5c3c9087682fa7560e3c6da01e53122caf659b4645e757e0aba4ed62d64",
+    "size": 1518264,
+    "family": "Shopping mall",
+    "label": "unit-ge11.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ge12.v1.glb",
+    "sha256": "b95e8eeb55727fe92cd27bcb9bc415919f34ecf0ae106ba810a5a00d49d27f11",
+    "size": 1499452,
+    "family": "Shopping mall",
+    "label": "unit-ge12.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ge14.v1.glb",
+    "sha256": "5594e17b9a7c11cc0eeb15a35330c56169717ea414da4676f046b317124847ad",
+    "size": 16344,
+    "family": "Shopping mall",
+    "label": "unit-ge14.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-gw01.v1.glb",
+    "sha256": "feab1997085880e19a3d029f5e1725c6ad01137cde5da563b70db85c9df5f4c0",
+    "size": 1564864,
+    "family": "Shopping mall",
+    "label": "unit-gw01.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-gw02.v1.glb",
+    "sha256": "d0fd274128308399e7ba0bb39b8c946012e1df75b7f2190ca51b6956f727ca2b",
+    "size": 1339360,
+    "family": "Shopping mall",
+    "label": "unit-gw02.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-gw03.v1.glb",
+    "sha256": "ac0037ad384484bf7890b339b1b1ede02611a0da2bd0fc235af907150df89ea9",
+    "size": 17492,
+    "family": "Shopping mall",
+    "label": "unit-gw03.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-gw04.v1.glb",
+    "sha256": "b3f8af652e3ce7626538f1581bf5d928f270349d0d53cf6b3589a74a294a08f2",
+    "size": 2803936,
+    "family": "Shopping mall",
+    "label": "unit-gw04.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-gw06.v1.glb",
+    "sha256": "e8c44f38e63156f095e7ad2d043bce0da8afb02f148a7e88b765e22809322f21",
+    "size": 1810992,
+    "family": "Shopping mall",
+    "label": "unit-gw06.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-gw07.v1.glb",
+    "sha256": "c76920b46c4aa314fe31f8a3cbdde9f64f4ebe89b10c051223d0b2e942c7cec3",
+    "size": 92996,
+    "family": "Shopping mall",
+    "label": "unit-gw07.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-gw08.v1.glb",
+    "sha256": "103d9d54fe3e36f1985cb9348a440d149e1c0e6f67ecd3c15453f5d629053334",
+    "size": 989200,
+    "family": "Shopping mall",
+    "label": "unit-gw08.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-gw10.v1.glb",
+    "sha256": "df1ca34711d56272458107d90be5b900f922fee9eaf8d5366b5e8c168b1243d7",
+    "size": 321740,
+    "family": "Shopping mall",
+    "label": "unit-gw10.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-gw11.v1.glb",
+    "sha256": "4d2c65b4b2d742d256b18dd405b7e134fbe013b28729497db33008e432e014fa",
+    "size": 2315320,
+    "family": "Shopping mall",
+    "label": "unit-gw11.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-gw13.v1.glb",
+    "sha256": "ed29fccdf34a734375695b53fcc621597b921c1f731fa734b72a912a0eceb48a",
+    "size": 924064,
+    "family": "Shopping mall",
+    "label": "unit-gw13.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-gw14.v1.glb",
+    "sha256": "f291374e9f46b0e4371e0b75085208a9a530189e55c1b44bf5f3038e2e82fd81",
+    "size": 16344,
+    "family": "Shopping mall",
+    "label": "unit-gw14.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ue00.v1.glb",
+    "sha256": "4bf8323fd66bb7794201aa9744433a494df35832e6bca15588a31159ec386f25",
+    "size": 22676,
+    "family": "Shopping mall",
+    "label": "unit-ue00.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ue02.v1.glb",
+    "sha256": "a01904646b30e7cf5a6430a8540121f84f41226c441a14b06130a501c8426d77",
+    "size": 1339072,
+    "family": "Shopping mall",
+    "label": "unit-ue02.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ue04.v1.glb",
+    "sha256": "9494436d0b607f812105e1b9837930f45880e3b75637f239341e609a43db5a97",
+    "size": 119680,
+    "family": "Shopping mall",
+    "label": "unit-ue04.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ue05.v1.glb",
+    "sha256": "5bde432621d9b43efba56bde9b6dd831f30c91bcdda20e05bbd26f0238fc7ddb",
+    "size": 17432,
+    "family": "Shopping mall",
+    "label": "unit-ue05.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ue06.v1.glb",
+    "sha256": "a4cc55c0e548089c4d1ed69c6e1eb58c891d9026bbccf96bc98e5404c1ab92d7",
+    "size": 314972,
+    "family": "Shopping mall",
+    "label": "unit-ue06.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ue09.v1.glb",
+    "sha256": "0f6192d6160c44dd4b2c26446bd778db0927150fefccf2bda65b9c0db5e2bc1f",
+    "size": 107712,
+    "family": "Shopping mall",
+    "label": "unit-ue09.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ue10.v1.glb",
+    "sha256": "9cba0219bb74914c6cf9adf0b800802a84b5946f8224fddad4c742c30073fced",
+    "size": 1360748,
+    "family": "Shopping mall",
+    "label": "unit-ue10.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ue11.v1.glb",
+    "sha256": "f06c0ef33d8eb8ac9088c56a6624135fc8d886eee2ce0498ca6514e9e0c98c93",
+    "size": 17428,
+    "family": "Shopping mall",
+    "label": "unit-ue11.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ue12.v1.glb",
+    "sha256": "0fab422c2b646e5a2a3a455729336c26b0d739c398c5fc9545d91b9ba20819fe",
+    "size": 91932,
+    "family": "Shopping mall",
+    "label": "unit-ue12.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ue13.v1.glb",
+    "sha256": "c091d92a7927bd81c0990ab771415a0bd4bd4c25bb61f669b8bfac87c12eb6d6",
+    "size": 17436,
+    "family": "Shopping mall",
+    "label": "unit-ue13.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ue14.v1.glb",
+    "sha256": "94343cee1212df09e080423de18ae6063962f457e831ad8895eb6ddef7747895",
+    "size": 1479112,
+    "family": "Shopping mall",
+    "label": "unit-ue14.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-ue15.v1.glb",
+    "sha256": "c7b8c2be96e23062001fc59c59ab103152a40da140eff229876385709fe86eba",
+    "size": 1561124,
+    "family": "Shopping mall",
+    "label": "unit-ue15.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-uw00.v1.glb",
+    "sha256": "f086919df3c8b49ba17632edb9a652cab8005440a2f3b9555ad28deb359f8398",
+    "size": 19924,
+    "family": "Shopping mall",
+    "label": "unit-uw00.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-uw01.v1.glb",
+    "sha256": "0aa4ca86620eeb8a2185cc030cadd6d2c59ec070558de2857f102fb93f00eb46",
+    "size": 2454760,
+    "family": "Shopping mall",
+    "label": "unit-uw01.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-uw03.v1.glb",
+    "sha256": "49346b77cb09a7ece59c52139013df2ef9005232dd2664ef6fe7a9d14074d7fe",
+    "size": 91964,
+    "family": "Shopping mall",
+    "label": "unit-uw03.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-uw04.v1.glb",
+    "sha256": "d24e72d44d80a56fcc5c0187d82a31b4915d5769344858f8cf8702bf4cf3b403",
+    "size": 313912,
+    "family": "Shopping mall",
+    "label": "unit-uw04.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-uw05.v1.glb",
+    "sha256": "02ffbdca8323c303cffcdd6ccc63d27221a1692eba590e1793a67a42b160aaad",
+    "size": 20112,
+    "family": "Shopping mall",
+    "label": "unit-uw05.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-uw07.v1.glb",
+    "sha256": "1f7c7127e1f16063c60d5a3929c93e508def75c359db8e92692678dfa0d22333",
+    "size": 119996,
+    "family": "Shopping mall",
+    "label": "unit-uw07.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-uw08.v1.glb",
+    "sha256": "844e9a271159ec42908d1dc0b252ff92e90e27c28669a749bc3055105a8f1fa3",
+    "size": 17428,
+    "family": "Shopping mall",
+    "label": "unit-uw08.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-uw09.v1.glb",
+    "sha256": "11179e8220bf5a3673c9b1150c10df8df76cb3470db5a31615b81f14660692b0",
+    "size": 860708,
+    "family": "Shopping mall",
+    "label": "unit-uw09.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-uw10.v1.glb",
+    "sha256": "88d0a88d572756121470f5900114635e02dd7927e671057633de298efe86e97c",
+    "size": 107180,
+    "family": "Shopping mall",
+    "label": "unit-uw10.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-uw11.v1.glb",
+    "sha256": "c1ef9c290c33e05d6ab59416a6526a4c76075910d2e00a223f934907418aa075",
+    "size": 20120,
+    "family": "Shopping mall",
+    "label": "unit-uw11.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-uw13.v1.glb",
+    "sha256": "b5988df284eb883fce2c0a376af12083c99eff1f62df38033ca85be13a26053a",
+    "size": 91992,
+    "family": "Shopping mall",
+    "label": "unit-uw13.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-uw14.v1.glb",
+    "sha256": "cb790e2b761e55ce7b83838b87ba00934834867763da7942f29492f848da3359",
+    "size": 848236,
+    "family": "Shopping mall",
+    "label": "unit-uw14.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/unit-uw15.v1.glb",
+    "sha256": "59ec6969066888deed57400f89c8e36e83ec38b9682d7e586121ce04b3b8fc55",
+    "size": 748940,
+    "family": "Shopping mall",
+    "label": "unit-uw15.v1.glb"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-6e42777ddc1fc8cbf29daaed9bed86a321dfbecb38b094dce42930362cb0d5f5.jpg",
+    "sha256": "6e42777ddc1fc8cbf29daaed9bed86a321dfbecb38b094dce42930362cb0d5f5",
+    "size": 15467,
+    "family": "Shopping mall",
+    "label": "texture-6e42777ddc1fc8cbf29daaed9bed86a321dfbecb38b094dce42930362cb0d5f5.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-00a7d272db67b37a35b28ab4d028a87bf0b3845d17eacb5fa2bbf79b8e947cd0.jpg",
+    "sha256": "00a7d272db67b37a35b28ab4d028a87bf0b3845d17eacb5fa2bbf79b8e947cd0",
+    "size": 537016,
+    "family": "Shopping mall",
+    "label": "texture-00a7d272db67b37a35b28ab4d028a87bf0b3845d17eacb5fa2bbf79b8e947cd0.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-98447c7084a52d16bb651a47456fdcdce274c1a41f71c90bc51cc450689de8fc.jpg",
+    "sha256": "98447c7084a52d16bb651a47456fdcdce274c1a41f71c90bc51cc450689de8fc",
+    "size": 114839,
+    "family": "Shopping mall",
+    "label": "texture-98447c7084a52d16bb651a47456fdcdce274c1a41f71c90bc51cc450689de8fc.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-63e99ad5e93325985f4b133d38859ba618ccceb536b421e74d6125c863e1e368.jpg",
+    "sha256": "63e99ad5e93325985f4b133d38859ba618ccceb536b421e74d6125c863e1e368",
+    "size": 12679,
+    "family": "Shopping mall",
+    "label": "texture-63e99ad5e93325985f4b133d38859ba618ccceb536b421e74d6125c863e1e368.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-32a9017c1381f7ccd723a99252f7e61569e9da06a54b5431f2ac059a6f3800a5.jpg",
+    "sha256": "32a9017c1381f7ccd723a99252f7e61569e9da06a54b5431f2ac059a6f3800a5",
+    "size": 145187,
+    "family": "Shopping mall",
+    "label": "texture-32a9017c1381f7ccd723a99252f7e61569e9da06a54b5431f2ac059a6f3800a5.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-53db10f1f3b8b23aec66205caf524925269bceb8c6f38efc58028bd9d5fc9e54.jpg",
+    "sha256": "53db10f1f3b8b23aec66205caf524925269bceb8c6f38efc58028bd9d5fc9e54",
+    "size": 31704,
+    "family": "Shopping mall",
+    "label": "texture-53db10f1f3b8b23aec66205caf524925269bceb8c6f38efc58028bd9d5fc9e54.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-a8601ae802a4d1ea9558262f609704b6515c51c9b9e88c17f7d00d211aa01f91.jpg",
+    "sha256": "a8601ae802a4d1ea9558262f609704b6515c51c9b9e88c17f7d00d211aa01f91",
+    "size": 13883,
+    "family": "Shopping mall",
+    "label": "texture-a8601ae802a4d1ea9558262f609704b6515c51c9b9e88c17f7d00d211aa01f91.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-f24c7f3f729b63e864b2f2205b30eb31dddf883e8506b95b9124bcd3d7fd604b.jpg",
+    "sha256": "f24c7f3f729b63e864b2f2205b30eb31dddf883e8506b95b9124bcd3d7fd604b",
+    "size": 16371,
+    "family": "Shopping mall",
+    "label": "texture-f24c7f3f729b63e864b2f2205b30eb31dddf883e8506b95b9124bcd3d7fd604b.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-77648f17b381aa4856f0c88186acd06e06dcdbb7f95efef1146e0f098a390c75.jpg",
+    "sha256": "77648f17b381aa4856f0c88186acd06e06dcdbb7f95efef1146e0f098a390c75",
+    "size": 150789,
+    "family": "Shopping mall",
+    "label": "texture-77648f17b381aa4856f0c88186acd06e06dcdbb7f95efef1146e0f098a390c75.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-af75d99119e731f6653f4ba6c4d038148fe2c789e8cef3134385ccc72394dafb.jpg",
+    "sha256": "af75d99119e731f6653f4ba6c4d038148fe2c789e8cef3134385ccc72394dafb",
+    "size": 105106,
+    "family": "Shopping mall",
+    "label": "texture-af75d99119e731f6653f4ba6c4d038148fe2c789e8cef3134385ccc72394dafb.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-a766cbf3be53b9edc9ccd0baa3fc74640016919587aa804d1e6fc650459854f4.jpg",
+    "sha256": "a766cbf3be53b9edc9ccd0baa3fc74640016919587aa804d1e6fc650459854f4",
+    "size": 57977,
+    "family": "Shopping mall",
+    "label": "texture-a766cbf3be53b9edc9ccd0baa3fc74640016919587aa804d1e6fc650459854f4.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-d0b991ed86e711bab328b1093eae853374dc81d000d2b5f9f3c0443b23a33a96.jpg",
+    "sha256": "d0b991ed86e711bab328b1093eae853374dc81d000d2b5f9f3c0443b23a33a96",
+    "size": 13322,
+    "family": "Shopping mall",
+    "label": "texture-d0b991ed86e711bab328b1093eae853374dc81d000d2b5f9f3c0443b23a33a96.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-071dbf073ecbde81ae3ba57b20f023e1844d55fb74377c0e3848535ccf350685.jpg",
+    "sha256": "071dbf073ecbde81ae3ba57b20f023e1844d55fb74377c0e3848535ccf350685",
+    "size": 16286,
+    "family": "Shopping mall",
+    "label": "texture-071dbf073ecbde81ae3ba57b20f023e1844d55fb74377c0e3848535ccf350685.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-1608de5efbba4807200e72551b3a03a027655138fcc61c8950ec50c5c23275c3.jpg",
+    "sha256": "1608de5efbba4807200e72551b3a03a027655138fcc61c8950ec50c5c23275c3",
+    "size": 302463,
+    "family": "Shopping mall",
+    "label": "texture-1608de5efbba4807200e72551b3a03a027655138fcc61c8950ec50c5c23275c3.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-1516717240d4026020e29c65df25339098336cb33be22ae42fe092b9c5ef0c2a.jpg",
+    "sha256": "1516717240d4026020e29c65df25339098336cb33be22ae42fe092b9c5ef0c2a",
+    "size": 96571,
+    "family": "Shopping mall",
+    "label": "texture-1516717240d4026020e29c65df25339098336cb33be22ae42fe092b9c5ef0c2a.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-2b7165d5eb10ddd0dcff1889b06f4e6509a29909beae3243e9adafef7fd03b58.jpg",
+    "sha256": "2b7165d5eb10ddd0dcff1889b06f4e6509a29909beae3243e9adafef7fd03b58",
+    "size": 40530,
+    "family": "Shopping mall",
+    "label": "texture-2b7165d5eb10ddd0dcff1889b06f4e6509a29909beae3243e9adafef7fd03b58.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-38bf5a34baa50f6402fb7c3483fc2b11ac4bde5c15a0f8fe39fcb8059ab356fd.jpg",
+    "sha256": "38bf5a34baa50f6402fb7c3483fc2b11ac4bde5c15a0f8fe39fcb8059ab356fd",
+    "size": 693282,
+    "family": "Shopping mall",
+    "label": "texture-38bf5a34baa50f6402fb7c3483fc2b11ac4bde5c15a0f8fe39fcb8059ab356fd.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-c5a6e40000e772f74ac1d343097b6af43213e0729f0ff9913f2aa123c5d04537.jpg",
+    "sha256": "c5a6e40000e772f74ac1d343097b6af43213e0729f0ff9913f2aa123c5d04537",
+    "size": 161542,
+    "family": "Shopping mall",
+    "label": "texture-c5a6e40000e772f74ac1d343097b6af43213e0729f0ff9913f2aa123c5d04537.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-f63e81eb9f14c27828ef43f58924c6c778ce8602b4110f502c5781de6104a45e.jpg",
+    "sha256": "f63e81eb9f14c27828ef43f58924c6c778ce8602b4110f502c5781de6104a45e",
+    "size": 21132,
+    "family": "Shopping mall",
+    "label": "texture-f63e81eb9f14c27828ef43f58924c6c778ce8602b4110f502c5781de6104a45e.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-00f8d774e0cec2ca85049921baedf785f490b4d82611a9ccbd8da7c5cb8453a5.jpg",
+    "sha256": "00f8d774e0cec2ca85049921baedf785f490b4d82611a9ccbd8da7c5cb8453a5",
+    "size": 447824,
+    "family": "Shopping mall",
+    "label": "texture-00f8d774e0cec2ca85049921baedf785f490b4d82611a9ccbd8da7c5cb8453a5.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-24bb7ec21d43abab064b395b70c7c8c968879464b3bf81e0294162e9fbcfd894.jpg",
+    "sha256": "24bb7ec21d43abab064b395b70c7c8c968879464b3bf81e0294162e9fbcfd894",
+    "size": 116989,
+    "family": "Shopping mall",
+    "label": "texture-24bb7ec21d43abab064b395b70c7c8c968879464b3bf81e0294162e9fbcfd894.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-7274cc78d7b9c3146111af50ad60a6148953f4bdb5bd009424d2ce1f2a562309.jpg",
+    "sha256": "7274cc78d7b9c3146111af50ad60a6148953f4bdb5bd009424d2ce1f2a562309",
+    "size": 621085,
+    "family": "Shopping mall",
+    "label": "texture-7274cc78d7b9c3146111af50ad60a6148953f4bdb5bd009424d2ce1f2a562309.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-ccd0193765f55bce2f725c7ff1541653c7e8b780f3287a61ff9e09477459f248.jpg",
+    "sha256": "ccd0193765f55bce2f725c7ff1541653c7e8b780f3287a61ff9e09477459f248",
+    "size": 164082,
+    "family": "Shopping mall",
+    "label": "texture-ccd0193765f55bce2f725c7ff1541653c7e8b780f3287a61ff9e09477459f248.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-47ffcd8770683a93c12cb7395c49ea6cf0c1b556185a15aca429b952427ca759.jpg",
+    "sha256": "47ffcd8770683a93c12cb7395c49ea6cf0c1b556185a15aca429b952427ca759",
+    "size": 109308,
+    "family": "Shopping mall",
+    "label": "texture-47ffcd8770683a93c12cb7395c49ea6cf0c1b556185a15aca429b952427ca759.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-1a01584fb2a61f8ea7e554197faa4815b9ed82c889a95f98e8ef68db5f1d67cc.jpg",
+    "sha256": "1a01584fb2a61f8ea7e554197faa4815b9ed82c889a95f98e8ef68db5f1d67cc",
+    "size": 93744,
+    "family": "Shopping mall",
+    "label": "texture-1a01584fb2a61f8ea7e554197faa4815b9ed82c889a95f98e8ef68db5f1d67cc.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-0dd5ffb1a0efb410e2aa523cd5c79c57369eacf1019a91c4ab024515be6b3afa.jpg",
+    "sha256": "0dd5ffb1a0efb410e2aa523cd5c79c57369eacf1019a91c4ab024515be6b3afa",
+    "size": 56345,
+    "family": "Shopping mall",
+    "label": "texture-0dd5ffb1a0efb410e2aa523cd5c79c57369eacf1019a91c4ab024515be6b3afa.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-07a0a2c98c0ccb20072aab4b1641d5c9ffef0ea060b9835e6edac89e4d303c0d.jpg",
+    "sha256": "07a0a2c98c0ccb20072aab4b1641d5c9ffef0ea060b9835e6edac89e4d303c0d",
+    "size": 405394,
+    "family": "Shopping mall",
+    "label": "texture-07a0a2c98c0ccb20072aab4b1641d5c9ffef0ea060b9835e6edac89e4d303c0d.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-bd7ff23b138790087006d6b6ddfd5d45d33aedfe1cec655bda20387b2adec844.jpg",
+    "sha256": "bd7ff23b138790087006d6b6ddfd5d45d33aedfe1cec655bda20387b2adec844",
+    "size": 175192,
+    "family": "Shopping mall",
+    "label": "texture-bd7ff23b138790087006d6b6ddfd5d45d33aedfe1cec655bda20387b2adec844.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-92ae44fb36f3366fb5f222c82c4f34f5cbc9c1c367b050076871f27c08a87c6c.jpg",
+    "sha256": "92ae44fb36f3366fb5f222c82c4f34f5cbc9c1c367b050076871f27c08a87c6c",
+    "size": 27535,
+    "family": "Shopping mall",
+    "label": "texture-92ae44fb36f3366fb5f222c82c4f34f5cbc9c1c367b050076871f27c08a87c6c.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-de3b7498063f45e36fd037ae7abb31c5456f75dcfda198942b452807a06138b6.jpg",
+    "sha256": "de3b7498063f45e36fd037ae7abb31c5456f75dcfda198942b452807a06138b6",
+    "size": 90768,
+    "family": "Shopping mall",
+    "label": "texture-de3b7498063f45e36fd037ae7abb31c5456f75dcfda198942b452807a06138b6.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-e3835d44c4fcc91ad0186fd0a48562e60e9aca3f8805656aa6fe108402d326ed.jpg",
+    "sha256": "e3835d44c4fcc91ad0186fd0a48562e60e9aca3f8805656aa6fe108402d326ed",
+    "size": 78827,
+    "family": "Shopping mall",
+    "label": "texture-e3835d44c4fcc91ad0186fd0a48562e60e9aca3f8805656aa6fe108402d326ed.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-3527519ce2de3564fd54fab05f51b67e5268cfa864a542d1db39482e3a473ec9.jpg",
+    "sha256": "3527519ce2de3564fd54fab05f51b67e5268cfa864a542d1db39482e3a473ec9",
+    "size": 37942,
+    "family": "Shopping mall",
+    "label": "texture-3527519ce2de3564fd54fab05f51b67e5268cfa864a542d1db39482e3a473ec9.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-e7cab337f0869f464d75f0a3cd3710d922a27ba7432c5d12202b4d896fa7996e.jpg",
+    "sha256": "e7cab337f0869f464d75f0a3cd3710d922a27ba7432c5d12202b4d896fa7996e",
+    "size": 295697,
+    "family": "Shopping mall",
+    "label": "texture-e7cab337f0869f464d75f0a3cd3710d922a27ba7432c5d12202b4d896fa7996e.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-24c7e768dd0ccde7e3aa9b06df8167f3371127d9f285b7f0b64008479aa1183a.jpg",
+    "sha256": "24c7e768dd0ccde7e3aa9b06df8167f3371127d9f285b7f0b64008479aa1183a",
+    "size": 103605,
+    "family": "Shopping mall",
+    "label": "texture-24c7e768dd0ccde7e3aa9b06df8167f3371127d9f285b7f0b64008479aa1183a.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-826685b8bc4855e195ffff1e078b542f911851b440e5c6370005398961439155.jpg",
+    "sha256": "826685b8bc4855e195ffff1e078b542f911851b440e5c6370005398961439155",
+    "size": 573052,
+    "family": "Shopping mall",
+    "label": "texture-826685b8bc4855e195ffff1e078b542f911851b440e5c6370005398961439155.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-295848f140cda82730cdc6ce392919df6132e1df34c849fd661eb5490a4be862.jpg",
+    "sha256": "295848f140cda82730cdc6ce392919df6132e1df34c849fd661eb5490a4be862",
+    "size": 137765,
+    "family": "Shopping mall",
+    "label": "texture-295848f140cda82730cdc6ce392919df6132e1df34c849fd661eb5490a4be862.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-0bca7e99adbb6b48f8b746087ea5775a1f1fed15261d6c6e5999b902d372749b.jpg",
+    "sha256": "0bca7e99adbb6b48f8b746087ea5775a1f1fed15261d6c6e5999b902d372749b",
+    "size": 153925,
+    "family": "Shopping mall",
+    "label": "texture-0bca7e99adbb6b48f8b746087ea5775a1f1fed15261d6c6e5999b902d372749b.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-4e3cb4ceb4365c86adab5a3ee6e131d465a54639d8c1282eef4501e41f74e7e0.jpg",
+    "sha256": "4e3cb4ceb4365c86adab5a3ee6e131d465a54639d8c1282eef4501e41f74e7e0",
+    "size": 171110,
+    "family": "Shopping mall",
+    "label": "texture-4e3cb4ceb4365c86adab5a3ee6e131d465a54639d8c1282eef4501e41f74e7e0.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-4db6ed7b6f886d957bd4aaee6bff22362c03b721ce2ff3688dd877fa5fca46ad.jpg",
+    "sha256": "4db6ed7b6f886d957bd4aaee6bff22362c03b721ce2ff3688dd877fa5fca46ad",
+    "size": 137176,
+    "family": "Shopping mall",
+    "label": "texture-4db6ed7b6f886d957bd4aaee6bff22362c03b721ce2ff3688dd877fa5fca46ad.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-e2186f0178d68800ee368cb4f61826f8f9b74e9c511aebabf7ab51ef23cdff5c.jpg",
+    "sha256": "e2186f0178d68800ee368cb4f61826f8f9b74e9c511aebabf7ab51ef23cdff5c",
+    "size": 31766,
+    "family": "Shopping mall",
+    "label": "texture-e2186f0178d68800ee368cb4f61826f8f9b74e9c511aebabf7ab51ef23cdff5c.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-b9bfe56a6d1e1d52a6a16ee610bc1b7707ecb7e7dadf5d149383875e59effd7f.jpg",
+    "sha256": "b9bfe56a6d1e1d52a6a16ee610bc1b7707ecb7e7dadf5d149383875e59effd7f",
+    "size": 182598,
+    "family": "Shopping mall",
+    "label": "texture-b9bfe56a6d1e1d52a6a16ee610bc1b7707ecb7e7dadf5d149383875e59effd7f.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-2cfbf137b0c4de451a4fcb8fd8735097490740d719ea50427550418326b4f3de.jpg",
+    "sha256": "2cfbf137b0c4de451a4fcb8fd8735097490740d719ea50427550418326b4f3de",
+    "size": 44309,
+    "family": "Shopping mall",
+    "label": "texture-2cfbf137b0c4de451a4fcb8fd8735097490740d719ea50427550418326b4f3de.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-61b4ac8229e7beb0e980316a130a064f200ef25b57f09229a3cde3705559146c.jpg",
+    "sha256": "61b4ac8229e7beb0e980316a130a064f200ef25b57f09229a3cde3705559146c",
+    "size": 32211,
+    "family": "Shopping mall",
+    "label": "texture-61b4ac8229e7beb0e980316a130a064f200ef25b57f09229a3cde3705559146c.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-21e42a45f23b912f60f68ce284bc45daa83bfef5d0fdebaddc6935dcb9cd342f.jpg",
+    "sha256": "21e42a45f23b912f60f68ce284bc45daa83bfef5d0fdebaddc6935dcb9cd342f",
+    "size": 407150,
+    "family": "Shopping mall",
+    "label": "texture-21e42a45f23b912f60f68ce284bc45daa83bfef5d0fdebaddc6935dcb9cd342f.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-6e39f76c33be15202a1b85fdc0d034b4133c15efef8999e237307cfd711be58f.jpg",
+    "sha256": "6e39f76c33be15202a1b85fdc0d034b4133c15efef8999e237307cfd711be58f",
+    "size": 60347,
+    "family": "Shopping mall",
+    "label": "texture-6e39f76c33be15202a1b85fdc0d034b4133c15efef8999e237307cfd711be58f.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-9fad968cc0da23a41b63927314e9c769ee3f42331811eede2a9dfede2dd13722.jpg",
+    "sha256": "9fad968cc0da23a41b63927314e9c769ee3f42331811eede2a9dfede2dd13722",
+    "size": 40987,
+    "family": "Shopping mall",
+    "label": "texture-9fad968cc0da23a41b63927314e9c769ee3f42331811eede2a9dfede2dd13722.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-84457532447e0b2ef2b7e1c830d2f28e06feb0c36955144b86f3cf2146c3efbd.jpg",
+    "sha256": "84457532447e0b2ef2b7e1c830d2f28e06feb0c36955144b86f3cf2146c3efbd",
+    "size": 353321,
+    "family": "Shopping mall",
+    "label": "texture-84457532447e0b2ef2b7e1c830d2f28e06feb0c36955144b86f3cf2146c3efbd.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-b51393b1713ca64b39ca8949c5356e9ad91af3aeb5dc8298b7c561e7f32214cd.jpg",
+    "sha256": "b51393b1713ca64b39ca8949c5356e9ad91af3aeb5dc8298b7c561e7f32214cd",
+    "size": 115009,
+    "family": "Shopping mall",
+    "label": "texture-b51393b1713ca64b39ca8949c5356e9ad91af3aeb5dc8298b7c561e7f32214cd.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-4884578436beba7be4af34194adbfd821f90c6d901424446b1c307a259a748da.jpg",
+    "sha256": "4884578436beba7be4af34194adbfd821f90c6d901424446b1c307a259a748da",
+    "size": 342774,
+    "family": "Shopping mall",
+    "label": "texture-4884578436beba7be4af34194adbfd821f90c6d901424446b1c307a259a748da.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-83c4f4b284c273b8fa3ddd438180eefc3fb8684344912afb85ff3b7600979836.jpg",
+    "sha256": "83c4f4b284c273b8fa3ddd438180eefc3fb8684344912afb85ff3b7600979836",
+    "size": 205302,
+    "family": "Shopping mall",
+    "label": "texture-83c4f4b284c273b8fa3ddd438180eefc3fb8684344912afb85ff3b7600979836.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-085bbbf04e8a22d29f025799820aa4f3cc2cc84e889817350163f7e4675118c2.jpg",
+    "sha256": "085bbbf04e8a22d29f025799820aa4f3cc2cc84e889817350163f7e4675118c2",
+    "size": 227148,
+    "family": "Shopping mall",
+    "label": "texture-085bbbf04e8a22d29f025799820aa4f3cc2cc84e889817350163f7e4675118c2.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-677b485a92802cf0e62171d2a50d4e4722903f9cffcf08e9796c8b2247242e9a.jpg",
+    "sha256": "677b485a92802cf0e62171d2a50d4e4722903f9cffcf08e9796c8b2247242e9a",
+    "size": 53455,
+    "family": "Shopping mall",
+    "label": "texture-677b485a92802cf0e62171d2a50d4e4722903f9cffcf08e9796c8b2247242e9a.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-bcd267f851331dcd7f4519a5c4936244ba848c86499ce05048cff9637388384e.jpg",
+    "sha256": "bcd267f851331dcd7f4519a5c4936244ba848c86499ce05048cff9637388384e",
+    "size": 159511,
+    "family": "Shopping mall",
+    "label": "texture-bcd267f851331dcd7f4519a5c4936244ba848c86499ce05048cff9637388384e.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-b4c06e9ae07457e94aed96ccecc6f79e60859a64a25ba430a002d587b0d8febc.jpg",
+    "sha256": "b4c06e9ae07457e94aed96ccecc6f79e60859a64a25ba430a002d587b0d8febc",
+    "size": 177996,
+    "family": "Shopping mall",
+    "label": "texture-b4c06e9ae07457e94aed96ccecc6f79e60859a64a25ba430a002d587b0d8febc.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-2283a75cbb4ec30a131bd91c99c16ccf46ed6a670fe11ba8caa3312559736e12.jpg",
+    "sha256": "2283a75cbb4ec30a131bd91c99c16ccf46ed6a670fe11ba8caa3312559736e12",
+    "size": 256544,
+    "family": "Shopping mall",
+    "label": "texture-2283a75cbb4ec30a131bd91c99c16ccf46ed6a670fe11ba8caa3312559736e12.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-20b355623e9f0e868e758b3001c28b7b7f94f69721c91e57dadbe673e0722223.jpg",
+    "sha256": "20b355623e9f0e868e758b3001c28b7b7f94f69721c91e57dadbe673e0722223",
+    "size": 148128,
+    "family": "Shopping mall",
+    "label": "texture-20b355623e9f0e868e758b3001c28b7b7f94f69721c91e57dadbe673e0722223.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-b6e29e847b9c34210f542682ce5f4573693c3285cfb2c8c869041853d742dc95.jpg",
+    "sha256": "b6e29e847b9c34210f542682ce5f4573693c3285cfb2c8c869041853d742dc95",
+    "size": 476684,
+    "family": "Shopping mall",
+    "label": "texture-b6e29e847b9c34210f542682ce5f4573693c3285cfb2c8c869041853d742dc95.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-6a7a665f548931c681cdd3df8283d31f8a13d91d9ec5bb16c2041c99c7ef92aa.jpg",
+    "sha256": "6a7a665f548931c681cdd3df8283d31f8a13d91d9ec5bb16c2041c99c7ef92aa",
+    "size": 252832,
+    "family": "Shopping mall",
+    "label": "texture-6a7a665f548931c681cdd3df8283d31f8a13d91d9ec5bb16c2041c99c7ef92aa.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-ee3706deb35370b2be80091dbb0de33c897da3262bd6da76c0fe041d8d235580.jpg",
+    "sha256": "ee3706deb35370b2be80091dbb0de33c897da3262bd6da76c0fe041d8d235580",
+    "size": 151002,
+    "family": "Shopping mall",
+    "label": "texture-ee3706deb35370b2be80091dbb0de33c897da3262bd6da76c0fe041d8d235580.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-2a9cc93a5c5b22c0ca968583e15c102f1a3090eb03fb5371e364c3bd2b4ced65.jpg",
+    "sha256": "2a9cc93a5c5b22c0ca968583e15c102f1a3090eb03fb5371e364c3bd2b4ced65",
+    "size": 14379,
+    "family": "Shopping mall",
+    "label": "texture-2a9cc93a5c5b22c0ca968583e15c102f1a3090eb03fb5371e364c3bd2b4ced65.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-97756ec04933a1286ca05f2a3788ea70dc994cb9b7c92c347a35ff0ad9655d5e.jpg",
+    "sha256": "97756ec04933a1286ca05f2a3788ea70dc994cb9b7c92c347a35ff0ad9655d5e",
+    "size": 123569,
+    "family": "Shopping mall",
+    "label": "texture-97756ec04933a1286ca05f2a3788ea70dc994cb9b7c92c347a35ff0ad9655d5e.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-d507317c721179e71883c13096fcf7820f4eece6b4ea6721131d6a67ebc174cc.jpg",
+    "sha256": "d507317c721179e71883c13096fcf7820f4eece6b4ea6721131d6a67ebc174cc",
+    "size": 25040,
+    "family": "Shopping mall",
+    "label": "texture-d507317c721179e71883c13096fcf7820f4eece6b4ea6721131d6a67ebc174cc.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-27d9a777700b9c57276f753d70465d28fd9d10299e4e2eb3a88f4e43d69bd442.jpg",
+    "sha256": "27d9a777700b9c57276f753d70465d28fd9d10299e4e2eb3a88f4e43d69bd442",
+    "size": 51775,
+    "family": "Shopping mall",
+    "label": "texture-27d9a777700b9c57276f753d70465d28fd9d10299e4e2eb3a88f4e43d69bd442.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-302094504b7beed714d1fdde44ff939c9904fe71056a0c75206ba755052fad8f.jpg",
+    "sha256": "302094504b7beed714d1fdde44ff939c9904fe71056a0c75206ba755052fad8f",
+    "size": 650090,
+    "family": "Shopping mall",
+    "label": "texture-302094504b7beed714d1fdde44ff939c9904fe71056a0c75206ba755052fad8f.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-65cc93d6fcd42cd4e5dd7177dc488cba6773d70e540538cab2e4389e09c87852.jpg",
+    "sha256": "65cc93d6fcd42cd4e5dd7177dc488cba6773d70e540538cab2e4389e09c87852",
+    "size": 299325,
+    "family": "Shopping mall",
+    "label": "texture-65cc93d6fcd42cd4e5dd7177dc488cba6773d70e540538cab2e4389e09c87852.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-8c7faf2de839a579c72a2030ced843d7b46a57d8111394d02527772dccb7c467.jpg",
+    "sha256": "8c7faf2de839a579c72a2030ced843d7b46a57d8111394d02527772dccb7c467",
+    "size": 249257,
+    "family": "Shopping mall",
+    "label": "texture-8c7faf2de839a579c72a2030ced843d7b46a57d8111394d02527772dccb7c467.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-efe6e45d5978400b59d663390d82a1ed89dbdc4860e9adb0b3d758d6d7daf8fe.jpg",
+    "sha256": "efe6e45d5978400b59d663390d82a1ed89dbdc4860e9adb0b3d758d6d7daf8fe",
+    "size": 995780,
+    "family": "Shopping mall",
+    "label": "texture-efe6e45d5978400b59d663390d82a1ed89dbdc4860e9adb0b3d758d6d7daf8fe.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-d0631bed601dd99dce63ad958179816e9f923a8695db4601edd92ddc2344141e.jpg",
+    "sha256": "d0631bed601dd99dce63ad958179816e9f923a8695db4601edd92ddc2344141e",
+    "size": 643786,
+    "family": "Shopping mall",
+    "label": "texture-d0631bed601dd99dce63ad958179816e9f923a8695db4601edd92ddc2344141e.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-b207d8c06aad6e49c7d00b321cd1b13a1443f987495d9edae867e729a2d55c30.jpg",
+    "sha256": "b207d8c06aad6e49c7d00b321cd1b13a1443f987495d9edae867e729a2d55c30",
+    "size": 219271,
+    "family": "Shopping mall",
+    "label": "texture-b207d8c06aad6e49c7d00b321cd1b13a1443f987495d9edae867e729a2d55c30.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-1bcb0483b82eef8fcb2f90954fac67780f3e65db7b0201f61ad90b21997b71e8.jpg",
+    "sha256": "1bcb0483b82eef8fcb2f90954fac67780f3e65db7b0201f61ad90b21997b71e8",
+    "size": 125959,
+    "family": "Shopping mall",
+    "label": "texture-1bcb0483b82eef8fcb2f90954fac67780f3e65db7b0201f61ad90b21997b71e8.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-f22c7a3cc6820517d45476fe287168f659f70108f18bd4d8131cbedd4ed1392e.jpg",
+    "sha256": "f22c7a3cc6820517d45476fe287168f659f70108f18bd4d8131cbedd4ed1392e",
+    "size": 124811,
+    "family": "Shopping mall",
+    "label": "texture-f22c7a3cc6820517d45476fe287168f659f70108f18bd4d8131cbedd4ed1392e.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-972b60513155b84069ff6f8a659ea6928a7b017dbdb52b4926fec9b5790fb7ea.jpg",
+    "sha256": "972b60513155b84069ff6f8a659ea6928a7b017dbdb52b4926fec9b5790fb7ea",
+    "size": 70174,
+    "family": "Shopping mall",
+    "label": "texture-972b60513155b84069ff6f8a659ea6928a7b017dbdb52b4926fec9b5790fb7ea.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-647ac80e2061679a93bde47577c03aca6da26270ffbdd75040ff779739ed3c98.jpg",
+    "sha256": "647ac80e2061679a93bde47577c03aca6da26270ffbdd75040ff779739ed3c98",
+    "size": 58436,
+    "family": "Shopping mall",
+    "label": "texture-647ac80e2061679a93bde47577c03aca6da26270ffbdd75040ff779739ed3c98.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-1f0805b76123190d7d26404d29933a205be2b2295062a3a928d56381552dc8d2.jpg",
+    "sha256": "1f0805b76123190d7d26404d29933a205be2b2295062a3a928d56381552dc8d2",
+    "size": 57824,
+    "family": "Shopping mall",
+    "label": "texture-1f0805b76123190d7d26404d29933a205be2b2295062a3a928d56381552dc8d2.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-caf4a89bbd2888021c0a55f4ced243d3b27755c6d0fb84d296bcb3c6e39a3f04.jpg",
+    "sha256": "caf4a89bbd2888021c0a55f4ced243d3b27755c6d0fb84d296bcb3c6e39a3f04",
+    "size": 68465,
+    "family": "Shopping mall",
+    "label": "texture-caf4a89bbd2888021c0a55f4ced243d3b27755c6d0fb84d296bcb3c6e39a3f04.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-349eb52ee5df88d388559e33e2e3755d0af0ad1a3d1f03085e3d861c771cc79a.jpg",
+    "sha256": "349eb52ee5df88d388559e33e2e3755d0af0ad1a3d1f03085e3d861c771cc79a",
+    "size": 573350,
+    "family": "Shopping mall",
+    "label": "texture-349eb52ee5df88d388559e33e2e3755d0af0ad1a3d1f03085e3d861c771cc79a.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-c31806a2cba3a2e6c2bb6927788764cbe24fcb6dbd3e6a4fb687199ff0442a6d.jpg",
+    "sha256": "c31806a2cba3a2e6c2bb6927788764cbe24fcb6dbd3e6a4fb687199ff0442a6d",
+    "size": 113418,
+    "family": "Shopping mall",
+    "label": "texture-c31806a2cba3a2e6c2bb6927788764cbe24fcb6dbd3e6a4fb687199ff0442a6d.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-e05d8a096e515fb0df9eef2b73c115966baef306e66fb8b3f21462df5cab378e.jpg",
+    "sha256": "e05d8a096e515fb0df9eef2b73c115966baef306e66fb8b3f21462df5cab378e",
+    "size": 854232,
+    "family": "Shopping mall",
+    "label": "texture-e05d8a096e515fb0df9eef2b73c115966baef306e66fb8b3f21462df5cab378e.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-6225b04c9ea19bcef087a974b5975046262046780ea63de69aeff081dadf4012.jpg",
+    "sha256": "6225b04c9ea19bcef087a974b5975046262046780ea63de69aeff081dadf4012",
+    "size": 397827,
+    "family": "Shopping mall",
+    "label": "texture-6225b04c9ea19bcef087a974b5975046262046780ea63de69aeff081dadf4012.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-65b621886e8993799dbc1286c277d8d34e4a71e9995af713139e4b70dfbfacc8.jpg",
+    "sha256": "65b621886e8993799dbc1286c277d8d34e4a71e9995af713139e4b70dfbfacc8",
+    "size": 118766,
+    "family": "Shopping mall",
+    "label": "texture-65b621886e8993799dbc1286c277d8d34e4a71e9995af713139e4b70dfbfacc8.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-e7ee8c54c4bd25e03ae33ef99010df9786a0c71a5c9e63061552da7f4fcecdc8.jpg",
+    "sha256": "e7ee8c54c4bd25e03ae33ef99010df9786a0c71a5c9e63061552da7f4fcecdc8",
+    "size": 318508,
+    "family": "Shopping mall",
+    "label": "texture-e7ee8c54c4bd25e03ae33ef99010df9786a0c71a5c9e63061552da7f4fcecdc8.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-02d74bc0de0eaf7e5533e4845207b6c644a1ee57773e20cc8a0be34d34b247c4.jpg",
+    "sha256": "02d74bc0de0eaf7e5533e4845207b6c644a1ee57773e20cc8a0be34d34b247c4",
+    "size": 112163,
+    "family": "Shopping mall",
+    "label": "texture-02d74bc0de0eaf7e5533e4845207b6c644a1ee57773e20cc8a0be34d34b247c4.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-70d934abb3fc573d4986f5cafcf39fe3104f8595787f31ecb707c4c3b0003249.jpg",
+    "sha256": "70d934abb3fc573d4986f5cafcf39fe3104f8595787f31ecb707c4c3b0003249",
+    "size": 203450,
+    "family": "Shopping mall",
+    "label": "texture-70d934abb3fc573d4986f5cafcf39fe3104f8595787f31ecb707c4c3b0003249.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-e65e58b99d435237e1b8011e30b6de6fc0a4a2fb80c7a34ece6be7a901e74838.jpg",
+    "sha256": "e65e58b99d435237e1b8011e30b6de6fc0a4a2fb80c7a34ece6be7a901e74838",
+    "size": 14009,
+    "family": "Shopping mall",
+    "label": "texture-e65e58b99d435237e1b8011e30b6de6fc0a4a2fb80c7a34ece6be7a901e74838.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-4bc59bd3457259b64206bf46c1e5bbf344fcc446c8cdde895860406db9aea840.jpg",
+    "sha256": "4bc59bd3457259b64206bf46c1e5bbf344fcc446c8cdde895860406db9aea840",
+    "size": 16280,
+    "family": "Shopping mall",
+    "label": "texture-4bc59bd3457259b64206bf46c1e5bbf344fcc446c8cdde895860406db9aea840.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-168715297b2476e2f2e0dc746779bd98b61272fb8d516d4a0d6c558f199814a4.jpg",
+    "sha256": "168715297b2476e2f2e0dc746779bd98b61272fb8d516d4a0d6c558f199814a4",
+    "size": 625863,
+    "family": "Shopping mall",
+    "label": "texture-168715297b2476e2f2e0dc746779bd98b61272fb8d516d4a0d6c558f199814a4.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-e7dd260771e9a36f5ad9f2d3df89de7c21707038ea75ac9b7e5b989c942687ad.jpg",
+    "sha256": "e7dd260771e9a36f5ad9f2d3df89de7c21707038ea75ac9b7e5b989c942687ad",
+    "size": 198177,
+    "family": "Shopping mall",
+    "label": "texture-e7dd260771e9a36f5ad9f2d3df89de7c21707038ea75ac9b7e5b989c942687ad.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-29159fcc722b982d25630db887fcdb9b0c1920e41b3dc901bbe782945ff5fab8.jpg",
+    "sha256": "29159fcc722b982d25630db887fcdb9b0c1920e41b3dc901bbe782945ff5fab8",
+    "size": 150604,
+    "family": "Shopping mall",
+    "label": "texture-29159fcc722b982d25630db887fcdb9b0c1920e41b3dc901bbe782945ff5fab8.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-ed3c040f704eaabad1f7f1356be59309fdb5f6e3e6d60508164548bdf922a8e1.jpg",
+    "sha256": "ed3c040f704eaabad1f7f1356be59309fdb5f6e3e6d60508164548bdf922a8e1",
+    "size": 13461,
+    "family": "Shopping mall",
+    "label": "texture-ed3c040f704eaabad1f7f1356be59309fdb5f6e3e6d60508164548bdf922a8e1.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-f2a8e65e953f2aa8a064c9f4128b10ff26295676fd86bb2090938bc77d4c00a9.jpg",
+    "sha256": "f2a8e65e953f2aa8a064c9f4128b10ff26295676fd86bb2090938bc77d4c00a9",
+    "size": 16019,
+    "family": "Shopping mall",
+    "label": "texture-f2a8e65e953f2aa8a064c9f4128b10ff26295676fd86bb2090938bc77d4c00a9.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-52b796448fce7245db5b48efed16a6ed614b9ecef45eb8f81fa22ec4af2967d0.jpg",
+    "sha256": "52b796448fce7245db5b48efed16a6ed614b9ecef45eb8f81fa22ec4af2967d0",
+    "size": 108941,
+    "family": "Shopping mall",
+    "label": "texture-52b796448fce7245db5b48efed16a6ed614b9ecef45eb8f81fa22ec4af2967d0.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-d49d597c50878fb6144b2e5d0b6de0cdc41b9ce62c04ebca53b8b19a92292eb1.jpg",
+    "sha256": "d49d597c50878fb6144b2e5d0b6de0cdc41b9ce62c04ebca53b8b19a92292eb1",
+    "size": 24527,
+    "family": "Shopping mall",
+    "label": "texture-d49d597c50878fb6144b2e5d0b6de0cdc41b9ce62c04ebca53b8b19a92292eb1.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-f45ee6a3b6f14eb1bd08c27b8a374c302fd3d136a090bac351911196df219979.jpg",
+    "sha256": "f45ee6a3b6f14eb1bd08c27b8a374c302fd3d136a090bac351911196df219979",
+    "size": 265170,
+    "family": "Shopping mall",
+    "label": "texture-f45ee6a3b6f14eb1bd08c27b8a374c302fd3d136a090bac351911196df219979.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-ba453a76ff8c066b503fa73c1b099c3273f2b6435dd9ca1575e638864e46886c.jpg",
+    "sha256": "ba453a76ff8c066b503fa73c1b099c3273f2b6435dd9ca1575e638864e46886c",
+    "size": 159575,
+    "family": "Shopping mall",
+    "label": "texture-ba453a76ff8c066b503fa73c1b099c3273f2b6435dd9ca1575e638864e46886c.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-f05d985307e234bddeb341adae9e7fa649067b958b55625ee431b5f446dacc75.jpg",
+    "sha256": "f05d985307e234bddeb341adae9e7fa649067b958b55625ee431b5f446dacc75",
+    "size": 92067,
+    "family": "Shopping mall",
+    "label": "texture-f05d985307e234bddeb341adae9e7fa649067b958b55625ee431b5f446dacc75.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-8432719f1e4216d0816028c60d7ad934224dda03ad3bba034ba8b8ec6a5d3073.jpg",
+    "sha256": "8432719f1e4216d0816028c60d7ad934224dda03ad3bba034ba8b8ec6a5d3073",
+    "size": 97172,
+    "family": "Shopping mall",
+    "label": "texture-8432719f1e4216d0816028c60d7ad934224dda03ad3bba034ba8b8ec6a5d3073.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-b55a3aeca622f92eeec08f3df0ab39da062201822801a4de50bbd380255591bc.jpg",
+    "sha256": "b55a3aeca622f92eeec08f3df0ab39da062201822801a4de50bbd380255591bc",
+    "size": 13108,
+    "family": "Shopping mall",
+    "label": "texture-b55a3aeca622f92eeec08f3df0ab39da062201822801a4de50bbd380255591bc.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-24e377f6d749a112a5272467bef6a961b434bd1a5479fab0f876c9b9cd9260d2.jpg",
+    "sha256": "24e377f6d749a112a5272467bef6a961b434bd1a5479fab0f876c9b9cd9260d2",
+    "size": 16502,
+    "family": "Shopping mall",
+    "label": "texture-24e377f6d749a112a5272467bef6a961b434bd1a5479fab0f876c9b9cd9260d2.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-ea3b93ef64f2967ab31d3c1aead1d1a9eab60c2d261972f4163b35ea0319ca88.jpg",
+    "sha256": "ea3b93ef64f2967ab31d3c1aead1d1a9eab60c2d261972f4163b35ea0319ca88",
+    "size": 14030,
+    "family": "Shopping mall",
+    "label": "texture-ea3b93ef64f2967ab31d3c1aead1d1a9eab60c2d261972f4163b35ea0319ca88.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-150dede78ec200e0dba9967e2b1c52d1830d22d7a756ad9576d4397bfc9d1185.jpg",
+    "sha256": "150dede78ec200e0dba9967e2b1c52d1830d22d7a756ad9576d4397bfc9d1185",
+    "size": 16090,
+    "family": "Shopping mall",
+    "label": "texture-150dede78ec200e0dba9967e2b1c52d1830d22d7a756ad9576d4397bfc9d1185.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-307f1b0a9e669b6c96eddb5a4c4cb1b0aced93d83b74de433e18af33ed05f656.jpg",
+    "sha256": "307f1b0a9e669b6c96eddb5a4c4cb1b0aced93d83b74de433e18af33ed05f656",
+    "size": 32838,
+    "family": "Shopping mall",
+    "label": "texture-307f1b0a9e669b6c96eddb5a4c4cb1b0aced93d83b74de433e18af33ed05f656.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-b23a2f273dd5bfbe7acaf50416c633ccb8834898fe45cf75fb51e517ce4ddb3f.jpg",
+    "sha256": "b23a2f273dd5bfbe7acaf50416c633ccb8834898fe45cf75fb51e517ce4ddb3f",
+    "size": 84886,
+    "family": "Shopping mall",
+    "label": "texture-b23a2f273dd5bfbe7acaf50416c633ccb8834898fe45cf75fb51e517ce4ddb3f.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-e60d7df28d46fd06d2de71e4afcb60df9e0fc23f601fac224076862b88e996e2.jpg",
+    "sha256": "e60d7df28d46fd06d2de71e4afcb60df9e0fc23f601fac224076862b88e996e2",
+    "size": 251977,
+    "family": "Shopping mall",
+    "label": "texture-e60d7df28d46fd06d2de71e4afcb60df9e0fc23f601fac224076862b88e996e2.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-f2b27799a2b731af9906a980e5a27347540bf292270cd091bad4be50128c2568.jpg",
+    "sha256": "f2b27799a2b731af9906a980e5a27347540bf292270cd091bad4be50128c2568",
+    "size": 191051,
+    "family": "Shopping mall",
+    "label": "texture-f2b27799a2b731af9906a980e5a27347540bf292270cd091bad4be50128c2568.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-6692b5277704c1d102f3f48fc540f3d3452a9f3f78e9cac10cc1acb29e0422f1.jpg",
+    "sha256": "6692b5277704c1d102f3f48fc540f3d3452a9f3f78e9cac10cc1acb29e0422f1",
+    "size": 66293,
+    "family": "Shopping mall",
+    "label": "texture-6692b5277704c1d102f3f48fc540f3d3452a9f3f78e9cac10cc1acb29e0422f1.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-e98c1808619f5d9f96f90002fbb29395b411cf9148313911ab27abc3cc2f7f97.jpg",
+    "sha256": "e98c1808619f5d9f96f90002fbb29395b411cf9148313911ab27abc3cc2f7f97",
+    "size": 16555,
+    "family": "Shopping mall",
+    "label": "texture-e98c1808619f5d9f96f90002fbb29395b411cf9148313911ab27abc3cc2f7f97.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-01210e76d509477d034d335571041050d2e62c3166637dcda972b4268f9595d2.jpg",
+    "sha256": "01210e76d509477d034d335571041050d2e62c3166637dcda972b4268f9595d2",
+    "size": 157410,
+    "family": "Shopping mall",
+    "label": "texture-01210e76d509477d034d335571041050d2e62c3166637dcda972b4268f9595d2.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-54ee3f6f67aad4636bfafc8e0e2795f97fb8736537b9d7622f054ef3f80ef2e5.jpg",
+    "sha256": "54ee3f6f67aad4636bfafc8e0e2795f97fb8736537b9d7622f054ef3f80ef2e5",
+    "size": 30765,
+    "family": "Shopping mall",
+    "label": "texture-54ee3f6f67aad4636bfafc8e0e2795f97fb8736537b9d7622f054ef3f80ef2e5.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-b8ce5a6619e2f5853508067ea57295caa845c36ae24ec799d0a481a243d21ecc.jpg",
+    "sha256": "b8ce5a6619e2f5853508067ea57295caa845c36ae24ec799d0a481a243d21ecc",
+    "size": 57463,
+    "family": "Shopping mall",
+    "label": "texture-b8ce5a6619e2f5853508067ea57295caa845c36ae24ec799d0a481a243d21ecc.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-939cf7d8973b54dac7e5eb0217abac8909f65488a6354aa50228de40afab0986.jpg",
+    "sha256": "939cf7d8973b54dac7e5eb0217abac8909f65488a6354aa50228de40afab0986",
+    "size": 56467,
+    "family": "Shopping mall",
+    "label": "texture-939cf7d8973b54dac7e5eb0217abac8909f65488a6354aa50228de40afab0986.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-91c573a4308b28ede504cecb579180a8d35238360933338f3979df07ec51a2d9.jpg",
+    "sha256": "91c573a4308b28ede504cecb579180a8d35238360933338f3979df07ec51a2d9",
+    "size": 14109,
+    "family": "Shopping mall",
+    "label": "texture-91c573a4308b28ede504cecb579180a8d35238360933338f3979df07ec51a2d9.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-4bb8ee8622e60965cffbed0fef805bbdda3ebae69ff319f6c18568c039691593.jpg",
+    "sha256": "4bb8ee8622e60965cffbed0fef805bbdda3ebae69ff319f6c18568c039691593",
+    "size": 72830,
+    "family": "Shopping mall",
+    "label": "texture-4bb8ee8622e60965cffbed0fef805bbdda3ebae69ff319f6c18568c039691593.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-c15ee65ff05f2276cf3091d45496a47195b8956996a845f65c456788737908f9.jpg",
+    "sha256": "c15ee65ff05f2276cf3091d45496a47195b8956996a845f65c456788737908f9",
+    "size": 28723,
+    "family": "Shopping mall",
+    "label": "texture-c15ee65ff05f2276cf3091d45496a47195b8956996a845f65c456788737908f9.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-c2d5cfc6b0a923edb2be7f9792a96ad6838d25613f647793db3b831bbf32e007.jpg",
+    "sha256": "c2d5cfc6b0a923edb2be7f9792a96ad6838d25613f647793db3b831bbf32e007",
+    "size": 59329,
+    "family": "Shopping mall",
+    "label": "texture-c2d5cfc6b0a923edb2be7f9792a96ad6838d25613f647793db3b831bbf32e007.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-c07a8823bad4b2af072e6edc5430058e7eacf200a00c4eed22d9fb5880ab601e.jpg",
+    "sha256": "c07a8823bad4b2af072e6edc5430058e7eacf200a00c4eed22d9fb5880ab601e",
+    "size": 80022,
+    "family": "Shopping mall",
+    "label": "texture-c07a8823bad4b2af072e6edc5430058e7eacf200a00c4eed22d9fb5880ab601e.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-d28e180ef3151dc38439bc77574b6517797802ee8fdc9a8ee785d01500fcf9e9.jpg",
+    "sha256": "d28e180ef3151dc38439bc77574b6517797802ee8fdc9a8ee785d01500fcf9e9",
+    "size": 129412,
+    "family": "Shopping mall",
+    "label": "texture-d28e180ef3151dc38439bc77574b6517797802ee8fdc9a8ee785d01500fcf9e9.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-a703994e36967868cd616200e1c277ff1ad6bf5dac2f8874d31f6ff8573e3e96.jpg",
+    "sha256": "a703994e36967868cd616200e1c277ff1ad6bf5dac2f8874d31f6ff8573e3e96",
+    "size": 149391,
+    "family": "Shopping mall",
+    "label": "texture-a703994e36967868cd616200e1c277ff1ad6bf5dac2f8874d31f6ff8573e3e96.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-acd32975177ac2cc07decf688d87951c570409c30ed1e4c03fd05ca47fb50db5.jpg",
+    "sha256": "acd32975177ac2cc07decf688d87951c570409c30ed1e4c03fd05ca47fb50db5",
+    "size": 110088,
+    "family": "Shopping mall",
+    "label": "texture-acd32975177ac2cc07decf688d87951c570409c30ed1e4c03fd05ca47fb50db5.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-f1b0064abcd01e66d863e7bbdf7dc8fb2d23f741e13bb45dbd6e10cd5e699ffe.jpg",
+    "sha256": "f1b0064abcd01e66d863e7bbdf7dc8fb2d23f741e13bb45dbd6e10cd5e699ffe",
+    "size": 813461,
+    "family": "Shopping mall",
+    "label": "texture-f1b0064abcd01e66d863e7bbdf7dc8fb2d23f741e13bb45dbd6e10cd5e699ffe.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-51635ded641f59ef1ec2e4d286d8a520b75c49a796d03888e58441fba2545a03.jpg",
+    "sha256": "51635ded641f59ef1ec2e4d286d8a520b75c49a796d03888e58441fba2545a03",
+    "size": 272870,
+    "family": "Shopping mall",
+    "label": "texture-51635ded641f59ef1ec2e4d286d8a520b75c49a796d03888e58441fba2545a03.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-859c6620de549bf8d16671e5960cdc4523d08ae87675b0c4bf80ea06652d08bb.jpg",
+    "sha256": "859c6620de549bf8d16671e5960cdc4523d08ae87675b0c4bf80ea06652d08bb",
+    "size": 278016,
+    "family": "Shopping mall",
+    "label": "texture-859c6620de549bf8d16671e5960cdc4523d08ae87675b0c4bf80ea06652d08bb.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-825547a18d7db26068d13893a30233b819ed89b3216ed8fbacbb11ddc4809ecb.jpg",
+    "sha256": "825547a18d7db26068d13893a30233b819ed89b3216ed8fbacbb11ddc4809ecb",
+    "size": 101807,
+    "family": "Shopping mall",
+    "label": "texture-825547a18d7db26068d13893a30233b819ed89b3216ed8fbacbb11ddc4809ecb.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-1888f5a4f43f747f19dd4fc7a04d82fa29310c7b716554926dd05f1cd0bf62e6.jpg",
+    "sha256": "1888f5a4f43f747f19dd4fc7a04d82fa29310c7b716554926dd05f1cd0bf62e6",
+    "size": 98516,
+    "family": "Shopping mall",
+    "label": "texture-1888f5a4f43f747f19dd4fc7a04d82fa29310c7b716554926dd05f1cd0bf62e6.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-decd7ebe3b9faa25421683aab6be978f520c21d370968e3ddcc965518c53b89b.jpg",
+    "sha256": "decd7ebe3b9faa25421683aab6be978f520c21d370968e3ddcc965518c53b89b",
+    "size": 14334,
+    "family": "Shopping mall",
+    "label": "texture-decd7ebe3b9faa25421683aab6be978f520c21d370968e3ddcc965518c53b89b.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-681a167ec823ccdfebe0ff6e94b2490f0c79177c44e2fbd0b7b214afeeb81a73.jpg",
+    "sha256": "681a167ec823ccdfebe0ff6e94b2490f0c79177c44e2fbd0b7b214afeeb81a73",
+    "size": 16343,
+    "family": "Shopping mall",
+    "label": "texture-681a167ec823ccdfebe0ff6e94b2490f0c79177c44e2fbd0b7b214afeeb81a73.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-d0a553e73ee30d6e779d6482416c1853fdcbc73afc452c42fb4ce6331ea5c8d4.jpg",
+    "sha256": "d0a553e73ee30d6e779d6482416c1853fdcbc73afc452c42fb4ce6331ea5c8d4",
+    "size": 126514,
+    "family": "Shopping mall",
+    "label": "texture-d0a553e73ee30d6e779d6482416c1853fdcbc73afc452c42fb4ce6331ea5c8d4.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-870863bfc9301bc1bfd81b4c47e8dcb9074d35b63fee231a83c9e40be15a04ea.jpg",
+    "sha256": "870863bfc9301bc1bfd81b4c47e8dcb9074d35b63fee231a83c9e40be15a04ea",
+    "size": 41841,
+    "family": "Shopping mall",
+    "label": "texture-870863bfc9301bc1bfd81b4c47e8dcb9074d35b63fee231a83c9e40be15a04ea.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-9cc273813c15fc936ff610c1443de24159f31501cf9526edd46e7f2a1f83b612.jpg",
+    "sha256": "9cc273813c15fc936ff610c1443de24159f31501cf9526edd46e7f2a1f83b612",
+    "size": 102686,
+    "family": "Shopping mall",
+    "label": "texture-9cc273813c15fc936ff610c1443de24159f31501cf9526edd46e7f2a1f83b612.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-751d94310be1b0d1a9f5bd6a0448a637af93a8825c227a55b90feb2a0a86ed78.jpg",
+    "sha256": "751d94310be1b0d1a9f5bd6a0448a637af93a8825c227a55b90feb2a0a86ed78",
+    "size": 58687,
+    "family": "Shopping mall",
+    "label": "texture-751d94310be1b0d1a9f5bd6a0448a637af93a8825c227a55b90feb2a0a86ed78.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-e60eea86e92b588ebab3bfc9bf37082bde1097c57a54a55474134306f6d6ebfe.jpg",
+    "sha256": "e60eea86e92b588ebab3bfc9bf37082bde1097c57a54a55474134306f6d6ebfe",
+    "size": 229766,
+    "family": "Shopping mall",
+    "label": "texture-e60eea86e92b588ebab3bfc9bf37082bde1097c57a54a55474134306f6d6ebfe.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-892e5dd93bad0427506b361d3fda2e8108aa61f066a31ecfe902c342441a072e.jpg",
+    "sha256": "892e5dd93bad0427506b361d3fda2e8108aa61f066a31ecfe902c342441a072e",
+    "size": 179019,
+    "family": "Shopping mall",
+    "label": "texture-892e5dd93bad0427506b361d3fda2e8108aa61f066a31ecfe902c342441a072e.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-e17b12319783c71add82edfdba53f50e0e6541f1dbd6941198a768f06350e712.jpg",
+    "sha256": "e17b12319783c71add82edfdba53f50e0e6541f1dbd6941198a768f06350e712",
+    "size": 97122,
+    "family": "Shopping mall",
+    "label": "texture-e17b12319783c71add82edfdba53f50e0e6541f1dbd6941198a768f06350e712.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-c4eb5cdb765b18a4b6bf0d5db00131969fcc9c4dcbc115918401613d78f536be.jpg",
+    "sha256": "c4eb5cdb765b18a4b6bf0d5db00131969fcc9c4dcbc115918401613d78f536be",
+    "size": 16599,
+    "family": "Shopping mall",
+    "label": "texture-c4eb5cdb765b18a4b6bf0d5db00131969fcc9c4dcbc115918401613d78f536be.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-b9f61c33ddf8ac20866d4d88321d5d4bd5401e514a5e795efaea757790e43363.jpg",
+    "sha256": "b9f61c33ddf8ac20866d4d88321d5d4bd5401e514a5e795efaea757790e43363",
+    "size": 398904,
+    "family": "Shopping mall",
+    "label": "texture-b9f61c33ddf8ac20866d4d88321d5d4bd5401e514a5e795efaea757790e43363.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-8b0bc851bb4691176a8ea6b5935c344fc5f32a5a5129d9be54f070abae3bd86f.jpg",
+    "sha256": "8b0bc851bb4691176a8ea6b5935c344fc5f32a5a5129d9be54f070abae3bd86f",
+    "size": 35506,
+    "family": "Shopping mall",
+    "label": "texture-8b0bc851bb4691176a8ea6b5935c344fc5f32a5a5129d9be54f070abae3bd86f.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-88e6f9eff9317c96bd3faa5570b215844f5eee80040ca5dd9ee3acba9cb84d6e.jpg",
+    "sha256": "88e6f9eff9317c96bd3faa5570b215844f5eee80040ca5dd9ee3acba9cb84d6e",
+    "size": 49859,
+    "family": "Shopping mall",
+    "label": "texture-88e6f9eff9317c96bd3faa5570b215844f5eee80040ca5dd9ee3acba9cb84d6e.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-0f6273ac9cae89e38821b547d402c8f53298be8615fa76a0725f0cdbf381008e.jpg",
+    "sha256": "0f6273ac9cae89e38821b547d402c8f53298be8615fa76a0725f0cdbf381008e",
+    "size": 39027,
+    "family": "Shopping mall",
+    "label": "texture-0f6273ac9cae89e38821b547d402c8f53298be8615fa76a0725f0cdbf381008e.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-90eae6b9f72755f9d6f0ed47e2b257f2d11abab645e03457af92dbf37383858f.jpg",
+    "sha256": "90eae6b9f72755f9d6f0ed47e2b257f2d11abab645e03457af92dbf37383858f",
+    "size": 158950,
+    "family": "Shopping mall",
+    "label": "texture-90eae6b9f72755f9d6f0ed47e2b257f2d11abab645e03457af92dbf37383858f.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-13405455c813404c325abbd5ce44505b39c3aeec4be40d838f0c168688af17ff.jpg",
+    "sha256": "13405455c813404c325abbd5ce44505b39c3aeec4be40d838f0c168688af17ff",
+    "size": 14153,
+    "family": "Shopping mall",
+    "label": "texture-13405455c813404c325abbd5ce44505b39c3aeec4be40d838f0c168688af17ff.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-db61ddbc992271f1f841cb941e4f693ff5de723f268c45f8d092faebb5ca4217.jpg",
+    "sha256": "db61ddbc992271f1f841cb941e4f693ff5de723f268c45f8d092faebb5ca4217",
+    "size": 78726,
+    "family": "Shopping mall",
+    "label": "texture-db61ddbc992271f1f841cb941e4f693ff5de723f268c45f8d092faebb5ca4217.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-1c75cb80252d04348869305b2e63e709f522f9917fa27fe42db77619942e5d2e.jpg",
+    "sha256": "1c75cb80252d04348869305b2e63e709f522f9917fa27fe42db77619942e5d2e",
+    "size": 80723,
+    "family": "Shopping mall",
+    "label": "texture-1c75cb80252d04348869305b2e63e709f522f9917fa27fe42db77619942e5d2e.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-61faaf90638ee951972516aa5f3254ae23b7ba2b16a442bd2672c7d9b478beba.jpg",
+    "sha256": "61faaf90638ee951972516aa5f3254ae23b7ba2b16a442bd2672c7d9b478beba",
+    "size": 817289,
+    "family": "Shopping mall",
+    "label": "texture-61faaf90638ee951972516aa5f3254ae23b7ba2b16a442bd2672c7d9b478beba.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-1c11dca3f495cddf836acb5ca396763c2b79c76fa6edfedae1ddb7b2355c5183.jpg",
+    "sha256": "1c11dca3f495cddf836acb5ca396763c2b79c76fa6edfedae1ddb7b2355c5183",
+    "size": 178416,
+    "family": "Shopping mall",
+    "label": "texture-1c11dca3f495cddf836acb5ca396763c2b79c76fa6edfedae1ddb7b2355c5183.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-1b4900d15aaf0f51beda7e9d2c654e0f01514b8dd7de2f0912ff9e0890ea02a9.jpg",
+    "sha256": "1b4900d15aaf0f51beda7e9d2c654e0f01514b8dd7de2f0912ff9e0890ea02a9",
+    "size": 160700,
+    "family": "Shopping mall",
+    "label": "texture-1b4900d15aaf0f51beda7e9d2c654e0f01514b8dd7de2f0912ff9e0890ea02a9.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-53ed09020f2f11b9e83f50d002fe5451762e1efdeabbb8fdf212d9fce88470b3.jpg",
+    "sha256": "53ed09020f2f11b9e83f50d002fe5451762e1efdeabbb8fdf212d9fce88470b3",
+    "size": 89328,
+    "family": "Shopping mall",
+    "label": "texture-53ed09020f2f11b9e83f50d002fe5451762e1efdeabbb8fdf212d9fce88470b3.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-b96345285d91112256d5383f2f3ebde0dcaa7ef6027c25d5d87d5000276320c8.jpg",
+    "sha256": "b96345285d91112256d5383f2f3ebde0dcaa7ef6027c25d5d87d5000276320c8",
+    "size": 68666,
+    "family": "Shopping mall",
+    "label": "texture-b96345285d91112256d5383f2f3ebde0dcaa7ef6027c25d5d87d5000276320c8.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-7630db989d8c77fe5458110ac4cd26f55842ec53d37b3a8aee31da4885c10bba.jpg",
+    "sha256": "7630db989d8c77fe5458110ac4cd26f55842ec53d37b3a8aee31da4885c10bba",
+    "size": 68440,
+    "family": "Shopping mall",
+    "label": "texture-7630db989d8c77fe5458110ac4cd26f55842ec53d37b3a8aee31da4885c10bba.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-99ca451616ebb2199d04722374d744a4af057d4a76f4cd737234aa0c983eee92.jpg",
+    "sha256": "99ca451616ebb2199d04722374d744a4af057d4a76f4cd737234aa0c983eee92",
+    "size": 349924,
+    "family": "Shopping mall",
+    "label": "texture-99ca451616ebb2199d04722374d744a4af057d4a76f4cd737234aa0c983eee92.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-6315df088fadabe5bfd19ddd83f30604c7fb0e1a3694ee945bf40d87d6f9ab04.jpg",
+    "sha256": "6315df088fadabe5bfd19ddd83f30604c7fb0e1a3694ee945bf40d87d6f9ab04",
+    "size": 150651,
+    "family": "Shopping mall",
+    "label": "texture-6315df088fadabe5bfd19ddd83f30604c7fb0e1a3694ee945bf40d87d6f9ab04.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-6f04976a327738140779d3068b110cb6397d2d006432b5430757bf643a9af23f.jpg",
+    "sha256": "6f04976a327738140779d3068b110cb6397d2d006432b5430757bf643a9af23f",
+    "size": 114906,
+    "family": "Shopping mall",
+    "label": "texture-6f04976a327738140779d3068b110cb6397d2d006432b5430757bf643a9af23f.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-30424e9dba6fc7604efb4d49fc05458bf14c04c4301592630ea0b2ea4c73e24f.jpg",
+    "sha256": "30424e9dba6fc7604efb4d49fc05458bf14c04c4301592630ea0b2ea4c73e24f",
+    "size": 185044,
+    "family": "Shopping mall",
+    "label": "texture-30424e9dba6fc7604efb4d49fc05458bf14c04c4301592630ea0b2ea4c73e24f.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-3bd010c8350611d0ade77caa846939b2f3d12ecb5008e8adadfba9e0a82b956f.jpg",
+    "sha256": "3bd010c8350611d0ade77caa846939b2f3d12ecb5008e8adadfba9e0a82b956f",
+    "size": 196496,
+    "family": "Shopping mall",
+    "label": "texture-3bd010c8350611d0ade77caa846939b2f3d12ecb5008e8adadfba9e0a82b956f.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-de436c94644c99a82bdd0a0db40d5a5cf186fc65994bb2f5db21b5004bc0c5c2.jpg",
+    "sha256": "de436c94644c99a82bdd0a0db40d5a5cf186fc65994bb2f5db21b5004bc0c5c2",
+    "size": 91747,
+    "family": "Shopping mall",
+    "label": "texture-de436c94644c99a82bdd0a0db40d5a5cf186fc65994bb2f5db21b5004bc0c5c2.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-0747d8ba5f7aad1c414493e76036112646275c808c47937bc634434bafe0205e.jpg",
+    "sha256": "0747d8ba5f7aad1c414493e76036112646275c808c47937bc634434bafe0205e",
+    "size": 68746,
+    "family": "Shopping mall",
+    "label": "texture-0747d8ba5f7aad1c414493e76036112646275c808c47937bc634434bafe0205e.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-34c9f6333bd3346c7301cceb8c015918dc58998be3c971a53c9e50590cf7032b.jpg",
+    "sha256": "34c9f6333bd3346c7301cceb8c015918dc58998be3c971a53c9e50590cf7032b",
+    "size": 68471,
+    "family": "Shopping mall",
+    "label": "texture-34c9f6333bd3346c7301cceb8c015918dc58998be3c971a53c9e50590cf7032b.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-567f8d32a1af32478a428ed218ae91225af88394724af6a9921b561aba8af9b2.jpg",
+    "sha256": "567f8d32a1af32478a428ed218ae91225af88394724af6a9921b561aba8af9b2",
+    "size": 205015,
+    "family": "Shopping mall",
+    "label": "texture-567f8d32a1af32478a428ed218ae91225af88394724af6a9921b561aba8af9b2.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-5b290dd2e601beeda73939cd4f6b4f80a277cff6e81d008e362f7c1e987977bb.jpg",
+    "sha256": "5b290dd2e601beeda73939cd4f6b4f80a277cff6e81d008e362f7c1e987977bb",
+    "size": 207896,
+    "family": "Shopping mall",
+    "label": "texture-5b290dd2e601beeda73939cd4f6b4f80a277cff6e81d008e362f7c1e987977bb.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-1f23553d1b6a48e1ad8c217e1951e348233ef537be9ebddcd0bf4406b5dc9b58.jpg",
+    "sha256": "1f23553d1b6a48e1ad8c217e1951e348233ef537be9ebddcd0bf4406b5dc9b58",
+    "size": 41438,
+    "family": "Shopping mall",
+    "label": "texture-1f23553d1b6a48e1ad8c217e1951e348233ef537be9ebddcd0bf4406b5dc9b58.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-85926a4b7d60ff8aa09d1485b94e487052dbf9a432c01aa8fa66e911c502c7bf.jpg",
+    "sha256": "85926a4b7d60ff8aa09d1485b94e487052dbf9a432c01aa8fa66e911c502c7bf",
+    "size": 74471,
+    "family": "Shopping mall",
+    "label": "texture-85926a4b7d60ff8aa09d1485b94e487052dbf9a432c01aa8fa66e911c502c7bf.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-d55daddab93f4e1b0d4b0df9c2f344606796342d230d0ae585095401790af3ae.jpg",
+    "sha256": "d55daddab93f4e1b0d4b0df9c2f344606796342d230d0ae585095401790af3ae",
+    "size": 446630,
+    "family": "Shopping mall",
+    "label": "texture-d55daddab93f4e1b0d4b0df9c2f344606796342d230d0ae585095401790af3ae.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-b46272dc5e14e257c837c3596da5aecf8171c9f80d3a65c59d6ab192fde5652a.jpg",
+    "sha256": "b46272dc5e14e257c837c3596da5aecf8171c9f80d3a65c59d6ab192fde5652a",
+    "size": 214838,
+    "family": "Shopping mall",
+    "label": "texture-b46272dc5e14e257c837c3596da5aecf8171c9f80d3a65c59d6ab192fde5652a.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-059b29fda27ca5463c8da52939c68a01fc2f84cf2e586dd9edc457d20c3f6e5b.jpg",
+    "sha256": "059b29fda27ca5463c8da52939c68a01fc2f84cf2e586dd9edc457d20c3f6e5b",
+    "size": 22833,
+    "family": "Shopping mall",
+    "label": "texture-059b29fda27ca5463c8da52939c68a01fc2f84cf2e586dd9edc457d20c3f6e5b.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-cf2678fe1299bfbc9e78cc3351ca4570c957d1a1b8317b2a79452f7d6afe96ce.jpg",
+    "sha256": "cf2678fe1299bfbc9e78cc3351ca4570c957d1a1b8317b2a79452f7d6afe96ce",
+    "size": 152570,
+    "family": "Shopping mall",
+    "label": "texture-cf2678fe1299bfbc9e78cc3351ca4570c957d1a1b8317b2a79452f7d6afe96ce.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-409ebc3af7919a41e2bbb48badb502f2bd421faefb06808ce9bc888b02a5f4fc.jpg",
+    "sha256": "409ebc3af7919a41e2bbb48badb502f2bd421faefb06808ce9bc888b02a5f4fc",
+    "size": 219327,
+    "family": "Shopping mall",
+    "label": "texture-409ebc3af7919a41e2bbb48badb502f2bd421faefb06808ce9bc888b02a5f4fc.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-551daa895a6d9171adaa7b970b6bf8d0645b7f94b2fcb7daecc9594286b9f081.jpg",
+    "sha256": "551daa895a6d9171adaa7b970b6bf8d0645b7f94b2fcb7daecc9594286b9f081",
+    "size": 148750,
+    "family": "Shopping mall",
+    "label": "texture-551daa895a6d9171adaa7b970b6bf8d0645b7f94b2fcb7daecc9594286b9f081.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-fcc5e68db7a544a086ebf0ea6747df9b45ab61db29f50e37a579cff3ce42bffa.jpg",
+    "sha256": "fcc5e68db7a544a086ebf0ea6747df9b45ab61db29f50e37a579cff3ce42bffa",
+    "size": 39050,
+    "family": "Shopping mall",
+    "label": "texture-fcc5e68db7a544a086ebf0ea6747df9b45ab61db29f50e37a579cff3ce42bffa.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-5d296425bce9d66c4f7ae3e211cf647cda8fc9f3cfe48608be57c90f57b75492.jpg",
+    "sha256": "5d296425bce9d66c4f7ae3e211cf647cda8fc9f3cfe48608be57c90f57b75492",
+    "size": 310708,
+    "family": "Shopping mall",
+    "label": "texture-5d296425bce9d66c4f7ae3e211cf647cda8fc9f3cfe48608be57c90f57b75492.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-7c291b74bde969798b5d71421c1cf968127a1c7d5218228aeb0e6da53b16dc91.jpg",
+    "sha256": "7c291b74bde969798b5d71421c1cf968127a1c7d5218228aeb0e6da53b16dc91",
+    "size": 98856,
+    "family": "Shopping mall",
+    "label": "texture-7c291b74bde969798b5d71421c1cf968127a1c7d5218228aeb0e6da53b16dc91.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-e40b34fb54e108fea7e260b9ae9f519eda3eaef998392111a32511f2308bd832.jpg",
+    "sha256": "e40b34fb54e108fea7e260b9ae9f519eda3eaef998392111a32511f2308bd832",
+    "size": 13855,
+    "family": "Shopping mall",
+    "label": "texture-e40b34fb54e108fea7e260b9ae9f519eda3eaef998392111a32511f2308bd832.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-97967e772973aa776782d54d8d4a3e37c014192a7f2593ab74d16476aaad7be1.jpg",
+    "sha256": "97967e772973aa776782d54d8d4a3e37c014192a7f2593ab74d16476aaad7be1",
+    "size": 16416,
+    "family": "Shopping mall",
+    "label": "texture-97967e772973aa776782d54d8d4a3e37c014192a7f2593ab74d16476aaad7be1.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-f8035d5b0c12d60eb17d8412fbda49ad3d805ea4e0e3c855f1320f914ab7c315.jpg",
+    "sha256": "f8035d5b0c12d60eb17d8412fbda49ad3d805ea4e0e3c855f1320f914ab7c315",
+    "size": 74633,
+    "family": "Shopping mall",
+    "label": "texture-f8035d5b0c12d60eb17d8412fbda49ad3d805ea4e0e3c855f1320f914ab7c315.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-127d62f45d73a6a6e863815571c41276ffd0c667e68ea431bc0f6d87b5762eb5.jpg",
+    "sha256": "127d62f45d73a6a6e863815571c41276ffd0c667e68ea431bc0f6d87b5762eb5",
+    "size": 12970,
+    "family": "Shopping mall",
+    "label": "texture-127d62f45d73a6a6e863815571c41276ffd0c667e68ea431bc0f6d87b5762eb5.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-9b7b47f805103485efa22c74fbf19f78603d0b00dc4028414d0c9a6717f00c7d.jpg",
+    "sha256": "9b7b47f805103485efa22c74fbf19f78603d0b00dc4028414d0c9a6717f00c7d",
+    "size": 15973,
+    "family": "Shopping mall",
+    "label": "texture-9b7b47f805103485efa22c74fbf19f78603d0b00dc4028414d0c9a6717f00c7d.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-eec1eecc938c54c0298e13bab44c7c4d44abc74148d842ab858bed10d87c52a7.jpg",
+    "sha256": "eec1eecc938c54c0298e13bab44c7c4d44abc74148d842ab858bed10d87c52a7",
+    "size": 193074,
+    "family": "Shopping mall",
+    "label": "texture-eec1eecc938c54c0298e13bab44c7c4d44abc74148d842ab858bed10d87c52a7.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-fd260001db8f75fb4ea13b0cfba1fd8af8c9a4601cb48545e50971558c862696.jpg",
+    "sha256": "fd260001db8f75fb4ea13b0cfba1fd8af8c9a4601cb48545e50971558c862696",
+    "size": 79959,
+    "family": "Shopping mall",
+    "label": "texture-fd260001db8f75fb4ea13b0cfba1fd8af8c9a4601cb48545e50971558c862696.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-d8eb35bc9ba5a34c8896861e67f88e98c132abffe0f0178ff578044e0e472e08.jpg",
+    "sha256": "d8eb35bc9ba5a34c8896861e67f88e98c132abffe0f0178ff578044e0e472e08",
+    "size": 202842,
+    "family": "Shopping mall",
+    "label": "texture-d8eb35bc9ba5a34c8896861e67f88e98c132abffe0f0178ff578044e0e472e08.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-46b576fdc3369a1602ed2668c8f93a825d130280861f0c4d8d7ffc41535454a2.jpg",
+    "sha256": "46b576fdc3369a1602ed2668c8f93a825d130280861f0c4d8d7ffc41535454a2",
+    "size": 72218,
+    "family": "Shopping mall",
+    "label": "texture-46b576fdc3369a1602ed2668c8f93a825d130280861f0c4d8d7ffc41535454a2.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-f6feb9f86220ac1a8551051c674e080a33c5b9f17fde22aaba93db02fc9eef05.jpg",
+    "sha256": "f6feb9f86220ac1a8551051c674e080a33c5b9f17fde22aaba93db02fc9eef05",
+    "size": 42012,
+    "family": "Shopping mall",
+    "label": "texture-f6feb9f86220ac1a8551051c674e080a33c5b9f17fde22aaba93db02fc9eef05.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-dd412af066652ce836728c79a2562f8f53aeb59ec786cf0f8c0a764d7c056640.jpg",
+    "sha256": "dd412af066652ce836728c79a2562f8f53aeb59ec786cf0f8c0a764d7c056640",
+    "size": 1174376,
+    "family": "Shopping mall",
+    "label": "texture-dd412af066652ce836728c79a2562f8f53aeb59ec786cf0f8c0a764d7c056640.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-23882f37b1f231eedcb51aabe382a68726c4ef2418ba1940cbb8993eb20de608.jpg",
+    "sha256": "23882f37b1f231eedcb51aabe382a68726c4ef2418ba1940cbb8993eb20de608",
+    "size": 492168,
+    "family": "Shopping mall",
+    "label": "texture-23882f37b1f231eedcb51aabe382a68726c4ef2418ba1940cbb8993eb20de608.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-65819e106f235ddeefcaf58672738122a97150d467de537294a56bb216c9d0bf.jpg",
+    "sha256": "65819e106f235ddeefcaf58672738122a97150d467de537294a56bb216c9d0bf",
+    "size": 289072,
+    "family": "Shopping mall",
+    "label": "texture-65819e106f235ddeefcaf58672738122a97150d467de537294a56bb216c9d0bf.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-e1d364dedefbf800d2e303697de3ef57c03659e0e99dbaf858b23e77f4f67773.jpg",
+    "sha256": "e1d364dedefbf800d2e303697de3ef57c03659e0e99dbaf858b23e77f4f67773",
+    "size": 492055,
+    "family": "Shopping mall",
+    "label": "texture-e1d364dedefbf800d2e303697de3ef57c03659e0e99dbaf858b23e77f4f67773.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-6da51b1ee21563d448e26db7c530cfbe0eb7ad016220319f400a743ac478ab1f.jpg",
+    "sha256": "6da51b1ee21563d448e26db7c530cfbe0eb7ad016220319f400a743ac478ab1f",
+    "size": 442531,
+    "family": "Shopping mall",
+    "label": "texture-6da51b1ee21563d448e26db7c530cfbe0eb7ad016220319f400a743ac478ab1f.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-2d71b361518232217d8525922f5176c794781db014470b826efbaae8799afc6c.jpg",
+    "sha256": "2d71b361518232217d8525922f5176c794781db014470b826efbaae8799afc6c",
+    "size": 67003,
+    "family": "Shopping mall",
+    "label": "texture-2d71b361518232217d8525922f5176c794781db014470b826efbaae8799afc6c.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-0d9e18895068ec0827c139921e5a4ec98a8a767f08f7bd7f888d4f91db05afa9.jpg",
+    "sha256": "0d9e18895068ec0827c139921e5a4ec98a8a767f08f7bd7f888d4f91db05afa9",
+    "size": 213038,
+    "family": "Shopping mall",
+    "label": "texture-0d9e18895068ec0827c139921e5a4ec98a8a767f08f7bd7f888d4f91db05afa9.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-64f2782f111bf285303ce7e5568ab089e31741c83b99a61babd9c9fdb89a0a17.jpg",
+    "sha256": "64f2782f111bf285303ce7e5568ab089e31741c83b99a61babd9c9fdb89a0a17",
+    "size": 38415,
+    "family": "Shopping mall",
+    "label": "texture-64f2782f111bf285303ce7e5568ab089e31741c83b99a61babd9c9fdb89a0a17.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-514ccf55cb3c55bc40c6f831fdd3ce301ca552f71c61c6c147373b9741dd86d8.jpg",
+    "sha256": "514ccf55cb3c55bc40c6f831fdd3ce301ca552f71c61c6c147373b9741dd86d8",
+    "size": 206062,
+    "family": "Shopping mall",
+    "label": "texture-514ccf55cb3c55bc40c6f831fdd3ce301ca552f71c61c6c147373b9741dd86d8.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-bf25c787262c529fb0c7e490afcbf36d478d5618e407a8eb974f9a9b36d6a701.jpg",
+    "sha256": "bf25c787262c529fb0c7e490afcbf36d478d5618e407a8eb974f9a9b36d6a701",
+    "size": 398368,
+    "family": "Shopping mall",
+    "label": "texture-bf25c787262c529fb0c7e490afcbf36d478d5618e407a8eb974f9a9b36d6a701.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-375100a286612bded00b4deec26786e17cea4ee810e072b729ac9cd5698847e3.jpg",
+    "sha256": "375100a286612bded00b4deec26786e17cea4ee810e072b729ac9cd5698847e3",
+    "size": 150363,
+    "family": "Shopping mall",
+    "label": "texture-375100a286612bded00b4deec26786e17cea4ee810e072b729ac9cd5698847e3.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-086ad0e0145571d992ff6c6b1980bb971026cba59f0ba4d4d35c38f8fc98cfb4.jpg",
+    "sha256": "086ad0e0145571d992ff6c6b1980bb971026cba59f0ba4d4d35c38f8fc98cfb4",
+    "size": 268065,
+    "family": "Shopping mall",
+    "label": "texture-086ad0e0145571d992ff6c6b1980bb971026cba59f0ba4d4d35c38f8fc98cfb4.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-4914cbc17ef06074be9483f0e09726710a937168eab03e801cdd4d37a3905264.jpg",
+    "sha256": "4914cbc17ef06074be9483f0e09726710a937168eab03e801cdd4d37a3905264",
+    "size": 191081,
+    "family": "Shopping mall",
+    "label": "texture-4914cbc17ef06074be9483f0e09726710a937168eab03e801cdd4d37a3905264.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-c3f09706ce3d418a4eb3a640d865b081023dfb5121612941d47a0fde408b161d.jpg",
+    "sha256": "c3f09706ce3d418a4eb3a640d865b081023dfb5121612941d47a0fde408b161d",
+    "size": 131783,
+    "family": "Shopping mall",
+    "label": "texture-c3f09706ce3d418a4eb3a640d865b081023dfb5121612941d47a0fde408b161d.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-040860d522e64926e47d0c8965d14449c1c0adc3272fc4eca3fd4283a1924e33.jpg",
+    "sha256": "040860d522e64926e47d0c8965d14449c1c0adc3272fc4eca3fd4283a1924e33",
+    "size": 91044,
+    "family": "Shopping mall",
+    "label": "texture-040860d522e64926e47d0c8965d14449c1c0adc3272fc4eca3fd4283a1924e33.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-2a24c6a76edba361688cdb08b1c7e7d474933b11c8e8a72ab78e7d1e64ea203f.jpg",
+    "sha256": "2a24c6a76edba361688cdb08b1c7e7d474933b11c8e8a72ab78e7d1e64ea203f",
+    "size": 433835,
+    "family": "Shopping mall",
+    "label": "texture-2a24c6a76edba361688cdb08b1c7e7d474933b11c8e8a72ab78e7d1e64ea203f.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-e630221708949ea8528f85c6868e6c0046d25c192892d5a83f740526477f7f87.jpg",
+    "sha256": "e630221708949ea8528f85c6868e6c0046d25c192892d5a83f740526477f7f87",
+    "size": 485931,
+    "family": "Shopping mall",
+    "label": "texture-e630221708949ea8528f85c6868e6c0046d25c192892d5a83f740526477f7f87.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-ce05b8aa00a0ecb49b962b873b11ccc01933bf70dbf2104e5d371a44fc0ac7ac.jpg",
+    "sha256": "ce05b8aa00a0ecb49b962b873b11ccc01933bf70dbf2104e5d371a44fc0ac7ac",
+    "size": 54386,
+    "family": "Shopping mall",
+    "label": "texture-ce05b8aa00a0ecb49b962b873b11ccc01933bf70dbf2104e5d371a44fc0ac7ac.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-8167ff013e3bd584f46f99dc1894ae4365ae0421520f29efdd09c375e8e6d07c.jpg",
+    "sha256": "8167ff013e3bd584f46f99dc1894ae4365ae0421520f29efdd09c375e8e6d07c",
+    "size": 161706,
+    "family": "Shopping mall",
+    "label": "texture-8167ff013e3bd584f46f99dc1894ae4365ae0421520f29efdd09c375e8e6d07c.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-67a6c9030d22e197954b466470738276736c294219bb593d52ec00d94a44bfc0.jpg",
+    "sha256": "67a6c9030d22e197954b466470738276736c294219bb593d52ec00d94a44bfc0",
+    "size": 200037,
+    "family": "Shopping mall",
+    "label": "texture-67a6c9030d22e197954b466470738276736c294219bb593d52ec00d94a44bfc0.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-cb8c51652464feb3a26de352bc3dcd7dc6dbe1e1109fac245fe48a26ba8687a2.jpg",
+    "sha256": "cb8c51652464feb3a26de352bc3dcd7dc6dbe1e1109fac245fe48a26ba8687a2",
+    "size": 91323,
+    "family": "Shopping mall",
+    "label": "texture-cb8c51652464feb3a26de352bc3dcd7dc6dbe1e1109fac245fe48a26ba8687a2.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-a38815eb24550ac515d8af7f8434403fe304ba4b79527a7c09014d4e8bbbd414.jpg",
+    "sha256": "a38815eb24550ac515d8af7f8434403fe304ba4b79527a7c09014d4e8bbbd414",
+    "size": 320881,
+    "family": "Shopping mall",
+    "label": "texture-a38815eb24550ac515d8af7f8434403fe304ba4b79527a7c09014d4e8bbbd414.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-88c747b4444b10fbb853c7f7ea57cdde7debc6ee67727b0344cae8f23cc89b49.jpg",
+    "sha256": "88c747b4444b10fbb853c7f7ea57cdde7debc6ee67727b0344cae8f23cc89b49",
+    "size": 479262,
+    "family": "Shopping mall",
+    "label": "texture-88c747b4444b10fbb853c7f7ea57cdde7debc6ee67727b0344cae8f23cc89b49.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-4d4bc35ceecf78691e049932bb0f6facd82991a03b10d9a41cafd93432a17f3a.jpg",
+    "sha256": "4d4bc35ceecf78691e049932bb0f6facd82991a03b10d9a41cafd93432a17f3a",
+    "size": 381003,
+    "family": "Shopping mall",
+    "label": "texture-4d4bc35ceecf78691e049932bb0f6facd82991a03b10d9a41cafd93432a17f3a.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-0bc01abfa4f9ae40d685d53fecbcb060deab894a6ee562ceedb7b4de36638fed.jpg",
+    "sha256": "0bc01abfa4f9ae40d685d53fecbcb060deab894a6ee562ceedb7b4de36638fed",
+    "size": 426132,
+    "family": "Shopping mall",
+    "label": "texture-0bc01abfa4f9ae40d685d53fecbcb060deab894a6ee562ceedb7b4de36638fed.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-e1c1a3b81e45c121f401ebbb33ccca7ad538a6b62d95e22cd8a0919bda82257f.jpg",
+    "sha256": "e1c1a3b81e45c121f401ebbb33ccca7ad538a6b62d95e22cd8a0919bda82257f",
+    "size": 347168,
+    "family": "Shopping mall",
+    "label": "texture-e1c1a3b81e45c121f401ebbb33ccca7ad538a6b62d95e22cd8a0919bda82257f.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-0f7775f8e71cefe9d8fc676ef0f0d08151ed9456acc97daa2d10d164c27b191d.jpg",
+    "sha256": "0f7775f8e71cefe9d8fc676ef0f0d08151ed9456acc97daa2d10d164c27b191d",
+    "size": 159485,
+    "family": "Shopping mall",
+    "label": "texture-0f7775f8e71cefe9d8fc676ef0f0d08151ed9456acc97daa2d10d164c27b191d.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-183735296dd7d2464436a0836f3cc52386aded31ad11d9fba6a8ab36a77f0b35.jpg",
+    "sha256": "183735296dd7d2464436a0836f3cc52386aded31ad11d9fba6a8ab36a77f0b35",
+    "size": 113159,
+    "family": "Shopping mall",
+    "label": "texture-183735296dd7d2464436a0836f3cc52386aded31ad11d9fba6a8ab36a77f0b35.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-49934b789260d5fea51737b5f15528a96151e7249863788341f27ad7c8ed678f.jpg",
+    "sha256": "49934b789260d5fea51737b5f15528a96151e7249863788341f27ad7c8ed678f",
+    "size": 59305,
+    "family": "Shopping mall",
+    "label": "texture-49934b789260d5fea51737b5f15528a96151e7249863788341f27ad7c8ed678f.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-62f8f91ffb379313a58c29edcd27ea66aecbc0bc68e80ca2b96d0bbd9ffc7de0.jpg",
+    "sha256": "62f8f91ffb379313a58c29edcd27ea66aecbc0bc68e80ca2b96d0bbd9ffc7de0",
+    "size": 237911,
+    "family": "Shopping mall",
+    "label": "texture-62f8f91ffb379313a58c29edcd27ea66aecbc0bc68e80ca2b96d0bbd9ffc7de0.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-b51e93650c5722e84ed8a04a9eca023744ee9c554b9ecc3b309017c1589af03e.jpg",
+    "sha256": "b51e93650c5722e84ed8a04a9eca023744ee9c554b9ecc3b309017c1589af03e",
+    "size": 53711,
+    "family": "Shopping mall",
+    "label": "texture-b51e93650c5722e84ed8a04a9eca023744ee9c554b9ecc3b309017c1589af03e.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-0874849789e604132ef40434f0b3b3990213acd49d686692604e2fcb73529f53.jpg",
+    "sha256": "0874849789e604132ef40434f0b3b3990213acd49d686692604e2fcb73529f53",
+    "size": 22191,
+    "family": "Shopping mall",
+    "label": "texture-0874849789e604132ef40434f0b3b3990213acd49d686692604e2fcb73529f53.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-3e571ad33b7cbce2e21a2b7262338733e4a73268c39482c44e7d1da11569bdbd.jpg",
+    "sha256": "3e571ad33b7cbce2e21a2b7262338733e4a73268c39482c44e7d1da11569bdbd",
+    "size": 49218,
+    "family": "Shopping mall",
+    "label": "texture-3e571ad33b7cbce2e21a2b7262338733e4a73268c39482c44e7d1da11569bdbd.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-a70e1038c311411e27275ac28c84f9d6b2755732d47386143f799b0f6dc2d7e9.jpg",
+    "sha256": "a70e1038c311411e27275ac28c84f9d6b2755732d47386143f799b0f6dc2d7e9",
+    "size": 63102,
+    "family": "Shopping mall",
+    "label": "texture-a70e1038c311411e27275ac28c84f9d6b2755732d47386143f799b0f6dc2d7e9.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-28e88e768ea582e87f60633e4592b9449bde718f3c0098e4f7774787d6ab661c.jpg",
+    "sha256": "28e88e768ea582e87f60633e4592b9449bde718f3c0098e4f7774787d6ab661c",
+    "size": 56578,
+    "family": "Shopping mall",
+    "label": "texture-28e88e768ea582e87f60633e4592b9449bde718f3c0098e4f7774787d6ab661c.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-d1a5747e1d810e9378c5b7157ee5c07c0c2709fb6fcaa0da8044d715d01bc66f.jpg",
+    "sha256": "d1a5747e1d810e9378c5b7157ee5c07c0c2709fb6fcaa0da8044d715d01bc66f",
+    "size": 1052240,
+    "family": "Shopping mall",
+    "label": "texture-d1a5747e1d810e9378c5b7157ee5c07c0c2709fb6fcaa0da8044d715d01bc66f.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-f0921944b9c16569be3e339be972914bc4dfb1930dbeea338ae9c6b7dae84668.jpg",
+    "sha256": "f0921944b9c16569be3e339be972914bc4dfb1930dbeea338ae9c6b7dae84668",
+    "size": 188676,
+    "family": "Shopping mall",
+    "label": "texture-f0921944b9c16569be3e339be972914bc4dfb1930dbeea338ae9c6b7dae84668.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-d17f2070089bb860871362886d867a6efb3de95f3977daba37c679cbd8939e84.jpg",
+    "sha256": "d17f2070089bb860871362886d867a6efb3de95f3977daba37c679cbd8939e84",
+    "size": 101996,
+    "family": "Shopping mall",
+    "label": "texture-d17f2070089bb860871362886d867a6efb3de95f3977daba37c679cbd8939e84.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-dcab2c7aa92746a8db7ad63b1d828915680f6d6de189a3c0291a791c2bc06ec6.jpg",
+    "sha256": "dcab2c7aa92746a8db7ad63b1d828915680f6d6de189a3c0291a791c2bc06ec6",
+    "size": 224519,
+    "family": "Shopping mall",
+    "label": "texture-dcab2c7aa92746a8db7ad63b1d828915680f6d6de189a3c0291a791c2bc06ec6.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-bdb497719f50a4448e593db3f140a8eeb457ecc6b9694473ef45027887c20d88.jpg",
+    "sha256": "bdb497719f50a4448e593db3f140a8eeb457ecc6b9694473ef45027887c20d88",
+    "size": 114081,
+    "family": "Shopping mall",
+    "label": "texture-bdb497719f50a4448e593db3f140a8eeb457ecc6b9694473ef45027887c20d88.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-fe31a8bbf7204441b5f88772d33f40835f7a2755fb8ce84a015d0e4f60ab5148.jpg",
+    "sha256": "fe31a8bbf7204441b5f88772d33f40835f7a2755fb8ce84a015d0e4f60ab5148",
+    "size": 94492,
+    "family": "Shopping mall",
+    "label": "texture-fe31a8bbf7204441b5f88772d33f40835f7a2755fb8ce84a015d0e4f60ab5148.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-8d8eb0db387c765d8eea4f35759b79db152fc8b592d25ef974be887a9f2ef80a.jpg",
+    "sha256": "8d8eb0db387c765d8eea4f35759b79db152fc8b592d25ef974be887a9f2ef80a",
+    "size": 779094,
+    "family": "Shopping mall",
+    "label": "texture-8d8eb0db387c765d8eea4f35759b79db152fc8b592d25ef974be887a9f2ef80a.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-fad631ac3ba257c855fc8f26fde76255300c17891c40d76d35a9ca551e03b8bb.jpg",
+    "sha256": "fad631ac3ba257c855fc8f26fde76255300c17891c40d76d35a9ca551e03b8bb",
+    "size": 86476,
+    "family": "Shopping mall",
+    "label": "texture-fad631ac3ba257c855fc8f26fde76255300c17891c40d76d35a9ca551e03b8bb.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-73c066357f82d9b40c4f7fa94fdcd077914f250d841f85bc59e37162e111bed5.jpg",
+    "sha256": "73c066357f82d9b40c4f7fa94fdcd077914f250d841f85bc59e37162e111bed5",
+    "size": 106364,
+    "family": "Shopping mall",
+    "label": "texture-73c066357f82d9b40c4f7fa94fdcd077914f250d841f85bc59e37162e111bed5.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-a6e463c16fe28493727ae106db9b7866fe59115e10f73b32cd9d52e2067f41ea.jpg",
+    "sha256": "a6e463c16fe28493727ae106db9b7866fe59115e10f73b32cd9d52e2067f41ea",
+    "size": 760977,
+    "family": "Shopping mall",
+    "label": "texture-a6e463c16fe28493727ae106db9b7866fe59115e10f73b32cd9d52e2067f41ea.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-91e57d0a84f8471667b1b58af13c1b59f78a6ad4434db14f72cdd038adcd4cf1.jpg",
+    "sha256": "91e57d0a84f8471667b1b58af13c1b59f78a6ad4434db14f72cdd038adcd4cf1",
+    "size": 113056,
+    "family": "Shopping mall",
+    "label": "texture-91e57d0a84f8471667b1b58af13c1b59f78a6ad4434db14f72cdd038adcd4cf1.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-e0e19ef0d836660c42e1140cf31481268abd9dd1a07e008766323699e4206e3b.jpg",
+    "sha256": "e0e19ef0d836660c42e1140cf31481268abd9dd1a07e008766323699e4206e3b",
+    "size": 100290,
+    "family": "Shopping mall",
+    "label": "texture-e0e19ef0d836660c42e1140cf31481268abd9dd1a07e008766323699e4206e3b.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-80b2c025f18850c6c759070c494bf576955c7d858bc6120dbdf9b1ac5ce91918.jpg",
+    "sha256": "80b2c025f18850c6c759070c494bf576955c7d858bc6120dbdf9b1ac5ce91918",
+    "size": 152551,
+    "family": "Shopping mall",
+    "label": "texture-80b2c025f18850c6c759070c494bf576955c7d858bc6120dbdf9b1ac5ce91918.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-f8a56bfbc39fcfae5d2ce64385d74f9b52bc5ce3355bc8229a8652ca208b76df.jpg",
+    "sha256": "f8a56bfbc39fcfae5d2ce64385d74f9b52bc5ce3355bc8229a8652ca208b76df",
+    "size": 68609,
+    "family": "Shopping mall",
+    "label": "texture-f8a56bfbc39fcfae5d2ce64385d74f9b52bc5ce3355bc8229a8652ca208b76df.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-31616f6f22badb363fa828a4c8a3c83ec21634f1cfce800ea72f04d3e7dcdb51.jpg",
+    "sha256": "31616f6f22badb363fa828a4c8a3c83ec21634f1cfce800ea72f04d3e7dcdb51",
+    "size": 112969,
+    "family": "Shopping mall",
+    "label": "texture-31616f6f22badb363fa828a4c8a3c83ec21634f1cfce800ea72f04d3e7dcdb51.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-aa86bb232eba6a135bd085a5746402fd8bf6cdcdfd28f229a4fd71f6ab33d2a1.jpg",
+    "sha256": "aa86bb232eba6a135bd085a5746402fd8bf6cdcdfd28f229a4fd71f6ab33d2a1",
+    "size": 243738,
+    "family": "Shopping mall",
+    "label": "texture-aa86bb232eba6a135bd085a5746402fd8bf6cdcdfd28f229a4fd71f6ab33d2a1.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-ec8659b48b04f7c21eb6c0852a3ee917ff14256ff9ec6cae788df2e7dfc59dd1.jpg",
+    "sha256": "ec8659b48b04f7c21eb6c0852a3ee917ff14256ff9ec6cae788df2e7dfc59dd1",
+    "size": 294801,
+    "family": "Shopping mall",
+    "label": "texture-ec8659b48b04f7c21eb6c0852a3ee917ff14256ff9ec6cae788df2e7dfc59dd1.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-21b6fa3c782dd30007e8e6db9efd78d10eeaf2c56231d3f2f69f8a8a23181f3b.jpg",
+    "sha256": "21b6fa3c782dd30007e8e6db9efd78d10eeaf2c56231d3f2f69f8a8a23181f3b",
+    "size": 182474,
+    "family": "Shopping mall",
+    "label": "texture-21b6fa3c782dd30007e8e6db9efd78d10eeaf2c56231d3f2f69f8a8a23181f3b.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-595a68c946643edf4f5fe7e9d82ec71abe911d768eeb3a1c374bb417b584ec78.jpg",
+    "sha256": "595a68c946643edf4f5fe7e9d82ec71abe911d768eeb3a1c374bb417b584ec78",
+    "size": 840582,
+    "family": "Shopping mall",
+    "label": "texture-595a68c946643edf4f5fe7e9d82ec71abe911d768eeb3a1c374bb417b584ec78.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-84c9c3cc4a9de62c5574ee4a86de70fb6cf02ba13d6b4bb07e5181cc92dacc15.jpg",
+    "sha256": "84c9c3cc4a9de62c5574ee4a86de70fb6cf02ba13d6b4bb07e5181cc92dacc15",
+    "size": 269123,
+    "family": "Shopping mall",
+    "label": "texture-84c9c3cc4a9de62c5574ee4a86de70fb6cf02ba13d6b4bb07e5181cc92dacc15.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-cbf82161b561ca210c222283f87022ebfcca40c98aeb3a3c1a6021acdefd42f2.jpg",
+    "sha256": "cbf82161b561ca210c222283f87022ebfcca40c98aeb3a3c1a6021acdefd42f2",
+    "size": 149017,
+    "family": "Shopping mall",
+    "label": "texture-cbf82161b561ca210c222283f87022ebfcca40c98aeb3a3c1a6021acdefd42f2.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-333df665b4796bfdeb4b2320ac291194f77119a844f68ab8a9654f9af9447e8f.jpg",
+    "sha256": "333df665b4796bfdeb4b2320ac291194f77119a844f68ab8a9654f9af9447e8f",
+    "size": 131198,
+    "family": "Shopping mall",
+    "label": "texture-333df665b4796bfdeb4b2320ac291194f77119a844f68ab8a9654f9af9447e8f.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-c8bd69d5b2a57746e41d52dc155e49cb98ea4638459ccdbe12f8df58df0febff.jpg",
+    "sha256": "c8bd69d5b2a57746e41d52dc155e49cb98ea4638459ccdbe12f8df58df0febff",
+    "size": 152509,
+    "family": "Shopping mall",
+    "label": "texture-c8bd69d5b2a57746e41d52dc155e49cb98ea4638459ccdbe12f8df58df0febff.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-45a4c342419b28e5771c4c86890a65fd54e9134dd8556717e0ba057e9173aaae.jpg",
+    "sha256": "45a4c342419b28e5771c4c86890a65fd54e9134dd8556717e0ba057e9173aaae",
+    "size": 163642,
+    "family": "Shopping mall",
+    "label": "texture-45a4c342419b28e5771c4c86890a65fd54e9134dd8556717e0ba057e9173aaae.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-abe42f96f438d8c69fbf1698c9534198eaa05d6a53c60dad32d5eca03fd7b944.jpg",
+    "sha256": "abe42f96f438d8c69fbf1698c9534198eaa05d6a53c60dad32d5eca03fd7b944",
+    "size": 14672,
+    "family": "Shopping mall",
+    "label": "texture-abe42f96f438d8c69fbf1698c9534198eaa05d6a53c60dad32d5eca03fd7b944.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-02084fff3d9edcf9ba8198aac82e98264337cc4c6407242b2072b8b976c844d0.jpg",
+    "sha256": "02084fff3d9edcf9ba8198aac82e98264337cc4c6407242b2072b8b976c844d0",
+    "size": 16318,
+    "family": "Shopping mall",
+    "label": "texture-02084fff3d9edcf9ba8198aac82e98264337cc4c6407242b2072b8b976c844d0.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-0ca27970faf7271ccee4ca42fae8a9216c22f0681a0a09f18e6b3c53dccdfa0d.jpg",
+    "sha256": "0ca27970faf7271ccee4ca42fae8a9216c22f0681a0a09f18e6b3c53dccdfa0d",
+    "size": 751952,
+    "family": "Shopping mall",
+    "label": "texture-0ca27970faf7271ccee4ca42fae8a9216c22f0681a0a09f18e6b3c53dccdfa0d.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-66a7e02bac0e0d24b509c71dbd9b32299916c987d9ce8130d6264b76e1187b8d.jpg",
+    "sha256": "66a7e02bac0e0d24b509c71dbd9b32299916c987d9ce8130d6264b76e1187b8d",
+    "size": 93297,
+    "family": "Shopping mall",
+    "label": "texture-66a7e02bac0e0d24b509c71dbd9b32299916c987d9ce8130d6264b76e1187b8d.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-3d469bb7008e5aff7c8c4fa8858bfd2b94173d1dfe62d133a3f72e70b5aab7f7.jpg",
+    "sha256": "3d469bb7008e5aff7c8c4fa8858bfd2b94173d1dfe62d133a3f72e70b5aab7f7",
+    "size": 125815,
+    "family": "Shopping mall",
+    "label": "texture-3d469bb7008e5aff7c8c4fa8858bfd2b94173d1dfe62d133a3f72e70b5aab7f7.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-75957e11b5e6a2b0142eff154ff118daf1ee6eeab0c70bd49b56834e59f9751e.jpg",
+    "sha256": "75957e11b5e6a2b0142eff154ff118daf1ee6eeab0c70bd49b56834e59f9751e",
+    "size": 764691,
+    "family": "Shopping mall",
+    "label": "texture-75957e11b5e6a2b0142eff154ff118daf1ee6eeab0c70bd49b56834e59f9751e.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-1fa65286280d4ec16b74604a948f940da17ca28e7a77b8e29907644a4576e99b.jpg",
+    "sha256": "1fa65286280d4ec16b74604a948f940da17ca28e7a77b8e29907644a4576e99b",
+    "size": 133529,
+    "family": "Shopping mall",
+    "label": "texture-1fa65286280d4ec16b74604a948f940da17ca28e7a77b8e29907644a4576e99b.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-5a913efcb513c4668f396d0d6f8fc35546b08d6e59c79e69b47d8eb50cfbabf4.jpg",
+    "sha256": "5a913efcb513c4668f396d0d6f8fc35546b08d6e59c79e69b47d8eb50cfbabf4",
+    "size": 127936,
+    "family": "Shopping mall",
+    "label": "texture-5a913efcb513c4668f396d0d6f8fc35546b08d6e59c79e69b47d8eb50cfbabf4.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-914158f037b20782ee7e7af43fd4cd30a29a6b9225735f7802a24d67b22cb15f.jpg",
+    "sha256": "914158f037b20782ee7e7af43fd4cd30a29a6b9225735f7802a24d67b22cb15f",
+    "size": 14210,
+    "family": "Shopping mall",
+    "label": "texture-914158f037b20782ee7e7af43fd4cd30a29a6b9225735f7802a24d67b22cb15f.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-0416065ca67d88cf749d49f34201ce0cd55a7948c210d3ce63a924112ea936a9.jpg",
+    "sha256": "0416065ca67d88cf749d49f34201ce0cd55a7948c210d3ce63a924112ea936a9",
+    "size": 620751,
+    "family": "Shopping mall",
+    "label": "texture-0416065ca67d88cf749d49f34201ce0cd55a7948c210d3ce63a924112ea936a9.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-d3d3f10b886cc4370427c0d49b9536712a72116b2398c4229a0ba7b7bf2c7415.jpg",
+    "sha256": "d3d3f10b886cc4370427c0d49b9536712a72116b2398c4229a0ba7b7bf2c7415",
+    "size": 60100,
+    "family": "Shopping mall",
+    "label": "texture-d3d3f10b886cc4370427c0d49b9536712a72116b2398c4229a0ba7b7bf2c7415.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-ecd528cfa8d7fbefd6e2b0a69fb5eddb0494dd256d97222a3b95f8410480c0bb.jpg",
+    "sha256": "ecd528cfa8d7fbefd6e2b0a69fb5eddb0494dd256d97222a3b95f8410480c0bb",
+    "size": 94861,
+    "family": "Shopping mall",
+    "label": "texture-ecd528cfa8d7fbefd6e2b0a69fb5eddb0494dd256d97222a3b95f8410480c0bb.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-01d97a8398d4bd5e379a171386d3dc70454f0b06c3d9f03f3266d3a18ba81d71.jpg",
+    "sha256": "01d97a8398d4bd5e379a171386d3dc70454f0b06c3d9f03f3266d3a18ba81d71",
+    "size": 41451,
+    "family": "Shopping mall",
+    "label": "texture-01d97a8398d4bd5e379a171386d3dc70454f0b06c3d9f03f3266d3a18ba81d71.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-45ed83f0abb92d1be4f095727314844153c337ce664d01a68833f4c0e2f52bef.jpg",
+    "sha256": "45ed83f0abb92d1be4f095727314844153c337ce664d01a68833f4c0e2f52bef",
+    "size": 16388,
+    "family": "Shopping mall",
+    "label": "texture-45ed83f0abb92d1be4f095727314844153c337ce664d01a68833f4c0e2f52bef.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-4edcb5cba27c71c8d03c75fc95bb288e5cad2c5ee1d84f4703487eaf0a4f80f2.jpg",
+    "sha256": "4edcb5cba27c71c8d03c75fc95bb288e5cad2c5ee1d84f4703487eaf0a4f80f2",
+    "size": 115356,
+    "family": "Shopping mall",
+    "label": "texture-4edcb5cba27c71c8d03c75fc95bb288e5cad2c5ee1d84f4703487eaf0a4f80f2.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-b6f225daf2248c6eace9061fa813061b8661f820f5a53fe7b6b803472c33c728.jpg",
+    "sha256": "b6f225daf2248c6eace9061fa813061b8661f820f5a53fe7b6b803472c33c728",
+    "size": 50217,
+    "family": "Shopping mall",
+    "label": "texture-b6f225daf2248c6eace9061fa813061b8661f820f5a53fe7b6b803472c33c728.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-136b925e7235e1a427d515fea0fd0102d0382690f29f75f4c2ad4831de803678.jpg",
+    "sha256": "136b925e7235e1a427d515fea0fd0102d0382690f29f75f4c2ad4831de803678",
+    "size": 18843,
+    "family": "Shopping mall",
+    "label": "texture-136b925e7235e1a427d515fea0fd0102d0382690f29f75f4c2ad4831de803678.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-46d24430a91bc311a6fbf3ce2b07d60f940c4b5bde4b0d7e2e4c4867ae12536d.jpg",
+    "sha256": "46d24430a91bc311a6fbf3ce2b07d60f940c4b5bde4b0d7e2e4c4867ae12536d",
+    "size": 287745,
+    "family": "Shopping mall",
+    "label": "texture-46d24430a91bc311a6fbf3ce2b07d60f940c4b5bde4b0d7e2e4c4867ae12536d.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-d6072ca56465a746ffeabbd88e7eeabaca147bce1e078533ac000d266c1aeaf6.jpg",
+    "sha256": "d6072ca56465a746ffeabbd88e7eeabaca147bce1e078533ac000d266c1aeaf6",
+    "size": 242365,
+    "family": "Shopping mall",
+    "label": "texture-d6072ca56465a746ffeabbd88e7eeabaca147bce1e078533ac000d266c1aeaf6.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-5a7eeebe06a9f4542c8545a121aacda48c978df1ff2287ee6b088ccc2d83c083.jpg",
+    "sha256": "5a7eeebe06a9f4542c8545a121aacda48c978df1ff2287ee6b088ccc2d83c083",
+    "size": 195744,
+    "family": "Shopping mall",
+    "label": "texture-5a7eeebe06a9f4542c8545a121aacda48c978df1ff2287ee6b088ccc2d83c083.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-b925a61e0ec0d247903c755fe727d2d8db96e0a0574df74d048f651c63b3feb1.jpg",
+    "sha256": "b925a61e0ec0d247903c755fe727d2d8db96e0a0574df74d048f651c63b3feb1",
+    "size": 91412,
+    "family": "Shopping mall",
+    "label": "texture-b925a61e0ec0d247903c755fe727d2d8db96e0a0574df74d048f651c63b3feb1.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-32597218f9956dd04c3bffbe7f2ff8e547c4092b1f9698e76456602cc79aca14.jpg",
+    "sha256": "32597218f9956dd04c3bffbe7f2ff8e547c4092b1f9698e76456602cc79aca14",
+    "size": 202442,
+    "family": "Shopping mall",
+    "label": "texture-32597218f9956dd04c3bffbe7f2ff8e547c4092b1f9698e76456602cc79aca14.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-9f3718d7c6e29b410cada1c3a9c7095bedb9021d02ff24a41b63e9da5620e5a8.jpg",
+    "sha256": "9f3718d7c6e29b410cada1c3a9c7095bedb9021d02ff24a41b63e9da5620e5a8",
+    "size": 158019,
+    "family": "Shopping mall",
+    "label": "texture-9f3718d7c6e29b410cada1c3a9c7095bedb9021d02ff24a41b63e9da5620e5a8.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-bd9aea61d421225946a33eb7c90fcbd7c816bb44bdbd8f42a7024db24c6b0ce5.jpg",
+    "sha256": "bd9aea61d421225946a33eb7c90fcbd7c816bb44bdbd8f42a7024db24c6b0ce5",
+    "size": 186526,
+    "family": "Shopping mall",
+    "label": "texture-bd9aea61d421225946a33eb7c90fcbd7c816bb44bdbd8f42a7024db24c6b0ce5.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-62c584e4bc32bab7e97d8d261c708972cac14bbe4de6eb069598c560678734f4.jpg",
+    "sha256": "62c584e4bc32bab7e97d8d261c708972cac14bbe4de6eb069598c560678734f4",
+    "size": 128727,
+    "family": "Shopping mall",
+    "label": "texture-62c584e4bc32bab7e97d8d261c708972cac14bbe4de6eb069598c560678734f4.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-0ec7ba716d8dbe7c1375295e305c740ade9d2f235492f4193968b98e299f3219.jpg",
+    "sha256": "0ec7ba716d8dbe7c1375295e305c740ade9d2f235492f4193968b98e299f3219",
+    "size": 157709,
+    "family": "Shopping mall",
+    "label": "texture-0ec7ba716d8dbe7c1375295e305c740ade9d2f235492f4193968b98e299f3219.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-328d90e3ae183ea28a4ed4079b263bfc9a74201accf512c2ff232606666b4f6d.jpg",
+    "sha256": "328d90e3ae183ea28a4ed4079b263bfc9a74201accf512c2ff232606666b4f6d",
+    "size": 115384,
+    "family": "Shopping mall",
+    "label": "texture-328d90e3ae183ea28a4ed4079b263bfc9a74201accf512c2ff232606666b4f6d.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-5f70e400bff5892c14eb4dcdf694fe033e4d140bb000441163a954c91c26b7db.jpg",
+    "sha256": "5f70e400bff5892c14eb4dcdf694fe033e4d140bb000441163a954c91c26b7db",
+    "size": 191927,
+    "family": "Shopping mall",
+    "label": "texture-5f70e400bff5892c14eb4dcdf694fe033e4d140bb000441163a954c91c26b7db.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-5f980e86388407dc1603b0715a2532c72bac7a1759e66e9bbbe820fbaf9483ea.jpg",
+    "sha256": "5f980e86388407dc1603b0715a2532c72bac7a1759e66e9bbbe820fbaf9483ea",
+    "size": 225033,
+    "family": "Shopping mall",
+    "label": "texture-5f980e86388407dc1603b0715a2532c72bac7a1759e66e9bbbe820fbaf9483ea.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-b991b43ef0f10c915d41f3a71bb59271faab4af1f299e5e2bc31c355ef309fdb.jpg",
+    "sha256": "b991b43ef0f10c915d41f3a71bb59271faab4af1f299e5e2bc31c355ef309fdb",
+    "size": 100563,
+    "family": "Shopping mall",
+    "label": "texture-b991b43ef0f10c915d41f3a71bb59271faab4af1f299e5e2bc31c355ef309fdb.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-6231383d1569c4b458d2033f626352e1c6ecf2a252aad143b6bab310dc868339.jpg",
+    "sha256": "6231383d1569c4b458d2033f626352e1c6ecf2a252aad143b6bab310dc868339",
+    "size": 70895,
+    "family": "Shopping mall",
+    "label": "texture-6231383d1569c4b458d2033f626352e1c6ecf2a252aad143b6bab310dc868339.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-436d3980ac898959b9f07d84e109a4a1c9839c8cedf2b6edcd6895406aef721a.jpg",
+    "sha256": "436d3980ac898959b9f07d84e109a4a1c9839c8cedf2b6edcd6895406aef721a",
+    "size": 124645,
+    "family": "Shopping mall",
+    "label": "texture-436d3980ac898959b9f07d84e109a4a1c9839c8cedf2b6edcd6895406aef721a.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-3ee823bf571c6ab28956210ad85b55c44117014e6612059c36bfafcb3c5f65b0.jpg",
+    "sha256": "3ee823bf571c6ab28956210ad85b55c44117014e6612059c36bfafcb3c5f65b0",
+    "size": 149479,
+    "family": "Shopping mall",
+    "label": "texture-3ee823bf571c6ab28956210ad85b55c44117014e6612059c36bfafcb3c5f65b0.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-2162c63aed03757f3051220d4cab211b4f0209d5c2d647d077ee3b354c644849.jpg",
+    "sha256": "2162c63aed03757f3051220d4cab211b4f0209d5c2d647d077ee3b354c644849",
+    "size": 97961,
+    "family": "Shopping mall",
+    "label": "texture-2162c63aed03757f3051220d4cab211b4f0209d5c2d647d077ee3b354c644849.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-3b13fd940bcdd7267930809c3ff82612539e05dd3ee5be12c025e23fb50f3b7f.jpg",
+    "sha256": "3b13fd940bcdd7267930809c3ff82612539e05dd3ee5be12c025e23fb50f3b7f",
+    "size": 235365,
+    "family": "Shopping mall",
+    "label": "texture-3b13fd940bcdd7267930809c3ff82612539e05dd3ee5be12c025e23fb50f3b7f.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-52b33703fb6a86101dcf61389a475cac04b91e8cdc84a83b56a20ca128089835.jpg",
+    "sha256": "52b33703fb6a86101dcf61389a475cac04b91e8cdc84a83b56a20ca128089835",
+    "size": 236296,
+    "family": "Shopping mall",
+    "label": "texture-52b33703fb6a86101dcf61389a475cac04b91e8cdc84a83b56a20ca128089835.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-2b59ce120511dd17d068ae4ce48edbc583b3acd97efb78fde8d4b56c365115cd.jpg",
+    "sha256": "2b59ce120511dd17d068ae4ce48edbc583b3acd97efb78fde8d4b56c365115cd",
+    "size": 427969,
+    "family": "Shopping mall",
+    "label": "texture-2b59ce120511dd17d068ae4ce48edbc583b3acd97efb78fde8d4b56c365115cd.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-7e9fa90b1b7028c9bdbd18c4172f4227611eab423a89689464645ef8595befbd.jpg",
+    "sha256": "7e9fa90b1b7028c9bdbd18c4172f4227611eab423a89689464645ef8595befbd",
+    "size": 238631,
+    "family": "Shopping mall",
+    "label": "texture-7e9fa90b1b7028c9bdbd18c4172f4227611eab423a89689464645ef8595befbd.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-005155eebb6e9dc22735e19ba480cfccb007134b9cf585c1a7f1036369be9068.jpg",
+    "sha256": "005155eebb6e9dc22735e19ba480cfccb007134b9cf585c1a7f1036369be9068",
+    "size": 184666,
+    "family": "Shopping mall",
+    "label": "texture-005155eebb6e9dc22735e19ba480cfccb007134b9cf585c1a7f1036369be9068.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-e58c8ac2370d115c7b961eef730b6d840d04420cbf097285b0a159184a14bb0a.jpg",
+    "sha256": "e58c8ac2370d115c7b961eef730b6d840d04420cbf097285b0a159184a14bb0a",
+    "size": 23777,
+    "family": "Shopping mall",
+    "label": "texture-e58c8ac2370d115c7b961eef730b6d840d04420cbf097285b0a159184a14bb0a.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/texture-7901783b3dc9734cd99f595c5c3bf55d8e49bafeeff472775bfe38c3465278d3.jpg",
+    "sha256": "7901783b3dc9734cd99f595c5c3bf55d8e49bafeeff472775bfe38c3465278d3",
+    "size": 35702,
+    "family": "Shopping mall",
+    "label": "texture-7901783b3dc9734cd99f595c5c3bf55d8e49bafeeff472775bfe38c3465278d3.jpg"
+  },
+  {
+    "url": "/models/world/shopping-mall/shopping-mall-colliders.v1.bin",
+    "sha256": "508ceaed04251bd3718e7205018cfcd63c0924073d3bbb13b91a791b5c195202",
+    "size": 15909511,
+    "family": "Shopping mall",
+    "label": "shopping-mall-colliders.v1.bin"
+  }
+]

@@ -74,6 +74,7 @@ async fn main() -> anyhow::Result<()> {
     if std::env::args().any(|arg| arg == "--capacity-bench") {
         return capacity_bench::run();
     }
+    world::shopping_mall::initialize()?;
     let server = Arc::new(Server::load()?);
     server.ensure_staging_marina().await.map_err(anyhow::Error::msg)?;
     println!(
