@@ -214,3 +214,90 @@ The release request in `scripts/assets/rook-medieval-readback-request.json`
 identifies this batch for independent remote verification. The two medieval
 sets remain under review for driving because of the seated thigh clipping
 documented above.
+
+### Mixing Rook's wardrobe • 2026-12-09
+
+The picker groups 93 layer IDs into 70 styles across 12 slots. Full looks,
+saved slot IDs and dye keys stay intact. This removes 19 repeated choices
+and hides four coat-specific shirt cuts behind the appropriate shirt.
+The starter contributes four styles, Dorian and the leather jacket contribute
+11, and the medieval sets contribute 55.
+
+| Native garment | Saved entries | Picker styles | Reason |
+| --- | ---: | ---: | --- |
+| Jeans and shoes | 16 | 2 | Dorian 01–07 share the same jeans and shoes. The jacket exporter reuses the native pair. |
+| Tie | 3 | 1 | Shared by 03, 04 and 06. |
+| Harness | 3 | 2 | 06 and 07 share a shirt harness. Keep the turtleneck harness separate. |
+| Outerwear | 5 | 3 | 01, 03 and 05 share a long coat. Keep the short coat and leather jacket separate. |
+| Shirts | 7 | 3 | Open, collared and turtleneck styles have context-specific geometry. |
+
+The worn ID takes priority when displaying a style. Otherwise prefer an
+installed variant with saved dye, then an installed default. Use open 07,
+collared 06 and turtleneck 02 outside a matching coat. With any native long
+coat, request cuts 01, 03 and 05 respectively. Short coat 04 has its own
+collared cut. The renderer resolves the geometry separately from the saved ID.
+
+**Changes other layers** groups trials that add, replace or release something
+in another slot. Read the inspector before Equip. For example, previewing a
+Chevron flap bag from the buttoned vest changes the tunic, releases the vest
+and supplies the hip belt. Discard restores the equipped snapshot. Unavailable
+choices have their own group.
+
+#### Repeatable checks for incoming packs
+
+1. Keep originals, texture maps and diagnostic exports private and unchanged.
+   Check byte counts and digests before comparing meshes. Compare topology,
+   positions, normals, UVs, materials, texture contents, weights and the
+   inverse binds of weighted bones by name. Joint palette indices can differ
+   between otherwise identical Dorian parts. Verify donor provenance separately
+   for re-exports. Do not collapse different materials, supports or silhouettes
+   based on a label or a vertex count.
+2. Validate every legacy ID and all ordered pairs with the full catalog
+   installed. From an empty snapshot, 2,537 second picks left other slots
+   intact and 2,363 changed at least one other slot. This includes replacing a
+   piece in its own slot and trying the same piece twice. These are state
+   checks only. Run the original-outfits and props-wardrobe tests again after
+   changing any group or support.
+3. Test each new layer over the exact shirt and trousers it will ship with.
+   A private Vest 03 panel trial over three tops produced contact in all 119
+   samples for each top. The matching outfit number did not predict fit.
+   Check the collar, shoulder openings, back, sash, straps, seat and thighs
+   in multiple views. Include a real crouch, full BRZ entry, steering and exit.
+   A contact count can include touching surfaces. Inspect the renders as well.
+4. Keep candidates outside the runtime catalog until the finished cloth,
+   trim, materials, animated fit and device review pass. Retain legacy IDs
+   and add aliases only after reviewing differences. The 55 medieval GLBs
+   matched their registered sizes and digests and had 55 distinct complete
+   indexed mesh payloads in this audit.
+
+### Dynamic clearance on the two Dorian coats
+
+The native coats have six strips per side with seven joints per strip. The
+panels originally stayed with the torso during leg motion. The layered picker
+and complete outfits now give each native coat its own skeleton palette.
+The front opens with the nearer thigh. The side strips follow the knee and
+ankle. The rear seam makes room for either heel when the feet cross. All
+offsets use the pelvis bind frame, so the actor's world position, scale and
+heading do not determine the fit. A partial rig keeps the stock palette.
+The leather jacket, saved IDs, source weights, textures, jeans and actor bones
+are unchanged.
+
+Private diagnostic runs used Rook, Dorian 01 and 04 source geometry adapted
+to the exporter's bind frame, the native jeans and shoes, and the BRZ rig.
+Each entry below counts sampled poses with at least one intersecting triangle
+pair, including contact. The two coats were measured separately.
+
+| Per coat | Samples | Jeans before | Jeans after | Shoes before, long / short | Shoes after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| All sampled poses | 119 | 104 | 13 | 20 / 12 | 0 |
+| BRZ entry | 30 | 26 | 10 | 9 / 3 | 0 |
+| BRZ exit | 30 | 21 | 3 | 0 / 0 | 0 |
+
+A separate denser sweep found no coat contact with jeans or shoes in 64
+walk, 64 run and 32 crouch-probe samples per coat. The crouch is a synthetic
+stress pose. Seated and 17 steering samples also cleared both garments.
+The remaining transition contacts include sleeves and upper panels near the
+raised knees. More hem flare cannot correct a sleeve. Review the arm and knee
+paths at full frame rate, along with seat, door, belt, hand and self-contact,
+before accepting either coat. Check the shipped exports and phone rendering
+separately. The private Vest 03 experiment remains outside the picker.

@@ -9,7 +9,8 @@ import type { AccessoryPreviewSlot } from "./applyWardrobeItem";
 import { CHARACTER_CAMERAS, focusClothingPiece, useCharacterPreviewStore } from "./characterPreviewStore";
 import { UNDERBUST_WARDROBE_SET, WARDROBE_CORSETS, WARDROBE_WAIST_OPTIONS, corsetModelUrl, hasSeparateWardrobeTop, hasTuckedUnderbust, hasUnderbustCut, resolveWardrobe, withWardrobeWaist, type WardrobeChoice } from "./wardrobe";
 import { ClothingColorEntry, ClothingColorToolbar, RookLayerColorToolbar } from "./ClothingColorToolbar";
-import { ROOK_LAYER_PIECES, ROOK_LAYER_LABELS, ROOK_LAYER_FOCUS, getRookLayer, rookLayerAvailable, rookLayerRequirement, previewRookPiece, rookLayersFor, rookMedievalOutfit, withRookLayer, type RookLayerPiece } from "./rookWardrobe";
+import { rookStyleChoices, rookStyleKey, rookStyleSource } from "./rookWardrobeStyles";
+import { ROOK_LAYER_LABELS, ROOK_LAYER_FOCUS, getRookLayer, rookLayerAvailable, rookLayerRequirement, previewRookPiece, rookLayersFor, rookMedievalOutfit, withRookLayer, type RookLayerPiece } from "./rookWardrobe";
 import { braFitsWith, clothingPieceLabel, UNDERWEAR_PIECES, underwearColors, wornClothing, type ClothingPiece, type UnderwearPiece } from "./clothingPieces";
 import { FittingCameraSelect } from "./FittingCameraSelect";
 import { getWardrobeGarment, importedWardrobeItems, setWardrobeGarment, setWardrobeRemoval, wardrobeGarmentModelUrl, villageWardrobeItems, wardrobeRemovalPieces, type WardrobeGarmentSlot, type WardrobeRemoval } from "./wardrobeGarments";
@@ -79,8 +80,6 @@ type ApparelEntry = "Outfits" | ClothingLayer;
 const ROOK_ENTRY_LABELS: Partial<Record<ApparelEntry, string>> = {
   Middle: "Shirts & tunics", Outer: "Trousers & kilts", Overwear: "Coats, vests & shoes",
 };
-const ROOK_CATALOG_ORDER = { original: 0, medieval: 1, base: 2 };
-const rookCatalogPieces = [...ROOK_LAYER_PIECES].sort((left, right) => ROOK_CATALOG_ORDER[left.source] - ROOK_CATALOG_ORDER[right.source]);
 const GARMENT_LAYERS: Record<WardrobeGarmentSlot, ClothingLayer> = {
   bra: "Underwear", briefs: "Underwear",
   top: "Middle", skirt: "Outer", pants: "Outer", coat: "Overwear", dress: "Outer", hat: "Overwear", socks: "Inner", bow: "Overwear", harness: "Overwear", bracer: "Overwear",
@@ -431,6 +430,7 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
     ],
   };
   if (rookGear) {
+    const rookCatalogPieces = rookStyleChoices(rookGear, rookLayerAvailable);
     const layerChoice = choice.rookWardrobe ? choice : { ...choice, rookWardrobe: rookGear };
     for (const slot of Object.keys(ROOK_LAYER_MENU) as RookLayerPiece["slot"][]) {
       const { category, layer, empty } = ROOK_LAYER_MENU[slot];
@@ -442,12 +442,18 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
         choose: current ? () => onTryOn(withRookLayer(choice, slot)) : undefined });
       for (const item of rookCatalogPieces.filter(row => row.slot === slot)) {
         const selected = item.id === current;
-        const available = rookLayerAvailable(item);
+        const source = rookStyleSource(item.id, rookGear, rookLayerAvailable);
+        const available = source && rookLayerAvailable(source) && rookLayerAvailable(item);
         const trial = selected ? choice : previewRookPiece(layerChoice, item);
         const unavailable = !available ? "Pack not installed" : !trial ? rookLayerRequirement(layerChoice, item) : undefined;
         const next = trial ?? choice;
         const dyed = item.channels.map(key => rookGear.dyes?.[item.id]?.[key]).filter((color): color is string => Boolean(color));
-        allItems[category].push({ id: item.id, label: item.label, section: item.collection, icon, layer, focus, color: dyed[0], accent: dyed[1],
+        const changes = !selected && Object.keys(ROOK_LAYER_LABELS).some(key => {
+          const other = key as RookLayerPiece["slot"];
+          return other !== slot && next.rookWardrobe?.slots[other] !== rookGear.slots[other];
+        });
+        const section = unavailable ? "Unavailable" : changes ? "Changes other layers" : item.collection;
+        allItems[category].push({ id: item.id, label: item.label, section, icon, layer, focus, color: dyed[0], accent: dyed[1],
           selected, unavailable, included: true, rookLayer: item, pieces: [focus],
           preview: available && !selected && item.source === "medieval" && item.url ? { kind: "garment", modelUrl: item.url }
             : unavailable ? undefined : { kind: "outfit", choice: next, piece: focus },
@@ -543,6 +549,10 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
     ? [...new Set(categoryItems.filter(item => item.icon !== "remove").map(item => item.section))]
     : ["Classic skirts", "Gothic skirts", ...(categoryItems.some(item => item.section === "Swim cover-ups") ? ["Swim cover-ups"] : [])];
   const sections = collection ? [collection] : [...new Set(items.map(item => item.section))];
+  if (rookGear) {
+    const rank = (section: string) => section === "Unavailable" ? 2 : section === "Changes other layers" ? 1 : 0;
+    sections.sort((a, b) => rank(a) - rank(b));
+  }
   const inspected = categoryItems.find(item => item.id === inspectedId);
   const inspectedGear = inspected?.rookLayer;
   const currentGear = inspectedGear && rookLayersFor(equippedChoice).slots;
@@ -606,7 +616,8 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
     setColorOpen(false);
   }
   function closeDetails(focus = inspected?.focus ?? categoryFocus[category]) {
-    focusDestination.current = `[data-wardrobe-item="${inspectedId}"]`;
+    focusDestination.current = inspectedGear ? `[data-rook-style="${rookStyleKey(inspectedGear.id)}"]`
+      : `[data-wardrobe-item="${inspectedId}"]`;
     inspectItem(undefined);
     inspectWardrobe(focus, accessories);
   }
@@ -717,6 +728,7 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
   );
   function renderItem(item: Item) {
     return <GameButton key={item.id} variant="custom" pressFeedback data-wardrobe-item={item.id}
+      data-rook-style={item.rookLayer ? rookStyleKey(item.id) : undefined}
       data-inspected={inspected?.id === item.id || undefined} data-unavailable={item.unavailable ? true : undefined}
       className="dressing-item menu-control chamfered-frame" aria-description={item.unavailable} aria-pressed={item.selected ?? false}
       aria-controls={detailsId} onPress={() => {
@@ -816,7 +828,7 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
           const listed = collection ? items : items.filter(item => item.section === section);
           const cleared = skirtCatalog ? choice : listed.reduce((next, item) => item.clear?.(next) ?? next, choice);
           return <section className="dressing-section" key={section} aria-label={section}>
-            {!collection && entry && sections.length > 1 && section !== categoryLabel(category, entry, dorian) && <h4 className="apparel-collection-title">{section}</h4>}
+            {!collection && (entry || (rookGear && listed.some(item => item.rookLayer))) && sections.length > 1 && (!entry || section !== categoryLabel(category, entry, dorian)) && <h4 className="apparel-collection-title">{section}</h4>}
             <div className="dressing-items" data-controller-row data-controller-columns="2">
               {listed.filter(item => item.icon !== "remove").map(renderItem)}
             </div>

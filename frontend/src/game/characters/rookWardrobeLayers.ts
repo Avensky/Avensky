@@ -2,23 +2,15 @@ import { Bone, Matrix4, MeshStandardMaterial, Object3D, Skeleton, SkinnedMesh } 
 import { isCompleteRookDorian, ROOK_STARTER_PIECES } from "./rookDorian";
 import { hasBindableRookOriginalOutfit } from "./rookOriginalOutfits";
 import { getWardrobeGarment } from "./wardrobeGarments";
+import { rookStyleSource } from "./rookWardrobeStyles";
 import { coverRookSkin } from "./rookWardrobeCoverage";
-import { getRookLayer, ROOK_LAYER_FOCUS, rookLayerModelUrl, ROOK_TUCKED_HAIR_URL, type RookLayerPiece, type RookWardrobe } from "./rookWardrobe";
+import { getRookLayer, ROOK_LAYER_FOCUS, rookLayerAvailable, rookLayerModelUrl, ROOK_TUCKED_HAIR_URL, type RookLayerPiece, type RookWardrobe } from "./rookWardrobe";
 
 export type RookLayerSource = { id: string; scene: Object3D };
 const tuckedHair = "rook-support:tucked-hair";
-const coatlessShirts: Record<string, string> = {
-  "dorian-original-01:shirt": "dorian-original-07:shirt",
-  "dorian-original-03:shirt": "dorian-original-06:shirt",
-  "dorian-original-04:shirt": "dorian-original-06:shirt",
-  "dorian-original-05:shirt": "dorian-original-02:shirt",
-};
 
-/** The coat-specific native tops contain cut torsos and separate cuffs. */
 function sourcePiece(id: string, state: RookWardrobe) {
-  const item = getRookLayer(id);
-  const full = coatlessShirts[id];
-  return full && state.slots.outer !== item?.donorOutfit + ":coat" ? getRookLayer(full) : item;
+  return rookStyleSource(id, state, rookLayerAvailable);
 }
 
 export function rookWardrobeHasHood(state?: RookWardrobe) {
