@@ -56,6 +56,14 @@ export function CareerCourseReceipt() {
     });
   }, [career, receipt]);
   useEffect(() => {
+    if (heat?.invite?.state === "received") {
+      useMissionRadioStore.getState().publish({
+        id: `rookie-invite:${heat.id}`,
+        title: "Rookie Cup invitation",
+        message: "A teammate invited you. Open Phone → Jobs → Careers to accept.",
+        kind: "update",
+      });
+    }
     if (heat?.phase !== "results" || !heat.you) return;
     useMissionRadioStore.getState().publish({
       id: `team-race:${heat.id}`,

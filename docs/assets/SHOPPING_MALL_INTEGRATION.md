@@ -1,32 +1,34 @@
 # Shopping mall integration checkpoint
 
-## Activation proposal — held for host setup
+## Held activation prerequisite
 
-This draft changes the descriptor to `ready:true` so the delivered Shopping mall
-Scene Kit can become available in builds with the complete configured catalog and
-verified collision. It has not activated the deployed mall. Readiness statements
-below refer to the recorded earlier deployments.
+This proposed change enables the verified mall descriptor. Keep this PR in draft
+until the reviewed root-owned staging helper is confirmed installed through the
+normal maintenance connection and the current checks below pass. The owner has
+already authorized integration; this hold records a host prerequisite.
 
-The corrected trusted-main verification
-[48946842444](https://github.com/Avensky/Avensky/actions/runs/48946842444) at
-`b959b8d9fbdc0799cdb515942e246bed3a736899` passed exact private readback, 18/18 native
-mall checks, 3/3 planar controls, the production session test and the full two-client
-walk. Its 77 checkpoints include both entrances, the upper-gallery round trip and
-a reconnect preserving upstairs feet, world and map revision. The report archive
-was independently recovered and its hash, members and bindings verified. This is
-server/socket acceptance, not live-host rendering or physical-device evidence.
+The helper is `deploy/frontend/staging_game.py`, 13,999 bytes, SHA-256
+`61b4d1d730e541c27b556b4eceed917916d71b5575be3974a601217611ae18d7`.
+Install it as root:root, mode 0755, at
+`/usr/local/lib/avensky/staging_game.py`. A normal source publication does not
+replace that installed file. `AGENTS.md` limits the release SSH key to publishing;
+use the existing normal maintenance route for this installation.
 
-**Hold this draft:** installation of the reviewed root-owned deployment helper is
-unconfirmed. Confirm that prerequisite and the activation revision's required
-checks before merging. Update this checkpoint with the actual host/deployment
-evidence when activation occurs; do not infer installation from a source merge.
+[PR #595](https://github.com/Avensky/Avensky/pull/595) merged the complete-site
+replay at `77f8f89a5df43b07ea42fe73d018461e326ac0ce` after all four public workflows
+passed. Before merging this activation, verify that
+[its trusted-main run](https://github.com/Avensky/Avensky/actions/runs/48950971388)
+actually passed the complete Palm Avenue site with the exact private collider.
+Require the native site report and its compatible-source receipt; a skipped or
+stale site is not accepted. The earlier isolated-mall run `48946842444` passed all
+77 two-client checkpoints and preserved an upstairs reconnect.
 
-The committed default map remains unchanged. The private four-object Palm Avenue
-site is a separate normal world-scoped editor save after a fresh export, rebase,
-full-request validation and site acceptance. Its full native approach replay is
-being prepared separately; no site application or live traversal is claimed here.
-This proposal changes no asset bytes, collision revision, access policy or live
-world document.
+Preserve the committed default map. After hydration/startup and authenticated
+asset delivery are verified, export the current authorized shared world,
+regenerate and revalidate the site if its base differs, then use the normal
+empty-world editor save/readback flow and verify a fresh authoritative revision.
+The following sections retain their dated historical checkpoints; this draft
+alone does not establish a playable deployed mall or browser/device acceptance.
 
 ## Current state
 
@@ -37,7 +39,7 @@ published that exact revision at 2026-12-12 05:19:45 UTC and confirmed that the 
 game image accepted WebSockets. This is deployed integration code; the mall
 descriptor remains deliberately `ready:false` pending the activation prerequisites.
 Private publication evidence is recorded below. This checkpoint does not establish
-a playable deployed mall, renderer acceptance, multiplayer mall acceptance, or
+a playable deployed mall, renderer acceptance, live shared-world mall acceptance, or
 physical-phone performance.
 
 [PR #585](https://github.com/Avensky/Avensky/pull/585) subsequently registered the
@@ -86,20 +88,47 @@ all **337 mall URLs, 131,131,089 bytes**, match the registered URL/hash/size row
 with no missing or extra mall objects. This establishes deployed catalog parity;
 the deployment probes still do not establish an authenticated mall gateway fetch.
 
-The latest trusted-main verification,
+The first real-mall network verification,
 [run 48944649398](https://github.com/Avensky/Avensky/actions/runs/48944649398),
 **failed the two-client mall walk** after 24 passed checkpoints; the last passed
 checkpoint was `south-escalator-foot`. Exact private readback, **18/18 native mall
 checks, 3/3 planar controls and 1/1 production session-transfer test with zero
 skips** passed first. The first synthesized ramp checkpoint expected a linearly
 interpolated height that differs from the actual supporting ramp surface. The
-full network route and upper-floor reconnect did not complete. A source correction
-to that test oracle is prepared; a successful trusted-main rerun remains
-required. Artifact `16604566249` contains the nonsecret readback, native and
+full network route and upper-floor reconnect did not complete in that run. The
+correction and successful rerun are recorded below. Artifact `16604566249` contains
+the nonsecret readback, native and
 network reports; its 33,504-byte archive has SHA-256
 `b449538545063f2cb1ab90d69f76da0e82dffe630e44776c4a64a8264263e2d7`.
 Private cleanup passed. The descriptor remains `ready:false`, and installation
 of the operator-owned helper remains unconfirmed.
+
+[PR #592](https://github.com/Avensky/Avensky/pull/592) merged the exact-support ramp
+oracle at `b959b8d9fbdc0799cdb515942e246bed3a736899`.
+[Deployment 48946842379](https://github.com/Avensky/Avensky/actions/runs/48946842379),
+publish job `150544766603`, published that revision at
+`2026-12-12T07:26:45.9660710Z`. The game image already matched and active sessions
+continued. Artifact `16605326384` is 107,536 bytes with archive SHA-256
+`5b760e80b90e1a2b3b2c7402ed83875b9248b4ff1f02768453559f00ec55d71b`.
+Its validated asset release remains `fd5255e14f66a3b6641d6faa8ceac35ab08d1f2b1d6e7994ff6c4bf697357d9a`,
+with exact parity for all 337 mall URLs and 131,131,089 bytes.
+
+[Trusted-main run 48946842444](https://github.com/Avensky/Avensky/actions/runs/48946842444)
+at that same revision **passed** exact private readback, **18/18 native mall
+checks, 3/3 planar controls, 1/1 production session-transfer test with zero skips,
+and the complete two-client network walk**. Its 77 checkpoints include the
+31-waypoint south route, 7-waypoint north itinerary, 10 corrected ramp destinations,
+saved-layout readback and upper-floor reconnect. Both peers observed grounded
+feet at the checked elevations; reconnect preserved the world, map revision and
+upper-floor position. The network test took 76,755 ms. This is an executed
+production-server socket test in CI, not a deployed-host, renderer or device test.
+
+The recovered three-report artifact `16605441514` is 36,904 bytes with archive
+SHA-256 `e032d8d24a2b8ed59767dfe68d934e4b9a1206d01170586793999a12f04a900f`;
+its size, digest, members and source/collider bindings were verified. Private
+cleanup passed. The full-map Palm Avenue site replay remains pending. The
+descriptor is still `ready:false`, helper installation remains unconfirmed, and
+no shared-world site has been installed.
 
 The owner authorized collider creation, integration, and continued work until the
 mall is usable. A dedicated continuation task owns this scope. Before changing
@@ -236,9 +265,11 @@ missing or their reads are denied. No permissions were changed.
 
 1. Install the reviewed deployment helper through the authorized operator-host
    maintenance connection.
-2. Complete the corrected trusted-main private network walk and reconnect checks.
-   Ordinary PR authentication and driving coverage already uses the separate
-   public integration server; it needs no purchased geometry grant.
+2. Complete the full-map Palm Avenue site replay. The isolated mall's native,
+   production session and corrected two-client/reconnect checks passed at
+   `b959b8d9fbdc0799cdb515942e246bed3a736899`. Ordinary PR authentication and driving
+   coverage uses the separate public integration server and needs no purchased
+   geometry grant.
 3. Activate the descriptor in a focused verified change, preserving the committed
    default map. Verify the deployed revision and authenticated mall asset requests.
 4. Export the current authorized shared-world document, rebase and validate the
@@ -315,9 +346,10 @@ support branch in the SHA-verified collider at each planned destination X/Z
 instead of interpolating height between coarse route anchors. It preserves the
 route, ordinary controls, fresh observations from both peers and existing
 grounded/elevation tolerances. Support at each peer's actual X/Z is diagnostic
-only; falling to a lower floor must not satisfy an upper-route check. The
-correction has no successful trusted-main result at this checkpoint. Neither the
-complete network route nor its upper-floor reconnect is accepted yet.
+only; falling to a lower floor must not satisfy an upper-route check. The corrected
+trusted-main run `48946842444` passed all 77 checkpoints, including the complete
+network route and upper-floor reconnect. This accepts the tested isolated mall
+layout; it does not accept the Palm Avenue approach or the deployed shared world.
 
 ## Evidence and remaining checks
 
@@ -422,6 +454,46 @@ its street/apron joins and the perimeter; these are not native contact results.
 The existing apron-to-entrance paving includes a 45 mm level change. Continuous
 native and live traversal must still cover the actual street join, footway,
 apron, entrance and interior at this placement. No active world was modified.
+
+The source-safe generator `scripts/assets/build_shopping_mall_site.mjs` reproduces
+the pinned candidate and checks its source/output digests, preservation, budgets,
+production parsers and route structure without reading purchased geometry. The
+public workflow checks whether the frozen source inputs still match. On matching
+snapshots it runs the strict candidate contracts, and the existing trusted-main
+native job generates the candidate and explicitly invokes the ignored
+`world::shopping_mall::private_replay::private_mall_native_site_review` test using
+the same exact collider readback as the isolated mall replay. No additional
+storage permission or private-object request is added.
+
+An unrelated map or source edit can make this particular site draft stale. That
+produces an explicit **STALE / SITE NOT REVIEWED** summary and source-status
+receipt; it never produces a passing site replay. The ordinary native mall,
+production session and two-client network checks still run. The manual workflow
+input `review_site=true` requires the strict site review even on stale inputs,
+which fails until the candidate is deliberately regenerated and reviewed.
+Unexpected checker failures and output drift on matching inputs remain errors.
+This keeps the frozen draft from blocking other city work while making its
+acceptance limits explicit.
+
+The site replay loads the complete candidate through
+`PhysicsWorld::from_editor_document` and uses the existing native controller and
+walking settings. Its generated map and itinerary stay outside the repository
+and are not uploaded. Only the public source-status receipt and nonsecret
+`mall-site-native-replay.json` join the existing readback, native and network
+reports. **Its first actual native result
+is pending**; source generation and the prior isolated replay are not substitutes.
+To prepare and explicitly run this separate review with an existing exact local
+collider:
+
+```bash
+node scripts/assets/build_shopping_mall_site.mjs --output /private/mall/site-review
+AVENSKY_MALL_COLLISION_PATH=/private/mall/models/world/shopping-mall/shopping-mall-colliders.v1.bin \
+AVENSKY_MALL_SITE_MAP_PATH=/private/mall/site-review/shopping-mall-site.map.json \
+AVENSKY_MALL_SITE_REVIEW_PATH=/private/mall/site-review/shopping-mall-site.review.json \
+AVENSKY_MALL_SITE_REPORT_PATH=/private/mall/site-review/mall-site-native-replay.json \
+cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server \
+  world::shopping_mall::private_replay::private_mall_native_site_review -- --ignored --exact --nocapture
+```
 
 | Candidate budget | Measured value | Limit |
 | --- | ---: | ---: |

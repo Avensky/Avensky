@@ -240,7 +240,8 @@ impl WorldRuntime {
     }
     /// No transport remains for a leased practice body. Clear all held intent.
     pub fn detach(&mut self,id:&str){
-        if self.club.team_race.as_ref().is_some_and(|heat| heat.holds_grid(id)) {
+        if self.club.team_race.as_ref().is_some_and(|heat| heat.holds_grid(id)
+            || heat.pending_invite().is_some_and(|invite| invite.guest_player == id)) {
             self.withdraw_team_racer(id);
         }
         self.transport.disconnect(id);
