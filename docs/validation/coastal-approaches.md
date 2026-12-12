@@ -96,3 +96,29 @@ offline measurements cover authored collider vertices. After the short
 native departure gates, World Core owns the driven bridge crossing with
 two players. Validation can then compare the reported chassis and wheel
 positions with the corresponding bridge section.
+
+### Bay Loop · Downtown to Imperial Beach and back on I-5
+
+Validation parent `16125960edf833814ee423b98167e244ca60a013`.
+On #520 at `d1525b60c48dc22453a3a63f5ecfc501d51445f4` (installed navigation
+blob `f53aeb0a6d69303c53ae5c62d43f8597975728af`), the new standalone
+`scripts/validation/bay-loop-gps.test.mjs` follows explicit road exits with
+matching junction IDs. From Downtown Barrio approach lane 5048, it found
+164 transitions through Coronado Bridge, the village and Silver Strand to
+Palm lane 5111. Another 38 led via I-5, the Downtown feeder and Horton Avenue
+back to the original lane in the original direction. The Strand-to-Palm
+transition is 4780 → 5123. Removing that exit or changing its destination's
+junction identity broke the outbound route in independent negative controls.
+
+Reproduce from the validation checkout with Node 24.24.0. All three tests passed.
+
+```sh
+git fetch origin d1525b60c48dc22453a3a63f5ecfc501d51445f4
+node --test scripts/validation/bay-loop-gps.test.mjs
+```
+
+This covers installed graph connectivity between Downtown and Palm, including
+the I-5 return. Garage departure, physical turn support, parking and
+two-player recovery still need driven evidence. Road Integration owns the
+short native departure gates. Validation's next local check is surface
+coverage through the Coronado Bridge exit into the village, lanes 4600 → 4602.
