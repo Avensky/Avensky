@@ -5,6 +5,7 @@ import commercialBuildings from "../../../../avenlab-server/src/assets/models/co
 import { fittedCityModels } from "./timesSquareFit.mjs";
 import type { Bounds, Vec3 } from "../roadKit/roadKitCore.ts";
 import type { ModelRole } from "./modelRoles.ts";
+import { shoppingMallAssets } from "./shoppingMallCatalog.ts";
 export type ModelMask = {
   floor: boolean;
   walls: boolean;
@@ -44,6 +45,7 @@ export const MODEL_ASSETS = [
   ...(commercialBuildings.assets as unknown as ModelAsset[]),
   ...(threeCities.assets as unknown as ModelAsset[]),
   ...transportAssets,
+  ...shoppingMallAssets,
 ];
 const modelsById = new Map(MODEL_ASSETS.map((asset) => [asset.id, asset]));
 // The Times Square project carries its fitted surfaces with the full scene.
