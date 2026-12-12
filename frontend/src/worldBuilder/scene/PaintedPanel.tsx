@@ -60,22 +60,19 @@ function Face({index,finish,width,height,base}:{index:number;finish?:Finish;widt
     return ()=>{active=false;};
   },[kind]);
   const source=useMemo(()=>kind==="paint"?null:image?.kind===kind?image.img:pattern(kind),[kind,image]);
+  const scale=finish?.scale ?? 1, angle=finish?.angle ?? 0;
   const map=useMemo(()=>{
     if(!source)return null;
     const texture=new CanvasTexture(source);
     texture.colorSpace=SRGBColorSpace;
     texture.wrapS=texture.wrapT=RepeatWrapping;
     texture.center.set(.5,.5);
+    texture.repeat.set(width/scale,height/scale);
+    texture.rotation=angle*Math.PI/180;
     return texture;
-  },[source]);
+  },[source,width,height,scale,angle]);
   useEffect(()=>()=>map?.dispose(),[map]);
-  useEffect(()=>{
-  if(map && finish){
-    map.repeat.set(width/finish.scale,height/finish.scale);
-    map.rotation=finish.angle*Math.PI/180;
-  }
-  },[map,finish,width,height]);
-  return <meshStandardMaterial attach={"material-"+index} color={finish?.tint ?? base} map={map}
+  return <meshStandardMaterial key={kind} attach={"material-"+index} color={finish?.tint ?? base} map={map}
     roughness={finish?.roughness ?? .85}/>;
 }
 
