@@ -2416,3 +2416,35 @@ no general-traffic turn or reusable deck-to-inspection alignment for
 waypoints 21–22. Road Integration retains that survey. The source-only
 profile still reproduces the two direct parapet overlaps.
 [Municipal crossing directory](https://policia.tijuana.gob.mx/UbicaGaritas.aspx)
+
+### Bay Loop native replay input · Coronado village exit
+
+Road Integration parent `5e031b66a9fb65d95a0fc3cf0038c9d59920180d`.
+The #520 PR records completed native crossings of 184 → 188 and 3448 → 3518.
+The next missing road replay is Coronado Bridge → village, lanes 4600 → 4602.
+Independent Validation's commit `1f2737b19bc7f009e34fd9b718a365162f025f38`
+locates the first solid 2.450 m below one GPS centerline sample on main
+`049693aadd0088fc8f367fa82ab0d535b3114602`.
+
+The installed #542 export has 2,764 lanes and lacks both named roads. The
+tested main export has 5,160 lanes. The new source-only fixture checks
+both installed Git blobs before resolving either lane, verifies directed
+junction identity, and emits approach and departure endpoints plus the
+validation station. Run from #542 using Node and Git:
+
+```sh
+target=049693aadd0088fc8f367fa82ab0d535b3114602
+git fetch origin "$target"
+node frontend/scripts/coronado-village-replay-input.mjs "$target"
+```
+
+The target resolved successfully. Substituting the #542 parent failed
+on navigation blob identity as intended. No native run was possible here:
+this runner lacks Cargo and rustc, and its permitted network destinations
+exclude static.rust-lang.org. Road Integration's next run belongs on the
+authorized Windows Work Rust runner after confirming its toolchain against
+the target. Use the full installed target scene and a moving stock BRZ,
+enter from lane 4600, follow the directed turn and leave on lane 4602.
+Record travel past the station, the four per-wheel contacts and supporting
+collider IDs, and minimum chassis clearance across the turn. This fixture
+supplies coordinates for the replay; its output contains no physics result.
