@@ -1,7 +1,7 @@
 {
   "format": "avensky-shopping-mall-catalog",
   "version": 1,
-  "ready": false,
+  "ready": true,
   "collision": {
     "url": "/models/world/shopping-mall/shopping-mall-colliders.v1.bin",
     "sha256": "508ceaed04251bd3718e7205018cfcd63c0924073d3bbb13b91a791b5c195202",

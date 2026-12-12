@@ -1,5 +1,40 @@
 # Shopping mall integration checkpoint
 
+## Held activation prerequisite
+
+This proposed change enables the verified mall descriptor. Keep this PR in draft
+until the reviewed root-owned staging helper is confirmed installed through the
+normal maintenance connection and the current checks below pass. The owner has
+already authorized integration; this hold records a host prerequisite.
+
+The helper is `deploy/frontend/staging_game.py`, 13,999 bytes, SHA-256
+`61b4d1d730e541c27b556b4eceed917916d71b5575be3974a601217611ae18d7`.
+Install it as root:root, mode 0755, at
+`/usr/local/lib/avensky/staging_game.py`. A normal source publication does not
+replace that installed file. `AGENTS.md` limits the release SSH key to publishing;
+use the existing normal maintenance route for this installation.
+
+[PR #596](https://github.com/Avensky/Avensky/pull/596) merged the measured doorway
+support correction at `6766b9a136a20c8205248531531b6d0b7235416c` after all four public
+workflows passed. Before merging this activation, verify that
+[its trusted-main run](https://github.com/Avensky/Avensky/actions/runs/48953386262)
+actually passed all 21 support probes and the complete 25-waypoint Palm Avenue
+round trip with the exact private collider. Require the native site report and
+compatible-source receipt; a skipped or stale site is not accepted. The corrected
+site review is 15,315 bytes, SHA-256
+`299851352b940db5ba09c924c0ff6865fd08c00c4c83a6b00272f1d060ad6131`.
+The earlier `48950971388` result remains a failed 20/21 support attempt with a
+successful 25/25 walk; it cannot substitute for the corrected complete pass.
+The isolated mall's 18 checks, three controls, production session and full
+77-checkpoint two-client walk must also pass on the accepted revision.
+
+Preserve the committed default map. After hydration/startup and authenticated
+asset delivery are verified, export the current authorized shared world,
+regenerate and revalidate the site if its base differs, then use the normal
+empty-world editor save/readback flow and verify a fresh authoritative revision.
+The following sections retain their dated historical checkpoints; this draft
+alone does not establish a playable deployed mall or browser/device acceptance.
+
 ## Current state
 
 The source implementation merged in [PR #584](https://github.com/Avensky/Avensky/pull/584)
