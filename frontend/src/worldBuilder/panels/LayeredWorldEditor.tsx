@@ -1,3 +1,5 @@
+import { RoomPaint } from "./RoomPaint";
+import { paintable } from "../document/roomFinishes";
 import { sceneryInPalette } from "../props/sceneryInPalette.ts";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import { WestRidgePlacement } from "./WestRidgePlacement";
@@ -84,7 +86,7 @@ import { SHOPPING_MALL_ID, usesShoppingMall } from "../models/shoppingMallCatalo
 
 const SanDiegoPlacesPanel = lazy(() => import("./SanDiegoPlacesPanel").then(module => ({default:module.SanDiegoPlacesPanel})));
 const PiecePreview = lazy(() => import("./PiecePreview"));
-const TABS = ["World", "Generate", "Connect", "Build", "Test"] as const;
+const TABS = ["World", "Generate", "Connect", "Build", "Shop", "Items", "Test"] as const;
 type Section = typeof TABS[number];
 type Panel = "places" | "waterfront" | "directory" | "scene-kits" | "west-ridge" | "geography" | "crossings" | "parcels" | "regional" | "coastal-route" | "downtown" | "airfield" | "parking" | "grass" | "survey" | "auto-trolley" | "alpine" | "pass" | "city" | "plan" | "links" | "storm" | "valley" | "pond" | "lake" | "home" | "catalog" | "selection" | "excavation" | "details" | "test";
 type Catalog = "tunnels" | "parking" | "transport" | "strips" | "road-rails" | "all" | "terrain" | "water" | "greenery" | "roads" | "bridges" | "buildings" | "structures" | "props" | "boats";
@@ -162,6 +164,10 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
   const validScope = currentScope?.id ?? null;
   const children = useMemo(() => doc ? scopeChildren(doc, validScope) : [], [doc, validScope]);
   const objects = useMemo(() => doc ? scopeObjects(doc, validScope, { recursive: true }) : [], [doc, validScope]);
+  const [itemLimit,setItemLimit] = useState(60);
+  const matchesInArea = useMemo(() => section === "Items" && panel === "home"
+    ? objects.filter(o=>o.name.toLowerCase().includes(search.trim().toLowerCase())) : [],
+    [objects,section,panel,search]);
   const directObjects = useMemo(() => doc ? scopeObjects(doc, validScope) : [], [doc, validScope]);
   const path = useMemo(() => doc ? scopePath(doc, validScope) : [], [doc, validScope]);
   const item = doc?.objects.find(object => object.id === s.selected);
@@ -317,6 +323,15 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
       cameraRevision: state.cameraRevision + 1 });
     setSection("World"); setPanel("home"); setHidden(false); setMapOpen(false); setCameraOpen(false);
   };
+  useEffect(() => useLayoutStore.subscribe((next, previous) => {
+    if (section !== "Build" || (panel !== "home" && panel !== "selection") ||
+        next.placing || !next.selected || next.selected === previous.selected) return;
+    const hit = next.doc?.objects.find(o => o.id === next.selected);
+    if (hit && paintable(hit)) {
+      setPanel("selection");
+      setHidden(false);
+    }
+  }), [section, panel]);
   const switchSection = (value: string) => {
     if (navigationPending.current) return;
     setSection(value as Section); setPanel("home"); setHidden(false); setSearch(""); setMapOpen(false); setCameraOpen(false);
@@ -539,13 +554,36 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
           <WorldTile title="Auto Trolley" detail="Fit track to terrain" onPress={()=>setPanel("auto-trolley")}><LandscapePicture scene="trolley"/></WorldTile>
           <WorldTile title="Trolley" onPress={() => { setRouteKind("trolley"); setPanel("excavation"); }}><LandscapePicture scene="trolley"/></WorldTile>
         </div><p className="ww-note">Choose two districts or lay individual roads, rails and crossings.</p></>}
-        {panel === "home" && section === "Build" && <div className="ww-card-grid ww-samples">
+        {(panel === "selection" || (panel === "home" && section === "Build")) && doc && item && paintable(item) &&
+          <RoomPaint key={"finish-" + item.id} doc={doc} item={item}/>}
+        {panel === "home" && section === "Items" && <>
+          <label className="ww-field"><span>Placed in this area</span>
+            <input type="search" value={search} onChange={e=>{setItemLimit(60);setSearch(e.target.value);}} placeholder="Find an item"/>
+          </label>
+          <div className="ww-card-grid">
+            {matchesInArea.slice(0,itemLimit).map(o=>
+              <WorldButton key={o.id} selected={s.selected===o.id} onPress={()=>{s.select(o.id);setPanel("selection");}}>{o.name}</WorldButton>)}
+          </div>
+          {matchesInArea.length>itemLimit && <WorldButton onPress={()=>setItemLimit(n=>n+60)}>Show more</WorldButton>}
+          {!matchesInArea.length && <p className="ww-note">{objects.length ? "No matches in this area." : "No items placed here yet."}</p>}
+        </>}
+        {panel === "home" && section === "Shop" && <>
+          <p className="ww-note">Browse pieces for your draft. No purchases.</p>
+          <div className="ww-card-grid ww-samples">
+            {summaryTile("Props", "props", /^crate$/)}{summaryTile("Boats & Carrier", "boats", /big-e|carrier/)}
+            <WorldTile title="All Pieces" onPress={() => openCatalog("all")}><Icon name="layers"/></WorldTile>
+          </div>
+        </>}
+        {panel === "home" && section === "Build" && <>
+          {(!item || !paintable(item)) && <p className="ww-note">Tap a wall, floor or ceiling for finishes.</p>}
+          <div className="ww-card-grid ww-samples">
           {summaryTile("Buildings", "buildings", /repair-shop/)}{summaryTile("Structure", "structures", /^wall$/)}
           <WorldTile title="Scene Kits" onPress={() => setPanel("scene-kits")}><Icon name="layers"/></WorldTile>
-          {summaryTile("Props", "props", /^crate$/)}{summaryTile("Boats & Carrier", "boats", /big-e|carrier/)}
+          <WorldTile title="Tunnels" onPress={()=>openCatalog("tunnels")}><LandscapePicture scene="tunnel"/></WorldTile>
           <WorldTile title="Parking" onPress={()=>openCatalog("parking")}><Icon name="layers"/></WorldTile>
-          <WorldTile title="All Pieces" onPress={() => openCatalog("all")}><Icon name="layers"/></WorldTile>
-        </div>}
+          <WorldTile title="Grass" onPress={()=>setPanel("grass")}><LandscapePicture scene="hills"/></WorldTile>
+          </div>
+        </>}
         {panel === "home" && section === "Test" && <>
           {doc && <RoadPlan doc={doc} check/>}
           <div className="ww-card-grid"><WorldTile title="Test & Save" onPress={() => setPanel("test")}><Icon name="save"/></WorldTile>
