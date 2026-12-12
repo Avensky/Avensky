@@ -957,3 +957,23 @@ The capture operator's next step is to supply cold and warm Performance
 exports and texture receipts from the same first-person museum station,
 `spawn-red-1` on `sd-city-embarcadero-road-11`. From the repository root,
 run `node scripts/assets/museum_block_capture.mjs "$tested_build_sha" cold.json warm.json pair.json`.
+
+### Museum capture station pavement check
+
+At parent `8774a381192333ed3f1126aeafb39ba43c318aae`, the station check
+accepted positions within the road object's bounding circle. The comparator
+also accepted a synthetic timeline sample 0.25 m outside a pavement edge
+while it was within the station tolerance. The museum comparator now uses
+the authored pavement box's offset, size and yaw for the spawn and every
+recorded position. This is a horizontal footprint check.
+
+Changed `scripts/assets/museum_block_capture.mjs` and
+`scripts/assets/test_block_capture_pair.mjs`. On Node 24, all 26 offline
+tests passed with `node --test scripts/assets/test_block_capture_pair.mjs`.
+Running `node scripts/assets/museum_block_capture.mjs 8774a381192333ed3f1126aeafb39ba43c318aae`
+resolved the installed spawn inside the 12.392 by 16.437 m museum road slab.
+
+Next owner is the capture operator. Supply the paired first-person
+Performance exports and texture receipts from this station, then run
+`node scripts/assets/museum_block_capture.mjs "$tested_build_sha" cold.json warm.json pair.json`.
+Playable frame timing and visual quality both await capture evidence.

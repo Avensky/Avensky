@@ -126,6 +126,16 @@ test("reject recorder counts outside the possible range after rounding", () => {
   }
 });
 
+test("museum pavement uses the rotated and scaled first solid pavement box", async () => {
+  const { museumPavement } = await import("./museum_block_capture.mjs");
+  const slab = { shape: "box", position: [0.25, 0.5, -0.25], size: [0.5, 1, 0.75] };
+  const road = { piece: "excavated-road", solid: true, position: [10, 0, 20], size: [8, 1, 16],
+    yaw: 90, parts: [slab, { shape: "box", solid: false, size: [1, 1, 1] }] };
+  assert.deepEqual(museumPavement(road), { centerX: 6, centerZ: 18, width: 4, depth: 12, yawDegrees: 90 });
+  slab.solid = false;
+  assert.throws(() => museumPavement(road), /pavement collider/);
+});
+
 test("museum comparison binds both stationary recordings to the installed spawn, map, build and texture", async () => {
   const { execFileSync } = await import("node:child_process");
   const { museumTarget, compareMuseumCaptures } = await import("./museum_block_capture.mjs");
@@ -147,6 +157,17 @@ test("museum comparison binds both stationary recordings to the installed spawn,
     archive.runs[0].startLocation.yaw = spawnYaw;
   }
   assert.equal(compare().target.spawn, "spawn-red-1");
+  // A station near a pavement edge can meet the three-metre tolerance
+  // while one recorded position has already crossed the edge.
+  const narrowStation = { ...target, pavement: {
+    centerX: target.position[0], centerZ: target.position[2],
+    width: 1, depth: 8, yawDegrees: 90,
+  } };
+  const warmPoint = structuredClone(warm.runs[0].startLocation);
+  warmPoint.position[2] += 0.75;
+  warm.runs[0].timeline[1].location = warmPoint;
+  assert.throws(() => compareMuseumCaptures(cold, warm, pair, narrowStation), /outside the museum pavement/);
+  warm.runs[0].timeline[1].location = warm.runs[0].startLocation;
   // Both runs can agree with each other and still be the wrong view.
   for (const camera of ["GALLERY", "DEFAULT", "BIRDS_EYE"]) {
     cold.runs[0].settings.camera = warm.runs[0].settings.camera = camera;
