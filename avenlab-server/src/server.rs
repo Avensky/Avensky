@@ -64,7 +64,13 @@ impl Server {
         // Populate the same file-version cache used by lobby publication before the
         // listener opens, so the first player only needs to check for changed maps.
         let started = std::time::Instant::now();
-        let map_count = available_maps(private_staging).len();
+        let installed = available_maps(private_staging);
+        if installed.iter().any(|id| id == "binational_practice") {
+            if let Err(error) = data.ensure_regional_entry() {
+                eprintln!("Regional departure unavailable: {error}");
+            }
+        }
+        let map_count = installed.len();
         println!("[maps] Validated {map_count} installed maps in {:.2?}", started.elapsed());
         let managed_worlds = data
             .worlds
@@ -453,7 +459,7 @@ impl Server {
         let _=client.tx.send(json!({"type":"world_changed","world":{"id":world_id,"name":world.name,"map":world.map,"team":team.as_str()}}).to_string());
         if !client.frame.compact() {let _=client.tx.send(json!({"type":"welcome","player_id":player,"room_id":world_id,"team":team.as_str(),"spawned":false}).to_string());}
         room.send_existing_configs(player,&client.tx);
-        let _=client.tx.send(room.physics.map_snapshot_packet(world_id));
+        let _=client.tx.send(room.admission_map(player, team, client.frame.regional_land.load(std::sync::atomic::Ordering::Relaxed)));
         room.send_regional_state(player);
         Ok(json!({"world_id":world_id,"map":world.map,"staging_marina":world.is_staging_marina()}))
     }

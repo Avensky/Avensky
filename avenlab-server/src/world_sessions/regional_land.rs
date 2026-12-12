@@ -1,0 +1,436 @@
+//! Opt-in survey terrain delivery. The room always keeps its full Rapier map.
+//! Only the installed region may provide this stream, never a same-ID editor copy.
+use super::WorldRuntime;
+use crate::{physics::PhysicsWorld, spawn::Team, world::authored_layout::LayoutObject};
+use serde_json::json;
+use std::collections::HashMap;
+
+const CELL: f32 = 512.;
+const RADIUS: i32 = 9; // 4.6 km of guaranteed coverage around the driver's cell.
+type Cell = [i32; 2];
+
+fn cell([x, z]: [f32; 2]) -> Cell {
+    [(x / CELL).floor() as i32, (z / CELL).floor() as i32]
+}
+fn land(o: &LayoutObject) -> bool {
+    o.piece == "terrain-grid" && o.id.starts_with("binational-land-") && o.terrain.is_some()
+}
+struct Window {
+    center: Cell,
+    sequence: u64,
+}
+pub(super) struct RegionalStream {
+    start: usize,
+    // Inclusive coverage of each tile, in authored order. Large tiles may
+    // overlap a window even when their home cell is outside it.
+    bounds: Vec<(Cell, Cell)>,
+    viewers: HashMap<String, Window>,
+    revision: String,
+}
+
+fn visible(bounds: &[(Cell, Cell)], center: Cell, index: usize) -> bool {
+    let (lo, hi) = bounds[index];
+    (0..2).all(|i| {
+        lo[i] <= center[i].saturating_add(RADIUS) && hi[i] >= center[i].saturating_sub(RADIUS)
+    })
+}
+
+impl RegionalStream {
+    pub(super) fn installed(physics: &PhysicsWorld) -> Option<Self> {
+        let map = physics.active_map_definition()?;
+        let layout = map.authored_layout.as_ref()?;
+        if map.map_id != "binational_practice"
+            || map.authored_anchor() != [0, 0]
+            || layout.repeat
+            || !layout.replaces_base()
+        {
+            return None;
+        }
+        let start = layout.objects.iter().position(land)?;
+        let end = layout.objects.iter().rposition(land)? + 1;
+        // Fall back to a complete snapshot if a new survey changes the schema.
+        let mut bounds = Vec::new();
+        for o in &layout.objects[start..end] {
+            if !land(o) || o.yaw != 0. {
+                return None;
+            }
+            let [x, _, z] = o.position;
+            let [w, _, d] = o.size;
+            bounds.push((
+                cell([x - w / 2., z - d / 2.]),
+                cell([x + w / 2., z + d / 2.]),
+            ));
+        }
+        Some(Self {
+            start,
+            bounds,
+            viewers: HashMap::new(),
+            revision: physics.map_revision()?.into(),
+        })
+    }
+    pub(super) fn forget(&mut self, id: &str) {
+        self.viewers.remove(id);
+    }
+
+    fn setup(
+        &mut self,
+        physics: &PhysicsWorld,
+        room: usize,
+        id: &str,
+        center: Cell,
+    ) -> Option<String> {
+        if physics.map_revision()? != self.revision {
+            return None;
+        }
+        let mut map = physics.map_snapshot()?;
+        let objects = &mut map.authored_layout.as_mut()?.objects;
+        let mut index = 0;
+        let end = self.start + self.bounds.len();
+        objects.retain(|_| {
+            let i = index;
+            index += 1;
+            i < self.start || i >= end || visible(&self.bounds, center, i - self.start)
+        });
+        let count = objects.len() + self.bounds.len() - index;
+        self.viewers.insert(
+            id.into(),
+            Window {
+                center,
+                sequence: 0,
+            },
+        );
+        Some(
+            json!({"type":"map_snapshot","world_id":room,"data":map,
+            "regional_land":{"start":self.start,"count":count,"sequence":0}})
+            .to_string(),
+        )
+    }
+}
+
+impl WorldRuntime {
+    pub(crate) fn admission_map(&mut self, id: &str, team: Team, enabled: bool) -> String {
+        let room = self.game.room_id;
+        if let Some(stream) = &mut self.regional_land {
+            stream.forget(id);
+            if enabled && let Some(map) = self.physics.active_map_definition()
+                && let Some(pad) = match team {
+                    Team::Red => map.team_spawns.red.first(),
+                    Team::Blue => map.team_spawns.blue.first(),
+                }
+                && let Some(packet) = stream.setup(&self.physics, room, id, cell(pad.world_xz(map.cell)))
+            {
+                return packet;
+            }
+        }
+        self.physics.map_snapshot_packet(room)
+    }
+
+    // Portal sign-in may restore a room before the socket reads snapshot_format.
+    // Keep the complete admission until the peer opts in, then install a fresh
+    // sequence at its retained body. Never rewind a live viewer on renegotiation.
+    pub(crate) fn enable_retained_land(&mut self, id: &str) {
+        let Some(stream) = &mut self.regional_land else { return };
+        if stream.viewers.contains_key(id) { return; }
+        let Some(tx) = self.game.clients.get(id) else { return };
+        let Some(vehicle) = self.physics.vehicles.get(id) else { return };
+        let Some(body) = self.physics.bodies.get(vehicle.body) else { return };
+        let p = body.translation();
+        if !p.x.is_finite() || !p.z.is_finite() { return; }
+        if let Some(packet) = stream.setup(&self.physics, self.game.room_id, id, cell([p.x, p.z])) {
+            let _ = tx.send(packet);
+        }
+    }
+
+    pub(super) fn stream_regional_land(&mut self) {
+        self.update_regional_land(None);
+    }
+
+    pub(crate) fn update_regional_land(&mut self, only: Option<&str>) {
+        let Some(stream) = &mut self.regional_land else {
+            return;
+        };
+        if stream.viewers.is_empty()
+            || self.physics.map_revision() != Some(stream.revision.as_str())
+        {
+            return;
+        }
+        let Some(layout) = self
+            .physics
+            .active_map_definition()
+            .and_then(|m| m.authored_layout.as_ref())
+        else {
+            return;
+        };
+        let tiles = &layout.objects[stream.start..stream.start + stream.bounds.len()];
+        // The ordered, reliable setup queue also carries these deltas. A slow
+        // socket that overflows reconnects with a new complete starting window.
+        for (id, window) in &mut stream.viewers {
+            if only.is_some_and(|viewer| viewer != id) {
+                continue;
+            }
+            let Some(tx) = self.game.clients.get(id) else {
+                continue;
+            };
+            let Some(body) = self
+                .physics
+                .vehicles
+                .get(id)
+                .and_then(|v| self.physics.bodies.get(v.body))
+            else {
+                continue;
+            };
+            let p = body.translation();
+            if !p.x.is_finite() || !p.z.is_finite() {
+                continue;
+            }
+            let next = cell([p.x, p.z]);
+            if next == window.center {
+                continue;
+            }
+            let mut order = Vec::new();
+            let mut added = Vec::new();
+            for (i, tile) in tiles.iter().enumerate() {
+                if visible(&stream.bounds, next, i) {
+                    order.push(&tile.id);
+                    if !visible(&stream.bounds, window.center, i) {
+                        added.push(tile);
+                    }
+                }
+            }
+            window.sequence += 1;
+            window.center = next;
+            let _=tx.send(json!({"type":"regional_land","world_id":self.game.room_id,
+                "map_revision":stream.revision,"sequence":window.sequence,"order":order,"added":added}).to_string());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::Value;
+    use tokio::sync::watch;
+
+    fn join(room: &mut WorldRuntime, id: &str, team: Team) -> (crate::outbox::Receiver, Value) {
+        let (tx, rx) = crate::outbox::channel();
+        let (frames, _) = watch::channel(None);
+        let (_, inputs) = watch::channel(None);
+        assert_eq!(room.join(id, tx, frames, inputs, Some(team), 8), team);
+        let setup = room.admission_map(id, team, true);
+        let full = room.physics.map_snapshot_packet(room.game.room_id);
+        println!(
+            "{id}: full {} bytes, initial {} bytes",
+            full.len(),
+            setup.len()
+        );
+        assert!(setup.len() < full.len());
+        let packet: Value = serde_json::from_str(&setup).unwrap();
+        assert_eq!(packet["regional_land"]["sequence"], 0);
+        room.spawn(id, "brz").unwrap();
+        (rx, packet)
+    }
+    fn move_to(room: &mut WorldRuntime, id: &str, x: f32, z: f32) {
+        let body = room.physics.vehicles[id].body;
+        room.physics.bodies[body].set_translation(rapier3d::na::Vector3::new(x, 50., z), true);
+        room.stream_regional_land();
+    }
+    #[test]
+    fn regional_land_independent_windows_return_and_legacy_fallback() {
+        let mut room = WorldRuntime::new(42, "binational_practice").unwrap();
+        let full = room.physics.map_snapshot_packet(42);
+        assert_eq!(room.admission_map("legacy", Team::Red, false), full);
+        let (mut a, setup) = join(&mut room, "a", Team::Red);
+        let (mut b, _) = join(&mut room, "b", Team::Blue);
+        let [x, z] = room
+            .physics
+            .active_map_definition()
+            .unwrap()
+            .team_spawns
+            .red[0]
+            .local;
+        let start = setup["regional_land"]["start"].as_u64().unwrap() as usize;
+        let count = setup["regional_land"]["count"].as_u64().unwrap() as usize;
+        let objects = setup["data"]["authored_layout"]["objects"]
+            .as_array()
+            .unwrap();
+        let initial: Vec<_> = objects[start..start + count]
+            .iter()
+            .map(|o| o["id"].clone())
+            .collect();
+        let complete: Value = serde_json::from_str(&full).unwrap();
+        let globals = |items: &[Value]| {
+            items
+                .iter()
+                .filter(|o| !o["id"].as_str().unwrap().starts_with("binational-land-"))
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            globals(objects),
+            globals(
+                complete["data"]["authored_layout"]["objects"]
+                    .as_array()
+                    .unwrap()
+            )
+        );
+        assert_eq!(
+            setup["data"]["collider_chunks"],
+            complete["data"]["collider_chunks"]
+        );
+        while a.try_recv().is_ok() {}
+        while b.try_recv().is_ok() {}
+        move_to(&mut room, "a", x + CELL, z);
+        let packet = a.try_recv().unwrap();
+        println!(
+            "one-cell delta {} bytes, initial tiles {count}",
+            packet.len()
+        );
+        let delta: Value = serde_json::from_str(&packet).unwrap();
+        assert_eq!(delta["sequence"], 1);
+        assert_eq!(delta["world_id"], 42);
+        assert_eq!(delta["map_revision"], setup["data"]["map_revision"]);
+        let order = delta["order"].as_array().unwrap();
+        let new_ids: Vec<_> = delta["added"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|o| o["id"].clone())
+            .collect();
+        assert_eq!(
+            new_ids,
+            order
+                .iter()
+                .filter(|v| !initial.contains(v))
+                .cloned()
+                .collect::<Vec<_>>()
+        );
+        assert!(!new_ids.is_empty() && new_ids.len() < count);
+        move_to(&mut room, "a", x + CELL, z);
+        assert!(a.try_recv().is_err());
+        assert!(b.try_recv().is_err());
+        move_to(&mut room, "a", x, z);
+        let back: Value = serde_json::from_str(&a.try_recv().unwrap()).unwrap();
+        assert_eq!(back["sequence"], 2);
+        assert_eq!(back["order"], json!(initial));
+        move_to(&mut room, "b", -2000., -6000.);
+        assert!(b.try_recv().is_ok() && a.try_recv().is_err());
+        assert_eq!(room.physics.map_snapshot_packet(42), full);
+        room.detach("b");
+        room.leave("a");
+        assert!(room.regional_land.as_ref().unwrap().viewers.is_empty());
+    }
+    #[test]
+    fn regional_land_resumes_at_retained_body_before_spawn_ready() {
+        let mut room = WorldRuntime::new(42, "binational_practice").unwrap();
+        let (mut old, setup) = join(&mut room, "old", Team::Red);
+        let (mut peer, _) = join(&mut room, "peer", Team::Blue);
+        while old.try_recv().is_ok() {}
+        while peer.try_recv().is_ok() {}
+        let body = room.physics.vehicles["old"].body;
+        let start = *room.physics.bodies[body].translation();
+        move_to(&mut room, "old", -2000., -6000.);
+        let away: Value = serde_json::from_str(&old.try_recv().unwrap()).unwrap();
+        assert!(!away["added"].as_array().unwrap().is_empty());
+        let retained = *room.physics.bodies[body].position();
+        room.detach("old");
+
+        let (tx, mut rx) = crate::outbox::channel();
+        let (frame, _) = watch::channel(None);
+        let (social, _) = watch::channel(None);
+        let (input_tx, input) = watch::channel(None);
+        let socket = crate::server::Connection {
+            tx, frame: frame.into(), social, input_tx, input, profile_id: None,
+            staging_session: None, world_id: Some(42), garage_departure: None, team: Team::Red,
+        };
+        room.join("new", socket.tx.clone(), socket.frame.clone(), socket.input.clone(), Some(Team::Red), 8);
+        let initial = room.admission_map("new", Team::Red, true);
+        let admission: Value = serde_json::from_str(&initial).unwrap();
+        assert_eq!(admission["regional_land"], setup["regional_land"]);
+        assert_eq!(admission["data"]["map_revision"], setup["data"]["map_revision"]);
+        while rx.try_recv().is_ok() {}
+        while peer.try_recv().is_ok() {}
+        // The peer is also due a delta. Resuming must not advance its sequence.
+        let peer_body = room.physics.vehicles["peer"].body;
+        let peer_start = *room.physics.bodies[peer_body].translation();
+        room.physics.bodies[peer_body].set_translation(retained.translation.vector, true);
+        assert!(room.resume("old", "new", &socket));
+        room.spawn("new", "brz").unwrap();
+        assert_eq!(room.physics.vehicles["new"].body, body);
+        assert_eq!(*room.physics.bodies[body].position(), retained);
+        assert!(!room.physics.vehicles.contains_key("old"));
+        let first: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(first["type"], "regional_land");
+        assert_eq!(first, away);
+        let ready: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(ready["type"], "spawn_ready");
+        assert_eq!(ready["newly_spawned"], false);
+        assert!(peer.try_recv().is_err());
+        move_to(&mut room, "new", start.x, start.z);
+        let peer_away: Value = serde_json::from_str(&peer.try_recv().unwrap()).unwrap();
+        assert_eq!(peer_away["sequence"], 1);
+        assert_eq!(peer_away["order"], away["order"]);
+        let back: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(back["sequence"], 2);
+        assert_eq!(back["map_revision"], setup["data"]["map_revision"]);
+        assert_eq!(back["world_id"], 42);
+        let first_tile = setup["regional_land"]["start"].as_u64().unwrap() as usize;
+        let count = setup["regional_land"]["count"].as_u64().unwrap() as usize;
+        let objects = setup["data"]["authored_layout"]["objects"].as_array().unwrap();
+        let ids: Vec<_> = objects[first_tile..first_tile + count].iter().map(|o| &o["id"]).collect();
+        assert_eq!(back["order"], json!(ids));
+        move_to(&mut room, "peer", peer_start.x, peer_start.z);
+        let peer_back: Value = serde_json::from_str(&peer.try_recv().unwrap()).unwrap();
+        assert_eq!(peer_back["sequence"], 2);
+        assert!(rx.try_recv().is_err());
+        assert!(peer.try_recv().is_err());
+    }
+
+    #[test]
+    fn regional_land_late_opt_in_uses_current_cell_once_and_returns_to_original_order() {
+        let mut room = WorldRuntime::new(42, "binational_practice").unwrap();
+        let (mut rx, setup) = join(&mut room, "driver", Team::Red);
+        while rx.try_recv().is_ok() {}
+        let body = room.physics.vehicles["driver"].body;
+        let start = *room.physics.bodies[body].translation();
+        move_to(&mut room, "driver", -2000., -6000.);
+        let away: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        // Recreate a complete admission followed by the first opt-in at the
+        // retained position. Compare against the ordinary crossing's order.
+        let full = room.admission_map("driver", Team::Red, false);
+        assert_eq!(full, room.physics.map_snapshot_packet(42));
+        room.enable_retained_land("driver");
+        let resumed: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        let ids = |packet: &Value| {
+            packet["data"]["authored_layout"]["objects"].as_array().unwrap().iter()
+                .filter(|o| o["id"].as_str().unwrap().starts_with("binational-land-"))
+                .map(|o| o["id"].clone()).collect::<Vec<_>>()
+        };
+        assert_eq!(resumed["regional_land"]["sequence"], 0);
+        assert_eq!(resumed["data"]["map_revision"], away["map_revision"]);
+        assert_eq!(json!(ids(&resumed)), away["order"]);
+        room.enable_retained_land("driver");
+        room.stream_regional_land();
+        assert!(rx.try_recv().is_err());
+        move_to(&mut room, "driver", start.x, start.z);
+        let back: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(back["sequence"], 1);
+        assert_eq!(back["order"], json!(ids(&setup)));
+    }
+
+    #[test]
+    fn regional_land_never_filters_editor_or_legacy_rooms() {
+        let installed = WorldRuntime::new(7, "binational_practice").unwrap();
+        let mut editor = WorldRuntime::from_parts(installed.game, installed.physics);
+        assert_eq!(
+            editor.admission_map("a", Team::Red, true),
+            editor.physics.map_snapshot_packet(7)
+        );
+        let mut legacy = WorldRuntime::new(8, "harbor_loop").unwrap();
+        assert_eq!(
+            legacy.admission_map("a", Team::Red, true),
+            legacy.physics.map_snapshot_packet(8)
+        );
+        assert_eq!(cell([-0.1, 512.]), [-1, 1]);
+        assert!(visible(&[([-20, 0], [-9, 1])], [0, 0], 0));
+    }
+}

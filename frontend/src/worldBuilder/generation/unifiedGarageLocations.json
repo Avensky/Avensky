@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "world_id": "binational_practice",
+  "release_state": "planned_not_installed",
+  "locations": [
+    {
+      "id": "downtown_home",
+      "district_id": "downtown",
+      "label": "Downtown Home Garage",
+      "role": "starter",
+      "access": "owned_or_rented",
+      "status": "planned"
+    },
+    {
+      "id": "coronado_marina",
+      "district_id": "coronado",
+      "label": "Coronado Marina Garage",
+      "role": "residential",
+      "access": "owned_or_rented",
+      "status": "planned"
+    },
+    {
+      "id": "imperial_beach",
+      "district_id": "imperial_beach",
+      "label": "Imperial Beach Garage",
+      "role": "residential",
+      "access": "owned_or_rented",
+      "status": "planned"
+    },
+    {
+      "id": "la_jolla",
+      "district_id": "la_jolla",
+      "label": "La Jolla Hillside Garage",
+      "role": "residential",
+      "access": "owned_or_rented",
+      "status": "planned"
+    },
+    {
+      "id": "highland_pit",
+      "district_id": "highland",
+      "label": "Highland Pit Garage",
+      "role": "race",
+      "access": "authorized_visit",
+      "status": "planned"
+    },
+    {
+      "id": "tijuana_central",
+      "district_id": "tijuana",
+      "label": "Tijuana Central Garage",
+      "role": "residential",
+      "access": "owned_or_rented",
+      "status": "planned"
+    },
+    {
+      "id": "ensenada_port",
+      "district_id": "ensenada",
+      "label": "Ensenada Port Garage",
+      "role": "service",
+      "access": "authorized_visit",
+      "status": "planned"
+    }
+  ],
+  "policies": {
+    "one_persistent_world": true,
+    "server_controls_spawn": true,
+    "resume_last_valid_position": true,
+    "keep_vehicle_separate_from_character_location": true,
+    "recovery_on_unreachable_position": "last_confirmed_garage",
+    "no_client_teleport": true,
+    "testing_requires_in_world_visit": true,
+    "private_test_instance_only_for_authorized_editor": true
+  }
+}

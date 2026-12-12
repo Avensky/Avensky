@@ -1,8 +1,12 @@
 //! Stable, private Free Drive reservations. Requests never supply a bay or pose.
 use super::*;
 use crate::world::authored_layout::LayoutObject;
+use crate::world::block_colliders::{BlockColliderFile, load_block_collider_file};
+use crate::world_sessions::parking_support::{self, ParkingSupport};
 use rapier3d::prelude::*;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+
+const CHASSIS_PADDING_M: f32 = 0.08;
 
 #[derive(serde::Serialize)]
 struct Bay<'a> {
@@ -14,7 +18,26 @@ struct Bay<'a> {
     size: [f32; 3],
 }
 
-impl Bay<'_> {
+impl<'a> Bay<'a> {
+    fn from_marker(o: &'a LayoutObject, [x, z]: [i32; 2], cell: [f32; 2]) -> Self {
+        Self {
+            id: &o.id,
+            name: &o.name,
+            yaw: o.yaw,
+            size: o.size,
+            // passParking draws its marker 3 mm above the driving surface.
+            position: [
+                o.position[0] + x as f32 * cell[0],
+                o.position[1] - 0.003,
+                o.position[2] + z as f32 * cell[1],
+            ],
+        }
+    }
+
+    fn same_destination(&self, other: &Bay<'_>) -> bool {
+        self.position == other.position && self.yaw == other.yaw && self.size == other.size
+    }
+
     fn frame(&self) -> Isometry<f32> {
         Isometry::new(
             Vector::from(self.position),
@@ -23,62 +46,139 @@ impl Bay<'_> {
     }
 }
 
-fn eligible_marker(o: &LayoutObject) -> bool {
+pub(super) fn eligible_marker(o: &LayoutObject) -> bool {
     o.piece == "parking-bay"
         && !o.solid
         && (2.0..=4.0).contains(&o.size[0])
         && (4.0..=8.0).contains(&o.size[2])
 }
 
-// A reconnect lease can keep the previous room alive while an empty world
-// is edited. Do not allow that old room to recreate a deleted reservation.
-fn saved_marker_exists(document: &Value, id: &str) -> bool {
+// A reconnect lease can outlive a saved edit. Compare the physical
+// destination, including the grid anchor, without rejecting a rename.
+fn saved_marker_matches(document: &Value, bay: &Bay<'_>) -> bool {
+    use crate::world::block_colliders::MapLayout;
     let layout = &document["authored_layout"];
-    layout["repeat"] == false
-        && layout["objects"]
-            .as_array()
-            .and_then(|objects| objects.iter().find(|o| o["id"] == id))
-            .and_then(|o| serde_json::from_value::<LayoutObject>(o.clone()).ok())
-            .is_some_and(|o| eligible_marker(&o))
+    if layout["repeat"] != false { return false; }
+    let Some(marker) = layout["objects"].as_array()
+        .and_then(|objects| objects.iter().find(|o| o["id"] == bay.id))
+        .and_then(|o| serde_json::from_value::<LayoutObject>(o.clone()).ok())
+        .filter(eligible_marker)
+    else { return false; };
+    let anchor = match serde_json::from_value::<MapLayout>(document["layout"].clone()) {
+        Ok(MapLayout::FixedGrid { origin, .. }) => origin,
+        Ok(MapLayout::Streamed { .. }) => [0, 0],
+        Err(_) => return false,
+    };
+    let Ok(cell) = serde_json::from_value(document["cell"].clone()) else { return false; };
+    let saved = Bay::from_marker(&marker, anchor, cell);
+    saved.same_destination(bay)
+}
+
+fn map_bays(map: &BlockColliderFile) -> impl Iterator<Item = Bay<'_>> {
+    let anchor = map.authored_anchor();
+    map.authored_layout.iter().filter(|l| !l.repeat)
+        .flat_map(|l| &l.objects).filter(|o| eligible_marker(o))
+        .map(move |o| Bay::from_marker(o, anchor, map.cell))
+}
+
+// Both checkpoint reconciliation and a live return require fixed, level
+// support at the marker height. Only the live car supplies axle locations.
+fn level_support(physics: &crate::physics::PhysicsWorld, frame: &Isometry<f32>, x: f32, z: f32) -> bool {
+    parking_support::level_support(&physics.query_pipeline, &physics.bodies, &physics.colliders, frame, x, z)
+}
+
+impl Server {
+    // The save path has already validated the map ID and edit permission.
+    // Read the original definition off the async executor, without holding
+    // the account lock. A preview or subsequent edit needs no disk read.
+    pub(super) async fn stock_parking_source(&self, target: Option<usize>, map: &str)
+        -> Result<Option<BlockColliderFile>, String>
+    {
+        let Some(id) = target else { return Ok(None); };
+        {
+            let data = self.data.lock().await;
+            if !data.parking.contains_key(&id) || data.world_document(id, map).is_some() {
+                return Ok(None);
+            }
+        }
+        let path = format!("{}/{map}_colliders.json", crate::social::model::MAP_DIRECTORY);
+        let file = tokio::task::spawn_blocking(move || load_block_collider_file(path))
+            .await.ok().and_then(Result::ok)
+            .filter(|file| file.schema_version == 2 && file.map_id == map)
+            .ok_or("Cannot verify the original parking layout. Retry the save.")?;
+        Ok(Some(file))
+    }
 }
 
 impl WorldRuntime {
     fn parking_bays(&self) -> impl Iterator<Item = Bay<'_>> {
-        self.physics
-            .active_map_definition()
-            .into_iter()
-            .flat_map(|map| {
-                let [x, z] = map.authored_anchor();
-                map.authored_layout
-                    .iter()
-                    .filter(|l| !l.repeat)
-                    .flat_map(|l| &l.objects)
-                    .filter(|o| eligible_marker(o))
-                    .map(move |o| Bay {
-                        id: &o.id,
-                        name: &o.name,
-                        yaw: o.yaw,
-                        size: o.size,
-                        // passParking draws its marker 3 mm above the driving surface.
-                        position: [
-                            o.position[0] + x as f32 * map.cell[0],
-                            o.position[1] - 0.003,
-                            o.position[2] + z as f32 * map.cell[1],
-                        ],
-                    })
-            })
+        self.physics.active_map_definition().into_iter().flat_map(map_bays)
+    }
+
+    /// Query the edited collision world once, including unclaimed bays
+    /// that a disconnected driver could try to reserve after reconnect.
+    pub(super) fn unsupported_parking_bays(&mut self) -> Result<HashSet<String>, String> {
+        if self.parking_bays().next().is_none() { return Ok(HashSet::new()); }
+        let map = self.physics.active_map_definition().ok_or("Parking map unavailable.")?;
+        if !map.initial_chunks().iter().all(|key| self.physics.block_world.loaded.contains_key(key)) {
+            return Err("Cannot verify parking support until the edited map has loaded.".into());
+        }
+        self.physics.query_pipeline.update(&self.physics.colliders);
+        Ok(self.parking_bays().filter(|b| !level_support(&self.physics, &b.frame(), 0., 0.))
+            .map(|b| b.id.to_owned()).collect())
+    }
+
+    pub(super) fn saved_parking_surfaces(&self) -> ParkingSupport {
+        ParkingSupport::capture(&self.physics, self.parking_bays().map(|bay| {
+            // The returning vehicle can differ from the one that reserved
+            // the bay. Keep fixed geometry above the whole padded footprint;
+            // the actual vehicle hull determines which shapes obstruct it.
+            let mut column = Cuboid::new(vector![
+                bay.size[0] * 0.5 + CHASSIS_PADDING_M, 0.6,
+                bay.size[2] * 0.5 + CHASSIS_PADDING_M,
+            ]).compute_aabb(&bay.frame());
+            column.maxs.y = f32::MAX;
+            column
+        }))
     }
 
     /// Apply only on a saved edit, in the same transaction as the document.
     /// Removing a bay ends its reservation even if the ID is reused later.
-    pub(super) fn reconcile_parking(&self, data: &mut SocialData, world: usize) {
-        if let Some(owners) = data.parking.get_mut(&world) {
-            let bays: HashSet<_> = self.parking_bays().map(|b| b.id).collect();
-            owners.retain(|_, id| bays.contains(id.as_str()));
-            if owners.is_empty() {
-                data.parking.remove(&world);
+    pub(super) fn reconcile_parking(&self, data: &mut SocialData, world: usize,
+        stock: Option<&BlockColliderFile>, unsupported: &HashSet<String>) -> Result<(), String> {
+        let Some(owners) = data.parking.get(&world) else { return Ok(()); };
+        let bays: HashMap<_, _> = self.parking_bays().map(|b| (b.id, b)).collect();
+        // Resolve the same legacy fallback as admission before installing
+        // the first room-specific document. Never edit the shared source.
+        let previous = data.worlds.get(&world).and_then(|w| data.world_document(world, &w.map));
+        // Recheck precedence in the save transaction. If the first claim
+        // arrived during preparation, retry instead of guessing its deck.
+        let original: HashMap<_, _> = if previous.is_none() {
+            let file = stock.filter(|file| data.worlds.get(&world).is_some_and(|w| w.map == file.map_id))
+                .ok_or("Parking changed. Retry the save.")?;
+            map_bays(file).map(|b| (b.id, b)).collect()
+        } else { HashMap::new() };
+        let stale: Vec<_> = owners.iter().filter_map(|(actor, id)| {
+            let bay = bays.get(id.as_str());
+            let unchanged = bay.is_some_and(|b| !unsupported.contains(b.id) && match previous {
+                Some(doc) => saved_marker_matches(doc, b),
+                None => original.get(b.id).is_some_and(|old| old.same_destination(b)),
+            });
+            (!unchanged).then(|| actor.clone())
+        }).collect();
+        // A moved marker retains the account claim. Retire coordinates
+        // until the driver confirms a new supported pose.
+        for actor in stale {
+            if let Some(profile) = data.profiles.get_mut(&actor) {
+                profile.forget_parking_in(world);
             }
         }
+        let owners = data.parking.get_mut(&world).unwrap();
+        owners.retain(|_, id| bays.contains_key(id.as_str()));
+        if owners.is_empty() {
+            data.parking.remove(&world);
+        }
+        Ok(())
     }
 
     /// Welcomes both forward and reverse parking. A car directly above the
@@ -87,6 +187,7 @@ impl WorldRuntime {
         &mut self,
         player: &str,
         saved: Option<&str>,
+        document: Option<&Value>,
     ) -> Result<(String, Isometry<f32>), String> {
         if self.hub_walking(player)
             || self.physics.is_defeated(player)
@@ -156,6 +257,9 @@ impl WorldRuntime {
                 .ok_or("Park inside a marked space, facing in or out.")?
                 .1
         };
+        if document.is_some_and(|doc| !saved_marker_matches(doc, &bay)) {
+            return Err("The space was removed or changed. Rejoin the updated world.".into());
+        }
         if hx + cx.abs() > bay.size[0] * 0.5 || hz + cz.abs() > bay.size[2] * 0.5 {
             return Err("This car is too large for that space.".into());
         }
@@ -171,21 +275,17 @@ impl WorldRuntime {
             (config.rear_track_width * 0.5, config.rear_axle_z),
             (-config.rear_track_width * 0.5, config.rear_axle_z),
         ] {
-            let ray = Ray::new(frame * point![x, 0.5, z], -Vector::y());
-            if !physics
-                .query_pipeline
-                .cast_ray_and_get_normal(
-                    &physics.bodies,
-                    &physics.colliders,
-                    &ray,
-                    0.58,
-                    true,
-                    QueryFilter::only_fixed().exclude_sensors(),
-                )
-                .is_some_and(|(_, hit)| hit.normal.y > 0.95 && hit.time_of_impact >= 0.42)
+            if self.saved_parking_support.as_ref().is_some_and(|saved| !saved.supports(&frame, x, z)) {
+                return Err("The updated world has no parking surface here.".into());
+            }
+            if !level_support(physics, &frame, x, z)
             {
                 return Err("This space needs a clear, level parking surface.".into());
             }
+        }
+        let clearance = Cuboid::new(vector![hx + CHASSIS_PADDING_M, hy, hz + CHASSIS_PADDING_M]);
+        if self.saved_parking_support.as_ref().is_some_and(|saved| saved.obstructs(&hull, &clearance)) {
+            return Err("The parking space is blocked in the updated world.".into());
         }
         if physics.coast.as_ref().is_some_and(|coast| {
             coast
@@ -197,7 +297,7 @@ impl WorldRuntime {
                 &physics.bodies,
                 &physics.colliders,
                 &hull,
-                &Cuboid::new(vector![hx + 0.08, hy, hz + 0.08]),
+                &clearance,
                 QueryFilter::default()
                     .exclude_sensors()
                     .exclude_rigid_body(handle),
@@ -260,26 +360,62 @@ impl Server {
         if action != "parking_get" && request["revision"].as_str() != Some(&revision) {
             return Err("The map changed. Refresh parking and try again.".into());
         }
+        let document = data.world_document(world, &data.worlds[&world].map);
         let owners = data.parking.get(&world);
         let saved = owners.and_then(|owners| owners.get(&actor));
         let mut previous = None;
         match action {
             "parking_get" => {}
             "parking_reserve" => {
-                let (id, _) = room.checked_parking_pose(player, None)?;
-                if data
-                    .authored
-                    .documents
-                    .get(&world)
-                    .is_some_and(|doc| !saved_marker_exists(doc, &id))
-                {
-                    return Err("The space was removed. Rejoin the updated world.".into());
+                let (id, parked_pose) = room.checked_parking_pose(player, None, document)?;
+                let changed = saved != Some(&id);
+                if changed && owners.is_some_and(|owners| owners.values().any(|b| b == &id)) {
+                    return Err("Another player reserved this space.".into());
                 }
-                if saved != Some(&id) {
-                    if owners.is_some_and(|owners| owners.values().any(|b| b == &id)) {
-                        return Err("Another player reserved this space.".into());
+                // A valid parking reservation is a safe, server-confirmed
+                // checkpoint. Store it only for the configured main world.
+                // Coordinates remain read-only until the resume spawn path has
+                // a collision-checked restore implementation.
+                let mut checkpoint = None;
+                if data.authored.main_world == Some(world) {
+                    let map_id = data.worlds.get(&world).map(|w| w.map.clone());
+                    if let Some(map_id) = map_id {
+                        let career = data.profile(&actor)?.career_id().to_owned();
+                        let pos = parked_pose.translation.vector;
+                        let forward = parked_pose.rotation * Vector::z();
+                        let yaw = forward.x.atan2(forward.z);
+                        let profile = data.profiles.get(&actor).ok_or("Profile unavailable.")?;
+                        let revision = profile.world_resumes.get(&career)
+                            .map_or(Some(1), |v| v.revision.checked_add(1));
+                        if let Some(revision) = revision {
+                            let next = crate::social::world_resume::WorldResume {
+                                world_id: world, world_map: map_id,
+                                // District boundaries are not yet georeferenced.
+                                district_id: "world".into(),
+                                position: [pos.x, pos.y, pos.z],
+                                yaw, garage_id: None,
+                                kind: crate::social::world_resume::ResumeKind::Parking,
+                                revision,
+                            };
+                            if next.valid() {
+                                checkpoint = Some((career, next));
+                            }
+                        }
                     }
+                }
+                if changed || checkpoint.is_some() {
                     previous = Some(data.clone());
+                    let profile = data.profiles.get_mut(&actor).unwrap();
+                    // Compute the next revision before retiring the old account
+                    // claim. Reconfirming the same bay keeps other careers valid.
+                    if changed {
+                        profile.forget_parking_in(world);
+                    }
+                    if let Some((career, next)) = checkpoint {
+                        profile.world_resumes.insert(career, next);
+                    }
+                }
+                if changed {
                     data.parking
                         .entry(world)
                         .or_default()
@@ -289,8 +425,10 @@ impl Server {
             "parking_return" => {
                 if room.transport_loaded(player) { return Err("Unload the flatbed before returning to a reserved space.".into()); }
                 let id = saved.ok_or("Reserve a space in this world first.")?;
-                let (_, pose) = room.checked_parking_pose(player, Some(id))?;
+                let (_, pose) = room.checked_parking_pose(player, Some(id), document)?;
                 room.physics.relocate_vehicle(player, pose);
+                // Queue the destination window before replying, even between streaming ticks.
+                room.update_regional_land(Some(player));
             }
             "parking_release" => {
                 if saved.is_some() {
@@ -300,6 +438,7 @@ impl Server {
                     if owners.is_empty() {
                         data.parking.remove(&world);
                     }
+                    data.profiles.get_mut(&actor).unwrap().forget_parking_in(world);
                 }
             }
             _ => return Err("Unknown parking action.".into()),

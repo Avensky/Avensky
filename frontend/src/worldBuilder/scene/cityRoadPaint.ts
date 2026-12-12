@@ -1,10 +1,12 @@
+import { regionalSection } from "../roads/regionalSections.ts";
+import { excavationRun } from "../generation/excavationProfile.ts";
 import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
 
 import { viaductPaint } from "./threeCityViaductPaint.ts";
 import { districtAsphalt, downtownPavement, downtownAsphaltSlabs } from "../roads/threeCityStreet.ts";
 
 type Row = [V3,V3];
-type Segment = { a: Row; b: Row; style: "street"|"avenue"|"ramp"; station: number;
+type Segment = { profile?: ReturnType<typeof regionalSection>; a: Row; b: Row; style: "street"|"avenue"|"ramp"|"crossing"; station: number;
   x: number; z: number; dx: number; dz: number; length: number; width: number };
 const mix = (a: V3,b: V3,t: number): V3 =>
   [a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1]),a[2]+t*(b[2]-a[2])];
@@ -12,24 +14,39 @@ const width = (r: Row) => Math.hypot(r[0][0]-r[1][0],r[0][2]-r[1][2]);
 
 function roadSegments(objects: LayoutObject[]) {
   const segments: Segment[]=[];
+  const legacy=new Set(objects.filter(o=>o.piece==="road-markings").map(o=>o.id.split("-paint-")[0]));
   for (const o of objects) {
     const yaw=o.yaw*Math.PI/180, c=Math.cos(yaw), s=Math.sin(yaw);
     const world = (u: number,h: number,v: number): V3 =>
       [o.position[0]+u*c+v*s,o.position[1]+h,o.position[2]-u*s+v*c];
-    let station=0;
+    const profile=o.terrain?.traffic==="two-way" ? regionalSection(o.id) : undefined;
+    let station=profile?.station??0;
     function add(a: Row,b: Row,style: Segment["style"]) {
       const [x,,z]=mix(...a,.5), [u,,v]=mix(...b,.5);
       const length=Math.hypot(u-x,v-z);
       if(length<.05)return;
-      segments.push({a,b,style,station,x,z,dx:(u-x)/length,dz:(v-z)/length,
+      segments.push({a,b,profile,style,station,x,z,dx:(u-x)/length,dz:(v-z)/length,
         length,width:(width(a)+width(b))/2});
       station+=length;
     }
-    if(districtAsphalt(o)) {
+    // The regional survey used to serialize a separate non-solid grid
+    // per centerline. Derive those stripes from the resident pavement.
+    const regional = o.terrain?.traffic === "two-way" && /^(?:bi-|bay-)/.test(o.id) &&
+      !legacy.has(o.id.slice(0,o.id.lastIndexOf("-")));
+    if(districtAsphalt(o) || regional) {
       const points=o.terrain!.points, scale=(p: V3)=>world(p[0]*o.size[0],p[1]*o.size[1],p[2]*o.size[2]);
       const style=o.id.includes("-gateway-") ? "ramp" : o.id.includes("-street-") ? "street" : "avenue";
       for(let i=0;i+3<points.length;i+=2) add([scale(points[i]),scale(points[i+1])],
         [scale(points[i+2]),scale(points[i+3])],style);
+    } else if(o.piece==="excavated-road" && o.id.startsWith("bin-")) {
+      // Local street paint is authored on its slab. Include the street only
+      // as a cutout so the freeway edge opens at its actual feeder mouth.
+      const run=excavationRun(o);
+      if(!run)continue;
+      const edge=o.size[o.parts[0].rise?2:0]/2;
+      const row=(p:V3):Row=>[-edge,edge].map(d=>[p[0]+d*(o.parts[0].rise?s:c),p[1],
+        p[2]+d*(o.parts[0].rise?c:-s)]) as Row;
+      add(row(run.a),row(run.b),"crossing");
     } else if(downtownPavement(o)) {
       // The Downtown atlas groups perpendicular slabs, intersections and alleys
       // in a single object. Paint only the broad asphalt strips, in part space.
@@ -94,6 +111,7 @@ export function cityRoadPaint(objects: LayoutObject[]) {
     for(const p of [a,b,c,c,b,d])out.push(p[0],p[1]+.026,p[2]);
   };
   for(const seg of roads) {
+    if(seg.style==="crossing")continue;
     const cuts: [number,number][]=[];
     const nearby=new Set<Segment>();
     visitCells(seg,key=>{for(const other of cells.get(key)!)nearby.add(other);});
@@ -106,13 +124,46 @@ export function cityRoadPaint(objects: LayoutObject[]) {
     if(seg.style==="ramp" && seg.station<8)cuts.push([0,Math.min(seg.length,8-seg.station)]);
     cuts.sort((a,b)=>a[0]-b[0]);
     function paint(from: number,to: number) {
+      if(seg.profile){
+        from=Math.max(from,seg.profile.begin-seg.station);
+        to=Math.min(to,seg.profile.end-seg.station);
+      }
       if(to-from<.02)return;
       const stripe=(out: number[],l: number,r: number,offset: number)=>{
         const edge=(row: Row,side: number)=>mix(...row,.5+(offset+side*.08)/width(row));
         const at=(distance: number,side: number)=>mix(edge(seg.a,side),edge(seg.b,side),distance/seg.length);
         quad(out,at(l,-1),at(l,1),at(r,-1),at(r,1));
       };
-      if(seg.style==="street") {
+      if(seg.profile) {
+        const {width:span,median,lanes,laneWidth,shoulder}=seg.profile;
+        // Parameterize by fractions of each mitered row. Clip against the
+        // same diagonal as the collision triangles on changes in grade.
+        const point=(distance:number,across:number):V3=>{
+          const t=distance/seg.length, f=.5+across/span;
+          const [a,b]=seg.a, [c,d]=seg.b;
+          return [0,1,2].map(i=>t+f<=1
+            ? a[i]+t*(c[i]-a[i])+f*(b[i]-a[i])
+            : d[i]+(1-t)*(b[i]-d[i])+(1-f)*(c[i]-d[i])) as V3;
+        };
+        const line=(out:number[],offset:number,l=from,r=to)=>{
+          const lo=offset-.075,hi=offset+.075;
+          const split=(x:number)=>Math.max(l,Math.min(r,seg.length*(.5-x/span)));
+          const a=split(lo),b=split(hi);
+          if(b>l || a>l)quad(out,point(l,lo),point(l,hi),point(a,lo),point(b,hi));
+          if(a<r || b<r)quad(out,point(a,lo),point(b,hi),point(r,lo),point(r,hi));
+        };
+        for(const side of [-1,1]){
+          line(yellow,side*median/2);
+          line(white,side*(span/2-shoulder));
+          for(let lane=1;lane<lanes/2;lane++) {
+            const offset=side*(median/2+lane*laneWidth);
+            for(let mark=Math.floor((seg.station+from)/14)*14-seg.station;mark<to;mark+=14){
+              const a=Math.max(from,mark),b=Math.min(to,mark+4);
+              if(b>a+.001)line(white,offset,a,b);
+            }
+          }
+        }
+      } else if(seg.style==="street") {
         const begin=seg.station+from,end=seg.station+to;
         for(let i=Math.floor(begin/9)*9;i<end;i+=9) {
           const l=Math.max(begin,i),r=Math.min(end,i+3);

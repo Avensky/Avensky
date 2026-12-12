@@ -30,11 +30,13 @@ export function WorldsPage({
   const [name, setName] = useState("MY WORLD"),
     [selectedMap, setMap] = useState("");
   const installed = useWorldCatalog(s=>s.maps);
+  const [archive,setArchive] = useState(false);
+  const regional = view.regional_world_id;
   const availableMaps = view.maps.filter(id=>installed.some(item=>item.id===id));
   useEffect(()=>{void refreshInstalledWorlds();},[]);
   const templateGroups = worldTemplateGroups(installed.filter(entry => view.maps.includes(entry.id)));
   const [showTestMaps, setShowTestMaps] = useState(false);
-  const visibleGroups = templateGroups.filter(group => showTestMaps || group.label !== "Test maps");
+  const visibleGroups = templateGroups.filter(group => group.label !== "Archive" && (showTestMaps || group.label !== "Test maps"));
   const templates = visibleGroups.flatMap(group => group.maps);
   const map = templates.find(entry => entry.id === selectedMap)?.id ?? templates[0]?.id ?? "";
   const [password, setPassword] = useState(""),
@@ -199,7 +201,7 @@ export function WorldsPage({
           </>
         )}
       </section>
-      <section className="social-card">
+      {regional == null && <section className="social-card">
         <h2>CREATE A WORLD</h2>
         <form
           onSubmit={(event) => {
@@ -273,11 +275,15 @@ export function WorldsPage({
             CREATE & JOIN
           </button>
         </form>
-      </section>
+      </section>}
       <section className="social-card social-wide">
-        <h2>AVAILABLE & SAVED WORLDS</h2>
+        <h2>{regional == null ? "AVAILABLE & SAVED WORLDS" : "SAN DIEGO–BAJA"}</h2>
+        {regional != null && view.worlds.some(w=>w.id!==regional && !w.mode) &&
+          <button type="button" className="menu-control" aria-expanded={archive} onClick={()=>setArchive(!archive)}>
+            {archive ? "Hide archived rooms" : "Show archived rooms"}
+          </button>}
         <div className="social-world-list">
-          {view.worlds.filter(world=>availableMaps.includes(world.map)).map((world) => (
+          {view.worlds.filter(world=>availableMaps.includes(world.map) && (regional == null || world.id === regional || (archive && !world.mode))).map((world) => (
             <article key={world.id}>
               <div>
                 <strong>{world.name}</strong>

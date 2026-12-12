@@ -153,6 +153,7 @@ pub fn expand(layout: &mut AuthoredLayout) {
             let t = j as f64 + 0.5;
             let [x, y, z] = [a[0] + dx * t, a[1] + dy * t, a[2] + dz * t];
             panels.push(LayoutObject {
+                trolley: None,
                 id: format!("@{}:{}", o.id, first + j),
                 name: "Guardrail panel".into(),
                 piece: "highway-guardrail".into(),

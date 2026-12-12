@@ -67,8 +67,11 @@ export type PlayerProfile = {
 };
 
 export type SocialView = {
+  /** Optional authoritative checkpoint; older servers omit this field. */
+  world_resume?: import("../../game/preview/worldGarageResume").WorldResumeCheckpoint | null;
   radio_ratings?: import("../radio/rotation").Ratings;
   relationships?: import("../../game/social/harborRelationships").HarborBook | null;
+  regional_world_id?: number | null;
   garage_world_id?: number | null;
   main_world_id?: number | null;
   roster?: VehicleDriver[];

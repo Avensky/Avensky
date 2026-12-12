@@ -73,7 +73,11 @@ pub enum LayoutBase { Replace, Overlay }
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct DestructionSettings { pub enabled: bool, pub hp:f32, #[serde(rename="smallArms")] pub small_arms:f32, pub cannon:f32, pub bomb:f32, pub rubble:String }
 #[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct TrolleyLivery { pub paint: String, pub wrap: String }
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct LayoutObject {
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub trolley: Option<TrolleyLivery>,
     #[serde(default, skip_serializing_if="Option::is_none")] pub destruction: Option<DestructionSettings>,
     pub id: String,
     pub name: String,
@@ -223,6 +227,10 @@ impl AuthoredLayout {
             anyhow::ensure!(identifier(&object.id, 96) && ids.insert(object.id.clone()), "Invalid or duplicate authored piece ID");
             anyhow::ensure!(identifier(&object.piece, 64) && !object.name.trim().is_empty() && object.name.chars().count() <= 80, "Invalid piece name");
             anyhow::ensure!(vector_ok(&object.position, -100000.0, 100000.0) && vector_ok(&object.size, 0.02, 512.0) && object.yaw.is_finite() && object.yaw.abs() <= 36000.0, "Invalid authored piece transform");
+            if let Some(t) = &object.trolley {
+                anyhow::ensure!(object.piece == "sidewalk" && color_ok(&t.paint)
+                    && matches!(t.wrap.as_str(), "plain" | "stripe" | "coast"), "Invalid trolley livery");
+            }
             anyhow::ensure!(color_ok(&object.color), "Invalid authored piece color");
             anyhow::ensure!([kit.is_some(),object.model.is_some(),object.road.is_some(),object.vehicle.is_some(),object.terrain.is_some()].iter().filter(|v| **v).count() <= 1, "A piece has one asset type");
             if let Some(grid) = &object.terrain {

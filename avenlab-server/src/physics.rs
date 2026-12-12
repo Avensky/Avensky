@@ -3675,6 +3675,63 @@ mod tests {
     }
 
     #[test]
+    fn regional_rally_frs_drives_the_installed_dirt_and_sand_approaches() {
+        let value: serde_json::Value = serde_json::from_str(include_str!(
+            "assets/blocks/binational_practice_colliders.json"
+        )).unwrap();
+        let objects = value["authored_layout"]["objects"].as_array().unwrap();
+        let setup = serde_json::json!({
+            "height":2, "spring":-2, "compression":-1, "rebound":1, "front":-1, "rear":-1
+        });
+        let tuned = crate::vehicle_tuning::garage_ride(crate::vehicle_setup::BRZ, &setup).unwrap();
+        for id in ["tecate-dirt-0", "north-sand-0"] {
+            let patch = objects.iter().find(|o| o["id"] == id).unwrap();
+            let terrain = &patch["terrain"];
+            assert_eq!(terrain["columns"], 3);
+            // The middle column of each surveyed strip is the trail centerline.
+            let station = |row: usize| Vector::from_fn(|i, _| {
+                (patch["position"][i].as_f64().unwrap() + patch["size"][i].as_f64().unwrap()
+                    * terrain["points"][row * 3 + 1][i].as_f64().unwrap()) as f32
+            });
+            let start = station(0);
+            let dir = (station(1) - start).normalize();
+            let rot = Rotation::from_axis_angle(&Vector::y_axis(), dir.x.atan2(dir.z))
+                * Rotation::from_axis_angle(&Vector::x_axis(), -dir.y.asin());
+            let up = rot * Vector::y();
+            let right = rot * Vector::x();
+            let origin = start + dir * 6.;
+            let mut world = PhysicsWorld::new();
+            world.select_map("binational_practice").unwrap();
+            let h = world.spawn_vehicle_for_player("rally".into(), [0.; 3], "frs", "red").unwrap();
+            world.configure_vehicle_for_player("rally", tuned).unwrap();
+            let position = origin + up * tuned.nominal_chassis_y(0.);
+            world.bodies[h].set_position(Isometry::from_parts(position.into(), rot), true);
+            world.synchronize_queries();
+            let car = world.vehicles.get_mut("rally").unwrap();
+            car.powertrain.engine_requested = true;
+            car.brake = 1.;
+            for _ in 0..120 { world.step(SIMULATION_DT); }
+            let car = world.vehicles.get_mut("rally").unwrap();
+            car.brake = 0.;
+            car.throttle = 0.55;
+            world.bodies[h].set_linvel(dir * 8., true);
+            let mut grounded = 0;
+            let mut steps = 0;
+            let mut distance = 0.;
+            while steps < 600 && distance < 32. {
+                world.step(SIMULATION_DT);
+                let offset = world.bodies[h].translation() - origin;
+                assert!(offset.dot(&right).abs() < 2.3 && !world.is_defeated("rally"), "{id}: {offset:?}");
+                distance = offset.dot(&dir);
+                steps += 1;
+                if world.wheels[&h].iter().all(|w| w.grounded) { grounded += 1; }
+            }
+            println!("{id}: {distance:.2} m, four-wheel contact {grounded}/{steps}");
+            assert!(distance >= 32. && grounded * 100 >= 95 * steps, "{id}");
+        }
+    }
+
+    #[test]
     fn frs_grade_cost_is_progressive_and_downhill_recovers_speed() {
         let run = |grade: f32| {
             let mut world = flat_world();

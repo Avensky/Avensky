@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Icon, Thumbnail } from "../components/EditorArtwork";
 import { NumberField } from "../components/NumberField";
-import { MAX_LAYOUT_OBJECTS, pieceById, type V3 } from "../document/layoutDocument";
+import { MAX_LAYOUT_OBJECTS, pieceById, type TrolleyLivery, type V3 } from "../document/layoutDocument";
 import {isServiceGarage} from "../document/libraryCatalog";
 import {ServiceGarageControls} from "../models/ServiceGarageControls";
 import { ModelInspector } from "../models/ModelInspector";
@@ -334,6 +334,21 @@ export function LayoutInspector({
               {(item.piece===CARRIER || item.piece===DESTROYER) && <button onClick={()=>useLayoutStore.setState(state=>({
                 focus:"deck",view:"3d",camera:"iso",cameraRevision:state.cameraRevision+1,
               }))}>Deck panorama</button>}
+              {item.trolley && <>
+                <label className="le-color">Trolley paint
+                  <input type="color" value={item.trolley.paint} disabled={item.locked}
+                    onChange={e=>layoutAction(()=>s.update({trolley:{...item.trolley!,paint:e.target.value}}))}/>
+                  <code>{item.trolley.paint}</code>
+                </label>
+                <label>Trolley wrap
+                  <select value={item.trolley.wrap} disabled={item.locked}
+                    onChange={e=>layoutAction(()=>s.update({trolley:{...item.trolley!,wrap:e.target.value as TrolleyLivery["wrap"]}}))}>
+                    <option value="plain">Solid paint</option>
+                    <option value="stripe">Twin stripe</option>
+                    <option value="coast">Pacific wave</option>
+                  </select>
+                </label>
+              </>}
               {item.road && <RoadInspector item={item} />}
               <label className="le-color">
                 Piece color

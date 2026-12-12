@@ -36,6 +36,7 @@ pub(super) fn expand(layout: &mut AuthoredLayout) {
         let (sin, cos) = f64::from(parent.yaw).to_radians().sin_cos();
         for (index, &[x, y, z, ..]) in rows.iter().enumerate() {
             lamps.push(LayoutObject {
+                trolley: None,
                 id: format!("@{}:lamp{index}", parent.id),
                 name: "Highway lamp".into(),
                 piece: "highway-lamp".into(),

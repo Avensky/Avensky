@@ -4,6 +4,16 @@ on:
     paths:
       - "scripts/ci/development-scope*.mjs"
       - 'frontend/src/worldBuilder/**'
+      - 'avenlab-server/src/server/parking*.rs'
+      - 'avenlab-server/src/server/tests/parking.rs'
+      - 'avenlab-server/src/world_sessions/regional_land.rs'
+      - 'avenlab-server/src/world_sessions/horton_signal.rs'
+      - 'frontend/src/net/regionalLand.ts'
+      - 'frontend/tests/unified-*.test.mjs'
+      - 'frontend/tests/regional-garage-trip-route.test.mjs'
+      - 'deploy/staging-access/regional-land.test.mjs'
+      - 'deploy/staging-access/regional-crossing.test.mjs'
+      - 'scripts/prepare-unified-world-sectors.mjs'
       - 'frontend/src/world/*hreeCity*.ts*'
       - 'frontend/src/world/CityScene.tsx'
       - 'frontend/src/world/regional*.ts'
@@ -170,6 +180,8 @@ jobs:
           node --test --test-concurrency=2 tests/regional-*.test.mjs
       - run: node scripts/build-three-city-properties.mjs --check
       - run: node scripts/build-binational-practice.mjs --check
+      - run: node scripts/prepare-unified-world-sectors.mjs --check
+      - run: node --test frontend/tests/unified-*.test.mjs frontend/tests/world-garage-resume.test.mjs frontend/tests/world-transport-requests.test.mjs frontend/tests/regional-tow-yards.test.mjs frontend/tests/regional-garage-trip-route.test.mjs
       - run: node scripts/build-driving-map.mjs binational_practice --check
       - run: node --test frontend/tests/binational-*.test.mjs frontend/tests/baja-california-corridors.test.mjs frontend/tests/city-planning-blocks.test.mjs frontend/tests/san-diego-districts.test.mjs
       - run: node scripts/sync-world-builder-map.mjs
@@ -279,6 +291,14 @@ jobs:
           AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
           AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
         run: node --test deploy/staging-access/regional-coastal.test.mjs
+      - if: steps.scope.outputs.server != 'false'
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml -- regional_land regional_entry regional_rally_frs horton_signal world_resume parking_is_exclusive regional_curb_parking parking_rules
+      - name: Verify mixed regional terrain clients in a shared room
+        if: steps.scope.outputs.server != 'false'
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
+        run: node --test --test-concurrency=1 deploy/staging-access/regional-land.test.mjs deploy/staging-access/regional-crossing.test.mjs
       - name: Drive the district starts, underground ramps and four-lane viaduct with two players
         if: steps.scope.outputs.server != 'false'
         env:

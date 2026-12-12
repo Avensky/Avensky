@@ -170,6 +170,7 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
             let (input_tx, input_rx) = watch::channel::<Option<InputPacket>>(None);
             let frame_tx = crate::snapshot_wire::SnapshotSender::from(frame_tx);
             let snapshot_format = frame_tx.format.clone();
+            let regional_land = frame_tx.regional_land.clone();
             let snapshot_reset=frame_tx.revision.clone();
             let writer_reset=snapshot_reset.clone();
             // A stalled socket cannot hold any game lock. Five-second send
@@ -386,6 +387,14 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                         // negotiations never change the current wire format.
                         if let Some(version) = value.get("version").and_then(Value::as_u64) {
                             if version == 0 || version == u64::from(crate::snapshot_wire::VERSION) {
+                                if let Some(v) = value.get("regional_land").and_then(Value::as_u64) {
+                                    let was_enabled = regional_land.swap(v == 1, std::sync::atomic::Ordering::Relaxed);
+                                    if v == 1 && !was_enabled && approved.is_some()
+                                        && let Ok(room) = server.runtime(&player).await
+                                    {
+                                        room.lock().await.enable_retained_land(&player);
+                                    }
+                                }
                                 snapshot_format.store(version as u8, std::sync::atomic::Ordering::Relaxed);
                                 snapshot_reset.fetch_add(1,std::sync::atomic::Ordering::Relaxed);
                             }

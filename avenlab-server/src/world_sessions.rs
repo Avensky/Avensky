@@ -1,5 +1,8 @@
 //! One immutable map and one isolated Rapier world per occupied game world.
 //! The server's existing 60 Hz scheduler ticks all worlds; idle worlds are dropped.
+mod regional_land;
+pub(crate) mod parking_support;
+mod horton_signal;
 use crate::{
     physics::{PhysicsWorld, SIMULATION_DT},
     spawn::Team,
@@ -28,6 +31,11 @@ pub struct CompletedRound {
     pub players: Vec<RoundPlayerSnapshot>,
 }
 pub struct WorldRuntime {
+    // A saved edit may replace a deck while a disconnected driver retains
+    // this physics room. Never reconfirm that bay using superseded support.
+    pub(crate) saved_parking_support: Option<parking_support::ParkingSupport>,
+    regional_land: Option<regional_land::RegionalStream>,
+    horton: Option<horton_signal::Signal>,
     pub game: SharedGameState,
     pub physics: PhysicsWorld,
     pub round: Option<crate::ctf::CtfRound>,
@@ -52,13 +60,17 @@ impl WorldRuntime {
         };
         let mut game = SharedGameState::new();
         game.room_id = id;
-        Ok(Self::from_parts(game, physics))
+        let mut room = Self::from_parts(game, physics);
+        room.regional_land = regional_land::RegionalStream::installed(&room.physics);
+        Ok(room)
     }
     pub fn from_parts(game: SharedGameState, physics: PhysicsWorld) -> Self {
         let mut regional = regional::Readiness::new(&physics);
         for id in game.clients.keys() { regional.connect(id); }
-        Self { game, physics, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
-            harbor_intel: Default::default(), hub: None, yard: Default::default(), transport: Default::default(), club: Default::default(), regional }
+        // Editor Test Drive uses the same authored approaches as a shared room.
+        let horton = horton_signal::Signal::installed(&physics);
+        Self { game, physics, saved_parking_support: None, regional_land: None, regional, horton, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
+            harbor_intel: Default::default(), hub: None, yard: Default::default(), transport: Default::default(), club: Default::default() }
     }
     pub fn enable_hub(&mut self) { self.hub = Some(crate::hub::Hub::default()); }
     pub fn hub_walking(&self, id: &str) -> bool { self.hub.as_ref().is_some_and(|hub| hub.walking(id)) }
@@ -240,6 +252,7 @@ impl WorldRuntime {
     }
     /// No transport remains for a leased practice body. Clear all held intent.
     pub fn detach(&mut self,id:&str){
+        if let Some(stream) = &mut self.regional_land { stream.forget(id); }
         if self.club.team_race.as_ref().is_some_and(|heat| heat.holds_grid(id)
             || heat.pending_invite().is_some_and(|invite| invite.guest_player == id)) {
             self.withdraw_team_racer(id);
@@ -260,7 +273,10 @@ impl WorldRuntime {
     }
     pub fn resume(&mut self,old:&str,new:&str,connection:&crate::server::Connection)->bool{
         if !self.game.entities.contains_key(old)||!self.physics.vehicles.contains_key(old){return false;}
+        // Keep the replacement socket's freshly admitted terrain window.
+        let regional_land = self.regional_land.take();
         self.leave(new); // Release the temporary admission entity, not the leased body.
+        self.regional_land = regional_land;
         if !self.physics.reassign_player(old,new){return false;}
         if let Some(trial) = self.club.trials.remove(old) {
             self.club.trials.insert(new.into(), trial);
@@ -273,9 +289,13 @@ impl WorldRuntime {
         let mut entity=self.game.entities.remove(old).unwrap();entity.id=new.into();entity.last_packet=None;
         self.game.entities.insert(new.into(),entity);
         self.game.register_client(new.into(),connection.tx.clone(),connection.frame.clone(),connection.input.clone());
+        // Admission starts at the team pad. Queue the retained body's terrain
+        // before spawn_ready instead of waiting up to six simulation ticks.
+        self.update_regional_land(Some(new));
         self.regional.remove(old); self.regional.connect(new); true
     }
     pub fn leave(&mut self, id: &str) {
+        if let Some(stream) = &mut self.regional_land { stream.forget(id); }
         self.regional.remove(id);
         self.withdraw_team_racer(id);
         self.club.trials.remove(id);
@@ -411,6 +431,7 @@ impl WorldRuntime {
         self.service_yard();
         self.regional_before_step();
         self.physics.step(SIMULATION_DT);
+        if self.game.tick % 6 == 0 { self.stream_regional_land(); self.update_horton(); }
         self.regional_after_step();
         self.step_career_trials();
         self.service_roadside();

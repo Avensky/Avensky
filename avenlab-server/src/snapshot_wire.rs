@@ -33,11 +33,12 @@ pub const SNAPSHOT_DIVISOR: u64 = 2; // Physics stays 60 Hz; compact publication
 pub struct SnapshotSender {
     sender: watch::Sender<Option<Arc<PhysicsFrame>>>,
     pub format: Arc<AtomicU8>,
+    pub regional_land: Arc<std::sync::atomic::AtomicBool>,
     pub revision: Arc<AtomicU64>,
 }
 impl From<watch::Sender<Option<Arc<PhysicsFrame>>>> for SnapshotSender {
     fn from(sender: watch::Sender<Option<Arc<PhysicsFrame>>>) -> Self {
-        Self { sender, format: Arc::new(AtomicU8::new(0)), revision: Arc::new(AtomicU64::new(0)) }
+        Self { sender, regional_land: Default::default(), format: Arc::new(AtomicU8::new(0)), revision: Arc::new(AtomicU64::new(0)) }
     }
 }
 impl SnapshotSender {

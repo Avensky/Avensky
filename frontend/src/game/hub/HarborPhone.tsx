@@ -19,10 +19,12 @@ import { JobsBoard } from "./JobsBoard";
 import type { JobsTab } from "./jobsModel";
 import { useCareerTrial } from "./careerJobsModel";
 import { useTeamRace } from "./teamRaceModel";
+import regionalYards from "../../worldBuilder/generation/regionalTowYards.json";
 import { Minimap } from "../../ui/Minimap/Minimap";
 import "./harborPhone.css";
 
 const apps = {
+  travel: { label: "Travel & Recovery", icon: "taxi" },
   jobs: { label: "Jobs", icon: "missions" },
   map: { label: "Map", icon: "map" },
   taxi: { label: "Taxi", icon: "taxi" },
@@ -67,6 +69,21 @@ function AppActions({ tab }: { tab: MenuTab }) {
 function TaxiApp() { return <AppActions tab={useTaxiTab()} />; }
 function RideShareApp() { return <AppActions tab={useRideShareTab()} />; }
 function DispatchApp() { return <AppActions tab={useDispatchTab()} />; }
+function TravelApp({ open }: { open: (app: "taxi" | "rideshare" | "dispatch") => void }) {
+  return <section className="phone-app-page" aria-label="Travel and recovery">
+    <p className="phone-app-status">Arrange a ride, pick up riders, or request roadside assistance. Actual service availability is checked by Dispatch.</p>
+    <button type="button" className="phone-app-row" onClick={() => open("taxi")}><span><strong>Call a taxi</strong><small>Pickup, home garage and tow-yard trips where supported</small></span></button>
+    <button type="button" className="phone-app-row" onClick={() => open("rideshare")}><span><strong>Drive Ride Share</strong><small>Earn fares by transporting players and NPC groups</small></span></button>
+    <button type="button" className="phone-app-row" onClick={() => open("dispatch")}><span><strong>Roadside & towing</strong><small>Rescue requests, player flatbeds and vehicle reclaim</small></span></button>
+    <h2 className="phone-travel-heading">Regional tow yards · planned</h2>
+    <p className="phone-app-status">These seven locations are development plans, not operational pickup destinations. Harbor Tow Yard remains the only current in-game tow-yard service.</p>
+    {regionalYards.yards.map(yard =>
+      <div key={yard.id} className="phone-yard-row">
+        <strong>{yard.name}</strong>
+        <small>{yard.services.join(" · ")} · Not available yet</small>
+      </div>)}
+  </section>;
+}
 function MessagesApp() {
   const [tab] = useFamilyMessageTab();
   return <AppActions tab={tab ?? { id: "messages", label: "Messages", description: "No messages yet.", rows: [] }} />;
@@ -181,6 +198,7 @@ export function HarborPhone() {
             </button>;
           })}
         </div>}
+        {page === "travel" && <TravelApp open={open} />}
         {page === "map" && <Minimap forceExpanded phoneMap />}
         {page === "taxi" && (taxi ? <TaxiApp /> : <p className="phone-app-status">Step out on foot in Harbor Loop to call a taxi.</p>)}
         {page === "jobs" && <JobsBoard field={jobField} selectField={setJobField} harbor={harbor}

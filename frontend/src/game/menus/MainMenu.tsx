@@ -17,6 +17,8 @@ import { createGarageStationNavigation } from "./garageStationNavigation";
 import { GarageEntryHeader } from "../welcome/GarageEntryHeader";
 import { MAIN_MENU_ITEMS } from "./menuItems";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
+import { useSocialStore } from "../../store/social/socialStore";
+import { confirmedResume } from "../preview/worldGarageResume";
 import "./garageMainMenu.css";
 
 const GarageEditor = lazy(() => import("../../worldBuilder/garage/GarageEditor"));
@@ -35,7 +37,7 @@ export function MainMenu() {
     if (useUIStore.getState().screen !== "main") useGarageEditor.setState({ page: null });
   }, []);
   if (departure) return <section className="game-ui garage-drive-hud" aria-label="Leaving the Garage">
-    {departure === "outside" && <div className="garage-drive-status" role="status">Entering the Harbor…</div>}
+    {departure === "outside" && <div className="garage-drive-status" role="status">Entering the world…</div>}
     {!committing && <div className="garage-drive-actions"><GameButton variant="custom" className="garage-drive-action chamfered-frame"
       aria-label="Cancel departure" onPress={() => useGarageParking.getState().cancelDeparture()}>
       <ControlGlyph controller="B" keyboard="Esc" />Cancel
@@ -47,6 +49,12 @@ export function MainMenu() {
 
 function GarageStations() {
   const vehicle = useGarageParkingVehicle();
+  const resumedAt = useSocialStore(({ view }) => {
+    if (!view?.world_resume || !view.main_world_id || (view.regional_world_id != null && view.regional_world_id !== view.main_world_id)) return null;
+    const current = view.worlds?.find(world => world.id === view.main_world_id);
+    return confirmedResume(view.world_resume, view.main_world_id, current?.map);
+  });
+
   const selectedIndex = useUIStore(state => state.selectedMenuIndexById.main);
   const joining = useUIStore(state => state.mainWorldJoining);
   const error = useUIStore(state => state.mainWorldError);
@@ -192,6 +200,8 @@ function GarageStations() {
         </div>)}
       </div>
     </section>
+    {resumedAt && !joining && !error && stationNotice?.index !== selectedIndex &&
+      <p className="garage-menu-notice" role="status">Saved checkpoint · {resumedAt.district_id.replaceAll("_", " ")} · {resumedAt.kind}. Your arrival point may differ.</p>}
     <ScreenNotice message={joining ? undefined : error} role="alert" />
     {joining && <p className="garage-menu-notice"><MenuLoadingStatus>Entering the Harbor…</MenuLoadingStatus></p>}
     {stationNotice?.index === selectedIndex && <p className="garage-menu-notice">
