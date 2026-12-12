@@ -150,6 +150,27 @@ mod tests{
      assert!(height(&colliders, 4.0, 3.05).is_none());
  }
 
+ #[test]
+ fn gray_house_fixtures_cook_and_reload_independently() {
+     let mut count = 0;
+     for asset in assets().iter().filter(|a| a.id.starts_with("gray-house-")) {
+         let mut layout = fixture();
+         layout.objects.truncate(1);
+         let item = &mut layout.objects[0];
+         let model = item.model.as_mut().unwrap();
+         model.asset = asset.id.clone();
+         model.source_sha256 = asset.lods[0].sha256.clone();
+         model.validate().unwrap();
+         item.size = asset.size;
+         item.yaw = 90.0;
+         let data = serde_json::to_vec(&layout).unwrap();
+         let restored: AuthoredLayout = serde_json::from_slice(&data).unwrap();
+         assert!(!spawn(&restored).is_empty(), "{}", asset.id);
+         count += 1;
+     }
+     assert_eq!(count, 9);
+ }
+
  fn loft_fixture() -> (RigidBodySet, ColliderSet) {
      let layout: serde_json::Value = serde_json::from_str(include_str!(
          "../../../frontend/src/worldBuilder/generation/loftInterior13Layout.json")).unwrap();

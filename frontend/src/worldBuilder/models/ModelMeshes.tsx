@@ -68,7 +68,7 @@ function collisionDraws(a: ModelAsset, lining = false) {
 function GarageVisual({ item, ghost, asset, shellKey }: { item: LayoutObject; ghost: boolean; asset?: ModelAsset; shellKey?: string }) {
   const a = asset ?? modelAsset(item.model!.asset)!;
   const reduced = useEditorPreferences(s => s.detail === "low");
-  const lod = reduced && a.id === "gray-house-bed" && assetAvailable(a.lods[1]?.url ?? a.lods[0].url) ? 1 : 0;
+  const lod = reduced && a.id.startsWith("gray-house-") && assetAvailable(a.lods[1]?.url ?? a.lods[0].url) ? 1 : 0;
   const gltf = useLoader(GarageGLTFLoader, assetUrl((a.lods[lod] ?? a.lods[0]).url));
   useEffect(() => {
     if (shellKey) void rememberCityShell(a, gltf.scene, shellKey);
@@ -267,7 +267,7 @@ export function ModelMesh({
   if (fittedCityModels.has(item.model!.asset))
     return wireframe || ghost ? <ModelCollision item={item} wireframe ghost={ghost}/> : null;
   const frontage = generatedFrontage(item);
-  if (proxy || ghost || ((frontage || item.model!.asset === "gray-house-bed" || isLoftInterior13Asset(item.model!.asset)) && !assetAvailable(modelAsset(item.model!.asset)!.lods[0].url))) return <ModelProxy item={item} ghost={ghost} />;
+  if (proxy || ghost || ((frontage || item.model!.asset.startsWith("gray-house-") || isLoftInterior13Asset(item.model!.asset)) && !assetAvailable(modelAsset(item.model!.asset)!.lods[0].url))) return <ModelProxy item={item} ghost={ghost} />;
   if (item.model!.asset.startsWith("tricities-")) return <TriCityVisual key={item.model!.asset} item={item}/>;
   if (item.model!.asset.startsWith("wb-")) return <TransportVisual item={item}/>;
   if (isLandingStageAsset(item.model!.asset)) return <LandingStageVisual item={item} fallback={<ModelProxy item={item}/>}/>;
