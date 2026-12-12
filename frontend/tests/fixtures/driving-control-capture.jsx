@@ -5,7 +5,7 @@ import {ProgressiveParking} from "../../src/ui/Cockpit/mechanical/ProgressivePar
 import {inputRef} from "../../src/store/input/inputStore";
 import {activeAnalogSources,handbrakeAtSend} from "../../src/store/input/deviceAnalog";
 
-export function DrivingControlCapture({vehicle,revision}) {
+export function DrivingControlCapture({vehicle,revision,automatedKeyboard=false}) {
   const [device,setDevice]=useState("keyboard");
   const [status,setStatus]=useState("Ready");
   const [download,setDownload]=useState(null);
@@ -89,7 +89,8 @@ export function DrivingControlCapture({vehicle,revision}) {
         return;
       }
       stop("Capture ready");
-      const data={version:1,basis:"browser-sample",revision,device,samples};
+      const data={version:1,basis:automatedKeyboard ? "simulated-dom" : "browser-sample",
+        ...(automatedKeyboard && {inputOrigin:"playwright-keyboard"}),revision,device,samples};
       setDownload({device,url:URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}))});
     };
     timer.current=setInterval(sample,1000/60);

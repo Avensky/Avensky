@@ -99,7 +99,7 @@ try {
       await mkdir(directory);
       const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
       for (const [direction, key, sign] of [['left', 'a', -1], ['right', 'd', 1]]) {
-        await page.goto(url + '?driving-replay');
+        await page.goto(url + '?driving-replay=playwright-keyboard');
         await page.getByRole('button', { name: 'Record controls' }).click();
         await page.waitForTimeout(180);
         await page.keyboard.down(key);
@@ -112,15 +112,17 @@ try {
         const download = page.waitForEvent('download');
         await page.getByRole('link', { name: 'Save local replay' }).click();
         const file = resolve(directory, direction + '.json');
-        await (await download).saveAs(file);
-        const capture = JSON.parse(await readFile(file, 'utf8'));
+        const recording = await download;
+        const capture = JSON.parse(await readFile(await recording.path(), 'utf8'));
         assert.equal(capture.revision, revision, 'fixture must match the checkout');
         assert.equal(capture.device, 'keyboard');
-        assert.equal(capture.basis, 'browser-sample');
+        assert.equal(capture.basis, 'simulated-dom');
+        assert.equal(capture.inputOrigin, 'playwright-keyboard');
         assert.ok(capture.samples.some(([, steer]) => sign * steer > 0.3));
         assert.ok(capture.samples.every(([, steer]) => sign * steer >= 0));
         assert.ok(capture.samples.some(row => row[5] >= 0.95), 'missing buffered cable');
         assert.deepEqual(capture.samples.at(-1).slice(1), [0, 0, 0, 0, 0]);
+        await recording.saveAs(file);
         console.log(JSON.stringify({ direction, revision, browser: browser.version(),
           input: 'automated keyboard', samples: capture.samples.length, file }));
       }

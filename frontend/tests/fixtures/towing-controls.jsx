@@ -20,8 +20,8 @@ import { encodePackedInput } from '../../src/net/packedInput';
 const entity = { id:'driver', kind:'car', room_id:12, vehicle_id:'sierra',
   position:[0,1,0], rotation:[0,0,0,1], vehicle_mask:0, telemetry_mask:127,
   cockpit_mask:2 << 7, resource_mask:0 };
-const captureControls=new URLSearchParams(window.location.search).has('driving-replay');
-if (captureControls) Object.assign(entity,{vehicle_id:'frs',speed:19,gear:3});
+const replayMode=new URLSearchParams(window.location.search).get('driving-replay');
+if (replayMode!==null) Object.assign(entity,{vehicle_id:'frs',speed:19,gear:3});
 let tick = 0;
 const frame = () => {
   useNetworkStore.getState().setSnapshot({tick:++tick, entities:[{...entity}]},performance.now());
@@ -87,6 +87,6 @@ function Fixture() {
   },[]);
   return <><GameController/><main className="driving-hud"><section className="audit-controls">
     <Steering showStalks={false}/><Pedals/>
-  </section>{captureControls && <DrivingControlCapture vehicle={entity} revision={import.meta.env.VITE_CONTROL_REVISION}/>}<VehicleStatusPage/><CombatNotices/></main>{cockpit && <CockpitPanel/>}</>;
+  </section>{replayMode!==null && <DrivingControlCapture automatedKeyboard={replayMode==='playwright-keyboard'} vehicle={entity} revision={import.meta.env.VITE_CONTROL_REVISION}/>}<VehicleStatusPage/><CombatNotices/></main>{cockpit && <CockpitPanel/>}</>;
 }
 createRoot(document.querySelector('#root')).render(<Fixture/>);

@@ -1145,3 +1145,34 @@ respective file in the Cargo command above. This batch verified DOM input
 and the fixture build only. The local runner lacks the native Rust toolchain
 and Chromium executable. The physical-control tester still owns the first
 human keyboard recording. The two-player red tow-truck gate follows DR-01.
+
+### DR-01 · Identify automated keyboard input in the saved replay
+
+At parent `fa22604c938f90e67c2fe5284a4bf17dc58e320e`, the keyboard
+audit identified Playwright input in its console log, but its saved JSON
+had the same `browser-sample` basis as an operator recording. Each new
+automated keyboard file carries the replay reader's `simulated-dom` basis
+and `inputOrigin: "playwright-keyboard"`. The audit checks these fields
+and the source revision before saving. Historical browser-sample files
+need their collection history to establish who supplied the input.
+
+Changed files are the towing-controls audit script, its two JSX fixtures,
+the physical-controls test and this checkpoint. With Node 24:
+
+```sh
+(cd frontend && node --test --test-concurrency=1 tests/{physical-controls,driving-ebrake-tap,driver-steering,ebrake-isolation,skid-trail}.test.mjs)
+run=$(mktemp -d)
+node frontend/scripts/audit-towing-controls.mjs --build "$run/fixture"
+```
+
+All 38 offline tests passed, including identical simulated keyboard
+gestures in the two recorder modes. Both produced 151 samples and the
+same three buffered pull samples. The standalone fixture built. Chromium's
+executable, the native Rust toolchain and human-device recordings were
+unavailable on this runner.
+
+Next owner is the physical-control tester. Serve the fixture locally
+and record one human keyboard turn and tap using the plain
+`?driving-replay` URL. DR-01 then replays that file on its recorded SHA
+using the Cargo command above. Controller, touch and two-player towing
+acceptance remain open.

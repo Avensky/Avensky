@@ -422,7 +422,8 @@ test("physical switches release contact independently of their confirmed system 
       await act(async()=>root.render(null));
       live();
     });
-    await t.test("capture exports a detected keyboard tap between sample times", async (ctx) => {
+    for (const automatedKeyboard of [false,true]) await t.test(
+      `keyboard tap between samples carries ${automatedKeyboard ? "automated" : "operator fixture"} provenance`, async (ctx) => {
       const {DrivingControlCapture}=await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
       const vehicle={kind:"car",speed:19};
       const now=Math.ceil(performance.now());
@@ -432,7 +433,7 @@ test("physical switches release contact independently of their confirmed system 
       ctx.mock.method(globalThis,"clearInterval",()=>{});
       ctx.mock.method(document,"hasFocus",()=>true);
       const revision=captureRevision();
-      await render(()=>h(DrivingControlCapture,{vehicle,revision}));
+      await render(()=>h(DrivingControlCapture,{vehicle,revision,automatedKeyboard}));
       const button=[...document.querySelectorAll("button")].find(b=>b.textContent==="Record controls");
       await act(async()=>button.click());
       const event=(type,code)=>window.dispatchEvent(new dom.window.KeyboardEvent(type,{code,bubbles:true,cancelable:true}));
@@ -447,13 +448,14 @@ test("physical switches release contact independently of their confirmed system 
       const link=document.querySelector('a[download="frs-keyboard-controls.json"]');
       assert.ok(link,document.querySelector("[role=status]")?.textContent);
       const result=await (await fetch(link.href)).json();
-      assert.equal(result.basis,"browser-sample");
+      assert.equal(result.basis,automatedKeyboard ? "simulated-dom" : "browser-sample");
+      assert.equal(result.inputOrigin,automatedKeyboard ? "playwright-keyboard" : undefined);
       assert.equal(result.revision,revision);
       assert.equal(result.device,"keyboard");
       assert.equal(result.samples.length,151);
       assert.ok(result.samples.every(row=>row[4]===0));
       assert.deepEqual(result.samples.filter(row=>row[5]===1).map(row=>[row[0],row[1]]),[[300,1],[320,1],[340,1]]);
-      saveSimulatedCapture(process.env.AVENSKY_CONTROL_TEST_OUTPUT,result);
+      if (!automatedKeyboard) saveSimulatedCapture(process.env.AVENSKY_CONTROL_TEST_OUTPUT,result);
       await act(async()=>root.render(null));
     });
     await t.test(
