@@ -36,13 +36,17 @@ BATCH_BYTES = 512 * 1024 * 1024
 INTERIOR = Path(__file__).resolve().parent / "manifests/gray-house-bed.json"
 
 
+FINISHES = INTERIOR.with_name("gray-house-finishes.json")
 FURNITURE = INTERIOR.with_name("gray-house-furniture.json")
 
 
 def interior_rows(manifest=INTERIOR):
     rows = {}
     for url, (digest, size) in read_manifest(manifest).items():
-        if not url.startswith("/models/interiors/") or not url.endswith(".glb"):
+        if manifest == FINISHES:
+            if not url.startswith("/textures/interiors/gray-house/") or not url.endswith(".jpg"):
+                raise AssetError("Invalid finish URL")
+        elif not url.startswith("/models/interiors/") or not url.endswith(".glb"):
             raise AssetError("Invalid interior model URL")
         rows[digest] = (url, size)
     return rows
@@ -59,6 +63,7 @@ def objects(rows):
         if kind == "interior":
             if (not isinstance(sha, str) or type(size) is not int
                     or (interior_rows().get(sha, (None, None))[1] != size
+                        and interior_rows(FINISHES).get(sha, (None, None))[1] != size
                         and interior_rows(FURNITURE).get(sha, (None, None))[1] != size)
                     or any(not isinstance(r, dict) or r.get("kind") != kind for r in rows)):
                 raise AssetError("Unapproved interior ticket")
@@ -258,7 +263,9 @@ def main():
     cmd = sub.add_parser("interiors", help="Validate Gray House GLBs and optionally publish")
     cmd.add_argument("source", type=Path)
     cmd.add_argument("--upload", action="store_true")
-    cmd.add_argument("--furniture", action="store_true", help="Send the eight-item furniture and fixture pilot instead of the bed")
+    group = cmd.add_mutually_exclusive_group()
+    group.add_argument("--finishes", action="store_true", help="Send Gray House surface textures")
+    group.add_argument("--furniture", action="store_true", help="Send the eight-item furniture and fixture pilot instead of the bed")
     for action in ("prepare", "issue"):
         cmd = sub.add_parser(action)
         cmd.add_argument("cert", type=Path)
@@ -268,7 +275,7 @@ def main():
     if args.action == "publish":
         return publish(args.source)
     if args.action == "interiors":
-        return interiors(args.source, args.upload, FURNITURE if args.furniture else INTERIOR)
+        return interiors(args.source, args.upload, FINISHES if args.finishes else FURNITURE if args.furniture else INTERIOR)
     batch = json.loads(os.environ["ARCHIVE_BATCH"])
     if args.action == "prepare":
         args.cert.write_bytes(base64.b64decode(os.environ["ARCHIVE_RECIPIENT"], validate=True))
