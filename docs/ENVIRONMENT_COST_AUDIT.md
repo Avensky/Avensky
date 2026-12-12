@@ -937,3 +937,23 @@ navigation and one warm navigation in the same permitted first-person
 museum session at `spawn-red-1` on `sd-city-embarcadero-road-11`.
 Save both Performance exports and resource receipts. Playable timing and
 visual review remain open.
+
+### Museum frame pacing and renderer workload
+
+The paired report includes the Performance recorder's p95 draw calls and
+triangles for each run. These counters help the reviewer spot changes in
+submitted geometry when comparing frame intervals at the same station.
+Each percentile comes from its own recorder series. Older exports without
+the counter report null. A recorded zero remains zero.
+
+Parent `0dbf9f836a72db275f5f1d071339affc6cb1fb5d` omitted both counters.
+On Node 24, `node --test scripts/assets/test_block_capture_pair.mjs` passed
+25 offline tests after the change to that test and
+`scripts/assets/block_capture_pair.mjs`. The synthetic control pairs equal
+20 ms frame p95s with draw-call p95s of 18 and 6. Visual quality remains
+unassessed.
+
+The capture operator's next step is to supply cold and warm Performance
+exports and texture receipts from the same first-person museum station,
+`spawn-red-1` on `sd-city-embarcadero-road-11`. From the repository root,
+run `node scripts/assets/museum_block_capture.mjs "$tested_build_sha" cold.json warm.json pair.json`.

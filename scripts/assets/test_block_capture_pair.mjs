@@ -33,6 +33,23 @@ test("paired exports distinguish delivery, post-ready frames and visual review",
   assert.equal(result.visualQuality, "unassessed");
 });
 
+test("equal frame intervals can represent different rendered workloads", () => {
+  const [cold, warm, pair] = example();
+  const summary = p95 => ({ count: 250, p95 });
+  cold.runs[0].metrics = { drawCalls: summary(18), triangles: summary(3400) };
+  warm.runs[0].metrics = { drawCalls: summary(6), triangles: summary(0) };
+  const compare = () => compareBlockCaptures(cold, warm, pair);
+  const result = compare();
+  assert.equal(result.cold.frameP95Ms, result.warm.frameP95Ms);
+  assert.deepEqual([result.cold.drawCallsP95, result.cold.trianglesP95], [18, 3400]);
+  assert.deepEqual([result.warm.drawCallsP95, result.warm.trianglesP95], [6, 0]);
+  assert.equal(result.visualQuality, "unassessed");
+  delete warm.runs[0].metrics;
+  assert.equal(compare().warm.trianglesP95, null);
+  warm.runs[0].metrics = { drawCalls: { count: 0, p95: 0 } };
+  assert.throws(compare, /drawCalls/);
+});
+
 for (const [label, change, reason] of [
   ["excursion", (_, warm) => { warm.runs[0].timeline[1].location = { chunk: [0, 0], position: [-124, 2, 17], yaw: 0 }; }, /one metre/],
   ["quality", (_, warm) => { warm.runs[0].settings.cityQuality = "low"; }, /conditions differ/],

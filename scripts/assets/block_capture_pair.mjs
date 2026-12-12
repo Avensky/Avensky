@@ -100,7 +100,15 @@ function costs(run) {
       "recorder time in stalls is inconsistent with frame intervals");
     timeInStallsMs = total;
   }
+  function rendererP95(metric) {
+    const summary = run.metrics?.[metric];
+    if (summary === undefined) return null;
+    assert.ok(Number.isSafeInteger(summary?.count) && summary.count > 0 &&
+      Number.isSafeInteger(summary.p95) && summary.p95 >= 0, "invalid renderer summary for " + metric);
+    return summary.p95;
+  }
   return { frames: frames.count, frameP50Ms: frames.p50, frameP95Ms: frames.p95, frameP99Ms: frames.p99,
+    drawCallsP95: rendererP95("drawCalls"), trianglesP95: rendererP95("triangles"),
     stalls100Ms, timeInStallsMs, longestFrameMs, peakSampledTextures: Math.max(...textures) };
 }
 
