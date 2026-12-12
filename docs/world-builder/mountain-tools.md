@@ -1451,3 +1451,29 @@ exited 1 as expected: low car failed and truck passed. **SS-027627 remains
 open.** #542 survey intake supplies one dated, reuse-cleared Via Capri
 pavement strip with frame, datum and wheel-path coverage. A5 then runs the
 same command with that strip in place of the synthetic fixture.
+
+#### Via Capri handoff — detect a survey strip retracing its own pavement
+
+At parent `b37b5713f3053b6178756cd3f5dd1d9daa572f06`, a synthetic
+2% loop with a duplicated pavement span passed for both the low car and
+truck. All triangles kept their local winding as the strip began a second
+lap. Survey intake now runs the existing sculpt overlap check on each
+individual strip before computing wheel support. It reports the strip and
+the two nonadjacent spans sharing pavement area.
+
+The synthetic loop that closes at one shared edge still passes for both
+vehicles. Adding the next row rejects strip 0, spans 0 and 4. The command
+line reproduced both outcomes with the #542 solvers at
+`5e031b66a9fb65d95a0fc3cf0038c9d59920180d`. Changed files are
+`frontend/scripts/mountain-hillside-support.mjs`, its focused test and
+this checkpoint. Reproduce the regression and surrounding suite on Node 24:
+
+```sh
+node --test --test-name-pattern='may close' frontend/tests/mountain-hillside-support.test.mjs
+node --test --test-concurrency=1 frontend/tests/mountain-*.test.mjs frontend/tests/terrain-cut*.test.mjs frontend/tests/scenic-road*.test.mjs
+```
+
+All 139 offline tests and focused lint passed. **SS-027627 remains open.**
+The #542 survey owner supplies the dated, reuse-cleared Via Capri pavement
+strip with a verified frame, datum and wheel-path coverage. A5 then runs
+the hillside support command on that input for the first site-specific result.

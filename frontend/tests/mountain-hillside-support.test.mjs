@@ -283,3 +283,18 @@ test("survey reports retain the observation epoch and reuse reference supplied a
   assert.equal(report.reuseReference,input.reuseReference);
   assert.deepEqual(report.vehicles.map(v=>v.passes),[true,true]);
 });
+
+test("a hillside strip may close at a shared edge but cannot retrace a pavement face",()=>{
+  // A square survey ribbon with mitered corners on a synthetic 2% plane.
+  // Every triangle keeps its winding even after the extra lap begins.
+  const corners=[[0,0,-1,-1],[20,0,1,-1],[20,20,1,1],[0,20,-1,1]];
+  const rows=corners.map(([x,z,dx,dz])=>[-2,0,2].map(offset=>{
+    const east=x+dx*offset;
+    return [east,.02*east,z+dz*offset];
+  }));
+  const loop=[...rows,rows[0]];
+  const input={...fixture,centerXZ:[[4,0],[16,0]],maxRowSpacingM:24,strips:[loop]};
+  assert.equal(hillsideSupport(input,review).passes,true);
+  assert.throws(()=>hillsideSupport({...input,strips:[[...loop,rows[1]]]},review),
+    /strip 0.*spans 0 and 4.*overlap/i);
+});

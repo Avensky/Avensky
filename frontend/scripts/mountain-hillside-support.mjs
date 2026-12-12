@@ -4,6 +4,7 @@ import {readFileSync} from "node:fs";
 import {resolve} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {terrainIndices,terrainPatch} from "../src/worldBuilder/document/terrainGrid.ts";
+import {sculptOverlap} from "../src/worldBuilder/generation/mountain/pavementReview.ts";
 import {reviewSculptTracks} from "../src/worldBuilder/generation/mountain/vehicleReview.ts";
 
 const probes=[
@@ -74,6 +75,8 @@ export function hillsideSupport(input,review) {
     }
     const proposed=terrainPatch("support-"+index,segment,rows,"#888888");
     validateFootprint(proposed.terrain,index);
+    const overlap=sculptOverlap([proposed]);
+    if (overlap) throw Error(`Pavement strip ${index} spans ${overlap.firstRow} and ${overlap.secondRow} overlap in plan`);
     for (let pavementColumn=0;pavementColumn<columns-1;pavementColumn++) tiles.push({proposed,pavementColumn});
   }
   // The profile supplies only the horizontal plan. The collision reader
