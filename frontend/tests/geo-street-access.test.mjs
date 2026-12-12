@@ -112,6 +112,21 @@ const wall = (x, y, z) => colliderBox("Fence", "wall", [x,y,z], [.2,2,.2]);
 const localKit = "street-access-2";
 const localEdge = roadProfile("section-street-2").width / 2;
 
+test("a saved post blocks the circulating lane between the east approach and south socket", async () => {
+  const {blockId, emptyJunctionBlock, placements} = await import("./fixtures/junctionBlock.mjs");
+  const junction = placements[0];
+  const [x,y,z] = junction.cursor;
+  const preview = layout => placeSceneKit(layout, junction.kit, blockId, junction.cursor, 0, 2);
+  // A single-lane Canyon T has an inner radius of 12 m and a 3.65 m lane.
+  const offset = (12 + 3.65/2) / Math.sqrt(2);
+  const saved = parseLayoutText(layoutJSON({...emptyJunctionBlock(), objects:[wall(x+offset,y,z-offset)]}));
+  const before = layoutJSON(saved);
+  assert.throws(() => preview(saved), /circulating lane.*Fence/i);
+  assert.equal(layoutJSON(saved), before);
+  saved.objects[0].position[1] += 4;
+  assert.doesNotThrow(() => preview(saved));
+});
+
 test("Junction Block rejects a saved post in the inbound driving lane", async () => {
   const {blockId, emptyJunctionBlock, placements} = await import("./fixtures/junctionBlock.mjs");
   const [junction, street] = placements;
@@ -403,7 +418,11 @@ test("roundabout preview checks curved walks without reserving the open side of 
   crossing.name="Bike track";
   assert.throws(()=>placeSceneKit(draftWith(crossing),"circle-y",null,center,yaw),
     /sidewalk.*Bike track/i);
-  assert.doesNotThrow(()=>placeSceneKit(draftWith(wall(inside[0],center[1],inside[2])),
+  // The point four metres inward is clear of the walk but lies in the circulating lane.
+  assert.throws(()=>placeSceneKit(draftWith(wall(inside[0],center[1],inside[2])),
+    "circle-y",null,center,yaw), /circulating lane.*Fence/i);
+  const outside=wall(blocked[0]+4*dx/length,center[1],blocked[2]+4*dz/length);
+  assert.doesNotThrow(()=>placeSceneKit(draftWith(outside),
     "circle-y",null,center,yaw));
 });
 

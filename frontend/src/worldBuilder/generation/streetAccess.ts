@@ -189,23 +189,23 @@ function worldPoint(item: LayoutObject, point: V3): V3 {
   return [item.position[0]+c*x+s*z,item.position[1]+y,item.position[2]-s*x+c*z];
 }
 
-function curvedWalkZones(item: LayoutObject) {
+function curvedStripZones(item: LayoutObject, name: "Sidewalk" | "Circulating lane") {
   const {columns,points}=item.terrain!;
-  const expectedColumns = item.name === "Dropped curb return" ? 2 : 3;
-  if (columns !== expectedColumns || points.length < 2 * columns) throw Error("Invalid curved sidewalk grid");
+  const expectedColumns = item.name === "Curved outer sidewalk" ? 3 : 2;
+  if (columns !== expectedColumns || points.length < 2 * columns) throw Error("Invalid roundabout strip grid");
   const world=points.map(point=>worldPoint(item,point));
   const zones:AccessZone[]=[];
   const last=points.length/columns-2;
   const outerEdge = columns - 1;
   for(let row=0;row<=last;row++) {
     const a=row*columns,b=a+columns;
-    const zone=polygonZone("Sidewalk",[
+    const zone=polygonZone(name,[
       [world[a][0],world[a][2]],[world[b][0],world[b][2]],
       [world[b+outerEdge][0],world[b+outerEdge][2]],[world[a+outerEdge][0],world[a+outerEdge][2]],
     ]);
     // The first and last quads meet a street socket. Its existing cycle
     // track may touch the lowered return there, but not elsewhere on the arc.
-    zone.bikeJoin=row===0 || row===last;
+    zone.bikeJoin=name==="Sidewalk" && (row===0 || row===last);
     zones.push(zone);
   }
   return zones;
@@ -231,8 +231,12 @@ function streetFrame(origin: V3, yaw: number, edge: number, span: number) {
 export function checkRoundaboutAccess(existing: LayoutObject[], members: LayoutObject[], pavementY: number) {
   const zones: AccessZone[] = [];
   for (const arm of members) {
+    if (arm.name.startsWith("Circulating lane ") && arm.terrain?.traffic === "one-way") {
+      zones.push(...curvedStripZones(arm, "Circulating lane"));
+      continue;
+    }
     if ((arm.name === "Curved outer sidewalk" || arm.name === "Dropped curb return") && arm.terrain) {
-      zones.push(...curvedWalkZones(arm));
+      zones.push(...curvedStripZones(arm, "Sidewalk"));
       continue;
     }
     if (!arm.piece.startsWith("section-street-")) continue;

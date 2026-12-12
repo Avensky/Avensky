@@ -541,3 +541,31 @@ was `617515eea48194bb2dff137e5fda79773518238c`.
 World Core's next test is the driven east approach through the south
 socket (100, 4, 512), lane 133 to bay N1, reverse into lane 132 and
 forward departure. The editor fixture is ready for that test.
+
+### Junction Block · circulating lane clearance
+
+At parent `072108748351047f23114fc390840fbb4478b3ab`, Canyon T
+placement accepted a saved fence on the circulating lane between the east
+approach and south socket. The rejection test failed before the fix.
+Placement now checks each circulating lane's transformed mesh strips.
+The regression verifies rejection with the saved project intact and accepts
+the overhead control raised 4 m. On a rotated Y junction, a fence just inside
+the walk blocks the lane, while a fence beyond the outer walk clears it.
+
+Changes are in `frontend/src/worldBuilder/generation/streetAccess.ts`,
+`frontend/tests/geo-street-access.test.mjs` and this checkpoint. From
+`frontend`, using Node 24 and the locked dependencies:
+
+```sh
+node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
+node --test --test-name-pattern='street access|Junction Block' tests/world-projects.test.mjs
+node tests/fixtures/junctionBlock.mjs | sha256sum
+```
+
+69 geometry tests and three editor project tests passed offline. Focused
+lint passed. The saved layout digest was
+`0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
+The fetched #520 base was `160cff9bd59b09d1f431bb28122f1b9929976952`.
+World Core's next test on this fixture is the driven east approach through
+the circle and south socket (100, 4, 512), lane 133 into N1, reverse into
+lane 132 and depart. Staging and physical-device acceptance remain open.
