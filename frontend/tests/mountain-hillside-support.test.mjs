@@ -266,6 +266,21 @@ test("a ridge off both chassis centerlines can enter the wheel rectangle",()=>{
     const hit=car.transverse.vertexWorst;
     assert.ok(Math.abs(hit.marginM+.03)<1e-6);
     assert.ok(Math.abs(hit.point[2]-.35)<1e-6);
+    const sign=Math.sign(centerXZ[1][0]-centerXZ[0][0]);
+    for (const [vehicle,base,width] of [[car,2.6,1.6],[truck,6,2]]) {
+      const {stationM,wheelSupport}=vehicle.transverse.vertexWorst;
+      const midX=centerXZ[0][0]+sign*stationM;
+      for (const [axle,offset] of [["rear",-base/2],["front",base/2]]) {
+        const points=wheelSupport[axle];
+        assert.equal(points.length,2);
+        for (const [i,[x,y,z]] of points.entries()) {
+          assert.ok(Math.abs(x-midX-sign*offset)<1e-6);
+          assert.ok(Math.abs(z-sign*(i-.5)*width)<1e-6);
+          const dip=Math.max(0,1-Math.abs(x-4)/.5,1-Math.abs(x-6.6)/.5);
+          assert.ok(Math.abs(y-(.02*x-.05*dip))<1e-6);
+        }
+      }
+    }
     assert.equal(truck.passes,true);
   }
 });

@@ -1502,3 +1502,35 @@ passed. Both command-line controls used the #542 solvers at
 The next site test depends on #542 survey intake providing dated,
 reuse-cleared Via Capri pavement observations with verified frame, datum
 and coverage across the vehicle footprint.
+
+#### Four wheel positions at the limiting mesh vertex
+
+On parent `d5029121349b8927735d1a0d2d0c5cad1b78e05a`, the off-center crest
+report identified the obstruction and clearance margin but omitted the four
+pavement heights used to calculate it. The `transverse.vertexWorst` witness
+now includes `wheelSupport.rear` and `wheelSupport.front`. Each axle lists
+two XYZ points in projected game metres, negative then positive track offset
+relative to travel. They are static mesh samples.
+
+With the synthetic off-center crest and #542 solvers at
+`5e031b66a9fb65d95a0fc3cf0038c9d59920180d`, the uphill low-car pose at
+station 5.3 m has rear supports at X 4.0, Y 0.030 m and front supports at
+X 6.6, Y 0.082 m. Both axles span Z −0.8 to +0.8 m. Clearance at the
+limiting vertex is −0.030 m for the low car; the truck passes, with
++0.176 m at its limiting vertex. The CLI exits 1 for this mixed result.
+
+Changed files are `vehicleReview.ts`, `mountain-hillside-support.test.mjs`
+and this checkpoint. The regression independently checks wheel coordinates
+and heights for both vehicles in both directions. On Node 24, all 139
+offline tests, focused lint and strict module type checking passed.
+
+```sh
+node --test --test-concurrency=1 frontend/tests/mountain-*.test.mjs frontend/tests/terrain-cut*.test.mjs frontend/tests/scenic-road*.test.mjs
+roads="$ROAD_CHECKOUT/frontend/src/worldBuilder/roads"
+node frontend/scripts/mountain-hillside-support.mjs frontend/tests/fixtures/mountain-synthetic-off-center-crest.json "$roads/regionalRoadNetwork.ts" "$roads/roadClearance.ts"
+```
+
+**SS-027627 remains open.** #542 survey intake owns the dated,
+reuse-cleared Via Capri pavement rows, frame, datum and wheel-path coverage.
+A5's smallest site test is to run the same CLI on that segment and inspect
+the four reported support points against its observations.

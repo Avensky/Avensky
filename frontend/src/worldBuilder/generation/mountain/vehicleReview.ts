@@ -59,7 +59,7 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
   type Witness = {stationM:number; segment:number; point:V3; marginM:number};
   let worst: Witness | null = null;
   let midbodyWorst: Witness | null = null;
-  let vertexWorst: Witness | null = null;
+  let vertexWorst: (Witness & {wheelSupport:{rear:V3[]; front:V3[]}}) | null = null;
   const centerCuts = path.slice(1).map((b,i) => read([path[i],b]));
   const crests = centerlineCrestReview(path,centerCuts.map(cut => cut.issue ? [] : cut.path),probe);
   let runStartM=0, runStartSegment=0, runHasPose=false;
@@ -137,7 +137,12 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
             const upper=rl+(rr-rl)*f+(fl-rl)*t+
               Math.max(twist*Math.min(t,f),twist*Math.max(0,t+f-1));
             const marginM=upper+probe.clearanceM-point[1];
-            if (!vertexWorst || marginM<vertexWorst.marginM) vertexWorst={stationM:atM,segment,point,marginM};
+            if (!vertexWorst || marginM<vertexWorst.marginM) {
+              // Each axle pair follows axleAt: negative then positive lateral offset.
+              const wheels=footprint.map(([x,,z],i):V3=>[x,heights[i],z]);
+              vertexWorst={stationM:atM,segment,point,marginM,
+                wheelSupport:{rear:wheels.slice(0,2),front:wheels.slice(2)}};
+            }
           }
         }
       }
