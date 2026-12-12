@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { requestSocial } from "../../net/socialClient";
 import { useSocialStore } from "../../store/social/socialStore";
 import { useUIStore } from "../../store/menus/uiStore";
@@ -6,6 +6,7 @@ import { lapTime } from "./careerJobsModel";
 import { formatAvenBits } from "./hubQuestModel";
 import { raceSummary, raceTeamName, receiveTeamRace, useTeamRace, type RaceTeam } from "./teamRaceModel";
 import type { Progression } from "../../store/alpha/alphaStore";
+import { formatCharacterName } from "../characters/characterName";
 
 const teams: RaceTeam[] = ["red", "blue"];
 
@@ -19,6 +20,9 @@ export function TeamRacePanel({ world, disabled, casual, pay, rookieCup = false,
   action: (action: string, fields?: Record<string, string | number>, drive?: boolean) => Promise<void>;
 }) {
   const view = useTeamRace(s => s.view?.world_id === world ? s.view : null);
+  const teammates = useSocialStore(s => s.view?.teammates);
+  const members = useSocialStore(s => s.view?.worlds.find(entry => entry.id === world)?.members);
+  const [choosingFriend, chooseFriend] = useState(false);
   useEffect(() => {
     if (world === undefined) return;
     let active = true;
@@ -32,6 +36,12 @@ export function TeamRacePanel({ world, disabled, casual, pay, rookieCup = false,
   const racer = heat?.racers.find(row => row.slot === heat.you?.slot);
   const canJoin = !heat || heat.phase === "lobby" || heat.phase === "results";
   const underway = heat && heat.phase !== "results";
+  const invite = heat?.invite;
+  const canInvite = rookieCup && view?.rookie_cup && !reserved && !invite &&
+    (!heat || heat.phase === "results" || (heat.phase === "lobby" && racer));
+  const friendsHere = choosingFriend
+    ? teammates?.filter(friend => friend.online && members?.some(member => member.profile_id === friend.id))
+    : undefined;
   return <article className="jobs-order">
     <h3>{rookieCup ? "Borrowed Keys · Rookie Cup" : "Casual Team Race"}</h3>
     {rookieCup ? <>
@@ -45,15 +55,36 @@ export function TeamRacePanel({ world, disabled, casual, pay, rookieCup = false,
     {world === undefined && <p>Join Harbor Flight &amp; Marina to race.</p>}
     {view && (rookieCup ? !view.rookie_cup : view.formats.length === 0) && <p>This course has no grid for this race.</p>}
     {reserved && <p>The course is reserved for another race. Join once it finishes.</p>}
-    {view && !reserved && canJoin && (!racer || heat?.phase === "results") && <div className="jobs-order-actions team-race-actions">
+    {view && !reserved && !invite && canJoin && (!racer || heat?.phase === "results") && <div className="jobs-order-actions team-race-actions">
       {rookieCup ? view.rookie_cup && <button type="button" disabled={disabled}
         onClick={() => void action("rookie_cup_join", {}, true)}>{heat?.phase === "results" ? "Join another heat" : "Join Rookie Cup"}</button>
         : view.formats.map(size => <button key={size} type="button" disabled={disabled || Boolean(underway && heat?.size !== size)}
           onClick={() => void action("team_race_join", { team_size: size }, true)}>Join {size}v{size}</button>)}
     </div>}
+    {canInvite && <>
+      <button type="button" aria-expanded={choosingFriend} disabled={disabled}
+        onClick={() => chooseFriend(!choosingFriend)}>Invite friend</button>
+      {choosingFriend && <div className="jobs-order-actions" role="group" aria-label="Teammates in this world">
+        {friendsHere?.length ? friendsHere.map(friend => <button key={friend.id} type="button" disabled={disabled}
+          onClick={() => { chooseFriend(false); void action("rookie_cup_invite", { target: friend.id }); }}>
+          Invite {formatCharacterName(friend.name)}
+        </button>) : <p>Meet an accepted teammate in this world to invite them.</p>}
+      </div>}
+    </>}
+    {heat && invite?.state === "received" && <>
+      <p role="status">{formatCharacterName(heat.racers[0]?.name ?? "Your teammate")} invited you to the Rookie Cup.</p>
+      <div className="jobs-order-actions">
+        <button type="button" disabled={disabled}
+          onClick={() => void action("rookie_cup_accept", { heat_id: heat.id }, true)}>Accept and join heat</button>
+        <button type="button" disabled={disabled}
+          onClick={() => void action("rookie_cup_decline", { heat_id: heat.id })}>Decline</button>
+      </div>
+    </>}
+    {invite?.state === "sent" && <p role="status">Waiting for {formatCharacterName(invite.name)}. Their seat is held for two minutes.</p>}
+    {invite?.state === "reserved" && <p>The second seat is reserved for an invited driver.</p>}
     {heat && <>
       <p className="team-race-status" role="status">{raceSummary(heat)}{racer && !rookieCup ? ` · ${raceTeamName(racer.team)}` : ""}</p>
-      {heat.phase === "lobby" && <p>{rookieCup ? "The countdown starts when a second driver joins." :
+      {heat.phase === "lobby" && !invite && <p>{rookieCup ? "The countdown starts when a second driver joins." :
         "The heat starts when both teams are full. The grid holds cars until the start."}</p>}
       {racer?.place != null && heat.phase === "running" && <p>Clear the lane for the other racers. You can return to the marina from Jobs.</p>}
       <div className="team-race-teams">
@@ -76,7 +107,7 @@ export function TeamRacePanel({ world, disabled, casual, pay, rookieCup = false,
         <div className="jobs-order-actions">
           <button type="button" onClick={() => useUIStore.getState().closeOverlay()}>Return to driving</button>
           <button type="button" disabled={disabled} onClick={() => void action("team_race_leave")}>
-            {heat.phase === "running" ? "Forfeit race" : "Leave grid"}
+            {invite?.state === "sent" ? "Cancel invite" : heat.phase === "running" ? "Forfeit race" : "Leave grid"}
           </button>
         </div>}
     </>}
