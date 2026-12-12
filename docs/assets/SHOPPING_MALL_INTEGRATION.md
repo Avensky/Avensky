@@ -2,11 +2,15 @@
 
 ## Current state
 
-This is a prepared private candidate for the existing World Builder. The source
-implementation is under review on `feature/shopping-mall-integration`.
-The descriptor is deliberately `ready:false`, and the pending catalog is outside
-the active private-asset registry. This checkpoint does not establish a deployed
-mall, renderer acceptance, multiplayer acceptance, or physical-phone performance.
+The source implementation merged in [PR #584](https://github.com/Avensky/Avensky/pull/584)
+at `e45d7609f8b2927031184fb9d32a121798908d43`. All eight PR workflows passed.
+[Staging deployment 48935221879](https://github.com/Avensky/Avensky/actions/runs/48935221879)
+published that exact revision at 2026-12-12 05:19:45 UTC and confirmed that the new
+game image accepted WebSockets. This is deployed integration code; the mall
+descriptor remains deliberately `ready:false` pending the activation prerequisites.
+Private publication evidence is recorded below. This checkpoint does not establish
+a playable deployed mall, renderer acceptance, multiplayer mall acceptance, or
+physical-phone performance.
 
 The owner authorized collider creation, integration, and continued work until the
 mall is usable. A dedicated continuation task owns this scope. Before changing
@@ -101,16 +105,46 @@ are in the committed descriptor, standalone delivery manifest, and private
 
 ## Delivery and activation sequence
 
-1. Merge the focused source PR after checks pass, with `ready:false` and the mall
-   absent from `frontend/scripts/staging-private-asset-catalogs.json`.
-2. The main-branch ticket workflow authorizes 43 batches using the established
-   staging publisher. Send the 337 exact registered objects from the private
-   workspace. Collect full GET/readback SHA-256 and length receipts. An issued
-   ticket or local validation is not a remote upload.
-3. Promote `frontend/scripts/staging-shopping-mall.json` into the active registry
-   only after complete current-revision readback.
-4. Install the reviewed deployment helper through the authorized operator-host
-   maintenance connection, then activate the descriptor in a focused change.
+### Verified private publication
+
+[Authorization run 48935221890](https://github.com/Avensky/Avensky/actions/runs/48935221890)
+completed successfully for source `e45d7609f8b2927031184fb9d32a121798908d43`.
+All 43 encrypted batches were received by the private export workspace. Eight
+disjoint sender receipts establish full remote GET/readback for all **337 exact
+objects, 131,131,089 bytes**: 58 visual GLBs, 278 images and one collider payload.
+Every object's length and SHA-256 matched the committed manifest. No transfer
+failed, and no commercial bytes, private keys or readable tickets entered GitHub.
+
+The sanitized [publication receipt](shopping-mall-publication.json) binds the
+complete object set, source commit, authorization run and hashes of the eight
+sender receipts. The combiner rejected partial proof, required exact batch and
+object coverage, matched the source metadata, and passed the committed native
+publication validator before creating that record. The verified catalog is now
+registered in `frontend/scripts/staging-private-asset-catalogs.json`; this registers
+asset access and does not change the descriptor's `ready:false` activation gate.
+
+The publication commit triggers the independent native workflow. Its exact
+private readback and walking results remain pending until that workflow runs;
+the earlier public native job established compilation/contracts only.
+
+The source deployment's separate
+[World asset delivery run 48935221864](https://github.com/Avensky/Avensky/actions/runs/48935221864)
+reported 130 of 175 pre-existing models verified and 45 Three Cities
+`Industrial-*`/`Infill-*` paths with `AccessDenied`. It contained no mall URLs.
+This did not prevent staging publication and is separate from the complete mall
+sender readback; the error alone does not prove whether those older objects are
+missing or their reads are denied. No permissions were changed.
+
+### Remaining activation order
+
+1. Merge the focused verified-publication change after its public checks pass.
+   Keep `ready:false`; the registered files do not by themselves enable the mall.
+2. Inspect the resulting independent native private readback and actual controller
+   replay. Correct real failures before activation.
+3. Install the reviewed deployment helper through the authorized operator-host
+   maintenance connection.
+4. Establish trusted private fixture provisioning for the full staging-mode CI
+   tests, then activate the descriptor in a focused verified change.
 5. Verify the deployed revision, authenticated mall asset requests, actual
    controller walking, two-client contacts and reconnect. Record phone/controller
    evidence separately. Add an approved shared-world parcel only after checking
@@ -163,7 +197,46 @@ workspace. The attempted official browser download was denied by the network,
 and the cloud browser could not access the local preview. No renderer screenshot
 or browser success is claimed from those attempts.
 
-Before `ready:true`, update private-data provisioning for native staging-mode CI
-fixtures such as `deploy/staging-access/session-handoff.test.mjs`; those fixtures
-currently start a staging server without the private mall file. Preserve the
-real staging failure/rollback guarantee rather than weakening it to pass a test.
+Before `ready:true`, provision the exact private collider for native staging-mode
+CI. Both `deploy/staging-access/session-handoff.test.mjs` and the shared
+`driver-fixture.mjs` inherit `AVENSKY_MALL_COLLISION_PATH` and start the actual
+server with `AVENLAB_ENV=staging`. This also affects environment-isolation's
+tech-yard/rail checks, World Builder server checks and mountain-drive checks.
+Changing their environment to `test` would disable the staging session gate and
+remove the behavior under test. Preserve the real startup/rollback guarantee.
+
+The existing trusted-main native workflow can provide the exact collider using
+its read-only, one-object policy after compilation, then execute the unchanged
+tests without AWS credentials in their environment and delete the file afterward.
+The ordinary PR workflows are untrusted, contents-read-only jobs. Their full
+pre-merge tests therefore need an approved trusted candidate execution lane before
+activation; do not grant private fixture access to arbitrary PR code or skip the
+tests to flip the flag. No new credentials, IAM changes or test bypasses were made.
+
+## Shared-world placement proposal
+
+Scene Kit availability does not automatically place the mall in the shared world.
+A measured, unreserved candidate south of Palm Avenue in `binational_practice`
+uses position `[720,2.5,2030]`, yaw `0`, and native size
+`[280.003998,21.45,360]`. Its horizontal footprint is
+X `579.998..860.002`, Z `1860..2220`. Do not apply the regional frame's 0.125
+horizontal geographic scale to the building.
+
+Bounds checks with 4 m clearance found no non-terrain overlap on main
+`ef3fd840eaedbaced6f67948cb6372557848a7f9` or World Core PR #520 head
+`160cff9bd59b09d1f431bb28122f1b9929976952`; 121 terrain samples were dry and
+supported. The terrain range is Y `0.496927..2.390550`. These are source checks,
+not a reserved parcel, rendered approval, or a native replay at this placement.
+
+The north walking approach is `[724,2.5,1960]`; the road-facing apron edge is
+`[724,2.455,1860]`. PR #520's Palm Avenue sidewalk ends about 23.68 m away, and
+the current terrain is about 1.24 m below that apron edge. A supported approach
+and perimeter treatment are required before installation. Preserve the corridor's
+existing road, transit, bay and spawn IDs.
+
+The source map has 2,046 objects and 1,046,397 serialized bytes against limits of
+2,048 objects and 1,046,528 bytes. Inserting the mall Scene Kit alone produces
+1,046,996 bytes, before adding its approach. PR #520 already uses 2,047 objects
+and owns this corridor. Resolve regional packaging with World Core on the accepted
+source before adding a named mall placement; do not overwrite that draft from the
+older main generator. No installed world was modified by this preparation.
