@@ -1,0 +1,27 @@
+{
+  "segment": "Combined crest and crown on a synthetic hillside",
+  "basis": "synthetic",
+  "source": "Six-centimetre crest plus six-centimetre center crown on a one percent uphill tangent",
+  "datum": "Assumed local zero",
+  "frame": "Local test X uphill, Y up, Z across",
+  "surface": "pavement",
+  "units": "projected-game-metres",
+  "maxRowSpacingM": 4,
+  "centerXZ": [
+    [
+      0,
+      0
+    ],
+    [
+      10,
+      0
+    ]
+  ],
+  "strips": [[
+    [[0,0.0,-2],[0,0.0,-0.8],[0,0.0,0],[0,0.0,0.8],[0,0.0,2]],
+    [[3.8,0.038,-2],[3.8,0.038,-0.8],[3.8,0.038,0],[3.8,0.038,0.8],[3.8,0.038,2]],
+    [[5,0.11,-2],[5,0.11,-0.8],[5,0.17,0],[5,0.11,0.8],[5,0.11,2]],
+    [[6.2,0.062,-2],[6.2,0.062,-0.8],[6.2,0.062,0],[6.2,0.062,0.8],[6.2,0.062,2]],
+    [[10,0.1,-2],[10,0.1,-0.8],[10,0.1,0],[10,0.1,0.8],[10,0.1,2]]
+  ]]
+}

@@ -1,0 +1,26 @@
+{
+  "segment": "Synthetic hillside with a skewed depressed shoulder row",
+  "basis": "synthetic",
+  "source": "Analytic 2% grade with one lowered outer pavement vertex",
+  "datum": "Assumed local zero",
+  "frame": "Local test X uphill, Y up, Z across",
+  "surface": "pavement",
+  "units": "projected-game-metres",
+  "maxRowSpacingM": 8,
+  "centerXZ": [
+    [
+      0,
+      0
+    ],
+    [
+      10,
+      0
+    ]
+  ],
+  "maxColumnSpacingM": 6,
+  "strips": [[
+    [[0,0,-1.2],[0,0,0],[0,0,1.2]],
+    [[7.5,0.15,-1.2],[7.5,0.15,0],[2,-0.2,1.2]],
+    [[10,0.2,-1.2],[10,0.2,0],[10,0.2,1.2]]
+  ]]
+}
