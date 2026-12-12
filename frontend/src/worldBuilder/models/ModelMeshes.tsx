@@ -1,3 +1,4 @@
+import { nearbyGrayHouse } from "./grayHouse.ts";
 import { CityExteriorBatch } from "./CityExteriorBatch";
 import { LandingStageBatch, LandingStageVisual } from "./LandingStageBatch";
 import { isLandingStageAsset, landingStageDistance, landingStageLod } from "./landingStageModel";
@@ -68,7 +69,7 @@ function collisionDraws(a: ModelAsset, lining = false) {
 function GarageVisual({ item, ghost, asset, shellKey }: { item: LayoutObject; ghost: boolean; asset?: ModelAsset; shellKey?: string }) {
   const a = asset ?? modelAsset(item.model!.asset)!;
   const reduced = useEditorPreferences(s => s.detail === "low");
-  const lod = reduced && a.id === "gray-house-bed" && assetAvailable(a.lods[1]?.url ?? a.lods[0].url) ? 1 : 0;
+  const lod = reduced && a.id.startsWith("gray-house-") && assetAvailable(a.lods[1]?.url ?? a.lods[0].url) ? 1 : 0;
   const gltf = useLoader(GarageGLTFLoader, assetUrl((a.lods[lod] ?? a.lods[0]).url));
   useEffect(() => {
     if (shellKey) void rememberCityShell(a, gltf.scene, shellKey);
@@ -267,7 +268,7 @@ export function ModelMesh({
   if (fittedCityModels.has(item.model!.asset))
     return wireframe || ghost ? <ModelCollision item={item} wireframe ghost={ghost}/> : null;
   const frontage = generatedFrontage(item);
-  if (proxy || ghost || ((frontage || item.model!.asset === "gray-house-bed" || isLoftInterior13Asset(item.model!.asset)) && !assetAvailable(modelAsset(item.model!.asset)!.lods[0].url))) return <ModelProxy item={item} ghost={ghost} />;
+  if (proxy || ghost || ((frontage || item.model!.asset.startsWith("gray-house-") || isLoftInterior13Asset(item.model!.asset)) && !assetAvailable(modelAsset(item.model!.asset)!.lods[0].url))) return <ModelProxy item={item} ghost={ghost} />;
   if (item.model!.asset.startsWith("tricities-")) return <TriCityVisual key={item.model!.asset} item={item}/>;
   if (item.model!.asset.startsWith("wb-")) return <TransportVisual item={item}/>;
   if (isLandingStageAsset(item.model!.asset)) return <LandingStageVisual item={item} fallback={<ModelProxy item={item}/>}/>;
@@ -348,6 +349,7 @@ export function ModelInstances({
     const middleRadius = threeCityRanges(Infinity, true, touch).middle;
     const nextMiddle: string[] = [];
     const nextPierLevels: Record<string,number> = {};
+    const furniture: { id: string; distance: number }[] = [];
     const loftCandidates: { id: string; asset: string; distance: number }[] = [];
     const nearest: { id: string; asset: string; distance: number; onScreen: boolean }[] = [];
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -357,6 +359,10 @@ export function ModelInstances({
         const definition = modelAsset(asset)!;
         const distance = landingStageDistance(definition, item, local);
         nextPierLevels[id] = landingStageLod(definition, distance, detail, pierLevels[id]);
+        continue;
+      }
+      if (asset.startsWith("gray-house-")) {
+        furniture.push({ id, distance: footprintDistance(item, local) });
         continue;
       }
       if (isLoftInterior13Asset(asset)) {
@@ -377,6 +383,7 @@ export function ModelInstances({
         Object.entries(nextPierLevels).some(([id,lod]) => pierLevels[id] !== lod)) setPierLevels(nextPierLevels);
     nearest.sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id));
     const next = nearest.filter(o => !o.asset.startsWith("tricities-")).slice(0, limit).map(o => o.id);
+    next.push(...nearbyGrayHouse(furniture, detail, fullSet));
     next.push(...detailedLoftPlacements(loftCandidates, detail, fullSet));
     // Keep the city in front of the driver refining even while parked next to
     // several nearer buildings behind the camera.

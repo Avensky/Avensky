@@ -6,7 +6,7 @@ import release from "../scripts/staging-gray-house.json" with {type:"json"};
 
 test("Gray House bed retains placement and collision revision after draft reload", () => {
   const asset = modelAsset("gray-house-bed");
-  assert.deepEqual(asset.lods.map(({url,sha256}) => ({url,sha256})), release.map(({url,sha256}) => ({url,sha256})));
+  assert.deepEqual(asset.lods.map(({url,sha256}) => ({url,sha256})), release.slice(0,2).map(({url,sha256}) => ({url,sha256})));
   const first = addPiece(emptyLayout("gray_house_review"), "prefab-gray-house-bed", [0,0,0]);
   const edited = updatePiece(first, first.objects[0].id, {position:[4,0,2], yaw:90});
   const [bed] = parseLayoutText(layoutJSON(edited)).objects;
