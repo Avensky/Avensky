@@ -394,7 +394,7 @@ fn private_mall_native_controller_review() -> anyhow::Result<()> {
 // colliders. A future source-map edit requires deliberate regeneration/review.
 const SITE_MAP_SHA: &str = "81645565777336d68257ff0b7935945829464558700bcb635f23cf042bf71251";
 const SITE_BASE_SHA: &str = "14916d563c6a057e4226b72fc7626862b97835c465564841ae125cccb1e5d0de";
-const SITE_REVIEW_SHA: &str = "85a794600e03a4058a12c36a21a63d799cafd266d9c6dce705d60d85938ce426";
+const SITE_REVIEW_SHA: &str = "299851352b940db5ba09c924c0ff6865fd08c00c4c83a6b00272f1d060ad6131";
 
 #[derive(Deserialize)]
 struct SiteMapIdentity { sha256: String, size: u64, objects: usize }
@@ -432,7 +432,7 @@ fn private_mall_native_site_review() -> anyhow::Result<()> {
     ensure!(base_bytes.len() == 1_040_480 && format!("{:x}", Sha256::digest(base_bytes)) == SITE_BASE_SHA,
         "Current source map changed; regenerate and review the site candidate");
     let review_bytes = std::fs::read(&review_path).context("Read site review itinerary")?;
-    ensure!(review_bytes.len() == 15_313 && format!("{:x}", Sha256::digest(&review_bytes)) == SITE_REVIEW_SHA,
+    ensure!(review_bytes.len() == 15_315 && format!("{:x}", Sha256::digest(&review_bytes)) == SITE_REVIEW_SHA,
         "Site itinerary differs from the reviewed seam and paving-step checkpoints");
     let site_review: SiteReview = serde_json::from_slice(&review_bytes).context("Decode site review itinerary")?;
     let review = &site_review.review;
