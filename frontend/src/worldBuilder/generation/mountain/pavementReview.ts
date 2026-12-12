@@ -173,14 +173,18 @@ type Interval = {lo:number; hi:number; face:GroundFace};
 
 function layerRange(faces:Iterable<GroundFace>, p:V3) {
   let lower:Surface|undefined, upper:Surface|undefined;
-  for (const {id,triangle,points,det} of faces) {
+  let upperSourceIndex = -1;
+  for (const {id,triangle,points,det,sourceIndex} of faces) {
     const y=height(points,det,p);
     if (!lower || y<lower.y) lower={kind:"terrain",id,triangle,y};
-    if (!upper || y>upper.y) upper={kind:"terrain",id,triangle,y};
+    if (!upper || y>upper.y) {
+      upper={kind:"terrain",id,triangle,y};
+      upperSourceIndex=sourceIndex;
+    }
   }
   const conflictAt:GroundConflict|null=lower && upper && upper.y-lower.y>1e-5
     ? {xz:[p[0],p[2]],lower,upper} : null;
-  return {upper,conflictAt};
+  return {upper,upperSourceIndex,conflictAt};
 }
 
 // The general land survey picks the topmost surface. A contour needs a

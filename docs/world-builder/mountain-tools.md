@@ -1534,3 +1534,39 @@ node frontend/scripts/mountain-hillside-support.mjs frontend/tests/fixtures/moun
 reuse-cleared Via Capri pavement rows, frame, datum and wheel-path coverage.
 A5's smallest site test is to run the same CLI on that segment and inspect
 the four reported support points against its observations.
+
+#### Reproduce the four wheel heights from the input pavement
+
+On `pipeline/mountain-road-tools`, parent
+`b1db2da7d6e652db4ba43576675299fc145e061d`, the limiting vertex report
+gave wheel coordinates alone. The static review now records the original
+triangle used for each wheel height in `transverse.vertexWorst.wheelFaces`,
+in the same axle and lateral order as `wheelSupport`. For hillside inputs,
+`support-N` identifies input strip N. The row, pavement column and triangle
+index refer to that strip's original grid. On a shared edge the report
+names the face that supplied the selected height.
+
+The synthetic off-center crest at station 5.3 m uses faces 18 and 23 at
+the rear and 88 and 93 at the front of the low car. Its limiting margin
+is −0.030 m. The truck has +0.176 m. With the same fixture split into
+two strips, the regression reconstructs all four heights from the named
+input triangles for both vehicles in both directions (within 0.000001 m).
+
+Changed files are `pavementReview.ts`, `collisionTrack.ts`, `vehicleReview.ts`,
+`mountain-hillside-support.test.mjs` and this checkpoint. All 140 offline
+tests, focused lint and strict mountain module type checking passed on
+Node 24. The CLI with #542 solvers at
+`5e031b66a9fb65d95a0fc3cf0038c9d59920180d` exited 0 for the planar
+pavement control and 1 for the low-car obstruction.
+
+```sh
+node --test --test-concurrency=1 frontend/tests/mountain-*.test.mjs frontend/tests/terrain-cut*.test.mjs frontend/tests/scenic-road*.test.mjs
+roads="$ROAD_CHECKOUT/frontend/src/worldBuilder/roads"
+node frontend/scripts/mountain-hillside-support.mjs frontend/tests/fixtures/mountain-synthetic-off-center-crest.json "$roads/regionalRoadNetwork.ts" "$roads/roadClearance.ts"
+```
+
+**SS-027627 remains open.** #542 survey intake owns dated, reuse-cleared Via
+Capri pavement rows with a verified frame, datum and wheel-path coverage.
+Once delivered, A5 can run the same CLI on one segment and check the
+reported faces against its observations. Site and device acceptance remain
+pending.

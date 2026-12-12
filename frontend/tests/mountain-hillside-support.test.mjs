@@ -320,3 +320,29 @@ test("a hillside strip may close at a shared edge but cannot retrace a pavement 
   assert.throws(()=>hillsideSupport({...input,strips:[transpose([...loop,rows[1]])]},review),
     /strip 0.*overlap/i);
 });
+
+test("limiting wheel support heights can be reproduced from the original survey strip faces",()=>{
+  const input=JSON.parse(readFileSync(new URL("./fixtures/mountain-synthetic-off-center-crest.json",import.meta.url)));
+  const [rows]=input.strips;
+  const strips=[rows.slice(0,5),rows.slice(4)];
+  for (const centerXZ of [input.centerXZ,input.centerXZ.toReversed()]) {
+    for (const vehicle of hillsideSupport({...input,centerXZ,strips},review).vehicles) {
+      const {wheelSupport,wheelFaces}=vehicle.transverse.vertexWorst;
+      for (const axle of ["rear","front"]) {
+        for (const [i,[x,y,z]] of wheelSupport[axle].entries()) {
+          const {tileId,row,pavementColumn:col,faceIndex}=wheelFaces[axle][i];
+          const grid=strips[["support-0","support-1"].indexOf(tileId)];
+          const cell=row*(grid[0].length-1)+col;
+          assert.equal(Math.floor(faceIndex/2),cell);
+          const a=grid[row][col], b=grid[row+1][col], c=grid[row][col+1], d=grid[row+1][col+1];
+          const [p,q,r]=faceIndex%2===0 ? [a,b,c] : [c,b,d];
+          const det=(q[0]-p[0])*(r[2]-p[2])-(r[0]-p[0])*(q[2]-p[2]);
+          const u=((x-p[0])*(r[2]-p[2])-(z-p[2])*(r[0]-p[0]))/det;
+          const v=((z-p[2])*(q[0]-p[0])-(x-p[0])*(q[2]-p[2]))/det;
+          assert.ok(Math.min(u,v,1-u-v)>-1e-6);
+          assert.ok(Math.abs(y-((1-u-v)*p[1]+u*q[1]+v*r[1]))<1e-6);
+        }
+      }
+    }
+  }
+});

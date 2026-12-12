@@ -15,6 +15,12 @@ export function collisionTrackReader(tiles: readonly {proposed: LayoutObject; pa
     return {...proposed, terrain:{...grid,columns:2,points}};
   });
   const surface = terrainPointReview(pavement);
+  function originalFace({sourceIndex,triangle}:{sourceIndex:number; triangle:number}) {
+    const {proposed,pavementColumn}=tiles[sourceIndex];
+    const row=Math.floor(triangle/2);
+    const faceIndex=2*(row*(proposed.terrain!.columns-1)+pavementColumn)+triangle%2;
+    return {tileIndex:sourceIndex,tileId:proposed.id,row,pavementColumn,faceIndex};
+  }
   function coverageIssue(span: ReturnType<typeof surface.reviewSpan>, segment: number, segmentStartM: number) {
     if (span.conflictAt) return {issue:"conflicting-surfaces",segment,witness:span.conflictAt} as const;
     if (span.unknownM>1e-9) return {issue:"coverage-gap",segment,segmentStartM,gaps:span.gaps} as const;
@@ -47,12 +53,7 @@ export function collisionTrackReader(tiles: readonly {proposed: LayoutObject; pa
           if (lengthM<.001) {
             const toM=segmentStartM+t*length;
             const midpoint=t-lengthM/(2*length);
-            const faces=surface.supportAtFraction(a,b,midpoint).map(({sourceIndex,triangle})=>{
-              const {proposed,pavementColumn}=tiles[sourceIndex];
-              const row=Math.floor(triangle/2);
-              const faceIndex=2*(row*(proposed.terrain!.columns-1)+pavementColumn)+triangle%2;
-              return {tileIndex:sourceIndex,tileId:proposed.id,row,pavementColumn,faceIndex};
-            });
+            const faces=surface.supportAtFraction(a,b,midpoint).map(originalFace);
             return {issue:"short-interval",segment:i-1,fromM:toM-lengthM,toM,lengthM,x,z,faces} as const;
           }
         }
@@ -66,6 +67,11 @@ export function collisionTrackReader(tiles: readonly {proposed: LayoutObject; pa
     const {upper,conflictAt}=surface(x,z);
     return conflictAt ? undefined : upper?.y;
   };
-  return Object.assign(read,{supportHeight,axleMeshStations:surface.axleMeshStations,sectionCoverageIssue,
+  const wheelSupport=(x:number,z:number)=>{
+    const {upper,upperSourceIndex,conflictAt}=surface(x,z);
+    if (upper && !conflictAt)
+      return {y:upper.y,face:originalFace({sourceIndex:upperSourceIndex,triangle:upper.triangle})};
+  };
+  return Object.assign(read,{supportHeight,wheelSupport,axleMeshStations:surface.axleMeshStations,sectionCoverageIssue,
     axleClearanceExtrema:surface.axleClearanceExtrema,nearbyVertices:surface.nearbyVertices});
 }

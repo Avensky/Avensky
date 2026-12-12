@@ -59,7 +59,9 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
   type Witness = {stationM:number; segment:number; point:V3; marginM:number};
   let worst: Witness | null = null;
   let midbodyWorst: Witness | null = null;
-  let vertexWorst: (Witness & {wheelSupport:{rear:V3[]; front:V3[]}}) | null = null;
+  type Wheel = NonNullable<ReturnType<typeof read.wheelSupport>>;
+  type Axles<T> = {rear:T[]; front:T[]};
+  let vertexWorst: (Witness & {wheelSupport:Axles<V3>; wheelFaces:Axles<Wheel["face"]>}) | null = null;
   const centerCuts = path.slice(1).map((b,i) => read([path[i],b]));
   const crests = centerlineCrestReview(path,centerCuts.map(cut => cut.issue ? [] : cut.path),probe);
   let runStartM=0, runStartSegment=0, runHasPose=false;
@@ -123,8 +125,9 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
       let corners: number[] | undefined;
       if (along >= firstPose && along <= lastPose) {
         const footprint=[...axleAt(along-halfBase),...axleAt(along+halfBase)];
-        const heights=footprint.map(([x,,z])=>read.supportHeight(x,z));
-        if (heights.every((y): y is number=>y!==undefined)) {
+        const supports=footprint.map(([x,,z])=>read.wheelSupport(x,z));
+        if (supports.every((support): support is Wheel=>support!==undefined)) {
+          const heights=supports.map(support=>support.y);
           corners=heights;
           const [rl,rr,fl,fr]=heights, twist=rl-rr-fl+fr;
           for (const point of read.nearbyVertices(footprint)) {
@@ -141,7 +144,8 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
               // Each axle pair follows axleAt: negative then positive lateral offset.
               const wheels=footprint.map(([x,,z],i):V3=>[x,heights[i],z]);
               vertexWorst={stationM:atM,segment,point,marginM,
-                wheelSupport:{rear:wheels.slice(0,2),front:wheels.slice(2)}};
+                wheelSupport:{rear:wheels.slice(0,2),front:wheels.slice(2)},
+                wheelFaces:{rear:supports.slice(0,2).map(s=>s.face),front:supports.slice(2).map(s=>s.face)}};
             }
           }
         }
