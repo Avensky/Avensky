@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { buildUnifiedSectorPackage, openSectorReader } from "../../scripts/prepare-unified-world-sectors.mjs";
 import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
 import { buildDrivingMap, distance } from "../src/navigation/lanes/drivingLanes.ts";
 import { locateLane, lanePath, routePoints } from "../src/navigation/lanes/laneRoute.ts";
@@ -80,4 +83,60 @@ test("garage diagnostic separates a passed target plane from a lateral miss",asy
   assert.equal(crossed.acquired,true);
   assert.equal(crossed.reason,"target-plane");
   assert.throws(()=>evaluateWaypoint(path,1,3,4,0),/positive finite/);
+});
+
+test("two readers retain every garage-to-Palm road owner across outbound and return sector windows",t=>{
+  const {objects}=JSON.parse(readFileSync(installed)).authored_layout;
+  const map=buildDrivingMap(objects);
+  const bay=objects.find(o=>o.id==="curb-park-bin-ib-palm-3-0-0");
+  const start=locateLane(map,{x:1536.044,z:2435.048},Math.PI/2,"road","bi-internacional-deck-0");
+  const end=locateLane(map,{x:bay.position[0],y:bay.position[1],z:bay.position[2]});
+  const path=lanePath(map,start,end);
+  assert.ok(path,"no retained route for the sector rehearsal");
+
+  const temp=mkdtempDisposableSync(join(tmpdir(),"avensky-garage-route-sectors-"));
+  t.after(()=>temp.remove());
+  const manifest=buildUnifiedSectorPackage({out:temp.path});
+  const cellFor=lane=>{
+    const x=(lane.start.x+lane.end.x)/2;
+    const z=(lane.start.z+lane.end.z)/2;
+    return "s_"+Math.floor(x/manifest.cell_m)+"_"+Math.floor(z/manifest.cell_m);
+  };
+  const cells=[...new Set(path.map(i=>cellFor(map.lanes[i])))];
+  assert.deepEqual(cells,["s_3_4","s_2_4","s_1_3"],
+    "route sectors changed; review the native replay boundary sequence");
+  for(let i=1;i<cells.length;i++){
+    const previous=cells[i-1].slice(2).split("_").map(Number);
+    const current=cells[i].slice(2).split("_").map(Number);
+    assert.ok(Math.abs(current[0]-previous[0])<=1 && Math.abs(current[1]-previous[1])<=1,
+      "route skips an adjacent sector window");
+  }
+
+  const outbound=openSectorReader(temp.path);
+  const returning=openSectorReader(temp.path);
+  const verify=(reader,indices)=>{
+    for(const index of indices){
+      const lane=map.lanes[index];
+      const window=reader.load(cellFor(lane));
+      assert.equal(window.world_map,manifest.world_map);
+      assert.equal(window.source_map_sha256,manifest.source_map_sha256);
+      assert.equal(window.objects.filter(o=>o.id===lane.road).length,1,
+        lane.road+" missing from "+window.cell);
+    }
+    return reader.snapshot();
+  };
+  const returnDepartureWindow=verify(returning,path.toReversed());
+  const outboundPalmWindow=verify(outbound,path);
+  assert.equal(outboundPalmWindow.cell,cells.at(-1));
+  assert.equal(returnDepartureWindow.cell,cells[0]);
+  assert.equal(outbound.snapshot().cell,cells.at(-1),
+    "the returning reader changed the outbound player's window");
+  assert.equal(returning.snapshot().cell,cells[0],
+    "the outbound reader changed the returning player's window");
+  assert.ok(outboundPalmWindow.objects.some(o=>o.id===bay.id),
+    "Palm parking bay is absent from the final route window");
+  const root=new URL("../../",import.meta.url);
+  const revision=execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}).trim();
+  t.diagnostic(JSON.stringify({revision,worldMap:manifest.world_map,
+    sourceSha256:manifest.source_map_sha256,cells,lanes:path.length}));
 });

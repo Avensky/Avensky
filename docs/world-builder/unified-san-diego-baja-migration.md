@@ -1241,3 +1241,30 @@ follower and records all four wheel contacts plus chassis clearance. Then run
 the distinct 3448 → 3518 Otay tie. Only after both pass should World Core drive
 the same stock BRZ from the original garage spawn to the Imperial Beach bay,
 park, quit and reconnect. Staging and physical-device acceptance remain open.
+
+### First district trip · retained route sector-window rehearsal
+
+On parent `4b7cf7bac11f03ffd4491ba2f5bedce85e1bb162`, the retained
+departure-seam-to-Palm route crosses sector cells `s_3_4`, `s_2_4` and
+`s_1_3` in that order. The new offline rehearsal opens one sector reader for
+the outbound player and another for the returning player. At the midpoint of
+each of the 20 directed route lanes, the current reader loads that cell and
+requires exactly one copy of the lane's road owner. Both readers retain the
+same `binational_practice` world identity and source archive digest while
+their snapshots remain independent. The Palm window contains
+`curb-park-bin-ib-palm-3-0-0`.
+
+Current main `6766b9a136a20c8205248531531b6d0b7235416c` does not include
+this route-specific rehearsal. From an isolated checkout, run:
+
+```sh
+node --test --test-concurrency=1 frontend/tests/regional-garage-trip-route.test.mjs
+node --test --test-concurrency=1 frontend/tests/{regional-garage-trip-route,unified-land-stream,unified-sector-packaging,world-garage-resume}.test.mjs
+```
+
+This is an offline migration and streaming fixture. It does not establish
+moving wheel contact, chassis clearance, a native two-player crossing,
+parking, quit/reconnect, staging or physical-device acceptance. The native
+replay owner still runs 184 → 188 first and the distinct 3448 → 3518 tie
+second. After both gates and forward progression pass, World Core uses the
+same stock BRZ from the original garage spawn for the driven trip and restore.
