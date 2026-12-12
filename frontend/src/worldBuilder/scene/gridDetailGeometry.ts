@@ -1,3 +1,4 @@
+import { islandGarden } from "./islandGarden.ts";
 import { Color } from "three";
 import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
 import { gridCorner } from "../roads/gridCorners.ts";
@@ -13,7 +14,8 @@ export function gridDetails(items:LayoutObject[],low=false,network=items) {
   const positions:number[]=[],colors:number[]=[],owners:string[]=[];
   const tint=new Color();
   for(const item of items){
-    if(!item.id.startsWith("bin-horton-"))continue;
+    const garden=item.piece.startsWith("circle-garden-");
+    if(!garden && !item.id.startsWith("bin-horton-"))continue;
     const angle=item.yaw*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
     const [w,h,d]=item.size,[x,y,z]=item.position;
     function tri(color:string,a:V3,b:V3,k:V3){
@@ -28,6 +30,7 @@ export function gridDetails(items:LayoutObject[],low=false,network=items) {
       tri(color,a,b,k);
       tri(color,a,k,f);
     }
+    if(garden){islandGarden(item,low,tri);continue;}
     if(isGridReturn(item)){
       const n=low?10:24;
       const arc=(i:number,inset=0,top=h):V3=>{

@@ -1,6 +1,10 @@
+import { checkRoundaboutAccess, checkStreetAccess, streetAccess, streetAccessKits } from "./streetAccess.ts";
+import { districtKit, districtKits } from "./districtKits.ts";
+import { parkKit, parkKits } from "./parkKits.ts";
 import { cargoQuayFreeboard, harborVesselFit, mooredHarborVessel } from "./harborVessel.ts";
 import { isWaterRegion, waterSurfaceAt } from "./waterRegions.ts";
 import { snapKitSockets } from "../mapKit/sockets.ts";
+import { circleKits, roundabout } from "./roundabouts.ts";
 import { turningStreet, turningStreetTemplates } from "./turningStreets.ts";
 import { degrees, makePieceObject, parseLayout, pieceById, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { scopeChildKind, selectionBounds } from "../document/layoutScopes.ts";
@@ -105,6 +109,16 @@ export function reusableSceneGroups(base: WorldLayout) {
 }
 
 export function sceneTemplate(base: WorldLayout, kitId: string) {
+  const district=districtKits.find(entry=>entry.id===kitId);
+  if(district)return {name:district.name,use:district.use,objects:districtKit(district.id),prefix:"scene-"+district.id,sourceId:null};
+  const park=parkKits.find(entry=>entry.id===kitId);
+  if(park) return {name:park.name,use:park.use,objects:parkKit(park.id),prefix:"scene-"+park.id,sourceId:null};
+  const access = streetAccessKits.find(entry => entry.id === kitId);
+  if (access) return { name: access.name, use: access.use, objects: streetAccess(access.lanes),
+    prefix: "scene-" + access.id, sourceId: null };
+  const circle=circleKits.find(entry=>entry.id===kitId);
+  if(circle) return {name:circle.name,use:circle.use,objects:roundabout(circle),
+    prefix:"scene-"+circle.id,sourceId:null};
   const road=turningStreetTemplates.find(entry=>entry.id===kitId);
   if(road) return {name:road.name,use:road.use,objects:turningStreet(road.id,"turn",[0,0,0],0,8.5,true).objects,
     prefix:"scene-"+road.id,sourceId:null};
@@ -155,14 +169,20 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
     const a=degrees*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
     return [p[0]*c+p[2]*s,p[1],-p[0]*s+p[2]*c];
   };
+  const access = streetAccessKits.find(entry => entry.id === kitId);
+  const circle = circleKits.some(entry => entry.id === kitId);
   if (magnetRadius > 0) {
     let best: {distance:number; yaw:number; origin:V3} | undefined;
-    for (const member of template.objects.filter(o => o.terrain?.traffic === "street-approach")) {
+    for (const member of template.objects.filter(o => o.terrain?.traffic === "street-approach" ||
+        ((circle || access) && o.piece.startsWith("section-street-")))) {
       const offset = rotate(member.position,yaw);
       const desired = origin.map((v,i) => v+offset[i]) as V3;
       const hit = snapKitSockets({...member,yaw:yaw+member.yaw}, desired, base.objects, magnetRadius);
-      if (!hit || (best && hit.distance >= best.distance)) continue;
+      // The inner (-Z) end of each profile is already connected to the splitter.
+      if (!hit || (circle && hit.lock.moving!==1) || (best && hit.distance >= best.distance)) continue;
       const groupYaw = hit.yaw - member.yaw;
+      // Avoid reversing a circle across the street or moving a lot to the opposite side.
+      if ((circle || access) && Math.cos((groupYaw-yaw)*Math.PI/180)<=0) continue;
       const attached = rotate(member.position,groupYaw);
       best = {distance:hit.distance, yaw:groupYaw, origin:hit.position.map((v,i)=>v-attached[i]) as V3};
     }
@@ -178,6 +198,8 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
     }
     return { ...member, id: id + "-" + (i + 1), yaw: degrees(yaw + member.yaw), position };
   });
+  if (access) checkStreetAccess(base.objects, access.lanes, origin, yaw, objects);
+  if (circle) checkRoundaboutAccess(base.objects, objects, origin[1]);
   const objectIds = objects.map(o => o.id);
   const updatedGroups = kind ? [...groups, { id, name: template.name, kind, parentId: owner, objectIds }]
     : groups.map(g => g.id === owner ? { ...g, objectIds: [...g.objectIds, ...objectIds] } : g);

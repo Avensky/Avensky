@@ -483,3 +483,333 @@ test("retired Fleet projects preserve hosted identity, old layout-only slots and
     assert.equal((await projects.listWorldProjects()).length, 2);
   });
 });
+
+test("street access rejection, retry and undo preserve a named project after reopening", async () => {
+  await withEditor(async ({ load, actions, projects, layout, builder, dom }) => {
+    const base = source();
+    base.authored_layout.objects[0].position = [15, 0, 0];
+    const project = await actions.createWorldProject({ name: "Street access", source: base });
+    const id = project.id;
+    const before = await projects.readWorldProject(id);
+    const { doc, past, future } = layout.getState();
+    const { SceneKitPlacement } = await load("worldBuilder/panels/SceneKitPlacement.tsx");
+    const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
+    // The editor state and storage are under test. JSDOM has no canvas renderer.
+    dom.window.HTMLCanvasElement.prototype.getContext = () => null;
+    const root = createRoot(document.getElementById("root"));
+    const entered = [];
+    const button = name => {
+      const control = [...document.querySelectorAll('[role="button"]')].find(b => b.textContent.trim() === name);
+      assert.ok(control, name);
+      return control;
+    };
+    const press = name => act(async () => button(name).click());
+    try {
+      await act(async () => root.render(h(SceneKitPlacement, {
+        base: doc, parentId: null, enter: group => entered.push(group),
+      })));
+      const menu = document.querySelector(".ww-scene-kit select");
+      await act(async () => {
+        menu.value = "street-access-2";
+        menu.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      const expectConflict = async conflict => {
+        await press("Preview on plan");
+        assert.match(document.querySelector('[role="alert"]')?.textContent ?? "", conflict);
+        assert.equal(useValleyPreview.getState().preview, null);
+        assert.equal(layout.getState().doc, doc);
+        assert.equal(layout.getState().past, past);
+        assert.equal(layout.getState().future, future);
+        assert.deepEqual(await projects.readWorldProject(id), before);
+      };
+      await expectConflict(/entrance/i);
+
+      const focused = () => document.activeElement.closest('[role="button"]')?.textContent.trim();
+      const coordinates = () => [...document.querySelectorAll(".ww-scene-kit input")].map(field => field.value);
+      const original = coordinates();
+      await press("Pick on plan");
+      assert.equal(focused(), "Cancel site selection");
+      const back = new Event("avenlab:cancel-authoring", { cancelable: true });
+      const lateSite = () => new CustomEvent("avenlab:pick-scene-site", { cancelable: true, detail: [177, 233] });
+      const lateAfterBack = lateSite();
+      await act(async () => { window.dispatchEvent(back); window.dispatchEvent(lateAfterBack); });
+      assert.equal(lateAfterBack.defaultPrevented, false, "a cancelled picker consumed the next map tap");
+      assert.equal(back.defaultPrevented, true);
+      assert.equal(focused(), "Pick on plan");
+      assert.deepEqual(coordinates(), original);
+      await press("Pick on plan");
+      const lateAfterCancel = lateSite();
+      await act(async () => { button("Cancel site selection").click(); window.dispatchEvent(lateAfterCancel); });
+      assert.equal(lateAfterCancel.defaultPrevented, false);
+      assert.equal(focused(), "Pick on plan");
+      assert.deepEqual(coordinates(), original);
+      // With the site at z = 12 the wall starts at x = 9, outside the entrance.
+      // Shift the street one metre to leave only the bike track obstructed.
+      for (const [x, conflict] of [[3, /sidewalk/i], [2, /bike track/i]]) {
+        await press("Pick on plan");
+        const blocked = new CustomEvent("avenlab:pick-scene-site", { cancelable: true, detail: [x, 12] });
+        await act(async () => { window.dispatchEvent(blocked); });
+        assert.equal(focused(), "Preview on plan");
+        await expectConflict(conflict);
+      }
+      await press("Pick on plan");
+      const site = new CustomEvent("avenlab:pick-scene-site", { cancelable: true, detail: [-30, 12] });
+      const duplicateSite = lateSite();
+      await act(async () => { window.dispatchEvent(site); window.dispatchEvent(duplicateSite); });
+      assert.equal(site.defaultPrevented, true);
+      assert.equal(duplicateSite.defaultPrevented, false);
+      assert.equal(focused(), "Preview on plan");
+      const fields = document.querySelectorAll(".ww-scene-kit input");
+      assert.deepEqual([fields[0].value, fields[2].value], ["-30", "12"]);
+
+      layout.setState({ cursor: [-45, 0, 0] });
+      await press("Use editor cursor");
+      await press("Preview on plan");
+      assert.equal(document.activeElement.textContent.trim(), "Adjust placement");
+      const cancel = new Event("avenlab:cancel-authoring", { cancelable: true });
+      await act(async () => {
+        const place = button("Place scene");
+        window.dispatchEvent(cancel);
+        place.click();
+      });
+      assert.equal(cancel.defaultPrevented, true);
+      assert.deepEqual(entered, [], "a queued confirm after Back must not place the street");
+      assert.equal(focused(), "Preview on plan");
+      await press("Preview on plan");
+      await act(async () => {
+        const place = button("Place scene");
+        button("Adjust placement").click();
+        place.click();
+      });
+      assert.deepEqual(entered, [], "a queued confirm after Adjust must not place the street");
+      assert.equal(focused(), "Preview on plan");
+      assert.equal(useValleyPreview.getState().preview, null);
+      assert.equal(layout.getState().past, past);
+      assert.equal(layout.getState().doc, doc);
+      assert.deepEqual(entered, []);
+
+      await press("Preview on plan");
+      const preview = useValleyPreview.getState().preview;
+      assert.equal(preview.addedPieces.length, 15);
+      assert.equal(layout.getState().doc, doc);
+      await press("Place scene");
+      assert.deepEqual(entered, [preview.groupId]);
+      assert.equal(layout.getState().past.length, past.length + 1);
+      assert.equal(layout.getState().doc.objects.length, doc.objects.length + 15);
+    } finally {
+      await act(async () => root.unmount());
+    }
+    assert.equal(useValleyPreview.getState().preview, null);
+    layout.getState().undo();
+    assert.equal(layout.getState().doc, doc);
+    assert.equal(await actions.saveActiveWorldProject(), true);
+    assert.deepEqual((await projects.readWorldProject(id)).document, before.document);
+    layout.getState().redo();
+    const savedLayout = layoutJSON(layout.getState().doc);
+    assert.equal(await actions.saveActiveWorldProject(), true);
+    assert.equal(layoutJSON((await projects.readWorldProject(id)).document.authored_layout), savedLayout);
+    assert.equal(await actions.returnToWorldProjects(), true);
+    await actions.openWorldProject(id);
+    const reopened = layout.getState().doc;
+    assert.equal(reopened, layout.getState().saved);
+    assert.equal(layoutJSON(reopened), savedLayout);
+    assert.equal(reopened.objects.filter(o => o.piece === "parking-bay").length, 8);
+    assert.deepEqual(reopened.groups.at(-1).objectIds, reopened.objects.slice(1).map(o => o.id));
+    assert.equal(builder.getState().doc.source_revision, "installed-revision-kept-verbatim");
+  });
+});
+
+test("street access cannot apply a stale preview while another project on the same map opens", async () => {
+  await withEditor(async ({ load, actions, projects, layout, dom }) => {
+    const base = source();
+    base.authored_layout.groups = [
+      { id: "district", name: "Harbor", kind: "district", parentId: null, objectIds: [] },
+      ...["west", "east"].map(id => ({ id, name: id, kind: "block", parentId: "district", objectIds: [] })),
+    ];
+    const first = await actions.createWorldProject({ name: "First", source: base });
+    const other = await projects.persistWorldProject(makeWorldProject({ name: "Second", source: source() }));
+    const { doc, past } = layout.getState();
+    const { SceneKitPlacement } = await load("worldBuilder/panels/SceneKitPlacement.tsx");
+    const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
+    dom.window.HTMLCanvasElement.prototype.getContext = () => null;
+    const root = createRoot(document.getElementById("root"));
+    const entered = [];
+    const button = name => [...document.querySelectorAll('[role="button"]')].find(b => b.textContent.trim() === name);
+    try {
+      layout.setState({ cursor: [-45, 0, 0] });
+      const show = parentId => act(async () => root.render(h(SceneKitPlacement, {
+        base: doc, parentId, enter: group => entered.push(group),
+      })));
+      await show("west");
+      const menu = document.querySelector(".ww-scene-kit select");
+      await act(async () => {
+        menu.value = "street-access-2";
+        menu.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await act(async () => button("Preview on plan").click());
+      assert.ok(useValleyPreview.getState().preview);
+      const place = button("Place scene");
+      // Selection changes before the replacement layout arrives or React renders.
+      await act(async () => {
+        projects.activateWorldProject(other.project);
+        place.click();
+      });
+      assert.deepEqual(entered, []);
+      assert.equal(layout.getState().doc, doc);
+      assert.equal(layout.getState().past, past);
+      assert.equal(useValleyPreview.getState().preview, null);
+      assert.equal(button("Place scene"), undefined);
+      await act(async () => button("Preview on plan").click());
+      assert.equal(useValleyPreview.getState().preview, null);
+      await act(async () => projects.activateWorldProject(first));
+      await act(async () => button("Pick on plan").click());
+      await act(async () => {
+        projects.activateWorldProject(other.project);
+        const stalePick = new CustomEvent("avenlab:pick-scene-site", { cancelable: true, detail: [25, 75] });
+        window.dispatchEvent(stalePick);
+        assert.equal(stalePick.defaultPrevented, false, "ignore the previous project's pending pick before render");
+      });
+      const fields = document.querySelectorAll(".ww-scene-kit input");
+      assert.deepEqual([fields[0].value, fields[2].value], ["-45", "0"]);
+      const latePick = new CustomEvent("avenlab:pick-scene-site", { cancelable: true, detail: [0, 0] });
+      await act(async () => { window.dispatchEvent(latePick); });
+      assert.equal(latePick.defaultPrevented, false);
+      assert.equal(button("Cancel site selection"), undefined);
+      await act(async () => projects.activateWorldProject(first));
+      await act(async () => button("Preview on plan").click());
+      assert.ok(useValleyPreview.getState().preview, "a fresh review is available on return");
+      await show("east");
+      assert.equal(useValleyPreview.getState().preview, null, "changing block clears the review");
+      await act(async () => button("Pick on plan").click());
+      await show("west");
+      const oldAnchor = new CustomEvent("avenlab:pick-scene-site", { cancelable: true, detail: [0, 0] });
+      await act(async () => { window.dispatchEvent(oldAnchor); });
+      assert.equal(oldAnchor.defaultPrevented, false, "discard the previous block's pending site pick");
+      await act(async () => button("Preview on plan").click());
+      await act(async () => button("Place scene").click());
+      const groups = layout.getState().doc.groups;
+      assert.deepEqual(groups.filter(group => group.parentId === "west").map(group => group.id), entered);
+      assert.equal(entered.length, 1);
+      assert.equal(groups.some(group => group.parentId === "east"), false);
+      assert.equal(layout.getState().past.length, past.length + 1);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+});
+
+test("district link review belongs to the selected named project", async () => {
+  await withEditor(async ({ load, actions, projects, layout }) => {
+    const { landscapeRoad } = await load("worldBuilder/generation/lakeAster.ts");
+    const base = source();
+    const roads = [[-90,-50],[50,90]].map(([a,b],i) =>
+      landscapeRoad([[a,5,0],[b,5,0]], "street-"+i, () => "District street"));
+    base.authored_layout.objects = roads.flat();
+    base.authored_layout.groups = roads.map((pieces,i) => ({
+      id: "district-"+i, name: "District "+i, kind: "district", parentId: null,
+      objectIds: pieces.map(o => o.id),
+    }));
+    const first = await actions.createWorldProject({ name: "First", source: base });
+    const secondSource = structuredClone(base);
+    for (const group of secondSource.authored_layout.groups) group.id = "new-"+group.id;
+    const other = await projects.persistWorldProject(makeWorldProject({ name: "Second", source: secondSource }));
+    const { doc, past } = layout.getState();
+    const { ConnectDistricts } = await load("worldBuilder/panels/DistrictTools.tsx");
+    const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
+    const root = createRoot(document.getElementById("root"));
+    const entered = [];
+    const button = label => [...document.querySelectorAll('[role="button"]')].find(b => b.textContent.trim() === label);
+    try {
+      await act(async () => root.render(h(ConnectDistricts, { base: doc, enter: id => entered.push(id) })));
+      await act(async () => button("Preview road link").click());
+      const apply = button("Add road link");
+      assert.ok(apply, document.body.textContent);
+      await act(async () => {
+        projects.activateWorldProject(other.project);
+        apply.click();
+      });
+      assert.deepEqual(entered, []);
+      assert.equal(layout.getState().past, past);
+      assert.equal(layout.getState().doc, doc);
+      assert.equal(useValleyPreview.getState().preview, null);
+      await act(async () => button("Preview road link").click());
+      assert.equal(useValleyPreview.getState().preview, null);
+      await act(async () => projects.activateWorldProject(first));
+      await act(async () => button("Preview road link").click());
+      const previousApply = button("Add road link");
+      await act(async () => {
+        projects.activateWorldProject(other.project);
+        projects.activateWorldProject(first);
+        previousApply.click();
+      });
+      assert.deepEqual(entered, []);
+      assert.equal(layout.getState().past, past);
+      assert.equal(useValleyPreview.getState().preview, null);
+      await act(async () => button("Preview road link").click());
+      const fresh = useValleyPreview.getState().preview;
+      await act(async () => button("Add road link").click());
+      assert.deepEqual(entered, [fresh.id]);
+      assert.equal(layout.getState().past.length, past.length+1);
+      layout.getState().undo();
+      assert.equal(layout.getState().doc, doc);
+      await act(async () => actions.openWorldProject(other.project.id));
+      const secondDoc = layout.getState().doc;
+      await act(async () => root.render(h(ConnectDistricts, { base: secondDoc, enter: id => entered.push(id) })));
+      await act(async () => button("Preview road link").click());
+      const newReview = useValleyPreview.getState().preview;
+      assert.ok(newReview, document.body.textContent);
+      assert.equal(newReview.base, secondDoc);
+      assert.deepEqual([newReview.from,newReview.to], ["new-district-0","new-district-1"]);
+      assert.equal(layout.getState().doc, secondDoc);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+});
+
+test("Junction Block saves snapped placement and reopens both directed trips", async () => {
+  const { blockId, junctionBlockLayout, emptyJunctionBlock } = await import("./fixtures/junctionBlock.mjs");
+  const storage = new MemoryStorage();
+  const base = source();
+  base.cell = [2048, 2048];
+  base.authored_layout = emptyJunctionBlock();
+  const project = writeStoredWorldProject(makeWorldProject({ name: "Junction Block", source: base }), storage);
+  const placed = parseLayoutText(junctionBlockLayout());
+  writeStoredWorldProject(updateWorldProjectDocument(project, base, placed), storage);
+  const reopened = readStoredWorldProject(project.project.id, storage);
+  const doc = reopened.document.authored_layout;
+  assert.equal(layoutJSON(doc), layoutJSON(placed));
+  assert.equal(reopened.document.source_revision, base.source_revision);
+  const circle = doc.groups.find(g => g.id === "scene-circle-t-1");
+  const access = doc.groups.find(g => g.id === "scene-street-access-2-1");
+  assert.equal(circle.parentId, blockId);
+  assert.equal(access.parentId, blockId);
+  const owned = doc.objects.filter(o => access.objectIds.includes(o.id));
+  assert.equal(owned.filter(o => o.piece === "parking-bay").length, 8);
+  const bay = owned.find(o => o.id === "scene-street-access-2-1-7");
+  assert.equal(bay.name, "Visitor parking · N1");
+  assert.ok(Math.hypot(bay.position[0] - 112.01, bay.position[1] - 4.008, bay.position[2] - 487.9) < .001);
+
+  const { buildDrivingMap } = await import("../src/navigation/lanes/drivingLanes.ts");
+  const { lanePath } = await import("../src/navigation/lanes/laneRoute.ts");
+  const graph = buildDrivingMap(doc.objects);
+  const east = "scene-circle-t-1-7", south = "scene-circle-t-1-34", street = "scene-street-access-2-1-1";
+  assert.ok(circle.objectIds.includes(east) && circle.objectIds.includes(south));
+  assert.ok(access.objectIds.includes(street));
+  const lane = (road, match) => {
+    const index = graph.lanes.findIndex(l => l.road === road && match(l));
+    assert.ok(index >= 0, road);
+    return { lane: index, t: .5 };
+  };
+  const trips = [
+    [lane(east, l => l.end.x < l.start.x), lane(street, l => l.end.z < l.start.z)],
+    [lane(street, l => l.end.z > l.start.z), lane(east, l => l.end.x > l.start.x)],
+  ];
+  for (const [from, to] of trips) {
+    const path = lanePath(graph, from, to);
+    assert.ok(path, "no directed route after reopening");
+    const roads = path.map(index => graph.lanes[index].road);
+    assert.ok(roads.includes(south));
+    assert.ok(roads.some(id => doc.objects.find(o => o.id === id)?.name.startsWith("Circulating lane")));
+  }
+});

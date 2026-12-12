@@ -1,3 +1,5 @@
+import { industryPieces, ladder } from "../industry/catalog.ts";
+import { parkPieces } from "../props/parkPieces.ts";
 import { CLASSIC_FLEET_MAP, installedMapId } from "../../store/selection/worldCatalogCore.ts";
 import {currentRidgePavement} from "../generation/westRidgePavement.ts";
 import { lampStations } from "../generation/highwayLamps.ts";
@@ -38,6 +40,7 @@ import {
   validateVehicle,
   type VehiclePlacement,
 } from "../vehicles/vehicleCatalog.ts";
+import { plantingPieces } from "../planting/catalog.ts";
 import { EXTRA_PIECES, isServiceGarage } from "./libraryCatalog.ts";
 import { validateSpawns, type LayoutSpawn } from "./spawnDocument.ts";
 import { validateLayoutGroups } from "./layoutScopes.ts";
@@ -154,6 +157,9 @@ const RAW_PIECES: Piece[] = [
   ...roadProfilePieces,
   ...controlPieces,
   ...stagingSceneryPieces,
+  ...plantingPieces,
+  ...parkPieces,
+  ...industryPieces, ladder,
   guideMarker,
   ...fencePieces,
   ...VEHICLE_ASSETS.map((a) => ({

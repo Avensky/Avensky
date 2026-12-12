@@ -1,3 +1,8 @@
+import { CoolingVapor } from "../industry/CoolingVapor";
+import { useWorksMeshes } from "../industry/privateIndustry";
+import { SiteModels } from "../industry/Industry";
+import { usePlantPack } from "../planting/privatePlants";
+import { firstStreetPack, streetPalm } from "../planting/catalog";
 import {BoulevardArrows} from "./BoulevardArrows";
 import {streetPlanting,isScenicRoad} from "../roads/scenicBoulevard";
 import { RegionalTransit } from "./RegionalTransit";
@@ -26,6 +31,8 @@ import { useParcelPack } from "./parcelPack";
 import { ExchangeBlock, ParcelBuildings, RegionalDetail } from "./RegionalDetail";
 import { freewaySurfaceParts, isRoadFinish } from "../generation/freewayPaint";
 import { paintedParts } from "../generation/regionDetail";
+import { PlantInstances } from "../planting/PlantInstances";
+import { hasPlanting, isPlantBrush } from "../planting/verges";
 import { GrassCover } from "./GrassCover";
 import { isGrass } from "../generation/grass";
 import { FixtureLights } from "./PassLights";
@@ -246,6 +253,7 @@ export const LayoutInstances = memo(function LayoutInstances({
   hiddenIds?: ReadonlySet<string>;
 }) {
   const visibleObjects = useVisibleObjects(objects, hiddenIds);
+  const plantingObjects=useMemo(()=>visibleObjects.filter(o=>o.id!==exclude || isPlantBrush(o)),[visibleObjects,exclude]);
   const controls=useMemo(()=>visibleObjects.filter(o=>o.id!==exclude),[visibleObjects,exclude]);
   const map = useWorldStore(s => s.map);
   const network=live && map?.map_id==="binational_practice"?map.authored_layout?.objects:undefined;
@@ -267,9 +275,10 @@ export const LayoutInstances = memo(function LayoutInstances({
     ? visibleObjects.filter(o=>o.id!==exclude && o.piece==="downtown-signal-head") : [],
     [limitCityScenery,live,collisionOnly,wireframe,visibleObjects,exclude]);
   const detailed=!wireframe && !collisionOnly;
+  const works=useWorksMeshes(useMemo(()=>controls.filter(o=>!isAutomaticGate(o)&&!geographicTreeDefinition(o)),[controls]),detailed);
   const stagedScenery = useVisibleObjects(useMemo(() => detailed
-    ? objects.filter(item => item.id !== exclude && !isAutomaticGate(item) && stagingSceneryFor(item.piece) && !geographicTreeDefinition(item))
-    : [], [objects, exclude, detailed]), hiddenIds);
+    ? objects.filter(item => item.id !== exclude && !works.loaded.has(item.piece) && !isAutomaticGate(item) && stagingSceneryFor(item.piece) && !geographicTreeDefinition(item))
+    : [], [objects, exclude, detailed, works.loaded]), hiddenIds);
   const boatBanks = useMemo(() => {
     const rows: LayoutObject[] = [], hullsByRow = new Map<string, LayoutObject[]>(), owners = new Map<string, string>();
     if (detailed) for (const row of objects) {
@@ -286,6 +295,7 @@ export const LayoutInstances = memo(function LayoutInstances({
   const visibleHulls = useMemo(() => visibleBanks.flatMap(row => boatBanks.hullsByRow.get(row.id)!),
     [visibleBanks, boatBanks]);
   const lowDetail = useEditorPreferences(s=>s.detail==="low");
+  const cooling=useMemo(()=>detailed&&!lowDetail?controls.filter(o=>o.piece==="works-046"):[],[controls,detailed,lowDetail]);
   const transit=useTransitArt(visibleObjects,exclude,detailed && !lowDetail);
   const fronts=useMemo(()=>detailed && !lowDetail
     ? visibleObjects.filter(o=>o.id!==exclude && o.piece==="parcel-shop") : [],
@@ -331,6 +341,10 @@ export const LayoutInstances = memo(function LayoutInstances({
   const field = useTerrainField(detailed && !lowDetail && terrain.some(naturalSurface));
   const pines = useVisibleObjects(scenerySources.pines, hiddenIds);
   const palms = useVisibleObjects(scenerySources.palms, hiddenIds);
+  const {count:plantCount}=usePlantPack(palms.length>0);
+  const helios=useMemo(()=>plantCount>=firstStreetPack ? palms.map(o=>({
+    ...o,piece:streetPalm(o.id,o.size[1],plantCount).id,
+  })) : [],[palms,plantCount]);
   const trees = useVisibleObjects(scenerySources.trees, hiddenIds);
   const rocks = useVisibleObjects(scenerySources.rocks, hiddenIds);
   const water = useVisibleObjects(useMemo(() => live && detailed
@@ -350,14 +364,14 @@ export const LayoutInstances = memo(function LayoutInstances({
       objects
         .filter(
           (o) =>
-            !boatBanks.hullsByRow.has(o.id) && !transit.replaced.has(o.id) && o !== block && !(showParcels && parcelFiles?.[parcelIndex(o.piece)!]) && !(detailed && o.piece==="highway-lamp") &&
+            !works.loaded.has(o.piece) && !boatBanks.hullsByRow.has(o.id) && !transit.replaced.has(o.id) && o !== block && !(showParcels && parcelFiles?.[parcelIndex(o.piece)!]) && !(detailed && o.piece==="highway-lamp") &&
             !(live && detailed && (o.piece==="pass-light" || o.piece==="pass-flicker")) &&
             !(o.piece===LIFT && (live || detailed)) &&
             !(live && (o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && (o.piece==='excavated-waterfall' || o.piece==='coastal-water-visual')))) &&
             (collisionOnly || wireframe || (o.piece !== "harbor-liner" && o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && !stagingSceneryFor(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road")) &&
-            !(detailed && (isGridReturn(o) || isBikeLink(o))) &&
+            !(detailed && (o.piece.startsWith("circle-garden-") || isGridReturn(o) || isBikeLink(o))) &&
             !(detailed && o.piece==="regional-stop") &&
-            !(detailed && (scenicProp(o) || isGrass(o))) && !fences?.shapes.has(o.piece) && !tunnels?.hidden.has(o.id) &&
+            !(detailed && (scenicProp(o) || isGrass(o) || o.piece.startsWith("plant-"))) && !fences?.shapes.has(o.piece) && !tunnels?.hidden.has(o.id) &&
             !o.road &&
             !o.model &&
             !o.vehicle &&
@@ -375,7 +389,7 @@ export const LayoutInstances = memo(function LayoutInstances({
               !(live && detailed && (item.piece==="lamp" || item.piece==="pass-marker") && part===item.parts.at(-1)))
             .map((part) => ({ item, part }));
         }),
-    [objects, exclude, collisionOnly, wireframe, limitCityScenery, live, detailed, lowDetail, fences, tunnels, regional, block, showParcels, parcelFiles, tile, transit.replaced, transit.fittedBore,boatBanks],
+    [works.loaded,objects, exclude, collisionOnly, wireframe, limitCityScenery, live, detailed, lowDetail, fences, tunnels, regional, block, showParcels, parcelFiles, tile, transit.replaced, transit.fittedBore,boatBanks],
   );
   const [boxes, pavement, asphalt, wetAsphalt, walks, banks, facades, inlandWater] = useMemo(() => {
     const asphalt:Instance[]=[],wetAsphalt:Instance[]=[],walks:Instance[]=[],banks:Instance[]=[];
@@ -455,9 +469,12 @@ export const LayoutInstances = memo(function LayoutInstances({
         <TerrainSurface item={item} field={field} wireframe={wireframe} asphalt={cityAsphaltTerrain(item)?tile:null} rain={cityAsphaltTerrain(item)?roadRain:undefined} photo={transit.photo} neighbours={item.terrain?.trail && field ? terrain : undefined}
           concrete={item.terrain?.points.length===4 && streetFinish(item)==="concrete"?tile:null}/>
       </group>)}
+      <SiteModels works={works} onSelect={onSelect}/>
+      {!!cooling.length && <CoolingVapor towers={cooling} animate={!!live}/>}
+      {detailed && plantingObjects.some(hasPlanting) && <PlantInstances objects={plantingObjects} low={lowDetail} network={network} onSelect={onSelect}/>}
       {detailed && visibleObjects.some(isGrass) && <GrassCover objects={visibleObjects} onSelect={onSelect}/>}
       {!!geographicTrees.length && <GeographicTrees items={geographicTrees} low={lowDetail} live={live} onSelect={onSelect}/>}
-      {!!palms.length && <ScenicProps items={palms} pine species="coastal-feather-palm" adaptive={!lowDetail} live={live} onSelect={onSelect}/>}
+      {helios.length>0 ? <PlantInstances objects={helios} onSelect={onSelect}/> : !!palms.length && <ScenicProps items={palms} pine species="coastal-feather-palm" adaptive={!lowDetail} live={live} onSelect={onSelect}/>}
       {!!trees.length && <ScenicProps items={trees} pine broadleaf adaptive={!lowDetail} live={live} onSelect={onSelect}/>}
       {!!pines.length && <ScenicProps items={pines} pine detailed={!lowDetail} live={live} onSelect={onSelect}/>}
       {!!rocks.length && <ScenicProps items={rocks} pine={false} onSelect={onSelect}/>}
@@ -679,7 +696,8 @@ export function PieceModel({
       {fences ? <FenceModel kit={fences} item={item} ghost={ghost}/> : item.terrain && (!collisionOnly || item.solid) ? <TerrainSurface item={item} field={field} wireframe={wireframe}/> :
        bank ? <StagingSceneryPlacements items={bank} live={false} low={detail==="low"} limitCityScenery={false}
          renderFallback={boat=><SceneryProxy item={boat}/>}/> :
-       selected && isGrass(item) && !wireframe ? null :
+       item.piece.startsWith("plant-") && !isPlantBrush(item) && !wireframe && !collisionOnly ? <PlantInstances objects={[item]} local/> :
+       selected && (isGrass(item)||isPlantBrush(item)) && !wireframe ? null :
        geographicTree && !ghost && !wireframe && !collisionOnly ? <GeographicTreePreview item={item} definition={geographicTree} low={detail === "low" && !forceDetail}/> :
        scenicProp(item) && !wireframe && !collisionOnly ? <ScenicProps items={[item]} local pine={item.piece!=="scenic-rock"} species={item.piece} broadleaf={item.piece==="street-tree"}/> :
        item.piece === "harbor-liner" && !wireframe && !collisionOnly && !ghost ?

@@ -1,4 +1,5 @@
-import { pieceById, type LayoutObject } from "../document/layoutDocument.ts";
+import { accessHeadroom, geographicWalkHeight, overlaps, projectsPastFootprint, type Site } from "./urbanFootprint.ts";
+import { partTransform, pieceById, type LayoutObject } from "../document/layoutDocument.ts";
 import { shop } from "./cityParcels.ts";
 import { building } from "./downtownBlocks.ts";
 import { colliderBox } from "./excavation.ts";
@@ -6,7 +7,6 @@ import { fixtureDamage } from "./fixturePieces.ts";
 import { geoLandmark } from "./geoLandmarks.ts";
 
 type Point=[number,number];
-type Site={x:number;z:number;u:number;v:number;w:number;d:number};
 type Landmark="depot"|"tower"|"museum"|"plaza";
 
 // u,v runs along the frontage. The inward normal is -v,u. Faces are
@@ -14,14 +14,6 @@ type Landmark="depot"|"tower"|"museum"|"plaza";
 const yaw=(s:Site)=>Math.atan2(s.v,-s.u)*180/Math.PI;
 function lot(e:Site,along:number,setback:number,w:number,d:number):Site {
   return {u:e.u,v:e.v,w,d,x:e.x+e.u*along-e.v*(setback+d/2),z:e.z+e.v*along+e.u*(setback+d/2)};
-}
-
-// The separating axes of both rectangles matter on diagonal streets.
-// An edge with zero depth works as a finite line segment as well.
-function overlaps(a:Site,b:Site) {
-  const reach=(s:Site,u:number,v:number)=>Math.abs(s.u*u+s.v*v)*s.w+Math.abs(s.u*v-s.v*u)*s.d;
-  const apart=(u:number,v:number)=>2*Math.abs((a.x-b.x)*u+(a.z-b.z)*v)>=reach(a,u,v)+reach(b,u,v)-1e-6;
-  return !apart(a.u,a.v) && !apart(-a.v,a.u) && !apart(b.u,b.v) && !apart(-b.v,b.u);
 }
 
 function segment([x,z]:Point,[a,b]:Point):Site {
@@ -45,7 +37,7 @@ function streets(ring:Point[]):Site[] {
 }
 
 export function fillBlock(id:string,ring:Point[],height:(x:number,z:number)=>number,seed:number,
-    landmark?:Landmark,obstacles:[Point,Point][]=[]):LayoutObject[] {
+    landmark?:Landmark,obstacles:[Point,Point][]=[],aprons:readonly Site[]=[]):LayoutObject[] {
   const edges=streets(ring),taken:Site[]=[],items:LayoutObject[]=[];
   // Spurs may lie inside a face without appearing in its perimeter ring.
   const obstructions=obstacles.map(([a,b])=>segment(a,b));
@@ -63,8 +55,11 @@ export function fillBlock(id:string,ring:Point[],height:(x:number,z:number)=>num
       const dz=edge.v*edge.w/2;
       if((edge.z-dz>s.z)!==(edge.z+dz>s.z) && edge.x+(s.z-edge.z)*edge.u/edge.v>s.x)inside=!inside;
     }
+    // The actual junction pad can project beyond the 8 m street buffer
+    // on a diagonal. It already includes the landing, so do not pad it again.
+    if(!inside || aprons.some(pad=>overlaps(s,pad)))return false;
     const spaced={...s,w:s.w+4.2,d:s.d+4.2};
-    return inside && taken.every(other=>!overlaps(spaced,other)) && !obstructions.some(e=>overlaps(buffer,e));
+    return taken.every(other=>!overlaps(spaced,other)) && !obstructions.some(e=>overlaps(buffer,e));
   }
 
   // Keep the shop floor level and extend the solid foundation down to the
@@ -76,13 +71,31 @@ export function fillBlock(id:string,ring:Point[],height:(x:number,z:number)=>num
     const base=Math.max(...ground),o=make(base);
     o.yaw=yaw(s);
     o.position[1]=base;
+    // Low trim can cross a walk even when the structural lot fits. Use
+    // individual parts so an isolated door does not reserve an entire facade.
+    const frontage:Site[]=[];
+    for(const part of o.parts){
+      if(!projectsPastFootprint(part))continue;
+      const {position:[x,y,z],size:[w,h,d]}=partTransform(o,part);
+      const outline={...s,x,z,w,d};
+      const corners=[];
+      for(const a of [-w/2,w/2])for(const b of [-d/2,d/2])
+        corners.push(height(x+a*s.u-b*s.v,z+a*s.v+b*s.u));
+      // Imported walks sit 12 cm above the road. Include decorative
+      // geometry within the 3 m access envelope, even without a collider.
+      const halfRise=Math.abs(part.rise??0)*o.size[1]/2;
+      if(y-h/2-halfRise>=Math.max(...corners)+geographicWalkHeight+accessHeadroom || y+h/2+halfRise<=Math.min(...corners))continue;
+      if(!fits(outline))return false;
+      frontage.push(outline);
+    }
     const slab=o.parts[0],bottom=(slab.position[1]-slab.size[1]/2)*o.size[1];
     const depth=base-Math.min(...ground)+.27;
     if(depth+bottom>0){
       const h=Math.max(.002,(depth+bottom)/o.size[1]);
       o.parts.push({shape:"box",size:[1,h,1],position:[0,bottom/o.size[1]-h/2,0],color:"#897e73",solid:true});
     }
-    taken.push(s);items.push(o);
+    taken.push(s,...frontage);items.push(o);
+    return true;
   }
 
   // Give the landmark first pick of street frontage, independently of the
@@ -92,8 +105,7 @@ export function fillBlock(id:string,ring:Point[],height:(x:number,z:number)=>num
       for(const e of edges)for(const offset of [0,-.18,.18,-.32,.32]){
         const site=lot(e,offset*e.w,13,w,d);
         if(!fits(site))continue;
-        place(site,base=>geoLandmark(landmark,id+"-landmark",[site.x,base,site.z],w,d,yaw(site)));
-        break search;
+        if(place(site,base=>geoLandmark(landmark,id+"-landmark",[site.x,base,site.z],w,d,yaw(site))))break search;
       }
     }
   }
@@ -111,10 +123,9 @@ export function fillBlock(id:string,ring:Point[],height:(x:number,z:number)=>num
         const s=lot(edge,along,13,w,d);
         if(!fits(s))continue;
         const key=id+"-lot-"+items.length;
-        place(s,()=>retail && d===20 ? shop(key,s.x,s.z,1,w,seed) :
+        if(place(s,()=>retail && d===20 ? shop(key,s.x,s.z,1,w,seed) :
           building({id:key,block:id,x:s.x,z:s.z,width:w,depth:d,style,
-            height:4+3.4*(2+Math.floor(random()*(landmark?5:10)))}));
-        break;
+            height:4+3.4*(2+Math.floor(random()*(landmark?5:10)))})))break;
       }
     }
   }

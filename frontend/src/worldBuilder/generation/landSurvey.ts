@@ -40,14 +40,15 @@ export function elevationLines(objects: LayoutObject[]) {
 // Keep lookups local even when the road planner and grass brush need thousands
 // of samples. Both use the collision diagonal, including on rotated grids.
 export function landSurvey(objects: LayoutObject[]) {
-  type Face = { points: V3[]; height: (x: number, z: number) => number | undefined };
+  type Face = { minX:number; maxX:number; minZ:number; maxZ:number; points: V3[]; height: (x: number, z: number) => number | undefined };
   const cells = new Map<string, Face[]>();
   const cell = (n: number) => Math.floor(n / 32);
   for (const points of terrainFaces(objects)) {
     const [[ax,ay,az],[bx,by,bz],[cx,cy,cz]] = points;
     const det = (bx-ax)*(cz-az) - (cx-ax)*(bz-az);
     if (Math.abs(det)<1e-9) continue;
-    const face: Face = { points, height(x,z) {
+    const face: Face = { points, minX:Math.min(ax,bx,cx), maxX:Math.max(ax,bx,cx),
+      minZ:Math.min(az,bz,cz), maxZ:Math.max(az,bz,cz), height(x,z) {
       const v = ((x-ax)*(cz-az)-(z-az)*(cx-ax))/det;
       const w = ((z-az)*(bx-ax)-(x-ax)*(bz-az))/det;
       if (Math.min(v,w,1-v-w)>=-1e-7) return ay + (by-ay)*v + (cy-ay)*w;
@@ -77,7 +78,10 @@ export function landSurvey(objects: LayoutObject[]) {
     const faces = new Set<Face>();
     for (let i = cell(x - hx); i <= cell(x + hx); i++) {
       for (let j = cell(z - hz); j <= cell(z + hz); j++) {
-        for (const face of cells.get(i + "," + j) ?? []) faces.add(face);
+        for (const face of cells.get(i + "," + j) ?? []) {
+          // Skip distant triangles before clipping each individual tuft or lot.
+          if(face.minX<=x+hx && face.maxX>=x-hx && face.minZ<=z+hz && face.maxZ>=z-hz)faces.add(face);
+        }
       }
     }
     let high = -Infinity, low = Infinity;

@@ -47,7 +47,7 @@ export function plantingGround(objects: LayoutObject[], regional = false) {
   const islands = objects.filter(o=>o.terrain?.surface==="grass" && o.name==="Roundabout planted island");
   for (const item of objects) {
     const wet = isWaterRegion(item);
-    if ((item.terrain && !/-path(?:-|$)/.test(item.id)) || !(item.solid || wet || item.model || item.vehicle || /pier|pontoon|gangway|harbor-(table|chair|news|lamp)/.test(item.piece))) continue;
+    if ((item.terrain && !/-path(?:-|$)/.test(item.id)) || !(item.solid || item.piece==="plant-hedge-row" || wet || item.model || item.vehicle || /pier|pontoon|gangway|harbor-(table|chair|news|lamp)/.test(item.piece))) continue;
     const tree = item.id.startsWith("scene-sd-tree-") || item.piece==="coastal-feather-palm";
     const deck = item.piece === "excavated-road" && item.parts[0] ? partTransform(item, item.parts[0]) : null;
     const [x,,z] = deck?.position ?? item.position, [w,,d] = deck?.size ?? item.size;

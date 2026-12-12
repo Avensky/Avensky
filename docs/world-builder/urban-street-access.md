@@ -1,0 +1,665 @@
+# U1 street access and parking
+
+In a draft, open **Kits → Street access and parking**. Choose the two-lane local street or a four- or six-lane arterial. Place the center at pavement height on level ground. With the magnet enabled, align either end to a matching street or the exposed end of a roundabout approach. Preview before applying. Rotate 180° to move the lot to the other side.
+
+Each group adds 15 editable objects over a 36 m run. Reserve 4.4 m beyond the road edge for the walk and bike track on one side, and 26.8 m on the lot side. The 6.4 m entrance crosses a lowered sidewalk and a level bike track, leads between two rows of four visitor bays and opens onto the rear service alley. Divided streets keep their raised median. Enter from the adjacent carriageway.
+
+The road uses the existing lane graph and socket rules. The outboard tracks, parking aisle and alley are physical surfaces. Automatic bicycle routing, turns into lots and reservation of parking spaces are outside this placement tool.
+
+After snapping, preview checks the entrance, visitor bays, alley and the full length of both sidewalks and bike tracks. A conflict names the affected area and existing object. Move or rotate the kit and preview again. Adjacent alleys may share an edge. The check uses solid parts, conservative bounds for catalog objects, and a 3 m design envelope above the pavement. Flush garage aprons and marked traffic ribbons count as occupied. Firm grids use only the portion of each collision triangle inside the access area. Flat supporting ground can remain. Unpaved terrain, non-solid markings, later manual edits and copied groups are outside this check.
+
+## District selectors after opening another draft
+
+On `f81e7ed1c79895d850a7de96cf0f549b8139d579`, opening a second named
+project in the mounted panel left its From and To controls pointing at
+the first project's district IDs. Preview rejected the two visible
+districts. The controls now retain a choice while it exists and select
+distinct available districts when it disappears. The project test opens
+the second draft from storage and verifies both endpoint IDs and the
+preview's source document. It leaves the second project unmodified.
+
+The 13 existing project tests passed in the combined run. The runner
+exited before finishing the new test, which passed in its own process.
+Next check the one-district case and keyboard focus as districts are
+added or removed in an open panel.
+
+## U2 district-link project switching
+
+On parent `47940c3d23f5ccbdd5ebbe310d43748927067324`, confirming a
+review while a second named project opened on the same map added
+`link-1` to the old layout's history. The district-link panel now checks
+the selected project, selection revision, layout and active preview
+before applying. Switching away and immediately back also expires the
+review. A fresh review adds one undoable connection.
+
+Reproduce from `frontend` with
+`node --test --test-name-pattern="district link review" tests/world-projects.test.mjs`.
+The JSDOM test failed on the parent and passed after the change. All
+135 focused street, roundabout and parcel tests, frontend type checking
+and changed-file ESLint passed locally. The panel on the parent matched
+the stacked base at `8182e590a92dd20ba32c8e19c945654402b6d1e0`.
+Device focus and browser rendering remain open. Next check the district
+selectors when opening a layout with different district IDs while the
+panel stays mounted.
+
+## Saved mesh clearance at a street entrance
+
+Draft #547 parent `efb0f3db38ca9bf235b64f8d4b99e2d97684937d`, with #520 at
+`68911d327c89dfa2a5e8d4be3c47a2a6767d2796`. The drafts changed separate paths
+relative to `617515ee`. On the parent, sliding a synthetic canopy's 3.04 m
+underside from the lowered driveway over a 0.15 m sidewalk still passed
+preview. The resulting 2.89 m gap fell short of the kit's 3 m requirement.
+
+Preview now measures the gap across the overlapping collision triangles
+of the saved mesh and the proposed walk. The fixture passes above the
+driveway, fails over the raised frontage and passes after a 0.12 m lift.
+It also distinguishes touching the socket from entering it by 0.02 m
+at five orientations. A second fixture covers a curved Y-roundabout walk.
+
+From `frontend`, reproduce with
+`node --test --test-name-pattern="saved overhead mesh|curved walks" tests/geo-street-access.test.mjs`.
+The 15-file geometry suite passed all 135 tests on Node 24.24.0. Both
+street-access project tests passed in JSDOM. Changed-file ESLint and
+frontend type checking passed. Rendered and physical-device checks remain open.
+
+Next, exercise the U2 district-link preview while switching between named
+projects on the same map. Verify that only a fresh review can enter history.
+
+## Measuring overhead clearance from the sidewalk
+
+Parent `5b247ca0d1dd5692b9c5bbdd9b2e1f342bba51ec`. A synthetic
+overhang with its underside 3.08 m above pavement passed preview over
+a 0.15 m raised sidewalk, leaving 2.93 m of the 3 m design clearance.
+After final kit alignment the preview clips the actual walking triangles
+to each near-ceiling box, including the box's local slope. Flat driveways,
+curb bevels and tangent returns keep their own surface elevations.
+This change affects placement review only. Saved meshes and colliders
+are unchanged.
+
+The 15-file suite described below passed all 134 tests on Node 24.24.0.
+The `headroom follows` regression checks a 37° street, both sides of
+the curb bevel, a lowered entrance, and opposing overhead slopes.
+The curved-walk test covers a rotated Y roundabout. Both project
+rejection/reopen tests passed in JSDOM. Frontend type checking and
+changed-file lint passed. No browser, controller or physical-phone run.
+
+Next, check an overhead authored terrain mesh spanning two frontages.
+The raised-walk refinement covers box bounds. Existing terrain-against-
+zone checks still use the reference pavement height.
+
+## Placing a street beside a saved storefront
+
+Parent `cd73cf12210efa6ce501e2f32b4719ba59a67f2d`, #520 base
+`4fc82266`. On the parent, placing a street accepted a bike track
+through low shop trim on a reopened layout. The street and roundabout
+preview now include projecting facade parts on parcel shops and city
+buildings. These parts keep their existing non-solid physics flags.
+Unrelated paint and pass-through props retain the existing rules.
+
+From `frontend`, reproduce with
+`node --test --test-name-pattern="saved shop" tests/geo-street-access.test.mjs`.
+At 0°, 37° and 180° the review rejected the overlapping trim, allowed
+clearance under the canopy, and rejected the same canopy after lowering
+the shop by 40 cm. Moving the shop clear allowed placement. Each review
+left the saved source layout unchanged.
+
+The 15-file geometry suite passed all 133 tests. Both street-access
+JSDOM project tests passed, including undo, reopen and stale preview
+rejection. Type checking and changed-file ESLint passed. These are
+offline editor checks. Next, check the usable passage between two
+saved frontages on an angled approach, including the elevation of the
+raised walk. Rendered and physical-device checks remain open.
+
+## U2 storefront clearance on narrow infill sites
+
+Parent `c5fb496088b7d7db62807f79733140e42d3f7eaf`. Draft #547 and
+its #520 base at `4fc82266` share `617515ee`. Their changed paths did
+not overlap. No branch integration or installed layout edits.
+
+The structural lot cleared a synthetic landing by 8 cm on the parent,
+but a low door trim entered the pedestrian space. Newly generated
+parcels now test individual projecting parts against the existing
+street setback, junction landing and other lots. Paint is unchanged.
+The existing 3 m draft access height and the imported walk's 12 cm
+rise determine which projections matter. Floor height is sampled at
+the four corners of each projecting part. If a candidate fails, the
+generator tries its smaller lot sizes. Saved projects are not rewritten.
+
+Run the U1 suite below plus `tests/{geo-district,waterfront-district}.test.mjs`
+with Node 24 and `--test-concurrency=1`. All 132 tests passed with zero
+skips. The infill cases exercised straight and rotated placements after
+document parsing, an overhead cornice and a retail canopy along an internal
+spur. Frontend type checking and changed-file ESLint passed. No rendered
+client, controller or phone checks. Next, test the reverse placement:
+previewing a new street beside the projecting trim of a saved shop.
+
+## U2 parcel boundaries at diagonal dead ends
+
+December 10, 2026. Draft #547 started at `ffb9b3cfe0ae5b7e60c83efaa877128d68aa934c`.
+The live #520 base was `4753632497f872f4a61b3d4483bb52ecdcd14900`.
+The two branches share `617515e` and changed separate files. Tests ran
+on the draft alone. The original 13-file suite passed 107 checks.
+
+In two synthetic 45° GeoJSON blocks the 8 m street setback let a
+building, tree and lamp overlap the corner of a 12.36 m square landing.
+Both reload regressions failed on the parent. District generation now
+passes the actual junction rectangles to the shared footprint test
+before placing lots or fixtures. The street network and lane count match
+Streets only. A clear lamp 9.4 m from the landing center stays in place.
+Existing saved documents are unchanged.
+
+From `frontend`, run the U1 command below with `--test-concurrency=1`
+and append `tests/{geo-district,geo-streets,waterfront-district}.test.mjs`.
+Node 24.24.0 passed all 130 tests without skips. Frontend type checking
+and ESLint on geoBlocks.ts, geoDistrict.ts and geo-district.test.mjs
+passed. No browser, touch, controller or physical-device checks.
+
+Next review setbacks on narrow infill lots where the facade or canopy
+extends past the solid core. Keep the walking path open and distinguish
+overhead decoration from ground-level obstruction.
+
+## Curved roundabout walk clearance
+
+Verified draft #547 from `12dcb76` against its live #520 base at `94c948e`. The branches still share ancestor `617515e`, their changed paths do not overlap, and no branch integration was performed.
+
+Roundabout preview now derives exact plan-view quads from each curved outer sidewalk grid and checks them after final socket alignment. This catches a fence or unrelated bike track on a tangent return without reserving the open wedge inside the bend. A saved straight sidewalk remains a continuous compatible walking surface. An existing bike track may meet only the first or last lowered quad at a street socket. Rejection does not modify the saved layout.
+
+The street-access file passed 35 offline tests, including both lot orientations on every exposed approach and reverse roundabout placement at either end of a saved street. The 13-file U1 contract suite passed 107 tests with `--test-concurrency=1`. Frontend type checking and changed-file ESLint also passed. These are geometry, document and Rapier checks only. Browser rendering, touch, controller and physical-device workflows remain unverified.
+
+## Adding a roundabout to a saved street
+
+Verified draft #547 at `ef66a1c999b07bb675eddbd67a6ce120a68c12da`. The live #520 branch was at `48ebbbd`, sharing ancestor `617515e`. The two change sets touched separate paths. Tests ran on #547 alone.
+
+A Coastal fork preview previously accepted a fence through the sidewalk after the magnet closed a 1.5 m gap. Preview now checks both sidewalks along each straight approach at the final position, including the arms away from the connection. It uses the same 3 m clearance rule as street access. Rejection leaves the saved lot untouched. Curved returns and the central island remain outside this check.
+
+From `frontend`, run `node --test --test-name-pattern="every roundabout arm|reverse placement" tests/geo-street-access.test.mjs`. All 54 reverse connections across 27 arms and both ends of saved streets passed lane, Rapier sidewalk and bike track checks after reopening. The six Y sidewalk cases rejected the fence at grade and accepted it 5 m higher.
+
+On Node 24 the 13 files below passed 92 tests before and 94 after the change with `--test-concurrency=1`. Frontend type checking and changed-file ESLint passed. Browser, physical phone and controller checks remain open. Next, check the curved outer walks for obstructions without reserving the open space inside a bend.
+
+## Roundabout sidewalk continuity
+
+Verified draft #547 at `ba27d44` against its #520 base at `6c5f142`. No changed files overlapped since `617515e`. At 2.55 m from the pavement edge, a Rapier ray measured 150 mm on the circle and the street profile required 75 mm. New roundabouts now share the street's 2.6 m sidewalk with 100 mm bevels and a 2.4 m flat top. Older layouts retain their authored geometry, including any old step.
+
+Run `node --test --test-name-pattern="saved roundabouts" tests/geo-street-access.test.mjs` from `frontend`. After saving and reopening, both lot orientations on all 27 approaches passed lane connections in both directions, sidewalk heights within 1 mm and level bike tracks ending at the socket. A separate offline replay used seven layouts generated at `ba27d44`. All 54 placements preserved the prior objects through another save.
+
+All 92 tests below, 13 JSDOM and project storage tests in `world-projects.test.mjs` (five batches), frontend type checking and changed-file ESLint passed on Node 24. Browser and device checks remain open. Next, check reverse placement by snapping a roundabout to a saved street with parking, including the angled approaches.
+
+## Sidewalk and bike access
+
+Verified draft #547 at `2217e48` against #520 at `f27c31e`. The branches share ancestor `617515e` and changed separate files. The 89 baseline tests passed. Two new cases reproduced obstructions outside the driveway before the fix.
+
+Preview now checks both sides along the full 36 m street. At the lowered crossing the entrance warning still takes priority. A saved project can reject a blocked sidewalk, reject a blocked bike track, retry at a clear site, undo, redo and reopen without retaining a failed placement.
+
+All 92 tests below passed with Node 24 and `--test-concurrency=1`, including both lot orientations at all 27 approaches across the seven roundabout layouts. The two street access project tests passed in JSDOM in separate runs. Changed-file ESLint and TypeScript for the street access module and its imports passed. Full frontend type checking exceeded local memory. Physical controller and phone verification remains open.
+
+Next, verify sidewalk continuity and bike track endings at the angled T and Y approaches. Preserve the existing road sockets and project format.
+
+## Graded road clearance
+
+At `74549a81adfa5ac9e1bab427a153bf1944865c2a`, a 20 m sloped box could block an alley even when its low end lay outside the site. The check now clips the box along its local grade to the portion inside the vertical clearance range before testing horizontal overlap. An offline regression reproduced the false conflict and now distinguishes clear overhead and buried ends from obstructions at 0°, 37° and 180°.
+
+The editor's prop copier already excludes intact access groups because they contain terrain. Saved two-, four- and six-lane groups now have regression coverage for both the menu filter and direct copy rejection. Ordinary prop copies remain supported.
+
+All 89 tests across the 13 files below, frontend type checking and changed-file ESLint passed. No installed map or project format changed. Next, check the pedestrian and bicycle approaches for obstructions outside the entrance while preserving open gates and legal edge contacts. Physical controller and phone checks remain open.
+
+## Site picks across blocks
+
+At `46324593c71b39d0aff9bbb81537d44d7d7d8b0c`, changing the placement panel's block cleared a review but a pending site pick could still consume the next plan click. Picks and previews now share the same document, block and project selection checks. A two-block regression reproduced the stale event before the fix. A fresh placement then created one child under the selected block and a single history entry, leaving the other block empty.
+
+All 88 focused tests below and all 13 tests in `world-projects.test.mjs` passed locally with Node 24. Use `--test-name-pattern` to run the project file in small batches. Two combined processes exited early under load. The affected cases passed on retry. Frontend type checking and changed-file ESLint passed. No physical controller or phone was tested.
+
+Next, check copied access groups against the existing lot and alley conflict rules. Preserve ordinary copied groups and old saves without requiring new document fields.
+
+## Placement focus and project selection
+
+Verified #547 at `9989f2c5fe1d40f0960836d32e7cdbcf971172b4` against #520 at `b4af677`. Their common ancestor is `617515e`. Changed paths remain disjoint. No merge was performed.
+
+Before the fix, site selection lost focus and a same-map project switch could commit the previous review before the new layout arrived. Site selection now focuses Cancel. Back and the cancel button return to Pick on plan. Choosing a site or adjusting a review returns to Preview on plan. Project selection invalidates the pick and review immediately. Apply also checks the current selection revision and project identity before touching history.
+
+The 88 tests below and both street access tests in `world-projects.test.mjs` passed with Node 24. Frontend type checking and ESLint for the panel and project tests passed. The two project tests use JSDOM and simulated IndexedDB. No phone, controller hardware or browser rendering was exercised.
+
+Next, verify placement when the active block changes within one project. Check that a pending site pick cannot move the anchor into another block and that a fresh preview enters only the chosen group.
+
+## December 10 checkpoint — project history and recovery
+
+Verified draft #547 at `379235795609835d936c57969794f3f70651e1c2`. The #520 base was `74230f9`, with common ancestor `617515e` and no overlapping changed paths. No branches were merged.
+
+The new JSDOM test mounts the placement panel against a named project. A wall blocks the entrance without touching the document, history or stored project. Moving the cursor allows preview. Cancelling consumes the authoring event and discards the preview. Retry adds 15 pieces in one undo step. Undo and save recover the original document. Redo, save and reopen preserve the layout, eight bays, group membership and source revision.
+
+From `frontend`, run `node --test --test-name-pattern="street access" tests/world-projects.test.mjs`. This test, ESLint for the file and the 88 tests below passed locally. The full project file exceeded local memory in one process. This uses simulated IndexedDB and no canvas rendering. Device, browser, driving and multiplayer checks remain open.
+
+Next, verify which control receives focus after cancelling a site pick or preview and ensure a changed project cannot accept a stale review.
+
+## Earlier sloped pavement checkpoint
+
+Starting from verified #547 head `8b0966bcec0827982eb63309c82504b58515412d`, two tests reproduced missed pavement conflicts. Preview now checks firm surfaces against the entrance, lot and alley after rotation. All 88 focused tests passed locally across the 13 files below, including sloped crossings, clear overhead pavement, curb contact, level traffic and diagonal extensions at both ends of a saved kit for all three widths. Memory required serial runs and a separate turning-streets retry. Full lint and type checks depend on CI.
+
+## Earlier access conflicts
+
+Verified draft #547 at `6d0b4e705962f191292e24c37c391c492a05497d` against the #520 history through `5b123eb` (common ancestor `617515e`). All 79 baseline tests passed. Four new regressions reproduced missing placement errors before the fix. The expanded 85 tests passed locally across 13 files, including rotated lots, a blocked snapped entrance, offset gate posts, saved alley overlap and separate levels. Ran files serially with Node 24 and retried memory-limited runs. Local ESLint and type checking exceeded memory. Check the commit's GitHub jobs for those results.
+
+## Earlier access kit checkpoint
+
+Draft #547 started this pass at `979bfae`. Its merge base with #520 was `617515e`. The two subsequent base commits through `5b123eb` changed streaming and archive verification in separate files. No branch integration was performed.
+
+The 55 existing checks passed before editing. The expanded suite passed 79 tests, including the seven roundabout layouts, lane matching, parcel regressions, save and reload, rotated Rapier surface probes and both sidewalk joins on standard one-, two- and three-lane circles. TypeScript and changed-file lint passed locally.
+
+Run from `frontend` in Bash with Node 24 and locked dependencies.
+
+```sh
+node --test tests/geo-{blocks,roundabouts,street-detectors,street-profile-junctions,streets,turning-streets,street-surface}.test.mjs tests/world-scene-kits.test.mjs tests/road-kit.test.mjs tests/geo-street-access.test.mjs tests/park-kits.test.mjs tests/world-parcels.test.mjs tests/unified-scenic-boulevard.test.mjs
+npm run typecheck
+node_modules/.bin/eslint src/worldBuilder/generation/{geoBlocks,urbanFootprint,sceneKits,streetAccess,roundabouts}.ts src/worldBuilder/panels/SceneKitPlacement.tsx tests/geo-{street-access,roundabouts}.test.mjs
+```
+
+## Junction Block handoff to World Core
+
+The synthetic Junction Block fixture places a Canyon T and a two-lane access
+street in the same editor block. The magnet brings the south socket to game
+XYZ (100, 4, 512). The east approach is `scene-circle-t-1-7`, the south arm
+is `scene-circle-t-1-34`, and the access street is `scene-street-access-2-1-1`.
+The named-project storage test saves the placement and reads it back through
+the editor's storage functions using in-memory storage. Both directed trips
+use a circulating lane and the south arm after reopen. Eight visitor bays
+survive. N1 (`scene-street-access-2-1-7`) is at (112.01, 4.008, 487.9).
+
+Nine downward Rapier rays verify the supporting object and level pavement
+at Y = 4 m across the socket, lowered walk, bike crossing, parking aisle,
+N1 and rear alley. The lane graph reaches the street beside the entrance.
+Turning into N1 and returning still need a driven replay. This fixture
+does not exercise player or car persistence.
+
+Run from `frontend` with Node 24 and the locked dependencies:
+
+```sh
+node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
+node --test --test-name-pattern="Junction Block" tests/world-projects.test.mjs
+node tests/fixtures/junctionBlock.mjs > /tmp/junction-block.layout.json
+```
+
+The first command passed 62 tests and the second passed one, with zero skips.
+The exported layout SHA-256 is
+`0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
+The tested changes are the fixture and two test files. The source was
+#547 head `50c443c392e826435757f9457a4e27500bed7fcf` with the live
+#520 base branch at `4583495551e1596d78456fc9cdc68ff9a582374e`.
+World Core can use the export in an isolated replay. Rendered placement,
+phone and controller checks remain open.
+
+### Rendered placement and project-switch checkpoint
+
+On `world/tijuana-roundabouts` from `0a7f6f7ce2661436e54a868182055ffda7e53b50`,
+the placement panel accepted a late site pick after the user switched projects
+on the same map, before React rendered the new selection. A regression reproduced
+the consumed event. Picking, previewing and applying now check the current
+document and project selection. The previous project's pick leaves X and Z alone.
+
+Local Chromium 143.0.7499.0 rendered the Canyon T and two-lane access street
+portraits at a 390 × 844 viewport. The test tapped Preview, pressed Enter to
+place each kit, saved the named project, cleared the isolated origin's
+localStorage and reloaded. The entire reopened layout matched the expected
+fixture generated in that browser, including N1 at (112.01, 4.008, 487.9).
+Floating-point serialization of one decorative palm's X differed between
+Node 24 and Chromium by about 7e-15 m. Use the Node export above for the
+published hash and compare the saved browser layout within the same engine.
+
+From `frontend`, with Playwright and Chromium installed:
+
+```sh
+node scripts/check-junction-block.mjs
+node --test --test-name-pattern="street access|Junction Block" tests/world-projects.test.mjs
+node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
+```
+
+Set `PLAYWRIGHT_MODULE` and `CHROME_BIN` to existing local installations if needed.
+The rendered check, all three selected project tests and all 62 geometry tests passed.
+The runner mounts the production placement panel in an isolated synthetic project.
+World Core's next test is to drive from the east approach via the south socket
+(100, 4, 512) into N1 and return using the exported block. Staging, physical
+phone/controller input and player/car restoration need their own evidence.
+
+### Cancelled Junction Block placement
+
+On parent `c30144050a260b67413725d26370494f26985730`, pressing Back on a
+two-lane street preview and immediately confirming the old button could add
+the cancelled group to the project. Back and Adjust placement now release
+that preview immediately. The regression sends both inputs before React
+renders again, then checks that a fresh preview still places, saves and reopens.
+
+Changed files are `SceneKitPlacement.tsx`, `world-projects.test.mjs` and this
+checkpoint. Three focused project tests, 62 geometry tests and changed-file
+ESLint passed. Local Chromium 143.0.7499.0 placed the Canyon T and access
+street and reopened their exact layout from IndexedDB. Run from `frontend`:
+
+```sh
+node --test --test-name-pattern="street access|Junction Block" tests/world-projects.test.mjs
+node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
+node scripts/check-junction-block.mjs
+node tests/fixtures/junctionBlock.mjs > /tmp/junction-block.layout.json
+```
+
+The Node export SHA-256 remains
+`0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
+World Core can use that synthetic block for its east approach → south socket
+(100, 4, 512) → N1 (112.01, 4.008, 487.9) → east approach drive. Physical
+phone and controller input remain open. The verified stack base was #520 at
+`49ad5d5aefdd7ed8c988de97fb1da0ac20c9ee3e`, with common ancestor
+`617515eea48194bb2dff137e5fda79773518238c`.
+
+### Junction Block site selection accepts one response
+
+On #547 parent `e0af23005ac8c221cce0c2d482c06d0025a895d3`, Back
+followed by a plan tap before React's next render consumed the tap and
+replaced the cancelled anchor. Site selection now releases its active
+request on the first pick, Back, or Cancel site selection. A later map
+tap can go to its normal handler. The project test checks both cancellation
+paths, the original coordinates and focus, and a successful pick followed
+immediately by a second tap. The saved group uses the first accepted anchor.
+
+The actual PR base was #520 at `746b99e07df095840efd5a4aa58920160a372abc`.
+Changed files are `SceneKitPlacement.tsx`, `world-projects.test.mjs` and
+this checkpoint. From `frontend` run:
+
+```sh
+node --test --test-name-pattern="street access|Junction Block" tests/world-projects.test.mjs
+node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
+node tests/fixtures/junctionBlock.mjs | sha256sum
+```
+
+Three project tests and 62 geometry tests passed, as did app TypeScript
+and changed-file ESLint. The browser fixture built, but the Chromium
+launcher could not find its executable for a rendered rerun. Physical
+input remains unverified. World Core can use the synthetic east approach
+→ south socket (100, 4, 512) → bay N1 (112.01, 4.008, 487.9) → east approach.
+The exported layout SHA-256 is
+`0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
+
+### Saved railing at the Canyon T curb return
+
+On #547 parent `4861b5fd7cd2aafbb2a0cec2457fd91df01dd3be`, preview
+accepted a saved 0.9 m railing inside the beveled strip of the east
+approach. In the synthetic Junction Block its base is at
+(116.70482, 4, 577.76576), tangent yaw −117.5°. Preview now checks
+the curb's two-column collision strip alongside the sidewalk mesh. It
+rejects the overlap at both 0° and 37° block rotation, preserves the saved
+draft after rejection, and accepts the placement when the rail is raised
+3.2 m. The stacked base checked was #520 at
+`746b99e07df095840efd5a4aa58920160a372abc`.
+
+Changed files are `streetAccess.ts`, `geo-street-access.test.mjs` and this
+checkpoint. From `frontend`, reproduce the failure on the parent with
+the new regression, or run these checks on the fixed revision:
+
+```sh
+node --test --test-name-pattern='Canyon T curb return' tests/geo-street-access.test.mjs
+node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
+node --test --test-name-pattern='street access|Junction Block' tests/world-projects.test.mjs
+node tests/fixtures/junctionBlock.mjs > /tmp/junction-block.layout.json
+```
+
+Offline acceptance covered 63 geometry tests and three editor project
+tests, including reopening the snapped placement. The exported layout's
+SHA-256 is `0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
+World Core's next test is the east approach → south socket (100, 4, 512)
+→ N1 (112.01, 4.008, 487.9) → east approach drive on this fixture.
+A staged drive and physical phone/controller input remain unverified.
+
+### Junction Block · car-sized access from the entrance to N1
+
+The synthetic parking approach starts at game X/Z (103, 494), crosses the
+lowered walk and bike track, turns on a 4.5 m radius and finishes at N1,
+X/Z (112.01, 487.9), facing −Z. World Core can import
+`junctionBlockParkingApproach(bay)` from `frontend/tests/fixtures/junctionBlock.mjs`.
+It returns 63 ordered [X, Z, heading] poses for the saved block.
+
+At each pose, four downward Rapier rays found level pavement at Y 4 m
+under a 2.6 m wheelbase and 1.6 m track. A 4.4 × 1.8 × 1.3 m body with
+0.15 m ground clearance cleared the saved colliders at all 63 samples.
+A 4 cm post beside the bay tripped the body check while clearing the
+wheel lines. These are sampled static checks. Driving and reversing out
+remain open.
+
+Changed files are the Junction Block fixture, the street access regression
+and this checkpoint. From `frontend`, run:
+
+```sh
+node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
+node --test --test-name-pattern='street access|Junction Block' tests/world-projects.test.mjs
+node tests/fixtures/junctionBlock.mjs | sha256sum
+```
+
+All 64 geometry tests and three editor project tests passed. The exported
+layout SHA-256 is `0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
+The verified parent was `757324f71170facc411009dca5c4c5c20ecb01a6`,
+stacked on the #520 branch whose fetched tip was
+`160cff9bd59b09d1f431bb28122f1b9929976952`. The next World Core test
+is a driven entry from the east approach through the south socket at
+(100, 4, 512), into N1 and back out. Staging and device checks remain open.
+
+### Junction Block · body clearance between parking poses
+
+On #547 parent `a447b04c39ad7057e4bd6ed9a7a4257c0c83a2b7`, a synthetic
+1 cm square post at X/Z (112.92644, 491.64509) cleared all 63 sampled
+body poses. Halfway through one arc interval the outer front corner
+intersected it. The saved-layout regression now checks the gaps between
+poses in both travel directions. Along each chord it casts a level Rapier
+box at the midpoint heading. The horizontal allowance encloses both the
+centerline arc's deviation from its chord and the corners' rotation.
+A clear cast establishes static body clearance throughout that interval.
+A hit identifies a candidate for an exact intersection check.
+
+For World Core, the saved east approach connects to the south socket
+(100, 4, 512). From the lowered entrance at X/Z (103, 494), the
+4.4 × 1.8 m body clears all 62 intervals to N1 (112.01, 4.008, 487.9)
+and all 62 backing out along the same path. The control post was detected
+both ways. Wheel support was checked at the original sampled poses.
+The next dependency is a driven entry, park and reverse exit on this block.
+
+Changed files are `frontend/tests/fixtures/junctionParkingSweep.mjs`,
+`frontend/tests/geo-street-access.test.mjs` and this checkpoint.
+The fetched #520 tip was `160cff9bd59b09d1f431bb28122f1b9929976952`;
+its common ancestor with the tested #547 parent was
+`617515eea48194bb2dff137e5fda79773518238c`.
+From `frontend` with Node 24 and locked dependencies:
+
+```sh
+node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
+node --test --test-name-pattern='street access|Junction Block' tests/world-projects.test.mjs
+node tests/fixtures/junctionBlock.mjs | sha256sum
+```
+
+65 geometry and three editor project tests passed offline. Export SHA-256
+was `0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
+Driven, staged and physical-device verification remain open.
+
+### Junction Block · return to the directed street
+
+The parking fixture now connects both directed GPS lanes of the reopened
+two-lane access street to bay N1. From lane 133 at X/Z (101.835, 505),
+the car heads toward decreasing Z and turns left into the lowered entrance.
+After parking at (112.01, 487.9), it backs into lane 132 at (98.165, 489.5)
+facing increasing Z, then travels forward to (98.165, 505). Each turn uses
+a 4.5 m centerline radius. The fixture assumes the opposite lane is clear.
+
+The offline Rapier check covers 112 entry poses, 101 backing poses and
+63 departure poses. Four wheel probes found level support at each pose.
+The existing conservative body sweep cleared all 273 intervals. The test
+also checks heading continuity at the gear changes and the direction of
+motion between samples. Layout export SHA-256 remains
+`0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
+
+World Core can import `junctionBlockStreetTrip(bay, inbound, outbound)`
+from `frontend/tests/fixtures/junctionBlock.mjs`. Supply the saved N1
+object and the two directed lanes of `scene-street-access-2-1-1`.
+Next test: drive the east approach through the south socket, follow the
+entry, stop at N1, reverse to the return lane and depart forward. This
+fixture supplies a geometric reference for that replay.
+
+Changes from #547 parent `f5ea83aca4d6d69463e3297d65db9437f9bc009a`
+are the fixture, `frontend/tests/geo-street-access.test.mjs` and this
+checkpoint. Draft base #520 was `160cff9bd59b09d1f431bb28122f1b9929976952`,
+with common ancestor `617515eea48194bb2dff137e5fda79773518238c`.
+Reproduce with Node 24 from `frontend`:
+
+```sh
+node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
+node --test --test-name-pattern='street access|Junction Block' tests/world-projects.test.mjs
+node tests/fixtures/junctionBlock.mjs | sha256sum
+```
+
+### Junction Block · obstruction on the inbound lane
+
+At parent `01c708c8bbefc3e4988e8f92be70e41784db640a`, the access kit
+could snap to the south socket even when a saved solid fence occupied lane
+133 at (101.835, 4, 505). The regression reproduced an accepted preview.
+`frontend/src/worldBuilder/generation/streetAccess.ts` now checks the
+shared profile's carriageway footprint with the existing clearance rules.
+`frontend/tests/geo-street-access.test.mjs` verifies rejection, preservation
+of the saved layout, and successful placement with the fence raised 4 m.
+
+The three commands above passed offline (67 geometry tests, 3 editor
+project tests, export SHA-256 `0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`).
+World Core's next check on the saved fixture is the driven east approach,
+south socket, lane 133, stop in N1, reverse into lane 132 and depart.
+
+### Junction Block · clearance on the east roundabout approach
+
+On #547 parent `8c09af3e81b1aa5ae68fc396d6e11ebe15bbf381`, placing the
+Canyon T over a saved fence halfway along its east approach succeeded.
+The fence occupied a driving lane. The placement check now covers the
+straight carriageway on each arm using its transformed road profile.
+The focused regression rejects the fence, preserves the saved project on
+rejection and permits the same placement when the fence is raised 4 m.
+
+Changed files are `sceneKits.ts`, `streetAccess.ts`,
+`geo-street-access.test.mjs` and this checkpoint. The three commands in
+“return to the directed street” passed offline with 68 geometry tests,
+three project tests and the same saved layout digest. The fetched #520
+base was `160cff9bd59b09d1f431bb28122f1b9929976952`; the merge base
+was `617515eea48194bb2dff137e5fda79773518238c`.
+
+World Core's next test is the driven east approach through the south
+socket (100, 4, 512), lane 133 to bay N1, reverse into lane 132 and
+forward departure. The editor fixture is ready for that test.
+
+### Junction Block · circulating lane clearance
+
+At parent `072108748351047f23114fc390840fbb4478b3ab`, Canyon T
+placement accepted a saved fence on the circulating lane between the east
+approach and south socket. The rejection test failed before the fix.
+Placement now checks each circulating lane's transformed mesh strips.
+The regression verifies rejection with the saved project intact and accepts
+the overhead control raised 4 m. On a rotated Y junction, a fence just inside
+the walk blocks the lane, while a fence beyond the outer walk clears it.
+
+Changes are in `frontend/src/worldBuilder/generation/streetAccess.ts`,
+`frontend/tests/geo-street-access.test.mjs` and this checkpoint. From
+`frontend`, using Node 24 and the locked dependencies:
+
+```sh
+node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
+node --test --test-name-pattern='street access|Junction Block' tests/world-projects.test.mjs
+node tests/fixtures/junctionBlock.mjs | sha256sum
+```
+
+69 geometry tests and three editor project tests passed offline. Focused
+lint passed. The saved layout digest was
+`0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
+The fetched #520 base was `160cff9bd59b09d1f431bb28122f1b9929976952`.
+World Core's next test on this fixture is the driven east approach through
+the circle and south socket (100, 4, 512), lane 133 into N1, reverse into
+lane 132 and depart. Staging and physical-device acceptance remain open.
+
+### Junction Block · saved fences on the yield entry and exit
+
+On #547 parent `2e5dac1e7ea66dadbfa536f7ff6d75bbec0ae266`, the Canyon T
+preview accepted a saved fence on the east yield entry at X/Z
+(116.476, 579.864) and another on the exit toward the south socket at
+(103.196, 566.960), tested separately at elevation 4 m. Both regression
+cases failed before the change. The editor now feeds each generated yield
+and one-way lane strip into its existing clearance check after placement
+and rotation. The saved project survives either rejection, and both
+placements succeed when the fence is raised 4 m.
+
+Changed files are `frontend/src/worldBuilder/generation/streetAccess.ts`,
+`frontend/tests/geo-street-access.test.mjs` and this checkpoint. Using
+the three commands under “circulating lane clearance,” 71 geometry and
+three project tests passed offline. Focused lint passed. The saved layout
+SHA-256 remains `0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
+The draft base was #520 at `160cff9bd59b09d1f431bb28122f1b9929976952`.
+
+World Core's next street test, when ready, is the saved block's east yield
+entry through the ring to the south exit and socket (100, 4, 512), lane
+133 into N1, then reverse into lane 132 and depart. The editor tests use a
+synthetic block. Driven, staged and physical-device verification remain open.
+
+### Canyon T entry and exit pavement heights
+
+On parent `b75106a81b7ace8d4f36576e3c5b5b5da860f9f8`, the new saved-block
+regression measured a 7.82 mm front-left step at the ring. In
+`roundabouts.ts`, newly generated entry, exit and shoulder strips now dip
+2 mm beneath the ring at their overlapping ends (previously 12 mm).
+The generator does not rewrite saved objects.
+
+From `frontend`, run:
+
+```sh
+node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
+node --test --test-name-pattern='street access|Junction Block' tests/world-projects.test.mjs
+node tests/fixtures/junctionBlock.mjs | sha256sum
+```
+
+The regression in `tests/geo-street-access.test.mjs` casts four static
+BRZ tire-center rays against the saved synthetic block at up to 25 mm
+intervals along each GPS chord. All four tracks found support from the
+middle of lane 49 to the middle of lane 133. Maximum sampled ring steps
+were 1.30, 0.94, 1.32 and 0.94 mm (FL, FR, RL, RR). All 72 geometry
+tests, three project tests and focused ESLint passed on Node 24.
+Generated layout SHA-256:
+`4b148f9371b1d8062c8401e473ee44dfaa2d96f058005a43e64d22d86304a309`.
+Draft base: #520 at `160cff9bd59b09d1f431bb28122f1b9929976952`.
+
+Independent Validation can repeat its 1 mm sweep on the new digest.
+World Core's driven handoff is the east yield entry through the ring and
+south exit, socket (100, 4, 512), lane 133 into bay N1, then reverse to
+lane 132 and depart. Native vehicle, staging and device checks remain open.
+
+### Canyon T return from N1 to the east exit
+
+The saved synthetic Junction Block now has four-wheel support coverage on
+both directed trips. From N1, back into lane 132, depart forward through
+the south socket at (100, 4, 512) onto lane 77, circulate and take the east
+exit to lane 48. The wheel-ray check begins and ends at lane midpoints.
+All four tracks on both routes stayed within 5 mm of the 4 m pavement
+elevation. On the outbound route the largest sampled ring steps were
+1.30, 0.94, 1.32 and 0.94 mm (FL, FR, RL, RR).
+
+On parent 8dbc345e188866a0ff2a29cac7026fb4ea1f2923 and fetched #520
+base 160cff9bd59b09d1f431bb28122f1b9929976952, the preceding three
+commands passed with 73 geometry tests, three saved-project tests and the
+same layout digest. Focused ESLint passed. Changed files are this checkpoint
+and frontend/tests/geo-street-access.test.mjs. World Core can use the
+outbound lane sequence for a driven return after its current district gate.
+Moving wheel contact, staging and physical-device acceptance remain open.
+
+### Canyon T paved shoulder clearance
+
+The east yield approach accepted a saved fence at (119.571, 4, 578.837)
+on parent `da26e5c6d9d873803ddd5d059845489946195c2a`. The generator now
+passes the shoulder mesh strips through the same clearance check as the
+yield and exit lanes. The new street-access regression rejects the post at
+0° and 37°, verifies the saved block survives rejection, and accepts the
+placement when the post is raised 4 m.
+
+The comparison with #520 at `4b7cf7bac11f03ffd4491ba2f5bedce85e1bb162`
+used merge base `617515eea48194bb2dff137e5fda79773518238c`. The three
+commands under “Canyon T entry and exit pavement heights” passed with 74
+geometry and three project tests and the same saved layout digest. Focused
+ESLint passed. The change covers streetAccess.ts, geo-street-access.test.mjs
+and this checkpoint.
+
+World Core can use the saved synthetic fixture for its next driven street
+check when eligible. Follow lane 49 through 76 at the south socket
+(100, 4, 512) to lane 133 and N1. Back into 132 and return via 77 to 48.
+Moving wheel contact and chassis clearance through the east yield turn
+are the next measurements.
