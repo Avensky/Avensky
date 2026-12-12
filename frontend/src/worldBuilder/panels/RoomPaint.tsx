@@ -1,3 +1,4 @@
+import "./roomPaint.css";
 import { useState } from "react";
 import { initialFinish, materials, paintable, paintFaces, validFinish, type Finish, type Faces } from "../document/roomFinishes";
 import type { LayoutObject, WorldLayout } from "../document/layoutDocument";
@@ -30,18 +31,24 @@ export function RoomPaint({doc,item}:{doc:WorldLayout;item:LayoutObject}){
     try { localStorage.setItem(storageKey,JSON.stringify(next));setPalette(next);setNotice("Palette saved on this device."); }
     catch { setNotice("This browser could not save the palette."); }
   }
-  return <fieldset disabled={item.locked} style={{minWidth:0,display:"grid",gap:8}}>
-    <legend>Surface paint</legend>
-    <label>Side <select value={face} onChange={e=>setFace(e.target.value as keyof Faces)}>
-      {(["front","back"] as const).map(side=><option key={side} value={side}>{label(item,side)}</option>)}
-    </select></label>
-    <label>Finish <select value={finish.material} onChange={e=>apply({...finish,material:e.target.value as Finish["material"],tint:item.finishes?.[face]?finish.tint:"#ffffff"})}>
-      {materials.map(m=><option key={m} value={m}>{m}</option>)}
-    </select></label>
+  return <fieldset disabled={item.locked} className="room-finishes">
+    <legend>Finishes · {item.piece}{item.locked ? " · Locked" : ""}</legend>
+    <div className="finish-sides">
+      {(["front","back"] as const).map(side=>
+        <button type="button" key={side} aria-pressed={face===side} onClick={()=>setFace(side)}>{label(item,side)}</button>)}
+    </div>
+    <div className="finish-grid">
+      {materials.map(m=><button type="button" key={m} aria-pressed={!!item.finishes?.[face] && finish.material===m}
+        onClick={()=>apply({...finish,material:m,tint:item.finishes?.[face]?finish.tint:"#ffffff"})}>
+        <span aria-hidden="true" data-surface={m} style={m==="paint"?{background:finish.tint}:undefined}/>{m}
+      </button>)}
+    </div>
     <label>Tint <input type="color" value={finish.tint} onChange={e=>apply({...finish,tint:e.target.value})}/></label>
+    <details><summary>Texture settings</summary>
     {([["scale","Repeat (m)",.25,8,.25],["angle","Rotation (°)",0,360,15],["roughness","Roughness",0,1,.05]] as const).map(([key,title,min,max,step])=>
       <label key={key}>{title} · {finish[key]}<br/><input type="range" min={min} max={max} step={step} value={finish[key]}
         onChange={e=>apply({...finish,[key]:Number(e.target.value)})}/></label>)}
+    </details>
     <button type="button" onClick={()=>apply()}>Reset this side</button>
     <button type="button" onClick={()=>save([finish,...palette].slice(0,12))}>Save finish</button>
     {notice && <small role="status">{notice}</small>}

@@ -742,7 +742,7 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       const { emptyLayout } = await load("worldBuilder/document/layoutDocument.ts");
       const before = emptyLayout(layout.getState().doc.map_id);
       await act(async () => layout.setState({doc:before,cursor:[0,0,0],past:[],future:[]}));
-      await click(named("Build")); await click(tile("All Pieces"));
+      await click(named("Shop")); await click(tile("All Pieces"));
       const resultIds = () => [...document.querySelectorAll('[aria-label="Piece search results"] .ww-tile')].map(tile => tile.getAttribute("aria-label"));
       const initialPieces = resultIds();
       assert.equal(initialPieces.length, 24);
