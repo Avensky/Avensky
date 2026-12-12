@@ -1,3 +1,4 @@
+import { PaintedPanel } from "./PaintedPanel";
 import {BoulevardArrows} from "./BoulevardArrows";
 import {streetPlanting,isScenicRoad} from "../roads/scenicBoulevard";
 import { RegionalTransit } from "./RegionalTransit";
@@ -400,9 +401,10 @@ export const LayoutInstances = memo(function LayoutInstances({
         }),
     [objects, exclude, collisionOnly, wireframe, limitCityScenery, live, detailed, lowDetail, fences, tunnels, regional, block, showParcels, parcelFiles, tile, transit.replaced, transit.fittedBore,boatBanks],
   );
-  const [boxes, pavement, asphalt, wetAsphalt, walks, banks, facades, inlandWater] = useMemo(() => {
+  const [boxes, pavement, asphalt, wetAsphalt, walks, banks, facades, inlandWater, painted] = useMemo(() => {
     const asphalt:Instance[]=[],wetAsphalt:Instance[]=[],walks:Instance[]=[],banks:Instance[]=[];
     const facades: Record<WaterfrontFinish, Instance[]> = { glass: [], brick: [], stone: [] };
+    const painted: LayoutObject[] = [];
     const ordinary: Instance[] = [], roads: Instance[] = [], ponds: Instance[] = [];
     // One additional batch for exposed pavement. Keep tunnel slabs, rails,
     // lane paint and editor collision views on their existing materials.
@@ -410,6 +412,7 @@ export const LayoutInstances = memo(function LayoutInstances({
     for (const entry of items) {
       const { item, part } = entry;
       if (part.shape !== "box" || (detailed && item.piece === "breakaway-glass")) continue;
+      if (detailed && item.finishes) { painted.push(item); continue; }
       if (detailed && inlandWaterSurface(item, part)) { ponds.push(entry); continue; }
       const facade = detailed && waterfrontFinish(item, part);
       if (facade) { facades[facade].push(entry); continue; }
@@ -426,7 +429,7 @@ export const LayoutInstances = memo(function LayoutInstances({
       }
       (finish==="asphalt"?asphalt:ordinary).push(entry);
     }
-    return [ordinary, roads, asphalt, wetAsphalt, walks, banks, facades, ponds] as const;
+    return [ordinary, roads, asphalt, wetAsphalt, walks, banks, facades, ponds, painted] as const;
   }, [items, detailed, live, map, tile, field]);
   const flowSource=flowObjects ?? (live ? map?.authored_layout?.objects : undefined) ?? objects;
   const riverFlows=useMemo(()=>inlandWater.length ? riverFlowField(flowSource) : undefined,
@@ -493,6 +496,11 @@ export const LayoutInstances = memo(function LayoutInstances({
         riverFlows={riverFlows} onSelect={onSelect} hiddenIds={hiddenIds}/>}
       {detailed && visibleObjects.filter(o => o.piece === "harbor-liner" && o.id !== exclude).map(o =>
         <HarborLiner key={o.id} item={o} onSelect={onSelect} />)}
+      {painted.map(o => hiddenIds?.has(o.id) ? null :
+        <group key={o.id} position={o.position} rotation={[0,o.yaw*Math.PI/180,0]} scale={o.size}
+          onClick={onSelect ? e=>{if(e.button===0 && e.delta<5){e.stopPropagation();onSelect(o.id);}} : undefined}>
+          <PaintedPanel item={o}/>
+        </group>)}
       <ShapeInstances
         items={boxes}
         forwardBoxes={live && detailed}
@@ -651,6 +659,7 @@ export function PieceModel({
           (part) => !collisionOnly || (item.solid && part.solid !== false),
         )
         .map((part, i) => {
+          if(item.finishes && !ghost && !wireframe && !collisionOnly) return <PaintedPanel key={i} item={item}/>;
           const facade = !ghost && !wireframe && !collisionOnly && waterfrontFinish(item, part);
           return <mesh
             key={i}
