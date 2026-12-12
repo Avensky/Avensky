@@ -4,7 +4,8 @@ import { modelAsset } from "../models/modelCatalog.ts";
 import { streetProp } from "../props/streetPropCatalog.ts";
 import { roadAsset } from "../roads/roadCatalog.ts";
 import { vehicleAsset } from "../vehicles/vehicleCatalog.ts";
-import type { Object3D, WebGLRenderer } from "three";
+import type { Group as ThreeGroup, Object3D, WebGLRenderer } from "three";
+import { SHOPPING_MALL_ID, shoppingMallAssets } from "../models/shoppingMallCatalog.ts";
 
 export type PortraitSource = { url: string; node?: string };
 
@@ -37,6 +38,27 @@ let queue: Promise<unknown> = Promise.resolve();
 let renderer: WebGLRenderer | null = null;
 
 export function prefabPortrait(piece: Piece): Promise<string> | null {
+  if (piece.model?.asset === SHOPPING_MALL_ID) {
+    const asset = shoppingMallAssets[0];
+    if (!asset) return null;
+    return objectPortrait("mall-" + asset.chunks.filter(c => c.role === "shell").map(c => c.sha256).join("-"), async () => {
+      const [{Group}, {readMallChunk, shoppingMallAvailable}, {releaseMallScene}] = await Promise.all([
+        import("three"), import("../models/shoppingMallArt"), import("../models/shoppingMallTextures"),
+      ]);
+      if (!shoppingMallAvailable()) throw Error("Shopping mall is not ready");
+      const object = new Group(), rooms: ThreeGroup[] = [];
+      try {
+        for (const chunk of asset.chunks.filter(c => c.role === "shell")) {
+          const room = await readMallChunk(chunk, new AbortController().signal);
+          rooms.push(room); object.add(room);
+        }
+        return {object, dispose: () => rooms.forEach(releaseMallScene)};
+      } catch (error) {
+        rooms.forEach(releaseMallScene);
+        throw error;
+      }
+    });
+  }
   const source = portraitSource(piece);
   if (!source) return null;
   const key = `${source.url}#${source.node ?? "scene"}`;

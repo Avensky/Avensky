@@ -543,6 +543,76 @@ stale/disconnected sessions and a second attempt. Exact source identity is
 covered in `frontend/tests/garage-audio-continuity.test.mjs`; listening with the
 installed private recordings is still needed to tune the mix.
 
+## Shopping mall delivery and activation
+
+The pending [shopping mall manifest](../../frontend/scripts/staging-shopping-mall.json)
+contains the exact private visual chunks, shared textures and collision object.
+The [focused workflow](../../.github/workflows/shopping-mall-delivery.yml) reads
+that standalone manifest directly. It does not need the manifest in the active
+staging registry to issue tickets.
+
+Keep the first integration change inactive: `shopping-mall.json` has
+`ready: false`, and `frontend/scripts/staging-private-asset-catalogs.json` does
+**not** list `frontend/scripts/staging-shopping-mall.json`. This separates a
+prepared candidate from delivered content. The current fast staging receiver
+does not verify every optional object before publishing; the older
+`auto_activate.py` path does. Deferring this entry also keeps a missing candidate
+out of that older verifier and other consumers of the active registry.
+
+1. Merge the reviewed source, standalone manifest, public recipient certificate
+   and authorization workflow. Retain the matching `private.pem` on the private
+   export host. A relevant main push starts **Authorize private shopping mall
+   assets**. Pull requests only validate the manifest and run offline tests.
+2. Check the authorization run's head SHA against the approved manifest. Each
+   `shopping-mall-ticket-BATCH-RUN-ATTEMPT` artifact contains only
+   `batch-BATCH.cms`. Download and extract tickets privately, then send the
+   matching current batch before its fifteen-minute grant expires. Process
+   available batches as they finish instead of waiting for every matrix job if
+   the queue is long. Keep a separate receipt per batch when sending separately.
+3. Require complete remote readback for **every** current manifest digest and
+   byte count. A successful PUT, local validation or ticket artifact is not that
+   receipt. After all readbacks succeed, make a focused registration change:
+   append exactly `"frontend/scripts/staging-shopping-mall.json"` to
+   `frontend/scripts/staging-private-asset-catalogs.json`. Keep the descriptor's
+   `ready: false` until the server hydration helper has been installed.
+4. The receiver invokes the root-owned
+   `/usr/local/lib/avensky/staging_game.py`; committing its updated source does
+   not replace that installed program. Have the authorized staging operator
+   install the reviewed helper through the existing host maintenance path,
+   preserving the read-only `avensky-staging-reader` identity. The helper must
+   verify and atomically place the exact private collision object in the
+   existing game data mount before a mall-enabled game restart. The restricted
+   frontend publishing key is not a host maintenance connection.
+5. Once delivery, registration and helper installation are established, change
+   the same descriptor to `ready: true` in the focused activation change. Verify
+   the matching staging deployment, authenticated model/texture requests,
+   collision hydration and the generated walking review separately.
+
+On the host holding the matching private export tree and recipient key:
+
+```sh
+python3 scripts/assets/shopping_mall_delivery.py validate /private/mall-exports
+python3 scripts/assets/shopping_mall_delivery.py send /private/mall-exports /private/mall-tickets \
+  --key /private/mall-recipient/private.pem \
+  --batch 0 --receipt /private/mall-receipts/batch-0.json
+```
+
+Repeat `--batch` for a selected group, or omit it when all current tickets are
+present and fresh. The sender checks every selected source and ticket before
+writing, creates immutable digest objects conditionally, and fully reads back
+each object. Successful receipts have `verified: true`, `status: "verified"`
+and matching object rows. Preserve all batch receipts and compare their union
+against the standalone manifest before registration. After any manifest or
+recipient change, use a new authorization run for that revision; artifact
+retention does not extend grant validity.
+
+With the GitHub connector, list the selected run's artifacts, including all
+pages, and use **Download workflow artifact** for each exact ticket artifact.
+The connector returns a reusable ZIP file reference; move its bytes to the
+private export host and extract the expected CMS member there. The connector's
+generic UTF-8 `fetch` operation cannot download an artifact ZIP. No GitHub CLI
+token or new AWS credential is required when this download route is available.
+
 ## World Builder delivery and original ZIP backup
 
 ### Recover the existing animated tree pilot

@@ -7,6 +7,7 @@ import { scopeChildKind, selectionBounds } from "../document/layoutScopes.ts";
 
 type Member = { piece: string; x: number; z: number; yaw: number };
 export type SceneKit = { id: string; name: string; use: string; members: Member[] };
+export const SHOPPING_MALL_SCENE_ID = "shopping-mall";
 const at = (piece: string, x: number, z: number, yaw = 0): Member => ({ piece, x, z, yaw });
 const exterior = (node: number, x: number, z: number, yaw = 0) => at("stage-prop-" + node, x, z, yaw);
 const industrial = (prop: string, x: number, z: number, yaw = 0) =>
@@ -92,6 +93,10 @@ export const sceneKits: SceneKit[] = [
     id: "bus-yard", name: "Bus depot", use: "Align the two shelters along the outside of the bus turnaround.",
     members: [exterior(187, -7, -6), exterior(139, 5, -6), exterior(215, 10, -6),
       industrial("bin", -12, -6), exterior(11, 0, 9), at("harbor-lamp", 11, 8)],
+  }, {
+    id: SHOPPING_MALL_SCENE_ID, name: "Shopping mall",
+    use: "Reserve a clear 281 × 360 m site for the mall and its outdoor apron. Set Y to the ground-floor elevation. The two main entrances face local +Z and −Z; the upper gallery is 5.5 m above the ground floor.",
+    members: [at("prefab-shopping-mall-galleria", 0, 0)],
   },
 ];
 

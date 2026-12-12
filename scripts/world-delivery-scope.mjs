@@ -5,6 +5,7 @@ import { isAssetPath } from "../frontend/src/assets/assetPaths.ts";
 import { pieceById } from "../frontend/src/worldBuilder/document/layoutDocument.ts";
 import { kitAsset } from "../frontend/src/worldBuilder/mapKit/catalog.ts";
 import { modelAsset } from "../frontend/src/worldBuilder/models/modelCatalog.ts";
+import { SHOPPING_MALL_ID, shoppingMallDescriptor } from "../frontend/src/worldBuilder/models/shoppingMallCatalog.ts";
 import { stagingSceneryFor } from "../frontend/src/worldBuilder/props/stagingScenery.ts";
 import { searchWorldProps } from "../frontend/src/worldBuilder/props/worldPropCatalog.ts";
 import { roadAsset } from "../frontend/src/worldBuilder/roads/roadCatalog.ts";
@@ -50,6 +51,10 @@ function includeModel(id, asset, seen = new Set()) {
 
 for (const { id, artId } of searchWorldProps("")) {
   const piece = pieceById(id);
+  // Pending source metadata is reviewable before the private publish/readback.
+  // Activation adds the mandatory shell to the ordinary GLB delivery checks;
+  // the mall publisher separately verifies every chunk, texture and collider.
+  if (piece.model?.asset === SHOPPING_MALL_ID && !shoppingMallDescriptor.ready) continue;
   if (piece.model) includeModel(id, modelAsset(piece.model.asset));
   if (piece.road) includeModel(id, roadAsset(piece.road.asset));
   const stage = stagingSceneryFor(id);
