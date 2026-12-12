@@ -14,16 +14,19 @@ import { circleKits } from "../src/worldBuilder/generation/roundabouts.ts";
 import { profilePoint, roadProfile } from "../src/worldBuilder/roads/roadProfiles.ts";
 
 await RAPIER.init();
-test("saved Canyon T east entry and south exit keep each BRZ wheel within the 5 mm ring join tolerance", async t => {
+for (const [direction, from, socket, to] of [
+  ["east entry to N1 street", 49, 76, 133],
+  ["N1 return street to east exit", 132, 77, 48],
+]) test(`saved Canyon T ${direction} keeps each BRZ wheel within the 5 mm ring join tolerance`, async t => {
   const { junctionBlockLayout } = await import("./fixtures/junctionBlock.mjs");
   const layout = parseLayoutText(junctionBlockLayout());
   const map = buildDrivingMap(layout.objects);
-  const route = lanePath(map, { lane: 49, t: .5 }, { lane: 133, t: .5 });
-  assert.ok(route?.includes(76), "route must cross the south socket");
+  const route = lanePath(map, { lane: from, t: .5 }, { lane: to, t: .5 });
+  assert.ok(route?.includes(socket), "route must cross the south socket");
   const midpoint = ({ start, end }) => ({
     x: (start.x + end.x)/2, y: (start.y + end.y)/2, z: (start.z + end.z)/2,
   });
-  const points = routePoints(map, route, midpoint(map.lanes[49]), midpoint(map.lanes[133]));
+  const points = routePoints(map, route, midpoint(map.lanes[from]), midpoint(map.lanes[to]));
   const world = makeWorld(layout);
   try {
     // Stock BRZ axle offsets and half tracks in metres.
@@ -41,6 +44,7 @@ test("saved Canyon T east entry and south exit keep each BRZ wheel within the 5 
           const z = a.z+dz*j/steps+(dz*along-dx*across)/length;
           const hit = world.castRay(new RAPIER.Ray({x, y: 5, z}, {x: 0, y: -1, z: 0}), 2, true);
           assert.ok(hit, "missing wheel support on the saved block");
+          assert.ok(Math.abs(5 - hit.toi - 4) <= .005, "wheel left the level pavement at " + JSON.stringify({x, z}));
           const name = hit.collider.parent().userData.name;
           if (previous && name !== previous.name && [previous.name, name].includes("Circulating lane 1")) {
             joins.add(previous.name+" → "+name);

@@ -623,3 +623,21 @@ Independent Validation can repeat its 1 mm sweep on the new digest.
 World Core's driven handoff is the east yield entry through the ring and
 south exit, socket (100, 4, 512), lane 133 into bay N1, then reverse to
 lane 132 and depart. Native vehicle, staging and device checks remain open.
+
+### Canyon T return from N1 to the east exit
+
+The saved synthetic Junction Block now has four-wheel support coverage on
+both directed trips. From N1, back into lane 132, depart forward through
+the south socket at (100, 4, 512) onto lane 77, circulate and take the east
+exit to lane 48. The wheel-ray check begins and ends at lane midpoints.
+All four tracks on both routes stayed within 5 mm of the 4 m pavement
+elevation. On the outbound route the largest sampled ring steps were
+1.30, 0.94, 1.32 and 0.94 mm (FL, FR, RL, RR).
+
+On parent 8dbc345e188866a0ff2a29cac7026fb4ea1f2923 and fetched #520
+base 160cff9bd59b09d1f431bb28122f1b9929976952, the preceding three
+commands passed with 73 geometry tests, three saved-project tests and the
+same layout digest. Focused ESLint passed. Changed files are this checkpoint
+and frontend/tests/geo-street-access.test.mjs. World Core can use the
+outbound lane sequence for a driven return after its current district gate.
+Moving wheel contact, staging and physical-device acceptance remain open.
