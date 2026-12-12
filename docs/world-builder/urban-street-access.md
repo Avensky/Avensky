@@ -506,3 +506,18 @@ node --test --test-concurrency=1 tests/geo-{street-access,roundabouts}.test.mjs
 node --test --test-name-pattern='street access|Junction Block' tests/world-projects.test.mjs
 node tests/fixtures/junctionBlock.mjs | sha256sum
 ```
+
+### Junction Block · obstruction on the inbound lane
+
+At parent `01c708c8bbefc3e4988e8f92be70e41784db640a`, the access kit
+could snap to the south socket even when a saved solid fence occupied lane
+133 at (101.835, 4, 505). The regression reproduced an accepted preview.
+`frontend/src/worldBuilder/generation/streetAccess.ts` now checks the
+shared profile's carriageway footprint with the existing clearance rules.
+`frontend/tests/geo-street-access.test.mjs` verifies rejection, preservation
+of the saved layout, and successful placement with the fence raised 4 m.
+
+The three commands above passed offline (67 geometry tests, 3 editor
+project tests, export SHA-256 `0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`).
+World Core's next check on the saved fixture is the driven east approach,
+south socket, lane 133, stop in N1, reverse into lane 132 and depart.

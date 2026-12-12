@@ -112,12 +112,26 @@ const wall = (x, y, z) => colliderBox("Fence", "wall", [x,y,z], [.2,2,.2]);
 const localKit = "street-access-2";
 const localEdge = roadProfile("section-street-2").width / 2;
 
+test("Junction Block rejects a saved post in the inbound driving lane", async () => {
+  const {blockId, emptyJunctionBlock, placements} = await import("./fixtures/junctionBlock.mjs");
+  const [junction, street] = placements;
+  const base = placeSceneKit(emptyJunctionBlock(), junction.kit, blockId, junction.cursor, 0, 2).layout;
+  const post = wall(101.835, 4, 505);
+  const saved = parseLayoutText(layoutJSON({...base, objects: [...base.objects, post]}));
+  const before = layoutJSON(saved);
+  const preview = () => placeSceneKit(saved, street.kit, blockId, street.cursor, 0, 2);
+  assert.throws(preview, /carriageway.*Fence/i);
+  assert.equal(layoutJSON(saved), before);
+  saved.objects.at(-1).position[1] += 4;
+  assert.doesNotThrow(preview);
+});
+
 test("street access checks the final snapped entrance and keeps a rejected project intact", () => {
   const profile = roadProfile("section-street-2");
   const road = makePieceObject(profile.piece, "existing", "Street", [0,-profile.pavement,-36], 0);
   const base = draftWith(road, wall(localEdge+.1,0,0));
   const before = structuredClone(base);
-  assert.doesNotThrow(() => placeSceneKit(base, localKit, null, [.5,0,0]));
+  assert.throws(() => placeSceneKit(base, localKit, null, [.5,0,0]), /carriageway.*Fence/i);
   assert.throws(() => placeSceneKit(base, localKit, null, [.5,0,0], 0, 2), /entrance.*Fence/i);
   assert.deepEqual(base, before);
 });

@@ -259,6 +259,7 @@ export function checkStreetAccess(existing: LayoutObject[], lanes: number, origi
     ...walks,
     zone("Bike track", edge + walk, start, span),
     zone("Bike track", -start, -edge - walk, span),
+    zone("Carriageway", -edge, edge, span),
   ];
   checkZones(existing, zones, origin[1], members);
 }
