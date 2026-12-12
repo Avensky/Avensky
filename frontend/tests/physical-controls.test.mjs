@@ -203,15 +203,18 @@ test("physical switches release contact independently of their confirmed system 
       await render(()=>h(DrivingControlCapture,{vehicle:{kind:"car",speed:19},revision:"a".repeat(40)}));
       const axes=(steer,handbrake)=>input.getState().setAnalogFromSource("keyboard",{steer,handbrake});
       const button=[...document.querySelectorAll("button")].find(b=>b.textContent==="Record controls");
-      for (const [start,turn,pull,end,message] of [
+      for (const [start,turn,pull,end,message,firstTurnTick=1] of [
         [0,0,1,0,/steer/i], [1,1,1,0,/start.*neutral/i],
         [0,1,0,0,/tap/i], [0,1,1,1,/release/i],
+        // The cable is fully released before either turn starts at 1000 ms.
+        [0,-1,1,0,/while steering/i,10], [0,1,1,0,/while steering/i,10],
       ]) {
         await act(async()=>{axes(start,0);button.click();});
         if (!start) {
           for (let tick=1;tick<=30;tick++) {
             ms+=100;
-            await act(async()=>{axes(tick===30?end:turn,tick===5?pull:0);sample();});
+            const steer=tick===30 ? end : (tick>=firstTurnTick ? turn : 0);
+            await act(async()=>{axes(steer,tick===5?pull:0);sample();});
           }
         }
         assert.ok(!document.querySelector("a[download]"),"invalid gesture was offered for replay");

@@ -1211,3 +1211,43 @@ AVENSKY_CONTROL_CAPTURE="$CAPTURE" cargo test --locked --manifest-path avenlab-s
 Verification here used simulated DOM input. A human recording and local
 Rust toolchain were unavailable. Controller, touch and the subsequent
 two-player red tow-truck attachment remain open.
+
+### DR-01 · Capture the e-brake tap during the turn
+
+On `pipeline/driving-and-towing` parent
+`de5ca834ce0fc05e2040c37b6ae93e821bfbf78d`, the operator fixture
+offered a replay when the full cable tap occurred at 500 ms and steering
+started at 1000 ms. That file could replay a straight pull followed by a
+turn. It supplied no sample of the gesture under review.
+
+The recorder now requires at least one sample with both signed steering
+magnitude above 0.05 and buffered cable at or above 0.95. A detected tap
+between samples still qualifies through the production send buffer. In
+the simulated keyboard test, delayed left and right turns both prompted
+a retry. The existing between-sample keyboard and gamepad gestures and
+the touch turn with release still exported. Changes are in
+`frontend/tests/fixtures/driving-control-capture.jsx`,
+`frontend/tests/physical-controls.test.mjs` and this checkpoint.
+
+Node 24 passed all 39 offline tests and built the standalone operator
+fixture. Reproduce from a clean checkout at the published commit:
+
+```sh
+(cd frontend && node --test --test-concurrency=1 tests/{physical-controls,driving-ebrake-tap,driver-steering,ebrake-isolation,skid-trail}.test.mjs)
+fixture=$(mktemp -d)
+node frontend/scripts/audit-towing-controls.mjs --build "$fixture"
+python3 -m http.server 4178 --bind 127.0.0.1 --directory "$fixture"
+```
+
+Next owner is the physical-control tester. Open
+`/tests/fixtures/towing-controls.html?driving-replay` on the local fixture,
+record one human keyboard turn with the e-brake tap during steering, then
+release and save the JSON. DR-01 needs that trace and a Rust runner at the
+recorded SHA. With CAPTURE set to the saved file, run:
+
+```sh
+AVENSKY_CONTROL_CAPTURE="$CAPTURE" cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server frs_control_sample_replay -- --nocapture
+```
+
+This batch measured recorder behavior offline. The physical-control replay
+and subsequent two-player red tow-truck attachment gate remain open.

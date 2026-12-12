@@ -88,8 +88,8 @@ export function DrivingControlCapture({vehicle,revision,automatedKeyboard=false}
         stop("Steer into the turn during the recording and try again.");
         return;
       }
-      if (!samples.some(row=>row[5]>=.95)) {
-        stop("Tap the e-brake fully during the recording and try again.");
+      if (!samples.some(row=>Math.abs(row[1])>.05 && row[5]>=.95)) {
+        stop("Tap the e-brake fully while steering into the turn and try again.");
         return;
       }
       stop("Capture ready");
