@@ -1,17 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { terrainIndices } from '../../src/worldBuilder/document/terrainGrid.ts';
-
-const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url)));
-const catalog = read('../../../avenlab-server/src/assets/models/tricity-buildings.json');
-const garages = read('../../../avenlab-server/src/assets/models/placement-colliders.json');
+import { modelAsset } from '../../src/worldBuilder/models/modelCatalog.ts';
 
 // Model the same supported shape families as authored_layout.rs for this installed map.
 // Keeping each authored object on its body identifies the actual surface under each wheel.
 export function makeWorld(layout) {
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
-  const assets = new Map([...catalog.assets, ...garages.assets].map(asset => [asset.id, asset]));
   const mesh = (vertices, indices) => RAPIER.ColliderDesc.trimesh(
     Float32Array.from(vertices.flat()), Uint32Array.from(indices.flat()),
   );
@@ -23,7 +18,7 @@ export function makeWorld(layout) {
     body.userData = object;
     const scalePoint = point => point.map((value, i) => value * object.size[i]);
     if (object.model) {
-      const asset = assets.get(object.model.asset);
+      const asset = modelAsset(object.model.asset);
       assert.ok(asset, object.model.asset);
       for (const part of asset.colliders) {
         if (!object.model.visible[part.role] || !object.model.collision[part.role]) continue;

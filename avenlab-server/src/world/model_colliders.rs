@@ -11,6 +11,9 @@ pub fn assets()->&'static [RoadAsset]{static DATA:OnceLock<Vec<RoadAsset>>=OnceL
     let transport: ModelCatalog = serde_json::from_str(include_str!("../assets/models/transport.json"))
         .expect("valid transport prefab catalog");
     catalog.assets.extend(transport.assets);
+    let piers: ModelCatalog = serde_json::from_str(include_str!("../assets/models/landing-stage-pier.json"))
+        .expect("valid Landing Stage Pier collision catalog");
+    catalog.assets.extend(piers.assets);
     catalog.assets}).as_slice()}
 #[derive(Debug,Clone,Deserialize,Serialize)]
 #[serde(deny_unknown_fields)]
@@ -61,6 +64,46 @@ mod tests{
  #[test]fn roof_cutaway_and_display_only_masks_change_only_explicit_physics(){let mut d=fixture();d.objects.truncate(1);assert!(height(&spawn(&d),0.0,0.0).unwrap()>7.0);d.objects[0].model.as_mut().unwrap().visible.roof=false;let c=spawn(&d);assert_eq!(c.len(),2);assert!(height(&c,0.0,0.0).unwrap().abs()<0.0001);d.objects[0].model.as_mut().unwrap().visible.details=false;assert_eq!(spawn(&d).len(),2);d.objects[0].solid=false;assert!(spawn(&d).is_empty());}
  #[test]fn floor_anchor_rotation_and_resize_match_the_visual_normalization(){let mut d=fixture();d.objects.truncate(1);let o=&mut d.objects[0];o.model.as_mut().unwrap().visible.roof=false;o.position=[10.0,3.0,20.0];o.yaw=90.0;o.size[0]*=2.0;o.size[1]*=1.5;d.validate("workshop_yard").unwrap();let c=spawn(&d);assert!((height(&c,10.0,20.0).unwrap()-3.0).abs()<0.0001);assert!(height(&c,50.0,20.0).is_none());}
  #[test]fn stale_prefab_references_and_road_prefab_mix_are_rejected(){let mut d=fixture();d.objects[0].model.as_mut().unwrap().source_sha256="old".into();assert!(d.validate("workshop_yard").is_err());let mut d=fixture();d.objects[0].road=d.objects[1].road.clone();assert!(d.validate("workshop_yard").is_err());}
+
+ #[test]
+ fn landing_stage_pier_collision_keeps_deck_and_guardrails_at_authored_positions() {
+     let asset = assets().iter().find(|a| a.id == "lsp-straight").unwrap();
+     let shapes = prepared_shapes(asset, asset.size);
+     let floor = &shapes.iter().find(|(role, _)| role == "floor").unwrap().1;
+     let walls = &shapes.iter().find(|(role, _)| role == "walls").unwrap().1;
+     for x in [-2.2, 0.0, 2.2] {
+         let ray = Ray::new(point![x, 2.0, -3.6], vector![0.0, -1.0, 0.0]);
+         let distance = floor.cast_local_ray(&ray, 4.0, true).unwrap();
+         assert!((2.0 - distance).abs() < 0.01, "continuous deck at local zero");
+     }
+     let guard = Ray::new(point![0.0, 0.8, -3.6], vector![1.0, 0.0, 0.0]);
+     assert!(walls.cast_local_ray(&guard, 3.2, true).is_some(), "rail guards the deck edge");
+     let mut layout = fixture();
+     layout.objects.truncate(1);
+     let object = &mut layout.objects[0];
+     object.piece = "prefab-lsp-straight".into();
+     object.model.as_mut().unwrap().asset = asset.id.clone();
+     object.model.as_mut().unwrap().source_sha256 = asset.lods[0].sha256.clone();
+     object.model.as_mut().unwrap().visible.walls = false;
+     object.model.as_mut().unwrap().visible.roof = false;
+     object.size = asset.size;
+     object.position = [10.0, 3.0, 20.0];
+     object.yaw = 90.0;
+     layout.validate("workshop_yard").unwrap();
+     assert!((height(&spawn(&layout), 6.4, 20.0).unwrap() - 3.0).abs() < 0.01);
+ }
+
+ #[test]
+ fn landing_stage_catalog_cooks_every_measured_collision_role() {
+     let mut count = 0;
+     for asset in assets().iter().filter(|a| a.id.starts_with("lsp-")) {
+         let shapes = prepared_shapes(asset, asset.size);
+         assert_eq!(shapes.len(), asset.colliders.len(), "{}", asset.id);
+         assert!(shapes.iter().all(|(_,shape)| shape.as_trimesh().is_some()));
+         count += 1;
+     }
+     assert!(count >= 30);
+ }
 
  #[test]
  fn measured_transport_assets_cook_and_preserve_both_crossing_levels() {
