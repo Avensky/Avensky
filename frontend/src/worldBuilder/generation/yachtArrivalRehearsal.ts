@@ -1,5 +1,7 @@
 import type { LayoutObject, V3, WorldLayout } from "../document/layoutDocument.ts";
 import { restaurantArrivalPaths, yachtClubLanding } from "./yachtClubLanding.ts";
+import { yachtClubLandingLegacy } from "./yachtClubLandingLegacy.ts";
+import { localBounds } from "../roads/layoutSnapping.ts";
 
 const radians = Math.PI / 180;
 const gangwaySpeed = 1.45, passengerInterval = 1.25, approachSpeed = 1.9, departureSpeed = 3.3;
@@ -49,7 +51,7 @@ export type YachtArrivalSite = {
 const required = ["club-guest-dock", "club-guest-ramp-high", "club-guest-ramp-low",
   "club-guest-lip-high", "club-guest-lip-low", "club-dining-terrace", "club-restaurant",
   "club-basin-water", ...restaurantArrivalPaths.map(path => path.id)];
-let reference: Map<string, LayoutObject> | undefined;
+const references: Partial<Record<"pier-kit" | "legacy", Map<string, LayoutObject>>> = {};
 const validated = new WeakMap<WorldLayout, YachtArrivalSite[]>();
 function sameShape(item: LayoutObject, original: LayoutObject) {
   return item.piece === original.piece && item.solid === original.solid && near(item.size, original.size)
@@ -57,7 +59,11 @@ function sameShape(item: LayoutObject, original: LayoutObject) {
       const q=original.parts[i];
       return p.shape===q.shape && p.rise===q.rise && p.solid===q.solid && samePart(p.position,q.position) && samePart(p.size,q.size);
     }) && JSON.stringify(item.terrain) === JSON.stringify(original.terrain)
-    && item.model?.asset === original.model?.asset;
+    && item.model?.asset === original.model?.asset
+    && (!item.model || (["floor","walls","roof","details"] as const).every(role=>
+      item.model!.visible[role] === original.model!.visible[role]))
+    && (!item.model || (["floor","walls","roof"] as const).every(role=>
+      item.model!.collision[role] === original.model!.collision[role]));
 }
 
 // Occupied volume of a moving hull or a walking guest in the horizontal plane.
@@ -73,16 +79,20 @@ function touches(a: Volume, b: Volume) {
   return true;
 }
 
-function keptClear(doc: WorldLayout, prefix:string, visits: Visit[], boats: LayoutObject[],
+function keptClear(doc: WorldLayout, prefix:string, visits: Visit[], boats: LayoutObject[], reference:Map<string,LayoutObject>,
   matches: (item: LayoutObject, original: LayoutObject) => boolean) {
   // Only additions or edits can obstruct a commissioned route. Source decorations
   // may vary with the seed, so check their present position in the same way.
   const obstacles: Volume[] = [];
   for (const item of doc.objects) {
     if (!item.solid) continue;
-    const orig = item.id.startsWith(prefix) && reference?.get(item.id.slice(prefix.length));
+    const orig = item.id.startsWith(prefix) && reference.get(item.id.slice(prefix.length));
     if (orig && matches(item, orig)) continue;
-    obstacles.push({ p: item.position, yaw: item.yaw*radians, x: item.size[0]/2, z: item.size[2]/2, h:item.size[1] });
+    const bounds=localBounds(item), yaw=item.yaw*radians;
+    const x=(bounds.min[0]+bounds.max[0])/2, z=(bounds.min[2]+bounds.max[2])/2;
+    obstacles.push({p:[item.position[0]+Math.cos(yaw)*x+Math.sin(yaw)*z,
+      item.position[1]+bounds.min[1],item.position[2]-Math.sin(yaw)*x+Math.cos(yaw)*z], yaw,
+      x:(bounds.max[0]-bounds.min[0])/2, z:(bounds.max[2]-bounds.min[2])/2, h:bounds.max[1]-bounds.min[1]});
   }
   if (!obstacles.length) return true;
   for (const [i,visit] of visits.entries()) {
@@ -102,7 +112,9 @@ function keptClear(doc: WorldLayout, prefix:string, visits: Visit[], boats: Layo
 
 function identify(doc:WorldLayout, objects:Map<string,LayoutObject>, dock:LayoutObject): YachtArrivalSite | undefined {
   const prefix = dock.id.slice(0,-"club-guest-dock".length);
-  reference ??= new Map(yachtClubLanding(17).objects.map(o=>[o.id,o]));
+  const revision = dock.model?.asset === "lsp-marina-guest-quay" ? "pier-kit" : "legacy";
+  const reference = references[revision] ??= new Map((revision === "pier-kit"
+    ? yachtClubLanding(17) : yachtClubLandingLegacy(17)).objects.map(o=>[o.id,o]));
   const anchor = reference.get("club-guest-dock")!;
   const yaw = (dock.yaw-anchor.yaw)*radians, c=Math.cos(yaw), s=Math.sin(yaw);
   const place = (p:V3): V3 => {
@@ -128,7 +140,7 @@ function identify(doc:WorldLayout, objects:Map<string,LayoutObject>, dock:Layout
     return {approach,walk,departure,count,start,alongside,unload,castOff,
       gone:castOff+departure.length/departureSpeed, artYaw:boats[i].yaw*radians-direction(approach.points[0],approach.points[1])};
   });
-  if (!keptClear(doc,prefix,visits,boats,matches)) return;
+  if (!keptClear(doc,prefix,visits,boats,reference,matches)) return;
   const outer = doc.groups?.find(g=>g.id===prefix.slice(0,-1));
   return {id:dock.id,name:outer?.name || (prefix ? dock.name+" ("+prefix.slice(0,-1)+")" : doc.title),
     dock,gate:objects.get(prefix+"club-guest-ramp-high")!,boats,visits,duration:visits[1].gone};

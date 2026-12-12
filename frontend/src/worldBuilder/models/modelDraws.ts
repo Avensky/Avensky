@@ -2,6 +2,7 @@ import { BufferGeometry, Matrix4, Mesh, Vector3, type Material, type Object3D } 
 import { prepareGarageDisplay } from "../../game/preview/prepareGarageDisplay";
 import type { ModelAsset } from "./modelCatalog";
 import { buildingRole, garageRole, isGarageModule, type ModelRole } from "./modelRoles";
+import { isLandingStageAsset, landingStageRole } from "./landingStageModel";
 import { isLoftInterior13Asset, loftInterior13Role } from "./loftInterior13.ts";
 
 export type ModelDraw = { role: ModelRole; geometry: BufferGeometry; material: Material };
@@ -58,8 +59,10 @@ export function modelDraws(scene: Object3D, a: ModelAsset): ModelDraw[] {
           ? null
           : garageRole(name, 0, 0);
     for (const group of groups) {
-      if (uniform !== null) {
-        if (uniform !== "omit") {
+      const material = materials[group.materialIndex ?? 0];
+      const role = isLandingStageAsset(a.id) ? landingStageRole(name,material.name) : uniform;
+      if (role !== null) {
+        if (role !== "omit") {
           const geometry = g.clone();
           geometry.clearGroups();
           const indices = g.index
@@ -71,9 +74,9 @@ export function modelDraws(scene: Object3D, a: ModelAsset): ModelDraw[] {
           geometry.setIndex(indices);
           geometry.computeBoundingSphere();
           out.push({
-            role: uniform,
+            role,
             geometry,
-            material: materials[group.materialIndex ?? 0],
+            material,
           });
         }
         continue;

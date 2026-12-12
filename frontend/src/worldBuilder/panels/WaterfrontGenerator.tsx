@@ -24,7 +24,7 @@ const descriptions: Record<ShorelineStyle, {district: string; planting: string}>
 };
 
 const harborDescriptions = {
-  "yacht-club-landing":"Visiting yachts unload alongside the restaurant terrace. The central water stays open between the member slips.",
+  "yacht-club-landing":"A coastal clubhouse with changing rooms, showers, dining, a pool, tennis and sailing facilities. Visiting yachts arrive beside the terrace and member docks.",
   "cruise-terminal": "Berth two passenger liners on opposite sides of a pier with clear approaches to open water.",
   "cargo-terminal": "Place a container ship alongside a freight quay with a shoreside loading area.",
   "fishing-harbor": "Moor the two fishing boats and the working trawler at piers spaced for their hulls and gear.",

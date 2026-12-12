@@ -29,6 +29,9 @@ on:
       - 'scripts/build-regional-model-catalog.mjs'
       - 'avenlab-server/src/assets/models/regional-model-dependencies.json'
       - 'avenlab-server/src/assets/models/commercial-buildings.json'
+      - 'avenlab-server/src/assets/models/landing-stage-pier.json'
+      - 'frontend/tests/landing-stage-*.test.mjs'
+      - 'frontend/tests/yacht-club-amenities.test.mjs'
       - 'avenlab-server/src/assets/models/loft-interior-13.json'
       - 'frontend/tests/loft-interior-13*.test.mjs'
       - 'scripts/assets/prepare_loft_interior13.py'
@@ -178,6 +181,8 @@ jobs:
           tests/world-fixture-*.test.mjs tests/world-transport.test.mjs
           tests/lake-*.test.mjs tests/park-pond.test.mjs tests/inland-water.test.mjs tests/installed-lake-aster.test.mjs tests/river-*.test.mjs
           tests/waterfront-*.test.mjs
+          tests/landing-stage-*.test.mjs
+          tests/yacht-club-amenities.test.mjs
           tests/alpine-circuit.test.mjs tests/world-airfield.test.mjs tests/world-crossings.test.mjs tests/crossing-*.test.mjs tests/geo-*.test.mjs tests/weather-submerged-road.test.mjs tests/harbor-drawbridge-art.test.mjs tests/world-downtown.test.mjs tests/world-parcels.test.mjs tests/downtown-rooftop-*.test.mjs tests/world-regional.test.mjs tests/world-pine-lod.test.mjs tests/scenic-road.test.mjs tests/terrain-cuts.test.mjs
           tests/excavation.test.mjs tests/excavation-controls.test.mjs tests/route-mobile.test.mjs tests/minimap-visibility.test.mjs
           tests/authored-world-destruction.test.mjs tests/destroyed-assets.test.mjs tests/world-layout.test.mjs
@@ -241,6 +246,9 @@ jobs:
       - name: Verify regional candidate admission and preservation on failure
         if: steps.scope.outputs.server != 'false'
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional
+      - name: Verify native pier decks and guardrails
+        if: steps.scope.outputs.server != 'false'
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml landing_stage
       - name: Verify native loft collision cooking and walking
         if: steps.scope.outputs.server != 'false'
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml loft
