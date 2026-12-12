@@ -197,3 +197,34 @@ node --test --test-name-pattern='two readers retain the full Bay Loop' frontend/
 
 This exercises offline sector readers. Live two-player crossing and recovery
 at the Coronado exit remain open.
+
+### Coronado village exit after #608
+
+Independent offline check on the deployed merge `e6d1551542d539bbd05ad2a8afd8a86578916ca0`.
+The validation branch parent was `1f2737b19bc7f009e34fd9b718a365162f025f38`.
+The revised `scripts/validation/coronado-village-support.test.mjs` accepts both pinned
+checkouts. On the repaired map it checks the identity and height of the first solid.
+A second ray excludes only the apron, keeping every other installed collider in the query.
+
+| Probe at lanes 4600 → 4602 | First collider | Height relative to GPS |
+| --- | --- | ---: |
+| Bridge lane end | bay-bridge-1 | within 0.001 mm |
+| Original witness (−129.53775, 2.95356, 353.23859) | coronado-village-apron | 4.46 mm below |
+| Same witness, apron excluded | binational-land-12-30 | 2.45021 m below |
+| Village lane start | bay-park-0 | 21.85 mm above |
+
+Run from the validation branch, with the deployed SHA in a separate clean checkout
+and its frontend dependencies available. Node 24.24.0 and the lockfile's Rapier
+0.12.0 passed the test with both endpoint controls and the apron exclusion.
+
+```sh
+BAY_LOOP_CHECKOUT=/path/to/e6d1551 node --test scripts/validation/coronado-village-support.test.mjs
+```
+
+Independent Validation still owns the short native stock-BRZ drive. The merged tree
+contains the static landing test. The owner's native driver and instrumentation
+(`coronado_local.rs`) were local to Windows Work. This runner had neither that
+fixture nor access to that Windows runtime. Resume there with a separate checkout
+of the deployed SHA and the same driver inputs. Retain the command, four wheel
+contact IDs per step, minimum chassis clearance, forward waypoint progression and
+reset count before proceeding to the continuous loop.
