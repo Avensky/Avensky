@@ -14,18 +14,61 @@ const objects = load('blocks/binational_practice_colliders.json').authored_layou
 const {lanes} = load('navigation/binational_practice.json');
 const decks = ['bay-bridge-0', 'bay-bridge-1'];
 
-function seamEdge(layout, id, end) {
+function stripPoints(layout, id) {
   const item = layout.find(object => object.id === id);
   assert.ok(item?.solid && item.piece === 'terrain-grid', 'missing solid ' + id);
   assert.equal(item.terrain.columns, 2);
   const angle = item.yaw * Math.PI / 180;
-  const points = end ? item.terrain.points.slice(-2) : item.terrain.points.slice(0, 2);
+  const points = item.terrain.points;
+  assert.ok(points.length >= 4 && points.length % 2 === 0, 'incomplete strip ' + id);
   return points.map(point => {
     const [x, y, z] = point.map((v, i) => v * item.size[i]);
     return {x:item.position[0] + x*Math.cos(angle) + z*Math.sin(angle),
       y:item.position[1] + y, z:item.position[2] - x*Math.sin(angle) + z*Math.cos(angle)};
   });
 }
+
+function seamEdge(layout, id, end) {
+  const points = stripPoints(layout, id);
+  return end ? points.slice(-2) : points.slice(0, 2);
+}
+
+function parapetProfile(layout, section) {
+  const deck = stripPoints(layout, decks[section]);
+  const rails = [1, -1].map(side => stripPoints(layout, `bay-bridge-parapet-${side}-${section}`));
+  let minRiseM = Infinity, minOpeningM = Infinity, maxToeOffsetM = 0;
+  for (const rail of rails) assert.equal(rail.length, deck.length, 'parapet row count');
+  for (let row = 0; row < deck.length; row += 2) {
+    for (const [side, rail] of rails.entries()) {
+      const edge = deck[row + side], toe = rail[row], top = rail[row + 1];
+      maxToeOffsetM = Math.max(maxToeOffsetM, Math.hypot(toe.x-edge.x, toe.z-edge.z));
+      assert.ok(toe.y <= edge.y, 'parapet starts above pavement at row ' + row/2);
+      minRiseM = Math.min(minRiseM, top.y-edge.y);
+    }
+    const left = rails[0][row + 1], right = rails[1][row + 1];
+    minOpeningM = Math.min(minOpeningM, Math.hypot(left.x-right.x, left.z-right.z));
+  }
+  // Rounded regression bounds from the installed game geometry, in metres.
+  assert.ok(maxToeOffsetM <= 0.001, 'parapet toe displaced from deck edge');
+  assert.ok(minRiseM >= 1.039, 'parapet top below baseline');
+  assert.ok(minOpeningM >= 12.639, 'parapet opening below baseline');
+  return {section, rows:deck.length/2, maxToeOffsetM, minRiseM, minOpeningM};
+}
+
+test('Coronado parapet profiles cover both pavement edges at every authored row', t => {
+  t.diagnostic(JSON.stringify({revision, profiles:decks.map((_, i) => parapetProfile(objects, i))}));
+});
+
+test('Coronado parapet profile rejects interior damage with intact section ends', () => {
+  const rail = objects.find(o => o.id === 'bay-bridge-parapet-1-0');
+  function displace(index, axis, metres) {
+    const changed = structuredClone(rail);
+    changed.terrain.points[index][axis] += metres / rail.size[axis];
+    return objects.map(o => o === rail ? changed : o);
+  }
+  assert.throws(() => parapetProfile(displace(2, 0, 0.05), 0), /toe displaced/);
+  assert.throws(() => parapetProfile(displace(3, 1, -0.1), 0), /top below/);
+});
 
 function measure(layout, graph) {
   const joins = [decks, ...[-1, 1].map(side => [0, 1].map(i => `bay-bridge-parapet-${side}-${i}`))];

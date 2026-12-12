@@ -71,3 +71,28 @@ This measures availability of the draft crossing on main and static
 horizontal clearance at one section on #520. Native moving-wheel contact,
 chassis clearance and two-player crossing remain open. After the short
 native departure gates, World Core owns the two-player crossing on #520.
+
+### Bay Loop · Coronado parapet coverage along both decks
+
+On validation parent `383169d3f2f86d0e583e0ef527c97c4b4aa86c1c`,
+`scripts/validation/coronado-bridge-seam.test.mjs` now measures each authored
+cross-section on #520 at `d1525b60c48dc22453a3a63f5ecfc501d51445f4`.
+The two sections contain 43 and 21 rows respectively, counting the shared
+join in each. At all 128 rail edges the lower vertex sits at or below the
+pavement edge. Its largest horizontal offset from that edge was 0.024 mm.
+The smallest rail-top rise above its deck edge was 1.040 m and the smallest
+horizontal distance between opposite rail tops at a row was 12.640 m.
+
+From the validation checkout on Node 24, reproduce the two added tests with
+
+```sh
+git fetch origin d1525b60c48dc22453a3a63f5ecfc501d51445f4
+BAY_LOOP_TARGET=d1525b60c48dc22453a3a63f5ecfc501d51445f4 node --test --test-name-pattern='Coronado parapet profile' scripts/validation/coronado-bridge-seam.test.mjs
+```
+
+Both passed, including controls that move one interior rail toe by 50 mm
+or lower one interior top by 100 mm with unchanged section ends. These
+offline measurements cover authored collider vertices. After the short
+native departure gates, World Core owns the driven bridge crossing with
+two players. Validation can then compare the reported chassis and wheel
+positions with the corresponding bridge section.
