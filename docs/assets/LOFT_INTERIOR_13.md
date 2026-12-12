@@ -136,6 +136,16 @@ toolchain; native collision cooking and walking passed in
 [World Builder CI run 48933758634](https://github.com/Avensky/Avensky/actions/runs/48933758634)
 for source commit `6d7459cd8b6373ab1bb2f3d7d7b338625f982e0d`.
 
+The broader server replay exposed a pre-existing 0.186 mm gap in the coastal
+test's point-sampled support measurement. A test-only helper now requires
+matching surface/object identities and compatible heights on both opposing
+probes within 0.25 mm. Seven focused checks include the recorded seam and reject
+an outside road edge, millimetre-scale gaps, different surfaces and height
+discontinuities. Native grounding and ride/tire-height assertions remain in the
+replay. The road geometry, production query and physics are unchanged. The
+latest [PR checks](https://github.com/Avensky/Avensky/pull/582) establish the full
+merge result separately from the passing loft steps in the earlier runs.
+
 `scripts/capture-loft-interior13.mjs` provides a reproducible production
 `ModelInstances`/`ModelMesh` renderer and browser persistence check against the
 private exports. Its local execution is not claimed as passed: the installed
