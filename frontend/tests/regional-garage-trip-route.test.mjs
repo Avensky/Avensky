@@ -10,6 +10,29 @@ import { buildDrivingMap, distance } from "../src/navigation/lanes/drivingLanes.
 import { locateLane, lanePath, routePoints } from "../src/navigation/lanes/laneRoute.ts";
 
 const installed = new URL("../../avenlab-server/src/assets/blocks/binational_practice_colliders.json", import.meta.url);
+const navigation = new URL("../../avenlab-server/src/assets/navigation/binational_practice.json", import.meta.url);
+
+const corridor = lane => lane.road.replace(/(?:-\d+)+$/, "");
+function corridorPath(lanes, start, end, corridors) {
+  const order = new Map(corridors.map((name, i) => [name, i]));
+  const parent = new Map([[start, null]]), queue = [start];
+  for (const index of queue) {
+    if (index === end) {
+      const path = [];
+      for (let cursor = index; cursor !== null; cursor = parent.get(cursor)) path.push(cursor);
+      return path.reverse();
+    }
+    const lane = lanes[index], stage = order.get(corridor(lane));
+    for (const next of lane.next) {
+      const target = lanes[next], nextStage = order.get(corridor(target));
+      if (parent.has(next) || target.mode !== "road" || lane.to !== target.from) continue;
+      if (nextStage !== stage && nextStage !== stage + 1) continue;
+      parent.set(next, index);
+      queue.push(next);
+    }
+  }
+  return null;
+}
 
 test("the first departure seam has a directed route to an Imperial Beach curb bay", t => {
   const { objects } = JSON.parse(readFileSync(installed)).authored_layout;
@@ -139,4 +162,51 @@ test("two readers retain every garage-to-Palm road owner across outbound and ret
   const revision=execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}).trim();
   t.diagnostic(JSON.stringify({revision,worldMap:manifest.world_map,
     sourceSha256:manifest.source_map_sha256,cells,lanes:path.length}));
+});
+
+test("two readers retain the full Bay Loop identity and road owners through the I-5 return",t=>{
+  const {lanes}=JSON.parse(readFileSync(navigation));
+  const downtown=5048, palm=5111;
+  assert.equal(lanes[downtown].road,"bin-barrio-approach-0");
+  assert.equal(lanes[palm].road,"bin-ib-palm-3");
+  const outbound=corridorPath(lanes,downtown,palm,[
+    "bin-barrio-approach","bay-bridge","bay-village","bay-strand","bin-ib-palm",
+  ]);
+  const returning=corridorPath(lanes,palm,downtown,[
+    "bin-ib-palm","bi-i5","bin-downtown-feeder","bin-horton-avenue","bin-barrio-approach",
+  ]);
+  assert.ok(outbound && returning,"directed Bay Loop circuit is incomplete");
+
+  const temp=mkdtempDisposableSync(join(tmpdir(),"avensky-bay-loop-sectors-"));
+  t.after(()=>temp.remove());
+  const manifest=buildUnifiedSectorPackage({out:temp.path});
+  const cellFor=lane=>"s_"+Math.floor((lane.start.x+lane.end.x)/2/manifest.cell_m)+"_"+
+    Math.floor((lane.start.z+lane.end.z)/2/manifest.cell_m);
+  const routeCells=indices=>[...new Set(indices.map(i=>cellFor(lanes[i])))];
+  const outboundCells=routeCells(outbound), returnCells=routeCells(returning);
+  assert.ok(outboundCells.length>=3 && returnCells.length>=3,"loop must cross multiple sector windows");
+
+  const first=openSectorReader(temp.path), second=openSectorReader(temp.path);
+  const verify=(reader,indices)=>{
+    for(const index of indices){
+      const lane=lanes[index], window=reader.load(cellFor(lane));
+      assert.equal(window.world_map,manifest.world_map);
+      assert.equal(window.source_map_sha256,manifest.source_map_sha256);
+      assert.equal(window.objects.filter(object=>object.id===lane.road).length,1,
+        lane.road+" missing from "+window.cell);
+    }
+    return reader.snapshot();
+  };
+  const firstAtPalm=verify(first,outbound);
+  const secondAtDowntown=verify(second,returning);
+  assert.equal(firstAtPalm.cell,outboundCells.at(-1));
+  assert.equal(secondAtDowntown.cell,returnCells.at(-1));
+  assert.deepEqual(first.snapshot(),firstAtPalm,"returning reader changed outbound snapshot");
+  assert.deepEqual(second.snapshot(),secondAtDowntown,"outbound reader changed return snapshot");
+  assert.equal(firstAtPalm.world_map,secondAtDowntown.world_map);
+  assert.equal(firstAtPalm.source_map_sha256,secondAtDowntown.source_map_sha256);
+  t.diagnostic(JSON.stringify({revision:execFileSync("git",["rev-parse","HEAD"],{
+    cwd:new URL("../../",import.meta.url),encoding:"utf8"}).trim(),outboundLanes:outbound.length,
+    returnLanes:returning.length,outboundCells,returnCells,worldMap:manifest.world_map,
+    sourceSha256:manifest.source_map_sha256}));
 });

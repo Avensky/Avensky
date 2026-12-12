@@ -1268,3 +1268,33 @@ parking, quit/reconnect, staging or physical-device acceptance. The native
 replay owner still runs 184 → 188 first and the distinct 3448 → 3518 tie
 second. After both gates and forward progression pass, World Core uses the
 same stock BRZ from the original garage spawn for the driven trip and restore.
+
+### First district trip · full Bay Loop sector-window rehearsal
+
+On parent `d1525b60c48dc22453a3a63f5ecfc501d51445f4`, Independent
+Validation supplied the directed Downtown → Coronado Bridge → village →
+Silver Strand → Imperial Beach Palm path and the I-5 return. World Core now
+rehearses those same installed navigation lanes through two independent
+sector readers. The outbound reader follows 165 lanes across seven cells from
+`s_0_0` to `s_1_3`. The return reader follows 39 lanes across five cells from
+`s_1_3` to `s_0_0`. At every lane midpoint, the active window retains exactly
+one copy of that lane's road owner, stable `binational_practice` identity and
+the same source archive digest. Moving one reader does not change the other's
+snapshot.
+
+Current main `1875a7def1ab1ad7ddf7a71ff6cb90f778ef39d3` does not contain
+the unified-sector preparation and resume tools used by this active draft.
+From an isolated #520 checkout on Node 24, reproduce with:
+
+```sh
+node --test --test-concurrency=1 frontend/tests/regional-garage-trip-route.test.mjs
+node --test --test-concurrency=1 frontend/tests/{regional-garage-trip-route,unified-land-stream,unified-sector-packaging,world-garage-resume}.test.mjs
+```
+
+This is offline streaming and ownership evidence. Independent Validation also
+reports 22 centerline samples outside the three tested firm ribbons at the
+Coronado Bridge exit, lanes 4600 → 4602. That is a Road Integration native
+wheel/chassis gate and is not counted as World Core acceptance. The long
+original-garage replay remains held on 184 → 188, 3448 → 3518 and native
+forward progression. After those gates, World Core owns the same-player and
+BRZ drive, parking, quit/reconnect restoration and two-player sector crossing.
