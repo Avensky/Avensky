@@ -46,3 +46,26 @@ test("four wheel rays share a pose index but a chord boundary has two poses", ()
     assert.notDeepEqual(poses.get(3).wheels.FL,poses.get(4).wheels.FL);
   } finally { empty.free(); }
 });
+
+test("lateral offset moves all four rays to driver right at each incident heading", () => {
+  const empty = new RAPIER.World({x:0,y:0,z:0});
+  try {
+    const sample = offset => {
+      const poses = [];
+      wheelTracks([{x:0,y:0,z:0},{x:0,y:0,z:1},{x:1,y:0,z:1}],empty,empty,1,
+        (wheel,ray,index) => poses.push({wheel,index,...ray.origin}),offset);
+      return poses;
+    };
+    const center = sample(0);
+    for (const offset of [-0.25, 0.25]) {
+      sample(offset).forEach(({wheel,index,x,y,z}, i) => {
+        const before = center[i];
+        assert.equal(wheel,before.wheel);
+        assert.equal(index,before.index);
+        assert.equal(y,before.y);
+        assert.ok(Math.abs(x-before.x-(index<=2 ? offset : 0)) < 1e-6);
+        assert.ok(Math.abs(z-before.z-(index<=2 ? 0 : -offset)) < 1e-6);
+      });
+    }
+  } finally { empty.free(); }
+});

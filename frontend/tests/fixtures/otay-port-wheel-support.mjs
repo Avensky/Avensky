@@ -9,6 +9,9 @@ import {wheelTracks} from "./brz-wheel-tracks.mjs";
 
 const target = "160cff9bd59b09d1f431bb28122f1b9929976952";
 const root = resolve(process.argv[2] ?? ".");
+// A positive offset moves the whole vehicle right relative to each GPS chord.
+const lateralOffsetM = Number(process.argv[3] ?? 0);
+assert.ok(Number.isFinite(lateralOffsetM), "expected a finite lateral offset in metres");
 const git = (...args) => execFileSync("git", ["-C",root,...args], {encoding:"utf8",maxBuffer:16*1024*1024}).trim();
 assert.equal(git("rev-parse","HEAD"),target);
 git("diff","--quiet","HEAD","--","frontend/src","packages");
@@ -34,7 +37,7 @@ const terrain = makeWorld({objects:objects.filter(o => o.solid && o.terrain && o
 const authored = makeWorld({objects});
 try {
   const toleranceM = 0.005;
-  const coarse = wheelTracks(points,named,all);
+  const coarse = wheelTracks(points,named,all,0.025,undefined,lateralOffsetM);
   const fineSpacingM = 0.001;
   const missSupport = {};
   const missedPoses = new Map();
@@ -56,7 +59,7 @@ try {
     surface.samples++;
     surface.minBelowGpsM = Math.min(surface.minBelowGpsM,below);
     surface.maxBelowGpsM = Math.max(surface.maxBelowGpsM,below);
-  });
+  },lateralOffsetM);
   for (const track of Object.values(fine)) {
     const miss = track.firstPavementMiss;
     if (!miss) continue;
@@ -73,7 +76,7 @@ try {
     group.poses++;
     group.firstStationM = Math.min(group.firstStationM,stationM);
   }
-  console.log(JSON.stringify({target,blob,pair,roads,firmObjects:firm.length,
+  console.log(JSON.stringify({...(lateralOffsetM ? {lateralOffsetM} : {}),target,blob,pair,roads,firmObjects:firm.length,
     authoredSolidObjects:objects.filter(o=>o.solid).length,missSupport,missingWheelSets,toleranceM,fineSpacingM,coarse,fine},null,2));
   assert.ok(Object.values(fine).every(t => t.rays > 0 && !t.missingPavement && t.maxAdjacentStepM <= toleranceM),
     "Otay port transition exceeds the sampled pavement join tolerance or lacks firm pavement");

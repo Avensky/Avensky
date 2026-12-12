@@ -1,7 +1,7 @@
 // Static stock BRZ tire-center rays along the GPS chords. Dimensions come from vehicle_setup.rs.
 import RAPIER from "@dimforge/rapier3d-compat";
 
-export function wheelTracks(points, decks, pavement, spacingM = 0.025, onPavementMiss) {
+export function wheelTracks(points, decks, pavement, spacingM = 0.025, onPavementMiss, lateralOffsetM = 0) {
   const tracks = {};
   for (const [axle,along,width] of [["F",1.38,1.68],["R",-1.22,1.78]]) {
     for (const [side,sign] of [["L",-1],["R",1]]) {
@@ -15,8 +15,9 @@ export function wheelTracks(points, decks, pavement, spacingM = 0.025, onPavemen
         let previous=null;
         for (let j=0;j<=steps;j++) {
           const distance=length*j/steps;
-          const x=a.x+dx*(distance+along)+dz*sign*width/2;
-          const z=a.z+dz*(distance+along)-dx*sign*width/2;
+          const across = sign * width / 2 + lateralOffsetM;
+          const x=a.x+dx*(distance+along)+dz*across;
+          const z=a.z+dz*(distance+along)-dx*across;
           const y=a.y+(b.y-a.y)*j/steps;
           const ray=new RAPIER.Ray({x,y:y+3,z},{x:0,y:-1,z:0});
           stats.rays++;
