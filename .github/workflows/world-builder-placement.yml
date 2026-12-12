@@ -130,6 +130,12 @@ on:
       - 'frontend/tests/inland-water.test.mjs'
       - 'frontend/tests/river-*.test.mjs'
       - '.github/workflows/world-builder-placement.yml'
+      - 'avenlab-server/Cargo.*'
+      - 'avenlab-server/src/main.rs'
+      - 'avenlab-server/src/server_modules.rs'
+      - 'avenlab-server/src/server_runtime.rs'
+      - 'avenlab-server/src/public_fixture_main.rs'
+      - 'avenlab-server/tests/fixtures/public-mall-*.json'
 # A newer commit supersedes only this PR's checks. Manual runs stay independent.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
@@ -253,25 +259,29 @@ jobs:
         if: steps.scope.outputs.server != 'false'
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml loft
       - if: steps.scope.outputs.server != 'false'
-        run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
+        run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml --features public-integration-server --bin avensky-public-fixture-server
       - name: Drive regional readiness, failure recovery and reconnect with two players
         if: steps.scope.outputs.server != 'false'
         env:
-          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
         run: node --test deploy/staging-access/regional-readiness.test.mjs
       - name: Drive verified remote payloads, bounded retry and warm reconnect with two players
         if: steps.scope.outputs.server != 'false'
         working-directory: frontend
         env:
-          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
         run: node --test tests/regional-payload-readiness.test.mjs
       - name: Drive the connected coastal climb and warm return with two players
         if: steps.scope.outputs.server != 'false'
         env:
-          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
         run: node --test deploy/staging-access/regional-coastal.test.mjs
       - name: Drive the district starts, underground ramps and four-lane viaduct with two players
         if: steps.scope.outputs.server != 'false'
         env:
-          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
         run: node --test --test-concurrency=1 deploy/staging-access/three-cities-drive.test.mjs deploy/staging-access/three-cities-basement-drive.test.mjs deploy/staging-access/three-cities-viaduct-drive.test.mjs

@@ -150,8 +150,8 @@ missing or their reads are denied. No permissions were changed.
 
 1. Install the reviewed deployment helper through the authorized operator-host
    maintenance connection.
-2. Establish trusted private fixture provisioning for the full staging-mode CI
-   tests, then activate the descriptor in a focused verified change.
+2. Verify the public integration-server checks and the trusted-main private
+   production checks, then activate the descriptor in a focused verified change.
 3. Verify the deployed revision, authenticated mall asset requests, actual
    controller walking, two-client contacts and reconnect. Record phone/controller
    evidence separately. Add an approved shared-world parcel only after checking
@@ -171,6 +171,41 @@ reader, verifies the exact collider into `/data/staging/mall/<sha>.bin` before
 stopping the current game, and preserves the prior revision for rollback. Keep
 activation off until this installation is confirmed. See
 [private delivery instructions](../../scripts/assets/README.md#shopping-mall-delivery-and-activation).
+
+### Public integration tests and private production checks
+
+Ordinary pull-request session and driving tests use the separately named
+`avensky-public-fixture-server` binary. Its fixed public catalog contains three
+original quads with a distinct source identity. It shares the production server's
+startup, authentication, persistence and simulation code, including the unchanged
+collision validator. The synthetic descriptor is active, so its own missing or
+corrupt collision file still fails startup. The full existing session and driving
+assertions remain enabled with `AVENLAB_ENV=staging`.
+
+The fixture binary requires an explicit numeric loopback bind and collision path,
+rejects CLI options, and identifies itself as a public test fixture. The optional
+`public-integration-server` Cargo feature enables only this additional target.
+It cannot select fixture data inside `avenlab-server`: that production entrypoint
+always binds the committed private catalog, and Docker builds and copies only
+the production binary. Process checks verify missing-file, corrupt-file, bind,
+and production-versus-synthetic identity rejection before listeners start.
+
+To run the public tests without purchased assets:
+
+```bash
+cargo build --locked --manifest-path avenlab-server/Cargo.toml --features public-integration-server --bin avenlab-server --bin avensky-public-fixture-server
+AVENSKY_TEST_PRODUCTION_BIN="$PWD/avenlab-server/target/debug/avenlab-server" AVENSKY_TEST_FIXTURE_BIN="$PWD/avenlab-server/target/debug/avensky-public-fixture-server" node --test deploy/staging-access/public-fixture-catalog.test.mjs deploy/staging-access/public-fixture-server.test.mjs
+AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avensky-public-fixture-server" AVENSKY_MALL_COLLISION_PATH="$PWD/avenlab-server/tests/fixtures/public-mall-colliders.json" node --test deploy/staging-access/session-handoff.test.mjs
+```
+
+These checks preserve authentication and existing-map driving coverage; they do
+not validate the purchased mall's geometry or its performance. The trusted-main
+native workflow separately verifies the exact published private object, replays
+the real mall, and runs the session test with the ordinary production binary.
+It keeps the existing main-only role, publishes only nonsecret reports, and
+deletes the private fixture. No PR storage grant is needed for the public tests.
+The operator-owned host helper installation and live mall acceptance remain
+separate activation prerequisites.
 
 ## Evidence and remaining checks
 

@@ -6,7 +6,7 @@ WORKDIR /build/avenlab-server
 # even an older git archive must compile the real server in the next layer.
 COPY avenlab-server/Cargo.toml avenlab-server/Cargo.lock ./
 RUN mkdir src && printf 'fn main() {}\n' > src/main.rs \
-    && cargo build --release --locked --jobs 1 \
+    && cargo build --release --locked --jobs 1 --bin avenlab-server \
     && cargo clean --release --package avenlab-server \
     && rm src/main.rs
 COPY avenlab-server/ ./

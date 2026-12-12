@@ -103,7 +103,7 @@ fn load_file(path: &Path, expected: &Descriptor, required: bool) -> anyhow::Resu
 /// explicit local imports require the exact digest file. Ordinary public builds
 /// without the purchased asset keep other maps available and reject mall layouts.
 pub fn initialize() -> anyhow::Result<()> {
-    let expected = descriptor(include_bytes!("../assets/models/shopping-mall.json"))?;
+    let expected = descriptor(crate::SHOPPING_MALL_DESCRIPTOR)?;
     let explicit = std::env::var_os("AVENSKY_MALL_COLLISION_PATH");
     if !expected.ready && explicit.is_none() { return Ok(()); }
     let object = expected.collision.as_ref().context("Mall collision has not been registered")?;
@@ -194,5 +194,17 @@ mod tests {
         std::fs::write(&missing, b"invalid private candidate").unwrap();
         assert!(load_file(&missing, &expected, false).is_err(), "an installed invalid candidate must not be silently ignored");
         std::fs::remove_file(missing).unwrap();
+    }
+    #[test]
+    fn public_integration_fixture_validates_without_impersonating_the_private_revision() {
+        let expected = descriptor(include_bytes!("../../tests/fixtures/public-mall-catalog.json")).unwrap();
+        let bytes = include_bytes!("../../tests/fixtures/public-mall-colliders.json");
+        let production = descriptor(include_bytes!("../assets/models/shopping-mall.json")).unwrap();
+        assert!(expected.ready, "the public fixture must exercise required loading");
+        assert_ne!(expected.collision.as_ref().unwrap().sha256, production.collision.as_ref().unwrap().sha256);
+        assert_ne!(expected.assets[0].lods[0].sha256, production.assets[0].lods[0].sha256);
+        let assets = decode(bytes, &expected).unwrap();
+        assert_eq!(assets[0].colliders.len(), 3);
+        assert!(decode(bytes, &production).is_err(), "the deployment catalog must reject synthetic geometry");
     }
 }
