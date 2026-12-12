@@ -6,13 +6,19 @@ on:
       - '.github/workflows/shopping-mall-native.yml'
       - 'scripts/assets/verify_shopping_mall_native.py'
       - 'scripts/assets/test_verify_shopping_mall_native.py'
+      - 'scripts/assets/build_shopping_mall_site.mjs'
       - 'avenlab-server/Cargo.*'
       - 'avenlab-server/Dockerfile'
       - 'avenlab-server/src/main.rs'
       - 'avenlab-server/src/server_modules.rs'
       - 'avenlab-server/src/server_runtime.rs'
+      - 'avenlab-server/src/physics.rs'
       - 'avenlab-server/src/world/shopping_mall*.rs'
+      - 'avenlab-server/src/world/block_colliders.rs'
+      - 'avenlab-server/src/world/authored_layout.rs'
+      - 'avenlab-server/src/world/rails.rs'
       - 'avenlab-server/src/assets/models/shopping-mall.json'
+      - 'avenlab-server/src/assets/blocks/binational_practice_colliders.json'
       - 'deploy/staging-access/session-handoff.test.mjs'
       - 'deploy/staging-access/shopping-mall-walk*.mjs'
       - 'deploy/staging-access/driver-fixture.mjs'
@@ -21,6 +27,7 @@ on:
       - 'frontend/src/worldBuilder/models/shoppingMallCatalog.ts'
       - 'frontend/src/worldBuilder/document/mapDocument.ts'
       - 'frontend/src/worldBuilder/document/layoutDocument.ts'
+      - 'frontend/src/worldBuilder/document/terrainGrid.ts'
       - 'avenlab-server/src/hub.rs'
       - 'avenlab-server/src/world_sessions.rs'
       - 'avenlab-server/src/server/alpha_sessions.rs'
@@ -33,13 +40,19 @@ on:
       - '.github/workflows/shopping-mall-native.yml'
       - 'scripts/assets/verify_shopping_mall_native.py'
       - 'scripts/assets/test_verify_shopping_mall_native.py'
+      - 'scripts/assets/build_shopping_mall_site.mjs'
       - 'avenlab-server/Cargo.*'
       - 'avenlab-server/Dockerfile'
       - 'avenlab-server/src/main.rs'
       - 'avenlab-server/src/server_modules.rs'
       - 'avenlab-server/src/server_runtime.rs'
+      - 'avenlab-server/src/physics.rs'
       - 'avenlab-server/src/world/shopping_mall*.rs'
+      - 'avenlab-server/src/world/block_colliders.rs'
+      - 'avenlab-server/src/world/authored_layout.rs'
+      - 'avenlab-server/src/world/rails.rs'
       - 'avenlab-server/src/assets/models/shopping-mall.json'
+      - 'avenlab-server/src/assets/blocks/binational_practice_colliders.json'
       - 'deploy/staging-access/session-handoff.test.mjs'
       - 'deploy/staging-access/shopping-mall-walk*.mjs'
       - 'deploy/staging-access/driver-fixture.mjs'
@@ -48,11 +61,17 @@ on:
       - 'frontend/src/worldBuilder/models/shoppingMallCatalog.ts'
       - 'frontend/src/worldBuilder/document/mapDocument.ts'
       - 'frontend/src/worldBuilder/document/layoutDocument.ts'
+      - 'frontend/src/worldBuilder/document/terrainGrid.ts'
       - 'avenlab-server/src/hub.rs'
       - 'avenlab-server/src/world_sessions.rs'
       - 'avenlab-server/src/server/alpha_sessions.rs'
       - 'docs/assets/shopping-mall-publication.json'
   workflow_dispatch:
+    inputs:
+      review_site:
+        description: 'Require the frozen Palm Avenue site review; stale inputs fail until deliberately regenerated'
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -61,6 +80,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      site_compatible: ${{ steps.site.outputs.compatible }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -76,6 +97,30 @@ jobs:
         run: |
           npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
           node --test deploy/staging-access/shopping-mall-walk-plan.test.mjs
+          node --check scripts/assets/build_shopping_mall_site.mjs
+      - name: Identify the frozen Palm Avenue site inputs
+        id: site
+        run: |
+          node scripts/assets/build_shopping_mall_site.mjs --check-source > "$RUNNER_TEMP/mall-site-source.json"
+          python3 - "$RUNNER_TEMP/mall-site-source.json" <<'PY'
+          import json, os, sys
+          status = json.load(open(sys.argv[1]))
+          compatible = status['compatible']
+          assert type(compatible) is bool and isinstance(status['mismatches'], list)
+          assert compatible == (len(status['mismatches']) == 0)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print(f"compatible={str(compatible).lower()}", file=output)
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              if compatible:
+                  print('The frozen Palm Avenue site inputs match. Its separate native replay will run on trusted main.', file=summary)
+              else:
+                  print('**STALE / SITE NOT REVIEWED.** The frozen Palm Avenue candidate must be regenerated and reviewed for these changed public inputs. Ordinary mall, session and network checks remain required.', file=summary)
+                  print('\n```json\n' + json.dumps(status['mismatches'], indent=2) + '\n```', file=summary)
+          PY
+      - name: Validate the matching or explicitly requested site candidate
+        if: steps.site.outputs.compatible == 'true' || (github.event_name == 'workflow_dispatch' && inputs.review_site)
+        run: |
+          node scripts/assets/build_shopping_mall_site.mjs --output "$RUNNER_TEMP/mall-site-contract"
 
   publication:
     if: github.ref == 'refs/heads/main'
@@ -127,7 +172,7 @@ jobs:
 
   native:
     if: github.ref == 'refs/heads/main' && needs.publication.outputs.present == 'true'
-    needs: [publication, staging-role]
+    needs: [contracts, publication, staging-role]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     # No environment here: preserve the established main-branch OIDC subject.
@@ -172,16 +217,23 @@ jobs:
             !avenlab-server/target/debug/deps/*avenlab*
             !avenlab-server/target/debug/.fingerprint/avenlab-*
           key: cargo-${{ runner.os }}-${{ runner.arch }}-dev-opt2-checked-${{ steps.rust.outputs.id }}-${{ hashFiles('avenlab-server/Cargo.lock', 'avenlab-server/Cargo.toml') }}
-      - name: Compile public native tests and generate the source review route
+      - name: Compile public native tests and generate the source review routes
         env:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
         run: |
           npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
           node frontend/scripts/build-shopping-mall-review.mjs --output "$RUNNER_TEMP/mall-review"
+          node scripts/assets/build_shopping_mall_site.mjs --check-source > "$RUNNER_TEMP/mall-site-source.json"
           cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server shopping_mall --no-run
           cargo build --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server
           python3 -m pip install --disable-pip-version-check 'boto3==1.40.76'
+      - name: Generate the matching or explicitly requested complete site
+        if: needs.contracts.outputs.site_compatible == 'true' || (github.event_name == 'workflow_dispatch' && inputs.review_site)
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: node scripts/assets/build_shopping_mall_site.mjs --output "$RUNNER_TEMP/mall-site"
       - id: reader
         uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
         with:
@@ -234,6 +286,19 @@ jobs:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
         run: node --test deploy/staging-access/shopping-mall-walk.test.mjs
+      - name: Replay the complete Palm Avenue site through native editor-world collision
+        if: needs.contracts.outputs.site_compatible == 'true' || (github.event_name == 'workflow_dispatch' && inputs.review_site)
+        env:
+          AVENSKY_MALL_COLLISION_PATH: ${{ runner.temp }}/mall-colliders.bin
+          AVENSKY_MALL_SITE_MAP_PATH: ${{ runner.temp }}/mall-site/shopping-mall-site.map.json
+          AVENSKY_MALL_SITE_REVIEW_PATH: ${{ runner.temp }}/mall-site/shopping-mall-site.review.json
+          AVENSKY_MALL_SITE_REPORT_PATH: ${{ runner.temp }}/mall-site-native-replay.json
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: >-
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server
+          world::shopping_mall::private_replay::private_mall_native_site_review
+          -- --ignored --exact --nocapture
       - name: Preserve only the nonsecret readback and movement reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -243,6 +308,8 @@ jobs:
             ${{ runner.temp }}/mall-object-readback.json
             ${{ runner.temp }}/mall-native-replay.json
             ${{ runner.temp }}/mall-network-walk.json
+            ${{ runner.temp }}/mall-site-source.json
+            ${{ runner.temp }}/mall-site-native-replay.json
           if-no-files-found: ignore
           retention-days: 14
       - name: Remove the private collider bytes
