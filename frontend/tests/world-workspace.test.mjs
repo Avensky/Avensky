@@ -91,7 +91,9 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       });
     };
     const createUI = async name => {
-      await click(tile("Create local draft"));
+      await click(named("Archive"));
+      await click(named("Map templates"));
+      await click(named("Harbor Loop"));
       assert.equal(heading(), "Create local draft");
       await type(document.querySelector(".ww-field input"), name);
       await click(named("Create local draft", document.querySelector("form")));
@@ -127,9 +129,9 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       bubbles: true, cancelable: true, button: 0, pointerType: "touch", pointerId: 1, isPrimary: true, clientX: x, clientY: y,
     }));
 
-    await t.test("Create local draft opens real Harbor Loop groups and Back walks building → block → district → projects", async () => {
+    await t.test("the archived Harbor template opens real groups and Back walks building → block → district → projects", async () => {
       await reset();
-      assert.equal(heading(), "World Projects");
+      assert.equal(heading(), "My world");
       const id = await createUI("Harbor workshop plan");
       assert.equal(layout.getState().doc.map_id, "harbor_loop");
       assert.equal(layout.getState().selected, null);
@@ -146,7 +148,7 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       }
       assert.equal(heading(), "World Overview");
       await back();
-      assert.equal(heading(), "World Projects");
+      assert.equal(heading(), "My world");
       assert.equal(projects.getState().activeProjectId, id);
       assert.equal((await readWorldProject(id)).document.authored_layout.title, "Harbor workshop plan");
     });
@@ -164,8 +166,8 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       await renameArea("South quay");
       await back(); await back();
       assert.equal(projects.getState().projects.length, 2);
-      await click(tile("North Harbor"));
-      await click(named("Open"));
+      await click(named("Archive"));
+      await click(named("Open North Harbor"));
       assert.equal(projects.getState().activeProjectId, north);
       assert.equal(layout.getState().doc.title, "North Harbor");
       assert.equal(layout.getState().doc.groups.find(group => group.id === "harbor-district").name, "North quay");
@@ -1069,8 +1071,8 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.equal(layoutJSON((await readWorldProject(id)).document.authored_layout), layoutJSON(after));
       assert.deepEqual((await readWorldProject(unrelated)).document.authored_layout, previous);
       await act(async () => actions.returnToWorldProjects());
-      await click(tile(after.title));
-      await click(named("Open"));
+      await click(named("Archive"));
+      await click(named("Open " + after.title));
       assert.equal(projects.getState().activeProjectId, id);
       assert.equal(layoutJSON(layout.getState().doc), layoutJSON(after));
       await click(named("Generate"));
