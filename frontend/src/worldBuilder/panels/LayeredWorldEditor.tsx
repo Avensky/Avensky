@@ -100,7 +100,7 @@ function download(name: string, contents: string) {
 const palettePieces = new Map(PIECES.map(piece => [piece.id, piece]));
 function paletteAvailable(id: string) {
   const model = palettePieces.get(id)?.model;
-  if (model && isLoftInterior13Asset(model.asset)) return assetAvailable(modelAsset(model.asset)!.lods[0].url);
+  if (model && (isLoftInterior13Asset(model.asset) || model.asset === "gray-house-bed")) return assetAvailable(modelAsset(model.asset)!.lods[0].url);
   if (id === "prefab-" + SHOPPING_MALL_ID) return shoppingMallAvailable();
   const stage = stagingSceneryFor(id);
   return !stage || (stagingAssetsEnabled && assetAvailable(stage.urls[0]));

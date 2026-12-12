@@ -20,5 +20,6 @@
   "frontend/scripts/staging-tricity-models.json",
   "frontend/scripts/staging-regional-payloads.json",
   "frontend/scripts/staging-shopping-mall.json",
-  "frontend/scripts/staging-landing-stage-pier.json"
+  "frontend/scripts/staging-landing-stage-pier.json",
+  "frontend/scripts/staging-gray-house.json"
 ]
