@@ -29,6 +29,10 @@ on:
       - 'scripts/build-regional-model-catalog.mjs'
       - 'avenlab-server/src/assets/models/regional-model-dependencies.json'
       - 'avenlab-server/src/assets/models/commercial-buildings.json'
+      - 'avenlab-server/src/assets/models/loft-interior-13.json'
+      - 'frontend/tests/loft-interior-13*.test.mjs'
+      - 'scripts/assets/prepare_loft_interior13.py'
+      - 'scripts/capture-loft-interior13.mjs'
       - 'avenlab-server/src/assets/roads/road-colliders.json'
       - 'scripts/check-regional-models.mjs'
       - 'scripts/capture-regional-coastal.mjs'
@@ -43,6 +47,7 @@ on:
       - 'avenlab-server/src/server/alpha_sessions.rs'
       - 'deploy/staging-access/regional-readiness.test.mjs'
       - 'deploy/staging-access/regional-coastal.test.mjs'
+      - 'deploy/staging-access/coastal-surface-measurement*.mjs'
       - 'frontend/src/store/presentation/renderSettingsStore.ts'
       - 'frontend/src/game/alpha/ModeSelection.tsx'
       - 'frontend/scripts/staging-tricity-models.json'
@@ -143,6 +148,8 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci --prefer-offline
+      - name: Check coastal support measurement precision
+        run: node --test deploy/staging-access/coastal-surface-measurement.test.mjs
       - name: Verify private mall contracts and editable placement
         working-directory: frontend
         run: node --test tests/shopping-mall-*.test.mjs
@@ -184,6 +191,9 @@ jobs:
       - name: Check Three Cities arrival and driver display preferences
         working-directory: frontend
         run: node --test --test-name-pattern='Three Cities opens' tests/debug-menu.test.mjs
+      - name: Check loft placement, saved furniture and walking clearance
+        working-directory: frontend
+        run: node --test --test-concurrency=1 tests/loft-interior-13*.test.mjs
 
   three-cities-server:
     runs-on: ubuntu-latest
@@ -231,6 +241,9 @@ jobs:
       - name: Verify regional candidate admission and preservation on failure
         if: steps.scope.outputs.server != 'false'
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional
+      - name: Verify native loft collision cooking and walking
+        if: steps.scope.outputs.server != 'false'
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml loft
       - if: steps.scope.outputs.server != 'false'
         run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
       - name: Drive regional readiness, failure recovery and reconnect with two players

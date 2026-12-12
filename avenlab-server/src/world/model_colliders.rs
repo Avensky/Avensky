@@ -11,6 +11,9 @@ pub fn assets()->&'static [RoadAsset]{static DATA:OnceLock<Vec<RoadAsset>>=OnceL
     let transport: ModelCatalog = serde_json::from_str(include_str!("../assets/models/transport.json"))
         .expect("valid transport prefab catalog");
     catalog.assets.extend(transport.assets);
+    let loft: ModelCatalog = serde_json::from_str(include_str!("../assets/models/loft-interior-13.json"))
+        .expect("valid Loft Interior 13 measured prefab catalog");
+    catalog.assets.extend(loft.assets);
     catalog.assets}).as_slice()}
 #[derive(Debug,Clone,Deserialize,Serialize)]
 #[serde(deny_unknown_fields)]
@@ -80,6 +83,105 @@ mod tests{
                  assert!((y - t - expected).abs() < 0.01);
              }
          }
+     }
+ }
+
+ fn loft_fixture() -> (RigidBodySet, ColliderSet) {
+     let layout: serde_json::Value = serde_json::from_str(include_str!(
+         "../../../frontend/src/worldBuilder/generation/loftInterior13Layout.json")).unwrap();
+     let mut bodies = RigidBodySet::new();
+     let mut colliders = ColliderSet::new();
+     for placed in layout["placements"].as_array().unwrap() {
+         let id = placed["asset"].as_str().unwrap();
+         let asset = assets().iter().find(|asset| asset.id == id).expect("registered loft asset");
+         let item: LayoutObject = serde_json::from_value(serde_json::json!({
+             "id": placed["id"], "name": id, "piece": format!("prefab-{id}"),
+             "position": placed["position"], "yaw": placed["yaw"], "size": asset.size,
+             "color": "#888888", "locked": false, "solid": !asset.colliders.is_empty(), "parts": [],
+             "model": {"asset": id, "source_sha256": asset.lods[0].sha256,
+                 "visible": {"floor": true, "walls": true, "roof": true, "details": true},
+                 "collision": {"floor": true, "walls": true, "roof": true}}
+         })).unwrap();
+         let model = item.model.as_ref().unwrap();
+         model.validate().unwrap();
+         model.spawn(&item, &mut bodies, &mut colliders, [0.; 3], InteractionGroups::all());
+     }
+     (bodies, colliders)
+ }
+
+ #[test]
+ fn loft_catalog_cooks_and_preserves_entry_floor_and_mezzanine() {
+     use rapier3d::parry::query::ShapeCastOptions;
+     let source: ModelCatalog = serde_json::from_str(include_str!("../assets/models/loft-interior-13.json")).unwrap();
+     for expected in source.assets {
+         let asset = assets().iter().find(|asset| asset.id == expected.id).expect("registered loft catalog entry");
+         assert_eq!(asset.lods[0].sha256, expected.lods[0].sha256);
+         let shapes = prepared_shapes(asset, asset.size);
+         assert_eq!(shapes.len(), asset.colliders.len());
+         assert!(shapes.iter().all(|(_, shape)| shape.as_trimesh().is_some()));
+     }
+     let (bodies, colliders) = loft_fixture();
+     let mut queries = QueryPipeline::new();
+     queries.update(&colliders);
+     let filter = QueryFilter::default().exclude_sensors();
+     let walker = Capsule::new_y(0.52, 0.29);
+     let entry = |x| queries.cast_shape(&bodies, &colliders,
+         &Isometry::translation(x, 0.84, -13.2), &vector![0., 0., 1.], &walker,
+         ShapeCastOptions { max_time_of_impact: 1.7, stop_at_penetration: true, ..Default::default() }, filter);
+     assert!(entry(0.).is_none(), "the measured front doorway must clear the real walking capsule");
+     assert!(entry(1.2).is_some(), "the wall beside the new doorway must remain solid");
+     for (x, z, from_y, expected) in [(0., -10., 1., 0.), (-3.886, 2.6, 4.5, 1.6098), (-2.5, 6.25, 4.5, 3.29979)] {
+         let (_, hit) = queries.cast_ray_and_get_normal(&bodies, &colliders,
+             &Ray::new(point![x, from_y, z], -Vector::y()), 5., true, filter).expect("loft floor support");
+         assert!((from_y - hit.time_of_impact - expected).abs() < 0.015,
+             "wrong floor or stair support at {x},{z}");
+         assert!(hit.normal.y > 0.8, "support must face upward");
+     }
+ }
+
+ #[test]
+ fn loft_native_walker_reaches_mezzanine_and_returns_without_autostep() {
+     use rapier3d::control::KinematicCharacterController;
+     let (bodies, colliders) = loft_fixture();
+     let mut queries = QueryPipeline::new();
+     queries.update(&colliders);
+     let controller = KinematicCharacterController::default();
+     assert!(controller.autostep.is_none());
+     let shape = Capsule::new_y(0.52, 0.29);
+     let dt = crate::physics::SIMULATION_DT;
+     let step = |feet: &mut Vector<f32>, vertical: &mut f32, x: f32, z: f32| {
+         *vertical = (*vertical - 14.5 * dt).max(-24.0);
+         let movement = controller.move_shape(dt, &bodies, &colliders, &queries, &shape,
+             &Isometry::translation(feet.x, feet.y + 0.81, feet.z), vector![x, *vertical * dt, z],
+             QueryFilter::default().exclude_sensors(), |_| {});
+         *feet += movement.translation;
+         if movement.grounded && *vertical < 0.0 { *vertical = 0.0; }
+         movement.grounded
+     };
+     let mut feet = vector![0., 0.04, -12.];
+     let mut vertical = 0.0;
+     for _ in 0..24 { step(&mut feet, &mut vertical, 0., 0.); }
+     // A continuous furnished-room route, ascent, landing turn and return. The
+     // world has all exported wall/rail/roof/furniture shapes and no extra floor.
+     for target in [vector![0., 0., -7.], vector![-3.886, 0., -7.], vector![-3.886, 0., 0.1],
+         vector![-3.886, 3.29979, 6.25], vector![-2.5, 3.29979, 6.25],
+         vector![-3.886, 3.29979, 6.25], vector![-3.886, 0., -0.1]] {
+         let span = (target.x - feet.x).hypot(target.z - feet.z);
+         let frames = ((span / 2.45 + 2.) / dt * 2.).ceil() as usize;
+         let mut reached = false;
+         for _ in 0..frames {
+             let delta = vector![target.x - feet.x, 0., target.z - feet.z];
+             let distance = delta.norm();
+             if distance < 0.035 { reached = true; break; }
+             let travel = delta / distance * (2.45 * dt).min(distance);
+             step(&mut feet, &mut vertical, travel.x, travel.z);
+             assert!(feet.y > -0.05 && feet.y < 3.4, "walker lost the authored floor at {feet:?}");
+         }
+         assert!(reached, "native walker stopped at {feet:?} before {target:?}");
+         let mut grounded = false;
+         for _ in 0..12 { grounded = step(&mut feet, &mut vertical, 0., 0.); }
+         assert!(grounded, "native walker lost support at {feet:?}");
+         assert!((feet.y - target.y).abs() < 0.06, "native walker reached the wrong floor at {feet:?}");
      }
  }
 }

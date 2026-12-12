@@ -4,8 +4,10 @@ import { snapKitSockets } from "../mapKit/sockets.ts";
 import { turningStreet, turningStreetTemplates } from "./turningStreets.ts";
 import { degrees, makePieceObject, parseLayout, pieceById, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { scopeChildKind, selectionBounds } from "../document/layoutScopes.ts";
+import loftLayout from "./loftInterior13Layout.json" with { type: "json" };
+import { LOFT_INTERIOR_13 } from "../models/loftInterior13.ts";
 
-type Member = { piece: string; x: number; z: number; yaw: number };
+type Member = { piece: string; x: number; y?: number; z: number; yaw: number; id?: string };
 export type SceneKit = { id: string; name: string; use: string; members: Member[] };
 export const SHOPPING_MALL_SCENE_ID = "shopping-mall";
 const at = (piece: string, x: number, z: number, yaw = 0): Member => ({ piece, x, z, yaw });
@@ -94,6 +96,13 @@ export const sceneKits: SceneKit[] = [
     members: [exterior(187, -7, -6), exterior(139, 5, -6), exterior(215, 10, -6),
       industrial("bin", -12, -6), exterior(11, 0, 9), at("harbor-lamp", 11, 8)],
   }, {
+    id: LOFT_INTERIOR_13, name: "Loft Interior 13",
+    use: "Furnished loft with a mezzanine, open entrance and independently editable furniture. Set Y to the ground-floor walking level and keep the entrance approach clear.",
+    members: loftLayout.placements.map(member => ({
+      id: member.id, piece: "prefab-" + member.asset,
+      x: member.position[0], y: member.position[1], z: member.position[2], yaw: member.yaw,
+    })),
+  }, {
     id: SHOPPING_MALL_SCENE_ID, name: "Shopping mall",
     use: "Reserve a clear 281 × 360 m site for the mall and its outdoor apron. Set Y to the ground-floor elevation. The two main entrances face local +Z and −Z; the upper gallery is 5.5 m above the ground floor.",
     members: [at("prefab-shopping-mall-galleria", 0, 0)],
@@ -122,7 +131,7 @@ export function sceneTemplate(base: WorldLayout, kitId: string) {
         const {profile}=harborVesselFit(piece.id);
         return mooredHarborVessel(piece.id,"member-"+(i+1),piece.label,member.x,member.z,-cargoQuayFreeboard,member.yaw-profile.modelYaw);
       }
-      return makePieceObject(piece, "member-" + (i + 1), piece.label, [member.x, 0, member.z], member.yaw);
+      return makePieceObject(piece, member.id ?? "member-" + (i + 1), piece.label, [member.x, member.y ?? 0, member.z], member.yaw);
     });
     return { name: kit.name, use: kit.use, objects, prefix: "scene-" + kit.id, sourceId: null };
   }
@@ -152,10 +161,11 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
   const owner = copyBesideTarget ? target.parentId : parentId;
   const kind = scopeChildKind(base, owner);
   const taken = new Set([...base.objects.map(o => o.id), ...groups.map(g => g.id)]);
+  const suffix = (member: LayoutObject, index: number) => kitId === LOFT_INTERIOR_13 ? member.id : String(index + 1);
   let index = 1;
   let id: string;
   do { id = template.prefix + "-" + index++; }
-  while (taken.has(id) || template.objects.some((_, i) => taken.has(id + "-" + (i + 1))));
+  while (taken.has(id) || template.objects.some((member, i) => taken.has(id + "-" + suffix(member, i))));
   const rotate = (p: V3, degrees: number):V3 => {
     const a=degrees*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
     return [p[0]*c+p[2]*s,p[1],-p[0]*s+p[2]*c];
@@ -181,11 +191,13 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
       if (level !== null) position[1]=level-harborVesselFit(member.piece).profile.draft;
       else if (base.objects.some(isWaterRegion)) throw Error("Place the container ship over the mapped water.");
     }
-    return { ...member, id: id + "-" + (i + 1), yaw: degrees(yaw + member.yaw), position };
+    return { ...member, id: id + "-" + suffix(member, i), yaw: degrees(yaw + member.yaw), position };
   });
   const objectIds = objects.map(o => o.id);
   const updatedGroups = kind ? [...groups, { id, name: template.name, kind, parentId: owner, objectIds }]
     : groups.map(g => g.id === owner ? { ...g, objectIds: [...g.objectIds, ...objectIds] } : g);
-  const layout = parseLayout({ ...base, objects: [...base.objects, ...objects], groups: updatedGroups });
+  const layout = parseLayout({ ...base,
+    ...(kitId === LOFT_INTERIOR_13 && !base.objects.length ? { ground: false, repeat: false } : {}),
+    objects: [...base.objects, ...objects], groups: updatedGroups });
   return { layout, groupId: kind ? id : owner!, origin, yaw };
 }
