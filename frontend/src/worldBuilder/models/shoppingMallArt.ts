@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { LoadingManager, Texture, type Group } from "three";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { assetAvailable, assetUrl } from "../../assets/runtimeAssets";
+import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { releaseLocalScene } from "../scene/releaseLocalScene";
 import { cityScenePool } from "./cityScenePool";
 import { GarageGLTFLoader } from "./garageLoader";
@@ -12,16 +12,18 @@ const listeners = new Set<() => void>();
 let ready = false;
 let loading: AbortController | undefined;
 let retry: ReturnType<typeof setTimeout> | undefined;
-function deliverable() {
+// A configured release can be staging or an explicitly installed local review
+// catalog. Generic local asset fallback does not establish private mall delivery.
+export function shoppingMallDeliveryAvailable() {
   const {ready: activated, collision} = shoppingMallDescriptor;
-  return activated && collision && assetAvailable(collision.url)
+  return stagingAssetsEnabled && activated && collision !== null && assetAvailable(collision.url)
     && shoppingMallAssets.length === 1 && shoppingMallAssets[0].chunks.every(c => assetAvailable(c.url))
     && shoppingMallAssets[0].textures.every(texture => assetAvailable(texture.url));
 }
-export const shoppingMallAvailable = () => ready && !!deliverable();
+export const shoppingMallAvailable = () => ready && shoppingMallDeliveryAvailable();
 
 async function prepareCollision() {
-  if (ready || loading || !deliverable()) return;
+  if (ready || loading || !shoppingMallDeliveryAvailable()) return;
   const controller = new AbortController();
   loading = controller;
   try {
