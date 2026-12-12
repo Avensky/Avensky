@@ -3,6 +3,12 @@ on:
   pull_request:
     paths:
       - '.github/workflows/mountain-drive.yml'
+      - 'avenlab-server/Cargo.*'
+      - 'avenlab-server/src/main.rs'
+      - 'avenlab-server/src/server_modules.rs'
+      - 'avenlab-server/src/server_runtime.rs'
+      - 'avenlab-server/src/public_fixture_main.rs'
+      - 'avenlab-server/tests/fixtures/public-mall-*.json'
       - 'deploy/staging-access/driver-fixture.mjs'
       - 'deploy/staging-access/summit-drive.test.mjs'
       - 'deploy/staging-access/waterfront-drive.test.mjs'
@@ -53,25 +59,29 @@ jobs:
         with:
           node-version: '24'
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
+      - run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml --features public-integration-server --bin avensky-public-fixture-server
       - name: Verify tire contact at the saved Harbor Gardens road seam
         run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml pavement_seam::tests
       - name: Reopen a saved Harbor Fleet Classic room across a server restart
         run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml retired_fleet_preserves_saved_rooms_and_account_on_restart
       - name: Join the installed mountain and regional worlds at both original spawn pads
         env:
-          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
         run: node --test deploy/staging-access/installed-driving-worlds.test.mjs
       - name: Drive to the overlook and cross the pond footbridge with a second client observing
         env:
-          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
         run: node --test --test-concurrency=1 deploy/staging-access/lake-overlook-drive.test.mjs deploy/staging-access/pond-walk.test.mjs
       - name: Drive the ridge, garage ramp and full forest lap with two clients
         env:
           AVENSKY_FULL_LAP: '1'
-          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
         run: node --test --test-concurrency=1 deploy/staging-access/summit-drive.test.mjs
       - name: Drive Depot, the waterfront and West Ridge with two clients, including the closed crossing
         env:
-          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
         run: node --test deploy/staging-access/waterfront-drive.test.mjs

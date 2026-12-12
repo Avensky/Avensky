@@ -105,6 +105,10 @@ on:
       - "scripts/build-highway-lanes.mjs"
       - "avenlab-server/src/deployment_env.rs"
       - "avenlab-server/src/main.rs"
+      - "avenlab-server/src/server_modules.rs"
+      - "avenlab-server/src/server_runtime.rs"
+      - "avenlab-server/src/public_fixture_main.rs"
+      - "avenlab-server/tests/fixtures/public-mall-*.json"
       - "avenlab-server/src/server.rs"
       - "avenlab-server/src/server/**"
       - "avenlab-server/src/alpha/character.rs"
@@ -342,13 +346,26 @@ jobs:
           cargo test --locked --manifest-path avenlab-server/Cargo.toml water_crossings -- --ignored
           cargo test --locked --manifest-path avenlab-server/Cargo.toml geo_district -- --ignored
           cargo test --locked --manifest-path avenlab-server/Cargo.toml flatbed_descends_and_recovers_service_braking -- --ignored --nocapture
+      - name: Build production and public integration servers
+        if: steps.scope.outputs.server != 'false'
+        run: cargo build --locked --manifest-path avenlab-server/Cargo.toml --features public-integration-server --bin avenlab-server --bin avensky-public-fixture-server
+      - name: Verify the public fixture and real startup rejection boundaries
+        if: steps.scope.outputs.server != 'false'
+        env:
+          AVENSKY_TEST_PRODUCTION_BIN: ${{ github.workspace }}/avenlab-server/target/debug/avenlab-server
+          AVENSKY_TEST_FIXTURE_BIN: ${{ github.workspace }}/avenlab-server/target/debug/avensky-public-fixture-server
+        run: node --test deploy/staging-access/public-fixture-catalog.test.mjs deploy/staging-access/public-fixture-server.test.mjs
       - name: Switch devices with the sign-in portal and live game
         if: steps.scope.outputs.server != 'false'
-        run: |
-          cargo build --locked --manifest-path avenlab-server/Cargo.toml
-          AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test deploy/staging-access/session-handoff.test.mjs
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/debug/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
+        run: node --test deploy/staging-access/session-handoff.test.mjs
       - name: Test two drivers in the shared yard and across a broken rail
         if: steps.scope.outputs.server != 'false'
-        run: AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test --test-concurrency=1 deploy/staging-access/tech-yard.test.mjs deploy/staging-access/rail-drive.test.mjs
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/debug/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
+        run: node --test --test-concurrency=1 deploy/staging-access/tech-yard.test.mjs deploy/staging-access/rail-drive.test.mjs
       - name: Validate isolated staging Docker Compose file
         run: docker compose -f compose.staging.yaml config --quiet

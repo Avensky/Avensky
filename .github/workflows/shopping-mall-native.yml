@@ -6,14 +6,31 @@ on:
       - '.github/workflows/shopping-mall-native.yml'
       - 'scripts/assets/verify_shopping_mall_native.py'
       - 'scripts/assets/test_verify_shopping_mall_native.py'
+      - 'avenlab-server/Cargo.*'
+      - 'avenlab-server/Dockerfile'
+      - 'avenlab-server/src/main.rs'
+      - 'avenlab-server/src/server_modules.rs'
+      - 'avenlab-server/src/server_runtime.rs'
       - 'avenlab-server/src/world/shopping_mall*.rs'
       - 'avenlab-server/src/assets/models/shopping-mall.json'
+      - 'deploy/staging-access/session-handoff.test.mjs'
       - 'docs/assets/shopping-mall-publication.json'
   push:
     branches: [main]
-    # Publication follows real sender readback. Initial source registration does
-    # not start a private read before the paid asset has reached its digest key.
+    # A verified publication is still required before any storage request.
+    # Recheck the deployed entrypoint and private collision after wiring changes.
     paths:
+      - '.github/workflows/shopping-mall-native.yml'
+      - 'scripts/assets/verify_shopping_mall_native.py'
+      - 'scripts/assets/test_verify_shopping_mall_native.py'
+      - 'avenlab-server/Cargo.*'
+      - 'avenlab-server/Dockerfile'
+      - 'avenlab-server/src/main.rs'
+      - 'avenlab-server/src/server_modules.rs'
+      - 'avenlab-server/src/server_runtime.rs'
+      - 'avenlab-server/src/world/shopping_mall*.rs'
+      - 'avenlab-server/src/assets/models/shopping-mall.json'
+      - 'deploy/staging-access/session-handoff.test.mjs'
       - 'docs/assets/shopping-mall-publication.json'
   workflow_dispatch:
 
@@ -133,7 +150,8 @@ jobs:
         run: |
           npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
           node frontend/scripts/build-shopping-mall-review.mjs --output "$RUNNER_TEMP/mall-review"
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml shopping_mall --no-run
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server shopping_mall --no-run
+          cargo build --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server
           python3 -m pip install --disable-pip-version-check 'boto3==1.40.76'
       - id: reader
         uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
@@ -167,9 +185,16 @@ jobs:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
         run: >-
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server
           world::shopping_mall::private_replay::private_mall_native_controller_review
           -- --ignored --exact --nocapture
+      - name: Exercise production startup and session transfer with the exact private collider
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/debug/avenlab-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ runner.temp }}/mall-colliders.bin
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: node --test deploy/staging-access/session-handoff.test.mjs
       - name: Preserve only the nonsecret readback and movement reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

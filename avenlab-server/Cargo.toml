@@ -2,6 +2,23 @@
 name = "avenlab-server"
 version = "0.1.0"
 edition = "2024"
+default-run = "avenlab-server"
+
+[features]
+# This feature only enables the additional CI binary. It never changes the
+# production binary's fixed catalog or its startup validation.
+public-integration-server = []
+
+[[bin]]
+name = "avenlab-server"
+path = "src/main.rs"
+
+[[bin]]
+name = "avensky-public-fixture-server"
+path = "src/public_fixture_main.rs"
+required-features = ["public-integration-server"]
+test = false
+bench = false
 
 [dependencies]
 avenlab-physics = { git = "https://github.com/Avensky/avenlab-physics.git", rev = "b958c9fafc91c768b91046ff25e49097e599897b", version = "0.1.7" }
