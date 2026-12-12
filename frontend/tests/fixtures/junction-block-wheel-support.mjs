@@ -8,15 +8,19 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import {makeWorld} from "./threeCityCollisionWorld.mjs";
 import {wheelTracks} from "./brz-wheel-tracks.mjs";
 
-const target = "b75106a81b7ace8d4f36576e3c5b5b5da860f9f8";
+const layoutDigests = new Map([
+  ["b75106a81b7ace8d4f36576e3c5b5b5da860f9f8", "0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9"],
+  ["8dbc345e188866a0ff2a29cac7026fb4ea1f2923", "4b148f9371b1d8062c8401e473ee44dfaa2d96f058005a43e64d22d86304a309"],
+]);
 assert.ok(process.argv[2], "Supply the #547 checkout");
 const cwd = resolve(process.argv[2]);
 const git = (...args) => execFileSync("git",args,{cwd,encoding:"utf8"}).trim();
-assert.equal(git("rev-parse","HEAD"),target);
+const target = git("rev-parse","HEAD");
+assert.ok(layoutDigests.has(target), "expected a pinned Canyon T revision");
 git("diff","--quiet","HEAD","--","frontend/src","frontend/tests/fixtures","packages");
 const bytes = execFileSync(process.execPath,["frontend/tests/fixtures/junctionBlock.mjs"],{cwd});
 const layoutSha256 = createHash("sha256").update(bytes).digest("hex");
-assert.equal(layoutSha256,"0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9");
+assert.equal(layoutSha256,layoutDigests.get(target));
 const {objects} = JSON.parse(bytes);
 const load = file => import(pathToFileURL(resolve(cwd,"frontend/src/navigation/lanes",file)));
 const {buildDrivingMap} = await load("drivingLanes.ts");

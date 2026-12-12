@@ -36,3 +36,41 @@ are this checkpoint and the standalone fixture. The #547 street owner can
 inspect the connector-to-ring mesh heights at the reported stations.
 A driven crossing is needed to establish suspension response or chassis
 contact. Parking, staging and physical-device behavior were outside this test.
+
+## Independent replay after the ring overlap height change
+
+The 1 mm static sweep passed on #547 `8dbc345e188866a0ff2a29cac7026fb4ea1f2923`.
+On the synthetic saved Canyon T, each wheel hit routed pavement at all
+128,431 samples from lane 49 through the south socket to lane 133. The
+full authored-collider query measured these signed transition steps:
+
+| BRZ track | Original (mm) | Revised (mm) |
+| --- | ---: | ---: |
+| Front left, entry to ring | +7.832 | +1.306 |
+| Front right, entry to ring | +5.657 | +0.943 |
+| Rear left, ring to exit | −7.898 | −1.316 |
+| Rear right, ring to exit | −5.569 | −0.929 |
+
+On validation parent `f117215bacb2a2dc0cdb10e88288d5c2d6f7e2d2`, the
+fixture accepted only the original revision. Its revision-to-layout digest
+table now includes both targets. The 5 mm limit, sampling, wheel dimensions,
+route and collider queries are unchanged. The revised layout SHA-256 is
+`4b148f9371b1d8062c8401e473ee44dfaa2d96f058005a43e64d22d86304a309`.
+Two revised runs produced identical JSON with SHA-256
+`aa0555ef584b67348cdee2d8f95e65cf9ceec3d5e15d2530a0679559a32fc1e1`.
+The original target reproduced its recorded report hash and failed the seam
+assertion. All ten geometric controls passed.
+
+From the validation root, use Node 24 and the frontend dependencies, with
+TARGET at the clean revised #547 SHA above:
+
+```sh
+node frontend/tests/fixtures/junction-block-wheel-support.mjs "$TARGET" > canyon-t-support.json
+sha256sum canyon-t-support.json
+node --test frontend/tests/{otay-alternate-support,905-opening-sweep,ysidro-port-wheel-step,ysidro-side-budget}.test.mjs
+```
+
+Changed files are this checkpoint and the junction-block-wheel-support
+fixture. The next test belongs to the driven-replay owner: record moving
+BRZ wheel support and chassis clearance across the east entry and south
+exit on this saved layout. Staging and device verification remain open.
