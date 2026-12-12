@@ -174,6 +174,25 @@ for (const [lane,x,z] of [["Yield entry",116.476,579.864],["Exit",103.196,566.96
   });
 }
 
+test("Canyon T keeps its curved approach shoulder clear of saved posts", async () => {
+  const {blockId, emptyJunctionBlock, placements} = await import("./fixtures/junctionBlock.mjs");
+  const [junction] = placements;
+  // Interior of the paved shoulder between the east yield lane and the curb return.
+  for (const yaw of [0, 37]) {
+    const a = yaw * Math.PI / 180;
+    const [cx, y, cz] = junction.cursor;
+    const dx = 119.571 - cx, dz = 578.837 - cz;
+    const post = wall(cx + dx*Math.cos(a) + dz*Math.sin(a), y, cz - dx*Math.sin(a) + dz*Math.cos(a));
+    const saved = parseLayoutText(layoutJSON({...emptyJunctionBlock(), objects:[post]}));
+    const before = layoutJSON(saved);
+    const preview = () => placeSceneKit(saved, junction.kit, blockId, junction.cursor, yaw, 2);
+    assert.throws(preview, /Approach shoulder.*Fence/i);
+    assert.equal(layoutJSON(saved), before);
+    saved.objects[0].position[1] += 4;
+    assert.doesNotThrow(preview);
+  }
+});
+
 test("a saved post blocks the circulating lane between the east approach and south socket", async () => {
   const {blockId, emptyJunctionBlock, placements} = await import("./fixtures/junctionBlock.mjs");
   const junction = placements[0];

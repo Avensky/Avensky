@@ -232,7 +232,7 @@ export function checkRoundaboutAccess(existing: LayoutObject[], members: LayoutO
   const zones: AccessZone[] = [];
   for (const arm of members) {
     const traffic = arm.terrain?.traffic;
-    if (traffic === "yield" || traffic === "one-way") {
+    if (traffic === "yield" || traffic === "one-way" || (traffic === "apron" && arm.name === "Approach shoulder")) {
       zones.push(...curvedStripZones(arm, arm.name));
       continue;
     }

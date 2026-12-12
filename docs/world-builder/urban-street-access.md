@@ -641,3 +641,25 @@ same layout digest. Focused ESLint passed. Changed files are this checkpoint
 and frontend/tests/geo-street-access.test.mjs. World Core can use the
 outbound lane sequence for a driven return after its current district gate.
 Moving wheel contact, staging and physical-device acceptance remain open.
+
+### Canyon T paved shoulder clearance
+
+The east yield approach accepted a saved fence at (119.571, 4, 578.837)
+on parent `da26e5c6d9d873803ddd5d059845489946195c2a`. The generator now
+passes the shoulder mesh strips through the same clearance check as the
+yield and exit lanes. The new street-access regression rejects the post at
+0° and 37°, verifies the saved block survives rejection, and accepts the
+placement when the post is raised 4 m.
+
+The comparison with #520 at `4b7cf7bac11f03ffd4491ba2f5bedce85e1bb162`
+used merge base `617515eea48194bb2dff137e5fda79773518238c`. The three
+commands under “Canyon T entry and exit pavement heights” passed with 74
+geometry and three project tests and the same saved layout digest. Focused
+ESLint passed. The change covers streetAccess.ts, geo-street-access.test.mjs
+and this checkpoint.
+
+World Core can use the saved synthetic fixture for its next driven street
+check when eligible. Follow lane 49 through 76 at the south socket
+(100, 4, 512) to lane 133 and N1. Back into 132 and return via 77 to 48.
+Moving wheel contact and chassis clearance through the east yield turn
+are the next measurements.
