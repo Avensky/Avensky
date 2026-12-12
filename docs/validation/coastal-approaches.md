@@ -154,3 +154,46 @@ vehicle fall, missing support on all solids or a two-player result. After its
 existing short departure gates, Road Integration owns the next smallest test:
 trace the stock BRZ's four moving wheels and chassis through 4600 → 4602
 with surrounding colliders enabled, identifying support at the reported point.
+
+### Coronado village exit · first solid below the outbound turn
+
+Validation parent `834285e8871fffbe3ff844856f1a694c8df5da9e`. The new
+`scripts/validation/coronado-village-support.test.mjs` tests main
+`049693aadd0088fc8f367fa82ab0d535b3114602`. It loads that revision's
+installed collider export, navigation, model catalog and Rapier fixture.
+Each vertical ray starts 50 mm above the GPS elevation and extends 10 m
+downward. Both lane ends serve as controls.
+
+| Station on lanes 4600 → 4602 | First collider hit | Height relative to GPS |
+| --- | --- | ---: |
+| End of bridge lane 4600 | bay-bridge-1 | within 0.001 mm |
+| First previously uncovered sample, XYZ (−129.53775, 2.95356, 353.23859) | binational-land-12-30 | 2.45021 m below |
+| Start of village lane 4602 | bay-park-0 | 21.85 mm above |
+
+From the validation checkout, use Node 24 and set `BAY_LOOP_CHECKOUT` to a
+clean checkout of the target SHA with its locked frontend dependencies installed.
+
+```sh
+export BAY_LOOP_TARGET=049693aadd0088fc8f367fa82ab0d535b3114602
+git fetch origin "$BAY_LOOP_TARGET"
+node --test scripts/validation/{bay-loop-gps,coronado-bridge-seam,coronado-village-support}.test.mjs
+REQUIRE_FULL_PAVEMENT=1 node --test scripts/validation/coronado-village-support.test.mjs
+```
+
+All eight offline checks passed with Node 24.24.0. Strict mode reproduced
+the missing support within 20 mm at the sampled point. The GPS route took
+164 transitions outbound and 38 back to its original Downtown lane.
+Road Integration owns the short stock-BRZ replay through this outbound
+turn with wheel positions, contact identities and chassis clearance.
+A centerline ray cannot determine whether a moving vehicle spans the gap.
+
+The existing two-reader sector test also passed in the target checkout on
+the same main SHA. Each reader retained the road owners and world identity
+over seven outbound cells and five return cells. Run from that checkout:
+
+```sh
+node --test --test-name-pattern='two readers retain the full Bay Loop' frontend/tests/regional-garage-trip-route.test.mjs
+```
+
+This exercises offline sector readers. Live two-player crossing and recovery
+at the Coronado exit remain open.
