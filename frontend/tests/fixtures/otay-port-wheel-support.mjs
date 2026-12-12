@@ -37,10 +37,17 @@ try {
   const coarse = wheelTracks(points,named,all);
   const fineSpacingM = 0.001;
   const missSupport = {};
-  const fine = wheelTracks(points,named,all,fineSpacingM,(wheel,ray) => {
+  const missedPoses = new Map();
+  const fine = wheelTracks(points,named,all,fineSpacingM,(wheel,ray,sample,stationM) => {
     const tally = missSupport[wheel] ??= {samples:0, within3mOfGps:0, noHitWithin60m:0, surfaces:{}};
     tally.samples++;
     const hit = authored.castRay(ray,60,true);
+    if (!hit || hit.toi > 6) {
+      const pose = missedPoses.get(sample) ?? {stationM, wheels:[]};
+      assert.equal(pose.stationM,stationM);
+      pose.wheels.push(wheel);
+      missedPoses.set(sample,pose);
+    }
     if (!hit) { tally.noHitWithin60m++; return; }
     if (hit.toi <= 6) tally.within3mOfGps++;
     const id = hit.collider.parent().userData.id;
@@ -59,8 +66,15 @@ try {
   }
   for (const [wheel,track] of Object.entries(fine))
     assert.equal(missSupport[wheel]?.samples ?? 0,track.missingPavement);
+  const missingWheelSets = {};
+  for (const {stationM,wheels} of missedPoses.values()) {
+    const key = wheels.join("+");
+    const group = missingWheelSets[key] ??= {poses:0,firstStationM:stationM};
+    group.poses++;
+    group.firstStationM = Math.min(group.firstStationM,stationM);
+  }
   console.log(JSON.stringify({target,blob,pair,roads,firmObjects:firm.length,
-    authoredSolidObjects:objects.filter(o=>o.solid).length,missSupport,toleranceM,fineSpacingM,coarse,fine},null,2));
+    authoredSolidObjects:objects.filter(o=>o.solid).length,missSupport,missingWheelSets,toleranceM,fineSpacingM,coarse,fine},null,2));
   assert.ok(Object.values(fine).every(t => t.rays > 0 && !t.missingPavement && t.maxAdjacentStepM <= toleranceM),
     "Otay port transition exceeds the sampled pavement join tolerance or lacks firm pavement");
 } finally {

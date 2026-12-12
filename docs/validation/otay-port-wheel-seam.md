@@ -77,3 +77,25 @@ tire ray and cleared every right tire ray. Two offline target runs exited
 Road Integration's next test is a short native stock-BRZ crossing of
 3448 → 3518, logging wheel contact IDs and minimum chassis clearance
 through the rear-left witness and the subsequent ribbon gap.
+
+### Which wheel tracks miss at the same chassis pose?
+
+For World Core `160cff9bd59b09d1f431bb28122f1b9929976952`, all 890
+near-road misses occurred at distinct sampled chassis poses. Exactly one
+tire-center ray missed near-road authored support at each. The other three
+hit firm pavement. None of the 110,818 poses had two simultaneous misses.
+The first miss was front-right at 78.342929 m along the path, followed by
+front-left at 78.984602 m, rear-right at 81.077539 m and rear-left at
+81.417315 m. This ordering gives Road Integration an earlier starting
+point for logging the native suspension and minimum chassis clearance.
+The static probes cannot determine whether a moving tire loses contact.
+
+From validation parent `fef5efefd1adce49d45da3527d09b4d0dcda9893`,
+the wheel-track fixture supplies a common sample index for all four wheels.
+The Otay fixture groups near-road misses by that index. The alternate
+support test checks that the two headings at a chord boundary stay distinct
+even at equal station distance. Changes are those three test files and
+this checkpoint. Run the two commands in the preceding section. Nine
+controls passed. Two target runs exited 1 on the seam assertion with
+identical JSON, SHA-256
+`d03eaca50d9e1fc7c96f94c2c74d3572d179fcc83bac14ebe9cc5e44542ead07`.

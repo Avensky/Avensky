@@ -29,3 +29,20 @@ test("a missed pavement ray can still land on an authored box", () => {
     ribbons.free();
   }
 });
+
+test("four wheel rays share a pose index but a chord boundary has two poses", () => {
+  const empty = new RAPIER.World({x:0,y:0,z:0});
+  const poses = new Map();
+  try {
+    wheelTracks([{x:0,y:0,z:0},{x:0,y:0,z:1},{x:1,y:0,z:1}],empty,empty,.5,
+      (wheel,ray,sample,stationM) => {
+        const pose = poses.get(sample) ?? {stationM,wheels:{}};
+        assert.equal(pose.stationM,stationM);
+        pose.wheels[wheel] = ray.origin;
+        poses.set(sample,pose);
+      });
+    assert.deepEqual([...poses.values()].map(p=>p.stationM),[0,.5,1,1,1.5,2]);
+    for (const pose of poses.values()) assert.deepEqual(Object.keys(pose.wheels),["FL","FR","RL","RR"]);
+    assert.notDeepEqual(poses.get(3).wheels.FL,poses.get(4).wheels.FL);
+  } finally { empty.free(); }
+});

@@ -25,7 +25,8 @@ export function wheelTracks(points, decks, pavement, spacingM = 0.025, onPavemen
           if (!hit) {
             stats.missingPavement++;
             stats.firstPavementMiss ??= {stationM:station+distance,x,y,z};
-            onPavementMiss?.(axle+side,ray);
+            // Sample number distinguishes the two headings tested at a chord boundary.
+            onPavementMiss?.(axle+side,ray,stats.rays,station+distance);
             previous=null;
             continue;
           }
