@@ -1,3 +1,5 @@
+import { sceneryInPalette } from "../props/sceneryInPalette.ts";
+import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import { WestRidgePlacement } from "./WestRidgePlacement";
 import { depotId, waterfrontId } from "../generation/depotWaterfront";
 import { westRidgeId } from "../generation/westRidge";
@@ -103,7 +105,7 @@ function paletteAvailable(id: string) {
   if (model && (isLoftInterior13Asset(model.asset) || model.asset.startsWith("gray-house-"))) return assetAvailable(modelAsset(model.asset)!.lods[0].url);
   if (id === "prefab-" + SHOPPING_MALL_ID) return shoppingMallAvailable();
   const stage = stagingSceneryFor(id);
-  return !stage || (stagingAssetsEnabled && assetAvailable(stage.urls[0]));
+  return sceneryInPalette(stage, stagingAssetsEnabled, assetAvailable);
 }
 function catalogMatches(piece: Piece, category: Catalog) {
   const text = (piece.id + " " + piece.label + " " + piece.collection).toLowerCase();
@@ -168,8 +170,9 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
   const mallReady = useShoppingMallReady(usesShoppingMall(doc?.objects) || (panel === "catalog" && (catalog === "all" || catalog === "buildings")));
   const library = useMemo(() => panel !== "catalog" ? [] : searchWorldProps(search, {
     installed, include: entry => {
-      const piece = palettePieces.get(entry.id)!;
-      return (piece.model?.asset === SHOPPING_MALL_ID ? mallReady : paletteAvailable(entry.id)) && catalogMatches(piece, catalog);
+      const piece = palettePieces.get(entry.id);
+      if (!piece || !catalogMatches(piece, catalog)) return false;
+      return (piece.model?.asset === SHOPPING_MALL_ID ? mallReady : paletteAvailable(entry.id));
     },
   }).map(entry => palettePieces.get(entry.id)!), [panel, catalog, search, installed, mallReady]);
   const cancelImport = useCallback(() => { importSequence.current++; }, []);
@@ -562,7 +565,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
           {["parking","transport","bridges"].includes(catalog) && <TransportInstaller/>}
           {catalog==="road-rails" && <FenceInstaller/>}
           <label className="ww-field"><span>Find a piece</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search…" aria-label="Search world pieces"/></label>
-          <PieceCatalogPage key={JSON.stringify([catalog, search])} pieces={library}>{piece => <WorldTile key={piece.id} title={piece.label} detail={piece.model?.asset.startsWith("wb-") ? piece.collection : undefined} selected={s.placing === piece.id} onPress={() => choose(piece)}><PrefabPortrait piece={piece}/></WorldTile>}</PieceCatalogPage>
+          <PieceCatalogPage key={JSON.stringify([catalog, search])} pieces={library}>{piece => <WorldTile key={piece.id} title={piece.label} detail={piece.model?.asset.startsWith("wb-") ? piece.collection : undefined} selected={s.placing === piece.id} onPress={() => choose(piece)}><AssetBoundary fallback={<Icon name="layers"/>}><PrefabPortrait piece={piece}/></AssetBoundary></WorldTile>}</PieceCatalogPage>
           {!library.length && <p className="ww-note">No pieces match.</p>}
         </>}
         {s.placing && panel === "catalog" && <div className="ww-placement-controls">
