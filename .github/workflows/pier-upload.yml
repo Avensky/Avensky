@@ -1,0 +1,141 @@
+name: Authorize private Landing Stage Pier upload
+run-name: Pier upload ${{ github.sha }}
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: &pier_paths
+      - '.github/workflows/pier-upload.yml'
+      - 'scripts/assets/pier_delivery.py'
+      - 'scripts/assets/test_pier_delivery.py'
+      - 'scripts/assets/pier-upload-request.json'
+      - 'scripts/assets/landing-stage-pier-recipient.pem'
+      - 'frontend/scripts/staging-landing-stage-pier.json'
+  push:
+    branches: [main]
+    paths: *pier_paths
+
+permissions: {}
+
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: read
+    outputs:
+      batches: ${{ steps.plan.outputs.batches }}
+      catalog_sha256: ${{ steps.plan.outputs.catalog_sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/assets
+            frontend/scripts
+      - name: Check release bounds and sender behavior without storage credentials
+        run: python3 -m unittest discover -s scripts/assets -p test_pier_delivery.py -v
+      - name: Resolve exact committed catalog batches
+        id: plan
+        run: |
+          python3 scripts/assets/pier_delivery.py plan > "$RUNNER_TEMP/pier-plan.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          plan = json.loads((Path(os.environ['RUNNER_TEMP']) / 'pier-plan.json').read_text())
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('batches=' + json.dumps(plan['batches'], separators=(',', ':')) + '\n')
+              output.write('catalog_sha256=' + plan['catalogSha256'] + '\n')
+          PY
+
+  staging-role:
+    needs: catalog
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    environment: staging
+    permissions: {}
+    outputs:
+      arn: ${{ steps.config.outputs.arn }}
+    steps:
+      - id: config
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          if [[ ! "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+$ ]]; then
+            echo '::error::The established staging publisher role variable is unavailable in this run.'
+            exit 1
+          fi
+          printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
+
+  authorize:
+    needs: [catalog, staging-role]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        batch: ${{ fromJSON(needs.catalog.outputs.batches) }}
+    # No environment here: preserve the established main-branch OIDC subject.
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/assets
+            frontend/scripts
+      - name: Validate the recipient and prepare an exact-key session policy
+        id: scope
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+          BATCH: ${{ matrix.batch }}
+        run: |
+          policy="$(python3 scripts/assets/pier_delivery.py prepare "$BATCH" "$RUNNER_TEMP/recipient.pem")"
+          [[ -n "$policy" ]]
+          printf 'policy=%s\n' "$policy" >> "$GITHUB_OUTPUT"
+      - name: Install the existing publisher SDK
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: python3 -m pip install --disable-pip-version-check 'boto3==1.40.76'
+      - id: writer
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.staging-role.outputs.arn }}
+          role-duration-seconds: 900
+          role-session-name: pier-put-${{ matrix.batch }}-${{ github.run_id }}
+          inline-session-policy: ${{ steps.scope.outputs.policy }}
+          output-env-credentials: false
+          output-credentials: true
+          mask-aws-account-id: true
+      - name: Seal digest-bound conditional PUT and full GET grants
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.writer.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.writer.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.writer.outputs.aws-session-token }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+          BATCH: ${{ matrix.batch }}
+        run: |
+          python3 scripts/assets/pier_delivery.py issue "$BATCH" \
+            "$RUNNER_TEMP/recipient.pem" "$RUNNER_TEMP/$BATCH.cms"
+      - name: Preserve only the encrypted ticket and nonsecret release binding
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pier-ticket-${{ matrix.batch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/${{ matrix.batch }}.cms
+            ${{ runner.temp }}/${{ matrix.batch }}.json
+          if-no-files-found: error
+          retention-days: 1

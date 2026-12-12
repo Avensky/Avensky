@@ -25,6 +25,66 @@ Storage authority and getting private export bytes to the sender are separate. A
 
 Keep existing user approval in effect and complete the available route without asking for the same upload permission again. Report an unavailable private source transfer or tool operation precisely after checking the supported routes. Respect actual network or approval denials; a new ticket does not override them.
 
+## Publish the Landing Stage Pier collection
+
+`frontend/scripts/staging-landing-stage-pier.json` is the reviewed URL/hash/size
+manifest for private pier, dock and yacht-club modules. Its presence alone does
+not activate it: keep the manifest outside `staging-private-asset-catalogs.json`
+until every intended object has a complete readback receipt. Commercial GLBs and
+textures remain on the export host and in the private bucket.
+
+The focused `pier_delivery.py` wrapper reuses the existing staging-file validator,
+marina certificate and exact-key session policy, and wardrobe encrypted-ticket
+transport. It creates only immutable `staging/objects/<sha256>` runtime objects;
+it does not claim to create a second named copy. Each batch contains at most
+eight unique hashes so the existing role's restricted session policy fits the
+STS limit. The game's registered logical URLs resolve to those digest objects.
+
+When a new delivery recipient is needed, retain its private key outside Git and
+write only its public certificate into the repository:
+
+```sh
+python3 scripts/assets/pier_delivery.py recipient /private/pier-receiver
+```
+
+After the complete reviewed manifest is ready, pin it and validate the local
+exports. The request binds the canonical full catalog hash; adding a derivative
+requires updating this request before authorization.
+
+```sh
+python3 scripts/assets/pier_delivery.py pin-request pier-release-001
+python3 scripts/assets/pier_delivery.py validate-local /private/pier-kit/output
+```
+
+Merge the focused manifest, public certificate, request, publisher workflow and
+helper changes. **Authorize private Landing Stage Pier upload** runs offline
+checks on pull requests; matching main changes issue encrypted exact-key tickets
+using the existing `STAGING_ASSET_ROLE_ARN`. It also supports manual dispatch on
+main. A GitHub connector can trigger it through that normal reviewed merge; no
+local `gh` login, new IAM permission or deployment SSH session is required.
+
+Download `pier-ticket-BATCH-RUN-ATTEMPT` artifacts from the matching current-main
+run. Extract each `BATCH.cms` and `BATCH.json` into one private directory. The
+JSON binding contains only catalog hash, request ID, batch and source commit.
+The sender checks all source files and tickets before any transfer, conditionally
+uploads the pinned bytes, and fully reads back and hashes each object. Tickets
+last fifteen minutes; artifact retention does not extend that window.
+
+```sh
+python3 scripts/assets/pier_delivery.py send /private/pier-kit/output /private/pier-tickets \
+  --key /private/pier-receiver/private.pem \
+  --source-commit FULL_AUTHORIZATION_RUN_HEAD_SHA \
+  --receipt /private/pier-readback.json
+```
+
+A partial receipt preserves confirmed hashes while `complete` stays false. Retry
+with fresh matching tickets and the retained recipient; immutable existing keys
+are still fully verified. After complete readbacks, activate the manifest and
+catalog in a separate focused change. Use World asset delivery for an independent
+storage check and inspect authenticated in-game model requests separately from
+traversal, docking and physical-device performance. Never place GLBs, private keys
+or plaintext grant URLs in Git, Actions artifacts, workflow inputs or logs.
+
 ## Publish the curated marina boats
 
 The [marina catalog](../../frontend/scripts/staging-marina-fleet.json) covers eight boats and three detail levels per boat. Run the sender on the host holding the original private export ZIP. It checks all 24 local GLBs, uses conditional writes to the approved digest keys, and verifies each full readback by size and SHA-256.
