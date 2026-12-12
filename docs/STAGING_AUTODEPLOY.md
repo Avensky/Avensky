@@ -16,6 +16,12 @@ Measure from the PR merge timestamp to the matching commit in the host's
 `Published staging` log. Exclude superseded runs. For a server rebuild, record
 the dependency and application steps separately from the full deployment.
 
+The Actions summary reports commit to SSH acknowledgement for first-attempt
+pushes, SSH and host time, archive size and whether the build reused its npm
+install. Direct pushes can carry earlier commit dates. The summary is an
+estimate for quick comparison. Use GitHub's actual merge timestamp and the
+receiver log for benchmarks. Manual runs and retries omit commit age.
+
 | Run | Server dependency build | Server application build | Merge to host |
 | --- | ---: | ---: | ---: |
 | [491](https://github.com/Avensky/Avensky/actions/runs/48469489921/job/148891871345) | 199.4 s | 148.9 s | 11m 50s |
@@ -26,30 +32,53 @@ the dependency and application steps separately from the full deployment.
 | [499](https://github.com/Avensky/Avensky/actions/runs/48486386071) | Unchanged | Unchanged | 108.9 s |
 | [500](https://github.com/Avensky/Avensky/actions/runs/48486658968) | Cached | 147.1 s | 306.5 s |
 | [501](https://github.com/Avensky/Avensky/actions/runs/48487390054) | Unchanged | Unchanged | 92.6 s |
+| [514](https://github.com/Avensky/Avensky/actions/runs/48941518133) | Cached | 145.5 s | 262 s |
+| [516](https://github.com/Avensky/Avensky/actions/runs/48944649340) | Unchanged | Unchanged | 94.4 s |
+| [517](https://github.com/Avensky/Avensky/actions/runs/48945757537) | Cached | 28.9 s | 129.3 s |
+| [518](https://github.com/Avensky/Avensky/actions/runs/48946263764) | Unchanged | Unchanged | 135.0 s (cold frontend) |
 
 ### Rust staging image
 
-Runs 498 and 500 built the same server sources on the staging host. Transfer
-and queue times vary independently of compilation. The Docker recipe passes
-optimization level 1 only to the application binary and keeps the dependencies
-at release settings. The locked dependency layer, single codegen unit and
-normal Cargo release profile stay intact. Build the image with
-`--build-arg SERVER_OPT_LEVEL=3` to compare with full optimization.
+Staging compiles the server application at optimization level 0. Dependencies
+stay at full release optimization in the locked Docker layer. The final
+application keeps release assertions and overflow behavior, a single codegen
+unit and the usual Cargo release profile. Use `--build-arg SERVER_OPT_LEVEL=1`
+for the previous staging setting or `--build-arg SERVER_OPT_LEVEL=3` for full
+optimization. A changed lockfile or builder can still trigger a cold build.
 
-The [same-runner comparison](https://github.com/Avensky/Avensky/actions/runs/48485181068)
-used the staging archive and two three-player rooms for 600 ticks on Harbor.
-The application compiled in 98.6 s at level 1 and 114.1 s at level 3. Wall
-time per tick at the 95th percentile increased from 2.80 ms to 2.87 ms.
-Neither run exceeded the 60 Hz budget. The headless test covers physics and
-snapshot serialization. Measure networked gameplay and client frame times
-separately. The image comparison runs only for Dockerfile or benchmark
-workflow PRs.
+The [same-runner comparison](https://github.com/Avensky/Avensky/actions/runs/48945334943)
+built both images from the same source archive. The application took 15.1 s
+at level 0 and 81.1 s at level 1. In two three-player Harbor rooms over 600
+ticks, p95 wall time rose from 2.11 ms to 4.41 ms. CPU p95 rose from 2.11 ms
+to 4.42 ms. Both stayed within the 12 ms headroom target with zero missed
+60 Hz ticks. The new image passed the WebSocket handshake. This trades server
+capacity for iteration speed on staging. Measure larger worlds, multiplayer
+load and client frame times separately before drawing capacity conclusions.
+
+For reproduction, run the steps in
+[the staging comparison workflow](../.github/workflows/staging-server-build.yml)
+on a Docker host. Compare the final `cargo rustc` steps independently of the
+shared dependency build. On the staging host require the matching new-image
+WebSocket acknowledgement before recording a successful server release.
 
 ### Frontend releases
 
-The staging TypeScript job uses incremental metadata and waits for both
-smoke suites and the compiler. Each failure blocks publication. To measure a
-warm build, check for both the TypeScript and React cache restores. Check the
+Run 518 filled the npm install cache and recompiled all 1,628 React modules
+after the Vite configuration changed. The build took 59.1 s before the last
+history read. Use a later deployment with actual reuse to measure warm time.
+
+The build job reuses a clean install only on an exact match for runner OS,
+architecture, Node version, package manifest, lockfile and npm configuration.
+A miss runs `npm ci` and saves the install before Vite starts. No release
+files or private media belong in this cache. Radio preparation overlaps Vite.
+Every track must pass the same byte length and SHA-256 checks before copying.
+The packaging step streams the complete gzip archive through the receiver
+test while writing it for upload. Run `bash deploy/frontend/test_package_staging.sh`
+to check the metadata order, extraction, file parity and GLB rejection.
+
+The staging TypeScript job independently installs dependencies, uses
+incremental metadata and waits for both smoke suites and the compiler. Each
+failure blocks publication. Check the TypeScript and React cache restores, the
 host's session preservation message and the receipt for the same SHA.
 
 The isolated publisher retrieves a single ZIP by the build's artifact ID.
@@ -123,7 +152,10 @@ must pass along with receiver checks and regional delivery before publication.
 While Vite builds, the staging job verifies receipts in batches of four.
 Each batch finishes before selection resumes in newest-first order. The job
 can also fill up to eight missing inventories with three download workers.
-Any successful download stays in this job's temporary directory for reuse.
+After three cached candidates, additional archive downloads wait for an
+actual need. Verified workflow order determines which inventories to keep
+because artifact IDs can arrive out of order. Any successful download stays
+in this job's temporary directory for reuse.
 Selection still runs newest first after the fresh snapshot passes validation.
 
 On run [493](https://github.com/Avensky/Avensky/actions/runs/48473432894),
