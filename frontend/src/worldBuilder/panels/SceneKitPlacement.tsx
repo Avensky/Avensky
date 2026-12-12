@@ -6,6 +6,8 @@ import type { LayoutObject, V3, WorldLayout } from "../document/layoutDocument";
 import { selectionBounds } from "../document/layoutScopes";
 import { placeSceneKit, reusableSceneGroups, sceneKits, sceneTemplate } from "../generation/sceneKits";
 import { stagingSceneryFor } from "../props/stagingScenery";
+import { modelAsset } from "../models/modelCatalog";
+import { isLoftInterior13Asset } from "../models/loftInterior13";
 import { useValleyPreview } from "../state/excavationPreview";
 import { useLayoutStore } from "../state/layoutStore";
 import "./excavationTools.css";
@@ -32,6 +34,8 @@ export function SceneKitPlacement({ base, parentId, enter }: {
     const staged = stagingSceneryFor(member.piece);
     return staged && (!stagingAssetsEnabled || !staged.urls.some(assetAvailable));
   });
+  const loftArtMissing = kit.objects.some(member => member.model &&
+    isLoftInterior13Asset(member.model.asset) && !assetAvailable(modelAsset(member.model.asset)!.lods[0].url));
   const currentBuilding = base.groups?.find(g => g.id === parentId && g.kind === "building");
   if (review && base !== review.base) {
     setReview(null);
@@ -68,6 +72,7 @@ export function SceneKitPlacement({ base, parentId, enter }: {
 
   function preview() {
     try {
+      if (loftArtMissing) throw Error("The loft model pack is not available in this build yet.");
       const [x, y, z, yaw] = coordinates.map(value => value.trim() ? Number(value) : NaN);
       const { magnet, magnetRadius } = useLayoutStore.getState();
       const placement = placeSceneKit(base, currentKit, parentId, [x, y, z], yaw, magnet ? magnetRadius : 0);
@@ -82,7 +87,7 @@ export function SceneKitPlacement({ base, parentId, enter }: {
   }
   function apply() {
     const state = useLayoutStore.getState();
-    if (!review || state.doc !== review.base || useValleyPreview.getState().preview !== review) return;
+    if (loftArtMissing || !review || state.doc !== review.base || useValleyPreview.getState().preview !== review) return;
     state.commit(review.doc, "Placed " + kit.name + ". Undo removes this placement.");
     enter(review.groupId);
   }
@@ -106,11 +111,12 @@ export function SceneKitPlacement({ base, parentId, enter }: {
       <span>{Math.ceil(bounds.max[0] - bounds.min[0])} × {Math.ceil(bounds.max[2] - bounds.min[2])} m</span></div>
     <p className="ww-route-note">{kit.use}</p>
     {detailedArtMissing && <p className="ww-route-note">Some models use simplified shapes in this build. The saved scene retains their detailed asset IDs.</p>}
+    {loftArtMissing && <p className="ww-route-note" role="status">Loft Interior 13 is awaiting its model pack. Placement is unavailable in this build.</p>}
     {review ? <>
       <div className="ww-route-summary"><span>X {+review.origin[0].toFixed(2)} · Y {+review.origin[1].toFixed(2)} · Z {+review.origin[2].toFixed(2)} · {+review.yaw.toFixed(1)}°</span></div>
       <div className="ww-route-actions" ref={cancelRef}>
         <WorldButton onPress={() => setReview(null)}>Adjust placement</WorldButton>
-        <WorldButton className="ww-primary" onPress={apply}>{kit.sourceId ? "Place copy" : currentBuilding ? "Add to building" : "Place scene"}</WorldButton>
+        <WorldButton className="ww-primary" disabled={loftArtMissing} onPress={apply}>{kit.sourceId ? "Place copy" : currentBuilding ? "Add to building" : "Place scene"}</WorldButton>
       </div>
     </> : picking ? <>
       <p className="ww-route-note" role="status">Click or tap the plan to set the scene anchor.</p>
@@ -128,7 +134,7 @@ export function SceneKitPlacement({ base, parentId, enter }: {
         const cursor: V3 = useLayoutStore.getState().cursor;
         setCoordinates([...cursor.map(String), coordinates[3]]); setError("");
       }}>Use editor cursor</WorldButton></div>
-      <WorldButton className="ww-primary" onPress={preview}>Preview on plan</WorldButton>
+      <WorldButton className="ww-primary" disabled={loftArtMissing} onPress={preview}>Preview on plan</WorldButton>
     </>}
     {error && <p className="ww-route-error" role="alert">{error}</p>}
   </div>;

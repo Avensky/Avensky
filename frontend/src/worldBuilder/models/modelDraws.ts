@@ -2,6 +2,7 @@ import { BufferGeometry, Matrix4, Mesh, Vector3, type Material, type Object3D } 
 import { prepareGarageDisplay } from "../../game/preview/prepareGarageDisplay";
 import type { ModelAsset } from "./modelCatalog";
 import { buildingRole, garageRole, isGarageModule, type ModelRole } from "./modelRoles";
+import { isLoftInterior13Asset, loftInterior13Role } from "./loftInterior13.ts";
 
 export type ModelDraw = { role: ModelRole; geometry: BufferGeometry; material: Material };
 const visualCache = new WeakMap<Object3D, ModelDraw[]>();
@@ -51,7 +52,9 @@ export function modelDraws(scene: Object3D, a: ModelAsset): ModelDraw[] {
     // use the same face classification as their measured collision catalog.
     const key = name.replace(/[^a-zA-Z0-9]/g, "").toLowerCase(),
       uniform =
-        classifyByFace || key === "basefull" || key === "basesol"
+        isLoftInterior13Asset(a.id)
+          ? loftInterior13Role(node.userData.avenskyRole)
+          : classifyByFace || key === "basefull" || key === "basesol"
           ? null
           : garageRole(name, 0, 0);
     for (const group of groups) {

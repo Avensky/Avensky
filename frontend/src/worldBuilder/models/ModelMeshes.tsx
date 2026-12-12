@@ -1,12 +1,13 @@
 import { CityExteriorBatch } from "./CityExteriorBatch";
 import { fittedCityModels } from "./timesSquareFit.mjs";
+import { detailedLoftPlacements, isLoftInterior13Asset } from "./loftInterior13";
 import { rememberCityShell, useCityShell } from "./cityShellArt";
 import { cityExteriorMaterial, exterior } from "./cityExteriorGeometry";
 import { useTriCityScene } from "./triCityScenes";
 import { DeckFinish } from "../scene/streetSurface";
 import { linedTunnel, tunnelProxyColliders } from "./tunnelProxy";
 import { detailedCityPlacements, isCityBuilding, threeCityRanges } from "../../world/threeCityStreaming";
-import { structureDistance } from "../scene/transitFit";
+import { footprintDistance, structureDistance } from "../scene/transitFit";
 import { useTransportScene } from "./transportArt";
 import { generatedFrontage } from "../generation/depotFrontages";
 import { depotElevation } from "./depotElevations";
@@ -39,12 +40,12 @@ import {
   type ModelAsset,
 } from "./modelCatalog";
 import { modelDraws, releaseModelDraws, type ModelDraw } from "./modelDraws";
-const collisionCache = new Map<string, { role: "floor" | "walls" | "roof"; geometry: BufferGeometry }[]>();
+const collisionCache = new Map<string, { key: string; role: "floor" | "walls" | "roof"; geometry: BufferGeometry }[]>();
 function collisionDraws(a: ModelAsset, lining = false) {
   const key = lining ? a.id + "-visual-lining" : a.id;
   let cached = collisionCache.get(key);
   if (cached) return cached;
-  cached = (lining ? tunnelProxyColliders(a) : a.colliders).map((c) => {
+  cached = (lining ? tunnelProxyColliders(a) : a.colliders).map((c, index) => {
     const geometry = new BufferGeometry();
     geometry.setAttribute(
       "position",
@@ -55,7 +56,7 @@ function collisionDraws(a: ModelAsset, lining = false) {
     );
     geometry.setIndex(c.indices.flat());
     geometry.computeVertexNormals();
-    return { role: c.role, geometry };
+    return { key: `${c.role}-${index}`, role: c.role, geometry };
   });
   collisionCache.set(key, cached);
   return cached;
@@ -125,7 +126,7 @@ export function ModelCollision({
         .filter((d) => modelSolid(d.role, item.model!))
         .map((d) => (
           <mesh
-            key={d.role}
+            key={d.key}
             name={`prefab-collision-${d.role}`}
             geometry={d.geometry}
           >
@@ -171,7 +172,7 @@ function ModelProxy({
       {draws
         .filter((d) => item.model!.visible[d.role])
         .map((d) => (
-          <mesh key={d.role} geometry={d.role === "walls" && elevation ? elevation.geometry : d.geometry}>
+          <mesh key={d.key} geometry={d.role === "walls" && elevation ? elevation.geometry : d.geometry}>
             <meshStandardMaterial
               map={d.role === "walls" && elevation ? elevation.map : undefined}
               color={colors[d.role]}
@@ -256,7 +257,7 @@ export function ModelMesh({
   if (fittedCityModels.has(item.model!.asset))
     return wireframe || ghost ? <ModelCollision item={item} wireframe ghost={ghost}/> : null;
   const frontage = generatedFrontage(item);
-  if (proxy || ghost || (frontage && !assetAvailable(modelAsset(item.model!.asset)!.lods[0].url))) return <ModelProxy item={item} ghost={ghost} />;
+  if (proxy || ghost || ((frontage || isLoftInterior13Asset(item.model!.asset)) && !assetAvailable(modelAsset(item.model!.asset)!.lods[0].url))) return <ModelProxy item={item} ghost={ghost} />;
   if (item.model!.asset.startsWith("tricities-")) return <TriCityVisual key={item.model!.asset} item={item}/>;
   if (item.model!.asset.startsWith("wb-")) return <TransportVisual item={item}/>;
   return (
@@ -325,10 +326,15 @@ export function ModelInstances({
               : 2;
     const middleRadius = threeCityRanges(Infinity, true, touch).middle;
     const nextMiddle: string[] = [];
+    const loftCandidates: { id: string; asset: string; distance: number }[] = [];
     const nearest: { id: string; asset: string; distance: number; onScreen: boolean }[] = [];
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const item of items) {
       const id = item.id, asset = item.model!.asset, building = isCityBuilding(asset);
+      if (isLoftInterior13Asset(asset)) {
+        loftCandidates.push({ id, asset, distance: footprintDistance(item, local) });
+        continue;
+      }
       const distance = structureDistance(item, local);
       if (detail !== "low" && building && distance < middleRadius * (middleSet.has(id) ? 1.12 : 1)) nextMiddle.push(id);
       const fullRadius = building && !touch ? (detail === "high" ? 360 : 220) : range;
@@ -341,6 +347,7 @@ export function ModelInstances({
     if (nextMiddle.length !== middle.length || nextMiddle.some(id => !middleSet.has(id))) setMiddle(nextMiddle);
     nearest.sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id));
     const next = nearest.filter(o => !o.asset.startsWith("tricities-")).slice(0, limit).map(o => o.id);
+    next.push(...detailedLoftPlacements(loftCandidates, detail, fullSet));
     // Keep the city in front of the driver refining even while parked next to
     // several nearer buildings behind the camera.
     const city = nearest.filter(o => o.asset.startsWith("tricities-"));

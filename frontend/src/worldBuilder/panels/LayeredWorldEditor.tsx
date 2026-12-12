@@ -75,6 +75,8 @@ import { PropAlternatives } from "./PropAlternatives";
 import { searchWorldProps, worldProp } from "../props/worldPropCatalog";
 import { stagingSceneryFor } from "../props/stagingScenery";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
+import { isLoftInterior13Asset } from "../models/loftInterior13";
+import { modelAsset } from "../models/modelCatalog";
 
 const SanDiegoPlacesPanel = lazy(() => import("./SanDiegoPlacesPanel").then(module => ({default:module.SanDiegoPlacesPanel})));
 const PiecePreview = lazy(() => import("./PiecePreview"));
@@ -95,6 +97,8 @@ function download(name: string, contents: string) {
 }
 const palettePieces = new Map(PIECES.map(piece => [piece.id, piece]));
 function paletteAvailable(id: string) {
+  const model = palettePieces.get(id)?.model;
+  if (model && isLoftInterior13Asset(model.asset)) return assetAvailable(modelAsset(model.asset)!.lods[0].url);
   const stage = stagingSceneryFor(id);
   return !stage || (stagingAssetsEnabled && assetAvailable(stage.urls[0]));
 }
