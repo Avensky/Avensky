@@ -17,7 +17,8 @@ COPY packages/wardrobe-catalog/ /build/packages/wardrobe-catalog/
 # LLVM optimization changes. Set SERVER_OPT_LEVEL=1 for the previous staging
 # setting or 3 for a fully optimized build.
 ARG SERVER_OPT_LEVEL=0
-RUN cargo rustc --release --locked --jobs 1 --bin avenlab-server -- -C opt-level=${SERVER_OPT_LEVEL}
+RUN cargo rustc --release --locked --jobs 1 --bin avenlab-server -- \
+    -C opt-level=${SERVER_OPT_LEVEL} -C debug-assertions=off -C overflow-checks=off
 
 FROM debian:bookworm-slim
 RUN apt-get update \
