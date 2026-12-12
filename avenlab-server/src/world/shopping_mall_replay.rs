@@ -5,6 +5,9 @@
 //! shopping-mall.review.json. AVENSKY_MALL_REPLAY_REPORT_PATH may select a report
 //! outside the repository. This exercises the server's Rapier version and shape
 //! preparation, but is not a browser, networked-player, or device acceptance test.
+//! The separate private_mall_native_site_review test consumes the public site
+//! generator's map/review via AVENSKY_MALL_SITE_MAP_PATH and
+//! AVENSKY_MALL_SITE_REVIEW_PATH, and writes AVENSKY_MALL_SITE_REPORT_PATH.
 
 use std::{collections::HashMap, path::PathBuf, time::Instant};
 use anyhow::{Context, ensure};
@@ -383,5 +386,193 @@ fn private_mall_native_controller_review() -> anyhow::Result<()> {
         }
     }
     ensure!(passed, "Native mall controller review failed; inspect {}", report_path.display());
+    Ok(())
+}
+
+// The draft is generated from public authored primitives and an asset reference.
+// Pin the reviewed complete map and itinerary, not a hand-built subset of its
+// colliders. A future source-map edit requires deliberate regeneration/review.
+const SITE_MAP_SHA: &str = "81645565777336d68257ff0b7935945829464558700bcb635f23cf042bf71251";
+const SITE_BASE_SHA: &str = "14916d563c6a057e4226b72fc7626862b97835c465564841ae125cccb1e5d0de";
+const SITE_REVIEW_SHA: &str = "85a794600e03a4058a12c36a21a63d799cafd266d9c6dce705d60d85938ce426";
+
+#[derive(Deserialize)]
+struct SiteMapIdentity { sha256: String, size: u64, objects: usize }
+#[derive(Deserialize)]
+struct SiteSupport { id: String, position: [Real; 3], expected_object: String }
+#[derive(Deserialize)]
+struct SiteDraft {
+    base: SiteMapIdentity,
+    map: SiteMapIdentity,
+    route_id: String,
+    support_points: Vec<SiteSupport>,
+}
+#[derive(Deserialize)]
+struct SiteReview {
+    #[serde(flatten)]
+    review: Review,
+    site: SiteDraft,
+}
+
+#[test]
+#[ignore = "requires the exact private mall collision object and generated complete Palm Avenue site candidate"]
+fn private_mall_native_site_review() -> anyhow::Result<()> {
+    use crate::world::{block_colliders::BlockColliderFile, rails};
+
+    let map_path = PathBuf::from(std::env::var_os("AVENSKY_MALL_SITE_MAP_PATH")
+        .context("Set AVENSKY_MALL_SITE_MAP_PATH to generated shopping-mall-site.map.json")?);
+    let review_path = PathBuf::from(std::env::var_os("AVENSKY_MALL_SITE_REVIEW_PATH")
+        .context("Set AVENSKY_MALL_SITE_REVIEW_PATH to generated shopping-mall-site.review.json")?);
+    std::env::var_os("AVENSKY_MALL_COLLISION_PATH")
+        .context("Set AVENSKY_MALL_COLLISION_PATH to the descriptor-bound private object")?;
+    let map_bytes = std::fs::read(&map_path).context("Read complete site candidate")?;
+    ensure!(map_bytes.len() == 1_043_350 && format!("{:x}", Sha256::digest(&map_bytes)) == SITE_MAP_SHA,
+        "Site candidate differs from the reviewed four-object addition");
+    let base_bytes = include_bytes!("../assets/blocks/binational_practice_colliders.json");
+    ensure!(base_bytes.len() == 1_040_480 && format!("{:x}", Sha256::digest(base_bytes)) == SITE_BASE_SHA,
+        "Current source map changed; regenerate and review the site candidate");
+    let review_bytes = std::fs::read(&review_path).context("Read site review itinerary")?;
+    ensure!(review_bytes.len() == 15_313 && format!("{:x}", Sha256::digest(&review_bytes)) == SITE_REVIEW_SHA,
+        "Site itinerary differs from the reviewed seam and paving-step checkpoints");
+    let site_review: SiteReview = serde_json::from_slice(&review_bytes).context("Decode site review itinerary")?;
+    let review = &site_review.review;
+    let site = &site_review.site;
+    ensure!(review.format == "avensky-shopping-mall-site-review" && review.version == 1
+        && site.map.sha256 == SITE_MAP_SHA && site.map.size == map_bytes.len() as u64 && site.map.objects == 2_034
+        && site.base.sha256 == SITE_BASE_SHA && site.base.size == base_bytes.len() as u64 && site.base.objects == 2_030,
+        "Site review is not bound to the exact source and candidate maps");
+
+    // This is the normal catalog initialization path, including byte count,
+    // digest, source identity and geometry validation. Explicit input requires
+    // the exact object even when the public descriptor is still ready:false.
+    // Run this ignored test separately from other tests that initialize ASSETS.
+    let expected = super::descriptor(crate::SHOPPING_MALL_DESCRIPTOR)?;
+    let object = expected.collision.as_ref().context("Expected pinned mall collision identity")?;
+    super::initialize()?;
+    let asset = super::definition("shopping-mall-galleria").context("Private mall catalog was not installed")?;
+    ensure!(review.source_sha256 == asset.lods[0].sha256 && review.collision.sha256 == object.sha256
+        && review.collision.size == object.size && asset.colliders.len() == 3,
+        "Site review does not identify the installed private mall revision");
+    ensure!(review.placement.position == [720.0, 2.5, 2030.0] && review.placement.yaw == 0.0
+        && review.placement.size == asset.size, "Site review must retain the measured native-scale placement");
+
+    let map: BlockColliderFile = serde_json::from_slice(&map_bytes).context("Decode complete authored site map")?;
+    let layout = map.authored_layout.as_ref().context("Site map needs its authored layout")?;
+    ensure!(map.map_id == "binational_practice" && layout.objects.len() == site.map.objects
+        && !layout.ground && !layout.repeat && map.regional_manifest.is_none(), "Unexpected site map contract");
+    let mut expanded = layout.clone();
+    // install_map applies this exact expansion. active_map_definition returns
+    // the pre-expansion editor source, so it must not index runtime user_data.
+    if rails::needs_expansion(&expanded) { rails::expand(&mut expanded); }
+    let mut expected_tiles = map.initial_chunks();
+    expected_tiles.sort_unstable();
+    ensure!(expected_tiles == vec![(0, 0)], "Expected the existing single authored map tile");
+    let start = Instant::now();
+    let mut world = crate::physics::PhysicsWorld::from_editor_document(map)
+        .context("Production editor-document validation and full-map installation failed")?;
+    world.bodies.propagate_modified_body_positions_to_colliders(&mut world.colliders);
+    world.query_pipeline.update(&world.colliders);
+    let built = Instant::now();
+    let mut loaded_tiles: Vec<_> = world.block_world.loaded.keys().copied().collect();
+    loaded_tiles.sort_unstable();
+    let loaded_body_count = world.block_world.loaded.values().map(Vec::len).sum::<usize>();
+    ensure!(loaded_tiles == expected_tiles && world.vehicles.is_empty() && !world.colliders.is_empty()
+        && loaded_body_count == world.bodies.len() && world.block_world.loaded.values().flatten().all(|h| world.bodies.contains(*h)),
+        "Full site map did not load all expected authored bodies");
+    ensure!(world.active_map_id() == Some("binational_practice"), "Wrong map was installed");
+    let map_revision = world.map_revision().context("Installed map has no revision")?.to_owned();
+    let mut roles = HashMap::new();
+    for (_, body) in world.bodies.iter() {
+        if let Some(authored) = body.user_data.checked_sub(1).and_then(|i| expanded.objects.get(i as usize)) {
+            for handle in body.colliders() { roles.insert(*handle, authored.id.clone()); }
+        }
+    }
+    let critical_ids = ["bin-ib-palm-3", "bin-ib-mall-palm-walk", "bin-ib-shopping-mall",
+        "bin-ib-mall-perimeter-grade", "bin-ib-mall-approach-grade", "binational-land-14-36",
+        "binational-land-16-36", "binational-land-14-38", "binational-land-16-38"];
+    let mut critical_objects = Vec::new();
+    for id in critical_ids {
+        let index = expanded.objects.iter().position(|o| o.id == id).with_context(|| format!("Missing site object {id}"))?;
+        let bodies: Vec<_> = world.bodies.iter().filter(|(_, body)| body.user_data == (index + 1) as u128).collect();
+        ensure!(bodies.len() == 1, "Expected exactly one loaded body for {id}");
+        let body = bodies[0].1;
+        let authored = &expanded.objects[index];
+        ensure!(body.is_fixed() && !body.colliders().is_empty() && (0..3).all(|i|
+            (body.translation()[i] - authored.position[i]).abs() < 0.001), "Incorrect installed site body {id}");
+        ensure!(body.colliders().iter().all(|h| world.colliders[*h].is_enabled() && !world.colliders[*h].is_sensor()),
+            "A required site surface is disabled or only a sensor: {id}");
+        let triangle_meshes = body.colliders().iter().filter(|h| world.colliders[**h].shape().as_trimesh().is_some()).count();
+        if id == "bin-ib-shopping-mall" {
+            ensure!(body.colliders().len() == 3 && triangle_meshes == 3, "Mall must retain all three real structural meshes");
+        } else if authored.terrain.is_some() {
+            ensure!(triangle_meshes == 1, "Terrain must use its authored triangle surface: {id}");
+        }
+        critical_objects.push(json!({"id": id, "position": xyz(body.translation()),
+            "colliders": body.colliders().len(), "triangleMeshes": triangle_meshes}));
+    }
+    let body_count = world.bodies.len();
+    let collider_count = world.colliders.len();
+    // Site targets already contain world metres. Identity prevents applying the
+    // mall's [720,2.5,2030] placement a second time to the complete map.
+    let scene = Scene { placement: Placement::new("complete authored site in world metres", [0.0; 3], 0.0, asset.size, asset),
+        bodies: world.bodies, colliders: world.colliders, queries: world.query_pipeline, roles,
+        controller: KinematicCharacterController::default(), capsule: Capsule::new_y(HALF_SEGMENT, RADIUS) };
+    let mut supports = Vec::new();
+    ensure!(site.support_points.len() == 21, "Missing site seam or usable-width support probes");
+    for probe in &site.support_points {
+        let [x, y, z] = probe.position;
+        let ray = Ray::new(point![x, y + 0.75, z], -Vector::y());
+        let hit = scene.queries.cast_ray_and_get_normal(&scene.bodies, &scene.colliders, &ray, 2.0, true,
+            QueryFilter::default().exclude_sensors());
+        supports.push(if let Some((handle, hit)) = hit {
+            let actual_y = ray.origin.y - hit.time_of_impact;
+            let actual_object = scene.roles.get(&handle).map(String::as_str);
+            let passed = (actual_y - y).abs() < 0.005 && hit.normal.y > 0.98
+                && actual_object == Some(probe.expected_object.as_str());
+            json!({"id": probe.id, "expectedFeet": probe.position, "expectedObject": probe.expected_object,
+                "actualSurfaceY": actual_y, "actualObject": actual_object, "normal": xyz(&hit.normal), "passed": passed})
+        } else { json!({"id": probe.id, "expectedFeet": probe.position, "passed": false, "error": "no native support"}) });
+    }
+    let waypoints = route(review, &site.route_id)?;
+    ensure!(site.route_id == "palm-north-entry-roundtrip" && waypoints.len() == 25
+        && waypoints.first().unwrap().position == waypoints.last().unwrap().position,
+        "Site route must include the complete street-to-concourse return walk");
+    let walking = scene.walk_route("Palm street footway apron paving step north entrance and return without respawning", waypoints);
+    let supports_passed = supports.iter().filter(|p| p["passed"] == true).count();
+    let passed = supports_passed == supports.len() && walking["passed"] == true;
+    let report = json!({
+        "format": "avensky-shopping-mall-native-site-verification", "version": 1, "passed": passed,
+        "verificationLevel": "Full authored map admitted by PhysicsWorld::from_editor_document; normal private catalog initialization, native Rapier 0.22 and unchanged walking capsule/controller. Isolated native review, not a deployed editor save or shared-world activation.",
+        "baseMapSha256": SITE_BASE_SHA, "candidateSha256": SITE_MAP_SHA, "candidateBytes": map_bytes.len(),
+        "reviewSha256": SITE_REVIEW_SHA, "collisionSha256": object.sha256, "collisionBytes": object.size,
+        "assetId": asset.id, "mapId": "binational_practice", "installedMapRevision": map_revision,
+        "fullMapAccepted": true, "authoredObjects": site.map.objects, "expandedObjects": expanded.objects.len(),
+        "originalObjectsPreserved": site.base.objects, "addedObjects": 4, "ground": false,
+        "loadedTiles": loaded_tiles, "loadedBodies": body_count, "loadedColliders": collider_count,
+        "criticalObjects": critical_objects, "sceneBuildSeconds": (built - start).as_secs_f64(),
+        "replayWallClockSeconds": built.elapsed().as_secs_f64(),
+        "supportChecksPassed": supports_passed, "supportChecksTotal": supports.len(),
+        "walkingChecksPassed": usize::from(walking["passed"] == true), "walkingChecksTotal": 1,
+        "settings": {"controller": "KinematicCharacterController::default()", "statePrecision": "native Rapier Real (f32)",
+            "timestepSeconds": DT, "capsuleRadiusMetres": RADIUS, "capsuleHalfSegmentMetres": HALF_SEGMENT,
+            "walkingSpeedMetresPerSecond": WALK, "gravityMetresPerSecondSquared": GRAVITY, "terminalSpeedMetresPerSecond": TERMINAL_SPEED,
+            "jumpInput": false, "spawnsWithinRoute": 1, "waypointHorizontalToleranceMetres": HORIZONTAL_TOLERANCE,
+            "waypointVerticalToleranceMetres": VERTICAL_TOLERANCE, "supportToleranceMetres": 0.005},
+        "limitations": ["The original map objects, spawns and metadata are retained by the pinned candidate; no world state is written.",
+            "The entire map is loaded, but movement checks cover the measured Palm approach and north entrance only.",
+            "Contact role strings identify authored object IDs after production rail expansion.",
+            "This does not prove editor ownership/save/readback, deployed gateway delivery, vehicles, renderer, multiplayer sessions or physical-device acceptance."],
+        "supports": supports, "walking": walking,
+    });
+    let report_path = std::env::var_os("AVENSKY_MALL_SITE_REPORT_PATH").map(PathBuf::from)
+        .unwrap_or_else(|| std::env::temp_dir().join("mall-site-native-replay.json"));
+    if let Some(parent) = report_path.parent() { std::fs::create_dir_all(parent)?; }
+    let parent = report_path.parent().context("Site report needs an output directory")?.canonicalize()?;
+    let repository = PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent().unwrap().canonicalize()?;
+    ensure!(!parent.starts_with(repository), "Keep native site reports outside the public repository");
+    std::fs::write(&report_path, serde_json::to_vec_pretty(&report)?)?;
+    println!("Native full-map mall site: {supports_passed}/{} supports, walking {}; report {}",
+        supports.len(), report["walking"]["passed"], report_path.display());
+    ensure!(passed, "Native complete-site controller review failed; inspect {}", report_path.display());
     Ok(())
 }
