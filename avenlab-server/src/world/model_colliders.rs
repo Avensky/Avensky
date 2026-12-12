@@ -17,6 +17,9 @@ pub fn assets()->&'static [RoadAsset]{static DATA:OnceLock<Vec<RoadAsset>>=OnceL
     let loft: ModelCatalog = serde_json::from_str(include_str!("../assets/models/loft-interior-13.json"))
         .expect("valid Loft Interior 13 measured prefab catalog");
     catalog.assets.extend(loft.assets);
+    let furniture: ModelCatalog = serde_json::from_str(include_str!("../assets/models/gray-house.json"))
+        .expect("valid Gray House furniture catalog");
+    catalog.assets.extend(furniture.assets);
     catalog.assets}).as_slice()}
 #[derive(Debug,Clone,Deserialize,Serialize)]
 #[serde(deny_unknown_fields)]
@@ -127,6 +130,24 @@ mod tests{
              }
          }
      }
+ }
+
+ #[test]
+ fn gray_house_bed_rotates_after_layout_reload() {
+     let mut layout = fixture();
+     layout.objects.truncate(1);
+     let item = &mut layout.objects[0];
+     let model = item.model.as_mut().unwrap();
+     model.asset = "gray-house-bed".into();
+     model.source_sha256 = "8e3afa955dce0afc70609ca44417d3aa5acfd14cb5afb62359472a6504cca09b".into();
+     item.size = [2.18, 0.9, 2.3];
+     item.position = [4.0, 0.0, 2.0];
+     item.yaw = 90.0;
+     let saved = serde_json::to_vec(&layout).unwrap();
+     let restored: AuthoredLayout = serde_json::from_slice(&saved).unwrap();
+     let colliders = spawn(&restored);
+     assert!((height(&colliders, 5.05, 2.0).unwrap() - 0.5538).abs() < 0.001);
+     assert!(height(&colliders, 4.0, 3.05).is_none());
  }
 
  fn loft_fixture() -> (RigidBodySet, ColliderSet) {
