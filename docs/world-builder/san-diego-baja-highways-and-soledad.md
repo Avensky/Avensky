@@ -2448,3 +2448,32 @@ enter from lane 4600, follow the directed turn and leave on lane 4602.
 Record travel past the station, the four per-wheel contacts and supporting
 collider IDs, and minimum chassis clearance across the turn. This fixture
 supplies coordinates for the replay; its output contains no physics result.
+
+### Coronado 4600 → 4602 · deployed candidate handoff
+
+The original replay-input resolver rejected the repaired collider export.
+The resolver now takes an explicit `candidate` profile for the merged #608
+map. The default remains the failing control. Both profiles require the same
+installed navigation blob and directed junction. The candidate requires
+collider blob `0971d06a474bbdd1637dfcbd9231a6f936e66b6b`.
+
+From the updated #542 checkout, verify the two targets before running the
+Windows driver in a separate checkout of the candidate:
+
+```sh
+control=049693aadd0088fc8f367fa82ab0d535b3114602
+candidate=e6d1551542d539bbd05ad2a8afd8a86578916ca0
+git fetch origin "$control" "$candidate"
+node frontend/scripts/coronado-village-replay-input.mjs "$control" control
+node frontend/scripts/coronado-village-replay-input.mjs "$candidate" candidate
+```
+
+Verified offline with Node 24.24.0 on validation inputs from the two SHAs.
+Both commands resolved lanes 4600 and 4602. Swapping the profiles rejected
+both targets on collider identity. The legacy one-argument control invocation
+passed and an unknown profile failed. No installed scene files changed.
+
+Independent Validation owns the moving stock-BRZ repeat on the candidate,
+using the Windows driver's original start pose, inputs and diagnostics. Retain
+the launch command, stepwise per-wheel collider IDs, minimum chassis clearance,
+waypoints reached and reset count. The resolver provides input identity only.
