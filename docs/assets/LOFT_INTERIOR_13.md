@@ -28,6 +28,12 @@ loft assets disable new placement and keep safe measured proxies for restored
 drafts. A code deployment does not establish that the commercial models are
 available to players.
 
+The delivery audit permits an unplaced candidate definition only when its URL
+and SHA-256 match the pending manifest exactly. Canonical installed world
+placements and their fallback dependencies are checked first and remain strict:
+an actual placed loft cannot pass with missing private registrations. This
+keeps candidate authoring separate from an installed-world delivery receipt.
+
 ## Measured conversion
 
 | Property | Result |
@@ -108,6 +114,11 @@ Executed locally:
 - `npm --prefix frontend run build -- --mode staging`: **passed**. Existing
   large-chunk warnings remain; this is compilation evidence, not a device
   performance measurement.
+- `node --test scripts/world-delivery-scope.test.mjs`: **7 passing tests**.
+  Withholding any one of the 14 loft models blocks its saved-world placement;
+  unplaced candidates require exact pending metadata. Existing Python delivery
+  tests also passed (4 tests), and the validated scope retains the original
+  175 URL/hash/size entries with all pending loft entries excluded.
 - `python3 scripts/assets/staging_upload.py --source /private/loft-export
   --manifest frontend/scripts/staging-loft-interior-13.json`: **14 local exports
   validated** by header, byte length and SHA-256. Dry-run validation is not an
@@ -121,7 +132,9 @@ with the current native walker dimensions and movement settings. Two native
 Rapier 0.22 tests cover production catalog cooking, the aperture and floors,
 and a continuous furnished-room/mezzanine round trip. They are wired into the
 existing cached World Builder CI job. This local environment lacks a Rust
-toolchain, so native execution must be established by that CI run.
+toolchain; native collision cooking and walking passed in
+[World Builder CI run 48933758634](https://github.com/Avensky/Avensky/actions/runs/48933758634)
+for source commit `6d7459cd8b6373ab1bb2f3d7d7b338625f982e0d`.
 
 `scripts/capture-loft-interior13.mjs` provides a reproducible production
 `ModelInstances`/`ModelMesh` renderer and browser persistence check against the
@@ -177,7 +190,11 @@ node scripts/capture-loft-interior13.mjs \
 The owner's Downtown plan preserves the Block 1 Building 7 apartment study.
 The complete loft is a candidate for its double-height space. That plan does
 not establish measured room dimensions, floor elevations or exterior window
-alignment. Keep the standalone kit available for fitting; do not stamp it into
+alignment. The current repository also does not map that plan label to an exact
+catalog asset ID and revision; similarly numbered Times Square buildings are
+not evidence of that identity. Establish the source object, placed transform,
+clear interior envelope and finished floor/ceiling elevations first.
+Keep the standalone kit available for fitting; do not stamp it into
 every apartment or replace an existing facade automatically. Compare the
 actual envelope, stair access, front/rear openings and street sightlines before
 accepting a Building 7 placement. Furnishings and materials can be reused if the
