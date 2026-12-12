@@ -74,3 +74,35 @@ Changed files are this checkpoint and the junction-block-wheel-support
 fixture. The next test belongs to the driven-replay owner: record moving
 BRZ wheel support and chassis clearance across the east entry and south
 exit on this saved layout. Staging and device verification remain open.
+
+## N1 return through the south socket to the east exit
+
+Target #547 at `da26e5c6d9d873803ddd5d059845489946195c2a`, saved synthetic
+layout SHA-256 `4b148f9371b1d8062c8401e473ee44dfaa2d96f058005a43e64d22d86304a309`.
+The optional `return` argument traces lane 132 midpoint → south socket lane
+77 → ring → eastbound lane 48 midpoint. The inbound route remains the
+default. Run from the validation checkout with Node 24 and locked frontend
+dependencies in both checkouts:
+
+```sh
+node frontend/tests/fixtures/junction-block-wheel-support.mjs "$TARGET" return > canyon-return.json
+sha256sum canyon-return.json
+node --test frontend/tests/{otay-alternate-support,905-opening-sweep,ysidro-port-wheel-step,ysidro-side-budget}.test.mjs
+```
+
+All four static BRZ tracks hit routed pavement at all 171,895 stations per
+track. In the full authored-collider query, the largest absolute height
+difference from GPS was 1.784 mm. The largest signed collider transitions
+within individual GPS chords were +1.306, +0.943, −1.316 and −0.929 mm
+(FL, FR, RL, RR). All passed the 5 mm seam limit. The largest drop was
+under the rear-left wheel at station 134.109 m, ring object
+`scene-circle-t-1-6` to exit object `scene-circle-t-1-25`.
+
+Two return runs produced identical JSON with SHA-256
+`498dae49b7ffb395b7c4ebb1fdeeef466297567762233d4cb8b1b394af86dd18`.
+Ten offline controls passed. Changes from validation parent
+`79896ed59e573aa48fe492aaf0153af2cecaf2a9` are this checkpoint and
+`frontend/tests/fixtures/junction-block-wheel-support.mjs`. The next
+test for the driven-replay owner is moving rear-left contact and minimum
+chassis clearance at the ring-to-east-exit join. This sweep begins after
+reversing out of N1 and provides static geometry evidence only.
