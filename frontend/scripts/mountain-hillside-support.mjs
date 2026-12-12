@@ -75,7 +75,9 @@ export function hillsideSupport(input,review) {
     }
     const proposed=terrainPatch("support-"+index,segment,rows,"#888888");
     validateFootprint(proposed.terrain,index);
-    const overlap=sculptOverlap([proposed]);
+    const overlap=sculptOverlap([proposed],{checkNeighborSpans:true});
+    if (overlap && overlap.firstRow===overlap.secondRow)
+      throw Error(`Pavement strip ${index} has overlapping faces within span ${overlap.firstRow}`);
     if (overlap) throw Error(`Pavement strip ${index} spans ${overlap.firstRow} and ${overlap.secondRow} overlap in plan`);
     for (let pavementColumn=0;pavementColumn<columns-1;pavementColumn++) tiles.push({proposed,pavementColumn});
   }

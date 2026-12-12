@@ -297,4 +297,11 @@ test("a hillside strip may close at a shared edge but cannot retrace a pavement 
   assert.equal(hillsideSupport(input,review).passes,true);
   assert.throws(()=>hillsideSupport({...input,strips:[[...loop,rows[1]]]},review),
     /strip 0.*spans 0 and 4.*overlap/i);
+
+  // The same mesh can arrive with station and cross-section axes exchanged.
+  // The duplicated cells then lie inside a single row span.
+  const transpose=grid=>grid[0].map((_,j)=>grid.map(row=>row[j]));
+  assert.equal(hillsideSupport({...input,strips:[transpose(loop)]},review).passes,true);
+  assert.throws(()=>hillsideSupport({...input,strips:[transpose([...loop,rows[1]])]},review),
+    /strip 0.*overlap/i);
 });

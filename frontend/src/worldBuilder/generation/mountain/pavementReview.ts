@@ -383,7 +383,7 @@ export function reviewTieIns(tile: LayoutObject, ground: LayoutObject[]) {
  * Consecutive spans share a checked seam. Nonadjacent plan intersections
  * require a new alignment or separate structure review at any elevation.
  */
-export function sculptOverlap(tiles: LayoutObject[]) {
+export function sculptOverlap(tiles: LayoutObject[], options: {checkNeighborSpans?:boolean} = {}) {
   function* faces() {
     let row = 0;
     for (const tile of tiles) {
@@ -395,12 +395,13 @@ export function sculptOverlap(tiles: LayoutObject[]) {
       }
     }
   }
-  return stripOverlap(faces());
+  return stripOverlap(faces(), options);
 }
 
-/** Faces must arrive in station order. Ignore shared edges and the two
- * adjacent spans. This screen counts plan overlap regardless of height. */
-export function stripOverlap(faces: Iterable<{row:number; points:V3[]}>) {
+/** Generated strips normally skip neighboring spans. Survey rows may
+ * wrap across columns, so their intake also tests faces in the same and
+ * adjacent spans. Shared edges have zero intersection area in either mode. */
+export function stripOverlap(faces: Iterable<{row:number; points:V3[]}>, {checkNeighborSpans=false} = {}) {
   type Face = { row: number; points: V3[]; box: ReturnType<typeof bounds> };
   const buckets = new Map<string,Face[]>();
   for (const {row,points} of faces) {
@@ -410,7 +411,7 @@ export function stripOverlap(faces: Iterable<{row:number; points:V3[]}>) {
     for (const key of keys) {
       const bucket = buckets.get(key) ?? [];
       for (const other of bucket) {
-        if (other.row >= row-1 || seen.has(other)) continue;
+        if ((!checkNeighborSpans && other.row >= row-1) || seen.has(other)) continue;
         const b = other.box;
         if (b.x1<=box.x0 || b.x0>=box.x1 || b.z1<=box.z0 || b.z0>=box.z1) continue;
         seen.add(other);

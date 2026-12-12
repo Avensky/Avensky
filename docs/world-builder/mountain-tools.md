@@ -1477,3 +1477,28 @@ All 139 offline tests and focused lint passed. **SS-027627 remains open.**
 The #542 survey owner supplies the dated, reuse-cleared Via Capri pavement
 strip with a verified frame, datum and wheel-path coverage. A5 then runs
 the hillside support command on that input for the first site-specific result.
+
+#### Via Capri handoff — overlapping cells within a cross-section
+
+On parent `13670bcbe37f28d9e95f255ec12f433d488102e5`, transposing the
+synthetic square-loop control put its repeated pavement cells in the same
+row span. The hillside command then passed both low car and truck. Survey
+intake now checks positive-area face intersections within a span and
+between neighboring spans as well. The repeated cells produce an input
+error naming strip 0, span 0 before vehicle review. The closed control
+sharing only an edge still passes both vehicles in either grid orientation.
+
+Changed files: `pavementReview.ts`, `mountain-hillside-support.mjs`,
+`mountain-hillside-support.test.mjs` and this checkpoint. From the repo root:
+
+```sh
+node --test --test-name-pattern='may close' frontend/tests/mountain-hillside-support.test.mjs
+node --test --test-concurrency=1 frontend/tests/mountain-*.test.mjs frontend/tests/terrain-cut*.test.mjs frontend/tests/scenic-road*.test.mjs
+```
+
+All 139 offline tests passed. Focused lint and strict module type checking
+passed. Both command-line controls used the #542 solvers at
+`5e031b66a9fb65d95a0fc3cf0038c9d59920180d`. **SS-027627 remains open.**
+The next site test depends on #542 survey intake providing dated,
+reuse-cleared Via Capri pavement observations with verified frame, datum
+and coverage across the vehicle footprint.
