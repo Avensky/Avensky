@@ -1395,3 +1395,34 @@ obstruction. Focused lint and strict mountain-module type checks passed.
 **SS-027627 — observed Via Capri pavement missing.** #542 survey intake
 owns the dated, reuse-cleared pavement strip with a known frame and vertical
 datum. A5 can run this same command on that strip for site acceptance.
+
+#### Via Capri handoff — off-center pavement crests under the wheelbase
+
+At parent `8198e22fac59f3838c66997e39edd45cc3e668bd` the low car
+passed with an 80 mm synthetic ridge 0.35 m to the side of its centerline.
+The four wheels were supported. At station 5.300 m the ridge lay between
+the front axle and the midpoint, where both previous centerline cuts missed it.
+The hillside screen now tests collision-mesh vertices inside the four-wheel
+rectangle against the higher of its two support triangulations at each
+sampled pose. The reported `vertexWorst` includes the pavement point and
+pose station. Triangle interiors, motion between poses and suspension still
+require separate verification.
+
+Using #542 solvers at `5e031b66a9fb65d95a0fc3cf0038c9d59920180d`,
+the low car failed with a −30.0 mm vertex margin and the truck passed
+with a +175.8 mm minimum vertex margin in both travel directions. These
+are static results for the synthetic fixture. Changes are in the mountain
+modules `pavementReview.ts`, `collisionTrack.ts`, `vehicleReview.ts`, the
+hillside support test, the fixture below and this checkpoint.
+
+```sh
+node --test --test-concurrency=1 frontend/tests/mountain-*.test.mjs frontend/tests/terrain-cut*.test.mjs frontend/tests/scenic-road*.test.mjs
+roads="$ROAD_CHECKOUT/frontend/src/worldBuilder/roads"
+node frontend/scripts/mountain-hillside-support.mjs frontend/tests/fixtures/mountain-synthetic-off-center-crest.json "$roads/regionalRoadNetwork.ts" "$roads/roadClearance.ts"
+```
+
+137 offline tests passed with zero skips. Focused lint and strict module
+type checking passed. The fixture command exits 1 for the car interference.
+**SS-027627 survey blocker:** #542 survey intake owns the dated, reuse-cleared
+Via Capri pavement strip with verified frame, datum and wheel-path coverage.
+A5's next site test uses that strip in the same command.

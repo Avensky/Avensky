@@ -66,5 +66,6 @@ export function collisionTrackReader(tiles: readonly {proposed: LayoutObject; pa
     const {upper,conflictAt}=surface(x,z);
     return conflictAt ? undefined : upper?.y;
   };
-  return Object.assign(read,{supportHeight,axleMeshStations:surface.axleMeshStations,sectionCoverageIssue,axleClearanceExtrema:surface.axleClearanceExtrema});
+  return Object.assign(read,{supportHeight,axleMeshStations:surface.axleMeshStations,sectionCoverageIssue,
+    axleClearanceExtrema:surface.axleClearanceExtrema,nearbyVertices:surface.nearbyVertices});
 }

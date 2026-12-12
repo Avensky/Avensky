@@ -59,6 +59,7 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
   type Witness = {stationM:number; segment:number; point:V3; marginM:number};
   let worst: Witness | null = null;
   let midbodyWorst: Witness | null = null;
+  let vertexWorst: Witness | null = null;
   const centerCuts = path.slice(1).map((b,i) => read([path[i],b]));
   const crests = centerlineCrestReview(path,centerCuts.map(cut => cut.issue ? [] : cut.path),probe);
   let runStartM=0, runStartSegment=0, runHasPose=false;
@@ -121,9 +122,24 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
       // Keep both axles on this straight run when checking the chassis midpoint.
       let corners: number[] | undefined;
       if (along >= firstPose && along <= lastPose) {
-        const heights=[...axleAt(along-halfBase),...axleAt(along+halfBase)]
-          .map(([x,,z])=>read.supportHeight(x,z));
-        if (heights.every((y): y is number=>y!==undefined)) corners=heights;
+        const footprint=[...axleAt(along-halfBase),...axleAt(along+halfBase)];
+        const heights=footprint.map(([x,,z])=>read.supportHeight(x,z));
+        if (heights.every((y): y is number=>y!==undefined)) {
+          corners=heights;
+          const [rl,rr,fl,fr]=heights, twist=rl-rr-fl+fr;
+          for (const point of read.nearbyVertices(footprint)) {
+            const x=point[0]-footprint[0][0], z=point[2]-footprint[0][2];
+            const t=(x*dx+z*dz)/(length*probe.wheelbaseM);
+            const f=(x*nx+z*nz)/probe.trackWidthM;
+            if (t<0 || t>1 || f<0 || f>1) continue;
+            // On the two possible diagonals, the front-right corner's
+            // barycentric weight is min(t,f) or max(0,t+f-1).
+            const upper=rl+(rr-rl)*f+(fl-rl)*t+
+              Math.max(twist*Math.min(t,f),twist*Math.max(0,t+f-1));
+            const marginM=upper+probe.clearanceM-point[1];
+            if (!vertexWorst || marginM<vertexWorst.marginM) vertexWorst={stationM:atM,segment,point,marginM};
+          }
+        }
       }
       if (corners) {
         runHasPose=true;
@@ -163,10 +179,11 @@ function transverseClearance(path: readonly V3[], probe: Probe, read: ReturnType
   const longitudinalWorst = crests.worst();
   if (firstMissingRun) {
     const longestStraightM = ahead.reduce((longest, run) => Math.max(longest, run), 0);
-    return {passes:false, cut:"midbody", worst, midbodyWorst, longitudinalWorst, evidence:{...firstMissingRun, longestStraightM, wheelbaseM:probe.wheelbaseM}};
+    return {passes:false, cut:"midbody", worst, midbodyWorst, longitudinalWorst, vertexWorst, evidence:{...firstMissingRun, longestStraightM, wheelbaseM:probe.wheelbaseM}};
   }
   return {passes:worst !== null && worst.marginM > 0 && midbodyWorst !== null && midbodyWorst.marginM > 0 &&
-    (!longitudinalWorst || longitudinalWorst.marginM > 0), worst, midbodyWorst, longitudinalWorst};
+    (!longitudinalWorst || longitudinalWorst.marginM > 0) && (!vertexWorst || vertexWorst.marginM > 0),
+    worst, midbodyWorst, longitudinalWorst, vertexWorst};
 }
 
 function validate(probes: readonly Probe[], maxGrade: number) {

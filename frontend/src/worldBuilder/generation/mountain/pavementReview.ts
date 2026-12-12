@@ -268,7 +268,14 @@ export function terrainPointReview(ground:LayoutObject[]) {
     }
     return [...result];
   };
-  return Object.assign(read,{reviewSpan:edgeReader(candidatesFor,true),supportAtFraction,axleMeshStations,axleClearanceExtrema});
+  function* nearbyVertices(corners:V3[]) {
+    const box=bounds(corners);
+    for (const face of candidatesFor(box)) {
+      for (const point of face.points)
+        if (point[0]>=box.x0 && point[0]<=box.x1 && point[2]>=box.z0 && point[2]<=box.z1) yield point;
+    }
+  }
+  return Object.assign(read,{reviewSpan:edgeReader(candidatesFor,true),supportAtFraction,axleMeshStations,axleClearanceExtrema,nearbyVertices});
 }
 
 // Height differences are linear between endpoints. Compare the full

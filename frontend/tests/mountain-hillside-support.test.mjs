@@ -256,3 +256,16 @@ test("a ridge between the midpoint and an axle intersects the low chassis on a t
     assert.ok(Math.abs(truck.transverse.longitudinalWorst.marginM-.17583333)<1e-6);
   }
 });
+
+test("a ridge off both chassis centerlines can enter the wheel rectangle",()=>{
+  const input=JSON.parse(readFileSync(new URL("./fixtures/mountain-synthetic-off-center-crest.json",import.meta.url)));
+  for (const centerXZ of [input.centerXZ,input.centerXZ.toReversed()]) {
+    const [car,truck]=hillsideSupport({...input,centerXZ},review).vehicles;
+    assert.ok(car.transverse.longitudinalWorst.marginM>0 && car.transverse.midbodyWorst.marginM>0);
+    assert.equal(car.passes,false);
+    const hit=car.transverse.vertexWorst;
+    assert.ok(Math.abs(hit.marginM+.03)<1e-6);
+    assert.ok(Math.abs(hit.point[2]-.35)<1e-6);
+    assert.equal(truck.passes,true);
+  }
+});
