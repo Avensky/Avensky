@@ -569,3 +569,26 @@ The fetched #520 base was `160cff9bd59b09d1f431bb28122f1b9929976952`.
 World Core's next test on this fixture is the driven east approach through
 the circle and south socket (100, 4, 512), lane 133 into N1, reverse into
 lane 132 and depart. Staging and physical-device acceptance remain open.
+
+### Junction Block · saved fences on the yield entry and exit
+
+On #547 parent `2e5dac1e7ea66dadbfa536f7ff6d75bbec0ae266`, the Canyon T
+preview accepted a saved fence on the east yield entry at X/Z
+(116.476, 579.864) and another on the exit toward the south socket at
+(103.196, 566.960), tested separately at elevation 4 m. Both regression
+cases failed before the change. The editor now feeds each generated yield
+and one-way lane strip into its existing clearance check after placement
+and rotation. The saved project survives either rejection, and both
+placements succeed when the fence is raised 4 m.
+
+Changed files are `frontend/src/worldBuilder/generation/streetAccess.ts`,
+`frontend/tests/geo-street-access.test.mjs` and this checkpoint. Using
+the three commands under “circulating lane clearance,” 71 geometry and
+three project tests passed offline. Focused lint passed. The saved layout
+SHA-256 remains `0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`.
+The draft base was #520 at `160cff9bd59b09d1f431bb28122f1b9929976952`.
+
+World Core's next street test, when ready, is the saved block's east yield
+entry through the ring to the south exit and socket (100, 4, 512), lane
+133 into N1, then reverse into lane 132 and depart. The editor tests use a
+synthetic block. Driven, staged and physical-device verification remain open.

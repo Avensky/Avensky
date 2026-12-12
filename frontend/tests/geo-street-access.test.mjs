@@ -112,6 +112,22 @@ const wall = (x, y, z) => colliderBox("Fence", "wall", [x,y,z], [.2,2,.2]);
 const localKit = "street-access-2";
 const localEdge = roadProfile("section-street-2").width / 2;
 
+// Mid-lane witnesses on the saved Canyon T, approaching from the east
+// and leaving by the south socket. Neither lies on the straight arm or ring.
+for (const [lane,x,z] of [["Yield entry",116.476,579.864],["Exit",103.196,566.960]]) {
+  test("Junction Block checks a saved obstruction in the " + lane + " connector", async () => {
+    const {blockId,emptyJunctionBlock,placements}=await import("./fixtures/junctionBlock.mjs");
+    const [junction]=placements;
+    const preview=layout=>placeSceneKit(layout,junction.kit,blockId,junction.cursor,0,2);
+    const saved=parseLayoutText(layoutJSON({...emptyJunctionBlock(),objects:[wall(x,4,z)]}));
+    const before=layoutJSON(saved);
+    assert.throws(()=>preview(saved),new RegExp(lane+".*Fence","i"));
+    assert.equal(layoutJSON(saved),before);
+    saved.objects[0].position[1]+=4;
+    assert.doesNotThrow(()=>preview(saved));
+  });
+}
+
 test("a saved post blocks the circulating lane between the east approach and south socket", async () => {
   const {blockId, emptyJunctionBlock, placements} = await import("./fixtures/junctionBlock.mjs");
   const junction = placements[0];

@@ -189,7 +189,7 @@ function worldPoint(item: LayoutObject, point: V3): V3 {
   return [item.position[0]+c*x+s*z,item.position[1]+y,item.position[2]-s*x+c*z];
 }
 
-function curvedStripZones(item: LayoutObject, name: "Sidewalk" | "Circulating lane") {
+function curvedStripZones(item: LayoutObject, name: string) {
   const {columns,points}=item.terrain!;
   const expectedColumns = item.name === "Curved outer sidewalk" ? 3 : 2;
   if (columns !== expectedColumns || points.length < 2 * columns) throw Error("Invalid roundabout strip grid");
@@ -231,8 +231,9 @@ function streetFrame(origin: V3, yaw: number, edge: number, span: number) {
 export function checkRoundaboutAccess(existing: LayoutObject[], members: LayoutObject[], pavementY: number) {
   const zones: AccessZone[] = [];
   for (const arm of members) {
-    if (arm.name.startsWith("Circulating lane ") && arm.terrain?.traffic === "one-way") {
-      zones.push(...curvedStripZones(arm, "Circulating lane"));
+    const traffic = arm.terrain?.traffic;
+    if (traffic === "yield" || traffic === "one-way") {
+      zones.push(...curvedStripZones(arm, arm.name));
       continue;
     }
     if ((arm.name === "Curved outer sidewalk" || arm.name === "Dropped curb return") && arm.terrain) {
