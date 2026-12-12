@@ -22,16 +22,16 @@ jobs:
           set -eo pipefail
           git archive HEAD -- .dockerignore avenlab-server packages/wardrobe-catalog > "$RUNNER_TEMP/context.tar"
           # Share the dependency layer and compare only Cargo's final application step.
-          for variant in staging release; do
+          for variant in staging previous; do
             args=()
-            if [[ $variant == release ]]; then args=(--build-arg SERVER_OPT_LEVEL=3); fi
+            if [[ $variant == previous ]]; then args=(--build-arg SERVER_OPT_LEVEL=1); fi
             docker build --progress=plain "${args[@]}" -t "server:$variant" \
               -f avenlab-server/Dockerfile - < "$RUNNER_TEMP/context.tar"
           done
       - name: Compare two three-player rooms on each packaged image
         run: |
           set -eo pipefail
-          for variant in staging release; do
+          for variant in staging previous; do
             docker run --name "bench-$variant" --network none "server:$variant" --capacity-bench \
               --map harbor_gate --players-per-world 3,3 --ticks 600 --compact-snapshots --cpu-timing \
               --output /tmp/staging-benchmark.json
@@ -41,6 +41,8 @@ jobs:
             jq -e '.ticks == 600 and .total_players == 6 and .mean_encoded_bytes_per_world_tick > 0 and .cpu_p95_ms > 0' \
               "$RUNNER_TEMP/$variant.json"
           done
+          # Keep the existing capacity benchmark's 12 ms headroom target.
+          jq -e '.p95_under_12ms and .cpu_p95_ms < 12' "$RUNNER_TEMP/staging.json"
       - name: Check staged image startup and WebSocket handshake
         run: |
           set -e
