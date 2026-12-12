@@ -1,3 +1,4 @@
+import { nearbyGrayHouse } from "../src/worldBuilder/models/grayHouse.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { addPiece, emptyLayout, layoutJSON, parseLayoutText, updatePiece } from "../src/worldBuilder/document/layoutDocument.ts";
@@ -24,4 +25,11 @@ test("Gray House furnishings keep their own placement and verified model revisio
   }
   assert.equal(urls.size, 0);
   assert.deepEqual(parseLayoutText(layoutJSON(doc)), doc);
+});
+
+test("low detail still draws a complete Gray House set and caps repeated furniture", () => {
+  const pieces = catalog.assets.map(({id},distance) => ({id,distance}));
+  assert.equal(nearbyGrayHouse(pieces, "low", new Set()).length, 9);
+  assert.equal(nearbyGrayHouse([...pieces,...pieces], "low", new Set()).length, 12);
+  assert.deepEqual(nearbyGrayHouse([{id:"far",distance:50}], "high", new Set()), []);
 });
