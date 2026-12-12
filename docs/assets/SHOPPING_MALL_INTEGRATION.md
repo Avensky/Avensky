@@ -14,14 +14,19 @@ Install it as root:root, mode 0755, at
 replace that installed file. `AGENTS.md` limits the release SSH key to publishing;
 use the existing normal maintenance route for this installation.
 
-[PR #595](https://github.com/Avensky/Avensky/pull/595) merged the complete-site
-replay at `77f8f89a5df43b07ea42fe73d018461e326ac0ce` after all four public workflows
-passed. Before merging this activation, verify that
-[its trusted-main run](https://github.com/Avensky/Avensky/actions/runs/48950971388)
-actually passed the complete Palm Avenue site with the exact private collider.
-Require the native site report and its compatible-source receipt; a skipped or
-stale site is not accepted. The earlier isolated-mall run `48946842444` passed all
-77 two-client checkpoints and preserved an upstairs reconnect.
+[PR #596](https://github.com/Avensky/Avensky/pull/596) merged the measured doorway
+support correction at `6766b9a136a20c8205248531531b6d0b7235416c` after all four public
+workflows passed. Before merging this activation, verify that
+[its trusted-main run](https://github.com/Avensky/Avensky/actions/runs/48953386262)
+actually passed all 21 support probes and the complete 25-waypoint Palm Avenue
+round trip with the exact private collider. Require the native site report and
+compatible-source receipt; a skipped or stale site is not accepted. The corrected
+site review is 15,315 bytes, SHA-256
+`299851352b940db5ba09c924c0ff6865fd08c00c4c83a6b00272f1d060ad6131`.
+The earlier `48950971388` result remains a failed 20/21 support attempt with a
+successful 25/25 walk; it cannot substitute for the corrected complete pass.
+The isolated mall's 18 checks, three controls, production session and full
+77-checkpoint two-client walk must also pass on the accepted revision.
 
 Preserve the committed default map. After hydration/startup and authenticated
 asset delivery are verified, export the current authorized shared world,
@@ -126,9 +131,33 @@ production-server socket test in CI, not a deployed-host, renderer or device tes
 The recovered three-report artifact `16605441514` is 36,904 bytes with archive
 SHA-256 `e032d8d24a2b8ed59767dfe68d934e4b9a1206d01170586793999a12f04a900f`;
 its size, digest, members and source/collider bindings were verified. Private
-cleanup passed. The full-map Palm Avenue site replay remains pending. The
+cleanup passed. The first full-map Palm Avenue site replay is recorded below. The
 descriptor is still `ready:false`, helper installation remains unconfirmed, and
 no shared-world site has been installed.
+
+[PR #595](https://github.com/Avensky/Avensky/pull/595) merged the full-map replay at
+`77f8f89a5df43b07ea42fe73d018461e326ac0ce` after all four public workflows passed.
+[Deployment 48950971475](https://github.com/Avensky/Avensky/actions/runs/48950971475)
+published that revision at `2026-12-12T08:14:27.8089863Z`; the new game image accepted
+WebSockets. Its 107,537-byte artifact `16607092562`, archive SHA-256
+`2c69f5fe8054609d97cc87e9cb5953d524e1979def8f2f475a74d9dcfca42e4f`, was recovered
+and verified. The sealed catalog still matches all 337 mall records exactly.
+
+[Native run 48950971388](https://github.com/Avensky/Avensky/actions/runs/48950971388)
+passed exact readback, 18/18 mall checks, 3/3 controls, the production session test
+and the complete two-client walk. The full-map site test then **failed one strict
+support probe: 20/21 passed**, while its continuous **25/25-waypoint round trip
+passed**, covering 281.7428 m. Artifact `16606604813` contains all five nonsecret
+reports, is 44,325 bytes, and has archive SHA-256
+`84608e57635aaf829b14cdb98ae21ebd05af94e936cb6ae75753ea6a120b5c19`.
+
+The outer-door point at world X=724, Z=1965.91 lies over a measured 0.400009 m
+strip of the lower apron. Its vertical-ray surface is Y=2.455, while the arrival
+waypoint uses Y=2.5. The exact collider confirms this at both the nominal point
+and the native f32-transformed point. The capsule crossed the nearby raised floor
+edges in both directions. The correction changes only this point-support
+expectation to Y=2.455; all walking anchors, tolerances and geometry remain intact.
+A new successful native run is required to accept all 21 support probes.
 
 The owner authorized collider creation, integration, and continued work until the
 mall is usable. A dedicated continuation task owns this scope. Before changing
@@ -480,8 +509,10 @@ The site replay loads the complete candidate through
 walking settings. Its generated map and itinerary stay outside the repository
 and are not uploaded. Only the public source-status receipt and nonsecret
 `mall-site-native-replay.json` join the existing readback, native and network
-reports. **Its first actual native result
-is pending**; source generation and the prior isolated replay are not substitutes.
+reports. **The first actual native result passed the complete walk and failed
+one of 21 support probes**, as recorded above. The measured outer-threshold
+correction still requires a new successful native run; source generation and the
+prior isolated replay are not substitutes.
 To prepare and explicitly run this separate review with an existing exact local
 collider:
 

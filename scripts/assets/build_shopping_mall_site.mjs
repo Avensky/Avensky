@@ -214,7 +214,13 @@ const routeId='palm-north-entry-roundtrip';
 const waypoints=[...outward,...outward.slice(0,-1).reverse().map(p=>({...p,id:'return-'+p.id}))];
 if(waypoints.length!==25||waypoints.some(p=>p.position.some(n=>!Number.isFinite(n)))||
   JSON.stringify(waypoints[0].position)!==JSON.stringify(waypoints.at(-1).position))throw Error('Invalid continuous site route');
-const supportPoints=outward.map((p,i)=>({...p,expected_object:i<2?road.id:i<5?footway.id:mall.id}));
+const supportPoints=outward.map((p,i)=>({...p,position:[...p.position],expected_object:i<2?road.id:i<5?footway.id:mall.id}));
+// The measured collider has a lower apron strip from local Z=-64.400009 to
+// -64.0. At the outer-door ray (Z=-64.09), support is Y=-.045 locally / 2.455
+// here. The capsule spans the raised edges, so its walking target stays at 2.5.
+const thresholdSupport=supportPoints.find(p=>p.id==='north-outer-door');
+if(!thresholdSupport)throw Error('Missing north outer-door support probe');
+thresholdSupport.position[1]=rect.y;
 // Verify both usable sides of the three-metre footway as well as its centre.
 // The 1.1 m offset leaves more than one native capsule radius inside each edge.
 for(const p of supportPoints.slice(1,5))for(const dx of [-1.1,1.1]){
