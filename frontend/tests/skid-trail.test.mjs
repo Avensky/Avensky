@@ -54,3 +54,28 @@ test('ordinary scrub never paints and rubber needs distinct receipts, then stops
  assert.equal(trail.rubber(contact(3,.18),6.25,6250),null);
  assert.equal(trail.rubber(contact(3.3,.9),6.3,6300),null);
 });
+
+test('fading live slip stops stale rubber without advancing the interpolated contact',async()=>{
+ const {currentSkid}=await import('../src/vehicles/effects/skidTrail.ts');
+ const trail=new SkidTrail();
+ function frame(x,ms,strength,poseStrength=.8){
+  const pose={id:'rl',grounded:true,tire_contact:contact(x,poseStrength)};
+  const live={...pose,tire_contact:contact(x+2,strength)};
+  const sample=currentSkid(1<<13,[live],pose);
+  assert.equal(sample[0],x);
+  assert.equal(pose.tire_contact[6],poseStrength);
+  assert.equal(live.tire_contact[6],strength);
+  return trail.rubber(sample,ms/1000,ms);
+ }
+ assert.equal(frame(0,0,.8),null);
+ assert.equal(frame(.3,50,.8),null);
+ assert.ok(frame(.6,100,.8));
+ assert.equal(frame(.9,150,.18),null);
+ assert.equal(frame(1.2,200,.3),null);
+ assert.equal(frame(1.5,250,.8),null);
+ assert.equal(frame(1.8,300,.8),null);
+ const mark=frame(2.1,350,.4);
+ assert.deepEqual(mark.from,[1.8,0,0]);
+ assert.equal(mark.intensity,(.8+.4)/2);
+ assert.equal(frame(2.4,400,.9,.15),null);
+});

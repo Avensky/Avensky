@@ -84,6 +84,23 @@ fn rear([x,z,yaw]:[f32;3]) -> Vector<f32> {
     vector![x - 3.1*yaw.sin(), 1.1, z - 3.1*yaw.cos()]
 }
 
+// Patrols have no Rapier body for the obstruction ray to hit. Keep the
+// cable outside a 45-degree cone around forward from the rear pulley.
+// The visual pulley is 0.38 m aft of the physics anchor. Side pulls remain valid.
+fn patrol_lead_clear(pose: [f32; 3], caller: Vector<f32>) -> bool {
+    let delta = caller - rear(pose);
+    let (sin, cos) = pose[2].sin_cos();
+    let forward = delta.x * sin + delta.z * cos + 0.38;
+    let lateral = delta.x * cos - delta.z * sin;
+    forward <= lateral.abs()
+}
+
+// A short off-axis lead can clear the cone at the body origin but cross
+// the truck at the packet hitch. Keep the original force-direction check.
+fn patrol_pull_clear(pose: [f32; 3], body: &RigidBody, car: &Vehicle) -> bool {
+    patrol_lead_clear(pose, *body.translation()) && patrol_lead_clear(pose, hitch(body, car, rear(pose)))
+}
+
 fn hitch(body: &RigidBody, car: &Vehicle, toward: Vector<f32>) -> Vector<f32> {
     let local = body.rotation().inverse() * (toward - body.translation());
     let [w,_,l] = car.config.chassis_half_extents;
@@ -128,7 +145,7 @@ impl WorldRuntime {
                 !self.unit_available(i,id) {
                 return None;
             }
-            self.unobstructed(*p,anchor(i,u),self.physics.vehicles[id].body,&Source::Patrol(i)).then_some((i,d))
+            self.clear_line(&self.physics.vehicles[id],anchor(i,u),&Source::Patrol(i)).then_some((i,d))
         }).min_by(|a,b| a.1.total_cmp(&b.1)).map(|x| x.0)
     }
 
@@ -154,6 +171,15 @@ impl WorldRuntime {
         }
     }
 
+    fn clear_line(&self, car: &Vehicle, end: Vector<f32>, source: &Source) -> bool {
+        let body = &self.physics.bodies[car.body];
+        if let Source::Patrol(i) = source {
+            let pose = self.physics.soil.fleet[*i].cursor(*i).pose();
+            if !patrol_pull_clear(pose, body, car) { return false; }
+        }
+        self.unobstructed(*body.translation(), end, car.body, source)
+    }
+
     fn unobstructed(&self, start: Vector<f32>, end: Vector<f32>, target: RigidBodyHandle, source: &Source) -> bool {
         let other = match source { Source::Driver(_,h) => Some(*h), _ => None };
         let except = |_: ColliderHandle, c: &Collider| other.is_none() || c.parent() != other;
@@ -169,7 +195,7 @@ impl WorldRuntime {
         let v = &self.physics.vehicles[id];
         let body = &self.physics.bodies[v.body];
         let origin = *body.translation();
-        if body.linvel().norm() > 1.5 || !self.unobstructed(origin,end,v.body,&source) {
+        if body.linvel().norm() > 1.5 || !self.clear_line(v,end,&source) {
             return Err("Stop with a clear path to the recovery vehicle.".into());
         }
         let direction = (end-origin).normalize();
@@ -322,7 +348,7 @@ impl WorldRuntime {
         let helper = match &line.source { Source::Driver(_,h) => Some(*h), _ => None };
         if length > 45. || delta.y.abs() > 5. ||
             helper.is_some_and(|h| self.physics.bodies[h].linvel().norm() > 3.) ||
-            !self.unobstructed(*b.translation(),end,h,&line.source) {
+            !self.clear_line(v,end,&line.source) {
             self.release_helper(id);
             return;
         }
@@ -374,6 +400,9 @@ impl WorldRuntime {
             // Hold at the approach, before the tornado cleanup barriers.
             let storm = self.physics.works.site.as_ref()
                 .is_some_and(|site| (here-Vector::from(site.center)).norm_squared() < 30.*30.);
+            // A rejected unit still follows its regular lane. Hold that
+            // patrol too, without spending any of its dispatch travel time.
+            let blocked = self.caller_blocks_patrol(unit.cursor(i), None, f64::from(SIMULATION_DT));
             let response = self.physics.vehicles.values_mut().find_map(|v| {
                 match v.tires.request.as_mut()?.response.as_mut()? {
                     Response::Patrol {unit,turn,remaining} if *unit == i => Some((*turn,remaining)),
@@ -382,7 +411,7 @@ impl WorldRuntime {
             });
             let unit = &mut self.physics.soil.fleet[i];
             if let Some(start) = job { unit.stopped = Some(start); }
-            else if accident || storm || response.as_ref().is_some_and(|(_,r)| **r <= 0.) {
+            else if blocked || accident || storm || response.as_ref().is_some_and(|(_,r)| **r <= 0.) {
                 unit.stopped.get_or_insert(now);
             } else {
                 unit.stopped = None;
@@ -403,7 +432,13 @@ impl WorldRuntime {
         for id in &requests { self.service_request(id); }
         let harbor = self.patrols_enabled();
         if harbor { self.advance_patrols(); }
-        if self.game.tick % 30 != 0 || (!harbor && requests.is_empty() && self.physics.soil.is_empty()) {return;}
+        if self.game.tick % 30 != 0 { return; }
+        // A viewer outside patrol coverage needs a final empty snapshot when
+        // the last winch line goes away, even on clean pavement.
+        let previous = std::mem::take(&mut self.physics.soil.cable_viewers);
+        if !harbor && requests.is_empty() && self.physics.soil.is_empty() && previous.is_empty() {
+            return;
+        }
         let now = self.physics.simulation_time_s;
         let mut patrols = Vec::new();
         if harbor {
@@ -417,8 +452,12 @@ impl WorldRuntime {
                         _ => None,
                     }
                 });
-                let next = if stop { pos } else {
-                    cursor.advance(response.map_or(0.5,|(_,r)| r.min(0.5)),response.map(|(turn,_)| turn)).pose()
+                let seconds = response.map_or(0.5,|(_,r)| r.min(0.5));
+                let turn = response.map(|(turn,_)| turn);
+                let next = if stop || self.caller_blocks_patrol(cursor, turn, seconds) {
+                    pos
+                } else {
+                    cursor.advance(seconds, turn).pose()
                 };
                 patrols.push(Patrol {id:i,pose:pos,next,
                     stopped:stop,since:unit.stopped,target:None,pulling:false});
@@ -450,7 +489,10 @@ impl WorldRuntime {
             let local: Vec<_> = patrols.iter().filter(|u|
                 (p.x-u.pose[0]).powi(2)+p.y.powi(2)+(p.z-u.pose[1]).powi(2) < 180.*180.).collect();
             let lines: Vec<_> = cables.iter().filter(|c| (p-Vector::from(c.to)).norm_squared() < 100.*100.).take(8).collect();
-            if !local.is_empty() || !tracks.is_empty() || !lines.is_empty() {
+            if !lines.is_empty() {
+                self.physics.soil.cable_viewers.insert(id.clone());
+            }
+            if !local.is_empty() || !tracks.is_empty() || !lines.is_empty() || previous.contains(id) {
                 tx.send_optional(json!({"type":"soft_ground","world_id":self.game.room_id,"tracks":tracks,
                     "patrols":local,"cables":lines,"time":now}).to_string());
             }
@@ -463,6 +505,7 @@ mod tests {
     use super::*;
 
     mod dispatch_tests;
+    mod cable_visibility;
 
     fn course() -> (WorldRuntime,RigidBodyHandle,RigidBodyHandle) {
         let mut room = WorldRuntime::new(1,"harbor_loop").unwrap();
@@ -483,6 +526,128 @@ mod tests {
         w.bodies.propagate_modified_body_positions_to_colliders(&mut w.colliders);
         w.query_pipeline.update(&w.colliders);
         (room,car,rig)
+    }
+
+    // Diagnostics only. Use the same chassis offset as the vehicle snapshot.
+    fn trace_sierra_hitch(room: &WorldRuntime, local: Point<f32>) {
+        if std::env::var_os("AVENSKY_TOW_TRACE").is_some() {
+            let config = &room.physics.vehicles["helper"].config;
+            println!("SIERRA_HITCH {}", json!({
+                "chassis_offset": config.chassis_com_offset,
+                "endpoint": [local.x, local.y, local.z],
+            }));
+        }
+    }
+
+    #[test]
+    fn last_sierra_cable_clears_without_nearby_patrols_or_tracks() {
+        let (mut room, _, rig) = course();
+        room.physics.land_tornado = false;
+        let w = &mut room.physics;
+        w.bodies[rig].set_rotation(Rotation::from_axis_angle(&Vector::y_axis(), std::f32::consts::PI), true);
+        w.bodies.propagate_modified_body_positions_to_colliders(&mut w.colliders);
+        w.query_pipeline.update(&w.colliders);
+        let mut viewers = ["target", "helper"].map(|id| {
+            let (tx, rx) = crate::outbox::channel();
+            room.game.clients.insert(id.into(), tx);
+            rx
+        });
+        room.roadside("target", "call").unwrap();
+        room.roadside("helper", "assist").unwrap();
+        room.service_roadside();
+        for rx in &mut viewers {
+            let packet: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+            assert_eq!(packet["cables"].as_array().unwrap().len(), 1);
+            let xyz: [f32; 3] = serde_json::from_value(packet["cables"][0]["from"].clone()).unwrap();
+            let local = room.physics.bodies[rig].position().inverse() * Point::from(xyz);
+            let rear = -room.physics.vehicles["helper"].config.chassis_half_extents[2];
+            assert!((local.z - rear).abs() < 0.001);
+            trace_sierra_hitch(&room, local);
+        }
+        room.roadside("target", "cancel").unwrap();
+        for tick in [30, 60] {
+            room.game.tick = tick;
+            room.physics.simulation_time_s = tick as f64 / crate::physics::SIMULATION_HZ;
+            room.service_roadside();
+            for rx in &mut viewers {
+                if tick == 30 {
+                    let clear = rx.try_recv().expect("last cable needs one empty update");
+                    let packet: Value = serde_json::from_str(&clear).unwrap();
+                    assert_eq!(packet["cables"], json!([]));
+                    assert_eq!(packet["patrols"], json!([]));
+                    assert_eq!(packet["tracks"], json!([]));
+                } else {
+                    assert!(rx.try_recv().is_err(), "idle room must stop broadcasting");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn recovery_packets_track_both_hitches_and_clear_after_cancel() {
+        for patrol in [true, false] {
+            let (mut room, car, rig) = course();
+            let (tx, mut rx) = crate::outbox::channel();
+            room.game.clients.insert("target".into(), tx);
+            if patrol {
+                room.roadside("target", "hail").unwrap();
+            } else {
+                room.roadside("target", "call").unwrap();
+                room.roadside("helper", "assist").unwrap();
+            }
+            let mut frames = Vec::new();
+            for (tick, time) in [(0, 0.), (210, 3.5), (270, 4.5), (300, 5.)] {
+                room.game.tick = tick;
+                room.physics.simulation_time_s = time;
+                let released = tick == 300;
+                if released {
+                    let owner = if patrol { "target" } else { "helper" };
+                    room.roadside(owner, "cancel").unwrap();
+                }
+                let before = *room.physics.bodies[car].linvel();
+                room.service_roadside();
+                let packet: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+                assert_eq!(packet["type"], "soft_ground");
+                assert_eq!(packet["time"], time);
+                let pulling = tick == 270;
+                if pulling {
+                    assert!(room.physics.bodies[car].linvel().z < before.z);
+                } else {
+                    assert_eq!(*room.physics.bodies[car].linvel(), before);
+                }
+                let lines = packet["cables"].as_array().unwrap();
+                let unit = packet["patrols"].as_array().unwrap().iter()
+                    .find(|p| p["id"] == 0).unwrap();
+                assert_eq!(unit["pulling"], patrol && pulling);
+                assert_eq!(unit["stopped"], patrol && !released);
+                assert_eq!(unit["target"].is_null(), !patrol || released);
+                assert_eq!(lines.len(), usize::from(!patrol && !released));
+                // Validate the transmitted attachment in chassis space independently
+                // of the server's hitch calculation. The fixture faces +Z.
+                let check_hitch = |id: &str, handle: RigidBodyHandle, point: &Value| {
+                    let xyz: [f32; 3] = serde_json::from_value(point.clone()).unwrap();
+                    let local = room.physics.bodies[handle].position().inverse() * Point::from(xyz);
+                    let [width, _, length] = room.physics.vehicles[id].config.chassis_half_extents;
+                    assert!((local.y + 0.12).abs() < 0.001);
+                    assert!(((local.x.abs()/width).max(local.z.abs()/length) - 1.).abs() < 0.001);
+                    assert!(if id == "target" { local.z < 0. } else { local.z > 0. });
+                    if id == "helper" { trace_sierra_hitch(&room, local); }
+                };
+                if !released {
+                    if patrol {
+                        check_hitch("target", car, &unit["target"]);
+                    } else {
+                        assert_eq!(lines[0]["pulling"], pulling);
+                        check_hitch("target", car, &lines[0]["to"]);
+                        check_hitch("helper", rig, &lines[0]["from"]);
+                    }
+                }
+                frames.push(packet);
+            }
+            if std::env::var_os("AVENSKY_TOW_TRACE").is_some() {
+                println!("TOW_TRACE {}", json!({"patrol": patrol, "frames": frames}));
+            }
+        }
     }
 
     #[test]

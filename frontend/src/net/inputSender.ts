@@ -7,6 +7,7 @@ import { combatIntent,tankFireInputs,DEFAULT_MOUNT,useCombatStore } from "../com
 import { useNetworkStore } from "../store/session/networkStore";
 import { useUIStore } from "../store/menus/uiStore";
 import { inputRef, useInputStore } from "../store/input/inputStore";
+import { handbrakeAtSend } from "../store/input/deviceAnalog";
 import { useWorldStore } from "../store/world/worldStore";
 import {
   socket,
@@ -57,6 +58,7 @@ function transmitInput(allowQueuedNeutral = false) {
   const mask=useWorldStore.getState().debugMask;
   const packet = {
     ...inputRef.current,
+    handbrake: handbrakeAtSend(inputRef.current, turretVehicle, now),
     // Arm AUTO on a freshly spawned modern cockpit until its enabled bit is
     // acknowledged. Rejoins retain the selector already confirmed by the server.
     cockpit_mask: inputRef.current.cockpit_mask ?? (

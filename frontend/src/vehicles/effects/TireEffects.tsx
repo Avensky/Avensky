@@ -77,7 +77,8 @@ export function TireEffects(){
    for(const wheel of pose.wheels??[]){
     const contact=currentSkid(entity.cluster_mask,entity.wheels,wheel);
     if(!wheel.grounded||!contact)continue;
-    if(falloff>0&&contact.length===7&&contact.every(Number.isFinite))loudest=Math.max(loudest,Math.min(1,contact[6])*falloff);
+    const sound=wheel.tire_contact;
+    if(falloff>0&&sound?.length===7&&sound.every(Number.isFinite))loudest=Math.max(loudest,Math.min(1,sound[6])*falloff);
     if(!settings.marks)continue;
     const key=entity.id+':'+entity.vehicle_id+':'+(entity.health?.stats?.respawns??0)+':'+wheel.id;active.add(key);
     const trail=trails.current.get(key)??new SkidTrail();trails.current.set(key,trail);
