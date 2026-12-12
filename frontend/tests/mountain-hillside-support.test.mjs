@@ -269,3 +269,17 @@ test("a ridge off both chassis centerlines can enter the wheel rectangle",()=>{
     assert.equal(truck.passes,true);
   }
 });
+
+test("survey reports retain the observation epoch and reuse reference supplied at intake",()=>{
+  // Synthetic stand-in for an intake record. No Via Capri observations are used.
+  const input={...fixture,basis:"survey",maxColumnSpacingM:2,
+    observationEpoch:"2020 field season (test record)",reuseReference:"test source record, section 2"};
+  for (const field of ["observationEpoch","reuseReference"]) {
+    for (const value of [undefined,"   "])
+      assert.throws(()=>hillsideSupport({...input,[field]:value},review),/epoch and reuse reference/);
+  }
+  const report=hillsideSupport(input,review);
+  assert.equal(report.observationEpoch,input.observationEpoch);
+  assert.equal(report.reuseReference,input.reuseReference);
+  assert.deepEqual(report.vehicles.map(v=>v.passes),[true,true]);
+});

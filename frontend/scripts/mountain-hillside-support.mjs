@@ -44,6 +44,9 @@ export function hillsideSupport(input,review) {
   if ((basis==="survey" || maxColumnSpacingM!==undefined) &&
       (!Number.isFinite(maxColumnSpacingM) || maxColumnSpacingM<=0))
     throw Error("Supply the maximum supported survey column spacing in projected metres");
+  const {observationEpoch,reuseReference}=input;
+  if (basis==="survey" && !(named(observationEpoch) && named(reuseReference)))
+    throw Error("Supply the pavement observation epoch and reuse reference for the survey");
   if (!Array.isArray(strips) || !strips.length) throw Error("Missing contiguous pavement survey strips");
   const tiles=[];
   for (const [index,rows] of strips.entries()) {
@@ -77,7 +80,9 @@ export function hillsideSupport(input,review) {
   // obtains each signed wheel track's height from the actual mesh triangles.
   const profile={path:centerXZ.map(([x,z])=>[x,0,z]),banks:centerXZ.map(()=>0)};
   const result=reviewSculptTracks(profile,tiles,probes,.16,review,{transverseStations:true});
-  return {segment,basis,source,datum,frame,units:input.units,maxRowSpacingM:input.maxRowSpacingM,maxColumnSpacingM:maxColumnSpacingM ?? null,probes,maxGrade:.16,...result};
+  return {segment,basis,source,datum,frame,
+    ...(basis==="survey" && {observationEpoch,reuseReference}),
+    units:input.units,maxRowSpacingM:input.maxRowSpacingM,maxColumnSpacingM:maxColumnSpacingM ?? null,probes,maxGrade:.16,...result};
 }
 
 if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {

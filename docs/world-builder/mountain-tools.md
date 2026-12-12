@@ -1426,3 +1426,28 @@ type checking passed. The fixture command exits 1 for the car interference.
 **SS-027627 survey blocker:** #542 survey intake owns the dated, reuse-cleared
 Via Capri pavement strip with verified frame, datum and wheel-path coverage.
 A5's next site test uses that strip in the same command.
+
+#### Via Capri handoff — retain the pavement observation record
+
+At parent `a99b0ec9ea1c553cde0c63063d838d8a90df1b23`, the support tool
+accepted survey-labelled input without an observation epoch or reuse
+reference, and omitted both fields even when supplied. For survey input,
+include `observationEpoch` as stated by the source and `reuseReference`
+identifying the reuse decision or terms. Both are nonblank text and appear
+in the report. Survey intake owns verification of those statements.
+
+The change covers `frontend/scripts/mountain-hillside-support.mjs`, its
+focused test and this checkpoint. From the repository root:
+
+```sh
+node --test --test-concurrency=1 frontend/tests/mountain-*.test.mjs frontend/tests/terrain-cut*.test.mjs frontend/tests/scenic-road*.test.mjs
+roads="$ROAD_CHECKOUT/frontend/src/worldBuilder/roads"
+node frontend/scripts/mountain-hillside-support.mjs frontend/tests/fixtures/mountain-synthetic-off-center-crest.json "$roads/regionalRoadNetwork.ts" "$roads/roadClearance.ts"
+```
+
+138 offline tests passed. With #542 solvers at
+`c88fdc5cb9edf0d2358d8b687723e2a0180f644b`, the synthetic crest command
+exited 1 as expected: low car failed and truck passed. **SS-027627 remains
+open.** #542 survey intake supplies one dated, reuse-cleared Via Capri
+pavement strip with frame, datum and wheel-path coverage. A5 then runs the
+same command with that strip in place of the synthetic fixture.
