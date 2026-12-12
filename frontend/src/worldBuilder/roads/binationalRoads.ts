@@ -193,8 +193,14 @@ function builtStructures(section:Alignment,rows:Row[],half:number,objects:Layout
     const sideRows=rows.map(r=>[at(r,side*(half-.17),.8),at(r,side*(half+.15),.8),at(r,side*(half+.15),-1.0)]);
     // Render both faces of the barrier and bridge fascia.
     sideRows.forEach((row,i)=>row.unshift(at(rows[i],side*(half-.17),0)));
-    for(let start=0;start<rows.length-1;) {
-      let end=start+1; while(end<rows.length-1&&gap(rows[start].p,rows[end+1].p)<350) end++;
+    // The north edge meets the diagonal San Ysidro approach at Chaparral.
+    // Terminate the beam at the last section outside its flared mouth.
+    let last=rows.length-1;
+    if(id==='internacional-deck' && side===-1) {
+      while(last>0 && gap(rows[last].p,rows.at(-1)!.p)<27) last--;
+    }
+    for(let start=0;start<last;) {
+      let end=start+1; while(end<last&&gap(rows[start].p,rows[end+1].p)<350) end++;
       objects.push(terrainPatch(`bi-${id}-parapet-${side}-${start}`,'Viaduct parapet and edge beam',sideRows.slice(start,end+1),'#b8b7aa'));
       start=end;
     }
@@ -224,6 +230,21 @@ export function binationalRoads() {
   const roads:Alignment[]=[...bajaCorridors.flatMap(c=>c.sections),...californiaSections()];
   const objects:LayoutObject[]=[],paths:BinationalRoadPath[]=[],spawns:LayoutSpawn[]=[];
   const sampled=roads.map(s=>sampleRoute(s));
+  // The final port span overlaps the elevated intersection. Keep it level
+  // and spread the climb over the preceding approach, preserving both ends.
+  roads.forEach((road,index)=>{
+    if(road.id==='internacional-deck'){
+      const points=sampled[index], end=points.at(-1)!;
+      // The inside wheel track also crosses the preceding deck chunk.
+      for(const point of points) if(gap(point,end)<15) point[1]=end[1];
+    }
+    if(road.id!=='ysidro-port') return;
+    const points=sampled[index], landing=points.length-2;
+    const distances=[0];
+    for(let i=1;i<=landing;i++) distances.push(distances[i-1]+gap(points[i-1],points[i]));
+    const rise=points.at(-1)![1]-points[0][1];
+    for(let i=1;i<=landing;i++) points[i][1]=points[0][1]+rise*distances[i]/distances[landing];
+  });
   const mouths=new Map<string,{index:number;adjacent:V3}[]>();
   roads.forEach((s,index)=>{
     const points=sampled[index];
@@ -237,7 +258,15 @@ export function binationalRoads() {
     let station=endStations.get(s.from)??0;
     const elevated=s.structure==='bridge'||s.structure==='viaduct';
     paths.push({id:s.id,name:s.name,points,width:profile.width,elevated,clearanceBelow:elevated?7:0});
-    const neighbor=(key:string)=>{const arms=mouths.get(key)!;return arms.length===2?arms.find(a=>a.index!==index)?.adjacent:undefined;};
+    const neighbor=(key:string)=>{
+      const arms=mouths.get(key)!;
+      if(arms.length===2) return arms.find(a=>a.index!==index)?.adjacent;
+      // Miter the through pair even at a branched junction. Independent
+      // square ends leave a wedge without wheel support on the outside.
+      const pair=key==='chaparral'?['internacional-deck','aeropuerto-deck']
+        :key==='otay'?['airport-otay','otay-port']:undefined;
+      if(pair?.includes(s.id)) return arms.find(a=>a.index!==index && pair.includes(roads[a.index].id))?.adjacent;
+    };
     const rows=crossSections(points,neighbor(s.from),neighbor(s.to));
     // Each chunk remains an independently editable two-column navigation and Rapier ribbon.
     for(let start=0,chunk=0;start<rows.length-1;chunk++) {

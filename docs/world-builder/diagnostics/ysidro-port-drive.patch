@@ -19,9 +19,9 @@ index e537b69..099015f 100644
 +    assert_eq!(trace["revision"].as_str().unwrap(), git(&["rev-parse", "HEAD"]));
 +    assert_eq!(trace["mapBlob"].as_str().unwrap(), git(&["hash-object", "src/assets/blocks/binational_practice_colliders.json"]));
 +    let points: Vec<[f32; 3]> = serde_json::from_value(trace["waypoints"].clone()).unwrap();
-+    let exit = 22;
-+    assert!(points.len() > exit && points.iter().flatten().all(|v| v.is_finite()));
-+    assert_eq!(trace["meshWitness"]["segment"], json!([21, exit]));
++    let exit = trace["meshWitness"]["segment"][1].as_u64().expect("missing deck exit") as usize;
++    assert!(exit > 0 && points.len() > exit && points.iter().flatten().all(|v| v.is_finite()));
++    assert_eq!(trace["meshWitness"]["segment"], json!([exit-1, exit]));
 +    let pos = room.physics.bodies[handle].translation();
 +    assert!((points[0][0]-pos.x).hypot(points[0][2]-pos.z) < 5., "route starts away from seam");
 +    println!("PORT_TRACE source={} map_blob={} bay={}", trace["revision"], trace["mapBlob"], trace["bay"]);
@@ -65,7 +65,7 @@ index e537b69..099015f 100644
 +        v.throttle = (0.16+0.3*(4.-speed)).clamp(0.,0.65);
 +        v.brake = (0.5*(speed-4.)).clamp(0.,1.);
 +        room.physics.step(SIMULATION_DT);
-+        if next >= 21 {
++        if next >= exit-1 {
 +            let physics = &room.physics;
 +            let layout = physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
 +            for collider in physics.bodies[handle].colliders() {
@@ -91,7 +91,7 @@ index e537b69..099015f 100644
 +    }
 +    let horizontal_exit_error = (points[exit][0]-pos.x).hypot(points[exit][2]-pos.z);
 +    println!("PORT_TRACE ticks={tick} final_target={next} position={pos:?} horizontal_exit_error={horizontal_exit_error:.3}");
-+    assert!(next == exit && horizontal_exit_error < 2., "BRZ did not reach the horizontal waypoint 22 witness");
++    assert!(next == exit && horizontal_exit_error < 2., "BRZ did not reach the deck exit witness");
 +
      drop(room);
      cleanup(s).await;

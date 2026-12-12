@@ -34,6 +34,47 @@ function corridorPath(lanes, start, end, corridors) {
   return null;
 }
 
+test("both edges meet across the Chaparral and Otay through lanes", () => {
+  const { objects } = JSON.parse(readFileSync(installed)).authored_layout;
+  const edge = (id, start = false) => {
+    const road = objects.find(o => o.id === id);
+    assert.equal(road.terrain.columns, 2);
+    assert.equal(road.yaw, 0);
+    const row = start ? road.terrain.points.slice(0, 2) : road.terrain.points.slice(-2);
+    return row.map(p => p.map((v, i) => road.position[i] + v * road.size[i]));
+  };
+  for (const [incoming, outgoing] of [
+    [edge("bi-internacional-deck-1"), edge("bi-aeropuerto-deck-0", true)],
+    [edge("bi-airport-otay-2"), edge("bi-otay-port-0").reverse()],
+  ]) {
+    // Independently quantized chunks can differ by a few millimeters.
+    incoming.forEach((p, i) => assert.ok(Math.hypot(...p.map((v, j) => v - outgoing[i][j])) < 0.005));
+  }
+});
+
+test("Chaparral has a level, unobstructed exit from the deck to the port", () => {
+  const { objects } = JSON.parse(readFileSync(installed)).authored_layout;
+  const deck = landSurvey(objects.filter(o => /^bi-internacional-deck-\d+$/.test(o.id)));
+  const port = landSurvey(objects.filter(o => o.id === "bi-ysidro-port-0"));
+  const rails = landSurvey(objects.filter(o => o.id.startsWith("bi-internacional-deck-parapet-")));
+  // Sample the swept width on the previously blocked turn, including both wheel tracks.
+  let overlap = 0;
+  for (let i = 0; i <= 100; i++) {
+    for (const offset of [-1, 0, 1]) {
+      const x = 1558.491 - 10.655 * i / 100 + 0.653 * offset;
+      const z = 2431.256 - 9.189 * i / 100 - 0.757 * offset;
+      const a = deck(x, z), b = port(x, z);
+      assert.ok(rails(x, z) == null, `blocked exit at ${x},${z}`);
+      assert.ok(b != null, `missing port surface at ${x},${z}`);
+      if (a != null) {
+        overlap++;
+        assert.ok(Math.abs(a - b) < 0.01, `deck step at ${x},${z}`);
+      }
+    }
+  }
+  assert.ok(overlap > 0);
+});
+
 test("the first departure seam has a directed route to an Imperial Beach curb bay", t => {
   const { objects } = JSON.parse(readFileSync(installed)).authored_layout;
   const map = buildDrivingMap(objects);
@@ -56,8 +97,8 @@ test("the first departure seam has a directed route to an Imperial Beach curb ba
     const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
     const mapPath = "avenlab-server/src/assets/blocks/binational_practice_colliders.json";
     git("diff", "--quiet", "HEAD", "--", mapPath, "frontend/src", "packages");
-    const a = points[21], b = points[22];
-    // These indices identify the archived deck-to-port turn only on this alignment.
+    const entry = points.findIndex(p => Math.hypot(p.x - 1558.491, p.z - 2431.256) < 0.02);
+    const a = points[entry], b = points[entry + 1];
     assert.ok(a && b && Math.hypot(a.x - 1558.491, a.z - 2431.256, b.x - 1547.836, b.z - 2422.067) < 0.02,
       "the route changed; identify the deck exit again before using this diagnostic");
     const fraction = 0.615;
@@ -70,7 +111,7 @@ test("the first departure seam has a directed route to an Imperial Beach curb ba
     const report = {
       revision: git("rev-parse", "HEAD"), mapBlob: git("rev-parse", "HEAD:" + mapPath),
       bay: bay.id, waypoints: points.map(({ x, y, z }) => [x, y, z]),
-      meshWitness: { segment: [21, 22], fraction, x, z, routeY: a.y + fraction * (b.y - a.y), heights },
+      meshWitness: { segment: [entry, entry + 1], fraction, x, z, routeY: a.y + fraction * (b.y - a.y), heights },
     };
     writeFileSync(output, JSON.stringify(report, null, 2) + "\n", { flag: "wx" });
     t.diagnostic(JSON.stringify(report.meshWitness));
