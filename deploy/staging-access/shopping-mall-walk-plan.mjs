@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { shoppingMallAssets } from "../../frontend/src/worldBuilder/models/shoppingMallCatalog.ts";
 
 const same = (a, b) => a.length === b.length && a.every((value, axis) => value === b[axis]);
 const reverseReturn = points => points.slice(0, -1).reverse().map(point => ({ ...point, id: "return-" + point.id }));
@@ -14,6 +15,9 @@ export function mallNetworkPlan(layout, review) {
     "Use the measured native mall placement for this network route");
   const malls = layout.objects.filter(object => object.model?.asset === "shopping-mall-galleria");
   assert.equal(malls.length, 1);
+  const nativeSize = shoppingMallAssets[0]?.size;
+  assert(nativeSize && same(malls[0].size, nativeSize) && same(review.placement.size, nativeSize),
+    "Use the native mall dimensions for this network route");
   assert.equal(malls[0].model.source_sha256, review.source_sha256);
   assert.equal(malls[0].id, review.object_id);
   const route = id => {
@@ -54,6 +58,57 @@ export function walkingDestinations(waypoints, maximum = 5) {
     });
   }
   return result;
+}
+
+/** Resolve the ramp's curved tread profile from the caller's hash-verified
+ * collision. The survey selects the intended floor independently of actor Y;
+ * this changes only expected support heights, never destinations or controls. */
+export function rampSupportDestinations(waypoints, colliders) {
+  assert(Array.isArray(colliders) && colliders.length > 0, "Missing mall collision geometry");
+  assert(colliders.every(mesh => ["floor", "walls", "roof"].includes(mesh?.role)), "Invalid mall collision role");
+  const triangles = [];
+  for (const mesh of colliders.filter(mesh => mesh.role === "floor")) {
+    assert(Array.isArray(mesh.vertices) && mesh.vertices.every(v => Array.isArray(v)
+      && v.length === 3 && v.every(Number.isFinite)), "Invalid floor vertices");
+    assert(Array.isArray(mesh.indices) && mesh.indices.every(t => Array.isArray(t) && t.length === 3
+      && t.every(index => Number.isInteger(index) && index >= 0 && index < mesh.vertices.length)), "Invalid floor indices");
+    for (const indices of mesh.indices) {
+      const [a, b, c] = indices.map(index => mesh.vertices[index]);
+      const bx = b[0] - a[0], bz = b[2] - a[2], cx = c[0] - a[0], cz = c[2] - a[2];
+      const denominator = bx * cz - bz * cx;
+      // The Y component of the face normal is -denominator. Ignore vertical,
+      // degenerate and downward-facing triangles, including floor undersides.
+      if (denominator >= -1e-10) continue;
+      triangles.push({ a, b, c, bx, bz, cx, cz, denominator,
+        minX: Math.min(a[0], b[0], c[0]), maxX: Math.max(a[0], b[0], c[0]),
+        minZ: Math.min(a[2], b[2], c[2]), maxZ: Math.max(a[2], b[2], c[2]) });
+    }
+  }
+  assert(triangles.length > 0, "Missing upward-facing floor triangles");
+  return waypoints.map(point => {
+    if (point.level !== "ramp") return point;
+    const [x, nominalY, z] = point.position, heights = [];
+    assert(point.position.length === 3 && point.position.every(Number.isFinite), "Invalid ramp destination");
+    for (const triangle of triangles) {
+      if (x < triangle.minX - 1e-8 || x > triangle.maxX + 1e-8
+        || z < triangle.minZ - 1e-8 || z > triangle.maxZ + 1e-8) continue;
+      const dx = x - triangle.a[0], dz = z - triangle.a[2];
+      const u = (dx * triangle.cz - dz * triangle.cx) / triangle.denominator;
+      const v = (triangle.bx * dz - triangle.bz * dx) / triangle.denominator;
+      if (u < -1e-8 || v < -1e-8 || u + v > 1 + 1e-8) continue;
+      const y = triangle.a[1] + u * (triangle.b[1] - triangle.a[1]) + v * (triangle.c[1] - triangle.a[1]);
+      if (Number.isFinite(y) && Math.abs(y - nominalY) <= 1
+        && !heights.some(height => Math.abs(height - y) <= 1e-6)) heights.push(y);
+    }
+    heights.sort((a, b) => Math.abs(a - nominalY) - Math.abs(b - nominalY));
+    assert(heights.length > 0, "Missing surveyed floor support for " + point.id);
+    assert(heights.length === 1 || Math.abs(heights[1] - nominalY) - Math.abs(heights[0] - nominalY) > 1e-6,
+      "Ambiguous surveyed floor support for " + point.id);
+    const supportY = heights[0];
+    return { ...point, position: [x, supportY, z], support: {
+      basis: "hash-verified upward-facing floor triangles", nominalY, supportY, deltaY: supportY - nominalY,
+    } };
+  });
 }
 
 /** Walk farther out from the real exit side, past the parked chassis, then

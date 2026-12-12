@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { constants, createReadStream } from "node:fs";
+import { constants } from "node:fs";
 import { access, readFile, stat, writeFile } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import test from "node:test";
 import { parseLayout } from "../../frontend/src/worldBuilder/document/layoutDocument.ts";
 import { mapExport, withLayoutMap } from "../../frontend/src/worldBuilder/document/mapDocument.ts";
 import { shoppingMallReviewRoute } from "../../frontend/src/worldBuilder/generation/shoppingMallScene.ts";
+import { decodeMallCollision, shoppingMallDescriptor } from "../../frontend/src/worldBuilder/models/shoppingMallCatalog.ts";
 import { binary, spawnGroundedPair, withDrivers } from "./driver-fixture.mjs";
-import { apronApproach, mallNetworkPlan, walkingDestinations } from "./shopping-mall-walk-plan.mjs";
+import { apronApproach, mallNetworkPlan, rampSupportDestinations, walkingDestinations } from "./shopping-mall-walk-plan.mjs";
 
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 const requiredPath = name => {
@@ -20,12 +21,6 @@ const currentOrNext = (driver, type, accepts = () => true) => {
   const current = driver.latest.get(type);
   return current && accepts(current) ? Promise.resolve(current) : driver.wait(packet => packet.type === type && accepts(packet));
 };
-async function fileDigest(path) {
-  const hash = createHash("sha256");
-  for await (const bytes of createReadStream(path)) hash.update(bytes);
-  return hash.digest("hex");
-}
-
 // This is an opt-in trusted-main command, not a skippable public PR test.
 // Missing binaries/private inputs fail. It sends only ordinary editor, vehicle
 // exit and walking messages; it never places/teleports an actor or adds a floor.
@@ -47,8 +42,12 @@ test("two signed-in players walk the real mall, observe its upper floor and reco
     const collision = await stat(collisionPath);
     assert(collision.isFile());
     assert.equal(collision.size, review.collision.size);
-    assert.equal(await fileDigest(collisionPath), review.collision.sha256);
+    const collisionBytes = await readFile(collisionPath);
+    assert.equal(collisionBytes.length, review.collision.size);
+    assert.equal(sha256(collisionBytes), review.collision.sha256);
+    const colliders = decodeMallCollision(JSON.parse(collisionBytes), shoppingMallDescriptor);
     const plan = mallNetworkPlan(layout, review);
+    const southDestinations = rampSupportDestinations(walkingDestinations(plan.south), colliders);
     const document = JSON.parse(mapExport(withLayoutMap({ schema_version: 2, map_id: layout.map_id,
       coordinate_system: { units: "meters", up_axis: "y", forward_axis: "+z" }, cell: [1000, 1000],
       surface: { road_y: 0 }, layout: { kind: "fixed_grid", origin: [0, 0], size: [1, 1] },
@@ -56,7 +55,10 @@ test("two signed-in players walk the real mall, observe its upper floor and reco
     }, plan.layout)));
     report.binding = { sourceSha256: review.source_sha256, collisionSha256: review.collision.sha256,
       collisionBytes: collision.size, reviewSha256: sha256(reviewBytes), layoutSha256: sha256(layoutBytes),
-      appliedDocumentSha256: sha256(JSON.stringify(document)), sourceWaypoints: { south: plan.south.length, north: plan.north.length } };
+      appliedDocumentSha256: sha256(JSON.stringify(document)), sourceWaypoints: { south: plan.south.length, north: plan.north.length },
+      rampSupport: { basis: "hash-verified upward-facing floor triangles", maximumSurveyDifference: 1,
+        destinations: southDestinations.filter(point => point.support).map(point => ({ waypoint: point.id,
+          expectedFeet: point.position, ...point.support })) } };
     await withDrivers(async connect => {
       const first = await connect("MallFirst", "female"), second = await connect("MallSecond", "male");
       const map = document.map_id;
@@ -129,11 +131,12 @@ test("two signed-in players walk the real mall, observe its upper floor and reco
           return { observer: name, tick: frame.tick, feet: actor.feet, grounded: actor.grounded };
         }));
         assert.equal(observationFailure, null);
-        report.checkpoints.push({ walker: label, waypoint: point.id, expectedFeet: point.position, views });
+        report.checkpoints.push({ walker: label, waypoint: point.id, expectedFeet: point.position, support: point.support, views });
         return views;
       };
       const move = async (label, driver, point) => {
         assert.equal(observationFailure, null);
+        report.activeWaypoint = { walker: label, waypoint: point.id, expectedFeet: point.position, support: point.support };
         await driver.walkTo(world_id, point.position[0], point.position[2]);
         return observeAt(label, driver, point);
       };
@@ -147,7 +150,7 @@ test("two signed-in players walk the real mall, observe its upper floor and reco
         report.phase = "north-entry";
         for (const point of walkingDestinations(plan.north).slice(1)) await move("north", north, point);
         report.phase = "south-round-trip";
-        for (const point of walkingDestinations(plan.south).slice(1)) {
+        for (const point of southDestinations.slice(1)) {
           await move("south", south, point);
           if (point.id !== "east-gallery-middle" || report.reconnect) continue;
           report.phase = "upper-floor-reconnect";
@@ -174,8 +177,31 @@ test("two signed-in players walk the real mall, observe its upper floor and reco
         assert(report.reconnect?.preserved, "The complete route must include an upper-floor reconnect");
         for (const row of Object.values(report.observations)) assert(row.frames > 0 && row.groundedFrames > 0 && row.lastTick > row.firstTick);
         assert.equal(observationFailure, null);
+        report.activeWaypoint = null;
         report.phase = "complete";
-      } finally { for (const stop of subscriptions) stop(); }
+      } finally {
+        report.lastPeerViews = players().map(([observerName, observer]) => {
+          const frame = observer.latest.get("hub_actors");
+          return { observer: observerName, tick: frame?.tick ?? null,
+            actors: players().map(([walker, driver]) => {
+              const actor = frame?.actors.find(value => value.id === driver.self());
+              let supportAtFeet;
+              const active = report.activeWaypoint;
+              if (actor && active?.walker === walker && active.support) {
+                try {
+                  const [surface] = rampSupportDestinations([{ id: "observed-" + active.waypoint, level: "ramp",
+                    position: [actor.feet[0], active.support.nominalY, actor.feet[2]],
+                  }], colliders);
+                  supportAtFeet = { ...surface.support, position: surface.position,
+                    feetClearance: actor.feet[1] - surface.position[1] };
+                } catch { supportAtFeet = { unresolved: true }; }
+              }
+              return { walker, feet: actor?.feet ?? null, grounded: actor?.grounded ?? null,
+                transitioning: Boolean(actor?.transition), supportAtFeet };
+            }) };
+        });
+        for (const stop of subscriptions) stop();
+      }
     });
     report.status = "passed"; report.passed = true;
     t.diagnostic("Verified the real mall through saved editor layout, two normal car exits, both entrances, the upper-gallery round trip and walking reconnect.");
