@@ -1197,3 +1197,47 @@ driver. World Core's next native test uses the launch command above to
 check consecutive positions as the BRZ approaches target 1's plane. Its steering target can then be evaluated against the observed
 crossing. Road Integration still owns the 21–22 connector. The original
 garage-to-Palm drive, parking and same-player/BRZ reconnect remain open.
+
+### First district trip · forward-waypoint acquisition gate
+
+World Core prepared the retained installed-spawn follower on parent
+`160cff9bd59b09d1f431bb28122f1b9929976952`. The earlier native trace ended
+4.027 m beyond waypoint 1 while only 0.035 m from its incoming centerline,
+but the follower could advance only inside a 2 m target circle. The diagnostic
+now also acquires a waypoint after crossing its perpendicular target plane
+within the same 2 m route corridor. A lateral pass outside that corridor does
+not advance the target. The optional Rust patch uses the same bounded rule and
+logs whether radius or target-plane acquisition advanced each waypoint.
+
+The historical observation now classifies as `target-plane`. A synthetic
+3 m lateral pass remains rejected. The route export still contains 204
+waypoints, names `curb-park-bin-ib-palm-3-0-0`, and pins installed map blob
+`6a1fb1df60a31d0362bb5683525f90302a0285dd`. Current main
+`2509ded90147511df4dc162f44a09d6034dee684` does not contain this route
+regression or diagnostic.
+
+Changed files are the approach command, retained native patch, garage route
+test and this checkpoint. In an isolated checkout with Node 24 and the locked
+frontend dependencies, run:
+
+```sh
+run=$(mktemp -d)
+export AVENSKY_GARAGE_TRIP_ROUTE="$run/route.json"
+node --test --test-concurrency=1 frontend/tests/regional-garage-trip-route.test.mjs
+node docs/world-builder/diagnostics/garage-trip-approach.mjs "$run/route.json" 160cff9bd59b09d1f431bb28122f1b9929976952 1 1545.603 2438.816
+git apply --check docs/world-builder/diagnostics/ysidro-port-drive.patch
+node --test --test-concurrency=1 frontend/tests/{regional-garage-trip-route,unified-land-stream,unified-sector-packaging,world-garage-resume}.test.mjs
+```
+
+All 24 offline tests passed. The retained patch passed its application check.
+This runner has no `cargo` or `rustc`, so it did not compile or execute the
+native diagnostic. Road Integration `5e031b66a9fb65d95a0fc3cf0038c9d59920180d`
+and Independent Validation through `157e921` still leave moving-wheel support
+and chassis clearance open at lanes 3448 → 3518. The direct Ysidro movement
+also remains blocked. Do not start the long garage-to-Palm replay yet.
+
+Next, the native replay owner runs the short fitted 184 → 188 joint with this
+follower and records all four wheel contacts plus chassis clearance. Then run
+the distinct 3448 → 3518 Otay tie. Only after both pass should World Core drive
+the same stock BRZ from the original garage spawn to the Imperial Beach bay,
+park, quit and reconnect. Staging and physical-device acceptance remain open.

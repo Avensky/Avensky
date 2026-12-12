@@ -2,7 +2,7 @@ diff --git a/avenlab-server/src/server/tests/parking.rs b/avenlab-server/src/ser
 index e537b69..099015f 100644
 --- a/avenlab-server/src/server/tests/parking.rs
 +++ b/avenlab-server/src/server/tests/parking.rs
-@@ -1963,6 +1963,78 @@ async fn regional_garage_departure_drives_from_installed_spawn_to_next_window()
+@@ -1963,6 +1963,93 @@ async fn regional_garage_departure_drives_from_installed_spawn_to_next_window()
          }
      }
      assert!(reached,"departure stopped before seam at {:?}",room.physics.bodies[handle].translation());
@@ -37,7 +37,22 @@ index e537b69..099015f 100644
 +        if next == 1 || tick % 120 == 0 || dx.hypot(dz) < 2. {
 +            println!("PORT_TRACE tick={tick} target={next} position={pos:?} target_road_y={road_y} horizontal_error={:.3}", dx.hypot(dz));
 +        }
-+        if dx.hypot(dz) < 2. {
++        let horizontal_error = dx.hypot(dz);
++        let crossed_target_plane = if next > 0 {
++            let [previous_x, _, previous_z] = points[next - 1];
++            let incoming_x = x - previous_x;
++            let incoming_z = z - previous_z;
++            let incoming_length = incoming_x.hypot(incoming_z);
++            assert!(incoming_length > 0., "route has coincident horizontal waypoints");
++            let beyond_x = pos.x - x;
++            let beyond_z = pos.z - z;
++            let past_target = (beyond_x * incoming_x + beyond_z * incoming_z) / incoming_length;
++            let cross_track = (beyond_z * incoming_x - beyond_x * incoming_z).abs() / incoming_length;
++            past_target >= 0. && cross_track < 2.
++        } else { false };
++        if horizontal_error < 2. || crossed_target_plane {
++            let reason = if horizontal_error < 2. { "radius" } else { "target-plane" };
++            println!("PORT_TRACE acquired_target={next} reason={reason} horizontal_error={horizontal_error:.3}");
 +            if next == exit { break; }
 +            next += 1;
 +            continue;

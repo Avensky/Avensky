@@ -54,7 +54,7 @@ test("the first departure seam has a directed route to an Imperial Beach curb ba
 });
 
 test("garage diagnostic separates a passed target plane from a lateral miss",async()=>{
-  const {measureApproach}=await import("../../docs/world-builder/diagnostics/garage-trip-approach.mjs");
+  const {evaluateWaypoint,measureApproach}=await import("../../docs/world-builder/diagnostics/garage-trip-approach.mjs");
   const path=[[0,16,0],[3,15,4]];
   // Four metres beyond the plane, three metres along the perpendicular.
   const result=measureApproach(path,1,3,9);
@@ -66,4 +66,18 @@ test("garage diagnostic separates a passed target plane from a lateral miss",asy
   assert.equal(before.crossTrackM,0);
   assert.throws(()=>measureApproach(path,0,0,0),/preceding/);
   assert.throws(()=>measureApproach([path[0],path[0]],1,0,0),/Coincident/);
+
+  // A follower may advance after crossing the target plane only while it is
+  // still inside the same two-metre route corridor. This matches the retained
+  // BRZ observation without allowing a lateral pass to skip a waypoint.
+  assert.deepEqual(evaluateWaypoint(path,0,0,0),{
+    target:0,horizontalDistanceM:0,acquired:true,reason:"radius",
+  });
+  assert.equal(evaluateWaypoint(path,1,3,9).acquired,false);
+  const crossed=evaluateWaypoint(path,1,5.372,7.221);
+  assert.ok(crossed.pastTargetM > 3.99);
+  assert.ok(Math.abs(crossed.crossTrackM) < 0.04);
+  assert.equal(crossed.acquired,true);
+  assert.equal(crossed.reason,"target-plane");
+  assert.throws(()=>evaluateWaypoint(path,1,3,4,0),/positive finite/);
 });

@@ -1,5 +1,5 @@
 // Measure a reported horizontal chassis position in the frame of the incoming
-// route segment. This is diagnostic arithmetic only; it cannot advance a target.
+// route segment. This is diagnostic arithmetic only; it does not move a vehicle.
 import {readFileSync} from "node:fs";
 import {resolve} from "node:path";
 import {fileURLToPath} from "node:url";
@@ -23,6 +23,25 @@ export function measureApproach(waypoints, target, x, z) {
   };
 }
 
+export function evaluateWaypoint(waypoints, target, x, z, radiusM=2) {
+  if (!Number.isFinite(radiusM) || radiusM <= 0)
+    throw Error("Waypoint radius must be a positive finite distance");
+  if (target === 0) {
+    const [point] = waypoints;
+    if (!point || ![x,z,point[0],point[2]].every(Number.isFinite))
+      throw Error("Expected finite game X/Z coordinates");
+    const horizontalDistanceM=Math.hypot(x-point[0],z-point[2]);
+    return {target,horizontalDistanceM,acquired:horizontalDistanceM < radiusM,
+      reason:horizontalDistanceM < radiusM ? "radius" : null};
+  }
+  const approach=measureApproach(waypoints,target,x,z);
+  const inRouteCorridor=Math.abs(approach.crossTrackM) < radiusM;
+  const acquired=approach.horizontalDistanceM < radiusM ||
+    (approach.pastTargetM >= 0 && inRouteCorridor);
+  return {...approach,acquired,reason:acquired ?
+    (approach.horizontalDistanceM < radiusM ? "radius" : "target-plane") : null};
+}
+
 if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const [file,revision,target,x,z]=process.argv.slice(2);
   if (!file || !/^[0-9a-f]{40}$/.test(revision) || [target,x,z].some(v=>!v?.trim()))
@@ -30,5 +49,5 @@ if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)
   const route=JSON.parse(readFileSync(file,"utf8"));
   if (route.revision!==revision) throw Error("Export the route from the native observation's revision");
   console.log(JSON.stringify({revision,mapBlob:route.mapBlob,bay:route.bay,
-    ...measureApproach(route.waypoints,Number(target),Number(x),Number(z))},null,2));
+    ...evaluateWaypoint(route.waypoints,Number(target),Number(x),Number(z))},null,2));
 }
