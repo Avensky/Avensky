@@ -1,5 +1,33 @@
 # Shopping mall integration checkpoint
 
+## Activation proposal — held for host setup
+
+This draft changes the descriptor to `ready:true` so the delivered Shopping mall
+Scene Kit can become available in builds with the complete configured catalog and
+verified collision. It has not activated the deployed mall. Readiness statements
+below refer to the recorded earlier deployments.
+
+The corrected trusted-main verification
+[48946842444](https://github.com/Avensky/Avensky/actions/runs/48946842444) at
+`b959b8d9fbdc0799cdb515942e246bed3a736899` passed exact private readback, 18/18 native
+mall checks, 3/3 planar controls, the production session test and the full two-client
+walk. Its 77 checkpoints include both entrances, the upper-gallery round trip and
+a reconnect preserving upstairs feet, world and map revision. The report archive
+was independently recovered and its hash, members and bindings verified. This is
+server/socket acceptance, not live-host rendering or physical-device evidence.
+
+**Hold this draft:** installation of the reviewed root-owned deployment helper is
+unconfirmed. Confirm that prerequisite and the activation revision's required
+checks before merging. Update this checkpoint with the actual host/deployment
+evidence when activation occurs; do not infer installation from a source merge.
+
+The committed default map remains unchanged. The private four-object Palm Avenue
+site is a separate normal world-scoped editor save after a fresh export, rebase,
+full-request validation and site acceptance. Its full native approach replay is
+being prepared separately; no site application or live traversal is claimed here.
+This proposal changes no asset bytes, collision revision, access policy or live
+world document.
+
 ## Current state
 
 The source implementation merged in [PR #584](https://github.com/Avensky/Avensky/pull/584)
