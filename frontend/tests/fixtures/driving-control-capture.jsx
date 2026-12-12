@@ -52,6 +52,10 @@ export function DrivingControlCapture({vehicle,revision,automatedKeyboard=false}
     };
     const sample=()=>{
       const now=performance.now(),ms=now-started;
+      if (samples.length && ms<=samples.at(-1)[0]) {
+        stop("The capture clock could not distinguish consecutive samples. Retry with a higher-resolution browser timer.");
+        return;
+      }
       if (document.hidden || ms>4000 || (samples.length && ms-samples.at(-1)[0]>250)) {
         stop("Capture interrupted. Keep the fixture visible and retry.");
         return;

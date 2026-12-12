@@ -1176,3 +1176,38 @@ and record one human keyboard turn and tap using the plain
 `?driving-replay` URL. DR-01 then replays that file on its recorded SHA
 using the Cargo command above. Controller, touch and two-player towing
 acceptance remain open.
+
+### DR-01 · Reject duplicate sample times before replay export
+
+At parent `09a35fe5bf1983b03ebc225ae692df42fd62deb2`, a simulated
+keyboard turn with a full cable tap produced a download even when the
+browser clock rounded to 100 ms and sampling ran every 20 ms. The native
+FR-S reader requires strictly increasing timestamps. The recorder now
+interrupts that capture at the first repeated time and explains the retry.
+On a 1 ms clock, the retry saved all 151 samples from 0 to 3000 ms.
+
+Changed files are `frontend/tests/fixtures/driving-control-capture.jsx`,
+`frontend/tests/physical-controls.test.mjs` and this checkpoint. From the
+repository root on Node 24, the following passed (39 offline tests and the
+standalone fixture build):
+
+```sh
+(cd frontend && node --test --test-concurrency=1 tests/{physical-controls,driving-ebrake-tap,driver-steering,ebrake-isolation,skid-trail}.test.mjs)
+fixture=$(mktemp -d)
+node frontend/scripts/audit-towing-controls.mjs --build "$fixture"
+python3 -m http.server 4178 --bind 127.0.0.1 --directory "$fixture"
+```
+
+Next owner is the physical-control tester. On a clean checkout of this
+commit, open `/tests/fixtures/towing-controls.html?driving-replay` on the
+local fixture, record a human keyboard turn with a cable tap and save the
+JSON. The DR-01 owner runs the following on the matching SHA with the saved
+file path in CAPTURE:
+
+```sh
+AVENSKY_CONTROL_CAPTURE="$CAPTURE" cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server frs_control_sample_replay -- --nocapture
+```
+
+Verification here used simulated DOM input. A human recording and local
+Rust toolchain were unavailable. Controller, touch and the subsequent
+two-player red tow-truck attachment remain open.

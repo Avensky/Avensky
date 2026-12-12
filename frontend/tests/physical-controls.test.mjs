@@ -222,6 +222,38 @@ test("physical switches release contact independently of their confirmed system 
       }
       await act(async()=>root.render(null));
     });
+    await t.test("a coarse timer cannot export a keyboard trace with duplicate replay times", async ctx => {
+      const {DrivingControlCapture} = await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
+      let elapsed = 0, resolution = 100, sample;
+      ctx.mock.method(performance, "now", () => Math.floor(elapsed / resolution) * resolution);
+      ctx.mock.method(globalThis, "setInterval", fn => { sample = fn; return 1001; });
+      ctx.mock.method(globalThis, "clearInterval", () => { sample = undefined; });
+      await render(() => h(DrivingControlCapture, {vehicle:{kind:"car", speed:19}, revision:captureRevision()}));
+      const button = [...document.querySelectorAll("button")].find(b => b.textContent === "Record controls");
+      for (resolution of [100, 1]) {
+        await act(async () => button.click());
+        for (let tick = 1; tick <= 150; tick++) {
+          elapsed += 20;
+          await act(async () => {
+            input.getState().setAnalogFromSource("keyboard", {
+              steer: tick >= 10 && tick < 30 ? 1 : 0, handbrake: tick === 15 ? 1 : 0,
+            });
+            sample?.();
+          });
+        }
+        const link = document.querySelector("a[download]");
+        if (resolution === 100) {
+          assert.equal(Boolean(link), false, "native replay requires strictly increasing sample times");
+          assert.match(document.querySelector("[role=status]").textContent, /clock|timer/i);
+        } else {
+          const {samples} = await (await fetch(link.href)).json();
+          assert.equal(samples.length, 151);
+          assert.ok(samples.every(([ms], index) => ms === index * 20));
+        }
+        assert.equal(button.disabled, false);
+      }
+      await act(async () => root.render(null));
+    });
     await t.test("focus loss between samples invalidates the gesture and permits a new recording", async ctx => {
       const { DrivingControlCapture } = await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
       let now = 0, sample;
