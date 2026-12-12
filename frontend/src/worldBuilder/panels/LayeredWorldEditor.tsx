@@ -423,7 +423,6 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
   const selectionControls = () => item && <>
     <div className="ww-object-heading"><WorldGeometryPicture objects={[item]} label={item.name}/><h3>{item.name}</h3></div>
     {isStormStrip(item) && <WorldButton onPress={() => { setSection("Connect"); setPanel("storm"); }}>Storm Route</WorldButton>}
-    {doc && paintable(item) && <RoomPaint key={item.id} doc={doc} item={item}/>}
     <WorldTransformControls key={item.id}/>
     <div className="ww-action-row"><WorldButton onPress={() => focus(true)}>Frame Object</WorldButton><WorldButton onPress={() => { detailOrigin.current = "selection"; setPanel("details"); }}>Details</WorldButton></div>
     <div className="ww-action-row"><WorldButton disabled={item.locked} onPress={() => layoutAction(s.duplicate)}>Duplicate</WorldButton><WorldButton className="ww-danger" disabled={item.locked} onPress={() => setDialog("delete-object")}>Delete</WorldButton></div>
@@ -555,6 +554,8 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
           <WorldTile title="Auto Trolley" detail="Fit track to terrain" onPress={()=>setPanel("auto-trolley")}><LandscapePicture scene="trolley"/></WorldTile>
           <WorldTile title="Trolley" onPress={() => { setRouteKind("trolley"); setPanel("excavation"); }}><LandscapePicture scene="trolley"/></WorldTile>
         </div><p className="ww-note">Choose two districts or lay individual roads, rails and crossings.</p></>}
+        {(panel === "selection" || (panel === "home" && section === "Build")) && doc && item && paintable(item) &&
+          <RoomPaint key={"finish-" + item.id} doc={doc} item={item}/>}
         {panel === "home" && section === "Items" && <>
           <label className="ww-field"><span>Placed in this area</span>
             <input type="search" value={search} onChange={e=>{setItemLimit(60);setSearch(e.target.value);}} placeholder="Find an item"/>
@@ -574,9 +575,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
           </div>
         </>}
         {panel === "home" && section === "Build" && <>
-          {item && doc && paintable(item)
-            ? <RoomPaint key={item.id} doc={doc} item={item}/>
-            : <p className="ww-note">Tap a wall, floor or ceiling for finishes.</p>}
+          {(!item || !paintable(item)) && <p className="ww-note">Tap a wall, floor or ceiling for finishes.</p>}
           <div className="ww-card-grid ww-samples">
           {summaryTile("Buildings", "buildings", /repair-shop/)}{summaryTile("Structure", "structures", /^wall$/)}
           <WorldTile title="Scene Kits" onPress={() => setPanel("scene-kits")}><Icon name="layers"/></WorldTile>
