@@ -43,3 +43,31 @@ TypeScript for memory limits. No server replay, browser, multiplayer,
 device or live-world check was performed. Next compare GPS samples with
 the two deck triangles per viaduct cell. Wheel contact, wet/dry handling
 and two-player recovery still need independent replay evidence.
+
+### Bay Loop · Coronado Bridge center seam
+
+Validation parent `61ddf5ec9752fb6da10e4b1f266729b2accde07a`.
+The standalone fixture reads the installed collider and navigation exports
+directly from the target commit. Run from the validation checkout on Node 24:
+
+```sh
+git fetch origin 4b7cf7bac11f03ffd4491ba2f5bedce85e1bb162 77f8f89a5df43b07ea42fe73d018461e326ac0ce
+node --test scripts/validation/coronado-bridge-seam.test.mjs
+BAY_LOOP_TARGET=77f8f89a5df43b07ea42fe73d018461e326ac0ce node --test scripts/validation/coronado-bridge-seam.test.mjs
+```
+
+On #520 at `4b7cf7bac11f03ffd4491ba2f5bedce85e1bb162`, the greatest
+3D endpoint separation was 0.0115 mm or less across the deck and two parapet
+joins. At that section the inner parapet tops span 12.653 m horizontally.
+The GPS chord from lane 4560 to 4562 crosses 3.984 m from its nearer rail.
+The reverse movement, 4563 to 4561, crosses 3.674 m from its nearer rail.
+Both tests passed, including independent controls for a 50 mm rail shift
+and removal of the reverse link.
+
+On the pinned main revision the installed test failed at missing solid
+`bay-bridge-1`; the synthetic control passed. The two installed exports
+had zero `bay-bridge` objects and zero lanes with that road prefix.
+This measures availability of the draft crossing on main and static
+horizontal clearance at one section on #520. Native moving-wheel contact,
+chassis clearance and two-player crossing remain open. After the short
+native departure gates, World Core owns the two-player crossing on #520.
