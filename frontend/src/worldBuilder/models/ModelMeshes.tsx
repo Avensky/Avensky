@@ -40,6 +40,8 @@ import {
   type ModelAsset,
 } from "./modelCatalog";
 import { modelDraws, releaseModelDraws, type ModelDraw } from "./modelDraws";
+import { ShoppingMallMesh } from "./ShoppingMallMesh";
+import { SHOPPING_MALL_ID } from "./shoppingMallCatalog";
 const collisionCache = new Map<string, { key: string; role: "floor" | "walls" | "roof"; geometry: BufferGeometry }[]>();
 function collisionDraws(a: ModelAsset, lining = false) {
   const key = lining ? a.id + "-visual-lining" : a.id;
@@ -249,6 +251,8 @@ export function ModelMesh({
   proxy?: boolean;
 }) {
   const regional = useContext(RegionalModelContext);
+  if (item.model!.asset === SHOPPING_MALL_ID)
+    return <ShoppingMallMesh item={item} proxy={proxy} ghost={ghost} collisionOnly={collisionOnly} wireframe={wireframe}/>;
   if (collisionOnly)
     return <ModelCollision item={item} wireframe={wireframe} ghost={ghost} />;
   // These exact draws were verified and retained before sector installation.
@@ -379,7 +383,7 @@ export function ModelInstances({
             item={item}
             wireframe={wireframe}
             collisionOnly={collisionOnly}
-            proxy={!fullSet.has(item.id)}
+            proxy={item.model!.asset !== SHOPPING_MALL_ID && !fullSet.has(item.id)}
           />
         </group>
       ))}

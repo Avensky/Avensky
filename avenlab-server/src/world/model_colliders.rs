@@ -26,6 +26,9 @@ pub struct Visibility{pub floor:bool,pub walls:bool,pub roof:bool,pub details:bo
 pub struct Collision{pub floor:bool,pub walls:bool,pub roof:bool}
 impl ModelPlacement{
  pub fn definition(&self) -> Option<&'static RoadAsset> {
+     if self.asset == "shopping-mall-galleria" {
+         return super::shopping_mall::definition(&self.asset);
+     }
      // Load the city survey only when a map places one of its structures.
      static TIMES_SQUARE: OnceLock<ModelCatalog> = OnceLock::new();
      let catalog = if self.asset.starts_with("times-square-") {

@@ -9,6 +9,7 @@ import { LOFT_INTERIOR_13 } from "../models/loftInterior13.ts";
 
 type Member = { piece: string; x: number; y?: number; z: number; yaw: number; id?: string };
 export type SceneKit = { id: string; name: string; use: string; members: Member[] };
+export const SHOPPING_MALL_SCENE_ID = "shopping-mall";
 const at = (piece: string, x: number, z: number, yaw = 0): Member => ({ piece, x, z, yaw });
 const exterior = (node: number, x: number, z: number, yaw = 0) => at("stage-prop-" + node, x, z, yaw);
 const industrial = (prop: string, x: number, z: number, yaw = 0) =>
@@ -101,6 +102,10 @@ export const sceneKits: SceneKit[] = [
       id: member.id, piece: "prefab-" + member.asset,
       x: member.position[0], y: member.position[1], z: member.position[2], yaw: member.yaw,
     })),
+  }, {
+    id: SHOPPING_MALL_SCENE_ID, name: "Shopping mall",
+    use: "Reserve a clear 281 × 360 m site for the mall and its outdoor apron. Set Y to the ground-floor elevation. The two main entrances face local +Z and −Z; the upper gallery is 5.5 m above the ground floor.",
+    members: [at("prefab-shopping-mall-galleria", 0, 0)],
   },
 ];
 

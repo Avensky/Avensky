@@ -111,6 +111,9 @@ Executed locally:
   furnished-room route, stair ascent/landing/descent, original-stair negative
   control, guards and walls, and collision following a moved/rotated/scaled sofa.
 - `npm --prefix frontend run typecheck`: **passed**.
+- After merging the concurrent shopping-mall integration, the combined loft,
+  mall and Scene Kit suite passed **28/28 tests**, and typecheck passed again.
+  Both kits retain their own renderer and unavailable-asset guards.
 - `npm --prefix frontend run build -- --mode staging`: **passed**. Existing
   large-chunk warnings remain; this is compilation evidence, not a device
   performance measurement.

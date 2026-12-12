@@ -77,6 +77,8 @@ import { stagingSceneryFor } from "../props/stagingScenery";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { isLoftInterior13Asset } from "../models/loftInterior13";
 import { modelAsset } from "../models/modelCatalog";
+import { shoppingMallAvailable, useShoppingMallReady } from "../models/shoppingMallArt";
+import { SHOPPING_MALL_ID, usesShoppingMall } from "../models/shoppingMallCatalog";
 
 const SanDiegoPlacesPanel = lazy(() => import("./SanDiegoPlacesPanel").then(module => ({default:module.SanDiegoPlacesPanel})));
 const PiecePreview = lazy(() => import("./PiecePreview"));
@@ -99,6 +101,7 @@ const palettePieces = new Map(PIECES.map(piece => [piece.id, piece]));
 function paletteAvailable(id: string) {
   const model = palettePieces.get(id)?.model;
   if (model && isLoftInterior13Asset(model.asset)) return assetAvailable(modelAsset(model.asset)!.lods[0].url);
+  if (id === "prefab-" + SHOPPING_MALL_ID) return shoppingMallAvailable();
   const stage = stagingSceneryFor(id);
   return !stage || (stagingAssetsEnabled && assetAvailable(stage.urls[0]));
 }
@@ -162,9 +165,13 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
   const item = doc?.objects.find(object => object.id === s.selected);
   const kind = doc ? scopeChildKind(doc, validScope) : null;
   const installed = useInstalledTransportPieces();
+  const mallReady = useShoppingMallReady(usesShoppingMall(doc?.objects) || (panel === "catalog" && (catalog === "all" || catalog === "buildings")));
   const library = useMemo(() => panel !== "catalog" ? [] : searchWorldProps(search, {
-    installed, include: entry => paletteAvailable(entry.id) && catalogMatches(palettePieces.get(entry.id)!, catalog),
-  }).map(entry => palettePieces.get(entry.id)!), [panel, catalog, search, installed]);
+    installed, include: entry => {
+      const piece = palettePieces.get(entry.id)!;
+      return (piece.model?.asset === SHOPPING_MALL_ID ? mallReady : paletteAvailable(entry.id)) && catalogMatches(piece, catalog);
+    },
+  }).map(entry => palettePieces.get(entry.id)!), [panel, catalog, search, installed, mallReady]);
   const cancelImport = useCallback(() => { importSequence.current++; }, []);
   useEffect(() => {
     const generation = persistenceGeneration;

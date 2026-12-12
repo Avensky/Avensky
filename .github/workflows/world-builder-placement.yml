@@ -56,6 +56,11 @@ on:
       - 'frontend/tests/city-service-routes.test.mjs'
       - 'frontend/tests/city-street-signals.test.mjs'
       - 'frontend/tests/world-scene-kits.test.mjs'
+      - 'frontend/tests/shopping-mall-*.test.mjs'
+      - 'frontend/scripts/staging-shopping-mall.json'
+      - 'avenlab-server/src/assets/models/shopping-mall.json'
+      - 'avenlab-server/src/world/shopping_mall.rs'
+      - 'avenlab-server/src/world/shopping_mall_replay.rs'
       - 'frontend/src/world/streetLampBatch.ts'
       - 'frontend/src/world/StreetLampLighting.tsx'
       - 'deploy/staging-access/three-cities-drive.test.mjs'
@@ -145,6 +150,9 @@ jobs:
       - run: npm --prefix frontend ci --prefer-offline
       - name: Check coastal support measurement precision
         run: node --test deploy/staging-access/coastal-surface-measurement.test.mjs
+      - name: Verify private mall contracts and editable placement
+        working-directory: frontend
+        run: node --test tests/shopping-mall-*.test.mjs
       - name: Verify regional source contracts, residency and rendered readiness
         working-directory: frontend
         run: |

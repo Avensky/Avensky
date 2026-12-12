@@ -3,6 +3,7 @@ pub mod regional_manifest;
 pub mod authored_layout;
 pub mod road_colliders;
 pub mod model_colliders;
+pub mod shopping_mall;
 pub mod background_vehicles;
 pub mod map_kit;
 mod highway_lamps;

@@ -5,6 +5,7 @@ import { isAssetPath } from "../frontend/src/assets/assetPaths.ts";
 import { pieceById } from "../frontend/src/worldBuilder/document/layoutDocument.ts";
 import { kitAsset } from "../frontend/src/worldBuilder/mapKit/catalog.ts";
 import { modelAsset } from "../frontend/src/worldBuilder/models/modelCatalog.ts";
+import { SHOPPING_MALL_ID, shoppingMallDescriptor } from "../frontend/src/worldBuilder/models/shoppingMallCatalog.ts";
 import { stagingSceneryFor } from "../frontend/src/worldBuilder/props/stagingScenery.ts";
 import { searchWorldProps } from "../frontend/src/worldBuilder/props/worldPropCatalog.ts";
 import { roadAsset } from "../frontend/src/worldBuilder/roads/roadCatalog.ts";
@@ -95,6 +96,10 @@ export function collectWorldDeliveryScope({
 
     for (const { id, artId } of definitions) {
       const piece = pieceById(id);
+      // Preserve the mall publisher's activation boundary for definitions only.
+      // Its own publisher verifies every chunk, texture and collider; activation
+      // adds the mandatory shell to these ordinary GLB delivery checks.
+      if (piece.model?.asset === SHOPPING_MALL_ID && !shoppingMallDescriptor.ready) continue;
       if (piece.model) includeModel(id, modelAsset(piece.model.asset), true);
       if (piece.road) includeModel(id, roadAsset(piece.road.asset), true);
       const stage = stagingSceneryFor(id);

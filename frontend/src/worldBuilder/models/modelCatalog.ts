@@ -6,6 +6,7 @@ import { loftInterior13Assets } from "./loftInterior13.ts";
 import { fittedCityModels } from "./timesSquareFit.mjs";
 import type { Bounds, Vec3 } from "../roadKit/roadKitCore.ts";
 import type { ModelRole } from "./modelRoles.ts";
+import { shoppingMallAssets } from "./shoppingMallCatalog.ts";
 export type ModelMask = {
   floor: boolean;
   walls: boolean;
@@ -46,6 +47,7 @@ export const MODEL_ASSETS = [
   ...(threeCities.assets as unknown as ModelAsset[]),
   ...transportAssets,
   ...loftInterior13Assets,
+  ...shoppingMallAssets,
 ];
 const modelsById = new Map(MODEL_ASSETS.map((asset) => [asset.id, asset]));
 // The Times Square project carries its fitted surfaces with the full scene.
