@@ -23,6 +23,8 @@ struct Layout {
 pub(crate) struct TeamRaceMap {
     pub team_sizes: Vec<usize>,
     pub deadline_seconds: u32,
+    #[serde(default)]
+    pub rookie_grid: Option<[[f32; 2]; 2]>,
     grid: Vec<[f32; 2]>,
 }
 
@@ -40,7 +42,8 @@ pub(crate) fn race_capacity(map_id: &str) -> usize {
 }
 
 pub(crate) fn has_team_course(map_id: &str, document: &Value) -> bool {
-    team_race_map(map_id).is_some_and(|config| !config.team_sizes.is_empty())
+    team_race_map(map_id).is_some_and(|config|
+        !config.team_sizes.is_empty() || config.rookie_grid.is_some())
         && document.pointer("/authored_layout/objects").and_then(Value::as_array)
             .is_some_and(|rows| rows.iter().any(|row| row["id"].as_str() == Some(&LAYOUT.apron.id) && row["solid"] == true))
 }
@@ -126,7 +129,14 @@ impl Course {
 
     pub fn team_grid(&self, config: &TeamRaceMap, size: usize) -> Option<Vec<[f32; 3]>> {
         if !config.team_sizes.contains(&size) { return None; }
-        let slots = config.grid.get(..size * 2)?;
+        self.race_grid(config.grid.get(..size * 2)?)
+    }
+
+    pub fn rookie_grid(&self, config: &TeamRaceMap) -> Option<Vec<[f32; 3]>> {
+        self.race_grid(config.rookie_grid.as_ref()?)
+    }
+
+    fn race_grid(&self, slots: &[[f32; 2]]) -> Option<Vec<[f32; 3]>> {
         if slots.iter().any(|[x, z]| x.abs() + 3.5 > self.half[0] || z.abs() + 3.5 > self.half[1])
             || slots.iter().enumerate().any(|(i, a)| slots[i + 1..].iter().any(|b|
                 (a[0] - b[0]).abs() < 5.5 && (a[1] - b[1]).abs() < 3.5))

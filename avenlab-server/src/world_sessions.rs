@@ -1,6 +1,6 @@
 //! One immutable map and one isolated Rapier world per occupied game world.
 //! The server's existing 60 Hz scheduler ticks all worlds; idle worlds are dropped.
-mod regional;
+mod regional_land;
 pub(crate) mod parking_support;
 mod horton_signal;
 use crate::{
@@ -14,6 +14,8 @@ use serde_json::json;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{watch};
+
+mod regional;
 
 #[derive(Debug, Clone)]
 pub struct RoundPlayerSnapshot {
@@ -32,7 +34,7 @@ pub struct WorldRuntime {
     // A saved edit may replace a deck while a disconnected driver retains
     // this physics room. Never reconfirm that bay using superseded support.
     pub(crate) saved_parking_support: Option<parking_support::ParkingSupport>,
-    regional: Option<regional::RegionalStream>,
+    regional_land: Option<regional_land::RegionalStream>,
     horton: Option<horton_signal::Signal>,
     pub game: SharedGameState,
     pub physics: PhysicsWorld,
@@ -45,6 +47,7 @@ pub struct WorldRuntime {
     pub(crate) transport: crate::server::friend_transport::Service,
     pub(crate) yard: crate::server::yard::Service,
     pub(crate) club: crate::career_course::Club,
+    regional: regional::Readiness,
 }
 impl WorldRuntime {
     pub fn new(id: usize, map: &str) -> Result<Self, String> {
@@ -58,13 +61,15 @@ impl WorldRuntime {
         let mut game = SharedGameState::new();
         game.room_id = id;
         let mut room = Self::from_parts(game, physics);
-        room.regional = regional::RegionalStream::installed(&room.physics);
+        room.regional_land = regional_land::RegionalStream::installed(&room.physics);
         Ok(room)
     }
     pub fn from_parts(game: SharedGameState, physics: PhysicsWorld) -> Self {
+        let mut regional = regional::Readiness::new(&physics);
+        for id in game.clients.keys() { regional.connect(id); }
         // Editor Test Drive uses the same authored approaches as a shared room.
         let horton = horton_signal::Signal::installed(&physics);
-        Self { game, physics, saved_parking_support: None, regional: None, horton, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
+        Self { game, physics, saved_parking_support: None, regional_land: None, regional, horton, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
             harbor_intel: Default::default(), hub: None, yard: Default::default(), transport: Default::default(), club: Default::default() }
     }
     pub fn enable_hub(&mut self) { self.hub = Some(crate::hub::Hub::default()); }
@@ -143,7 +148,8 @@ impl WorldRuntime {
         if !entity.vehicle_id.as_deref().is_some_and(crate::hub::supports_vehicle) {
             return Err("Choose a supported road car in the garage before getting out.");
         }
-        hub.interact(id, target, entity.vehicle_id.as_deref().unwrap(), self.game.tick, &mut self.physics)?;
+        hub.interact_with_readiness(id, target, entity.vehicle_id.as_deref().unwrap(), self.game.tick, &mut self.physics,
+            |from, to, radius| self.regional.permits_walker(id, from, to, radius))?;
         entity.last_packet = None;
         if hub.walking(id) && let Some(vehicle) = self.physics.vehicles.get_mut(id) { vehicle.rideshare = None; }
         if let Some(frame) = hub.frame(self.game.room_id, self.game.tick, |id| self.game.clients.contains_key(id)) {
@@ -241,12 +247,14 @@ impl WorldRuntime {
         self.game.register_client(id.into(), tx, frame, input);
         self.game.add_entity(id, EntityType::Vehicle);
         self.game.apply_spawn_info(&spawn);
+        self.regional.connect(id);
         spawn.team
     }
     /// No transport remains for a leased practice body. Clear all held intent.
     pub fn detach(&mut self,id:&str){
-        if let Some(stream) = &mut self.regional { stream.forget(id); }
-        if self.club.team_race.as_ref().is_some_and(|heat| heat.holds_grid(id)) {
+        if let Some(stream) = &mut self.regional_land { stream.forget(id); }
+        if self.club.team_race.as_ref().is_some_and(|heat| heat.holds_grid(id)
+            || heat.pending_invite().is_some_and(|invite| invite.guest_player == id)) {
             self.withdraw_team_racer(id);
         }
         self.transport.disconnect(id);
@@ -255,6 +263,9 @@ impl WorldRuntime {
         if let Some(hub) = &mut self.hub { hub.suspend(id); }
         self.harbor_intel.forget_connection(id);
         self.game.unregister_client(id);
+        // Keep a leased body guarded while peers remain in this room. No old
+        // socket readiness survives detach or the later connection rebind.
+        self.regional.connect(id);
         self.physics.suspend_shields(id);
         if let Some(e)=self.game.entities.get_mut(id){e.last_packet=None;}
         if let Some(v)=self.physics.vehicles.get_mut(id){v.throttle=0.0;v.steer=0.0;v.brake=1.0;v.handbrake=0.0;v.ram.cancel();}
@@ -263,9 +274,9 @@ impl WorldRuntime {
     pub fn resume(&mut self,old:&str,new:&str,connection:&crate::server::Connection)->bool{
         if !self.game.entities.contains_key(old)||!self.physics.vehicles.contains_key(old){return false;}
         // Keep the replacement socket's freshly admitted terrain window.
-        let regional = self.regional.take();
+        let regional_land = self.regional_land.take();
         self.leave(new); // Release the temporary admission entity, not the leased body.
-        self.regional = regional;
+        self.regional_land = regional_land;
         if !self.physics.reassign_player(old,new){return false;}
         if let Some(trial) = self.club.trials.remove(old) {
             self.club.trials.insert(new.into(), trial);
@@ -281,10 +292,11 @@ impl WorldRuntime {
         // Admission starts at the team pad. Queue the retained body's terrain
         // before spawn_ready instead of waiting up to six simulation ticks.
         self.update_regional_land(Some(new));
-        true
+        self.regional.remove(old); self.regional.connect(new); true
     }
     pub fn leave(&mut self, id: &str) {
-        if let Some(stream) = &mut self.regional { stream.forget(id); }
+        if let Some(stream) = &mut self.regional_land { stream.forget(id); }
+        self.regional.remove(id);
         self.withdraw_team_racer(id);
         self.club.trials.remove(id);
         self.clear_kayak_seat(id);
@@ -327,6 +339,7 @@ impl WorldRuntime {
         if let Some(current) = self.physics.vehicles.get(id).filter(|_|newly_spawned) {
             self.game.broadcast_vehicle_config(id, current);
         }
+        self.send_regional_state(id);
         let tx = self.game.clients.get(id).ok_or("The connection closed.")?;
         // Map arrives on join/restore or a real map edit; spawning does not reinstall it.
         let _=tx.send(json!({"type":"spawn_ready","player_id":id,"vehicle":vehicle,"map":self.physics.active_map_id(),"newly_spawned":newly_spawned}).to_string());
@@ -416,8 +429,10 @@ impl WorldRuntime {
         // A live map replacement and a late join must see the same wave phase.
         self.physics.simulation_time_s = self.game.tick as f64 / crate::physics::SIMULATION_HZ;
         self.service_yard();
+        self.regional_before_step();
         self.physics.step(SIMULATION_DT);
         if self.game.tick % 6 == 0 { self.stream_regional_land(); self.update_horton(); }
+        self.regional_after_step();
         self.step_career_trials();
         self.service_roadside();
         if self.game.tick % 4 == 0 && let Some(hub) = &mut self.hub {
@@ -426,13 +441,15 @@ impl WorldRuntime {
         self.service_player_rides();
         if let Some(hub) = &mut self.hub {
             hub.service_taxis(&self.physics, self.game.tick, |id| self.yard.at_overflow(id));
-            hub.step(&self.physics, self.game.tick);
+            hub.step_with_readiness(&self.physics, self.game.tick,
+                |id, from, to, radius| self.regional.check_walker(id, from, to, radius));
             if (self.game.tick % 4 == 0 || self.game.hub_frame.is_none())
                 && let Some(frame) = hub.frame(self.game.room_id, self.game.tick, |id| self.game.clients.contains_key(id))
             {
                 self.game.hub_frame = Some(frame.into());
             }
         }
+        self.publish_regional_changes();
         self.harbor_intel.tick(&self.game,&self.physics);
         self.physics.advance_field_service(SIMULATION_DT, |id| self.game.clients.contains_key(id));
         self.physics.advance_guard_boosts(SIMULATION_DT, |id| self.game.clients.contains_key(id));

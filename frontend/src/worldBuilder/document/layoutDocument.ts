@@ -367,7 +367,7 @@ const vector = (value: unknown, min: number, max: number): value is V3 =>
   Array.isArray(value) &&
   value.length === 3 &&
   value.every(
-    (n) => typeof n === "number" && Number.isFinite(n) && n >= min && n <= max,
+    (n) => typeof n === "number" && Number.isFinite(n) && Math.fround(n) >= Math.fround(min) && Math.fround(n) <= Math.fround(max),
   );
 const color = (value: unknown) =>
   typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);

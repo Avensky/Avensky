@@ -334,7 +334,10 @@ impl AuthoredLayout {
                 continue;
             }
             if let Some(road) = &object.road {
-                if let Some(handle) = road.spawn(object,bodies,colliders,origin,groups) { handles.push(handle); }
+                if let Some(handle) = road.spawn(object,bodies,colliders,origin,groups) {
+                    bodies[handle].user_data = (object_index + 1) as u128;
+                    handles.push(handle);
+                }
                 continue;
             }
             if !object.solid || (object.terrain.is_none() && !object.parts.iter().any(|p| p.solid)) { continue; }

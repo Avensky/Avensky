@@ -29,6 +29,8 @@ pub struct Progression {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rideshare_receipt: Option<crate::server::rideshare::Receipt>,
     pub uri_loan: Option<crate::uri::Loan>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) rookie_cup_title: Option<crate::rookie_cup::Title>,
     pub owned: BTreeSet<String>,
     pub equipped: String,
     pub default_hero: String,
@@ -61,6 +63,7 @@ impl Default for Progression {
             freight_receipt: None,
             rideshare_receipt: None,
             uri_loan: None,
+            rookie_cup_title: None,
             owned: BTreeSet::from(["factory".into()]),
             equipped: "factory".into(),
             default_hero: "brz".into(), hero_loadouts: Default::default(),

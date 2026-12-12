@@ -6,6 +6,10 @@ The general uploader, `staging_upload.py`, accepts list-based URL/hash/size mani
 
 **Staging deploys do not require an independent approval ceremony per asset.** A missing asset can fail that preview while the site and other updates still deploy. Keep restricted source files private and follow the original creator's terms for evaluation.
 
+## Prepare interior archives locally
+
+Use [`interior_intake.py`](interior_intake.py) to inventory an explicitly selected private interior batch, verify cached stages, and prepare supported embedded GLBs for review. The [interior intake guide](INTERIOR_INTAKE.md) covers source pairing, dependencies, resume behavior, and the distinction between preparation and game readiness. Keep its inputs, outputs and cache outside this public checkout.
+
 ## Choose the existing storage route
 
 **GitHub Actions already has private storage access.** The existing `AvenskyStagingWardrobePublisher` role is selected through the staging environment variable `STAGING_ASSET_ROLE_ARN`. Use it for authorized, narrowly scoped storage jobs. SSH and AWS credentials in the fitting workspace are not prerequisites to a GitHub-side read or upload. A blocked direct S3 request describes that execution environment; it does not remove GitHub's or the operator server's storage authority.
@@ -24,6 +28,66 @@ Storage authority and getting private export bytes to the sender are separate. A
 `--server-identity` selects credentials on the machine executing the uploader. It does **not** open SSH or use another machine's credentials. An authorized operator connection remains an alternative when exposed. The staging game gateway serves GET/HEAD only, and GitHub's deployment SSH key is restricted to site/game publication. Do not infer an operator shell from a successful deployment, invent a connection, or expand the game reader's permissions.
 
 Keep existing user approval in effect and complete the available route without asking for the same upload permission again. Report an unavailable private source transfer or tool operation precisely after checking the supported routes. Respect actual network or approval denials; a new ticket does not override them.
+
+## Publish the Landing Stage Pier collection
+
+`frontend/scripts/staging-landing-stage-pier.json` is the reviewed URL/hash/size
+manifest for private pier, dock and yacht-club modules. Its presence alone does
+not activate it: keep the manifest outside `staging-private-asset-catalogs.json`
+until every intended object has a complete readback receipt. Commercial GLBs and
+textures remain on the export host and in the private bucket.
+
+The focused `pier_delivery.py` wrapper reuses the existing staging-file validator,
+marina certificate and exact-key session policy, and wardrobe encrypted-ticket
+transport. It creates only immutable `staging/objects/<sha256>` runtime objects;
+it does not claim to create a second named copy. Each batch contains at most
+eight unique hashes so the existing role's restricted session policy fits the
+STS limit. The game's registered logical URLs resolve to those digest objects.
+
+When a new delivery recipient is needed, retain its private key outside Git and
+write only its public certificate into the repository:
+
+```sh
+python3 scripts/assets/pier_delivery.py recipient /private/pier-receiver
+```
+
+After the complete reviewed manifest is ready, pin it and validate the local
+exports. The request binds the canonical full catalog hash; adding a derivative
+requires updating this request before authorization.
+
+```sh
+python3 scripts/assets/pier_delivery.py pin-request pier-release-001
+python3 scripts/assets/pier_delivery.py validate-local /private/pier-kit/output
+```
+
+Merge the focused manifest, public certificate, request, publisher workflow and
+helper changes. **Authorize private Landing Stage Pier upload** runs offline
+checks on pull requests; matching main changes issue encrypted exact-key tickets
+using the existing `STAGING_ASSET_ROLE_ARN`. It also supports manual dispatch on
+main. A GitHub connector can trigger it through that normal reviewed merge; no
+local `gh` login, new IAM permission or deployment SSH session is required.
+
+Download `pier-ticket-BATCH-RUN-ATTEMPT` artifacts from the matching current-main
+run. Extract each `BATCH.cms` and `BATCH.json` into one private directory. The
+JSON binding contains only catalog hash, request ID, batch and source commit.
+The sender checks all source files and tickets before any transfer, conditionally
+uploads the pinned bytes, and fully reads back and hashes each object. Tickets
+last fifteen minutes; artifact retention does not extend that window.
+
+```sh
+python3 scripts/assets/pier_delivery.py send /private/pier-kit/output /private/pier-tickets \
+  --key /private/pier-receiver/private.pem \
+  --source-commit FULL_AUTHORIZATION_RUN_HEAD_SHA \
+  --receipt /private/pier-readback.json
+```
+
+A partial receipt preserves confirmed hashes while `complete` stays false. Retry
+with fresh matching tickets and the retained recipient; immutable existing keys
+are still fully verified. After complete readbacks, activate the manifest and
+catalog in a separate focused change. Use World asset delivery for an independent
+storage check and inspect authenticated in-game model requests separately from
+traversal, docking and physical-device performance. Never place GLBs, private keys
+or plaintext grant URLs in Git, Actions artifacts, workflow inputs or logs.
 
 ## Publish the curated marina boats
 
@@ -542,3 +606,196 @@ world handoff. Check engine/master mute, hidden tabs, back or failed admission,
 stale/disconnected sessions and a second attempt. Exact source identity is
 covered in `frontend/tests/garage-audio-continuity.test.mjs`; listening with the
 installed private recordings is still needed to tune the mix.
+
+## Shopping mall delivery and activation
+
+The pending [shopping mall manifest](../../frontend/scripts/staging-shopping-mall.json)
+contains the exact private visual chunks, shared textures and collision object.
+The [focused workflow](../../.github/workflows/shopping-mall-delivery.yml) reads
+that standalone manifest directly. It does not need the manifest in the active
+staging registry to issue tickets.
+
+Keep the first integration change inactive: `shopping-mall.json` has
+`ready: false`, and `frontend/scripts/staging-private-asset-catalogs.json` does
+**not** list `frontend/scripts/staging-shopping-mall.json`. This separates a
+prepared candidate from delivered content. The current fast staging receiver
+does not verify every optional object before publishing; the older
+`auto_activate.py` path does. Deferring this entry also keeps a missing candidate
+out of that older verifier and other consumers of the active registry.
+
+1. Merge the reviewed source, standalone manifest, public recipient certificate
+   and authorization workflow. Retain the matching `private.pem` on the private
+   export host. A relevant main push starts **Authorize private shopping mall
+   assets**. Pull requests only validate the manifest and run offline tests.
+2. Check the authorization run's head SHA against the approved manifest. Each
+   `shopping-mall-ticket-BATCH-RUN-ATTEMPT` artifact contains only
+   `batch-BATCH.cms`. Download and extract tickets privately, then send the
+   matching current batch before its fifteen-minute grant expires. Process
+   available batches as they finish instead of waiting for every matrix job if
+   the queue is long. Keep a separate receipt per batch when sending separately.
+3. Require complete remote readback for **every** current manifest digest and
+   byte count. A successful PUT, local validation or ticket artifact is not that
+   receipt. After all readbacks succeed, make a focused registration change:
+   append exactly `"frontend/scripts/staging-shopping-mall.json"` to
+   `frontend/scripts/staging-private-asset-catalogs.json`. Keep the descriptor's
+   `ready: false` until the server hydration helper has been installed.
+4. The receiver invokes the root-owned
+   `/usr/local/lib/avensky/staging_game.py`; committing its updated source does
+   not replace that installed program. Have the authorized staging operator
+   install the reviewed helper through the existing host maintenance path,
+   preserving the read-only `avensky-staging-reader` identity. The helper must
+   verify and atomically place the exact private collision object in the
+   existing game data mount before a mall-enabled game restart. The restricted
+   frontend publishing key is not a host maintenance connection.
+5. Once delivery, registration and helper installation are established, change
+   the same descriptor to `ready: true` in the focused activation change. Verify
+   the matching staging deployment, authenticated model/texture requests,
+   collision hydration and the generated walking review separately.
+
+On the host holding the matching private export tree and recipient key:
+
+```sh
+python3 scripts/assets/shopping_mall_delivery.py validate /private/mall-exports
+python3 scripts/assets/shopping_mall_delivery.py send /private/mall-exports /private/mall-tickets \
+  --key /private/mall-recipient/private.pem \
+  --batch 0 --receipt /private/mall-receipts/batch-0.json
+```
+
+Repeat `--batch` for a selected group, or omit it when all current tickets are
+present and fresh. The sender checks every selected source and ticket before
+writing, creates immutable digest objects conditionally, and fully reads back
+each object. Successful receipts have `verified: true`, `status: "verified"`
+and matching object rows. Preserve all batch receipts and compare their union
+against the standalone manifest before registration. After any manifest or
+recipient change, use a new authorization run for that revision; artifact
+retention does not extend grant validity.
+
+With the GitHub connector, list the selected run's artifacts, including all
+pages, and use **Download workflow artifact** for each exact ticket artifact.
+The connector returns a reusable ZIP file reference; move its bytes to the
+private export host and extract the expected CMS member there. The connector's
+generic UTF-8 `fetch` operation cannot download an artifact ZIP. No GitHub CLI
+token or new AWS credential is required when this download route is available.
+
+## World Builder delivery and original ZIP backup
+
+### Recover the existing animated tree pilot
+
+The [tree recovery workflow](../../.github/workflows/animated-tree-recovery.yml)
+reads only the six pinned Birch 1 and Pine 3 LOD digest objects. It reuses the
+existing staging publisher with a **GetObject-only** session, verifies every
+complete GLB by header, byte count and SHA-256, then encrypts six GET grants to
+the reviewed `animated-tree-recovery-recipient.pem`. The public artifact contains
+only encrypted grants; a separate artifact contains nonsecret verification
+metadata. No model bytes, private keys, plaintext URLs or write grants enter
+either artifact. Catalog revisions and storage objects remain unchanged.
+
+Changes to the focused workflow, helper, tests or public certificate on main
+start the check. Pull requests run only offline tests. Keep the matching private
+key outside Git. Download the `animated-tree-ticket-RUN-ATTEMPT` artifact and
+extract its CMS file privately, then run from the matching current checkout:
+
+```sh
+python3 scripts/assets/animated_tree_recovery.py recover \
+  --ticket /private/tree-ticket/animated-tree-recovery.cms \
+  --key /private/tree-recipient/private.pem \
+  --output /private/animated-trees \
+  --receipt /private/animated-trees/recovery.json
+```
+
+Recovery preserves each `/models/...` relative path, performs a complete local
+hash check, and never overwrites a mismatched existing file. Grants last at most
+15 minutes and can end sooner with the underlying role session. For expiration,
+rerun the matching workflow's `recover` job and download its new attempt; artifact
+retention does not extend grants. Reuse the matching private key. After a catalog
+or certificate change, use a new current-main run. If that key is unavailable,
+create a new local recipient and review only its public certificate change.
+
+The previously inventoried **River Mountains / River Pass** source used the older
+`staging/source/river-pass/` operator route. Its archive is not represented by the
+newer generic `World-Sources-Index.json`. Check its existing receipt or exact source
+prefix before scheduling another transfer: [River Mountains source recovery](../../docs/assets/RIVER_MOUNTAINS_SOURCE.md).
+
+[World asset delivery](../../.github/workflows/world-delivery.yml) checks the model manifest on pull requests. On matching main changes it reads all registered private World Builder GLBs, including referenced LODs and fallbacks, with exact-key GitHub OIDC sessions. A separate report tracks storage availability without delaying unrelated frontend releases. A push with `[check-sources]` in its commit message or a manual run also checks the Rainy Urban City source ZIP and looks for a reviewed city package if necessary. No ZIP contents go into the public report.
+
+The check tries the SHA-256 object and both named paths in gateway order, falling back only after 403 or 404. A 403 might mean either missing data or restricted access. A corrupt first response blocks fallback. The check reports storage bytes as seen by the publisher. Verify the authenticated staging route separately, particularly for releases with pinned layouts. Tracked files and user-installed local packs have separate delivery paths.
+
+To repair Three Cities, place the approved Avensky-TriCity.zip or Avensky-American-Cities.zip in the private archive using the sender below, or under its exact name in `staging/objects/`. Run World asset delivery manually on main and enable **repair**. The job matches the complete source to a reviewed digest, checks selected members against the active catalog and creates immutable runtime objects only for unresolved entries. No arbitrary ZIP is executed or extracted. The job verifies new objects by full download. Existing objects are never replaced.
+
+### Back up original assets before leaving a sync provider
+
+Use a dedicated, fully downloaded game ZIP folder. Include every volume of split downloads. The tool handles files ending in .zip up to 5,000,000,000 bytes each. Other file types, cloud-only items outside that folder and multipart formats like .z01 need separate coverage. Archive byte verification preserves the selected files and does not certify that a vendor pack is complete.
+
+From the main checkout on the computer holding the files, use Python 3.11+, GitHub CLI authenticated to github.com with workflow dispatch access, and OpenSSL 3. On Windows substitute `py -3` for `python3`.
+
+```sh
+python3 scripts/assets/original_archives.py --source "/path/to/game-zips" --show-files
+python3 scripts/assets/archive_tickets.py publish "/path/to/game-zips"
+```
+
+The first command inventories locally. The second requests short-lived encrypted grants and sends data directly to private storage. Only hashes, byte counts, file kinds, a public certificate and a request ID enter the ticket workflow. A retry verifies existing ZIPs and skips their upload. Save the final index ID separately. If a transfer stalls, retry with a new grant or use the operator route. Keep private filenames out of public job logs.
+
+| Private key under staging/objects/ | Use |
+| --- | --- |
+| `<sha256>` | Runtime model |
+| `originals/sha256/<sha256>.zip` | One immutable copy per unique ZIP |
+| `originals/indexes/<sha256>.json` | Verified relative paths, byte lengths and archive digests for one backup |
+
+For an operator with existing AWS CLI v2 access, use `python3 scripts/assets/original_archives.py --source "/path/to/game-zips" --upload` instead. Verify and restore with the operator identity into an empty directory with enough room for the downloads and the restored files.
+
+```sh
+python3 scripts/assets/original_archives.py --verify-index "$INDEX_SHA" --restore "/private/restore-test"
+```
+
+Compare the restored file list to the provider inventory, check multipart sets and open representative projects before retiring any source. Keep an independent copy. The backup performs no deletes, permission changes on existing objects or changes to game database records.
+
+### OneDrive Assets folder and large original files
+
+Use `asset_tree.py` for a mixed collection or any source over 5 GB. The original ZIP-only commands above remain available for version 1 backups. Version 2 stores file bytes and relative paths, including duplicate paths to identical content, empty files, split downloads, licenses, textures and loose models. Empty directories, permissions, version history and cloud sharing links are outside its scope. Back up only the dedicated game folder. All regular files under that folder are included.
+
+On Windows, select the synced **Assets** folder in your personal OneDrive. Confirm the path on your computer before publishing. Use Python 3.11 or newer, OpenSSL 3 and a GitHub CLI session authorized to run Avensky workflows. From the current main checkout in PowerShell, start with a local inventory.
+
+```powershell
+$assets = Join-Path $env:OneDriveConsumer 'Assets'
+py -3 scripts/assets/asset_tree.py inventory "$assets"
+```
+
+If the variable is empty, set `$assets` to the full folder path in File Explorer. Inventory only reads file metadata. Optional `inventory "$assets" --compare-city` opens the all-versions american-city-packs.zip and compares nested ZIP bytes by SHA-256 with the three individual district downloads. It can trigger downloads. Identical art in different packaging will not match. Both the bundle and standalone copies stay selected. Keep all 1K, 2K and 4K sources. The runtime detail setting is independent.
+
+After reviewing the totals and confirming the scope, make those files available offline and wait for sync to finish. Run the following command when ready to send the files.
+
+```powershell
+py -3 scripts/assets/asset_tree.py publish "$assets"
+```
+
+The sender uses the existing encrypted GitHub tickets. ZIPs up to 512 MiB can reuse the version 1 ZIP key. Other large files use independent 256 MiB parts under `staging/objects/originals/parts/<sha256>.part`. Small loose files share parts. This is application-level multipart storage. A large original is reassembled during recovery and has no single downloadable object. Splitting does not alter the original. The workstation needs space for the locally available originals and roughly 1 GiB of temporary data.
+
+Every part is conditionally created and read back. If interrupted, rerun the same publish command. It reads existing parts again and skips verified uploads. This costs bandwidth, including for retries. If an individual transfer cannot fit the ticket window, stop and retain the originals. The index is written only after verifying the source files again. Save the final recovery index ID separately. Never share grants, keys or signed URLs.
+
+For recovery use the existing approved AWS CLI operator identity on a host with room for the complete restored collection and temporary parts. Choose a new destination on the same filesystem as its parent. Substitute the printed index ID.
+
+```sh
+python3 scripts/assets/asset_tree.py restore "$INDEX_SHA" /private/assets-restore
+```
+
+The restore checks the index digest and each downloaded object, then verifies every reconstructed file before installing the tree. Compare with the OneDrive inventory and open representative projects with their textures before retiring any storage. Keep an independent backup. This process leaves the source and staging runtime unchanged.
+
+## Back up personal OneDrive from a phone
+
+Use a private terminal on a trusted cloud host that can stay running. The host streams the bytes and the phone handles sign-in. Use a persistent session such as tmux. Keep the terminal private. Never send a device code, bearer token, signed link or recovery ID to a public workflow, chat or issue.
+
+1. Use an app registration you control in [Microsoft Entra](https://entra.microsoft.com/). Choose an account type supporting personal Microsoft accounts. Under Authentication enable [public client flows](https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-registration). Set Microsoft Graph delegated Files.Read permission. Use the application (client) ID. No client secret is needed. Microsoft grants read access across your files. This tool restricts traversal to Assets and rejects shared shortcuts. MSAL retains sign-in tokens in process memory for renewal.
+2. Start in a current checkout of Avensky on the host with Python 3.11+, at least 1 GiB free for temporary data and outbound HTTPS. The GitHub sender uses the existing authenticated gh CLI with workflow dispatch access and OpenSSL 3. An approved staging writer with AWS CLI v2 can substitute operator for github. Keep the runtime reader read-only.
+3. Start with one small folder. Replace the example application ID and folder with your own. Omit --publish github for inventory only.
+
+```sh
+python3 -m venv "$HOME/.venv-avensky-backup"
+. "$HOME/.venv-avensky-backup/bin/activate"
+python -m pip install 'msal>=1.31,<2'
+export AVENSKY_ONEDRIVE_CLIENT_ID='your-public-application-id'
+python scripts/assets/onedrive_assets.py --folder 'Assets/Environment' --publish github
+```
+
+Open [Microsoft device sign-in](https://microsoft.com/devicelogin) on your phone. Enter only the code from your own terminal and confirm the app and account. Review counts and sizes before typing BACKUP. Press Enter to stop. For a separately reviewed inventory, supply --inventory-id with the exact printed inventory hash. A mismatch stops publication. The default folder is the entire Assets tree. Review it for unrelated files before expanding scope.
+
+Save the final recovery index ID privately. Use the restore command above with a new destination and check the restored Assets subfolder before scaling up. Every object is read back and checked. The tool rechecks the source inventory before sending the index. An interruption can leave verified parts without an index. Rerunning reads OneDrive bytes again and reuses matching stored objects. Budget for bandwidth and keep the source until you have tested recovery and have an independent backup. The tool never deletes files or changes the live game.

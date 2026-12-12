@@ -256,8 +256,8 @@ export function bindStackLegends(root: Object3D) {
       ctx.fillStyle = black; ctx.fillRect(4,210,212,74);
       if (powered) {
         const now = new Date(minute*60000);
-        ctx.fillStyle = amber; ctx.font = "bold 61px monospace";
-        ctx.fillText(`${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`,110,250);
+        ctx.fillStyle = amber; ctx.font = "bold 77px monospace";
+        ctx.fillText(`${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`,110,251,206);
       }
       function disc(x:number,y:number,r:number,color:string) {
         ctx!.fillStyle = color; ctx!.beginPath(); ctx!.arc(x,y,r,0,2*Math.PI); ctx!.fill();

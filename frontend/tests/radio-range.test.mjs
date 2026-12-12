@@ -58,7 +58,10 @@ test("radio range follows the local listener independently of the HUD and camera
       expectRange(false, "marine vehicle");
       snapshot({ ...car, vehicle_id: null });
       expectRange(false, "unassigned vehicle");
+      localStorage.setItem("avenlab.radio.station.v1", "midnight-pass");
       snapshot({ ...car, kind: "car" });
+      assert.equal(radio.useRadioStore.getState().stationId,"midnight-pass");
+      assert.equal(radio.useRadioStore.getState().trackCount > 0,true);
       expectRange(true, "legacy car snapshots");
       snapshot({ ...car, health: { defeated: true } });
       expectRange(false, "recovery");
@@ -202,7 +205,7 @@ test("radio range follows the local listener independently of the HUD and camera
       }
       ui.setState({ screen: "main" });
       expectRange(true, "back in the garage car");
-      assert.equal(speaker.paused, true, "logging out clears the previous session's resume request");
+      assert.ok(radio.useRadioStore.getState().powered, "boarding preserves the saved power choice");
       garage.getState().park();
       expectRange(false, "parked and got out");
       garage.getState().start();

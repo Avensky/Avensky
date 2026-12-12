@@ -51,7 +51,7 @@ export function CareerJobsPanel({ daily }: { daily: boolean }) {
     setStatus("");
     try {
       useInputStore.getState().releaseControls();
-      const target = action.startsWith("team_race_") ? raceWorld : world;
+      const target = action.startsWith("team_race_") || action.startsWith("rookie_cup_") ? raceWorld : world;
       const result = await requestSocial(action, { world_id: target, ...fields });
       if (world !== undefined && "trial" in result && currentStagingMarina(useSocialStore.getState().view)?.id === world) {
         receiveCareerTrial(result.trial, world);
@@ -63,6 +63,7 @@ export function CareerJobsPanel({ daily }: { daily: boolean }) {
       if (action === "career_daily_claim" && typeof result.avb === "number") {
         setStatus(`Daily check-in earned +${formatAvenBits(result.avb)}.`);
       }
+      if (action === "rookie_cup_decline") setStatus("Rookie Cup invite declined.");
       confirm(null);
       if (drive && current === target) {
         useGameStore.setState({ camera: "DEFAULT" });
@@ -134,6 +135,8 @@ export function CareerJobsPanel({ daily }: { daily: boolean }) {
         <p>One reward per activity per day. Resets at midnight UTC.</p>
       </div>
     </> : !daily && <>
+      <TeamRacePanel world={raceWorld} disabled={!signedIn || busy || Boolean(active && active.activity !== "team_race")}
+        rookieCup title={profile?.progression?.rookie_cup_title} action={send}/>
       {receipt && <p className="jobs-receipt" role="status">{activities[receipt.activity]} · +{formatAvenBits(receipt.avb)}
         {receipt.bonus > 0 && ` including ${formatAvenBits(receipt.bonus)} bonus`}
         {receipt.lap_ms !== null && ` · ${lapTime(receipt.lap_ms)}`}</p>}

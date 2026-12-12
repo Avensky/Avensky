@@ -2,10 +2,11 @@ name: World Builder placement
 on:
   pull_request:
     paths:
+      - "scripts/ci/development-scope*.mjs"
       - 'frontend/src/worldBuilder/**'
       - 'avenlab-server/src/server/parking*.rs'
       - 'avenlab-server/src/server/tests/parking.rs'
-      - 'avenlab-server/src/world_sessions/regional.rs'
+      - 'avenlab-server/src/world_sessions/regional_land.rs'
       - 'avenlab-server/src/world_sessions/horton_signal.rs'
       - 'frontend/src/net/regionalLand.ts'
       - 'frontend/tests/unified-*.test.mjs'
@@ -14,6 +15,51 @@ on:
       - 'scripts/prepare-unified-world-sectors.mjs'
       - 'frontend/src/world/*hreeCity*.ts*'
       - 'frontend/src/world/CityScene.tsx'
+      - 'frontend/src/world/regional*.ts'
+      - 'frontend/src/world/regional*.tsx'
+      - 'frontend/src/world/Regional*.tsx'
+      - 'frontend/src/net/regionalStreamClient.ts'
+      - 'frontend/src/net/rustSocket.ts'
+      - 'frontend/src/store/world/regionalStreamStore.ts'
+      - 'frontend/src/game/modes/tools/worldEntryReadiness.ts'
+      - 'frontend/src/game/GameUI.tsx'
+      - 'frontend/tests/regional-*.test.mjs'
+      - 'frontend/tests/fixtures/regional-contract.json'
+      - 'frontend/tests/fixtures/regional-remote-contract.json'
+      - 'frontend/tests/fixtures/regional-model-contract.json'
+      - 'frontend/tests/fixtures/regional-coastal-route.json'
+      - 'frontend/tests/fixtures/regional-payloads/**'
+      - 'frontend/tests/helpers/regionalPayloadGateway.mjs'
+      - 'frontend/tests/helpers/regionalDriverSession.mjs'
+      - 'frontend/tests/helpers/projectIndexedDB.mjs'
+      - 'frontend/tests/helpers/weatherGl.mjs'
+      - 'frontend/scripts/staging-regional-payloads.json'
+      - 'scripts/build-regional-contract.mjs'
+      - 'scripts/build-regional-model-catalog.mjs'
+      - 'avenlab-server/src/assets/models/regional-model-dependencies.json'
+      - 'avenlab-server/src/assets/models/commercial-buildings.json'
+      - 'avenlab-server/src/assets/models/landing-stage-pier.json'
+      - 'frontend/tests/landing-stage-*.test.mjs'
+      - 'frontend/tests/yacht-club-amenities.test.mjs'
+      - 'avenlab-server/src/assets/models/loft-interior-13.json'
+      - 'frontend/tests/loft-interior-13*.test.mjs'
+      - 'scripts/assets/prepare_loft_interior13.py'
+      - 'scripts/capture-loft-interior13.mjs'
+      - 'avenlab-server/src/assets/roads/road-colliders.json'
+      - 'scripts/check-regional-models.mjs'
+      - 'scripts/capture-regional-coastal.mjs'
+      - 'frontend/scripts/exact-regional-catalogs.mts'
+      - 'avenlab-server/src/world/regional_manifest.rs'
+      - 'avenlab-server/src/server/tests/regional.rs'
+      - 'avenlab-server/src/world_sessions.rs'
+      - 'avenlab-server/src/world_sessions/**'
+      - 'avenlab-server/src/hub.rs'
+      - 'avenlab-server/src/net.rs'
+      - 'avenlab-server/src/server.rs'
+      - 'avenlab-server/src/server/alpha_sessions.rs'
+      - 'deploy/staging-access/regional-readiness.test.mjs'
+      - 'deploy/staging-access/regional-coastal.test.mjs'
+      - 'deploy/staging-access/coastal-surface-measurement*.mjs'
       - 'frontend/src/store/presentation/renderSettingsStore.ts'
       - 'frontend/src/game/alpha/ModeSelection.tsx'
       - 'frontend/scripts/staging-tricity-models.json'
@@ -22,6 +68,11 @@ on:
       - 'frontend/tests/city-service-routes.test.mjs'
       - 'frontend/tests/city-street-signals.test.mjs'
       - 'frontend/tests/world-scene-kits.test.mjs'
+      - 'frontend/tests/shopping-mall-*.test.mjs'
+      - 'frontend/scripts/staging-shopping-mall.json'
+      - 'avenlab-server/src/assets/models/shopping-mall.json'
+      - 'avenlab-server/src/world/shopping_mall.rs'
+      - 'avenlab-server/src/world/shopping_mall_replay.rs'
       - 'frontend/src/world/streetLampBatch.ts'
       - 'frontend/src/world/StreetLampLighting.tsx'
       - 'deploy/staging-access/three-cities-drive.test.mjs'
@@ -86,8 +137,19 @@ on:
       - 'frontend/tests/park-pond.test.mjs'
       - 'frontend/tests/waterfront-*.test.mjs'
       - 'frontend/tests/inland-water.test.mjs'
-      - 'frontend/tests/river-valley.test.mjs'
+      - 'frontend/tests/river-*.test.mjs'
       - '.github/workflows/world-builder-placement.yml'
+      - 'avenlab-server/Cargo.*'
+      - 'avenlab-server/src/main.rs'
+      - 'avenlab-server/src/server_modules.rs'
+      - 'avenlab-server/src/server_runtime.rs'
+      - 'avenlab-server/src/public_fixture_main.rs'
+      - 'avenlab-server/tests/fixtures/public-mall-*.json'
+# A newer commit supersedes only this PR's checks. Manual runs stay independent.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 jobs:
@@ -103,7 +165,18 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm --prefix frontend ci
+      - run: npm --prefix frontend ci --prefer-offline
+      - name: Check coastal support measurement precision
+        run: node --test deploy/staging-access/coastal-surface-measurement.test.mjs
+      - name: Verify private mall contracts and editable placement
+        working-directory: frontend
+        run: node --test tests/shopping-mall-*.test.mjs
+      - name: Verify regional source contracts, residency and rendered readiness
+        working-directory: frontend
+        run: |
+          node ../scripts/build-regional-model-catalog.mjs --check
+          node ../scripts/build-regional-contract.mjs --check
+          node --test --test-concurrency=2 tests/regional-*.test.mjs
       - run: node scripts/build-three-city-properties.mjs --check
       - run: node scripts/build-binational-practice.mjs --check
       - run: node scripts/prepare-unified-world-sectors.mjs --check
@@ -123,8 +196,10 @@ jobs:
           tests/west-ridge-*.test.mjs tests/installed-driving-worlds.test.mjs tests/installed-world-catalog.test.mjs
           tests/world-tree-detail.test.mjs tests/terrain-surface.test.mjs tests/world-structure-trim.test.mjs
           tests/world-fixture-*.test.mjs tests/world-transport.test.mjs
-          tests/lake-*.test.mjs tests/park-pond.test.mjs tests/inland-water.test.mjs tests/installed-lake-aster.test.mjs tests/river-valley.test.mjs
+          tests/lake-*.test.mjs tests/park-pond.test.mjs tests/inland-water.test.mjs tests/installed-lake-aster.test.mjs tests/river-*.test.mjs
           tests/waterfront-*.test.mjs
+          tests/landing-stage-*.test.mjs
+          tests/yacht-club-amenities.test.mjs
           tests/alpine-circuit.test.mjs tests/world-airfield.test.mjs tests/world-crossings.test.mjs tests/crossing-*.test.mjs tests/geo-*.test.mjs tests/weather-submerged-road.test.mjs tests/harbor-drawbridge-art.test.mjs tests/world-downtown.test.mjs tests/world-parcels.test.mjs tests/downtown-rooftop-*.test.mjs tests/world-regional.test.mjs tests/world-pine-lod.test.mjs tests/scenic-road.test.mjs tests/terrain-cuts.test.mjs
           tests/excavation.test.mjs tests/excavation-controls.test.mjs tests/route-mobile.test.mjs tests/minimap-visibility.test.mjs
           tests/authored-world-destruction.test.mjs tests/destroyed-assets.test.mjs tests/world-layout.test.mjs
@@ -138,6 +213,9 @@ jobs:
       - name: Check Three Cities arrival and driver display preferences
         working-directory: frontend
         run: node --test --test-name-pattern='Three Cities opens' tests/debug-menu.test.mjs
+      - name: Check loft placement, saved furniture and walking clearance
+        working-directory: frontend
+        run: node --test --test-concurrency=1 tests/loft-interior-13*.test.mjs
 
   three-cities-server:
     runs-on: ubuntu-latest
@@ -145,20 +223,84 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
-      - name: Verify district spawns, individual building colliders and the P1 ramp
-        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml three_cities
-      - run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml -- regional_land regional_entry regional_rally_frs horton_signal world_resume parking_is_exclusive regional_curb_parking parking_rules
-      - run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
-      - name: Verify mixed regional terrain clients in a shared room
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Check for presentation-only changes
+        id: scope
         env:
-          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ci/development-scope.mjs >> "$GITHUB_OUTPUT"
+      - if: steps.scope.outputs.server != 'false'
+        run: npm --prefix frontend ci --prefer-offline
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.scope.outputs.server != 'false'
+      - name: Identify Rust compiler
+        if: steps.scope.outputs.server != 'false'
+        id: rust
+        run: echo "id=$(rustc -vV | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Reuse registry downloads and compiled dependencies
+        if: steps.scope.outputs.server != 'false'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            avenlab-server/target/release/deps
+            avenlab-server/target/release/build
+            avenlab-server/target/release/.fingerprint
+            !avenlab-server/target/release/build/avenlab-server*
+            !avenlab-server/target/release/deps/*avenlab*
+            !avenlab-server/target/release/.fingerprint/avenlab-*
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-release-${{ steps.rust.outputs.id }}-${{ hashFiles('avenlab-server/Cargo.lock', 'avenlab-server/Cargo.toml') }}
+      - name: Verify district spawns, individual building colliders and the P1 ramp
+        if: steps.scope.outputs.server != 'false'
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml three_cities
+      - name: Verify regional candidate admission and preservation on failure
+        if: steps.scope.outputs.server != 'false'
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional
+      - name: Verify native pier decks and guardrails
+        if: steps.scope.outputs.server != 'false'
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml landing_stage
+      - name: Verify native loft collision cooking and walking
+        if: steps.scope.outputs.server != 'false'
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml loft
+      - if: steps.scope.outputs.server != 'false'
+        run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml --features public-integration-server --bin avensky-public-fixture-server
+      - name: Drive regional readiness, failure recovery and reconnect with two players
+        if: steps.scope.outputs.server != 'false'
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
+        run: node --test deploy/staging-access/regional-readiness.test.mjs
+      - name: Drive verified remote payloads, bounded retry and warm reconnect with two players
+        if: steps.scope.outputs.server != 'false'
+        working-directory: frontend
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
+        run: node --test tests/regional-payload-readiness.test.mjs
+      - name: Drive the connected coastal climb and warm return with two players
+        if: steps.scope.outputs.server != 'false'
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
+        run: node --test deploy/staging-access/regional-coastal.test.mjs
+      - if: steps.scope.outputs.server != 'false'
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml -- regional_land regional_entry regional_rally_frs horton_signal world_resume parking_is_exclusive regional_curb_parking parking_rules
+      - name: Verify mixed regional terrain clients in a shared room
+        if: steps.scope.outputs.server != 'false'
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
         run: node --test --test-concurrency=1 deploy/staging-access/regional-land.test.mjs deploy/staging-access/regional-crossing.test.mjs
       - name: Drive the district starts, underground ramps and four-lane viaduct with two players
+        if: steps.scope.outputs.server != 'false'
         env:
-          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
         run: node --test --test-concurrency=1 deploy/staging-access/three-cities-drive.test.mjs deploy/staging-access/three-cities-basement-drive.test.mjs deploy/staging-access/three-cities-viaduct-drive.test.mjs

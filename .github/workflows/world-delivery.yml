@@ -1,0 +1,98 @@
+name: World asset delivery
+on:
+  pull_request:
+    paths: &paths
+      - '.github/workflows/world-delivery.yml'
+      - 'scripts/world-delivery-scope.mjs'
+      - 'scripts/world-delivery-scope.test.mjs'
+      - 'scripts/assets/world_delivery.py'
+      - 'scripts/assets/test_world_delivery.py'
+      - 'frontend/scripts/staging-*.json'
+      - 'frontend/src/worldBuilder/models/**'
+      - 'frontend/src/worldBuilder/props/**'
+      - 'frontend/src/worldBuilder/document/layoutDocument.ts'
+      - 'frontend/src/worldBuilder/mapKit/catalog.ts'
+      - 'frontend/src/worldBuilder/roads/roadCatalog.ts'
+      - 'frontend/src/store/selection/generated/maps.json'
+      - 'avenlab-server/src/assets/models/**'
+      - 'avenlab-server/src/assets/blocks/*_colliders.json'
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+    inputs:
+      repair:
+        description: Restore missing Three Cities models from a verified private ZIP
+        type: boolean
+        default: false
+permissions: {}
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          node --test scripts/world-delivery-scope.test.mjs
+          node scripts/world-delivery-scope.mjs > scope.json
+          python3 scripts/assets/world_delivery.py scope.json --validate
+          python3 -m unittest discover -s scripts/assets -p test_world_delivery.py
+  configuration:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: catalog
+    runs-on: ubuntu-latest
+    environment: staging
+    outputs:
+      role: ${{ steps.role.outputs.arn }}
+    steps:
+      - id: role
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          [[ "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$ ]]
+          echo "arn=$ROLE" >> "$GITHUB_OUTPUT"
+  delivery:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Resolve models without storage credentials
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          node scripts/world-delivery-scope.mjs > scope.json
+          python3 -m pip install --disable-pip-version-check 'boto3==1.44.17' 'botocore==1.44.17'
+      - name: Verify all registered private World Builder models
+        env:
+          AWS_EC2_METADATA_DISABLED: 'true'
+          ROLE: ${{ needs.configuration.outputs.role }}
+          CHECK_SOURCES: ${{ contains(github.event.head_commit.message, '[check-sources]') && 'yes' || '' }}
+          REPAIR: ${{ inputs.repair }}
+        run: |
+          flags=()
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || -n "$CHECK_SOURCES" ]]; then flags+=(--check-sources); fi
+          if [[ "$REPAIR" == true ]]; then flags+=(--repair); fi
+          python3 scripts/assets/world_delivery.py scope.json "${flags[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('world-delivery.json') != ''
+        with:
+          name: world-delivery
+          path: world-delivery.json
+          retention-days: 14

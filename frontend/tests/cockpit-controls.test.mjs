@@ -367,7 +367,11 @@ test("cockpit requests use one packed input field and preserve menu/input owners
     );
     await t.test(
       "controller tab navigation reaches stalks and emits their own modes, with B closing without handbrake leakage",
-      async () => {
+      async (t) => {
+        // These actions share one live snapshot. Slow DOM work between tabs
+        // must not age it past the 500 ms stale-input cutoff in this subtest.
+        const now = performance.now();
+        t.mock.method(performance, "now", () => now);
         await act(async () => {
           const snap = network.getState().snapshot;
           network

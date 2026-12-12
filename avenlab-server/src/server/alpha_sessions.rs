@@ -873,6 +873,7 @@ impl Server {
         let _ = connection
             .tx
             .send(packet);
+        runtime.lock().await.send_regional_state(player);
         Ok(json!({"world_id":world.id,"map":world.map,"applied":true}))
     }
     pub async fn maintain_alpha(&self) {

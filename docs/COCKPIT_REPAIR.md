@@ -20,11 +20,13 @@ separately from confirmed fixes.
 
 ## BRZ driver controls and forward rendering
 
-The in-car instrument surface shares the FR-S dashboard’s dial calibration,
-dual speed scale and tachometer marks. A first fit put the digital display
-behind the top of the steering wheel. The revised dial groups speed and gear
-above the hub, leaves the outer RPM graduations clear and retains the clock,
-fuel, temperature, warning lights, center vents and three separate pods.
+The FR-S tachometer has two dedicated windows. Gear sits on the middle
+right and digital speed sits at the bottom center. Both square-cornered
+windows are 30 design units high and use the same amber digits. The fixed
+face holds the longer ticks. Fuel and coolant warnings use the live layer
+and change brightness twice per second while active. Reduced motion keeps
+the warning arcs steady. The optional dual scale adds the selected unit
+beside the digits. The clock stays to the left of the hazard switch.
 
 [Manual mode](ROAD_GEARING.md) is optional. The BRZ and FR-S use the
 same six-speed H pattern with automatic shift assistance or manual input.
@@ -403,9 +405,12 @@ outer housings, placed above the measured vent top. Their large values and
 labels remain the primary readings; detailed temperature and status information
 is available on the car's screen and in Controls.
 
-NAV, RADIO and CAR render on the authored head-unit screen. Its input regions
-use the same UV bounds as its visible tabs. When those tabs are too small for
-touch, tapping the screen opens the full control panel. The compact radio uses
+The head unit uses the whole glass for the selected page. Tapping navigation
+opens the phone road map with the same destination. Other pages open their
+full controls except for the painted rating buttons when both targets are
+at least 44 CSS pixels. The navigation switch returns to the map or cycles
+zoom. Arrow keys, Home and End switch pages while the screen has focus.
+The compact radio uses
 the entire screen for station, playback state, volume and track title. At
 844 × 390 the standard screen projects to about 71 × 33 CSS pixels. When the
 3D buffer runs below display resolution, the instrument layer presents the

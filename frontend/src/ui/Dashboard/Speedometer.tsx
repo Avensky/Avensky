@@ -7,10 +7,10 @@ const SpeedFace = memo(function SpeedFace({maxKph}:{maxKph:number}) {
   const [mphTicks, kphTicks] = useMemo(() => speedTicks(maxKph), [maxKph]);
   return <g className="speedometer-face">
     <GaugeDisc />
-    <g data-scale="mph"><ScaleMarks ticks={mphTicks} radius={93} labelRadius={77} /></g>
+    <g data-scale="mph"><ScaleMarks ticks={mphTicks} radius={93} labelRadius={73} /></g>
     <g data-scale="kmh">
-      <path d={arcPath(100, 100, 64, SPEED_START, SPEED_START + SPEED_SWEEP)} fill="none" stroke="#8f9aa6" strokeWidth=".5" />
-      <ScaleMarks ticks={kphTicks} radius={64} labelRadius={53} small />
+      <path d={arcPath(100, 100, 60, SPEED_START, SPEED_START + SPEED_SWEEP)} fill="none" stroke="#8f9aa6" strokeWidth=".5" />
+      <ScaleMarks ticks={kphTicks} radius={60} labelRadius={49} small />
     </g>
     <text x="95" y="56" className="gauge-caption">MPH</text>
     <text x="95" y="70" className="gauge-caption gauge-unit-inner">km/h</text>

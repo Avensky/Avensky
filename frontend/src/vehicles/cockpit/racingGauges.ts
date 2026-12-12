@@ -63,14 +63,32 @@ export function racingGaugeReadings(data: VehicleTelemetry, combatAllowed: boole
   };
 }
 
+function podFinish(ctx: CanvasRenderingContext2D) {
+  const face = ctx.createRadialGradient(256, 205, 0, 256, 256, 256);
+  face.addColorStop(0, "#1d2933");
+  face.addColorStop(.73, "#080e15");
+  face.addColorStop(.92, "#111a22");
+  face.addColorStop(1, "#020409");
+  const rim = ctx.createLinearGradient(160, 0, 352, 512);
+  rim.addColorStop(0, "#e3ebee"); rim.addColorStop(.35, "#435564");
+  rim.addColorStop(.58, "#131e28"); rim.addColorStop(1, "#adbdc7");
+  return { face, rim };
+}
+
 /** At the seated eye each pod is about 44 pixels wide. Keep the two lines
  * inside the pointer sweep. The expanded console carries the long captions. */
-function drawFace(context: CanvasRenderingContext2D, kind: GaugeKind, percent: number | null, active: boolean) {
+function drawFace(context: CanvasRenderingContext2D, finish: ReturnType<typeof podFinish>,
+  kind: GaugeKind, percent: number | null, active: boolean) {
   const x = 256, y = 256, radius = 223;
   const start = Math.PI * .75, sweep = Math.PI * 1.5;
   const ink = "#05090d";
-  context.fillStyle = ink;
+  context.fillStyle = finish.face;
   context.fillRect(0, 0, 512, 512);
+  context.beginPath();
+  context.arc(x, y, 249, 0, 2 * Math.PI);
+  context.strokeStyle = finish.rim;
+  context.lineWidth = 9;
+  context.stroke();
   context.beginPath();
   context.arc(x, y, radius, start, start + sweep);
   context.strokeStyle = "#3e4e5a";
@@ -82,15 +100,19 @@ function drawFace(context: CanvasRenderingContext2D, kind: GaugeKind, percent: n
     context.strokeStyle = COLORS[kind];
     context.stroke();
   }
-  // Quarter marks are still distinct when the track is only 1–2 pixels thick.
-  for (let i = 0; i <= 4; i++) {
-    const angle = start + sweep * i / 4;
-    const cos = Math.cos(angle), sin = Math.sin(angle);
+  // Batch the fine dividers and the five bright quarter marks by ink.
+  for (const major of [false, true]) {
+    const inner = major ? 200 : 223;
     context.beginPath();
-    context.moveTo(x + cos * 238, y + sin * 238);
-    context.lineTo(x + cos * 200, y + sin * 200);
-    context.strokeStyle = "#f3f7fa";
-    context.lineWidth = 12;
+    for (let i = 0; i <= 20; i++) {
+      if ((i % 5 === 0) !== major) continue;
+      const angle = start + sweep * i / 20;
+      const cos = Math.cos(angle), sin = Math.sin(angle);
+      context.moveTo(x + cos * 238, y + sin * 238);
+      context.lineTo(x + cos * inner, y + sin * inner);
+    }
+    context.strokeStyle = major ? "#f3f7fa" : "#0b121d";
+    context.lineWidth = major ? 12 : 5;
     context.stroke();
   }
   if (active) {
@@ -200,7 +222,7 @@ export function prepareRacingGauges(root: Object3D) {
     needle.name = `racing-gauge-${kind}-needle`;
     needle.visible = false;
     pod.add(face, needle);
-    return { kind, index: i, pod, canvas, context, texture, faceMaterial, face, needleMaterial, needle, drawing: "", fraction: null as number | null };
+    return { kind, index: i, pod, canvas, context, finish: context && podFinish(context), texture, faceMaterial, face, needleMaterial, needle, drawing: "", fraction: null as number | null };
   });
   const hardware = [hardwareBatch(shells, bodyMaterial), hardwareBatch(rims, rimMaterial)];
   for (const { mesh } of hardware) {
@@ -261,9 +283,9 @@ export function prepareRacingGauges(root: Object3D) {
         const drawing = `${percent}:${active}`;
         // Leave the last painted key intact until the face returns. Needles
         // and brightness still follow the current reading on every frame.
-        if (drawing !== pod.drawing && pod.context && (!view || view.podInView(pod.index))) {
+        if (drawing !== pod.drawing && pod.context && pod.finish && (!view || view.podInView(pod.index))) {
           pod.drawing = drawing;
-          drawFace(pod.context, pod.kind, percent, active);
+          drawFace(pod.context, pod.finish, pod.kind, percent, active);
           pod.texture.needsUpdate = true;
         }
       }

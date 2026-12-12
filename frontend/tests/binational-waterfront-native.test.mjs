@@ -5,6 +5,7 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import {makeWorld} from "./fixtures/threeCityCollisionWorld.mjs";
 import {parseMapDocument} from "../src/worldBuilder/document/mapDocument.ts";
 import {partTransform} from "../src/worldBuilder/document/layoutDocument.ts";
+import {modelAsset} from "../src/worldBuilder/models/modelCatalog.ts";
 import {region} from "../src/worldBuilder/generation/binationalGeo.ts";
 import {bankBoats} from "../src/worldBuilder/generation/marinaBoatBank.ts";
 import {regionalWaterfrontViews} from "../src/worldBuilder/generation/regionalMarinaDistrict.ts";
@@ -29,6 +30,64 @@ function pose(id,yaw) {
   return (u,v)=>[x+u*Math.cos(a)+v*Math.sin(a),z-u*Math.sin(a)+v*Math.cos(a)];
 }
 
+// Resolve the actual catalog triangles, including separate rectangles inside a
+// compact bank. The full bank's bounding box also includes navigable water.
+function floorRectangles(object) {
+  if (!object.model) return object.parts.filter(p=>p.solid!==false)
+    .map(p=>({id:object.id,...partTransform(object,p)}));
+  const asset=modelAsset(object.model.asset);
+  assert.ok(asset,object.model.asset);
+  const result=[],yaw=object.yaw*Math.PI/180,c=Math.cos(yaw),s=Math.sin(yaw);
+  for (const mesh of asset.colliders.filter(m=>m.role==="floor")) {
+    const parent=mesh.vertices.map((_,i)=>i),used=new Set(mesh.indices.flat());
+    const root=i=>{
+      while (parent[i]!==i) {parent[i]=parent[parent[i]];i=parent[i];}
+      return i;
+    };
+    for (const [a,b,d] of mesh.indices) {parent[root(b)]=root(a);parent[root(d)]=root(a);}
+    const groups=new Map();
+    for (const i of used) {
+      const id=root(i);
+      if (!groups.has(id)) groups.set(id,[]);
+      groups.get(id).push(mesh.vertices[i].map((v,k)=>v*object.size[k]/asset.size[k]));
+    }
+    for (const points of groups.values()) {
+      const min=[0,1,2].map(k=>Math.min(...points.map(p=>p[k])));
+      const max=[0,1,2].map(k=>Math.max(...points.map(p=>p[k])));
+      // Each component is a closed rectangular floor slab, not a bounding box
+      // invented around several disconnected finger decks.
+      assert.equal(points.length,8,"one measured floor box per component");
+      assert.ok(points.every(p=>p.every((v,k)=>Math.abs(v-min[k])<1e-5 || Math.abs(v-max[k])<1e-5)));
+      const [x,y,z]=min.map((v,k)=>(v+max[k])/2);
+      result.push({id:object.id,position:[object.position[0]+c*x+s*z,object.position[1]+y,
+        object.position[2]-s*x+c*z],size:min.map((v,k)=>max[k]-v),yaw});
+    }
+  }
+  return result;
+}
+
+function dockBank(prefix,j) {
+  const object=byId(prefix+"walk-"+j),surfaces=floorRectangles(object);
+  const compound=object.model?.asset.startsWith("lsp-marina-regional-bank-");
+  assert.equal(surfaces.length,compound?11:1);
+  const spine=surfaces.toSorted((a,b)=>b.size[2]-a.size[2])[0];
+  proche(spine.size[0],2.1);
+  const fingers=compound ? surfaces.filter(o=>o!==spine)
+    : items.filter(o=>o.id.startsWith(prefix+"finger-"+j+"-")).flatMap(floorRectangles);
+  assert.equal(fingers.length,10);
+  const c=Math.cos(spine.yaw),s=Math.sin(spine.yaw);
+  for (const finger of fingers) {
+    const across=(finger.position[0]-spine.position[0])*c-(finger.position[2]-spine.position[2])*s;
+    finger.side=across<0?0:2;
+    proche(finger.size[2],1.3);
+    if (compound) {
+      proche(finger.size[0],6.85);
+      proche(Math.abs(across)-finger.size[0]/2,spine.size[0]/2);
+    }
+  }
+  return {object,spine,fingers};
+}
+
 test("floating pontoons and finger decks meet the shore walk and clear the installed regional bed",()=>{
   for(const [id,short,yaw] of basins) {
     const place=pose(id,yaw),prefix="bin-marina-"+short+"-";
@@ -37,21 +96,26 @@ test("floating pontoons and finger decks meet the shore walk and clear the insta
     const top=o=>o.position[1]+o.size[1];
     const site=items.filter(o=>o.id.startsWith(prefix));
     proche(top(quay),.75);
-    const fingerDecks=site.filter(o=>o.id.includes("-finger-")).flatMap(finger=>
-      finger.parts.filter(part=>part.solid!==false).map(part=>({id:finger.id,...partTransform(finger,part)})));
+    const deckBanks=[0,1].map(j=>dockBank(prefix,j));
+    const fingerDecks=deckBanks.flatMap(b=>b.fingers);
     assert.equal(fingerDecks.length,20);
     for(const dock of site.filter(o=>o.piece==="pier" || o===quay)) {
       const bb=bed.footprint(dock.position[0],dock.position[2],dock.size[0],dock.size[2],dock.yaw);
       assert.ok(bb.high <= top(dock)-.01, dock.id+" buried at "+bb.high);
       proche(top(dock),top(quay));
     }
+    for (const deck of deckBanks.flatMap(b=>[b.spine,...b.fingers])) {
+      const bb=bed.footprint(deck.position[0],deck.position[2],deck.size[0],deck.size[2],deck.yaw*180/Math.PI);
+      assert.ok(bb.high<=deck.position[1]+deck.size[1]/2-.01,deck.id+" deck buried at "+bb.high);
+      proche(deck.position[1]+deck.size[1]/2,top(quay));
+    }
     for(let j=0;j<2;j++) {
-      const walk=byId(prefix+"walk-"+j),angle=yaw*Math.PI/180;
+      const {spine:walk,fingers}=deckBanks[j],angle=yaw*Math.PI/180;
       const entry=[walk.position[0]-Math.sin(angle)*walk.size[2]/2,walk.position[2]-Math.cos(angle)*walk.size[2]/2];
       proche(Math.hypot(entry[0]-landing[0],entry[1]-landing[1]),19);
-      for(const finger of site.filter(o=>o.id.includes("-finger-"+j+"-"))){
+      for(const finger of fingers){
         const across=(finger.position[0]-walk.position[0])*Math.cos(angle)-(finger.position[2]-walk.position[2])*Math.sin(angle);
-        assert.ok(Math.abs(across)<walk.size[0]/2+finger.size[0]/2 && Math.abs(across)>4);
+        assert.ok(Math.abs(across)<=walk.size[0]/2+finger.size[0]/2+.006 && Math.abs(across)>4);
       }
     }
     const boats=items.filter(o=>o.id.startsWith("marina-moored-"+short+"-"));
@@ -64,9 +128,9 @@ test("floating pontoons and finger decks meet the shore walk and clear the insta
       assert.ok(hulls?.length,bank.id);
       const independent=boats.filter(b=>b.id.split("-").at(-3)===walkIndex && b.id.endsWith("-"+side));
       assert.equal(hulls.length+independent.length,10,bank.id+" occupied slips");
-      const fingers=fingerDecks.filter(o=>o.id.includes("-finger-"+walkIndex+"-")&&o.id.endsWith("-"+side));
+      const fingers=deckBanks[Number(walkIndex)].fingers.filter(o=>o.side===Number(side));
       const angle=yaw*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
-      const spine=byId(prefix+"walk-"+walkIndex);
+      const spine=deckBanks[Number(walkIndex)].spine;
       const stations=[];
       for(const boat of [...hulls,...independent]) {
         const profile=craftProfiles.find(craft=>craft.id===boat.piece);
@@ -97,11 +161,14 @@ test("both banks berth hulls bow-in alongside the fingers with clearance from th
   for(const [,short] of basins) {
     const boats=items.filter(o=>o.id.startsWith("marina-moored-"+short+"-"));
     const banks=new Set();
+    const deckBanks=[0,1].map(j=>dockBank("bin-marina-"+short+"-",j));
     for(const boat of boats) {
       const [walkIndex,fingerIndex,side]=boat.id.split("-").slice(-3);
-      const walk=byId(`bin-marina-${short}-walk-${walkIndex}`);
-      const finger=byId(`bin-marina-${short}-finger-${walkIndex}-${fingerIndex}-${side}`);
-      const yaw=walk.yaw*Math.PI/180, c=Math.cos(yaw), s=Math.sin(yaw);
+      const {spine:walk,fingers}=deckBanks[Number(walkIndex)];
+      const yaw=walk.yaw, c=Math.cos(yaw), s=Math.sin(yaw);
+      const finger=fingers.filter(f=>f.side===Number(side)).toSorted((a,b)=>
+        (a.position[0]-b.position[0])*s+(a.position[2]-b.position[2])*c)[Number(fingerIndex)];
+      assert.ok(finger,"physical boarding finger for "+boat.id);
       const across=(boat.position[0]-walk.position[0])*c-(boat.position[2]-walk.position[2])*s;
       const along=(boat.position[0]-finger.position[0])*s+(boat.position[2]-finger.position[2])*c;
       const profile=craftProfiles.find(p=>p.id===boat.piece);

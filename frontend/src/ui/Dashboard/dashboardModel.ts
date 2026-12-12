@@ -1,3 +1,5 @@
+import { ResourceFlags } from "../../store/telemetry/resourceMasks";
+import { ClusterFlags } from "../../store/telemetry/clusterMasks";
 import { engineDisplayState } from "../engineDisplayState";
 import type { VehicleTelemetry } from "../../store/telemetry/vehicleTelemetryStore";
 
@@ -30,4 +32,16 @@ export function displayPower(
   )
     return "on";
   return "off";
+}
+
+// Match the bands printed on the dial. Vehicle warnings take precedence.
+export const RESERVE = 1 / 8, COLD_BAND = .16;
+export const GaugeAlert = { reserve: 1, cold: 2, hot: 4 } as const;
+export function gaugeAlerts(fuel: number | null, temp: number | null, min: number, heat: number, critical: number,
+  flags: number, resources: number) {
+  const low = (flags & ClusterFlags.LOW_FUEL) || (resources & (ResourceFlags.LOW_FUEL | ResourceFlags.STARVED))
+    || (fuel !== null && fuel <= RESERVE);
+  const hot = (resources & (ResourceFlags.HOT | ResourceFlags.HEAT_LOCK)) || (temp !== null && Number.isFinite(temp) && temp >= heat - 5);
+  const cold = temp !== null && Number.isFinite(temp) && temp <= min + COLD_BAND * (critical - min);
+  return (low ? GaugeAlert.reserve : 0) | (hot ? GaugeAlert.hot : cold ? GaugeAlert.cold : 0);
 }

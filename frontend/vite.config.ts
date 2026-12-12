@@ -5,12 +5,14 @@ import { fileURLToPath } from "node:url";
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { garageBackdrop, GARAGE_MODEL_PATH } from "./src/theme/garageEntry.ts";
 import { garageVoicePacks } from "./scripts/garage-voice-packs.mts";
+import { exactRegionalCatalogs } from "./scripts/exact-regional-catalogs.mts";
 import { build, defineConfig, loadEnv, type UserConfig, type ViteDevServer } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 import { discoveredWardrobeCatalogFile, isWardrobeCatalogInput, wardrobeCatalogFile, wardrobeDirectory } from "./scripts/discover-wardrobe-garments.mts";
 import { findVillagerModel, hasCharacterModel, hasCompleteGarmentPanels, hasCompatibleWardrobeRevision, installedPackedVesperPortrait, rookActorUrls, vesperActorUrls } from "./scripts/character-model-paths.mts";
+import { cacheStagingReact } from "./scripts/staging-react-cache.mts";
 import { prepareBuild } from "./scripts/prepare-build.mjs";
 import { prepareRadio } from "./scripts/prepare-radio.mjs";
 import { publicRoot, releaseOutput, stagingRelease, type StagingRelease } from "./scripts/staging-release.mjs";
@@ -116,9 +118,16 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   // Offline world fixtures need the staging feature gates with installed local
   // assets. This opt-in is serve-only; release builds always use the manifest.
   const localHubPreview = command === "serve" && process.env.AVENSKY_LOCAL_HUB_PREVIEW === "1";
+  // Staging copies public files only in writeBundle. Start radio downloads
+  // now, handle early failures immediately, and require success before copy.
+  const radio = command === "build" && staging ? Promise.allSettled([prepareRadio()]) : null;
   if (command === "build") {
-    await prepareRadio();
+    if (!staging) await prepareRadio();
     prepareBuild(staging ? "staging" : "local");
+  }
+  const reactPlugins = react({ babel: { plugins: [["babel-plugin-react-compiler"]] } });
+  if (command === "build" && mode === "staging" && staging && process.env.AVENSKY_REACT_CACHE) {
+    cacheStagingReact(reactPlugins, frontend, process.env.AVENSKY_REACT_CACHE);
   }
   const release = staging && !localHubPreview ? stagingRelease(process.env.AVENSKY_PREBUILT_ASSETS) : null;
   return {
@@ -144,6 +153,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
     },
     resolve: { dedupe: ["react", "react-dom", "three"] },
     plugins: [
+      exactRegionalCatalogs(),
       garageVoicePacks(),
       {
         name: "startup-garage",
@@ -190,6 +200,10 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
               rollupOptions: { output: { inlineDynamicImports: true } },
             },
           });
+          if (radio) {
+            const [result] = await radio;
+            if (result.status === "rejected") throw result.reason;
+          }
           const source = fileURLToPath(publicRoot);
           cpSync(source, resolve(frontend, options.dir ?? "dist-staging"), {
             recursive: true,
@@ -237,7 +251,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
           server.httpServer?.once("close", () => { clearTimeout(timer); server.watcher.off("add", refresh).off("change", refresh).off("unlink", refresh); });
         },
       },
-      react({ babel: { plugins: [["babel-plugin-react-compiler"]] } }),
+      reactPlugins,
       tailwindcss(),
     ],
     server: {

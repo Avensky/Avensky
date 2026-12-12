@@ -16,7 +16,14 @@ jobs:
   verify-publisher:
     uses: ./.github/workflows/check-receiver.yml
 
-  build-staging:
+  publish-regional-payloads:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/publish-regional-payloads.yml
+
+  verify-frontend:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
@@ -29,60 +36,116 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - run: npm --prefix frontend ci
-      - run: node --test frontend/tests/cloud-assets.test.mjs frontend/tests/deployment-environment.test.mjs
-      - run: node --test deploy/staging-access/portal.test.mjs
-      - run: npm --prefix frontend run build -- --mode staging
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci --prefer-offline
+      # Use only compiler metadata from the same trusted main branch. Always
+      # type-check before allowing publication, even on an exact cache hit.
+      - name: Warm the TypeScript build
+        uses: actions/cache@v4
+        with:
+          path: frontend/node_modules/.tmp/*.tsbuildinfo
+          key: staging-ts-incremental-v1-${{ runner.os }}-node24-${{ hashFiles('frontend/package-lock.json', 'frontend/tsconfig*.json') }}-${{ github.sha }}
+          restore-keys: |
+            staging-ts-incremental-v1-${{ runner.os }}-node24-${{ hashFiles('frontend/package-lock.json', 'frontend/tsconfig*.json') }}-
+      - name: Type-check the staging revision alongside both smoke suites
+        run: |
+          (cd frontend && ./node_modules/.bin/tsc -b --incremental) &
+          compiler=$!
+          node --test frontend/tests/cloud-assets.test.mjs frontend/tests/deployment-environment.test.mjs frontend/tests/staging-react-cache.test.mjs &
+          frontend=$!
+          node --test deploy/staging-access/portal.test.mjs &
+          portal=$!
+          failed=0
+          for pid in "$compiler" "$frontend" "$portal"; do
+            wait "$pid" || failed=1
+          done
+          exit "$failed"
+
+  build-staging:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      install-hit: ${{ steps.dependencies.outputs.cache-hit == 'true' }}
+      archive-id: ${{ steps.frontend.outputs.artifact-id }}
+      archive-digest: ${{ steps.frontend.outputs.artifact-digest }}
+    env:
+      GIT_LFS_SKIP_SMUDGE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        id: node
+        with:
+          node-version: "24"
+      # Main only, exact matches only. Snapshot the clean install before
+      # Vite writes any build state. Verification still runs npm ci separately.
+      - uses: actions/cache/restore@v4
+        id: dependencies
+        with:
+          path: frontend/node_modules
+          key: staging-install-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('frontend/package.json', 'frontend/package-lock.json', 'frontend/.npmrc') }}
+      - if: steps.dependencies.outputs.cache-hit != 'true'
+        run: npm --prefix frontend ci --prefer-offline --no-audit --no-fund
+      - uses: actions/cache/save@v4
+        if: steps.dependencies.outputs.cache-hit != 'true' && steps.dependencies.outputs.cache-primary-key != ''
+        with:
+          path: frontend/node_modules
+          key: ${{ steps.dependencies.outputs.cache-primary-key }}
+      # Public source transforms only. An exact module and toolchain fingerprint
+      # is checked again locally, including on partial cache restores.
+      - name: Restore staging React transforms
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/staging-react
+          key: staging-react-v1-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('frontend/package-lock.json', 'frontend/scripts/staging-react-cache.mts', 'frontend/vite.config.ts', 'frontend/src/**/*.ts', 'frontend/src/**/*.tsx') }}
+          restore-keys: staging-react-v1-${{ runner.os }}-${{ runner.arch }}-node24-
+      # Only original file names, sizes and digests. Never cache the release itself.
+      - name: Restore staging asset inventories
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/staging-inventories
+          key: staging-inventories-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: staging-inventories-v1-
+      - name: Build staging alongside verified release history
+        timeout-minutes: 10
         env:
+          GH_TOKEN: ${{ github.token }}
+          AVENSKY_REACT_CACHE: ${{ runner.temp }}/staging-react
           VITE_DEPLOY_ENV: staging
           VITE_RUST_WS_URL: wss://api-staging.avensky.com/ws/
           VITE_PLAYER_ONBOARDING: ${{ vars.STAGING_PLAYER_ONBOARDING }}
           VITE_OPEN_WORLD_ID: ${{ vars.STAGING_OPEN_WORLD_ID }}
-      - name: Prepare the staging release
         run: |
-          test -s frontend/dist-staging/index.html
-          diff --recursive frontend/public/world-builder frontend/dist-staging/world-builder
-          test -z "$(find frontend/dist-staging -type f -iname '*.glb' -print -quit)"
-          test ! -e frontend/dist-staging/.asset-release
-          mkdir snapshot
-          cp frontend/.asset-release/staging.json snapshot/asset-release.json
-          mv frontend/dist-staging snapshot/web
-          node --input-type=module -e '
-            import { writeFileSync, readFileSync } from "node:fs";
-            const release = JSON.parse(readFileSync("frontend/.asset-release/staging.json", "utf8"));
-            writeFileSync("snapshot/bundle.json", JSON.stringify({
-              environment: "staging", commit: process.env.GITHUB_SHA,
-              assetRelease: release.id,
-              frontendAssets: "frontend-assets.json",
-            }));'
-      - name: Preserve recently published frontend chunks
-        timeout-minutes: 6
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 deploy/frontend/retain_assets.py --web snapshot/web --commit "$GITHUB_SHA" \
+          python3 deploy/frontend/retain_assets.py --build-staging --web snapshot/web --commit "$GITHUB_SHA" \
+            --inventory-cache "$RUNNER_TEMP/staging-inventories" \
             --include-file snapshot/bundle.json --include-file snapshot/asset-release.json
       - name: Package and check the staging frontend
-        run: |
-          tar --create --gzip --file staging.tar.gz -C snapshot bundle.json asset-release.json web
-          python3 - <<'PYTHON'
-          from pathlib import Path
-          import sys
-          import tempfile
-          sys.path.insert(0, "deploy/frontend")
-          from publish import unpack
-          with tempfile.TemporaryDirectory() as directory, open("staging.tar.gz", "rb") as archive:
-              unpack(archive, Path(directory), staging=True)
-          PYTHON
+        run: bash deploy/frontend/package-staging.sh
       - uses: actions/upload-artifact@v4
+        id: frontend
         with:
           name: staging-frontend
           path: staging.tar.gz
+          compression-level: 0
           if-no-files-found: error
           retention-days: 7
+      - name: Index the uploaded build for future verified publications
+        env:
+          ARTIFACT_ID: ${{ steps.frontend.outputs.artifact-id }}
+        run: |
+          set -C
+          if [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]] &&
+             cat snapshot/web/frontend-assets.json > "$RUNNER_TEMP/staging-inventories/artifact-$ARTIFACT_ID.json"; then
+            echo "Saved original chunk inventory for artifact $ARTIFACT_ID"
+          else
+            echo "::warning::Inventory unavailable. Future builds can read the full archive."
+          fi
 
   publish-staging:
-    needs: [build-staging, verify-publisher]
+    needs: [build-staging, verify-frontend, verify-publisher, publish-regional-payloads]
     runs-on: ubuntu-latest
     environment:
       name: staging
@@ -92,9 +155,32 @@ jobs:
         with:
           lfs: false
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /deploy/frontend/ssh-publish.sh
+            /deploy/frontend/download-staging.sh
+            /deploy/frontend/download_staging.py
+            /scripts/assets/regional_payload_delivery.py
+            /scripts/assets/verify_rook_storage.py
+            /frontend/scripts/staging-regional-payloads.json
+            /frontend/tests/fixtures/regional-remote-contract.json
+            /frontend/tests/fixtures/regional-model-contract.json
+            /frontend/tests/fixtures/regional-coastal-route.json
+            /frontend/tests/fixtures/regional-payloads/
+            /frontend/public/models/buildings/commercial/dining/cafe-01-3x2.glb
+            /frontend/public/models/roads/Road_Narrow_Oneway/Road_Narrow_Oneway_LOD0.glb
+            /avenlab-server/src/assets/models/regional-model-dependencies.json
+            /avenlab-server/src/assets/models/commercial-buildings.json
+            /avenlab-server/src/assets/roads/road-colliders.json
+      - name: Retrieve the verified frontend from this build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE_ID: ${{ needs.build-staging.outputs.archive-id }}
+          ARCHIVE_DIGEST: ${{ needs.build-staging.outputs.archive-digest }}
+        run: bash deploy/frontend/download-staging.sh
       - uses: actions/download-artifact@v4
         with:
-          name: staging-frontend
+          name: regional-payload-publication
       - name: Check branch head and publish staging
         id: publish
         env:
@@ -110,7 +196,13 @@ jobs:
             exit 0
           fi
           tar --extract --gzip --file staging.tar.gz --occurrence=1 -- bundle.json asset-release.json
+          python3 scripts/assets/regional_payload_delivery.py check-receipt \
+            --receipt regional-payload-publication.json --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" \
+            --bundle bundle.json --asset-release asset-release.json
+          start=$(date +%s)
           bash deploy/frontend/ssh-publish.sh "$GITHUB_SHA" staging.tar.gz
+          echo "started=$start" >> "$GITHUB_OUTPUT"
+          echo "acknowledged=$(date +%s)" >> "$GITHUB_OUTPUT"
           node --input-type=module -e '
             import { writeFileSync } from "node:fs";
             writeFileSync("published.json", JSON.stringify({environment: "staging", commit: process.env.GITHUB_SHA}));'
@@ -123,5 +215,33 @@ jobs:
             published.json
             bundle.json
             asset-release.json
+            regional-payload-publication.json
+            regional-model-smoke.json
           if-no-files-found: error
           retention-days: 7
+      - name: Report time to staging
+        if: steps.publish.outputs.published == 'true'
+        continue-on-error: true
+        env:
+          STARTED: ${{ steps.publish.outputs.started }}
+          ACKNOWLEDGED: ${{ steps.publish.outputs.acknowledged }}
+          INSTALL_HIT: ${{ needs.build-staging.outputs.install-hit }}
+        run: |
+          # Use local metadata only. The SSH session includes the server
+          # build and health check when server inputs have changed.
+          install="Fresh install"
+          if [[ "$INSTALL_HIT" == true ]]; then install="Cache hit"; fi
+          {
+            echo "### Staging deployment"
+            echo "| Measurement | Result |"
+            echo "| --- | ---: |"
+            if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
+              commit=$(git show -s --format=%ct "$GITHUB_SHA")
+              if (( ACKNOWLEDGED >= commit )); then
+                echo "| Commit to host acknowledgement | $((ACKNOWLEDGED - commit)) s |"
+              fi
+            fi
+            echo "| SSH transfer and host work | $((ACKNOWLEDGED - STARTED)) s |"
+            echo "| Frontend archive | $(du -m --apparent-size staging.tar.gz | cut -f1) MiB |"
+            echo "| Frontend build dependencies | $install |"
+          } >> "$GITHUB_STEP_SUMMARY"

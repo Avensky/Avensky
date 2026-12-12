@@ -2,6 +2,7 @@ name: Deployment environment isolation
 on:
   pull_request:
     paths:
+      - "scripts/ci/development-scope*.mjs"
       - "frontend/src/combat/navalDeckHold.ts"
       - "frontend/tests/naval-*.test.mjs"
       - "frontend/src/net/deploymentEnvironment.ts"
@@ -93,6 +94,9 @@ on:
       - "avenlab-server/src/assets/staging-air-water-controls.json"
       - "frontend/tests/driving-lanes.test.mjs"
       - "avenlab-server/src/world/authored_layout.rs"
+      - "avenlab-server/src/world/shopping_mall.rs"
+      - "avenlab-server/src/world/shopping_mall_replay.rs"
+      - "avenlab-server/src/assets/models/shopping-mall.json"
       - "avenlab-server/src/assets/navigation/**"
       - "avenlab-server/src/assets/blocks/harbor_gate_colliders.json"
       - "avenlab-server/src/assets/blocks/harbor_exchange_colliders.json"
@@ -101,6 +105,10 @@ on:
       - "scripts/build-highway-lanes.mjs"
       - "avenlab-server/src/deployment_env.rs"
       - "avenlab-server/src/main.rs"
+      - "avenlab-server/src/server_modules.rs"
+      - "avenlab-server/src/server_runtime.rs"
+      - "avenlab-server/src/public_fixture_main.rs"
+      - "avenlab-server/tests/fixtures/public-mall-*.json"
       - "avenlab-server/src/server.rs"
       - "avenlab-server/src/server/**"
       - "avenlab-server/src/alpha/character.rs"
@@ -126,6 +134,15 @@ on:
       - "frontend/src/world/WorldRain.tsx"
       - "frontend/src/world/WeatherSky.tsx"
       - "frontend/src/world/skyShader.ts"
+      - "frontend/src/world/sunlight.ts"
+      - "frontend/src/world/sunFlare.ts"
+      - "frontend/src/world/WorldSunFlare.tsx"
+      - "frontend/src/world/skySunTransmission.ts"
+      - "frontend/src/world/worldSkyLighting.ts"
+      - "frontend/src/world/pacificSunset.ts"
+      - "frontend/tests/sunlight.test.mjs"
+      - "frontend/tests/sun-flare-gl.test.mjs"
+      - "frontend/tests/world-sky-lighting.test.mjs"
       - "frontend/tests/helpers/weatherGl.mjs"
       - "frontend/src/world/AuroraSky.tsx"
       - "frontend/src/world/aurora.ts"
@@ -171,7 +188,7 @@ on:
       - "avenlab-server/src/assets/blocks/harbor_loop_colliders.json"
       - "frontend/tests/harbor-loop.test.mjs"
       - "frontend/tests/lake-aster.test.mjs"
-      - "frontend/tests/river-valley.test.mjs"
+      - "frontend/tests/river-*.test.mjs"
       - "frontend/tests/harbor-overlook.test.mjs"
       - "frontend/src/world/cloudNoise.ts"
       - "frontend/src/world/stormFlash.ts"
@@ -203,6 +220,11 @@ on:
       - ".github/workflows/environment-isolation.yml"
   workflow_dispatch:
 
+# A newer commit supersedes only this PR's checks. Manual runs stay independent.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -214,12 +236,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - name: Verify environment-specific WebSocket routing
         run: node --test frontend/tests/deployment-environment.test.mjs
       - name: Verify the occupied-driver appearance contract
         run: node --test frontend/tests/driver-appearance.test.mjs
       - name: Install frontend dependencies
-        run: npm --prefix frontend ci
+        run: npm --prefix frontend ci --prefer-offline
       - name: Check frontend lint
         run: npm --prefix frontend run lint
       - name: Type-check frontend integration
@@ -233,7 +257,7 @@ jobs:
       - name: Verify the editable transport maps and first circuit
         run: |
           node scripts/build-harbor-loop.mjs --check
-          node --test --test-concurrency=1 frontend/tests/lake-aster.test.mjs frontend/tests/river-valley.test.mjs frontend/tests/harbor-loop.test.mjs frontend/tests/harbor-overlook.test.mjs frontend/tests/skid-trail.test.mjs frontend/tests/naval-*.test.mjs frontend/tests/weather-*.test.mjs
+          node --test --test-concurrency=1 frontend/tests/lake-aster.test.mjs frontend/tests/river-*.test.mjs frontend/tests/harbor-loop.test.mjs frontend/tests/harbor-overlook.test.mjs frontend/tests/skid-trail.test.mjs frontend/tests/naval-*.test.mjs frontend/tests/weather-*.test.mjs frontend/tests/sunlight.test.mjs frontend/tests/sun-flare-gl.test.mjs frontend/tests/world-sky-lighting.test.mjs
           node scripts/build-harbor-exchange.mjs --check
           node scripts/build-highway-lanes.mjs --check
           node scripts/build-driving-map.mjs --check
@@ -268,65 +292,80 @@ jobs:
 
   server-environment:
     runs-on: ubuntu-latest
+    # The full physics suite simulates long drives and flights. Test inherits
+    # dev, so the integration binary can also reuse the optimized dependencies.
+    env:
+      CARGO_PROFILE_DEV_OPT_LEVEL: "2"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_DEV_CODEGEN_UNITS: "1"
+      CARGO_PROFILE_DEV_INCREMENTAL: "false"
+      CARGO_PROFILE_DEV_DEBUG_ASSERTIONS: "true"
+      CARGO_PROFILE_DEV_OVERFLOW_CHECKS: "true"
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - name: Verify persistent data paths are isolated
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml deployment_env::tests
-      - name: Verify account migration and outfit recovery
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml account_survives_a_restart
-      - name: Verify the occupied-driver palette matches the browser
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml gameplay_palette_matches_the_browser_without_fitting_assets
-      - name: Verify installed map validation follows file changes
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml installed_map_validation_is_reused_and_tracks_live_replacements
-      - name: Verify shared delivery claims, persistence and map revisions
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml server::tests::quests
-      - name: Verify staging admission and active-session replacement
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml staging_
-      - name: Verify terrain grid validation and Rapier contact
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml terrain_grid_matches_rendered_grade
-      - name: Drive the measured Times Square asphalt and verify facade contacts and world elevations
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml times_square_
-      - name: Check spiral ramps, city and airfield laps, and reserved bays
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_spiral -- --ignored
-      - name: Verify the generated channel, bridge and under-bed road
-        run: |
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml water_crossings -- --ignored
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml bridge_traffic
-      - name: Verify geographic district lanes and both team spawns on hills and in a valley
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml geo_district -- --ignored
-      - name: Verify trolley clearance under the viaduct and through the east bluff
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml harbor_exchange_has_drivable_bores
-      - name: Verify gear selection, downshift protection and assisted clutch engagement
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml -- cockpit::tests powertrain::tests
-      - name: Verify wheel support, traction control and loose terrain in the driving simulation
-        run: |
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml vehicle_forces::skid_effect_tests
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml physics::tests:: -- --nocapture
-      - name: Measure loaded flatbed braking after a sustained descent
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml flatbed_descends_and_recovers_service_braking -- --ignored --nocapture
-      - name: Verify vessel handling, grounding and wheel contact on a moving deck
-        run: |
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml weather::
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml harbor::tests
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml naval::tests
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml vehicle_tuning::tests
-      - name: Verify starter car impacts and protected structural barriers
-        run: |
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml -- impact_tests world::highway_lamps world::rails
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml combat_structure_tests
-      - name: Switch devices with the sign-in portal and live game
-        run: |
-          cargo build --locked --manifest-path avenlab-server/Cargo.toml
-          AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test deploy/staging-access/session-handoff.test.mjs
-      - name: Test two drivers in the shared yard and across a broken rail
-        run: AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test --test-concurrency=1 deploy/staging-access/tech-yard.test.mjs deploy/staging-access/rail-drive.test.mjs
-      - name: Verify game master permissions and world selection
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml game_master_
-      - name: Verify character customization and server regressions
+      - name: Check for presentation-only changes
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ci/development-scope.mjs >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.scope.outputs.server != 'false'
+      - name: Identify Rust compiler
+        if: steps.scope.outputs.server != 'false'
+        id: rust
+        run: echo "id=$(rustc -vV | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Reuse registry downloads and compiled dependencies
+        if: steps.scope.outputs.server != 'false'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            avenlab-server/target/debug/deps
+            avenlab-server/target/debug/build
+            avenlab-server/target/debug/.fingerprint
+            !avenlab-server/target/debug/build/avenlab-server*
+            !avenlab-server/target/debug/deps/*avenlab*
+            !avenlab-server/target/debug/.fingerprint/avenlab-*
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-dev-opt2-checked-${{ steps.rust.outputs.id }}-${{ hashFiles('avenlab-server/Cargo.lock', 'avenlab-server/Cargo.toml') }}
+      # The unfiltered run includes the ordinary account, physics, vehicle,
+      # map, admission and permission tests. The four opt-in scenarios stay explicit.
+      - name: Verify all server regressions
+        if: steps.scope.outputs.server != 'false'
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml
+      - name: Exercise opt-in map and sustained braking scenarios
+        if: steps.scope.outputs.server != 'false'
+        run: |
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_spiral -- --ignored
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml water_crossings -- --ignored
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml geo_district -- --ignored
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml flatbed_descends_and_recovers_service_braking -- --ignored --nocapture
+      - name: Build production and public integration servers
+        if: steps.scope.outputs.server != 'false'
+        run: cargo build --locked --manifest-path avenlab-server/Cargo.toml --features public-integration-server --bin avenlab-server --bin avensky-public-fixture-server
+      - name: Verify the public fixture and real startup rejection boundaries
+        if: steps.scope.outputs.server != 'false'
+        env:
+          AVENSKY_TEST_PRODUCTION_BIN: ${{ github.workspace }}/avenlab-server/target/debug/avenlab-server
+          AVENSKY_TEST_FIXTURE_BIN: ${{ github.workspace }}/avenlab-server/target/debug/avensky-public-fixture-server
+        run: node --test deploy/staging-access/public-fixture-catalog.test.mjs deploy/staging-access/public-fixture-server.test.mjs
+      - name: Switch devices with the sign-in portal and live game
+        if: steps.scope.outputs.server != 'false'
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/debug/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
+        run: node --test deploy/staging-access/session-handoff.test.mjs
+      - name: Test two drivers in the shared yard and across a broken rail
+        if: steps.scope.outputs.server != 'false'
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/debug/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
+        run: node --test --test-concurrency=1 deploy/staging-access/tech-yard.test.mjs deploy/staging-access/rail-drive.test.mjs
       - name: Validate isolated staging Docker Compose file
         run: docker compose -f compose.staging.yaml config --quiet

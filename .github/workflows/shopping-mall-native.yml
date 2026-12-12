@@ -1,0 +1,317 @@
+name: Verify private mall native collision
+run-name: Verify mall native collision at ${{ github.sha }}
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/shopping-mall-native.yml'
+      - 'scripts/assets/verify_shopping_mall_native.py'
+      - 'scripts/assets/test_verify_shopping_mall_native.py'
+      - 'scripts/assets/build_shopping_mall_site.mjs'
+      - 'avenlab-server/Cargo.*'
+      - 'avenlab-server/Dockerfile'
+      - 'avenlab-server/src/main.rs'
+      - 'avenlab-server/src/server_modules.rs'
+      - 'avenlab-server/src/server_runtime.rs'
+      - 'avenlab-server/src/physics.rs'
+      - 'avenlab-server/src/world/shopping_mall*.rs'
+      - 'avenlab-server/src/world/block_colliders.rs'
+      - 'avenlab-server/src/world/authored_layout.rs'
+      - 'avenlab-server/src/world/rails.rs'
+      - 'avenlab-server/src/assets/models/shopping-mall.json'
+      - 'avenlab-server/src/assets/blocks/binational_practice_colliders.json'
+      - 'deploy/staging-access/session-handoff.test.mjs'
+      - 'deploy/staging-access/shopping-mall-walk*.mjs'
+      - 'deploy/staging-access/driver-fixture.mjs'
+      - 'frontend/src/worldBuilder/generation/shoppingMallScene.ts'
+      - 'frontend/src/worldBuilder/generation/sceneKits.ts'
+      - 'frontend/src/worldBuilder/models/shoppingMallCatalog.ts'
+      - 'frontend/src/worldBuilder/document/mapDocument.ts'
+      - 'frontend/src/worldBuilder/document/layoutDocument.ts'
+      - 'frontend/src/worldBuilder/document/terrainGrid.ts'
+      - 'avenlab-server/src/hub.rs'
+      - 'avenlab-server/src/world_sessions.rs'
+      - 'avenlab-server/src/server/alpha_sessions.rs'
+      - 'docs/assets/shopping-mall-publication.json'
+  push:
+    branches: [main]
+    # A verified publication is still required before any storage request.
+    # Recheck the deployed entrypoint and private collision after wiring changes.
+    paths:
+      - '.github/workflows/shopping-mall-native.yml'
+      - 'scripts/assets/verify_shopping_mall_native.py'
+      - 'scripts/assets/test_verify_shopping_mall_native.py'
+      - 'scripts/assets/build_shopping_mall_site.mjs'
+      - 'avenlab-server/Cargo.*'
+      - 'avenlab-server/Dockerfile'
+      - 'avenlab-server/src/main.rs'
+      - 'avenlab-server/src/server_modules.rs'
+      - 'avenlab-server/src/server_runtime.rs'
+      - 'avenlab-server/src/physics.rs'
+      - 'avenlab-server/src/world/shopping_mall*.rs'
+      - 'avenlab-server/src/world/block_colliders.rs'
+      - 'avenlab-server/src/world/authored_layout.rs'
+      - 'avenlab-server/src/world/rails.rs'
+      - 'avenlab-server/src/assets/models/shopping-mall.json'
+      - 'avenlab-server/src/assets/blocks/binational_practice_colliders.json'
+      - 'deploy/staging-access/session-handoff.test.mjs'
+      - 'deploy/staging-access/shopping-mall-walk*.mjs'
+      - 'deploy/staging-access/driver-fixture.mjs'
+      - 'frontend/src/worldBuilder/generation/shoppingMallScene.ts'
+      - 'frontend/src/worldBuilder/generation/sceneKits.ts'
+      - 'frontend/src/worldBuilder/models/shoppingMallCatalog.ts'
+      - 'frontend/src/worldBuilder/document/mapDocument.ts'
+      - 'frontend/src/worldBuilder/document/layoutDocument.ts'
+      - 'frontend/src/worldBuilder/document/terrainGrid.ts'
+      - 'avenlab-server/src/hub.rs'
+      - 'avenlab-server/src/world_sessions.rs'
+      - 'avenlab-server/src/server/alpha_sessions.rs'
+      - 'docs/assets/shopping-mall-publication.json'
+  workflow_dispatch:
+    inputs:
+      review_site:
+        description: 'Require the frozen Palm Avenue site review; stale inputs fail until deliberately regenerated'
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      site_compatible: ${{ steps.site.outputs.compatible }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          lfs: false
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/assets -p test_verify_shopping_mall_native.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Verify the public walking itinerary without private assets
+        run: |
+          npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
+          node --test deploy/staging-access/shopping-mall-walk-plan.test.mjs
+          node --check scripts/assets/build_shopping_mall_site.mjs
+      - name: Identify the frozen Palm Avenue site inputs
+        id: site
+        run: |
+          node scripts/assets/build_shopping_mall_site.mjs --check-source > "$RUNNER_TEMP/mall-site-source.json"
+          python3 - "$RUNNER_TEMP/mall-site-source.json" <<'PY'
+          import json, os, sys
+          status = json.load(open(sys.argv[1]))
+          compatible = status['compatible']
+          assert type(compatible) is bool and isinstance(status['mismatches'], list)
+          assert compatible == (len(status['mismatches']) == 0)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print(f"compatible={str(compatible).lower()}", file=output)
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              if compatible:
+                  print('The frozen Palm Avenue site inputs match. Its separate native replay will run on trusted main.', file=summary)
+              else:
+                  print('**STALE / SITE NOT REVIEWED.** The frozen Palm Avenue candidate must be regenerated and reviewed for these changed public inputs. Ordinary mall, session and network checks remain required.', file=summary)
+                  print('\n```json\n' + json.dumps(status['mismatches'], indent=2) + '\n```', file=summary)
+          PY
+      - name: Validate the matching or explicitly requested site candidate
+        if: steps.site.outputs.compatible == 'true' || (github.event_name == 'workflow_dispatch' && inputs.review_site)
+        run: |
+          node scripts/assets/build_shopping_mall_site.mjs --output "$RUNNER_TEMP/mall-site-contract"
+
+  publication:
+    if: github.ref == 'refs/heads/main'
+    needs: contracts
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      present: ${{ steps.scope.outputs.present }}
+      policy: ${{ steps.scope.outputs.policy }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          lfs: false
+          persist-credentials: false
+      - name: Bind the verified publication to the committed collision digest
+        id: scope
+        run: |
+          if [[ ! -f docs/assets/shopping-mall-publication.json ]]; then
+            echo 'present=false' >> "$GITHUB_OUTPUT"
+            echo 'Private mall publication is pending; no storage request was made.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          policy=$(python3 scripts/assets/verify_shopping_mall_native.py prepare)
+          [[ -n "$policy" ]]
+          echo "policy=$policy" >> "$GITHUB_OUTPUT"
+          echo 'present=true' >> "$GITHUB_OUTPUT"
+
+  staging-role:
+    if: github.ref == 'refs/heads/main' && needs.publication.outputs.present == 'true'
+    needs: publication
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    environment: staging
+    permissions: {}
+    outputs:
+      arn: ${{ steps.config.outputs.arn }}
+    steps:
+      - id: config
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          if [[ ! "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+$ ]]; then
+            echo '::error::The established staging publisher role variable is unavailable in this run.'
+            exit 1
+          fi
+          echo "arn=$ROLE" >> "$GITHUB_OUTPUT"
+
+  native:
+    if: github.ref == 'refs/heads/main' && needs.publication.outputs.present == 'true'
+    needs: [contracts, publication, staging-role]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    # No environment here: preserve the established main-branch OIDC subject.
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CARGO_PROFILE_DEV_OPT_LEVEL: '2'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_DEV_CODEGEN_UNITS: '1'
+      CARGO_PROFILE_DEV_INCREMENTAL: 'false'
+      CARGO_PROFILE_DEV_DEBUG_ASSERTIONS: 'true'
+      CARGO_PROFILE_DEV_OVERFLOW_CHECKS: 'true'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Identify Rust compiler
+        id: rust
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: echo "id=$(rustc -vV | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Reuse public Rust dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            avenlab-server/target/debug/deps
+            avenlab-server/target/debug/build
+            avenlab-server/target/debug/.fingerprint
+            !avenlab-server/target/debug/build/avenlab-server*
+            !avenlab-server/target/debug/deps/*avenlab*
+            !avenlab-server/target/debug/.fingerprint/avenlab-*
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-dev-opt2-checked-${{ steps.rust.outputs.id }}-${{ hashFiles('avenlab-server/Cargo.lock', 'avenlab-server/Cargo.toml') }}
+      - name: Compile public native tests and generate the source review routes
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
+          node frontend/scripts/build-shopping-mall-review.mjs --output "$RUNNER_TEMP/mall-review"
+          node scripts/assets/build_shopping_mall_site.mjs --check-source > "$RUNNER_TEMP/mall-site-source.json"
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server shopping_mall --no-run
+          cargo build --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server
+          python3 -m pip install --disable-pip-version-check 'boto3==1.40.76'
+      - name: Generate the matching or explicitly requested complete site
+        if: needs.contracts.outputs.site_compatible == 'true' || (github.event_name == 'workflow_dispatch' && inputs.review_site)
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: node scripts/assets/build_shopping_mall_site.mjs --output "$RUNNER_TEMP/mall-site"
+      - id: reader
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.staging-role.outputs.arn }}
+          role-duration-seconds: 900
+          role-session-name: mall-native-${{ github.run_id }}
+          inline-session-policy: ${{ needs.publication.outputs.policy }}
+          output-env-credentials: false
+          output-credentials: true
+          mask-aws-account-id: true
+      - name: Read and verify only the exact private collider object
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.reader.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.reader.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.reader.outputs.aws-session-token }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: >-
+          python3 scripts/assets/verify_shopping_mall_native.py download
+          --output "$RUNNER_TEMP/mall-colliders.bin"
+          --report "$RUNNER_TEMP/mall-object-readback.json"
+          --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
+      - name: Replay the actual mall through native authoritative collision
+        env:
+          AVENSKY_MALL_COLLISION_PATH: ${{ runner.temp }}/mall-colliders.bin
+          AVENSKY_MALL_REVIEW_PATH: ${{ runner.temp }}/mall-review/shopping-mall.review.json
+          AVENSKY_MALL_REPLAY_REPORT_PATH: ${{ runner.temp }}/mall-native-replay.json
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: >-
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server
+          world::shopping_mall::private_replay::private_mall_native_controller_review
+          -- --ignored --exact --nocapture
+      - name: Exercise production startup and session transfer with the exact private collider
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/debug/avenlab-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ runner.temp }}/mall-colliders.bin
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: node --test deploy/staging-access/session-handoff.test.mjs
+      - name: Walk the actual mall with two authenticated clients and preserve an upper-floor reconnect
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/debug/avenlab-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ runner.temp }}/mall-colliders.bin
+          AVENSKY_MALL_LAYOUT_PATH: ${{ runner.temp }}/mall-review/shopping-mall.layout.json
+          AVENSKY_MALL_REVIEW_PATH: ${{ runner.temp }}/mall-review/shopping-mall.review.json
+          AVENSKY_MALL_NETWORK_REPORT_PATH: ${{ runner.temp }}/mall-network-walk.json
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: node --test deploy/staging-access/shopping-mall-walk.test.mjs
+      - name: Replay the complete Palm Avenue site through native editor-world collision
+        if: needs.contracts.outputs.site_compatible == 'true' || (github.event_name == 'workflow_dispatch' && inputs.review_site)
+        env:
+          AVENSKY_MALL_COLLISION_PATH: ${{ runner.temp }}/mall-colliders.bin
+          AVENSKY_MALL_SITE_MAP_PATH: ${{ runner.temp }}/mall-site/shopping-mall-site.map.json
+          AVENSKY_MALL_SITE_REVIEW_PATH: ${{ runner.temp }}/mall-site/shopping-mall-site.review.json
+          AVENSKY_MALL_SITE_REPORT_PATH: ${{ runner.temp }}/mall-site-native-replay.json
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: >-
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server
+          world::shopping_mall::private_replay::private_mall_native_site_review
+          -- --ignored --exact --nocapture
+      - name: Preserve only the nonsecret readback and movement reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mall-native-verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/mall-object-readback.json
+            ${{ runner.temp }}/mall-native-replay.json
+            ${{ runner.temp }}/mall-network-walk.json
+            ${{ runner.temp }}/mall-site-source.json
+            ${{ runner.temp }}/mall-site-native-replay.json
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Remove the private collider bytes
+        if: always()
+        run: rm -f "$RUNNER_TEMP/mall-colliders.bin"

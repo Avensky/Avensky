@@ -76,10 +76,9 @@ export function bindCockpitTarget(target: CockpitTarget, element: HTMLDivElement
   else elements.delete(target);
 }
 
-// All three bottom tabs must offer at least a 44px target. Compact screens
-// use one large tap target and reserve the entire radio face for the readout.
+// Enable the separate rating controls only when both painted targets fit.
 export function detailedConsole(rect?: CockpitRect) {
-  return Boolean(rect?.visible && rect.width >= 132 && rect.height >= 44 / .24);
+  return Boolean(rect?.visible && rect.width * .21 >= 44 && rect.height * .29 >= 44);
 }
 
 /** Replacement ownership belongs to the prepared local rig, never its projected

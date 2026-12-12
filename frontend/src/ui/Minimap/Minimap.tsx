@@ -102,7 +102,20 @@ const MissionReadout = memo(function MissionReadout() {
     </div>
   );
 });
-function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean;tacticalMap?:boolean }) {
+function MapContent({ circular = false, tacticalMap = false, phoneMap = false }: {
+  circular?: boolean; tacticalMap?: boolean; phoneMap?: boolean;
+}) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const [aspect, setAspect] = useState(1);
+  const [pan, setPan] = useState<{ x: number; z: number } | "follow" | null>(null);
+  useEffect(() => {
+    if (!phoneMap || !viewport.current || typeof ResizeObserver === "undefined") return;
+    const size = new ResizeObserver(([{ contentRect: { width, height } }]) => {
+      if (width > 0 && height > 0) setAspect(width / height);
+    });
+    size.observe(viewport.current);
+    return () => size.disconnect();
+  }, [phoneMap]);
   const [placesOpen,setPlacesOpen] = useState(false);
   const placesButton = useRef<HTMLButtonElement>(null);
   const directory = useRef<HTMLDivElement>(null);
@@ -185,7 +198,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   const boxes = useMemo(() => harbor ? harborRoads(harbor,closed) : (map?.collider_chunks ?? []).flatMap(chunk => chunk.boxes), [map,harbor,closed]);
   const graph = useMemo(() => buildRoadGraph(boxes), [boxes]);
   const lowDetail = useRenderSettingsStore(s => s.lowDetail);
-  const showBuildings=modern && circular && !lowDetail;
+  const showBuildings = (phoneMap || (modern && circular)) && !lowDetail;
   const buildings = useMemo(() => showBuildings ? boxes.filter(box => box.kind === "building") : [], [boxes,showBuildings]);
   const hasRoads=directed ? openRoads : graph.roads.length>0;
   const navigating = destination !== null && !directed && !destination.parkingBayId && !destination.trailId && !destination.placeId && !destination.serviceRouteId;
@@ -247,25 +260,28 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   }, [showCircuit,circuit,circular,harbor,trialCourse,activeService,activeTrail,activePlace,directions,trails,x,z]);
   const range = overview ? lapRange ?? overview.range : driverRange,
     setRange = overview ? setLapRange : setDriverRange,
-    px = overview?.x ?? (harbor && !circular ? 0 : x ?? 0),
-    pz = overview?.z ?? (harbor && !circular ? 0 : z ?? 0),
-    depth = range,
-    cell = range / 2,
+    center = pan === "follow" ? null : pan ?? overview,
+    px = center?.x ?? (harbor && !circular && !phoneMap ? 0 : x ?? 0),
+    pz = center?.z ?? (harbor && !circular && !phoneMap ? 0 : z ?? 0),
+    span = range * Math.max(1, aspect),
+    depth = range / Math.min(1, aspect),
+    extent = Math.max(span, depth),
+    cell = extent / 2,
     cx = Math.floor(px / cell),
     cz = Math.floor(pz / cell);
   const visibleRoads = useMemo(
     () =>
       graph.roads.filter(
         (r) =>
-          Math.abs(r.x - (cx + 0.5) * cell) <= range + r.hx &&
-          Math.abs(r.z - (cz + 0.5) * cell) <= range + r.hz,
+          Math.abs(r.x - (cx + 0.5) * cell) <= extent + r.hx &&
+          Math.abs(r.z - (cz + 0.5) * cell) <= extent + r.hz,
       ),
-    [graph, cx, cz, cell, range],
+    [graph, cx, cz, cell, extent],
   );
   function mapPoint(svg:SVGSVGElement,clientX:number,clientY:number){
     const matrix=svg.getScreenCTM();if(!matrix)return null;
     const p=new DOMPoint(clientX,clientY).matrixTransform(matrix.inverse());
-    const u=(p.x-px+range/2)/range,v=(p.y-pz+depth/2)/depth;
+    const u=(p.x-px+span/2)/span,v=(p.y-pz+depth/2)/depth;
     if(!Number.isFinite(u)||!Number.isFinite(v)||u<0||u>1||v<0||v>1||(circular&&(u-.5)**2+(v-.5)**2>.25))return null;
     return {x:p.x,z:p.y};
   }
@@ -273,7 +289,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
     if(!map||key!==tacticalSession())return;
     if(!Number.isFinite(point.x)||!Number.isFinite(point.z))return;
     if(tacticalMap&&!tacticalInputAllowed())return;
-    if(key&&tacticalInputAllowed()){
+    if(!phoneMap&&key&&tacticalInputAllowed()){
       if(!placePersonalMapPing(point,key)){setNotice("WAIT BEFORE PINGING");return;}
       setNotice("PERSONAL PING · NOT SHARED");
     }else setNotice("");
@@ -281,18 +297,18 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
     // Road navigation still snaps to a known road, and never changes on an off-road miss.
     const p=directed?locateLane(directed,{...point,y:height??undefined}):nearestRoad(graph,point);
     if(p&&p.distance<=80)set(p.point);
-    else if(!key)setNotice("SELECT A ROAD");
+    else if(!key || phoneMap)setNotice("SELECT A ROAD");
   }
   const nearby = !destination && x!==null && z!==null ? trails.find(t=>Math.hypot(t.x-x,t.z-z)<130) : undefined;
   const idlePrompt = !trial && !timing && modern && circular && map && hasRoads && x !== null && !destination && !notice && !nearby;
   return (
     <>
-      <div className="map-viewport" data-circular={circular}>
+      <div ref={viewport} className="map-viewport" data-circular={circular}>
         <svg
           className="gps-map"
-          viewBox={`${px - range / 2} ${pz - depth / 2} ${range} ${depth}`}
+          viewBox={`${px - span / 2} ${pz - depth / 2} ${span} ${depth}`}
           role="img"
-          aria-label="GPS map; tap to place a personal ping. Nearby roads also set a GPS destination."
+          aria-label={phoneMap ? "Road map. Drag to pan or tap a road to route." : "GPS map; tap to place a personal ping. Nearby roads also set a GPS destination."}
           onPointerDown={e=>{
             if(press.current){press.current.cancelled=true;return;}
             if(e.button!==0||!e.isPrimary)return;
@@ -300,13 +316,22 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
             press.current={id:e.pointerId,x:e.clientX,y:e.clientY,maxTravel:0,time:performance.now(),session:tacticalSession(),point,cancelled:false};
             e.currentTarget.setPointerCapture(e.pointerId);e.stopPropagation();
           }}
-          onPointerMove={e=>{const p=press.current;if(p?.id===e.pointerId)p.maxTravel=Math.max(p.maxTravel,Math.hypot(e.clientX-p.x,e.clientY-p.y));}}
+          onPointerMove={e=>{
+            const p = press.current;
+            if (!p || p.cancelled || p.id !== e.pointerId) return;
+            p.maxTravel = Math.max(p.maxTravel, Math.hypot(e.clientX - p.x, e.clientY - p.y));
+            if (!phoneMap || p.maxTravel < 8) return;
+            const matrix = e.currentTarget.getScreenCTM();
+            if (!matrix) return;
+            const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
+            setPan({ x: px + p.point.x - point.x, z: pz + p.point.z - point.y });
+          }}
           onPointerCancel={()=>{press.current=null;}}
           onLostPointerCapture={()=>{press.current=null;}}
           onPointerUp={e=>{
             const p=press.current;if(!p||p.id!==e.pointerId)return;press.current=null;
             const inside=!!mapPoint(e.currentTarget,e.clientX,e.clientY);
-            if(mapTapValid({durationMs:performance.now()-p.time,travelPx:Math.max(p.maxTravel,Math.hypot(e.clientX-p.x,e.clientY-p.y)),inside,cancelled:p.cancelled}))selectPoint(p.point,p.session);
+            if((!phoneMap || p.maxTravel < 8) && mapTapValid({durationMs:performance.now()-p.time,travelPx:Math.max(p.maxTravel,Math.hypot(e.clientX-p.x,e.clientY-p.y)),inside,cancelled:p.cancelled}))selectPoint(p.point,p.session);
             e.stopPropagation();
           }}
         >
@@ -314,7 +339,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
              x={o.position[0]-o.size[0]/2} y={o.position[2]-o.size[2]/2} width={o.size[0]} height={o.size[2]}/>)}</g>}
           <RoadLayer roads={visibleRoads} />
           {harbor && !gate && <HarborChart layout={harbor} range={range}/>}
-          {showBuildings && <BlockLayer boxes={buildings} x={(cx + .5) * cell} z={(cz + .5) * cell} radius={range} />}
+          {showBuildings && (!phoneMap || extent <= 3200) && <BlockLayer boxes={buildings} x={(cx + .5) * cell} z={(cz + .5) * cell} radius={extent} />}
           {networkLines.road && <path d={networkLines.road} fill="none" stroke="#7a939e" strokeWidth=".8" pointerEvents="none"/>}
           {networkLines.trolley && <path d={networkLines.trolley} fill="none" stroke="#6bd9ba" strokeWidth="1.5" pointerEvents="none"/>}
           {trailLines && <g pointerEvents="none">
@@ -381,8 +406,8 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
               />
             </g>
           )}
-          {dispatch && <DispatchMarkers centerX={px} centerZ={pz} range={range} circular={circular} />}
-          {x !== null && z !== null && <MapPlayerMarkers x={x} z={z} centerX={px} centerZ={pz} range={range} circular={circular}/> }
+          {dispatch && <DispatchMarkers centerX={px} centerZ={pz} range={range} aspect={aspect} circular={circular} />}
+          {x !== null && z !== null && <MapPlayerMarkers x={x} z={z} centerX={px} centerZ={pz} range={range} aspect={aspect} circular={circular}/> }
           {x !== null && z !== null && (
             <g
               transform={`translate(${x} ${z}) scale(${range / 170}) rotate(${180 - (yaw ?? 0)})`}
@@ -397,15 +422,15 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
           )}
         </svg>
         <span className="map-north">N</span>
-        {dispatch ? <DispatchReadout x={x} z={z} miles={mile}><MissionReadout /></DispatchReadout> : <MissionReadout />}
+        {!phoneMap && (dispatch ? <DispatchReadout x={x} z={z} miles={mile}><MissionReadout /></DispatchReadout> : <MissionReadout />)}
       </div>
-      {harbor && !gate && !circular && <small className="harbor-chart-key">F · FUEL ·  R · REPAIR ·  DARK SECTORS · UNSURVEYED</small>}
+      {harbor && !gate && !circular && !phoneMap && <small className="harbor-chart-key">F · FUEL ·  R · REPAIR ·  DARK SECTORS · UNSURVEYED</small>}
       {!circular && placesOpen && hasDirectory && <div className="gps-place-list" ref={directory} role="group" aria-label="District places and routes"
         onKeyDown={e=>{if (e.key==="Escape") {e.preventDefault();e.stopPropagation();setPlacesOpen(false);placesButton.current?.focus();}}}>
         {services.map(route=><button key={route.id} type="button" data-gps-place aria-pressed={activeService?.id===route.id}
           onClick={()=>{
             if (tacticalMap && !tacticalInputAllowed()) return;
-            set(serviceDestination(route, 0)); setNotice(""); setShowCircuit(false); setLapRange(undefined); setPlacesOpen(false);
+            set(serviceDestination(route, 0)); setNotice(""); setShowCircuit(false); setPan(null);setLapRange(undefined); setPlacesOpen(false);
             placesButton.current?.focus({preventScroll:true});
           }}><small>{route.vehicle}</small>{route.name}
           {route.minutes && <small>Planned every 15 min · :00, :15, :30, :45</small>}
@@ -413,7 +438,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
         {places.map(place=><button key={place.placeId} type="button" data-gps-place aria-pressed={activePlace?.placeId===place.placeId}
           onClick={()=>{
             if (tacticalMap && !tacticalInputAllowed()) return;
-            set(place); setNotice(""); setShowCircuit(false); setLapRange(undefined); setPlacesOpen(false);
+            set(place); setNotice(""); setShowCircuit(false); setPan(null);setLapRange(undefined); setPlacesOpen(false);
             placesButton.current?.focus({preventScroll:true});
           }}><small>{place.category}</small>{place.name}</button>)}
       </div>}
@@ -424,18 +449,19 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
         {!circular && summit && <button type="button" aria-pressed={!!trial} onClick={()=>{
           if(tacticalMap && !tacticalInputAllowed())return;
           if(trial)leaveSummitTrial();
-          else if(map){setShowCircuit(false);setLapRange(undefined);setNotice("");armSummitTrial(summit,map);}
+          else if(map){setShowCircuit(false);setPan(null);setLapRange(undefined);setNotice("");armSummitTrial(summit,map);}
         }}>{trial?"Leave Summit trial":"Summit time trial"}</button>}
-        {itinerary && <button type="button" aria-label={"Show "+itinerary.name} title={circuit?itinerary.name:"Circuit closed"} aria-pressed={showCircuit && !!circuit} disabled={!circuit} onClick={()=>{setLapRange(undefined);setShowCircuit(!showCircuit);}}>{circular?"⚑":"Circuit"}</button>}
+        {itinerary && <button type="button" aria-label={"Show "+itinerary.name} title={circuit?itinerary.name:"Circuit closed"} aria-pressed={showCircuit && !!circuit} disabled={!circuit} onClick={()=>{setPan(null);setLapRange(undefined);setShowCircuit(!showCircuit);}}>{circular?"⚑":"Circuit"}</button>}
         {!circular && nextTrail && <button type="button" ref={trailButton} data-map-trails
           aria-label={"Route to "+nextTrail.name}
           onClick={()=>{
             if (tacticalMap && !tacticalInputAllowed()) return;
-            setNotice(""); setLapRange(undefined); setShowCircuit(false);
+            setNotice(""); setPan(null);setLapRange(undefined); setShowCircuit(false);
             set(nextTrail);
           }}>Trails</button>}
         {tacticalMap&&<button type="button" data-map-cursor aria-label="Place personal ping at map cursor" onClick={()=>selectPoint({x:px-range/2+cursor.u*range,z:pz-depth/2+cursor.v*depth},tacticalSession())}>PING</button>}
         {tacticalMap&&<button type="button" onClick={()=>{useTacticalStore.getState().clearPing();setNotice("");}}>CLEAR PING</button>}
+        {phoneMap ? <button type="button" onClick={() => { setPan("follow"); setNotice(""); }}>Center</button> :
         <button
           aria-label="GPS destination ahead"
           disabled={x === null || !hasRoads}
@@ -447,9 +473,9 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
           }}
         >
           {circular ? "⌖" : "GPS"}
-        </button>
-        <button aria-label="Clear GPS destination" onClick={() => set(null)}>
-          {circular ? "×" : "CLEAR"}
+        </button>}
+        <button aria-label="Clear GPS destination" onClick={() => { set(null); setNotice(""); }}>
+          {circular ? "×" : phoneMap ? "Clear" : "CLEAR"}
         </button>
         <button
           data-tactical-zoom="in" aria-label="Map zoom in"
@@ -459,7 +485,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
         </button>
         <button
           data-tactical-zoom="out" aria-label="Map zoom out"
-          onClick={() => setRange(Math.min(1600, range * 2))}
+          onClick={() => setRange(Math.min(phoneMap ? Math.max(12800, overview?.range ?? 0) : 1600, range * 2))}
         >
           −
         </button>
@@ -474,15 +500,15 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
                 ? "GPS UNAVAILABLE"
                 : destination
                   ? serviceStatus ?? (activePlace ? activePlace.name+" · "+units : activeTrail ? activeTrail.name+" · "+units : units)
-                  : nearby ? nearby.name+" · "+nearby.surface.toUpperCase() : trails.length && !circular ? "TRAILS · DIRT & SAND" : "SELECT DESTINATION")}
+                  : nearby ? nearby.name+" · "+nearby.surface.toUpperCase() : trails.length && !circular ? "TRAILS · DIRT & SAND" : phoneMap ? "Tap a road to navigate" : "SELECT DESTINATION")}
       </output>}
     </>
   );
 }
 export const Minimap = memo(function Minimap({
-  forceExpanded = false,tacticalMap=false,
+  forceExpanded = false, tacticalMap = false, phoneMap = false,
 }: {
-  forceExpanded?: boolean;tacticalMap?:boolean;
+  forceExpanded?: boolean; tacticalMap?: boolean; phoneMap?: boolean;
 }) {
   const visible = usePreferencesStore((s) => s.hudGroups.minimap);
   const expanded = useHudPanelsStore((s) => s.map);
@@ -531,7 +557,7 @@ export const Minimap = memo(function Minimap({
         )}
         <MatchClock />
       </div>
-      {open && <MapContent circular={!forceExpanded} tacticalMap={tacticalMap} />}
+      {open && <MapContent circular={!forceExpanded} tacticalMap={tacticalMap} phoneMap={phoneMap} />}
     </section>
   );
 });

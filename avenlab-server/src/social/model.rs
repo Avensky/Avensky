@@ -280,6 +280,9 @@ impl Profile {
         if let Some(daily) = &self.daily_jobs {
             view["daily_jobs"] = daily.view(timestamp());
             view["progression"]["driving_jobs"] = self.progression.driving_jobs.view();
+            if let Some(title) = &self.progression.rookie_cup_title {
+                view["progression"]["rookie_cup_title"] = serde_json::json!(title);
+            }
         }
         if slots_enabled {
             let characters: Vec<_> = self.characters.iter().map(|(id, slot)| {

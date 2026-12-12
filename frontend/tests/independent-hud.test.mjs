@@ -70,6 +70,8 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
       try{
         await setOnly('missions');
         await act(async()=>{view.setState({centerConsole:true});owner.update(true,{});root.render(h(UtilityDock));});
+        assert.equal(document.querySelector('.mission-summary'),null);
+        await act(async()=>panels.setState({displayTab:'missions'}));
         assert.equal(document.querySelector('.console-display').dataset.compactMissions,'true');
         assert.match(document.querySelector('.mission-open').getAttribute('aria-label'),/^Open Mission Log/);
         const summary=document.querySelector('.mission-summary'),groups=prefs.getState().hudGroups;

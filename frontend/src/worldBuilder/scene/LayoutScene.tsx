@@ -31,6 +31,7 @@ import { CARRIER,DESTROYER,HAWAII_DOCKED,LOUISIANA_DOCKED,deckPanorama } from ".
 import {recordedNavalRoute} from '../generation/navalRoutes';
 import { ChunkGuide } from "./ChunkGuide";
 import { LayoutInstances, PieceModel } from "./LayoutMeshes";
+import { riverFlowField, type RiverFlow } from "../generation/riverFlow";
 import { SpawnMarkers } from "./SpawnMarkers";
 import { WorldReference } from "./WorldReference";
 import { useExcavationPreview, useValleyPreview } from '../state/excavationPreview';
@@ -100,7 +101,7 @@ function layoutFrame(
       (tight ? 2.4 : 1.65),
   };
 }
-function SelectedObject({ item }: { item: LayoutObject }) {
+function SelectedObject({ item, riverFlow }: { item: LayoutObject; riverFlow?:RiverFlow }) {
   const mode = useLayoutStore((s) => s.tool),
     grid = useLayoutStore((s) => s.snap),
     angle = useLayoutStore((s) => s.angleSnap),
@@ -217,6 +218,7 @@ function SelectedObject({ item }: { item: LayoutObject }) {
       >
         <PieceModel
           item={item}
+          riverFlow={riverFlow}
           selected
           wireframe={wireframe}
           collisionOnly={wireframe}
@@ -381,6 +383,7 @@ export default function LayoutScene() {
     [],
   );
   const sources=preview?.doc.objects ?? doc?.objects;
+  const riverFlows=useMemo(()=>sources ? riverFlowField(sources) : undefined,[sources]);
   const fitted=useMemo(()=>withHighwayLamps(railObjects(sources??[])),[sources]);
   const display=useMemo(()=>selectedObject?.piece==="highway-guardrail" && !placing && !preview
     ? fitted.filter(o=>railParent(o.id)!==selectedObject.id) : fitted,[fitted,placing,preview,selectedObject]);
@@ -486,6 +489,7 @@ export default function LayoutScene() {
       {doc && (
         <LayoutInstances
           objects={stationary}
+          flowObjects={sources}
           limitCityScenery={usesCityDetail(doc.map_id)}
           exclude={placing || preview || arrivals ? null : selected}
           onSelect={placing || preview ? undefined : select}
@@ -498,7 +502,7 @@ export default function LayoutScene() {
       </Suspense>}
       {preview && preview === excavation && <LayoutInstances objects={excavation.clearance} wireframe />}
       {selectedObject && !placing && (
-        <SelectedObject key={selectedObject.id} item={selectedObject} />
+        <SelectedObject key={selectedObject.id} item={selectedObject} riverFlow={riverFlows?.get(selectedObject.id)} />
       )}
       {phantom && (
         <group

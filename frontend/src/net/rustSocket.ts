@@ -26,6 +26,7 @@ import {
 } from "../store/session/networkStore";
 import { useInputStore } from "../store/input/inputStore";
 import { useWorldStore, type MapSnapshot } from "../store/world/worldStore";
+import { receiveRegionalReceipt, receiveRegionalState, resetRegionalConnection, setRegionalConnection } from "./regionalStreamClient";
 import { useVehicleConfigStore } from "../store/session/vehicleConfigStore";
 import {
   beginSocialSession,
@@ -403,6 +404,7 @@ function clearSession() {
   hadLocalBody = false;
   missingBodySince = null;
   setSocialConnection(null);
+  setRegionalConnection(null);
   pendingInputTimes.clear();
   acknowledgedInputSeq = inputAckMs = null;
   packetDiagnostics.snapshotChars = packetDiagnostics.debugChars = 0;
@@ -549,6 +551,7 @@ export function connectRustServer(): WebSocket {
     lastPacketMs = performance.now();
     useNetworkStore.getState().setConnected(true);
     setSocialConnection(connection);
+    setRegionalConnection(connection);
     heartbeatTimer = setInterval(() => {
       const now=performance.now();
       // Menus have no local physics body. Detect a silent established socket
@@ -682,6 +685,12 @@ export function connectRustServer(): WebSocket {
       case "social_result":
         receiveSocialResult(message);
         return;
+      case "regional_state":
+        receiveRegionalState(message);
+        return;
+      case "regional_receipt":
+        receiveRegionalReceipt(message);
+        return;
       case "social_state":
         receiveSocialState(message.data);
         if(pendingResult&&useSocialStore.getState().view){
@@ -720,6 +729,7 @@ export function connectRustServer(): WebSocket {
         }
         return;
       case "world_changed":
+        resetRegionalConnection();
         receiveGround(undefined, null);
         resetHub();
         resetHubControls();
@@ -827,6 +837,10 @@ export function connectRustServer(): WebSocket {
         if (map && Array.isArray(map.chunks) && Array.isArray(map.visuals)) {
           const admitted = { ...map, combat_world_id: message.world_id, regionalLand: message.regional_land };
           if (!validRegionalAdmission(admitted)) return retrySocket();
+          const previous = useWorldStore.getState().map;
+          if (previous?.combat_world_id !== message.world_id || previous?.map_revision !== map.map_revision ||
+              previous?.regional_manifest?.source_hash !== map.regional_manifest?.source_hash)
+            resetRegionalConnection();
           useWorldStore.getState().setMap(admitted);
           resumeDeployment();
         }

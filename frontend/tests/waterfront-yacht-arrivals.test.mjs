@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { colliderBox } from "../src/worldBuilder/generation/excavation.ts";
 import { emptyLayout, layoutJSON, parseLayoutText } from "../src/worldBuilder/document/layoutDocument.ts";
 import { placeLandscape } from "../src/worldBuilder/generation/landscapePlacement.ts";
 import { restaurantArrivalPaths, yachtClubLanding } from "../src/worldBuilder/generation/yachtClubLanding.ts";
@@ -101,7 +102,9 @@ test("missing or edited boarding geometry and obstructed walks or channels disab
   }
   const rampId="club-guest-ramp-high";
   assert.deepEqual(yachtArrivalSites(edited(rampId,o=>({...o,terrain:{...o.terrain,points:o.terrain.points.toReversed()}}))),[]);
-  const barrier={...doc.objects.find(o=>o.id==="club-guest-dock"), id:"added-barrier",size:[2,5,2]};
+  // A raised obstacle has a bottom pivot. Native floating docks are anchored at
+  // their walking deck, with their entire body below that anchor.
+  const barrier=colliderBox("added-barrier","pier",[0,0,0],[2,5,2],"#777777");
   for (const position of [[-5,0,-12],[90,-3,11]]) {
     assert.deepEqual(yachtArrivalSites({...doc,objects:[...doc.objects,{...barrier,position}]}),[]);
   }

@@ -1,4 +1,5 @@
-import { pacificSunset } from "./pacificSunset";
+import { scenicSunWorld, worldSun } from "./sunlight";
+import { WorldSunFlare } from "./WorldSunFlare";
 import { usesCityDetail } from "./cityWorlds";
 import { threeCityRanges } from "./threeCityStreaming";
 import { resolveCityViewDistance } from "./cityViewDistance";
@@ -79,10 +80,14 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   const quality = useRenderSettingsStore(s => s.cityQuality);
   const viewDistance = useRenderSettingsStore(s => s.cityViewDistance);
   const touch = useMemo(() => window.matchMedia?.("(pointer: coarse)")?.matches ?? false, []);
-  const geographicShadows = shadows && map?.map_id === "mini_san_diego";
+  const geographicShadows = shadows && scenicSunWorld(map);
   const economicalShadows = touch || quality === "fast";
   const shadowSize = geographicShadows ? (economicalShadows ? 512 : 1024) : 0;
   const shadowExtent = economicalShadows ? 42 : 68;
+  // A texel-sized normal offset keeps shallow river banks and coastal shelves
+  // from shadowing themselves. Preserve the established city rig's bias.
+  const shadowNormalBias = shadowSize && map?.map_id !== "mini_san_diego"
+    ? shadowExtent * 2 / shadowSize : .045;
   const shadowFollow = useRef({
     side: new Vector3(), up: new Vector3(), ahead: new Vector3(), lastEye: new Vector3(), next: -Infinity,
   });
@@ -97,6 +102,8 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   const flash = useContext(StormFlashContext) ?? localFlash;
   const thunderGain = useRef(1);
   const submergedRef = useRef(false);
+  const sunlight = useRef(worldSun(map, 0, 0, day ? 0 : 1));
+  const sunTransmission = useRef(0);
   const heavens = useRef<Group>(null);
   const precipitation = useRef<RainMesh>(null);
   const key = useRef<DirectionalLight>(null);
@@ -110,10 +117,10 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
     });
     shadow.camera.updateProjectionMatrix();
     shadow.bias = -.00012;
-    shadow.normalBias = .045;
+    shadow.normalBias = shadowNormalBias;
     shadow.autoUpdate = false;
     shadowFollow.current.next = -Infinity;
-  }, [shadowSize, shadowExtent]);
+  }, [shadowSize, shadowExtent, shadowNormalBias]);
   const waters = useMemo(() => layoutObjects?.filter(isWaterRegion) ?? [], [layoutObjects]);
   const { submergedAt } = useMemo(() => cameraWater(map), [map]);
   const fall = useMemo(() => runoffFor(map), [map]);
@@ -125,6 +132,7 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   const shelfFill=useMemo(()=>new Color('#66b9be'),[]);
   const underwaterColor=useMemo(()=>new Color('#113744'),[]);
   const amber=useMemo(()=>new Color("#ffba80"),[]);
+  const warmFill=useMemo(()=>new Color("#e6d0b6"),[]);
   const mist=useMemo(()=>new Color("#dcb3a0"),[]);
   const skyColor=useMemo(()=>new Color(sky.horizon),[sky]);
   useLayoutEffect(() => {
@@ -151,7 +159,8 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
     const blend = (from: number, to: number) => from + (to - from) * dim;
     const submerged = submergedRef.current;
     const pulse = flash.current.level;
-    const sunset = pacificSunset(map?.map_id,time) * (1-dim);
+    const sunState = sunlight.current = worldSun(map, time, weather.cloud, dim);
+    const { sunset, warmth } = sunState;
     if (heavens.current) heavens.current.visible = !submerged;
     const field = precipitation.current;
     if (field) {
@@ -164,9 +173,9 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
     }
     if (key.current) {
       const light = key.current;
-      const sun = light.position.set(-120,180-171*sunset,-80+95*sunset);
+      const sun = light.position.fromArray(sunState.direction);
+      light.userData.sunlight = sunState;
       if (shadowSize) {
-        sun.normalize();
         const focus = light.target.position;
         const follow = shadowFollow.current;
         if (gl.shadowMap.enabled && (clock.elapsedTime >= follow.next || follow.lastEye.distanceToSquared(camera.position) > 324)) {
@@ -188,17 +197,17 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
         }
         sun.multiplyScalar(230).add(focus);
         light.shadow.intensity = .88 - .55 * weather.cloud;
-      }
-      key.current.color.set(sky.keyColor).lerp(amber,sunset*(1-weather.cloud)).lerp(moon.key, dim);
-      key.current.intensity = blend(sky.keyIntensity, afterDark.keyIntensity) * (1 - weather.cloud * .78) + pulse * 1.45;
+      } else sun.multiplyScalar(230);
+      key.current.color.set(sky.keyColor).lerp(amber,warmth).lerp(moon.key, dim);
+      key.current.intensity = blend(sky.keyIntensity, afterDark.keyIntensity) * (1 + .12 * warmth) * (1 - weather.cloud * .78) + pulse * 1.45;
     }
     if (ambient.current) {
-      ambient.current.color.set(sky.skyLight).lerp(moon.sky, dim);
+      ambient.current.color.set(sky.skyLight).lerp(warmFill, .24 * warmth).lerp(moon.sky, dim);
       ambient.current.groundColor.set(sky.groundLight).lerp(moon.ground, dim);
-      ambient.current.intensity = blend(sky.ambient, afterDark.ambient) * (1 - weather.cloud * .28) + pulse * 1.1;
+      ambient.current.intensity = blend(sky.ambient, afterDark.ambient) * (1 - .12 * warmth) * (1 - weather.cloud * .28) + pulse * 1.1;
     }
     // Dim the existing reflection texture without rebuilding it at twilight.
-    scene.environmentIntensity = (day ? blend(.72, .085) : 1) * (1 - weather.cloud * .42) + pulse * .55;
+    scene.environmentIntensity = (day ? blend(.72, .085) : 1) * (1 - .18 * warmth) * (1 - weather.cloud * .42) + pulse * .55;
     scene.fog = submerged ? underwaterFog : surfaceFog;
     scene.background = submerged ? underwaterColor : skyColor;
     if (submerged && map?.map_id === "mini_san_diego") {
@@ -252,7 +261,8 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   }, [getScene, invalidate, preset, detailedReflections, day]);
   return <>
     <group ref={heavens}>
-      <WeatherSky flash={flash} night={night} visibility={visibility} />
+      <WeatherSky flash={flash} night={night} visibility={visibility} sun={sunlight} sunTransmissionRef={sunTransmission} />
+      <WorldSunFlare sun={sunlight} submerged={submergedRef} transmission={sunTransmission} />
       {(!day || map?.map_id === "harbor_loop") && <>
         <NightStars night={night} />
         <AuroraSky night={night} />

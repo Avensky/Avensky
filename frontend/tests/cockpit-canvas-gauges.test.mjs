@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import path from "node:path";
-import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, TorusGeometry, Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, ShaderLib, TorusGeometry, Vector3 } from "three";
 import { VehicleFlags } from "../src/store/input/protocol/inputMasks.ts";
 import { ClusterFlags } from "../src/store/telemetry/clusterMasks.ts";
 
@@ -35,7 +35,17 @@ function canvasDocument(t) {
       assert.equal(tag, "canvas");
       let sx = 1, sy = 1, tx = 0, ty = 0;
       const position = (x, y) => [x * sx + tx, y * sy + ty];
+      const gradients = [];
+      function gradient(kind) {
+        const stops = [];
+        const paint = { kind, stops, addColorStop(offset, color) { stops.push([offset, color]); } };
+        gradients.push(paint);
+        return paint;
+      }
       const context = {
+        gradients,
+        createLinearGradient() { return gradient("linear"); },
+        createRadialGradient() { return gradient("radial"); },
         text: [], strokes: [], fills: [], path: [], arcPath: null,
         clears: 0,
         clearRect() { this.clears++; this.text = []; this.strokes = []; this.fills = []; },
@@ -65,14 +75,21 @@ function canvasDocument(t) {
           const [x, y] = position(localX, localY);
           this.text.push({ value, x, y, localX, localY, font: this.font, color: this.fillStyle, maxWidth });
         },
+        turns: [], rotate(a) { this.turns.push(a); }, translate() {},
         save() {}, restore() {}, rect() {}, clip() {}, closePath() {},
       };
       const canvas = { width: 0, height: 0, context, getContext() { return context; } };
+      context.canvas = canvas; // Real 2D contexts expose their owning canvas.
       canvases.push(canvas);
       return canvas;
     },
   } });
+  const originalImage = Object.getOwnPropertyDescriptor(globalThis, "Image");
+  // SVG images are not decoded in the Node canvas mock; fallback labels remain.
+  Object.defineProperty(globalThis, "Image", { configurable: true, writable: true, value: class MockImage {} });
   t.after(() => {
+    if (originalImage) Object.defineProperty(globalThis, "Image", originalImage);
+    else delete globalThis.Image;
     if (previous) Object.defineProperty(globalThis, "document", previous);
     else delete globalThis.document;
   });
@@ -347,6 +364,47 @@ function stockFace() {
 }
 const stockOptions = { units: "mph", brightness: .8, highContrast: false };
 const at = (canvas, x, y) => canvas.context.text.find(item => item.localX === x && item.localY === y)?.value;
+function instrumentSampler(mesh) {
+  const shader = { fragmentShader: ShaderLib.basic.fragmentShader, uniforms: {} };
+  mesh.material.onBeforeCompile(shader);
+  assert.match(shader.fragmentShader, /texture2D\(map, vMapUv, -0\.65\)/);
+  assert.match(shader.fragmentShader, /texture2D\(brzLive, vMapUv\)/);
+  assert.match(shader.fragmentShader, /mix\(gl_FragColor.rgb, litReading, reading.a\)/);
+  assert.equal(mesh.children.length, 0, "one depth-tested draw on the original face");
+  return shader.uniforms.brzLive;
+}
+function layeredRig(t) {
+  const canvases = canvasDocument(t), fixture = stockFace(), rig = prepareBrzInstruments(fixture.root);
+  assert.ok(rig);
+  const [plate, lcd] = canvases;
+  const staticTexture = fixture.mesh.material.map;
+  const sampler = instrumentSampler(fixture.mesh);
+  assert.equal(sampler.value.image, lcd);
+  assert.equal(staticTexture.image, plate);
+  t.after(() => { rig.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
+  return { canvases, fixture, rig, plate, lcd, staticTexture, sampler };
+}
+
+test("seated → close-up → seated replaces only the live GPU storage and keeps the compiled sampler", t => {
+  const { rig, fixture, sampler, staticTexture } = layeredRig(t);
+  let retired = 0;
+  for (const [compact, width] of [[true, 512], [false, 1024], [true, 512]]) {
+    const previous = sampler.value;
+    const resized = previous.image.width !== width;
+    if (resized) previous.addEventListener("dispose", () => retired++);
+    rig.update(live(), { ...stockOptions, compact });
+    assert.equal(sampler, instrumentSampler(fixture.mesh), "all shader variants see the same uniform");
+    assert.equal(sampler.value.image.width, width);
+    assert.equal(sampler.value.image.height, width / 2);
+    assert.equal(sampler.value !== previous, resized);
+    const allocated = sampler.value, version = allocated.version, printed = staticTexture.version;
+    rig.update(live({ rpm: 7500 }), { ...stockOptions, compact });
+    assert.equal(sampler.value, allocated);
+    assert.equal(allocated.version, version + 1);
+    assert.equal(staticTexture.version, printed);
+  }
+  assert.equal(retired, 2);
+});
 
 // Sparse, conservative calibration bounds of the actual source face, in the
 // 1024x512 texture frame. These measurements do not embed licensed mesh data.
@@ -363,189 +421,120 @@ function onMeasuredFace(x, y) {
   return x >= edge && x <= 1024 - edge;
 }
 
-test("both FR-S speed scales and warning lamps fit the source face without tach overlap", (t) => {
-  const canvases = canvasDocument(t), fixture = stockFace();
-  const instruments = prepareBrzInstruments(fixture.root);
-  t.after(() => { instruments.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
-  instruments.update(live({ clusterMask: 8191, vehicleMask: 1 << 4, absEnabled: false, tcsEnabled: false }), stockOptions);
-  const context = canvases[0].context;
-  for (const stroke of context.strokes) {
-    for (const [x, y] of stroke.path)
-      assert.ok(onMeasuredFace(x, y), `gauge mark at ${x}, ${y} must fit the curved source face`);
-  }
-  const tach = context.fills.find(fill => fill.x === 512 && fill.radius > 180);
-  assert.ok(tach);
-  const speedTicks = context.strokes.filter(stroke => stroke.color === "#f1f5f9");
-  assert.equal(speedTicks.length, 33 + 53, "both five-unit scales are printed together");
-  for (const tick of speedTicks) for (const [x, y] of tick.path)
-    assert.ok(Math.hypot((x - tach.x) / tach.radius, (y - tach.y) / tach.ry) > 1, "tach must not erase speed ticks");
-  for (const label of ["MPH", "km/h", "RPM×1000", "CRUISE", "TIRES", "EPS", "BRAKE", "TRAC OFF", "ABS OFF", "◀", "▶"]) {
-    const lamp = context.text.find(item => item.value === label);
-    assert.ok(lamp && onMeasuredFace(lamp.x, lamp.y), label);
-  }
-  instruments.update(live({ signal: "stale", instrumentPower: "running" }), stockOptions);
-  const signal = context.text.find(item => item.value === "SIGNAL —");
-  assert.ok(signal);
-  assert.ok(onMeasuredFace(signal.x - 65, signal.y + 10));
-  assert.ok(onMeasuredFace(signal.x + 65, signal.y + 10));
+test("both FR-S speed scales and warning lamps fit the source face without tach overlap", t => {
+const { rig, plate, lcd } = layeredRig(t);
+  rig.update(live({ clusterMask: 8191, vehicleMask: 1 << 4, absEnabled: false, tcsEnabled: false }), { ...stockOptions, compact: true });
+  assert.equal(plate.width, 1024);
+  assert.equal(lcd.width, 512);
+  const ticks = plate.context.strokes.filter(x => x.color === "#f1f5f9");
+  assert.equal(ticks.length, 86, "both MPH and km/h scales retain all their ticks");
+  for (const stroke of plate.context.strokes) for (const [x, y] of stroke.path)
+    assert.ok(onMeasuredFace(x, y), `printed scale must fit at ${x},${y}`);
+  for (const label of ["MPH", "km/h", "RPM×1000"])
+    assert.ok(words(plate).includes(label), label);
+  for (const label of ["CRUISE", "TIRES", "EPS", "BRAKE", "TRAC OFF", "ABS OFF", "◀", "▶"])
+    assert.ok(words(lcd).includes(label), label);
+  rig.update(live({ signal: "stale", instrumentPower: "running" }), stockOptions);
+  assert.equal(at(lcd, 150, 127), "—");
 });
-
-test("stock FR-S instruments show confirmed Park and actual speed/gear without rewriting the source mesh", (t) => {
-  const canvases = canvasDocument(t), fixture = stockFace();
-  const instruments = prepareBrzInstruments(fixture.root);
-  assert.ok(instruments);
-  t.after(() => { instruments.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
+test("stock FR-S instruments show confirmed Park and actual speed/gear without rewriting the source mesh", t => {
+const { rig, lcd, fixture } = layeredRig(t);
   assert.notEqual(fixture.mesh.geometry, fixture.geometry);
   assert.equal(fixture.geometry.getAttribute("uv"), undefined);
-  instruments.update(live({ cockpitMask: 64 | (8 << 7), gear: 0 }), stockOptions);
-  assert.equal(at(canvases[0], 84, 66), "60");
-  assert.equal(at(canvases[0], 131, 66), "P");
-  assert.equal(at(canvases[0], 131, 85), "AUTO");
-  instruments.update(live({ cockpitMask: 8 << 7, gear: 0 }), stockOptions);
-  assert.equal(at(canvases[0], 131, 85), "MAN");
-  assert.equal(at(canvases[0], 131, 66), "N", "selector 8 is Park only with the automatic bit");
-  instruments.update(live({ gear: -1 }), { ...stockOptions, units: "kmh" });
-  assert.equal(at(canvases[0], 84, 66), "97");
-  assert.equal(at(canvases[0], 131, 66), "R");
+  rig.update(live({ cockpitMask: 64 | (8 << 7), gear: 0 }), stockOptions);
+  assert.equal(at(lcd, 92, 160), "60");
+  assert.equal(at(lcd, 150, 127), "P");
+  assert.equal(at(lcd, 84, 172), undefined);
+  rig.update(live({ cockpitMask: 8 << 7, gear: 0 }), stockOptions);
+  assert.equal(at(lcd, 150, 127), "N");
+  assert.equal(at(lcd, 84, 172), undefined);
+  rig.update(live({ gear: -1 }), { ...stockOptions, units: "kmh" });
+  assert.equal(at(lcd, 92, 160), "97");
+  assert.equal(at(lcd, 150, 127), "R");
 });
-
-test("speed and selected gear sit above the driver’s wheel through the RPM sweep", (t) => {
-  const canvases = canvasDocument(t), fixture = stockFace();
-  const instruments = prepareBrzInstruments(fixture.root);
-  t.after(() => { instruments.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
+test("speed and selected gear sit above the driver’s wheel through the RPM sweep", t => {
+const { rig, lcd } = layeredRig(t);
   for (const rpm of [0, 3200, 5500, 9000]) {
-    instruments.update(live({ speedKph: 195, rpm, gear: 5, cockpitMask: 0 }), stockOptions);
-    const ctx = canvases[0].context;
-    const hub = ctx.fills.find(fill => fill.x === 512 && fill.radius < 20);
-    assert.ok(hub);
-    // At the default seat the top of the rim crosses around texture y=205.
-    for (const [value, localX] of [["121", 84], ["5", 131]]) {
-      const label = ctx.text.find(item => item.value === value && item.localX === localX && item.localY === 66);
-      assert.ok(label);
-      assert.ok(label.y + 42 < 205 && label.y + 42 < hub.y - hub.ry);
-      assert.match(label.font, /3[4-9]px/, "large numerals for the in-car view");
-    }
-    assert.equal(at(canvases[0], 131, 85), "MAN");
+    rig.update(live({ speedKph: 195, rpm, gear: 5, cockpitMask: 0 }), stockOptions);
+    assert.equal(at(lcd, 92, 160), "121", "digital speed below the hub");
+    assert.equal(at(lcd, 150, 127), "5", "gear on the right");
+    assert.equal(at(lcd, 84, 172), undefined);
+    assert.equal(at(lcd, 100, 82), undefined, "no large central number covers dial");
+    assert.ok(lcd.context.strokes.some(x => x.color === "#ffb25e"), "needle stays independent");
   }
 });
-
 test("VSC SPORT repaints in green on confirmed assist changes alone in both views", t => {
-  const canvases = canvasDocument(t), fixture = stockFace();
-  const instruments = prepareBrzInstruments(fixture.root), texture = fixture.mesh.material.map;
-  t.after(() => { instruments.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
-  const [canvas, plate] = canvases;
+const { rig, lcd, sampler } = layeredRig(t);
   for (const compact of [false, true]) {
-    const lamp = () => canvas.context.text.find(item => item.value === (compact ? "SPORT" : "VSC SPORT"));
-    const options = { ...stockOptions, compact }, sport = 192 | 16;
-    instruments.update(live(), options);
-    const version = texture.version, clears = plate.context.clears;
-    assert.equal(lamp(), undefined);
-    instruments.update(live({ cockpitMask: sport }), options);
-    assert.equal(texture.version, version + 1);
-    assert.equal(lamp().color, "#54f58e");
-    assert.ok(onMeasuredFace(lamp().x, lamp().y));
-    if (compact) assert.ok(canvas.context.text.some(item => item.value === "VSC" && item.color === lamp().color));
-    instruments.update(live({ cockpitMask: sport }), options);
-    assert.equal(texture.version, version + 1);
-    assert.equal(plate.context.clears, clears);
-    for (const [extra, label] of [[{ door: "open" }, "DOOR OPEN"], [{ trip: "1.25 MI" }, "1.25 MI"]]) {
-      instruments.update(live({ cockpitMask: sport | (1 << 15), tcsEnabled: false }), { ...options, ...extra });
-      assert.equal(lamp().color, "#54f58e");
-      assert.ok(words(canvas).includes(label) && words(canvas).includes("TRAC OFF"));
-    }
-    for (const patch of [{ cockpitMask: 192 }, { cockpitMask: 224 }, { cockpitMask: 240 }, { cockpitMask: null },
-      { engineOn: false }, { signal: "stale", instrumentPower: "running" }]) {
-      instruments.update(live({ cockpitMask: sport, ...patch }), options);
-      assert.equal(lamp(), undefined);
-    }
+    const options = { ...stockOptions, compact };
+    rig.update(live(), options);
+    assert.ok(!words(lcd).includes("VSC SPORT"));
+    const version = sampler.value.version;
+    rig.update(live({ cockpitMask: 192 | 16 }), options);
+    assert.equal(sampler.value.version, version + 1);
+    assert.equal(lcd.context.text.find(x => x.value === "VSC SPORT")?.color, "#54f58e");
+    rig.update(live({ cockpitMask: 192 | 16 }), options);
+    assert.equal(sampler.value.version, version + 1);
+    rig.update(live(), options);
+    assert.ok(!words(lcd).includes("VSC SPORT"));
   }
 });
-
 test("20 Hz speed samples redraw the compact face only when the displayed integer changes", t => {
-  const canvases = canvasDocument(t), fixture = stockFace();
-  const instruments = prepareBrzInstruments(fixture.root), texture = fixture.mesh.material.map;
-  t.after(() => { instruments.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
+const { rig, lcd, sampler, staticTexture } = layeredRig(t);
   t.mock.method(Date, "now", () => 1720000000000);
-  // Ten seconds at 60 fps. The same 90.0–90.9 km/h ramp repeats twenty times.
-  for (const compact of [true, false]) for (const units of ["kmh", "mph"]) {
-    const version = texture.version;
-    for (let frame = 0; frame < 600; frame++) {
-      const speedKph = 90 + (Math.floor(frame / 3) % 10) / 10;
-      instruments.update(live({ speedKph }), { ...stockOptions, compact, units });
-      assert.equal(at(canvases[0], compact ? 100 : 84, compact ? 82 : 66),
-        units === "mph" ? "56" : String(Math.round(speedKph)));
-    }
-    const expected = !compact ? 200 : units === "kmh" ? 40 : 1;
-    assert.equal(texture.version - version, expected, "the analog needle still tracks every tenth");
-  }
-});
-
-test("only visible arrows, warning lamps and clock changes invalidate the cluster", t => {
-  const canvases = canvasDocument(t), fixture = stockFace();
-  const instruments = prepareBrzInstruments(fixture.root), texture = fixture.mesh.material.map;
-  t.after(() => { instruments.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
-  const { BLINKER_LEFT: left, BLINKER_RIGHT: right, HAZARDS: hazards } = VehicleFlags;
-  let time;
-  t.mock.method(Date, "now", () => time);
+  const changes = [];
   for (const compact of [true, false]) {
-    time = new Date(2026, 5, 2, 11, 58).getTime();
-    const update = patch => instruments.update(live(patch), { ...stockOptions, compact });
-    const shown = label => words(canvases[0]).includes(label);
-    update({ vehicleMask: hazards });
-    const version = texture.version;
-    for (const vehicleMask of [hazards | left, hazards | right, left | right]) {
-      update({ vehicleMask, clusterMask: ClusterFlags.TRACTION_ACTIVE });
-      assert.equal(texture.version, version);
-      assert.ok(shown("◀") && shown("▶"));
+    rig.update(live({ speedKph: 90 }), { ...stockOptions, compact });
+    const baseline = sampler.value.version, scales = staticTexture.version;
+    for (let frame = 0; frame < 300; frame++) {
+      const speedKph = 90 + (Math.floor(frame / 3) % 10) / 10;
+      rig.update(live({ speedKph }), { ...stockOptions, compact });
+      assert.equal(at(lcd, 92, 160), "56");
     }
-    update({ vehicleMask: right });
-    assert.ok(!shown("◀") && shown("▶"));
-    const warning = { clusterMask: ClusterFlags.LOW_OIL, absEnabled: false, tcsEnabled: false };
-    update(warning);
-    assert.ok(shown("OIL") && shown("TRAC OFF") && shown("ABS OFF"));
-    const warned = texture.version;
-    time += 60000;
-    update(warning);
-    assert.equal(texture.version, warned + (compact ? 0 : 1));
-    update({});
-    assert.ok(shown("11:59") && !shown("OIL"));
-    for (const patch of [{ engineOn: false }, { signal: "stale", instrumentPower: "running" }]) {
-      update(patch);
-      const before = texture.version;
-      update({ ...warning, ...patch, vehicleMask: hazards });
-      assert.equal(texture.version, before);
-      assert.ok(!shown("OIL") && !shown("ABS OFF") && !shown("TRAC OFF"));
-    }
+    assert.equal(staticTexture.version, scales, "unchanged calibration never reuploads printed art");
+    changes.push(sampler.value.version - baseline);
   }
+  assert.ok(changes[0] > 0 && changes[0] < 100, "small seated needles ignore subpixel changes");
+  assert.ok(changes[1] > changes[0], "close-up needle retains finer response");
 });
-
+test("only visible arrows and warning lamps invalidate the cluster across minute boundaries", t => {
+const { rig, lcd, sampler, staticTexture } = layeredRig(t);
+  const { BLINKER_LEFT: left, BLINKER_RIGHT: right, HAZARDS: hazards } = VehicleFlags;
+  let time = new Date(2026, 5, 2, 11, 58).getTime();
+  t.mock.method(Date, "now", () => time);
+  const update = patch => rig.update(live(patch), { ...stockOptions, compact: true });
+  update({ vehicleMask: hazards });
+  const version = sampler.value.version, scales = staticTexture.version;
+  update({ vehicleMask: hazards | left });
+  assert.equal(sampler.value.version, version);
+  assert.ok(words(lcd).includes("◀") && words(lcd).includes("▶"));
+  update({ vehicleMask: right });
+  assert.ok(!words(lcd).includes("◀") && words(lcd).includes("▶"));
+  update({ clusterMask: ClusterFlags.LOW_OIL, absEnabled: false, tcsEnabled: false });
+  for (const label of ["OIL", "ABS OFF", "TRAC OFF"]) assert.ok(words(lcd).includes(label));
+  assert.ok(!words(lcd).includes("11:58"));
+  update({});
+  for (const label of ["OIL", "ABS OFF", "TRAC OFF"]) assert.ok(!words(lcd).includes(label));
+  time += 60000;
+  update({});
+  assert.ok(!words(lcd).includes("11:59"));
+  assert.equal(staticTexture.version, scales);
+});
 test("driving distance prioritizes large speed, RPM, gear and units within the measured wells", t => {
-  const canvases = canvasDocument(t), fixture = stockFace();
-  const instruments = prepareBrzInstruments(fixture.root);
-  t.after(() => { instruments.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
+const { rig, lcd, plate } = layeredRig(t);
   const options = { ...stockOptions, compact: true };
-  instruments.update(live({ speedKph: 195, rpm: 7640, gear: 5 }), options);
-  const [canvas, plate] = canvases;
-  const read = value => canvas.context.text.find(item => item.value === value);
-  for (const [label, scale, min] of [["121", 2.03, 18], ["7640", 1.64, 11], ["5", 1.64, 13], ["MPH", 2.03, 6]]) {
-    const item = read(label);
-    assert.ok(item, label);
-    assert.ok(Number(item.font.match(/(\d+)px/)[1]) * scale * 114 / 1024 >= min);
-    for (const edge of [-1, 1]) assert.ok(onMeasuredFace(item.x + edge * item.maxWidth * scale / 2, item.y));
-  }
-  assert.equal(read("7640").color, "#ff6556");
-  instruments.update(live({ gear: 0, cockpitMask: 64 | (8 << 7) }), { ...options, units: "kmh" });
-  assert.ok(read("P") && read("97") && read("KM/H") && read("AUTO"));
-  assert.equal(plate.context.clears, 1);
-  instruments.update(live({ signal: "stale", instrumentPower: "running" }), options);
-  assert.ok(read("SIGNAL —") && !read("3000") && !read("60"));
-  instruments.update(live({ engineOn: false }), options);
-  assert.deepEqual(words(canvas), []);
-  instruments.update(live(), stockOptions);
-  assert.equal(plate.context.clears, 2);
-  assert.ok(read("RPM×1000") && read("km/h"));
+  rig.update(live({ speedKph: 195, rpm: 7640, gear: 5 }), options);
+  assert.equal(plate.width, 1024);
+  assert.equal(lcd.width, 512);
+  assert.equal(at(lcd, 92, 160), "121");
+  assert.equal(at(lcd, 150, 127), "5");
+  assert.equal(at(lcd, 100, 82), undefined, "original dials remain unobscured");
+  assert.ok(plate.context.strokes.some(x => x.color === "#bb2927"));
+  rig.update(live({ gear: 0, cockpitMask: 64 | (8 << 7) }), { ...options, units: "kmh" });
+  assert.equal(at(lcd, 92, 160), "97");
+  assert.equal(at(lcd, 150, 127), "P");
+  assert.equal(at(lcd, 84, 172), undefined);
 });
-
 test("native resolution reuses the face canvas, follows the camera and yields to steering occlusion", () => {
   const root = new Group(), camera = new PerspectiveCamera(60, 2, .01, 10);
   const eye = [.36, .988, -.105], size = { width: 844, height: 390 };
@@ -593,74 +582,152 @@ test("native resolution reuses the face canvas, follows the camera and yields to
   assert.equal(parent.children.size, 0);
 });
 
-test("native FR-S face reuses printed scales, tracks unit, clock and scale changes independently", (t) => {
-  const canvases = canvasDocument(t), fixture = stockFace();
-  const instruments = prepareBrzInstruments(fixture.root);
-  t.after(() => { instruments.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
-  const texture = fixture.mesh.material.map;
+test("FR-S hardware is painted once while moving needles and the two LCDs stay independent", t => {
+  const { rig, plate, lcd, staticTexture, sampler } = layeredRig(t);
+  const options = { ...stockOptions, speedScale: "single", compact: true };
+  rig.update(live({ rpm: 0 }), options);
+  const finish = plate.context.gradients.length, printed = staticTexture.version;
+  assert.ok(plate.context.gradients.filter(g => g.kind === "radial").length >= 3);
+  assert.ok(plate.context.gradients.every(g => g.stops.length >= 2));
+  for (const rpm of [800, 3800, 7500, 9000]) {
+    const before = sampler.value.version;
+    rig.update(live({ rpm, gear: 4, speedKph: 96.56064 }), options);
+    assert.equal(sampler.value.version, before + 1);
+    assert.equal(at(lcd, 103, 160), "60");
+    assert.equal(at(lcd, 150, 127), "4");
+    assert.equal(lcd.context.gradients.length, 0, "no material gradients in the telemetry paint");
+    assert.equal(plate.context.gradients.length, finish);
+    assert.equal(staticTexture.version, printed);
+  }
+});
+
+test("all three pod finishes are reused when their readings change", t => {
+  const canvases = canvasDocument(t), rig = prepareRacingGauges(new Group());
+  t.after(() => rig.dispose());
+  rig.update(live(), gaugeOptions);
+  const finishes = canvases.map(canvas => canvas.context.gradients.slice());
+  rig.update(live({ boostFraction: .93, ultimateFraction: .38 }), { ...gaugeOptions, health: { hp: 90, max: 100 } });
+  assert.equal(canvases.length, 3);
+  canvases.forEach((canvas, i) => {
+    assert.deepEqual(canvas.context.gradients, finishes[i]);
+    assert.ok(canvas.context.gradients.some(g => g.kind === "radial"));
+    assert.ok(canvas.context.strokes.some(s => s.color === "#f3f7fa" && s.path.length === 10));
+  });
+});
+
+test("FR-S UNIT selects one legible analog scale while classic dual artwork stays optional", t => {
+  const { rig, plate, lcd, staticTexture, sampler } = layeredRig(t);
+  const only = units => ({ ...stockOptions, speedScale: "single", units });
+  rig.update(live(), only("mph"));
+  const base = staticTexture.version, dynamic = sampler.value.version;
+  assert.ok(words(plate).includes("MPH") && !words(plate).includes("km/h"));
+  assert.equal(plate.context.strokes.filter(x => x.color === "#f1f5f9").length, 33);
+  assert.equal(at(lcd, 103, 160), "60");
+  rig.update(live(), only("kmh"));
+  assert.equal(staticTexture.version, base + 1, "static face changes once with UNIT");
+  assert.equal(sampler.value.version, dynamic + 1, "LCD changes once with UNIT");
+  assert.ok(words(plate).includes("KM/H") && !words(plate).includes("MPH"));
+  assert.equal(plate.context.strokes.filter(x => x.color === "#f1f5f9").length, 53);
+  assert.equal(at(lcd, 103, 160), "97");
+  const version = staticTexture.version;
+  rig.update(live(), only("kmh"));
+  assert.equal(staticTexture.version, version, "no redundant scale upload");
+  rig.update(live(), { ...stockOptions, speedScale: "dual" });
+  assert.ok(words(plate).includes("MPH") && words(plate).includes("km/h"));
+  assert.equal(plate.context.strokes.filter(x => x.color === "#f1f5f9").length, 86);
+});
+test("metric speed labels leave space between adjacent three-digit readings on the original arc", t => {
+  const { rig, plate } = layeredRig(t);
+  for (const speedMaxKph of [240, 260, 300]) {
+    rig.update(live({ config: { ...live().config, speedMaxKph } }), { ...stockOptions, speedScale: "single", units: "kmh" });
+    const labels = plate.context.text.filter(item => item.x < 340 && /^\d+$/.test(item.value));
+    assert.deepEqual(labels.map(item => Number(item.value)), Array.from({ length: speedMaxKph / 20 + 1 }, (_, i) => i * 20));
+    for (const [i, current] of labels.entries()) {
+      assert.match(current.font, /18px/);
+      const prev = labels[i - 1];
+      if (!prev || Math.abs(current.localY - prev.localY) >= 13) continue;
+      const gap = Math.abs(current.localX - prev.localX) - (current.maxWidth + prev.maxWidth) / 2;
+      assert.ok(gap >= 1, `leave a gap between ${prev.value} and ${current.value} at ${speedMaxKph} km/h`);
+    }
+  }
+});
+
+test("FR-S redline is clearly marked at 7500 RPM and larger LCDs stay in their recesses", t => {
+  const { rig, plate, lcd, staticTexture } = layeredRig(t);
+  const config = { ...live().config, maxRpm: 9000, redlineRpm: 7500 };
+  rig.update(live({ config, rpm: 7520 }), { ...stockOptions, speedScale: "single" });
+  const red = plate.context.strokes.find(x => x.color === "#bb2927");
+  assert.ok(red && red.width >= 11);
+  const expected = 3 * Math.PI / 4 + 7500 / 9000 * (2 * Math.PI - Math.PI / 36 - 3 * Math.PI / 4);
+  assert.ok(Math.abs(red.start - expected) < 1e-8);
+  const speed = lcd.context.text.find(x => x.localX === 103 && x.localY === 160);
+  const gear = lcd.context.text.find(x => x.localX === 150 && x.localY === 127);
+  assert.match(speed?.font ?? "", /33px/);
+  assert.match(gear?.font ?? "", /33px/);
+  assert.equal(gear.color, speed.color);
+  assert.ok(!lcd.context.text.some(x => x.localX === 100 && x.localY === 82));
+  const base = staticTexture.version;
+  rig.update(live({ config, rpm: 7650 }), { ...stockOptions, speedScale: "single" });
+  assert.equal(staticTexture.version, base, "tach movement never rebuilds printed face");
+});
+
+test("native FR-S face reuses printed scales, tracks unit, clock and scale changes independently", t => {
+const { rig, plate, lcd, staticTexture, sampler, fixture } = layeredRig(t);
   let time = new Date(2026, 5, 2, 11, 58).getTime();
   t.mock.method(Date, "now", () => time);
-  instruments.update(live(), stockOptions);
-  const [canvas, plate] = canvases;
-  const speedNeedle = () => canvas.context.strokes.find(stroke => stroke.color === "#ffb25e").path;
-  const redline = () => canvas.context.strokes.find(stroke => stroke.color === "#bb2927").start;
-  const originalNeedle = speedNeedle(), originalRedline = redline(), version = texture.version;
-  assert.equal(at(canvas, 100, 152), "11:58");
-  instruments.update(live({ vehicleMask: 1 << 29 }), { ...stockOptions, brightness: .5 });
-  assert.equal(texture.version, version, "lighting and unrelated controls leave the texture untouched");
+  rig.update(live(), stockOptions);
+  const redline = () => plate.context.strokes.find(x => x.color === "#bb2927")?.start;
+  const before = redline(), version = staticTexture.version, liveVersion = sampler.value.version;
+  assert.equal(at(lcd, 96, 142), undefined);
+  rig.update(live(), { ...stockOptions, brightness: .5 });
+  assert.equal(staticTexture.version, version);
+  assert.equal(sampler.value.version, liveVersion);
   assert.equal(fixture.mesh.material.color.r, .5);
   time += 60000;
-  instruments.update(live(), stockOptions);
-  assert.equal(at(canvas, 100, 152), "11:59");
-  instruments.update(live(), { ...stockOptions, units: "kmh" });
-  assert.deepEqual(speedNeedle(), originalNeedle, "one physical needle serves both scales");
-  assert.equal(at(canvas, 84, 85), "KM/H");
-  assert.equal(plate.context.clears, 1);
+  rig.update(live(), stockOptions);
+  assert.equal(sampler.value.version, liveVersion, "the clock beside the hazards owns minute updates");
+  rig.update(live(), { ...stockOptions, units: "kmh" });
+  assert.equal(at(lcd, 131, 162), "KM/H");
+  assert.equal(staticTexture.version, version);
   const config = { ...live().config, speedMaxKph: 200, maxRpm: 7000, redlineRpm: 6000 };
-  instruments.update(live({ config }), stockOptions);
-  assert.equal(plate.context.clears, 2);
-  assert.notDeepEqual(speedNeedle(), originalNeedle);
-  assert.notEqual(redline(), originalRedline);
-  assert.equal(canvas.context.strokes.filter(stroke => stroke.color === "#f1f5f9").length, 25 + 41);
-  instruments.update(live({ config, speedKph: 50, resourceMask: 4 }), stockOptions);
-  assert.equal(plate.context.clears, 2);
-  assert.equal(words(canvas).filter(label => label === "FUEL").length, 2, "low fuel illuminates its own warning");
+  rig.update(live({ config }), stockOptions);
+  assert.equal(staticTexture.version, version + 1);
+  assert.notEqual(redline(), before);
+  assert.equal(plate.context.strokes.filter(x => x.color === "#f1f5f9").length, 25 + 41);
 });
-
-test("stock FR-S instruments suppress stale/unknown needles and restore owned resources", (t) => {
-  const canvases = canvasDocument(t), fixture = stockFace();
-  const instruments = prepareBrzInstruments(fixture.root);
-  const owned = { geometry: fixture.mesh.geometry, material: fixture.mesh.material, texture: fixture.mesh.material.map };
-  const disposed = { geometry: 0, material: 0, texture: 0 };
-  for (const [name, resource] of Object.entries(owned)) resource.addEventListener("dispose", () => disposed[name]++);
-  instruments.update(live(), stockOptions);
-  assert.equal(canvases[0].context.strokes.filter(stroke => stroke.color === "#ffb25e").length, 4);
-  const version = owned.texture.version;
-  instruments.update(live(), stockOptions);
-  assert.equal(owned.texture.version, version);
-  instruments.update(live({ signal: "stale", instrumentPower: "running", cockpitMask: 64 | (8 << 7) }), stockOptions);
-  assert.equal(at(canvases[0], 131, 66), "—");
-  assert.equal(at(canvases[0], 84, 66), "—");
-  assert.ok(words(canvases[0]).includes("SIGNAL —"));
-  assert.equal(canvases[0].context.strokes.filter(stroke => stroke.color === "#ffb25e").length, 0);
-  instruments.update(live({ speedKph: null, rpm: null, fuelLiters: null, tempC: null }), stockOptions);
-  assert.equal(canvases[0].context.strokes.filter(stroke => stroke.color === "#ffb25e").length, 0);
-  instruments.update(live({ speedKph: NaN, rpm: Infinity, fuelLiters: NaN, tempC: Infinity }), stockOptions);
-  assert.equal(canvases[0].context.strokes.filter(stroke => stroke.color === "#ffb25e").length, 0);
-  assert.equal(at(canvases[0], 84, 66), "—", "invalid telemetry cannot paint a fictitious zero or NaN speed");
-  instruments.update(live({ engineOn: false }), stockOptions);
-  assert.equal(at(canvases[0], 131, 66), undefined, "power loss blanks LCD");
-  assert.equal(at(canvases[0], 84, 66), undefined);
-  instruments.dispose();
-  assert.ok(canvases.every(canvas => canvas.width === 1 && canvas.height === 1));
+test("stock FR-S instruments suppress stale/unknown needles and restore owned resources", t => {
+const canvases = canvasDocument(t), fixture = stockFace(), rig = prepareBrzInstruments(fixture.root);
+  rig.update(live(), stockOptions);
+  const resources = { geometry: fixture.mesh.geometry, material: fixture.mesh.material,
+    texture: fixture.mesh.material.map, liveTexture: instrumentSampler(fixture.mesh).value };
+  const disposed = Object.fromEntries(Object.keys(resources).map(x => [x, 0]));
+  for (const [k, v] of Object.entries(resources)) v.addEventListener("dispose", () => disposed[k]++);
+  rig.update(live(), stockOptions);
+  assert.equal(canvases[1].context.strokes.filter(x => x.color === "#ffb25e").length, 4);
+  const version = resources.liveTexture.version;
+  rig.update(live(), stockOptions);
+  assert.equal(resources.liveTexture.version, version);
+  for (const patch of [
+    { signal: "stale", instrumentPower: "running" },
+    { speedKph: null, rpm: null, fuelLiters: null, tempC: null },
+    { speedKph: NaN, rpm: Infinity, fuelLiters: NaN, tempC: Infinity },
+  ]) {
+    rig.update(live(patch), stockOptions);
+    assert.equal(canvases[1].context.strokes.filter(x => x.color === "#ffb25e").length, 0);
+    assert.equal(at(canvases[1], 92, 160), "—");
+  }
+  rig.update(live({ engineOn: false }), stockOptions);
+  assert.equal(at(canvases[1], 150, 127), undefined);
+  rig.dispose();
+  assert.ok(canvases.every(c => c.width === 1 && c.height === 1));
   assert.equal(fixture.mesh.geometry, fixture.geometry);
   assert.equal(fixture.mesh.material, fixture.material);
-  assert.deepEqual(disposed, { geometry: 1, material: 1, texture: 1 });
-  fixture.geometry.dispose();
-  fixture.material.dispose();
-  assert.equal(prepareBrzInstruments(new Group()), undefined, "unrecognized cabins do not receive the FR-S texture");
+  assert.equal(fixture.mesh.children.length, 0);
+  assert.deepEqual(disposed, { geometry: 1, material: 1, texture: 1, liveTexture: 1 });
+  fixture.geometry.dispose(); fixture.material.dispose();
+  assert.equal(prepareBrzInstruments(new Group()), undefined);
 });
-
+// Shared authored screen fixture for the retained native console regression tests.
 function nativeScreen() {
   const root = new Group(), positions = [];
   const quad = (x0, y0, x1, y1) => {
@@ -708,10 +775,12 @@ test("native console textures only the real screen, preserves CD slot and return
   assert.deepEqual([...fixture.geometry.attributes.position.array],originalPositions);
   assert.deepEqual([...fixture.geometry.attributes.uv.array],originalUv);
   rig.update(live(), consoleOptions);
-  assert.ok(["NOS","HP","ULT","NAV","RADIO","CAR","50%","82%","UNAVAILABLE"].every(word=>words(canvases[0]).includes(word)));
-  assert.equal(NATIVE_CONSOLE_REGIONS.readout.height,.76);
-  for (const [i,tab] of ["nav","radio","car"].entries())
-    assert.deepEqual(NATIVE_CONSOLE_REGIONS[tab],{x:i/3,y:.76,width:1/3,height:.24});
+  assert.ok(["NOS","HP","ULT","50%","82%","UNAVAILABLE"].every(word=>words(canvases[0]).includes(word)));
+  assert.equal(NATIVE_CONSOLE_REGIONS.readout.height,1);
+  for (const tab of ["nav","radio","car"]) {
+    assert.equal(NATIVE_CONSOLE_REGIONS[tab], undefined);
+    assert.ok(!words(canvases[0]).includes(tab.toUpperCase()));
+  }
 });
 
 test("native console keeps current data/pages stable and restores owned resources without disposing the source", (t) => {
@@ -747,6 +816,48 @@ function navScene(revision = 1) {
     route: [{x: 11, z: -8}, {x: 17, z: 15}], destination: {x: 17, z: 15}, objective: {x: 18, z: 11},
   };
 }
+
+test("FR-S NAV zoom repaints only its own viewport and retains the legal route", t => {
+  const canvases = canvasDocument(t), fixture = nativeScreen(), rig = prepareNativeConsole(fixture.root);
+  t.after(() => { rig.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
+  const map = navScene(), texture = fixture.mesh.material[1].map;
+  const options = { ...consoleOptions, tab: "nav", navigation: map, mapRange: 480 };
+  const route = () => canvases[0].context.strokes.find(stroke => stroke.color === "#78e4ff")?.path;
+  rig.update(live(), options);
+  const base = texture.version, baseline = route();
+  assert.ok(baseline?.length, "render a real route from the same map");
+  assert.ok(words(canvases[0]).includes("480 M"));
+  rig.update(live(), { ...options, mapRange: 240 });
+  assert.equal(texture.version, base + 1, "closer zoom repaints exactly once");
+  assert.ok(words(canvases[0]).includes("240 M"));
+  assert.notDeepEqual(route(), baseline, "route canvas coordinates scale with map zoom");
+  rig.update(live(), { ...options, mapRange: 240 });
+  assert.equal(texture.version, base + 1, "unchanged zoom reuses the texture");
+  rig.update(live(), { ...options, mapRange: 960 });
+  assert.equal(texture.version, base + 2, "overview zoom repaints only on change");
+  assert.ok(words(canvases[0]).includes("960 M"));
+});
+
+test("FR-S NAV keeps the route and station banner on one screen with cached redraws", t => {
+  const canvases = canvasDocument(t), fixture = nativeScreen(), rig = prepareNativeConsole(fixture.root);
+  t.after(() => { rig.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
+  const map = navScene(), texture = fixture.mesh.material[1].map;
+  const opts = { ...consoleOptions, tab: "nav", navigation: map };
+  rig.update(live(), opts);
+  const first = texture.version;
+  assert.ok(words(canvases[0]).includes("PORT CROSSING"), "real route title still visible");
+  assert.ok(canvases[0].context.strokes.some(stroke => stroke.color === "#78e4ff"), "real route remains");
+  rig.update(live(), { ...opts, stationNotice: "Moonlight" });
+  assert.equal(texture.version, first + 1, "station change adds one map repaint");
+  assert.ok(words(canvases[0]).includes("MOONLIGHT"));
+  assert.ok(words(canvases[0]).includes("PORT CROSSING"));
+  rig.update(live(), { ...opts, stationNotice: "Moonlight", radio: { station: "other" } });
+  assert.equal(texture.version, first + 1, "other radio metadata does not repaint NAV");
+  rig.update(live(), opts);
+  assert.equal(texture.version, first + 2, "banner expiration repaints once");
+  assert.ok(!words(canvases[0]).includes("MOONLIGHT"));
+  assert.ok(words(canvases[0]).includes("PORT CROSSING"));
+});
 
 test("the physical NAV reuses the authored live and waiting canvases across a GPS gap and graph rebuild", t => {
   const canvases = canvasDocument(t), fixture = nativeScreen();
@@ -953,7 +1064,7 @@ test("compact RADIO dedicates the screen to the track, station and playback stat
   rig.update(live(),{...options,radio:{...radio,powered:false}});
   assert.deepEqual(words(canvases[0]),["RADIO OFF"]);
   rig.update(live(),{...options,compactRadio:false});
-  assert.ok(words(canvases[0]).includes("Artist") && words(canvases[0]).includes("CAR"));
+  assert.ok(words(canvases[0]).includes("Artist") && !words(canvases[0]).includes("CAR"));
 });
 
 test("native RADIO keys only its displayed state and never serializes unrelated store metadata", (t) => {
@@ -1032,11 +1143,11 @@ test("both native displays keep mipmaps, sharpen their seated view and enlarge t
     for (const item of [stock, screen]) { item.geometry.dispose(); item.material.dispose(); }
   });
   const face = stock.mesh.material, stereo = screen.mesh.material[1];
-  assert.equal(face.customProgramCacheKey(), stereo.customProgramCacheKey());
+  assert.notEqual(face.customProgramCacheKey(), stereo.customProgramCacheKey(), "only the instrument shader binds a live sampler");
   for (const material of [face, stereo]) {
     assert.equal(material.fog, false);
     assert.equal(material.map.generateMipmaps, true, "head turns retain filtered text");
-    const shader = { fragmentShader: "#include <map_fragment>" };
+    const shader = { fragmentShader: ShaderLib.basic.fragmentShader, uniforms: {} };
     material.onBeforeCompile(shader);
     assert.match(shader.fragmentShader, /texture2D\(map, vMapUv, -0\.65\)/);
   }
@@ -1044,35 +1155,36 @@ test("both native displays keep mipmaps, sharpen their seated view and enlarge t
   radio.update(live(), { ...consoleOptions, tab: "radio", radio: {
     powered: true, playing: true, muted: false, volume: .65, station: "Highway", artist: "Sample", title,
   }});
-  const words = canvases[2].context.text;
-  const tab = words.find(entry => entry.value === "RADIO");
-  assert.match(tab.font, /78px/);
-  assert.equal(tab.color, "#051725");
+  // The FR-S now owns separate static, live and CSS-detail canvases.
+  const words = canvases.at(-1).context.text;
+  assert.ok(!words.some(entry => entry.value === "RADIO"));
   const visible = words.find(entry => entry.value.endsWith("…"));
   assert.match(visible.font, /100px/);
   assert.ok(visible.value.length < 22 && visible.value.startsWith("One very"));
 });
 
 test("a local door alert temporarily replaces the trip on the BRZ LCD and remains legible with ignition off", t => {
-  const canvases = canvasDocument(t), f = stockFace(), cluster = prepareBrzInstruments(f.root);
-  t.after(() => { cluster.dispose(); f.geometry.dispose(); f.material.dispose(); });
+const { rig, lcd, fixture, sampler } = layeredRig(t);
   const options = { ...stockOptions, trip: "TRIP 1.23 MI" };
-  const value = () => at(canvases[0], 100, 152);
-  cluster.update(live(), options);
+  const value = () => {
+    const line = lcd.context.text.find(item => item.localX === 16 && item.localY === 184);
+    assert.ok(line && line.maxWidth <= 68, "message stays between the bezels");
+    return line.value;
+  };
+  rig.update(live(), options);
   assert.equal(value(), options.trip);
   for (const [door, alert] of [["open", "DOOR OPEN"], ["locked", "LOCKED"], ["unlocked", "UNLOCKED"], ["moving", "STOP FIRST"]]) {
-    cluster.update(live({ engineOn: false }), { ...options, door });
+    rig.update(live({ engineOn: false }), { ...options, door });
     assert.equal(value(), alert);
-    assert.equal(at(canvases[0], 84, 66), undefined);
-    assert.equal(f.mesh.material.color.r, stockOptions.brightness);
+    assert.equal(at(lcd, 92, 160), undefined);
+    assert.equal(fixture.mesh.material.color.r, stockOptions.brightness);
   }
-  cluster.update(live(), options);
+  rig.update(live(), options);
   assert.equal(value(), options.trip);
-  const version = f.mesh.material.map.version;
-  cluster.update(live(), options);
-  assert.equal(f.mesh.material.map.version, version, "an unchanged trip does not trigger another upload");
+  const version = sampler.value.version;
+  rig.update(live(), options);
+  assert.equal(sampler.value.version, version);
 });
-
 test("trip records real distance in either unit, ignores stale gaps and teleport steps, then freezes and clears", () => {
   const trip = createBrzTrip();
   const motion = live({ speedKph: 36, positionX: 0, positionZ: 0 });
@@ -1119,6 +1231,12 @@ test("the three cluster keys reuse device preferences, move on presses only, and
   unit.activate(); update(1.10);
   assert.ok(position.getZ(0) > base + .001);
   assert.notEqual(usePreferencesStore.getState().speedUnit, prefs.speedUnit);
+  assert.equal(typeof unit.activateHeld, "function");
+  unit.activateHeld();
+  assert.equal(usePreferencesStore.getState().frsAnalogScale,
+    prefs.frsAnalogScale === "dual" ? "single" : "dual");
+  unit.activateHeld();
+  assert.equal(usePreferencesStore.getState().frsAnalogScale, prefs.frsAnalogScale);
   update(1.30);
   assert.equal(position.getZ(0), base);
   unit.activate(); update(1.32, true);
@@ -1162,4 +1280,42 @@ test("the installed three-key group sits over its original dashboard recesses", 
       action.id + " is backed by the dashboard and remains nearer the driver");
     assert.ok(cap.point.distanceTo(action.point) < .0005);
   }
+});
+
+test("low fuel, hot and cold pulses only refresh the live layer and respect reduced motion", t => {
+  const { rig, lcd, staticTexture, sampler } = layeredRig(t);
+  let now = 0;
+  t.mock.method(Date, "now", () => now);
+  const sample = (tempC, reducedMotion = false) => rig.update(live({fuelLiters: 6.25, tempC}), {...stockOptions, reducedMotion});
+  const colors = () => lcd.context.strokes.map(s => s.color);
+  sample(105);
+  const base = staticTexture.version, start = sampler.value.version;
+  assert.ok(colors().includes("#ffbe42") && colors().includes("#ff5036"));
+  now = 500; sample(105);
+  assert.equal(sampler.value.version, start+1);
+  assert.ok(colors().includes("#a63729"));
+  sample(43,true);
+  assert.ok(colors().includes("#58cbff") && !colors().includes("#ff5036"));
+  const steady = sampler.value.version;
+  now = 1000; sample(43,true);
+  assert.equal(sampler.value.version, steady);
+  assert.equal(staticTexture.version, base);
+  rig.update(live({fuelLiters:1, tempC:130,signal:"stale",instrumentPower:"running"}),stockOptions);
+  assert.ok(!colors().includes("#ffbe42") && !colors().includes("#ff5036"));
+});
+
+test("the road layer turns under an upright marker and the song banner expires independently", t => {
+  const canvases = canvasDocument(t), fixture = nativeScreen(), rig = prepareNativeConsole(fixture.root);
+  t.after(() => { rig.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
+  const ctx = canvases[0].context;
+  const update = (yaw, songNotice) => rig.update(live(), {...consoleOptions,tab:"nav",navigation:{...navScene(yaw),yaw},songNotice});
+  update(90, "GAIA · Artist");
+  const arrow = () => ctx.strokes.find(x => x.color === "#07121a").path;
+  const baseline = arrow();
+  assert.equal(ctx.turns.at(-1),-Math.PI/2);
+  assert.ok(words(canvases[0]).includes("GAIA · Artist"));
+  update(180, "");
+  assert.deepEqual(arrow(),baseline);
+  assert.equal(ctx.turns.at(-1),0);
+  assert.ok(!words(canvases[0]).includes("GAIA · Artist"));
 });

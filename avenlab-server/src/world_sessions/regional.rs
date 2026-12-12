@@ -1,436 +1,347 @@
-//! Opt-in survey terrain delivery. The room always keeps its full Rapier map.
-//! Only the installed region may provide this stream, never a same-ID editor copy.
+//! Presentation admission for opted-in regional maps. Collision stays resident
+//! in this one Rapier world; only a connection's verified presentation changes.
 use super::WorldRuntime;
-use crate::{physics::PhysicsWorld, spawn::Team, world::authored_layout::LayoutObject};
-use serde_json::json;
-use std::collections::HashMap;
+use crate::{physics::{PhysicsWorld, SIMULATION_DT}, vehicle_state::VehicleConfig,
+    world::regional_manifest::RegionalManifest};
+use rapier3d::{na::UnitQuaternion, prelude::*};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::collections::{BTreeSet, HashMap};
 
-const CELL: f32 = 512.;
-const RADIUS: i32 = 9; // 4.6 km of guaranteed coverage around the driver's cell.
-type Cell = [i32; 2];
+#[cfg(test)]
+mod tests;
 
-fn cell([x, z]: [f32; 2]) -> Cell {
-    [(x / CELL).floor() as i32, (z / CELL).floor() as i32]
-}
-fn land(o: &LayoutObject) -> bool {
-    o.piece == "terrain-grid" && o.id.starts_with("binational-land-") && o.terrain.is_some()
-}
-struct Window {
-    center: Cell,
-    sequence: u64,
-}
-pub(super) struct RegionalStream {
-    start: usize,
-    // Inclusive coverage of each tile, in authored order. Large tiles may
-    // overlap a window even when their home cell is outside it.
-    bounds: Vec<(Cell, Cell)>,
-    viewers: HashMap<String, Window>,
-    revision: String,
-}
+const MAX_SAFE_SEQUENCE: u64 = 9_007_199_254_740_991;
+const SKIN: f32 = 0.025;
 
-fn visible(bounds: &[(Cell, Cell)], center: Cell, index: usize) -> bool {
-    let (lo, hi) = bounds[index];
-    (0..2).all(|i| {
-        lo[i] <= center[i].saturating_add(RADIUS) && hi[i] >= center[i].saturating_sub(RADIUS)
-    })
-}
-
-impl RegionalStream {
-    pub(super) fn installed(physics: &PhysicsWorld) -> Option<Self> {
-        let map = physics.active_map_definition()?;
-        let layout = map.authored_layout.as_ref()?;
-        if map.map_id != "binational_practice"
-            || map.authored_anchor() != [0, 0]
-            || layout.repeat
-            || !layout.replaces_base()
-        {
-            return None;
-        }
-        let start = layout.objects.iter().position(land)?;
-        let end = layout.objects.iter().rposition(land)? + 1;
-        // Fall back to a complete snapshot if a new survey changes the schema.
-        let mut bounds = Vec::new();
-        for o in &layout.objects[start..end] {
-            if !land(o) || o.yaw != 0. {
-                return None;
-            }
-            let [x, _, z] = o.position;
-            let [w, _, d] = o.size;
-            bounds.push((
-                cell([x - w / 2., z - d / 2.]),
-                cell([x + w / 2., z + d / 2.]),
-            ));
-        }
-        Some(Self {
-            start,
-            bounds,
-            viewers: HashMap::new(),
-            revision: physics.map_revision()?.into(),
-        })
+#[derive(Clone, Copy, Debug)]
+struct Bounds([f32; 4]);
+impl Bounds {
+    fn point(x: f32, z: f32) -> Self { Self([x, z, x, z]) }
+    fn include(mut self, x: f32, z: f32) -> Self {
+        self.0[0] = self.0[0].min(x); self.0[1] = self.0[1].min(z);
+        self.0[2] = self.0[2].max(x); self.0[3] = self.0[3].max(z); self
     }
-    pub(super) fn forget(&mut self, id: &str) {
-        self.viewers.remove(id);
+    fn union(self, other: Self) -> Self { self.include(other.0[0], other.0[1]).include(other.0[2], other.0[3]) }
+    fn expand(self, by: f32) -> Self { Self([self.0[0] - by, self.0[1] - by, self.0[2] + by, self.0[3] + by]) }
+    fn intersection_area(self, other: [f32; 4]) -> f64 {
+        f64::from((self.0[2].min(other[2]) - self.0[0].max(other[0])).max(0.0))
+            * f64::from((self.0[3].min(other[3]) - self.0[1].max(other[1])).max(0.0))
     }
+    fn area(self) -> f64 { f64::from(self.0[2] - self.0[0]) * f64::from(self.0[3] - self.0[1]) }
+}
 
-    fn setup(
-        &mut self,
-        physics: &PhysicsWorld,
-        room: usize,
-        id: &str,
-        center: Cell,
-    ) -> Option<String> {
-        if physics.map_revision()? != self.revision {
-            return None;
+struct Scope { revision: String, manifest: RegionalManifest }
+impl Scope {
+    fn required(&self, bounds: Bounds) -> BTreeSet<String> {
+        self.manifest.sectors.iter().filter(|sector| bounds.intersection_area(sector.bounds) > 0.0)
+            .map(|sector| sector.id.clone()).collect()
+    }
+    fn covered(&self, bounds: Bounds, ready: &BTreeSet<String>) -> bool {
+        if bounds.0.iter().any(|value| !value.is_finite()) || bounds.area() <= 0.0 { return false; }
+        // Admitted sector interiors never overlap. Area of their clipped union
+        // proves complete coverage, including holes and narrow skipped sectors.
+        let area: f64 = self.manifest.sectors.iter().filter(|sector| ready.contains(&sector.id))
+            .map(|sector| bounds.intersection_area(sector.bounds)).sum();
+        (bounds.area() - area).abs() <= bounds.area() * 1e-6 + 1e-7
+    }
+}
+
+struct Client {
+    epoch: String,
+    seq: u64,
+    ready: BTreeSet<String>,
+    required: BTreeSet<String>,
+    held: bool,
+    safe: Option<Isometry<f32>>,
+    before: Option<Isometry<f32>>,
+    last_sent: Option<(u64, BTreeSet<String>, bool)>,
+}
+impl Client {
+    fn new() -> Self { Self { epoch: crate::social::model::id(), seq: 0, ready: BTreeSet::new(),
+        required: BTreeSet::new(), held: false, safe: None, before: None, last_sent: None } }
+}
+
+pub(super) struct Readiness { scope: Option<Scope>, clients: HashMap<String, Client> }
+impl Readiness {
+    pub(super) fn new(physics: &PhysicsWorld) -> Self {
+        let scope = physics.active_map_definition().and_then(|map| map.regional_manifest.clone())
+            .and_then(|manifest| Some(Scope { revision: physics.map_revision()?.into(), manifest }));
+        Self { scope, clients: HashMap::new() }
+    }
+    pub(super) fn connect(&mut self, id: &str) {
+        if self.scope.is_some() { self.clients.insert(id.into(), Client::new()); }
+    }
+    pub(super) fn remove(&mut self, id: &str) { self.clients.remove(id); }
+    pub(super) fn enabled(&self) -> bool { self.scope.is_some() }
+    pub(super) fn permits_walker(&self, id: &str, from: [f32; 3], to: [f32; 3], radius: f32) -> bool {
+        let Some(scope) = &self.scope else { return true; };
+        let Some(client) = self.clients.get(id) else { return false; };
+        scope.covered(walker_sweep(from, to, radius), &client.ready)
+    }
+    pub(super) fn check_walker(&mut self, id: &str, from: [f32; 3], to: [f32; 3], radius: f32) -> bool {
+        let Some(scope) = &self.scope else { return true; };
+        let Some(client) = self.clients.get_mut(id) else { return false; };
+        let swept = walker_sweep(from, to, radius);
+        client.required.extend(scope.required(swept));
+        let allowed = scope.covered(swept, &client.ready);
+        client.held |= !allowed;
+        allowed
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReadySector { id: String, source_hash: String }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReadyRequest {
+    #[serde(rename = "type")]
+    kind: String,
+    world_id: usize,
+    map_revision: String,
+    source_hash: String,
+    epoch: String,
+    seq: u64,
+    ready: Vec<ReadySector>,
+    #[serde(default)]
+    suspended: bool,
+}
+
+fn footprint(config: &VehicleConfig, pose: &Isometry<f32>) -> Bounds {
+    let mut bounds = Bounds::point(pose.translation.x, pose.translation.z);
+    let [cx, cy, cz] = config.chassis_com_offset;
+    let [hx, hy, hz] = config.chassis_half_extents;
+    for x in [-hx, hx] { for y in [-hy, hy] { for z in [-hz, hz] {
+        let p = pose * point![cx + x, cy + y, cz + z];
+        bounds = bounds.include(p.x, p.z);
+    } } }
+    if config.wheels > 0 {
+        // Include the complete wheel sphere over all legal suspension travel;
+        // sideways drift, steering, pitch and roll cannot expose a leading tire.
+        for (track, axle) in [(config.front_track_width, config.front_axle_z), (config.rear_track_width, config.rear_axle_z)] {
+            for side in [-0.5, 0.5] { for travel in [config.suspension_rest_length,
+                config.suspension_rest_length + config.suspension_max_length] {
+                let center = pose * point![side * track, config.wheel_y - travel, axle];
+                bounds = bounds.union(Bounds::point(center.x, center.z).expand(config.wheel_radius));
+            } }
         }
-        let mut map = physics.map_snapshot()?;
-        let objects = &mut map.authored_layout.as_mut()?.objects;
-        let mut index = 0;
-        let end = self.start + self.bounds.len();
-        objects.retain(|_| {
-            let i = index;
-            index += 1;
-            i < self.start || i >= end || visible(&self.bounds, center, i - self.start)
-        });
-        let count = objects.len() + self.bounds.len() - index;
-        self.viewers.insert(
-            id.into(),
-            Window {
-                center,
-                sequence: 0,
-            },
-        );
-        Some(
-            json!({"type":"map_snapshot","world_id":room,"data":map,
-            "regional_land":{"start":self.start,"count":count,"sequence":0}})
-            .to_string(),
-        )
+    }
+    bounds.expand(SKIN)
+}
+
+fn swept(config: &VehicleConfig, from: &Isometry<f32>, to: &Isometry<f32>) -> Bounds {
+    // The radius-times-angle padding bounds every intermediate orientation,
+    // rather than checking only corners at the two endpoints.
+    let mut radius = (Vector::from(config.chassis_half_extents) + Vector::from(config.chassis_com_offset).abs()).norm();
+    if config.wheels > 0 {
+        for (track, axle) in [(config.front_track_width, config.front_axle_z), (config.rear_track_width, config.rear_axle_z)] {
+            let wheel = vector![0.5 * track, config.wheel_y.abs() + config.suspension_rest_length
+                + config.suspension_max_length, axle].norm() + config.wheel_radius;
+            radius = radius.max(wheel);
+        }
+    }
+    footprint(config, from).union(footprint(config, to)).expand(radius * from.rotation.angle_to(&to.rotation))
+}
+
+fn projected(physics: &PhysicsWorld, id: &str) -> Option<(Isometry<f32>, Bounds)> {
+    let vehicle = physics.vehicles.get(id)?;
+    let body = physics.bodies.get(vehicle.body)?;
+    let pose = *body.position();
+    let mut next = pose;
+    next.translation.vector += body.linvel() * SIMULATION_DT;
+    next.rotation = UnitQuaternion::from_scaled_axis(body.angvel() * SIMULATION_DT) * next.rotation;
+    // Engine acceleration and solver rounding are covered before integration;
+    // the post-step sweep also catches external impulses and changed poses.
+    let padding = (vehicle.config.engine_force / vehicle.config.mass.max(1.0)).abs()
+        * SIMULATION_DT * SIMULATION_DT + 0.01;
+    Some((pose, swept(&vehicle.config, &pose, &next).expand(padding)))
+}
+
+fn walker_sweep(from: [f32; 3], to: [f32; 3], radius: f32) -> Bounds {
+    Bounds::point(from[0], from[2]).include(to[0], to[2]).expand(radius + SKIN)
+}
+
+fn stop_horizontal(physics: &mut PhysicsWorld, id: &str) {
+    crate::hub::park(physics, id);
+    if let Some(vehicle) = physics.vehicles.get(id) && let Some(body) = physics.bodies.get_mut(vehicle.body) {
+        body.set_linvel(vector![0.0, body.linvel().y, 0.0], true);
+        body.set_angvel(vector![body.angvel().x, 0.0, body.angvel().z], true);
+        body.reset_forces(true); body.reset_torques(true);
     }
 }
 
 impl WorldRuntime {
-    pub(crate) fn admission_map(&mut self, id: &str, team: Team, enabled: bool) -> String {
-        let room = self.game.room_id;
-        if let Some(stream) = &mut self.regional {
-            stream.forget(id);
-            if enabled && let Some(map) = self.physics.active_map_definition()
-                && let Some(pad) = match team {
-                    Team::Red => map.team_spawns.red.first(),
-                    Team::Blue => map.team_spawns.blue.first(),
+    fn refresh_regional_actor(&mut self, id: &str) {
+        let Some(scope) = &self.regional.scope else { return; };
+        let Some(client) = self.regional.clients.get_mut(id) else { return; };
+        client.required.clear(); client.held = false;
+        if let Some((pose, bounds)) = projected(&self.physics, id) {
+            client.required.extend(scope.required(bounds));
+            client.held |= !scope.covered(bounds, &client.ready);
+            if client.safe.is_none() { client.safe = Some(pose); }
+        }
+        if let Some(feet) = self.hub.as_ref().and_then(|hub| hub.feet(id)) {
+            let bounds = walker_sweep(feet, feet, crate::hub::REGIONAL_RADIUS);
+            client.required.extend(scope.required(bounds)); client.held |= !scope.covered(bounds, &client.ready);
+            if let Some(anchor) = self.hub.as_ref().and_then(|hub| hub.regional_recovery(id)) {
+                client.required.extend(scope.required(walker_sweep(feet, anchor, crate::hub::REGIONAL_RADIUS)));
+            }
+        }
+    }
+
+    fn regional_packet(&self, id: &str) -> Option<Value> {
+        let scope = self.regional.scope.as_ref()?;
+        let client = self.regional.clients.get(id)?;
+        Some(json!({"type":"regional_state", "world_id":self.game.room_id,
+            "map_revision":scope.revision, "source_hash":scope.manifest.source_hash,
+            "epoch":client.epoch, "accepted_seq":client.seq, "ready":client.ready,
+            "required":client.required, "held":client.held}))
+    }
+
+    fn publish_regional_state(&mut self, id: &str, force: bool) {
+        let Some(client) = self.regional.clients.get(id) else { return; };
+        let status = (client.seq, client.required.clone(), client.held);
+        if !force && client.last_sent.as_ref() == Some(&status) { return; }
+        if let Some(packet) = self.regional_packet(id) && let Some(tx) = self.game.clients.get(id) {
+            let _ = tx.send(packet.to_string());
+            self.regional.clients.get_mut(id).unwrap().last_sent = Some(status);
+        }
+    }
+
+    /// Send after the shared map packet. Epochs are never part of its cache.
+    pub fn send_regional_state(&mut self, id: &str) {
+        self.refresh_regional_actor(id);
+        self.publish_regional_state(id, true);
+    }
+
+    /// The socket chooses the actor. No request may name or grant another actor.
+    pub fn regional_ready(&mut self, id: &str, value: &Value, rate_allowed: bool) {
+        if !self.game.clients.contains_key(id) || !self.regional.enabled() { return; }
+        self.refresh_regional_actor(id);
+        let request = serde_json::from_value::<ReadyRequest>(value.clone());
+        let error = if !rate_allowed { Some("Too many regional updates; retry shortly.") }
+        else if let Ok(request) = &request {
+            let scope = self.regional.scope.as_ref().unwrap();
+            let client = &self.regional.clients[id];
+            if request.kind != "regional_ready" || request.world_id != self.game.room_id
+                || request.map_revision != scope.revision || request.source_hash != scope.manifest.source_hash
+                || request.epoch != client.epoch {
+                Some("Regional scope is stale; use the current room, map revision and epoch.")
+            } else if request.seq == 0 || request.seq > MAX_SAFE_SEQUENCE || request.seq <= client.seq {
+                Some("Regional sequence must increase within the current epoch.")
+            } else if request.ready.len() > 64 || (request.suspended && !request.ready.is_empty()) {
+                Some("Invalid regional readiness budget or suspension.")
+            } else {
+                let mut seen = BTreeSet::new();
+                if request.ready.iter().any(|ready| !seen.insert(ready.id.as_str())
+                    || !scope.manifest.sectors.iter().any(|sector| sector.id == ready.id && sector.source_hash == ready.source_hash)) {
+                    Some("Regional readiness contains duplicate, unknown or stale sector inputs.")
+                } else if !request.suspended && client.ready.intersection(&client.required)
+                    .any(|needed| !seen.contains(needed.as_str())) {
+                    Some("Keep the occupied or swept sectors ready until the actor has left them.")
+                } else { None }
+            }
+        } else { Some("Malformed regional readiness update.") };
+        if error.is_none() {
+            let request = request.as_ref().unwrap();
+            let client = self.regional.clients.get_mut(id).unwrap();
+            client.seq = request.seq;
+            client.ready = request.ready.iter().map(|ready| ready.id.clone()).collect();
+            self.refresh_regional_actor(id);
+            if self.regional.clients[id].held {
+                stop_horizontal(&mut self.physics, id);
+                if let Some(entity) = self.game.entities.get_mut(id) { entity.last_packet = None; }
+                if let Some(hub) = &mut self.hub { hub.clear_regional_intent(id); }
+            }
+        }
+        let Some(mut reply) = self.regional_packet(id) else { return; };
+        reply["type"] = json!("regional_receipt");
+        reply["request_epoch"] = value.get("epoch").filter(|v| v.as_str().is_some_and(|s| s.len() <= 128)).cloned().unwrap_or(Value::Null);
+        reply["seq"] = value.get("seq").filter(|v| v.as_u64().is_some_and(|seq| seq <= MAX_SAFE_SEQUENCE)).cloned().unwrap_or(Value::Null);
+        reply["ok"] = json!(error.is_none());
+        if let Some(message) = error { reply["message"] = json!(message); }
+        if let Some(tx) = self.game.clients.get(id) { let _ = tx.send(reply.to_string()); }
+    }
+
+    pub(super) fn regional_before_step(&mut self) {
+        let Some(scope) = &self.regional.scope else { return; };
+        let mut corrected = false;
+        for (id, client) in &mut self.regional.clients {
+            client.required.clear(); client.held = false; client.before = None;
+            let Some((mut pose, bounds)) = projected(&self.physics, id) else { continue; };
+            client.required.extend(scope.required(bounds));
+            let vehicle = &self.physics.vehicles[id];
+            let current = footprint(&vehicle.config, &pose);
+            if scope.covered(current, &client.ready) { client.safe = Some(pose); }
+            else if let Some(safe) = client.safe {
+                // Lifecycle holds keep the last supported horizontal position.
+                // Let gravity and pitch/roll continue settling the real wheels.
+                if (pose.translation.x - safe.translation.x).abs() + (pose.translation.z - safe.translation.z).abs() > 0.001 {
+                    pose = safe;
                 }
-                && let Some(packet) = stream.setup(&self.physics, room, id, cell(pad.world_xz(map.cell)))
-            {
-                return packet;
+                pose.translation.x = safe.translation.x; pose.translation.z = safe.translation.z;
+                let candidate = footprint(&vehicle.config, &pose);
+                if !scope.covered(candidate, &scope.required(footprint(&vehicle.config, &safe))) { pose.rotation = safe.rotation; }
+                if *self.physics.bodies[vehicle.body].position() != pose {
+                    self.physics.bodies[vehicle.body].set_position(pose, true); corrected = true;
+                }
+            } else { client.safe = Some(pose); }
+            client.before = Some(pose);
+            if !scope.covered(bounds, &client.ready) {
+                client.held = true; stop_horizontal(&mut self.physics, id);
+                if let Some(entity) = self.game.entities.get_mut(id) { entity.last_packet = None; }
             }
         }
-        self.physics.map_snapshot_packet(room)
-    }
-
-    // Portal sign-in may restore a room before the socket reads snapshot_format.
-    // Keep the complete admission until the peer opts in, then install a fresh
-    // sequence at its retained body. Never rewind a live viewer on renegotiation.
-    pub(crate) fn enable_retained_land(&mut self, id: &str) {
-        let Some(stream) = &mut self.regional else { return };
-        if stream.viewers.contains_key(id) { return; }
-        let Some(tx) = self.game.clients.get(id) else { return };
-        let Some(vehicle) = self.physics.vehicles.get(id) else { return };
-        let Some(body) = self.physics.bodies.get(vehicle.body) else { return };
-        let p = body.translation();
-        if !p.x.is_finite() || !p.z.is_finite() { return; }
-        if let Some(packet) = stream.setup(&self.physics, self.game.room_id, id, cell([p.x, p.z])) {
-            let _ = tx.send(packet);
+        if corrected {
+            self.physics.bodies.propagate_modified_body_positions_to_colliders(&mut self.physics.colliders);
+            self.physics.query_pipeline.update(&self.physics.colliders);
         }
     }
 
-    pub(super) fn stream_regional_land(&mut self) {
-        self.update_regional_land(None);
+    pub(super) fn regional_after_step(&mut self) {
+        let Some(scope) = &self.regional.scope else { return; };
+        let mut corrected = false;
+        for (id, client) in &mut self.regional.clients {
+            let Some(before) = client.before else { continue; };
+            let Some(vehicle) = self.physics.vehicles.get(id) else { continue; };
+            let handle = vehicle.body; let config = vehicle.config;
+            let Some(body) = self.physics.bodies.get(handle) else { continue; };
+            let after = *body.position();
+            let bounds = swept(&config, &before, &after);
+            client.required.extend(scope.required(bounds));
+            let already_held = client.held;
+            if already_held || !scope.covered(bounds, &client.ready) {
+                client.held = true;
+                let mut held = if already_held { after } else { before };
+                held.translation.x = before.translation.x; held.translation.z = before.translation.z;
+                // Permit suspension settling within the same admitted anchor
+                // sectors, including before the first presentation is ready.
+                let anchor_sectors = scope.required(footprint(&config, &before));
+                if !scope.covered(swept(&config, &before, &held), &anchor_sectors) { held.rotation = before.rotation; }
+                self.physics.bodies[handle].set_position(held, true);
+                stop_horizontal(&mut self.physics, id);
+                if let Some(entity) = self.game.entities.get_mut(id) { entity.last_packet = None; }
+                client.safe = Some(held); corrected = true;
+            } else { client.safe = Some(after); }
+        }
+        if corrected {
+            self.physics.bodies.propagate_modified_body_positions_to_colliders(&mut self.physics.colliders);
+            self.physics.query_pipeline.update(&self.physics.colliders);
+            self.physics.refresh_vehicle_wheel_snapshots();
+        }
     }
 
-    pub(crate) fn update_regional_land(&mut self, only: Option<&str>) {
-        let Some(stream) = &mut self.regional else {
-            return;
-        };
-        if stream.viewers.is_empty()
-            || self.physics.map_revision() != Some(stream.revision.as_str())
-        {
-            return;
-        }
-        let Some(layout) = self
-            .physics
-            .active_map_definition()
-            .and_then(|m| m.authored_layout.as_ref())
-        else {
-            return;
-        };
-        let tiles = &layout.objects[stream.start..stream.start + stream.bounds.len()];
-        // The ordered, reliable setup queue also carries these deltas. A slow
-        // socket that overflows reconnects with a new complete starting window.
-        for (id, window) in &mut stream.viewers {
-            if only.is_some_and(|viewer| viewer != id) {
-                continue;
-            }
-            let Some(tx) = self.game.clients.get(id) else {
-                continue;
-            };
-            let Some(body) = self
-                .physics
-                .vehicles
-                .get(id)
-                .and_then(|v| self.physics.bodies.get(v.body))
-            else {
-                continue;
-            };
-            let p = body.translation();
-            if !p.x.is_finite() || !p.z.is_finite() {
-                continue;
-            }
-            let next = cell([p.x, p.z]);
-            if next == window.center {
-                continue;
-            }
-            let mut order = Vec::new();
-            let mut added = Vec::new();
-            for (i, tile) in tiles.iter().enumerate() {
-                if visible(&stream.bounds, next, i) {
-                    order.push(&tile.id);
-                    if !visible(&stream.bounds, window.center, i) {
-                        added.push(tile);
-                    }
+    pub(super) fn publish_regional_changes(&mut self) {
+        let Some(scope) = &self.regional.scope else { return; };
+        if let Some(hub) = &self.hub {
+            for (id, client) in &mut self.regional.clients {
+                if let (Some(feet), Some(anchor)) = (hub.feet(id), hub.regional_recovery(id)) {
+                    client.required.extend(scope.required(walker_sweep(feet, anchor, crate::hub::REGIONAL_RADIUS)));
                 }
             }
-            window.sequence += 1;
-            window.center = next;
-            let _=tx.send(json!({"type":"regional_land","world_id":self.game.room_id,
-                "map_revision":stream.revision,"sequence":window.sequence,"order":order,"added":added}).to_string());
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::Value;
-    use tokio::sync::watch;
-
-    fn join(room: &mut WorldRuntime, id: &str, team: Team) -> (crate::outbox::Receiver, Value) {
-        let (tx, rx) = crate::outbox::channel();
-        let (frames, _) = watch::channel(None);
-        let (_, inputs) = watch::channel(None);
-        assert_eq!(room.join(id, tx, frames, inputs, Some(team), 8), team);
-        let setup = room.admission_map(id, team, true);
-        let full = room.physics.map_snapshot_packet(room.game.room_id);
-        println!(
-            "{id}: full {} bytes, initial {} bytes",
-            full.len(),
-            setup.len()
-        );
-        assert!(setup.len() < full.len());
-        let packet: Value = serde_json::from_str(&setup).unwrap();
-        assert_eq!(packet["regional_land"]["sequence"], 0);
-        room.spawn(id, "brz").unwrap();
-        (rx, packet)
-    }
-    fn move_to(room: &mut WorldRuntime, id: &str, x: f32, z: f32) {
-        let body = room.physics.vehicles[id].body;
-        room.physics.bodies[body].set_translation(rapier3d::na::Vector3::new(x, 50., z), true);
-        room.stream_regional_land();
-    }
-    #[test]
-    fn regional_land_independent_windows_return_and_legacy_fallback() {
-        let mut room = WorldRuntime::new(42, "binational_practice").unwrap();
-        let full = room.physics.map_snapshot_packet(42);
-        assert_eq!(room.admission_map("legacy", Team::Red, false), full);
-        let (mut a, setup) = join(&mut room, "a", Team::Red);
-        let (mut b, _) = join(&mut room, "b", Team::Blue);
-        let [x, z] = room
-            .physics
-            .active_map_definition()
-            .unwrap()
-            .team_spawns
-            .red[0]
-            .local;
-        let start = setup["regional_land"]["start"].as_u64().unwrap() as usize;
-        let count = setup["regional_land"]["count"].as_u64().unwrap() as usize;
-        let objects = setup["data"]["authored_layout"]["objects"]
-            .as_array()
-            .unwrap();
-        let initial: Vec<_> = objects[start..start + count]
-            .iter()
-            .map(|o| o["id"].clone())
-            .collect();
-        let complete: Value = serde_json::from_str(&full).unwrap();
-        let globals = |items: &[Value]| {
-            items
-                .iter()
-                .filter(|o| !o["id"].as_str().unwrap().starts_with("binational-land-"))
-                .cloned()
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(
-            globals(objects),
-            globals(
-                complete["data"]["authored_layout"]["objects"]
-                    .as_array()
-                    .unwrap()
-            )
-        );
-        assert_eq!(
-            setup["data"]["collider_chunks"],
-            complete["data"]["collider_chunks"]
-        );
-        while a.try_recv().is_ok() {}
-        while b.try_recv().is_ok() {}
-        move_to(&mut room, "a", x + CELL, z);
-        let packet = a.try_recv().unwrap();
-        println!(
-            "one-cell delta {} bytes, initial tiles {count}",
-            packet.len()
-        );
-        let delta: Value = serde_json::from_str(&packet).unwrap();
-        assert_eq!(delta["sequence"], 1);
-        assert_eq!(delta["world_id"], 42);
-        assert_eq!(delta["map_revision"], setup["data"]["map_revision"]);
-        let order = delta["order"].as_array().unwrap();
-        let new_ids: Vec<_> = delta["added"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|o| o["id"].clone())
-            .collect();
-        assert_eq!(
-            new_ids,
-            order
-                .iter()
-                .filter(|v| !initial.contains(v))
-                .cloned()
-                .collect::<Vec<_>>()
-        );
-        assert!(!new_ids.is_empty() && new_ids.len() < count);
-        move_to(&mut room, "a", x + CELL, z);
-        assert!(a.try_recv().is_err());
-        assert!(b.try_recv().is_err());
-        move_to(&mut room, "a", x, z);
-        let back: Value = serde_json::from_str(&a.try_recv().unwrap()).unwrap();
-        assert_eq!(back["sequence"], 2);
-        assert_eq!(back["order"], json!(initial));
-        move_to(&mut room, "b", -2000., -6000.);
-        assert!(b.try_recv().is_ok() && a.try_recv().is_err());
-        assert_eq!(room.physics.map_snapshot_packet(42), full);
-        room.detach("b");
-        room.leave("a");
-        assert!(room.regional.as_ref().unwrap().viewers.is_empty());
-    }
-    #[test]
-    fn regional_land_resumes_at_retained_body_before_spawn_ready() {
-        let mut room = WorldRuntime::new(42, "binational_practice").unwrap();
-        let (mut old, setup) = join(&mut room, "old", Team::Red);
-        let (mut peer, _) = join(&mut room, "peer", Team::Blue);
-        while old.try_recv().is_ok() {}
-        while peer.try_recv().is_ok() {}
-        let body = room.physics.vehicles["old"].body;
-        let start = *room.physics.bodies[body].translation();
-        move_to(&mut room, "old", -2000., -6000.);
-        let away: Value = serde_json::from_str(&old.try_recv().unwrap()).unwrap();
-        assert!(!away["added"].as_array().unwrap().is_empty());
-        let retained = *room.physics.bodies[body].position();
-        room.detach("old");
-
-        let (tx, mut rx) = crate::outbox::channel();
-        let (frame, _) = watch::channel(None);
-        let (social, _) = watch::channel(None);
-        let (input_tx, input) = watch::channel(None);
-        let socket = crate::server::Connection {
-            tx, frame: frame.into(), social, input_tx, input, profile_id: None,
-            staging_session: None, world_id: Some(42), garage_departure: None, team: Team::Red,
-        };
-        room.join("new", socket.tx.clone(), socket.frame.clone(), socket.input.clone(), Some(Team::Red), 8);
-        let initial = room.admission_map("new", Team::Red, true);
-        let admission: Value = serde_json::from_str(&initial).unwrap();
-        assert_eq!(admission["regional_land"], setup["regional_land"]);
-        assert_eq!(admission["data"]["map_revision"], setup["data"]["map_revision"]);
-        while rx.try_recv().is_ok() {}
-        while peer.try_recv().is_ok() {}
-        // The peer is also due a delta. Resuming must not advance its sequence.
-        let peer_body = room.physics.vehicles["peer"].body;
-        let peer_start = *room.physics.bodies[peer_body].translation();
-        room.physics.bodies[peer_body].set_translation(retained.translation.vector, true);
-        assert!(room.resume("old", "new", &socket));
-        room.spawn("new", "brz").unwrap();
-        assert_eq!(room.physics.vehicles["new"].body, body);
-        assert_eq!(*room.physics.bodies[body].position(), retained);
-        assert!(!room.physics.vehicles.contains_key("old"));
-        let first: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
-        assert_eq!(first["type"], "regional_land");
-        assert_eq!(first, away);
-        let ready: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
-        assert_eq!(ready["type"], "spawn_ready");
-        assert_eq!(ready["newly_spawned"], false);
-        assert!(peer.try_recv().is_err());
-        move_to(&mut room, "new", start.x, start.z);
-        let peer_away: Value = serde_json::from_str(&peer.try_recv().unwrap()).unwrap();
-        assert_eq!(peer_away["sequence"], 1);
-        assert_eq!(peer_away["order"], away["order"]);
-        let back: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
-        assert_eq!(back["sequence"], 2);
-        assert_eq!(back["map_revision"], setup["data"]["map_revision"]);
-        assert_eq!(back["world_id"], 42);
-        let first_tile = setup["regional_land"]["start"].as_u64().unwrap() as usize;
-        let count = setup["regional_land"]["count"].as_u64().unwrap() as usize;
-        let objects = setup["data"]["authored_layout"]["objects"].as_array().unwrap();
-        let ids: Vec<_> = objects[first_tile..first_tile + count].iter().map(|o| &o["id"]).collect();
-        assert_eq!(back["order"], json!(ids));
-        move_to(&mut room, "peer", peer_start.x, peer_start.z);
-        let peer_back: Value = serde_json::from_str(&peer.try_recv().unwrap()).unwrap();
-        assert_eq!(peer_back["sequence"], 2);
-        assert!(rx.try_recv().is_err());
-        assert!(peer.try_recv().is_err());
-    }
-
-    #[test]
-    fn regional_land_late_opt_in_uses_current_cell_once_and_returns_to_original_order() {
-        let mut room = WorldRuntime::new(42, "binational_practice").unwrap();
-        let (mut rx, setup) = join(&mut room, "driver", Team::Red);
-        while rx.try_recv().is_ok() {}
-        let body = room.physics.vehicles["driver"].body;
-        let start = *room.physics.bodies[body].translation();
-        move_to(&mut room, "driver", -2000., -6000.);
-        let away: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
-        // Recreate a complete admission followed by the first opt-in at the
-        // retained position. Compare against the ordinary crossing's order.
-        let full = room.admission_map("driver", Team::Red, false);
-        assert_eq!(full, room.physics.map_snapshot_packet(42));
-        room.enable_retained_land("driver");
-        let resumed: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
-        let ids = |packet: &Value| {
-            packet["data"]["authored_layout"]["objects"].as_array().unwrap().iter()
-                .filter(|o| o["id"].as_str().unwrap().starts_with("binational-land-"))
-                .map(|o| o["id"].clone()).collect::<Vec<_>>()
-        };
-        assert_eq!(resumed["regional_land"]["sequence"], 0);
-        assert_eq!(resumed["data"]["map_revision"], away["map_revision"]);
-        assert_eq!(json!(ids(&resumed)), away["order"]);
-        room.enable_retained_land("driver");
-        room.stream_regional_land();
-        assert!(rx.try_recv().is_err());
-        move_to(&mut room, "driver", start.x, start.z);
-        let back: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
-        assert_eq!(back["sequence"], 1);
-        assert_eq!(back["order"], json!(ids(&setup)));
-    }
-
-    #[test]
-    fn regional_land_never_filters_editor_or_legacy_rooms() {
-        let installed = WorldRuntime::new(7, "binational_practice").unwrap();
-        let mut editor = WorldRuntime::from_parts(installed.game, installed.physics);
-        assert_eq!(
-            editor.admission_map("a", Team::Red, true),
-            editor.physics.map_snapshot_packet(7)
-        );
-        let mut legacy = WorldRuntime::new(8, "harbor_loop").unwrap();
-        assert_eq!(
-            legacy.admission_map("a", Team::Red, true),
-            legacy.physics.map_snapshot_packet(8)
-        );
-        assert_eq!(cell([-0.1, 512.]), [-1, 1]);
-        assert!(visible(&[([-20, 0], [-9, 1])], [0, 0], 0));
+        let ids: Vec<_> = self.game.clients.keys().filter(|id| self.regional.clients.contains_key(*id)).cloned().collect();
+        for id in ids { self.publish_regional_state(&id, false); }
     }
 }

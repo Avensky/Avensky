@@ -6,7 +6,7 @@ export const ScaleMarks = memo(function ScaleMarks({ ticks, radius, labelRadius,
 }) {
   return <g className={`gauge-scale${dark ? " gauge-scale-dark" : ""}${small ? " gauge-scale-small" : ""}`}>
     {ticks.map(({ value, angle, major, medium }) => {
-      const inner = radius - (major ? 8 : medium ? 5 : 3);
+      const inner = radius - (!dark && !small ? (major ? 13 : medium ? 9 : 5) : (major ? 8 : medium ? 5 : 3));
       return <g key={value} data-tick={value} data-major={major} data-angle={angle}>
         <line x1={100 + inner * Math.cos(angle)} y1={100 + inner * Math.sin(angle)}
           x2={100 + radius * Math.cos(angle)} y2={100 + radius * Math.sin(angle)}

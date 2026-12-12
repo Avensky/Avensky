@@ -41,7 +41,7 @@ export const UtilityDock = memo(function UtilityDock({ walking = false, cockpitP
   const showMap = !walking && groups.minimap && !inConsole;
   const mapOpen = showMap && map;
   const showRadio = !walking && groups.display && !inConsole,
-    showMissions = groups.missions,
+    showMissions = groups.missions && (!inConsole || displayTab === "missions"),
     showDisplay = showRadio || showMissions,
     showClimate = !walking && groups.climate && !integrated;
   const inlinePerformance = !walking && groups.performance && showClimate && climate && climateSize === "compact";
