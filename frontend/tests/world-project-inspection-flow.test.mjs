@@ -180,7 +180,7 @@ test("project overview opens exact drafts and keeps inspection and archive actio
       assert.equal(document.querySelector("[data-inspection-fixture]").dataset.initialItem, "prefab-shopping-mall-galleria");
       unchanged(before);
       await act(async () => document.getElementById("inspection-close").dispatchEvent(new dom.window.KeyboardEvent("keydown", {
-        key: "Escape", bubbles: true, cancelable: true,
+        key: "Escape", code: "Escape", bubbles: true, cancelable: true,
       })));
       await waitFor(() => document.activeElement === document.getElementById("world-inspect-mall"));
       assert.equal(heading(), "My world");
@@ -210,6 +210,7 @@ test("project overview opens exact drafts and keeps inspection and archive actio
       await click("Details for Quay draft");
       await click("Delete Device Draft");
       assert.equal(heading(), "Delete draft?");
+      await waitFor(() => document.activeElement === document.getElementById("world-keep-draft"));
       unchanged(current);
       await click("Keep Draft");
       assert.equal(heading(), "Draft details");
@@ -218,6 +219,7 @@ test("project overview opens exact drafts and keeps inspection and archive actio
       await click(tab("Archive"));
       await click("Delete old drafts");
       assert.equal(heading(), "Delete old drafts?");
+      await waitFor(() => document.activeElement === document.getElementById("world-keep-old-drafts"));
       unchanged(current);
       await click("Keep drafts");
       assert.equal(heading(), "Archived maps");

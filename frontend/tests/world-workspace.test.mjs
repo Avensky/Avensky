@@ -1071,8 +1071,8 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.equal(layoutJSON((await readWorldProject(id)).document.authored_layout), layoutJSON(after));
       assert.deepEqual((await readWorldProject(unrelated)).document.authored_layout, previous);
       await act(async () => actions.returnToWorldProjects());
-      await click(tile(after.title));
-      await click(named("Open"));
+      await click(named("Archive"));
+      await click(named("Open " + after.title));
       assert.equal(projects.getState().activeProjectId, id);
       assert.equal(layoutJSON(layout.getState().doc), layoutJSON(after));
       await click(named("Generate"));
