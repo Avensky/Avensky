@@ -122,3 +122,35 @@ the I-5 return. Garage departure, physical turn support, parking and
 two-player recovery still need driven evidence. Road Integration owns the
 short native departure gates. Validation's next local check is surface
 coverage through the Coronado Bridge exit into the village, lanes 4600 → 4602.
+
+### Bay Loop · Coronado Bridge exit pavement coverage
+
+Validation parent `3050effbf70f202b02a4d72a72e19dbbd2079d17`.
+Fixture `scripts/validation/coronado-village-turn.test.mjs` reads both
+installed exports from #520 at `d1525b60c48dc22453a3a63f5ecfc501d51445f4`.
+It uses the shared GPS turn interpolation and terrain-triangle height query,
+sampling the exported lane turn in plan at intervals of at most 20 mm.
+
+- Toward the village (4600 → 4602), 102 of 488 centerline samples lie outside
+  both named road ribbons. The adjacent firm `bay-park-0` ribbon covers 80
+  of those. The remaining 22 miss all three. At the first miss, game XYZ
+  (-129.53775, 2.95356, 353.23859), terrain `binational-land-12-30` is at
+  Y 0.50335 m, 2.45021 m below the GPS point.
+- Toward Downtown (4603 → 4601), the bridge and village ribbons cover all 219
+  samples. The largest difference from GPS height among covered samples was
+  9.75 mm outbound and 3.25 mm on return.
+
+On Node 24.24.0, the two measurement/control tests passed. Requiring continuous
+pavement reproduced the 22-sample outbound failure. From the validation checkout:
+
+```sh
+git fetch origin d1525b60c48dc22453a3a63f5ecfc501d51445f4
+node --test scripts/validation/coronado-village-turn.test.mjs
+REQUIRE_FULL_PAVEMENT=1 node --test scripts/validation/coronado-village-turn.test.mjs
+```
+
+These are offline centerline samples. The measurement does not establish a
+vehicle fall, missing support on all solids or a two-player result. After its
+existing short departure gates, Road Integration owns the next smallest test:
+trace the stock BRZ's four moving wheels and chassis through 4600 → 4602
+with surrounding colliders enabled, identifying support at the reported point.
