@@ -540,12 +540,14 @@ fn private_mall_native_site_review() -> anyhow::Result<()> {
     let walking = scene.walk_route("Palm street footway apron paving step north entrance and return without respawning", waypoints);
     let supports_passed = supports.iter().filter(|p| p["passed"] == true).count();
     let passed = supports_passed == supports.len() && walking["passed"] == true;
-    let report = json!({
+    let mut report = json!({
         "format": "avensky-shopping-mall-native-site-verification", "version": 1, "passed": passed,
         "verificationLevel": "Full authored map admitted by PhysicsWorld::from_editor_document; normal private catalog initialization, native Rapier 0.22 and unchanged walking capsule/controller. Isolated native review, not a deployed editor save or shared-world activation.",
         "baseMapSha256": SITE_BASE_SHA, "candidateSha256": SITE_MAP_SHA, "candidateBytes": map_bytes.len(),
         "reviewSha256": SITE_REVIEW_SHA, "collisionSha256": object.sha256, "collisionBytes": object.size,
         "assetId": asset.id, "mapId": "binational_practice", "installedMapRevision": map_revision,
+    });
+    let measurements = json!({
         "fullMapAccepted": true, "authoredObjects": site.map.objects, "expandedObjects": expanded.objects.len(),
         "originalObjectsPreserved": site.base.objects, "addedObjects": 4, "ground": false,
         "loadedTiles": loaded_tiles, "loadedBodies": body_count, "loadedColliders": collider_count,
@@ -553,17 +555,19 @@ fn private_mall_native_site_review() -> anyhow::Result<()> {
         "replayWallClockSeconds": built.elapsed().as_secs_f64(),
         "supportChecksPassed": supports_passed, "supportChecksTotal": supports.len(),
         "walkingChecksPassed": usize::from(walking["passed"] == true), "walkingChecksTotal": 1,
-        "settings": {"controller": "KinematicCharacterController::default()", "statePrecision": "native Rapier Real (f32)",
+    });
+    report.as_object_mut().unwrap().extend(measurements.as_object().unwrap().clone());
+    report["settings"] = json!({"controller": "KinematicCharacterController::default()", "statePrecision": "native Rapier Real (f32)",
             "timestepSeconds": DT, "capsuleRadiusMetres": RADIUS, "capsuleHalfSegmentMetres": HALF_SEGMENT,
             "walkingSpeedMetresPerSecond": WALK, "gravityMetresPerSecondSquared": GRAVITY, "terminalSpeedMetresPerSecond": TERMINAL_SPEED,
             "jumpInput": false, "spawnsWithinRoute": 1, "waypointHorizontalToleranceMetres": HORIZONTAL_TOLERANCE,
-            "waypointVerticalToleranceMetres": VERTICAL_TOLERANCE, "supportToleranceMetres": 0.005},
-        "limitations": ["The original map objects, spawns and metadata are retained by the pinned candidate; no world state is written.",
+            "waypointVerticalToleranceMetres": VERTICAL_TOLERANCE, "supportToleranceMetres": 0.005});
+    report["limitations"] = json!(["The original map objects, spawns and metadata are retained by the pinned candidate; no world state is written.",
             "The entire map is loaded, but movement checks cover the measured Palm approach and north entrance only.",
             "Contact role strings identify authored object IDs after production rail expansion.",
-            "This does not prove editor ownership/save/readback, deployed gateway delivery, vehicles, renderer, multiplayer sessions or physical-device acceptance."],
-        "supports": supports, "walking": walking,
-    });
+            "This does not prove editor ownership/save/readback, deployed gateway delivery, vehicles, renderer, multiplayer sessions or physical-device acceptance."]);
+    report["supports"] = json!(supports);
+    report["walking"] = json!(walking);
     let report_path = std::env::var_os("AVENSKY_MALL_SITE_REPORT_PATH").map(PathBuf::from)
         .unwrap_or_else(|| std::env::temp_dir().join("mall-site-native-replay.json"));
     if let Some(parent) = report_path.parent() { std::fs::create_dir_all(parent)?; }
