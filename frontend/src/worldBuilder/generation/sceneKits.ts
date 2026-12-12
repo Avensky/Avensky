@@ -1,4 +1,4 @@
-import { checkRoundaboutWalks, checkStreetAccess, streetAccess, streetAccessKits } from "./streetAccess.ts";
+import { checkRoundaboutAccess, checkStreetAccess, streetAccess, streetAccessKits } from "./streetAccess.ts";
 import { districtKit, districtKits } from "./districtKits.ts";
 import { parkKit, parkKits } from "./parkKits.ts";
 import { cargoQuayFreeboard, harborVesselFit, mooredHarborVessel } from "./harborVessel.ts";
@@ -199,7 +199,7 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
     return { ...member, id: id + "-" + (i + 1), yaw: degrees(yaw + member.yaw), position };
   });
   if (access) checkStreetAccess(base.objects, access.lanes, origin, yaw, objects);
-  if (circle) checkRoundaboutWalks(base.objects, objects, origin[1]);
+  if (circle) checkRoundaboutAccess(base.objects, objects, origin[1]);
   const objectIds = objects.map(o => o.id);
   const updatedGroups = kind ? [...groups, { id, name: template.name, kind, parentId: owner, objectIds }]
     : groups.map(g => g.id === owner ? { ...g, objectIds: [...g.objectIds, ...objectIds] } : g);

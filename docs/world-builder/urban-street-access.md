@@ -521,3 +521,23 @@ The three commands above passed offline (67 geometry tests, 3 editor
 project tests, export SHA-256 `0633178d1996845aff2a92b248965db5c757e4cec2a4bd5b6af0138ed63696f9`).
 World Core's next check on the saved fixture is the driven east approach,
 south socket, lane 133, stop in N1, reverse into lane 132 and depart.
+
+### Junction Block · clearance on the east roundabout approach
+
+On #547 parent `8c09af3e81b1aa5ae68fc396d6e11ebe15bbf381`, placing the
+Canyon T over a saved fence halfway along its east approach succeeded.
+The fence occupied a driving lane. The placement check now covers the
+straight carriageway on each arm using its transformed road profile.
+The focused regression rejects the fence, preserves the saved project on
+rejection and permits the same placement when the fence is raised 4 m.
+
+Changed files are `sceneKits.ts`, `streetAccess.ts`,
+`geo-street-access.test.mjs` and this checkpoint. The three commands in
+“return to the directed street” passed offline with 68 geometry tests,
+three project tests and the same saved layout digest. The fetched #520
+base was `160cff9bd59b09d1f431bb28122f1b9929976952`; the merge base
+was `617515eea48194bb2dff137e5fda79773518238c`.
+
+World Core's next test is the driven east approach through the south
+socket (100, 4, 512), lane 133 to bay N1, reverse into lane 132 and
+forward departure. The editor fixture is ready for that test.

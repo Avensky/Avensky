@@ -126,6 +126,23 @@ test("Junction Block rejects a saved post in the inbound driving lane", async ()
   assert.doesNotThrow(preview);
 });
 
+test("Junction Block rejects a saved fence across the east roundabout approach", async () => {
+  const {blockId, emptyJunctionBlock, placements} = await import("./fixtures/junctionBlock.mjs");
+  const junction = placements[0];
+  const preview = project => placeSceneKit(project, junction.kit, blockId, junction.cursor, 0, 2);
+  const layout = preview(emptyJunctionBlock()).layout;
+  const east = layout.objects.filter(o => o.name === "Roundabout approach")
+    .sort((a,b) => b.position[0] - a.position[0])[0];
+  const profile = roadProfile(east.piece);
+  const position = profilePoint(east, profile, [profile.width / 4, profile.pavement, 0]);
+  const saved = parseLayoutText(layoutJSON({...emptyJunctionBlock(), objects: [wall(...position)]}));
+  const before = layoutJSON(saved);
+  assert.throws(() => preview(saved), /carriageway.*Fence/i);
+  assert.equal(layoutJSON(saved), before);
+  saved.objects[0].position[1] += 4;
+  assert.doesNotThrow(() => preview(saved));
+});
+
 test("street access checks the final snapped entrance and keeps a rejected project intact", () => {
   const profile = roadProfile("section-street-2");
   const road = makePieceObject(profile.piece, "existing", "Street", [0,-profile.pavement,-36], 0);

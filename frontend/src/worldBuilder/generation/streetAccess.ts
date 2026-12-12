@@ -222,13 +222,13 @@ function streetFrame(origin: V3, yaw: number, edge: number, span: number) {
     zone("Sidewalk", edge, edge + walk, span),
     zone("Sidewalk", -edge - walk, -edge, span),
   ];
-  return { zone, walks };
+  return { zone, walks, carriageway: zone("Carriageway", -edge, edge, span) };
 }
 
 // Use the transformed straight approaches, including arms other than the
 // one that snapped, plus the exact curved walk strips between them. Do not
 // reserve the open wedge inside a tangent return.
-export function checkRoundaboutWalks(existing: LayoutObject[], members: LayoutObject[], pavementY: number) {
+export function checkRoundaboutAccess(existing: LayoutObject[], members: LayoutObject[], pavementY: number) {
   const zones: AccessZone[] = [];
   for (const arm of members) {
     if ((arm.name === "Curved outer sidewalk" || arm.name === "Dropped curb return") && arm.terrain) {
@@ -237,8 +237,8 @@ export function checkRoundaboutWalks(existing: LayoutObject[], members: LayoutOb
     }
     if (!arm.piece.startsWith("section-street-")) continue;
     const profile = roadProfile(arm.piece)!;
-    const { walks } = streetFrame(arm.position, arm.yaw, profile.width / 2, arm.size[2]);
-    zones.push(...walks);
+    const { walks, carriageway } = streetFrame(arm.position, arm.yaw, profile.width / 2, arm.size[2]);
+    zones.push(...walks, carriageway);
   }
   checkZones(existing, zones, pavementY, members);
 }
@@ -249,7 +249,7 @@ export function checkStreetAccess(existing: LayoutObject[], lanes: number, origi
   const profile = roadProfile("section-street-" + lanes)!;
   const edge = profile.width / 2, start = edge + walk + track, rear = start + lotWidth;
   const span = profile.piece.size[2];
-  const { zone, walks } = streetFrame(origin, yaw, edge, span);
+  const { zone, walks, carriageway } = streetFrame(origin, yaw, edge, span);
   // Keep the more specific driveway diagnostic where paths cross the
   // lowered entrance. Both paths otherwise run all the way to each socket.
   const zones = [
@@ -259,7 +259,7 @@ export function checkStreetAccess(existing: LayoutObject[], lanes: number, origi
     ...walks,
     zone("Bike track", edge + walk, start, span),
     zone("Bike track", -start, -edge - walk, span),
-    zone("Carriageway", -edge, edge, span),
+    carriageway,
   ];
   checkZones(existing, zones, origin[1], members);
 }
