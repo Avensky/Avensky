@@ -31,11 +31,25 @@ assert.equal(participating.length,2);
 await RAPIER.init();
 const named = makeWorld({objects:participating}), all = makeWorld({objects:firm});
 const terrain = makeWorld({objects:objects.filter(o => o.solid && o.terrain && o.piece === "terrain-grid")});
+const authored = makeWorld({objects});
 try {
   const toleranceM = 0.005;
   const coarse = wheelTracks(points,named,all);
   const fineSpacingM = 0.001;
-  const fine = wheelTracks(points,named,all,fineSpacingM);
+  const missSupport = {};
+  const fine = wheelTracks(points,named,all,fineSpacingM,(wheel,ray) => {
+    const tally = missSupport[wheel] ??= {samples:0, within3mOfGps:0, noHitWithin60m:0, surfaces:{}};
+    tally.samples++;
+    const hit = authored.castRay(ray,60,true);
+    if (!hit) { tally.noHitWithin60m++; return; }
+    if (hit.toi <= 6) tally.within3mOfGps++;
+    const id = hit.collider.parent().userData.id;
+    const below = hit.toi - 3;
+    const surface = tally.surfaces[id] ??= {samples:0,minBelowGpsM:below,maxBelowGpsM:below};
+    surface.samples++;
+    surface.minBelowGpsM = Math.min(surface.minBelowGpsM,below);
+    surface.maxBelowGpsM = Math.max(surface.maxBelowGpsM,below);
+  });
   for (const track of Object.values(fine)) {
     const miss = track.firstPavementMiss;
     if (!miss) continue;
@@ -43,10 +57,14 @@ try {
     const hit = terrain.castRay(ray,60,true);
     track.terrainAtFirstMiss = hit ? {id:hit.collider.parent().userData.id, belowGpsM:hit.toi-3} : null;
   }
-  console.log(JSON.stringify({target,blob,pair,roads,firmObjects:firm.length,toleranceM,fineSpacingM,coarse,fine},null,2));
+  for (const [wheel,track] of Object.entries(fine))
+    assert.equal(missSupport[wheel]?.samples ?? 0,track.missingPavement);
+  console.log(JSON.stringify({target,blob,pair,roads,firmObjects:firm.length,
+    authoredSolidObjects:objects.filter(o=>o.solid).length,missSupport,toleranceM,fineSpacingM,coarse,fine},null,2));
   assert.ok(Object.values(fine).every(t => t.rays > 0 && !t.missingPavement && t.maxAdjacentStepM <= toleranceM),
     "Otay port transition exceeds the sampled pavement join tolerance or lacks firm pavement");
 } finally {
+  authored.free();
   terrain.free();
   named.free();
   all.free();

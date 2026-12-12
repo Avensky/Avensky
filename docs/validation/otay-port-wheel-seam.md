@@ -49,3 +49,31 @@ rear-left step and the uncovered wheel tracks just beyond it. Check other
 solid collider families before attributing native vehicle contact, then
 replay the same four tracks on the candidate and test actual suspension
 contact. The fixture covers the Otay detour only.
+
+### Alternate authored support at the missing samples
+
+On the same #520 SHA and map blob above, each of the 890 fine-pass
+misses was recast against the fixture's full set of 1,616 solid authored
+objects (1,169 terrain objects including linings, 405 objects with box
+parts and 42 models). Every ray first hit `binational-land-22-38`,
+6.635568–6.700800 m below the interpolated GPS elevation. Zero rays hit
+a surface within the ±3 m near-road window. This accounts for alternate
+authored geometry at the sampled tire centers. Moving tire contact,
+chassis clearance and the native world's other collision sources remain open.
+
+From validation parent `a3532c8f86195bfb76edf7caa1d48b0387bf9854` the
+changes are this document, `brz-wheel-tracks.mjs`, `otay-port-wheel-support.mjs`
+and `otay-alternate-support.test.mjs`. Reproduce from the validation root:
+
+```sh
+node --test frontend/tests/{otay-alternate-support,905-opening-sweep,ysidro-port-wheel-step,ysidro-side-budget}.test.mjs
+node frontend/tests/fixtures/otay-port-wheel-support.mjs "$CORE" > otay-report.json
+```
+
+All eight controls passed. The synthetic alternate box caught every left
+tire ray and cleared every right tire ray. Two offline target runs exited
+1 on the seam assertion and produced identical JSON, SHA-256
+`3c571f9377864ceb78677519d2d8791ed05bc75288ba62a1642a5d3b81fd5b54`.
+Road Integration's next test is a short native stock-BRZ crossing of
+3448 → 3518, logging wheel contact IDs and minimum chassis clearance
+through the rear-left witness and the subsequent ribbon gap.
