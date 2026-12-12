@@ -18,6 +18,15 @@ Open **http://localhost:5174**. Choose **Player profile → Continue as guest**.
 
 If you received the transfer bundle, follow its **START-HERE.md** before installing dependencies. Preparing models on first launch takes longer than subsequent launches.
 
+### Build a world or inspect an item
+
+Open **Garage → World Editor**. **My world** shows your San Diego–Baja drafts;
+click a draft to open it. On private staging, **Inspect items** opens a searchable
+3D library, and **Inspect shopping mall** opens the mall directly. Item previews
+leave the current world unchanged. Older local maps are in **Archive**, which
+also offers **Delete old drafts** after showing the drafts to be removed.
+See the [world editor guide](frontend/src/worldBuilder/README.md#how-to-edit).
+
 ### Harbor dispatch
 
 In **Harbor Loop** free drive, open **Mission Log → Dispatch**. Answer a friend's call with a 4WD, request roadside help, or haul bed cargo or a loaded recovery flatbed with the Sierra. The tow yard is on South Avenue. [See the driving and recovery guide](docs/HARBOR_DISPATCH.md) for bay limits, owner release and multiplayer checks.

@@ -13,6 +13,7 @@ on:
       - "frontend/src/App.tsx"
       - "frontend/tests/startup-menu.test.mjs"
       - "frontend/tests/world-project*.test.mjs"
+      - "frontend/tests/world-item-inspection-*.test.mjs"
       - "frontend/tests/helpers/projectIndexedDB.mjs"
       - "frontend/tests/world-workspace.test.mjs"
       - "frontend/src/worldBuilder/generation/parking*.ts"
@@ -269,8 +270,12 @@ jobs:
           tests/startup-menu.test.mjs
           tests/world-projects.test.mjs
           tests/world-project-storage.test.mjs
+          tests/world-project-overview.test.mjs
           tests/world-project-create.test.mjs
           tests/world-project-async-ui.test.mjs
+          tests/world-project-inspection-flow.test.mjs
+          tests/world-item-inspection-catalog.test.mjs
+          tests/world-item-inspection-ui.test.mjs
           tests/world-workspace.test.mjs
           tests/world-editor-mobile.test.mjs
           tests/world-editor-viewport.test.mjs

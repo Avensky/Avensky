@@ -121,11 +121,16 @@ test("the standalone project picker saves drafts independently of WebGL and prev
       await act(async () => { assert.equal(await actions.returnToWorldProjects(), true); });
       await waitFor(() => named("Create local draft"));
     };
+    const archivedTemplate = async name => {
+      await click(named("Archive"));
+      if (named("Map templates").getAttribute("aria-expanded") !== "true") await click(named("Map templates"));
+      await click(named(name));
+    };
     await waitFor(() => named("Create local draft"));
     let firstId;
     await t.test("Harbor creates in the ordinary namespace, and quota/security failures retain the form and older drafts", async () => {
       assert.equal(window.canvasLoaded, false, "the picker does not load the 3D canvas");
-      await click(named("Create local draft"));
+      await archivedTemplate("Harbor Loop");
       assert.equal(document.querySelector("form input").labels[0].textContent, "Draft name");
       assert.equal(window.canvasLoaded, false, "the naming form does not load the 3D canvas");
       await type("Kept Harbor"); await create();
@@ -138,7 +143,7 @@ test("the standalone project picker saves drafts independently of WebGL and prev
       assert.equal(projects.getState().view, "editor");
       assert.equal(layout.getState().doc.map_id, "harbor_loop");
       assert.ok(localStorage.getItem("avenlab-world-project-v1:" + firstId), "normal application storage owns the draft");
-      await backToProjects(); await click(named("Create local draft")); await type("Retry Harbor");
+      await backToProjects(); await archivedTemplate("Harbor Loop"); await type("Retry Harbor");
       const saved = localStorage.getItem("avenlab-world-project-v1:" + firstId);
       const prototype = dom.window.Storage.prototype, original = prototype.setItem;
       try {
@@ -162,7 +167,7 @@ test("the standalone project picker saves drafts independently of WebGL and prev
       assert.equal((await readWorldProject(firstId)).project.name, "Kept Harbor");
     });
     await t.test("an installed template gets its own preview and opens independently of Harbor", async () => {
-      await backToProjects(); await click(named("Templates")); await click(named("Plain Test"));
+      await backToProjects(); await archivedTemplate("Plain Test");
       const form = document.querySelector("form");
       assert.ok(form.querySelector('[aria-label="Environment portrait: Plain Test"]'));
       assert.equal(form.querySelector('img[src*="harbor-loop"]'), null);
@@ -191,23 +196,25 @@ test("the standalone project picker saves drafts independently of WebGL and prev
       }
       await backToProjects();
       await act(async () => { await refreshInstalledWorlds(); });
-      await click(named("Templates"));
-      assert.ok(named("San Diego–Baja Regional Practice"));
+      assert.equal(named("San Diego–Baja Regional Practice"),undefined);
       assert.equal(named("Harbor Canal · fleet"),undefined);
       assert.equal(named("Mini San Diego"),undefined);
       assert.equal(named("Road precision test"),undefined);
-      await click(named("Show archive"));
+      await click(named("Archive"));
+      assert.equal(named("Map templates").getAttribute("aria-expanded"),"false");
+      assert.equal(named("Harbor Canal · fleet"),undefined,"archived templates begin collapsed");
+      await click(named("Map templates"));
       for (const [id,name] of entries) assert.equal(Boolean(named(name)),![
         "harbor_canal_blue", "harbor_canal_red", "harbor_canal_fleet_classic",
       ].includes(id));
-      await click(named("Hide archive")); await click(named("Projects")); await click(named("Create local draft"));
+      await click(named("My world")); await click(named("Create local draft"));
       const field = document.querySelector("form select"), input=document.querySelector("form input");
       const choose = async id => { await act(async () => {field.value=id; field.dispatchEvent(new dom.window.Event("change",{bubbles:true}));}); };
       assert.equal(field.value,"binational_practice");
       assert.equal(input.value,"San Diego–Baja Regional Practice");
       assert.deepEqual([...field.options].map(o=>o.value),["binational_practice"]);
-      assert.ok(document.querySelector("form img[alt*='Harbor Loop bridge']"));
-      await click(named("Show archive"));
+      assert.ok(document.querySelector('form [aria-label="Environment portrait: San Diego–Baja Regional Practice"]'));
+      await click(named("Show archived templates"));
       assert.ok([...field.options].some(o=>o.value==="road_precision"));
       assert.ok(![...field.options].some(o=>o.value==="harbor_canal_blue"));
       await choose("mini_san_diego"); assert.equal(input.value,"Mini San Diego");
@@ -216,7 +223,7 @@ test("the standalone project picker saves drafts independently of WebGL and prev
       assert.equal(layout.getState().doc.title,"Club fieldwork");
       const old = extraSources.get("/world-builder/harbor_canal_blue_colliders.json");
       await act(async()=>{await actions.createWorldProject({name:"Old blue marina",source:old,template:"installed"});});
-      await backToProjects(); await click(named("Old blue marina")); await click(named("Open World"));
+      await backToProjects(); await click(named("Archive")); await click(named("Open Old blue marina"));
       assert.equal(layout.getState().doc.map_id,"harbor_canal_blue");
       assert.equal(layout.getState().doc.title,"Old blue marina");
     });
