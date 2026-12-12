@@ -12,6 +12,16 @@ Private publication evidence is recorded below. This checkpoint does not establi
 a playable deployed mall, renderer acceptance, multiplayer mall acceptance, or
 physical-phone performance.
 
+[PR #585](https://github.com/Avensky/Avensky/pull/585) subsequently registered the
+fully verified private publication at `58a6d632d3babf38e2567cab67309f431c40a3a1`.
+[Deployment 48936713622](https://github.com/Avensky/Avensky/actions/runs/48936713622)
+published that revision at 2026-12-12 05:33:35 UTC. Its installed asset release
+`e4dc66b25c86a32286c4ac34376ffbcab371aa818c5ec947ae0325dddded1807`
+contains all 337 mall URLs with exact manifest hash/size parity. The game image
+already matched, so existing sessions continued. The deployment's three gateway
+probes covered existing entry models, not mall URLs; live mall requests remain
+unverified.
+
 The owner authorized collider creation, integration, and continued work until the
 mall is usable. A dedicated continuation task owns this scope. Before changing
 anything, check the branch, PR, workflow runs, current checkpoint and any active
@@ -123,9 +133,10 @@ publication validator before creating that record. The verified catalog is now
 registered in `frontend/scripts/staging-private-asset-catalogs.json`; this registers
 asset access and does not change the descriptor's `ready:false` activation gate.
 
-The publication commit triggers the independent native workflow. Its exact
-private readback and walking results remain pending until that workflow runs;
-the earlier public native job established compilation/contracts only.
+The publication commit triggered the independent native workflow, which passed
+its exact private readback and all 18 mall checks plus 3 planar controls. The
+earlier public native job established compilation/contracts only; the completed
+private evidence is recorded below.
 
 The source deployment's separate
 [World asset delivery run 48935221864](https://github.com/Avensky/Avensky/actions/runs/48935221864)
@@ -137,15 +148,11 @@ missing or their reads are denied. No permissions were changed.
 
 ### Remaining activation order
 
-1. Merge the focused verified-publication change after its public checks pass.
-   Keep `ready:false`; the registered files do not by themselves enable the mall.
-2. Inspect the resulting independent native private readback and actual controller
-   replay. Correct real failures before activation.
-3. Install the reviewed deployment helper through the authorized operator-host
+1. Install the reviewed deployment helper through the authorized operator-host
    maintenance connection.
-4. Establish trusted private fixture provisioning for the full staging-mode CI
+2. Establish trusted private fixture provisioning for the full staging-mode CI
    tests, then activate the descriptor in a focused verified change.
-5. Verify the deployed revision, authenticated mall asset requests, actual
+3. Verify the deployed revision, authenticated mall asset requests, actual
    controller walking, two-client contacts and reconnect. Record phone/controller
    evidence separately. Add an approved shared-world parcel only after checking
    its measured road/frontage access against current world-core work.
@@ -189,9 +196,41 @@ atrium falling and support transforms passed. Two rotated long-walk checks
 stalled; independent two-triangle floor controls also stalled with that older
 controller. Do not label the complete physics suite passed or change valid
 floor geometry based only on this result. The server uses Rapier 0.22 and
-`FIX_INTERNAL_EDGES`; its exact private replay is the next decisive check.
+`FIX_INTERNAL_EDGES`; its completed exact private replay is described below.
 
-Record CI, remote readback and staging evidence here as it becomes available.
+### Completed native verification
+
+[Native run 48936713551](https://github.com/Avensky/Avensky/actions/runs/48936713551)
+checked out publication revision `58a6d632d3babf38e2567cab67309f431c40a3a1`,
+downloaded the exact collider with the existing narrowly scoped read-only role,
+and independently verified all 15,909,511 bytes and the registered SHA-256. The
+replay passed **18/18 mall checks and 3/3 independent two-triangle floor controls**.
+The native test itself completed in 1.37 seconds; its walking simulation proceeds
+at 60 Hz, not wall-clock real time.
+
+Six checks passed for each placement: the continuous south entry/ascent/gallery/
+bridge/descent/exit route; the north entry; east and west glass-rail stops; falling
+through the atrium to the authored ground floor; and support alignment. Placements
+were the original transform, translation `[123.5,3.25,-211.75]` with yaw 37 degrees,
+and that transform with nonuniform scale `[1.08,1.03,0.96]`. The native-scale
+31-waypoint route covered 224.36 m over 93.18 simulated seconds. It used no jumps,
+upward input, route teleports, replacement floor boxes or geometry changes.
+
+This resolves the older JS controller's floor-stall concern for the tested routes
+and transforms. It does not instantiate Hub/network state, vehicle transitions,
+map streaming, rendered visuals, or multiplayer sessions. No physical-device or
+live mall traversal acceptance is claimed.
+
+Artifact `mall-native-verification-48936713551-1` (ID `16601260896`) contains only
+`mall-object-readback.json` and `mall-native-replay.json`. Its archive is 31,029
+bytes with SHA-256
+`2429d8faa2ea9ffb0f3770fc8bcab1287a1cd4e138361ed4f7749266a706b9a7`.
+Both files were recovered and the archive identity/member list verified. The
+workflow removed its temporary private collider after replay; the commercial
+geometry was never placed in a GitHub artifact.
+
+Keep later activation, gateway and live traversal evidence pinned to its actual
+deployed revision and tested placement.
 Rust/Cargo and a working browser binary were not available in the preparation
 workspace. The attempted official browser download was denied by the network,
 and the cloud browser could not access the local preview. No renderer screenshot
