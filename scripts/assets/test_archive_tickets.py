@@ -35,6 +35,15 @@ class ArchiveTicketsTest(unittest.TestCase):
             with self.assertRaises(a.AssetError):
                 a.policy(bad)
 
+    def test_furniture_batches(self):
+        rows = [dict(kind="interior", sha256=h, size=n)
+                for h, (_, n) in a.interior_rows(a.FURNITURE).items()]
+        self.assertEqual(len(rows), 16)
+        for i in range(0, len(rows), a.LIMIT):
+            self.assertLessEqual(len(a.policy(rows[i:i+a.LIMIT])), 2048)
+        with self.assertRaises(a.AssetError):
+            a.policy(rows)
+
     def test_interior_preflight(self):
         with patch.object(a, "authorize") as request:
             with self.assertRaises(a.AssetError):

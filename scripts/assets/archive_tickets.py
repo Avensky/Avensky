@@ -36,9 +36,12 @@ BATCH_BYTES = 512 * 1024 * 1024
 INTERIOR = Path(__file__).resolve().parent / "manifests/gray-house-bed.json"
 
 
-def interior_rows():
+FURNITURE = INTERIOR.with_name("gray-house-furniture.json")
+
+
+def interior_rows(manifest=INTERIOR):
     rows = {}
-    for url, (digest, size) in read_manifest(INTERIOR).items():
+    for url, (digest, size) in read_manifest(manifest).items():
         if not url.startswith("/models/interiors/") or not url.endswith(".glb"):
             raise AssetError("Invalid interior model URL")
         rows[digest] = (url, size)
@@ -55,7 +58,8 @@ def objects(rows):
         kind, sha, size = row["kind"], row["sha256"], row["size"]
         if kind == "interior":
             if (not isinstance(sha, str) or type(size) is not int
-                    or interior_rows().get(sha, (None, None))[1] != size
+                    or (interior_rows().get(sha, (None, None))[1] != size
+                        and interior_rows(FURNITURE).get(sha, (None, None))[1] != size)
                     or any(not isinstance(r, dict) or r.get("kind") != kind for r in rows)):
                 raise AssetError("Unapproved interior ticket")
             key = "staging/objects/" + sha
@@ -218,18 +222,20 @@ def publish(source):
     print("Full readback passed. Save this private recovery index ID", idx)
 
 
-def interiors(source, upload):
+def interiors(source, upload, manifest=INTERIOR):
     """Preflight the entire reviewed collection before requesting a ticket."""
     files = {}
     rows = []
-    for digest, (url, size) in interior_rows().items():
+    for digest, (url, size) in interior_rows(manifest).items():
         file = locate_asset(source, url, digest)
         if file is None:
             raise AssetError("Missing " + url)
         verify_file(file, url, (digest, size))
         files[digest] = file
         rows.append({"kind": "interior", "sha256": digest, "size": size})
-    policy(rows)
+    groups = [rows[i:i+LIMIT] for i in range(0, len(rows), LIMIT)]
+    for group in groups:
+        policy(group)
     print(f"Validated {len(rows)} interior models locally", flush=True)
     if not upload:
         return
@@ -238,10 +244,11 @@ def interiors(source, upload):
     http = build_opener(NoRedirect())
     with tempfile.TemporaryDirectory() as tmp:
         key, cert = make_recipient(Path(tmp))
-        grants = authorize(rows, key, base64.b64encode(cert.read_bytes()).decode("ascii"))
-        for path, row in objects(rows).items():
-            send(http, row, files[row["sha256"]], grants[path])
-            print("Verified remote", row["sha256"], row["size"], flush=True)
+        for group in groups:
+            grants = authorize(group, key, base64.b64encode(cert.read_bytes()).decode("ascii"))
+            for path, row in objects(group).items():
+                send(http, row, files[row["sha256"]], grants[path])
+                print("Verified remote", row["sha256"], row["size"], flush=True)
 
 
 def main():
@@ -251,6 +258,7 @@ def main():
     cmd = sub.add_parser("interiors", help="Validate Gray House GLBs and optionally publish")
     cmd.add_argument("source", type=Path)
     cmd.add_argument("--upload", action="store_true")
+    cmd.add_argument("--furniture", action="store_true", help="Send the eight-item furniture and fixture pilot instead of the bed")
     for action in ("prepare", "issue"):
         cmd = sub.add_parser(action)
         cmd.add_argument("cert", type=Path)
@@ -260,7 +268,7 @@ def main():
     if args.action == "publish":
         return publish(args.source)
     if args.action == "interiors":
-        return interiors(args.source, args.upload)
+        return interiors(args.source, args.upload, FURNITURE if args.furniture else INTERIOR)
     batch = json.loads(os.environ["ARCHIVE_BATCH"])
     if args.action == "prepare":
         args.cert.write_bytes(base64.b64decode(os.environ["ARCHIVE_RECIPIENT"], validate=True))
