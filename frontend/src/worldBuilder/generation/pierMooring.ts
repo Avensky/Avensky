@@ -21,8 +21,9 @@ type Frame = {x:number; z:number; yaw:number};
 /** Native dock origins are deck anchors, while older primitive piers are
  * anchored at their bottoms. Use measured floor geometry for native berths. */
 export function mooringPierFrame(pier:LayoutObject) {
-  let [x,y,z] = pier.position, [w,h,d] = pier.size;
-  let top = y+h;
+  let x= pier.position[0], z= pier.position[2], w= pier.size[0], d= pier.size[2];
+  const y= pier.position[1];
+  let top = y+pier.size[1];
   if (nativeDock(pier)) {
     const asset = modelAsset(pier.model!.asset)!;
     const points = asset.colliders.filter(mesh => mesh.role === "floor").flatMap(mesh => mesh.vertices);
