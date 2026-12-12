@@ -30,7 +30,8 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     const { CHARACTER_VOICES, voicesForBody, voiceLocale, suggestCharacterVoice } = await vite.ssrLoadModule("/src/game/dialogue/characterVoices.ts");
     const { characterAuditionSamples, garageIdleVoiceSamples, recordedVoiceUrl, voiceAuditionSamples, voiceAuditionUrl, workshopVoiceSamples } = await vite.ssrLoadModule("/src/game/dialogue/voiceAudition.ts");
     assert.equal(voiceAuditionSamples.length, 4);
-    assert.deepEqual(voicesForBody("male").map(item => item.id), ["grounded","dry","quick","steady","spark","echo","fable","ren","sora","daichi","mateo","gael","pablo"]);
+    assert.deepEqual(voicesForBody("male").map(item => item.id), ["spark","echo","fable","grounded","dry","quick","steady","ren","sora","daichi","mateo","gael","pablo"]);
+    assert.deepEqual(voicesForBody("male").filter(item => "selected" in item && item.selected).map(item => item.id), ["spark","echo","fable"]);
     assert.deepEqual(voicesForBody("female").map(item => item.id), ["clear","bright","velvet","poised","hana","yui","mio","luz","alma","irene"]);
     const suggested = suggestCharacterVoice("female", "stoic", {});
     assert.equal(suggested, "velvet");
