@@ -34,7 +34,7 @@ on the new game image. Its sealed installed asset release
 retains all 337 mall URLs with exact manifest hash/size parity. This publication
 still leaves `ready:false`; the operator-owned helper installation is unconfirmed.
 
-The current production proof is
+The production proof at that revision is
 [native run 48941799464](https://github.com/Avensky/Avensky/actions/runs/48941799464)
 at that merged revision: exact private readback, **18/18 mall movement checks,
 3/3 planar controls, and 1/1 production authentication/session-transfer test with
@@ -43,6 +43,35 @@ contains only the two nonsecret native/readback reports; its 31,025-byte archive
 has SHA-256 `b3679563572751678c5708940843d7501458baef69802aa8c4492bbaee117d3c`.
 The session test establishes production startup and account/device transfer;
 it does not walk networked players through the mall.
+
+[PR #588](https://github.com/Avensky/Avensky/pull/588) merged delivery gating and
+the real-mall network walk at `4d3481310f07b2434a45e55f23f72cc57cd19e4b`.
+[Deployment 48944649340](https://github.com/Avensky/Avensky/actions/runs/48944649340),
+publish job `150537774173`, published that exact revision at
+`2026-12-12T07:02:29.4236986Z`. The game image already matched, so active sessions
+continued. The recovered `staging-published` artifact `16603827754` is 107,534
+bytes with archive SHA-256
+`cd30ceab10ba71e30a7b3a6ffb6201905889f4f002cc00c8698e56fee2c6a633`.
+Its validated asset release remains
+`fd5255e14f66a3b6641d6faa8ceac35ab08d1f2b1d6e7994ff6c4bf697357d9a`:
+all **337 mall URLs, 131,131,089 bytes**, match the registered URL/hash/size rows,
+with no missing or extra mall objects. This establishes deployed catalog parity;
+the deployment probes still do not establish an authenticated mall gateway fetch.
+
+The latest trusted-main verification,
+[run 48944649398](https://github.com/Avensky/Avensky/actions/runs/48944649398),
+**failed the two-client mall walk** after 24 passed checkpoints; the last passed
+checkpoint was `south-escalator-foot`. Exact private readback, **18/18 native mall
+checks, 3/3 planar controls and 1/1 production session-transfer test with zero
+skips** passed first. The first synthesized ramp checkpoint expected a linearly
+interpolated height that differs from the actual supporting ramp surface. The
+full network route and upper-floor reconnect did not complete. A source correction
+to that test oracle is prepared; a successful trusted-main rerun remains
+required. Artifact `16604566249` contains the nonsecret readback, native and
+network reports; its 33,504-byte archive has SHA-256
+`b449538545063f2cb1ab90d69f76da0e82dffe630e44776c4a64a8264263e2d7`.
+Private cleanup passed. The descriptor remains `ready:false`, and installation
+of the operator-owned helper remains unconfirmed.
 
 The owner authorized collider creation, integration, and continued work until the
 mall is usable. A dedicated continuation task owns this scope. Before changing
@@ -179,12 +208,17 @@ missing or their reads are denied. No permissions were changed.
 
 1. Install the reviewed deployment helper through the authorized operator-host
    maintenance connection.
-2. Verify the public integration-server checks and the trusted-main private
-   production checks, then activate the descriptor in a focused verified change.
-3. Verify the deployed revision, authenticated mall asset requests, actual
-   controller walking, two-client contacts and reconnect. Record phone/controller
-   evidence separately. Add an approved shared-world parcel only after checking
-   its measured road/frontage access against current world-core work.
+2. Complete the corrected trusted-main private network walk and reconnect checks.
+   Ordinary PR authentication and driving coverage already uses the separate
+   public integration server; it needs no purchased geometry grant.
+3. Activate the descriptor in a focused verified change, preserving the committed
+   default map. Verify the deployed revision and authenticated mall asset requests.
+4. Export the current authorized shared-world document, rebase and validate the
+   four-object site candidate, and save it through the normal editor while the
+   target is empty. Follow the world-scoped rollout contract below.
+5. Verify the actual shared-world snapshot, supported approach, controller walk,
+   two-client contacts and reconnect. Record rendered appearance and physical-phone
+   evidence separately; the isolated native route does not accept the new site.
 
 The installed root-owned helper is an independent prerequisite. A repository
 commit does not replace `/usr/local/lib/avensky/staging_game.py`. The narrow host
@@ -246,9 +280,16 @@ position while removing the old actor. Ordinary inputs use no jump, teleport or
 replacement floor. Its separate `mall-network-walk.json` report contains hashes
 and route observations only. Missing inputs and protocol failures fail the test;
 they cannot become skipped success. Local itinerary and negative-input checks
-passed, but the first trusted-main network execution remains pending at this
-source checkpoint. Record its actual outcome before claiming networked mall
-movement acceptance.
+passed. The first trusted-main execution at `4d3481310f07b2434a45e55f23f72cc57cd19e4b`
+failed at the first synthesized ramp-height checkpoint after 24 passes, as
+recorded above. The current source correction samples the independently surveyed
+support branch in the SHA-verified collider at each planned destination X/Z
+instead of interpolating height between coarse route anchors. It preserves the
+route, ordinary controls, fresh observations from both peers and existing
+grounded/elevation tolerances. Support at each peer's actual X/Z is diagnostic
+only; falling to a lower floor must not satisfy an upper-route check. The
+correction has no successful trusted-main result at this checkpoint. Neither the
+complete network route nor its upper-floor reconnect is accepted yet.
 
 ## Evidence and remaining checks
 
@@ -314,23 +355,21 @@ workspace. The attempted official browser download was denied by the network,
 and the cloud browser could not access the local preview. No renderer screenshot
 or browser success is claimed from those attempts.
 
-Before `ready:true`, provision the exact private collider for native staging-mode
-CI. Both `deploy/staging-access/session-handoff.test.mjs` and the shared
-`driver-fixture.mjs` inherit `AVENSKY_MALL_COLLISION_PATH` and start the actual
-server with `AVENLAB_ENV=staging`. This also affects environment-isolation's
-tech-yard/rail checks, World Builder server checks and mountain-drive checks.
-Changing their environment to `test` would disable the staging session gate and
-remove the behavior under test. Preserve the real startup/rollback guarantee.
+### Separate Docker startup-smoke follow-up
 
-The existing trusted-main native workflow can provide the exact collider using
-its read-only, one-object policy after compilation, then execute the unchanged
-tests without AWS credentials in their environment and delete the file afterward.
-The ordinary PR workflows are untrusted, contents-read-only jobs. Their full
-pre-merge tests therefore need an approved trusted candidate execution lane before
-activation; do not grant private fixture access to arbitrary PR code or skip the
-tests to flip the flag. No new credentials, IAM changes or test bypasses were made.
+The public integration binary resolves the ordinary PR session, driving and
+mountain checks. A separate future edge remains in
+`.github/workflows/staging-server-build.yml`: its final Docker startup smoke runs
+the production image with `AVENLAB_ENV=staging` without mounting the exact private
+collider. After activation that invocation will correctly fail the production
+loader. The workflow currently triggers only for its own file or the server
+Dockerfile, so a descriptor-only activation does not execute this smoke. Prepare
+a truthful separate test arrangement before its next run; do not substitute the
+synthetic catalog in the production image or relax its startup validation. The
+receiver's disposable HTTP rollback fixture is a different test and does not
+establish production mall startup.
 
-## Shared-world placement proposal
+## Shared-world site candidate and rollout
 
 Scene Kit availability does not automatically place the mall in the shared world.
 A measured, unreserved candidate south of Palm Avenue in `binational_practice`
@@ -339,21 +378,72 @@ uses position `[720,2.5,2030]`, yaw `0`, and native size
 X `579.998..860.002`, Z `1860..2220`. Do not apply the regional frame's 0.125
 horizontal geographic scale to the building.
 
-Bounds checks with 4 m clearance found no non-terrain overlap on main
-`ef3fd840eaedbaced6f67948cb6372557848a7f9` or World Core PR #520 head
-`160cff9bd59b09d1f431bb28122f1b9929976952`; 121 terrain samples were dry and
-supported. The terrain range is Y `0.496927..2.390550`. These are source checks,
-not a reserved parcel, rendered approval, or a native replay at this placement.
+The current private candidate is pinned to main
+`1004a315ac11494d3727ad5a6d5e9f28345ebf73`, not the separate World Core PR #520
+draft. It preserves all 2,030 existing objects, spawns, metadata and underlying
+land tiles. Four objects are appended in one site group: the mall, a 3 m concrete
+sloped-box footway, a bounded terrain perimeter and earth shoulders beneath the
+approach. Current main has no PR #520 sidewalk. The footway starts on the existing
+`bin-ib-palm-3` road's south edge and reaches the apron at `[724,2.455,1860]`;
+its horizontal approach is 25.88247 m at a 1.02245% longitudinal grade. The north
+walking approach is `[724,2.5,1960]`.
 
-The north walking approach is `[724,2.5,1960]`; the road-facing apron edge is
-`[724,2.455,1860]`. PR #520's Palm Avenue sidewalk ends about 23.68 m away, and
-the current terrain is about 1.24 m below that apron edge. A supported approach
-and perimeter treatment are required before installation. Preserve the corridor's
-existing road, transit, bay and spawn IDs.
+The generated candidate passes the production layout/map parsers and preservation
+checks. Analytic checks measured continuous source support across the 3 m footway,
+its street/apron joins and the perimeter; these are not native contact results.
+The existing apron-to-entrance paving includes a 45 mm level change. Continuous
+native and live traversal must still cover the actual street join, footway,
+apron, entrance and interior at this placement. No active world was modified.
 
-The source map has 2,046 objects and 1,046,397 serialized bytes against limits of
-2,048 objects and 1,046,528 bytes. Inserting the mall Scene Kit alone produces
-1,046,996 bytes, before adding its approach. PR #520 already uses 2,047 objects
-and owns this corridor. Resolve regional packaging with World Core on the accepted
-source before adding a named mall placement; do not overwrite that draft from the
-older main generator. No installed world was modified by this preparation.
+| Candidate budget | Measured value | Limit |
+| --- | ---: | ---: |
+| Objects | 2,034 | 2,048 |
+| Serialized source document | 1,043,350 bytes | 1,046,528-byte regional working budget |
+| Hydrated shapes, including all three mall role meshes | 15,158 | 20,480 |
+
+The candidate leaves 14 object slots and 3,178 bytes under that working budget.
+The actual WebSocket limit is **1,048,576 bytes for the complete compact UTF-8
+request**, including its action, IDs and document envelope. The editor's inner
+2 MiB document check does not raise the transport limit. Recount the full request
+after rebasing onto current live state; the old candidate's budget is not an
+allowance to overwrite newer work.
+
+### Descriptor-only activation, then an authorized world save
+
+Keep `binational_practice_colliders.json` unchanged in the activation commit.
+The real mall placement pins the private source revision; the public fixture
+binary pins a distinct synthetic revision. Adding the real placement to the
+committed default map would make that map unavailable to the fixture and public
+servers without the exact private catalog. The existing world-scoped saved
+document path supports the placement without a validation exception or another
+fixture-map substitution.
+
+After activation and the required site checks, obtain a fresh authoritative
+export for the existing target `world_id` through the ordinary editor. Preserve
+that full document for rollback. Rebase the four site objects onto it, retaining
+all current roads, transit, marina, arrival/spawn IDs and unrelated edits, then
+repeat schema, geometry and whole-request budget checks. If the export differs
+from the prepared baseline, regenerate and revalidate; do not upload the older
+full-map candidate over live work.
+
+Use the normal `editor_apply` path with the actual world ID and map ID. It
+requires an editor slot, the existing world-edit permission and an empty target;
+it validates the complete candidate physics before persisting the world-scoped
+document. A save replaces the complete document, with no expected-revision
+comparison or automatic patch merge. Re-read the target immediately before
+saving and rebase again if it changed. Read the saved document back afterward.
+
+An empty-target save checks connected players, while a disconnected Free Drive
+player can retain a reconnect reservation and cached runtime for **600 seconds**.
+A successful save/readback therefore does not prove that admission has replaced
+an older runtime. Have occupants leave normally or let reservations expire, then
+re-enter and verify both clients receive the expected world/map IDs, new
+`map_revision`, exact mall revision/transform and all four site objects. Preserve
+normal reconnect behavior; do not force-evict players to publish the parcel.
+
+Saved world documents take precedence over the installed map and undergo normal
+physics validation when a fresh runtime is admitted. Normal deployment preserves
+the world-state volume. Roll back the site through the same authorized editor
+using the preserved export, and remove saved mall placements before deactivating
+their descriptor. Source preparation, save/readback and isolated replay remain
+distinct from live adoption, rendered appearance and device acceptance.
