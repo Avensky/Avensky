@@ -118,8 +118,11 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   // Offline world fixtures need the staging feature gates with installed local
   // assets. This opt-in is serve-only; release builds always use the manifest.
   const localHubPreview = command === "serve" && process.env.AVENSKY_LOCAL_HUB_PREVIEW === "1";
+  // Staging copies public files only in writeBundle. Start radio downloads
+  // now, handle early failures immediately, and require success before copy.
+  const radio = command === "build" && staging ? Promise.allSettled([prepareRadio()]) : null;
   if (command === "build") {
-    await prepareRadio();
+    if (!staging) await prepareRadio();
     prepareBuild(staging ? "staging" : "local");
   }
   const reactPlugins = react({ babel: { plugins: [["babel-plugin-react-compiler"]] } });
@@ -197,6 +200,10 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
               rollupOptions: { output: { inlineDynamicImports: true } },
             },
           });
+          if (radio) {
+            const [result] = await radio;
+            if (result.status === "rejected") throw result.reason;
+          }
           const source = fileURLToPath(publicRoot);
           cpSync(source, resolve(frontend, options.dir ?? "dist-staging"), {
             recursive: true,

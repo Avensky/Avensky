@@ -76,16 +76,23 @@ jobs:
           lfs: false
           persist-credentials: false
       - uses: actions/setup-node@v4
+        id: node
         with:
           node-version: "24"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Prepare radio media alongside locked dependencies
-        run: |
-          node frontend/scripts/prepare-radio.mjs &
-          radio=$!
-          npm --prefix frontend ci --prefer-offline --no-audit --no-fund
-          wait "$radio"
+      # Main only, exact matches only. Snapshot the clean install before
+      # Vite writes any build state. Verification still runs npm ci separately.
+      - uses: actions/cache/restore@v4
+        id: dependencies
+        with:
+          path: frontend/node_modules
+          key: staging-install-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('frontend/package.json', 'frontend/package-lock.json', 'frontend/.npmrc') }}
+      - if: steps.dependencies.outputs.cache-hit != 'true'
+        run: npm --prefix frontend ci --prefer-offline --no-audit --no-fund
+      - uses: actions/cache/save@v4
+        if: steps.dependencies.outputs.cache-hit != 'true' && steps.dependencies.outputs.cache-primary-key != ''
+        with:
+          path: frontend/node_modules
+          key: ${{ steps.dependencies.outputs.cache-primary-key }}
       # Public source transforms only. An exact module and toolchain fingerprint
       # is checked again locally, including on partial cache restores.
       - name: Restore staging React transforms
@@ -115,22 +122,7 @@ jobs:
             --inventory-cache "$RUNNER_TEMP/staging-inventories" \
             --include-file snapshot/bundle.json --include-file snapshot/asset-release.json
       - name: Package and check the staging frontend
-        run: |
-          set -o pipefail
-          # Most of the archive is already compressed media. Keep gzip format
-          # and put the two metadata files first for the receiver.
-          compressor=(gzip -1)
-          if command -v pigz >/dev/null; then compressor=(pigz -1 -p 3); fi
-          tar --create -C snapshot bundle.json asset-release.json web | "${compressor[@]}" > staging.tar.gz
-          python3 - <<'PYTHON'
-          from pathlib import Path
-          import sys
-          import tempfile
-          sys.path.insert(0, "deploy/frontend")
-          from publish import unpack
-          with tempfile.TemporaryDirectory() as directory, open("staging.tar.gz", "rb") as archive:
-              unpack(archive, Path(directory), staging=True)
-          PYTHON
+        run: bash deploy/frontend/package-staging.sh
       - uses: actions/upload-artifact@v4
         id: frontend
         with:
