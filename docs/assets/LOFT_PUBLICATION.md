@@ -1,12 +1,27 @@
 # Reviewed Loft publication route
 
-**Status: prepared and dormant. No storage upload, recipient certificate, private
-key, authorization run or asset activation is part of this change.** Automatic
-approval review blocked private disclosure until the owner explicitly approves
-the destination below. The source-safe catalog and placement bridge can be
-reviewed and merged independently.
+**Status: all fourteen private objects passed complete GET readback.** After the
+owner approved the exact private destination and scope, authorization run
+[49083006718](https://github.com/Avensky/Avensky/actions/runs/49083006718), attempt 1,
+issued the two tickets from main commit
+`5fd91a3236a02fb4235c42578be9fa371810d8b1`. The sender verified all 29,039,800 bytes
+between 2026-12-13 07:42:37 and 07:44:25 UTC.
 
-## Concrete proposed transfer
+This focused activation registers `frontend/scripts/staging-loft-interior-13.json`
+in the private staging release. The [source-safe readback receipt](loft-publication-readback.json)
+contains all fourteen exact logical paths, storage keys, expected and observed
+byte counts and SHA-256 values. Its file SHA-256 is
+`a6af25a4892c0c39780e40257096e911ab0ee4131dafb2a950c8a01393be931a`.
+The receipt's `activation: "not requested"` describes the sender's transfer
+stage; this later registry change performs activation. Authenticated game
+requests, visual acceptance and physical-device performance remain separate checks.
+
+The existing 22 Gray House/Loft furniture identities, 16 floor-placement garage
+bindings and six explicit mounting/layering restrictions remain unchanged.
+The shell remains world-only. No Corner Hotel conversion or other interior
+collection is installed by this change.
+
+## Verified transfer scope
 
 | Field | Reviewed value |
 | --- | --- |
@@ -29,6 +44,24 @@ The publisher pins both the exact allowed logical paths and the canonical hash
 of their URL/hash/size mapping. Whitespace or row ordering does not change the
 canonical hash. Any changed model, additional asset or byte count requires a
 separate reviewed publisher revision; there is no CLI scope override.
+
+## Activation checks
+
+The focused release regression binds the fourteen registered paths to the
+complete readback receipt and confirms that all 22 shared furniture identities
+still resolve to their original revisions. Existing checks retain the 16
+eligible garage objects, six placement restrictions and missing-asset behavior.
+
+| Executed check | Result |
+| --- | --- |
+| `node --test tests/cloud-assets.test.mjs tests/interior-shared-placement.test.mjs tests/loft-interior-13.test.mjs` from `frontend/` | 27 passed |
+| `node --test scripts/world-delivery-scope.test.mjs` | 7 passed |
+| `node scripts/world-delivery-scope.mjs` | 302 total paths; exactly 14 Loft paths and 29,039,800 Loft bytes |
+| `git diff --check` | Passed |
+
+These are local release/editor regressions and the recorded private-storage
+readbacks. They do not establish fresh authenticated browser loading,
+multiplayer traversal or physical-device performance.
 
 ## Work that is safe before destination approval
 
@@ -112,11 +145,11 @@ request binding encrypted with the grants.
 
 ## Activation and building fit remain separate
 
-A complete receipt is necessary delivery evidence. It does not itself add
-`staging-loft-interior-13.json` to the active registry, prove authenticated game
-requests, or finish a converted building. Activation is a later focused change
-for those exact verified objects. The shared furniture bridge preserves this
-installed-release gate: unavailable saved copies remain removable placeholders.
+A complete receipt is necessary delivery evidence. The focused registry change
+now includes those exact verified objects in the staging release, while
+authenticated game requests and converted-building completion remain separate.
+The shared furniture bridge preserves its installed-release gate: unavailable
+saved copies remain removable placeholders.
 
 The Corner Hotel's converted host, circulation, common access and converted
 colliders remain separate from this 14-object module transfer. See

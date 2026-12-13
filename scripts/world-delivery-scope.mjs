@@ -18,9 +18,9 @@ const registered = collectApprovedPrivateAssets(registry.map(file => {
   }
   return read(file);
 }));
-// These exact candidate revisions are deliberately outside the active registry
-// until their private upload and full readback have passed. This validates their
-// metadata only; it does not approve or add them to the delivery scope.
+// Exact candidate metadata can exempt unplaced definitions when their assets
+// are withheld. Approved registrations always take precedence and enter the
+// delivery scope; candidate metadata never satisfies a saved-world dependency.
 const pending = collectApprovedPrivateAssets([read("frontend/scripts/staging-loft-interior-13.json")]);
 
 export function installedWorldLayouts() {
