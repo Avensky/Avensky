@@ -1,0 +1,102 @@
+import catalog from "../../worldBuilder/roads/southBayRoadSections.json" with { type: "json" };
+import type { LayoutObject, V3 } from "../../worldBuilder/document/layoutDocument.ts";
+import type { Corridor, LanePoint } from "./drivingLanes.ts";
+import type { DeckPanel } from "./viaductLaneSurface.ts";
+
+/** Derived with the installed road meshes; no commercial art or build-time terrain data. */
+export type SouthBayNavigationSection = {
+  roadId: string;
+  kind: string;
+  first: boolean;
+  last: boolean;
+  startStation: number;
+  endStation: number;
+  lanes: {forward: number; backward: number};
+  width: number;
+  forwardEdge: string;
+  reverseEdge?: string;
+  sourceSize: V3;
+  /** Normalized offsets from each actual pavement row's midpoint. */
+  offsets: V3[];
+  centers: number[];
+  nodeStart?: V3;
+  nodeEnd?: V3;
+  externalRoadPrefixes: string[];
+  /** Reconciled legacy streets keep their existing unrestricted local identity. */
+  legacyApproach?: boolean;
+};
+export type SouthBayLaneIdentity = {
+  edge: string;
+  kind: string;
+  index: number;
+  count: number;
+  externalRoadPrefixes: readonly string[];
+};
+
+const sections = catalog.sections as unknown as Record<string, SouthBayNavigationSection>;
+const movements = new Set(catalog.connections.map(pair => pair.join("\n")));
+
+export function southBayNavigationSection(id: string) { return sections[id]; }
+
+/** The authored freeway axis follows its outside lane, where the ramp sockets meet. */
+export function southBayDrivingCorridors(item: LayoutObject): Corridor[] | undefined {
+  const section = sections[item.id];
+  if (!section) return;
+  const terrain = item.terrain;
+  if (!terrain || terrain.columns !== 2 || terrain.points.length !== section.offsets.length * 2)
+    return [];
+  const angle = item.yaw * Math.PI / 180, cosine = Math.cos(angle), sine = Math.sin(angle);
+  const local = (p: V3): LanePoint => {
+    const [x, y, z] = p.map((n, i) => n * item.size[i]);
+    return {x: item.position[0] + cosine*x + sine*z, y: item.position[1] + y,
+      z: item.position[2] - sine*x + cosine*z};
+  };
+  const edges: [LanePoint, LanePoint][] = [];
+  const guides: LanePoint[] = [];
+  for (let i = 0; i < section.offsets.length; i++) {
+    const a = terrain.points[i*2], b = terrain.points[i*2+1];
+    edges.push([local(a), local(b)]);
+    guides.push(local(a.map((n, axis) => (n + b[axis])/2 + section.offsets[i][axis]) as V3));
+  }
+  const result: Corridor[] = [];
+  for (let i = 1; i < guides.length; i++) {
+    const a = guides[i-1], b = guides[i];
+    if (Math.hypot(b.x-a.x, b.z-a.z) < .24) continue;
+    const sourceA = terrain.points[(i-1)*2], sourceB = terrain.points[i*2];
+    const dx = (sourceB[0]-sourceA[0])*section.sourceSize[0];
+    const dz = (sourceB[2]-sourceA[2])*section.sourceSize[2];
+    const sourceLength = Math.hypot(dx, dz);
+    const scale = sourceLength > 1e-8 ? Math.hypot(
+      dz/sourceLength*item.size[0]/section.sourceSize[0],
+      dx/sourceLength*item.size[2]/section.sourceSize[2]) : 1;
+    const width = Math.min(...[edges[i-1], edges[i]].map(([p,q]) => Math.hypot(p.x-q.x,p.z-q.z)));
+    result.push({road: item.id, a, b, width,
+      flow: section.reverseEdge ? "both" : "forward", endpointsOnly: true,
+      centers: section.centers.map(center => center*scale),
+      deck: [...edges[i-1], ...edges[i]] as DeckPanel,
+      ...(!section.legacyApproach && {southBay: {forwardEdge: section.forwardEdge, reverseEdge: section.reverseEdge,
+        kind: section.kind, externalRoadPrefixes: section.externalRoadPrefixes}}),
+    });
+  }
+  // The retained I-5 uses a shared two-way junction centre. These overrides
+  // connect that logical node while the lane remains on its own carriageway.
+  if (result.length && section.nodeStart) result[0].nodeA = local(section.nodeStart);
+  if (result.length && section.nodeEnd) result[result.length-1].nodeB = local(section.nodeEnd);
+  return result;
+}
+
+export function southBayMovementAllowed(a: SouthBayLaneIdentity | undefined,
+    b: SouthBayLaneIdentity | undefined, fromRoad: string, toRoad: string): boolean {
+  if (!a && !b) return true;
+  if (!a || !b) {
+    const own = a ?? b!;
+    const external = a ? toRoad : fromRoad;
+    return own.externalRoadPrefixes.some(prefix => external.startsWith(prefix));
+  }
+  if (a.edge !== b.edge && !movements.has(a.edge + "\n" + b.edge)) return false;
+  // A connector reaches the outside lane. Other lanes approach it through a
+  // supported lane change, rather than jumping across a whole carriageway.
+  if (a.kind === "freeway" && b.kind === "ramp" && a.index !== a.count-1) return false;
+  if (a.kind === "ramp" && b.kind === "freeway" && b.index !== b.count-1) return false;
+  return true;
+}

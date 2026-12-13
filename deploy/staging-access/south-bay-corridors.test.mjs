@@ -1,0 +1,280 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFile, writeFile} from 'node:fs/promises';
+import test, {after} from 'node:test';
+import {setTimeout as pause} from 'node:timers/promises';
+import {mapExport} from '../../frontend/src/worldBuilder/document/mapDocument.ts';
+import {terrainIndices} from '../../frontend/src/worldBuilder/document/terrainGrid.ts';
+import {lakeMap} from '../../frontend/src/worldBuilder/generation/lakeAster.ts';
+import source from '../../frontend/src/worldBuilder/generation/southBayCorridors.json' with {type:'json'};
+import {buildDrivingMap} from '../../frontend/src/navigation/lanes/drivingLanes.ts';
+import {lanePath, projectLane, routePoints} from '../../frontend/src/navigation/lanes/laneRoute.ts';
+import {driveLane, pilotCourse} from '../../frontend/src/navigation/lanes/lanePilot.ts';
+import {southBayNavigationSection} from '../../frontend/src/navigation/lanes/southBayNavigation.ts';
+import {localBounds} from '../../frontend/src/worldBuilder/roads/layoutSnapping.ts';
+import {binary, observedVehicle, spawnGroundedPair, withDrivers} from './driver-fixture.mjs';
+
+const installedUrl=new URL('../../avenlab-server/src/assets/blocks/binational_practice_colliders.json',import.meta.url);
+const bytes=await readFile(installedUrl),installed=JSON.parse(bytes),layout=installed.authored_layout;
+const mapHash=createHash('sha256').update(bytes).digest('hex');
+const roads=new Map(source.roads.map(road=>[road.id,road]));
+const owner=id=>southBayNavigationSection(id)?.roadId??id;
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const xyz=p=>({x:p[0],y:p[1],z:p[2]});
+let graph;
+const drivingMap=()=>graph??=buildDrivingMap(layout.objects);
+const report={installedMapSha256:mapHash,sourceStudySha256:source.source.sha256,
+  fixture:'Bounded unmodified installed road, terrain, structures and nearby collision; only starting pads are relocated.',
+  engine:'Actual public-integration-server and BRZ physics. The explicitly supplied mall descriptor is synthetic; this test does not validate the private mall interior.',
+  measurement:'Native grounded-wheel snapshots on both clients, with an independent query of the exact exported pavement triangles. Road coverage includes coincident pavement within the 3 cm join tolerance. These are geometric footprint measurements, not solver contact IDs.',
+  staticLimits:{sourceWheelSupportMetres:.03,sourceFaceFitMetres:.01},
+  dynamicLimits:{tyreBottomToPavementMetres:.09,chassisClearanceMetres:[.55,1.5]},
+  nativeExecuted:false,cases:[]};
+after(async()=>{
+  report.passed=report.nativeExecuted&&report.cases.length===cases.length&&report.cases.every(row=>row.passed);
+  if(process.env.SOUTH_BAY_DRIVE_REPORT)await writeFile(process.env.SOUTH_BAY_DRIVE_REPORT,JSON.stringify(report,null,2)+'\n');
+});
+
+function worldPoints(object){
+  const yaw=object.yaw*Math.PI/180,c=Math.cos(yaw),s=Math.sin(yaw);
+  return object.terrain.points.map(p=>{const [x,y,z]=p.map((v,i)=>v*object.size[i]);
+    return [object.position[0]+c*x+s*z,object.position[1]+y,object.position[2]-s*x+c*z];});
+}
+function pointOn(points,metres){
+  const spans=points.slice(1).map((b,i)=>({a:points[i],b,length:Math.hypot(b[0]-points[i][0],b[2]-points[i][2])}));
+  const length=spans.reduce((n,s)=>n+s.length,0);let left=metres<0?length+metres:metres;
+  assert.ok(left>=0&&left<length,`The test station ${metres} must be inside its actual road (${length} m)`);
+  for(const {a,b,length} of spans){
+    if(left>length){left-=length;continue;}
+    const t=left/length;return {point:xyz(a.map((v,i)=>v+(b[i]-v)*t)),dx:b[0]-a[0],dz:b[2]-a[2]};
+  }
+  assert.fail('Missing source road station');
+}
+function sourcePose(id,metres){return {...pointOn(roads.get(id).points,metres),road:id};}
+function terrainAxis(id){
+  const object=layout.objects.find(object=>object.id===id);assert.ok(object?.terrain);
+  const points=worldPoints(object),centers=[];
+  for(let i=0;i<points.length;i+=2)centers.push(points[i].map((v,k)=>(v+points[i+1][k])/2));
+  return centers;
+}
+function legacyPose(reverse,metres){
+  const centers=terrainAxis('bi-i5-3-0');
+  return {...pointOn(reverse?centers.reverse():centers,metres),road:'bi-i5-3-0'};
+}
+function approachPose(north,towardsI5){
+  const id=north?'bin-downtown-feeder-1':'bin-ib-palm-0',centers=terrainAxis(id);
+  const oldI5=terrainAxis(north?'bi-i5-3-0':'bi-i5-1-0'),socket=north?oldI5[0]:oldI5.at(-1);
+  const gap=p=>Math.hypot(p[0]-socket[0],p[2]-socket[2]);
+  const incoming=gap(centers[0])<gap(centers.at(-1))?centers.reverse():centers;
+  const length=incoming.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p[0]-incoming[i][0],p[2]-incoming[i][2]),0);
+  const travel=Math.min(35,length-5);assert.ok(travel>8);
+  return {...pointOn(towardsI5?incoming:[...incoming].reverse(),towardsI5?-travel:travel),road:id};
+}
+function locate(pose){
+  const candidates=[];
+  for(const [index,lane] of drivingMap().lanes.entries()){
+    if(lane.mode!=='road'||owner(lane.road)!==pose.road)continue;
+    const dx=lane.end.x-lane.start.x,dz=lane.end.z-lane.start.z;
+    const alignment=(dx*pose.dx+dz*pose.dz)/(Math.hypot(dx,dz)*Math.hypot(pose.dx,pose.dz));
+    if(alignment<.6)continue;
+    const candidate=projectLane(lane,index,pose.point),score=candidate.distance+(1-alignment)*5;
+    if(candidate.distance<8)candidates.push({position:candidate,score});
+  }
+  assert.ok(candidates.length,`No native ${pose.road} lane on the requested deck and direction`);
+  return candidates.sort((a,b)=>a.score-b.score);
+}
+function course(a,b,expected){
+  const map=drivingMap(),starts=locate(a),ends=locate(b),options=starts.flatMap(start=>ends.map(end=>({start,end,score:start.score+end.score})))
+    .sort((a,b)=>a.score-b.score);
+  let start,end,path;
+  // Keep the cars on matching travel lanes. A nearest-centerline choice can
+  // select the inner lane at one end and the outer lane at the other, which
+  // legitimately requires a lane change beyond this short fixture.
+  for(const option of options){
+    const candidate=lanePath(map,option.start.position,option.end.position,(from,to)=>{
+      const i=expected.indexOf(owner(from.road)),j=expected.indexOf(owner(to.road));
+      return i>=0&&j>=i&&j<=i+1;
+    });
+    if(candidate?.length){start=option.start.position;end=option.end.position;path=candidate;break;}
+  }
+  assert.ok(path?.length,`No direct native path ${a.road} → ${b.road}`);
+  const sequence=path.map(i=>owner(map.lanes[i].road)).filter((id,i,all)=>id!==all[i-1]);
+  assert.deepEqual(sequence,expected,'The fixture must cross the intended native seam directly');
+  const points=routePoints(map,path,start.point,end.point),result=pilotCourse({points});
+  assert.ok(result.length>=140&&result.length<450,`Bounded test course ${result.length} m`);
+  return {points,...result,owners:sequence};
+}
+const cases=[
+  {id:'north-i5',label:'Downtown I-5 connection',make:()=>[
+    course(legacyPose(true,-70),sourcePose('i5-south-1',150),['bi-i5-3-0','i5-link-north-south','i5-south-1']),
+    course(sourcePose('i5-north-5',-150),legacyPose(false,70),['i5-north-5','i5-link-north-north','bi-i5-3-0']),
+  ]},
+  {id:'i805-middle',label:'I-805 between Bonita Road and H Street',make:()=>[
+    course(sourcePose('i805-south-8',-65),sourcePose('i805-south-10',65),['i805-south-8','i805-south-9','i805-south-10']),
+    course(sourcePose('i805-north-2',-65),sourcePose('i805-north-4',65),['i805-north-2','i805-north-3','i805-north-4']),
+  ]},
+  {id:'downtown-turns',label:'the repaired Downtown street/I-5 contact',make:()=>[
+    course(approachPose(true,true),sourcePose('i5-south-1',65),['bin-downtown-feeder-1','i5-link-north-south','i5-south-1']),
+    course(sourcePose('i5-north-5',-65),approachPose(true,false),['i5-north-5','i5-link-north-north','bin-downtown-feeder-1']),
+  ]},
+  {id:'palm-turns',label:'the repaired Palm Avenue/I-5 contact',make:()=>[
+    course(sourcePose('i5-south-5',-65),approachPose(false,false),['i5-south-5','i5-link-south-south','bin-ib-palm-0']),
+    course(approachPose(false,true),sourcePose('i5-north-1',65),['bin-ib-palm-0','i5-link-south-north','i5-north-1']),
+  ]},
+];
+const fixtures=new Map();
+function objectBounds(object){
+  const b=localBounds(object),yaw=object.yaw*Math.PI/180,c=Math.cos(yaw),s=Math.sin(yaw);
+  const extents=[[b.min[0],b.min[2],b.max[0],b.max[2]],...object.parts.map(p=>[
+    (p.position[0]-p.size[0]/2)*object.size[0],(p.position[2]-p.size[2]/2)*object.size[2],
+    (p.position[0]+p.size[0]/2)*object.size[0],(p.position[2]+p.size[2]/2)*object.size[2]])];
+  const corners=extents.flatMap(([x0,z0,x1,z1])=>[[x0,z0],[x0,z1],[x1,z0],[x1,z1]])
+    .map(([x,z])=>[object.position[0]+c*x+s*z,object.position[2]-s*x+c*z]);
+  return [Math.min(...corners.map(p=>p[0])),Math.min(...corners.map(p=>p[1])),Math.max(...corners.map(p=>p[0])),Math.max(...corners.map(p=>p[1]))];
+}
+function fixture(spec){
+  if(fixtures.has(spec.id))return fixtures.get(spec.id);
+  const courses=spec.make(),points=courses.flatMap(c=>c.points),margin=35;
+  const bounds=[Math.min(...points.map(p=>p.x))-margin,Math.min(...points.map(p=>p.z))-margin,
+    Math.max(...points.map(p=>p.x))+margin,Math.max(...points.map(p=>p.z))+margin];
+  const nearby=layout.objects.filter(object=>{
+    const b=objectBounds(object);return b[0]<=bounds[2]&&b[2]>=bounds[0]&&b[1]<=bounds[3]&&b[3]>=bounds[1];
+  });
+  const map='coastal_district',bounded={...layout,map_id:map,title:spec.label,objects:nearby,groups:[],
+    spawns:layout.spawns.slice(0,2).map((pad,i)=>{
+      const a=courses[i].sample(0),b=courses[i].sample(2);
+      return {...pad,position:[a.x,a.y,a.z],yaw:Math.atan2(b.x-a.x,b.z-a.z)*180/Math.PI};
+    })};
+  const document=JSON.parse(mapExport(lakeMap(bounded,'Actual installed South Bay road seam; public test server, synthetic mall descriptor')));
+  const documentBytes=Buffer.byteLength(JSON.stringify(document));
+  assert.ok(documentBytes<1024*1024-2048,'A native installed map is replayed through a bounded live-editor fixture');
+  assert.ok(nearby.length>courses.flatMap(c=>c.owners).length,'All nearby original terrain and structures must remain in the fixture');
+  const result={map,document,documentBytes,objects:nearby,courses,bounds};fixtures.set(spec.id,result);return result;
+}
+
+test('native South Bay drive fixtures retain the installed collision and legal travel directions',t=>{
+  for(const spec of cases){
+    const f=fixture(spec);
+    t.diagnostic(JSON.stringify({id:spec.id,installedMapSha256:mapHash,objects:f.objects.length,documentBytes:f.documentBytes,
+      directions:f.courses.map(c=>({length:c.length,roadSequence:c.owners,start:c.sample(0),end:c.sample(c.length)}))}));
+  }
+});
+
+function pavement(objects){
+  const grid=new Map(),cell=32;
+  for(const object of objects){
+    if(!object.solid||object.terrain?.surface!=='firm')continue;
+    const points=worldPoints(object),indices=terrainIndices(object.terrain);
+    for(let i=0;i<indices.length;i+=3){
+      const [a,b,c]=indices.slice(i,i+3).map(j=>points[j]);
+      const dx=b[0]-a[0],dz=b[2]-a[2],ex=c[0]-a[0],ez=c[2]-a[2],det=dx*ez-dz*ex;
+      if(Math.abs(det)<1e-10)continue;
+      const face={a,b,c,dx,dz,ex,ez,det,id:object.id,owner:owner(object.id)};
+      for(let x=Math.floor(Math.min(a[0],b[0],c[0])/cell);x<=Math.floor(Math.max(a[0],b[0],c[0])/cell);x++)
+        for(let z=Math.floor(Math.min(a[2],b[2],c[2])/cell);z<=Math.floor(Math.max(a[2],b[2],c[2])/cell);z++){
+          const key=x+','+z;if(!grid.has(key))grid.set(key,[]);grid.get(key).push(face);
+        }
+    }
+  }
+  return (x,y,z)=>{
+    let best=null;const hits=[];
+    for(const f of grid.get(Math.floor(x/cell)+','+Math.floor(z/cell))??[]){
+      const {a,b,c,dx,dz,ex,ez,det}=f,u=((x-a[0])*ez-(z-a[2])*ex)/det,v=((z-a[2])*dx-(x-a[0])*dz)/det;
+      const epsilon=.0001*Math.max(Math.hypot(dx,dz),Math.hypot(ex,ez),Math.hypot(ex-dx,ez-dz))/Math.abs(det);
+      if(u< -epsilon||v< -epsilon||u+v>1+epsilon)continue;
+      const height=a[1]+u*(b[1]-a[1])+v*(c[1]-a[1]),error=Math.abs(height-y);
+      const hit={y:height,error,id:f.id,owner:f.owner};hits.push(hit);
+      if(!best||error<best.error)best=hit;
+    }
+    return best&&{...best,coincidentOwners:[...new Set(hits.filter(hit=>Math.abs(hit.y-best.y)<=.03).map(hit=>hit.owner))]};
+  };
+}
+const yawOf=car=>{const [x,y,z,w]=car.rotation;return Math.atan2(2*(x*z+y*w),1-2*(x*x+y*y));};
+
+for(const spec of cases)test(`two BRZs drive both legal directions through ${spec.label}`,{
+  skip:!binary&&'Native binary unavailable locally; the existing placement workflow builds and runs the public fixture server.',timeout:120000,
+},async t=>{
+  const f=fixture(spec),surface=pavement(f.objects),result={id:spec.id,executed:true,passed:false,
+    objects:f.objects.length,documentBytes:f.documentBytes,roadSequences:f.courses.map(c=>c.owners),courseLengths:f.courses.map(c=>c.length)};
+  report.nativeExecuted=true;report.cases.push(result);
+  try{
+    await withDrivers(async connect=>{
+      const number=cases.indexOf(spec)+1;
+      const drivers=[await connect('SouthBay'+number+'A','male'),await connect('SouthBay'+number+'B','female')];
+      const ownerDriver=drivers[0],{world_id}=await ownerDriver.ok('world_create',{map:f.map,name:spec.label,listed:true});
+      await ownerDriver.ok('mode_join',{mode:'editor',map:f.map,hero:'brz'});
+      await ownerDriver.ok('editor_apply',{world_id,document:f.document});
+      await ownerDriver.ok('mode_leave');
+      await spawnGroundedPair(drivers,world_id,f.map);
+      const assignment=drivers.map(driver=>{
+        const [x,,z]=driver.vehicle().position;
+        return f.courses.reduce((best,c,i)=>Math.hypot(x-c.sample(0).x,z-c.sample(0).z)<Math.hypot(x-f.courses[best].sample(0).x,z-f.courses[best].sample(0).z)?i:best,0);
+      });
+      assert.notEqual(...assignment,'The two drivers must start on opposite legal carriageways');
+      const models=drivers.map(d=>d.vehicle().vehicle_id),progress=[0,0],peaks=[0,0],ticks=drivers.map(()=>new Set());
+      const observed=drivers.map(()=>drivers.map(()=>new Set())),started=drivers.map(d=>[...d.vehicle().position]);
+      let minClearance=Infinity,maxClearance=-Infinity,maxWheelError=0,maxGuideDeviation=0,seq=0;
+      const deadline=Date.now()+80000;
+      try{
+        while(Date.now()<deadline){
+          const controls=drivers.map((driver,i)=>{
+            const car=driver.vehicle(),c=f.courses[assignment[i]],control=driveLane(c,{x:car.position[0],z:car.position[2],yaw:yawOf(car),speed:car.speed},progress[i]);
+            progress[i]=control.metres;return control;
+          });
+          for(const [j,observer] of drivers.entries()){
+            const snapshot=observer.latest.get('snapshot');ticks[j].add(snapshot.data.tick);
+            for(const [i,driver] of drivers.entries()){
+              const car=observedVehicle(observer,driver),[x,y,z]=car.position,course=f.courses[assignment[i]];
+              assert.equal(car.room_id,world_id);assert.equal(car.vehicle_id,models[i]);
+              assert.equal(car.wheels.filter(w=>w.grounded).length,4,`Lost tire contact: ${spec.id} ${i} ${car.position}`);
+              const road=surface(x,y-.9,z);assert.ok(road,'The BRZ chassis must remain above actual pavement');
+              const clearance=y-road.y;minClearance=Math.min(minClearance,clearance);maxClearance=Math.max(maxClearance,clearance);
+              assert.ok(clearance>.55&&clearance<1.5,`Chassis clearance ${clearance} m at ${car.position}`);
+              const guide=course.sample(progress[i]),deviation=Math.hypot(x-guide.x,z-guide.z);maxGuideDeviation=Math.max(maxGuideDeviation,deviation);
+              assert.ok(deviation<2.25,`BRZ left its production lane guide by ${deviation} m`);
+              for(const wheel of car.wheels){
+                const hit=surface(wheel.position[0],wheel.position[1]-wheel.radius,wheel.position[2]);
+                assert.ok(hit&&hit.error<.09,`Dynamic tire/pavement mismatch: ${JSON.stringify({wheel,hit})}`);
+                maxWheelError=Math.max(maxWheelError,hit.error);
+                // Exact shared-plane repairs have several equally valid
+                // geometric owners. Do not infer a solver contact label from
+                // micrometre differences between their serialized faces.
+                for(const id of hit.coincidentOwners)observed[j][i].add(id);
+              }
+              peaks[i]=Math.max(peaks[i],car.speed);
+            }
+          }
+          const finished=drivers.every((driver,i)=>f.courses[assignment[i]].length-progress[i]<4&&driver.vehicle().speed<.6);
+          if(finished){
+            for(const [j,row] of observed.entries())for(const [i,owners] of row.entries())
+              for(const expected of f.courses[assignment[i]].owners)assert.ok(owners.has(expected),`Observer ${j} missed driver ${i} crossing the supported ${expected} footprint`);
+            assert.ok(peaks.every(speed=>speed>5)&&ticks.every(values=>values.size>=60));
+            Object.assign(result,{passed:true,world_id,progressMetres:progress,peakSpeedMetresPerSecond:peaks,
+              snapshots:ticks.map(values=>values.size),chassisClearanceMetres:[minClearance,maxClearance],
+              maximumDynamicWheelErrorMetres:maxWheelError,maximumGuideDeviationMetres:maxGuideDeviation,
+              vehicleModels:models,observedPavementFootprints:observed.map(row=>row.map(values=>[...values].sort())),started,
+              ended:drivers.map(d=>d.vehicle().position)});
+            t.diagnostic(JSON.stringify(result));return;
+          }
+          seq++;
+          for(const [i,driver] of drivers.entries()){
+            const car=driver.vehicle(),control=controls[i],remaining=f.courses[assignment[i]].length-progress[i];
+            const target=remaining<4?0:Math.min(10,Math.sqrt(Math.max(0,remaining-2)*5));
+            driver.send({type:'input',seq,dt:1/30,steer:clamp(-control.steering*.68/.6,-1,1),
+              throttle:car.speed<target?control.throttle:0,brake:Math.max(control.brake,clamp((car.speed-target)*.4,0,1)),
+              handbrake:0,vehicleMask:1,playerMask:0});
+          }
+          await pause(33);
+        }
+        assert.fail('Native South Bay driving timed out: '+JSON.stringify({progress,positions:drivers.map(d=>d.vehicle().position)}));
+      }finally{
+        Object.assign(result,{world_id,vehicleModels:models,progressMetres:progress,peakSpeedMetresPerSecond:peaks,
+          snapshots:ticks.map(values=>values.size),chassisClearanceMetres:[minClearance,maxClearance],
+          maximumDynamicWheelErrorMetres:maxWheelError,maximumGuideDeviationMetres:maxGuideDeviation,
+          observedPavementFootprints:observed.map(row=>row.map(values=>[...values].sort())),started,
+          ended:drivers.map(d=>d.vehicle()?.position??null)});
+        for(const driver of drivers)driver.send({type:'input',seq:++seq,dt:1/30,steer:0,throttle:0,brake:1,handbrake:0,vehicleMask:1,playerMask:0});
+      }
+    });
+  }catch(error){result.error=error.stack;throw error;}
+});

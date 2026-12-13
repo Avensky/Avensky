@@ -53,6 +53,8 @@ import { inlandWaterSurface } from "../generation/waterRegions";
 import { riverFlowField, type RiverFlow } from "../generation/riverFlow";
 import { CoastalWater } from "../../world/props/CoastalWater";
 import { CoastalRouteFoliage } from "../../world/CoastalRouteFoliage";
+import { SouthBayGreenCorridors } from "../../world/SouthBayGreenCorridors";
+import { SouthBayGroundContext } from "../../world/southBayGreenResidency";
 import {BridgeLever} from '../../world/props/BridgeLever';
 import { ExcavatedWaterfall } from '../../world/props/ExcavatedWaterfall';
 import {HarborBuildings, HarborBuildingLods, HarborStreet} from "../../world/props/HarborStructures";
@@ -80,7 +82,7 @@ import { roadProfile } from "../roads/roadProfiles";
 import { StreetControlFaces } from "../props/StreetControlFaces";
 import { TrafficSignalLenses } from "../props/TrafficSignalLenses";
 import { StreetPropInstances, StreetPropPreview } from "../props/StreetPropMeshes";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { BoxGeometry, Color, InstancedBufferAttribute, InstancedMesh, Matrix4, Object3D } from "three";
 import {
   partTransform,
@@ -270,6 +272,9 @@ export const LayoutInstances = memo(function LayoutInstances({
   hiddenIds?: ReadonlySet<string>;
 }) {
   const visibleObjects = useVisibleObjects(objects, hiddenIds);
+  const southBayGround = useContext(SouthBayGroundContext);
+  const greenObjects = useVisibleObjects(useMemo(() => limitCityScenery && southBayGround.length ?
+    [...objects,...southBayGround] : objects, [objects,southBayGround,limitCityScenery]),hiddenIds);
   const controls=useMemo(()=>visibleObjects.filter(o=>o.id!==exclude),[visibleObjects,exclude]);
   const map = useWorldStore(s => s.map);
   const network=live && map?.map_id==="binational_practice"?map.authored_layout?.objects:undefined;
@@ -486,6 +491,7 @@ export const LayoutInstances = memo(function LayoutInstances({
       </group>)}
       {detailed && visibleObjects.some(isGrass) && <GrassCover objects={visibleObjects} onSelect={onSelect}/>}
       {detailed && <CoastalRouteFoliage objects={visibleObjects} exclude={exclude} lowDetail={lowDetail} live={live} onSelect={onSelect}/>}
+      {detailed && <SouthBayGreenCorridors objects={greenObjects} exclude={exclude} lowDetail={lowDetail} live={live} onSelect={onSelect}/>}
       {!!geographicTrees.length && <GeographicTrees items={geographicTrees} low={lowDetail} live={live} onSelect={onSelect}/>}
       {!!palms.length && <ScenicProps items={palms} pine species="coastal-feather-palm" adaptive={!lowDetail} live={live} onSelect={onSelect}/>}
       {!!trees.length && <ScenicProps items={trees} pine broadleaf adaptive={!lowDetail} live={live} onSelect={onSelect}/>}

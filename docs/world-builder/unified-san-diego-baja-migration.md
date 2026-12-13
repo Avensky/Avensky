@@ -10,6 +10,7 @@ The 19 original legacy map files remain in git. The inventory in `frontend/src/w
 
 ### Roads in the installed map
 
+- [South Bay corridors](south-bay-corridors.md) adds the Plaza Bonita district candidate to this same map: I-5, SR-54, I-805, SR-125 and H / East H, with the mall and Southwestern College arrival roads. Its divided I-5 and I-805 have four lanes per direction; SR-54 and SR-125 have three. Explicit three-lane transitions connect to the retained I-5 outside the district. See the corridor guide for current native acceptance and the nearly full shape budget.
 - The 5.22 km game-scale Harbor Loop connects Horton Plaza, Barrio Logan, Coronado Bridge, Coronado Village, Silver Strand, Imperial Beach, Palm Avenue and I-5. The island block has a second route via the park and shops. The bridge has collision parapets and piers. Marine clearance and a complete driven lap still need review.
 - The fictional 1.03 km Tecate foothill dirt trail leaves and rejoins MEX-3. The 0.88 km North County sand wash returns before the end of I-5. GPS destinations include both trails, Coronado Village and Silver Strand. Three barrier lines mark the outer I-5, SR-905 west and Ensenada port terminals.
 - Horton Plaza and the East Village feeder have four-way lights. North Park has a T on University Avenue. The Barrio Logan approach bends about 22° away from a straight continuation, so each of its three directions gets a separate phase. The other three junctions share green across opposing lanes. Three additional Horton T intersections have nine stop signs in total. Ordinary bends have no stops.
@@ -59,7 +60,7 @@ The short return bracket on a shared pole carries a fourth housing toward the ad
 | La Jolla and the mountain corridor | Rebuild the northern coastal blocks, Regional Drive links, Summit Crossing, Alpine, Lake Aster and Highland in the regional projection. Fit terrain, landmark views and animated vegetation to each corridor. |
 | Test layouts | Keep the workshop, road labs, streaming city and Times Square as references. Reuse validated parts where they fit district roads. |
 
-Build with `node scripts/build-binational-practice.mjs`, `node scripts/build-driving-map.mjs binational_practice` and `node scripts/sync-world-builder-map.mjs` in order. Longitudinal road markings are rendered from the surface to keep the layout at 1,997 of 2,048 objects. Check the serialized byte limit as well as the object budget. Further district expansion needs more efficient packaging before adding large batches of props.
+Build with `node scripts/build-binational-practice.mjs`, `node scripts/build-south-bay-vegetation.mjs`, `node scripts/build-driving-map.mjs binational_practice` and `node scripts/sync-world-builder-map.mjs` in order. Longitudinal road markings and vegetation instances are derived from the native surfaces. Installed-world limits remain 3,584 objects, 20,480 shapes and 8 MiB; temporary live-editor tests retain their smaller request limits and use bounded fixtures. Further district expansion needs more efficient packaging before adding large batches of props.
 
 ## Scenic libraries
 

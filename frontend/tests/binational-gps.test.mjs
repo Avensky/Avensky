@@ -42,8 +42,8 @@ test("the installed room can reach Baja independently through each public crossi
     const graph=liveDrivingMap(installed,closedId,0,0);
     const stops=districtPlaces(graph);
     const downtown=stops.find(p=>p.placeId==="bin-gps-downtown-san-diego");
-    assert.equal(stops.length,expected.length+4);
-    for(const id of ["silver-strand","coronado-village","tecate-trail","north-wash"])
+    assert.equal(stops.length,expected.length+6);
+    for(const id of ["silver-strand","coronado-village","tecate-trail","north-wash","plaza-bonita","southwestern-college"])
       assert.ok(stops.some(p=>p.placeId==="bin-gps-"+id),id);
     for(const stop of stops){
       const scenario = stop.name+" with "+(closedId || "both crossings open");

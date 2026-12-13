@@ -4,6 +4,7 @@ import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
 import RAPIER from "@dimforge/rapier3d-compat";
 import {makeWorld} from "./fixtures/threeCityCollisionWorld.mjs";
+import {bayLoopRoutes} from "./fixtures/bayLoopRoute.mjs";
 import {region} from "../src/worldBuilder/generation/binationalGeo.ts";
 import {binationalRoads} from "../src/worldBuilder/roads/binationalRoads.ts";
 import {districtRoads} from "../src/worldBuilder/generation/binationalDistricts.ts";
@@ -41,6 +42,9 @@ test("one normal starting world with original files still recoverable",()=>{
 });
 const loop=["bin-horton-avenue-2-1","bin-barrio-approach","bay-bridge","bay-village","bay-strand","-bin-ib-palm","i5-2","-bin-downtown-feeder"];
 test("Bay Loop closes through real shared sockets and all new lanes have a return to downtown",()=>{
+  bayLoopRoutes(graph.lanes);
+  // The retained source endpoints still define the external I-5 sockets;
+  // the installed divided-road route between them is checked above.
   const legs=loop.map(id=>id.startsWith("-")?[end(id.slice(1)),start(id.slice(1))]:[start(id),end(id)]);
   legs.forEach(([,to],i)=>assert.deepEqual(to,legs[(i+1)%legs.length][0],loop[i]));
   const home=graph.lanes.findIndex(l=>l.road==="bin-horton-cross-1-1-0");
@@ -60,7 +64,7 @@ test("Rapier finds wheel support on both sides of the full Bay Loop, new roads a
   const world=makeWorld(doc.authored_layout);
   let samples=0;
   try{
-    const corridors=new Set([...paths,...loop.map(id=>road(id.replace(/^-/, "")))]);
+    const corridors=new Set([...paths,...loop.filter(id=>id!=="i5-2").map(id=>road(id.replace(/^-/, "")))]);
     for(const path of corridors)for(let i=1;i<path.points.length;i++){
       const a=path.points[i-1], b=path.points[i], length=Math.hypot(b[0]-a[0],b[2]-a[2]);
       assert.ok(Math.abs(b[1]-a[1])/length<=(path.surface==="sand" || path.surface==="dirt" ? .16001 : .10001));
@@ -76,6 +80,25 @@ test("Rapier finds wheel support on both sides of the full Bay Loop, new roads a
         const item=hit?.collider.parent().userData;
         assert.ok(hit && hit.normal.y>.8 && (item.terrain?.traffic||item.terrain?.trail||item.piece==="excavated-road"),
           JSON.stringify({id:path.id,i,u,x,z,y,surface:item?.id}));
+        samples++;
+      }
+    }
+    // The old straight I-5 owner was replaced. Check both wheel tracks on
+    // the actual installed northbound return, including its two transitions.
+    const {returning}=bayLoopRoutes(graph.lanes);
+    for(const index of returning){
+      const lane=graph.lanes[index];
+      if(!lane.road.startsWith("south-bay-i5-"))continue;
+      const a=lane.start,b=lane.end, length=Math.hypot(b.x-a.x,b.z-a.z);
+      const n=Math.max(2,Math.ceil(length/4));
+      for(let j=0;j<n;j++)for(const wheel of [-.82,.82]){
+        const u=(j+.5)/n,x=a.x+(b.x-a.x)*u-(b.z-a.z)/length*wheel;
+        const z=a.z+(b.z-a.z)*u+(b.x-a.x)/length*wheel;
+        const y=a.y+(b.y-a.y)*u;
+        const hit=world.castRayAndGetNormal(new RAPIER.Ray({x,y:y+.6,z},{x:0,y:-1,z:0}),1.1,true);
+        const item=hit?.collider.parent().userData;
+        assert.ok(hit && hit.normal.y>.8 && item.terrain?.traffic,
+          JSON.stringify({road:lane.road,u,x,z,y,surface:item?.id}));
         samples++;
       }
     }

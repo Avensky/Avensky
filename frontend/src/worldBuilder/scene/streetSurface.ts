@@ -1,4 +1,5 @@
 import { districtAsphalt } from "../roads/threeCityStreet.ts";
+import { southBayAsphaltTerrain } from "../roads/southBayStreet.ts";
 import { bridgeDeck, garagePart } from "./structureTrim.ts";
 import { createContext, useEffect, useMemo } from "react";
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, type MeshStandardMaterial, type Texture } from "three";
@@ -14,6 +15,7 @@ export const deckMaterials:Record<string,readonly number[]>={
 };
 export type Finish="asphalt"|"concrete";
 export function streetFinish(o:LayoutObject):Finish|undefined {
+  if (southBayAsphaltTerrain(o)) return "asphalt";
   if (/^(section-(street|freeway|viaduct)-|junction-(tee|cross|bend)-)/.test(o.piece)) return "asphalt";
   // The excavation tool and tunnel fitter share the "-floor" socket convention.
   // Keep their portable floors in the original batch unless the district already specifies asphalt.

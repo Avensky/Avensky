@@ -1,0 +1,148 @@
+# South Bay corridors in the San Diego–Baja world
+
+## Scope and status
+
+This change authors the reviewed Plaza Bonita district in the existing
+`binational_practice` map. It does not create another selectable world. The
+native candidate starts from main `f378be1f1cfec1f882e5052c2dd353e16c881935` and
+the accepted green study with SHA-256
+`ea4cb147d4656c3402e298b2c4a4a754f2e1aa85df52066b2a2928d716ea9a0a`.
+
+The source contains 135 road alignments, 39 ramps, 176 directed route edges,
+257 declared movements and 27 review trips. I-5 and I-805 have four lanes per
+carriageway in this authored district; SR-54 and SR-125 have three. H / East H,
+Bonita, Sweetwater, Plaza Bonita, Otay Lakes and Gotham provide the local
+connections. SR-54 and SR-125 are state routes in the labels.
+
+The initial native implementation remains subject to the source-bound checks
+below. A generated map, a static triangle test, a headless BRZ replay, a browser
+view and a physical-device drive provide different evidence. Do not describe
+one as proof of the others.
+
+## Continuity and destination ownership
+
+The generator replaces only the old `bi-i5-2-*` pavement owners, between the
+retained Palm Avenue and downtown sockets. Four directional transition roads
+connect the reviewed divided carriageways to those sockets. Their three-lane
+groups align to the retained I-5 lanes; the added fourth lane is reachable on
+the wider district carriageway. Other existing I-5 sections remain in place.
+
+Coronado's 25 `bay-*` and repaired landing objects are preserved. The original
+start IDs also remain. The optional `spawn-i5-2` start moves onto the replacement
+road; all other start records retain their original values. This keeps the
+existing garage, admission, world and career identities.
+
+Two inherited approach owners, `bin-downtown-feeder-1` and `bin-ib-palm-0`,
+retain their IDs but receive new pavement. Their original sloped box surfaces
+and the retained freeway occupied the same footprint at different heights.
+The native adapter replaces those boxes with street ribbons, keeps their far
+street sockets, and blends the junction faces onto the exact retained I-5
+plane. The adjoining directional freeway links use that same plane. This is
+an explicit repair of those two old junctions, not a tolerance exemption.
+
+The full-size registered shopping mall is placed at the reviewed Plaza Bonita
+site, `[1138, 6.815955175018616, 828]`. Its footprint stays 280.004 by 360 game
+metres, with the existing asymmetric local Z bounds. The map contains a
+revision-bound reference to the private model and its measured collision. No
+commercial geometry or textures are added to this public source. The college
+has a reserved arrival site; this change does not reconstruct its buildings.
+
+The native GPS exposes **Plaza Bonita Mall** and **Southwestern College**. The
+direct trip uses Plaza Bonita Road, Bonita Road, the I-805 southbound entry and
+East H exit, East H Street, Otay Lakes Road and Gotham. The return uses the
+northbound entry and Bonita exit. Highway intersections are explicit directed
+movements; overlapping decks do not create a turn.
+
+## Geometry and native budgets
+
+The accepted source rows and movement graph remain immutable inputs. Explicit
+native corrections flatten five local junction landings, shift a short I-5
+shoulder away from the preserved Coronado approach, and reconcile the two
+inherited street contacts described above. The build records each correction
+and fits a smaller pavement mesh against the adapted reference surfaces. The
+independent join and clearance checks still apply inside every correction.
+Both the renderer and authoritative
+physics consume the same resulting terrain-grid triangles. A separate small
+lane catalog records each chunk's local guide, lane counts, dash station and
+declared movement identities. Editing a placement transforms those local
+guides with its pavement.
+
+The installed map remains subject to the existing limits: 3,584 authored
+objects, 20,480 shapes and 8 MiB of layout JSON. The public mall descriptor does
+not include its private geometry, so the build reserves three additional
+structural mesh owners for the server's hydrated catalog. The first district
+candidate nearly fills the shape budget. Further district growth needs a
+measured geometry/sector packaging change before another large expansion.
+
+The smaller temporary live-editor request limits remain unchanged. The native
+BRZ smoke test extracts a bounded copy of actual installed corridor objects;
+it does not upload the whole regional map or alter its production limits.
+The current regional streaming implementation still retains full source and
+server collision. The offline sector exporter does not remove that cost.
+
+The geographic base uses the existing compressed San Diego–Baja frame. The
+reviewed local mall reservation expands nearby distances to preserve the
+building's original size. These are authored game distances, not a survey or
+an engineering representation of the real highways.
+
+## Greenery and visual standard
+
+The tree and shrub manifests contain authored placement and catalog metadata.
+They bind to actual resident native ground owners and disappear when their
+owner is missing or its geometry is stale. Background plants are grounded on
+the native terrain; retained canopy banks preserve the paired East H trees.
+The constrained native terrain recipe keeps the pavement clear and joins
+the bank toes to their surrounding terrain. Its coarse hills are an adaptation
+of the reviewed landscape, not an exact copy of every original slope.
+Native pavement, structures, water, destination reservations and junction
+sight areas constrain planting. Tree clearance also accounts for the bounded
+native wind deformation.
+
+The corridor resolver reuses the registered tree models with their reviewed
+root pivots, scale and LOD bounds. It uses their rest geometry with bounded
+wind; unrelated geographic trees retain their existing animation behavior.
+Fallback foliage availability is separate from verification that a particular
+private model was fetched and drawn.
+
+The vegetation instances provide visual foliage and bounded wind. They do not
+add authoritative tree-trunk collision or destruction objects. Those behaviors
+need their own implementation and budget before being described as playable.
+
+The approved East H green corridor image is the visual quality floor for this
+work. Native review must show supported roads and banks, dense varied planting,
+clear tree tunnels, convincing materials and readable natural light. A
+geometry debug view is useful evidence, but it is not final visual approval.
+Record the native map digest, camera, asset availability and renderer result
+with each review. Do not substitute an illustrative image for a native capture.
+
+## Rebuild and verification
+
+Run the source-derived steps in order:
+
+```sh
+node scripts/build-binational-practice.mjs
+node scripts/build-south-bay-vegetation.mjs
+node scripts/build-driving-map.mjs binational_practice
+node scripts/sync-world-builder-map.mjs
+```
+
+The first command also rebuilds the compact South Bay lane catalog. Keep the
+generated collider map, navigation map and vegetation bindings together.
+Use `--check` on the generators to verify reproducibility.
+
+The focused static checks cover source fingerprints, retained Coronado content,
+start migration, actual pavement support, face fitting, route reachability,
+the two mall–college ramp orders and forbidden cross-road turns:
+
+```sh
+node --test --test-concurrency=1 frontend/tests/south-bay-corridors.test.mjs
+node --test --test-concurrency=1 frontend/tests/south-bay-green.test.mjs
+node --test --test-concurrency=1 frontend/tests/coronado-landing.test.mjs frontend/tests/binational-gps.test.mjs
+```
+
+The existing World Builder placement workflow runs the focused native BRZ
+fixture with the freshly compiled public integration server. Its public mall
+fixture is synthetic; that run cannot establish private mall collision or
+interior acceptance. Native private-model review and a shared-world drive
+remain distinct checks. Whole-route controller handling, cold/warm streaming,
+reconnect and physical-phone performance require their own recorded results.
