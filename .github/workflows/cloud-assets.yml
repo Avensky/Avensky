@@ -58,6 +58,34 @@ jobs:
           test -z "$(find frontend/dist-staging -type f -iname '*.glb' -print -quit)"
           test -s frontend/dist-staging/images/purple-sunflare-loop.mp4
           test -z "$(find frontend/dist-staging -type f \( -iname '*.mp4' -o -iname '*.webm' \) ! -path 'frontend/dist-staging/images/purple-sunflare-loop.mp4' -print -quit)"
+      - name: Check current staging release against the receiver budget
+        run: |
+          diff --recursive frontend/public/world-builder frontend/dist-staging/world-builder
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import sys
+          import tempfile
+          sys.path.insert(0, "deploy/frontend")
+          from retain_assets import current_archive_usage, current_assets, retain
+          web = Path("frontend/dist-staging")
+          release = Path("frontend/.asset-release/staging.json")
+          commit = os.environ["GITHUB_SHA"]
+          # Count the same metadata and original-asset inventory as deployment.
+          # This check needs no history downloads or publication credentials.
+          with tempfile.TemporaryDirectory() as directory:
+              bundle = Path(directory) / "bundle.json"
+              bundle.write_text(json.dumps({
+                  "environment": "staging", "commit": commit,
+                  "assetRelease": json.loads(release.read_text())["id"],
+                  "frontendAssets": "frontend-assets.json",
+              }, separators=(",", ":")))
+              included = [bundle, release]
+              retain(web, current_assets(web, commit), [], include_files=included)
+              size, entries = current_archive_usage(web, included)
+              print(f"Current staging release: {size:,} bytes, {entries:,} entries")
+          PY
 
   staging-pointer-build:
     runs-on: ubuntu-latest
