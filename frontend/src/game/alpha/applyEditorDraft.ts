@@ -23,12 +23,12 @@ export async function applyEditorDraft(worldId?: number, testVehicle?: string, r
   const document = JSON.parse(mapExport({ ...source, authored_layout: layout }));
   const connection = socialConnectionGeneration();
   const project = useWorldProjectStore.getState();
-  const profileId = useSocialStore.getState().view?.profile.id;
+  const profileId = useSocialStore.getState().view?.profile?.id;
   const base = needsInstalledEditorBase(document, options) ? await loadInstalledEditorBase() : undefined;
   const currentProject = useWorldProjectStore.getState();
   if (connection !== socialConnectionGeneration() || source !== useBuilderStore.getState().doc || layout !== useLayoutStore.getState().doc ||
       project.activeSavedWorldId !== currentProject.activeSavedWorldId || project.selectionRevision !== currentProject.selectionRevision ||
-      project.activeProjectId !== currentProject.activeProjectId || profileId !== useSocialStore.getState().view?.profile.id)
+      project.activeProjectId !== currentProject.activeProjectId || profileId !== useSocialStore.getState().view?.profile?.id)
     throw Error("The editor world or connection changed while preparing the test. Try again from the current world.");
   assertShoppingMallReady(layout.objects, shoppingMallAvailable());
   if (worldId !== undefined && worldId === useSocialStore.getState().view?.main_world_id &&
