@@ -24,6 +24,7 @@ const registered = collectApprovedPrivateAssets(registry.map(file => {
 const pending = collectApprovedPrivateAssets([
   read("frontend/scripts/staging-loft-interior-13.json"),
   read("frontend/scripts/pending-corner-hotel-access.json"),
+  read("frontend/scripts/pending-modern-house-16.json"),
 ]);
 
 export function installedWorldLayouts() {
