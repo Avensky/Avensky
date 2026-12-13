@@ -156,7 +156,7 @@ test("Modern House 16 stays out of releases until one registered model covers al
   assert.deepEqual(manifest[url], { sha256, size });
   assert.equal(registered[url], undefined);
   const definitions = [activeDefinition, ...modernHouse16Assets.map(a => definition(a.id))];
-  const options = { approved: registered, definitions, layouts: [], hasLocal: () => false };
+  const options = { approved: registered, definitions, layouts: [], hasLocal: path => path !== url && existsSync(localAsset(path)) };
   assert.ok(collectWorldDeliveryScope(options).every(row => row.url !== url));
   assert.throws(() => collectWorldDeliveryScope({ ...options, pendingAssets: {} }), /No private registration/);
   const layout = emptyLayout("modern_house_preview");
