@@ -191,6 +191,22 @@ function pavement(objects){
 }
 const yawOf=car=>{const [x,y,z,w]=car.rotation;return Math.atan2(2*(x*z+y*w),1-2*(x*x+y*y));};
 
+// Diagnostic only. The live assertion continues to use the production pilot's
+// station; this independent projection identifies cross-track error and any
+// difference between observers' snapshot times without advancing either car.
+function nearestCourseProjection(course,position){
+  let best=null;
+  for(const [index,span] of course.spans.entries()){
+    const dx=span.b.x-span.a.x,dz=span.b.z-span.a.z,squared=dx*dx+dz*dz;
+    if(!squared)continue;
+    const t=clamp(((position[0]-span.a.x)*dx+(position[2]-span.a.z)*dz)/squared,0,1);
+    const point={x:span.a.x+t*dx,y:span.a.y+t*(span.b.y-span.a.y),z:span.a.z+t*dz};
+    const distance=Math.hypot(position[0]-point.x,position[2]-point.z);
+    if(!best||distance<best.distance)best={span:index,station:span.start+t*span.length,point,distance,heading:Math.atan2(dx,dz)};
+  }
+  return best;
+}
+
 for(const spec of cases)test(`two BRZs drive both legal directions through ${spec.label}`,{
   skip:!binary&&'Native binary unavailable locally; the existing placement workflow builds and runs the public fixture server.',timeout:120000,
 },async t=>{
@@ -213,6 +229,10 @@ for(const spec of cases)test(`two BRZs drive both legal directions through ${spe
       assert.notEqual(...assignment,'The two drivers must start on opposite legal carriageways');
       const models=drivers.map(d=>d.vehicle().vehicle_id),progress=[0,0],peaks=[0,0],ticks=drivers.map(()=>new Set());
       const observed=drivers.map(()=>drivers.map(()=>new Set())),started=drivers.map(d=>[...d.vehicle().position]);
+      const lastSentInputs=drivers.map(()=>null);
+      result.driverCourses=drivers.map((driver,i)=>({driver:i,playerId:driver.self(),courseIndex:assignment[i],
+        owners:f.courses[assignment[i]].owners,length:f.courses[assignment[i]].length}));
+      let activeObservation;
       let minClearance=Infinity,maxClearance=-Infinity,maxWheelError=0,maxGuideDeviation=0,seq=0;
       const deadline=Date.now()+80000;
       try{
@@ -224,7 +244,15 @@ for(const spec of cases)test(`two BRZs drive both legal directions through ${spe
           for(const [j,observer] of drivers.entries()){
             const snapshot=observer.latest.get('snapshot');ticks[j].add(snapshot.data.tick);
             for(const [i,driver] of drivers.entries()){
-              const car=observedVehicle(observer,driver),[x,y,z]=car.position,course=f.courses[assignment[i]];
+              const course=f.courses[assignment[i]];
+              activeObservation={observer:j,observerPlayerId:observer.self(),driver:i,driverPlayerId:driver.self(),
+                observerTick:snapshot.data.tick,driverTick:driver.latest.get('snapshot')?.data?.tick,
+                courseIndex:assignment[i],station:progress[i],guide:course.sample(progress[i]),
+                nextPilotControl:controls[i],lastSentInput:lastSentInputs[i]};
+              const car=observedVehicle(observer,driver),[x,y,z]=car.position;
+              Object.assign(activeObservation,{
+                position:[...car.position],rotation:[...car.rotation],yaw:yawOf(car),speed:car.speed,
+                wheels:car.wheels.map(w=>({position:[...w.position],radius:w.radius,grounded:w.grounded}))});
               assert.equal(car.room_id,world_id);assert.equal(car.vehicle_id,models[i]);
               assert.equal(car.wheels.filter(w=>w.grounded).length,4,`Lost tire contact: ${spec.id} ${i} ${car.position}`);
               const road=surface(x,y-.9,z);assert.ok(road,'The BRZ chassis must remain above actual pavement');
@@ -260,13 +288,32 @@ for(const spec of cases)test(`two BRZs drive both legal directions through ${spe
           for(const [i,driver] of drivers.entries()){
             const car=driver.vehicle(),control=controls[i],remaining=f.courses[assignment[i]].length-progress[i];
             const target=remaining<4?0:Math.min(10,Math.sqrt(Math.max(0,remaining-2)*5));
-            driver.send({type:'input',seq,dt:1/30,steer:clamp(-control.steering*.68/.6,-1,1),
+            const input={type:'input',seq,dt:1/30,steer:clamp(-control.steering*.68/.6,-1,1),
               throttle:car.speed<target?control.throttle:0,brake:Math.max(control.brake,clamp((car.speed-target)*.4,0,1)),
-              handbrake:0,vehicleMask:1,playerMask:0});
+              handbrake:0,vehicleMask:1,playerMask:0};
+            driver.send(input);
+            lastSentInputs[i]={...input,targetSpeed:target,atSnapshotTick:driver.latest.get('snapshot').data.tick};
           }
           await pause(33);
         }
         assert.fail('Native South Bay driving timed out: '+JSON.stringify({progress,positions:drivers.map(d=>d.vehicle().position)}));
+      }catch(error){
+        try{
+          result.failure={...activeObservation,
+            nearestProjection:activeObservation?.position&&nearestCourseProjection(f.courses[activeObservation.courseIndex],activeObservation.position),
+            observerFrames:drivers.map((observer,j)=>{
+              const frame=observer.latest.get('snapshot');
+              return {observer:j,tick:frame?.data?.tick,vehicles:drivers.map((driver,i)=>{
+                const car=frame?.data?.entities?.find(entity=>entity.id===driver.self());
+                return car?{driver:i,playerId:driver.self(),courseIndex:assignment[i],position:[...car.position],
+                  speed:car.speed,yaw:yawOf(car),groundedWheels:car.wheels.filter(w=>w.grounded).length,
+                  nearestProjection:nearestCourseProjection(f.courses[assignment[i]],car.position)}:null;
+              })};
+            })};
+        }catch(diagnosticError){
+          result.failure={observer:activeObservation?.observer,driver:activeObservation?.driver,diagnosticError:String(diagnosticError)};
+        }
+        throw error;
       }finally{
         Object.assign(result,{world_id,vehicleModels:models,progressMetres:progress,peakSpeedMetresPerSecond:peaks,
           snapshots:ticks.map(values=>values.size),chassisClearanceMetres:[minClearance,maxClearance],

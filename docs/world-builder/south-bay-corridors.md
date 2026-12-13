@@ -53,6 +53,18 @@ East H exit, East H Street, Otay Lakes Road and Gotham. The return uses the
 northbound entry and Bonita exit. Highway intersections are explicit directed
 movements; overlapping decks do not create a turn.
 
+Native driving exposed a sharp reversing hook in the southbound I-5-to-Palm
+guide. The offset freeway lane had passed its real intersection with Palm
+before the generic short connector began. A supported navigation fillet now
+begins the turn across neighboring guide spans and rejoins the westbound
+street. The installed fit has a 6 m radius and retains the original pavement,
+collision, lane graph and legal movement. It changes the shared route used by
+GPS, the dashboard console and driving previews; it does not change ambient
+traffic behavior. Fits belong to the immutable graph cache, and live GPS can
+clip the curve using the actual vehicle position. Static route endpoints
+remain fixed; a partial correction is declined if its connecting segment
+cannot be proved forward and supported.
+
 ## Geometry and native budgets
 
 The accepted source rows and movement graph remain immutable inputs. Explicit

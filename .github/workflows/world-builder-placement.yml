@@ -32,6 +32,7 @@ on:
       - 'frontend/tests/south-bay-corridors.test.mjs'
       - 'frontend/tests/south-bay-green.test.mjs'
       - 'frontend/tests/south-bay-road-paint.test.mjs'
+      - 'frontend/tests/offset-socket-turn.test.mjs'
       - 'scripts/build-south-bay-vegetation.mjs'
       - 'scripts/prepare-unified-world-sectors.mjs'
       - 'frontend/src/world/*hreeCity*.ts*'
@@ -214,7 +215,7 @@ jobs:
       - name: Verify South Bay corridor geometry, routes and preserved Coronado content
         run: |
           node scripts/build-south-bay-vegetation.mjs --check
-          node --test --test-concurrency=1 frontend/tests/south-bay-corridors.test.mjs frontend/tests/south-bay-green.test.mjs frontend/tests/south-bay-road-paint.test.mjs
+          node --test --test-concurrency=1 frontend/tests/south-bay-corridors.test.mjs frontend/tests/south-bay-green.test.mjs frontend/tests/south-bay-road-paint.test.mjs frontend/tests/offset-socket-turn.test.mjs
       - run: node scripts/build-driving-map.mjs binational_practice --check
       - run: node --test frontend/tests/binational-*.test.mjs frontend/tests/baja-california-corridors.test.mjs frontend/tests/city-planning-blocks.test.mjs frontend/tests/san-diego-districts.test.mjs
       - run: node scripts/sync-world-builder-map.mjs

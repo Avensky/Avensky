@@ -62,6 +62,10 @@ export type DrivingMap = {
   junctions: LanePoint[];
   lanes: DrivingLane[];
 };
+// Optional route refinements reuse this graph's existing authored-obstacle
+// index. Keeping the binding outside the document preserves lane-map JSON.
+const roadBlockers = new WeakMap<DrivingMap, ReturnType<typeof laneObstacles>>();
+export const drivingRoadBlocker = (map: DrivingMap) => roadBlockers.get(map);
 // Installed West Ridge rear alleys with surveyed dropped curbs on both ends.
 // IDs survive an editor rename; nearby retail entrances have other geometry.
 const residentialAlleys=new Set(["new-paving-500","new-paving-507","new-paving-514","new-paving-521",
@@ -572,7 +576,9 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
     const entry=lanes[i];
     entry.yieldTo=lanes.flatMap((other,j)=>other.to===entry.to && !yielding.has(j) ? [j] : []);
   }
-  return { version: 1, junctions, lanes };
+  const map: DrivingMap = { version: 1, junctions, lanes };
+  roadBlockers.set(map, roadBlocked);
+  return map;
 }
 
 export function laneTurn(a: DrivingLane, b: DrivingLane): LanePoint[] {
