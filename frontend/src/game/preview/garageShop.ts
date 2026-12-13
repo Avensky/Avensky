@@ -1,4 +1,5 @@
 import { workshopPropCategories } from "./garageWorkshopProps.ts";
+import { interiorPropCategories } from "./garageInteriorProps.ts";
 import { vehicleLodUrl } from "../../vehicles/assetCatalog.ts";
 
 // Floor sizes in metres. The parity test checks these against the World Builder measurements
@@ -12,6 +13,8 @@ export type ShopModel = {
   url: string;
   node?: number | string;
   displayLift?: boolean;
+  /** Prepared metre geometry is centered on the floor without stretching it. */
+  normalization?: "authored-meters";
 };
 function part(code: number, label: string, size: ShopModel["size"], file?: string): ShopModel {
   if (!file) return { code, label, size, url: SHOP_LIBRARY, node: code };
@@ -124,6 +127,7 @@ export const garageCategories = [
     part(219, "Bike Rack", [2.6517, 0.7086, 0.8323]),
   ] },
   ...workshopPropCategories,
+  ...interiorPropCategories,
   { label: "Display Lifts", models: [
     { code: 1201, label: "AE86 on lift", size: [2.48, 2.55, 4.60], url: vehicleLodUrl("ae86", "near"), displayLift: true },
     { code: 1202, label: "Camaro on lift", size: [2.58, 2.80, 5.05], url: vehicleLodUrl("camaro", "near"), displayLift: true },

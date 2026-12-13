@@ -89,7 +89,14 @@ test can remove only those surfaces and reproduce the original failure.
 
 The catalog retains measured concave partitions and window apertures, floor
 support, rail barriers and kitchen obstacles. It does not use a whole-room
-bounding box. Furniture collision transforms with its independent placement.
+bounding box. Each solid furniture item uses a local body box, explicitly
+classified as `authored-proxy`; under-table space and decorative openings are not
+represented exactly. The rug remains non-solid. Furniture collision transforms
+with its independent placement. The [shared item catalog](../ITEM_CATALOG.md#interior-furniture-shared-placement)
+also exposes twelve floor-standing Loft furniture models to the personal garage
+when their private model bytes are installed. The garage uses separate parking
+footprints and preserves the models' metre scale; the full architectural shell
+remains a world scene kit.
 Mesh `avenskyRole` metadata preserves shell visibility masks; repeated
 collision-role records have stable individual renderer keys.
 
@@ -162,6 +169,12 @@ current authored-layout runtime.
 
 ## Reproduce and deliver
 
+The focused [Loft publication procedure](LOFT_PUBLICATION.md) prepares the exact
+fourteen-object release through the existing private staging publisher. Its
+workflow is manual-only and remains inactive pending destination approval. It
+does not register the release or install a host building. Local source validation,
+encrypted authorization, complete remote readback and activation remain distinct.
+
 Run Blender on the private source without changing the original:
 
 ```sh
@@ -197,6 +210,20 @@ For production-renderer review on an export host with Chromium available:
 node scripts/capture-loft-interior13.mjs \
   --source /private/loft-export --output /private/loft-review
 ```
+
+## Current host assignments
+
+The newer private Corner Hotel conversion study and additional screened hosts
+are recorded in [the host assignment register](LOFT_HOST_ASSIGNMENTS.md) and its
+[machine-readable companion](loft-host-assignments.json). Corner Hotel is the
+measured facade-conversion pilot; Storefront Tower and Midblock Offices are new
+gross-envelope candidates. These assignments are planning metadata, not installed
+world placements or a replacement for circulation and converted-host collision.
+
+The attached Downtown plan's `DT-B04-02` has a generic Lofts program. That label
+does not establish that this downloaded module was fitted there. Its exact
+detached geometry mapping remains unresolved. The existing Building 7 note below
+also remains provisional.
 
 ## Building 7 placement remains a fit study
 

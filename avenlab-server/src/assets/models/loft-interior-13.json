@@ -22359,6 +22359,7 @@
     },
     {
       "id": "loft13-sofa",
+      "collision_kind": "authored-proxy",
       "label": "Sofa",
       "category": "props",
       "collection": "Loft Interior 13",
@@ -22507,6 +22508,7 @@
     },
     {
       "id": "loft13-armchair",
+      "collision_kind": "authored-proxy",
       "label": "Armchair",
       "category": "props",
       "collection": "Loft Interior 13",
@@ -22655,6 +22657,7 @@
     },
     {
       "id": "loft13-dining-table",
+      "collision_kind": "authored-proxy",
       "label": "Dining table",
       "category": "props",
       "collection": "Loft Interior 13",
@@ -22803,6 +22806,7 @@
     },
     {
       "id": "loft13-coffee-table",
+      "collision_kind": "authored-proxy",
       "label": "Coffee table",
       "category": "props",
       "collection": "Loft Interior 13",
@@ -22951,6 +22955,7 @@
     },
     {
       "id": "loft13-bookshelf",
+      "collision_kind": "authored-proxy",
       "label": "Bookshelf",
       "category": "props",
       "collection": "Loft Interior 13",
@@ -23099,6 +23104,7 @@
     },
     {
       "id": "loft13-tv-console",
+      "collision_kind": "authored-proxy",
       "label": "TV console",
       "category": "props",
       "collection": "Loft Interior 13",
@@ -23247,6 +23253,7 @@
     },
     {
       "id": "loft13-cabinet",
+      "collision_kind": "authored-proxy",
       "label": "Low cabinet",
       "category": "props",
       "collection": "Loft Interior 13",
@@ -23395,6 +23402,7 @@
     },
     {
       "id": "loft13-kitchen-island",
+      "collision_kind": "authored-proxy",
       "label": "Kitchen island",
       "category": "props",
       "collection": "Loft Interior 13",
@@ -23543,6 +23551,7 @@
     },
     {
       "id": "loft13-kitchen-stools",
+      "collision_kind": "authored-proxy",
       "label": "Kitchen stool set",
       "category": "props",
       "collection": "Loft Interior 13",
@@ -23691,6 +23700,7 @@
     },
     {
       "id": "loft13-refrigerator",
+      "collision_kind": "authored-proxy",
       "label": "Refrigerator",
       "category": "props",
       "collection": "Loft Interior 13",
@@ -23839,6 +23849,7 @@
     },
     {
       "id": "loft13-robot-lamp",
+      "collision_kind": "authored-proxy",
       "label": "Robot floor lamp",
       "category": "props",
       "collection": "Loft Interior 13",
@@ -24027,6 +24038,7 @@
     },
     {
       "id": "loft13-dining-chair",
+      "collision_kind": "authored-proxy",
       "label": "Dining chair",
       "category": "props",
       "collection": "Loft Interior 13",

@@ -39,7 +39,11 @@ export function garageShopModel(gltf: GLTF, model: ShopModel) {
   if (bounds.isEmpty()) throw Error("Empty workshop model " + model.code);
   const size = bounds.getSize(new Vector3());
   const center = bounds.getCenter(new Vector3());
-  group.scale.fromArray(model.size).divide(size.max(new Vector3(.0001, .0001, .0001)));
+  // Existing library roots use their authored fit box. Prepared interior GLBs
+  // already use metres: preserve proportions and actual thickness, then align
+  // the local floor/footprint center for the garage's x/z/yaw placement schema.
+  if (model.normalization !== "authored-meters")
+    group.scale.fromArray(model.size).divide(size.max(new Vector3(.0001, .0001, .0001)));
   group.position.set(-center.x, -bounds.min.y, -center.z).multiply(group.scale);
   return group;
 }

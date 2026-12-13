@@ -354,6 +354,7 @@ def main():
         url = "/models/interiors/loft13/" + path.name
         assets.append({"id": "loft13-" + name, "label": definition["label"],
                        "category": "prefabs" if name == "shell" else "props", "collection": "Loft Interior 13",
+                       **({"collision_kind": "authored-proxy"} if name not in {"shell", "rug"} else {}),
                        "source": "Owner-supplied Loft_interior13blender.blend", "solid": bool(shapes),
                        "description": "Measured loft pilot; private purchased render asset installed separately.",
                        "source_scale": 1, "origin": [0, 0, 0],

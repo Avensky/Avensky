@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - "scripts/assets/**"
+      - ".github/workflows/loft-upload.yml"
+      - "frontend/scripts/staging-loft-interior-13.json"
       - "scripts/check-regional-models.mjs"
       - "frontend/scripts/exact-regional-catalogs.mts"
       - ".github/workflows/publish-regional-payloads.yml"
@@ -18,6 +20,8 @@ on:
     branches: [main]
     paths:
       - "scripts/assets/**"
+      - ".github/workflows/loft-upload.yml"
+      - "frontend/scripts/staging-loft-interior-13.json"
       - "scripts/check-regional-models.mjs"
       - "frontend/scripts/exact-regional-catalogs.mts"
       - ".github/workflows/publish-regional-payloads.yml"
