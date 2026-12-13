@@ -21,7 +21,10 @@ const registered = collectApprovedPrivateAssets(registry.map(file => {
 // Exact candidate metadata can exempt unplaced definitions when their assets
 // are withheld. Approved registrations always take precedence and enter the
 // delivery scope; candidate metadata never satisfies a saved-world dependency.
-const pending = collectApprovedPrivateAssets([read("frontend/scripts/staging-loft-interior-13.json")]);
+const pending = collectApprovedPrivateAssets([
+  read("frontend/scripts/staging-loft-interior-13.json"),
+  read("frontend/scripts/pending-corner-hotel-access.json"),
+]);
 
 export function installedWorldLayouts() {
   // Reuse the installed map catalog, as audit-scene-work.mjs does. Do not scan

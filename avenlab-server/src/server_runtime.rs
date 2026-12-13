@@ -9,6 +9,7 @@ pub(crate) async fn run() -> anyhow::Result<()> {
         return capacity_bench::run();
     }
     world::shopping_mall::initialize()?;
+    world::corner_hotel::initialize()?;
     let server = Arc::new(Server::load()?);
     server.ensure_staging_marina().await.map_err(anyhow::Error::msg)?;
     println!(

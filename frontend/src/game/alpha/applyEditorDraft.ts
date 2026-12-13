@@ -6,6 +6,8 @@ import { useWorldProjectStore } from "../../worldBuilder/state/worldProjectStore
 import { mapExport } from "../../worldBuilder/document/mapDocument";
 import { assertShoppingMallReady } from "../../worldBuilder/models/shoppingMallCatalog";
 import { shoppingMallAvailable } from "../../worldBuilder/models/shoppingMallArt";
+import { assertCornerHotelAccessReady } from "../../worldBuilder/models/cornerHotelAccess";
+import { cornerHotelAccessAvailable } from "../../worldBuilder/models/cornerHotelAccessArt";
 import { encodeEditorApplyRequest, needsInstalledEditorBase } from "../../worldBuilder/document/editorApplyRequest";
 import { loadInstalledEditorBase } from "../../worldBuilder/state/installedEditorBase";
 
@@ -15,6 +17,7 @@ export async function applyEditorDraft(worldId?: number, testVehicle?: string, r
   const layout = useLayoutStore.getState().doc;
   if (!source || layout?.map_id !== source.map_id) throw Error("Load a matching editor world first.");
   assertShoppingMallReady(layout.objects, shoppingMallAvailable());
+  assertCornerHotelAccessReady(layout.objects, cornerHotelAccessAvailable());
   if (worldId !== undefined && worldId === useSocialStore.getState().view?.main_world_id &&
       worldId !== useWorldProjectStore.getState().activeSavedWorldId) {
     throw Error("Load the shared town before saving changes to it.");
@@ -31,6 +34,7 @@ export async function applyEditorDraft(worldId?: number, testVehicle?: string, r
       project.activeProjectId !== currentProject.activeProjectId || profileId !== useSocialStore.getState().view?.profile?.id)
     throw Error("The editor world or connection changed while preparing the test. Try again from the current world.");
   assertShoppingMallReady(layout.objects, shoppingMallAvailable());
+  assertCornerHotelAccessReady(layout.objects, cornerHotelAccessAvailable());
   if (worldId !== undefined && worldId === useSocialStore.getState().view?.main_world_id &&
       worldId !== useWorldProjectStore.getState().activeSavedWorldId)
     throw Error("Load the shared town before saving changes to it.");

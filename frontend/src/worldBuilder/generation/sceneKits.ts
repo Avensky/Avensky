@@ -6,6 +6,8 @@ import { degrees, makePieceObject, parseLayout, pieceById, type LayoutObject, ty
 import { scopeChildKind, selectionBounds } from "../document/layoutScopes.ts";
 import loftLayout from "./loftInterior13Layout.json" with { type: "json" };
 import { LOFT_INTERIOR_13 } from "../models/loftInterior13.ts";
+import cornerHotelLayout from "./cornerHotelAccessLayout.json" with { type: "json" };
+import { CORNER_HOTEL_ACCESS } from "../models/cornerHotelAccess.ts";
 
 type Member = { piece: string; x: number; y?: number; z: number; yaw: number; id?: string };
 export type SceneKit = { id: string; name: string; use: string; members: Member[] };
@@ -103,6 +105,13 @@ export const sceneKits: SceneKit[] = [
       x: member.position[0], y: member.position[1], z: member.position[2], yaw: member.yaw,
     })),
   }, {
+    id: CORNER_HOTEL_ACCESS, name: "Corner Hotel loft",
+    use: "Furnished loft with two stairs linking the street and upper floor. Keep both street entrances clear. Set Y to street height.",
+    members: cornerHotelLayout.placements.map(member => ({
+      id: member.id, piece: "prefab-" + member.asset,
+      x: member.position[0], y: member.position[1], z: member.position[2], yaw: member.yaw,
+    })),
+  }, {
     id: SHOPPING_MALL_SCENE_ID, name: "Shopping mall",
     use: "Reserve a clear 281 × 360 m site for the mall and its outdoor apron. Set Y to the ground-floor elevation. The two main entrances face local +Z and −Z; the upper gallery is 5.5 m above the ground floor.",
     members: [at("prefab-shopping-mall-galleria", 0, 0)],
@@ -161,7 +170,7 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
   const owner = copyBesideTarget ? target.parentId : parentId;
   const kind = scopeChildKind(base, owner);
   const taken = new Set([...base.objects.map(o => o.id), ...groups.map(g => g.id)]);
-  const suffix = (member: LayoutObject, index: number) => kitId === LOFT_INTERIOR_13 ? member.id : String(index + 1);
+  const suffix = (member: LayoutObject, index: number) => kitId === LOFT_INTERIOR_13 || kitId === CORNER_HOTEL_ACCESS ? member.id : String(index + 1);
   let index = 1;
   let id: string;
   do { id = template.prefix + "-" + index++; }
@@ -197,7 +206,7 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
   const updatedGroups = kind ? [...groups, { id, name: template.name, kind, parentId: owner, objectIds }]
     : groups.map(g => g.id === owner ? { ...g, objectIds: [...g.objectIds, ...objectIds] } : g);
   const layout = parseLayout({ ...base,
-    ...(kitId === LOFT_INTERIOR_13 && !base.objects.length ? { ground: false, repeat: false } : {}),
+    ...((kitId === LOFT_INTERIOR_13 || kitId === CORNER_HOTEL_ACCESS) && !base.objects.length ? { ground: false, repeat: false } : {}),
     objects: [...base.objects, ...objects], groups: updatedGroups });
   return { layout, groupId: kind ? id : owner!, origin, yaw };
 }

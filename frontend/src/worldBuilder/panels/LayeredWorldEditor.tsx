@@ -80,6 +80,8 @@ import { searchWorldProps, worldProp } from "../props/worldPropCatalog";
 import { stagingSceneryFor } from "../props/stagingScenery";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { isLoftInterior13Asset } from "../models/loftInterior13";
+import { isCornerHotelAccessAsset, usesCornerHotelAccess } from "../models/cornerHotelAccess";
+import { cornerHotelAccessAvailable, useCornerHotelAccessReady } from "../models/cornerHotelAccessArt";
 import { modelAsset } from "../models/modelCatalog";
 import { shoppingMallAvailable, useShoppingMallReady } from "../models/shoppingMallArt";
 import { SHOPPING_MALL_ID, usesShoppingMall } from "../models/shoppingMallCatalog";
@@ -104,6 +106,7 @@ function download(name: string, contents: string) {
 const palettePieces = new Map(PIECES.map(piece => [piece.id, piece]));
 function paletteAvailable(id: string) {
   const model = palettePieces.get(id)?.model;
+  if (model && isCornerHotelAccessAsset(model.asset)) return cornerHotelAccessAvailable();
   if (model && (isLoftInterior13Asset(model.asset) || model.asset.startsWith("gray-house-"))) return assetAvailable(modelAsset(model.asset)!.lods[0].url);
   if (id === "prefab-" + SHOPPING_MALL_ID) return shoppingMallAvailable();
   const stage = stagingSceneryFor(id);
@@ -174,13 +177,14 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
   const kind = doc ? scopeChildKind(doc, validScope) : null;
   const installed = useInstalledTransportPieces();
   const mallReady = useShoppingMallReady(usesShoppingMall(doc?.objects) || (panel === "catalog" && (catalog === "all" || catalog === "buildings")));
+  const cornerHotelReady = useCornerHotelAccessReady(usesCornerHotelAccess(doc?.objects) || panel === "catalog");
   const library = useMemo(() => panel !== "catalog" ? [] : searchWorldProps(search, {
     installed, include: entry => {
       const piece = palettePieces.get(entry.id);
       if (!piece || !catalogMatches(piece, catalog)) return false;
       return (piece.model?.asset === SHOPPING_MALL_ID ? mallReady : paletteAvailable(entry.id));
     },
-  }).map(entry => palettePieces.get(entry.id)!), [panel, catalog, search, installed, mallReady]);
+  }).map(entry => palettePieces.get(entry.id)!), [panel, catalog, search, installed, mallReady, cornerHotelReady]);
   const cancelImport = useCallback(() => { importSequence.current++; }, []);
   useEffect(() => {
     const generation = persistenceGeneration;
@@ -377,6 +381,10 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
     moveWorldFocus(root.current, action);
   });
   const choose = (piece: Piece) => {
+    if (piece.model && isCornerHotelAccessAsset(piece.model.asset) && !cornerHotelAccessAvailable()) {
+      useLayoutStore.setState({ status: "Corner Hotel is not ready to place yet." });
+      return;
+    }
     useLayoutStore.setState({ placing: piece.id, selected: null, selectedSpawn: null, navigation: "orbit",
       status: "Position " + piece.label + ", then tap the world or choose Place Here. Cancel removes the unplaced preview." });
   };

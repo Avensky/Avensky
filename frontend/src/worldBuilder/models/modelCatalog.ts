@@ -5,6 +5,7 @@ import data from "../../../../avenlab-server/src/assets/models/placement-collide
 import commercialBuildings from "../../../../avenlab-server/src/assets/models/commercial-buildings.json" with { type: "json" };
 import landingStagePier from "../../../../avenlab-server/src/assets/models/landing-stage-pier.json" with { type: "json" };
 import { loftInterior13Assets } from "./loftInterior13.ts";
+import { cornerHotelAccessAssets } from "./cornerHotelAccess.ts";
 import { garageWorkshopAssets } from "./garageWorkshop.ts";
 import { fittedCityModels } from "./timesSquareFit.mjs";
 import type { Bounds, Vec3 } from "../roadKit/roadKitCore.ts";
@@ -32,6 +33,8 @@ export type ModelAsset = {
   source?: string;
   source_node?: string;
   normalization?: "named-node-bounds";
+  /** Only trusted catalog entries opt into exported avenskyRole mesh extras. */
+  render_roles?: "mesh-extras";
   collision_kind?: "measured-mesh" | "authored-proxy";
   fallbackAsset?: string;
   description?: string;
@@ -54,6 +57,7 @@ export const MODEL_ASSETS = [
   ...transportAssets,
   ...(landingStagePier.assets as unknown as ModelAsset[]),
   ...loftInterior13Assets,
+  ...cornerHotelAccessAssets,
   ...(grayHouse.assets as unknown as ModelAsset[]),
   ...garageWorkshopAssets,
   ...shoppingMallAssets,

@@ -8,6 +8,7 @@ import { sceneTemplate } from "../frontend/src/worldBuilder/generation/sceneKits
 import { LOFT_INTERIOR_13, loftInterior13Assets } from "../frontend/src/worldBuilder/models/loftInterior13.ts";
 import { modelAsset } from "../frontend/src/worldBuilder/models/modelCatalog.ts";
 import { searchWorldProps } from "../frontend/src/worldBuilder/props/worldPropCatalog.ts";
+import { CORNER_HOTEL_ACCESS, cornerHotelAccessAssets, cornerHotelRequiredModels } from "../frontend/src/worldBuilder/models/cornerHotelAccess.ts";
 
 const read = file => JSON.parse(readFileSync(new URL("../" + file, import.meta.url), "utf8"));
 const registered = collectApprovedPrivateAssets(read("frontend/scripts/staging-private-asset-catalogs.json").map(read));
@@ -116,4 +117,33 @@ test("noncandidate missing models and stale saved revisions still fail", () => {
 
 test("pending definitions alone do not create a fictitious private delivery scope", () => {
   assert.throws(() => collect({ definitions: loftDefinitions }), /Empty private World Builder scope/);
+});
+
+test("Corner Hotel definitions remain pending while all sixteen saved model dependencies stay mandatory", () => {
+  const candidate = collectApprovedPrivateAssets([read("frontend/scripts/pending-corner-hotel-access.json")]);
+  const definitions = cornerHotelAccessAssets.map(asset => definition(asset.id));
+  assert.ok(Object.keys(candidate).every(url => !registered[url]));
+  const scope = collectWorldDeliveryScope();
+  assert.ok(scope.every(row => !candidate[row.url]));
+  const options = {approved:registered,pendingAssets:candidate,layouts:[],definitions:[activeDefinition,...definitions],
+    hasLocal:url=>!candidate[url] && existsSync(localAsset(url))};
+  assert.ok(collectWorldDeliveryScope(options).every(row => !candidate[row.url]));
+  for (const asset of cornerHotelAccessAssets) {
+    const wrong = {...candidate,[asset.lods[0].url]:{...candidate[asset.lods[0].url],sha256:"0".repeat(64)}};
+    assert.throws(()=>collectWorldDeliveryScope({...options,pendingAssets:wrong}),/No private registration/);
+  }
+  const layout = emptyLayout("corner_hotel_delivery");
+  layout.objects = sceneTemplate(layout,CORNER_HOTEL_ACCESS).objects;
+  assert.equal(layout.objects.length,22);
+  for (const asset of cornerHotelRequiredModels) {
+    const reviewed = {...registered,...candidate}; delete reviewed[asset.lods[0].url];
+    assert.throws(()=>collectWorldDeliveryScope({...options,approved:reviewed,layouts:[layout],definitions:[]}),error =>
+      /No private registration.*world:corner_hotel_delivery:/.test(error.message) && error.message.includes(asset.lods[0].url));
+  }
+  const ready = collectWorldDeliveryScope({...options,approved:{...registered,...candidate},layouts:[layout],definitions:[]});
+  assert.equal(ready.length,16);
+  assert.equal(ready.reduce((sum,row)=>sum+row.items.length,0),22);
+  for (const row of ready) assert.deepEqual({sha256:row.sha256,size:row.size},({...registered,...candidate})[row.url]);
+  const stale = structuredClone(layout); stale.objects[0].model.source_sha256="0".repeat(64);
+  assert.throws(()=>collectWorldDeliveryScope({...options,approved:{...registered,...candidate},layouts:[stale]}),/Placed model revision mismatch/);
 });

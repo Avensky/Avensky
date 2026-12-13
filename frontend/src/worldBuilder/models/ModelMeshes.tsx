@@ -5,6 +5,8 @@ import { LandingStageBatch, LandingStageVisual } from "./LandingStageBatch";
 import { isLandingStageAsset, landingStageDistance, landingStageLod } from "./landingStageModel";
 import { fittedCityModels } from "./timesSquareFit.mjs";
 import { detailedLoftPlacements, isLoftInterior13Asset } from "./loftInterior13";
+import { isCornerHotelAccessAsset } from "./cornerHotelAccess";
+import { useCornerHotelAccessReady } from "./cornerHotelAccessArt";
 import { rememberCityShell, useCityShell } from "./cityShellArt";
 import { cityExteriorMaterial, exterior } from "./cityExteriorGeometry";
 import { useTriCityScene } from "./triCityScenes";
@@ -48,6 +50,8 @@ import { ShoppingMallMesh } from "./ShoppingMallMesh";
 import { SHOPPING_MALL_ID } from "./shoppingMallCatalog";
 const collisionCache = new Map<string, { key: string; role: "floor" | "walls" | "roof"; geometry: BufferGeometry }[]>();
 function collisionDraws(a: ModelAsset, lining = false) {
+  // Metadata-only private prefabs acquire their verified collision later.
+  if (!a.colliders.length) return [];
   const key = lining ? a.id + "-visual-lining" : a.id;
   let cached = collisionCache.get(key);
   if (cached) return cached;
@@ -259,6 +263,9 @@ export function ModelMesh({
   proxy?: boolean;
 }) {
   const regional = useContext(RegionalModelContext);
+  const cornerHotel = isCornerHotelAccessAsset(item.model!.asset);
+  const cornerHotelReady = useCornerHotelAccessReady(cornerHotel);
+  if (cornerHotel && !cornerHotelReady) return null;
   if (item.model!.asset === SHOPPING_MALL_ID)
     return <ShoppingMallMesh item={item} proxy={proxy} ghost={ghost} collisionOnly={collisionOnly} wireframe={wireframe}/>;
   if (collisionOnly)
@@ -371,7 +378,7 @@ export function ModelInstances({
         workshop.push({ id, distance: footprintDistance(item, local) });
         continue;
       }
-      if (isLoftInterior13Asset(asset)) {
+      if (isLoftInterior13Asset(asset) || isCornerHotelAccessAsset(asset)) {
         loftCandidates.push({ id, asset, distance: footprintDistance(item, local) });
         continue;
       }
