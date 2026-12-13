@@ -17,6 +17,9 @@ pub fn assets()->&'static [RoadAsset]{static DATA:OnceLock<Vec<RoadAsset>>=OnceL
     let loft: ModelCatalog = serde_json::from_str(include_str!("../assets/models/loft-interior-13.json"))
         .expect("valid Loft Interior 13 measured prefab catalog");
     catalog.assets.extend(loft.assets);
+    let home: ModelCatalog = serde_json::from_str(include_str!("../assets/models/modern-house-16.json"))
+        .expect("valid Modern House 16 authored proxy catalog");
+    catalog.assets.extend(home.assets);
     let furniture: ModelCatalog = serde_json::from_str(include_str!("../assets/models/gray-house.json"))
         .expect("valid Gray House furniture catalog");
     catalog.assets.extend(furniture.assets);
@@ -236,6 +239,72 @@ mod tests{
          assert!(spawn(&disabled).is_empty());
          disabled.objects[0].model.as_mut().unwrap().source_sha256 = "stale".into();
          assert!(disabled.validate("workshop_yard").is_err());
+     }
+ }
+
+ #[test]
+ fn modern_house_16_furnished_loft_walk_and_return() {
+     use rapier3d::control::KinematicCharacterController;
+     let catalog: serde_json::Value = serde_json::from_str(include_str!(
+         "../assets/models/modern-house-16.json")).unwrap();
+     let mut bodies = RigidBodySet::new();
+     let mut colliders = ColliderSet::new();
+     let mut doors = 0;
+     for placed in catalog["placements"].as_array().unwrap() {
+         let id = placed["asset"].as_str().unwrap();
+         let asset = assets().iter().find(|asset| asset.id == id).unwrap();
+         let item: LayoutObject = serde_json::from_value(serde_json::json!({
+             "id": placed["id"], "name": id, "piece": format!("prefab-{id}"),
+             "position": placed["position"], "yaw": placed["yaw"], "size": asset.size,
+             "color": "#888888", "locked": false, "solid": true, "parts": [],
+             "model": {"asset": id, "source_sha256": asset.lods[0].sha256,
+                 "visible": {"floor": true, "walls": true, "roof": true, "details": true},
+                 "collision": {"floor": true, "walls": true, "roof": true}}
+         })).unwrap();
+         let model = item.model.as_ref().unwrap();
+         model.validate().unwrap();
+         model.spawn(&item, &mut bodies, &mut colliders, [0.; 3], InteractionGroups::all()).unwrap();
+         if item.yaw != 0.0 { doors += 1; }
+     }
+     assert_eq!(doors, 4);
+     assert_eq!(bodies.len(), 13);
+     // A level lot supports the street approach and rear patio.
+     colliders.insert(ColliderBuilder::cuboid(10., 0.1, 10.).translation(vector![0., -0.102, 0.]));
+     let mut queries = QueryPipeline::new();
+     queries.update(&colliders);
+     let controller = KinematicCharacterController::default();
+     assert!(controller.autostep.is_none());
+     let shape = Capsule::new_y(0.52, 0.29);
+     let dt = crate::physics::SIMULATION_DT;
+     let mut feet = vector![0.59_f32, 0.04, 6.6];
+     let mut vertical = 0_f32;
+     let entry = vector![0.59, 0., 4.98];
+     let kitchen = vector![-0.37, 0., 4.98];
+     let hall = vector![-0.37, 0., 0.37];
+     let lounge = vector![0.11, 0., 0.12];
+     let passage = vector![0.11, 0., -2.37];
+     let landing = vector![0.59, 3., 0.25];
+     let bedroom = vector![-0.79, 3., 0.25];
+     for target in [entry, kitchen, hall, lounge, passage, vector![0.38, 0., -2.96],
+         passage, lounge, hall, kitchen, entry, landing, bedroom, vector![-0.79, 3., 1.40],
+         bedroom, landing, entry, vector![0.59, 0., 6.60]] {
+         let mut arrived = false;
+         for _ in 0..(9.0 / dt) as usize {
+             let delta = vector![target.x - feet.x, 0., target.z - feet.z];
+             let dist = delta.norm();
+             let travel = delta / dist.max(0.0001) * (2.45 * dt).min(dist);
+             vertical = (vertical - 14.5 * dt).max(-24.);
+             let movement = controller.move_shape(dt, &bodies, &colliders, &queries, &shape,
+                 &Isometry::translation(feet.x, feet.y + 0.81, feet.z),
+                 vector![travel.x, vertical * dt, travel.z], QueryFilter::default(), |_| {});
+             feet += movement.translation;
+             if movement.grounded && vertical < 0. { vertical = 0.; }
+             if dist < 0.035 && (feet.y - target.y).abs() < 0.06 && movement.grounded {
+                 arrived = true;
+                 break;
+             }
+         }
+         assert!(arrived, "blocked at {feet:?} going to {target:?}");
      }
  }
 

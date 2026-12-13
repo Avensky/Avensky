@@ -40,7 +40,10 @@ test("existing source-node aliases keep both contexts and composite display lift
   assert.equal(audit.counts.sharedWorkshopItems, 19);
   assert.equal(audit.counts.sharedInteriorFurnitureItems, 16);
   assert.equal(audit.counts.restrictedInteriorFurnitureItems, 6);
-  assert.equal(audit.counts.entries, 866);
+  assert.equal(audit.counts.entries, 879);
+  const house = appItemCatalog().filter(entry => entry.id.startsWith("prefab-modern16-"));
+  assert.equal(house.length, 13);
+  assert.ok(house.every(entry => entry.requiredAssets.includes("/models/interiors/modern-homes/House16.glb")));
   for (const [code, model] of shopModels) {
     const entry = appItem("garage-shop:" + code);
     assert.ok(entry, "lookup alias for " + code);

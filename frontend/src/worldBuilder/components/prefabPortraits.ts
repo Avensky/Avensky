@@ -6,6 +6,8 @@ import { roadAsset } from "../roads/roadCatalog.ts";
 import { vehicleAsset } from "../vehicles/vehicleCatalog.ts";
 import type { Group as ThreeGroup, Object3D, WebGLRenderer } from "three";
 import { SHOPPING_MALL_ID, shoppingMallAssets } from "../models/shoppingMallCatalog.ts";
+import { isModernHouse16 } from "../models/modernHouse16.ts";
+import { house16Available, house16Url } from "../models/modernHouse16Art";
 import { isCornerHotelAccessAsset } from "../models/cornerHotelAccess.ts";
 import { cornerHotelAccessAvailable } from "../models/cornerHotelAccessArt";
 
@@ -21,6 +23,8 @@ export function portraitSource(piece: Piece): PortraitSource | null {
   }
   if (piece.model) {
     const model = modelAsset(piece.model.asset);
+    if (model && isModernHouse16(model.id))
+      return house16Available() ? { url: house16Url(), node: model.source_node } : null;
     return model && !model.lods[0].url.startsWith("local:") ? { url: model.lods[0].url } : null;
   }
   if (piece.vehicle) {

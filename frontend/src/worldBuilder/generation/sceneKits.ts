@@ -4,6 +4,7 @@ import { snapKitSockets } from "../mapKit/sockets.ts";
 import { turningStreet, turningStreetTemplates } from "./turningStreets.ts";
 import { degrees, makePieceObject, parseLayout, pieceById, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { scopeChildKind, selectionBounds } from "../document/layoutScopes.ts";
+import { MODERN_HOUSE_16, modernHouse16Layout } from "../models/modernHouse16.ts";
 import loftLayout from "./loftInterior13Layout.json" with { type: "json" };
 import { LOFT_INTERIOR_13 } from "../models/loftInterior13.ts";
 import cornerHotelLayout from "./cornerHotelAccessLayout.json" with { type: "json" };
@@ -98,6 +99,13 @@ export const sceneKits: SceneKit[] = [
     members: [exterior(187, -7, -6), exterior(139, 5, -6), exterior(215, 10, -6),
       industrial("bin", -12, -6), exterior(11, 0, 9), at("harbor-lamp", 11, 8)],
   }, {
+    id: MODERN_HOUSE_16, name: "Modern House 16",
+    use: "Furnished two-storey home. Set Y at ground level. Leave room at the front (+Z) and rear for the open doors. Select a door in Details to swing it.",
+    members: modernHouse16Layout.map(part => ({
+      id: part.id, piece: "prefab-" + part.asset,
+      x: part.position[0], y: part.position[1], z: part.position[2], yaw: part.yaw,
+    })),
+  }, {
     id: LOFT_INTERIOR_13, name: "Loft Interior 13",
     use: "Furnished loft with a mezzanine, open entrance and independently editable furniture. Set Y to the ground-floor walking level and keep the entrance approach clear.",
     members: loftLayout.placements.map(member => ({
@@ -170,7 +178,7 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
   const owner = copyBesideTarget ? target.parentId : parentId;
   const kind = scopeChildKind(base, owner);
   const taken = new Set([...base.objects.map(o => o.id), ...groups.map(g => g.id)]);
-  const suffix = (member: LayoutObject, index: number) => kitId === LOFT_INTERIOR_13 || kitId === CORNER_HOTEL_ACCESS ? member.id : String(index + 1);
+  const suffix = (member: LayoutObject, index: number) => kitId === LOFT_INTERIOR_13 || kitId === CORNER_HOTEL_ACCESS || kitId === MODERN_HOUSE_16 ? member.id : String(index + 1);
   let index = 1;
   let id: string;
   do { id = template.prefix + "-" + index++; }
