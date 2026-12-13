@@ -23,7 +23,8 @@ export function createSouthBayUnderstorey(texture: Texture, coarse = false) {
   const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, map: texture, alphaTest: .3, side: DoubleSide });
   depth.onBeforeCompile = (...args) => leafMotion(time)(...args);
   depth.customProgramCacheKey = () => "south-bay-understorey-depth-v1";
-  return { geometries, material, depth, time,
+  return { geometries, material, depth,
+    updateTime(seconds: number) { time.value = seconds; },
     triangles: Object.fromEntries(Object.entries(geometries).map(([id, mesh]) => [id, mesh.index!.count / 3])),
     dispose() { Object.values(geometries).forEach(mesh => mesh.dispose()); material.dispose(); depth.dispose(); },
   };

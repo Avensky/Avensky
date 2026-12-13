@@ -74,9 +74,25 @@ structural mesh owners for the server's hydrated catalog. The first district
 candidate nearly fills the shape budget. Further district growth needs a
 measured geometry/sector packaging change before another large expansion.
 
-The smaller temporary live-editor request limits remain unchanged. The native
-BRZ smoke test extracts a bounded copy of actual installed corridor objects;
-it does not upload the whole regional map or alter its production limits.
+The full regional world remains editable through an installed-base patch.
+For a large regional draft the client sends changed or added objects and
+removed owner IDs, together with the SHA-256 of the exact installed map bytes.
+The server reconstructs the complete document from its compiled copy before
+the normal schema, collision and permission checks. A stale base is rejected;
+no client-provided path or remote source can select a baseline. Untouched
+objects retain their installed values and order.
+
+This keeps the existing 1 MiB incoming message limit, 2 MiB resolved editor
+document limit and 2,048 submitted-object limit. Only a validated patch against
+the installed regional map can resolve to more than 2,048 objects; the native
+object and shape caps still apply. Saved worlds store a complete resolved
+document, not a dependency on a future installed base. The existing editor
+slot, world-edit permission and empty-target requirements still govern saves.
+Updating the installed template does not overwrite a saved custom world.
+
+The native BRZ smoke test extracts a bounded copy of actual installed corridor
+objects so each replay can isolate a particular contact and route. It does
+not establish a full-region drive or private mall interior acceptance.
 The current regional streaming implementation still retains full source and
 server collision. The offline sector exporter does not remove that cost.
 
@@ -142,7 +158,10 @@ node --test --test-concurrency=1 frontend/tests/coronado-landing.test.mjs fronte
 
 The existing World Builder placement workflow runs the focused native BRZ
 fixture with the freshly compiled public integration server. Its public mall
-fixture is synthetic; that run cannot establish private mall collision or
-interior acceptance. Native private-model review and a shared-world drive
+fixture is synthetic and has its own source digest. Only the Rust test harness
+and the separately named public fixture executable adapt the exact stock mall
+reference to that fixture. Production still requires the verified private
+catalog. These tests cannot establish private mall collision or interior
+acceptance. Native private-model review and a shared-world drive
 remain distinct checks. Whole-route controller handling, cold/warm streaming,
 reconnect and physical-phone performance require their own recorded results.

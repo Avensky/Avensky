@@ -4,6 +4,8 @@ on:
     paths:
       - "scripts/ci/development-scope*.mjs"
       - 'frontend/src/worldBuilder/**'
+      - 'frontend/src/game/alpha/applyEditorDraft.ts'
+      - 'frontend/tests/editor-installed-base.test.mjs'
       - 'frontend/src/assets/appItemCatalog.ts'
       - 'frontend/src/assets/surfaceFinishCatalog.ts'
       - 'frontend/tests/app-item-catalog.test.mjs'
@@ -78,6 +80,7 @@ on:
       - 'avenlab-server/src/net.rs'
       - 'avenlab-server/src/server.rs'
       - 'avenlab-server/src/server/alpha_sessions.rs'
+      - 'avenlab-server/src/server/editor_documents.rs'
       - 'deploy/staging-access/regional-readiness.test.mjs'
       - 'deploy/staging-access/regional-coastal.test.mjs'
       - 'deploy/staging-access/coastal-surface-measurement*.mjs'
@@ -93,6 +96,7 @@ on:
       - 'frontend/scripts/staging-shopping-mall.json'
       - 'avenlab-server/src/assets/models/shopping-mall.json'
       - 'avenlab-server/src/world/shopping_mall.rs'
+      - 'avenlab-server/src/world/shopping_mall_public_fixture.rs'
       - 'avenlab-server/src/world/shopping_mall_replay.rs'
       - 'frontend/src/world/streetLampBatch.ts'
       - 'frontend/src/world/StreetLampLighting.tsx'
@@ -220,6 +224,7 @@ jobs:
         working-directory: frontend
         run: >-
           node --test --test-concurrency=1
+          tests/editor-installed-base.test.mjs
           tests/transport-lane-coverage.test.mjs tests/live-driving-map.test.mjs tests/driving-lanes.test.mjs
           tests/world-fence-placement.test.mjs tests/world-rail-runs.test.mjs tests/world-workspace.test.mjs tests/world-prop-catalog.test.mjs
           tests/world-rail-rebuild.test.mjs tests/coastal-district.test.mjs tests/world-coastal-trails.test.mjs

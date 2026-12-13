@@ -943,6 +943,7 @@ impl Server {
 mod authoring;
 mod garage;
 mod alpha_sessions;
+mod editor_documents;
 mod staging_marina;
 mod career_trials;
 mod team_race;

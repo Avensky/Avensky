@@ -15,7 +15,7 @@ function ShrubInstances({ ownerId, plants, resources, onSelect }: {
   ownerId: string; plants: SouthBayShrub[]; resources: Resources; onSelect?: (id: string) => void;
 }) {
   const ref = useRef<InstancedMesh>(null), geometry = resources.geometries[plants[0].species], count = plants.length;
-  useLayoutEffect(() => { const mesh = ref.current; return () => mesh?.dispose(); }, [count, geometry, resources]);
+  useLayoutEffect(() => { const mesh = ref.current; return () => { mesh?.dispose(); }; }, [count, geometry, resources]);
   useLayoutEffect(() => {
     const mesh = ref.current!; const transform = new Object3D(), tint = new Color();
     mesh.count = count;
@@ -40,7 +40,9 @@ function Understorey({ owners, low, live, onSelect }: {
   const texture = useFoliageAtlas(), resources = useMemo(() => createSouthBayUnderstorey(texture, low), [texture, low]);
   useEffect(() => () => resources.dispose(), [resources]);
   const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);
-  useFrame(({ clock }) => { resources.time.value = live && !reduced?.matches && !usePreferencesStore.getState().reducedMotion ? clock.elapsedTime : 0; });
+  useFrame(({ clock }) => {
+    resources.updateTime(live && !reduced?.matches && !usePreferencesStore.getState().reducedMotion ? clock.elapsedTime : 0);
+  });
   const batches = useMemo(() => owners.flatMap(owner => {
     const groups = new Map<string, SouthBayShrub[]>();
     owner.shrubs.forEach(plant => {
@@ -51,7 +53,7 @@ function Understorey({ owners, low, live, onSelect }: {
   }), [owners]);
   return <group name="south-bay-understorey" userData={{ instanceCount: owners.reduce((n, owner) => n + owner.shrubs.length, 0),
     drawBatches: batches.length, source: "Native chamise and laurel-sumac photographed foliage; reviewed root envelopes" }}>
-    {batches.map(batch => <ShrubInstances key={batch.key} {...batch} resources={resources} onSelect={onSelect}/>)}
+    {batches.map(({ key, ...batch }) => <ShrubInstances key={key} {...batch} resources={resources} onSelect={onSelect}/>)}
   </group>;
 }
 

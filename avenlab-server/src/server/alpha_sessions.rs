@@ -677,17 +677,9 @@ impl Server {
             }
             Some(id)
         } else { None };
-        let document = value
-            .get("document")
-            .ok_or("Export a valid editor document.")?;
-        if serde_json::to_vec(document)
-            .map_err(|_| "Invalid document.")?
-            .len()
-            > 2 * 1024 * 1024
-        {
-            return Err("Editor document exceeds the alpha budget.".into());
-        }
-        let mut saved_document = document.clone();
+        let resolved = super::editor_documents::resolve(value)?;
+        let uses_installed_base = resolved.uses_installed_base;
+        let mut saved_document = resolved.document;
         migrate_fleet_document(&mut saved_document);
         let file: crate::world::block_colliders::BlockColliderFile =
             serde_json::from_value(saved_document.clone()).map_err(|_| "Invalid editor map schema.")?;
@@ -740,10 +732,10 @@ impl Server {
         }) {
             return Err("Use installed model assets with finite transforms.".into());
         }
-        if file
+        if !uses_installed_base && file
             .authored_layout
             .as_ref()
-            .is_some_and(|layout| layout.objects.len() > 2048)
+            .is_some_and(|layout| layout.objects.len() > super::editor_documents::MAX_SUBMITTED_OBJECTS)
         {
             return Err("Live editor tests allow up to 2048 authored pieces.".into());
         }

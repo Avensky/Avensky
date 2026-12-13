@@ -143,5 +143,8 @@ test("native understorey keeps cutout foliage, matched depth motion, measured co
   const shader=()=>({uniforms:{},vertexShader:"#include <common>\n#include <begin_vertex>",fragmentShader:"#include <common>\n#include <color_fragment>"});
   const visible=shader(),depth=shader();resource.material.onBeforeCompile(visible,null);resource.depth.onBeforeCompile(depth,null);
   assert.equal(visible.vertexShader,depth.vertexShader);
+  resource.updateTime(12.5);
+  assert.equal(visible.uniforms.canopyTime.value,12.5);assert.equal(depth.uniforms.canopyTime.value,12.5);
+  resource.updateTime(0);assert.equal(visible.uniforms.canopyTime.value,0);assert.equal(depth.uniforms.canopyTime.value,0);
   resource.dispose();assert.equal(disposed,4);assert.equal(textureDisposals,0);
 });

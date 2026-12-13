@@ -119,6 +119,13 @@ pub fn definition(id: &str) -> Option<&'static RoadAsset> {
     ASSETS.get()?.iter().find(|asset| asset.id == id)
 }
 
+// Public test geometry is separately identified and never enters ASSETS, the
+// production registry. The additional Cargo target alone cannot enable it in
+// the deployed binary; main.rs also fixes PUBLIC_TEST_WORLD to false there.
+#[cfg(any(test, feature = "public-integration-server"))]
+#[path = "shopping_mall_public_fixture.rs"]
+pub(crate) mod public_fixture;
+
 #[cfg(test)]
 #[path = "shopping_mall_replay.rs"]
 mod private_replay;

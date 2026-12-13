@@ -1,4 +1,4 @@
-import { requestSocial } from "../../net/socialClient";
+import { requestSocial, socialConnectionGeneration } from "../../net/socialClient";
 import { useBuilderStore } from "../../worldBuilder/state/builderStore";
 import { useLayoutStore } from "../../worldBuilder/state/layoutStore";
 import { useSocialStore } from "../../store/social/socialStore";
@@ -6,6 +6,8 @@ import { useWorldProjectStore } from "../../worldBuilder/state/worldProjectStore
 import { mapExport } from "../../worldBuilder/document/mapDocument";
 import { assertShoppingMallReady } from "../../worldBuilder/models/shoppingMallCatalog";
 import { shoppingMallAvailable } from "../../worldBuilder/models/shoppingMallArt";
+import { encodeEditorApplyRequest, needsInstalledEditorBase } from "../../worldBuilder/document/editorApplyRequest";
+import { loadInstalledEditorBase } from "../../worldBuilder/state/installedEditorBase";
 
 /** Server swaps the isolated editor runtime only after complete validation. */
 export async function applyEditorDraft(worldId?: number, testVehicle?: string, runwayId?: string) {
@@ -17,5 +19,20 @@ export async function applyEditorDraft(worldId?: number, testVehicle?: string, r
       worldId !== useWorldProjectStore.getState().activeSavedWorldId) {
     throw Error("Load the shared town before saving changes to it.");
   }
-  return requestSocial("editor_apply", { ...(worldId === undefined ? {} : {world_id:worldId}), ...(testVehicle ? {test_vehicle:testVehicle} : {}), ...(runwayId ? {runway_id:runwayId} : {}), document: JSON.parse(mapExport({ ...source, authored_layout: layout })) });
+  const options = { ...(worldId === undefined ? {} : {world_id:worldId}), ...(testVehicle ? {test_vehicle:testVehicle} : {}), ...(runwayId ? {runway_id:runwayId} : {}) };
+  const document = JSON.parse(mapExport({ ...source, authored_layout: layout }));
+  const connection = socialConnectionGeneration();
+  const project = useWorldProjectStore.getState();
+  const profileId = useSocialStore.getState().view?.profile.id;
+  const base = needsInstalledEditorBase(document, options) ? await loadInstalledEditorBase() : undefined;
+  const currentProject = useWorldProjectStore.getState();
+  if (connection !== socialConnectionGeneration() || source !== useBuilderStore.getState().doc || layout !== useLayoutStore.getState().doc ||
+      project.activeSavedWorldId !== currentProject.activeSavedWorldId || project.selectionRevision !== currentProject.selectionRevision ||
+      project.activeProjectId !== currentProject.activeProjectId || profileId !== useSocialStore.getState().view?.profile.id)
+    throw Error("The editor world or connection changed while preparing the test. Try again from the current world.");
+  assertShoppingMallReady(layout.objects, shoppingMallAvailable());
+  if (worldId !== undefined && worldId === useSocialStore.getState().view?.main_world_id &&
+      worldId !== useWorldProjectStore.getState().activeSavedWorldId)
+    throw Error("Load the shared town before saving changes to it.");
+  return requestSocial("editor_apply", encodeEditorApplyRequest(document, options, base));
 }
