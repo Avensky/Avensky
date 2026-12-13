@@ -48,6 +48,83 @@ Missing private art keeps the existing structural fallback and release gate.
 The inventory's delivery predicate does not establish real-device frame time,
 walking clearance, animation, vehicle-impact behavior or material appearance.
 
+## Interior furniture shared placement
+
+`packages/world-catalog/interior-furniture-items.json` records all **22 existing
+Gray House and Loft Interior 13 furniture identities**. It pins each LOD0 URL and
+SHA-256 to its measured model catalog, keeps its world piece ID and dimensions,
+and records placement support and the actual collision policy. Generate or check
+this compact menu metadata with:
+
+```sh
+python3 scripts/assets/build_interior_furniture_catalog.py --check
+node scripts/app-item-catalog.mjs --id prefab-loft13-sofa --context personal-garage
+node scripts/app-item-catalog.mjs --id prefab-gray-house-laptop --context personal-garage
+```
+
+Sixteen objects now have stable garage save codes and share the **same inventory
+row** with their existing world placements. The garage's Add Object browser shows
+them only when the current release provides their private model. It introduces
+Gray House and Loft Interior 13 groups without requesting their models at login.
+The compact metadata does not bring the loft's structural collision payload into
+the menu.
+
+| Collection | Garage save codes | Objects |
+| --- | --- | --- |
+| Gray House | 1301–1304 | Bed, office chair, kitchen chair, bathtub |
+| Loft Interior 13 | 1311–1322 | Sofa, armchair, dining table, coffee table, bookshelf, TV console, low cabinet, kitchen island, stool set, refrigerator, robot floor lamp, dining chair |
+
+These prepared GLBs already use metres. Garage rendering preserves their actual
+geometry size and proportions, then centers the footprint and places its bottom
+on the floor. It does not stretch them to a bounding box. Each copy owns its
+transform and shares immutable source geometry, materials and textures. The world
+renderer retains its existing source origin and placement transforms.
+
+The remaining six objects retain world placement and inspection. The common
+catalog and inspector explain why they do not yet support the garage's floor-only
+editor:
+
+| Object | Required support |
+| --- | --- |
+| Coffee machine | Reviewed counter or stand height |
+| Laptop | Desk or table height |
+| Shower | Attached wall and mounting height |
+| Bath tap | Compatible bath or counter attachment |
+| Television | Reviewed wall or stand mount |
+| Lounge rug | Floor-layer overlaps, so other furniture can sit on it |
+
+The garage retains `shop-<code>-<copy>` identities, X/Z/yaw poses and the 32-copy
+limit. Its editor still checks doors, the departure route, room limits and other
+furnishing footprints. New floor codes are explicitly accepted by the server;
+unknown codes, extra height fields and arbitrary asset URLs remain unsupported.
+Existing saved copies whose art is absent keep selectable/removable outlines.
+Account garage saves remain private; adding a garage copy does not place that
+object in the shared world. World Builder uses the existing world bindings to
+author shared placements through its normal save and installation workflow.
+
+### Collision limits
+
+All **21 solid furniture models** use authored body proxies: a single box for
+each Loft furniture item and single or compound boxes for Gray House. Their
+metadata now says `authored-proxy`; these are not exact render-mesh collision.
+This correction changes no vertices, model digests, dimensions or saved world
+identities. Empty space beneath tables, between joined stools, inside a tub or
+around decorative details is not guaranteed by these shapes. The Loft shell
+retains its separate structural collision and walking-ramp treatment. The rug is
+intentionally decorative and has no collider of its own.
+
+Garage placement uses a separate two-dimensional footprint for the full item.
+That parking/editor exclusion is not a native world physics shape, an interactive
+attachment, vehicle damage or a breakable-door implementation. The inspector
+reports these limits alongside mounting restrictions.
+
+The source inventory contains **863 entries**, covering **840 world pieces**,
+**128 garage shop codes**, six garage anchors and nine finishes without duplicate
+art rows for the new furniture bindings. Nineteen workshop and sixteen interior
+furniture items have explicit shared bindings, alongside 85 prior exact-source
+aliases. Source registration and the new save codes do not publish missing Loft
+bytes, activate a fitted host building, or furnish the city automatically.
+
 ## Surface finishes
 
 The [finish catalog](SURFACE_FINISH_CATALOG.md) contains the seven existing room
@@ -63,6 +140,23 @@ The personal garage's concrete/metal save values are preserved. They are not
 accepted as room `Finish.material` IDs until an explicit adapter is implemented.
 
 ## Received interior sources
+
+The separate [13 Professional Scenes inventory](assets/13_PROFESSIONAL_SCENES_INVENTORY.json)
+identifies all thirteen products from the Gray House source pack. Its
+[CSV](assets/13_PROFESSIONAL_SCENES_INVENTORY.csv) records scene identity, import
+format, receipt evidence and conversion/collision/finish/runtime status. It is
+source intake metadata, not an active placement catalog. Acube Sauna/Steam is one
+product containing two rooms; AR-22081 Gray House Bedroom and AR-24071 Gray
+Bedroom remain separate products. Generic Bathroom, Bedroom and Cozy source
+aliases still require archive identity checks.
+
+Two distinct Maps payloads from the owner's PC inventory were not located in
+the reviewed saved-file receipts: `Case_Study_Livingroom_Maps.rar` (967,727,975
+bytes; `Livingroom_Maps.rar` is a hash-identical alias in that inventory) and
+`Livingroom_Kitchen_Hallway_Maps.rar` (1,311,431,031 bytes, provisionally Cozy
+Space). These are recovery leads, not proof that the files are absent from every
+private transfer or the owner's machine. Source receipts do not promote a scene
+or its materials into runtime placement.
 
 `scripts/assets/interior_catalog.py` consumes an explicitly supplied private
 census, creates versioned scene/part/material/donor records, serializes collision

@@ -35,8 +35,10 @@ test("workshop entries preserve both save bindings and distinguish world physics
 
 test("existing source-node aliases keep both contexts and composite display lifts keep distinct identities", () => {
   const audit = auditAppItemCatalog();
-  assert.equal(audit.counts.sharedSourceItems, 85);
+  assert.equal(audit.counts.sharedSourceItems, 101);
   assert.equal(audit.counts.sharedWorkshopItems, 19);
+  assert.equal(audit.counts.sharedInteriorFurnitureItems, 16);
+  assert.equal(audit.counts.restrictedInteriorFurnitureItems, 6);
   assert.equal(audit.counts.entries, 863);
   for (const [code, model] of shopModels) {
     const entry = appItem("garage-shop:" + code);

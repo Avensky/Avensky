@@ -12,6 +12,11 @@ Use [`interior_intake.py`](interior_intake.py) to inventory an explicitly select
 
 ## Choose the existing storage route
 
+For the pending fourteen-object Loft Interior 13 release, use the
+[focused Loft publication procedure](../../docs/assets/LOFT_PUBLICATION.md).
+Its manual-only workflow is dormant until explicit destination approval; the
+offline checks neither issue storage grants nor activate the pending manifest.
+
 **GitHub Actions already has private storage access.** The existing `AvenskyStagingWardrobePublisher` role is selected through the staging environment variable `STAGING_ASSET_ROLE_ARN`. Use it for authorized, narrowly scoped storage jobs. SSH and AWS credentials in the fitting workspace are not prerequisites to a GitHub-side read or upload. A blocked direct S3 request describes that execution environment; it does not remove GitHub's or the operator server's storage authority.
 
 | Available access | Where the transfer runs | Procedure |

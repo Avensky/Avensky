@@ -1,5 +1,6 @@
 import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
 import type { ModelAsset } from "../models/modelCatalog.ts";
+import { interiorFurnitureItems } from "../../assets/interiorFurnitureCatalog.ts";
 
 export const MALL_PREVIEW_PIECE = "prefab-shopping-mall-galleria";
 export type InspectionModel = {
@@ -29,9 +30,13 @@ function prefabDetails(asset: ModelAsset): Pick<EntryDetails, "category" | "desc
     label: "Shopping mall", category: "Buildings",
     description: "Two floors of shops, a food court and escalators, with the surrounding plaza. Zoom toward a shop to inspect its interior.",
   };
-  if (asset.id.startsWith("gray-house-")) return {
+  const furniture = interiorFurnitureItems.find(item => item.id === asset.id);
+  if (furniture) return {
     label: asset.label.replace(/^Gray House /, ""), category: "Furniture",
-    description: "Gray House furniture. Inspect its materials and the surfaces used for collision.",
+    description: furniture.collection + " furniture at its authored size. " +
+      (furniture.worldCollision === "authored-proxy" ? "Collision uses a simple body shape; openings are not fully represented. " :
+        furniture.worldCollision === "intentional-none" ? "Decorative surface without its own collision. " : "") +
+      (furniture.garage.reason ?? "Also supports placement on the personal garage floor when its model is installed."),
   };
   if (asset.id.startsWith("garage-workshop-")) return {
     label: asset.label, category: "Furniture",

@@ -2,6 +2,7 @@
   "assets": [
     {
       "id": "gray-house-bed",
+      "collision_kind": "authored-proxy",
       "label": "Gray House Bed",
       "category": "props",
       "collection": "Gray House Furniture",
@@ -59,6 +60,7 @@
     },
     {
       "id": "gray-house-coffee-machine",
+      "collision_kind": "authored-proxy",
       "label": "Gray House Coffee Machine",
       "category": "props",
       "collection": "Gray House Furniture",
@@ -116,6 +118,7 @@
     },
     {
       "id": "gray-house-laptop",
+      "collision_kind": "authored-proxy",
       "label": "Gray House Laptop",
       "category": "props",
       "collection": "Gray House Furniture",
@@ -200,6 +203,7 @@
     },
     {
       "id": "gray-house-office-chair",
+      "collision_kind": "authored-proxy",
       "label": "Gray House Office Chair",
       "category": "props",
       "collection": "Gray House Furniture",
@@ -338,6 +342,7 @@
     },
     {
       "id": "gray-house-kitchen-chair",
+      "collision_kind": "authored-proxy",
       "label": "Gray House Kitchen Chair",
       "category": "props",
       "collection": "Gray House Furniture",
@@ -422,6 +427,7 @@
     },
     {
       "id": "gray-house-shower",
+      "collision_kind": "authored-proxy",
       "label": "Gray House Shower Set",
       "category": "props",
       "collection": "Gray House Furniture",
@@ -533,6 +539,7 @@
     },
     {
       "id": "gray-house-tap",
+      "collision_kind": "authored-proxy",
       "label": "Gray House Bath Tap",
       "category": "props",
       "collection": "Gray House Furniture",
@@ -644,6 +651,7 @@
     },
     {
       "id": "gray-house-bathtub",
+      "collision_kind": "authored-proxy",
       "label": "Gray House Bathtub",
       "category": "props",
       "collection": "Gray House Furniture",
@@ -701,6 +709,7 @@
     },
     {
       "id": "gray-house-television",
+      "collision_kind": "authored-proxy",
       "label": "Gray House Television",
       "category": "props",
       "collection": "Gray House Furniture",

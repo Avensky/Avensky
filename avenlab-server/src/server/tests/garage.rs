@@ -37,7 +37,7 @@ async fn garage_layout_is_private_revisioned_and_survives_sqlite_restart() {
     assert_eq!(s.handle(&b, get.clone()).await.unwrap()["layout"], Value::Null);
     assert_eq!(s.handle(&a, get).await.unwrap(), first);
     let mut shop = layout(-2.0);
-    for id in ["shop-999-1", "shop-217-0", "shop-217-33", "shop-0217-1", "https://invalid"] {
+    for id in ["shop-999-1", "shop-217-0", "shop-217-33", "shop-0217-1", "shop-1305-1", "shop-1323-1", "https://invalid"] {
         shop["extras"] = json!({ (id): { "x": 2, "z": 3, "yaw": 0 } });
         assert!(s.handle(&a, save(1, shop.clone())).await.is_err());
     }
@@ -48,7 +48,9 @@ async fn garage_layout_is_private_revisioned_and_survives_sqlite_restart() {
         "shop-217-2": { "x": 6.0, "z": 3.0, "yaw": 0.0 },
         "shop-1106-1": { "x": 8.18, "z": -1.45, "yaw": -std::f64::consts::FRAC_PI_2 },
         "shop-1201-1": { "x": 0.25, "z": -3.10, "yaw": 0.0 },
-        "shop-1202-1": { "x": 4.55, "z": -0.70, "yaw": 0.0 }
+        "shop-1202-1": { "x": 4.55, "z": -0.70, "yaw": 0.0 },
+        "shop-1302-1": { "x": 5.0, "z": 5.0, "yaw": 1.3 },
+        "shop-1311-1": { "x": 6.0, "z": -5.0, "yaw": -std::f64::consts::FRAC_PI_2 }
     });
     let second = s.handle(&a, save(1, shop.clone())).await.unwrap();
     assert_eq!(second["layout"], shop);

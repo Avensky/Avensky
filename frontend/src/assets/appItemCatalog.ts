@@ -11,6 +11,7 @@ import { searchWorldProps } from "../worldBuilder/props/worldPropCatalog.ts";
 import { roadAsset } from "../worldBuilder/roads/roadCatalog.ts";
 import { vehicleAsset } from "../worldBuilder/vehicles/vehicleCatalog.ts";
 import { SURFACE_FINISH_CATALOG, type SurfaceFinishTarget } from "./surfaceFinishCatalog.ts";
+import { garageInteriorFurniture, interiorFurnitureItems, type FurnitureSupport } from "./interiorFurnitureCatalog.ts";
 
 export type ItemContext = "world-layout" | "personal-garage";
 export type ItemCollision = "measured-mesh" | "authored-proxy" | "authored-parts" | "private-catalog" | "placement-footprint" | "inherit-host" | "intentional-none" | "missing";
@@ -29,6 +30,8 @@ export type AppItem = {
   category: string;
   artId: string;
   sizeM?: readonly number[];
+  placementSupport?: FurnitureSupport;
+  unsupportedContexts?: Partial<Record<ItemContext, string>>;
   bindings: ItemBinding[];
   requiredAssets: string[];
   optionalAssets: string[];
@@ -105,17 +108,21 @@ function shopEntry(model: ShopModel, collection: string): AppItem {
 function buildCatalog(): AppItem[] {
   const pieces = new Map(PIECES.map(piece => [piece.id, piece]));
   const workshop = new Map(garageWorkshopAssets.map(asset => ["prefab-" + asset.id, asset.shop_code]));
-  const sharedShopCodes = new Set(workshop.values());
+  const interiors = new Map(interiorFurnitureItems.map(item => [item.worldPieceId, item]));
+  const sharedShopCodes = new Set([...workshop.values(), ...garageInteriorFurniture.map(item => item.garage.code)]);
   const objects: AppItem[] = searchWorldProps("").map(prop => {
     const piece = pieces.get(prop.id)!;
     const privateCollision = piece.model?.asset === SHOPPING_MALL_ID ? shoppingMallDescriptor.collision : null;
     const bindings: ItemBinding[] = [{ context: "world-layout", reference: piece.id,
       collision: piece.solid === false ? "intentional-none" : privateCollision ? "private-catalog" : prop.collision === "none" ? "missing" : prop.collision }];
-    const shopCode = workshop.get(piece.id);
+    const interior = interiors.get(piece.id);
+    const shopCode = workshop.get(piece.id) ?? interior?.garage.code;
     if (shopCode !== undefined) bindings.push({ context: "personal-garage", reference: String(shopCode), collision: "placement-footprint" });
     return { id: prop.id, ...(shopCode !== undefined ? { aliases: ["garage-shop:" + shopCode] } : {}),
       label: prop.sourceLabel, kind: "object", collection: prop.collection,
       category: prop.category, artId: prop.artId, sizeM: prop.sizeM, bindings,
+      ...(interior ? { placementSupport: interior.support,
+        ...(interior.garage.reason ? { unsupportedContexts: { "personal-garage": interior.garage.reason } } : {}) } : {}),
       ...pieceDependencies(piece), localPack: prop.delivery === "local-pack",
       ...(privateCollision ? { privateCollision: { sha256: privateCollision.sha256, url: privateCollision.url, active: shoppingMallDescriptor.ready } } : {}) };
   });
@@ -168,9 +175,12 @@ export function appItemAvailability(item: AppItem, context: ItemContext, options
   installedLocalPieces?: ReadonlySet<string>;
   verifiedCollisionHashes?: ReadonlySet<string>;
   target?: SurfaceFinishTarget;
-} = {}): { status: ItemAvailability; missingAssets: string[]; collision?: ItemCollision } {
+} = {}): { status: ItemAvailability; missingAssets: string[]; collision?: ItemCollision; reason?: string } {
   const binding = item.bindings.find(candidate => candidate.context === context);
-  if (!binding || (options.target && !item.targets?.includes(options.target))) return { status: "unsupported-context", missingAssets: [] };
+  if (!binding || (options.target && !item.targets?.includes(options.target))) return {
+    status: "unsupported-context", missingAssets: [],
+    ...(item.unsupportedContexts?.[context] ? { reason: item.unsupportedContexts[context] } : {}),
+  };
   const collision = binding.collision;
   if (collision === "missing") return { status: "needs-collider", missingAssets: [], collision };
   if (item.privateCollision && !item.privateCollision.active) return { status: "activation-pending", missingAssets: [], collision };
@@ -210,6 +220,7 @@ export function auditAppItemCatalog() {
       bindings.add(key);
       if (binding.collision === "missing") issues.push({ id: entry.id, issue: "missing-collider" });
       if (entry.kind === "finish" && binding.collision !== "inherit-host") issues.push({ id: entry.id, issue: "finish-adds-collider" });
+      if (entry.unsupportedContexts?.[binding.context]) issues.push({ id: entry.id, issue: "contradictory-context-support" });
     }
   }
   const world = entries.filter(entry => entry.kind === "object" && entry.bindings.some(binding => binding.context === "world-layout"));
@@ -219,5 +230,7 @@ export function auditAppItemCatalog() {
   return { schemaVersion: 1, counts: { entries: entries.length, worldObjects: world.length, garageShopItems: garageCodes.size,
     garageFixtures: GARAGE_PROP_IDS.length, finishes: SURFACE_FINISH_CATALOG.length,
     sharedWorkshopItems: garageWorkshopAssets.length,
+    sharedInteriorFurnitureItems: garageInteriorFurniture.length,
+    restrictedInteriorFurnitureItems: interiorFurnitureItems.length - garageInteriorFurniture.length,
     sharedSourceItems: world.filter(entry => entry.bindings.some(binding => binding.context === "personal-garage")).length - garageWorkshopAssets.length }, issues };
 }
