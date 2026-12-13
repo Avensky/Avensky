@@ -5,6 +5,7 @@ import { kitAsset } from "../worldBuilder/mapKit/catalog.ts";
 import { garageWorkshopAssets } from "../worldBuilder/models/garageWorkshop.ts";
 import { modelAsset } from "../worldBuilder/models/modelCatalog.ts";
 import { SHOPPING_MALL_ID, shoppingMallDescriptor } from "../worldBuilder/models/shoppingMallCatalog.ts";
+import { cornerHotelDescriptor, cornerHotelRequiredModels, isCornerHotelAccessAsset } from "../worldBuilder/models/cornerHotelAccess.ts";
 import { stagingSceneryFor } from "../worldBuilder/props/stagingScenery.ts";
 import { streetProp } from "../worldBuilder/props/streetPropCatalog.ts";
 import { searchWorldProps } from "../worldBuilder/props/worldPropCatalog.ts";
@@ -76,6 +77,13 @@ function dependencies(required: readonly string[], optional: readonly string[] =
 
 /** Source catalog only. Constructing/searching it never loads a model or texture. */
 function pieceDependencies(piece: Piece): Dependencies {
+  if (piece.model && isCornerHotelAccessAsset(piece.model.asset)) {
+    // Runtime admission hydrates the three structural definitions together and
+    // requires the complete furnished kit. Keep that same private dependency
+    // boundary in the shared inventory without embedding source triangles.
+    return dependencies([...cornerHotelRequiredModels.map(asset => asset.lods[0].url),
+      ...(cornerHotelDescriptor.collision ? [cornerHotelDescriptor.collision.url] : [])]);
+  }
   if (piece.model?.asset === SHOPPING_MALL_ID) {
     const asset = shoppingMallDescriptor.assets[0];
     return dependencies(asset ? [...asset.chunks.map(chunk => chunk.url), ...asset.textures.map(texture => texture.url),
@@ -112,7 +120,11 @@ function buildCatalog(): AppItem[] {
   const sharedShopCodes = new Set([...workshop.values(), ...garageInteriorFurniture.map(item => item.garage.code)]);
   const objects: AppItem[] = searchWorldProps("").map(prop => {
     const piece = pieces.get(prop.id)!;
-    const privateCollision = piece.model?.asset === SHOPPING_MALL_ID ? shoppingMallDescriptor.collision : null;
+    const privateDescriptor = piece.model?.asset === SHOPPING_MALL_ID ? shoppingMallDescriptor
+      : piece.model && isCornerHotelAccessAsset(piece.model.asset) ? cornerHotelDescriptor : null;
+    const privateCollision = privateDescriptor?.collision ? {
+      sha256: privateDescriptor.collision.sha256, url: privateDescriptor.collision.url, active: privateDescriptor.ready,
+    } : undefined;
     const bindings: ItemBinding[] = [{ context: "world-layout", reference: piece.id,
       collision: piece.solid === false ? "intentional-none" : privateCollision ? "private-catalog" : prop.collision === "none" ? "missing" : prop.collision }];
     const interior = interiors.get(piece.id);
@@ -124,7 +136,7 @@ function buildCatalog(): AppItem[] {
       ...(interior ? { placementSupport: interior.support,
         ...(interior.garage.reason ? { unsupportedContexts: { "personal-garage": interior.garage.reason } } : {}) } : {}),
       ...pieceDependencies(piece), localPack: prop.delivery === "local-pack",
-      ...(privateCollision ? { privateCollision: { sha256: privateCollision.sha256, url: privateCollision.url, active: shoppingMallDescriptor.ready } } : {}) };
+      ...(privateCollision ? { privateCollision } : {}) };
   });
   for (const group of garageCategories) for (const model of group.models) {
     if (sharedShopCodes.has(model.code)) continue;

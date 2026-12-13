@@ -42,6 +42,9 @@ impl ModelPlacement{
          }
          return super::shopping_mall::definition(&self.asset);
      }
+     if super::corner_hotel::accepts_id(&self.asset) {
+         return super::corner_hotel::definition(&self.asset);
+     }
      // Load the city survey only when a map places one of its structures.
      static TIMES_SQUARE: OnceLock<ModelCatalog> = OnceLock::new();
      let catalog = if self.asset.starts_with("times-square-") {

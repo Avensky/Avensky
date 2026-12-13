@@ -17,6 +17,12 @@ For the pending fourteen-object Loft Interior 13 release, use the
 Its manual-only workflow is dormant until explicit destination approval; the
 offline checks neither issue storage grants nor activate the pending manifest.
 
+For the separate Corner Hotel candidate, use the
+[inactive four-object publisher](../../docs/assets/CORNER_HOTEL_PUBLICATION.md).
+It pins three derivative GLBs and their private collision JSON separately from
+the original Loft release. Its manual destination-approved workflow does not
+activate the pending candidate or place private geometry in this repository.
+
 **GitHub Actions already has private storage access.** The existing `AvenskyStagingWardrobePublisher` role is selected through the staging environment variable `STAGING_ASSET_ROLE_ARN`. Use it for authorized, narrowly scoped storage jobs. SSH and AWS credentials in the fitting workspace are not prerequisites to a GitHub-side read or upload. A blocked direct S3 request describes that execution environment; it does not remove GitHub's or the operator server's storage authority.
 
 | Available access | Where the transfer runs | Procedure |

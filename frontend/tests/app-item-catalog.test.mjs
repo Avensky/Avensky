@@ -9,6 +9,7 @@ import { shopModels } from "../src/game/preview/garageShop.ts";
 import { SURFACE_FINISH_CATALOG } from "../src/assets/surfaceFinishCatalog.ts";
 import { kitAsset } from "../src/worldBuilder/mapKit/catalog.ts";
 import { stagingSceneryFor } from "../src/worldBuilder/props/stagingScenery.ts";
+import { CORNER_HOTEL_ASSET_IDS, cornerHotelDescriptor, cornerHotelRequiredModels } from "../src/worldBuilder/models/cornerHotelAccess.ts";
 
 test("every world piece, garage item, base fixture and applicable finish is represented once", () => {
   const entries = appItemCatalog(), world = searchAppItems("", { kind: "object", context: "world-layout" });
@@ -39,7 +40,7 @@ test("existing source-node aliases keep both contexts and composite display lift
   assert.equal(audit.counts.sharedWorkshopItems, 19);
   assert.equal(audit.counts.sharedInteriorFurnitureItems, 16);
   assert.equal(audit.counts.restrictedInteriorFurnitureItems, 6);
-  assert.equal(audit.counts.entries, 863);
+  assert.equal(audit.counts.entries, 866);
   for (const [code, model] of shopModels) {
     const entry = appItem("garage-shop:" + code);
     assert.ok(entry, "lookup alias for " + code);
@@ -142,6 +143,33 @@ test("externally stored collision stays separate from missing collision and requ
   assert.equal(appItemAvailability(active, "world-layout", { hasAsset: () => true, verifiedCollisionHashes: new Set(["wrong"]) }).status, "collision-unverified");
   assert.equal(appItemAvailability(active, "world-layout", { hasAsset: () => true, verifiedCollisionHashes: new Set([mall.privateCollision.sha256]) }).status, "available");
   assert.equal(appItemAvailability(active, "world-layout", { hasAsset: url => url !== mall.privateCollision.url, verifiedCollisionHashes: new Set([mall.privateCollision.sha256]) }).status, "missing-assets");
+});
+
+test("Corner Hotel inventory declares pending private collision and the complete runtime dependency boundary", () => {
+  const collision = cornerHotelDescriptor.collision;
+  const required = [...cornerHotelRequiredModels.map(asset => asset.lods[0].url), collision.url];
+  assert.equal(new Set(required).size, 17);
+  for (const id of CORNER_HOTEL_ASSET_IDS) {
+    const entry = appItem("prefab-" + id);
+    assert.deepEqual(entry.bindings, [{ context: "world-layout", reference: entry.id, collision: "private-catalog" }]);
+    assert.deepEqual(new Set(entry.requiredAssets), new Set(required));
+    assert.deepEqual(entry.privateCollision, { sha256: collision.sha256, url: collision.url, active: false });
+    const verifiedCollisionHashes = new Set([collision.sha256]);
+    assert.equal(appItemAvailability(entry, "world-layout", { hasAsset: () => true, verifiedCollisionHashes }).status,
+      "activation-pending", "registered metadata must not activate the candidate");
+    assert.equal(appItemAvailability(entry, "personal-garage", { hasAsset: () => true, verifiedCollisionHashes }).status,
+      "unsupported-context");
+    const active = { ...entry, privateCollision: { ...entry.privateCollision, active: true } };
+    for (const missing of required) {
+      const result = appItemAvailability(active, "world-layout", { hasAsset: url => url !== missing, verifiedCollisionHashes });
+      assert.equal(result.status, "missing-assets");
+      assert.deepEqual(result.missingAssets, [missing]);
+    }
+    assert.equal(appItemAvailability(active, "world-layout", { hasAsset: () => true }).status, "collision-unverified");
+    assert.equal(appItemAvailability(active, "world-layout", { hasAsset: () => true, verifiedCollisionHashes: new Set(["wrong"]) }).status,
+      "collision-unverified");
+    assert.equal(appItemAvailability(active, "world-layout", { hasAsset: () => true, verifiedCollisionHashes }).status, "available");
+  }
 });
 
 test("CLI exports the same shared metadata and fails invalid requests", () => {

@@ -1,9 +1,9 @@
 import { Box3, BufferGeometry, Matrix4, Mesh, Vector3, type Material, type Object3D } from "three";
 import { prepareGarageDisplay } from "../../game/preview/prepareGarageDisplay";
 import type { ModelAsset } from "./modelCatalog";
-import { buildingRole, garageRole, isGarageModule, type ModelRole } from "./modelRoles";
+import { authoredModelRole, buildingRole, garageRole, isGarageModule, type ModelRole } from "./modelRoles";
 import { isLandingStageAsset, landingStageRole } from "./landingStageModel";
-import { isLoftInterior13Asset, loftInterior13Role } from "./loftInterior13.ts";
+import { isLoftInterior13Asset } from "./loftInterior13.ts";
 
 export type ModelDraw = { role: ModelRole; geometry: BufferGeometry; material: Material };
 // Several individually placeable props can share one loaded bundle. A scene
@@ -11,7 +11,7 @@ export type ModelDraw = { role: ModelRole; geometry: BufferGeometry; material: M
 // registered asset revision.
 const visualCache = new WeakMap<Object3D, Map<string, ModelDraw[]>>();
 export function modelDraws(scene: Object3D, a: ModelAsset): ModelDraw[] {
-  const cacheKey = a.id + ":" + a.lods[0].sha256;
+  const cacheKey = a.id + ":" + a.lods[0].sha256 + ":" + (a.render_roles ?? "legacy");
   const cached = visualCache.get(scene)?.get(cacheKey);
   if (cached) return cached;
   // Garage lighting/material edits belong to the selection garage only; keep
@@ -80,8 +80,8 @@ export function modelDraws(scene: Object3D, a: ModelAsset): ModelDraw[] {
       uniform =
         a.normalization === "named-node-bounds"
           ? "walls"
-          : isLoftInterior13Asset(a.id)
-          ? loftInterior13Role(node.userData.avenskyRole)
+          : a.render_roles === "mesh-extras" || isLoftInterior13Asset(a.id)
+          ? authoredModelRole(node.userData.avenskyRole)
           : classifyByFace || key === "basefull" || key === "basesol"
           ? null
           : garageRole(name, 0, 0);

@@ -20,6 +20,10 @@ on:
       - 'frontend/tests/garage-evaluation-props.test.mjs'
       - 'frontend/tests/personal-garage-save.test.mjs'
       - 'frontend/tests/shared-item-inspector.test.mjs'
+      - 'frontend/tests/authored-model-roles.test.mjs'
+      - 'frontend/tests/corner-hotel-*.test.mjs'
+      - 'avenlab-server/src/assets/models/corner-hotel-access.json'
+      - 'avenlab-server/src/world/corner_hotel*.rs'
       - 'frontend/scripts/staging-garage-workshop-models.json'
       - 'frontend/scripts/staging-gray-house.json'
       - 'frontend/scripts/staging-loft-interior-13.json'
@@ -268,7 +272,7 @@ jobs:
         run: node --test --test-name-pattern='Three Cities opens' tests/debug-menu.test.mjs
       - name: Check loft placement, saved furniture and walking clearance
         working-directory: frontend
-        run: node --test --test-concurrency=1 tests/loft-interior-13*.test.mjs
+        run: node --test --test-concurrency=1 tests/loft-interior-13*.test.mjs tests/authored-model-roles.test.mjs tests/corner-hotel-*.test.mjs
 
   three-cities-server:
     runs-on: ubuntu-latest
@@ -322,6 +326,9 @@ jobs:
       - name: Verify native loft collision cooking and walking
         if: steps.scope.outputs.server != 'false'
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml loft
+      - name: Verify private Corner Hotel identity and inactive admission
+        if: steps.scope.outputs.server != 'false'
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server world::corner_hotel
       - name: Verify shared workshop colliders and restored placements
         if: steps.scope.outputs.server != 'false'
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml garage_workshop

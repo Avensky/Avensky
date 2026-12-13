@@ -6,6 +6,8 @@ import { roadAsset } from "../roads/roadCatalog.ts";
 import { vehicleAsset } from "../vehicles/vehicleCatalog.ts";
 import type { Group as ThreeGroup, Object3D, WebGLRenderer } from "three";
 import { SHOPPING_MALL_ID, shoppingMallAssets } from "../models/shoppingMallCatalog.ts";
+import { isCornerHotelAccessAsset } from "../models/cornerHotelAccess.ts";
+import { cornerHotelAccessAvailable } from "../models/cornerHotelAccessArt";
 
 export type PortraitSource = { url: string; node?: string };
 
@@ -38,6 +40,7 @@ let queue: Promise<unknown> = Promise.resolve();
 let renderer: WebGLRenderer | null = null;
 
 export function prefabPortrait(piece: Piece): Promise<string> | null {
+  if (piece.model && isCornerHotelAccessAsset(piece.model.asset) && !cornerHotelAccessAvailable()) return null;
   if (piece.model?.asset === SHOPPING_MALL_ID) {
     const asset = shoppingMallAssets[0];
     if (!asset) return null;
