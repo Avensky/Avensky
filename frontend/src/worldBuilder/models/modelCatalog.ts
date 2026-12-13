@@ -5,6 +5,7 @@ import data from "../../../../avenlab-server/src/assets/models/placement-collide
 import commercialBuildings from "../../../../avenlab-server/src/assets/models/commercial-buildings.json" with { type: "json" };
 import landingStagePier from "../../../../avenlab-server/src/assets/models/landing-stage-pier.json" with { type: "json" };
 import { loftInterior13Assets } from "./loftInterior13.ts";
+import { garageWorkshopAssets } from "./garageWorkshop.ts";
 import { fittedCityModels } from "./timesSquareFit.mjs";
 import type { Bounds, Vec3 } from "../roadKit/roadKitCore.ts";
 import type { ModelRole } from "./modelRoles.ts";
@@ -29,6 +30,9 @@ export type ModelAsset = {
   category?: "structures" | "buildings" | "garages" | "roads" | "road-rails" | "tunnels" | "props" | "city-props" | "greenery" | "prefabs";
   collection?: string;
   source?: string;
+  source_node?: string;
+  normalization?: "named-node-bounds";
+  collision_kind?: "measured-mesh" | "authored-proxy";
   fallbackAsset?: string;
   description?: string;
   lods: { url: string; sha256: string; lod: number }[];
@@ -51,6 +55,7 @@ export const MODEL_ASSETS = [
   ...(landingStagePier.assets as unknown as ModelAsset[]),
   ...loftInterior13Assets,
   ...(grayHouse.assets as unknown as ModelAsset[]),
+  ...garageWorkshopAssets,
   ...shoppingMallAssets,
 ];
 const modelsById = new Map(MODEL_ASSETS.map((asset) => [asset.id, asset]));

@@ -1,4 +1,5 @@
 import { nearbyGrayHouse } from "./grayHouse.ts";
+import { isGarageWorkshopAsset, nearbyGarageWorkshop } from "./garageWorkshop.ts";
 import { CityExteriorBatch } from "./CityExteriorBatch";
 import { LandingStageBatch, LandingStageVisual } from "./LandingStageBatch";
 import { isLandingStageAsset, landingStageDistance, landingStageLod } from "./landingStageModel";
@@ -268,7 +269,7 @@ export function ModelMesh({
   if (fittedCityModels.has(item.model!.asset))
     return wireframe || ghost ? <ModelCollision item={item} wireframe ghost={ghost}/> : null;
   const frontage = generatedFrontage(item);
-  if (proxy || ghost || ((frontage || item.model!.asset.startsWith("gray-house-") || isLoftInterior13Asset(item.model!.asset)) && !assetAvailable(modelAsset(item.model!.asset)!.lods[0].url))) return <ModelProxy item={item} ghost={ghost} />;
+  if (proxy || ghost || ((frontage || item.model!.asset.startsWith("gray-house-") || isLoftInterior13Asset(item.model!.asset) || isGarageWorkshopAsset(item.model!.asset)) && !assetAvailable(modelAsset(item.model!.asset)!.lods[0].url))) return <ModelProxy item={item} ghost={ghost} />;
   if (item.model!.asset.startsWith("tricities-")) return <TriCityVisual key={item.model!.asset} item={item}/>;
   if (item.model!.asset.startsWith("wb-")) return <TransportVisual item={item}/>;
   if (isLandingStageAsset(item.model!.asset)) return <LandingStageVisual item={item} fallback={<ModelProxy item={item}/>}/>;
@@ -350,6 +351,7 @@ export function ModelInstances({
     const nextMiddle: string[] = [];
     const nextPierLevels: Record<string,number> = {};
     const furniture: { id: string; distance: number }[] = [];
+    const workshop: { id: string; distance: number }[] = [];
     const loftCandidates: { id: string; asset: string; distance: number }[] = [];
     const nearest: { id: string; asset: string; distance: number; onScreen: boolean }[] = [];
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -363,6 +365,10 @@ export function ModelInstances({
       }
       if (asset.startsWith("gray-house-")) {
         furniture.push({ id, distance: footprintDistance(item, local) });
+        continue;
+      }
+      if (isGarageWorkshopAsset(asset)) {
+        workshop.push({ id, distance: footprintDistance(item, local) });
         continue;
       }
       if (isLoftInterior13Asset(asset)) {
@@ -384,6 +390,7 @@ export function ModelInstances({
     nearest.sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id));
     const next = nearest.filter(o => !o.asset.startsWith("tricities-")).slice(0, limit).map(o => o.id);
     next.push(...nearbyGrayHouse(furniture, detail, fullSet));
+    next.push(...nearbyGarageWorkshop(workshop, detail, fullSet));
     next.push(...detailedLoftPlacements(loftCandidates, detail, fullSet));
     // Keep the city in front of the driver refining even while parked next to
     // several nearer buildings behind the camera.

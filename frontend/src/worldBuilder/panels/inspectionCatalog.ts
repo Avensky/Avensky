@@ -33,6 +33,10 @@ function prefabDetails(asset: ModelAsset): Pick<EntryDetails, "category" | "desc
     label: asset.label.replace(/^Gray House /, ""), category: "Furniture",
     description: "Gray House furniture. Inspect its materials and the surfaces used for collision.",
   };
+  if (asset.id.startsWith("garage-workshop-")) return {
+    label: asset.label, category: "Furniture",
+    description: "An individual garage workshop prop. Collision uses a conservative solid bounding box; openings are not represented.",
+  };
   if (asset.id.startsWith("loft13-")) return {
     label: asset.label, category: asset.category === "props" ? "Furniture" : "Interiors",
     description: "An individual piece from Loft Interior 13, shown at its authored size.",

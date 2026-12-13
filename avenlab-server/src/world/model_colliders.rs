@@ -20,6 +20,9 @@ pub fn assets()->&'static [RoadAsset]{static DATA:OnceLock<Vec<RoadAsset>>=OnceL
     let furniture: ModelCatalog = serde_json::from_str(include_str!("../assets/models/gray-house.json"))
         .expect("valid Gray House furniture catalog");
     catalog.assets.extend(furniture.assets);
+    let workshop: ModelCatalog = serde_json::from_str(include_str!("../assets/models/garage-workshop.json"))
+        .expect("valid workshop authored-proxy catalog");
+    catalog.assets.extend(workshop.assets);
     catalog.assets}).as_slice()}
 #[derive(Debug,Clone,Deserialize,Serialize)]
 #[serde(deny_unknown_fields)]
@@ -169,6 +172,64 @@ mod tests{
          count += 1;
      }
      assert_eq!(count, 9);
+ }
+
+ #[test]
+ fn garage_workshop_cooks_all_authored_proxies_at_the_pinned_bundle_revision() {
+     let document: serde_json::Value = serde_json::from_str(include_str!(
+         "../assets/models/garage-workshop.json")).unwrap();
+     let release: serde_json::Value = serde_json::from_str(include_str!(
+         "../../../frontend/scripts/staging-garage-workshop-models.json")).unwrap();
+     let records = document["assets"].as_array().unwrap();
+     assert_eq!(records.len(), 19);
+     for record in records {
+         let id = record["id"].as_str().unwrap();
+         let asset = assets().iter().find(|asset| asset.id == id).expect("shared workshop registration");
+         assert_eq!(record["collision_kind"], "authored-proxy");
+         let url = record["lods"][0]["url"].as_str().unwrap();
+         assert_eq!(record["lods"][0]["sha256"], release[url]["sha256"]);
+         assert_eq!(record["source_bytes"], release[url]["size"]);
+         let shapes = prepared_shapes(asset, asset.size);
+         assert_eq!(shapes.len(), 1);
+         assert_eq!(shapes[0].0, "walls");
+         assert!(shapes[0].1.as_trimesh().is_some());
+         assert_eq!(asset.colliders[0].indices.len(), 12);
+         let down = Ray::new(point![0., asset.size[1] + 1., 0.], -Vector::y());
+         let hit = shapes[0].1.cast_local_ray(&down, 2., true).unwrap();
+         assert!((hit - 1.).abs() < 0.0001, "{} top contact", asset.id);
+     }
+ }
+
+ #[test]
+ fn garage_workshop_saved_proxies_follow_rotation_scale_and_masks() {
+     for asset in assets().iter().filter(|asset| asset.id.starts_with("garage-workshop-")) {
+         let mut layout = fixture();
+         layout.objects.truncate(1);
+         let object = &mut layout.objects[0];
+         object.id = format!("{}-copy", asset.id);
+         object.piece = format!("prefab-{}", asset.id);
+         object.position = [8., 2., -6.];
+         object.size = [asset.size[0] * 1.5, asset.size[1] * 1.25, asset.size[2] * 0.75];
+         object.yaw = 90.;
+         let model = object.model.as_mut().unwrap();
+         model.asset = asset.id.clone();
+         model.source_sha256 = asset.lods[0].sha256.clone();
+         layout.validate("workshop_yard").unwrap();
+         let restored: AuthoredLayout = serde_json::from_slice(&serde_json::to_vec(&layout).unwrap()).unwrap();
+         let object = &restored.objects[0];
+         let colliders = spawn(&restored);
+         assert_eq!(colliders.len(), 1);
+         assert!((height(&colliders, 8., -6.).unwrap() - (2. + object.size[1])).abs() < 0.0001);
+         assert!(height(&colliders, 8., -6. + object.size[0] * 0.49).is_some());
+         assert!(height(&colliders, 8., -6. + object.size[0] * 0.51).is_none());
+         assert!(height(&colliders, 8. + object.size[2] * 0.51, -6.).is_none());
+         assert!(height(&colliders, 0., 0.).is_none());
+         let mut disabled = restored.clone();
+         disabled.objects[0].model.as_mut().unwrap().collision.walls = false;
+         assert!(spawn(&disabled).is_empty());
+         disabled.objects[0].model.as_mut().unwrap().source_sha256 = "stale".into();
+         assert!(disabled.validate("workshop_yard").is_err());
+     }
  }
 
  fn loft_fixture() -> (RigidBodySet, ColliderSet) {

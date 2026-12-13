@@ -51,6 +51,13 @@ The installed world selector chooses the source `map_id`; a named local project'
 
 ## Find a world prop
 
+The 19 high-quality **Garage Workshop** props are also available as individual
+World Builder pieces and inspection entries. Their garage IDs are preserved.
+Their current world colliders follow the object's outer box, so the space under
+benches and inside shelves stays solid. Select a prop and use **Collision View**
+to check its placement. See [shared item coverage](../../../docs/ITEM_CATALOG.md)
+for the complete environment catalog, compatible finishes and preparation gates.
+
 Open **Build → All Pieces** or **Connect → Bridges / Tunnel Pieces**. Search by placement ID, source name, role or use, such as `viaduct`, `pond footbridge`, `tunnel opening` or `evacuation opening`. Select a result to see the collision evidence and any measured road widths. **Compare versions** switches the placement preview, so you can try another model before placing it.
 
 From the repository root, Node 24 can return the same catalog as JSON for an authoring tool.
