@@ -4,6 +4,19 @@ on:
     paths:
       - "scripts/ci/development-scope*.mjs"
       - 'frontend/src/worldBuilder/**'
+      - 'frontend/src/assets/appItemCatalog.ts'
+      - 'frontend/src/assets/surfaceFinishCatalog.ts'
+      - 'frontend/tests/app-item-catalog.test.mjs'
+      - 'frontend/tests/surface-finish-catalog.test.mjs'
+      - 'frontend/tests/garage-workshop-placeables.test.mjs'
+      - 'frontend/tests/shared-item-inspector.test.mjs'
+      - 'frontend/scripts/staging-garage-workshop-models.json'
+      - 'packages/world-catalog/**'
+      - 'scripts/app-item-catalog.mjs'
+      - 'scripts/assets/build_garage_workshop_catalog.py'
+      - 'scripts/assets/check_interior_colliders.mjs'
+      - 'scripts/assets/test_interior_colliders.mjs'
+      - 'avenlab-server/src/assets/models/garage-workshop.json'
       - 'avenlab-server/src/server/parking*.rs'
       - 'avenlab-server/src/server/tests/parking.rs'
       - 'avenlab-server/src/world_sessions/regional_land.rs'
@@ -167,6 +180,11 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci --prefer-offline
+      - name: Check shared items, collision contracts and surface finishes
+        run: |
+          python3 scripts/assets/build_garage_workshop_catalog.py --check
+          node scripts/app-item-catalog.mjs --check
+          node --test --test-concurrency=1 frontend/tests/app-item-catalog.test.mjs frontend/tests/surface-finish-catalog.test.mjs frontend/tests/garage-workshop-placeables.test.mjs frontend/tests/shared-item-inspector.test.mjs scripts/assets/test_interior_colliders.mjs
       - name: Check coastal support measurement precision
         run: node --test deploy/staging-access/coastal-surface-measurement.test.mjs
       - name: Verify private mall contracts and editable placement
@@ -270,6 +288,9 @@ jobs:
       - name: Verify native loft collision cooking and walking
         if: steps.scope.outputs.server != 'false'
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml loft
+      - name: Verify shared workshop colliders and restored placements
+        if: steps.scope.outputs.server != 'false'
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml garage_workshop
       - if: steps.scope.outputs.server != 'false'
         run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml --features public-integration-server --bin avensky-public-fixture-server
       - name: Drive regional readiness, failure recovery and reconnect with two players

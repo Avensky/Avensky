@@ -1,6 +1,8 @@
 import type { LayoutObject, WorldLayout } from "./layoutDocument.ts";
+import { ROOM_FINISH_IDS } from "../../assets/surfaceFinishCatalog.ts";
 
-export const materials = ["paint","plaster","wood","marble","tile","planks","brick"] as const;
+// Retain the seven legacy serialized IDs while sharing their catalog identity.
+export const materials = ROOM_FINISH_IDS;
 export type Finish = { material: typeof materials[number]; tint: string; scale: number; angle: number; roughness: number };
 export type Faces = { front?: Finish; back?: Finish };
 export const initialFinish: Finish = {material:"paint", tint:"#ffffff", scale:1, angle:0, roughness:0.65};

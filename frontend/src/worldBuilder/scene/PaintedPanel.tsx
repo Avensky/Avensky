@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from "three";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
+import { resolveFinishTexture } from "../../assets/surfaceFinishCatalog";
 import type { LayoutObject } from "../document/layoutDocument";
 import type { Finish } from "../document/roomFinishes";
 
 const sources = new Map<string,Promise<HTMLImageElement>>();
 function photo(key: string) {
-  const path = "/textures/interiors/gray-house/" + key + ".jpg";
-  if (!stagingAssetsEnabled || !assetAvailable(path)) return;
+  const path = resolveFinishTexture(key, { enabled: stagingAssetsEnabled, hasAsset: assetAvailable });
+  if (!path) return;
   if (!sources.has(path)) sources.set(path,new Promise<HTMLImageElement>((resolve,reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
@@ -55,8 +56,7 @@ function Face({index,finish,width,height,base}:{index:number;finish?:Finish;widt
   const [image,setImage]=useState<{kind:string;img:HTMLImageElement}>();
   useEffect(()=>{
     let active=true;
-    if (["wood","marble","plaster"].includes(kind))
-      photo(kind)?.then(img=>{if(active)setImage({kind,img});},()=>{});
+    photo(kind)?.then(img=>{if(active)setImage({kind,img});},()=>{});
     return ()=>{active=false;};
   },[kind]);
   const source=useMemo(()=>kind==="paint"?null:image?.kind===kind?image.img:pattern(kind),[kind,image]);

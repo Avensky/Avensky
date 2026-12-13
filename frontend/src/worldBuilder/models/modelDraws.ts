@@ -1,4 +1,4 @@
-import { BufferGeometry, Matrix4, Mesh, Vector3, type Material, type Object3D } from "three";
+import { Box3, BufferGeometry, Matrix4, Mesh, Vector3, type Material, type Object3D } from "three";
 import { prepareGarageDisplay } from "../../game/preview/prepareGarageDisplay";
 import type { ModelAsset } from "./modelCatalog";
 import { buildingRole, garageRole, isGarageModule, type ModelRole } from "./modelRoles";
@@ -6,9 +6,13 @@ import { isLandingStageAsset, landingStageRole } from "./landingStageModel";
 import { isLoftInterior13Asset, loftInterior13Role } from "./loftInterior13.ts";
 
 export type ModelDraw = { role: ModelRole; geometry: BufferGeometry; material: Material };
-const visualCache = new WeakMap<Object3D, ModelDraw[]>();
+// Several individually placeable props can share one loaded bundle. A scene
+// alone is not a visual identity: source root and normalization belong to its
+// registered asset revision.
+const visualCache = new WeakMap<Object3D, Map<string, ModelDraw[]>>();
 export function modelDraws(scene: Object3D, a: ModelAsset): ModelDraw[] {
-  const cached = visualCache.get(scene);
+  const cacheKey = a.id + ":" + a.lods[0].sha256;
+  const cached = visualCache.get(scene)?.get(cacheKey);
   if (cached) return cached;
   // Garage lighting/material edits belong to the selection garage only; keep
   // incoming city buildings in their authored material state.
@@ -17,9 +21,15 @@ export function modelDraws(scene: Object3D, a: ModelAsset): ModelDraw[] {
       ? prepareGarageDisplay(scene)
       : { root: scene.clone(true) };
   display.root.updateMatrixWorld(true);
+  let source = display.root;
+  if (a.source_node) {
+    const roots = display.root.children.filter(child => child.name === a.source_node);
+    if (roots.length !== 1) throw Error("Missing or ambiguous model root " + a.source_node);
+    source = roots[0];
+  }
   const out: ModelDraw[] = [];
   const classifyByFace = a.category === "buildings" || a.category === "city-props";
-  const normalize = new Matrix4()
+  let normalize = new Matrix4()
     .makeScale(...(a.size.map((v) => 1 / v) as [number, number, number]))
     .multiply(
       new Matrix4().makeTranslation(-a.origin[0], -a.origin[1], -a.origin[2]),
@@ -27,7 +37,20 @@ export function modelDraws(scene: Object3D, a: ModelAsset): ModelDraw[] {
     .multiply(
       new Matrix4().makeScale(a.source_scale, a.source_scale, a.source_scale),
     );
-  display.root.traverseVisible((node) => {
+  if (a.normalization === "named-node-bounds") {
+    if (!a.source_node) throw Error("A named-node model requires its registered root");
+    const bounds = new Box3().setFromObject(source, true);
+    if (bounds.isEmpty()) throw Error("Empty model root " + a.source_node);
+    const size = bounds.getSize(new Vector3());
+    const center = bounds.getCenter(new Vector3());
+    if (size.toArray().some(value => !Number.isFinite(value) || value <= 0))
+      throw Error("Invalid model root bounds " + a.source_node);
+    // Same floor-center and per-axis scaling as garageShopModel. The outer
+    // placement group supplies the canonical (or edited) metre dimensions.
+    normalize = new Matrix4().makeScale(1 / size.x, 1 / size.y, 1 / size.z)
+      .multiply(new Matrix4().makeTranslation(-center.x, -bounds.min.y, -center.z));
+  }
+  source.traverseVisible((node) => {
     if (!(node instanceof Mesh)) return;
     let name = String(node.userData.name ?? node.name);
     for (let owner: Object3D | null = node; owner; owner = owner.parent) {
@@ -46,14 +69,18 @@ export function modelDraws(scene: Object3D, a: ModelAsset): ModelDraw[] {
       materials = Array.isArray(node.material)
         ? node.material
         : [node.material];
-    const groups = g.groups.length
+    // Three draws a single material across the whole mesh even when geometry
+    // retains multi-material group indices (for example a cuboid primitive).
+    const groups = Array.isArray(node.material) && g.groups.length
       ? g.groups
       : [{ start: 0, count: g.index?.count ?? p.count, materialIndex: 0 }];
     // Keep garage detail on the fast node-role path; commercial building shells
     // use the same face classification as their measured collision catalog.
     const key = name.replace(/[^a-zA-Z0-9]/g, "").toLowerCase(),
       uniform =
-        isLoftInterior13Asset(a.id)
+        a.normalization === "named-node-bounds"
+          ? "walls"
+          : isLoftInterior13Asset(a.id)
           ? loftInterior13Role(node.userData.avenskyRole)
           : classifyByFace || key === "basefull" || key === "basesol"
           ? null
@@ -122,10 +149,12 @@ export function modelDraws(scene: Object3D, a: ModelAsset): ModelDraw[] {
     }
     g.dispose();
   });
-  visualCache.set(scene, out);
+  const byAsset = visualCache.get(scene) ?? new Map<string, ModelDraw[]>();
+  byAsset.set(cacheKey, out);
+  visualCache.set(scene, byAsset);
   return out;
 }
 export function releaseModelDraws(scene: Object3D) {
-  visualCache.get(scene)?.forEach(draw => draw.geometry.dispose());
+  visualCache.get(scene)?.forEach(draws => draws.forEach(draw => draw.geometry.dispose()));
   visualCache.delete(scene);
 }
