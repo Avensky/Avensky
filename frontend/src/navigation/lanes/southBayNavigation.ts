@@ -43,6 +43,9 @@ export function southBayDrivingCorridors(item: LayoutObject): Corridor[] | undef
   const section = sections[item.id];
   if (!section) return;
   const terrain = item.terrain;
+  // Archived/source layouts can still contain the original boxed approaches
+  // under these stable IDs. Their ordinary street resolver remains authoritative.
+  if (section.legacyApproach && !terrain) return;
   if (!terrain || terrain.columns !== 2 || terrain.points.length !== section.offsets.length * 2)
     return [];
   const angle = item.yaw * Math.PI / 180, cosine = Math.cos(angle), sine = Math.sin(angle);
