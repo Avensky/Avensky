@@ -4,6 +4,8 @@ on:
     paths:
       - "scripts/ci/development-scope*.mjs"
       - 'frontend/src/worldBuilder/**'
+      - 'frontend/src/game/alpha/applyEditorDraft.ts'
+      - 'frontend/tests/editor-installed-base.test.mjs'
       - 'frontend/src/assets/appItemCatalog.ts'
       - 'frontend/src/assets/surfaceFinishCatalog.ts'
       - 'frontend/tests/app-item-catalog.test.mjs'
@@ -26,9 +28,17 @@ on:
       - 'frontend/tests/regional-garage-trip-route.test.mjs'
       - 'deploy/staging-access/regional-land.test.mjs'
       - 'deploy/staging-access/regional-crossing.test.mjs'
+      - 'deploy/staging-access/south-bay-corridors.test.mjs'
+      - 'frontend/tests/south-bay-corridors.test.mjs'
+      - 'frontend/tests/south-bay-green.test.mjs'
+      - 'frontend/tests/south-bay-road-paint.test.mjs'
+      - 'frontend/tests/offset-socket-turn.test.mjs'
+      - 'scripts/build-south-bay-vegetation.mjs'
       - 'scripts/prepare-unified-world-sectors.mjs'
       - 'frontend/src/world/*hreeCity*.ts*'
       - 'frontend/src/world/CityScene.tsx'
+      - 'frontend/src/world/SouthBay*.tsx'
+      - 'frontend/src/world/southBay*.ts'
       - 'frontend/src/world/regional*.ts'
       - 'frontend/src/world/regional*.tsx'
       - 'frontend/src/world/Regional*.tsx'
@@ -71,6 +81,7 @@ on:
       - 'avenlab-server/src/net.rs'
       - 'avenlab-server/src/server.rs'
       - 'avenlab-server/src/server/alpha_sessions.rs'
+      - 'avenlab-server/src/server/editor_documents.rs'
       - 'deploy/staging-access/regional-readiness.test.mjs'
       - 'deploy/staging-access/regional-coastal.test.mjs'
       - 'deploy/staging-access/coastal-surface-measurement*.mjs'
@@ -86,6 +97,7 @@ on:
       - 'frontend/scripts/staging-shopping-mall.json'
       - 'avenlab-server/src/assets/models/shopping-mall.json'
       - 'avenlab-server/src/world/shopping_mall.rs'
+      - 'avenlab-server/src/world/shopping_mall_public_fixture.rs'
       - 'avenlab-server/src/world/shopping_mall_replay.rs'
       - 'frontend/src/world/streetLampBatch.ts'
       - 'frontend/src/world/StreetLampLighting.tsx'
@@ -200,6 +212,10 @@ jobs:
       - run: node scripts/build-binational-practice.mjs --check
       - run: node scripts/prepare-unified-world-sectors.mjs --check
       - run: node --test frontend/tests/unified-*.test.mjs frontend/tests/world-garage-resume.test.mjs frontend/tests/world-transport-requests.test.mjs frontend/tests/regional-tow-yards.test.mjs frontend/tests/regional-garage-trip-route.test.mjs
+      - name: Verify South Bay corridor geometry, routes and preserved Coronado content
+        run: |
+          node scripts/build-south-bay-vegetation.mjs --check
+          node --test --test-concurrency=1 frontend/tests/south-bay-corridors.test.mjs frontend/tests/south-bay-green.test.mjs frontend/tests/south-bay-road-paint.test.mjs frontend/tests/offset-socket-turn.test.mjs
       - run: node scripts/build-driving-map.mjs binational_practice --check
       - run: node --test frontend/tests/binational-*.test.mjs frontend/tests/baja-california-corridors.test.mjs frontend/tests/city-planning-blocks.test.mjs frontend/tests/san-diego-districts.test.mjs
       - run: node scripts/sync-world-builder-map.mjs
@@ -209,6 +225,7 @@ jobs:
         working-directory: frontend
         run: >-
           node --test --test-concurrency=1
+          tests/editor-installed-base.test.mjs
           tests/transport-lane-coverage.test.mjs tests/live-driving-map.test.mjs tests/driving-lanes.test.mjs
           tests/world-fence-placement.test.mjs tests/world-rail-runs.test.mjs tests/world-workspace.test.mjs tests/world-prop-catalog.test.mjs
           tests/world-rail-rebuild.test.mjs tests/coastal-district.test.mjs tests/world-coastal-trails.test.mjs
@@ -293,6 +310,21 @@ jobs:
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml garage_workshop
       - if: steps.scope.outputs.server != 'false'
         run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml --features public-integration-server --bin avensky-public-fixture-server
+      - name: Drive the installed South Bay road seams with native BRZ physics
+        if: steps.scope.outputs.server != 'false'
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
+          SOUTH_BAY_DRIVE_REPORT: ${{ runner.temp }}/south-bay-corridors-native.json
+        run: node --test --test-concurrency=1 deploy/staging-access/south-bay-corridors.test.mjs
+      - name: Retain South Bay native driving evidence
+        if: always() && steps.scope.outputs.server != 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: south-bay-corridors-native-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/south-bay-corridors-native.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Drive regional readiness, failure recovery and reconnect with two players
         if: steps.scope.outputs.server != 'false'
         env:

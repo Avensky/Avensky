@@ -1,8 +1,7 @@
-import {liveEditorBudget} from "./regional-test-budget.mjs";
 import {regionalTransit} from "../frontend/src/worldBuilder/generation/regionalTransit.ts";
 import {regionalExpansion} from "../frontend/src/worldBuilder/generation/regionalExpansion.ts";
 import {readFileSync, writeFileSync} from "node:fs";
-import {emptyLayout, parseLayout} from "../frontend/src/worldBuilder/document/layoutDocument.ts";
+import {emptyLayout, parseLayout, layoutShapeCount, MAX_LAYOUT_BYTES, MAX_LAYOUT_OBJECTS, MAX_LAYOUT_PARTS} from "../frontend/src/worldBuilder/document/layoutDocument.ts";
 import {parseMapDocument, withLayoutMap} from "../frontend/src/worldBuilder/document/mapDocument.ts";
 import {regionalRelief} from "../frontend/src/worldBuilder/generation/regionalRelief.ts";
 import {region, ground, waterAt} from "../frontend/src/worldBuilder/generation/binationalGeo.ts";
@@ -11,6 +10,11 @@ import {binationalRoads} from "../frontend/src/worldBuilder/roads/binationalRoad
 import {districtRoads, districtObjects} from "../frontend/src/worldBuilder/generation/binationalDistricts.ts";
 import {regionalMarinaLand,regionalMarinaObjects} from "../frontend/src/worldBuilder/generation/regionalMarinaDistrict.ts";
 import {colliderBox} from "../frontend/src/worldBuilder/generation/excavation.ts";
+import {integrateSouthBayCorridors} from "../frontend/src/worldBuilder/generation/southBayCorridors.ts";
+import {southBayDestinationObjects, SOUTH_BAY_PRIVATE_MALL_SHAPES} from "../frontend/src/worldBuilder/generation/southBayDestinations.ts";
+import {southBaySource} from "../frontend/src/worldBuilder/generation/southBayCorridors.ts";
+import {writeSouthBayNavigation} from "./build-south-bay-navigation.mjs";
+import {writeSouthBayVegetation} from "./build-south-bay-vegetation.mjs";
 
 const id="binational_practice";
 const network=binationalRoads(), districts=districtRoads(), airports=regionalAirportSites(region.project);
@@ -54,8 +58,12 @@ for(const tile of relief.waters) {
 }
 const landmarks=districtObjects(relief.land,[...network.paths,...districts,...expansion.paths],
   transit.objects.filter(o=>o.piece==="parcel-foundation"||o.id.startsWith("mts-platform")));
-const layout=parseLayout({...emptyLayout(id),title:"San Diego–Baja",base:"replace",repeat:false,ground:false,
-  spawns:network.spawns,objects:[...network.objects,...expansion.objects,...landmarks,...transit.objects,...regionalMarinaObjects(),...siteObjects,...regionalAirportObjects(region.project,fieldElevation),...relief.land,...relief.waters]});
+const baseline={...emptyLayout(id),title:"San Diego–Baja",base:"replace",repeat:false,ground:false,
+  spawns:network.spawns,objects:[...network.objects,...expansion.objects,...landmarks,...transit.objects,...regionalMarinaObjects(),...siteObjects,...regionalAirportObjects(region.project,fieldElevation),...relief.land,...relief.waters]};
+const native=integrateSouthBayCorridors(baseline,network);
+native.layout.objects.push(...southBayDestinationObjects(southBaySource.landmarks));
+const layout=parseLayout(native.layout);
+writeSouthBayNavigation(native,process.argv.includes("--check"));
 const doc=parseMapDocument(withLayoutMap({schema_version:2,map_id:id,sky:"foggy_day",
   coordinate_system:{units:"meters",up_axis:"y",forward_axis:"+z"},cell:[1000,1000],surface:{road_y:0},
   layout:{kind:"fixed_grid",origin:[0,0],size:[1,1]},visuals:[],roads:[],buildings:[],
@@ -67,8 +75,13 @@ for (const object of doc.authored_layout.objects) {
   object.yaw=Number(object.yaw.toFixed(6));
 }
 const bytes=JSON.stringify(doc)+"\n";
-// The server's authenticated editor test has a tighter limit than an installed world.
-if(Buffer.byteLength(bytes)>liveEditorBudget.bytes || layout.objects.length>liveEditorBudget.objects)throw Error("Regional world exceeds live editor test budget: "+Buffer.byteLength(bytes)+" bytes / "+layout.objects.length+" objects");
+// Installed worlds use the existing document/server limits. A temporary live
+// editor session keeps its smaller unchanged request budget and tests a bounded
+// copy of the installed corridor; it does not upload the whole regional world.
+// The public mall metadata omits its three private structural mesh owners.
+const shapes=layoutShapeCount(layout.objects)+SOUTH_BAY_PRIVATE_MALL_SHAPES;
+if(Buffer.byteLength(bytes)>MAX_LAYOUT_BYTES || layout.objects.length>MAX_LAYOUT_OBJECTS || shapes>MAX_LAYOUT_PARTS)
+  throw Error("Regional world exceeds installed limits: "+Buffer.byteLength(bytes)+" bytes / "+layout.objects.length+" objects / "+shapes+" shapes");
 const path=new URL("../avenlab-server/src/assets/blocks/"+id+"_colliders.json",import.meta.url);
 const sections=new URL("../frontend/src/worldBuilder/roads/regionalSections.json",import.meta.url);
 const profilesJSON=JSON.stringify(network.sections,null,2)+"\n";
@@ -76,4 +89,5 @@ if(process.argv.includes("--check")){
   if(readFileSync(sections,"utf8")!==profilesJSON)throw Error("Rebuild the regional lane profiles");
   if(readFileSync(path,"utf8")!==bytes)throw Error("Rebuild the regional practice map");
 }else { writeFileSync(path,bytes); writeFileSync(sections,profilesJSON); }
-console.log(layout.title,{objects:layout.objects.length,land:relief.land.length,water:relief.waters.length,roads:network.paths.length,airports:airports.length,bytes:Buffer.byteLength(bytes)});
+writeSouthBayVegetation(doc,process.argv.includes("--check"));
+console.log(layout.title,{objects:layout.objects.length,shapes,land:relief.land.length,water:relief.waters.length,roads:network.paths.length,airports:airports.length,bytes:Buffer.byteLength(bytes)});

@@ -3,6 +3,7 @@ include!("server_modules.rs");
 // Only this separately named binary links the public synthetic catalog.
 // The Cargo feature enables this target; it never selects production content.
 const SHOPPING_MALL_DESCRIPTOR: &[u8] = include_bytes!("../tests/fixtures/public-mall-catalog.json");
+const PUBLIC_TEST_WORLD: bool = true;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {

@@ -13,6 +13,7 @@ import { regionalGrassTiles } from "./regionalGrass";
 import { MiniSanDiegoSurface } from "./MiniSanDiegoSurface";
 import { CoastalPlanting } from "./CoastalPlanting";
 import { isRegionalLand, isRegionalWater } from "./regionalSurfaceGeometry";
+import { SouthBayGroundContext, southBayBroadGround } from "./southBayGreenResidency";
 
 function setFarPlane(camera: PerspectiveCamera | OrthographicCamera, distance: number) {
   camera.far = distance;
@@ -39,6 +40,8 @@ export function ThreeCityStream({layout,showSkyline,children}: {
   } : layout, [layout, surveyed]);
   const grass = useMemo(() => surveyed ? regionalGrassTiles(layout.objects) : [], [surveyed, layout.objects]);
   const index = useMemo(() => indexCitySectors(district.objects), [district.objects]);
+  const greenGround = useMemo(() => indexCitySectors(binational && surveyed ? southBayBroadGround(layout.objects) : []),
+    [binational, surveyed, layout.objects]);
   const buildings = useMemo(() => district.objects.filter(isCitySkyline), [district.objects]);
   const root = useRef<Group>(null);
   const point = useMemo(() => new Vector3(), []);
@@ -65,6 +68,8 @@ export function ThreeCityStream({layout,showSkyline,children}: {
         ? visibleCityDistrict(index, buildings, sector[0], sector[1], localRange, skyline)
         : nearbyCityObjects(index, sector[0], sector[1], localRange)}
     : district, [district, index, buildings, localRange, skyline, sector, showSkyline]);
+  const residentGreenGround = useMemo(() => nearbyCityObjects(greenGround,sector[0],sector[1],
+    Number.isFinite(localRange) ? localRange : skyline), [greenGround,sector,localRange,skyline]);
   const farSurface = useMemo(() => showSkyline && skyline > localRange ? cityBackdrop(district.objects) : undefined,
     [district.objects, showSkyline, skyline, localRange]);
   useLayoutEffect(() => {
@@ -80,6 +85,6 @@ export function ThreeCityStream({layout,showSkyline,children}: {
     {farSurface && <mesh geometry={farSurface.geometry} name="district-distant-ground">
       <meshStandardMaterial vertexColors roughness={1} side={DoubleSide}/>
     </mesh>}
-    {children(visible)}
+    <SouthBayGroundContext.Provider value={residentGreenGround}>{children(visible)}</SouthBayGroundContext.Provider>
   </group>;
 }

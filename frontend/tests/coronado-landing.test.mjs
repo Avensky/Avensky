@@ -12,10 +12,16 @@ test('Coronado landing supports the turn without changing directed lanes',async(
   assert.equal(before.length,objects.length-1);
   const map=buildDrivingMap(objects);
   assert.deepEqual(map,buildDrivingMap(before));
-  const bridge=map.lanes[4600], village=map.lanes[4602];
+  // Unrelated regional road additions can shift array indices. Bind the same
+  // directed turn to its stable pavement owners instead of a stale lane number.
+  const bridge=map.lanes.find(l=>l.road==='bay-bridge-1' &&
+    l.next.some(id=>map.lanes[id].road==='bay-village-0'));
+  assert.ok(bridge,'the retained bridge-to-village turn');
+  const villageId=bridge.next.find(id=>map.lanes[id].road==='bay-village-0');
+  const village=map.lanes[villageId];
   assert.equal(bridge.road,'bay-bridge-1');
   assert.equal(village.road,'bay-village-0');
-  assert.ok(bridge.next.includes(4602));
+  assert.ok(bridge.next.includes(villageId));
   const triangles=[];
   for(const o of objects.filter(o=>[id,'bay-bridge-1','bay-village-0','bay-park-0'].includes(o.id))){
     assert.ok(o.solid && o.yaw===0 && o.terrain.surface==='firm');

@@ -927,17 +927,95 @@ async fn editor_can_live_test_the_installed_regional_marinas() {
     let mut server = alpha_server();
     server.private_staging = true;
     let (player, _, _) = client(&server, "Marina Editor").await;
+    let (guest, _, _) = client(&server, "Other Builder").await;
     mode(&server, &player, "editor", "brz").await;
-    let mut atlas: Value = serde_json::from_str(include_str!("../assets/blocks/binational_practice_colliders.json")).unwrap();
-    let apply = |doc: &Value| json!({"action":"editor_apply","document":doc});
-    server.apply_editor_document(&player, &apply(&atlas), true).await.unwrap();
+    let atlas: Value = serde_json::from_str(include_str!("../assets/blocks/binational_practice_colliders.json")).unwrap();
+    let original_count = atlas["authored_layout"]["objects"].as_array().unwrap().len();
+    assert!(original_count > 2048, "this exercises the complete expanded installed world");
+    let old = server.runtime(&player).await.unwrap();
+    let full = json!({"action":"editor_apply","document":atlas});
+    assert!(serde_json::to_vec(&full).unwrap().len() > 1024 * 1024);
+    assert_eq!(server.apply_editor_document(&player, &full, true).await.unwrap_err(),
+        "Editor request exceeds the 1 MiB transport budget.");
+    let mut ordinary = atlas.clone();
+    ordinary["authored_layout"]["objects"] = Value::Array((0..2049).map(|index| json!({
+        "id":format!("ordinary-box-{index}"),"name":"Ordinary editor box","piece":"wall",
+        "position":[0,0,0],"size":[1,1,1],"yaw":0,"color":"#808080","solid":true,"locked":false,
+        "parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":true}]
+    })).collect());
+    let ordinary = json!({"action":"editor_apply","document":ordinary});
+    assert!(serde_json::to_vec(&ordinary).unwrap().len() < 1024 * 1024);
+    assert_eq!(server.apply_editor_document(&player, &ordinary, true).await.unwrap_err(),
+        "Live editor tests allow up to 2048 authored pieces.");
 
-    let width = atlas["cell"][0].clone();
-    atlas["cell"][0] = json!(32_001);
-    assert_eq!(server.apply_editor_document(&player, &apply(&atlas), true).await.unwrap_err(), "Editor map exceeds the alpha geometry budget.");
-    atlas["cell"][0] = width;
-    atlas["map_id"] = json!("road_precision");
-    assert_eq!(server.apply_editor_document(&player, &apply(&atlas), true).await.unwrap_err(), "Editor map exceeds the alpha geometry budget.");
+    let mut edited = atlas.clone();
+    let marina = edited["authored_layout"]["objects"].as_array_mut().unwrap().iter_mut()
+        .find(|object| object["id"] == "bin-marina-sdyc-quay").unwrap();
+    marina["name"] = json!("Edited Shelter Island waterfront walk");
+    let upsert = marina.clone();
+    let mut compact = edited.clone();
+    compact["authored_layout"]["objects"] = json!([upsert]);
+    let owned = server.handle(&player, json!({"action":"world_create","name":"Regional marina edits",
+        "map":"binational_practice","listed":true})).await.unwrap()["world_id"].as_u64().unwrap() as usize;
+    let foreign = server.handle(&guest, json!({"action":"world_create","name":"Other regional edits",
+        "map":"binational_practice","listed":true})).await.unwrap()["world_id"].as_u64().unwrap() as usize;
+    let request = json!({"action":"editor_apply","world_id":owned,"document":compact,
+        "installed_base":{"map_id":"binational_practice",
+            "sha256":super::editor_documents::compiled_base_sha256(),"remove":[]}});
+    assert!(serde_json::to_vec(&request).unwrap().len() < 8192);
+    assert!(server.apply_editor_document(&guest, &request, true).await.is_err(), "the editor slot is still required");
+    assert_eq!(server.apply_editor_document(&player, &request, false).await.unwrap_err(),
+        "These scenery pieces are available in private staging.");
+    let mut other_target = request.clone();
+    other_target["world_id"] = json!(foreign);
+    assert_eq!(server.apply_editor_document(&player, &other_target, true).await.unwrap_err(),
+        "You cannot save this draft to that world.");
+    // The existing target-presence gate must run before patch resolution too.
+    server.connections.lock().await.get_mut(&guest).unwrap().world_id = Some(owned);
+    assert_eq!(server.apply_editor_document(&player, &request, true).await.unwrap_err(),
+        "Save when the target world is empty.");
+    server.connections.lock().await.get_mut(&guest).unwrap().world_id = None;
+    let mut stale = request.clone();
+    stale["installed_base"]["sha256"] = json!("0".repeat(64));
+    assert!(server.apply_editor_document(&player, &stale, true).await.unwrap_err().contains("base changed"));
+    let mut invalid = request.clone();
+    invalid["document"]["cell"][0] = json!(32_001);
+    assert_eq!(server.apply_editor_document(&player, &invalid, true).await.unwrap_err(),
+        "Editor map exceeds the alpha geometry budget.");
+    invalid = request.clone();
+    invalid["document"]["map_id"] = json!("road_precision");
+    invalid.as_object_mut().unwrap().remove("world_id");
+    assert_eq!(server.apply_editor_document(&player, &invalid, true).await.unwrap_err(),
+        "Installed editor base and document map IDs must match.");
+    invalid = request.clone();
+    invalid["document"]["authored_layout"]["objects"][0]["size"] = json!([0,1,1]);
+    assert!(server.apply_editor_document(&player, &invalid, true).await.unwrap_err()
+        .contains("Invalid authored piece transform"), "resolved objects still require normal geometry validation");
+    assert!(Arc::ptr_eq(&old, &server.runtime(&player).await.unwrap()), "rejected requests cannot swap the live scene");
+    assert!(!server.data.lock().await.authored.documents.contains_key(&owned));
+
+    // Applying one marina edit installs the complete world, not a bounded test
+    // slice. Persist the expanded production references, never the wire patch
+    // or the later public physics fixture's synthetic mall identity.
+    server.apply_editor_document(&player, &request, true).await.unwrap();
+    let runtime = server.runtime(&player).await.unwrap();
+    assert!(!Arc::ptr_eq(&old, &runtime));
+    {
+        let room = runtime.lock().await;
+        let layout = room.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
+        assert_eq!(layout.objects.len(), original_count);
+        assert_eq!(layout.objects.iter().find(|object| object.id == "bin-marina-sdyc-quay").unwrap().name,
+            "Edited Shelter Island waterfront walk");
+        assert!(layout.objects.iter().any(|object| object.id.starts_with("south-bay-i805-")));
+        assert!(layout.objects.iter().any(|object| object.id.starts_with("bay-bridge-")));
+    }
+    let loaded = server.handle(&player, json!({"action":"editor_document_get","world_id":owned,
+        "map":"binational_practice"})).await.unwrap();
+    assert_eq!(loaded["document"], edited);
+    let saved = SocialData::load(&server.path).unwrap();
+    assert_eq!(saved.authored.documents[&owned], edited);
+    assert!(!saved.authored.documents.contains_key(&foreign));
+    assert!(saved.saved_maps.is_empty(), "the patch does not replace the installed or global map");
     cleanup(server).await;
 }
 

@@ -409,6 +409,8 @@ pub fn load_block_collider_file(
 
 /// Shared validation for disk maps and bounded live-editor documents.
 pub fn validate_block_collider_file(mut file: BlockColliderFile) -> anyhow::Result<BlockColliderFile> {
+    #[cfg(any(test, feature = "public-integration-server"))]
+    super::shopping_mall::public_fixture::prepare_stock_map(&mut file);
     if let Some(layout) = &file.authored_layout {
         layout.validate(&file.map_id)?;
         if layout.replaces_base() && !layout.repeat {

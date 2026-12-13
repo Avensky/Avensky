@@ -8,31 +8,10 @@ import { buildUnifiedSectorPackage, openSectorReader } from "../../scripts/prepa
 import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
 import { buildDrivingMap, distance } from "../src/navigation/lanes/drivingLanes.ts";
 import { locateLane, lanePath, routePoints } from "../src/navigation/lanes/laneRoute.ts";
+import { bayLoopRoutes } from "./fixtures/bayLoopRoute.mjs";
 
 const installed = new URL("../../avenlab-server/src/assets/blocks/binational_practice_colliders.json", import.meta.url);
 const navigation = new URL("../../avenlab-server/src/assets/navigation/binational_practice.json", import.meta.url);
-
-const corridor = lane => lane.road.replace(/(?:-\d+)+$/, "");
-function corridorPath(lanes, start, end, corridors) {
-  const order = new Map(corridors.map((name, i) => [name, i]));
-  const parent = new Map([[start, null]]), queue = [start];
-  for (const index of queue) {
-    if (index === end) {
-      const path = [];
-      for (let cursor = index; cursor !== null; cursor = parent.get(cursor)) path.push(cursor);
-      return path.reverse();
-    }
-    const lane = lanes[index], stage = order.get(corridor(lane));
-    for (const next of lane.next) {
-      const target = lanes[next], nextStage = order.get(corridor(target));
-      if (parent.has(next) || target.mode !== "road" || lane.to !== target.from) continue;
-      if (nextStage !== stage && nextStage !== stage + 1) continue;
-      parent.set(next, index);
-      queue.push(next);
-    }
-  }
-  return null;
-}
 
 test("both edges meet across the Chaparral and Otay through lanes", () => {
   const { objects } = JSON.parse(readFileSync(installed)).authored_layout;
@@ -207,16 +186,7 @@ test("two readers retain every garage-to-Palm road owner across outbound and ret
 
 test("two readers retain the full Bay Loop identity and road owners through the I-5 return",t=>{
   const {lanes}=JSON.parse(readFileSync(navigation));
-  const downtown=5048, palm=5111;
-  assert.equal(lanes[downtown].road,"bin-barrio-approach-0");
-  assert.equal(lanes[palm].road,"bin-ib-palm-3");
-  const outbound=corridorPath(lanes,downtown,palm,[
-    "bin-barrio-approach","bay-bridge","bay-village","bay-strand","bin-ib-palm",
-  ]);
-  const returning=corridorPath(lanes,palm,downtown,[
-    "bin-ib-palm","bi-i5","bin-downtown-feeder","bin-horton-avenue","bin-barrio-approach",
-  ]);
-  assert.ok(outbound && returning,"directed Bay Loop circuit is incomplete");
+  const {outbound,returning}=bayLoopRoutes(lanes);
 
   const temp=mkdtempDisposableSync(join(tmpdir(),"avensky-bay-loop-sectors-"));
   t.after(()=>temp.remove());
