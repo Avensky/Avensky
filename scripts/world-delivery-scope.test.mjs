@@ -147,3 +147,24 @@ test("Corner Hotel definitions remain pending while all sixteen saved model depe
   const stale = structuredClone(layout); stale.objects[0].model.source_sha256="0".repeat(64);
   assert.throws(()=>collectWorldDeliveryScope({...options,approved:{...registered,...candidate},layouts:[stale]}),/Placed model revision mismatch/);
 });
+
+test("Modern House 16 stays out of releases until one registered model covers all thirteen placed roots", async () => {
+  const { MODERN_HOUSE_16, modernHouse16Assets, house16Bundle } =
+    await import("../frontend/src/worldBuilder/models/modernHouse16.ts");
+  const manifest = collectApprovedPrivateAssets([read("frontend/scripts/pending-modern-house-16.json")]);
+  const { url, sha256, size } = house16Bundle;
+  assert.deepEqual(manifest[url], { sha256, size });
+  assert.equal(registered[url], undefined);
+  const definitions = [activeDefinition, ...modernHouse16Assets.map(a => definition(a.id))];
+  const options = { approved: registered, definitions, layouts: [], hasLocal: path => path !== url && existsSync(localAsset(path)) };
+  assert.ok(collectWorldDeliveryScope(options).every(row => row.url !== url));
+  assert.throws(() => collectWorldDeliveryScope({ ...options, pendingAssets: {} }), /No private registration/);
+  const layout = emptyLayout("modern_house_preview");
+  layout.objects = sceneTemplate(layout, MODERN_HOUSE_16).objects;
+  const placed = { ...options, definitions: [], layouts: [layout] };
+  assert.throws(() => collectWorldDeliveryScope(placed), /No private registration.*world:modern_house_preview:/);
+  const rows = collectWorldDeliveryScope({ ...placed, approved: { ...registered, ...manifest } });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].items.length, 13);
+  assert.equal(rows[0].sha256, sha256);
+});

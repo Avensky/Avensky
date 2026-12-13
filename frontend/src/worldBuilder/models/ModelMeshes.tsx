@@ -4,6 +4,8 @@ import { CityExteriorBatch } from "./CityExteriorBatch";
 import { LandingStageBatch, LandingStageVisual } from "./LandingStageBatch";
 import { isLandingStageAsset, landingStageDistance, landingStageLod } from "./landingStageModel";
 import { fittedCityModels } from "./timesSquareFit.mjs";
+import { isModernHouse16, nearbyHouse16 } from "./modernHouse16";
+import { house16Url, useHouse16Ready } from "./modernHouse16Art";
 import { detailedLoftPlacements, isLoftInterior13Asset } from "./loftInterior13";
 import { isCornerHotelAccessAsset } from "./cornerHotelAccess";
 import { useCornerHotelAccessReady } from "./cornerHotelAccessArt";
@@ -75,7 +77,7 @@ function GarageVisual({ item, ghost, asset, shellKey }: { item: LayoutObject; gh
   const a = asset ?? modelAsset(item.model!.asset)!;
   const reduced = useEditorPreferences(s => s.detail === "low");
   const lod = reduced && a.id.startsWith("gray-house-") && assetAvailable(a.lods[1]?.url ?? a.lods[0].url) ? 1 : 0;
-  const gltf = useLoader(GarageGLTFLoader, assetUrl((a.lods[lod] ?? a.lods[0]).url));
+  const gltf = useLoader(GarageGLTFLoader, isModernHouse16(a.id) ? house16Url() : assetUrl((a.lods[lod] ?? a.lods[0]).url));
   useEffect(() => {
     if (shellKey) void rememberCityShell(a, gltf.scene, shellKey);
   }, [a, gltf.scene, shellKey]);
@@ -263,6 +265,7 @@ export function ModelMesh({
   proxy?: boolean;
 }) {
   const regional = useContext(RegionalModelContext);
+  const houseReady = useHouse16Ready();
   const cornerHotel = isCornerHotelAccessAsset(item.model!.asset);
   const cornerHotelReady = useCornerHotelAccessReady(cornerHotel);
   if (cornerHotel && !cornerHotelReady) return null;
@@ -272,6 +275,7 @@ export function ModelMesh({
     return <ModelCollision item={item} wireframe={wireframe} ghost={ghost} />;
   // These exact draws were verified and retained before sector installation.
   // Camera budgets must not substitute a shell or start another URL loader.
+  if (isModernHouse16(item.model!.asset) && !houseReady) return <ModelProxy item={item} ghost={ghost}/>;
   if (regional && !ghost) return <RegionalModelVisual item={item}/>;
   if (fittedCityModels.has(item.model!.asset))
     return wireframe || ghost ? <ModelCollision item={item} wireframe ghost={ghost}/> : null;
@@ -359,6 +363,7 @@ export function ModelInstances({
     const nextPierLevels: Record<string,number> = {};
     const furniture: { id: string; distance: number }[] = [];
     const workshop: { id: string; distance: number }[] = [];
+    const homes: { id: string; distance: number }[] = [];
     const loftCandidates: { id: string; asset: string; distance: number }[] = [];
     const nearest: { id: string; asset: string; distance: number; onScreen: boolean }[] = [];
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -376,6 +381,10 @@ export function ModelInstances({
       }
       if (isGarageWorkshopAsset(asset)) {
         workshop.push({ id, distance: footprintDistance(item, local) });
+        continue;
+      }
+      if (isModernHouse16(asset)) {
+        homes.push({ id, distance: footprintDistance(item, local) });
         continue;
       }
       if (isLoftInterior13Asset(asset) || isCornerHotelAccessAsset(asset)) {
@@ -398,6 +407,7 @@ export function ModelInstances({
     const next = nearest.filter(o => !o.asset.startsWith("tricities-")).slice(0, limit).map(o => o.id);
     next.push(...nearbyGrayHouse(furniture, detail, fullSet));
     next.push(...nearbyGarageWorkshop(workshop, detail, fullSet));
+    next.push(...nearbyHouse16(homes, detail, fullSet));
     next.push(...detailedLoftPlacements(loftCandidates, detail, fullSet));
     // Keep the city in front of the driver refining even while parked next to
     // several nearer buildings behind the camera.

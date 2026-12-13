@@ -4,6 +4,7 @@ import transport from "../../../../avenlab-server/src/assets/models/transport.js
 import data from "../../../../avenlab-server/src/assets/models/placement-colliders.json" with { type: "json" };
 import commercialBuildings from "../../../../avenlab-server/src/assets/models/commercial-buildings.json" with { type: "json" };
 import landingStagePier from "../../../../avenlab-server/src/assets/models/landing-stage-pier.json" with { type: "json" };
+import { modernHouse16Assets } from "./modernHouse16.ts";
 import { loftInterior13Assets } from "./loftInterior13.ts";
 import { cornerHotelAccessAssets } from "./cornerHotelAccess.ts";
 import { garageWorkshopAssets } from "./garageWorkshop.ts";
@@ -57,6 +58,7 @@ export const MODEL_ASSETS = [
   ...transportAssets,
   ...(landingStagePier.assets as unknown as ModelAsset[]),
   ...loftInterior13Assets,
+  ...modernHouse16Assets,
   ...cornerHotelAccessAssets,
   ...(grayHouse.assets as unknown as ModelAsset[]),
   ...garageWorkshopAssets,

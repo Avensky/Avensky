@@ -79,6 +79,8 @@ import { PropAlternatives } from "./PropAlternatives";
 import { searchWorldProps, worldProp } from "../props/worldPropCatalog";
 import { stagingSceneryFor } from "../props/stagingScenery";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
+import { house16Door, isModernHouse16 } from "../models/modernHouse16";
+import { house16Available, useHouse16Ready } from "../models/modernHouse16Art";
 import { isLoftInterior13Asset } from "../models/loftInterior13";
 import { isCornerHotelAccessAsset, usesCornerHotelAccess } from "../models/cornerHotelAccess";
 import { cornerHotelAccessAvailable, useCornerHotelAccessReady } from "../models/cornerHotelAccessArt";
@@ -106,6 +108,7 @@ function download(name: string, contents: string) {
 const palettePieces = new Map(PIECES.map(piece => [piece.id, piece]));
 function paletteAvailable(id: string) {
   const model = palettePieces.get(id)?.model;
+  if (model && isModernHouse16(model.asset)) return house16Available();
   if (model && isCornerHotelAccessAsset(model.asset)) return cornerHotelAccessAvailable();
   if (model && (isLoftInterior13Asset(model.asset) || model.asset.startsWith("gray-house-"))) return assetAvailable(modelAsset(model.asset)!.lods[0].url);
   if (id === "prefab-" + SHOPPING_MALL_ID) return shoppingMallAvailable();
@@ -174,6 +177,8 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
   const directObjects = useMemo(() => doc ? scopeObjects(doc, validScope) : [], [doc, validScope]);
   const path = useMemo(() => doc ? scopePath(doc, validScope) : [], [doc, validScope]);
   const item = doc?.objects.find(object => object.id === s.selected);
+  const hinge = house16Door(item, doc?.objects ?? []);
+  const houseReady = useHouse16Ready();
   const kind = doc ? scopeChildKind(doc, validScope) : null;
   const installed = useInstalledTransportPieces();
   const mallReady = useShoppingMallReady(usesShoppingMall(doc?.objects) || (panel === "catalog" && (catalog === "all" || catalog === "buildings")));
@@ -184,7 +189,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
       if (!piece || !catalogMatches(piece, catalog)) return false;
       return (piece.model?.asset === SHOPPING_MALL_ID ? mallReady : paletteAvailable(entry.id));
     },
-  }).map(entry => palettePieces.get(entry.id)!), [panel, catalog, search, installed, mallReady, cornerHotelReady]);
+  }).map(entry => palettePieces.get(entry.id)!), [panel, catalog, search, installed, mallReady, cornerHotelReady, houseReady]);
   const cancelImport = useCallback(() => { importSequence.current++; }, []);
   useEffect(() => {
     const generation = persistenceGeneration;
@@ -745,6 +750,10 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
             })}
           </div>
           <label className="ww-field">Construction level<select aria-label="Construction level" value={s.placementLevel} onChange={event => s.setPlacementLevel(event.target.value as typeof s.placementLevel)}>{LAYOUT_LEVELS.map(level => <option key={level.id} value={level.id}>{level.label} · {level.elevation}m</option>)}</select></label>
+          {item && hinge && <div className="ww-action-row" role="group" aria-label="Door position">
+            <WorldButton disabled={item.locked} onPress={() => layoutAction(() => s.update({ yaw: hinge.open }))}>Open door</WorldButton>
+            <WorldButton disabled={item.locked} onPress={() => layoutAction(() => s.update({ yaw: hinge.closed }))}>Close door</WorldButton>
+          </div>}
           <WorldButton label="Snap selected piece to construction level" disabled={!item || item.locked} onPress={() => layoutAction(() => {
             if (item) s.update({ position: [item.position[0], layoutLevel(s.placementLevel).elevation, item.position[2]] });
           })}>Snap Height to Level</WorldButton>

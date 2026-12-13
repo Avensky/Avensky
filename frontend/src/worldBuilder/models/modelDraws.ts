@@ -3,6 +3,7 @@ import { prepareGarageDisplay } from "../../game/preview/prepareGarageDisplay";
 import type { ModelAsset } from "./modelCatalog";
 import { authoredModelRole, buildingRole, garageRole, isGarageModule, type ModelRole } from "./modelRoles";
 import { isLandingStageAsset, landingStageRole } from "./landingStageModel";
+import { isModernHouse16 } from "./modernHouse16.ts";
 import { isLoftInterior13Asset } from "./loftInterior13.ts";
 
 export type ModelDraw = { role: ModelRole; geometry: BufferGeometry; material: Material };
@@ -37,6 +38,9 @@ export function modelDraws(scene: Object3D, a: ModelAsset): ModelDraw[] {
     .multiply(
       new Matrix4().makeScale(a.source_scale, a.source_scale, a.source_scale),
     );
+  // The standalone house opens assembled in a viewer. In the builder the
+  // placement supplies each root transform, including each door's pivot.
+  if (isModernHouse16(a.id)) normalize.multiply(source.matrixWorld.clone().invert());
   if (a.normalization === "named-node-bounds") {
     if (!a.source_node) throw Error("A named-node model requires its registered root");
     const bounds = new Box3().setFromObject(source, true);
@@ -81,7 +85,7 @@ export function modelDraws(scene: Object3D, a: ModelAsset): ModelDraw[] {
         a.normalization === "named-node-bounds"
           ? "walls"
           : a.render_roles === "mesh-extras" || isLoftInterior13Asset(a.id)
-          ? authoredModelRole(node.userData.avenskyRole)
+          ? authoredModelRole(node.userData.avenskyRole ?? (isModernHouse16(a.id) ? node.parent?.userData.avenskyRole : undefined))
           : classifyByFace || key === "basefull" || key === "basesol"
           ? null
           : garageRole(name, 0, 0);

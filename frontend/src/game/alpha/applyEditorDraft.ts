@@ -6,6 +6,8 @@ import { useWorldProjectStore } from "../../worldBuilder/state/worldProjectStore
 import { mapExport } from "../../worldBuilder/document/mapDocument";
 import { assertShoppingMallReady } from "../../worldBuilder/models/shoppingMallCatalog";
 import { shoppingMallAvailable } from "../../worldBuilder/models/shoppingMallArt";
+import { includesHouse16 } from "../../worldBuilder/models/modernHouse16";
+import { house16Delivered } from "../../worldBuilder/models/modernHouse16Art";
 import { assertCornerHotelAccessReady } from "../../worldBuilder/models/cornerHotelAccess";
 import { cornerHotelAccessAvailable } from "../../worldBuilder/models/cornerHotelAccessArt";
 import { encodeEditorApplyRequest, needsInstalledEditorBase } from "../../worldBuilder/document/editorApplyRequest";
@@ -16,6 +18,8 @@ export async function applyEditorDraft(worldId?: number, testVehicle?: string, r
   const source = useBuilderStore.getState().doc;
   const layout = useLayoutStore.getState().doc;
   if (!source || layout?.map_id !== source.map_id) throw Error("Load a matching editor world first.");
+  if (includesHouse16(layout.objects) && !house16Delivered())
+    throw Error("House 16 is available in the editor only. Live testing needs the private model release.");
   assertShoppingMallReady(layout.objects, shoppingMallAvailable());
   assertCornerHotelAccessReady(layout.objects, cornerHotelAccessAvailable());
   if (worldId !== undefined && worldId === useSocialStore.getState().view?.main_world_id &&
