@@ -10,8 +10,10 @@ import { modelAsset } from "../frontend/src/worldBuilder/models/modelCatalog.ts"
 import { searchWorldProps } from "../frontend/src/worldBuilder/props/worldPropCatalog.ts";
 
 const read = file => JSON.parse(readFileSync(new URL("../" + file, import.meta.url), "utf8"));
-const approved = collectApprovedPrivateAssets(read("frontend/scripts/staging-private-asset-catalogs.json").map(read));
+const registered = collectApprovedPrivateAssets(read("frontend/scripts/staging-private-asset-catalogs.json").map(read));
 const pending = collectApprovedPrivateAssets([read("frontend/scripts/staging-loft-interior-13.json")]);
+// Keep the unavailable-candidate cases independent of the now-active release.
+const approved = Object.fromEntries(Object.entries(registered).filter(([url]) => !pending[url]));
 const props = searchWorldProps("");
 const definition = id => {
   const prop = props.find(prop => prop.id === "prefab-" + id);
@@ -30,12 +32,17 @@ const collect = overrides => collectWorldDeliveryScope({
   ...overrides,
 });
 
-test("the installed scope excludes pending loft definitions without losing active assets", () => {
+test("the installed scope includes the verified loft revision without losing existing active assets", () => {
   const scope = collectWorldDeliveryScope();
   assert.ok(scope.length > 0);
   assert.ok(scope.some(row => row.url === arcade.lods[0].url));
-  assert.ok(scope.every(row => !pending[row.url]));
-  assert.ok(Object.keys(pending).every(url => !approved[url]), "The pending manifest must remain outside the active registry");
+  const loftRows = scope.filter(row => pending[row.url]);
+  assert.equal(loftRows.length, 14);
+  assert.equal(loftRows.reduce((total, row) => total + row.size, 0), 29_039_800);
+  for (const row of loftRows) {
+    assert.deepEqual({ sha256: row.sha256, size: row.size }, pending[row.url]);
+    assert.deepEqual(registered[row.url], pending[row.url]);
+  }
   const installed = read("frontend/src/store/selection/generated/maps.json");
   assert.deepEqual(installedWorldLayouts().map(layout => layout.map_id), installed.filter(({ id }) =>
     read(`avenlab-server/src/assets/blocks/${id}_colliders.json`).authored_layout).map(({ id }) => id));

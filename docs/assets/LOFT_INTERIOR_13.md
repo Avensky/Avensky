@@ -22,17 +22,18 @@ apply. Repeated sofas and dining chairs share their model resources. The kit can
 be added to a draft or an existing building scope. A new empty loft draft is
 nonrepeating and uses the measured floor instead of an additional ground plane.
 
-The pending private asset manifest is deliberately **not** registered in
-`frontend/scripts/staging-private-asset-catalogs.json`. Builds without verified
-loft assets disable new placement and keep safe measured proxies for restored
-drafts. A code deployment does not establish that the commercial models are
-available to players.
+All fourteen private GLBs have now passed complete GET/byte-count/SHA-256
+readback, and this focused activation registers their exact manifest in
+`frontend/scripts/staging-private-asset-catalogs.json`. See the
+[publication receipt and activation record](LOFT_PUBLICATION.md). Builds without
+the installed release still disable new placement and keep safe measured
+proxies for restored drafts. Authenticated staging requests and visual/device
+acceptance remain unverified; the source change does not install a host building.
 
-The delivery audit permits an unplaced candidate definition only when its URL
-and SHA-256 match the pending manifest exactly. Canonical installed world
-placements and their fallback dependencies are checked first and remain strict:
-an actual placed loft cannot pass with missing private registrations. This
-keeps candidate authoring separate from an installed-world delivery receipt.
+The delivery audit now includes the fourteen registered Loft objects. Its
+unavailable-candidate regression cases still require an exact candidate URL
+and SHA-256. Canonical installed world placements and fallback dependencies
+remain strict: an actual placed loft cannot pass with a missing registration.
 
 ## Measured conversion
 
@@ -171,9 +172,10 @@ current authored-layout runtime.
 
 The focused [Loft publication procedure](LOFT_PUBLICATION.md) prepares the exact
 fourteen-object release through the existing private staging publisher. Its
-workflow is manual-only and remains inactive pending destination approval. It
-does not register the release or install a host building. Local source validation,
-encrypted authorization, complete remote readback and activation remain distinct.
+workflow is manual-only. The owner-approved run and complete remote readback
+are recorded in the publication procedure; this activation changes only the
+registered release. Source validation, authorization, remote readback and
+runtime acceptance remain distinct, and no host building is installed here.
 
 Run Blender on the private source without changing the original:
 
@@ -196,13 +198,11 @@ python3 scripts/assets/staging_upload.py \
   --server-identity --upload --verify-remote
 ```
 
-This command requires execution on an already connected writer host; the flag
-does not establish a server connection. This preparation environment has no
-connected writer identity or operator connection, and its direct bucket probe
-did not establish a transfer path. The existing staging role and bucket do not
-need to be recreated. Keep the manifest pending until complete readbacks are
-recorded, then activate it in a focused change and inspect authenticated staging
-requests separately.
+This alternative command requires an already connected writer host; the flag
+does not establish a server connection. The completed publication used the
+existing staging role's encrypted tickets and the focused Loft sender instead.
+Its full readbacks support the registry change; authenticated staging requests
+still need a separate check.
 
 For production-renderer review on an export host with Chromium available:
 
