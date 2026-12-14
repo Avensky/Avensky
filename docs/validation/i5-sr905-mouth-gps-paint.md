@@ -46,3 +46,38 @@ two-player recovery and physical-device evidence remain open. Road Integration
 owns any candidate change and the authorized integrator keeps this release
 inactive. Independent Validation's separate Coronado 4600→4602 original-input
 repeat still awaits the original trace and authorized native runner.
+
+## Lane 4158 against its assigned receiver
+
+Validation parent `ec32f1e1a2b431d115470b4678a9c3fdbe149a1a`.
+The subsequent Road Integration fixture at
+`82d10a7486f7d68ab8e28fb2cb4b9675c7c43eff` includes ten revised navigation
+lanes on the same installed map and graph input. The independent check clips
+lane 4158 to each triangle of its assigned pavement, `bi-sr905-0`, checks full
+longitudinal coverage, and evaluates the signed GPS-minus-pavement height at
+each clipped endpoint. The height difference varies linearly within a face,
+so this captures a peak between regularly spaced sample points.
+
+| Input | Position along lane at worst offset | GPS minus pavement |
+| --- | ---: | ---: |
+| Installed source control | 65.4854% | −7.710 mm |
+| Disposable fitted receiver and revised GPS | 61.6705% | −33.047 mm |
+
+At fitted X 1135.434382, Z 2052.863455, GPS Y is 7.067433 m and pavement Y
+is 7.100480 m. The maximum absolute offset increases by 25.337 mm over the
+control. Both triangles meet with continuous longitudinal coverage. These
+coordinates and elevations are in game space.
+
+From the validation checkout with Node 24:
+
+```sh
+git fetch --depth=1 origin f786ff72879b2acc134aae3755ae703cfd0e4f34 82d10a7486f7d68ab8e28fb2cb4b9675c7c43eff
+node --test scripts/validation/i5-sr905-lane-4158.test.mjs
+```
+
+Two offline tests passed: a synthetic inter-sample crest and gap control, and
+the pinned candidate/control measurement. The test binds the complete
+collision/navigation input and replacement digests. Road Integration owns
+the next change to the lane or fitted receiver. Independent Validation can
+check its successor against the same control. The Coronado stock-BRZ replay
+still requires its original trace and authorized native runner.
