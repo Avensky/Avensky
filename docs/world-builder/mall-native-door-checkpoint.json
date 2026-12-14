@@ -2,7 +2,14 @@
   "schemaVersion": 1,
   "runId": "mall-ge02-static-partition-20261214T0226Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-ge02-cook-install-20261214T0326Z",
+    "milestone": "inactive candidate static/leaf cooking and fixture installation",
+    "leaseExpiresAt": "2026-12-14T04:15:00Z",
+    "worktree": "isolated GitHub branch; connector source-only",
+    "pullRequest": 625,
+    "baseHead": "2356fc5dd06b25cfbc74fe638ccbdfa2b340744a"
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "1999276c556ef94037a1383e82f932031f7e913ec7154e7b1052ade3432ad0a4",
   "centerAcceptanceChanged": false,
@@ -65,13 +72,13 @@
       "closedFloat32CoordinatesExact": true
     },
     "newFixture": {
-      "head": "a98eeb33f7ca616194b8a38ccbb66f12d14d18f3",
+      "head": "2356fc5dd06b25cfbc74fe638ccbdfa2b340744a",
       "files": [
         "avenlab-server/src/world/shopping_mall.rs",
         "avenlab-server/src/world/shopping_mall_door.rs"
       ],
-      "status": "authored; native CI not yet confirmed",
-      "run": 49198764017,
+      "status": "passed",
+      "run": 49198894127,
       "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
       "mutationControls": [
         "floor/roof face order",
@@ -81,7 +88,10 @@
         "role order",
         "changed leaf geometry",
         "wrong original descriptor digest"
-      ]
+      ],
+      "job": 151351551334,
+      "passed": 5,
+      "failed": 0
     }
   },
   "coverage": {
