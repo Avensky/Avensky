@@ -227,3 +227,13 @@ Every receipt identifies source revision, world/content hash, test command,
 environment, measured result, evidence type, remaining gate and next owner.
 Staging publication, native movement, rendered captures and physical-device
 measurements are separate claims.
+
+### IW1 native reconnect timing
+
+The opt-in U4 reconnect fixture records prepare, abort and commit durations
+with live native body/collider counts. Its successor measurement runs eight
+warmup steps followed by 64 timed Rapier steps on the committed five-body,
+five-collider union. The receipt reports total, mean, minimum and maximum
+wall-clock nanoseconds. This fixture measurement does not activate regional
+collision eviction in the installed world. Allocation-backed memory remains
+a separate native measurement.

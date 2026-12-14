@@ -518,12 +518,46 @@ fn regional_readiness_pending_holder_aborts_reconnect_and_replacement() {
         committed.final_bodies, committed.final_colliders), (5, 0, 5, 5));
     assert_eq!(residency.references(6), 1,
         "the east reader retains the shared bridge after the west sector receipt is cleared");
+    let mut pipeline = PhysicsPipeline::new();
+    let mut broad_phase = DefaultBroadPhase::new();
+    let mut narrow_phase = NarrowPhase::new();
+    let mut ccd = CCDSolver::new();
+    let gravity = vector![0.0, -9.81, 0.0];
+    let parameters = IntegrationParameters {
+        dt: SIMULATION_DT,
+        ..IntegrationParameters::default()
+    };
+    let mut tick = || {
+        let started = Instant::now();
+        pipeline.step(&gravity, &parameters, &mut islands, &mut broad_phase,
+            &mut narrow_phase, &mut bodies, &mut colliders, &mut joints,
+            &mut multibody, &mut ccd, Some(&mut queries), &mut (), &());
+        started.elapsed().as_nanos()
+    };
+    for _ in 0..8 { tick(); }
+    let samples: Vec<_> = (0..64).map(|_| tick()).collect();
+    let tick_total: u128 = samples.iter().sum();
+    let tick_min = *samples.iter().min().unwrap();
+    let tick_max = *samples.iter().max().unwrap();
+    drop(tick);
+    assert!(tick_total < std::time::Duration::from_secs(5).as_nanos(),
+        "steady U4 native steps exceeded the fixture safety ceiling");
+    assert_eq!((bodies.len(), colliders.len()), (5, 5),
+        "steady native steps preserve the committed residency union");
     // Write one receipt to the runner log even with libtest output capture enabled.
     let phase = |(ns, bodies, colliders): (u128, usize, usize)| serde_json::json!({
         "elapsedNs": u64::try_from(ns).unwrap(), "liveBodies": bodies, "liveColliders": colliders
     });
     writeln!(std::io::stderr().lock(), "IW1_U4_RECONNECT {}", serde_json::json!({
         "prepare": phase(prepare), "abort": phase(abort), "commit": phase(commit),
-        "bridgeSourceIndex": 6, "committedBridgeReaders": residency.references(6)
+        "bridgeSourceIndex": 6, "committedBridgeReaders": residency.references(6),
+        "steadyTick": {
+            "warmupSteps": 8, "sampleSteps": samples.len(),
+            "totalNs": u64::try_from(tick_total).unwrap(),
+            "meanNs": u64::try_from(tick_total / samples.len() as u128).unwrap(),
+            "minNs": u64::try_from(tick_min).unwrap(),
+            "maxNs": u64::try_from(tick_max).unwrap(),
+            "liveBodies": bodies.len(), "liveColliders": colliders.len()
+        }
     })).unwrap();
 }
