@@ -53,7 +53,7 @@ export function chassisProbe(R, heading) {
   };
 }
 
-function probe(world,R,start,end) {
+function probe(world,R,start,end,recordFailure = false) {
   const length = Math.hypot(end.x-start.x,end.z-start.z);
   const dx = (end.x-start.x)/length, dz = (end.z-start.z)/length;
   const intervals = Math.ceil(length/.1);
@@ -64,6 +64,7 @@ function probe(world,R,start,end) {
   const owners = Object.fromEntries(wheels.map(([name])=>[name,{}]));
   let minimumDroopMargin = null;
   let posesBeyondDroop = 0;
+  let firstFailure;
   const cast = (x,y,z) => {
     const ray = new R.Ray({x,y,z},{x:0,y:-1,z:0});
     const hit = world.castRayAndGetNormal(ray,6,true,undefined,undefined,undefined,undefined,c => c.parent().isFixed());
@@ -101,10 +102,12 @@ function probe(world,R,start,end) {
       }
       peakAxleHeightDifferenceM=Math.max(peakAxleHeightDifferenceM ?? 0,
         Math.abs(hits[0].y-hits[1].y),Math.abs(hits[2].y-hits[3].y));
+    } else if (recordFailure && !firstFailure) {
+      firstFailure = {i,x,z,center,wheels:Object.fromEntries(hits.map((hit,j)=>[wheels[j][0],hit]))};
     }
   }
   return {lengthM:length,poses:intervals+1,supportedPoses,chassisSamples,minimumChassis,
-    posesBeyondDroop,minimumDroopMargin,peakAxleHeightDifferenceM,owners};
+    posesBeyondDroop,minimumDroopMargin,peakAxleHeightDifferenceM,owners,...(firstFailure && {firstFailure})};
 }
 
 // One stationary recovery query at the midpoint of the 4290 -> 4158 chord.
@@ -253,9 +256,7 @@ export function withExitTaper(fitted, report) {
   return [...fitted,report.patch];
 }
 
-export async function compareSupport(sourceRoot, receipt, profile, grade, apron, strip) {
-  const taper = strip?.fixtureId === taperId ? strip : undefined;
-  const shoulder = taper ? undefined : strip;
+async function loadProbeInputs(sourceRoot) {
   const git = (...args)=>execFileSync('git',['-C',sourceRoot,...args],{encoding:'utf8'}).trim();
   assert.equal(git('rev-parse','HEAD'),sourceRevision);
   assert.equal(git('diff','--name-only','HEAD','--','frontend','avenlab-server/src/assets/models'),'');
@@ -267,6 +268,39 @@ export async function compareSupport(sourceRoot, receipt, profile, grade, apron,
   };
   const map=load('blocks/binational_practice_colliders.json','afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9');
   const nav=load('navigation/binational_practice.json','361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f');
+  const require=createRequire(resolve(sourceRoot,'frontend/package.json'));
+  const R=require('@dimforge/rapier3d-compat');
+  await R.init();
+  assert.equal(R.version(),'0.12.0');
+  const {makeWorld}=await import(pathToFileURL(resolve(sourceRoot,'frontend/tests/fixtures/threeCityCollisionWorld.mjs')).href);
+  return {objects:map.authored_layout.objects,nav,R,makeWorld};
+}
+
+const arcDigest = 'd7fcb6e692739e41a82d04df202137c91ea52ca31292b660acd4fcb599779f21';
+
+export async function probeEarlyArc(sourceRoot, fit, arc) {
+  assert.equal(hash(JSON.stringify(arc)), arcDigest, 'unexpected early truck arc');
+  const {objects, nav, R, makeWorld} = await loadProbeInputs(sourceRoot);
+  assert.ok(nav.lanes[3602].next.includes(4290));
+  // The plan-only arc supplies no longitudinal elevation. Use the pinned
+  // west receiver endpoint as the height reference for the bounded rays.
+  const centers = arc.rows.map(([a,b]) => ({
+    x:(a[0]+b[0])/2, y:arc.receiverY, z:(a[1]+b[1])/2,
+  }));
+  const results = {sourceRevision,arcDigest,candidateDigest,rayOriginY:arc.receiverY+2};
+  for (const [name, placements] of [['installed',objects],['fitted',substituteCandidate(objects,fit)]]) {
+    const world = makeWorld({objects:placements});
+    try {
+      results[name] = centers.slice(1).map((end,i) => probe(world,R,centers[i],end,true));
+    } finally { world.free(); }
+  }
+  return results;
+}
+
+export async function compareSupport(sourceRoot, receipt, profile, grade, apron, strip) {
+  const taper = strip?.fixtureId === taperId ? strip : undefined;
+  const shoulder = taper ? undefined : strip;
+  const {objects, nav, R, makeWorld} = await loadProbeInputs(sourceRoot);
   const ramp=nav.lanes[4290], east=nav.lanes[4158];
   assert.ok(ramp.next.includes(4158) && ramp.road==='bi-i5-905-ramp-0' && east.road==='bi-sr905-0');
   let chord=profile ? incomingRampChord(nav,profile) :
@@ -276,12 +310,6 @@ export async function compareSupport(sourceRoot, receipt, profile, grade, apron,
     assert.equal(hash(JSON.stringify(grade)),gradeDigest,'unexpected exit-grade input');
     chord=feederApproach(nav.lanes[3600],grade);
   }
-  const require=createRequire(resolve(sourceRoot,'frontend/package.json'));
-  const R=require('@dimforge/rapier3d-compat');
-  await R.init();
-  assert.equal(R.version(),'0.12.0');
-  const {makeWorld}=await import(pathToFileURL(resolve(sourceRoot,'frontend/tests/fixtures/threeCityCollisionWorld.mjs')).href);
-  const objects=map.authored_layout.objects;
   const results={};
   const fitted = substituteCandidate(objects,receipt);
   if (apron) assert.ok(grade, 'use the paired feeder approach for the apron comparison');
@@ -330,7 +358,14 @@ export async function compareSupport(sourceRoot, receipt, profile, grade, apron,
     gradeDigest:grade ? gradeDigest : undefined,lanes:chord.lanes,...results};
 }
 
-if (import.meta.main) {
+if (import.meta.main && process.argv[2] === '--early-arc') {
+  assert.equal(process.argv.length,6,'expected main checkout, receiver fit JSON and earlier arc JSON');
+  const report = await probeEarlyArc(resolve(process.argv[3]),JSON.parse(readFileSync(process.argv[4])),
+    JSON.parse(readFileSync(process.argv[5])));
+  console.log(JSON.stringify(report,null,2));
+  if (report.fitted.some(p => p.supportedPoses !== p.poses || p.posesBeyondDroop ||
+    p.chassisSamples !== p.poses || !(p.minimumChassis?.clearanceM > 0))) process.exitCode=1;
+} else if (import.meta.main) {
   assert.ok([4,5,6,7,8].includes(process.argv.length),'expected main checkout, fit JSON, optional profile, exit-grade, apron and shoulder or taper JSON in order');
   const report=await compareSupport(resolve(process.argv[2]),JSON.parse(readFileSync(process.argv[3])),
     process.argv[4] ? JSON.parse(readFileSync(process.argv[4])) : undefined,

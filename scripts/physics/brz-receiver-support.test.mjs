@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {probeEarlyArc} from './brz-receiver-support.mjs';
 import {createRequire} from 'node:module';
 import {apronApproach,chassisProbe,droopMarginM,feederApproach,incomingRampChord,recoveryOccupancy,stripMidline,substituteCandidate,supported,withExitTaper,withTransitionApron} from './brz-receiver-support.mjs';
 
@@ -125,4 +126,9 @@ test('a profiled handoff requires the pinned road overlay contents',()=>{
     navigationOverlaySha256:'bfdf291f13e739fc34660d3c0f8d4f81560fac94b408ee4b7bb1d32c4ca167e0',
     overlay:{replaceLanes:[]}};
   assert.throws(()=>incomingRampChord({lanes:[]},profile),{code:'ERR_ASSERTION'});
+});
+test('a different turn footprint cannot be replayed under the earlier arc identity',async()=>{
+  await assert.rejects(probeEarlyArc('.',{},{
+    fixtureId:'south-bay-i5-sr905-early-truck-arc-v1',sourceAdjacency:[3602,4290],rows:[],
+  }),/unexpected early truck arc/);
 });

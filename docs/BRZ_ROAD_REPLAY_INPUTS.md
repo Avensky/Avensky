@@ -308,3 +308,44 @@ exited 1 as expected on the candidate. Changes are the support probe, its
 tests and this checkpoint. The upright reach result isolates the final climb
 for the road owner. A settled, pitched, moving chassis requires a native
 replay on eligible geometry. Physical-control and two-player tow gates remain open.
+
+### Lane 3602 to 4290 on the earlier receiver arc
+
+Vehicle parent `0348a6e5a756dbba81784bbdc5a4836dd498e463`. Road fixture
+`south-bay-i5-sr905-early-truck-arc-v1` at `fd26bd6dccb8b77a9d4be8bab6e96edddf403da4`
+uses main `f786ff72879b2acc134aae3755ae703cfd0e4f34` and the
+`binational_practice` collision SHA-256
+`afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`.
+The arc defines plan coordinates only. The vehicle fixture samples its
+32 chords facing forward in the full installed source and again with the
+two fitted receiver replacements. Each chord includes its own endpoints.
+Fixed rays start at game Y 7.657663 m with 6 m reach.
+
+| Stationary stock-BRZ query | Installed | Fitted |
+| --- | ---: | ---: |
+| Poses passing the center and four-wheel recovery screen | 241 / 352 | 241 / 352 |
+| Minimum full-droop margin among passing poses | +28.86 mm | +18.88 mm |
+| Minimum upright chassis cast distance among passing poses | 0.480 m | 0.481 m |
+
+First fitted failure, zero-based chord 3, sample 7: center X/Z
+(1086.783005, 2092.794316) on `bi-i5-0-1` at Y 4.618116 m. The
+front −X wheel ray hits `binational-land-16-38` at Y 2.336552 m. The
+other three rays hit the freeway. The JSON retains all four wheel witnesses
+at the first failure on each affected chord. The surface fit leaves 111
+poses outside the recovery screen. This measures synthetic upright poses.
+Native suspension, control and recovery during driving remain open.
+
+With the road generator at the SHA above, main available in its Git history,
+and REPLAY_SOURCE the clean pinned main checkout with locked frontend dependencies:
+
+```sh
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-receiver-turn.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --early-truck-arc) > early-arc.json
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-receiver-fit.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34) > receiver-fit.json
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs --early-arc "$REPLAY_SOURCE" receiver-fit.json early-arc.json
+```
+
+Thirteen focused tests passed. The measurement printed its receipt and exited
+1 on candidate support. Changes cover this checkpoint, the probe and its
+focused test. Road Integration owns the continuous taper pavement. The next
+vehicle check is a matched rerun at the failing chord on that replacement.
