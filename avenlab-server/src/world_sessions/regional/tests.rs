@@ -509,6 +509,6 @@ fn regional_readiness_pending_holder_aborts_reconnect_and_replacement() {
     assert!(!pending.is_pending());
     assert_eq!((committed.added.len(), committed.removed.len(),
         committed.final_bodies, committed.final_colliders), (5, 0, 5, 5));
-    assert_eq!(residency.references(6), 2,
-        "the current union still deduplicates the shared bridge after reconnect");
+    assert_eq!(residency.references(6), 1,
+        "the east reader retains the shared bridge after the west sector receipt is cleared");
 }
