@@ -200,7 +200,7 @@
     "runId": "iw1-readiness-adapter-20261214T0155-0800",
     "claimedAt": "2026-12-14T09:55:31Z",
     "claimExpiresAt": "2026-12-14T12:30:00Z",
-    "status": "source-implemented-native-ci-pending",
+    "status": "source-repaired-native-ci-pending",
     "branch": "pipeline/world-core-streaming-iw1",
     "pullRequest": 626,
     "parentRevision": "642f447193b459368210f7cf501899b04c7b7e69",
@@ -225,7 +225,10 @@
       "localToolchain": "cargo and rustc unavailable in this workspace",
       "requiredRunner": "existing three-cities-server CI runner",
       "priorExactHead": "642f447193b459368210f7cf501899b04c7b7e69 passed placement, deployment isolation and mall-native checks; its multiplayer workflow was still running when this successor began",
-      "status": "readiness-adapter regression pending exact-head workflow"
+      "failedHead": "ec0327525c6a02a8a356580845285332241b1b2d",
+      "failure": "workflow 49259674892 compiled the adapter and ran 53 passing regional tests, then exposed that the new regression asserted presentation-sector mutation instead of native swept-body prewarm",
+      "repair": "the regression now keeps presentation on u4-west, proves the 72 m/s authoritative one-tick sweep independently selects east native collision, and proves a rejected release cannot drop that selected support",
+      "status": "repaired readiness-adapter regression pending exact-head workflow"
     },
     "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
     "nextSmallestAction": "Run the exact-head native regional suite, then let an explicit opt-in runtime owner prepare and commit these validated readers around readiness receipts while retaining the complete production collision world."

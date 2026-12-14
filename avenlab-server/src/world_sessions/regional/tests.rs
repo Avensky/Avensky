@@ -316,17 +316,21 @@ fn regional_readiness_adapts_two_vehicle_sweeps_to_native_collision_readers() {
 
     place(&mut world, "driver", -3.2, -2.0, 90.0);
     let driver_body = world.physics.vehicles["driver"].body;
-    world.physics.bodies[driver_body].set_linvel(vector![36.0, 0.0, 0.0], true);
-    world.refresh_regional_actor("driver");
+    world.physics.bodies[driver_body].set_linvel(vector![72.0, 0.0, 0.0], true);
     let approaching = world.regional_collision_lifecycle_readers().unwrap();
     let driver_reader = approaching.iter().find(|reader| reader.id == "driver").unwrap();
-    assert_eq!(driver_reader.sector_ids, vec!["u4-east", "u4-west"],
-        "native prewarm follows authoritative approach coverage before client admission");
+    assert_eq!(driver_reader.sector_ids, vec!["u4-west"],
+        "native collision prewarm must not depend on client presentation claims");
+    let approaching_selected = index.lifecycle_readers(manifest, approaching.clone()).unwrap();
+    assert!(approaching_selected.iter().find(|(id, _)| id == "driver").unwrap().1.contains(&4),
+        "the authoritative vehicle sweep prewarms east collision before presentation admission");
 
     let rejected = ready(&mut world, "driver", &mut driver_rx, 2, &["u4-east"]);
     assert_eq!(rejected["ok"], false);
-    assert_eq!(world.regional_collision_lifecycle_readers().unwrap(), approaching,
-        "a rejected presentation release cannot change native lifecycle inputs");
+    let rejected_selected = index.lifecycle_readers(manifest,
+        world.regional_collision_lifecycle_readers().unwrap()).unwrap();
+    assert_eq!(rejected_selected, approaching_selected,
+        "a rejected presentation release cannot drop native lifecycle support");
 
     world.detach("peer");
     let detached = world.regional_collision_lifecycle_readers().unwrap();
