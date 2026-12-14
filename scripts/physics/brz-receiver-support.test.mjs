@@ -1,7 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createRequire} from 'node:module';
-import {chassisProbe,droopMarginM,incomingRampChord,recoveryOccupancy,substituteCandidate,supported} from './brz-receiver-support.mjs';
+import {chassisProbe,droopMarginM,feederApproach,incomingRampChord,recoveryOccupancy,substituteCandidate,supported} from './brz-receiver-support.mjs';
+
+test('feeder poses start a chassis length before the earliest overlap and follow the directed lane',()=>{
+  const lane={road:'feeder',start:{x:0,y:0,z:20},end:{x:0,y:2,z:0}};
+  const grade={revision:'f786ff72879b2acc134aae3755ae703cfd0e4f34',movement:[3600,4290],freeway:{id:'feeder'},
+    collisionOverlaySha256:'09c56630774320a0aaeaee809fdc0ecb1e0ecf05619e0a7b4fc32d20e071c7aa',
+    navigationOverlaySha256:'bfdf291f13e739fc34660d3c0f8d4f81560fac94b408ee4b7bb1d32c4ca167e0',
+    approachEntries:[{fraction:.8,plan:[0,4]},{fraction:.5,plan:[0,10]}]};
+  const path=feederApproach(lane,grade);
+  assert.ok(Math.abs(path.control[0].z-14.24)<1e-8);
+  assert.ok(Math.abs(path.control[0].y-.576)<1e-8);
+  assert.deepEqual(path.control[1],lane.end);
+  assert.deepEqual(path.control,path.candidate);
+  grade.approachEntries[1].plan=[0,12];
+  assert.throws(()=>feederApproach(lane,grade),/outside feeder/);
+});
 
 test('upright BRZ can pass a recovery ray while the tire cannot reach at full droop',()=>{
   assert.equal(droopMarginM(0,0),.065);

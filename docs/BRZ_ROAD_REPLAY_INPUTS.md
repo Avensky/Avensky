@@ -142,3 +142,44 @@ node scripts/physics/brz-receiver-support.mjs "$REPLAY_SOURCE" receiver-fit.json
 
 Six focused Node tests passed. Changed files are the BRZ support probe, its
 focused test and this checkpoint. No tuning or towing behavior changed.
+
+### Stock BRZ approaching the west receiver on lane 3600
+
+Driving parent `86f8a06bb18a1a6a55289b3683bcf48a6ff78731`. Road
+Integration's exit-grade fixture at `fe37e968a01e4c5c00332b9d6a662388882fcf66`
+locates the first overlapping pavement 6.282 m before the feeder lane ends.
+The new optional input starts the wheel query one stock chassis length
+(4.24 m) farther upstream and follows lane 3600 to its end. Each variant
+uses the same 107 stations in each orientation, with the upright chassis
+height determined by the center pavement ray and the stock suspension sag.
+
+| Result over the 10.522 m approach | Forward | Reverse-facing |
+| --- | ---: | ---: |
+| Poses with four recovery-ray hits | 107/107 | 107/107 |
+| Poses exceeding full wheel extension | 17 | 19 |
+| Largest wheel-reach deficit | 256.83 mm | 256.58 mm |
+| Minimum chassis clearance | 187.76 mm | 190.25 mm |
+
+These measurements matched between current-main source and the fitted
+candidate. At X 1066.058, Z 2091.786, the center ray selected
+`bi-sr905-west-0` at Y 4.914 m. The forward-facing rear minus-X wheel
+selected `bi-i5-0-1` at Y 4.592 m. Road Integration owns the approach
+transition; repeat on its revised geometry. A dynamic chassis may pitch
+and roll. Native wheel contact, human controls and recovery remain open.
+
+From the Driving checkout with Node 24, Rapier 0.12.0 and the pinned main
+source checkout described above, set ROAD_TOOLS to the exact road revision
+above with the world commit fetched:
+
+```sh
+world=f786ff72879b2acc134aae3755ae703cfd0e4f34
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-receiver-fit.mjs "$world") > receiver-fit.json
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-profiled-navigation.mjs "$world") > profiled-navigation.json
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-exit-grade.mjs "$world") > exit-grade.json
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs "$REPLAY_SOURCE" receiver-fit.json profiled-navigation.json exit-grade.json
+```
+
+Seven focused tests passed. The final command printed the full receipt and
+exited 1 on the wheel-reach gate. The support probe, its focused test and
+this checkpoint are the changed files.

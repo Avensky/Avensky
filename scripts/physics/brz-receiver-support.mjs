@@ -89,7 +89,8 @@ function probe(world,R,start,end) {
       if (margins.some(margin => margin < 0)) posesBeyondDroop++;
       for (const [index, marginM] of margins.entries()) {
         if (!minimumDroopMargin || marginM < minimumDroopMargin.marginM) {
-          minimumDroopMargin = {marginM, wheel:wheels[index][0], owner:hits[index].id, x, z};
+          minimumDroopMargin = {marginM, wheel:wheels[index][0], owner:hits[index].id,
+            centerOwner:center.id, centerY:center.y, wheelSurfaceY:hits[index].y, x, z};
         }
       }
       const hit = chassis(world,x,center.y,z);
@@ -164,6 +165,7 @@ export function recoveryOccupancy(world, R, start, end) {
 }
 
 const profileDigest = 'bfdf291f13e739fc34660d3c0f8d4f81560fac94b408ee4b7bb1d32c4ca167e0';
+const gradeDigest = 'e70ef8b96be4973935b09df5a9550d85615bb609a9acb8e6fb8233e20908d3e9';
 
 export function incomingRampChord(nav, profile) {
   assert.equal(profile.revision,sourceRevision);
@@ -177,7 +179,29 @@ export function incomingRampChord(nav, profile) {
   return {lanes:[3600,4290],control:[feeder.end,ramp.start],candidate:[feeder.end,fitted.start]};
 }
 
-export async function compareSupport(sourceRoot, receipt, profile) {
+// Start one stock chassis length before the first measured pavement overlap.
+// Both variants share the incoming lane's position and orientation here.
+export function feederApproach(feeder, grade) {
+  assert.equal(grade.revision,sourceRevision);
+  assert.equal(grade.navigationOverlaySha256,profileDigest);
+  assert.equal(grade.collisionOverlaySha256,candidateDigest);
+  assert.deepEqual(grade.movement,[3600,4290]);
+  assert.equal(grade.freeway.id,feeder.road);
+  const length=Math.hypot(feeder.end.x-feeder.start.x,feeder.end.z-feeder.start.z);
+  assert.ok(grade.approachEntries.length>0 && length>0);
+  for (const entry of grade.approachEntries) {
+    assert.ok(entry.fraction>=0 && entry.fraction<=1);
+    for (const [i,key] of ['x','z'].entries()) {
+      const expected=feeder.start[key]+entry.fraction*(feeder.end[key]-feeder.start[key]);
+      assert.ok(Math.abs(entry.plan[i]-expected)<1e-6,'overlap outside feeder');
+    }
+  }
+  const t=Math.max(0,Math.min(...grade.approachEntries.map(e=>e.fraction))-2*2.12/length);
+  const start=Object.fromEntries(['x','y','z'].map(k=>[k,feeder.start[k]+t*(feeder.end[k]-feeder.start[k])]));
+  return {lanes:[3600],control:[start,feeder.end],candidate:[start,feeder.end]};
+}
+
+export async function compareSupport(sourceRoot, receipt, profile, grade) {
   const git = (...args)=>execFileSync('git',['-C',sourceRoot,...args],{encoding:'utf8'}).trim();
   assert.equal(git('rev-parse','HEAD'),sourceRevision);
   assert.equal(git('diff','--name-only','HEAD','--','frontend','avenlab-server/src/assets/models'),'');
@@ -191,8 +215,13 @@ export async function compareSupport(sourceRoot, receipt, profile) {
   const nav=load('navigation/binational_practice.json','361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f');
   const ramp=nav.lanes[4290], east=nav.lanes[4158];
   assert.ok(ramp.next.includes(4158) && ramp.road==='bi-i5-905-ramp-0' && east.road==='bi-sr905-0');
-  const chord=profile ? incomingRampChord(nav,profile) :
+  let chord=profile ? incomingRampChord(nav,profile) :
     {lanes:[4290,4158],control:[ramp.end,east.start],candidate:[ramp.end,east.start]};
+  if (grade) {
+    assert.ok(profile,'feeder approach requires the paired navigation profile');
+    assert.equal(hash(JSON.stringify(grade)),gradeDigest,'unexpected exit-grade input');
+    chord=feederApproach(nav.lanes[3600],grade);
+  }
   const require=createRequire(resolve(sourceRoot,'frontend/package.json'));
   const R=require('@dimforge/rapier3d-compat');
   await R.init();
@@ -216,13 +245,15 @@ export async function compareSupport(sourceRoot, receipt, profile) {
       }
     } finally {world.free();}
   }
-  return {sourceRevision,candidateDigest,profileDigest:profile ? profileDigest : undefined,lanes:chord.lanes,...results};
+  return {sourceRevision,candidateDigest,profileDigest:profile ? profileDigest : undefined,
+    gradeDigest:grade ? gradeDigest : undefined,lanes:chord.lanes,...results};
 }
 
 if (import.meta.main) {
-  assert.ok([4,5].includes(process.argv.length),'expected clean main checkout, fit JSON and optional profiled navigation JSON');
+  assert.ok([4,5,6].includes(process.argv.length),'expected main checkout, fit JSON, optional profile JSON and optional exit-grade JSON');
   const report=await compareSupport(resolve(process.argv[2]),JSON.parse(readFileSync(process.argv[3])),
-    process.argv[4] ? JSON.parse(readFileSync(process.argv[4])) : undefined);
+    process.argv[4] ? JSON.parse(readFileSync(process.argv[4])) : undefined,
+    process.argv[5] ? JSON.parse(readFileSync(process.argv[5])) : undefined);
   console.log(JSON.stringify(report,null,2));
   for (const variant of [report.control,report.candidate]) {
     for (const pose of [variant.forward,variant.reverseFacing]) {
