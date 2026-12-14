@@ -117,6 +117,8 @@ on:
       - 'avenlab-server/src/world/shopping_mall.rs'
       - 'avenlab-server/src/world/shopping_mall_public_fixture.rs'
       - 'avenlab-server/src/world/shopping_mall_replay.rs'
+      - 'avenlab-server/src/world/shopping_mall_door.rs'
+      - 'avenlab-server/src/world/mod.rs'
       - 'frontend/src/world/streetLampBatch.ts'
       - 'frontend/src/world/StreetLampLighting.tsx'
       - 'deploy/staging-access/three-cities-drive.test.mjs'
@@ -329,6 +331,9 @@ jobs:
       - name: Verify private Corner Hotel identity and inactive admission
         if: steps.scope.outputs.server != 'false'
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server world::corner_hotel
+      - name: Verify inactive GE02 door binding and synthetic native hinge
+        if: steps.scope.outputs.server != 'false'
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door
       - name: Verify shared workshop colliders and restored placements
         if: steps.scope.outputs.server != 'false'
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml garage_workshop

@@ -2,13 +2,7 @@
   "schemaVersion": 1,
   "runId": "mall-ge02-native-contract-20261214T0127Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "workClaim": {
-    "runId": "mall-ge02-native-contract-20261214T0127Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-native-door-binding",
-    "leaseExpiresAt": "2026-12-14T02:27:00Z",
-    "branch": "pipeline/mall-ge02-native-door"
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "1999276c556ef94037a1383e82f932031f7e913ec7154e7b1052ade3432ad0a4",
   "centerAcceptanceChanged": false,
@@ -34,7 +28,14 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Source written; native compilation/test pending CI. Local git DNS unavailable and cargo/rustc absent.",
-  "next": "Run ge02_door Rust tests; then atomic installation and authoritative clearance/admission. No staging activation.",
-  "releaseGate": "draft; no production call, private asset upload, staging delivery or center acceptance"
+  "testStatus": "Synthetic native Rust tests authored but not executed locally. Existing cached three-cities-server workflow now explicitly triggers on new module and runs ge02_door; exact CI status must be checked at PR head.",
+  "next": "Inspect PR #625 checks for current head; fix compile/test failures if present, then atomic static semantic validation and server authority/clearance. Keep private activation gated.",
+  "releaseGate": "draft; no production call, private asset upload, staging delivery or center acceptance",
+  "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
+  "implementationRevision": "d0fb7e0be61111d323b20bf80298ff11d57ee0a2",
+  "libraryWrite": {
+    "status": "failed",
+    "error": "library_upload_replace_failed",
+    "fallback": "PR #625 and this repository checkpoint; center acceptance unchanged."
+  }
 }
