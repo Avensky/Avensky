@@ -192,7 +192,15 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       await click("Inspect Items");
       assert.equal(document.querySelector(".ww-panel-heading h2").textContent, "Inspect Items");
       assert.ok(document.querySelector('input[aria-label="Search inspect items"]'));
-      assert.ok(document.querySelectorAll(".ww-card-grid .ww-tile").length > 0);
+      const results = () => [...document.querySelectorAll('[aria-label="Piece search results"] .ww-tile')];
+      const firstPage = results().map(tile => tile.getAttribute("aria-label"));
+      assert.equal(firstPage.length, 24, "Review bounds the static metadata tiles admitted at once");
+      assert.match(document.querySelector('[role="status"]').textContent, /^Showing 1–24 of \d+ pieces$/);
+      await click("Next pieces");
+      const nextPage = results().map(tile => tile.getAttribute("aria-label"));
+      assert.ok(nextPage.length > 0 && nextPage.length <= 24);
+      assert.notDeepEqual(nextPage, firstPage);
+      assert.equal(document.activeElement, results()[0], "paging moves keyboard/controller focus into the new results");
       assert.equal(named("Place Here"), undefined, "inspection does not enter placement mode");
       assert.equal(layout.getState().doc, before);
       assert.equal(layout.getState().selected, selected);

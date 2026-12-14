@@ -38,6 +38,17 @@ acceptance remain open. The next owner is the canvas editor integrator: apply
 this adapter to the released immersive-view contract when its merge/deploy
 hold is cleared, then repeat the same saved-draft and physical-input checks.
 
+### Bounded Inspect Items paging
+
+The follow-up on draft #547 keeps Review metadata discovery lightweight by
+admitting at most 24 static cards at once. Previous/Next replaces that bounded
+result set and moves keyboard/controller focus into the first new card instead
+of leaving focus on a button that becomes disabled at the final page. Paging
+does not select or place an object, mutate the open draft or add undo history.
+Search still remounts the pager on its first matching page. This is a source
+and JSDOM interaction check; rendered canvas, controller hardware, touch and
+physical-device acceptance remain open.
+
 In a draft, open **Kits → Street access and parking**. Choose the two-lane local street or a four- or six-lane arterial. Place the center at pavement height on level ground. With the magnet enabled, align either end to a matching street or the exposed end of a roundabout approach. Preview before applying. Rotate 180° to move the lot to the other side.
 
 Each group adds 15 editable objects over a 36 m run. Reserve 4.4 m beyond the road edge for the walk and bike track on one side, and 26.8 m on the lot side. The 6.4 m entrance crosses a lowered sidewalk and a level bike track, leads between two rows of four visitor bays and opens onto the rear service alley. Divided streets keep their raised median. Enter from the adjacent carriageway.
