@@ -1,16 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-queue-fence-20261214T2126Z",
+  "runId": "ge02-single-use-step-20261214T2226Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": "ge02-single-use-step-20261214T2226Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-fixture-one-shot-queue-confirm",
-    "leaseExpiresAt": "2026-12-14T23:10:00Z",
-    "worktree": "isolated draft PR625 connector branch",
-    "pullRequest": 625,
-    "baseHead": "b9c4b35c9799c339cdb6f73e92bda34b98595139",
-    "scope": "Make each synthetic plan queue and confirm at most once, including no-motion blocked plans; require queue receipt before confirm. No production tick, activation, roads or bounds assertions."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -108,14 +106,14 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Previous exact-head placement workflow and 11 focused native tests passed; new queue fence tests authored, CI pending. Private native skipped.",
-  "next": "Verify new queue regression at exact CI head; design authoritative whole-step bounds and one-shot room-generation/physics-step receipt with real simulation order; hold on unbounded movement or transitions. Then full/compact snapshots, two clients and reconnect. Preserve staging and activation holds.",
+  "testStatus": "Prior exact-head 11/11 focused native tests, placement and isolation success; private native skipped. New one-shot receipt regression authored, no local Rust, CI pending.",
+  "next": "Verify current exact-head GE02 regressions. Next derive authoritative full-step bounds with explicit fail-closed handling of walking/vehicle recovery and transition modes; bind live physics generation and cancellation/step receipt before production tick, then full/compact snapshots, two clients and reconnect. Maintain staging and private activation holds.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "7b9ea70509932a421a183b27f6f6aee7b433e3a8",
-  "libraryWrite": "Current Library v2 coverage 0/23, 1/253 gates; authoritative implementation checkpoint on PR625 (saved pointer in PR body); no acceptance change or Library overwrite.",
+  "implementationRevision": "1bb5cce082ee4584e375967244655f5cc927dbdc",
+  "libraryWrite": "Current Library v2 ledger read (0/23, 1/253); existing saved PR625 branch checkpoint pointer remains authoritative for GE02; no acceptance change or Library overwrite.",
   "latestMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-  "lastCompletedAction": "Prior isolated fixture physics step passed all 11 GE02 native tests and full placement workflow; authored identity-bound fresh queue fence on same-room actor/solid changes, pending native CI.",
+  "lastCompletedAction": "Prior fresh queue fence passed 11/11 native fixture tests and required placement/regional/coastal workflow. Added fixture-owned exact one-use queue/confirm receipts, including held and competing plans; source readback verified, new CI pending.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -1025,7 +1023,81 @@
         "maxLayoutBytes": 8388608,
         "maxFittedRailPanels": 4096,
         "addedLegacyUnits": 0
+      },
+      "nativeFixtureCI": {
+        "head": "b9c4b35c9799c339cdb6f73e92bda34b98595139",
+        "run": 49397328036,
+        "job": 152037574246,
+        "passed": 11,
+        "failed": 0,
+        "focusedStep": "success",
+        "placementWorkflow": "success",
+        "regionalReadiness": "success",
+        "coastalStep": "success",
+        "privateNativeRun": 49397328326,
+        "privateNativeJob": 152037618935,
+        "privateNative": "skipped",
+        "isolationRun": 49397328146,
+        "isolation": "success"
       }
+    },
+    "roomOneShotReceipt": {
+      "kind": "inactive test-only Rust source; existing isolated regression extended; CI pending",
+      "implementationRevision": "1bb5cce082ee4584e375967244655f5cc927dbdc",
+      "sourcePath": "avenlab-server/src/world/shopping_mall_door.rs",
+      "sourceGitBlob": "26f8e22a7986ee788795cd4a7cf577e39c24fc0a",
+      "parentHead": "b9c4b35c9799c339cdb6f73e92bda34b98595139",
+      "claimCommit": "177ed40633c9125e896b2197f6d71418769170e2",
+      "observedMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+      "observedPrBase": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "sourceMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+      "manifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
+      "priorNativeCI": {
+        "head": "b9c4b35c9799c339cdb6f73e92bda34b98595139",
+        "run": 49397328036,
+        "job": 152037574246,
+        "passed": 11,
+        "failed": 0,
+        "focusedStep": "success",
+        "placementWorkflow": "success",
+        "regionalReadiness": "success",
+        "coastalStep": "success",
+        "privateNativeRun": 49397328326,
+        "privateNativeJob": 152037618935,
+        "privateNative": "skipped",
+        "isolationRun": 49397328146,
+        "isolation": "success"
+      },
+      "sourceGuards": {
+        "frontendBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+        "serverBlob": "17188d7801c657be703d5dad177593255164323e",
+        "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+        "maxObjects": 3584,
+        "maxUnits": 20480,
+        "maxLayoutBytes": 8388608,
+        "maxFittedRailPanels": 4096,
+        "addedLegacyUnits": 0
+      },
+      "sourceReadbackVerified": true,
+      "checksAuthored": [
+        "Reject confirmation without exact queued receipt even for stationary blocked state.",
+        "Reject duplicate queue, parallel competing plan, planning while one transaction is pending, and replay after successful confirmation.",
+        "Separate independent installation identity even when synthetic collider/body handles match.",
+        "Preserve pending exact receipt after failed confirmation; only matching verified physical pose consumes it; no-motion hold is not elapsed-step evidence."
+      ],
+      "limitations": [
+        "Local git DNS fails, rustc/cargo not installed; no native compile or execution of new source in this run. CI pending.",
+        "Fixture-owned identity is not a live physics-world generation; cannot detect replacement of physics sets if fixture owner improperly retained. Pending transaction intentionally stays held after failed confirmation; live cancellation, rollback and recovery unimplemented.",
+        "Motion bounds are still caller supplied; actual whole-step authoritative walking/vehicle/transitions, actual tick, snapshot and reconnect remain open.",
+        "No private activation, stage release, live memory/timing/collider residency or acceptance; no world cap or map changes."
+      ],
+      "nativeAccepted": false,
+      "activation": false,
+      "nativeRevision": null,
+      "deployedRevision": null
     }
   },
   "coverage": {
@@ -1248,5 +1320,18 @@
     "released": true,
     "status": "source-implemented-readback-verified-CI-pending",
     "implementationRevision": "7b9ea70509932a421a183b27f6f6aee7b433e3a8"
+  },
+  "completedRoomOneShotClaim": {
+    "runId": "ge02-single-use-step-20261214T2226Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-fixture-one-shot-queue-confirm",
+    "leaseExpiresAt": "2026-12-14T23:10:00Z",
+    "worktree": "isolated draft PR625 connector branch",
+    "pullRequest": 625,
+    "baseHead": "b9c4b35c9799c339cdb6f73e92bda34b98595139",
+    "scope": "Make each synthetic plan queue and confirm at most once, including no-motion blocked plans; require queue receipt before confirm. No production tick, activation, roads or bounds assertions.",
+    "released": true,
+    "status": "source-implemented-readback-verified-CI-pending",
+    "implementationRevision": "1bb5cce082ee4584e375967244655f5cc927dbdc"
   }
 }
