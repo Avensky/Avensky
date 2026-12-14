@@ -23,3 +23,43 @@ clearance, effective room revision and device acceptance remain open.
 node frontend/scripts/i5-sr905-early-taper.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
 node --test frontend/scripts/i5-sr905-{early-taper,receiver-turn,exit-taper}.test.mjs
 ```
+
+## Support-fitted trial on directed lanes 3602 → 4290
+
+Road Integration parent `ec72060eeee2ffdf351d00ebe5df44f198293acd`.
+Fixture `south-bay-i5-sr905-support-fit-v1` uses the same installed source,
+plan, width and terminal ramp seam. Along each edge it takes the highest
+of the three named firm surfaces where present, interpolating by edge
+distance across unsupported spans. The first and last rows retain the
+control elevations. The CLI emits the candidate and a full triangle-overlap
+comparison. Patch SHA-256 is
+`c5d1a917660018819e2b830676f16b90130a6dc4b33b64553d83aa580fcf5fc9`.
+
+| Offline geometric measure | Linear control | Support fit |
+| --- | ---: | ---: |
+| Greatest height above I-5 | 0.331732 m | 0.445369 m |
+| Greatest depth below west SR-905 | 0.300966 m | 0.040137 m |
+
+The steepest fitted edge climbs 16.64% (rows 26–27, side 1). The greatest
+crossfall magnitude is 18.67% (row 26). Keep the trial inactive.
+
+Clipping the two installed receiver/ramp surfaces to each candidate triangle
+also exposes an unavoidable conflict at game X/Z (1082.097808, 2078.161055).
+The west receiver is at Y 5.378152 m and the directed ramp at Y 5.315226 m.
+A single height there must differ from at least one by 31.46 mm or more.
+These are authored game coordinates. The effective room revision, wheel
+contact, native clearance, staging and device behavior are unverified.
+
+Reproduce in the road checkout with Node 24 and the pinned main commit available:
+
+```sh
+node frontend/scripts/i5-sr905-early-taper.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --fit-support
+node --test frontend/scripts/i5-sr905-{early-taper,receiver-turn,exit-taper,receiver-fit}.test.mjs
+```
+
+The generator, receiver-fit geometry helpers and early-taper test changed;
+all 13 focused tests passed. Independent Validation can reproduce the clipped
+witness and grade extrema from the emitted patch. Road Integration next needs
+a disposable fit that splits the taper at the freeway pavement boundary and
+gives the overlapping terminal surfaces an explicit transition. The named
+installed control remains the integration reference.

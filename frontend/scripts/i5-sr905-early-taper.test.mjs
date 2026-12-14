@@ -31,3 +31,28 @@ test('full triangle overlaps expose the remaining elevation conflict away from m
   close(result.overlaps['bi-sr905-west-0'].lowest.deltaM,-0.300966,1e-6);
   assert.equal(result.status,'inactive-pending-overlap-and-clearance-review');
 });
+
+test('support-fitted trial retains plan and terminal seam and identifies incompatible support heights',()=>{
+  const fit = earlyTaper(world,{fitSupport:true});
+  const xyz = fit.patch.terrain.points.map(p=>p.map((v,i)=>fit.patch.position[i]+v*fit.patch.size[i]));
+  assert.deepEqual(fit.sourceAdjacency,result.sourceAdjacency);
+  assert.equal(xyz.length,points.length);
+  for (const [i,p] of xyz.entries()) {
+    close(p[0],points[i][0]);
+    close(p[2],points[i][2]);
+    if (i<2 || i>=points.length-2) close(p[1],points[i][1]);
+  }
+  assert.equal(result.patchSha256,'e51e568d35dbcfffb39d1ac722975ceed29edb60006257b5ab8c7e1d5115fb95');
+  assert.notEqual(fit.patchSha256,result.patchSha256);
+  const {plan,supportIds,heights,gapM} = fit.supportConflict;
+  assert.deepEqual(supportIds,['bi-sr905-west-0','bi-i5-905-ramp-0']);
+  const objects = JSON.parse(execFileSync('git',['show',world+':avenlab-server/src/assets/blocks/binational_practice_colliders.json'],{maxBuffer:32*1024*1024})).authored_layout.objects;
+  supportIds.forEach((id,i)=>close(objectHeight(objects.find(o=>o.id===id),plan),heights[i]));
+  assert.ok(Number.isFinite(objectHeight(fit.patch,plan)));
+  close(gapM,0.062926151,1e-8);
+  close(fit.overlaps['bi-sr905-west-0'].lowest.deltaM,-0.040137006,1e-8);
+  close(fit.overlaps['bi-i5-0-1'].highest.deltaM,0.445369033,1e-8);
+  close(fit.grades.along.grade,0.166363185,1e-8);
+  close(fit.grades.across.grade,-0.186717245,1e-8);
+  assert.equal(fit.status,'inactive-pending-overlap-and-clearance-review');
+});

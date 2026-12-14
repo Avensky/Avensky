@@ -2,11 +2,51 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { terrainPatch, validateTerrain } from '../src/worldBuilder/document/terrainGrid.ts';
-import { objectHeight, overlapHeights } from './i5-sr905-receiver-fit.mjs';
+import { objectHeight, overlapHeights, supportConflictWithin, supportSampler } from './i5-sr905-receiver-fit.mjs';
 import { receiverTurn } from './i5-sr905-receiver-turn.mjs';
 
 // Disposable widening ending at the earlier arc's first transverse edge.
-export function earlyTaper(revision) {
+function fitEdges(rows, supports) {
+  const samplers = supports.map(supportSampler);
+  for (const side of [0, 1]) {
+    let last = 0, distance = 0;
+    const stations = [0];
+    for (let i = 1; i < rows.length; i++) {
+      const [x,,z] = rows[i][side], prev = rows[i-1][side];
+      distance += Math.hypot(x-prev[0], z-prev[2]);
+      stations.push(distance);
+      const hits = samplers.map(sample => sample([x,z])).filter(Number.isFinite);
+      // The terminal row must still meet the directed ramp at both edges.
+      if (i !== rows.length-1) {
+        if (!hits.length) continue;
+        rows[i][side][1] = Math.max(...hits);
+      }
+      const startY = rows[last][side][1], endY = rows[i][side][1];
+      for (let j = last+1; j < i; j++) {
+        const t = (stations[j]-stations[last]) / (distance-stations[last]);
+        rows[j][side][1] = startY + t*(endY-startY);
+      }
+      last = i;
+    }
+  }
+}
+
+function gradeExtrema(rows) {
+  const grade = (a,b) => (b[1]-a[1])/Math.hypot(b[0]-a[0],b[2]-a[2]);
+  let along = {grade:0}, across = {grade:0};
+  for (const [row, section] of rows.entries()) {
+    const crossfall = grade(section[0],section[1]);
+    if (Math.abs(crossfall) > Math.abs(across.grade)) across = {row,grade:crossfall};
+    if (row === 0) continue;
+    for (const side of [0,1]) {
+      const slope = grade(rows[row-1][side],section[side]);
+      if (Math.abs(slope) > Math.abs(along.grade)) along = {fromRow:row-1,toRow:row,side,grade:slope};
+    }
+  }
+  return {along,across};
+}
+
+export function earlyTaper(revision, {fitSupport = false} = {}) {
   const arc = receiverTurn(revision, {earlierTruckArc:true});
   const read = path => JSON.parse(execFileSync('git',['show',revision+':avenlab-server/src/assets/'+path],{maxBuffer:32*1024*1024}));
   const lane = read('navigation/binational_practice.json').lanes[arc.sourceAdjacency[0]];
@@ -38,16 +78,19 @@ export function earlyTaper(revision) {
     rows.push(section.map(([x,z],side)=>[x,approachEnd[side][1]+
       (joinHeights[side]-approachEnd[side][1])*(i+1)/arc.segments,z]));
   }
-  const patch=terrainPatch('south-bay-i5-sr905-early-taper-arc-v1','Early truck arc approach and receiver study',rows,freeway.color,'terrain-grid','firm');
+  if (fitSupport) fitEdges(rows, [freeway, west, ramp]);
+  const id = fitSupport ? 'south-bay-i5-sr905-support-fit-v1' : 'south-bay-i5-sr905-early-taper-arc-v1';
+  const patch=terrainPatch(id,'Early truck arc approach and receiver study',rows,freeway.color,'terrain-grid','firm');
   patch.terrain.points=rows.flat().map(p=>p.map((v,i)=>(v-patch.position[i])/patch.size[i]));
   validateTerrain(patch.terrain);
   const joins=approachEnd.map(([x,y,z],i)=>({edge:i,y,planGapM:Math.hypot(x-arc.rows[0][i][0],z-arc.rows[0][i][1])}));
   assert.ok(joins.every(j=>j.planGapM<1e-8));
   return {fixtureId:patch.id, revision, sourceAdjacency:arc.sourceAdjacency, sourceRoad:freeway.id,
     arcId:arc.fixtureId, startStationM:width, endStationM:endStation, joins,
+    ...(fitSupport && {grades:gradeExtrema(rows), supportConflict:supportConflictWithin(patch,[freeway,west,ramp])}),
     overlaps:Object.fromEntries([freeway,west,ramp].map(o=>[o.id,overlapHeights(patch,o)])),
     patch, patchSha256:createHash('sha256').update(JSON.stringify(patch)).digest('hex'),
     status:'inactive-pending-overlap-and-clearance-review'};
 }
 
-if (import.meta.main) console.log(JSON.stringify(earlyTaper(process.argv[2]),null,2));
+if (import.meta.main) console.log(JSON.stringify(earlyTaper(process.argv[2], {fitSupport:process.argv[3] === "--fit-support"}),null,2));

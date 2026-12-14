@@ -40,11 +40,20 @@ function height(face, point) {
   return barycentric(face,point).reduce((y,w,i) => y+w*face.corners[i][1],0);
 }
 
+// Reuse the source triangles when fitting a sequence of edge stations.
+export function supportSampler(object) {
+  const mesh = faces(object);
+  return point => {
+    const face = mesh.find(candidate =>
+      barycentric(candidate, point).every(weight => weight >= -1e-8 && weight <= 1 + 1e-8));
+    return face ? height(face, point) : undefined;
+  };
+}
+
 export function objectHeight(object, point) {
-  const face = faces(object).find(candidate =>
-    barycentric(candidate, point).every(weight => weight >= -1e-8 && weight <= 1 + 1e-8));
-  assert.ok(face, `navigation point outside fitted support: ${object.id}`);
-  return height(face, point);
+  const y = supportSampler(object)(point);
+  assert.ok(y !== undefined, `navigation point outside fitted support: ${object.id}`);
+  return y;
 }
 
 // Split a GPS chord wherever it crosses a fitted triangle edge. The pavement
@@ -89,6 +98,32 @@ export function firstPavementEntry(object, lane) {
       distanceToLaneEndM:Math.hypot(point[0]-lane.end.x,point[1]-lane.end.z)};
   }
   return first;
+}
+
+// Where two installed surfaces overlap inside the proposed strip, no single
+// patch height can be closer to both than half their vertical separation.
+export function supportConflictWithin(patch, supports) {
+  const footprint = faces(patch);
+  const meshes = supports.map(faces);
+  let worst = null;
+  for (let i = 0; i < meshes.length; i++) for (let j = i+1; j < meshes.length; j++) {
+    for (const left of meshes[i]) for (const right of meshes[j]) {
+      const common = intersection(left.plan, right.plan);
+      if (area(common) <= 1e-10) continue;
+      for (const face of footprint) {
+        const clipped = intersection(common, face.plan);
+        if (area(clipped) <= 1e-10) continue;
+        for (const plan of clipped) {
+          const heights = [height(left, plan), height(right, plan)];
+          const gapM = Math.abs(heights[0] - heights[1]);
+          if (!worst || gapM > worst.gapM) {
+            worst = {plan, supportIds:[supports[i].id, supports[j].id], heights, gapM};
+          }
+        }
+      }
+    }
+  }
+  return worst;
 }
 
 // The difference between two triangle planes is affine. Its extrema on a
