@@ -3,7 +3,7 @@ import { localBounds } from "../roads/layoutSnapping.ts";
 import { degrees, makePieceObject, partTransform, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { clipFootprint } from "./terrainCuts.ts";
 import { terrainIndices, terrainPatch } from "../document/terrainGrid.ts";
-import { roadProfile } from "../roads/roadProfiles.ts";
+import { profilePoint, roadProfile } from "../roads/roadProfiles.ts";
 import { colliderBox } from "./excavation.ts";
 import { laidLot } from "./surfaceParking.ts";
 
@@ -87,12 +87,10 @@ export function streetAccessConnections(members: readonly LayoutObject[]): Stree
     throw Error("Choose one complete saved street-access group.");
   }
   if (!profile) throw Error("Choose one complete saved street-access group.");
-  const a = street.yaw * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
-  const point = (x: number, z: number, y: number): V3 =>
-    [street.position[0] + c*x + s*z, y, street.position[2] - s*x + c*z];
-  const streetY = street.position[1] + profile.pavement;
-  const roadEnd = street.size[2] / 2;
-  const edge = profile.width / 2;
+  const roadEnd = profile.piece.size[2] / 2;
+  const roadWidth = profile.width * street.size[0] / profile.piece.size[0];
+  const pavementPoint = (x: number, z: number) =>
+    profilePoint(street, profile, [x, profile.pavement, z]);
 
   const b = rear.yaw * Math.PI / 180, bc = Math.cos(b), bs = Math.sin(b);
   const alleyPoint = (z: number): V3 => [
@@ -102,11 +100,11 @@ export function streetAccessConnections(members: readonly LayoutObject[]): Stree
   ];
   const alleyEnd = rear.size[2] / 2;
   return [
-    { id: street.id + ":road:start", kind: "street", position: point(0, -roadEnd, streetY),
-      yaw: degrees(street.yaw + 180), width: profile.width },
-    { id: street.id + ":road:end", kind: "street", position: point(0, roadEnd, streetY),
-      yaw: degrees(street.yaw), width: profile.width },
-    { id: street.id + ":driveway", kind: "driveway", position: point(edge, 0, streetY),
+    { id: street.id + ":road:start", kind: "street", position: pavementPoint(0, -roadEnd),
+      yaw: degrees(street.yaw + 180), width: roadWidth },
+    { id: street.id + ":road:end", kind: "street", position: pavementPoint(0, roadEnd),
+      yaw: degrees(street.yaw), width: roadWidth },
+    { id: street.id + ":driveway", kind: "driveway", position: pavementPoint(profile.width / 2, 0),
       yaw: degrees(street.yaw + 90), width: alley },
     { id: rear.id + ":alley:start", kind: "service-alley", position: alleyPoint(-alleyEnd),
       yaw: degrees(rear.yaw + 180), width: rear.size[0] },

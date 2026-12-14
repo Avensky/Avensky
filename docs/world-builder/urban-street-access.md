@@ -931,3 +931,37 @@ controller hardware, touch, physical-device, native driving, multiplayer or
 staging acceptance. The next canvas-editor owner can carry this read-only
 adapter onto the released immersive-view contract after its held branch is
 sequenced; no cross-branch merge or installed-world edit occurred here.
+
+### Resized street frontage after save/reopen
+
+Parent `05c720c2101d4f5890a8bac95ba9840a75cc9244`, draft #547 on
+`world/tijuana-roundabouts`. Selecting a resized street in a reopened block
+used its original profile width and pavement height for the editor handoff.
+The regression reproduced this on a synthetic two-lane street rotated 90° and
+resized to 150% width, 200% height and 75% length. Its reported width was
+7.92 m and its pavement Y was 4.00 m. The saved geometry gives 11.88 m and
+4.34 m, with the driveway at the street edge 5.94 m from the centerline.
+
+The connection resolver in `frontend/src/worldBuilder/generation/streetAccess.ts`
+now uses the shared road profile transform for both endpoints and the driveway.
+The save/reopen regression in `frontend/tests/street-access-connections.test.mjs`
+checks both endpoints, width, height, driveway position and stable connection ID.
+This measures the street side of the handoff. Adjoining pavement and native
+vehicle clearance require separate checks if the street is resized independently.
+
+From `frontend` with Node 24 and locked dependencies:
+
+```sh
+node --test --test-concurrency=1 tests/{world-editor-mobile,street-driveway-details,street-access-connections,geo-street-access,geo-roundabouts}.test.mjs
+./node_modules/.bin/eslint src/worldBuilder/generation/streetAccess.ts tests/street-access-connections.test.mjs
+./node_modules/.bin/tsc -p tsconfig.app.json --noEmit
+```
+
+Next owner is the canvas editor integrator for a Connect/Review check of the
+same saved selection once the branches are sequenced. Staging and physical
+touch/controller review remain open.
+
+Verification passed on Node 24.24.0: 81 street, roundabout and detail test
+records plus 13 mobile-editor records, focused ESLint, app TypeScript and
+`git diff --check`. The mobile suite was rerun after restoring the tracked
+angled-header stylesheet to the isolated sparse checkout.

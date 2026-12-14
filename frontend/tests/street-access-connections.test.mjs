@@ -92,3 +92,22 @@ test("a reopened rotated street selection resolves its saved driveway group with
     "only the saved street owns the public driveway selection handoff");
   assert.equal(selectedStreetAccess(reopened, "missing-object"), undefined);
 });
+
+test("resized saved street reports its actual road sockets and driveway edge", () => {
+  const placed = placeSceneKit(emptyLayout("scaled-frontage"), "street-access-2", null, [100,4,200], 90);
+  const street = placed.layout.objects.find(item => item.piece === "section-street-2");
+  const profile = roadProfile(street.piece);
+  street.size = [profile.piece.size[0] * 1.5, profile.piece.size[1] * 2, profile.piece.size[2] * .75];
+  const doc = parseLayoutText(layoutJSON(placed.layout));
+  const group = doc.groups.find(item => item.id === placed.groupId);
+  const [start, end, driveway] = streetAccessConnections(doc.objects.filter(item => group.objectIds.includes(item.id)));
+  const [x, baseY, z] = street.position;
+  const y = baseY + profile.pavement * 2;
+  closePoint(start.position, [x - street.size[2]/2, y, z]);
+  closePoint(end.position, [x + street.size[2]/2, y, z]);
+  close(start.width, profile.width * 1.5);
+  close(end.width, start.width);
+  closePoint(driveway.position, [x, y, z - start.width/2]);
+  assert.deepEqual(selectedStreetAccess(doc, street.id).driveway, driveway);
+  assert.equal(driveway.id, street.id + ":driveway");
+});
