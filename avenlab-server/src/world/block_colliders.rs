@@ -1102,7 +1102,7 @@ mod authored_map_tests {
     }
 
     #[test]
-    fn south_bay_road_release_resolves_stable_ids_and_holds_shared_ramp_support() {
+    fn regional_selected_spawn_south_bay_release_resolves_stable_ids_and_holds_shared_ramp_support() {
         use sha2::{Digest, Sha256};
 
         const COLLISION: &[u8] = include_bytes!(

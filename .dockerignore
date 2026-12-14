@@ -1,8 +1,0 @@
-.git/
-frontend/
-docs/
-scripts/
-**/node_modules/
-**/target/
-**/*.blend
-**/*.fbx
