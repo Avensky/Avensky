@@ -1169,6 +1169,31 @@ mod authored_map_tests {
         (40.0 - distance, bodies[parent].user_data)
     }
 
+    fn authored_terrain_support_sample(layout: &AuthoredLayout, object_index: usize,
+        bodies: &RigidBodySet, colliders: &ColliderSet) -> ([f32; 2], f32) {
+        let object = &layout.objects[object_index];
+        let terrain = object.terrain.as_ref().expect("road release terrain grid");
+        let yaw = object.yaw.to_radians();
+        let (sin, cos) = yaw.sin_cos();
+        for triangle in terrain.triangles() {
+            let vertices = triangle.map(|point_index| {
+                let point = terrain.points[point_index as usize];
+                let local = [point[0] * object.size[0], point[1] * object.size[1],
+                    point[2] * object.size[2]];
+                [object.position[0] + local[0] * cos - local[2] * sin,
+                    object.position[1] + local[1],
+                    object.position[2] + local[0] * sin + local[2] * cos]
+            });
+            let center: [f32; 3] = std::array::from_fn(|axis|
+                vertices.iter().map(|point| point[axis]).sum::<f32>() / 3.0);
+            let (height, source) = fixture_support(bodies, colliders, center[0], center[2]);
+            if source == (object_index + 1) as u128 && (height - center[1]).abs() < 0.001 {
+                return ([center[0], center[2]], height);
+            }
+        }
+        panic!("road release source {object_index} has no attributable terrain contact");
+    }
+
     fn update_fixture_residency(
         residency: &mut AuthoredObjectResidency,
         layout: &AuthoredLayout,
@@ -1501,6 +1526,9 @@ mod authored_map_tests {
             assert_eq!(bodies[handle].user_data, (object_index + 1) as u128);
             assert_eq!(residency.references(object_index), 1);
         }
+        let contact_samples: HashMap<_, _> = release_indices.into_iter().map(|object_index|
+            (object_index, authored_terrain_support_sample(layout, object_index,
+                &bodies, &colliders))).collect();
 
         let first_handles = residency.handles.clone();
         let west_reader = ("south-bay-west-driver".into(), vec![192, 193, 214]);
@@ -1546,6 +1574,13 @@ mod authored_map_tests {
         assert_eq!(residency.handle(214), first_handles.get(&214).copied(),
             "the remaining directional reader retains the shared ramp body");
         assert_eq!(residency.references(214), 1);
+        for object_index in [208, 209, 214] {
+            let ([x, z], expected_height) = contact_samples[&object_index];
+            let (height, source) = fixture_support(&bodies, &colliders, x, z);
+            assert!((height - expected_height).abs() < 0.001);
+            assert_eq!(source, (object_index + 1) as u128,
+                "east reader keeps the same installed terrain contact attribution");
+        }
 
         let disconnected = residency.prepare(layout, Vec::<(String, Vec<usize>)>::new(),
             &mut bodies, &mut colliders, &mut islands, &mut joints,
@@ -1568,6 +1603,11 @@ mod authored_map_tests {
             let handle = residency.handle(object_index).unwrap();
             assert_eq!(bodies[handle].user_data, (object_index + 1) as u128,
                 "return recreates the same installed source attribution");
+            let ([x, z], expected_height) = contact_samples[&object_index];
+            let (height, source) = fixture_support(&bodies, &colliders, x, z);
+            assert!((height - expected_height).abs() < 0.001);
+            assert_eq!(source, (object_index + 1) as u128,
+                "return recreates the same installed terrain contact attribution");
         }
     }
 
