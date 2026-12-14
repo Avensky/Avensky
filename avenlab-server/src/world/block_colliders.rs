@@ -356,6 +356,107 @@ pub(crate) struct AuthoredResidencyDelta {
     pub final_colliders: usize,
 }
 
+/// A validated world-space volume owned by one authoritative player or active
+/// entity. Callers include occupied and approach/swept coverage here; camera
+/// visibility is deliberately not an input to native collision residency.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct AuthoredInterestBounds {
+    pub min: [f32; 3],
+    pub max: [f32; 3],
+}
+
+impl AuthoredInterestBounds {
+    pub(crate) fn new(min: [f32; 3], max: [f32; 3]) -> anyhow::Result<Self> {
+        anyhow::ensure!(min.iter().chain(max.iter()).all(|value| value.is_finite()),
+            "Authored collision interest bounds must be finite");
+        anyhow::ensure!((0..3).all(|axis| min[axis] <= max[axis]),
+            "Authored collision interest bounds are inverted");
+        Ok(Self { min, max })
+    }
+
+    fn intersects(self, other: Self) -> bool {
+        (0..3).all(|axis| self.min[axis] <= other.max[axis]
+            && self.max[axis] >= other.min[axis])
+    }
+}
+
+/// Cached native bounds keyed by the original authored object index. This is
+/// captured from Rapier collision, not editor transforms or camera distance,
+/// so stacked roads/floors remain independent and long shared features can be
+/// retained by every reader that actually overlaps them.
+pub(crate) struct AuthoredCollisionIndex {
+    bounds: HashMap<usize, AuthoredInterestBounds>,
+}
+
+impl AuthoredCollisionIndex {
+    pub(crate) fn capture(
+        layout: &AuthoredLayout,
+        spawned: &[RigidBodyHandle],
+        bodies: &RigidBodySet,
+        colliders: &ColliderSet,
+    ) -> anyhow::Result<Self> {
+        let mut bounds = HashMap::with_capacity(spawned.len());
+        for &handle in spawned {
+            let body = bodies.get(handle).ok_or_else(|| anyhow::anyhow!(
+                "Authored collision index body is missing"))?;
+            anyhow::ensure!(body.user_data > 0 && body.user_data <= usize::MAX as u128,
+                "Authored collision index body lacks a source index");
+            let object_index = body.user_data as usize - 1;
+            anyhow::ensure!(object_index < layout.objects.len(),
+                "Authored collision index source is out of range");
+            anyhow::ensure!(!body.colliders().is_empty(),
+                "Authored collision index body has no collider");
+
+            let mut object_bounds: Option<AuthoredInterestBounds> = None;
+            for &collider_handle in body.colliders() {
+                let collider = colliders.get(collider_handle).ok_or_else(|| anyhow::anyhow!(
+                    "Authored collision index collider is missing"))?;
+                let aabb = collider.compute_aabb();
+                let collider_bounds = AuthoredInterestBounds::new(
+                    [aabb.mins.x, aabb.mins.y, aabb.mins.z],
+                    [aabb.maxs.x, aabb.maxs.y, aabb.maxs.z],
+                )?;
+                object_bounds = Some(match object_bounds {
+                    Some(existing) => AuthoredInterestBounds {
+                        min: std::array::from_fn(|axis| existing.min[axis]
+                            .min(collider_bounds.min[axis])),
+                        max: std::array::from_fn(|axis| existing.max[axis]
+                            .max(collider_bounds.max[axis])),
+                    },
+                    None => collider_bounds,
+                });
+            }
+            anyhow::ensure!(bounds.insert(object_index, object_bounds.unwrap()).is_none(),
+                "Authored collision index has duplicate source bodies");
+        }
+        Ok(Self { bounds })
+    }
+
+    /// Convert each authoritative player/entity volume into stable source
+    /// indices. The full request is validated before a caller can reconcile it
+    /// into the live physics world.
+    pub(crate) fn readers(
+        &self,
+        interests: impl IntoIterator<Item = (String, AuthoredInterestBounds)>,
+    ) -> anyhow::Result<Vec<(String, Vec<usize>)>> {
+        let mut seen = HashSet::new();
+        let mut readers = Vec::new();
+        for (reader, interest) in interests {
+            anyhow::ensure!(!reader.is_empty(), "Authored collision interest reader ID is empty");
+            anyhow::ensure!(seen.insert(reader.clone()),
+                "Duplicate authored collision interest reader {reader}");
+            let interest = AuthoredInterestBounds::new(interest.min, interest.max)?;
+            let mut selected: Vec<_> = self.bounds.iter()
+                .filter_map(|(&object_index, &bounds)| bounds.intersects(interest)
+                    .then_some(object_index))
+                .collect();
+            selected.sort_unstable();
+            readers.push((reader, selected));
+        }
+        Ok(readers)
+    }
+}
+
 impl AuthoredObjectResidency {
     pub(crate) fn handle(&self, object_index: usize) -> Option<RigidBodyHandle> {
         self.handles.get(&object_index).copied()
@@ -769,6 +870,83 @@ mod authored_map_tests {
     ) -> anyhow::Result<AuthoredResidencyDelta> {
         residency.reconcile(layout, readers, bodies, colliders, islands, joints,
             multibody, [0.0; 3], InteractionGroups::all())
+    }
+
+    fn interest(min: [f32; 3], max: [f32; 3]) -> AuthoredInterestBounds {
+        AuthoredInterestBounds::new(min, max).unwrap()
+    }
+
+    #[test]
+    fn regional_authored_interest_uses_native_bounds_and_preserves_vertical_levels() {
+        let file = super::super::regional_manifest::fixture();
+        let layout = file.authored_layout.as_ref().unwrap();
+        let mut bodies = RigidBodySet::new();
+        let mut colliders = ColliderSet::new();
+        let handles = layout.spawn(&mut bodies, &mut colliders, [0.0; 3],
+            InteractionGroups::all());
+        let index = AuthoredCollisionIndex::capture(layout, &handles, &bodies,
+            &colliders).unwrap();
+
+        assert_eq!((handles.len(), bodies.len(), colliders.len()), (6, 6, 6),
+            "fixture records actual native working-set counts");
+        let readers = index.readers(vec![
+            ("west-player".into(), interest([-12.0, 0.0, -2.0], [-6.0, 8.0, 2.0])),
+            ("east-player".into(), interest([6.0, 3.0, -2.0], [12.0, 10.0, 2.0])),
+            ("approaching-truck".into(), interest([-20.0, 13.0, -10.0],
+                [20.0, 15.0, 10.0])),
+        ]).unwrap();
+        assert_eq!(readers, vec![
+            ("west-player".into(), vec![0, 1]),
+            ("east-player".into(), vec![3, 4]),
+            ("approaching-truck".into(), vec![6]),
+        ]);
+
+        let stacked_low = index.readers(vec![("low-road".into(),
+            interest([-10.0, 0.0, -2.0], [-6.0, 8.0, 2.0]))]).unwrap();
+        let stacked_high = index.readers(vec![("upper-deck".into(),
+            interest([-10.0, 13.0, -2.0], [-6.0, 15.0, 2.0]))]).unwrap();
+        assert!(!stacked_low[0].1.contains(&6),
+            "XZ overlap cannot pull an upper deck into a lower-road reader");
+        assert_eq!(stacked_high[0].1, vec![6],
+            "upper-deck support comes from measured 3D collision bounds");
+    }
+
+    #[test]
+    fn regional_authored_interest_rejects_invalid_union_before_residency_changes() {
+        let file = super::super::regional_manifest::fixture();
+        let layout = file.authored_layout.as_ref().unwrap();
+        let (mut bodies, mut colliders, mut islands, mut joints, mut multibody) =
+            regional_residency_sets();
+        let mut residency = AuthoredObjectResidency::default();
+        update_fixture_residency(&mut residency, layout,
+            vec![("bridge-driver".into(), vec![6])], &mut bodies, &mut colliders,
+            &mut islands, &mut joints, &mut multibody).unwrap();
+        let bridge = residency.handle(6).unwrap();
+        let before = fixture_support(&bodies, &colliders, -8.0, -8.0);
+
+        let mut full_bodies = RigidBodySet::new();
+        let mut full_colliders = ColliderSet::new();
+        let full_handles = layout.spawn(&mut full_bodies, &mut full_colliders,
+            [0.0; 3], InteractionGroups::all());
+        let index = AuthoredCollisionIndex::capture(layout, &full_handles,
+            &full_bodies, &full_colliders).unwrap();
+        for (interests, message) in [
+            (vec![("".into(), interest([0.0; 3], [1.0; 3]))], "reader ID is empty"),
+            (vec![("same".into(), interest([0.0; 3], [1.0; 3])),
+                  ("same".into(), interest([2.0; 3], [3.0; 3]))], "Duplicate"),
+            (vec![("nan".into(), AuthoredInterestBounds {
+                min: [f32::NAN, 0.0, 0.0], max: [1.0; 3],
+            })], "must be finite"),
+            (vec![("inverted".into(), AuthoredInterestBounds {
+                min: [2.0; 3], max: [1.0; 3],
+            })], "inverted"),
+        ] {
+            let error = index.readers(interests).unwrap_err().to_string();
+            assert!(error.contains(message), "unexpected error: {error}");
+            assert_eq!((bodies.len(), colliders.len()), (1, 1));
+            assert_eq!(residency.handle(6), Some(bridge));
+            assert_eq!(fixture_support(&bodies, &colliders, -8.0, -8.0), before);
+        }
     }
 
     #[test]
