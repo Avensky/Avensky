@@ -5,6 +5,24 @@ import { transitionApron } from './i5-sr905-transition-apron.mjs';
 const main = 'f786ff72879b2acc134aae3755ae703cfd0e4f34';
 const receipt = transitionApron(main);
 
+test('the outer shoulder study clears through-lane centers but is narrower than one installed lane', () => {
+  const strip = transitionApron(main, {outerShoulder:true});
+  assert.equal(strip.apronSha256, '5926027d9088031c9c8ee9f4080c4f2d20fdf2b88c5ce29476ac3718702fb14c');
+  assert.deepEqual(strip.referenceMovement, [3600,4290]);
+  assert.equal(strip.movement, undefined);
+  assert.deepEqual(strip.gps, []);
+  const {entryWidthM,receiverWidthM,laneWidthM} = strip.shoulder;
+  for (const width of [entryWidthM,receiverWidthM]) {
+    assert.ok(width > 3.35 && width < 3.351);
+    assert.ok(laneWidthM-width > 0.299);
+  }
+  assert.ok(strip.faces.every(f => Math.abs(f.gradePct)<12));
+  assert.ok(Math.abs(strip.faces[1].crossSlopePct-6.670396)<1e-6);
+  assert.ok(Math.abs(strip.freewayOverlapM2-strip.areaM2)<1e-7);
+  assert.ok(strip.westInteriorOverlapM2<1e-7);
+  assert.ok(strip.entrySeamErrorM<1e-7 && strip.exitSeamErrorM<1e-7);
+});
+
 test('the serialized I-5 apron stays inside the freeway and ties to the west receiver', () => {
   assert.deepEqual(receipt.movement, [3600, 4290]);
   assert.deepEqual(receipt.sourceSupports, ['bi-i5-0-1', 'bi-sr905-west-0']);

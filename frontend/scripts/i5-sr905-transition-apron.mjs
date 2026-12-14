@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { terrainIndices, terrainPatch, validateTerrain } from '../src/worldBuilder/document/terrainGrid.ts';
-import { firstPavementEntry, overlapHeights, supportedChord } from './i5-sr905-receiver-fit.mjs';
+import { firstPavementEntry, objectHeight, overlapHeights, supportedChord } from './i5-sr905-receiver-fit.mjs';
 import { transitionEnvelope } from './i5-sr905-transition-envelope.mjs';
 
 const fixtureId = 'south-bay-i5-sr905-transition-apron-v1';
@@ -58,7 +58,7 @@ function laneResidual(apron, freeway, lane, laneIndex, freewayDirection) {
     receiverTie:{...tie, aboveFreewayM:tie.y - freewayProfile.at(downstream).y}}];
 }
 
-export function transitionApron(revision) {
+export function transitionApron(revision, {outerShoulder = false} = {}) {
   const envelope = transitionEnvelope(revision);
   const read = path => JSON.parse(execFileSync('git', ['show', revision + ':avenlab-server/src/assets/' + path],
     {maxBuffer:32 * 1024 * 1024}));
@@ -76,17 +76,43 @@ export function transitionApron(revision) {
   // The installed ribbon ends after the diagonal receiver mouth. Intersect each
   // authored side independently so an oblique end does not truncate either edge.
   const corners = vertices(freeway).slice(-4);
+  let shoulder;
+  if (outerShoulder) {
+    // Reserve the outermost through lane's half-width, inferred from the
+    // neighboring parallel lane centers in this installed game fixture.
+    const normal = [-direction[1], direction[0]];
+    const lateral = (x,z) => (x-lane.end.x)*normal[0] + (z-lane.end.z)*normal[1];
+    const offsets = [3601,3602].map(index => {
+      const l = lanes[index];
+      assert.equal(l.road, freeway.id);
+      const offset = lateral(l.end.x,l.end.z);
+      assert.ok(Math.abs(lateral(l.start.x,l.start.z)-offset)<1e-5);
+      return offset;
+    });
+    const laneWidthM = offsets[1]-offsets[0];
+    assert.ok(laneWidthM > 0);
+    const inner = offsets[1]+laneWidthM/2;
+    for (const row of [0,2]) {
+      const a = corners[row], b = corners[row+1];
+      const outer = lateral(a[0],a[2]), opposite = lateral(b[0],b[2]);
+      assert.ok(outer > inner && inner > opposite, 'required lane envelope exceeds freeway ribbon');
+      corners[row+1] = interpolate(a,b,(outer-inner)/(outer-opposite));
+    }
+    shoulder = {outerLane:3602, laneWidthM, innerOffsetM:inner};
+  }
   const start = [], end = [];
   for (let side = 0; side < 2; side++) {
     const a = corners[side], b = corners[side + 2];
     assert.ok(station(a) > startStation && startStation > station(b));
     const p = interpolate(a, b, (station(a) - startStation) / (station(a) - station(b)));
+    if (outerShoulder) p[1] = objectHeight(freeway,[p[0],p[2]]);
     const entry = firstPavementEntry(west, {start:point(p), end:point(b)});
     assert.ok(entry && entry.fraction > 0, 'receiver must cut both freeway edges downstream');
     start.push(p);
     end.push([entry.plan[0], entry.surfaceY, entry.plan[1]]);
   }
-  const apron = terrainPatch(fixtureId, 'I-5 exit transition study', [start, end], freeway.color, 'terrain-grid', 'firm');
+  const id = outerShoulder ? 'south-bay-i5-sr905-outer-shoulder-v1' : fixtureId;
+  const apron = terrainPatch(id, 'I-5 exit transition study', [start, end], freeway.color, 'terrain-grid', 'firm');
   // Keep source seam coordinates through the local-box transform.
   apron.terrain.points = [...start, ...end].map(p => p.map((v, i) => (v - apron.position[i]) / apron.size[i]));
   validateTerrain(apron.terrain);
@@ -94,7 +120,15 @@ export function transitionApron(revision) {
   const areaM2 = faces.reduce((sum, f) => sum + f.areaM2, 0);
   const overFreeway = overlapHeights(apron, freeway), overReceiver = overlapHeights(apron, west);
   const gps = lanes.flatMap((l, i) => l.road === freeway.id ? laneResidual(apron, freeway, l, i, direction) : []);
-  return {fixtureId, revision, connectionId:envelope.connectionId, movement:envelope.movement,
+  if (shoulder) {
+    const width = ([a,b]) => Math.abs((a[2]-b[2])*direction[0]-(a[0]-b[0])*direction[1]);
+    shoulder.entryWidthM = width(start);
+    shoulder.receiverWidthM = width(end);
+    shoulder.status = 'disposable-footprint-only';
+  }
+  return {fixtureId:id, revision, ...(shoulder
+    ? {shoulder, referenceConnectionId:envelope.connectionId, referenceMovement:envelope.movement}
+    : {connectionId:envelope.connectionId, movement:envelope.movement}),
     collisionOverlaySha256:envelope.collisionOverlaySha256, navigationOverlaySha256:envelope.navigationOverlaySha256,
     startBeforeLaneEndM:startStation, sourceSupports:[freeway.id, west.id], apron,
     apronSha256:createHash('sha256').update(JSON.stringify(apron)).digest('hex'),
@@ -104,4 +138,8 @@ export function transitionApron(revision) {
     verification:'offline-disposable-geometry'};
 }
 
-if (import.meta.main) console.log(JSON.stringify(transitionApron(process.argv[2]), null, 2));
+if (import.meta.main) {
+  const [revision, option, ...extra] = process.argv.slice(2);
+  assert.ok(!extra.length && (option === undefined || option === '--outer-shoulder'));
+  console.log(JSON.stringify(transitionApron(revision, {outerShoulder:option === '--outer-shoulder'}), null, 2));
+}

@@ -40,7 +40,7 @@ function height(face, point) {
   return barycentric(face,point).reduce((y,w,i) => y+w*face.corners[i][1],0);
 }
 
-function objectHeight(object, point) {
+export function objectHeight(object, point) {
   const face = faces(object).find(candidate =>
     barycentric(candidate, point).every(weight => weight >= -1e-8 && weight <= 1 + 1e-8));
   assert.ok(face, `navigation point outside fitted support: ${object.id}`);
