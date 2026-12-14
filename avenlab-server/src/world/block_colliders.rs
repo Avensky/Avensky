@@ -9,7 +9,7 @@
 
 use rapier3d::prelude::*;
 use serde::Deserialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use serde::Serialize;
 use super::authored_layout::AuthoredLayout;
@@ -335,6 +335,128 @@ pub struct BlockColliderWorld {
     pub tile_size: Option<[f32; 2]>,
 }
 
+/// Opt-in ownership for a bounded set of authored collision bodies. Readers
+/// name original source indices, so one shared bridge body can serve several
+/// players without filtering or reindexing the authored layout. The installed
+/// map path does not use this yet.
+#[derive(Default)]
+pub(crate) struct AuthoredObjectResidency {
+    readers: HashMap<String, HashSet<usize>>,
+    handles: HashMap<usize, RigidBodyHandle>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct AuthoredResidencyDelta {
+    pub added: Vec<usize>,
+    pub removed: Vec<usize>,
+    pub retained: Vec<usize>,
+    pub peak_bodies: usize,
+    pub peak_colliders: usize,
+    pub final_bodies: usize,
+    pub final_colliders: usize,
+}
+
+impl AuthoredObjectResidency {
+    pub(crate) fn handle(&self, object_index: usize) -> Option<RigidBodyHandle> {
+        self.handles.get(&object_index).copied()
+    }
+
+    pub(crate) fn references(&self, object_index: usize) -> usize {
+        self.readers.values().filter(|indices| indices.contains(&object_index)).count()
+    }
+
+    /// Reconcile the union required by authoritative readers. Validate the
+    /// complete request first, spawn every addition, and only then evict an
+    /// object after its final reader has left. A selection that cannot produce
+    /// one collision body per source index is rolled back before old support is
+    /// touched.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn reconcile(
+        &mut self,
+        layout: &AuthoredLayout,
+        readers: impl IntoIterator<Item = (String, Vec<usize>)>,
+        bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet,
+        island_manager: &mut IslandManager,
+        joints: &mut ImpulseJointSet,
+        multibody_joints: &mut MultibodyJointSet,
+        origin: [f32; 3],
+        groups: InteractionGroups,
+    ) -> anyhow::Result<AuthoredResidencyDelta> {
+        let mut next_readers = HashMap::new();
+        for (reader, indices) in readers {
+            anyhow::ensure!(!reader.is_empty(), "Authored residency reader ID is empty");
+            let mut selected = HashSet::with_capacity(indices.len());
+            for object_index in indices {
+                anyhow::ensure!(object_index < layout.objects.len(),
+                    "Selected authored object index {object_index} is out of range");
+                anyhow::ensure!(selected.insert(object_index),
+                    "Duplicate selected authored object index {object_index} for reader {reader}");
+            }
+            anyhow::ensure!(next_readers.insert(reader.clone(), selected).is_none(),
+                "Duplicate authored residency reader {reader}");
+        }
+
+        let current: HashSet<_> = self.handles.keys().copied().collect();
+        let claimed: HashSet<_> = self.readers.values().flatten().copied().collect();
+        anyhow::ensure!(current == claimed, "Authored residency ownership is inconsistent");
+        for (&object_index, &handle) in &self.handles {
+            anyhow::ensure!(bodies.get(handle).is_some_and(|body|
+                body.user_data == (object_index + 1) as u128),
+                "Authored residency body identity is stale");
+        }
+
+        let next: HashSet<_> = next_readers.values().flatten().copied().collect();
+        let mut added: Vec<_> = next.difference(&current).copied().collect();
+        let mut removed: Vec<_> = current.difference(&next).copied().collect();
+        let mut retained: Vec<_> = current.intersection(&next).copied().collect();
+        added.sort_unstable();
+        removed.sort_unstable();
+        retained.sort_unstable();
+
+        let spawned = layout.spawn_selected(&added, bodies, colliders, origin, groups)?;
+        let prepared = (|| -> anyhow::Result<HashMap<usize, RigidBodyHandle>> {
+            let mut prepared = HashMap::with_capacity(spawned.len());
+            for &handle in &spawned {
+                let body = bodies.get(handle).ok_or_else(|| anyhow::anyhow!(
+                    "Selected authored collision body disappeared during preparation"))?;
+                anyhow::ensure!(body.user_data > 0 && body.user_data <= usize::MAX as u128,
+                    "Selected authored collision body lacks a source index");
+                let object_index = body.user_data as usize - 1;
+                anyhow::ensure!(added.binary_search(&object_index).is_ok()
+                    && prepared.insert(object_index, handle).is_none(),
+                    "Selected authored collision body has unexpected source index {object_index}");
+            }
+            anyhow::ensure!(prepared.len() == added.len(),
+                "Selected authored residency includes an object without one collision body");
+            Ok(prepared)
+        })();
+        let prepared = match prepared {
+            Ok(prepared) => prepared,
+            Err(error) => {
+                for handle in spawned {
+                    bodies.remove(handle, island_manager, colliders, joints,
+                        multibody_joints, true);
+                }
+                return Err(error);
+            }
+        };
+
+        let peak_bodies = bodies.len();
+        let peak_colliders = colliders.len();
+        self.handles.extend(prepared);
+        for object_index in &removed {
+            let handle = self.handles.remove(object_index).expect("validated resident handle");
+            let removed_body = bodies.remove(handle, island_manager, colliders, joints,
+                multibody_joints, true);
+            debug_assert!(removed_body.is_some());
+        }
+        self.readers = next_readers;
+        Ok(AuthoredResidencyDelta { added, removed, retained, peak_bodies,
+            peak_colliders, final_bodies: bodies.len(), final_colliders: colliders.len() })
+    }
+}
+
 
 
 impl BlockColliderWorld {
@@ -617,6 +739,132 @@ pub fn spawn_block_building_colliders(
 #[cfg(test)]
 mod authored_map_tests {
     use super::*;
+
+    fn regional_residency_sets() -> (RigidBodySet, ColliderSet, IslandManager,
+        ImpulseJointSet, MultibodyJointSet) {
+        (RigidBodySet::new(), ColliderSet::new(), IslandManager::new(),
+            ImpulseJointSet::new(), MultibodyJointSet::new())
+    }
+
+    fn fixture_support(bodies: &RigidBodySet, colliders: &ColliderSet,
+        x: f32, z: f32) -> (f32, u128) {
+        let ray = Ray::new(point![x, 40.0, z], -Vector::y());
+        let (handle, distance) = colliders.iter().filter_map(|(handle, collider)| {
+            collider.shape().cast_ray(collider.position(), &ray, 80.0, true)
+                .map(|distance| (handle, distance))
+        }).min_by(|a, b| a.1.total_cmp(&b.1)).expect("fixture support");
+        let parent = colliders[handle].parent().expect("fixture collider parent");
+        (40.0 - distance, bodies[parent].user_data)
+    }
+
+    fn update_fixture_residency(
+        residency: &mut AuthoredObjectResidency,
+        layout: &AuthoredLayout,
+        readers: Vec<(String, Vec<usize>)>,
+        bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet,
+        islands: &mut IslandManager,
+        joints: &mut ImpulseJointSet,
+        multibody: &mut MultibodyJointSet,
+    ) -> anyhow::Result<AuthoredResidencyDelta> {
+        residency.reconcile(layout, readers, bodies, colliders, islands, joints,
+            multibody, [0.0; 3], InteractionGroups::all())
+    }
+
+    #[test]
+    fn regional_authored_residency_retains_shared_bridge_until_the_final_reader_leaves() {
+        let file = super::super::regional_manifest::fixture();
+        let layout = file.authored_layout.as_ref().unwrap();
+        let (mut bodies, mut colliders, mut islands, mut joints, mut multibody) =
+            regional_residency_sets();
+        let mut residency = AuthoredObjectResidency::default();
+
+        let west = update_fixture_residency(&mut residency, layout,
+            vec![("west".into(), vec![1, 6])], &mut bodies, &mut colliders,
+            &mut islands, &mut joints, &mut multibody).unwrap();
+        assert_eq!((west.added, west.removed, west.peak_bodies, west.final_bodies,
+            west.peak_colliders, west.final_colliders),
+            (vec![1, 6], vec![], 2, 2, 2, 2));
+        let bridge = residency.handle(6).unwrap();
+        assert_eq!(residency.references(6), 1);
+        assert_eq!(bodies[bridge].user_data, 7);
+
+        let joined = update_fixture_residency(&mut residency, layout,
+            vec![("west".into(), vec![1, 6]), ("east".into(), vec![4, 6])],
+            &mut bodies, &mut colliders, &mut islands, &mut joints,
+            &mut multibody).unwrap();
+        assert_eq!((joined.added, joined.removed, joined.retained,
+            joined.peak_bodies, joined.final_bodies),
+            (vec![4], vec![], vec![1, 6], 3, 3));
+        assert_eq!(residency.references(6), 2);
+        assert_eq!(residency.handle(6), Some(bridge));
+
+        let separated = update_fixture_residency(&mut residency, layout,
+            vec![("east".into(), vec![4, 6])], &mut bodies, &mut colliders,
+            &mut islands, &mut joints, &mut multibody).unwrap();
+        assert_eq!((separated.added, separated.removed, separated.retained,
+            separated.peak_bodies, separated.final_bodies),
+            (vec![], vec![1], vec![4, 6], 3, 2));
+        assert_eq!(residency.references(6), 1);
+        assert_eq!(residency.handle(6), Some(bridge));
+
+        let reconnect = update_fixture_residency(&mut residency, layout,
+            vec![("east-reconnected".into(), vec![4, 6])], &mut bodies,
+            &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap();
+        assert_eq!((reconnect.added, reconnect.removed, reconnect.retained),
+            (vec![], vec![], vec![4, 6]));
+        assert_eq!(residency.handle(6), Some(bridge));
+
+        let departed = update_fixture_residency(&mut residency, layout,
+            vec![("east-reconnected".into(), vec![4])], &mut bodies,
+            &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap();
+        assert_eq!((departed.added, departed.removed, departed.final_bodies),
+            (vec![], vec![6], 1));
+        assert_eq!(residency.handle(6), None);
+
+        let returned = update_fixture_residency(&mut residency, layout,
+            vec![("west-return".into(), vec![1, 6])], &mut bodies,
+            &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap();
+        assert_eq!((returned.added, returned.removed, returned.peak_bodies,
+            returned.final_bodies), (vec![1, 6], vec![4], 3, 2));
+        assert_eq!(residency.references(6), 1);
+        let support = fixture_support(&bodies, &colliders, -8.0, -8.0);
+        assert!((support.0 - 14.0).abs() < 0.0001);
+        assert_eq!(support.1, 7, "returned bridge keeps original source identity");
+    }
+
+    #[test]
+    fn regional_authored_residency_failed_updates_hold_existing_support() {
+        let file = super::super::regional_manifest::fixture();
+        let layout = file.authored_layout.as_ref().unwrap();
+        let (mut bodies, mut colliders, mut islands, mut joints, mut multibody) =
+            regional_residency_sets();
+        let mut residency = AuthoredObjectResidency::default();
+        update_fixture_residency(&mut residency, layout,
+            vec![("west".into(), vec![1, 6])], &mut bodies, &mut colliders,
+            &mut islands, &mut joints, &mut multibody).unwrap();
+        let bridge = residency.handle(6).unwrap();
+        let before = fixture_support(&bodies, &colliders, -8.0, -8.0);
+
+        for (readers, message) in [
+            (vec![("west".into(), vec![6, 6])], "Duplicate selected"),
+            (vec![("west".into(), vec![layout.objects.len()])], "out of range"),
+            (vec![("west".into(), vec![2])], "without one collision body"),
+            (vec![("west".into(), vec![2, 4])], "without one collision body"),
+            (vec![("same".into(), vec![1]), ("same".into(), vec![6])],
+                "Duplicate authored residency reader"),
+        ] {
+            let error = update_fixture_residency(&mut residency, layout, readers,
+                &mut bodies, &mut colliders, &mut islands, &mut joints,
+                &mut multibody).unwrap_err().to_string();
+            assert!(error.contains(message), "unexpected error: {error}");
+            assert_eq!((bodies.len(), colliders.len()), (2, 2));
+            assert_eq!(residency.handle(6), Some(bridge));
+            assert_eq!(residency.references(6), 1);
+            assert_eq!(fixture_support(&bodies, &colliders, -8.0, -8.0), before);
+        }
+    }
+
     #[test]
     fn three_cities_spawns_connect_to_both_districts_and_the_civic_garage() {
         let file = load_block_collider_file(concat!(env!("CARGO_MANIFEST_DIR"),
