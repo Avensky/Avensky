@@ -1,20 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-room-sweep-20261214T1826Z",
+  "runId": "ge02-room-step-20261214T2026Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": "ge02-room-step-20261214T2026Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-inactive-room-step-plan-and-physics-commit",
-    "leaseExpiresAt": "2026-12-14T21:10:00Z",
-    "worktree": "isolated existing draft PR625 remote branch",
-    "pullRequest": 625,
-    "baseHead": "ad44efa1a70567f8f6a7641f36a1034e0374fbef",
-    "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Nonmutating next-pose plan from same-room obstruction adapter, followed by actual isolated native fixture step and exact collider pose verification. No production tick, private activation, or road changes."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -105,13 +99,13 @@
     "leafMeshes": 1
   },
   "testStatus": "Prior head 212099c focused native GE02 step and broader placement/coastal passed (49348269330). Private native job skipped (49348269291). New room-bound clearance source CI pending.",
-  "next": "Verify exact-head CI. Implement trusted authoritative whole-step travel bounds and a transactional fixture tick that does not publish unsynchronized motion; prove stale room/tick/content rejection, both clients/reconnect and private threshold traversal before activation. Keep release holds.",
+  "next": "Verify exact new-head CI; derive authoritative full-step actor/vehicle bounds including discontinuities and integrate at a real room tick boundary with pre/post tick ownership before publishing door state. Keep snapshots/reconnect, native private threshold route, fit-out and staging gates open.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "d4895a20ca5b57efdc4f2bf5d77c5687858378db",
+  "implementationRevision": "86bf473c009ad419f75343936a7deeeb50238f1f",
   "libraryWrite": "Materialized current Library progress SHA256 d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea and coverage SHA256 24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee. 23 sites, 1 passed/252 pending gates; no acceptance change. Authoritative current repo checkpoint retained in PR625; no Library overwrite.",
-  "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "lastCompletedAction": "Verified prior leaf ownership focused CI, coastal step, placement and deployment-isolation workflows successful; authored and read back inactive same-room sweep adapter and synthetic regression.",
+  "latestMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+  "lastCompletedAction": "Added test-only nonmutating room fixture motion proposal and post-step exact leaf pose confirmation. Extended existing room sweep regression with held/invalid plans, queued-but-not-stepped target, changed desired state, actual isolated Rapier step, commit and stale replay rejection. Remote source readback exact; new test not yet compiled. Prior 11 focused native tests passed; broader measured-road regional readiness failed 2/4 tire support.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -896,6 +890,61 @@
         "failure": "Measured model roads regional readiness: Lost tire support; 2 != 4 at [-13.8861685,6.899992,2]",
         "coastalStep": "skipped"
       }
+    },
+    "roomStepPlan": {
+      "kind": "test-only Rust source and isolated native regression authored; CI pending; not installed gameplay",
+      "implementationRevision": "86bf473c009ad419f75343936a7deeeb50238f1f",
+      "sourcePath": "avenlab-server/src/world/shopping_mall_door.rs",
+      "sourceGitBlob": "b09cdf3663226242d332e522d5fc4f1ad5958a2f",
+      "parentHead": "ad44efa1a70567f8f6a7641f36a1034e0374fbef",
+      "claimCommit": "8037ff40432122cf427201055f8a218a9395f9f6",
+      "observedMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+      "observedPrBase": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "sourceMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+      "manifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
+      "sourceReadbackVerified": true,
+      "priorNativeCI": {
+        "head": "ad44efa1a70567f8f6a7641f36a1034e0374fbef",
+        "run": 49360741817,
+        "job": 151907027761,
+        "focusedStep": "Verify inactive GE02 door binding and synthetic native hinge",
+        "conclusion": "success",
+        "passed": 11,
+        "failed": 0,
+        "requiredWorkflow": "failure",
+        "failure": "Measured model roads regional readiness: Lost tire support; 2 != 4 at [-13.8861685,6.899992,2]",
+        "coastalStep": "skipped"
+      },
+      "checksAuthored": [
+        "invalid dt, stale tick, incomplete walker census denied",
+        "moving solid bound holds proposed angle; no state mutation during planning",
+        "changed desired state and queued-but-not-stepped target cannot commit",
+        "actual isolated Rapier physics step followed by exact body/collider pose confirmation",
+        "duplicate moving plan cannot commit after angle changes; original room game tick unchanged"
+      ],
+      "limitations": [
+        "Local Git DNS unavailable and cargo/rustc absent; no local compilation or native execution. New source regression awaits CI.",
+        "Planner still supplies externally proven whole-step actor and solid bounds; no actual authoritative motion planner or production tick/snapshot transaction. Synthetic room uses isolated Rapier sets and does not advance WorldRuntime::tick.",
+        "Broader CI failed measured model road readiness at 2 of 4 tire contacts; primitive readiness passed. No diagnosis or road changes; preserve required gate.",
+        "No private asset activation, installed-world or staging acceptance, native memory/timing measurements, or scope/cap changes."
+      ],
+      "nativeRevision": null,
+      "deployedRevision": null,
+      "nativeAccepted": false,
+      "activation": false,
+      "sourceGuards": {
+        "frontendBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+        "serverBlob": "17188d7801c657be703d5dad177593255164323e",
+        "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+        "maxObjects": 3584,
+        "maxUnits": 20480,
+        "maxLayoutBytes": 8388608,
+        "maxFittedRailPanels": 4096,
+        "addedLegacyUnits": 0
+      }
     }
   },
   "coverage": {
@@ -1088,5 +1137,22 @@
     "released": true,
     "status": "source-implemented-readback-verified-CI-pending",
     "implementationRevision": "d4895a20ca5b57efdc4f2bf5d77c5687858378db"
+  },
+  "completedRoomStepClaim": {
+    "runId": "ge02-room-step-20261214T2026Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-inactive-room-step-plan-and-physics-commit",
+    "leaseExpiresAt": "2026-12-14T21:10:00Z",
+    "worktree": "isolated existing draft PR625 remote branch",
+    "pullRequest": 625,
+    "baseHead": "ad44efa1a70567f8f6a7641f36a1034e0374fbef",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Nonmutating next-pose plan from same-room obstruction adapter, followed by actual isolated native fixture step and exact collider pose verification. No production tick, private activation, or road changes.",
+    "released": true,
+    "status": "source-implemented-remote-readback-verified-CI-pending",
+    "implementationRevision": "86bf473c009ad419f75343936a7deeeb50238f1f"
   }
 }
