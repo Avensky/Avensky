@@ -439,3 +439,65 @@ fn regional_readiness_prewarms_and_commits_an_opt_in_native_union() {
     assert_eq!(installed_counts, (world.physics.bodies.len(), world.physics.colliders.len()),
         "the complete installed collision world remains the production authority");
 }
+
+#[test]
+fn regional_readiness_pending_holder_aborts_reconnect_and_replacement() {
+    let mut world = world();
+    let (driver, mut driver_rx) = socket();
+    let (peer, mut peer_rx) = socket();
+    join(&mut world, "driver", &driver, Team::Red);
+    join(&mut world, "peer", &peer, Team::Blue);
+    place(&mut world, "driver", -8.0, -2.0, 90.0);
+    place(&mut world, "peer", 8.0, 2.0, -90.0);
+    assert_eq!(ready(&mut world, "driver", &mut driver_rx, 1, &["u4-west"])["ok"], true);
+    assert_eq!(ready(&mut world, "peer", &mut peer_rx, 1, &["u4-east"])["ok"], true);
+
+    let mut residency = AuthoredObjectResidency::default();
+    let mut pending = RegionalCollisionPending::default();
+    let mut bodies = RigidBodySet::new();
+    let mut colliders = ColliderSet::new();
+    let mut islands = IslandManager::new();
+    let mut joints = ImpulseJointSet::new();
+    let mut multibody = MultibodyJointSet::new();
+    let mut queries = QueryPipeline::new();
+
+    pending.prepare(&world, &residency, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap();
+    assert!(pending.is_pending());
+    assert_eq!((bodies.len(), colliders.len()), (6, 6),
+        "late delivery keeps exactly one complete prepared union");
+
+    let rejected = ready(&mut world, "driver", &mut driver_rx, 2, &["u4-east"]);
+    assert_eq!(rejected["ok"], false);
+    assert!(!pending.abort_if_stale(&world, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap(),
+        "a rejected presentation update cannot cancel valid native preparation");
+    assert_eq!((bodies.len(), colliders.len()), (6, 6));
+
+    // `join`, `detach`, and resume all issue a fresh readiness epoch. Model
+    // that connection replacement directly without changing the leased body.
+    world.regional.connect("driver");
+    assert!(pending.abort_if_stale(&world, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap(),
+        "connection replacement invalidates the old epoch-bound preparation");
+    assert!(!pending.is_pending());
+    assert_eq!((bodies.len(), colliders.len()), (0, 0),
+        "reconnect rollback removes every uncommitted native allocation");
+
+    pending.prepare(&world, &residency, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap();
+    assert_eq!((bodies.len(), colliders.len()), (6, 6));
+    pending.prepare(&world, &residency, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap();
+    assert_eq!((bodies.len(), colliders.len()), (6, 6),
+        "refresh aborts the prior preparation before allocating its replacement");
+
+    let committed = pending.commit(&world, &mut residency, &mut bodies,
+        &mut colliders, &mut islands, &mut joints, &mut multibody,
+        &mut queries).unwrap();
+    assert!(!pending.is_pending());
+    assert_eq!((committed.added.len(), committed.removed.len(),
+        committed.final_bodies, committed.final_colliders), (6, 0, 6, 6));
+    assert_eq!(residency.references(6), 2,
+        "the current union still deduplicates the shared bridge after reconnect");
+}

@@ -95,6 +95,95 @@ impl RegionalCollisionPrepared {
     }
 }
 
+/// Caller-owned storage for one unresolved native collision transition.
+///
+/// This stays outside `WorldRuntime` so production all-spawn behavior remains
+/// unchanged. An opt-in caller keeps this holder beside its isolated residency
+/// world, checks it when a connection epoch or authoritative reader changes,
+/// and either commits the current receipt or rolls every prewarmed addition
+/// back before preparing a replacement.
+#[derive(Default)]
+pub(crate) struct RegionalCollisionPending {
+    prepared: Option<RegionalCollisionPrepared>,
+}
+
+impl RegionalCollisionPending {
+    pub(crate) fn is_pending(&self) -> bool { self.prepared.is_some() }
+
+    /// Replace any unresolved preparation without allowing two prewarmed
+    /// unions to coexist in the caller's native world.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn prepare(
+        &mut self,
+        world: &WorldRuntime,
+        residency: &AuthoredObjectResidency,
+        bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet,
+        island_manager: &mut IslandManager,
+        joints: &mut ImpulseJointSet,
+        multibody_joints: &mut MultibodyJointSet,
+    ) -> anyhow::Result<()> {
+        self.abort(bodies, colliders, island_manager, joints, multibody_joints);
+        self.prepared = Some(world.prepare_regional_collision_lifecycle(residency,
+            bodies, colliders, island_manager, joints, multibody_joints)?);
+        Ok(())
+    }
+
+    /// Abort a preparation when reconnect, resume, or another authoritative
+    /// update replaced the exact reader/receipt snapshot that produced it.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn abort_if_stale(
+        &mut self,
+        world: &WorldRuntime,
+        bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet,
+        island_manager: &mut IslandManager,
+        joints: &mut ImpulseJointSet,
+        multibody_joints: &mut MultibodyJointSet,
+    ) -> anyhow::Result<bool> {
+        let Some(prepared) = self.prepared.as_ref() else { return Ok(false) };
+        let readers = world.regional_collision_lifecycle_readers()?;
+        let receipts = world.regional.collision_lifecycle_receipts(&readers)?;
+        if readers == prepared.readers && receipts == prepared.receipts {
+            return Ok(false);
+        }
+        self.abort(bodies, colliders, island_manager, joints, multibody_joints);
+        Ok(true)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn abort(
+        &mut self,
+        bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet,
+        island_manager: &mut IslandManager,
+        joints: &mut ImpulseJointSet,
+        multibody_joints: &mut MultibodyJointSet,
+    ) -> bool {
+        let Some(prepared) = self.prepared.take() else { return false };
+        prepared.abort(bodies, colliders, island_manager, joints, multibody_joints);
+        true
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn commit(
+        &mut self,
+        world: &WorldRuntime,
+        residency: &mut AuthoredObjectResidency,
+        bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet,
+        island_manager: &mut IslandManager,
+        joints: &mut ImpulseJointSet,
+        multibody_joints: &mut MultibodyJointSet,
+        queries: &mut QueryPipeline,
+    ) -> anyhow::Result<AuthoredResidencyDelta> {
+        let prepared = self.prepared.take().ok_or_else(|| anyhow::anyhow!(
+            "Regional collision lifecycle has no pending preparation"))?;
+        world.commit_regional_collision_lifecycle(residency, prepared, bodies,
+            colliders, island_manager, joints, multibody_joints, queries)
+    }
+}
+
 impl Readiness {
     pub(super) fn new(physics: &PhysicsWorld) -> Self {
         let scope = physics.active_map_definition().and_then(|map| map.regional_manifest.clone())

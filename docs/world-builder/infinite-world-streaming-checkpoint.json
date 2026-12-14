@@ -182,7 +182,7 @@
   "nextConcreteAction": {
     "owner": "World Core",
     "milestone": "IW1-native-region-lifecycle",
-    "action": "Implement opt-in partial native spawning on the existing U4 fixture, preserving original object IDs and source indices in body user_data. Build one shared active-object union from authoritative actors, prepare support before safe eviction and prove two players separating/rejoining plus failed-load holding and return.",
+    "action": "Verify the caller-owned pending lifecycle holder on the exact PR head. Then add bounded native allocation/tick measurements for the opt-in U4 transition without activating installed-world eviction.",
     "runner": "Use the established authorized Rust/CI runner. This workspace has no rustc/cargo on PATH; that does not establish a project-wide runner blocker.",
     "requiredEvidence": [
       "exact source/world/asset/collision revisions",
@@ -197,13 +197,13 @@
   "scope": "Initial IW0-IW4 program covers existing single-world route and one mall/parking/interior pilot. The separate mall register still requires 23 accepted centers plus its fresh integrated audit.",
   "implementationTreeSha": "b4cc63ad66b14c4dd510f250f82bcc1b1db07743",
   "iw1DraftCheckpoint": {
-    "runId": "iw1-receipt-query-owner-20261214T1059Z",
-    "claimedAt": "2026-12-14T10:59:00Z",
-    "claimExpiresAt": "2026-12-14T13:30:00Z",
-    "status": "source-repaired-and-advanced-native-ci-pending",
+    "runId": "iw1-pending-holder-20261214T1358Z",
+    "claimedAt": "2026-12-14T13:51:00Z",
+    "claimExpiresAt": "2026-12-14T16:00:00Z",
+    "status": "source-implemented-native-ci-pending",
     "branch": "pipeline/world-core-streaming-iw1",
     "pullRequest": 626,
-    "parentRevision": "83cebdefed45e6ad1048d5f61245d3981e4c61ef",
+    "parentRevision": "35ec1c6cde1fa929ba99d4567bb641bc69dfdd6d",
     "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
     "changedArtifacts": [
       "avenlab-server/src/world_sessions/regional.rs",
@@ -212,6 +212,10 @@
     ],
     "evidenceLevel": "source-contract-pending-native-ci",
     "implemented": [
+      "a caller-owned holder retains exactly one unresolved native collision preparation across late delivery without changing production all-spawn behavior",
+      "connection epoch, authoritative reader, or accepted receipt replacement is detected before admission and rolls back every uncommitted native allocation",
+      "refresh aborts the prior preparation before allocating its replacement, so two prewarmed unions cannot coexist in the caller's residency world",
+      "a rejected presentation receipt leaves the current native preparation valid, while commit consumes the holder exactly once",
       "the U4 fixture expectation now includes its locked protected plot: joined and returned unions are six native bodies/colliders and the west-only union is four",
       "a pending native transition records the exact authoritative reader snapshot plus each accepted readiness epoch and sequence",
       "a newer accepted readiness receipt invalidates and rolls back all prewarmed additions before admission; a rejected receipt leaves the pending transition valid",
@@ -223,11 +227,11 @@
       "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_readiness_ -- --nocapture",
       "localToolchain": "cargo and rustc unavailable in this workspace",
       "requiredRunner": "existing three-cities-server CI runner",
-      "priorExactHead": "83cebdefed45e6ad1048d5f61245d3981e4c61ef exposed one attributable assertion defect in three-cities-server job 151571463014 and server-environment job 151571462095: the native fixture measured six bodies/colliders while the new test expected five; the other two exact-head workflows passed",
+      "priorExactHead": "35ec1c6cde1fa929ba99d4567bb641bc69dfdd6d passed all four required PR workflows, including both native Rust jobs",
       "sourceChecks": "git diff --check passed",
-      "status": "corrected six-body protected-plot accounting plus stale-receipt rollback and query synchronization pending exact-head workflow"
+      "status": "pending-holder reconnect, replacement, late-delivery and current-receipt commit coverage pending exact-head workflow"
     },
     "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
-    "nextSmallestAction": "Run the exact-head native regional suite. If it passes, add the first caller-owned pending lifecycle holder that preserves one prepared transition across late delivery and aborts it on reconnect or replacement without activating installed-world eviction."
+    "nextSmallestAction": "Run the exact-head native regional suite. If it passes, add separate measured prepare/commit/abort timing and native allocation receipts for the opt-in U4 transition without activating installed-world eviction."
   }
 }
