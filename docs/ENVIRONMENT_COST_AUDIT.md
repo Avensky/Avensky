@@ -1213,3 +1213,42 @@ owns the lane 4158 GPS-height residual and the next revised candidate. The
 Assets follow-up is the same comparison on its replacement. The existing
 operator retains the cold/warm texture and frame capture. This source check
 provides no native contact, visual-quality, frame-time or staging acceptance.
+
+### I-5/SR-905 profiled GPS segments and fitted asset definitions
+
+Assets parent `dfd39247e87741d2d66fc1a757a00100cfb8d476`. Road candidate
+`south-bay-i5-sr905-profiled-navigation-v2` at
+`e470fbbe46118f5bbfc899558c74e8a1a222f736` uses the fitted supports against
+world `f786ff72879b2acc134aae3755ae703cfd0e4f34`. The optional fourth CLI
+argument binds the GPS overlay digest and both base blobs to the collision
+replacement digest. The receipt maps each affected support ID to its visual
+and collider definition hashes. Six replacement lanes and six appended
+segments reference two fitted support placements.
+
+| Support | Original lane indices | Additional segments |
+| --- | --- | ---: |
+| `bi-sr905-0` | 4158–4161 | 4 |
+| `bi-i5-905-ramp-0` | 4290–4291 | 2 |
+
+Reproduce from the Assets checkout with both source revisions fetched:
+
+```sh
+road=e470fbbe46118f5bbfc899558c74e8a1a222f736
+world=f786ff72879b2acc134aae3755ae703cfd0e4f34
+review=$(mktemp -d)
+git archive "$road" -- frontend/scripts/i5-sr905-{profiled-navigation,receiver-fit,support-footprint}.mjs \
+  frontend/src/worldBuilder/document frontend/tests/fixtures/i5-sr905-road-release.json | tar -xf - -C "$review"
+node "$review/frontend/scripts/i5-sr905-receiver-fit.mjs" "$world" > "$review/fit.json"
+node "$review/frontend/scripts/i5-sr905-profiled-navigation.mjs" "$world" > "$review/profile.json"
+node scripts/assets/installed_transport_dependencies.mjs --receiver \
+  "$review/frontend/tests/fixtures/i5-sr905-road-release.json" "$review/fit.json" "$review/profile.json" > "$review/assets.json"
+sha256sum "$review/assets.json"
+node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory}.mjs
+```
+
+Sixteen focused tests passed. Receipt SHA-256 is
+`8097da340319949a4b82ee54c64cd6442d96535a15e2cb7e73cddae808af81d5`.
+This is offline evidence for authored resource identity. Road Integration
+owns the reported height hold at 3600 → 4290. Independent Validation can
+replay the receipt on its replacement. The existing capture operator owns
+cold/warm playable-block frame pacing and texture measurements.

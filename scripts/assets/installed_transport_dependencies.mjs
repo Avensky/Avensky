@@ -426,24 +426,65 @@ export function compareReceiverAssets(world, cityRoadPaint, release, fit) {
     control:before.routes.find(r => r.id === release.releaseId), candidate:after.routes.find(r => r.id === release.releaseId)};
 }
 
-export function installedReceiverAssetComparison(revision, release, fit) {
+// Pair a navigation-only revision with the actual immutable definitions beneath
+// its segments. Navigation handoff/clearance acceptance belongs to Road Integration.
+export function profiledLaneAssets(receipt, fit, profile) {
+  for (const field of ["releaseId", "revision", "collisionSha256", "navigationSha256"])
+    assert.equal(profile[field], fit[field], "profile " + field);
+  assert.equal(profile.collisionReplacementsSha256, receipt.candidateSha256, "profile collision overlay");
+  assert.equal(digest(profile.overlay), profile.navigationOverlaySha256, "profile navigation overlay");
+  const supports = new Map(fit.replacements.map(o => [o.id, o]));
+  const expected = new Map(fit.navigationReplacements.filter(({lane}) => supports.has(lane.road))
+    .map(({laneIndex,lane}) => [laneIndex,lane.road]));
+  assert.ok(expected.size, "expected fitted lanes");
+  const rows = new Map();
+  function account(road) {
+    if (!rows.has(road)) {
+      assert.ok(supports.has(road) && hasEnabledCollision(supports.get(road)), "missing fitted lane support: " + road);
+      const resource = definitions => {
+        const matches = definitions.filter(d => d.placementIds.includes(road));
+        assert.equal(matches.length, 1, "expected one immutable definition for " + road);
+        return matches[0].revisionSha256;
+      };
+      const {visualDefinitions, colliderDefinitions} = receipt.candidate.resources;
+      rows.set(road, {road, visualSha256:resource(visualDefinitions), colliderSha256:resource(colliderDefinitions),
+        sourceLanes:[], appendedSegments:0});
+    }
+    return rows.get(road);
+  }
+  for (const {laneIndex,lane} of profile.overlay.replaceLanes) {
+    assert.equal(expected.get(laneIndex), lane.road, "fitted source lane membership");
+    expected.delete(laneIndex);
+    account(lane.road).sourceLanes.push(laneIndex);
+  }
+  assert.equal(expected.size, 0, "missing fitted source lanes");
+  for (const lane of profile.overlay.appendLanes) account(lane.road).appendedSegments++;
+  return {candidateId:profile.candidateId, navigationOverlaySha256:profile.navigationOverlaySha256,
+    roadOwnerStatus:profile.status, supports:[...rows.values()]};
+}
+
+export function installedReceiverAssetComparison(revision, release, fit, profile) {
   return withInstalledTransportSource(revision, ({world, cityRoadPaint, mapSha256}) => {
     assert.equal(revision, release.sourceRevision);
     assert.equal(mapSha256, release.collisionSha256);
     const nav = execFileSync("git", ["show", revision + ":avenlab-server/src/assets/navigation/binational_practice.json"],
       {cwd:root, maxBuffer:64 * 1024 * 1024});
     assert.equal(sha256(nav), release.navigationSha256);
-    return compareReceiverAssets(world, cityRoadPaint, release, fit);
+    const receipt = compareReceiverAssets(world, cityRoadPaint, release, fit);
+    if (profile) receipt.profiledNavigation = profiledLaneAssets(receipt, fit, profile);
+    return receipt;
   });
 }
 
 if (import.meta.main) {
   const args = process.argv.slice(2);
   if (args[0] === "--receiver") {
-    assert.equal(args.length, 3, "Usage: --receiver <road-release.json> <receiver-fit.json>");
+    assert.ok(args.length === 3 || args.length === 4, "Usage: --receiver <road-release.json> <receiver-fit.json> [profiled-navigation.json]");
     const release = JSON.parse(readFileSync(args[1], "utf8"));
     const fit = JSON.parse(readFileSync(args[2], "utf8"));
-    const receipt = await installedReceiverAssetComparison(release.sourceRevision, release, fit);
+    const profile = args.length === 4 ? JSON.parse(readFileSync(args[3], "utf8")) : undefined;
+    if (args.length === 4) assert.ok(profile, "expected navigation profile");
+    const receipt = await installedReceiverAssetComparison(release.sourceRevision, release, fit, profile);
     console.log(JSON.stringify(receipt, null, 2));
     if (!receipt.comparison.control.complete || !receipt.comparison.candidate.complete) process.exitCode = 1;
   } else {

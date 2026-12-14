@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compareReceiverAssets, compareTransportDependencyReceipts, transportDependencyReceipt } from "./installed_transport_dependencies.mjs";
+import { compareReceiverAssets, compareTransportDependencyReceipts, profiledLaneAssets, transportDependencyReceipt } from "./installed_transport_dependencies.mjs";
 
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const base = (id, overrides={}) => ({ id, name:id, piece:"terrain-grid", position:[510,2,-2], size:[8,2,8],
@@ -247,4 +247,31 @@ test("receiver overlay binds support IDs and revisions without editing the sourc
   }
   release.supports[0].recordSha256 = hash(null);
   assert.throws(() => compare({}),/support record digest/);
+});
+
+test("profiled lanes share the fitted support resources and retain the road owner's gate", () => {
+  const source = world(), support = source.authored_layout.objects[0];
+  const candidate = transportDependencyReceipt(source, noPaint, [spec]).routes[0];
+  const lane = {road:support.id}, sourceLane = {laneIndex:7,lane};
+  const fit = {releaseId:"fixture", revision:"a".repeat(40), collisionSha256:"b".repeat(64),
+    navigationSha256:"c".repeat(64), replacements:[support], navigationReplacements:[sourceLane]};
+  const receipt = {candidate,candidateSha256:hash([support])};
+  const overlay = {replaceLanes:[sourceLane],appendLanes:[lane,lane],appendJunctions:[]};
+  const read = (patch={}, view=overlay) => profiledLaneAssets(receipt,fit,{
+    revision:fit.revision, releaseId:fit.releaseId, collisionSha256:fit.collisionSha256,
+    navigationSha256:fit.navigationSha256, collisionReplacementsSha256:receipt.candidateSha256,
+    navigationOverlaySha256:hash(view), overlay:view, status:"blocked-successor-height-review", ...patch,
+  });
+  const result = read();
+  assert.equal(result.roadOwnerStatus,"blocked-successor-height-review");
+  assert.deepEqual(result.supports,[{road:support.id, sourceLanes:[7], appendedSegments:2,
+    visualSha256:candidate.resources.visualDefinitions.find(r=>r.placementIds.includes(support.id)).revisionSha256,
+    colliderSha256:candidate.resources.colliderDefinitions.find(r=>r.placementIds.includes(support.id)).revisionSha256}]);
+  assert.throws(()=>read({collisionReplacementsSha256:hash(null)}), /profile collision overlay/);
+  assert.throws(()=>read({navigationOverlaySha256:hash(null)}), /profile navigation overlay/);
+  assert.throws(()=>read({}, {...overlay,replaceLanes:[]}), /missing fitted source lanes/);
+  assert.throws(()=>read({}, {...overlay,replaceLanes:[sourceLane,sourceLane]}), /membership/);
+  assert.throws(()=>read({}, {...overlay,appendLanes:[{road:"foreign"}]}), /missing fitted lane support/);
+  support.solid=false;
+  assert.throws(()=>read(), /missing fitted lane support/);
 });
