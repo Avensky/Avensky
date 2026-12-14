@@ -4,7 +4,7 @@ use super::WorldRuntime;
 use crate::{physics::{PhysicsWorld, SIMULATION_DT}, vehicle_state::VehicleConfig,
     world::{authored_layout::AuthoredLayout, block_colliders::{AuthoredActorSweep,
         AuthoredCollisionIndex, AuthoredInterestBounds, AuthoredLifecycleReader,
-        AuthoredObjectResidency, AuthoredResidencyPrepared},
+        AuthoredObjectResidency, AuthoredResidencyDelta, AuthoredResidencyPrepared},
         regional_manifest::RegionalManifest}};
 use rapier3d::{na::UnitQuaternion, prelude::*};
 use serde::Deserialize;
@@ -66,6 +66,35 @@ impl Client {
 }
 
 pub(super) struct Readiness { scope: Option<Scope>, clients: HashMap<String, Client> }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct CollisionLifecycleReceipt {
+    id: String,
+    epoch: String,
+    seq: u64,
+}
+
+pub(crate) struct RegionalCollisionPrepared {
+    readers: Vec<AuthoredLifecycleReader>,
+    receipts: Vec<CollisionLifecycleReceipt>,
+    native: AuthoredResidencyPrepared,
+}
+
+impl RegionalCollisionPrepared {
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn abort(
+        self,
+        bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet,
+        island_manager: &mut IslandManager,
+        joints: &mut ImpulseJointSet,
+        multibody_joints: &mut MultibodyJointSet,
+    ) {
+        self.native.abort(bodies, colliders, island_manager, joints,
+            multibody_joints);
+    }
+}
+
 impl Readiness {
     pub(super) fn new(physics: &PhysicsWorld) -> Self {
         let scope = physics.active_map_definition().and_then(|map| map.regional_manifest.clone())
@@ -117,6 +146,21 @@ impl Readiness {
             });
         }
         Ok(readers)
+    }
+
+    fn collision_lifecycle_receipts(
+        &self,
+        readers: &[AuthoredLifecycleReader],
+    ) -> anyhow::Result<Vec<CollisionLifecycleReceipt>> {
+        readers.iter().map(|reader| {
+            let client = self.clients.get(&reader.id).ok_or_else(|| anyhow::anyhow!(
+                "Regional collision reader {} has no readiness receipt", reader.id))?;
+            Ok(CollisionLifecycleReceipt {
+                id: reader.id.clone(),
+                epoch: client.epoch.clone(),
+                seq: client.seq,
+            })
+        }).collect()
     }
 }
 
@@ -299,7 +343,7 @@ impl WorldRuntime {
         island_manager: &mut IslandManager,
         joints: &mut ImpulseJointSet,
         multibody_joints: &mut MultibodyJointSet,
-    ) -> anyhow::Result<AuthoredResidencyPrepared> {
+    ) -> anyhow::Result<RegionalCollisionPrepared> {
         let map = self.physics.active_map_definition().ok_or_else(||
             anyhow::anyhow!("Regional collision lifecycle requires an active map"))?;
         let layout: &AuthoredLayout = map.authored_layout.as_ref().ok_or_else(||
@@ -313,10 +357,44 @@ impl WorldRuntime {
                 && body.user_data <= layout.objects.len() as u128).then_some(handle)).collect();
         let index = AuthoredCollisionIndex::capture(layout, &indexed_handles,
             &self.physics.bodies, &self.physics.colliders)?;
-        residency.prepare_lifecycle(&index, manifest, layout,
-            self.regional_collision_lifecycle_readers()?, bodies, colliders,
+        let readers = self.regional_collision_lifecycle_readers()?;
+        let receipts = self.regional.collision_lifecycle_receipts(&readers)?;
+        let native = residency.prepare_lifecycle(&index, manifest, layout,
+            readers.clone(), bodies, colliders,
             island_manager, joints, multibody_joints, [0.0; 3],
-            crate::physics::vehicle_collision_groups(false))
+            crate::physics::vehicle_collision_groups(false))?;
+        Ok(RegionalCollisionPrepared { readers, receipts, native })
+    }
+
+    /// Admit an opt-in preparation only while the exact authoritative reader
+    /// snapshot and accepted readiness receipts that produced it are current.
+    /// Query structures are synchronized before the caller can release actor
+    /// movement into the newly admitted collision union.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn commit_regional_collision_lifecycle(
+        &self,
+        residency: &mut AuthoredObjectResidency,
+        prepared: RegionalCollisionPrepared,
+        bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet,
+        island_manager: &mut IslandManager,
+        joints: &mut ImpulseJointSet,
+        multibody_joints: &mut MultibodyJointSet,
+        queries: &mut QueryPipeline,
+    ) -> anyhow::Result<AuthoredResidencyDelta> {
+        let readers = self.regional_collision_lifecycle_readers()?;
+        let receipts = self.regional.collision_lifecycle_receipts(&readers)?;
+        if readers != prepared.readers || receipts != prepared.receipts {
+            prepared.abort(bodies, colliders, island_manager, joints,
+                multibody_joints);
+            anyhow::bail!(
+                "Regional collision preparation has a stale readiness receipt");
+        }
+        let committed = residency.commit(prepared.native, bodies, colliders,
+            island_manager, joints, multibody_joints)?;
+        bodies.propagate_modified_body_positions_to_colliders(colliders);
+        queries.update(colliders);
+        Ok(committed)
     }
 
     fn refresh_regional_actor(&mut self, id: &str) {
