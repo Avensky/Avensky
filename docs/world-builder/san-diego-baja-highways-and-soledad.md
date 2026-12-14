@@ -2508,3 +2508,55 @@ tests passed offline, including a changed elevation and a disconnected junction
 at identical coordinates. World Core can use these references for its approaching
 and returning actor fixture. Independent Validation still needs the original
 driver trace and exact #608 inputs for the stock-BRZ contact replay.
+
+### Named current-main I-5/SR-905 control release
+
+Road/GPS parent `e8b4310b7485ffad9c54184c333db1a900d2b31f`. The named
+source-only release `south-bay-i5-sr905-control-v1` binds the existing upper
+road control to current main `734b08ea2425db616b4d0e41e6132f7e1406d1a0`.
+It does not copy #542's older map into the shared world. The receipt pins
+navigation SHA-256
+`361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f`
+and collision SHA-256
+`afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`.
+
+The installed graph contains one movement in each direction on
+`bi-i5-905-ramp-0`. Lane 4290 joins both named I-5 approaches to both named
+SR-905 approaches; lane 4291 provides the reverse directed adjacency. Their
+authored lane grades are +2.5874% and -2.5874% over 50.5444 m in game space.
+Those values are generated-map evidence, not a surveyed real-road grade or
+deck observation.
+
+| Firm support owner | Home cell | Cells crossed by its authored terrain |
+| --- | --- | --- |
+| `bi-i5-0-1` | `2,4` | `2,4` |
+| `bi-i5-1-0` | `1,3` | `1,3`; `1,4`; `2,3`; `2,4` |
+| `bi-i5-905-ramp-0` | `2,4` | `2,4` |
+| `bi-sr905-west-0` | `2,4` | `1,3`; `1,4`; `2,3`; `2,4` |
+| `bi-sr905-0` | `2,4` | `2,3`; `2,4` |
+
+The receipt records exact 3D bounds, stable movement hashes, the five support
+record hashes and two route-set IDs. The same movement and support identities
+survived the larger installed array at current main relative to staged #608
+`e6d1551542d539bbd05ad2a8afd8a86578916ca0`. A changed lane elevation changes
+the movement identity. Removing a directed successor or changing the connector
+away from a firm surface rejects the release.
+
+Reproduce from this branch with both revisions available:
+
+```sh
+node frontend/scripts/i5-sr905-road-release.mjs 734b08ea2425db616b4d0e41e6132f7e1406d1a0
+node --test frontend/scripts/i5-sr905-road-release.test.mjs \
+  frontend/scripts/coronado-sector-connections.test.mjs
+```
+
+Node 24.24.0 passed all four focused tests with no skips. This is offline
+installed-source evidence only. The release status is
+`blocked-pending-road-evidence`: legal turn permission, explicit level identity,
+surveyed deck height and vertical datum, native wheel/chassis contact, staged
+driving and multiplayer recovery remain open. Independent Validation can use
+`frontend/tests/fixtures/i5-sr905-road-release.json` as the exact control input.
+The authorized integrator must keep it inactive until those gates pass. Road/GPS
+next needs reusable legal-direction/level and deck-height evidence; bare-earth
+terrain cannot clear that gate. No installed geometry, save, live room, release
+or cadence changed.
