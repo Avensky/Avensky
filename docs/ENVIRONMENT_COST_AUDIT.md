@@ -1088,3 +1088,41 @@ Internacional barriers. El Soler's audited assembly contained zero named
 barriers. This check measures authored shape presence. Native contact along
 each segment and the cold/warm block capture still require runtime evidence.
 Assets owns the same check against the next pinned road candidate.
+
+#### Per-placement bridge support collision audit
+
+Assets branch parent `c2cb3e1ff878c18e70741016a5eaabf186e6c8eb`.
+The same transport receipt now checks every named bridge support instead of
+letting one colliding pier satisfy the assembly role for neighboring bents.
+Unsupported support IDs participate in the revision comparator and produce an
+actionable `support-collision` dependency without changing the installed map.
+The focused regression covers a decorative support, an empty shape list and
+an all-disabled part list next to an intact pier.
+
+```sh
+node --test scripts/assets/test_installed_transport_dependencies.mjs
+node scripts/assets/installed_transport_dependencies.mjs \
+  f786ff72879b2acc134aae3755ae703cfd0e4f34
+```
+
+Ten transport tests and three retained Horton resource tests passed on Node
+24.24.0. The main source receipt
+`33ab43743ea8a9ef1361f98e773422dcf12ed0b623c2bac9fa511f7fc062e20c`
+found enabled definitions on both Matadero supports and all six Internacional
+supports. Coronado and El Soler contain no placements classified as bridge
+supports in these four named assemblies.
+
+#### Per-placement tunnel portal and lining collision audit
+
+The receipt also requires every selected tunnel portal and lining placement to
+retain its own enabled terrain or box collision definition. A focused negative
+control removes the portal and lining definitions separately, preserves the
+other tunnel member and verifies actionable `portal-collision` and
+`lining-collision` dependencies in the revision comparator.
+The main receipt found enabled definitions on both El Soler portal faces and
+its lining; the other three audited assemblies contain no tunnel structures.
+
+This is source metadata evidence. It does not establish native contact with a
+pier or tunnel wall, structural simulation, rendered appearance, playable
+clearance or device frame pacing. The next Assets action is to bind this full
+barrier/support/portal/lining audit to Road Integration's next named candidate.

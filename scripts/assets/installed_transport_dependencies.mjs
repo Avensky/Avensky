@@ -99,6 +99,10 @@ function collisionDefinition(o) {
       visible:o.model.visible,collision:o.model.collision} : undefined };
 }
 
+function hasEnabledCollision(o) {
+  return o.solid === true && Boolean(o.terrain || o.parts?.some(part => part.solid !== false));
+}
+
 // A plan thumbnail of placement envelopes. No filenames, labels or arbitrary SVG attributes are embedded.
 function footprintThumbnail(objects, footprints, extent) {
   const width = extent.max[0] - extent.min[0], depth = extent.max[2] - extent.min[2];
@@ -130,7 +134,14 @@ function routeReceipt(members, spec, cityRoadPaint) {
   const missingRoles = spec.requiredRoles.filter(required => !roles.includes(required));
   // Each safety barrier needs its own enabled shape even when adjacent barriers are solid.
   const unsupportedBarrierIds = selected.filter(o => role(o) === "barrier" &&
-    !(o.solid === true && (o.terrain || o.parts?.some(p => p.solid !== false)))).map(o => o.id);
+    !hasEnabledCollision(o)).map(o => o.id);
+  // A single valid pier cannot prove that the remaining deck supports have collision.
+  const unsupportedSupportIds = selected.filter(o => role(o) === "support" &&
+    !hasEnabledCollision(o)).map(o => o.id);
+  const unsupportedPortalIds = selected.filter(o => role(o) === "portal" &&
+    !hasEnabledCollision(o)).map(o => o.id);
+  const unsupportedLiningIds = selected.filter(o => role(o) === "lining" &&
+    !hasEnabledCollision(o)).map(o => o.id);
   const footprints = selected.map(bounds);
   const extent = mergeBounds(footprints);
   const visualRevisionSha256 = digest(["avensky-installed-transport-visual-v1",spec.id,selected.map(visualDefinition),generated]);
@@ -142,7 +153,8 @@ function routeReceipt(members, spec, cityRoadPaint) {
   const colors = [...new Set(selected.map(o=>o.color).filter(Boolean))].slice(0,4);
   return {
     id:spec.id, label:spec.label, kind:spec.kind,
-    placementIds:selected.map(o=>o.id), roles, requiredRoles:spec.requiredRoles, missingRoles, unsupportedBarrierIds,
+    placementIds:selected.map(o=>o.id), roles, requiredRoles:spec.requiredRoles, missingRoles,
+    unsupportedBarrierIds, unsupportedSupportIds, unsupportedPortalIds, unsupportedLiningIds,
     visualRevisionSha256, colliderRevisionSha256, revisionPairSha256,
     paint: { explicitPlacementIds: selected.filter(o => o.piece === "road-markings").map(o => o.id), generated },
     authored:{ placements:selected.length, solidPlacements:solid.length,
@@ -187,6 +199,9 @@ export function transportDependencyReceipt(world, cityRoadPaint, specs = install
   const unresolvedDependencies = routes.flatMap(route => [
     ...route.missingRoles.map(role => ({routeId:route.id,role})),
     ...route.unsupportedBarrierIds.map(placementId => ({routeId:route.id,role:"barrier-collision",placementId})),
+    ...route.unsupportedSupportIds.map(placementId => ({routeId:route.id,role:"support-collision",placementId})),
+    ...route.unsupportedPortalIds.map(placementId => ({routeId:route.id,role:"portal-collision",placementId})),
+    ...route.unsupportedLiningIds.map(placementId => ({routeId:route.id,role:"lining-collision",placementId})),
   ]);
   return { schema:"avensky-installed-transport-dependencies-v1", mapId:world.map_id, routes,
     complete:missingAssemblies.length === 0 && unresolvedDependencies.length === 0, missingAssemblies, unresolvedDependencies,
@@ -218,6 +233,9 @@ export function compareTransportDependencyReceipts(control, candidate) {
     const fields = {
       placements:before.placementIds,
       unsupportedBarrierIds:before.unsupportedBarrierIds ?? [],
+      unsupportedSupportIds:before.unsupportedSupportIds ?? [],
+      unsupportedPortalIds:before.unsupportedPortalIds ?? [],
+      unsupportedLiningIds:before.unsupportedLiningIds ?? [],
       roles:[before.roles,before.requiredRoles,before.missingRoles],
       visual:before.visualRevisionSha256,
       collider:before.colliderRevisionSha256,
@@ -230,6 +248,9 @@ export function compareTransportDependencyReceipts(control, candidate) {
     const next = {
       placements:after.placementIds,
       unsupportedBarrierIds:after.unsupportedBarrierIds ?? [],
+      unsupportedSupportIds:after.unsupportedSupportIds ?? [],
+      unsupportedPortalIds:after.unsupportedPortalIds ?? [],
+      unsupportedLiningIds:after.unsupportedLiningIds ?? [],
       roles:[after.roles,after.requiredRoles,after.missingRoles],
       visual:after.visualRevisionSha256,
       collider:after.colliderRevisionSha256,

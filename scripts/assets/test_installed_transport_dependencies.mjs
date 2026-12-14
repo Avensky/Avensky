@@ -102,6 +102,56 @@ test("each barrier requires enabled collision even beside a supported parapet", 
   }
 });
 
+test("each deck support requires enabled collision even beside a supported pier", () => {
+  const source = world();
+  const box = {shape:"box",position:[0,.5,0],size:[1,1,1]};
+  const support = base("test-bent-2",{terrain:undefined,parts:[box]});
+  source.authored_layout.objects.push(support);
+  const audit = () => transportDependencyReceipt(source,noPaint,[spec]);
+  const control = audit();
+  assert.equal(control.complete,true);
+  assert.deepEqual(control.routes[0].unsupportedSupportIds,[]);
+  for (const [solid,parts] of [[false,[box]], [true,[]], [true,[{...box,solid:false}]]]) {
+    Object.assign(support,{solid,parts});
+    const candidate = audit();
+    assert.equal(candidate.complete,false);
+    assert.deepEqual(candidate.unresolvedDependencies,[
+      {routeId:spec.id,role:"support-collision",placementId:support.id},
+    ]);
+    const change = compareTransportDependencyReceipts(control,candidate);
+    assert.equal(change.compatible,false);
+    assert.ok(change.routes[0].changed.includes("unsupportedSupportIds"));
+  }
+});
+
+test("each tunnel portal and lining requires its own enabled collision definition", () => {
+  const source = world();
+  const portal = base("test-face-0",{piece:"tunnel-lining"});
+  const lining = base("test-lining",{piece:"tunnel-lining"});
+  source.authored_layout.objects.push(portal,lining);
+  const audit = () => transportDependencyReceipt(source,noPaint,[spec]);
+  const control = audit();
+  assert.equal(control.complete,true);
+  assert.deepEqual(control.routes[0].unsupportedPortalIds,[]);
+  assert.deepEqual(control.routes[0].unsupportedLiningIds,[]);
+  for (const [item,role,field] of [
+    [portal,"portal","unsupportedPortalIds"], [lining,"lining","unsupportedLiningIds"],
+  ]) {
+    const terrain = item.terrain;
+    item.terrain = undefined;
+    item.parts = [];
+    const candidate = audit();
+    assert.equal(candidate.complete,false);
+    assert.deepEqual(candidate.unresolvedDependencies,[
+      {routeId:spec.id,role:role+"-collision",placementId:item.id},
+    ]);
+    const change = compareTransportDependencyReceipts(control,candidate);
+    assert.equal(change.compatible,false);
+    assert.ok(change.routes[0].changed.includes(field));
+    item.terrain = terrain;
+  }
+});
+
 test("the comparator ignores unrelated map revisions when every transport dependency stays stable", () => {
   const receipt = transportDependencyReceipt(world(), noPaint, [spec]);
   const control = {...receipt,revision:"1".repeat(40),mapSha256:"a".repeat(64)};
