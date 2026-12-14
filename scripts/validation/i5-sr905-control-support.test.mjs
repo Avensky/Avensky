@@ -97,6 +97,23 @@ test('current-main I-5/SR-905 control retains four tire rays in both directions 
   assert.equal(nav.map_id, fixture.mapId);
   assert.equal(map.map_id, fixture.mapId);
 
+  for (const movement of fixture.movements) {
+    const lane = nav.lanes[movement.laneIndex];
+    assert.ok(lane, `missing directed connector lane ${movement.laneIndex}`);
+    assert.equal(lane.road, 'bi-i5-905-ramp-0');
+    assert.equal(lane.from, movement.fromNode);
+    assert.equal(lane.to, movement.toNode);
+    assert.deepEqual([lane.start.x, lane.start.y, lane.start.z], movement.start);
+    assert.deepEqual([lane.end.x, lane.end.y, lane.end.z], movement.end);
+    assert.ok(Math.abs(movement.authoredGameGradePct) <= 6,
+      `${movement.direction} grade exceeds the recorded road gate`);
+    const outgoing = new Set(lane.next.map(index => nav.lanes[index]?.road));
+    assert.ok([...outgoing].every(road => movement.outgoingRoadIds.includes(road)),
+      `${movement.direction} reaches an unrecorded road level`);
+    assert.ok(movement.outgoingRoadIds.every(road => outgoing.has(road)),
+      `${movement.direction} lost a recorded outgoing road level`);
+  }
+
   const supportIds = new Set(fixture.supports.map(record => record.id));
   assert.equal(supportIds.size, fixture.supports.length);
   const support = map.authored_layout.objects.filter(object => supportIds.has(object.id));

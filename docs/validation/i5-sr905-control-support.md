@@ -24,6 +24,11 @@ direction found firm support among the five declared source objects. This is
 offline source/collider evidence, not suspension contact or uninterrupted
 native driving.
 
+The independent check also reads navigation lanes 4290 and 4291 from the
+pinned current-main export. Their road, from/to nodes and three-dimensional
+endpoints match the release fixture. Each retains every recorded outgoing road
+level, with no additional level, at authored grades +2.587% and -2.587%.
+
 The probe also reproduces an actionable source discrepancy. Both
 `bi-i5-905-ramp-0` and `bi-sr905-west-0` cover every sampled tire position,
 but their overlapping surfaces are not coincident:
