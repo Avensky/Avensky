@@ -3,12 +3,14 @@
   "runId": "ge02-queue-fence-20261214T2126Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-single-use-step-20261214T2226Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-fixture-one-shot-queue-confirm",
+    "leaseExpiresAt": "2026-12-14T23:10:00Z",
+    "worktree": "isolated draft PR625 connector branch",
+    "pullRequest": 625,
+    "baseHead": "b9c4b35c9799c339cdb6f73e92bda34b98595139",
+    "scope": "Make each synthetic plan queue and confirm at most once, including no-motion blocked plans; require queue receipt before confirm. No production tick, activation, roads or bounds assertions."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
