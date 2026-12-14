@@ -565,9 +565,9 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
         </>}
         {panel === "inspect" && <>
           <label className="ww-field"><span>Find an item</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search item metadata…" aria-label="Search inspect items"/></label>
-          <div className="ww-card-grid ww-samples">{inspectPieces.map(piece => <WorldTile key={piece.id} title={piece.label}
+          <PieceCatalogPage key={search} pieces={inspectPieces}>{piece => <WorldTile key={piece.id} title={piece.label}
             detail={`${piece.collection ?? "AvenLab Core"} · ${piece.size.map(value => value.toFixed(1)).join(" × ")} m`}
-            onPress={() => setPreview(piece.id)}><PrefabPortrait piece={piece}/></WorldTile>)}</div>
+            onPress={() => setPreview(piece.id)}><PrefabPortrait piece={piece}/></WorldTile>}</PieceCatalogPage>
           {!inspectPieces.length && <p className="ww-note">No items match.</p>}
         </>}
         {panel === "catalog" && !s.placing && catalog === "tunnels" &&
