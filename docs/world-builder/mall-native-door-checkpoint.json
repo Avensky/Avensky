@@ -3,12 +3,19 @@
   "runId": "mall-ge02-room-preflight-20261214T1526Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "mall-ge02-walker-census-20261214T1626Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-authoritative-logical-walker-census",
+    "leaseExpiresAt": "2026-12-14T17:10:00Z",
+    "worktree": "isolated remote PR625 branch",
+    "pullRequest": 625,
+    "baseHead": "22ab5f9fb2d736a26d8f74e31eb78f23eaa3265e",
+    "ownedPaths": [
+      "avenlab-server/src/hub.rs",
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Test-only exact Hub logical walker census including suspended walkers; match finite per-ID whole-step bounds before sweep. No production activation, no road or streaming changes."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
