@@ -224,6 +224,35 @@ test("each tunnel portal and lining requires its own enabled collision definitio
   }
 });
 
+test("each bridge deck and its landing require their own enabled collision", () => {
+  const source = world();
+  const objects = source.authored_layout.objects;
+  const deck = objects[0];
+  const apron = base("coronado-village-apron");
+  objects.push(base("test-second-deck"), apron);
+  const audit = () => transportDependencyReceipt(source, noPaint, [
+    {...spec, match:() => true, requiredRoles:[...spec.requiredRoles, "landing"]},
+  ]);
+  const control = audit();
+  assert.equal(control.complete, true);
+  for (const [item, kind] of [[deck, "surface"], [apron, "landing"]]) {
+    item.solid = false;
+    const candidate = audit();
+    assert.equal(candidate.complete, false);
+    assert.deepEqual(candidate.unresolvedDependencies, [
+      {routeId:spec.id, role:kind + "-collision", placementId:item.id},
+    ]);
+    assert.equal(candidate.routes[0].visualRevisionSha256, control.routes[0].visualRevisionSha256);
+    assert.equal(compareTransportDependencyReceipts(control, candidate).compatible, false);
+    item.solid = true;
+  }
+  apron.terrain = undefined;
+  apron.parts = [{shape:"box", solid:false, size:[1,1,1], position:[0,0,0]}];
+  const emptyLanding = audit();
+  assert.equal(emptyLanding.complete, false);
+  assert.equal(transportDependencyDetail(source, emptyLanding, spec.id, apron.id).collider, null);
+});
+
 test("the comparator ignores unrelated map revisions when every transport dependency stays stable", () => {
   const receipt = transportDependencyReceipt(world(), noPaint, [spec]);
   const control = {...receipt,revision:"1".repeat(40),mapSha256:"a".repeat(64)};

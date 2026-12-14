@@ -191,6 +191,9 @@ function routeReceipt(members, spec, cityRoadPaint) {
     !hasEnabledCollision(o)).map(o => o.id);
   const unsupportedLiningIds = selected.filter(o => role(o) === "lining" &&
     !hasEnabledCollision(o)).map(o => o.id);
+  const unsupportedPavement = selected.filter(o =>
+    ["surface", "landing"].includes(role(o)) && !hasEnabledCollision(o)
+  ).map(o => ({role:role(o) + "-collision", placementId:o.id}));
   const footprints = selected.map(bounds);
   const extent = mergeBounds(footprints);
   const visualRevisionSha256 = digest(["avensky-installed-transport-visual-v1",spec.id,selected.map(visualDefinition),generated]);
@@ -208,12 +211,12 @@ function routeReceipt(members, spec, cityRoadPaint) {
       kind:"generated-road-paint", instances:1, placementIds:[], roles:["markings"] });
   }
   visualDefinitions.sort((a,b)=>a.revisionSha256.localeCompare(b.revisionSha256));
-  const colliderDefinitions = groupedResources(solid,colliderResourceDefinition,
+  const colliderDefinitions = groupedResources(selected.filter(hasEnabledCollision),colliderResourceDefinition,
     "avensky-installed-transport-collider-resource-v1");
   return {
     id:spec.id, label:spec.label, kind:spec.kind,
     placementIds:selected.map(o=>o.id), roles, requiredRoles:spec.requiredRoles, missingRoles,
-    unsupportedBarrierIds, unsupportedSupportIds, unsupportedPortalIds, unsupportedLiningIds,
+    unsupportedBarrierIds, unsupportedSupportIds, unsupportedPortalIds, unsupportedLiningIds, unsupportedPavement,
     visualRevisionSha256, colliderRevisionSha256, revisionPairSha256,
     paint: { explicitPlacementIds: selected.filter(o => o.piece === "road-markings").map(o => o.id), generated },
     resources:{ schema:"avensky-installed-transport-resources-v1", visualDefinitions, colliderDefinitions,
@@ -262,6 +265,7 @@ export function transportDependencyReceipt(world, cityRoadPaint, specs = install
     ...route.unsupportedSupportIds.map(placementId => ({routeId:route.id,role:"support-collision",placementId})),
     ...route.unsupportedPortalIds.map(placementId => ({routeId:route.id,role:"portal-collision",placementId})),
     ...route.unsupportedLiningIds.map(placementId => ({routeId:route.id,role:"lining-collision",placementId})),
+    ...route.unsupportedPavement.map(entry => ({routeId:route.id, ...entry})),
   ]);
   const visualDefinitions = new Map(), colliderDefinitions = new Map();
   for (const route of routes) {
@@ -350,6 +354,7 @@ export function compareTransportDependencyReceipts(control, candidate) {
       unsupportedSupportIds:before.unsupportedSupportIds ?? [],
       unsupportedPortalIds:before.unsupportedPortalIds ?? [],
       unsupportedLiningIds:before.unsupportedLiningIds ?? [],
+      unsupportedPavement:before.unsupportedPavement ?? [],
       roles:[before.roles,before.requiredRoles,before.missingRoles],
       visual:before.visualRevisionSha256,
       collider:before.colliderRevisionSha256,
@@ -366,6 +371,7 @@ export function compareTransportDependencyReceipts(control, candidate) {
       unsupportedSupportIds:after.unsupportedSupportIds ?? [],
       unsupportedPortalIds:after.unsupportedPortalIds ?? [],
       unsupportedLiningIds:after.unsupportedLiningIds ?? [],
+      unsupportedPavement:after.unsupportedPavement ?? [],
       roles:[after.roles,after.requiredRoles,after.missingRoles],
       visual:after.visualRevisionSha256,
       collider:after.colliderRevisionSha256,
