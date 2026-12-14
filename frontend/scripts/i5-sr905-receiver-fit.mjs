@@ -71,20 +71,49 @@ export function supportedChord(object, lane) {
   });
 }
 
+// Earliest nonzero interval of the directed lane inside any support triangle.
+export function firstPavementEntry(object, lane) {
+  const start=[lane.start.x,lane.start.z], end=[lane.end.x,lane.end.z];
+  let first=null;
+  for (const face of faces(object)) {
+    const a=barycentric(face,start), b=barycentric(face,end);
+    let lo=0,hi=1;
+    for (let i=0;i<3;i++) {
+      if (a[i]<0 && b[i]<0) { hi=-1; break; }
+      if (a[i]<0) lo=Math.max(lo,a[i]/(a[i]-b[i]));
+      if (b[i]<0) hi=Math.min(hi,a[i]/(a[i]-b[i]));
+    }
+    if (hi-lo<=1e-10 || (first && first.fraction<=lo)) continue;
+    const point=start.map((v,i)=>v+lo*(end[i]-v));
+    first={fraction:lo,plan:point,surfaceY:height(face,point),
+      distanceToLaneEndM:Math.hypot(point[0]-lane.end.x,point[1]-lane.end.z)};
+  }
+  return first;
+}
+
 // The difference between two triangle planes is affine. Its extrema on a
 // clipped convex polygon occur at vertices, including interior diagonal cuts.
-function compare(a,b) {
-  let overlapM2 = 0, maxHeightDifferenceM = null;
+export function overlapHeights(a,b) {
+  let overlapM2 = 0, lowest = null, highest = null, crosses = false;
   for (const left of faces(a)) for (const right of faces(b)) {
     const polygon = intersection(left.plan,right.plan);
     const clippedArea = area(polygon);
     if (clippedArea <= 1e-10) continue;
     overlapM2 += clippedArea;
-    for (const p of polygon) {
-      maxHeightDifferenceM = Math.max(maxHeightDifferenceM ?? 0,Math.abs(height(left,p)-height(right,p)));
-    }
+    const deltas = polygon.map(p => {
+      const deltaM = height(left,p)-height(right,p);
+      if (!lowest || deltaM < lowest.deltaM) lowest = {plan:p,deltaM};
+      if (!highest || deltaM > highest.deltaM) highest = {plan:p,deltaM};
+      return deltaM;
+    });
+    if (Math.min(...deltas)<=0 && Math.max(...deltas)>=0) crosses=true;
   }
-  return {overlapM2,maxHeightDifferenceM};
+  return {overlapM2,lowest,highest,crosses};
+}
+
+function compare(a,b) {
+  const {overlapM2,lowest,highest}=overlapHeights(a,b);
+  return {overlapM2,maxHeightDifferenceM:lowest ? Math.max(Math.abs(lowest.deltaM),Math.abs(highest.deltaM)) : null};
 }
 
 function rebuild(object, points) {

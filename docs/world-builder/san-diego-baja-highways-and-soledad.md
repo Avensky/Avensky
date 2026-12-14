@@ -2770,3 +2770,44 @@ node --test frontend/scripts/i5-sr905-{profiled-navigation,mouth-alignment,mouth
 Fourteen offline tests passed without skips. The changes are the chord helper
 in the receiver-fit script, the profiled-navigation generator and test, and
 this checkpoint. Survey datum, native driving, staging and device review remain open.
+
+### I-5 exit approach and shared pavement elevations
+
+Road Integration parent `e470fbbe46118f5bbfc899558c74e8a1a222f736`.
+The gate `blocked-no-equal-height-tie` applies to the disposable
+`south-bay-i5-sr905-profiled-navigation-v2` on world
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`. The separate validation fixture
+at `8a454b60764f3d6c6f59b9e3048357492d8bed0c` sampled the connector.
+This check extends upstream and clips every fitted ramp face against every
+I-5 face to test whether the two pavements meet anywhere in their shared area.
+Signed height difference is affine on each intersection polygon.
+
+The fitted ramp sits **0.104803–0.581968 m above I-5** throughout their
+164.874913 m² overlap. In the source control, the ramp ranges from 0.008165 m
+below to 0.491774 m above I-5 and crosses its elevation within the overlap.
+A point of equal height alone does not establish a driveable transition.
+Along the straight segment between GPS endpoints 3600 → 4290, the GPS chord
+grade is +9.4642%. The individual authored pavement grades are −0.0813% on
+I-5, +0.9060% on the fitted ramp and +0.8881% on the west receiver.
+
+| First overlap along incoming lane 3600 | Metres before lane end | Game X, Z (m) | Height above I-5 (m) |
+| --- | ---: | --- | ---: |
+| West SR-905 receiver | 6.282318 | 1066.080704, 2091.803039 | 0.324080 |
+| Fitted exit ramp | 0.925961 | 1061.748012, 2088.653701 | 0.258005 |
+
+Road Integration owns the next disposable geometry test: start the transition
+upstream of the west receiver's first overlap, then check both carriageways
+and the ramp across their full widths. Moving the GPS point within the current
+fitted overlap cannot produce an equal-height tie. Independent Validation can
+reproduce these bounds; the integrator keeps the candidate inactive.
+
+```sh
+git fetch --depth=1 origin f786ff72879b2acc134aae3755ae703cfd0e4f34 e6d1551542d539bbd05ad2a8afd8a86578916ca0
+node frontend/scripts/i5-sr905-exit-grade.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
+node --test frontend/scripts/i5-sr905-{exit-grade,profiled-navigation,mouth-alignment,mouth-profile,receiver-fit,support-footprint,road-release}.test.mjs
+```
+
+The exit-grade script and its test use the receiver-fit geometry helpers.
+Sixteen offline tests passed on Node 24. The measurements describe authored
+game-space surfaces. Native wheel contact, surveyed elevations, staged
+driving and physical-device acceptance remain open.
