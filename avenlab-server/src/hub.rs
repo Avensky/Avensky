@@ -204,6 +204,71 @@ impl Hub {
         result
     }
 
+    /// Frozen-scene logical walker envelope for the inactive GE02 fixture.
+    /// Enumerate both readiness decisions at each of the two controller gates
+    /// and include recovery, rather than trusting client intent or just speed.
+    /// Valid only for the exact Hub state and immutable collision/query scene
+    /// used here. A changed physics scene, new input, vehicle/taxi transition,
+    /// or live tick ordering requires a new proof. Not a production tick bound.
+    #[cfg(test)]
+    pub(crate) fn ge02_test_frozen_walker_bounds(&self, physics: &PhysicsWorld,
+        tick: u64) -> anyhow::Result<Vec<(&str, f32)>> {
+        let controller = KinematicCharacterController::default();
+        let shape = Capsule::new_y(HALF_SEGMENT, RADIUS);
+        let dt = SIMULATION_DT;
+        let mut result = Vec::with_capacity(self.walkers.len());
+        for (id, walker) in &self.walkers {
+            anyhow::ensure!(walker.transition.is_none() && walker.taxi.is_none(),
+                "GE02 transition/taxi envelope unproven");
+            anyhow::ensure!(walker.feet.iter().chain(walker.grounded_at.iter())
+                .all(|v| v.is_finite()) && walker.vertical.is_finite()
+                && walker.motion.x.is_finite() && walker.motion.z.is_finite()
+                && walker.last_input.is_none_or(|last| last <= tick),
+                "GE02 invalid frozen walker input");
+            let fresh = walker.last_input.is_some_and(|last| tick - last <= INPUT_TICKS);
+            let direction = if fresh {
+                let intent = Vector::new(walker.motion.x, 0.0, walker.motion.z);
+                intent / intent.norm().max(1.0)
+            } else { Vector::zeros() };
+            let jump = walker.motion.jump != walker.jump && fresh && walker.grounded;
+            let vertical = if jump { 5.15 } else { walker.vertical };
+            let vertical = (vertical - 14.5 * dt).max(-24.0);
+            let pace = if walker.motion.run { RUN } else { WALK };
+            let request = (direction * pace + Vector::y() * vertical) * dt;
+            anyhow::ensure!(request.iter().all(|v| v.is_finite()), "GE02 invalid requested translation");
+            let prior = walker.feet;
+            let pose = Isometry::translation(prior.x, prior.y + CENTER, prior.z);
+            let mut travel = 0.0_f32;
+            // The first readiness gate can remove horizontal input. The
+            // second can remove horizontal controller output. Recovery can
+            // subsequently publish the saved support point or the prior point.
+            for requested in [request, Vector::new(0.0,request.y,0.0)] {
+                let movement = controller.move_shape(dt, &physics.bodies, &physics.colliders,
+                    &physics.query_pipeline, &shape, &pose, requested,
+                    QueryFilter::default().exclude_sensors(), |_| {});
+                let translation = movement.translation;
+                anyhow::ensure!(translation.iter().all(|v| v.is_finite()), "GE02 invalid controller translation");
+                for delta in [translation, Vector::new(0.0,translation.y,0.0)] {
+                    let next = prior + delta;
+                    let distance = (next - prior).norm();
+                    anyhow::ensure!(distance.is_finite(), "GE02 invalid logical displacement");
+                    travel = travel.max(distance);
+                    if !movement.grounded && next.y < walker.grounded_at.y - 18.0 {
+                        let recovery = (walker.grounded_at - prior).norm();
+                        anyhow::ensure!(recovery.is_finite(), "GE02 invalid recovery displacement");
+                        travel = travel.max(recovery);
+                    }
+                }
+            }
+            // Margin for floating-point subtraction of world-space positions.
+            let bound = travel + 0.0001;
+            anyhow::ensure!(bound.is_finite(), "GE02 invalid logical travel envelope");
+            result.push((id.as_str(), bound));
+        }
+        result.sort_unstable_by(|a,b| a.0.cmp(b.0));
+        Ok(result)
+    }
+
     #[cfg(test)]
     pub(crate) fn place_test_walker(&mut self, id: &str, feet: [f32; 3], grounded: bool) {
         let feet = Vector::from(feet);
@@ -460,6 +525,60 @@ pub fn park(physics: &mut PhysicsWorld, id: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ge02_door_frozen_hub_bounds_cover_readiness_jump_and_recovery() {
+        let mut physics = PhysicsWorld::new();
+        physics.colliders.insert(ColliderBuilder::cuboid(20.0, 0.2, 20.0)
+            .translation(Vector::new(0.0, -0.2, 0.0)).build());
+        physics.colliders.insert(ColliderBuilder::cuboid(0.1, 2.0, 2.0)
+            .translation(Vector::new(0.5, 1.5, 0.0)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        // Each combination uses a fresh state and the same immutable query
+        // scene for prediction and the real Hub controller step.
+        for (run, jump, tick) in [(false,0,10),(true,0,10),(true,1,10),(true,1,40)] {
+            for allowed in 0..8 {
+                let mut hub = Hub::default();
+                hub.place_test_walker("walker", [0.0,0.025,0.0], true);
+                hub.input("walker", Motion{x:1.0,z:0.8,run,jump,yaw:None},10);
+                let before = hub.walkers["walker"].feet;
+                let bound = hub.ge02_test_frozen_walker_bounds(&physics,tick).unwrap()[0].1;
+                let mut calls = 0;
+                hub.step_with_readiness(&physics,tick,|_,_,_,_| {
+                    let yes = allowed & (1 << calls) != 0;
+                    calls += 1;
+                    yes
+                });
+                assert!((hub.walkers["walker"].feet-before).norm() <= bound);
+            }
+        }
+        for permitted in [false,true] {
+            let mut hub = Hub::default();
+            hub.place_test_walker("retained", [3.0,-20.0,0.0], false);
+            hub.set_test_walker_recovery("retained", [0.0,0.025,0.0]);
+            let before = hub.walkers["retained"].feet;
+            let bound = hub.ge02_test_frozen_walker_bounds(&physics,0).unwrap()[0].1;
+            assert!(bound > 20.0, "recovery may be a discontinuous position change");
+            hub.step_with_readiness(&physics,0,|_,_,_,_| permitted);
+            assert!((hub.walkers["retained"].feet-before).norm() <= bound);
+        }
+        let mut hub = Hub::default();
+        hub.place_test_walker("z", [3.0,0.025,0.0], true);
+        hub.place_test_walker("a", [4.0,0.025,0.0], true);
+        let bounds = hub.ge02_test_frozen_walker_bounds(&physics,0).unwrap();
+        assert_eq!(bounds.iter().map(|x| x.0).collect::<Vec<_>>(), vec!["a","z"]);
+        hub.walkers.get_mut("a").unwrap().vertical = f32::NAN;
+        assert!(hub.ge02_test_frozen_walker_bounds(&physics,0).is_err());
+        hub.walkers.get_mut("a").unwrap().vertical = 0.0;
+        hub.walkers.get_mut("a").unwrap().last_input = Some(1);
+        assert!(hub.ge02_test_frozen_walker_bounds(&physics,0).is_err());
+        hub.walkers.get_mut("a").unwrap().last_input = None;
+        hub.walkers.get_mut("a").unwrap().transition = Some(VehicleTransition {
+            id:1,kind:"enter",vehicle:"brz".into(),side:1,start_tick:0,duration_ticks:ENTER_TICKS,
+            position:[0.0;3],rotation:[0.0,0.0,0.0,1.0],stance:[0.0;3],yaw:0.0,
+        });
+        assert!(hub.ge02_test_frozen_walker_bounds(&physics,0).is_err());
+    }
 
     #[test]
     fn walks_runs_jumps_and_expires_unrefreshed_input() {
