@@ -265,7 +265,8 @@ export function LayoutPlan() {
     cursor = useLayoutStore((s) => s.cursor),
     tool = useLayoutStore((s) => s.tool),
     grid = useLayoutStore((s) => s.snap);
-  const previewPieces = useValleyPreview(s => s.preview?.base === doc ? s.preview?.addedPieces : undefined);
+  const placementPreview = useValleyPreview(s => s.preview?.base === doc ? s.preview : null);
+  const previewPieces = placementPreview?.addedPieces, driveway = placementPreview?.driveway;
   const stormStrip = doc?.tornadoRoute && doc.objects.find(o => o.id === doc.tornadoRoute?.objectId);
   const navigation = useLayoutStore(s=>s.navigation);
   const requestedScope = useWorldEditorNavigation(s => s.scopeId);
@@ -639,6 +640,10 @@ export function LayoutPlan() {
           <polygon points={pointsFor(item)} fill="none" stroke={palette.accent}
             strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>
         </g>)}
+        {driveway && <line aria-label="Driveway opening" data-frontage-id={driveway.id}
+          transform={`translate(${driveway.position[0]} ${driveway.position[2]}) rotate(${-driveway.yaw})`}
+          x1={-driveway.width / 2} x2={driveway.width / 2} y1="0" y2="0"
+          stroke={palette.physical} strokeWidth="4" vectorEffect="non-scaling-stroke"/>}
       </g>}
       <g ref={selection}>
         {items

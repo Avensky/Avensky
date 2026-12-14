@@ -771,3 +771,47 @@ compare the displayed driveway position with the lowered curb on a rotated,
 snapped block in the canvas. Staged room, physical controls and native
 vehicle clearance remain open. Review → Inspect Items still depends on the
 immersive editor integration.
+
+### Rotated Junction Block driveway on the plan
+
+On `world/tijuana-roundabouts` from `d3e34a76c980c8e7d3cfade686eed5b9f080d502`,
+the plan marks the full driveway opening while Connect → Street Kits previews
+a local street. The line uses the inspector's prepared connection and accepts
+no pointer input. Adjust removes it before another preview. Place removes it
+when the saved street group replaces the preview.
+
+The local Chromium 141.0.7390.0 check mounted the placement panel and plan
+in a disposable Junction Block project at 390 × 844. It rotated the Canyon T
+to 37°, requested an offset street at 38° and verified that the street
+snapped to 37°. After saving, clearing localStorage and reopening the project
+from IndexedDB, both rendered line ends matched the street-side ends of the
+two flat sidewalk mesh rows within 1 mm. The original unrotated project
+also reopened with its expected layout.
+
+| Rotated fixture handoff for World Core | Value |
+| --- | --- |
+| Block / street placement group | `junction-block` / `scene-street-access-2-1` |
+| Driveway connection | `scene-street-access-2-1-1:driveway` |
+| Lowered sidewalk member | `scene-street-access-2-1-5` |
+| Mouth center (X, Y, Z), width, outward heading | (49.812, 4.000, 509.468) m, 6.4 m, 127° |
+
+Run from `frontend` with Node 24 and local Playwright Chromium. The browser
+runner accepts `PLAYWRIGHT_MODULE` and `CHROME_BIN` for existing installations.
+
+```sh
+node scripts/check-junction-block.mjs
+node --test --test-concurrency=1 tests/{world-editor-mobile,street-access-connections,geo-street-access,geo-roundabouts}.test.mjs
+node --test --test-name-pattern='street access|Junction Block' tests/world-projects.test.mjs
+npm run typecheck
+npx eslint src/worldBuilder/scene/LayoutPlan.tsx src/worldBuilder/state/excavationPreview.ts scripts/check-junction-block.mjs
+```
+
+Both Chromium cases, 89 geometry/editor tests, three selected project tests,
+frontend typecheck and focused ESLint passed.
+
+Implementation and browser evidence live in `LayoutPlan.tsx`,
+`excavationPreview.ts`, `tests/fixtures/junction-block.html` and
+`scripts/check-junction-block.mjs`. Urban Tools owns the next authoring check:
+identify this same entrance when selecting the saved street after reopen.
+World Core can use the IDs above for its separate native support test.
+Installed road access, staged gameplay and physical-device input remain open.
