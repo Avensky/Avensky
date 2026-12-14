@@ -344,3 +344,73 @@ fn regional_readiness_adapts_two_vehicle_sweeps_to_native_collision_readers() {
         .all(|reader| reader.id != "peer"),
         "final leave releases the disconnected actor reader");
 }
+
+#[test]
+fn regional_readiness_prewarms_and_commits_an_opt_in_native_union() {
+    let mut world = world();
+    let (driver, mut driver_rx) = socket();
+    let (peer, mut peer_rx) = socket();
+    join(&mut world, "driver", &driver, Team::Red);
+    join(&mut world, "peer", &peer, Team::Blue);
+    place(&mut world, "driver", -8.0, -2.0, 90.0);
+    place(&mut world, "peer", 8.0, 2.0, -90.0);
+    assert_eq!(ready(&mut world, "driver", &mut driver_rx, 1, &["u4-west"])["ok"], true);
+    assert_eq!(ready(&mut world, "peer", &mut peer_rx, 1, &["u4-east"])["ok"], true);
+
+    let installed_counts = (world.physics.bodies.len(), world.physics.colliders.len());
+    let mut residency = AuthoredObjectResidency::default();
+    let mut bodies = RigidBodySet::new();
+    let mut colliders = ColliderSet::new();
+    let mut islands = IslandManager::new();
+    let mut joints = ImpulseJointSet::new();
+    let mut multibody = MultibodyJointSet::new();
+
+    let delayed = world.prepare_regional_collision_lifecycle(&residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap();
+    assert_eq!((bodies.len(), colliders.len()), (5, 5),
+        "two separated readers prewarm one deduplicated native union");
+    assert_eq!(installed_counts, (world.physics.bodies.len(), world.physics.colliders.len()),
+        "opt-in prewarm cannot mutate the complete installed collision world");
+    delayed.abort(&mut bodies, &mut colliders, &mut islands, &mut joints, &mut multibody);
+    assert_eq!((bodies.len(), colliders.len()), (0, 0),
+        "a late or failed delivery can abort without admitting partial support");
+
+    let prepared = world.prepare_regional_collision_lifecycle(&residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap();
+    let joined = residency.commit(prepared, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap();
+    assert_eq!((joined.added.len(), joined.removed.len(), joined.retained.len(),
+        joined.final_bodies, joined.final_colliders), (5, 0, 0, 5, 5));
+    assert_eq!(residency.references(6), 2,
+        "the shared upper bridge remains one body with two authoritative readers");
+
+    world.leave("peer");
+    let prepared = world.prepare_regional_collision_lifecycle(&residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap();
+    assert_eq!((bodies.len(), colliders.len()), (5, 5),
+        "old east support stays admitted until the reduced union commits");
+    let separated = residency.commit(prepared, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap();
+    assert_eq!((separated.added, separated.removed, separated.retained,
+        separated.final_bodies, separated.final_colliders),
+        (vec![], vec![3, 4], vec![0, 1, 6], 3, 3));
+    assert_eq!(residency.references(6), 1,
+        "one remaining reader retains shared bridge support");
+
+    let (peer, mut peer_rx) = socket();
+    join(&mut world, "peer", &peer, Team::Blue);
+    place(&mut world, "peer", 8.0, 2.0, -90.0);
+    assert_eq!(ready(&mut world, "peer", &mut peer_rx, 1, &["u4-east"])["ok"], true);
+    let prepared = world.prepare_regional_collision_lifecycle(&residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap();
+    assert_eq!((bodies.len(), colliders.len()), (5, 5),
+        "return prewarms east support before any west or bridge eviction");
+    let returned = residency.commit(prepared, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap();
+    assert_eq!((returned.added, returned.removed, returned.retained,
+        returned.final_bodies, returned.final_colliders),
+        (vec![3, 4], vec![], vec![0, 1, 6], 5, 5));
+    assert_eq!(residency.references(6), 2);
+    assert_eq!(installed_counts, (world.physics.bodies.len(), world.physics.colliders.len()),
+        "the complete installed collision world remains the production authority");
+}

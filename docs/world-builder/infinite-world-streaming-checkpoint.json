@@ -197,13 +197,13 @@
   "scope": "Initial IW0-IW4 program covers existing single-world route and one mall/parking/interior pilot. The separate mall register still requires 23 accepted centers plus its fresh integrated audit.",
   "implementationTreeSha": "b4cc63ad66b14c4dd510f250f82bcc1b1db07743",
   "iw1DraftCheckpoint": {
-    "runId": "iw1-readiness-adapter-20261214T0155-0800",
-    "claimedAt": "2026-12-14T09:55:31Z",
-    "claimExpiresAt": "2026-12-14T12:30:00Z",
-    "status": "source-repaired-native-ci-pending",
+    "runId": "iw1-readiness-native-owner-20261214T0230-0800",
+    "claimedAt": "2026-12-14T10:30:50Z",
+    "claimExpiresAt": "2026-12-14T13:00:00Z",
+    "status": "source-implemented-native-ci-pending",
     "branch": "pipeline/world-core-streaming-iw1",
     "pullRequest": 626,
-    "parentRevision": "642f447193b459368210f7cf501899b04c7b7e69",
+    "parentRevision": "d8de3e928ce84002875df9105ef0b1b32b03d1f6",
     "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
     "changedArtifacts": [
       "avenlab-server/src/world_sessions/regional.rs",
@@ -212,26 +212,22 @@
     ],
     "evidenceLevel": "source-contract-pending-native-ci",
     "implemented": [
-      "the existing server readiness union now has an opt-in adapter to stable native lifecycle readers without activating collision eviction",
-      "collision readers use server-required sectors rather than client-reported presentation readiness",
-      "spawned vehicles contribute three-dimensional chassis and complete suspension/wheel travel bounds at occupied and projected poses",
-      "linear, angular and one-tick server uncertainty extend the authoritative sweep without camera distance",
-      "two readiness clients resolve their own support plus one shared bridge through the existing native collision index",
-      "a rejected presentation release preserves the same native lifecycle inputs",
-      "a detached connection retains its leased vehicle as a bounds-owned reader until final leave"
+      "an explicit opt-in WorldRuntime bridge now binds authoritative readiness readers to the active map's measured native collision index",
+      "prewarming writes only to a caller-owned residency world; the complete installed collision world remains the production authority",
+      "a delayed or failed delivery can abort five prewarmed bodies and colliders without admitting partial support",
+      "two separated readers commit one five-body union and share one bridge body through two references",
+      "final peer leave commits a three-body west union while retaining bridge support for the remaining reader",
+      "peer return prewarms both east bodies before commit and restores the five-body union with original source attribution"
     ],
     "verification": {
-      "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_readiness_adapts_two_vehicle_sweeps_to_native_collision_readers -- --nocapture",
+      "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_readiness_ -- --nocapture",
       "localToolchain": "cargo and rustc unavailable in this workspace",
       "requiredRunner": "existing three-cities-server CI runner",
-      "priorExactHead": "642f447193b459368210f7cf501899b04c7b7e69 passed placement, deployment isolation and mall-native checks; its multiplayer workflow was still running when this successor began",
-      "failedHead": "ec0327525c6a02a8a356580845285332241b1b2d",
-      "failure": "workflow 49259674892 compiled the adapter and ran 53 passing regional tests, then exposed that the new regression asserted presentation-sector mutation instead of native swept-body prewarm",
-      "repair": "the regression now keeps presentation on u4-west, proves the 72 m/s authoritative one-tick sweep independently selects east native collision, and proves a rejected release cannot drop that selected support",
-      "compileRepair": "workflow 49260682825 then exposed a test-only immutable map borrow held across readiness mutations; the collision index and cloned manifest now leave that borrow scope before actor movement",
-      "status": "repaired readiness-adapter regression pending exact-head workflow"
+      "priorExactHead": "d8de3e928ce84002875df9105ef0b1b32b03d1f6 passed all four exact-head PR workflows: mall native collision 49261101251, World Builder placement 49261101305, deployment isolation 49261101891 and mountain multiplayer 49261101253",
+      "sourceChecks": "git diff --check passed",
+      "status": "new opt-in native prepare/abort/commit regression pending exact-head workflow"
     },
     "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
-    "nextSmallestAction": "Run the exact-head native regional suite, then let an explicit opt-in runtime owner prepare and commit these validated readers around readiness receipts while retaining the complete production collision world."
+    "nextSmallestAction": "Run the exact-head native regional suite, then hold one opt-in pending transition against its accepted readiness sequence so stale or superseded receipts cannot commit; synchronize native queries before allowing movement."
   }
 }

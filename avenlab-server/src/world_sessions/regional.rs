@@ -2,8 +2,10 @@
 //! in this one Rapier world; only a connection's verified presentation changes.
 use super::WorldRuntime;
 use crate::{physics::{PhysicsWorld, SIMULATION_DT}, vehicle_state::VehicleConfig,
-    world::{block_colliders::{AuthoredActorSweep, AuthoredInterestBounds,
-        AuthoredLifecycleReader}, regional_manifest::RegionalManifest}};
+    world::{authored_layout::AuthoredLayout, block_colliders::{AuthoredActorSweep,
+        AuthoredCollisionIndex, AuthoredInterestBounds, AuthoredLifecycleReader,
+        AuthoredObjectResidency, AuthoredResidencyPrepared},
+        regional_manifest::RegionalManifest}};
 use rapier3d::{na::UnitQuaternion, prelude::*};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -280,6 +282,41 @@ impl WorldRuntime {
         &self,
     ) -> anyhow::Result<Vec<AuthoredLifecycleReader>> {
         self.regional.collision_lifecycle_readers(&self.physics)
+    }
+
+    /// Prewarm the current authoritative readiness union in an explicitly
+    /// supplied native residency world. This is the source-only IW1 bridge:
+    /// it binds selections to the active map's measured collision index, but
+    /// does not replace or remove any collision from the installed world.
+    /// The caller must commit or abort the returned preparation after its
+    /// delivery/readiness receipt has resolved.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn prepare_regional_collision_lifecycle(
+        &self,
+        residency: &AuthoredObjectResidency,
+        bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet,
+        island_manager: &mut IslandManager,
+        joints: &mut ImpulseJointSet,
+        multibody_joints: &mut MultibodyJointSet,
+    ) -> anyhow::Result<AuthoredResidencyPrepared> {
+        let map = self.physics.active_map_definition().ok_or_else(||
+            anyhow::anyhow!("Regional collision lifecycle requires an active map"))?;
+        let layout: &AuthoredLayout = map.authored_layout.as_ref().ok_or_else(||
+            anyhow::anyhow!("Regional collision lifecycle requires an authored layout"))?;
+        anyhow::ensure!(!layout.repeat,
+            "Regional collision lifecycle requires one bounded authored layout");
+        let manifest = map.regional_manifest.as_ref().ok_or_else(||
+            anyhow::anyhow!("Regional collision lifecycle requires a regional manifest"))?;
+        let indexed_handles: Vec<_> = self.physics.bodies.iter().filter_map(|(handle, body)|
+            (body.is_fixed() && body.user_data > 0
+                && body.user_data <= layout.objects.len() as u128).then_some(handle)).collect();
+        let index = AuthoredCollisionIndex::capture(layout, &indexed_handles,
+            &self.physics.bodies, &self.physics.colliders)?;
+        residency.prepare_lifecycle(&index, manifest, layout,
+            self.regional_collision_lifecycle_readers()?, bodies, colliders,
+            island_manager, joints, multibody_joints, [0.0; 3],
+            crate::physics::vehicle_collision_groups(false))
     }
 
     fn refresh_regional_actor(&mut self, id: &str) {
