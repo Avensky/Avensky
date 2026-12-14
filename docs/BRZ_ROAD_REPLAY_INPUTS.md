@@ -392,3 +392,42 @@ wheel hits and exited 1 for the candidate. Changed files are this checkpoint,
 the probe and its focused test. Road Integration owns the taper/receiver
 elevation fit. Repeat chords 14–16 on the corrected revision before
 advancing the vehicle replay.
+
+### Stock BRZ on the fitted I-5 exit taper
+
+Road candidate `5d16dc5b6b251cbad8e35439a4df7492c3cea270`, vehicle
+parent `c0b9e83554ff90abd3b4b0267d9314413718330c`, source world
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`. The disposable
+`south-bay-i5-sr905-support-fit-v1` overlay is bound to patch digest
+`c5d1a917660018819e2b830676f16b90130a6dc4b33b64553d83aa580fcf5fc9`.
+The new witness uses the same stationary stock vehicle, collision set and
+32 chords as the linear-taper comparison above.
+
+| Full arc, 11 poses per chord including endpoints | Linear taper | Fitted taper |
+| --- | ---: | ---: |
+| Poses with a wheel beyond available extension | 20 / 352 | 166 / 352 |
+| Minimum upright chassis clearance | 0.154 m | 0.247 m |
+
+All 11 poses on each of chords 0–14 exceeded wheel reach on the fit, as
+did one on chord 15. The largest shortfall was 0.217 m on chord 11.
+At chord 14 sample 6, the center hit `bi-sr905-west-0` and all four
+wheel rays hit the fitted taper. Front −X/+X margins were +0.094/+0.055 m,
+rear −X/+X margins +0.001/−0.071 m. The earlier rear −X shortfall improved
+at this pose, but the opposite rear wheel exceeded extension.
+
+Use ROAD_TOOLS at the candidate above and REPLAY_SOURCE at the pinned world
+with its locked frontend dependencies. From the vehicle checkout run:
+
+```sh
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-receiver-turn.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --early-truck-arc) > early-arc.json
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-early-taper.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --fit-support) > support-fit.json
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs --support-fit-witness "$REPLAY_SOURCE" early-arc.json support-fit.json
+```
+
+Node 24.24.0 passed 15 focused tests. The measurement emitted the wheel
+hits and exited 1. Changes cover this checkpoint, the comparator and its
+focused test. Road Integration owns the next pavement revision. On that
+revision, repeat chord 11 and the chord 14 sample 6 witness, then the
+same complete arc before advancing to a driven replay. Authoritative
+suspension/contact, physical controls and staged recovery remain open.

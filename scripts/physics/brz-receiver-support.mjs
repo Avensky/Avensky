@@ -292,7 +292,21 @@ function arcCenters(arc) {
   }));
 }
 
-const earlyTaperDigest = 'e51e568d35dbcfffb39d1ac722975ceed29edb60006257b5ab8c7e1d5115fb95';
+// Pin each road trial and the first failing pose of its predecessor.
+const taperTrials = {
+  linear: {id:'south-bay-i5-sr905-early-taper-arc-v1',
+    digest:'e51e568d35dbcfffb39d1ac722975ceed29edb60006257b5ab8c7e1d5115fb95', chord:3, sample:7},
+  fitted: {id:'south-bay-i5-sr905-support-fit-v1',
+    digest:'c5d1a917660018819e2b830676f16b90130a6dc4b33b64553d83aa580fcf5fc9', chord:14, sample:6},
+};
+
+export function verifyTaperWitness(taper, supportFit) {
+  const trial = supportFit ? taperTrials.fitted : taperTrials.linear;
+  assert.equal(taper.fixtureId,trial.id,'unexpected taper fixture ID');
+  assert.equal(taper.patch.id,trial.id,'unexpected taper placement ID');
+  assert.equal(hash(JSON.stringify(taper.patch)),trial.digest,'unexpected early taper geometry');
+  return {...trial};
+}
 
 export function probeArcChord(world, R, centers, chord, witnessIndex) {
   return probe(world,R,centers[chord],centers[chord+1],true,witnessIndex);
@@ -303,20 +317,18 @@ function passesRecoveryScreen(p) {
     p.chassisSamples === p.poses && p.minimumChassis?.clearanceM > 0;
 }
 
-export async function compareEarlyTaper(sourceRoot, arc, taper) {
+export async function compareEarlyTaper(sourceRoot, arc, taper, {supportFit = false} = {}) {
   assert.equal(hash(JSON.stringify(arc)),arcDigest,'unexpected early truck arc');
   assert.equal(taper.revision,sourceRevision);
   assert.deepEqual(taper.sourceAdjacency,arc.sourceAdjacency);
   assert.equal(taper.arcId,arc.fixtureId);
-  assert.equal(taper.fixtureId,taper.patch.id);
-  assert.equal(hash(JSON.stringify(taper.patch)),earlyTaperDigest,'unexpected early taper geometry');
+  const trial = verifyTaperWitness(taper, supportFit);
   const {objects, nav, R, makeWorld} = await loadProbeInputs(sourceRoot);
   assert.ok(nav.lanes[3602].next.includes(4290));
   assert.ok(!objects.some(o=>o.id===taper.patch.id),'duplicate early taper');
   const centers = arcCenters(arc);
-  // The earlier road draft lost front -X wheel support on chord 3, sample 7.
-  const chord = 3, sample = 7;
-  const result = {sourceRevision,arcDigest,earlyTaperDigest,chord,sample};
+  const {chord, sample} = trial;
+  const result = {sourceRevision,arcDigest,earlyTaperDigest:trial.digest,chord,sample,fixtureId:trial.id};
   for (const [name,placements] of [['installed',objects],['candidate',[...objects,taper.patch]]]) {
     const world = makeWorld({objects:placements});
     try {
@@ -411,10 +423,10 @@ export async function compareSupport(sourceRoot, receipt, profile, grade, apron,
     gradeDigest:grade ? gradeDigest : undefined,lanes:chord.lanes,...results};
 }
 
-if (import.meta.main && process.argv[2] === '--early-taper-witness') {
+if (import.meta.main && ['--early-taper-witness','--support-fit-witness'].includes(process.argv[2])) {
   assert.equal(process.argv.length,6,'expected main checkout, earlier arc JSON and taper JSON');
   const report = await compareEarlyTaper(resolve(process.argv[3]),JSON.parse(readFileSync(process.argv[4])),
-    JSON.parse(readFileSync(process.argv[5])));
+    JSON.parse(readFileSync(process.argv[5])), {supportFit:process.argv[2] === '--support-fit-witness'});
   console.log(JSON.stringify(report,null,2));
   if (!report.candidateArc.every(passesRecoveryScreen)) process.exitCode=1;
 } else if (import.meta.main && process.argv[2] === '--early-arc') {

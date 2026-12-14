@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {probeArcChord,probeEarlyArc} from './brz-receiver-support.mjs';
+import {verifyTaperWitness, probeArcChord,probeEarlyArc} from './brz-receiver-support.mjs';
 import {createRequire} from 'node:module';
 import {apronApproach,chassisProbe,droopMarginM,feederApproach,incomingRampChord,recoveryOccupancy,stripMidline,substituteCandidate,supported,withExitTaper,withTransitionApron} from './brz-receiver-support.mjs';
 
@@ -161,4 +161,12 @@ test('matched arc pose attributes a low front wheel while the center and three w
     assert.equal(after.witness.wheels.frontMinusX.hit.id,'taper');
     assert.ok(Math.abs(after.witness.chassis.clearanceM-.545)<.001);
   } finally { world.free(); }
+});
+
+test('a fitted taper witness rejects substituted IDs and unverified geometry', () => {
+  const linear = 'south-bay-i5-sr905-early-taper-arc-v1';
+  const fitted = 'south-bay-i5-sr905-support-fit-v1';
+  assert.throws(() => verifyTaperWitness({fixtureId:linear,patch:{id:linear}},true), /fixture ID/);
+  assert.throws(() => verifyTaperWitness({fixtureId:fitted,patch:{id:linear}},true), /placement ID/);
+  assert.throws(() => verifyTaperWitness({fixtureId:fitted,patch:{id:fitted}},true), /geometry/);
 });
