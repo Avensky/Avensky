@@ -1171,3 +1171,45 @@ decoded mesh/texture sharing, draw calls, GPU memory, native collider memory,
 tick/frame time, visual quality, gameplay or physical devices. The next Assets
 action remains a comparison against Road Integration's next named candidate;
 the separate cold/warm playable-block capture stays with its existing operator.
+
+### I-5/SR-905 receiver-fit asset handoff
+
+Assets parent `3fc1ace5faeb0b833fee6b845020a4412657608a`. The audit accepts
+Road Integration's release manifest and disposable receiver-fit JSON. It checks
+the committed map and nav digests, each selected support record, both overlay
+digests and replacement membership before comparing the effective documents.
+It uses paint code from the pinned world revision. The road draft supplies
+only the fixture and generator. Its historical installed map is excluded.
+
+From the Assets checkout with both commits fetched, on Node 24:
+
+```sh
+road=82d10a7486f7d68ab8e28fb2cb4b9675c7c43eff
+world=f786ff72879b2acc134aae3755ae703cfd0e4f34
+review=$(mktemp -d)
+git archive "$road" -- frontend/scripts/i5-sr905-receiver-fit.mjs \
+  frontend/scripts/i5-sr905-support-footprint.mjs frontend/src/worldBuilder/document \
+  frontend/tests/fixtures/i5-sr905-road-release.json | tar -xf - -C "$review"
+node "$review/frontend/scripts/i5-sr905-receiver-fit.mjs" "$world" > "$review/fit.json"
+node scripts/assets/installed_transport_dependencies.mjs --receiver \
+  "$review/frontend/tests/fixtures/i5-sr905-road-release.json" "$review/fit.json" > "$review/assets.json"
+sha256sum "$review/assets.json"
+node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory}.mjs
+```
+
+Offline acceptance: 15 tests passed. Receipt SHA-256
+`2c9355f7a6ca9b9b5e923f505caf1880ad3a7477303e9a3e4c87aad456bb057f`.
+The five support IDs, aggregate bounds and cell coverage stayed stable.
+The paired visual/collider digest changed from
+`0be679994ef01df8985c68e4aaa84a96e6cf7d7cad009c801de2a40f216112ad` to
+`9f9567b2051b3f3eb35df5f4d86415581b1aa5ca14243e9cfafba6b53835074d`.
+Generated paint geometry, immutable resource definitions and the static card
+receipt changed. The receiver still has five placement visual definitions,
+five collider definitions and two generated paint definitions, one instance
+each. The four prior assembly receipts stayed stable.
+
+Independent Validation can reproduce this overlay comparison. Road Integration
+owns the lane 4158 GPS-height residual and the next revised candidate. The
+Assets follow-up is the same comparison on its replacement. The existing
+operator retains the cold/warm texture and frame capture. This source check
+provides no native contact, visual-quality, frame-time or staging acceptance.

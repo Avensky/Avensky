@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compareTransportDependencyReceipts, transportDependencyReceipt } from "./installed_transport_dependencies.mjs";
+import { compareReceiverAssets, compareTransportDependencyReceipts, transportDependencyReceipt } from "./installed_transport_dependencies.mjs";
 
+const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const base = (id, overrides={}) => ({ id, name:id, piece:"terrain-grid", position:[510,2,-2], size:[8,2,8],
   yaw:0, color:"#445566", locked:false, solid:true, parts:[],
   terrain:{traffic:"two-way",surface:"firm",columns:2,points:[[-.5,0,-.5],[-.5,0,.5],[.5,0,-.5],[.5,0,.5]]}, ...overrides });
@@ -216,4 +218,33 @@ test("the comparator identifies visual and collider changes without collapsing t
   assert.ok(collision.routes[0].changed.includes("collider"));
   assert.ok(collision.routes[0].changed.includes("pair"));
   assert.ok(!collision.routes[0].changed.includes("visual"));
+});
+
+test("receiver overlay binds support IDs and revisions without editing the source", () => {
+  const source = world();
+  const before = structuredClone(source);
+  const support = source.authored_layout.objects[0];
+  const replacement = {...support, color:"#ff0000"};
+  const release = {mapId:source.map_id, releaseId:"receiver", sourceRevision:"a".repeat(40),
+    collisionSha256:"b".repeat(64), navigationSha256:"c".repeat(64),
+    supports:[{id:support.id, recordSha256:hash(support)}]};
+  const fit = {releaseId:"receiver", candidateId:"receiver-fit", revision:release.sourceRevision,
+    collisionSha256:release.collisionSha256, navigationSha256:release.navigationSha256,
+    replacements:[replacement], candidateSha256:hash([replacement]),
+    navigationReplacements:[], navigationCandidateSha256:hash([])};
+  const compare = patch => compareReceiverAssets(source, noPaint, release, {...fit,...patch});
+  const report = compare({});
+  assert.deepEqual(source,before);
+  assert.equal(report.comparison.wholeMapRevisionChanged,true);
+  assert.deepEqual(report.comparison.changedRouteIds,["receiver"]);
+  assert.notEqual(report.control.visualRevisionSha256,report.candidate.visualRevisionSha256);
+  assert.equal(report.control.colliderRevisionSha256,report.candidate.colliderRevisionSha256);
+  assert.throws(() => compare({candidateSha256:hash([])}), /replacement digest/);
+  assert.throws(() => compare({navigationReplacements:[{}]}), /navigation replacement digest/);
+  for (const [rows,message] of [[[replacement,replacement],/unique replacements/],
+    [[{...replacement,id:"other"}],/outside release/]]) {
+    assert.throws(() => compare({replacements:rows,candidateSha256:hash(rows)}),message);
+  }
+  release.supports[0].recordSha256 = hash(null);
+  assert.throws(() => compare({}),/support record digest/);
 });

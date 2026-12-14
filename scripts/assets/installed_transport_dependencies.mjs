@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { join } from "node:path";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -363,7 +363,7 @@ export function compareTransportDependencyReceipts(control, candidate) {
 
 // Materialize only the trusted first-party generator source at the same commit as the map.
 // Each invocation gets a separate module URL, including its transitive TS and JSON imports.
-export async function installedTransportDependencyReceipt(revision) {
+async function withInstalledTransportSource(revision, inspect) {
   assert.match(revision, /^[0-9a-f]{40}$/);
   const git = (...args) => execFileSync("git", args, { cwd: root, maxBuffer: 64 * 1024 * 1024 });
   assert.equal(git("cat-file", "-t", revision).toString().trim(), "commit");
@@ -375,24 +375,87 @@ export async function installedTransportDependencyReceipt(revision) {
     const archive = git("archive", revision, "--", builder);
     execFileSync("tar", ["-xf", "-", "-C", scratch], {input: archive});
     const {cityRoadPaint} = await import(pathToFileURL(join(scratch, generatorPath)).href);
-    const receipt = transportDependencyReceipt(JSON.parse(source), cityRoadPaint);
-    return { evidence:"offline installed assembly metadata and isolated paint generation",
-      revision, generatorPath, mapPath, mapSha256:sha256(source), receiptSha256:digest(receipt), ...receipt };
+    return inspect({world:JSON.parse(source), cityRoadPaint, generatorPath, mapSha256:sha256(source)});
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
 }
 
+export function installedTransportDependencyReceipt(revision) {
+  return withInstalledTransportSource(revision, ({world, cityRoadPaint, generatorPath, mapSha256}) => {
+    const receipt = transportDependencyReceipt(world, cityRoadPaint);
+    return { evidence:"offline installed assembly metadata and isolated paint generation",
+      revision, generatorPath, mapPath, mapSha256, receiptSha256:digest(receipt), ...receipt };
+  });
+}
+
+// Apply only the road owner’s named support replacements to a disposable view.
+export function compareReceiverAssets(world, cityRoadPaint, release, fit) {
+  assert.equal(release.mapId, world.map_id);
+  assert.equal(release.releaseId, fit.releaseId);
+  assert.equal(release.sourceRevision, fit.revision);
+  assert.equal(release.navigationSha256, fit.navigationSha256);
+  assert.equal(release.collisionSha256, fit.collisionSha256);
+  assert.equal(digest(fit.replacements), fit.candidateSha256, "collision replacement digest");
+  assert.equal(digest(fit.navigationReplacements), fit.navigationCandidateSha256, "navigation replacement digest");
+  const supportIds = new Set(release.supports.map(s => s.id));
+  assert.ok(supportIds.size && supportIds.size === release.supports.length, "expected unique support IDs");
+  const objects = world.authored_layout.objects;
+  const members = objects.filter(o => supportIds.has(o.id));
+  const records = new Map(release.supports.map(s => [s.id, s.recordSha256]));
+  assert.equal(members.length, supportIds.size, "missing support");
+  for (const member of members) assert.equal(digest(member), records.get(member.id), "support record digest");
+  const replacements = new Map(fit.replacements.map(o => [o.id, o]));
+  assert.ok(replacements.size && replacements.size === fit.replacements.length, "expected unique replacements");
+  for (const id of replacements.keys()) assert.ok(supportIds.has(id), "replacement outside release");
+  const specs = [...installedTransportRoutes, {id:release.releaseId, label:"I-5 / SR-905 receiving mouth",
+    kind:"ramp", match:o => supportIds.has(o.id), requiredRoles:["surface","markings"]}];
+  const before = transportDependencyReceipt(world, cityRoadPaint, specs);
+  const candidateWorld = {...world, authored_layout:{...world.authored_layout,
+    objects:objects.map(o => replacements.get(o.id) ?? o)}};
+  const after = transportDependencyReceipt(candidateWorld, cityRoadPaint, specs);
+  // Compare both effective documents with the same serialization. The original
+  // committed blob digest is reported separately as collisionSha256.
+  const comparison = compareTransportDependencyReceipts(
+    {...before, revision:fit.revision, mapSha256:digest(world)},
+    {...after, mapSha256:digest(candidateWorld)});
+
+  return {worldRevision:fit.revision, candidateId:fit.candidateId, collisionSha256:fit.collisionSha256,
+    navigationSha256:fit.navigationSha256, candidateSha256:fit.candidateSha256,
+    navigationCandidateSha256:fit.navigationCandidateSha256, comparison,
+    control:before.routes.find(r => r.id === release.releaseId), candidate:after.routes.find(r => r.id === release.releaseId)};
+}
+
+export function installedReceiverAssetComparison(revision, release, fit) {
+  return withInstalledTransportSource(revision, ({world, cityRoadPaint, mapSha256}) => {
+    assert.equal(revision, release.sourceRevision);
+    assert.equal(mapSha256, release.collisionSha256);
+    const nav = execFileSync("git", ["show", revision + ":avenlab-server/src/assets/navigation/binational_practice.json"],
+      {cwd:root, maxBuffer:64 * 1024 * 1024});
+    assert.equal(sha256(nav), release.navigationSha256);
+    return compareReceiverAssets(world, cityRoadPaint, release, fit);
+  });
+}
+
 if (import.meta.main) {
   const args = process.argv.slice(2);
-  const comparing = args[0] === "--compare";
-  if ((!comparing && args.length !== 1) || (comparing && args.length !== 3))
-    throw Error("Usage: node scripts/assets/installed_transport_dependencies.mjs <40-char-commit>\n" +
-      "   or: node scripts/assets/installed_transport_dependencies.mjs --compare <control-commit> <candidate-commit>");
-  const report = comparing
-    ? compareTransportDependencyReceipts(await installedTransportDependencyReceipt(args[1]),
-      await installedTransportDependencyReceipt(args[2]))
-    : await installedTransportDependencyReceipt(args[0]);
-  console.log(JSON.stringify(report, null, 2));
-  if (comparing ? !report.compatible : !report.complete) process.exitCode = 1;
+  if (args[0] === "--receiver") {
+    assert.equal(args.length, 3, "Usage: --receiver <road-release.json> <receiver-fit.json>");
+    const release = JSON.parse(readFileSync(args[1], "utf8"));
+    const fit = JSON.parse(readFileSync(args[2], "utf8"));
+    const receipt = await installedReceiverAssetComparison(release.sourceRevision, release, fit);
+    console.log(JSON.stringify(receipt, null, 2));
+    if (!receipt.comparison.control.complete || !receipt.comparison.candidate.complete) process.exitCode = 1;
+  } else {
+    const comparing = args[0] === "--compare";
+    if ((!comparing && args.length !== 1) || (comparing && args.length !== 3))
+      throw Error("Usage: node scripts/assets/installed_transport_dependencies.mjs <40-char-commit>\n" +
+        "   or: node scripts/assets/installed_transport_dependencies.mjs --compare <control-commit> <candidate-commit>");
+    const report = comparing
+      ? compareTransportDependencyReceipts(await installedTransportDependencyReceipt(args[1]),
+        await installedTransportDependencyReceipt(args[2]))
+      : await installedTransportDependencyReceipt(args[0]);
+    console.log(JSON.stringify(report, null, 2));
+    if (comparing ? !report.compatible : !report.complete) process.exitCode = 1;
+  }
 }
