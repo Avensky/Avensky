@@ -182,7 +182,7 @@
   "nextConcreteAction": {
     "owner": "World Core",
     "milestone": "IW1-native-region-lifecycle",
-    "action": "Verify the caller-owned pending lifecycle holder on the exact PR head. Then add bounded native allocation/tick measurements for the opt-in U4 transition without activating installed-world eviction.",
+    "action": "Verify the exact-head South Bay road contact-attribution lifecycle on the established Rust runner. Then bind the accepted authoritative sweep to the pending receipt holder without activating installed-world eviction.",
     "runner": "Use the established authorized Rust/CI runner. This workspace has no rustc/cargo on PATH; that does not establish a project-wide runner blocker.",
     "requiredEvidence": [
       "exact source/world/asset/collision revisions",
@@ -197,42 +197,39 @@
   "scope": "Initial IW0-IW4 program covers existing single-world route and one mall/parking/interior pilot. The separate mall register still requires 23 accepted centers plus its fresh integrated audit.",
   "implementationTreeSha": "b4cc63ad66b14c4dd510f250f82bcc1b1db07743",
   "iw1DraftCheckpoint": {
-    "runId": "iw1-u4-allocation-receipt-20261214T2025Z",
-    "claimedAt": "2026-12-14T19:52:00Z",
-    "completedAt": "2026-12-14T20:25:00Z",
+    "runId": "iw1-south-bay-contact-20261214T2229Z",
+    "claimedAt": "2026-12-14T22:29:00Z",
+    "completedAt": null,
     "claimExpiresAt": null,
-    "status": "u4-native-lifecycle-tick-storage-and-allocation-receipts-verified",
+    "status": "south-bay-native-contact-attribution-pending-exact-head-ci",
     "branch": "pipeline/world-core-streaming-iw1",
     "pullRequest": 626,
-    "parentRevision": "29f401aba75149d705e676139c68c841c6cae595",
-    "implementationRevision": "5c0bcbdb63942bb40d17c03f0259861f7a5134ab",
+    "parentRevision": "eb522055edd70f9406299a4d893c222f43ccdcc7",
+    "implementationRevision": "4bfee370783828bba0403d3e1784a9a34a57f07c",
     "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
     "changedArtifacts": [
-      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "avenlab-server/src/world/block_colliders.rs",
       "docs/world-builder/infinite-world-streaming-checkpoint.json"
     ],
-    "evidenceLevel": "native-u4-lifecycle-steady-tick-inline-floor-and-allocation-receipt-verified-in-ci",
+    "evidenceLevel": "source-bound-native-road-contact-test-pending-ci",
     "implemented": [
-      "a caller-owned holder retains exactly one unresolved native collision preparation across late delivery without changing production all-spawn behavior",
-      "connection epoch, authoritative reader, or accepted receipt replacement is detected before admission and rolls back every uncommitted native allocation",
-      "refresh aborts the prior preparation before allocating its replacement, so two prewarmed unions cannot coexist in the caller's residency world",
-      "a rejected presentation receipt leaves the current native preparation valid, while commit consumes the holder exactly once",
-      "the U4 initial joined union includes its locked protected plot at six native bodies/colliders; replacement connection clears the stale sector receipt and correctly prepares five bodies/colliders with source indices 0, 1, 3, 4 and 6, while the remaining east reader alone retains shared bridge index 6",
-      "a pending native transition records the exact authoritative reader snapshot plus each accepted readiness epoch and sequence",
-      "a newer accepted readiness receipt invalidates and rolls back all prewarmed additions before admission; a rejected receipt leaves the pending transition valid",
-      "successful commit propagates body positions and refreshes the Rapier query pipeline before movement can be released",
-      "the synchronized query resolves the west road to original authored source index 1 while shared bridge index 6 retains two references",
-      "the complete installed collision world remains the production authority and production all-spawn callers remain unchanged"
+      "south-bay-i5-sr905-control-v1 remains bound to collision afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9 and navigation 361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f",
+      "the authoritative swept reader prewarms exact source indices 192, 193, 208, 209 and 214 without mutating the complete installed collision world",
+      "each of the five stable road objects must expose an attributable terrain contact at a source triangle centroid after commit",
+      "two directional readers share one ramp body; a late east-only preparation can abort while all five admitted contacts remain unchanged",
+      "east-only commit preserves contact attribution for indices 208, 209 and shared ramp 214 while releasing west indices 192 and 193",
+      "final reader release reaches zero native road bodies and colliders; a returning west reader recreates indices 192, 193 and 214 with the same contact heights and source attribution",
+      "production all-spawn behavior, road geometry and installed collision eviction remain unchanged"
     ],
     "verification": {
-      "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_readiness_ -- --nocapture",
+      "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_release_source_bound_sweep_prewarms_exact_native_support -- --nocapture",
       "localToolchain": "cargo and rustc unavailable in this workspace",
       "requiredRunner": "existing three-cities-server CI runner",
-      "exactHead": "5c0bcbdb63942bb40d17c03f0259861f7a5134ab passed three-cities-server job 151972130102: 58 regional tests passed, 2 ignored. IW1_U4_ALLOCATIONS reported 32456 requested bytes allocated in 186 calls, 13010 released, 19446 retained and a 20796-byte peak for five live bodies and five live colliders. Source indices were [0, 1, 3, 4, 6] and bridge index 6 retained one reader. IW1_U4_RECONNECT measured 64 warm steps at 183976 ns total, 2874 ns mean, 2516 ns minimum and 3753 ns maximum.",
+      "exactHead": "pending source push and exact-head workflow",
       "sourceChecks": "git diff --check passed",
-      "status": "Exact-head native CI verified reconnect lifecycle, steady Rapier step timing, the deterministic inline storage floor and test-only thread-local requested allocation accounting. The allocation receipt includes arena, shared-shape, query-pipeline and residency-reference heap requests. Allocator metadata and slack, inline Rust values, process/thread baseline, GPU memory and client memory remain separate."
+      "status": "The source test adds collision-shape ray attribution across separation, final release and return. Native execution remains pending because this workspace has no Rust toolchain."
     },
     "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
-    "nextSmallestAction": "Hand exact head 5c0bcbdb63942bb40d17c03f0259861f7a5134ab, three-cities-server job 151972130102 and its IW1_U4_RECONNECT/IW1_U4_ALLOCATIONS records to Independent Validation. Then bind one accepted south-bay-i5-sr905-control-v1 authoritative swept-coverage fixture to its five stable road collider IDs without activating installed-world eviction."
+    "nextSmallestAction": "Run the focused South Bay test on the exact pushed head and inspect all required workflows. If native contact attribution passes, bind this stable road sweep to the existing epoch-bound pending holder so a stale or rejected road receipt cannot release support."
   }
 }
