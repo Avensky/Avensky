@@ -1,22 +1,8 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-stations-20261214T0727Z",
+  "runId": "mall-ge02-fitout-20261214T0826Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "workClaim": {
-    "runId": "mall-ge02-fitout-20261214T0826Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-inactive-fitout-placement-generator",
-    "leaseExpiresAt": "2026-12-14T09:00:00Z",
-    "worktree": "isolated connector branch; no local Git access",
-    "branch": "pipeline/mall-ge02-native-door",
-    "pullRequest": 625,
-    "baseHead": "2b6a7cec2dd7529e0d33b70c9f739dfb9e0c2301",
-    "ownedPaths": [
-      "scripts/planning/prepare_ge02_fitout.mjs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Generate and test inactive, source-bound fixed-shop fixture placements from frozen PR630 and current registered Loft catalog; no installed map edit or runtime admission."
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -38,6 +24,19 @@
       "pr": 626,
       "head": "9d39cc6e8be1d6baa7105c96f6eea522e651e056",
       "note": "Stable-ID road support fixtures are separate from mall dense-location native counts. Source mall sample remains 167 objects / 2395 authored complexity; no live count measured."
+    },
+    "mallFitoutAccounting": {
+      "source": "inactive GE02 candidate",
+      "estimatedNewAuthoredUnits": 19,
+      "currentGlobalAuthoredUnits": 20468,
+      "globalGuard": 20480,
+      "estimatedExcess": 7,
+      "plazaBonitaSampleBefore": {
+        "objects": 167,
+        "complexity": 2395
+      },
+      "nativeMetrics": null,
+      "ownerHandoff": "Issue #622 / PR626. No cap increase, no required public space removal; floor/room representation and active union need measurement."
     }
   },
   "assetFileCounts": {
@@ -48,16 +47,16 @@
     "leafMeshes": 1
   },
   "testStatus": "Exact 61b44385 synthetic reach CI passed; exact source private station recipe 10 checks + 6 local unit tests; 20 mm lower margin diagnostic fails on 12 mm trim. New repo source-only changes are unmerged and no CI claim.",
-  "next": "Bind measured stations and private candidate digest to actual room/owner/placement transform and scale, implement authenticated admission/all-walker/solid tick motion collection, native threshold traversal both directions and snapshot/reconnect. Recheck the new frozen PR630 GE02 layout and prepare fixed stationery/art fixtures without interfering with other lanes.",
+  "next": "Convert original fixture parts to the engine's measured placement/asset contract and validate support/clearance against private candidate, implement native room/owner/placement admission and all-walker tick collection; keep native threshold, snapshot/reconnect, stocked shelves, sign, matched storefront/lighting and staging gates open. Coordinate floor residency and authored-cap migration with World Core #622.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "b6453e4e6f0f95e8b6886304e23c742bb2f25bd0",
+  "implementationRevision": "4ae80b3ddca7ab2d8742119478d18aa7518d4021",
   "libraryWrite": {
-    "status": "private-attachment-access-denied; shared planning ledger independently updated",
-    "fallback": "This branch checkpoint remains authoritative for GE02 and includes a reproducible source-safe recipe; saved Library progress contains the PR625 pointer. Preserve latest coverage v2."
+    "status": "authoritative repo checkpoint; preserve current saved progress/coverage and PR625 native handoff pointer; no acceptance change",
+    "fallback": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json"
   },
   "latestMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-  "lastCompletedAction": "Measured both station candidates and continuous source-space floor corridor; verified open vs closed leaf, full-sweep station clearance and a narrow floor trim diagnostic. Saved exact tested recipe/test blobs and aggregate receipt on this PR; private package Library upload denied.",
+  "lastCompletedAction": "Implemented inactive deterministic GE02 fixed-shop component generator using frozen PR630 and registered Loft metadata. Four fixture placements, 17 original render box components (6 solid), two reused registered asset refs and 13 source controls passed. Current old global authored guard would be exceeded by candidate estimated 7 units; no cap changes or activation.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -232,6 +231,68 @@
         "Synthetic reach CI does not prove private candidate reach, installed activation, all-actor room motion, snapshots or multiplayer."
       ],
       "nativeAccepted": false
+    },
+    "inactiveFixedFitout": {
+      "kind": "offline source preparation and JS core tests; no engine render or native state evidence",
+      "candidateId": "shopping-mall-ge02-fixed-fitout-v1",
+      "sourceCommit": "4ae80b3ddca7ab2d8742119478d18aa7518d4021",
+      "codePath": "scripts/planning/prepare_ge02_fitout.mjs",
+      "codeBlob": "62b7edf9be8759423cc5fd756ea8e3721d492503",
+      "frozenPlanRevision": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
+      "sourceCatalogRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+      "inputs": {
+        "retailPlanBlob": "6547e1274defe6990f1e300e8dd26156b2a34063",
+        "sourceAuditBlob": "6d3832794e312e785cb7eed7e5f62bfbb0580328",
+        "loftCatalogBlob": "61ddd5c66177a9f64259bf4e42dc5c93d93a9f69",
+        "worldMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+        "doorManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+        "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+        "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2"
+      },
+      "tests": {
+        "environment": "JS execution of same function bodies using retrieved GitHub JSON metadata; Node CLI file hash wrapper not executed; no native CI claim",
+        "passed": 13,
+        "failed": 0,
+        "controls": [
+          "determinism",
+          "translated/rotated preview",
+          "changed door manifest",
+          "duplicate fixture",
+          "rotating GE02",
+          "changed resource hash",
+          "shifted registered pivot",
+          "route intrusion",
+          "overlapping fixtures",
+          "changed source scale",
+          "invalid proxy",
+          "changed budget",
+          "wrong room object"
+        ]
+      },
+      "metrics": {
+        "fixturePlacements": 4,
+        "originalRenderParts": 17,
+        "originalSolidParts": 6,
+        "registeredPrivateReferences": 2,
+        "registeredProxyShapes": 2,
+        "registeredProxyTriangles": 24,
+        "estimatedAddedAuthoredUnits": 19,
+        "authoredHeadroom": 12,
+        "wholeLayoutAuthoredEstimate": 20487,
+        "wholeLayoutCapWouldBeExceeded": true,
+        "nativeBodies": null,
+        "nativeColliders": null,
+        "nativeMemoryBytes": null
+      },
+      "reproduce": "In isolated worktree obtain exact PR630 retail-layouts.json and source-audit.json and current main loft-interior-13.json; node scripts/planning/prepare_ge02_fitout.mjs <retail-layouts.json> <source-audit.json> <loft-interior-13.json> > private-candidate.json. Wrapper pins Git blob bytes; generator checks source/placement identity and rejects mutated inputs. Never append directly to installed map.",
+      "limitations": [
+        "Original checkout and art-display boxes are newly authored simple geometry with illustrative stock, not a finished asset GLB or native layout object.",
+        "Two private resource references are pinned to existing measured catalog proxies; private render assets were not fetched or copied.",
+        "Four fixture envelopes avoid the frozen route rectangles; actual candidate floor, walls and door sweep remain unverified against these new fixtures.",
+        "Authored complexity increment is estimated, not a measured Rapier limit; native residency and staging release hold remain."
+      ],
+      "nativeAccepted": false,
+      "activation": false
     }
   },
   "coverage": {
@@ -243,7 +304,7 @@
     "libraryVersion": 2,
     "programFreezePr": 630,
     "programHead": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
-    "note": "Independent planning owner froze Plaza Bonita program; no native acceptance. Do not overwrite its new ledger."
+    "note": "Latest saved coverage v2 has only Plaza Bonita program freeze passed. No acceptance gate changed by this run."
   },
   "completedSourceClaim": {
     "runId": "mall-ge02-stations-20261214T0727Z",
@@ -262,5 +323,23 @@
     "status": "completed-offline-source-geometry-audit",
     "implementationRevision": "da17992de3a608d0be64c1591ef698966efd8d83",
     "released": true
+  },
+  "completedFitoutClaim": {
+    "runId": "mall-ge02-fitout-20261214T0826Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-inactive-fitout-placement-generator",
+    "leaseExpiresAt": "2026-12-14T09:00:00Z",
+    "worktree": "isolated connector branch; no local Git access",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "2b6a7cec2dd7529e0d33b70c9f739dfb9e0c2301",
+    "ownedPaths": [
+      "scripts/planning/prepare_ge02_fitout.mjs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Generate and test inactive, source-bound fixed-shop fixture placements from frozen PR630 and current registered Loft catalog; no installed map edit or runtime admission.",
+    "status": "completed-inactive-source-generator",
+    "released": true,
+    "implementationRevision": "4ae80b3ddca7ab2d8742119478d18aa7518d4021"
   }
 }
