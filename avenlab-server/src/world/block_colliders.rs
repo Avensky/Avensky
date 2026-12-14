@@ -1169,13 +1169,13 @@ mod authored_map_tests {
         (40.0 - distance, bodies[parent].user_data)
     }
 
-    fn authored_terrain_support_sample(layout: &AuthoredLayout, object_index: usize,
-        bodies: &RigidBodySet, colliders: &ColliderSet) -> ([f32; 2], f32) {
+    fn authored_terrain_triangle_centers(layout: &AuthoredLayout,
+        object_index: usize) -> Vec<[f32; 3]> {
         let object = &layout.objects[object_index];
         let terrain = object.terrain.as_ref().expect("road release terrain grid");
         let yaw = object.yaw.to_radians();
         let (sin, cos) = yaw.sin_cos();
-        for triangle in terrain.triangles() {
+        terrain.triangles().into_iter().map(|triangle| {
             let vertices = triangle.map(|point_index| {
                 let point = terrain.points[point_index as usize];
                 let local = [point[0] * object.size[0], point[1] * object.size[1],
@@ -1184,8 +1184,34 @@ mod authored_map_tests {
                     object.position[1] + local[1],
                     object.position[2] + local[0] * sin + local[2] * cos]
             });
-            let center: [f32; 3] = std::array::from_fn(|axis|
+            std::array::from_fn(|axis|
                 vertices.iter().map(|point| point[axis]).sum::<f32>() / 3.0);
+        }).collect()
+    }
+
+    fn authored_terrain_direct_contact(layout: &AuthoredLayout, object_index: usize,
+        bodies: &RigidBodySet, colliders: &ColliderSet) -> ([f32; 2], f32) {
+        let (_, body) = bodies.iter().find(|(_, body)|
+            body.user_data == (object_index + 1) as u128)
+            .expect("resident road release body");
+        for center in authored_terrain_triangle_centers(layout, object_index) {
+            let ray = Ray::new(point![center[0], 40.0, center[2]], -Vector::y());
+            let distance = body.colliders().iter().filter_map(|handle|
+                colliders[*handle].shape().cast_ray(colliders[*handle].position(),
+                    &ray, 80.0, true)).min_by(f32::total_cmp);
+            if let Some(distance) = distance {
+                let height = 40.0 - distance;
+                if (height - center[1]).abs() < 0.001 {
+                    return ([center[0], center[2]], height);
+                }
+            }
+        }
+        panic!("road release source {object_index} has no direct terrain contact");
+    }
+
+    fn authored_terrain_support_sample(layout: &AuthoredLayout, object_index: usize,
+        bodies: &RigidBodySet, colliders: &ColliderSet) -> ([f32; 2], f32) {
+        for center in authored_terrain_triangle_centers(layout, object_index) {
             let (height, source) = fixture_support(bodies, colliders, center[0], center[2]);
             if source == (object_index + 1) as u128 && (height - center[1]).abs() < 0.001 {
                 return ([center[0], center[2]], height);
@@ -1526,9 +1552,19 @@ mod authored_map_tests {
             assert_eq!(bodies[handle].user_data, (object_index + 1) as u128);
             assert_eq!(residency.references(object_index), 1);
         }
-        let contact_samples: HashMap<_, _> = release_indices.into_iter().map(|object_index|
-            (object_index, authored_terrain_support_sample(layout, object_index,
+        let direct_contacts: HashMap<_, _> = release_indices.into_iter().map(|object_index|
+            (object_index, authored_terrain_direct_contact(layout, object_index,
                 &bodies, &colliders))).collect();
+        let topmost_contacts: HashMap<_, _> = [192, 193, 208, 209].into_iter()
+            .map(|object_index| (object_index, authored_terrain_support_sample(layout,
+                object_index, &bodies, &colliders))).collect();
+        let ([ramp_x, ramp_z], ramp_height) = direct_contacts[&214];
+        let (cover_height, cover_source) = fixture_support(&bodies, &colliders,
+            ramp_x, ramp_z);
+        assert!([209, 210].contains(&(cover_source as usize)),
+            "the joined receivers, not an unrelated object, cover the ramp contact");
+        assert!(cover_height >= ramp_height,
+            "the topmost receiver contact cannot be below the retained ramp collider");
 
         let first_handles = residency.handles.clone();
         let west_reader = ("south-bay-west-driver".into(), vec![192, 193, 214]);
@@ -1574,13 +1610,18 @@ mod authored_map_tests {
         assert_eq!(residency.handle(214), first_handles.get(&214).copied(),
             "the remaining directional reader retains the shared ramp body");
         assert_eq!(residency.references(214), 1);
-        for object_index in [208, 209, 214] {
-            let ([x, z], expected_height) = contact_samples[&object_index];
+        for object_index in [208, 209] {
+            let ([x, z], expected_height) = topmost_contacts[&object_index];
             let (height, source) = fixture_support(&bodies, &colliders, x, z);
             assert!((height - expected_height).abs() < 0.001);
             assert_eq!(source, (object_index + 1) as u128,
                 "east reader keeps the same installed terrain contact attribution");
         }
+        let ([x, z], expected_height) = direct_contacts[&214];
+        let direct = authored_terrain_direct_contact(layout, 214, &bodies, &colliders);
+        assert_eq!(direct.0, [x, z]);
+        assert!((direct.1 - expected_height).abs() < 0.001,
+            "shared ramp collider remains directly queryable beneath the receiver");
 
         let disconnected = residency.prepare(layout, Vec::<(String, Vec<usize>)>::new(),
             &mut bodies, &mut colliders, &mut islands, &mut joints,
@@ -1603,12 +1644,18 @@ mod authored_map_tests {
             let handle = residency.handle(object_index).unwrap();
             assert_eq!(bodies[handle].user_data, (object_index + 1) as u128,
                 "return recreates the same installed source attribution");
-            let ([x, z], expected_height) = contact_samples[&object_index];
-            let (height, source) = fixture_support(&bodies, &colliders, x, z);
-            assert!((height - expected_height).abs() < 0.001);
-            assert_eq!(source, (object_index + 1) as u128,
-                "return recreates the same installed terrain contact attribution");
+            let ([x, z], expected_height) = direct_contacts[&object_index];
+            let direct = authored_terrain_direct_contact(layout, object_index,
+                &bodies, &colliders);
+            assert_eq!(direct.0, [x, z]);
+            assert!((direct.1 - expected_height).abs() < 0.001,
+                "return recreates the same installed terrain contact height");
         }
+        let ([x, z], expected_height) = authored_terrain_support_sample(layout, 214,
+            &bodies, &colliders);
+        assert_eq!(fixture_support(&bodies, &colliders, x, z),
+            (expected_height, 215),
+            "after the receiver readers leave, the returned ramp is topmost again");
     }
 
     #[test]
