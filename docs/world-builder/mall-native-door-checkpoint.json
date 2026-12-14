@@ -3,12 +3,15 @@
   "runId": "mall-ge02-support-20261214T1026Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "mall-ge02-seat-20261214T1126Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-source-bound-fixture-seating",
+    "leaseExpiresAt": "2026-12-14T12:05:00Z",
+    "worktree": "isolated existing PR625 connector branch",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "5f7fedbf7d3d524de6cb79910da063ce17ca7ac8",
+    "scope": "Correct generator fixture seating using prior measured 12mm source finish; verify source controls, no installed map, activation or release"
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
