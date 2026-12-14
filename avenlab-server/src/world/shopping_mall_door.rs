@@ -364,6 +364,55 @@ impl PreparedInstallation {
             expected_tick, TickMotion { tick: expected_tick, walkers: &walkers, solids: solid_bounds }))
     }
 
+    /// Prepare a single inactive fixture step without mutating the body,
+    /// authoritative motion or published state. The caller's complete
+    /// whole-step obstacle bounds are still an unproven planner input.
+    /// This deliberately cannot schedule a live WorldRuntime tick.
+    fn plan_room_fixture_step<'a>(&self, room: &crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, installed: &InstalledFixture, motion: &Motion<'a>,
+        expected_tick: u64, dt: Real, walker_bounds: &[(&str, Real)],
+        solid_bounds: &[(ColliderHandle, Real)]) -> anyhow::Result<PlannedRoomStep<'a>> {
+        ensure!(dt.is_finite() && dt > 0.0, "invalid fixture step duration");
+        let mut after = *motion;
+        // Compute a proposed angle on a copy only; the actual sweep must
+        // succeed before this proposal can move even the fixture leaf.
+        let moves = after.advance(dt, |_,_| true);
+        let clear = self.room_swept_clear(room, binding, installed, motion,
+            expected_tick, after.angle, walker_bounds, solid_bounds)?;
+        if moves && !clear {
+            after.angle = motion.angle;
+            after.blocked = true;
+        }
+        Ok(PlannedRoomStep { before: *motion, after, tick: expected_tick })
+    }
+
+    /// Confirm an isolated Rapier fixture step against the actual leaf pose.
+    /// The synthetic step does not advance game.tick. Production must define
+    /// its own pre/post tick and snapshot transaction before using this path.
+    /// A stale plan or a merely queued kinematic target is not committed.
+    fn confirm_room_fixture_step(&self, room: &crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, installed: &InstalledFixture, motion: &mut Motion<'_>,
+        plan: &PlannedRoomStep<'_>) -> anyhow::Result<()> {
+        ensure!(room.game.tick == plan.tick && room.game.room_id == binding.room_id
+            && room.physics.active_map_id() == Some(binding.map_id)
+            && room.physics.map_revision() == Some(binding.map_revision),
+            "fixture commit room revision mismatch");
+        let room_label = binding.room_id.to_string();
+        ensure!(*motion == plan.before && motion.address.room == room_label.as_str()
+            && motion.address.owner == binding.owner_id && motion.address.door == binding.door_id
+            && motion.address.revision == binding.manifest_sha,
+            "fixture commit motion changed");
+        let hinge = self.resolve_placement(
+            room.physics.active_map_definition().context("missing effective map")?, binding)?;
+        installed.motion_collider(&self.leaf, &plan.after, &hinge,
+            &room.physics.bodies, &room.physics.colliders)?;
+        // Keep the original address/lifetime, changing only confirmed fields.
+        motion.angle = plan.after.angle;
+        motion.target_open = plan.after.target_open;
+        motion.blocked = plan.after.blocked;
+        Ok(())
+    }
+
     /// Test-only room preflight. The transport must already have authenticated
     /// actor_id for this connection. A stale member, taxi passenger, wrong map
     /// or replaced effective layout fails before any reach or motion mutation.
@@ -400,11 +449,18 @@ impl PreparedInstallation {
 /// This is not a network message and none of these checks accepts client reach.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Address<'a> { room: &'a str, owner: &'a str, door: &'a str, revision: &'a str }
+#[derive(Clone, Copy, PartialEq)]
 struct Motion<'a> {
     address: Address<'a>,
     angle: f32,
     target_open: bool,
     blocked: bool,
+}
+/// One synthetic step proposal, not a serializable or reusable room permit.
+struct PlannedRoomStep<'a> {
+    before: Motion<'a>,
+    after: Motion<'a>,
+    tick: u64,
 }
 impl<'a> Motion<'a> {
     fn closed(address: Address<'a>) -> Self {
@@ -866,6 +922,56 @@ mod tests {
         room.physics.colliders[frame_handle].set_sensor(false);
         assert!(clear(&room,&binding,&installed,tick,&walkers,&solids).unwrap());
         assert_eq!(motion.angle,0.0);
+        // Plan/commit boundary: a rejected or blocked sweep never moves the
+        // authoritative motion. The isolated physics sets below are the only
+        // ones stepped; WorldRuntime::tick is intentionally not invoked.
+        let mut motion = motion;
+        assert!(motion.request(a,true,true));
+        let dt = 1.0/60.0;
+        assert!(prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
+            tick+1,dt,&walkers,&solids).is_err());
+        assert!(prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
+            tick,Real::NAN,&walkers,&solids).is_err());
+        assert!(prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
+            tick,dt,&[],&solids).is_err());
+        let held = prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
+            tick,dt,&walkers,&[(frame_handle,0.0),(solid,20.0)]).unwrap();
+        assert_eq!(held.after.angle,0.0);
+        assert!(held.after.blocked);
+        assert!(!motion.blocked);
+        prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&held).unwrap();
+        assert!(motion.blocked);
+        let plan = prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
+            tick,dt,&walkers,&solids).unwrap();
+        assert!(plan.after.angle < 0.0 && !plan.after.blocked);
+        assert_eq!(motion.angle,0.0);
+        // A queued target is not a physical step. Confirm must fail until
+        // the actual rigid-body and collider poses match the proposal.
+        assert!(prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&plan).is_err());
+        let mut changed = motion;
+        assert!(changed.request(a,false,true));
+        assert!(prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut changed,&plan).is_err());
+        room.physics.bodies[installed.leaf_body].set_next_kinematic_position(plan.after.pose(&hinge));
+        assert!(prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&plan).is_err());
+        let mut pipeline=PhysicsPipeline::new();
+        let mut islands=IslandManager::new();
+        let mut broad=DefaultBroadPhase::new();
+        let mut narrow=NarrowPhase::new();
+        let mut joints=ImpulseJointSet::new();
+        let mut multi=MultibodyJointSet::new();
+        let mut ccd=CCDSolver::new();
+        let mut queries=QueryPipeline::new();
+        pipeline.step(&vector![0.0,-9.81,0.0],&IntegrationParameters{dt,..Default::default()},
+            &mut islands,&mut broad,&mut narrow,&mut room.physics.bodies,&mut room.physics.colliders,
+            &mut joints,&mut multi,&mut ccd,Some(&mut queries),&(),&());
+        assert_eq!(motion.angle,0.0);
+        prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&plan).unwrap();
+        assert_eq!(motion.angle,plan.after.angle);
+        assert!(!motion.blocked);
+        assert_eq!(room.game.tick,tick);
+        assert_eq!(room.physics.bodies.len(),2);
+        assert_eq!(room.physics.colliders.len(),3);
+        assert!(prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&plan).is_err());
     }
     #[test]
     fn ge02_door_bundle_binds_every_piece_before_native_allocation() {
