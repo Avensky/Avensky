@@ -1,22 +1,8 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-motion-20261214T0526Z",
+  "runId": "mall-ge02-reach-20261214T0626Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "workClaim": {
-    "runId": "mall-ge02-reach-20261214T0626Z",
-    "milestoneId": "M1-GE02-inactive-server-walking-reach",
-    "centerId": "sd-plaza-bonita",
-    "leaseExpiresAt": "2026-12-14T07:15:00Z",
-    "worktree": "isolated connector branch; local Git DNS and Rust unavailable",
-    "branch": "pipeline/mall-ge02-native-door",
-    "pullRequest": 625,
-    "baseHead": "8f612d9b3c61034740b5bea01fc850d690579f7c",
-    "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Reuse Hub::validate_reach in a source-only inactive transformed synthetic fixture, preserve actual room admission and measured private anchor gate. Independent of M0-P1 active planning claim."
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "1999276c556ef94037a1383e82f932031f7e913ec7154e7b1052ade3432ad0a4",
   "centerAcceptanceChanged": false,
@@ -47,18 +33,17 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Exact head 8f612d9 passed native tick-motion envelope and full placement/server workflow (49219801078); room admission and real frame clearance remain open.",
-  "next": "Prepare inactive two-sided authoritative walking reach fixture using existing server Hub; no network or installed-world activation.",
+  "testStatus": "Motion envelope 8f612d9 native CI passed. New walking reach fixture source b6453e4 awaiting native CI.",
+  "next": "Verify exact-head GE02 reach CI; derive and bind measured floor stations from private candidate and implement actual server room admission and all-walker/solid motion collection. Do not publish private geometry. Fit-out and snapshot/reconnect gates remain open.",
   "releaseGate": "Draft; no production call, private upload, activation, staging delivery or center gate change. Existing host storage failure remains.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "a98eeb33f7ca616194b8a38ccbb66f12d14d18f3",
+  "implementationRevision": "b6453e4e6f0f95e8b6886304e23c742bb2f25bd0",
   "libraryWrite": {
-    "status": "failed",
-    "error": "library_upload_replace_failed",
-    "fallback": "PR #625 and this repository checkpoint; center acceptance unchanged."
+    "status": "deferred-concurrent-planning-claim",
+    "fallback": "This branch checkpoint is authoritative for GE02; do not replace the shared Library progress while M0-P1 claim is active."
   },
   "latestMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-  "lastCompletedAction": "Verified completed exact-head placement and three-cities-server jobs, including the GE02 native motion-envelope regression.",
+  "lastCompletedAction": "Exact-head motion-envelope native CI passed; added inactive two-sided server walking reach adapter and transformed test using the existing authoritative Hub reach implementation.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -157,11 +142,44 @@
         "step": "Verify inactive GE02 door binding and synthetic native hinge",
         "conclusion": "success"
       }
+    },
+    "inactiveWalkingReach": {
+      "kind": "source fixture; CI pending",
+      "head": "b6453e4e6f0f95e8b6886304e23c742bb2f25bd0",
+      "blobSha": "fb1f5c2cda2dc7f21bd86b58b001a425f17efcfb",
+      "policy": "Server caller must resolve authenticated room/placement/actor and bind measured hinge-local floor stations; choose nearest station without fallback and call Hub::validate_reach. Fixture-only 1.25m reach and 2.5m station envelope; not measured private GE02 geometry.",
+      "tests": "Both sides in three translated/rotated placements; no walker, far actor, upper/lower mismatch, airborne, stale revision, invalid/duplicate stations and obstructed line of sight reject without state mutation.",
+      "workflowRunIds": [
+        49227343853,
+        49227343831,
+        49227343904
+      ],
+      "localNativeTest": false,
+      "productionAdmission": false,
+      "realStationGeometry": false,
+      "planningClaimPreserved": "mall-plan-20261214T0615Z"
     }
   },
   "coverage": {
     "accepted": 0,
     "required": 23,
     "allGatesPending": true
+  },
+  "completedSourceClaim": {
+    "runId": "mall-ge02-reach-20261214T0626Z",
+    "milestoneId": "M1-GE02-inactive-server-walking-reach",
+    "centerId": "sd-plaza-bonita",
+    "leaseExpiresAt": "2026-12-14T07:15:00Z",
+    "worktree": "isolated connector branch; local Git DNS and Rust unavailable",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "8f612d9b3c61034740b5bea01fc850d690579f7c",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Reuse Hub::validate_reach in a source-only inactive transformed synthetic fixture, preserve actual room admission and measured private anchor gate. Independent of M0-P1 active planning claim.",
+    "status": "source-prepared-native-CI-pending",
+    "implementationRevision": "b6453e4e6f0f95e8b6886304e23c742bb2f25bd0"
   }
 }
