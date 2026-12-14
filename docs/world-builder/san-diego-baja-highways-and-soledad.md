@@ -2560,3 +2560,26 @@ The authorized integrator must keep it inactive until those gates pass. Road/GPS
 next needs reusable legal-direction/level and deck-height evidence; bare-earth
 terrain cannot clear that gate. No installed geometry, save, live room, release
 or cadence changed.
+
+### I-5/SR-905 ramp footprint at the receiving seam
+
+Road Integration checked whether the west SR-905 ribbon can own the full ramp
+footprint after the height discrepancy recorded by Independent Validation at
+`2e22544f41082e599e7e2caac7dbbf1986f83a13`. The tool clips the two ramp
+triangles against the authored SR-905 terrain triangles in the horizontal
+plane, using the terrain grid's collision diagonal.
+
+On main `f786ff72879b2acc134aae3755ae703cfd0e4f34`, the west ribbon covers
+761.362752 of 761.602250 square game metres. Of the remaining 0.239498,
+the adjoining `bi-sr905-0` covers 0.239492. Both receiving ribbons belong
+in the elevation-fit candidate. Retain the current ramp support while Road
+Integration fits the receiver seam in a disposable candidate. The next
+test compares heights on both sides of that seam before native wheel and
+chassis verification. These measurements describe the source footprint.
+
+Run from the Road/GPS tools checkout with the named main revision fetched:
+
+```sh
+node --test frontend/scripts/i5-sr905-support-footprint.test.mjs
+node frontend/scripts/i5-sr905-support-footprint.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
+```
