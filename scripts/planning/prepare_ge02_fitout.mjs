@@ -5,6 +5,23 @@
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 const expectedGitBlobs = ["6547e1274defe6990f1e300e8dd26156b2a34063","6d3832794e312e785cb7eed7e5f62bfbb0580328","61ddd5c66177a9f64259bf4e42dc5c93d93a9f69"];
+// This measured correction is local to GE02's four exact frozen fixture
+// envelopes, not a change to the public walking datum or other shop floors.
+// Prior offline envelope receipt was conditional; exact private replay remains
+// required for v2, and native admission remains explicitly false.
+const seatingEvidence = Object.freeze({
+  offsetMetres: 0.012,
+  planBlob: expectedGitBlobs[0],
+  mapSha256: "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+  originalCollisionSha256: "508ceaed04251bd3718e7205018cfcd63c0924073d3bbb13b91a791b5c195202",
+  sourceUnitSha256: "c4eb114474d5a47c7e28e75adb3040824954fa27ec071f47291fe64bddb71437",
+  doorManifestSha256: "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+  candidateStaticSha256: "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+  candidateLeafSha256: "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
+  previousLocalReceiptSha256: "66305a761bf30e2d7c1f6e1f2a97a2487862dbe844e763ad4cf5879b983fe6af",
+  previousRecipeBlobExact: false,
+  nativeAccepted: false
+});
 function prepareGe02Fitout(plan,audit,catalog) {
   const fail=(ok,msg)=>{if(!ok)throw Error(msg)};
   const eps=2e-6, near=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<eps;
@@ -19,6 +36,7 @@ function prepareGe02Fitout(plan,audit,catalog) {
   const unit=plan.units.find(x=>x.unit==="GE02");
   fail(unit&&unit.id===bound&&!unit.rotating&&!unit.preserveExisting&&unit.floorId==="G"&&unit.nativeAccepted===false,"fixed GE02 identity");
   fail(unit.entry.id===bound+"/entry-01"&&unit.entry.pilot.manifestSha256==="69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29"&&unit.entry.nativeAccepted===false,"door binding");
+  fail(plan.binding.mapSha256===seatingEvidence.mapSha256&&plan.binding.collisionSha256===seatingEvidence.originalCollisionSha256&&unit.sourceSha256===seatingEvidence.sourceUnitSha256&&unit.entry.pilot.manifestSha256===seatingEvidence.doorManifestSha256&&unit.y===0,"fixture seating source binding changed; remeasure");
   const placement=audit.placement.object, scale=audit.placement.sourceToWorldScale;
   fail(placement.id===plan.binding.objectId&&placement.model.asset===plan.binding.sourceAssetId&&placement.model.source_sha256===plan.binding.sourceShellSha256,"placement identity");
   fail(vector(placement.position,3)&&vector(scale,3)&&scale.every(x=>near(x,1))&&Number.isFinite(placement.yaw),"non-unit transform needs remeasurement");
@@ -53,9 +71,9 @@ function prepareGe02Fitout(plan,audit,catalog) {
     fail(f.required&&vector(f.rect,4)&&f.rect[2]>f.rect[0]&&f.rect[3]>f.rect[1]&&f.baseY===unit.y&&f.height>0&&contains(unit.outline,f.rect),"invalid fixture envelope");
     fail(unit.reservedCustomerRoutes.every(r=>!overlap(r,f.rect)),"fixture intrudes reserved route");
     fail(fixtures.slice(0,i).every(g=>!overlap(f.rect,g.rect)),"fixture overlap");
-    const center=[(f.rect[0]+f.rect[2])/2,f.baseY,(f.rect[1]+f.rect[3])/2];
+    const center=[(f.rect[0]+f.rect[2])/2,f.baseY+seatingEvidence.offsetMetres,(f.rect[1]+f.rect[3])/2];
     const width=f.rect[2]-f.rect[0],depth=f.rect[3]-f.rect[1];
-    const base={id:f.id,label:f.label,sourceFloor:"G",sourceEnvelope:f.rect,sourcePosition:center,worldPreviewPosition:world(center),active:false};
+    const base={id:f.id,label:f.label,sourceFloor:"G",sourceEnvelope:f.rect,nominalBaseY:f.baseY,seatingOffsetMetres:seatingEvidence.offsetMetres,sourcePosition:center,worldPreviewPosition:world(center),active:false};
     if(f.resource.kind==="registered-private-resource"){
       const a=resources.get(f.resource.assetId), evidence=audit.fixtures.find(x=>x.id===f.resource.assetId);
       fail(a&&evidence&&a.collision_kind==="authored-proxy"&&eq(a.origin,[0,0,0])&&eq(a.bounds,evidence.bounds)&&eq(a.size,evidence.sizeMetres)&&eq(a.size,f.resource.sourceSizeMetres),"registered resource dimensions/pivot");
@@ -82,7 +100,7 @@ function prepareGe02Fitout(plan,audit,catalog) {
   const authoredUnits=allParts.length+result.filter(x=>x.kind==="registered-private-reference").length;
   const budget=audit.budgets.global;
   fail(budget.authored_objects===2468&&budget.authored_budget_units===20468&&budget.existing_whole_layout_limits.budget_units===20480,"budget baseline changed; refresh");
-  return {schemaVersion:1,candidateId:"shopping-mall-ge02-fixed-fitout-v1",centerId:plan.centerId,unitId:bound,doorId:unit.entry.id,sourceBinding:plan.binding,doorManifestSha256:unit.entry.pilot.manifestSha256,coordinateFrame:"mall source local metres; worldPreview uses source placement only, not authenticated room",fixtures:result,lightingTarget:unit.lighting,remainingStockAndFinish:unit.stockAndFinish,metrics:{fixturePlacements:result.length,originalRenderParts:allParts.length,originalSolidParts:solid,registeredPrivateReferences:2,registeredProxyShapes:2,registeredProxyTriangles:24,estimatedAddedAuthoredUnits:authoredUnits,authoredHeadroom:budget.existing_whole_layout_limits.budget_units-budget.authored_budget_units,wholeLayoutAuthoredEstimate:budget.authored_budget_units+authoredUnits,wholeLayoutCapWouldBeExceeded:budget.authored_budget_units+authoredUnits>budget.existing_whole_layout_limits.budget_units,nativeBodies:null,nativeColliders:null,nativeMemoryBytes:null},activation:false,nativeAccepted:false,remainingGates:["Source floor and all fixture support against private candidate","Native walking, reach, door sweep and all-room actor obstruction","Shelf/cabinet stock and real materials; fixed signage, matched hoarding replacement and functional lighting","Room/floor residency and shared resources; no cap increase","Authenticated effective saved room, multiplayer, reconnect, performance and exact staging delivery"]};
+  return {schemaVersion:1,candidateId:"shopping-mall-ge02-fixed-fitout-v2",centerId:plan.centerId,unitId:bound,doorId:unit.entry.id,sourceBinding:plan.binding,doorManifestSha256:unit.entry.pilot.manifestSha256,fixtureSeatingEvidence:seatingEvidence,coordinateFrame:"mall source local metres; worldPreview uses source placement only, not authenticated room",fixtures:result,lightingTarget:unit.lighting,remainingStockAndFinish:unit.stockAndFinish,metrics:{fixturePlacements:result.length,originalRenderParts:allParts.length,originalSolidParts:solid,registeredPrivateReferences:2,registeredProxyShapes:2,registeredProxyTriangles:24,estimatedAddedAuthoredUnits:authoredUnits,authoredHeadroom:budget.existing_whole_layout_limits.budget_units-budget.authored_budget_units,wholeLayoutAuthoredEstimate:budget.authored_budget_units+authoredUnits,wholeLayoutCapWouldBeExceeded:budget.authored_budget_units+authoredUnits>budget.existing_whole_layout_limits.budget_units,nativeBodies:null,nativeColliders:null,nativeMemoryBytes:null},activation:false,nativeAccepted:false,remainingGates:["Replay corrected v2 against exact private static/leaf bytes and validate actual fixture mesh support; native threshold traversal remains open","Native walking, reach, door sweep and all-room actor obstruction","Shelf/cabinet stock and real materials; fixed signage, matched hoarding replacement and functional lighting","Room/floor residency and shared resources; no cap increase","Authenticated effective saved room, multiplayer, reconnect, performance and exact staging delivery"]};
 }
 function runControls(plan,audit,catalog) {
   const clone=x=>JSON.parse(JSON.stringify(x));let passed=[];
@@ -90,7 +108,17 @@ function runControls(plan,audit,catalog) {
   if(JSON.stringify(positive)!==JSON.stringify(prepareGe02Fitout(plan,audit,catalog)))throw Error("nondeterministic output");passed.push("determinism");
   const rotated=clone(audit);rotated.placement.object.yaw=90;rotated.placement.object.position=[20,10,-30];const rr=prepareGe02Fitout(plan,rotated,catalog);
   for(let i=0;i<rr.fixtures.length;i++){let [x,y,z]=rr.fixtures[i].sourcePosition;const p=rr.fixtures[i].worldPreviewPosition;if(Math.abs(p[0]-(20+z))>2e-6||Math.abs(p[1]-(10+y))>2e-6||Math.abs(p[2]-(-30-x))>2e-6)throw Error("rotated placement transform");}passed.push("translated/rotated preview");
+  const frozen=plan.units.find(x=>x.unit==="GE02");
+  if(positive.fixtures.some((x,i)=>x.id!==frozen.fixtures[i].id||x.nominalBaseY!==frozen.fixtures[i].baseY||x.seatingOffsetMetres!==.012||Math.abs(x.sourcePosition[1]-frozen.fixtures[i].baseY-.012)>1e-12||Math.abs(x.worldPreviewPosition[1]-audit.placement.object.position[1]-.012)>2e-6))throw Error("seating offset or stable identity");
+  if(positive.active||positive.activation||positive.nativeAccepted||positive.fixtureSeatingEvidence.nativeAccepted||positive.fixtures.some(x=>x.active))throw Error("unexpected activation");
+  if(frozen.y!==0||frozen.entry.floorY!==0||frozen.fixtures.some(f=>f.baseY!==0))throw Error("nominal floor mutated");
+  passed.push("all four exact fixture bases raised, floor and identities unchanged");
+  passed.push("candidate and fixtures inactive");
   const mutations=[
+    ["changed map binding",(p,a,c)=>{p.binding.mapSha256="wrong";a.binding.mapSha256="wrong"}],
+    ["changed original collision binding",(p,a,c)=>{p.binding.collisionSha256="wrong";a.binding.collisionSha256="wrong"}],
+    ["changed shop source",(p,a,c)=>p.units.find(x=>x.unit==="GE02").sourceSha256="wrong"],
+    ["changed nominal floor",(p,a,c)=>p.units.find(x=>x.unit==="GE02").y=.012],
     ["changed door manifest",(p,a,c)=>p.units.find(x=>x.unit==="GE02").entry.pilot.manifestSha256="wrong"],
     ["duplicate fixture",(p,a,c)=>p.units.find(x=>x.unit==="GE02").fixtures[1].id=p.units.find(x=>x.unit==="GE02").fixtures[0].id],
     ["rotating GE02",(p,a,c)=>p.units.find(x=>x.unit==="GE02").rotating=true],
