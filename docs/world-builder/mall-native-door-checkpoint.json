@@ -2,7 +2,21 @@
   "schemaVersion": 1,
   "runId": "mall-ge02-motion-20261214T0526Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-ge02-reach-20261214T0626Z",
+    "milestoneId": "M1-GE02-inactive-server-walking-reach",
+    "centerId": "sd-plaza-bonita",
+    "leaseExpiresAt": "2026-12-14T07:15:00Z",
+    "worktree": "isolated connector branch; local Git DNS and Rust unavailable",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "8f612d9b3c61034740b5bea01fc850d690579f7c",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Reuse Hub::validate_reach in a source-only inactive transformed synthetic fixture, preserve actual room admission and measured private anchor gate. Independent of M0-P1 active planning claim."
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "1999276c556ef94037a1383e82f932031f7e913ec7154e7b1052ade3432ad0a4",
   "centerAcceptanceChanged": false,
@@ -33,8 +47,8 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Stationary interval exact-head CI passed (run 49212618172); new motion-envelope test authored and pending exact-head native CI.",
-  "next": "Check exact-head existing GE02 Rust CI; then implement authoritative room collection and walking reach (derive safe whole-step motion bounds from actual server simulation, never endpoints only). Actual frame clearance, snapshots, persistence and fit-out remain open.",
+  "testStatus": "Exact head 8f612d9 passed native tick-motion envelope and full placement/server workflow (49219801078); room admission and real frame clearance remain open.",
+  "next": "Prepare inactive two-sided authoritative walking reach fixture using existing server Hub; no network or installed-world activation.",
   "releaseGate": "Draft; no production call, private upload, activation, staging delivery or center gate change. Existing host storage failure remains.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
   "implementationRevision": "a98eeb33f7ca616194b8a38ccbb66f12d14d18f3",
@@ -44,7 +58,7 @@
     "fallback": "PR #625 and this repository checkpoint; center acceptance unchanged."
   },
   "latestMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-  "lastCompletedAction": "Exact head 1eadc3c stationary sweep passed existing CI; authored next same-tick displacement-envelope fixture with explicit complete collider bounds and held-motion regression.",
+  "lastCompletedAction": "Verified completed exact-head placement and three-cities-server jobs, including the GE02 native motion-envelope regression.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -126,7 +140,7 @@
       }
     },
     "tickMotionEnvelope": {
-      "kind": "source fixture; exact-head CI pending",
+      "kind": "native synthetic fixture passed",
       "sourcePath": "avenlab-server/src/world/shopping_mall_door.rs",
       "previousHead": "1eadc3c1ec1ac5a5c0590787712eb40c845b80d1",
       "claimHead": "a04b28fe858573a34dafb204ba0b9d74c62c0cfb",
@@ -135,7 +149,14 @@
       "roomCollection": false,
       "realFrameClearance": false,
       "productionActive": false,
-      "localNativeTest": false
+      "localNativeTest": false,
+      "ci": {
+        "head": "8f612d9b3c61034740b5bea01fc850d690579f7c",
+        "run": 49219801078,
+        "job": 151418685813,
+        "step": "Verify inactive GE02 door binding and synthetic native hinge",
+        "conclusion": "success"
+      }
     }
   },
   "coverage": {
