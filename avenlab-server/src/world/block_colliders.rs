@@ -11,6 +11,7 @@ use rapier3d::prelude::*;
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::time::{Duration, Instant};
 use serde::Serialize;
 use super::authored_layout::AuthoredLayout;
 
@@ -354,6 +355,8 @@ pub(crate) struct AuthoredResidencyDelta {
     pub peak_colliders: usize,
     pub final_bodies: usize,
     pub final_colliders: usize,
+    pub prepare_elapsed: Duration,
+    pub commit_elapsed: Duration,
 }
 
 /// A prewarmed native transition that has not changed admitted ownership yet.
@@ -371,6 +374,7 @@ pub(crate) struct AuthoredResidencyPrepared {
     retained: Vec<usize>,
     peak_bodies: usize,
     peak_colliders: usize,
+    prepare_elapsed: Duration,
 }
 
 impl AuthoredResidencyPrepared {
@@ -422,6 +426,27 @@ fn authored_resident_body_matches(
 pub(crate) struct AuthoredInterestBounds {
     pub min: [f32; 3],
     pub max: [f32; 3],
+}
+
+/// One authoritative entity's occupied and projected native bounds. The
+/// uncertainty padding comes from server movement and delivery measurements,
+/// never from camera visibility.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct AuthoredActorSweep {
+    pub occupied: AuthoredInterestBounds,
+    pub projected: AuthoredInterestBounds,
+    pub padding: [f32; 3],
+}
+
+/// Opt-in lifecycle input for one stable reader. A reader can retain declared
+/// sector ownership and borrowed features while its authoritative actor sweep
+/// prewarms collision beyond that sector. Empty sector lists support active
+/// entities whose coverage is entirely derived from native bounds.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct AuthoredLifecycleReader {
+    pub id: String,
+    pub sector_ids: Vec<String>,
+    pub actor_sweep: Option<AuthoredActorSweep>,
 }
 
 impl AuthoredInterestBounds {
@@ -613,6 +638,42 @@ impl AuthoredCollisionIndex {
         }
         Ok(readers)
     }
+
+    /// Resolve stable sector references and authoritative swept bounds into a
+    /// single reader union before native allocation begins. This is the opt-in
+    /// bridge between the U4 manifest contract and authored collision
+    /// residency. Installed all-spawn callers remain unchanged.
+    pub(crate) fn lifecycle_readers(
+        &self,
+        manifest: &super::regional_manifest::RegionalManifest,
+        readers: impl IntoIterator<Item = AuthoredLifecycleReader>,
+    ) -> anyhow::Result<Vec<(String, Vec<usize>)>> {
+        let readers: Vec<_> = readers.into_iter().collect();
+        let mut seen = HashSet::new();
+        let mut swept = Vec::with_capacity(readers.len());
+        for reader in &readers {
+            anyhow::ensure!(!reader.id.is_empty(),
+                "Authored lifecycle reader ID is empty");
+            anyhow::ensure!(seen.insert(reader.id.as_str()),
+                "Duplicate authored lifecycle reader {}", reader.id);
+            swept.push(match reader.actor_sweep {
+                Some(actor) => Some(AuthoredInterestBounds::swept(actor.occupied,
+                    actor.projected, actor.padding)?),
+                None => None,
+            });
+        }
+
+        let mut resolved = self.sector_readers(manifest, readers.iter().map(|reader|
+            (reader.id.clone(), reader.sector_ids.clone())))?;
+        for ((_, selected), interest) in resolved.iter_mut().zip(swept) {
+            let Some(interest) = interest else { continue };
+            selected.extend(self.bounds.iter().filter_map(|(&object_index, &bounds)|
+                bounds.intersects(interest).then_some(object_index)));
+            selected.sort_unstable();
+            selected.dedup();
+        }
+        Ok(resolved)
+    }
 }
 
 impl AuthoredObjectResidency {
@@ -641,6 +702,7 @@ impl AuthoredObjectResidency {
         origin: [f32; 3],
         groups: InteractionGroups,
     ) -> anyhow::Result<AuthoredResidencyPrepared> {
+        let prepare_started = Instant::now();
         let mut next_readers = HashMap::new();
         for (reader, indices) in readers {
             anyhow::ensure!(!reader.is_empty(), "Authored residency reader ID is empty");
@@ -710,7 +772,32 @@ impl AuthoredObjectResidency {
             retained,
             peak_bodies: bodies.len(),
             peak_colliders: colliders.len(),
+            prepare_elapsed: prepare_started.elapsed(),
         })
+    }
+
+    /// Resolve and prewarm one complete manifest-plus-actor lifecycle update.
+    /// Reader validation finishes before `prepare` can allocate a native body,
+    /// so invalid sector IDs, duplicate readers and malformed sweeps preserve
+    /// the currently admitted physics world.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn prepare_lifecycle(
+        &self,
+        index: &AuthoredCollisionIndex,
+        manifest: &super::regional_manifest::RegionalManifest,
+        layout: &AuthoredLayout,
+        readers: impl IntoIterator<Item = AuthoredLifecycleReader>,
+        bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet,
+        island_manager: &mut IslandManager,
+        joints: &mut ImpulseJointSet,
+        multibody_joints: &mut MultibodyJointSet,
+        origin: [f32; 3],
+        groups: InteractionGroups,
+    ) -> anyhow::Result<AuthoredResidencyPrepared> {
+        let readers = index.lifecycle_readers(manifest, readers)?;
+        self.prepare(layout, readers, bodies, colliders, island_manager, joints,
+            multibody_joints, origin, groups)
     }
 
     /// Admit a fully prepared union, then evict bodies after their final
@@ -726,6 +813,7 @@ impl AuthoredObjectResidency {
         joints: &mut ImpulseJointSet,
         multibody_joints: &mut MultibodyJointSet,
     ) -> anyhow::Result<AuthoredResidencyDelta> {
+        let commit_started = Instant::now();
         let valid = self.readers == prepared.base_readers
             && self.handles == prepared.base_handles
             && self.handles.iter().all(|(&object_index, &handle)|
@@ -754,6 +842,8 @@ impl AuthoredObjectResidency {
             peak_colliders: prepared.peak_colliders,
             final_bodies: bodies.len(),
             final_colliders: colliders.len(),
+            prepare_elapsed: prepared.prepare_elapsed,
+            commit_elapsed: commit_started.elapsed(),
         })
     }
 
@@ -1406,6 +1496,133 @@ mod authored_map_tests {
         assert!(error.contains("solid object u4-land-west has no indexed native collision body"),
             "partial indices cannot claim complete sector support: {error}");
         assert_eq!((partial_bodies.len(), partial_colliders.len()), (2, 2));
+    }
+
+    #[test]
+    fn regional_authored_lifecycle_unions_sector_and_actor_support_across_rejoin() {
+        let file = super::super::regional_manifest::fixture();
+        let layout = file.authored_layout.as_ref().unwrap();
+        let manifest = file.regional_manifest.as_ref().unwrap();
+        let mut indexed_bodies = RigidBodySet::new();
+        let mut indexed_colliders = ColliderSet::new();
+        let indexed_handles = layout.spawn(&mut indexed_bodies,
+            &mut indexed_colliders, [0.0; 3], InteractionGroups::all());
+        let index = AuthoredCollisionIndex::capture(layout, &indexed_handles,
+            &indexed_bodies, &indexed_colliders).unwrap();
+
+        let actor_sweep = AuthoredActorSweep {
+            occupied: interest([-14.0, 0.0, -3.0], [-10.0, 7.0, 3.0]),
+            projected: interest([8.0, 2.0, -3.0], [14.0, 10.0, 3.0]),
+            padding: [1.5, 0.5, 1.0],
+        };
+        let west = || AuthoredLifecycleReader {
+            id: "west-player".into(),
+            sector_ids: vec!["u4-west".into()],
+            actor_sweep: Some(actor_sweep),
+        };
+        let east = || AuthoredLifecycleReader {
+            id: "east-player".into(),
+            sector_ids: vec!["u4-east".into()],
+            actor_sweep: None,
+        };
+        assert_eq!(index.lifecycle_readers(manifest, vec![west(), east()]).unwrap(),
+            vec![
+                ("west-player".into(), vec![0, 1, 3, 4, 6, 7]),
+                ("east-player".into(), vec![3, 4, 6]),
+            ], "one stable reader unions manifest dependencies with its authoritative sweep");
+
+        let (mut bodies, mut colliders, mut islands, mut joints, mut multibody) =
+            regional_residency_sets();
+        let mut residency = AuthoredObjectResidency::default();
+        let joined = residency.prepare_lifecycle(&index, manifest, layout,
+            vec![west(), east()], &mut bodies, &mut colliders, &mut islands,
+            &mut joints, &mut multibody, [0.0; 3], InteractionGroups::all())
+            .and_then(|prepared| residency.commit(prepared, &mut bodies,
+                &mut colliders, &mut islands, &mut joints, &mut multibody))
+            .unwrap();
+        assert_eq!((joined.added, joined.removed, joined.final_bodies,
+            joined.final_colliders), (vec![0, 1, 3, 4, 6, 7], vec![], 6, 6));
+        let bridge = residency.handle(6).unwrap();
+        assert_eq!(residency.references(6), 2);
+
+        let separated = residency.prepare_lifecycle(&index, manifest, layout,
+            vec![east()], &mut bodies, &mut colliders, &mut islands,
+            &mut joints, &mut multibody, [0.0; 3], InteractionGroups::all())
+            .and_then(|prepared| residency.commit(prepared, &mut bodies,
+                &mut colliders, &mut islands, &mut joints, &mut multibody))
+            .unwrap();
+        assert_eq!((separated.added, separated.removed, separated.retained,
+            separated.final_bodies, separated.final_colliders),
+            (vec![], vec![0, 1, 7], vec![3, 4, 6], 3, 3));
+        assert_eq!(residency.handle(6), Some(bridge));
+        assert_eq!(residency.references(6), 1,
+            "the remaining sector reader retains the shared bridge body");
+
+        let returned = residency.prepare_lifecycle(&index, manifest, layout,
+            vec![east(), west()], &mut bodies, &mut colliders, &mut islands,
+            &mut joints, &mut multibody, [0.0; 3], InteractionGroups::all())
+            .and_then(|prepared| residency.commit(prepared, &mut bodies,
+                &mut colliders, &mut islands, &mut joints, &mut multibody))
+            .unwrap();
+        assert_eq!((returned.added, returned.removed, returned.peak_bodies,
+            returned.peak_colliders, returned.final_bodies, returned.final_colliders),
+            (vec![0, 1, 7], vec![], 6, 6, 6, 6));
+        assert_eq!(residency.handle(6), Some(bridge),
+            "rejoin reuses the existing shared bridge body");
+        assert_eq!(residency.references(6), 2);
+
+        let before_handles = residency.handles.clone();
+        let before_counts = (bodies.len(), colliders.len());
+        let invalid = AuthoredLifecycleReader {
+            id: "invalid-player".into(),
+            sector_ids: vec!["u4-west".into()],
+            actor_sweep: Some(AuthoredActorSweep {
+                occupied: AuthoredInterestBounds {
+                    min: [f32::NAN, 0.0, 0.0], max: [1.0; 3],
+                },
+                projected: interest([0.0; 3], [1.0; 3]),
+                padding: [0.0; 3],
+            }),
+        };
+        let error = match residency.prepare_lifecycle(&index, manifest, layout,
+            vec![invalid], &mut bodies, &mut colliders, &mut islands,
+            &mut joints, &mut multibody, [0.0; 3], InteractionGroups::all()) {
+            Ok(_) => panic!("invalid lifecycle input was accepted"),
+            Err(error) => error.to_string(),
+        };
+        assert!(error.contains("must be finite"), "unexpected error: {error}");
+        assert_eq!(residency.handles, before_handles);
+        assert_eq!((bodies.len(), colliders.len()), before_counts,
+            "invalid lifecycle input is rejected before native allocation");
+
+        let mut pipeline = PhysicsPipeline::new();
+        let mut broad_phase = DefaultBroadPhase::new();
+        let mut narrow_phase = NarrowPhase::new();
+        let mut ccd = CCDSolver::new();
+        let mut query_pipeline = QueryPipeline::new();
+        let gravity = vector![0.0, -9.81, 0.0];
+        let tick_started = Instant::now();
+        for _ in 0..32 {
+            pipeline.step(&gravity, &IntegrationParameters::default(),
+                &mut islands, &mut broad_phase, &mut narrow_phase, &mut bodies,
+                &mut colliders, &mut joints, &mut multibody, &mut ccd,
+                Some(&mut query_pipeline), &mut (), &());
+        }
+        let tick_elapsed = tick_started.elapsed();
+        assert!(joined.prepare_elapsed < Duration::from_secs(5)
+            && joined.commit_elapsed < Duration::from_secs(5)
+            && separated.prepare_elapsed < Duration::from_secs(5)
+            && separated.commit_elapsed < Duration::from_secs(5)
+            && returned.prepare_elapsed < Duration::from_secs(5)
+            && returned.commit_elapsed < Duration::from_secs(5)
+            && tick_elapsed < Duration::from_secs(5),
+            "bounded fixture lifecycle or native ticks exceeded the safety ceiling");
+        assert_eq!((bodies.len(), colliders.len()), (6, 6));
+        eprintln!("IW1_NATIVE_LIFECYCLE bodies=6 colliders=6 joined_prepare_ns={} joined_commit_ns={} separated_prepare_ns={} separated_commit_ns={} returned_prepare_ns={} returned_commit_ns={} ticks=32 tick_total_ns={} tick_mean_ns={}",
+            joined.prepare_elapsed.as_nanos(), joined.commit_elapsed.as_nanos(),
+            separated.prepare_elapsed.as_nanos(), separated.commit_elapsed.as_nanos(),
+            returned.prepare_elapsed.as_nanos(), returned.commit_elapsed.as_nanos(),
+            tick_elapsed.as_nanos(), tick_elapsed.as_nanos() / 32);
     }
 
     #[test]
