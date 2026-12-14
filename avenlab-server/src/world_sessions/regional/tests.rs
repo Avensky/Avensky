@@ -544,6 +544,17 @@ fn regional_readiness_pending_holder_aborts_reconnect_and_replacement() {
         "steady U4 native steps exceeded the fixture safety ceiling");
     assert_eq!((bodies.len(), colliders.len()), (5, 5),
         "steady native steps preserve the committed residency union");
+    // This deterministic floor counts the native set shells and every live
+    // body's/collider's inline Rust value. It intentionally excludes arena
+    // spare capacity, shared shapes and other transitive heap allocations.
+    let inline_body_bytes: usize = bodies.iter()
+        .map(|(_, body)| std::mem::size_of_val(body)).sum();
+    let inline_collider_bytes: usize = colliders.iter()
+        .map(|(_, collider)| std::mem::size_of_val(collider)).sum();
+    let set_shell_bytes = std::mem::size_of_val(&bodies)
+        + std::mem::size_of_val(&colliders);
+    assert!(inline_body_bytes > 0 && inline_collider_bytes > 0
+        && set_shell_bytes > 0, "native storage floor must account for each live set");
     // Write one receipt to the runner log even with libtest output capture enabled.
     let phase = |(ns, bodies, colliders): (u128, usize, usize)| serde_json::json!({
         "elapsedNs": u64::try_from(ns).unwrap(), "liveBodies": bodies, "liveColliders": colliders
@@ -558,6 +569,13 @@ fn regional_readiness_pending_holder_aborts_reconnect_and_replacement() {
             "minNs": u64::try_from(tick_min).unwrap(),
             "maxNs": u64::try_from(tick_max).unwrap(),
             "liveBodies": bodies.len(), "liveColliders": colliders.len()
+        },
+        "inlineStorageFloor": {
+            "setShellBytes": set_shell_bytes,
+            "liveBodyBytes": inline_body_bytes,
+            "liveColliderBytes": inline_collider_bytes,
+            "totalBytes": set_shell_bytes + inline_body_bytes + inline_collider_bytes,
+            "excludes": ["arena spare capacity", "shared shapes", "transitive heap allocations"]
         }
     })).unwrap();
 }

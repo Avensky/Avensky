@@ -237,3 +237,13 @@ five-collider union. The receipt reports total, mean, minimum and maximum
 wall-clock nanoseconds. This fixture measurement does not activate regional
 collision eviction in the installed world. Allocation-backed memory remains
 a separate native measurement.
+
+At exact head `5710f0e774c6dc3d67166908a7c2049c5f472e00`, three-cities-server
+job 151882352330 passed 56 regional tests with two ignored. Its U4 receipt
+measured 64 warm native steps at 194,944 ns total, 3,046 ns mean, 2,923 ns
+minimum and 3,246 ns maximum while retaining five bodies and five colliders.
+The successor also reports a deterministic native inline-storage floor from
+the same committed objects. That floor includes the set shells and live Rust
+body/collider values. It excludes arena spare capacity, shared shapes and all
+other transitive heap allocations, so it cannot be reported as process RSS or
+the complete residency cost.

@@ -197,19 +197,19 @@
   "scope": "Initial IW0-IW4 program covers existing single-world route and one mall/parking/interior pilot. The separate mall register still requires 23 accepted centers plus its fresh integrated audit.",
   "implementationTreeSha": "b4cc63ad66b14c4dd510f250f82bcc1b1db07743",
   "iw1DraftCheckpoint": {
-    "runId": "iw1-u4-reconnect-cost-20261214T1452Z",
-    "claimedAt": "2026-12-14T14:52:00Z",
-    "claimExpiresAt": "2026-12-14T16:00:00Z",
-    "status": "reconnect-verified-cost-receipt-awaiting-native-run",
+    "runId": "iw1-u4-storage-floor-20261214T1855Z",
+    "claimedAt": "2026-12-14T18:55:00Z",
+    "claimExpiresAt": "2026-12-14T20:15:00Z",
+    "status": "reconnect-steady-tick-verified-storage-floor-awaiting-native-run",
     "branch": "pipeline/world-core-streaming-iw1",
     "pullRequest": 626,
-    "parentRevision": "c6f12d90792c83c17e8a669ac4240adf458b5943",
+    "parentRevision": "5710f0e774c6dc3d67166908a7c2049c5f472e00",
     "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
     "changedArtifacts": [
       "avenlab-server/src/world_sessions/regional/tests.rs",
       "docs/world-builder/infinite-world-streaming-checkpoint.json"
     ],
-    "evidenceLevel": "source-contract-pending-native-ci",
+    "evidenceLevel": "native-steady-tick-verified-storage-floor-pending-native-ci",
     "implemented": [
       "a caller-owned holder retains exactly one unresolved native collision preparation across late delivery without changing production all-spawn behavior",
       "connection epoch, authoritative reader, or accepted receipt replacement is detected before admission and rolls back every uncommitted native allocation",
@@ -226,11 +226,11 @@
       "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_readiness_ -- --nocapture",
       "localToolchain": "cargo and rustc unavailable in this workspace",
       "requiredRunner": "existing three-cities-server CI runner",
-      "priorExactHead": "c6f12d90792c83c17e8a669ac4240adf458b5943 passed reconnect on both native jobs. Job 151725422821: 56 passed, 2 ignored. Job 151725438486: 741 passed, 25 ignored.",
+      "priorExactHead": "5710f0e774c6dc3d67166908a7c2049c5f472e00 passed the regional native job 151882352330: 56 passed, 2 ignored. IW1_U4_RECONNECT steadyTick: 64 steps, 194944 ns total, 3046 ns mean, 2923 ns minimum, 3246 ns maximum, five live bodies and five live colliders.",
       "sourceChecks": "git diff --check passed",
-      "status": "The fixture emits IW1_U4_RECONNECT after the shared bridge reader assertion passes. Each lifecycle phase reports one wall-clock duration and end-of-phase live body and collider counts. The exact-head successor adds eight warmup steps and 64 measured Rapier steps on the five-body committed reconnect union, with total, mean, minimum and maximum wall-clock nanoseconds. Heap memory and installed-road support require separate measurements."
+      "status": "The prior exact head verified reconnect lifecycle and steady Rapier step timing. This successor adds a deterministic inline-storage floor for the same committed five-body/five-collider union. It counts set shells and live body/collider Rust values while explicitly excluding arena spare capacity, shared shapes and transitive heap allocations. Complete allocation-backed memory and installed-road support remain separate measurements."
     },
     "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
-    "nextSmallestAction": "Collect the native reconnect receipt including the steadyTick record from the three-cities-server job, then measure allocation-backed native memory for the same pinned U4 union without activating installed-world eviction."
+    "nextSmallestAction": "Collect the exact-head native inlineStorageFloor receipt, then add allocator-backed or process-level memory evidence for the same isolated U4 union without activating installed-world eviction."
   }
 }
