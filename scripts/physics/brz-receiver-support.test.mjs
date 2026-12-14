@@ -1,7 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createRequire} from 'node:module';
-import {chassisProbe,droopMarginM,feederApproach,incomingRampChord,recoveryOccupancy,substituteCandidate,supported} from './brz-receiver-support.mjs';
+import {apronApproach,chassisProbe,droopMarginM,feederApproach,incomingRampChord,recoveryOccupancy,substituteCandidate,supported,withTransitionApron} from './brz-receiver-support.mjs';
+
+test('full BRZ approach crosses the finite upstream edge before the wheel sweep',()=>{
+  const apron={position:[0,0,10],size:[4,1,10],terrain:{points:[[-.5,0,0],[.5,0,0]]}};
+  const lane={start:{x:0,y:2,z:20},end:{x:0,y:0,z:0}};
+  assert.ok(Math.abs(apronApproach(lane,apron).z - 14.24)<1e-9);
+  assert.throws(()=>apronApproach({start:{...lane.start,x:3},end:{...lane.end,x:3}},apron),/width/);
+});
+
+test('matching release labels do not admit a changed apron to the vehicle fixture',()=>{
+  const fitted=[{id:'original'}];
+  const report={revision:'f786ff72879b2acc134aae3755ae703cfd0e4f34',
+    collisionOverlaySha256:'09c56630774320a0aaeaee809fdc0ecb1e0ecf05619e0a7b4fc32d20e071c7aa',
+    navigationOverlaySha256:'bfdf291f13e739fc34660d3c0f8d4f81560fac94b408ee4b7bb1d32c4ca167e0',
+    apron:{id:'south-bay-i5-sr905-transition-apron-v1'}};
+  assert.throws(()=>withTransitionApron(fitted,report),/unexpected transition apron/);
+  assert.deepEqual(fitted,[{id:'original'}]);
+});
 
 test('feeder poses start a chassis length before the earliest overlap and follow the directed lane',()=>{
   const lane={road:'feeder',start:{x:0,y:0,z:20},end:{x:0,y:2,z:0}};

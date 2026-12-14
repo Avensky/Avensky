@@ -183,3 +183,48 @@ node scripts/physics/brz-receiver-support.mjs "$REPLAY_SOURCE" receiver-fit.json
 Seven focused tests passed. The final command printed the full receipt and
 exited 1 on the wheel-reach gate. The support probe, its focused test and
 this checkpoint are the changed files.
+
+### DR-01 stock BRZ on the disposable I-5 apron
+
+Driving parent `872926ff488787d94a65c81415fd94ddc800a9d8`. Road generator
+`504f65bcb0922b7cafa017c567211f01bffcc0a5` on main input
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`. The optional fourth receipt adds
+one hash-verified firm apron to the fitted-receiver world in memory. Rapier
+0.12.0 counted 2,037 bodies / 2,790 colliders before and 2,038 / 2,791 after.
+All other placements and all sampled chassis poses match within each pair.
+
+On the old 107-station lane 3600 segment, poses beyond full wheel extension fell
+from 17 to zero facing forward and 19 to zero facing backward. The new run
+starts one chassis length before each lane meets the actual upstream apron edge.
+Both full approaches had four ray hits at all 225 stations in each orientation.
+
+| Lane and orientation | Poses beyond reach, before → after | Worst deficit after | Minimum chassis clearance after |
+| --- | ---: | ---: | ---: |
+| 3600 forward | 17 → 33 | 79.51 mm | 288.09 mm |
+| 3600 reverse-facing | 18 → 34 | 98.46 mm | 286.18 mm |
+| 3602 forward | 17 → 46 | 79.51 mm | 291.27 mm |
+| 3602 reverse-facing | 18 → 47 | 98.46 mm | 291.61 mm |
+
+On lane 3600 at X 1074.586, Z 2097.986, the forward-facing center and rear
+plus-X wheel both selected the apron. Their height difference was 144.51 mm.
+This screen holds the chassis upright, including on grades. It measures
+geometric reach and clearance. Actual suspension travel under pitch, roll
+and load requires a server replay.
+
+With ROAD_TOOLS on the generator revision above, the world commit available
+there, and REPLAY_SOURCE on clean pinned main with its locked frontend dependencies:
+
+```sh
+world=f786ff72879b2acc134aae3755ae703cfd0e4f34
+for item in receiver-fit profiled-navigation exit-grade transition-apron; do
+  (cd "$ROAD_TOOLS" && node "frontend/scripts/i5-sr905-$item.mjs" "$world") > "$item.json" || exit 1
+done
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs "$REPLAY_SOURCE" receiver-fit.json profiled-navigation.json exit-grade.json transition-apron.json
+```
+
+Node 24 passed nine focused tests. The comparison printed its receipt and exited
+1 on the extended candidate reach screen. Changed files are the BRZ support
+probe, focused test and this checkpoint. Road Integration owns the separate
+exit footprint. Repeat the two full approaches on its next eligible geometry.
+Physical DR-01 input capture and authoritative driving/recovery remain pending.

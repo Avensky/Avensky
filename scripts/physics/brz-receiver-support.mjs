@@ -201,7 +201,35 @@ export function feederApproach(feeder, grade) {
   return {lanes:[3600],control:[start,feeder.end],candidate:[start,feeder.end]};
 }
 
-export async function compareSupport(sourceRoot, receipt, profile, grade) {
+const apronDigest = '376058c00e14686d178a3aa2999367928f7dd3c334e8db9da4809d1ba6b6c4bc';
+
+export function withTransitionApron(fitted, report) {
+  assert.equal(report.revision, sourceRevision);
+  assert.equal(report.collisionOverlaySha256, candidateDigest);
+  assert.equal(report.navigationOverlaySha256, profileDigest);
+  assert.equal(hash(JSON.stringify(report.apron)), apronDigest, 'unexpected transition apron');
+  assert.ok(!fitted.some(o => o.id === report.apron.id), 'duplicate transition apron');
+  return [...fitted, report.apron];
+}
+
+// Start a chassis length before the actual upstream edge, including the wheel
+// overhang on entry. Intersect each GPS trace with the same serialized edge.
+export function apronApproach(lane, apron) {
+  const [a,b] = apron.terrain.points.slice(0,2).map(p =>
+    p.map((value,i) => apron.position[i] + value * apron.size[i]));
+  const dx = lane.end.x - lane.start.x, dz = lane.end.z - lane.start.z;
+  const side = p => (b[0]-a[0])*(p.z-a[2]) - (b[2]-a[2])*(p.x-a[0]);
+  const before = side(lane.start), after = side(lane.end);
+  assert.ok(before * after < 0, 'apron edge must cross the lane');
+  const entry = before / (before - after);
+  const x = lane.start.x + entry * dx, z = lane.start.z + entry * dz;
+  assert.ok((x-a[0])*(x-b[0]) + (z-a[2])*(z-b[2]) <= 0, 'outside apron width');
+  const t = entry - 4.24 / Math.hypot(dx,dz);
+  assert.ok(t >= 0);
+  return {x:lane.start.x+t*dx, y:lane.start.y+t*(lane.end.y-lane.start.y), z:lane.start.z+t*dz};
+}
+
+export async function compareSupport(sourceRoot, receipt, profile, grade, apron) {
   const git = (...args)=>execFileSync('git',['-C',sourceRoot,...args],{encoding:'utf8'}).trim();
   assert.equal(git('rev-parse','HEAD'),sourceRevision);
   assert.equal(git('diff','--name-only','HEAD','--','frontend','avenlab-server/src/assets/models'),'');
@@ -229,12 +257,24 @@ export async function compareSupport(sourceRoot, receipt, profile, grade) {
   const {makeWorld}=await import(pathToFileURL(resolve(sourceRoot,'frontend/tests/fixtures/threeCityCollisionWorld.mjs')).href);
   const objects=map.authored_layout.objects;
   const results={};
-  for (const [name,placements] of [['control',objects],['candidate',substituteCandidate(objects,receipt)]]) {
+  const fitted = substituteCandidate(objects,receipt);
+  if (apron) assert.ok(grade, 'use the paired feeder approach for the apron comparison');
+  const baseline = apron ? fitted : objects;
+  const candidate = apron ? withTransitionApron(fitted, apron) : fitted;
+  for (const [name,placements] of [['control',baseline],['candidate',candidate]]) {
     const world=makeWorld({objects:placements});
     try {
       const [start,end]=chord[name];
       results[name]={bodies:world.bodies.len(),colliders:world.colliders.len(),
         forward:probe(world,R,start,end),reverseFacing:probe(world,R,end,start)};
+      if (apron) {
+        results[name].fullApproaches = [3600,3602].map(laneIndex => {
+          const lane = nav.lanes[laneIndex];
+          const entry = apronApproach(lane, apron.apron);
+          return {laneIndex, forward:probe(world,R,entry,lane.end),
+            reverseFacing:probe(world,R,lane.end,entry)};
+        });
+      }
       if (name === 'control' && !profile) {
         const occupancy = recoveryOccupancy(world,R,ramp.end,east.start);
         assert.ok(occupancy.clear.recoveryClear && !occupancy.occupied.recoveryClear);
@@ -246,17 +286,21 @@ export async function compareSupport(sourceRoot, receipt, profile, grade) {
     } finally {world.free();}
   }
   return {sourceRevision,candidateDigest,profileDigest:profile ? profileDigest : undefined,
+    ...(apron && {comparison:'fitted-receiver-vs-fitted-receiver-plus-apron',apronDigest}),
     gradeDigest:grade ? gradeDigest : undefined,lanes:chord.lanes,...results};
 }
 
 if (import.meta.main) {
-  assert.ok([4,5,6].includes(process.argv.length),'expected main checkout, fit JSON, optional profile JSON and optional exit-grade JSON');
+  assert.ok([4,5,6,7].includes(process.argv.length),'expected main checkout, fit JSON, optional profile, exit-grade and apron JSON in order');
   const report=await compareSupport(resolve(process.argv[2]),JSON.parse(readFileSync(process.argv[3])),
     process.argv[4] ? JSON.parse(readFileSync(process.argv[4])) : undefined,
-    process.argv[5] ? JSON.parse(readFileSync(process.argv[5])) : undefined);
+    process.argv[5] ? JSON.parse(readFileSync(process.argv[5])) : undefined,
+    process.argv[6] ? JSON.parse(readFileSync(process.argv[6])) : undefined);
   console.log(JSON.stringify(report,null,2));
-  for (const variant of [report.control,report.candidate]) {
-    for (const pose of [variant.forward,variant.reverseFacing]) {
+  // An intentionally failing baseline is part of the paired apron experiment.
+  for (const variant of report.apronDigest ? [report.candidate] : [report.control,report.candidate]) {
+    const paths = [variant, ...(variant.fullApproaches ?? [])];
+    for (const pose of paths.flatMap(path => [path.forward,path.reverseFacing])) {
       if (process.argv[4] && pose.posesBeyondDroop > 0) process.exitCode=1;
       if (pose.supportedPoses !== pose.poses || pose.chassisSamples !== pose.poses ||
           !(pose.minimumChassis?.clearanceM > 0)) process.exitCode=1;
