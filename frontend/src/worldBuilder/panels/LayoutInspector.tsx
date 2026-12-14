@@ -695,7 +695,7 @@ export function LayoutInspector({
               <button
                 className="le-wide"
                 disabled={!s.doc}
-                onClick={() => exportLayout}
+                    onClick={exportLayout}
               >
                 <Icon name="export" />
                 Export layout JSON

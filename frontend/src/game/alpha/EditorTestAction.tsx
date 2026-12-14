@@ -108,6 +108,7 @@ export function EditorTestAction() {
   };
   return (
     <div className="le-live-test">
+      <p className="le-muted">These controls test your update in an editor session.{import.meta.env.MODE === "staging" && <> Final walking and driving tests use <strong>Garage → Enter World</strong> on staging.</>}</p>
       {liveEditor && targets.length > 0 && <>
         <label>Save destination<select value={chosen?.id ?? ""} disabled={busy} onChange={e =>
           setDestination({ context, id: e.target.value ? Number(e.target.value) : undefined })}>

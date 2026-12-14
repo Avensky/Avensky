@@ -58,6 +58,27 @@
       "role": "service",
       "access": "authorized_visit",
       "status": "planned"
+    },
+    {
+      "id": "logan_home",
+      "district_id": "barrio_logan",
+      "source_district_id": "sd-barrio-logan",
+      "label": "Logan Home and Garage",
+      "role": "residential",
+      "access": "owned_or_rented",
+      "status": "planned",
+      "release_state": "planned_not_installed",
+      "owner_direction_date": "2026-12-13",
+      "candidate_interior_asset": "/models/world/garage_special.glb",
+      "pedestrian_access": "A pedestrian door connects the garage to the proposed house.",
+      "vehicle_access": "Vehicle doors and a driveway face the Logan Avenue / Chicano Park approach, subject to the connected road and elevation survey.",
+      "placement_status": "parcel_position_and_yaw_unset",
+      "placement_requires": [
+        "Proof of the connected road route in the existing San Diego–Baja world",
+        "Verified road and driveway elevations",
+        "Native vehicle and pedestrian clearance at the selected parcel"
+      ],
+      "note": "Preferred home candidate only. Does not assign ownership, a home garage, a spawn or saved coordinates. Reuse of the existing interior art requires fitting and native acceptance."
     }
   ],
   "policies": {

@@ -277,6 +277,7 @@ jobs:
           tests/world-project-create.test.mjs
           tests/world-project-async-ui.test.mjs
           tests/world-project-inspection-flow.test.mjs
+          tests/world-inspector-export.test.mjs
           tests/world-item-inspection-catalog.test.mjs
           tests/world-item-inspection-ui.test.mjs
           tests/world-workspace.test.mjs
