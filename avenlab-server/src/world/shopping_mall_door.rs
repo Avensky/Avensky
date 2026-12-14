@@ -180,6 +180,9 @@ impl VerifiedLeaf {
 struct PreparedInstallation {
     manifest_sha: String,
     static_sha: String,
+    door_id: String,
+    original_model_sha: String,
+    canonical_size: [Real; 3],
     leaf: VerifiedLeaf,
     static_shapes: Vec<(String, SharedShape)>,
 }
@@ -193,6 +196,8 @@ impl PreparedInstallation {
         let (leaf, candidate) = VerifiedLeaf::verify_partition(expected, bundle, descriptor)?;
         // Cook only validated candidate faces. Do not populate or consult
         // road_colliders::prepared_shapes (original id/size cache).
+        let original_model_sha = candidate.lods.first().context("missing original model identity")?.sha256.clone();
+        let canonical_size = candidate.size;
         let mut static_shapes = Vec::with_capacity(candidate.colliders.len());
         for mesh in candidate.colliders {
             let points = mesh.vertices.iter().map(|v| point![v[0], v[1], v[2]]).collect();
@@ -200,7 +205,8 @@ impl PreparedInstallation {
             static_shapes.push((mesh.role, shape));
         }
         Ok(Self { manifest_sha: expected.manifest_sha.to_owned(),
-            static_sha: digest(bundle.static_collision), leaf, static_shapes })
+            static_sha: digest(bundle.static_collision), door_id: expected.door.to_owned(),
+            original_model_sha, canonical_size, leaf, static_shapes })
     }
 
     /// Fresh fixture placement only. No removal of the registered original,
@@ -221,6 +227,88 @@ impl PreparedInstallation {
         }
         let leaf_body = self.leaf.spawn(mall, bodies, colliders, groups);
         Ok(InstalledFixture { static_body, leaf_body })
+    }
+}
+
+/// A server-selected receipt for one placement in one effective room revision.
+/// This is NOT a wire type: the client may not supply the source binding,
+/// interaction stations, owner transform or room membership. The measured
+/// station receipt and actual candidate residency still need activation gates.
+#[derive(Clone, Copy)]
+struct RoomBinding<'a> {
+    room_id: usize,
+    map_id: &'a str,
+    map_revision: &'a str,
+    owner_id: &'a str,
+    door_id: &'a str,
+    manifest_sha: &'a str,
+    static_sha: &'a str,
+    stations: [[Real; 3]; 2],
+}
+
+impl PreparedInstallation {
+    /// Resolve only the original registered placement. The candidate must
+    /// agree with that placement's model revision and canonical dimensions.
+    /// This checks source identity and transform, not installed candidate
+    /// collider ownership. Never spawn or remove a body in this preflight.
+    fn resolve_placement(&self, map: &super::block_colliders::BlockColliderFile,
+        binding: &RoomBinding<'_>) -> anyhow::Result<Isometry<Real>> {
+        ensure!(binding.map_id == map.map_id && !binding.owner_id.is_empty()
+            && self.door_id == binding.door_id && self.manifest_sha == binding.manifest_sha
+            && self.static_sha == binding.static_sha, "door content binding mismatch");
+        let layout = map.authored_layout.as_ref().context("missing authored room")?;
+        ensure!(layout.map_id == map.map_id && !layout.repeat, "ambiguous authored placement");
+        let mut matches = layout.objects.iter().filter(|o| o.id == binding.owner_id);
+        let owner = matches.next().context("missing door placement owner")?;
+        ensure!(matches.next().is_none(), "duplicate placement owner");
+        let model = owner.model.as_ref().context("missing mall model")?;
+        ensure!(owner.piece == "prefab-shopping-mall-galleria"
+            && model.asset == "shopping-mall-galleria"
+            && model.source_sha256 == self.original_model_sha
+            && owner.solid && model.collision.floor && model.collision.walls && model.collision.roof,
+            "owner model or collision mismatch");
+        // The candidate is cooked in canonical coordinates. Scaling the leaf
+        // without its frame invalidates the sweep. Reject even uniform resize.
+        ensure!(owner.size == self.canonical_size
+            && owner.size.iter().all(|v| v.is_finite() && *v > 0.0)
+            && owner.position.iter().all(|v| v.is_finite()) && owner.yaw.is_finite(),
+            "unsupported owner transform");
+        let [x,z] = map.authored_anchor();
+        let translation = vector![owner.position[0] + x as Real * map.cell[0],
+            owner.position[1], owner.position[2] + z as Real * map.cell[1]];
+        ensure!(translation.iter().all(|v| v.is_finite()), "invalid authored origin");
+        let pose = Isometry::new(translation, vector![0.0,owner.yaw.to_radians(),0.0]);
+        Ok(self.leaf.hinge_pose(&pose))
+    }
+
+    /// Test-only room preflight. The transport must already have authenticated
+    /// actor_id for this connection. A stale member, taxi passenger, wrong map
+    /// or replaced effective layout fails before any reach or motion mutation.
+    /// Original map collision is still present; this is not activation.
+    fn resolve_room_walker(&self, room: &crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, actor_id: &str) -> anyhow::Result<Isometry<Real>> {
+        ensure!(room.game.room_id == binding.room_id && !actor_id.is_empty()
+            && room.game.clients.contains_key(actor_id) && !room.in_taxi(actor_id)
+            && room.hub_walking(actor_id), "actor not admitted as room walker");
+        ensure!(room.physics.active_map_id() == Some(binding.map_id)
+            && room.physics.map_revision() == Some(binding.map_revision), "effective room revision mismatch");
+        self.resolve_placement(room.physics.active_map_definition().context("missing effective map")?, binding)
+    }
+
+    /// Connect the existing native reach path to the resolved effective room
+    /// pose and member guard, while keeping the entire adapter test-only.
+    fn request_from_room_walker(&self, room: &crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, actor_id: &str, motion: &mut Motion<'_>,
+        address: Address<'_>, desired_open: bool) -> bool {
+        let room_label = binding.room_id.to_string();
+        if address.room != room_label.as_str() || address.owner != binding.owner_id
+            || address.door != binding.door_id || address.revision != binding.manifest_sha {
+            return false;
+        }
+        let Ok(hinge) = self.resolve_room_walker(room, binding, actor_id) else { return false; };
+        let Some(hub) = room.hub.as_ref() else { return false; };
+        motion.request_from_walker(address, desired_open, hub, &room.physics, actor_id,
+            &hinge, binding.stations)
     }
 }
 
@@ -480,6 +568,79 @@ mod tests {
     }
     fn address() -> Address<'static> {
         Address { room:"fixture-room", owner:"fixture-placement",door:DOOR,revision:"fixture-revision" }
+    }
+    #[test]
+    fn ge02_door_room_preflight_binds_effective_owner_and_rejects_stale_members() {
+        // Use the existing public synthetic mall variant, never private art.
+        // This test resolves the original placement but does not install a leaf.
+        let mut room = crate::world_sessions::WorldRuntime::new(7, "binational_practice").unwrap();
+        room.enable_hub();
+        let map = room.physics.active_map_definition().unwrap().clone();
+        let owner_id = "south-bay-plaza-bonita-mall";
+        let owner = map.authored_layout.as_ref().unwrap().objects.iter()
+            .find(|o| o.id == owner_id).unwrap();
+        let model = owner.model.as_ref().unwrap();
+        let (m,l) = fixture();
+        let prepared = PreparedInstallation {
+            manifest_sha: digest(&m), static_sha: digest(STATIC), door_id: DOOR.into(),
+            original_model_sha: model.source_sha256.clone(), canonical_size: owner.size,
+            leaf: verified(&m,&l).unwrap(), static_shapes: vec![],
+        };
+        let revision = room.physics.map_revision().unwrap().to_owned();
+        let binding = RoomBinding { room_id: 7, map_id: &map.map_id, map_revision: &revision,
+            owner_id, door_id: DOOR, manifest_sha: &prepared.manifest_sha, static_sha: &prepared.static_sha,
+            stations: [[-0.7,0.025,-0.5],[0.7,0.025,-0.5]] };
+        let baseline = prepared.resolve_placement(&map,&binding).unwrap();
+        let [ax,az] = map.authored_anchor();
+        let pose = Isometry::new(vector![owner.position[0]+ax as Real*map.cell[0],owner.position[1],
+            owner.position[2]+az as Real*map.cell[1]],vector![0.0,owner.yaw.to_radians(),0.0]);
+        assert!((baseline.translation.vector-prepared.leaf.hinge_pose(&pose).translation.vector).norm()<1e-4);
+        for (position,yaw) in [([12.0,3.2,-9.0],40.0),([-20.0,5.5,14.0],-80.0)] {
+            let mut changed = map.clone();
+            let o = changed.authored_layout.as_mut().unwrap().objects.iter_mut().find(|o|o.id==owner_id).unwrap();
+            o.position=position; o.yaw=yaw;
+            let hinge = prepared.resolve_placement(&changed,&binding).unwrap();
+            let expected=Isometry::new(vector![position[0]+ax as Real*map.cell[0],position[1],
+                position[2]+az as Real*map.cell[1]],vector![0.0,yaw.to_radians(),0.0]);
+            let expected=prepared.leaf.hinge_pose(&expected);
+            assert!((hinge.translation.vector-expected.translation.vector).norm()<1e-4);
+            assert!(hinge.rotation.angle_to(&expected.rotation)<1e-4);
+        }
+        for change in 0..5 {
+            let mut changed=map.clone();
+            let layout=changed.authored_layout.as_mut().unwrap();
+            let index=layout.objects.iter().position(|o|o.id==owner_id).unwrap();
+            match change {
+                0=>layout.objects[index].size[0]*=1.01,
+                1=>layout.objects[index].model.as_mut().unwrap().source_sha256="stale".into(),
+                2=>layout.objects[index].model.as_mut().unwrap().collision.walls=false,
+                3=>{let duplicate=layout.objects[index].clone();layout.objects.push(duplicate);},
+                _=>layout.repeat=true,
+            }
+            assert!(prepared.resolve_placement(&changed,&binding).is_err());
+        }
+        assert!(prepared.resolve_placement(&map,&RoomBinding{static_sha:"wrong",..binding}).is_err());
+        assert!(prepared.resolve_placement(&map,&RoomBinding{manifest_sha:"wrong",..binding}).is_err());
+        assert!(prepared.resolve_placement(&map,&RoomBinding{owner_id:"missing",..binding}).is_err());
+
+        let (tx,_rx)=crate::outbox::channel();
+        let position=baseline.translation.vector;
+        room.hub.as_mut().unwrap().place_test_walker("walker",[position.x,position.y,position.z],true);
+        assert!(prepared.resolve_room_walker(&room,&binding,"walker").is_err());
+        room.game.clients.insert("walker".into(),tx);
+        assert!(prepared.resolve_room_walker(&room,&binding,"walker").is_ok());
+        assert!(prepared.resolve_room_walker(&room,&RoomBinding{room_id:8,..binding},"walker").is_err());
+        assert!(prepared.resolve_room_walker(&room,&RoomBinding{map_revision:"stale",..binding},"walker").is_err());
+        assert!(prepared.resolve_room_walker(&room,&RoomBinding{map_id:"wrong",..binding},"walker").is_err());
+        assert!(prepared.resolve_room_walker(&room,&binding,"other").is_err());
+        let a=Address{room:"7",owner:owner_id,door:DOOR,revision:&prepared.manifest_sha};
+        let mut motion=Motion::closed(a);
+        assert!(!prepared.request_from_room_walker(&room,&binding,"walker",&mut motion,
+            Address{room:"8",..a},true));
+        assert!(!motion.target_open);
+        room.game.clients.remove("walker");
+        assert!(!prepared.request_from_room_walker(&room,&binding,"walker",&mut motion,a,true));
+        assert!(!motion.target_open);
     }
     #[test]
     fn ge02_door_bundle_binds_every_piece_before_native_allocation() {
