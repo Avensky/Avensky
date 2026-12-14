@@ -977,3 +977,16 @@ Next owner is the capture operator. Supply the paired first-person
 Performance exports and texture receipts from this station, then run
 `node scripts/assets/museum_block_capture.mjs "$tested_build_sha" cold.json warm.json pair.json`.
 Playable frame timing and visual quality both await capture evidence.
+
+### Horton storefront resource preparation
+
+Asset lane parent `46d9977a84c6d3a4ba6dfc7d6c56974aa3955595`. The offline inventory reads the installed map, Tri-City catalog and U4 registry from the same Git commit. It pairs each shop's LOD0 digest with a digest of its catalog collider definitions, retains individual placement IDs and masks, and reports world-space bounds including enabled collision vertices. The cell range conservatively includes contact at a 512 m cell edge.
+
+```sh
+node scripts/assets/horton_model_inventory.mjs 1ccdf3ae2f3fa3bd66cb9b83f25bfe799a46202e
+node --test scripts/assets/test_horton_model_inventory.mjs scripts/assets/test_block_capture_pair.mjs
+```
+
+At that world revision (map SHA-256 `afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`), 24 Horton storefront placements reference eight LOD0 visual digests. Nine placement bounds touch multiple cells. Zero of the eight assets are listed in the U4 model registry. The report covers the named shops and excludes their separate pavement pads. It reads committed metadata only. Node 24 passed 29 focused tests.
+
+Next Assets test: exercise two readers of one shared storefront definition through the existing model pool using synthetic bytes, including last-reference release and return. Actual decoded texture sharing, draw calls, native collision, and playable cold/warm frame pacing still require runtime evidence.
