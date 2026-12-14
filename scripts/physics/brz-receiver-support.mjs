@@ -53,7 +53,7 @@ export function chassisProbe(R, heading) {
   };
 }
 
-function probe(world,R,start,end,recordFailure = false) {
+function probe(world,R,start,end,recordFailure = false,witnessIndex) {
   const length = Math.hypot(end.x-start.x,end.z-start.z);
   const dx = (end.x-start.x)/length, dz = (end.z-start.z)/length;
   const intervals = Math.ceil(length/.1);
@@ -64,7 +64,7 @@ function probe(world,R,start,end,recordFailure = false) {
   const owners = Object.fromEntries(wheels.map(([name])=>[name,{}]));
   let minimumDroopMargin = null;
   let posesBeyondDroop = 0;
-  let firstFailure;
+  let firstFailure, witness;
   const cast = (x,y,z) => {
     const ray = new R.Ray({x,y,z},{x:0,y:-1,z:0});
     const hit = world.castRayAndGetNormal(ray,6,true,undefined,undefined,undefined,undefined,c => c.parent().isFixed());
@@ -84,6 +84,13 @@ function probe(world,R,start,end,recordFailure = false) {
       const id=hit?.id ?? 'missing';
       owners[wheel][id]=(owners[wheel][id] ?? 0)+1;
     }
+    if (i === witnessIndex) {
+      witness = {i,x,z,center,chassis:center && chassis(world,x,center.y,z),
+        wheels:Object.fromEntries(wheels.map(([name],j) => {
+          const hit = hits[j];
+          return [name, {hit, droopMarginM:center && hit ? droopMarginM(hit.y,center.y) : null}];
+        }))};
+    }
     if (center && hits.every(hit=>supported(hit,center.y))) {
       supportedPoses++;
       const margins = hits.map(hit => droopMarginM(hit.y, center.y));
@@ -91,7 +98,8 @@ function probe(world,R,start,end,recordFailure = false) {
       for (const [index, marginM] of margins.entries()) {
         if (!minimumDroopMargin || marginM < minimumDroopMargin.marginM) {
           minimumDroopMargin = {marginM, wheel:wheels[index][0], owner:hits[index].id,
-            centerOwner:center.id, centerY:center.y, wheelSurfaceY:hits[index].y, x, z};
+            centerOwner:center.id, centerY:center.y, wheelSurfaceY:hits[index].y, x, z,
+            ...(recordFailure && {i,wheels:Object.fromEntries(wheels.map(([name],j)=>[name,hits[j]]))})};
         }
       }
       const hit = chassis(world,x,center.y,z);
@@ -107,7 +115,7 @@ function probe(world,R,start,end,recordFailure = false) {
     }
   }
   return {lengthM:length,poses:intervals+1,supportedPoses,chassisSamples,minimumChassis,
-    posesBeyondDroop,minimumDroopMargin,peakAxleHeightDifferenceM,owners,...(firstFailure && {firstFailure})};
+    posesBeyondDroop,minimumDroopMargin,peakAxleHeightDifferenceM,owners,...(firstFailure && {firstFailure}),...(witness && {witness})};
 }
 
 // One stationary recovery query at the midpoint of the 4290 -> 4158 chord.
@@ -278,15 +286,60 @@ async function loadProbeInputs(sourceRoot) {
 
 const arcDigest = 'd7fcb6e692739e41a82d04df202137c91ea52ca31292b660acd4fcb599779f21';
 
+function arcCenters(arc) {
+  return arc.rows.map(([a,b]) => ({
+    x:(a[0]+b[0])/2, y:arc.receiverY, z:(a[1]+b[1])/2,
+  }));
+}
+
+const earlyTaperDigest = 'e51e568d35dbcfffb39d1ac722975ceed29edb60006257b5ab8c7e1d5115fb95';
+
+export function probeArcChord(world, R, centers, chord, witnessIndex) {
+  return probe(world,R,centers[chord],centers[chord+1],true,witnessIndex);
+}
+
+function passesRecoveryScreen(p) {
+  return p.supportedPoses === p.poses && p.posesBeyondDroop === 0 &&
+    p.chassisSamples === p.poses && p.minimumChassis?.clearanceM > 0;
+}
+
+export async function compareEarlyTaper(sourceRoot, arc, taper) {
+  assert.equal(hash(JSON.stringify(arc)),arcDigest,'unexpected early truck arc');
+  assert.equal(taper.revision,sourceRevision);
+  assert.deepEqual(taper.sourceAdjacency,arc.sourceAdjacency);
+  assert.equal(taper.arcId,arc.fixtureId);
+  assert.equal(taper.fixtureId,taper.patch.id);
+  assert.equal(hash(JSON.stringify(taper.patch)),earlyTaperDigest,'unexpected early taper geometry');
+  const {objects, nav, R, makeWorld} = await loadProbeInputs(sourceRoot);
+  assert.ok(nav.lanes[3602].next.includes(4290));
+  assert.ok(!objects.some(o=>o.id===taper.patch.id),'duplicate early taper');
+  const centers = arcCenters(arc);
+  // The earlier road draft lost front -X wheel support on chord 3, sample 7.
+  const chord = 3, sample = 7;
+  const result = {sourceRevision,arcDigest,earlyTaperDigest,chord,sample};
+  for (const [name,placements] of [['installed',objects],['candidate',[...objects,taper.patch]]]) {
+    const world = makeWorld({objects:placements});
+    try {
+      if (name === 'candidate') {
+        result.candidateArc = centers.slice(1).map((_,i) =>
+          probeArcChord(world,R,centers,i,i === chord ? sample : undefined));
+        result[name] = result.candidateArc[chord];
+      } else {
+        result[name] = probeArcChord(world,R,centers,chord,sample);
+      }
+      assert.ok(result[name].witness,'missing matched BRZ pose');
+    } finally { world.free(); }
+  }
+  return result;
+}
+
 export async function probeEarlyArc(sourceRoot, fit, arc) {
   assert.equal(hash(JSON.stringify(arc)), arcDigest, 'unexpected early truck arc');
   const {objects, nav, R, makeWorld} = await loadProbeInputs(sourceRoot);
   assert.ok(nav.lanes[3602].next.includes(4290));
   // The plan-only arc supplies no longitudinal elevation. Use the pinned
   // west receiver endpoint as the height reference for the bounded rays.
-  const centers = arc.rows.map(([a,b]) => ({
-    x:(a[0]+b[0])/2, y:arc.receiverY, z:(a[1]+b[1])/2,
-  }));
+  const centers = arcCenters(arc);
   const results = {sourceRevision,arcDigest,candidateDigest,rayOriginY:arc.receiverY+2};
   for (const [name, placements] of [['installed',objects],['fitted',substituteCandidate(objects,fit)]]) {
     const world = makeWorld({objects:placements});
@@ -358,7 +411,13 @@ export async function compareSupport(sourceRoot, receipt, profile, grade, apron,
     gradeDigest:grade ? gradeDigest : undefined,lanes:chord.lanes,...results};
 }
 
-if (import.meta.main && process.argv[2] === '--early-arc') {
+if (import.meta.main && process.argv[2] === '--early-taper-witness') {
+  assert.equal(process.argv.length,6,'expected main checkout, earlier arc JSON and taper JSON');
+  const report = await compareEarlyTaper(resolve(process.argv[3]),JSON.parse(readFileSync(process.argv[4])),
+    JSON.parse(readFileSync(process.argv[5])));
+  console.log(JSON.stringify(report,null,2));
+  if (!report.candidateArc.every(passesRecoveryScreen)) process.exitCode=1;
+} else if (import.meta.main && process.argv[2] === '--early-arc') {
   assert.equal(process.argv.length,6,'expected main checkout, receiver fit JSON and earlier arc JSON');
   const report = await probeEarlyArc(resolve(process.argv[3]),JSON.parse(readFileSync(process.argv[4])),
     JSON.parse(readFileSync(process.argv[5])));

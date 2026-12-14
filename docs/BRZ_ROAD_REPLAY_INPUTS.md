@@ -349,3 +349,46 @@ Thirteen focused tests passed. The measurement printed its receipt and exited
 1 on candidate support. Changes cover this checkpoint, the probe and its
 focused test. Road Integration owns the continuous taper pavement. The next
 vehicle check is a matched rerun at the failing chord on that replacement.
+
+### Stock BRZ on the continuous early taper
+
+Vehicle parent `083e821b76616cad0738ed496e8af6aca8324aa0`, road generator
+`ec72060eeee2ffdf351d00ebe5df44f198293acd`, installed source
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`. The comparator adds the
+pinned early taper to the original installed collision set in memory.
+It uses the same arc stations, headings, ray heights and stock BRZ
+dimensions as the preceding witness. No fitted receiver replacements
+are part of this road candidate.
+
+On chord 3, the four-wheel reach and upright chassis screen improved from
+7/11 installed poses to 11/11 candidate poses. At the previous failure
+(sample 7), the front −X droop margin went from −2.217 m on terrain to
++0.113 m on the taper. The chassis cast there went from 0.540 m to 0.472 m.
+
+**Full arc result: held.** All 352 sampled poses had nearby surfaces and
+positive chassis clearance, but 20 exceeded full droop: five on chord 14,
+eleven on 15 and four on 16. Adjacent chords include their endpoints.
+At chord 14 sample 6, X/Z (1083.194070, 2083.251222), the center and
+front wheels hit `bi-sr905-west-0`; both rear wheels hit the taper.
+The rear −X wheel surface was 0.327 m below the center, 0.262 m beyond
+the available extension at nominal upright sag. Across the arc the
+smallest chassis cast was 0.154 m. This is a stationary Rapier WASM
+fixture. Dynamic suspension, driver input, staged recovery and physical
+controls remain unverified.
+
+Reproduce with ROAD_TOOLS at the road generator revision, REPLAY_SOURCE at
+the installed source with its locked Rapier dependency, and both revisions
+available to the generator. Run from the vehicle checkout:
+
+```sh
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-receiver-turn.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --early-truck-arc) > early-arc.json
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-early-taper.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34) > early-taper.json
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs --early-taper-witness "$REPLAY_SOURCE" early-arc.json early-taper.json
+```
+
+Node 24.24.0 passed all 14 focused tests; the measurement emitted all four
+wheel hits and exited 1 for the candidate. Changed files are this checkpoint,
+the probe and its focused test. Road Integration owns the taper/receiver
+elevation fit. Repeat chords 14–16 on the corrected revision before
+advancing the vehicle replay.

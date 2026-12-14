@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {probeEarlyArc} from './brz-receiver-support.mjs';
+import {probeArcChord,probeEarlyArc} from './brz-receiver-support.mjs';
 import {createRequire} from 'node:module';
 import {apronApproach,chassisProbe,droopMarginM,feederApproach,incomingRampChord,recoveryOccupancy,stripMidline,substituteCandidate,supported,withExitTaper,withTransitionApron} from './brz-receiver-support.mjs';
 
@@ -131,4 +131,34 @@ test('a different turn footprint cannot be replayed under the earlier arc identi
   await assert.rejects(probeEarlyArc('.',{},{
     fixtureId:'south-bay-i5-sr905-early-truck-arc-v1',sourceAdjacency:[3602,4290],rows:[],
   }),/unexpected early truck arc/);
+});
+
+test('matched arc pose attributes a low front wheel while the center and three wheels retain support', async () => {
+  const R = createRequire(new URL('../../frontend/package.json',import.meta.url))('@dimforge/rapier3d-compat');
+  await R.init();
+  const world = new R.World({x:0,y:0,z:0});
+  function deck(id,x,top,z,hx,hz) {
+    const body = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(x,top-.1,z));
+    body.userData = {id};
+    world.createCollider(R.ColliderDesc.cuboid(hx,.1,hz),body);
+  }
+  try {
+    deck('low landing',0,-.2,0,5,5);
+    deck('right and center',.8,0,0,1,4);
+    deck('left rear',-.9,0,-1,.25,.8);
+    const centers = [{x:0,y:0,z:0},{x:0,y:0,z:.5}];
+    world.step();
+    const before = probeArcChord(world,R,centers,0,2);
+    assert.equal(before.posesBeyondDroop,before.poses);
+    assert.deepEqual(Object.values(before.witness.wheels).map(w=>w.hit.id),
+      ['low landing','right and center','left rear','right and center']);
+    assert.ok(Math.abs(before.witness.wheels.frontMinusX.droopMarginM + .135) < .001);
+    deck('taper',-.84,0,1.6,.2,.6);
+    world.step();
+    const after = probeArcChord(world,R,centers,0,2);
+    assert.equal(after.posesBeyondDroop,0);
+    assert.equal(after.witness.z,before.witness.z);
+    assert.equal(after.witness.wheels.frontMinusX.hit.id,'taper');
+    assert.ok(Math.abs(after.witness.chassis.clearanceM-.545)<.001);
+  } finally { world.free(); }
 });
