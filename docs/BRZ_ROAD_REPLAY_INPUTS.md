@@ -101,3 +101,44 @@ and four focused tests. The changed files are the support script, its test,
 and this checkpoint. Evidence covers stationary Rapier JS/WASM queries.
 The fitted-road native replay awaits Road Integration's GPS height repair.
 Physical Controls owns the outstanding human keyboard turn and tap capture.
+
+### BRZ wheel reach on the profiled 3600 → 4290 handoff
+
+Driving parent `03ff0d23a2ffd6d271bb1e3f63e7d4bd72926a16`.
+Road tools `e470fbbe46118f5bbfc899558c74e8a1a222f736`; main map and vehicle
+source `f786ff72879b2acc134aae3755ae703cfd0e4f34`. The optional profiled
+input checks the overlay digest and uses its lane 4290 start. The original
+two-argument receiver comparison remains available. The synthetic upright
+chassis follows the straight 2.876 m chord between the GPS endpoints with
+its height set from the center pavement hit. At each wheel, the remaining
+vertical reach before full extension is the stock 0.065 m sag plus wheel
+surface height minus center surface height. This is a stationary geometry
+measurement in Rapier JS/WASM 0.12.0.
+
+| Facing along chord | Four recovery rays / sampled poses | Minimum remaining reach | Minimum chassis clearance |
+| --- | ---: | ---: | ---: |
+| Control, forward | 30 / 30 | 34.38 mm | 497.12 mm |
+| Candidate, forward | 30 / 30 | 33.91 mm | 499.00 mm |
+| Control, reverse-facing | 30 / 30 | 34.07 mm | 496.19 mm |
+| Candidate, reverse-facing | 30 / 30 | 33.58 mm | 498.38 mm |
+
+On the candidate the limiting wheel hit the ramp in both orientations;
+the chassis sweep hit the west SR-905 receiver. No sampled upright pose
+exhausted wheel extension. Dynamic pitch, spring loads and steering through
+the junction still require authoritative replay. Road Integration owns
+the GPS elevation hold; the physical-controls operator owns the next human
+turn-and-tap trace.
+
+With ROAD_TOOLS at the pinned road revision, main fetched there and REPLAY_SOURCE
+at the clean pinned main with locked frontend dependencies, run:
+
+```sh
+world=f786ff72879b2acc134aae3755ae703cfd0e4f34
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-receiver-fit.mjs "$world") > receiver-fit.json
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-profiled-navigation.mjs "$world") > profiled-navigation.json
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs "$REPLAY_SOURCE" receiver-fit.json profiled-navigation.json
+```
+
+Six focused Node tests passed. Changed files are the BRZ support probe, its
+focused test and this checkpoint. No tuning or towing behavior changed.

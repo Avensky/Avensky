@@ -33,6 +33,12 @@ export function supported(hit, roadY) {
   return Boolean(hit && hit.toi > .01 && hit.normalY > .7 && Math.abs(hit.y-roadY) < .8);
 }
 
+// At the nominal upright body height the stock BRZ can extend another
+// 65 mm (its static sag) before the tire bottom reaches full droop.
+export function droopMarginM(wheelSurfaceY, centerSurfaceY) {
+  return .065 + (wheelSurfaceY - centerSurfaceY);
+}
+
 // Upright base BRZ at nominal sag. Pinned vehicle_setup.rs and the
 // wheel-mount equilibrium in vehicle_state.rs define this synthetic pose.
 export function chassisProbe(R, heading) {
@@ -56,6 +62,8 @@ function probe(world,R,start,end) {
   let chassisSamples = 0, minimumChassis = null;
   const wheels = [['frontMinusX',-.84,1.38],['frontPlusX',.84,1.38],['rearMinusX',-.89,-1.22],['rearPlusX',.89,-1.22]];
   const owners = Object.fromEntries(wheels.map(([name])=>[name,{}]));
+  let minimumDroopMargin = null;
+  let posesBeyondDroop = 0;
   const cast = (x,y,z) => {
     const ray = new R.Ray({x,y,z},{x:0,y:-1,z:0});
     const hit = world.castRayAndGetNormal(ray,6,true,undefined,undefined,undefined,undefined,c => c.parent().isFixed());
@@ -77,6 +85,13 @@ function probe(world,R,start,end) {
     }
     if (center && hits.every(hit=>supported(hit,center.y))) {
       supportedPoses++;
+      const margins = hits.map(hit => droopMarginM(hit.y, center.y));
+      if (margins.some(margin => margin < 0)) posesBeyondDroop++;
+      for (const [index, marginM] of margins.entries()) {
+        if (!minimumDroopMargin || marginM < minimumDroopMargin.marginM) {
+          minimumDroopMargin = {marginM, wheel:wheels[index][0], owner:hits[index].id, x, z};
+        }
+      }
       const hit = chassis(world,x,center.y,z);
       if (hit) {
         chassisSamples++;
@@ -87,7 +102,8 @@ function probe(world,R,start,end) {
         Math.abs(hits[0].y-hits[1].y),Math.abs(hits[2].y-hits[3].y));
     }
   }
-  return {lengthM:length,poses:intervals+1,supportedPoses,chassisSamples,minimumChassis,peakAxleHeightDifferenceM,owners};
+  return {lengthM:length,poses:intervals+1,supportedPoses,chassisSamples,minimumChassis,
+    posesBeyondDroop,minimumDroopMargin,peakAxleHeightDifferenceM,owners};
 }
 
 // One stationary recovery query at the midpoint of the 4290 -> 4158 chord.
@@ -147,7 +163,21 @@ export function recoveryOccupancy(world, R, start, end) {
   }
 }
 
-export async function compareSupport(sourceRoot, receipt) {
+const profileDigest = 'bfdf291f13e739fc34660d3c0f8d4f81560fac94b408ee4b7bb1d32c4ca167e0';
+
+export function incomingRampChord(nav, profile) {
+  assert.equal(profile.revision,sourceRevision);
+  assert.equal(profile.candidateId,'south-bay-i5-sr905-profiled-navigation-v2');
+  assert.equal(profile.collisionReplacementsSha256,candidateDigest);
+  assert.equal(profile.navigationOverlaySha256,profileDigest);
+  assert.equal(hash(JSON.stringify(profile.overlay)),profileDigest);
+  const feeder=nav.lanes[3600], ramp=nav.lanes[4290];
+  assert.ok(feeder.next.includes(4290) && ramp.road==='bi-i5-905-ramp-0');
+  const fitted=profile.overlay.replaceLanes.find(row=>row.laneIndex===4290).lane;
+  return {lanes:[3600,4290],control:[feeder.end,ramp.start],candidate:[feeder.end,fitted.start]};
+}
+
+export async function compareSupport(sourceRoot, receipt, profile) {
   const git = (...args)=>execFileSync('git',['-C',sourceRoot,...args],{encoding:'utf8'}).trim();
   assert.equal(git('rev-parse','HEAD'),sourceRevision);
   assert.equal(git('diff','--name-only','HEAD','--','frontend','avenlab-server/src/assets/models'),'');
@@ -161,6 +191,8 @@ export async function compareSupport(sourceRoot, receipt) {
   const nav=load('navigation/binational_practice.json','361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f');
   const ramp=nav.lanes[4290], east=nav.lanes[4158];
   assert.ok(ramp.next.includes(4158) && ramp.road==='bi-i5-905-ramp-0' && east.road==='bi-sr905-0');
+  const chord=profile ? incomingRampChord(nav,profile) :
+    {lanes:[4290,4158],control:[ramp.end,east.start],candidate:[ramp.end,east.start]};
   const require=createRequire(resolve(sourceRoot,'frontend/package.json'));
   const R=require('@dimforge/rapier3d-compat');
   await R.init();
@@ -171,9 +203,10 @@ export async function compareSupport(sourceRoot, receipt) {
   for (const [name,placements] of [['control',objects],['candidate',substituteCandidate(objects,receipt)]]) {
     const world=makeWorld({objects:placements});
     try {
+      const [start,end]=chord[name];
       results[name]={bodies:world.bodies.len(),colliders:world.colliders.len(),
-        forward:probe(world,R,ramp.end,east.start),reverseFacing:probe(world,R,east.start,ramp.end)};
-      if (name === 'control') {
+        forward:probe(world,R,start,end),reverseFacing:probe(world,R,end,start)};
+      if (name === 'control' && !profile) {
         const occupancy = recoveryOccupancy(world,R,ramp.end,east.start);
         assert.ok(occupancy.clear.recoveryClear && !occupancy.occupied.recoveryClear);
         assert.equal(occupancy.occupied.obstruction,'peer-brz');
@@ -183,15 +216,17 @@ export async function compareSupport(sourceRoot, receipt) {
       }
     } finally {world.free();}
   }
-  return {sourceRevision,candidateDigest,lanes:[4290,4158],...results};
+  return {sourceRevision,candidateDigest,profileDigest:profile ? profileDigest : undefined,lanes:chord.lanes,...results};
 }
 
 if (import.meta.main) {
-  assert.equal(process.argv.length,4,'expected clean main checkout and candidate JSON');
-  const report=await compareSupport(resolve(process.argv[2]),JSON.parse(readFileSync(process.argv[3])));
+  assert.ok([4,5].includes(process.argv.length),'expected clean main checkout, fit JSON and optional profiled navigation JSON');
+  const report=await compareSupport(resolve(process.argv[2]),JSON.parse(readFileSync(process.argv[3])),
+    process.argv[4] ? JSON.parse(readFileSync(process.argv[4])) : undefined);
   console.log(JSON.stringify(report,null,2));
   for (const variant of [report.control,report.candidate]) {
     for (const pose of [variant.forward,variant.reverseFacing]) {
+      if (process.argv[4] && pose.posesBeyondDroop > 0) process.exitCode=1;
       if (pose.supportedPoses !== pose.poses || pose.chassisSamples !== pose.poses ||
           !(pose.minimumChassis?.clearanceM > 0)) process.exitCode=1;
     }

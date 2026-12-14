@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createRequire} from 'node:module';
-import {chassisProbe,recoveryOccupancy,substituteCandidate,supported} from './brz-receiver-support.mjs';
+import {chassisProbe,droopMarginM,incomingRampChord,recoveryOccupancy,substituteCandidate,supported} from './brz-receiver-support.mjs';
+
+test('upright BRZ can pass a recovery ray while the tire cannot reach at full droop',()=>{
+  assert.equal(droopMarginM(0,0),.065);
+  assert.equal(droopMarginM(-.065,0),0);
+  assert.ok(supported({toi:3,normalY:1,y:4.9},5));
+  assert.ok(Math.abs(droopMarginM(4.9,5) + .035) < 1e-12);
+});
 
 test('recovery ignores its own chassis, detects a peer, and releases both query bodies', async () => {
   const R = createRequire(new URL('../../frontend/package.json',import.meta.url))('@dimforge/rapier3d-compat');
@@ -56,4 +63,13 @@ test('candidate identity alone cannot authorize a different ramp replacement',()
   const receipt={revision:'f786ff72879b2acc134aae3755ae703cfd0e4f34',
     candidateId:'south-bay-i5-sr905-receiver-fit-v1',replacements:[]};
   assert.throws(()=>substituteCandidate([],receipt),{code:'ERR_ASSERTION'});
+});
+
+test('a profiled handoff requires the pinned road overlay contents',()=>{
+  const profile={revision:'f786ff72879b2acc134aae3755ae703cfd0e4f34',
+    candidateId:'south-bay-i5-sr905-profiled-navigation-v2',
+    collisionReplacementsSha256:'09c56630774320a0aaeaee809fdc0ecb1e0ecf05619e0a7b4fc32d20e071c7aa',
+    navigationOverlaySha256:'bfdf291f13e739fc34660d3c0f8d4f81560fac94b408ee4b7bb1d32c4ca167e0',
+    overlay:{replaceLanes:[]}};
+  assert.throws(()=>incomingRampChord({lanes:[]},profile),{code:'ERR_ASSERTION'});
 });
