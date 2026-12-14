@@ -2,7 +2,21 @@
   "schemaVersion": 1,
   "runId": "mall-ge02-reach-20261214T0626Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-ge02-stations-20261214T0727Z",
+    "milestoneId": "M1-GE02-measured-private-reach-stations",
+    "centerId": "sd-plaza-bonita",
+    "leaseExpiresAt": "2026-12-14T08:15:00Z",
+    "worktree": "isolated /mnt/data/ge02-private and connector branch",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "61b44385066229ba4fd95999705b69648d5b1273",
+    "ownedPaths": [
+      "docs/world-builder/mall-native-door-checkpoint.json",
+      "private reach-station receipt"
+    ],
+    "scope": "Measure floor-side stations and static clearance from exact private candidate; no production changes; preserve independent planning claim."
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "1999276c556ef94037a1383e82f932031f7e913ec7154e7b1052ade3432ad0a4",
   "centerAcceptanceChanged": false,
