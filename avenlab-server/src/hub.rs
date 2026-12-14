@@ -191,6 +191,19 @@ impl Hub {
         Ok(())
     }
 
+    /// Inactive GE02 fixture census. The physics character controller has no
+    /// Rapier body for these walkers. Include every retained logical walker,
+    /// even if disconnected, transitioning, airborne or riding a taxi.
+    /// Over-inclusion is a conservative hold; this does not predict movement.
+    #[cfg(test)]
+    pub(crate) fn ge02_test_walker_capsules(&self) -> Vec<(&str, [f32; 3], f32, f32)> {
+        let mut result: Vec<_> = self.walkers.iter().map(|(id, actor)| {
+            (id.as_str(), [actor.feet.x, actor.feet.y + CENTER, actor.feet.z], HALF_SEGMENT, RADIUS)
+        }).collect();
+        result.sort_unstable_by(|a, b| a.0.cmp(b.0));
+        result
+    }
+
     #[cfg(test)]
     pub(crate) fn place_test_walker(&mut self, id: &str, feet: [f32; 3], grounded: bool) {
         let feet = Vector::from(feet);
