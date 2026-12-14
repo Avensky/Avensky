@@ -1,19 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-lighting-20261214T1226Z",
+  "runId": "mall-ge02-stock-20261214T1326Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": "mall-ge02-stock-20261214T1326Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-stocked-original-alternative",
-    "leaseExpiresAt": "2026-12-14T14:10:00Z",
-    "worktree": "isolated /mnt/data/ge02-stock and existing draft connector branch",
-    "pullRequest": 625,
-    "baseHead": "f764634a8a7a7bed247ee62ba4a30a7568cdd465",
-    "ownedPaths": [
-      "scripts/planning/prepare_ge02_stock.py",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ]
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -68,16 +63,16 @@
     "leafMeshes": 1
   },
   "testStatus": "Offline exact private source lighting geometry; four mount envelopes passed; seven controls passed. No engine lighting or native acceptance.",
-  "next": "Measure actual private shelf and cabinet stock surfaces or prepare an original measured alternative without changing stable fixture IDs; finish stock and matched storefront. Integrate shared pendant render resource with measured lighting intensity and floor/room residency, test visual ceiling contact. Continue authenticated room door/actor sweep, threshold traversal, snapshots/reconnect and native fit-out; retain staging hold.",
+  "next": "Prepare a matched fixed storefront/sign finish without removing the temporary pilot leaf or changing the 0.899943 m opening; separately validate stock aisle reach, select one approved fixture variant per ID, and continue authenticated room door/admission/snapshot/reconnect and native threshold traversal. Preserve staging hold; no guard increase.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "1f7c8e49c3a64b9920db80c6c975c86b9e2ad2e1",
+  "implementationRevision": "8708dc4be9fb67d04e5b10d2b247583775bd73ad",
   "libraryWrite": {
     "status": "authoritative repo checkpoint; existing Library progress links to PR625; current coverage v2 unchanged (one program-freeze gate only)",
     "fallback": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json"
   },
-  "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "lastCompletedAction": "Prepared shared original pendant fixture recipe for four GE02 placements. Exact private collision confirms complete ceiling contact at 4.0 m, 3.1 m emitter bottoms, zero possible structural AABB overlaps below the ceiling contact band, and minimum furniture clearance 0.404232 m. Six rejection controls and determinism passed; published recipe Git blob matches tested local bytes. No light runtime, private activation or acceptance.",
+  "latestMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+  "lastCompletedAction": "Prepared two original stocked open-fixture alternatives sized to existing GE02 fixture-02/04 envelopes; 44 supported stock instances across four immutable stock definitions, 14 original panels, stable fixture IDs and 12 mm seating retained. Tested exact remote source function bodies on frozen plan and audit, 11 controls passed. No prior private asset reference removed.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -501,6 +496,89 @@
       "nativeRevision": null,
       "deployedRevision": null,
       "active": false
+    },
+    "stockAlternative": {
+      "kind": "inactive original source recipe and analytic box support/overlap tests; not native or engine capture",
+      "candidateId": "shopping-mall-ge02-original-stock-alternative-v1",
+      "sourcePath": "scripts/planning/prepare_ge02_stock.mjs",
+      "sourceCommit": "8708dc4be9fb67d04e5b10d2b247583775bd73ad",
+      "sourceGitBlob": "ab8397cf10a219fc97e27dc4c23e770d96717c66",
+      "planRevision": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
+      "planBlob": "6547e1274defe6990f1e300e8dd26156b2a34063",
+      "sourceAuditBlob": "6d3832794e312e785cb7eed7e5f62bfbb0580328",
+      "savedCoverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "savedProgressSha256": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
+      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "sourceMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+      "doorManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
+      "packageSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+      "privatePackageHashAndThreeArtifactHashesVerified": true,
+      "priorEnvelopeEvidence": "fitoutSeatingV2; these alternatives fit the same corrected floor-supported volumes; no fresh mesh/structure contact replay claimed",
+      "worldCoreDependency": {
+        "pr": 626,
+        "head": "35ec1c6cde1fa929ba99d4567bb641bc69dfdd6d",
+        "leaseThrough": "2026-12-14T13:30:00Z",
+        "note": "No changes to core/asset ownership. Preserve guard; stock uses repeated render-only resources and two proposed independent placement proxy shapes, not measured native residency."
+      },
+      "sourceGuards": {
+        "frontendBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+        "serverBlob": "17188d7801c657be703d5dad177593255164323e",
+        "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+        "maxObjects": 3584,
+        "maxUnits": 20480,
+        "maxLayoutBytes": 8388608
+      },
+      "metrics": {
+        "stockInstances": 44,
+        "stockDefinitions": 4,
+        "originalPanelInstances": 14,
+        "renderBoxInstances": 58,
+        "proposedProxyShapes": 2,
+        "proposedProxyTriangles": 24,
+        "expandedLegacyFitoutUnitsEstimate": 75,
+        "expandedLegacyWholeLayoutEstimate": 20543,
+        "legacyLimit": 20480,
+        "lightingExcludedFromEstimate": true,
+        "connectorReceiptCompactJsonCharacters": 14412,
+        "nominalShelfFrontGapToNearestFixtureM": 0.85817,
+        "nativeBodies": null,
+        "nativeColliders": null,
+        "nativeMemoryBytes": null,
+        "nativeTickMs": null
+      },
+      "tests": {
+        "corePassed": 11,
+        "coreFailed": 0,
+        "exactRemoteFunctionBodiesReexecuted": true,
+        "controls": [
+          "deterministic",
+          "44 supported stock instances and unchanged placement identities",
+          "changed room",
+          "changed door",
+          "changed floor",
+          "duplicate ID",
+          "changed donor",
+          "changed envelope",
+          "route conflict",
+          "budget changed",
+          "rotation policy"
+        ],
+        "localFullNodeCliExecuted": false
+      },
+      "limitations": [
+        "No actual licensed Loft stock surfaces fetched or asserted; alternative uses new generic open panels sized to previous measured envelopes, not derived commercial mesh.",
+        "Every decorative pack rests within its authored support panel, and analytic positive-volume overlap checks pass; no installed room, native mesh contact, reachability or visual lighting check.",
+        "Shelf front gap to nearby fixture is only 0.85817 m at closest X overlap; native customer approach/turning/interaction test is mandatory before selecting this alternative. Reserved routes remain unobstructed in plan.",
+        "Expanded legacy estimate assumes each render box counts as a part; actual resource pooling, native collision and payload costs are not measured. Do not register per-pack rigid bodies or add the alternatives alongside prior private fixture references.",
+        "No commerce, live inventory or item-pickup behavior. No new storefront artwork or room activation."
+      ],
+      "reproduce": "node scripts/planning/prepare_ge02_stock.mjs <exact PR630 retail-layouts.json> <exact PR630 source-audit.json> > inactive-stock-receipt.json; CLI checks input Git blob IDs and emits source-bound alternatives and controls. Native and visual approval pending.",
+      "nativeRevision": null,
+      "deployedRevision": null,
+      "nativeAccepted": false,
+      "activation": false
     }
   },
   "coverage": {
@@ -512,7 +590,7 @@
     "libraryVersion": 2,
     "programFreezePr": 630,
     "programHead": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
-    "note": "Latest saved coverage v2 has only Plaza Bonita program freeze passed. No acceptance gate changed by this run.",
+    "note": "Saved v2 coverage hash verified; only Plaza Bonita program freeze passed. No acceptance gate changed by this run.",
     "acceptedCenters": 0,
     "totalGates": 253
   },
@@ -606,5 +684,21 @@
     "released": true,
     "status": "completed-inactive-offline-lighting-candidate",
     "implementationRevision": "1f7c8e49c3a64b9920db80c6c975c86b9e2ad2e1"
+  },
+  "completedStockClaim": {
+    "runId": "mall-ge02-stock-20261214T1326Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-stocked-original-alternative",
+    "leaseExpiresAt": "2026-12-14T14:10:00Z",
+    "worktree": "isolated /mnt/data/ge02-stock and existing draft connector branch",
+    "pullRequest": 625,
+    "baseHead": "f764634a8a7a7bed247ee62ba4a30a7568cdd465",
+    "ownedPaths": [
+      "scripts/planning/prepare_ge02_stock.py",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "released": true,
+    "status": "completed-inactive-original-stock-alternative",
+    "implementationRevision": "8708dc4be9fb67d04e5b10d2b247583775bd73ad"
   }
 }
