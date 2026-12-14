@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { transportDependencyReceipt } from "./installed_transport_dependencies.mjs";
+import { compareTransportDependencyReceipts, transportDependencyReceipt } from "./installed_transport_dependencies.mjs";
 
 const base = (id, overrides={}) => ({ id, name:id, piece:"terrain-grid", position:[510,2,-2], size:[8,2,8],
   yaw:0, color:"#445566", locked:false, solid:true, parts:[],
@@ -78,4 +78,36 @@ test("a route absent at an older revision has no fabricated card or dependency p
   assert.equal(report.complete, false);
   assert.deepEqual(report.missingAssemblies, ["test-route"]);
   assert.deepEqual(report.routes, []);
+});
+
+test("the comparator ignores unrelated map revisions when every transport dependency stays stable", () => {
+  const receipt = transportDependencyReceipt(world(), noPaint, [spec]);
+  const control = {...receipt,revision:"1".repeat(40),mapSha256:"a".repeat(64)};
+  const candidate = {...structuredClone(receipt),revision:"2".repeat(40),mapSha256:"b".repeat(64)};
+  const comparison = compareTransportDependencyReceipts(control,candidate);
+  assert.equal(comparison.compatible,true);
+  assert.equal(comparison.wholeMapRevisionChanged,true);
+  assert.equal(comparison.transportReceiptChanged,false);
+  assert.deepEqual(comparison.changedRouteIds,[]);
+  assert.deepEqual(comparison.routes.map(route => [route.id,route.status]),[["test-route","stable"]]);
+});
+
+test("the comparator identifies visual and collider changes without collapsing their evidence", () => {
+  const original = transportDependencyReceipt(world(), noPaint, [spec]);
+  const visualWorld = world();
+  visualWorld.authored_layout.objects[1].color = "#ffffff";
+  const visual = compareTransportDependencyReceipts(original,
+    transportDependencyReceipt(visualWorld,noPaint,[spec]));
+  assert.equal(visual.compatible,false);
+  assert.ok(visual.routes[0].changed.includes("visual"));
+  assert.ok(visual.routes[0].changed.includes("discoveryCard"));
+  assert.ok(!visual.routes[0].changed.includes("collider"));
+
+  const collisionWorld = world();
+  collisionWorld.authored_layout.objects[2].solid = false;
+  const collision = compareTransportDependencyReceipts(original,
+    transportDependencyReceipt(collisionWorld,noPaint,[spec]));
+  assert.ok(collision.routes[0].changed.includes("collider"));
+  assert.ok(collision.routes[0].changed.includes("pair"));
+  assert.ok(!collision.routes[0].changed.includes("visual"));
 });

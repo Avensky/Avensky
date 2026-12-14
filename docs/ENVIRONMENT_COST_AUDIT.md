@@ -1031,3 +1031,38 @@ node scripts/assets/installed_transport_dependencies.mjs cc3f264c2ae92f4b91d3d3a
 ```
 
 Node 24.24.0 passed all eight focused tests. Main's receipt digest was `b3417bdb2c2bfa4e703b1e3215c92252f94ac929193f1386d91b5cb2b1174b74`. Next, Assets can apply the same receipt to Road Integration's named candidate and compare the per-assembly pairs. The capture operator still owns the paired cold/warm museum run with separate texture and frame-pacing evidence.
+
+#### Revision-bound transport comparison
+
+The reusable comparator now distinguishes unrelated whole-map changes from
+changes to transport placement identity, roles, generated paint, visual and
+collider revisions, transformed bounds, boundary coverage and static discovery
+cards. Missing, added or changed assemblies fail the comparison without
+claiming that a metadata match proves gameplay.
+
+The staged Coronado road candidate `e6d1551542d539bbd05ad2a8afd8a86578916ca0`
+and current main `f786ff72879b2acc134aae3755ae703cfd0e4f34` have
+different complete map SHA-256 values (`5c0487ebaa85b5c976084febd676064334bcbc577b15873e3bc6743743d7c162`
+and `afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`).
+Their four audited transport assemblies nevertheless produce the same receipt
+SHA-256, `b3417bdb2c2bfa4e703b1e3215c92252f94ac929193f1386d91b5cb2b1174b74`.
+All visual/collider pairs, generated stripe coordinates, bounds, 512 m coverage
+and metadata-only discovery cards match. This binds the source dependency
+receipt across subsequent unrelated map changes; it is not an independent
+native replay of Coronado or acceptance of the full shared route.
+
+```sh
+node --test scripts/assets/test_installed_transport_dependencies.mjs scripts/assets/test_horton_model_inventory.mjs
+node scripts/assets/installed_transport_dependencies.mjs --compare \
+  e6d1551542d539bbd05ad2a8afd8a86578916ca0 \
+  f786ff72879b2acc134aae3755ae703cfd0e4f34
+```
+
+Node 24.24.0 passed all ten focused tests. The comparison exited zero with all
+four assemblies `stable` and no changed route IDs.
+
+Next Assets action: run this comparator on Road Integration's next named,
+current-main-based candidate, then retain the exact visual/collider pair and
+static-card receipt for Independent Validation. Native contacts, texture
+decoding, draw calls and physical-device cold/warm frame pacing remain separate
+open evidence.

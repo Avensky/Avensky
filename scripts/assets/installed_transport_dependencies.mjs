@@ -196,6 +196,69 @@ export function transportDependencyReceipt(world, cityRoadPaint, specs = install
     ] };
 }
 
+/** Compare exact resource receipts without treating unrelated whole-map edits as asset changes. */
+export function compareTransportDependencyReceipts(control, candidate) {
+  assert.equal(control?.schema, "avensky-installed-transport-dependencies-v1");
+  assert.equal(candidate?.schema, control.schema);
+  assert.equal(candidate.mapId, control.mapId);
+  const controls = new Map(control.routes.map(route => [route.id, route]));
+  const candidates = new Map(candidate.routes.map(route => [route.id, route]));
+  assert.equal(controls.size, control.routes.length, "duplicate control route identity");
+  assert.equal(candidates.size, candidate.routes.length, "duplicate candidate route identity");
+  const routeIds = [...new Set([...controls.keys(), ...candidates.keys()])].sort();
+  const routes = routeIds.map(id => {
+    const before = controls.get(id), after = candidates.get(id);
+    if (!before || !after) return { id, status:before ? "removed" : "added", changed:["assembly"] };
+    const fields = {
+      placements:before.placementIds,
+      roles:[before.roles,before.requiredRoles,before.missingRoles],
+      visual:before.visualRevisionSha256,
+      collider:before.colliderRevisionSha256,
+      pair:before.revisionPairSha256,
+      paint:before.paint,
+      bounds:before.bounds,
+      coverage:before.coverage,
+      discoveryCard:before.discoveryCard,
+    };
+    const next = {
+      placements:after.placementIds,
+      roles:[after.roles,after.requiredRoles,after.missingRoles],
+      visual:after.visualRevisionSha256,
+      collider:after.colliderRevisionSha256,
+      pair:after.revisionPairSha256,
+      paint:after.paint,
+      bounds:after.bounds,
+      coverage:after.coverage,
+      discoveryCard:after.discoveryCard,
+    };
+    const changed = Object.keys(fields).filter(field => digest(fields[field]) !== digest(next[field]));
+    return { id, status:changed.length ? "changed" : "stable", changed,
+      controlPairSha256:before.revisionPairSha256, candidatePairSha256:after.revisionPairSha256 };
+  });
+  const changedRouteIds = routes.filter(route => route.status !== "stable").map(route => route.id);
+  const controlReceiptSha256 = control.receiptSha256 ?? digest({
+    schema:control.schema,mapId:control.mapId,routes:control.routes,complete:control.complete,
+    missingAssemblies:control.missingAssemblies,unresolvedDependencies:control.unresolvedDependencies,
+  });
+  const candidateReceiptSha256 = candidate.receiptSha256 ?? digest({
+    schema:candidate.schema,mapId:candidate.mapId,routes:candidate.routes,complete:candidate.complete,
+    missingAssemblies:candidate.missingAssemblies,unresolvedDependencies:candidate.unresolvedDependencies,
+  });
+  return { schema:"avensky-installed-transport-comparison-v1", mapId:control.mapId,
+    control:{revision:control.revision ?? null,mapSha256:control.mapSha256 ?? null,receiptSha256:controlReceiptSha256,
+      complete:control.complete},
+    candidate:{revision:candidate.revision ?? null,mapSha256:candidate.mapSha256 ?? null,
+      receiptSha256:candidateReceiptSha256,complete:candidate.complete},
+    compatible:control.complete && candidate.complete && changedRouteIds.length === 0,
+    wholeMapRevisionChanged:control.mapSha256 !== candidate.mapSha256,
+    transportReceiptChanged:controlReceiptSha256 !== candidateReceiptSha256,
+    changedRouteIds, routes,
+    limitations:[
+      "Compatibility covers committed transport metadata, generated paint and static discovery cards only.",
+      "It does not prove native collision, rendered appearance, driving, multiplayer or device performance.",
+    ] };
+}
+
 // Materialize only the trusted first-party generator source at the same commit as the map.
 // Each invocation gets a separate module URL, including its transitive TS and JSON imports.
 export async function installedTransportDependencyReceipt(revision) {
@@ -220,9 +283,14 @@ export async function installedTransportDependencyReceipt(revision) {
 
 if (import.meta.main) {
   const args = process.argv.slice(2);
-  if (args.length !== 1)
-    throw Error("Usage: node scripts/assets/installed_transport_dependencies.mjs <40-char-commit>");
-  const report = await installedTransportDependencyReceipt(...args);
+  const comparing = args[0] === "--compare";
+  if ((!comparing && args.length !== 1) || (comparing && args.length !== 3))
+    throw Error("Usage: node scripts/assets/installed_transport_dependencies.mjs <40-char-commit>\n" +
+      "   or: node scripts/assets/installed_transport_dependencies.mjs --compare <control-commit> <candidate-commit>");
+  const report = comparing
+    ? compareTransportDependencyReceipts(await installedTransportDependencyReceipt(args[1]),
+      await installedTransportDependencyReceipt(args[2]))
+    : await installedTransportDependencyReceipt(args[0]);
   console.log(JSON.stringify(report, null, 2));
-  if (!report.complete) process.exitCode = 1;
+  if (comparing ? !report.compatible : !report.complete) process.exitCode = 1;
 }
