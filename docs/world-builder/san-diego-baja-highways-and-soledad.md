@@ -2811,3 +2811,46 @@ The exit-grade script and its test use the receiver-fit geometry helpers.
 Sixteen offline tests passed on Node 24. The measurements describe authored
 game-space surfaces. Native wheel contact, surveyed elevations, staged
 driving and physical-device acceptance remain open.
+
+### Full-footprint upstream transition envelope
+
+Road Integration added the source-only
+`south-bay-i5-sr905-upstream-transition-envelope-v1` gate after Independent
+Validation reproduced the raised fitted ramp. The gate retains current-main
+world `f786ff72879b2acc134aae3755ae703cfd0e4f34`, directed connection
+`south-bay-i5-sr905-control-v1:i5-to-sr905`, collision overlay
+`09c56630774320a0aaeaee809fdc0ecb1e0ecf05619e0a7b4fc32d20e071c7aa`
+and navigation overlay
+`bfdf291f13e739fc34660d3c0f8d4f81560fac94b408ee4b7bb1d32c4ca167e0`.
+
+Instead of sampling only the GPS centerline, the tool clips every fitted
+receiver/ramp triangle against every I-5 triangle. It evaluates the height
+difference at all clipped polygon vertices, projects those full-footprint
+samples onto incoming lane 3600, and computes how far upstream a future tie
+must begin to stay at or below the selected longitudinal grade.
+
+| Raised pavement over I-5 | Shared plan area | Full-width vertices | Limiting rise | Required start before lane end at 12% |
+| --- | ---: | ---: | ---: | ---: |
+| West SR-905 receiver | 359.869942 m² | 15 | 0.645855 m | 18.156517 m |
+| Fitted exit ramp | 164.874913 m² | 17 | 0.581968 m | 12.053001 m |
+
+The receiver first reaches the incoming centerline 6.282318 m before the lane
+end. The limiting envelope therefore starts 18.156517 m before that end, at
+game X/Z `(1075.685600, 2098.784627)`, rather than attempting a tie inside the
+already raised overlap. Tightening the design screen to 8% moves the required
+start farther upstream. The grade cap is an explicit disposable design input;
+it is not a surveyed legal standard or an accepted road level.
+
+Reproduce on Node 24:
+
+```sh
+node frontend/scripts/i5-sr905-transition-envelope.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
+node --test frontend/scripts/i5-sr905-{transition-envelope,exit-grade,profiled-navigation,mouth-alignment,mouth-profile,receiver-fit,support-footprint,road-release}.test.mjs
+```
+
+All 18 focused offline tests passed. This milestone fixes the minimum source
+envelope for the next disposable apron generator; it does not create or install
+that apron. The generator must next preserve both carriageway boundaries,
+verify lateral slope and gore/barrier clearance, and retain the named directed
+connection before native replay. Survey datum, deck level, legal turn review,
+native stock-BRZ contact, staging, multiplayer and physical devices remain open.
