@@ -1,3 +1,5 @@
+import { furnishings, furnishingFor } from "./furnishing.ts";
+import { furnishingConflict } from "./furnishingClearance.ts";
 import { cargoQuayFreeboard, harborVesselFit, mooredHarborVessel } from "./harborVessel.ts";
 import { isWaterRegion, waterSurfaceAt } from "./waterRegions.ts";
 import { snapKitSockets } from "../mapKit/sockets.ts";
@@ -124,6 +126,7 @@ export const sceneKits: SceneKit[] = [
     use: "Reserve a clear 281 × 360 m site for the mall and its outdoor apron. Set Y to the ground-floor elevation. The two main entrances face local +Z and −Z; the upper gallery is 5.5 m above the ground floor.",
     members: [at("prefab-shopping-mall-galleria", 0, 0)],
   },
+  ...furnishings,
 ];
 
 /** Leaf areas keep each sampled prop's authored height, scale and material settings. */
@@ -165,7 +168,7 @@ export function sceneTemplate(base: WorldLayout, kitId: string) {
     use: "Place an independent copy from the bottom center of the arrangement. Rotation is relative to the original group." };
 }
 
-export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string | null, origin: V3, yaw = 0, magnetRadius = 0) {
+export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string | null, origin: V3, yaw = 0, magnetRadius = 0, findNearby = false) {
   if (origin.length !== 3 || !origin.every(Number.isFinite) || !Number.isFinite(yaw)) {
     throw Error("Enter a finite position and rotation.");
   }
@@ -210,6 +213,17 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
     }
     return { ...member, id: id + "-" + suffix(member, i), yaw: degrees(yaw + member.yaw), position };
   });
+  const furniture = furnishingFor(kitId);
+  if (furniture) {
+    const conflict = furnishingConflict(furniture, objects, base.objects, origin, yaw);
+    if (conflict && !findNearby) throw Error(conflict);
+    if (conflict) {
+      const suggested = nearbyFurniture(furniture, objects, base.objects, origin, yaw);
+      if (!suggested) throw Error(conflict + " No clear spot within 1 m.");
+      origin = suggested.origin;
+      objects.forEach((o, i) => { o.position = suggested.members[i].position; });
+    }
+  }
   const objectIds = objects.map(o => o.id);
   const updatedGroups = kind ? [...groups, { id, name: template.name, kind, parentId: owner, objectIds }]
     : groups.map(g => g.id === owner ? { ...g, objectIds: [...g.objectIds, ...objectIds] } : g);
@@ -217,4 +231,18 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
     ...((kitId === LOFT_INTERIOR_13 || kitId === CORNER_HOTEL_ACCESS) && !base.objects.length ? { ground: false, repeat: false } : {}),
     objects: [...base.objects, ...objects], groups: updatedGroups });
   return { layout, groupId: kind ? id : owner!, origin, yaw };
+}
+
+// Search only when requested. Keep the floor and orientation fixed, and
+// let the player inspect the proposed anchor before committing the edit.
+function nearbyFurniture(kit: typeof furnishings[number], members: LayoutObject[], existing: LayoutObject[], anchor: V3, yaw: number) {
+  for (const radius of [.25, .5, .75, 1]) {
+    for (let direction = 0; direction < 8; direction++) {
+      const angle = direction * Math.PI / 4;
+      const shift = ([x,y,z]: V3): V3 => [x + radius * Math.cos(angle), y, z + radius * Math.sin(angle)];
+      const moved = members.map(m => ({ ...m, position: shift(m.position) }));
+      const origin = shift(anchor);
+      if (!furnishingConflict(kit, moved, existing, origin, yaw)) return { members: moved, origin };
+    }
+  }
 }
