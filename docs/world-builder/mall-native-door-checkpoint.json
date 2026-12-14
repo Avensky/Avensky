@@ -2,7 +2,21 @@
   "schemaVersion": 1,
   "runId": "mall-ge02-stations-20261214T0727Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-ge02-fitout-20261214T0826Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-inactive-fitout-placement-generator",
+    "leaseExpiresAt": "2026-12-14T09:00:00Z",
+    "worktree": "isolated connector branch; no local Git access",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "2b6a7cec2dd7529e0d33b70c9f739dfb9e0c2301",
+    "ownedPaths": [
+      "scripts/planning/prepare_ge02_fitout.mjs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Generate and test inactive, source-bound fixed-shop fixture placements from frozen PR630 and current registered Loft catalog; no installed map edit or runtime admission."
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
