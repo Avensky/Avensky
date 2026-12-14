@@ -1252,3 +1252,34 @@ This is offline evidence for authored resource identity. Road Integration
 owns the reported height hold at 3600 → 4290. Independent Validation can
 replay the receipt on its replacement. The existing capture operator owns
 cold/warm playable-block frame pacing and texture measurements.
+
+### On-demand committed transport detail
+
+Assets parent `0a6d12ef5e72f8898ffdc966a8e02e5300dd7a28`. Static
+transport discovery cards remain bounded SVG and summary metadata. A caller can
+now request one card's trusted placement ID and receive only that placement's
+committed visual/collider definition pair, transformed bounds, role and 512 m
+coverage. Arbitrary route or placement IDs fail closed. A visual-only markings
+selection returns no collider instead of inventing one.
+
+```sh
+node --test scripts/assets/test_installed_transport_dependencies.mjs \
+  scripts/assets/test_horton_model_inventory.mjs
+node scripts/assets/installed_transport_dependencies.mjs --detail \
+  f786ff72879b2acc134aae3755ae703cfd0e4f34 \
+  internacional-deck
+```
+
+All 17 focused transport/resource tests passed on Node 24.24.0. The selected
+Internacional surface is `bi-internacional-approach-0`; its detail receipt
+SHA-256 is
+`e4dd39c159c4bd176cc4622b034dfd51ef0405abf6e999facd996c6ff1eb2da8`.
+The visual and collider definition hashes remain distinct and revision-bound.
+
+The detail path reads committed public source metadata only. It does not load
+GLB, texture or licensed bytes, initialize a renderer, register a catalog item,
+allocate native collision or change production. Runtime visual quality,
+decoded sharing, draw calls, memory, frame pacing and gameplay remain separate
+gates. The next Assets action is to rerun the visual/collider/resource
+comparison on Road Integration's replacement for the current profiled-height
+hold, then hand its exact receipt to Independent Validation.

@@ -288,6 +288,43 @@ export function transportDependencyReceipt(world, cityRoadPaint, specs = install
     ] };
 }
 
+// Resolve one trusted committed placement after a lightweight discovery-card
+// selection. This returns source metadata only; model/texture bytes and runtime
+// renderer or collider allocation remain outside the audit process.
+export function transportDependencyDetail(world, receipt, routeId, placementId) {
+  assert.equal(receipt.schema, "avensky-installed-transport-dependencies-v1");
+  assert.equal(receipt.mapId, world.map_id);
+  const route = receipt.routes.find(entry => entry.id === routeId);
+  assert.ok(route, "unknown transport route: " + routeId);
+  const target = placementId ?? route.discoveryCard.detailTargetId;
+  assert.ok(route.placementIds.includes(target), "detail target outside transport route: " + target);
+  const object = world.authored_layout.objects.find(entry => entry.id === target);
+  assert.ok(object, "missing transport detail target: " + target);
+  const visualSha256 = digest(["avensky-installed-transport-visual-resource-v1",
+    visualResourceDefinition(object)]);
+  const visual = route.resources.visualDefinitions.filter(entry => entry.placementIds.includes(target));
+  assert.equal(visual.length, 1, "expected one visual definition for detail target");
+  assert.equal(visual[0].revisionSha256, visualSha256);
+  const collider = route.resources.colliderDefinitions.filter(entry => entry.placementIds.includes(target));
+  assert.ok(collider.length <= 1, "expected at most one collider definition for detail target");
+  const colliderSha256 = hasEnabledCollision(object)
+    ? digest(["avensky-installed-transport-collider-resource-v1",
+      colliderResourceDefinition(object)]) : null;
+  assert.equal(collider.length, colliderSha256 ? 1 : 0);
+  if (colliderSha256) assert.equal(collider[0].revisionSha256, colliderSha256);
+  return { schema:"avensky-transport-dependency-detail-v1", source:"committed-metadata-only",
+    routeId:route.id, routeLabel:route.label, placementId:target, role:role(object),
+    bounds:bounds(object), coverage:route.coverage,
+    visual:{revisionSha256:visualSha256, sharedInstances:visual[0].instances,
+      definition:visualResourceDefinition(object)},
+    collider:colliderSha256 ? {revisionSha256:colliderSha256,
+      sharedInstances:collider[0].instances, definition:colliderResourceDefinition(object)} : null,
+    limitations:[
+      "Detail contains committed source metadata only; no model or texture bytes were loaded.",
+      "It does not prove rendered quality, native collision, draw calls, memory, frame time or gameplay.",
+    ] };
+}
+
 /** Compare exact resource receipts without treating unrelated whole-map edits as asset changes. */
 export function compareTransportDependencyReceipts(control, candidate) {
   assert.equal(control?.schema, "avensky-installed-transport-dependencies-v1");
@@ -389,6 +426,13 @@ export function installedTransportDependencyReceipt(revision) {
   });
 }
 
+export function installedTransportDependencyDetail(revision, routeId, placementId) {
+  return withInstalledTransportSource(revision, ({world, cityRoadPaint}) => {
+    const receipt = transportDependencyReceipt(world, cityRoadPaint);
+    return transportDependencyDetail(world, receipt, routeId, placementId);
+  });
+}
+
 // Apply only the road owner’s named support replacements to a disposable view.
 export function compareReceiverAssets(world, cityRoadPaint, release, fit) {
   assert.equal(release.mapId, world.map_id);
@@ -478,7 +522,11 @@ export function installedReceiverAssetComparison(revision, release, fit, profile
 
 if (import.meta.main) {
   const args = process.argv.slice(2);
-  if (args[0] === "--receiver") {
+  if (args[0] === "--detail") {
+    assert.ok(args.length === 3 || args.length === 4,
+      "Usage: --detail <40-char-commit> <route-id> [placement-id]");
+    console.log(JSON.stringify(await installedTransportDependencyDetail(args[1], args[2], args[3]), null, 2));
+  } else if (args[0] === "--receiver") {
     assert.ok(args.length === 3 || args.length === 4, "Usage: --receiver <road-release.json> <receiver-fit.json> [profiled-navigation.json]");
     const release = JSON.parse(readFileSync(args[1], "utf8"));
     const fit = JSON.parse(readFileSync(args[2], "utf8"));

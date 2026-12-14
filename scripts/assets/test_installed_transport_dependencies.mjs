@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compareReceiverAssets, compareTransportDependencyReceipts, profiledLaneAssets, transportDependencyReceipt } from "./installed_transport_dependencies.mjs";
+import { compareReceiverAssets, compareTransportDependencyReceipts, profiledLaneAssets, transportDependencyDetail, transportDependencyReceipt } from "./installed_transport_dependencies.mjs";
 
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const base = (id, overrides={}) => ({ id, name:id, piece:"terrain-grid", position:[510,2,-2], size:[8,2,8],
@@ -105,6 +105,33 @@ test("the card uses bounded static markup and includes parts outside the nominal
   assert.equal(route.coverage.maxCell[0], 2);
   assert.match(route.discoveryCard.thumbnailSvg, /^<svg /);
   assert.doesNotMatch(route.discoveryCard.thumbnailSvg, /script|href|image/i);
+});
+
+test("static cards resolve exactly one trusted detail definition on demand", () => {
+  const source = world(), original = structuredClone(source);
+  const receipt = transportDependencyReceipt(source, noPaint, [spec]);
+  const card = receipt.routes[0].discoveryCard;
+  assert.equal(JSON.stringify(card).includes("definition"), false,
+    "discovery stays on the bounded static card contract");
+  const detail = transportDependencyDetail(source, receipt, spec.id);
+  assert.equal(detail.routeId, spec.id);
+  assert.equal(detail.placementId, card.detailTargetId);
+  assert.equal(detail.role, "surface");
+  assert.equal(detail.source, "committed-metadata-only");
+  assert.equal(detail.visual.sharedInstances, 2,
+    "the selected surface reuses the parapet's identical immutable definition");
+  assert.equal(detail.collider.sharedInstances, 2);
+  assert.equal(JSON.stringify(detail).includes(".glb"), false);
+  assert.deepEqual(source, original);
+
+  const markings = transportDependencyDetail(source, receipt, spec.id, "test-mark");
+  assert.equal(markings.role, "markings");
+  assert.equal(markings.collider, null,
+    "visual-only paint cannot fabricate a native collider definition");
+  assert.throws(() => transportDependencyDetail(source, receipt, spec.id, "foreign-placement"),
+    /outside transport route/);
+  assert.throws(() => transportDependencyDetail(source, receipt, "unknown-route"),
+    /unknown transport route/);
 });
 
 test("a route absent at an older revision has no fabricated card or dependency pair", () => {
