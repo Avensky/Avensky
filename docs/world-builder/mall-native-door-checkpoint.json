@@ -2,7 +2,14 @@
   "schemaVersion": 1,
   "runId": "mall-ge02-sweep-20261214T0427Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-ge02-motion-20261214T0526Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-authoritative-tick-motion-envelope",
+    "leaseExpiresAt": "2026-12-14T06:10:00Z",
+    "worktree": "isolated GitHub branch transaction; no local checkout",
+    "pullRequest": 625
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "1999276c556ef94037a1383e82f932031f7e913ec7154e7b1052ade3432ad0a4",
   "centerAcceptanceChanged": false,
@@ -28,8 +35,8 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Previous native fixture CI passed. New continuous interval sweep tests authored; Rust not installed locally, exact-head CI pending.",
-  "next": "Inspect focused ge02_door CI on the new head; fix any failure before progressing. Then implement server-authoritative walking reach and moving actor coverage, with real frame clearance and snapshots/persistence still open.",
+  "testStatus": "Stationary continuous obstruction exact-head CI passed; next moving-obstacle envelope fixture claimed.",
+  "next": "Implement tick-bound all-solid displacement coverage, including conservative walker translation and vehicle motion; no production room admission.",
   "releaseGate": "Draft; no production call, private upload, activation, staging delivery or center gate change.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
   "implementationRevision": "a98eeb33f7ca616194b8a38ccbb66f12d14d18f3",
@@ -103,7 +110,7 @@
       "kind": "native synthetic fixture"
     },
     "continuousSweep": {
-      "kind": "source authored; native test pending",
+      "kind": "native synthetic fixture passed",
       "stationaryIntervalOnly": true,
       "algorithm": "midpoint shape-distance lower bound via maximum angular displacement, bounded subdivision, fail closed",
       "tests": "transformed placements, second logical walker, invalid capsule, interior-of-sweep tiny solid with clear endpoints, reverse interval, sensor exclusion, vehicle-sized solid, held motion",
@@ -111,7 +118,14 @@
       "privateActivation": false,
       "movingActorCoverage": false,
       "realFrameClearance": false,
-      "localLimit": "No cargo/rustc; Git host DNS unavailable; exact existing CI runner used."
+      "localLimit": "No cargo/rustc; Git host DNS unavailable; exact existing CI runner used.",
+      "ci": {
+        "head": "1eadc3c1ec1ac5a5c0590787712eb40c845b80d1",
+        "run": 49212618172,
+        "job": 151395725716,
+        "step": "Verify inactive GE02 door binding and synthetic native hinge",
+        "conclusion": "success"
+      }
     }
   },
   "coverage": {
