@@ -442,8 +442,8 @@ export default function LayoutScene() {
         }}
         onClick={(e) => {
           if (e.delta >= 5 || e.button !== 0 || navigation === "pan" || preview) return;
-          e.stopPropagation();
-          if (placing)
+          if (placing) {
+            e.stopPropagation();
             layoutAction(() =>
               useLayoutStore
                 .getState()
@@ -451,7 +451,11 @@ export default function LayoutScene() {
                   [snap(e.point.x, grid), cursor[1], snap(e.point.z, grid)],
                 ),
             );
-          else select(null);
+          } else {
+            // Low authored pieces can sit beneath the construction guide.
+            // Let their pick handlers receive the same click.
+            select(null);
+          }
         }}
       >
         <planeGeometry args={[10000, 10000]} />
