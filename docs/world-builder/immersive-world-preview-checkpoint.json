@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "milestone": "WBE-V1",
+  "runId": "immersive-world-20261214T0410Z",
+  "sourceBase": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+  "mapId": "binational_practice",
+  "mapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+  "claim": {
+    "branch": "feature/world-editor-immersive-preview-20261213",
+    "worktree": "/workspace/scratch/18ba401b80bf/Avensky-immersive-world",
+    "expiresAt": "2026-12-14T06:15:00Z",
+    "trackingIssue": "https://github.com/Avensky/Avensky/issues/622"
+  },
+  "status": "source implemented; focused tests passed; required CI and staging release pending",
+  "files": [
+    {
+      "path": "frontend/src/worldBuilder/components/WorldViewControls.tsx",
+      "sha256": "1e86761809cc12ed4f972f26b5afc2b54a9b43471d1321c0d3b3f6ecea77f95e"
+    },
+    {
+      "path": "frontend/src/worldBuilder/scene/worldViewCamera.ts",
+      "sha256": "51e814183cf2c9a57665697349a4e04c0def51f21e49aa02c67ab25dffe67eff"
+    },
+    {
+      "path": "frontend/src/worldBuilder/scene/EditorOverviewLayer.tsx",
+      "sha256": "6e07d7005da61fc26f4201328ef8d0055a75ef6996d75a455b3c4c0bb965b911"
+    },
+    {
+      "path": "frontend/src/worldBuilder/scene/editorOverview.ts",
+      "sha256": "e4eab6899f9521ac57183fdf1c5ff9a74fdb6414f97d3df9eb38713a35a7311d"
+    },
+    {
+      "path": "frontend/src/worldBuilder/scene/LayoutScene.tsx",
+      "sha256": "18aafb94db2c34c13fef05b625ac6447c36f43f57ac33b6ebec59bd269330691"
+    },
+    {
+      "path": "frontend/src/worldBuilder/scene/LayoutPlan.tsx",
+      "sha256": "ff20a7dd464201368ca8d91161dba994e4da8c2b14caa27afc02534a6f60101d"
+    },
+    {
+      "path": "frontend/src/worldBuilder/panels/LayeredWorldEditor.tsx",
+      "sha256": "a0ae1618160ba3af6c64c9bf8b3d769b6038d22a627bd988214172421fcec67a"
+    },
+    {
+      "path": "frontend/src/worldBuilder/worldWorkspace.css",
+      "sha256": "287122a0707d30e5af19020d27138c204b19a12961773adac32804a2137fd7b9"
+    }
+  ],
+  "validation": {
+    "cameraAndPlanAndViewport": {
+      "command": "node --test tests/world-view-camera.test.mjs tests/world-plan-gestures.test.mjs tests/world-editor-viewport.test.mjs",
+      "passed": 17
+    },
+    "viewControls": {
+      "command": "node --test tests/world-view-controls.test.mjs",
+      "passed": 8
+    },
+    "existingMobileAndLayout": {
+      "command": "node --test --test-concurrency=1 tests/world-editor-mobile.test.mjs tests/world-layout.test.mjs",
+      "passed": 13
+    },
+    "completeSourceOverview": {
+      "command": "node --test tests/world-editor-overview.test.mjs",
+      "passed": 4
+    },
+    "typecheck": {
+      "command": "npm run typecheck",
+      "passed": true
+    },
+    "whitespace": {
+      "command": "git diff --check",
+      "passed": true
+    }
+  },
+  "evidenceBoundaries": {
+    "nativeGameplayAccepted": false,
+    "physicalPhoneAccepted": false,
+    "stagingAccepted": false,
+    "editorCameraLodIsPhysicsResidency": false,
+    "newWorldOrSaveIdentity": false
+  },
+  "releaseGate": {
+    "baselineRun": "https://github.com/Avensky/Avensky/actions/runs/49206090819",
+    "reason": "Frontend publisher failed: [Errno 28] No space left on device",
+    "action": "Recheck host capacity through existing operator maintenance and latest source/CI before authorized staging integration; no repeated failed publish attempts or blind release deletion"
+  },
+  "independentLanes": [
+    "Native IW1 PR626",
+    "Mall GE02 PR625",
+    "Asset LOD PR627",
+    "Road and urban access pipelines"
+  ],
+  "nextAction": "Complete required PR checks and source handoff; after capacity gate clears, merge approved UI source and verify exact staged revisions, phone framing/touch/GPU traces and same-world acceptance."
+}
