@@ -23,6 +23,8 @@ export type StreetAccessSelection = {
   driveway: StreetAccessConnection;
 };
 
+export class AmbiguousStreetAccessError extends Error {}
+
 export const streetAccessKits = [2, 4, 6].map(lanes => ({
   id: "street-access-" + lanes,
   name: lanes === 2 ? "Local street · 2 lanes" : "Arterial · " + lanes + " lanes",
@@ -135,7 +137,7 @@ export function selectedStreetAccess(
       if (driveway) matches.push({ groupId: group.id, memberIds: [...group.objectIds], driveway });
     } catch { /* A parent or edited group is not a complete street-access placement. */ }
   }
-  if (matches.length > 1) throw Error("Selected street belongs to multiple complete street-access groups.");
+  if (matches.length > 1) throw new AmbiguousStreetAccessError("Selected street belongs to multiple complete street-access groups.");
   return matches[0];
 }
 

@@ -17,6 +17,7 @@ import { layoutAction, useLayoutStore } from "../state/layoutStore";
 import { SpawnInspector } from "./SpawnInspector";
 import { CARRIER,DESTROYER } from "../generation/harborPieces";
 import { TransportInspector } from "./TransportInspector";
+import { StreetDrivewayDetails } from "./StreetDrivewayDetails";
 import { CoastalGenerator } from "./CoastalGenerator";
 export function LayoutInspector({
   planOnly,
@@ -227,6 +228,8 @@ export function LayoutInspector({
                   layoutAction(() => s.update({ name: e.currentTarget.value }))
                 }
               />
+              {s.doc && item.piece.startsWith("section-street-") &&
+                <StreetDrivewayDetails doc={s.doc} streetId={item.id} />}
               <h3>
                 Position <small>metres · base elevation</small>
               </h3>

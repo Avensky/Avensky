@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createServer } from "vite";
+import { emptyLayout, layoutJSON, parseLayoutText } from "../src/worldBuilder/document/layoutDocument.ts";
+import { placeSceneKit } from "../src/worldBuilder/generation/sceneKits.ts";
+
+test("Object Details renders the reopened street entrance and handles overlapping groups", async () => {
+  const vite = await createServer({ configFile:false, appType:"custom",
+    optimizeDeps:{noDiscovery:true}, server:{middlewareMode:true, hmr:false, ws:false, watch:null}, logLevel:"error" });
+  try {
+    const { StreetDrivewayDetails } = await vite.ssrLoadModule("/src/worldBuilder/panels/StreetDrivewayDetails.tsx");
+    const placed = placeSceneKit(emptyLayout("driveway-details"), "street-access-2", null, [100,4,200], 37);
+    const doc = parseLayoutText(layoutJSON(placed.layout));
+    const group = doc.groups.find(g => g.id === placed.groupId);
+    const streetId = doc.objects.find(o => o.piece === "section-street-2").id;
+    const render = (layout, id) => renderToStaticMarkup(createElement(StreetDrivewayDetails, {doc:layout, streetId:id}));
+    const saved = layoutJSON(doc);
+    const details = render(doc, streetId);
+    assert.ok(details.includes('data-connection-id="' + streetId + ':driveway"'));
+    assert.match(details, /6\.4 m wide · Heading 127\.0°/);
+    assert.match(details, /X 103\.16 · Y 4\.00 · Z 197\.62 m/);
+    assert.equal(render(doc, "missing"), "");
+    assert.equal(render({...doc, groups:[]}, streetId), "");
+    const ambiguous = render({...doc, groups:[group, {...group, id:"second-owner"}]}, streetId);
+    assert.match(ambiguous, /Multiple groups claim this driveway/);
+    assert.doesNotMatch(ambiguous, /data-connection-id/);
+    assert.equal(layoutJSON(doc), saved);
+  } finally {
+    await vite.close();
+  }
+});
