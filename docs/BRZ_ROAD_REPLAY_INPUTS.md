@@ -228,3 +228,43 @@ Node 24 passed nine focused tests. The comparison printed its receipt and exited
 probe, focused test and this checkpoint. Road Integration owns the separate
 exit footprint. Repeat the two full approaches on its next eligible geometry.
 Physical DR-01 input capture and authoritative driving/recovery remain pending.
+
+### Stock BRZ on the outer shoulder
+
+Vehicle parent `77f21214d3e1f6303568116c32f02c9abf04d6d1`, road generator
+`d875f4120e3ff4b09f2ec7bcdcb266a190087437`, world
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`. The additional argument
+selects only the digest-bound outer shoulder as an overlay on the fitted
+receiver. The full-width apron supplies the original sampling stations.
+Both variants use the same 6.254 m chord joining the shoulder end midpoints.
+
+| Upright Rapier query | Fitted receiver | With shoulder |
+| --- | ---: | ---: |
+| Midline poses beyond droop, forward | 0 / 64 | 57 / 64 |
+| Midline poses beyond droop, reverse-facing | 0 / 64 | 57 / 64 |
+| Worst droop margin, forward / reverse-facing | +62.72 / +62.97 mm | −88.29 / −98.54 mm |
+| Minimum reported chassis cast distance, either orientation | 0 m (west receiver) | 0 m (shoulder) |
+
+All four wheels returned support rays at all 64 stations in both configurations
+and orientations. On the two previously recorded 225-station approaches,
+lane 3600 and lane 3602 each retained 17 forward and 18 reverse-facing
+poses beyond reach. Their worst deficits also matched the fitted baseline.
+The reach calculation fixes the body upright at nominal sag. A zero-distance
+chassis query does not measure penetration depth or establish a driven strike.
+
+Using the source and dependency setup above, regenerate the four prior inputs
+with ROAD_TOOLS at the generator revision in this section, then run:
+
+```sh
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-transition-apron.mjs \
+  f786ff72879b2acc134aae3755ae703cfd0e4f34 --outer-shoulder) > shoulder.json
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs "$REPLAY_SOURCE" receiver-fit.json \
+  profiled-navigation.json exit-grade.json transition-apron.json shoulder.json
+```
+
+Ten focused tests passed. The comparison printed its receipt and exited 1 on
+the candidate support screen. Changed files are the probe, its focused test,
+and this checkpoint. Road Integration owns the connected taper and clearance
+review. Repeat these matched stock-BRZ queries on that geometry before an
+authoritative controlled drive. Physical DR-01 capture remains open.

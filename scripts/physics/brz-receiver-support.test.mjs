@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createRequire} from 'node:module';
-import {apronApproach,chassisProbe,droopMarginM,feederApproach,incomingRampChord,recoveryOccupancy,substituteCandidate,supported,withTransitionApron} from './brz-receiver-support.mjs';
+import {apronApproach,chassisProbe,droopMarginM,feederApproach,incomingRampChord,recoveryOccupancy,stripMidline,substituteCandidate,supported,withTransitionApron} from './brz-receiver-support.mjs';
+
+test('oblique shoulder ends retain their individual world-space axle-path midpoints',()=>{
+  const strip={yaw:0,position:[10,4,50],size:[4,2,20],terrain:{columns:2,
+    points:[[-.5,0,-.5],[.5,0,-.5],[-.5,.5,.3],[.5,.75,.5]]}};
+  assert.deepEqual(stripMidline(strip),[{x:10,y:4,z:40},{x:10,y:5.25,z:58}]);
+  assert.throws(()=>stripMidline({...strip,yaw:90}),{code:'ERR_ASSERTION'});
+});
 
 test('full BRZ approach crosses the finite upstream edge before the wheel sweep',()=>{
   const apron={position:[0,0,10],size:[4,1,10],terrain:{points:[[-.5,0,0],[.5,0,0]]}};
