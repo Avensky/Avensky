@@ -3,12 +3,12 @@
   "runId": "mall-ge02-room-preflight-20261214T1526Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": "mall-ge02-room-preflight-20261214T1526Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-effective-room-preflight",
-    "leaseExpiresAt": "2026-12-14T16:10:00Z",
-    "worktree": "isolated remote PR625 branch; local git DNS and Rust unavailable",
-    "pullRequest": 625
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -62,7 +62,11 @@
       "originalSvgSourceBytes": 1129,
       "nativeMetrics": null,
       "ownerHandoff": "Issue #622 / PR626; measure actual texture allocation, draw calls and room/floor residency; keep legacy guard."
-    }
+    },
+    "currentPR": 626,
+    "currentHead": "b5957fbec464bcdc7a00ec3f06707a2d9013958f",
+    "nativeInstalledEviction": false,
+    "scope": "Separate IW1 claimed work; no edits. Authored baseline 2468 objects, 20468 complexity units / 20480 guard; mall anchor 167 objects and 2395 authored units in prior offline report; not native collider capacity."
   },
   "assetFileCounts": {
     "originalTriangles": 439553,
@@ -71,17 +75,14 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Offline exact private source lighting geometry; four mount envelopes passed; seven controls passed. No engine lighting or native acceptance.",
-  "next": "Advance GE02 authenticated room admission, actual two-sided walking reach and authoritative all-actor obstruction collection; integrate selected fixtures, sign textures and lights only under inactive candidate gate; native threshold, two-client snapshots and reconnect then exact staging review. Preserve original temporary leaf and finished facade/opening target as separate gate.",
+  "testStatus": "Previous exact storefront head placement/server workflow 49309989249 passed including inactive GE02 native fixture step. New room preflight regression authored; no local Rust or native execution, exact-head CI pending.",
+  "next": "Read exact new-head CI, fix any regression, then bind measured station receipt and candidate collider ownership to room preflight; collect all authoritative walking and vehicle swept bounds without changing installed world; native threshold, two-client state snapshots/reconnect and staged shared-world route gates remain open.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "52da20fea9a62ac7e18510e7a6df0cc5ce8ca41f",
-  "libraryWrite": {
-    "status": "authoritative repo checkpoint; existing Library progress links to PR625; current coverage v2 unchanged (one program-freeze gate only)",
-    "fallback": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json"
-  },
+  "implementationRevision": "0c56fa4e8ec78143d77ebb7e7076319fdadf586d",
+  "libraryWrite": "Branch ledger is authoritative for GE02 implementation; current Library progress and coverage read; coverage unchanged; no private files published.",
   "latestMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-  "lastCompletedAction": "Generated original fixed GE02 storefront fascia/category graphics and exact private source-plane clearance audit; local full CLI, seven controls, two XML parses and deterministic repeat passed; exact source blob verified. Not registered or native accepted.",
+  "lastCompletedAction": "Added inactive effective-room, placement and connected-walker preflight and connected it to existing authoritative Hub reach in test-only GE02 module. Source readback verified; native execution pending.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -681,6 +682,50 @@
       "deployedRevision": null,
       "nativeAccepted": false,
       "activation": false
+    },
+    "roomPreflight": {
+      "kind": "test-only source implementation and authored synthetic room regression; not private native acceptance",
+      "sourceCommit": "0c56fa4e8ec78143d77ebb7e7076319fdadf586d",
+      "sourcePath": "avenlab-server/src/world/shopping_mall_door.rs",
+      "sourceGitBlob": "bb298b99f11efe0dbb98ccc9152b9c34aaa1a3e9",
+      "sourceReadbackVerified": true,
+      "previousHead": "8b6db5e8d0ca0111c2af22de342f504335782b2c",
+      "previousPlacementCI": {
+        "run": 49309989249,
+        "conclusion": "success",
+        "nativeFixtureStep": "success"
+      },
+      "sourceMapId": "binational_practice",
+      "currentMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "sourceMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+      "ownerId": "south-bay-plaza-bonita-mall",
+      "candidateManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+      "checksAuthored": [
+        "current room numeric ID and effective server map revision",
+        "connected logical walker and taxi exclusion",
+        "unique authored placement and original shell source SHA",
+        "candidate door/manifest/static revision match",
+        "non-repeating map and canonical unscaled solid placement",
+        "authored anchor + yaw applied once to hinge",
+        "three transforms; wrong room/map/revision/owner and disconnected actor reject",
+        "existing native reach adapter is called only after guards"
+      ],
+      "limitations": [
+        "No local cargo/rustc; repository git DNS unavailable; remote isolated PR branch used. CI runs pending; no new test pass claimed.",
+        "Synthetic fixture metadata assembled in test from public original placement; not verified private installation, not a positive end-to-end door motion or network authentication test.",
+        "Module remains cfg(test). Source preflight does not establish live collider ownership, station receipt binding, authenticated transport identity, complete all-actor motion, native threshold clearance, snapshot/reconnect, or safe private candidate activation.",
+        "No changed map, authored caps, source registration, save identities, staging or coverage acceptance."
+      ],
+      "ciAtSourceHead": [
+        49322463977,
+        49322463999,
+        49322464070
+      ],
+      "nativeRevision": null,
+      "deployedRevision": null,
+      "nativeAccepted": false,
+      "activation": false
     }
   },
   "coverage": {
@@ -694,7 +739,11 @@
     "programHead": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
     "note": "Current saved v2 ledger exact hash verified; 1/253 passed, 252 pending, 0/23 accepted; unchanged by sign candidate.",
     "acceptedCenters": 0,
-    "totalGates": 253
+    "totalGates": 253,
+    "requiredCenters": 23,
+    "gatesPassed": 1,
+    "gatesPending": 252,
+    "source": "Current Library coverage schema v2; PR630 program freeze only; no acceptance change in this run"
   },
   "completedSourceClaim": {
     "runId": "mall-ge02-stations-20261214T0727Z",
@@ -815,5 +864,14 @@
     "released": true,
     "status": "completed-inactive-original-sign-source-audit",
     "implementationRevision": "52da20fea9a62ac7e18510e7a6df0cc5ce8ca41f"
+  },
+  "completedRoomPreflightClaim": {
+    "runId": "mall-ge02-room-preflight-20261214T1526Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-effective-room-preflight",
+    "leaseExpiresAt": "2026-12-14T16:10:00Z",
+    "worktree": "isolated remote PR625 branch; local git DNS and Rust unavailable",
+    "pullRequest": 625,
+    "status": "source-implemented-readback-verified; CI pending"
   }
 }
