@@ -1,6 +1,32 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {substituteCandidate,supported} from './brz-receiver-support.mjs';
+import {createRequire} from 'node:module';
+import {chassisProbe,substituteCandidate,supported} from './brz-receiver-support.mjs';
+
+test('stock BRZ chassis sweep measures known floor clearance and detects a side obstruction', async () => {
+  const R = createRequire(new URL('../../frontend/package.json',import.meta.url))('@dimforge/rapier3d-compat');
+  await R.init();
+  const world = new R.World({x:0,y:0,z:0});
+  function box(id, x, y, hx, hy, hz) {
+    const body = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(x,y,0));
+    body.userData = {id};
+    world.createCollider(R.ColliderDesc.cuboid(hx,hy,hz),body);
+  }
+  try {
+    box('floor',0,-1,5,1,5);
+    world.step();
+    const probe = chassisProbe(R,0);
+    const flat = probe(world,0,0,0);
+    assert.equal(flat.owner,'floor');
+    assert.ok(Math.abs(flat.clearanceM - .545) < .001);
+    assert.equal(probe(world,10,0,0),null);
+    box('obstruction',.8,.5,.05,.5,.1);
+    world.step();
+    const blocked = probe(world,0,0,0);
+    assert.equal(blocked.owner,'obstruction');
+    assert.equal(blocked.clearanceM,0);
+  } finally { world.free(); }
+});
 
 test('stationary recovery rays require a nearby upward surface and a nonzero travel distance',()=>{
   const hit={toi:2,y:0,normalY:1};

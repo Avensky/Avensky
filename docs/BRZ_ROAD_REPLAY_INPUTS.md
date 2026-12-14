@@ -61,3 +61,24 @@ support-ray measurements. Chassis clearance, dynamic wheel loads, control
 response and recovery during movement remain open. The vehicle tester's next
 step is the original human steering/tap capture, then a matched authoritative
 replay on a native runner. Two-player towing remains behind that gate.
+
+### Stock BRZ chassis clearance at stationary recovery poses
+
+Driving parent `5dddb7cfa9cb9567028ca59d48579dd2e25fd112`. The support tool
+now sweeps the stock chassis cuboid straight down at each supported pose.
+It uses BRZ half extents (0.89, 0.35, 2.12) m, the heading of the synthetic
+chord, and nominal sag with the body origin 0.895 m above the center-ray hit.
+The first fixed collider touched determines the vertical clearance.
+
+| Facing | Poses per variant | Control minimum | Receiver-fit minimum |
+| --- | ---: | ---: | ---: |
+| Toward 4158 | 135 | 451.4 mm | 460.7 mm |
+| Toward 4290 | 135 | 451.0 mm | 460.7 mm |
+
+All four minima hit `bi-sr905-0`. The report includes the witness coordinates.
+Run the two Node commands above with the same inputs and Rapier installed in
+both frontends. Three focused tests passed, including known flat clearance,
+an empty sweep and an obstruction at the chassis edge. The fixture covers
+fixed geometry and upright poses. Dynamic pitch, roll, suspension loads,
+occupied vehicles and physical control response require a native replay.
+The physical-control tester owns the next keyboard steering/tap capture.

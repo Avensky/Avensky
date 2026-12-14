@@ -33,11 +33,27 @@ export function supported(hit, roadY) {
   return Boolean(hit && hit.toi > .01 && hit.normalY > .7 && Math.abs(hit.y-roadY) < .8);
 }
 
+// Upright base BRZ at nominal sag. Pinned vehicle_setup.rs and the
+// wheel-mount equilibrium in vehicle_state.rs define this synthetic pose.
+export function chassisProbe(R, heading) {
+  const shape = new R.Cuboid(.89, .35, 2.12);
+  const rotation = {x:0, y:Math.sin(heading/2), z:0, w:Math.cos(heading/2)};
+  const bodyHeight = .33 - (-.33) + .18 + .12 - .065;
+  return (world, x, roadY, z) => {
+    const hit = world.castShape({x, y:roadY+bodyHeight, z}, rotation, {x:0,y:-1,z:0},
+      shape, 2, true, undefined, undefined, undefined, undefined, c => c.parent().isFixed());
+    if (!hit) return null;
+    return {clearanceM:hit.toi, owner:hit.collider.parent().userData.id};
+  };
+}
+
 function probe(world,R,start,end) {
   const length = Math.hypot(end.x-start.x,end.z-start.z);
   const dx = (end.x-start.x)/length, dz = (end.z-start.z)/length;
   const intervals = Math.ceil(length/.1);
   let supportedPoses = 0, peakAxleHeightDifferenceM = null;
+  const chassis = chassisProbe(R, Math.atan2(dx,dz));
+  let chassisSamples = 0, minimumChassis = null;
   const wheels = [['frontMinusX',-.84,1.38],['frontPlusX',.84,1.38],['rearMinusX',-.89,-1.22],['rearPlusX',.89,-1.22]];
   const owners = Object.fromEntries(wheels.map(([name])=>[name,{}]));
   const cast = (x,y,z) => {
@@ -61,11 +77,17 @@ function probe(world,R,start,end) {
     }
     if (center && hits.every(hit=>supported(hit,center.y))) {
       supportedPoses++;
+      const hit = chassis(world,x,center.y,z);
+      if (hit) {
+        chassisSamples++;
+        if (!minimumChassis || hit.clearanceM < minimumChassis.clearanceM)
+          minimumChassis = {...hit,x,z};
+      }
       peakAxleHeightDifferenceM=Math.max(peakAxleHeightDifferenceM ?? 0,
         Math.abs(hits[0].y-hits[1].y),Math.abs(hits[2].y-hits[3].y));
     }
   }
-  return {lengthM:length,poses:intervals+1,supportedPoses,peakAxleHeightDifferenceM,owners};
+  return {lengthM:length,poses:intervals+1,supportedPoses,chassisSamples,minimumChassis,peakAxleHeightDifferenceM,owners};
 }
 
 export async function compareSupport(sourceRoot, receipt) {
@@ -105,7 +127,8 @@ if (import.meta.main) {
   console.log(JSON.stringify(report,null,2));
   for (const variant of [report.control,report.candidate]) {
     for (const pose of [variant.forward,variant.reverseFacing]) {
-      if (pose.supportedPoses !== pose.poses) process.exitCode=1;
+      if (pose.supportedPoses !== pose.poses || pose.chassisSamples !== pose.poses ||
+          !(pose.minimumChassis?.clearanceM > 0)) process.exitCode=1;
     }
   }
 }
