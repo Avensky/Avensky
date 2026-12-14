@@ -33,6 +33,36 @@ test("metadata-only route receipts separate visual and collision revisions", () 
   assert.equal(a.authored.terrainTriangles,6);
   assert.deepEqual(a.missingRoles,[]);
   assert.equal(JSON.stringify(a.discoveryCard).includes(".glb"),false);
+  assert.equal(a.resources.schema,"avensky-installed-transport-resources-v1");
+  assert.equal(a.resources.measured.visualInstances,4);
+  assert.equal(a.resources.measured.placementVisualInstances,4);
+  assert.equal(a.resources.measured.generatedPaintInstances,0);
+  assert.equal(a.resources.measured.colliderInstances,3);
+});
+
+test("immutable definitions are counted separately from placement instances", () => {
+  const source = world();
+  const repeated = structuredClone(source.authored_layout.objects[0]);
+  repeated.id = "test-surface-copy";
+  repeated.position = [1030,2,510];
+  repeated.yaw = 90;
+  source.authored_layout.objects.push(repeated);
+  const receipt = transportDependencyReceipt(source,noPaint,[spec]);
+  const route = receipt.routes[0];
+  const visual = route.resources.visualDefinitions.find(resource =>
+    resource.placementIds.includes("test-surface"));
+  const collider = route.resources.colliderDefinitions.find(resource =>
+    resource.placementIds.includes("test-surface"));
+  assert.deepEqual(visual.placementIds,["test-parapet","test-surface","test-surface-copy"]);
+  assert.equal(visual.instances,3);
+  assert.deepEqual(collider.placementIds,["test-parapet","test-surface","test-surface-copy"]);
+  assert.equal(collider.instances,3);
+  assert.equal(route.resources.measured.visualInstances,5);
+  assert.equal(route.resources.measured.colliderInstances,4);
+  assert.equal(receipt.measured.visualInstances,5);
+  assert.equal(receipt.measured.colliderInstances,4);
+  assert.equal(receipt.measured.uniqueVisualDefinitions,route.resources.measured.uniqueVisualDefinitions);
+  assert.equal(receipt.measured.uniqueColliderDefinitions,route.resources.measured.uniqueColliderDefinitions);
 });
 
 test("invalid identity and overlapping receipts fail closed while missing roles remain actionable", () => {
@@ -55,6 +85,10 @@ test("generated stripes count as visual dependencies and leave the collision rev
   assert.deepEqual(painted.missingRoles, []);
   assert.deepEqual(painted.paint.explicitPlacementIds, []);
   assert.equal(painted.paint.generated.white.triangles, 1);
+  assert.equal(painted.resources.visualDefinitions.filter(resource =>
+    resource.kind === "generated-road-paint").length,1);
+  assert.equal(painted.resources.measured.visualInstances,baseline.resources.measured.visualInstances+1);
+  assert.equal(painted.resources.measured.generatedPaintInstances,1);
   assert.notEqual(painted.visualRevisionSha256, baseline.visualRevisionSha256);
   assert.equal(painted.colliderRevisionSha256, baseline.colliderRevisionSha256);
   assert.throws(() => transportDependencyReceipt(source, () => ({white:[1],yellow:[]}), [spec]), /triangles/);

@@ -99,6 +99,49 @@ function collisionDefinition(o) {
       visible:o.model.visible,collision:o.model.collision} : undefined };
 }
 
+// Resource definitions deliberately omit placement identity and world transform. This keeps
+// immutable geometry/material/collision definitions distinct from their authored instances.
+function visualResourceDefinition(o) {
+  return { piece:o.piece, size:o.size, color:o.color, terrain:o.terrain, parts:o.parts,
+    road:o.road, model:o.model };
+}
+
+function colliderResourceDefinition(o) {
+  return { piece:o.piece, size:o.size, terrain:o.terrain, road:o.road,
+    parts:(o.parts ?? []).filter(part => part.solid !== false).map(({color:_,...part})=>part),
+    model:o.model ? {asset:o.model.asset,source_sha256:o.model.source_sha256,
+      collision:o.model.collision} : undefined };
+}
+
+function groupedResources(objects, definition, namespace) {
+  const groups = new Map();
+  for (const object of objects) {
+    const revisionSha256 = digest([namespace, definition(object)]);
+    const current = groups.get(revisionSha256) ?? { revisionSha256, kind:"placement-definition",
+      placementIds:[], roles:new Set() };
+    current.placementIds.push(object.id);
+    current.roles.add(role(object));
+    groups.set(revisionSha256,current);
+  }
+  return [...groups.values()].sort((a,b)=>a.revisionSha256.localeCompare(b.revisionSha256)).map(group => ({
+    revisionSha256:group.revisionSha256, kind:group.kind,
+    instances:group.placementIds.length, placementIds:group.placementIds.sort(), roles:[...group.roles].sort(),
+  }));
+}
+
+function resourceMeasures(visualDefinitions, colliderDefinitions) {
+  const paint = visualDefinitions.filter(resource=>resource.kind === "generated-road-paint");
+  const placements = visualDefinitions.filter(resource=>resource.kind === "placement-definition");
+  return { uniqueVisualDefinitions:visualDefinitions.length,
+    visualInstances:visualDefinitions.reduce((n,resource)=>n+resource.instances,0),
+    uniquePlacementVisualDefinitions:placements.length,
+    placementVisualInstances:placements.reduce((n,resource)=>n+resource.instances,0),
+    uniqueGeneratedPaintDefinitions:paint.length,
+    generatedPaintInstances:paint.reduce((n,resource)=>n+resource.instances,0),
+    uniqueColliderDefinitions:colliderDefinitions.length,
+    colliderInstances:colliderDefinitions.reduce((n,resource)=>n+resource.instances,0) };
+}
+
 function hasEnabledCollision(o) {
   return o.solid === true && Boolean(o.terrain || o.parts?.some(part => part.solid !== false));
 }
@@ -151,12 +194,24 @@ function routeReceipt(members, spec, cityRoadPaint) {
   const solidPartBoxes = solid.reduce((n,o)=>n+(o.parts ?? []).filter(p=>p.solid !== false).length,0);
   const authoredTerrainTriangles = solid.reduce((n,o)=>n+terrainTriangles(o),0);
   const colors = [...new Set(selected.map(o=>o.color).filter(Boolean))].slice(0,4);
+  const visualDefinitions = groupedResources(selected,visualResourceDefinition,
+    "avensky-installed-transport-visual-resource-v1");
+  for (const color of ["white","yellow"]) {
+    if (!generated[color].triangles) continue;
+    visualDefinitions.push({ revisionSha256:digest(["avensky-installed-transport-paint-resource-v1",color,generated[color]]),
+      kind:"generated-road-paint", instances:1, placementIds:[], roles:["markings"] });
+  }
+  visualDefinitions.sort((a,b)=>a.revisionSha256.localeCompare(b.revisionSha256));
+  const colliderDefinitions = groupedResources(solid,colliderResourceDefinition,
+    "avensky-installed-transport-collider-resource-v1");
   return {
     id:spec.id, label:spec.label, kind:spec.kind,
     placementIds:selected.map(o=>o.id), roles, requiredRoles:spec.requiredRoles, missingRoles,
     unsupportedBarrierIds, unsupportedSupportIds, unsupportedPortalIds, unsupportedLiningIds,
     visualRevisionSha256, colliderRevisionSha256, revisionPairSha256,
     paint: { explicitPlacementIds: selected.filter(o => o.piece === "road-markings").map(o => o.id), generated },
+    resources:{ schema:"avensky-installed-transport-resources-v1", visualDefinitions, colliderDefinitions,
+      measured:resourceMeasures(visualDefinitions,colliderDefinitions) },
     authored:{ placements:selected.length, solidPlacements:solid.length,
       visualOnlyPlacements:selected.length-solid.length, solidPartBoxes, terrainTriangles:authoredTerrainTriangles },
     bounds:extent,
@@ -203,15 +258,31 @@ export function transportDependencyReceipt(world, cityRoadPaint, specs = install
     ...route.unsupportedPortalIds.map(placementId => ({routeId:route.id,role:"portal-collision",placementId})),
     ...route.unsupportedLiningIds.map(placementId => ({routeId:route.id,role:"lining-collision",placementId})),
   ]);
+  const visualDefinitions = new Map(), colliderDefinitions = new Map();
+  for (const route of routes) {
+    for (const resource of route.resources.visualDefinitions) visualDefinitions.set(resource.revisionSha256,resource);
+    for (const resource of route.resources.colliderDefinitions) colliderDefinitions.set(resource.revisionSha256,resource);
+  }
+  const visualInstances = routes.reduce((n,route)=>n+route.resources.measured.visualInstances,0);
+  const placementVisualInstances = routes.reduce((n,route)=>n+route.resources.measured.placementVisualInstances,0);
+  const generatedPaintInstances = routes.reduce((n,route)=>n+route.resources.measured.generatedPaintInstances,0);
+  const colliderInstances = routes.reduce((n,route)=>n+route.resources.measured.colliderInstances,0);
   return { schema:"avensky-installed-transport-dependencies-v1", mapId:world.map_id, routes,
     complete:missingAssemblies.length === 0 && unresolvedDependencies.length === 0, missingAssemblies, unresolvedDependencies,
     measured:{ authoredPlacements:routes.reduce((n,r)=>n+r.authored.placements,0),
       solidPlacements:routes.reduce((n,r)=>n+r.authored.solidPlacements,0),
       solidPartBoxes:routes.reduce((n,r)=>n+r.authored.solidPartBoxes,0),
-      terrainTriangles:routes.reduce((n,r)=>n+r.authored.terrainTriangles,0) },
+      terrainTriangles:routes.reduce((n,r)=>n+r.authored.terrainTriangles,0),
+      uniqueVisualDefinitions:visualDefinitions.size, visualInstances,
+      uniquePlacementVisualDefinitions:[...visualDefinitions.values()].filter(resource=>
+        resource.kind === "placement-definition").length, placementVisualInstances,
+      uniqueGeneratedPaintDefinitions:[...visualDefinitions.values()].filter(resource=>
+        resource.kind === "generated-road-paint").length, generatedPaintInstances,
+      uniqueColliderDefinitions:colliderDefinitions.size, colliderInstances },
     nativeRuntime:{ bodies:null, colliders:null, collisionTriangles:null, memoryBytes:null, tickMs:null },
     limitations:[
       "Authored terrain triangles and boxes are source accounting, not native Rapier body or collider counts.",
+      "Unique definitions are metadata digests of immutable source definitions; instances are authored placements or generated paint batches, not GPU draw calls.",
       "Static discovery cards contain metadata only; they do not load or render detailed model bytes.",
       "No browser, native driving, multiplayer, visual-quality or physical-device evidence is produced.",
     ] };
@@ -241,6 +312,7 @@ export function compareTransportDependencyReceipts(control, candidate) {
       collider:before.colliderRevisionSha256,
       pair:before.revisionPairSha256,
       paint:before.paint,
+      resources:before.resources,
       bounds:before.bounds,
       coverage:before.coverage,
       discoveryCard:before.discoveryCard,
@@ -256,6 +328,7 @@ export function compareTransportDependencyReceipts(control, candidate) {
       collider:after.colliderRevisionSha256,
       pair:after.revisionPairSha256,
       paint:after.paint,
+      resources:after.resources,
       bounds:after.bounds,
       coverage:after.coverage,
       discoveryCard:after.discoveryCard,

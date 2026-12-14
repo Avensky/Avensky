@@ -1126,3 +1126,48 @@ This is source metadata evidence. It does not establish native contact with a
 pier or tunnel wall, structural simulation, rendered appearance, playable
 clearance or device frame pacing. The next Assets action is to bind this full
 barrier/support/portal/lining audit to Road Integration's next named candidate.
+
+#### Immutable transport definitions versus placement instances
+
+Assets branch parent `86c8493aba7698bc1603d98a2f30cf33164922f0`.
+The installed transport receipt now groups placement-independent visual and
+collider definitions by digest. Placement identity, position and yaw remain
+instance data. Size, local geometry, material color, model metadata and
+collision shape data remain part of the immutable definition. Generated road
+paint is counted separately from placement-backed visual definitions. This
+prevents authored placement count from being reported as shared-resource or GPU
+draw-call evidence.
+
+At current main `f786ff72879b2acc134aae3755ae703cfd0e4f34`, the four named
+assemblies contain 31 placement visual instances backed by 31 unique placement
+visual definitions, 31 collider instances backed by 31 unique collider
+definitions, and seven generated-paint instances backed by seven unique paint
+definitions. Therefore this source representation provides no repeated
+immutable transport definition to instance across the audited assemblies. It
+does not imply that the renderer fails to batch compatible primitives. The
+receipt SHA-256 is
+`b16bff0950427104496db18f140df5ca62de710ffdc25a56f1943a695521938e`.
+
+| Assembly | Placement visual definitions / instances | Paint definitions / instances | Collider definitions / instances |
+| --- | ---: | ---: | ---: |
+| Coronado bridge and landing | 7 / 7 | 1 / 1 | 7 / 7 |
+| Matadero bridge | 5 / 5 | 2 / 2 | 5 / 5 |
+| El Soler tunnel | 6 / 6 | 2 / 2 | 6 / 6 |
+| Internacional deck | 13 / 13 | 2 / 2 | 13 / 13 |
+
+```sh
+node --test scripts/assets/test_installed_transport_dependencies.mjs scripts/assets/test_horton_model_inventory.mjs
+node scripts/assets/installed_transport_dependencies.mjs \
+  f786ff72879b2acc134aae3755ae703cfd0e4f34
+node scripts/assets/installed_transport_dependencies.mjs --compare \
+  e6d1551542d539bbd05ad2a8afd8a86578916ca0 \
+  f786ff72879b2acc134aae3755ae703cfd0e4f34
+```
+
+Fourteen focused tests passed on Node 24. The staged Coronado candidate and
+current main remain compatible with identical resource-aware receipts and no
+changed route IDs. This is offline source accounting only: it does not measure
+decoded mesh/texture sharing, draw calls, GPU memory, native collider memory,
+tick/frame time, visual quality, gameplay or physical devices. The next Assets
+action remains a comparison against Road Integration's next named candidate;
+the separate cold/warm playable-block capture stays with its existing operator.
