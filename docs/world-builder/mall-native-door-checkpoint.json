@@ -1,16 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-room-step-20261214T2026Z",
+  "runId": "ge02-queue-fence-20261214T2126Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": "ge02-queue-fence-20261214T2126Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-fixture-plan-queue-identity-fence",
-    "leaseExpiresAt": "2026-12-14T22:10:00Z",
-    "worktree": "isolated draft PR625 connector branch",
-    "pullRequest": 625,
-    "baseHead": "182079f9a0b76e3f2c2a055531e8312ea9294b2c",
-    "scope": "Bind synthetic plans to exact map and installed handles; recheck complete same-tick obstruction inputs before queueing; no production tick changes."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -66,7 +64,7 @@
       "ownerHandoff": "Issue #622 / PR626; measure actual texture allocation, draw calls and room/floor residency; keep legacy guard."
     },
     "currentPR": 626,
-    "currentHead": "5710f0e774c6dc3d67166908a7c2049c5f472e00",
+    "currentHead": "77ac77204a94489567594a0a716d0926c803c900",
     "nativeInstalledEviction": false,
     "scope": "Separate IW1 claimed work; no edits. Authored baseline 2468 objects, 20468 complexity units / 20480 guard; mall anchor 167 objects and 2395 authored units in prior offline report; not native collider capacity.",
     "censusAccounting": {
@@ -91,6 +89,14 @@
       "nativeMetrics": null,
       "guardBlobsUnchanged": true,
       "note": "Same source map and validators as IW0; new room adapter reads current bodies, frame and logical walkers; measure actual sweep time and memory later."
+    },
+    "roomQueueAccounting": {
+      "candidateOnly": true,
+      "addedAuthoredObjects": 0,
+      "addedAuthoredUnits": 0,
+      "addedColliderDefinitions": 0,
+      "nativeMetrics": null,
+      "note": "Guard blobs and map unchanged in current main; repeated clearance check CPU and allocations not measured. Independent World Core PR626 remains draft."
     }
   },
   "assetFileCounts": {
@@ -100,14 +106,14 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Prior head 212099c focused native GE02 step and broader placement/coastal passed (49348269330). Private native job skipped (49348269291). New room-bound clearance source CI pending.",
-  "next": "Verify exact new-head CI; derive authoritative full-step actor/vehicle bounds including discontinuities and integrate at a real room tick boundary with pre/post tick ownership before publishing door state. Keep snapshots/reconnect, native private threshold route, fit-out and staging gates open.",
+  "testStatus": "Previous exact-head placement workflow and 11 focused native tests passed; new queue fence tests authored, CI pending. Private native skipped.",
+  "next": "Verify new queue regression at exact CI head; design authoritative whole-step bounds and one-shot room-generation/physics-step receipt with real simulation order; hold on unbounded movement or transitions. Then full/compact snapshots, two clients and reconnect. Preserve staging and activation holds.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "86bf473c009ad419f75343936a7deeeb50238f1f",
-  "libraryWrite": "Materialized current Library progress SHA256 d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea and coverage SHA256 24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee. 23 sites, 1 passed/252 pending gates; no acceptance change. Authoritative current repo checkpoint retained in PR625; no Library overwrite.",
+  "implementationRevision": "7b9ea70509932a421a183b27f6f6aee7b433e3a8",
+  "libraryWrite": "Current Library v2 coverage 0/23, 1/253 gates; authoritative implementation checkpoint on PR625 (saved pointer in PR body); no acceptance change or Library overwrite.",
   "latestMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-  "lastCompletedAction": "Added test-only nonmutating room fixture motion proposal and post-step exact leaf pose confirmation. Extended existing room sweep regression with held/invalid plans, queued-but-not-stepped target, changed desired state, actual isolated Rapier step, commit and stale replay rejection. Remote source readback exact; new test not yet compiled. Prior 11 focused native tests passed; broader measured-road regional readiness failed 2/4 tire support.",
+  "lastCompletedAction": "Prior isolated fixture physics step passed all 11 GE02 native tests and full placement workflow; authored identity-bound fresh queue fence on same-room actor/solid changes, pending native CI.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -946,6 +952,77 @@
         "maxLayoutBytes": 8388608,
         "maxFittedRailPanels": 4096,
         "addedLegacyUnits": 0
+      },
+      "nativeFixtureCI": {
+        "head": "182079f9a0b76e3f2c2a055531e8312ea9294b2c",
+        "run": 49385448104,
+        "job": 151995302237,
+        "passed": 11,
+        "failed": 0,
+        "focusedStep": "success",
+        "workflow": "success",
+        "measuredRoadRegionalReadiness": "success",
+        "coastalStep": "success",
+        "privateNativeRun": 49385448301,
+        "privateNativeJob": 151995386890,
+        "privateNative": "skipped",
+        "isolationRun": 49385448542,
+        "isolation": "success"
+      }
+    },
+    "roomQueueFence": {
+      "kind": "inactive test-only Rust implementation; synthetic regression extended; new CI pending",
+      "implementationRevision": "7b9ea70509932a421a183b27f6f6aee7b433e3a8",
+      "sourcePath": "avenlab-server/src/world/shopping_mall_door.rs",
+      "sourceGitBlob": "e65cc25a8ce52e54e5c62d87e05ae8b4f036b73c",
+      "parentHead": "182079f9a0b76e3f2c2a055531e8312ea9294b2c",
+      "claimCommit": "6d1a03d516b02918b663c7f7607ac2642a08423d",
+      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "sourceMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+      "manifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
+      "priorNativeCI": {
+        "head": "182079f9a0b76e3f2c2a055531e8312ea9294b2c",
+        "run": 49385448104,
+        "job": 151995302237,
+        "passed": 11,
+        "failed": 0,
+        "focusedStep": "success",
+        "workflow": "success",
+        "measuredRoadRegionalReadiness": "success",
+        "coastalStep": "success",
+        "privateNativeRun": 49385448301,
+        "privateNativeJob": 151995386890,
+        "privateNative": "skipped",
+        "isolationRun": 49385448542,
+        "isolation": "success"
+      },
+      "sourceReadbackVerified": true,
+      "checksAuthored": [
+        "Bind plan to map ID/revision, static revision and exact frame/leaf body and collider handles.",
+        "Recompute full same-tick sweep and exact logical census before mutating kinematic target; deny a late peer with absent bound or with a blocking bound, changed solid travel bound, wrong handle, stale revision.",
+        "Confirm exact installation after isolated physics step; reject wrong handle/revision and unstepped target."
+      ],
+      "limitations": [
+        "New Rust code not compiled or executed locally; CI pending.",
+        "Same tick is not a durable room epoch or physics-generation token; handles may be reused across replaced physics sets. No production caller; add generation and explicit one-shot queue/step receipt before activation.",
+        "Existing WorldRuntime order: service yard/regional readiness, physics.step, then transport/taxi and Hub controller movement. Endpoints/current velocity cannot bound that full movement path; do not wire door into live tick until conservative authoritative bounds cover acceleration/rotation, autostep/collision response, recovery and taxi transitions or hold safely.",
+        "No actual private native gameplay, snapshots, reconnect, metrics or staging acceptance. Existing staging host-capacity hold remains; prior road failure did not reproduce on this exact prior head, root cause not diagnosed."
+      ],
+      "nativeAccepted": false,
+      "activation": false,
+      "nativeRevision": null,
+      "deployedRevision": null,
+      "sourceGuards": {
+        "frontendBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+        "serverBlob": "17188d7801c657be703d5dad177593255164323e",
+        "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+        "maxObjects": 3584,
+        "maxUnits": 20480,
+        "maxLayoutBytes": 8388608,
+        "maxFittedRailPanels": 4096,
+        "addedLegacyUnits": 0
       }
     }
   },
@@ -1156,5 +1233,18 @@
     "released": true,
     "status": "source-implemented-remote-readback-verified-CI-pending",
     "implementationRevision": "86bf473c009ad419f75343936a7deeeb50238f1f"
+  },
+  "completedRoomQueueClaim": {
+    "runId": "ge02-queue-fence-20261214T2126Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-fixture-plan-queue-identity-fence",
+    "leaseExpiresAt": "2026-12-14T22:10:00Z",
+    "worktree": "isolated draft PR625 connector branch",
+    "pullRequest": 625,
+    "baseHead": "182079f9a0b76e3f2c2a055531e8312ea9294b2c",
+    "scope": "Bind synthetic plans to exact map and installed handles; recheck complete same-tick obstruction inputs before queueing; no production tick changes.",
+    "released": true,
+    "status": "source-implemented-readback-verified-CI-pending",
+    "implementationRevision": "7b9ea70509932a421a183b27f6f6aee7b433e3a8"
   }
 }
