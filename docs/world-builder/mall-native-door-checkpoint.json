@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-room-preflight-20261214T1526Z",
+  "runId": "ge02-handle-ownership-20261214T1726Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": "ge02-handle-ownership-20261214T1726Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-inactive-native-leaf-handle-ownership",
-    "leaseExpiresAt": "2026-12-14T18:05:00Z",
-    "worktree": "pipeline/mall-ge02-native-door (isolated remote draft branch; local git unavailable)",
-    "pullRequest": 625
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -89,14 +89,14 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Parent e600c12 exact PR checks completed successfully: GE02 10/10 (run 49335674769 job 151816937189); coastal two-vehicle step also passed on this run. Private native job skipped (49335674834).",
-  "next": "Bind candidate leaf body and collider identity, rigid pose and collision resource in inactive fixture; reject stale/unrelated handles before motion. Keep private activation and staging hold.",
+  "testStatus": "Prior PR head e600c12: 10/10 GE02 tests passed, placement and coastal two-player step passed (49335674769, job 151816937189); private native skipped (49335674834). New exact-source revision has not yet run CI.",
+  "next": "Verify exact-head CI and leaf ownership regression. Connect checked exclusion identity to the same-tick room census and trusted solid travel planning; prove actual room/map/content binding and physics tick before snapshots, two clients/reconnect and private threshold traversal. Retain all activation/merge/deploy gates.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "bdb30eeb0507f5adccd723064494d55e1fea9db1",
-  "libraryWrite": "Existing Library progress/coverage read; unchanged program freeze 1/253, 0/23. Existing authoritative PR625 branch checkpoint pointer retained; no Library overwrite or private publication.",
+  "implementationRevision": "649a05cd151577e131e21109de549bdd1e90796c",
+  "libraryWrite": "Read Library progress and coverage; no acceptance change (1/253, 0/23). Current PR625 branch checkpoint remains the saved authoritative pointer; no Library overwrite.",
   "latestMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-  "lastCompletedAction": "Added test-only authoritative Hub walker census and exact per-ID motion-bound coverage checks; verified remote source blobs. Prior exact-head nine GE02 native tests passed. Shared coastal route check failed; no merge/deploy.",
+  "lastCompletedAction": "Verified previous census 10/10 native synthetic tests and coastal rerun. Added inactive candidate leaf-handle ownership verification with native regression controls in existing partition test; new source read back, compilation pending.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -782,6 +782,57 @@
         "coastalStep": "success",
         "privateNative": "skipped"
       }
+    },
+    "leafHandleOwnership": {
+      "kind": "inactive synthetic native fixture source; CI pending",
+      "implementationRevision": "649a05cd151577e131e21109de549bdd1e90796c",
+      "sourcePath": "avenlab-server/src/world/shopping_mall_door.rs",
+      "sourceGitBlob": "45891dca094a3305b03e86fa25107dc13b8d78fd",
+      "parentHead": "e600c12e8ad64f3d0a15df3b845b2253f2fab3f7",
+      "claimCommit": "409eb9030d7f1e0b0d883a69fb5f9a6b6ec611a9",
+      "observedPrBase": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+      "observedMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "sourceMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+      "manifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+      "sourceReadbackVerified": true,
+      "checksAuthored": [
+        "single exact collider stored at installation; fixed enabled distinct frame body",
+        "position-kinematic enabled leaf body with exactly its one expected collider; correct parent; not sensor or disabled",
+        "concrete immutable triangle mesh allocation identity",
+        "body and collider pose agree with expected hinge angle; finite tolerances",
+        "existing partition regression extended at three translated/yawed fixtures: wrong handle, sensor, other mesh, stale pose, synchronized open pose"
+      ],
+      "priorNativeCI": {
+        "head": "e600c12e8ad64f3d0a15df3b845b2253f2fab3f7",
+        "run": 49335674769,
+        "job": 151816937189,
+        "passed": 10,
+        "failed": 0,
+        "coastalStep": "success",
+        "privateNative": "skipped"
+      },
+      "sourceGuards": {
+        "frontendBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+        "serverBlob": "17188d7801c657be703d5dad177593255164323e",
+        "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+        "maxObjects": 3584,
+        "maxUnits": 20480,
+        "maxLayoutBytes": 8388608,
+        "sourceObjects": 2468,
+        "sourceUnits": 20468,
+        "addedLegacyUnits": 0
+      },
+      "limitations": [
+        "Local Git network and Cargo unavailable; no local compile. Remote source readback confirmed; new native regression pending CI.",
+        "Method not yet wired into room tick or authoritative moving solids; shape allocation equality intentionally rejects recooked equal geometry until explicit re-admission. No motion, state or activation claim.",
+        "Current main and reported PR base identifiers differed in connector reads; both map blobs matched; no rebase or merge attempted.",
+        "No native memory/timing/collider residency measurements, private installation or staging acceptance."
+      ],
+      "nativeRevision": null,
+      "deployedRevision": null,
+      "nativeAccepted": false,
+      "activation": false
     }
   },
   "coverage": {
@@ -947,5 +998,15 @@
     "status": "source-implemented-remote-readback-verified-CI-pending",
     "released": true,
     "implementationRevision": "bdb30eeb0507f5adccd723064494d55e1fea9db1"
+  },
+  "completedLeafOwnershipClaim": {
+    "runId": "ge02-handle-ownership-20261214T1726Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-inactive-native-leaf-handle-ownership",
+    "leaseExpiresAt": "2026-12-14T18:05:00Z",
+    "worktree": "pipeline/mall-ge02-native-door (isolated remote draft branch; local git unavailable)",
+    "pullRequest": 625,
+    "released": true,
+    "implementationRevision": "649a05cd151577e131e21109de549bdd1e90796c"
   }
 }
