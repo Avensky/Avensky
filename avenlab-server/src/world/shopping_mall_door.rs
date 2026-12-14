@@ -190,6 +190,17 @@ struct InstalledFixture {
     static_body: RigidBodyHandle,
     leaf_body: RigidBodyHandle,
     leaf_collider: ColliderHandle,
+    transaction: FixtureTransaction,
+}
+
+/// Inactive fixture-owned queue fence. The allocation token distinguishes
+/// independent installations even if synthetic physics sets reuse handles.
+/// This is not a WorldRuntime physics-generation or an actual tick receipt.
+#[derive(Default)]
+struct FixtureTransaction {
+    identity: std::sync::Arc<()>,
+    serial: std::cell::Cell<u64>,
+    pending: std::cell::RefCell<Option<std::sync::Arc<()>>>,
 }
 
 impl InstalledFixture {
@@ -263,7 +274,8 @@ impl PreparedInstallation {
         }
         let leaf_body = self.leaf.spawn(mall, bodies, colliders, groups);
         let leaf_collider = bodies[leaf_body].colliders()[0];
-        Ok(InstalledFixture { static_body, leaf_body, leaf_collider })
+        Ok(InstalledFixture { static_body, leaf_body, leaf_collider,
+            transaction: FixtureTransaction::default() })
     }
 }
 
@@ -373,6 +385,7 @@ impl PreparedInstallation {
         expected_tick: u64, dt: Real, walker_bounds: &[(&str, Real)],
         solid_bounds: &[(ColliderHandle, Real)]) -> anyhow::Result<PlannedRoomStep<'a>> {
         ensure!(dt.is_finite() && dt > 0.0, "invalid fixture step duration");
+        ensure!(installed.transaction.pending.borrow().is_none(), "fixture step already queued");
         let mut after = *motion;
         // Compute a proposed angle on a copy only; the actual sweep must
         // succeed before this proposal can move even the fixture leaf.
@@ -386,7 +399,9 @@ impl PreparedInstallation {
         Ok(PlannedRoomStep { before: *motion, after, tick: expected_tick,
             map_id: binding.map_id.to_owned(), map_revision: binding.map_revision.to_owned(),
             static_sha: binding.static_sha.to_owned(), static_body: installed.static_body,
-            leaf_body: installed.leaf_body, leaf_collider: installed.leaf_collider })
+            leaf_body: installed.leaf_body, leaf_collider: installed.leaf_collider,
+            installation: installed.transaction.identity.clone(),
+            serial: installed.transaction.serial.get(), receipt: std::sync::Arc::new(()) })
     }
 
     /// Queue a synthetic kinematic target only after refreshing the complete
@@ -397,8 +412,11 @@ impl PreparedInstallation {
         binding: &RoomBinding<'_>, installed: &InstalledFixture, motion: &Motion<'_>,
         plan: &PlannedRoomStep<'_>, dt: Real, walker_bounds: &[(&str, Real)],
         solid_bounds: &[(ColliderHandle, Real)]) -> anyhow::Result<()> {
-        ensure!(plan.matches_installation(binding, installed) && *motion == plan.before,
-            "fixture queue identity changed");
+        ensure!(plan.matches_installation(binding, installed) && *motion == plan.before
+            && installed.transaction.pending.borrow().is_none()
+            && installed.transaction.serial.get() == plan.serial,
+            "fixture queue identity or transaction changed");
+        let next_serial = plan.serial.checked_add(1).context("fixture transaction exhausted")?;
         let fresh = self.plan_room_fixture_step(room, binding, installed, motion,
             plan.tick, dt, walker_bounds, solid_bounds)?;
         ensure!(fresh.after == plan.after, "fixture queue clearance changed");
@@ -406,6 +424,8 @@ impl PreparedInstallation {
             room.physics.active_map_definition().context("missing effective map")?, binding)?;
         let body = room.physics.bodies.get_mut(installed.leaf_body).context("missing fixture leaf")?;
         body.set_next_kinematic_position(fresh.after.pose(&hinge));
+        installed.transaction.serial.set(next_serial);
+        *installed.transaction.pending.borrow_mut() = Some(plan.receipt.clone());
         Ok(())
     }
 
@@ -421,6 +441,10 @@ impl PreparedInstallation {
             && room.physics.active_map_id() == Some(binding.map_id)
             && room.physics.map_revision() == Some(binding.map_revision),
             "fixture commit room revision mismatch");
+        ensure!(plan.serial.checked_add(1) == Some(installed.transaction.serial.get())
+            && installed.transaction.pending.borrow().as_ref()
+                .is_some_and(|receipt| std::sync::Arc::ptr_eq(receipt, &plan.receipt)),
+            "fixture commit missing or stale queue receipt");
         let room_label = binding.room_id.to_string();
         ensure!(*motion == plan.before && motion.address.room == room_label.as_str()
             && motion.address.owner == binding.owner_id && motion.address.door == binding.door_id
@@ -434,6 +458,9 @@ impl PreparedInstallation {
         motion.angle = plan.after.angle;
         motion.target_open = plan.after.target_open;
         motion.blocked = plan.after.blocked;
+        // A stationary confirmation records a verified hold, not proof that
+        // a physics step elapsed. Even holds consume their exact receipt.
+        installed.transaction.pending.borrow_mut().take();
         Ok(())
     }
 
@@ -491,10 +518,14 @@ struct PlannedRoomStep<'a> {
     static_body: RigidBodyHandle,
     leaf_body: RigidBodyHandle,
     leaf_collider: ColliderHandle,
+    installation: std::sync::Arc<()>,
+    serial: u64,
+    receipt: std::sync::Arc<()>,
 }
 impl PlannedRoomStep<'_> {
     fn matches_installation(&self, binding: &RoomBinding<'_>, installed: &InstalledFixture) -> bool {
-        self.map_id == binding.map_id && self.map_revision == binding.map_revision
+        std::sync::Arc::ptr_eq(&self.installation, &installed.transaction.identity)
+            && self.map_id == binding.map_id && self.map_revision == binding.map_revision
             && self.static_sha == binding.static_sha
             && self.static_body == installed.static_body && self.leaf_body == installed.leaf_body
             && self.leaf_collider == installed.leaf_collider
@@ -953,7 +984,7 @@ mod tests {
         assert!(!clear(&room,&binding,&installed,tick,&[walkers[0],("retained-peer",0.0)],&solids).unwrap());
         room.hub.as_mut().unwrap().remove("retained-peer");
         let wrong = InstalledFixture{static_body:installed.static_body,
-            leaf_body:installed.leaf_body,leaf_collider:solid};
+            leaf_body:installed.leaf_body,leaf_collider:solid,transaction:FixtureTransaction::default()};
         assert!(clear(&room,&binding,&wrong,tick,&walkers,&solids).is_err());
         room.physics.colliders[frame_handle].set_sensor(true);
         assert!(clear(&room,&binding,&installed,tick,&walkers,&solids).is_err());
@@ -977,10 +1008,30 @@ mod tests {
         assert_eq!(held.after.angle,0.0);
         assert!(held.after.blocked);
         assert!(!motion.blocked);
+        assert!(prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&held).is_err());
+        prepared.queue_room_fixture_step(&mut room,&binding,&installed,&motion,&held,
+            dt,&walkers,&[(frame_handle,0.0),(solid,20.0)]).unwrap();
         prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&held).unwrap();
         assert!(motion.blocked);
+        // A no-motion receipt is also single-use, including when the blocked
+        // flag was already true and before/after would otherwise be equal.
+        let repeated_hold = prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
+            tick,dt,&walkers,&[(frame_handle,0.0),(solid,20.0)]).unwrap();
+        assert!(repeated_hold.before == repeated_hold.after);
+        prepared.queue_room_fixture_step(&mut room,&binding,&installed,&motion,&repeated_hold,
+            dt,&walkers,&[(frame_handle,0.0),(solid,20.0)]).unwrap();
+        prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&repeated_hold).unwrap();
+        assert!(prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&repeated_hold).is_err());
+        assert!(prepared.queue_room_fixture_step(&mut room,&binding,&installed,&motion,&repeated_hold,
+            dt,&walkers,&[(frame_handle,0.0),(solid,20.0)]).is_err());
         let plan = prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
             tick,dt,&walkers,&solids).unwrap();
+        let competing = prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
+            tick,dt,&walkers,&solids).unwrap();
+        let different_installation = InstalledFixture { static_body:installed.static_body,
+            leaf_body:installed.leaf_body, leaf_collider:installed.leaf_collider,
+            transaction:FixtureTransaction::default() };
+        assert!(!plan.matches_installation(&binding,&different_installation));
         assert!(plan.after.angle < 0.0 && !plan.after.blocked);
         assert_eq!(motion.angle,0.0);
         // A queued target is not a physical step. Confirm must fail until
@@ -1005,6 +1056,12 @@ mod tests {
             &installed,&motion,&plan,dt,&walkers,&solids).is_err());
         prepared.queue_room_fixture_step(&mut room,&binding,&installed,&motion,&plan,
             dt,&walkers,&solids).unwrap();
+        assert!(prepared.queue_room_fixture_step(&mut room,&binding,&installed,&motion,&plan,
+            dt,&walkers,&solids).is_err());
+        assert!(prepared.queue_room_fixture_step(&mut room,&binding,&installed,&motion,&competing,
+            dt,&walkers,&solids).is_err());
+        assert!(prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
+            tick,dt,&walkers,&solids).is_err());
         assert!(prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&plan).is_err());
         let mut pipeline=PhysicsPipeline::new();
         let mut islands=IslandManager::new();
@@ -1021,13 +1078,18 @@ mod tests {
         assert!(prepared.confirm_room_fixture_step(&room,&binding,&wrong,&mut motion,&plan).is_err());
         assert!(prepared.confirm_room_fixture_step(&room,&RoomBinding{map_revision:"stale",..binding},
             &installed,&mut motion,&plan).is_err());
+        assert!(prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&competing).is_err());
+        assert!(prepared.confirm_room_fixture_step(&room,&binding,&different_installation,&mut motion,&plan).is_err());
         prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&plan).unwrap();
         assert_eq!(motion.angle,plan.after.angle);
         assert!(!motion.blocked);
         assert_eq!(room.game.tick,tick);
         assert_eq!(room.physics.bodies.len(),2);
         assert_eq!(room.physics.colliders.len(),3);
+        assert!(installed.transaction.pending.borrow().is_none());
         assert!(prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&plan).is_err());
+        assert!(prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
+            tick,dt,&walkers,&solids).is_ok());
     }
     #[test]
     fn ge02_door_bundle_binds_every_piece_before_native_allocation() {
@@ -1213,7 +1275,8 @@ mod tests {
             let handle = installed.leaf_collider;
             assert_eq!(installed.motion_collider(&prepared.leaf,&motion,&hinge,&bodies,&colliders).unwrap(),handle);
             let wrong = InstalledFixture { static_body: installed.static_body,
-                leaf_body: installed.leaf_body, leaf_collider: bodies[sentinel].colliders()[0] };
+                leaf_body: installed.leaf_body, leaf_collider: bodies[sentinel].colliders()[0],
+                transaction: FixtureTransaction::default() };
             assert!(wrong.motion_collider(&prepared.leaf,&motion,&hinge,&bodies,&colliders).is_err());
             colliders[handle].set_sensor(true);
             assert!(installed.motion_collider(&prepared.leaf,&motion,&hinge,&bodies,&colliders).is_err());
