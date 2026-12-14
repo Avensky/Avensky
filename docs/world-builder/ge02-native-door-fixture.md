@@ -1,0 +1,15 @@
+# GE02 native leaf fixture — M1 first slice
+
+Base: 16cbe9ca503392f5c0fda531d6a8c12732e41a24. Existing installed whole-mall registry and placement remain unchanged.
+Private candidate archive restored locally: SHA-256 3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae.
+Trusted candidate manifest SHA-256 69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29.
+The archive's embedded verifier checked 63 members and 145 internal receipt links; 8 repository links were not rechecked by that command because a checkout was unavailable. No source extraction was repeated.
+
+The old public metadata report is 2,468 authored objects / 20,468 authored complexity units, not actual physics counts. IW0 #624 is merged and verified delivered. The Plaza Bonita sample covers 167 authored objects / 2,395 authored units in one 512 m cell, nominal footprint only. The private baseline collision file has three meshes and 439,553 triangles; the candidate has three static meshes containing 439,529 triangles plus a 24-face moving leaf. Those are file counts, not measured active Rapier counts or timings. The static collision would still need full semantic validation and independent floor/shop residency.
+
+This branch implements an inactive Rust fixture module: exact trusted candidate binding for original GE02 and collision plus replacement static/leaf art/collision, finite/index validation, hinge-local native trimesh, one kinematic body, desired-state address/reach gate, bounded angular increments, fail-closed sweep callback. The synthetic native test uses actual Rapier stepping and probes both directions at closed/open endpoints on three rigid translations/yaws; no licensed triangles are committed. It is not production wiring and the empty synthetic fixture does not validate real capsule movement, sweep obstruction, room authorization, client snapshots or persistence. The unit-scale-only pose must not be used for nonuniform scaling. The static loader currently caches by asset id/size; any real replacement must use a distinct content revision/cache identity and must not overwrite the existing registered mesh.
+
+Run on the authorized Rust runner:
+`cargo test --locked --manifest-path avenlab-server/Cargo.toml ge02_door -- --nocapture`
+
+Local runner: GitHub DNS resolution failed for git ls-remote, cargo/rustc absent; connector branch only. Native CI not yet run in this checkpoint. Keep PR draft and no private activation. Next: compile and execute these tests, then integrate explicit candidate static-mesh semantic decoding and atomic room installation, authoritative walking admission and actual continuous swept checks against solids/vehicles/all room capsules; add snapshot parity, independent visual leaf and reconnect/durable restart tests before any private activation. Continue stationery/art fit-out once reusable fixture dimensions are verified. No center gate changed.

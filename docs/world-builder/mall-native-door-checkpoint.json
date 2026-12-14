@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "runId": "mall-ge02-native-contract-20261214T0127Z",
+  "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+  "workClaim": {
+    "runId": "mall-ge02-native-contract-20261214T0127Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-native-door-binding",
+    "leaseExpiresAt": "2026-12-14T02:27:00Z",
+    "branch": "pipeline/mall-ge02-native-door"
+  },
+  "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
+  "coverageSha256": "1999276c556ef94037a1383e82f932031f7e913ec7154e7b1052ade3432ad0a4",
+  "centerAcceptanceChanged": false,
+  "centerId": "sd-plaza-bonita",
+  "nativeAccepted": false,
+  "privateActivation": false,
+  "sourceManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+  "worldCore": {
+    "issue": 622,
+    "revision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+    "authoredObjects": 2468,
+    "authoredComplexity": 20468,
+    "plazaBonitaSample": {
+      "objects": 167,
+      "complexity": 2395
+    },
+    "nativeCounts": null
+  },
+  "assetFileCounts": {
+    "originalTriangles": 439553,
+    "staticTriangles": 439529,
+    "leafTriangles": 24,
+    "staticMeshes": 3,
+    "leafMeshes": 1
+  },
+  "testStatus": "Source written; native compilation/test pending CI. Local git DNS unavailable and cargo/rustc absent.",
+  "next": "Run ge02_door Rust tests; then atomic installation and authoritative clearance/admission. No staging activation.",
+  "releaseGate": "draft; no production call, private asset upload, staging delivery or center acceptance"
+}

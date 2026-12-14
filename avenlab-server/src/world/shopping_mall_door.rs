@@ -1,0 +1,353 @@
+//! First, inactive mall-door native fixture. The installed mall never calls this
+//! module. A trusted content binding is required before any geometry is created.
+//! Room admission, all-actor swept clearance, snapshots and durable state are
+//! subsequent gates; a successful fixture cannot activate commercial content.
+use anyhow::{ensure, Context};
+use rapier3d::prelude::*;
+use serde::Deserialize;
+use sha2::{Digest, Sha256};
+
+const MAX_MANIFEST: usize = 64 * 1024;
+const MAX_LEAF: usize = 256 * 1024;
+const MAX_ASSET: usize = 64 * 1024 * 1024;
+const MAX_ANGLE_STEP: f32 = 0.025;
+const OPEN_ANGLE: f32 = -std::f32::consts::FRAC_PI_2;
+
+fn digest(bytes: &[u8]) -> String { format!("{:x}", Sha256::digest(bytes)) }
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Manifest {
+    format: String,
+    version: u32,
+    door_id: String,
+    candidate_id: String,
+    registered: bool,
+    active: bool,
+    original_source_preserved: bool,
+    frame: Frame,
+    source_inputs: Vec<Source>,
+    artifacts: Vec<Artifact>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Frame {
+    hinge: [f32; 3],
+    axis: [f32; 3],
+    closed_angle_radians: f32,
+    open_angle_radians: f32,
+}
+#[derive(Deserialize)]
+struct Source { path: String, sha256: String }
+#[derive(Deserialize)]
+struct Artifact { file: String, sha256: String, bytes: usize }
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Leaf {
+    format: String,
+    door_id: String,
+    hinge_source_position: [f32; 3],
+    axis: [f32; 3],
+    closed_angle_radians: f32,
+    open_angle_radians: f32,
+    role: String,
+    vertices: Vec<[f32; 3]>,
+    indices: Vec<[u32; 3]>,
+}
+
+/// Values from a server-selected, immutable release receipt, never from a
+/// client or the unverified incoming manifest.
+struct Expected<'a> {
+    candidate: &'a str,
+    door: &'a str,
+    manifest_sha: &'a str,
+}
+struct Bundle<'a> {
+    manifest: &'a [u8],
+    original_unit: &'a [u8],
+    original_collision: &'a [u8],
+    static_collision: &'a [u8],
+    leaf_collision: &'a [u8],
+    static_art: &'a [u8],
+    leaf_art: &'a [u8],
+}
+
+struct VerifiedLeaf {
+    hinge: [f32; 3],
+    shape: SharedShape,
+}
+fn axis_and_angles(axis: [f32; 3], closed: f32, open: f32) -> bool {
+    axis == [0.0, 1.0, 0.0] && closed == 0.0
+        && (open - OPEN_ANGLE).abs() < 1e-6
+}
+fn source_matches(manifest: &Manifest, suffix: &str, bytes: &[u8]) -> bool {
+    if bytes.is_empty() || bytes.len() > MAX_ASSET { return false; }
+    let mut found = manifest.source_inputs.iter().filter(|r| r.path.ends_with(suffix));
+    found.next().is_some_and(|r| r.sha256 == digest(bytes)) && found.next().is_none()
+}
+fn artifact_matches(manifest: &Manifest, name: &str, bytes: &[u8]) -> bool {
+    if bytes.is_empty() || bytes.len() > MAX_ASSET { return false; }
+    let mut found = manifest.artifacts.iter().filter(|r| r.file == name);
+    found.next().is_some_and(|r| r.bytes == bytes.len() && r.sha256 == digest(bytes))
+        && found.next().is_none()
+}
+impl VerifiedLeaf {
+    /// Verify original + replacement collision, original GE02 chunk and both
+    /// rendered pieces against the trusted manifest. This checks identity, not
+    /// the semantic correctness of the remaining static triangle mesh. The
+    /// existing static-mall decoder must also validate that mesh before a room
+    /// can install a replacement. No registry or physics world is mutated.
+    fn verify(expected: &Expected<'_>, bundle: &Bundle<'_>) -> anyhow::Result<Self> {
+        ensure!(!bundle.manifest.is_empty() && bundle.manifest.len() <= MAX_MANIFEST
+            && digest(bundle.manifest) == expected.manifest_sha, "door manifest revision mismatch");
+        let m: Manifest = serde_json::from_slice(bundle.manifest).context("invalid door manifest")?;
+        ensure!(m.format == "avensky-private-ge02-door-preparation" && m.version == 1
+            && m.candidate_id == expected.candidate && m.door_id == expected.door
+            && !m.registered && !m.active && m.original_source_preserved, "invalid inactive door identity");
+        ensure!(m.frame.hinge.iter().all(|v| v.is_finite() && v.abs() <= 512.0)
+            && axis_and_angles(m.frame.axis, m.frame.closed_angle_radians, m.frame.open_angle_radians),
+            "unsupported hinge frame");
+        ensure!(source_matches(&m, "/unit-ge02.v1.glb", bundle.original_unit)
+            && source_matches(&m, "/shopping-mall-colliders.v1.bin", bundle.original_collision),
+            "original mall source mismatch");
+        for (name, bytes) in [
+            ("Mall-Static-Without-GE02-Leaf.bin", bundle.static_collision),
+            ("GE02-Hinged-Leaf-Collision.json", bundle.leaf_collision),
+            ("GE02-Static.v1.glb", bundle.static_art),
+            ("GE02-Hinged-Leaf.v1.glb", bundle.leaf_art),
+        ] {
+            ensure!(artifact_matches(&m, name, bytes), "door artifact mismatch: {name}");
+        }
+        ensure!(bundle.leaf_collision.len() <= MAX_LEAF, "oversized leaf");
+        let leaf: Leaf = serde_json::from_slice(bundle.leaf_collision).context("invalid leaf collision")?;
+        ensure!(leaf.format == "avensky-private-door-collision" && leaf.role == "walls"
+            && leaf.door_id == expected.door && leaf.hinge_source_position == m.frame.hinge
+            && axis_and_angles(leaf.axis, leaf.closed_angle_radians, leaf.open_angle_radians),
+            "leaf identity or hinge mismatch");
+        ensure!((3..=4096).contains(&leaf.vertices.len()) && (1..=8192).contains(&leaf.indices.len())
+            && leaf.vertices.iter().flatten().all(|v| v.is_finite() && v.abs() <= 8.0),
+            "invalid leaf bounds or counts");
+        let points: Vec<Point<Real>> = leaf.vertices.iter().map(|v| point![v[0], v[1], v[2]]).collect();
+        for [a,b,c] in &leaf.indices {
+            let (a,b,c) = (*a as usize,*b as usize,*c as usize);
+            ensure!(a < points.len() && b < points.len() && c < points.len()
+                && a != b && b != c && a != c, "invalid leaf triangle index");
+            ensure!((points[b]-points[a]).cross(&(points[c]-points[a])).norm_squared() > 1e-14,
+                "degenerate leaf triangle");
+        }
+        Ok(Self { hinge: m.frame.hinge,
+            shape: SharedShape::trimesh_with_flags(points, leaf.indices, TriMeshFlags::FIX_INTERNAL_EDGES) })
+    }
+
+    /// Rigid, unit-scale placement only. A nonuniformly scaled mall needs a
+    /// separate cooked leaf/hinge contract; do not silently distort the swing.
+    fn hinge_pose(&self, mall: &Isometry<Real>) -> Isometry<Real> {
+        *mall * Isometry::translation(self.hinge[0],self.hinge[1],self.hinge[2])
+    }
+    fn spawn(&self, mall: &Isometry<Real>, bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet, groups: InteractionGroups) -> RigidBodyHandle {
+        let body = bodies.insert(RigidBodyBuilder::kinematic_position_based()
+            .position(self.hinge_pose(mall)).build());
+        colliders.insert_with_parent(ColliderBuilder::new(self.shape.clone())
+            .collision_groups(groups).build(), body, bodies);
+        body
+    }
+}
+
+/// A desired state, not a toggle. Only a room owner may call request after
+/// resolving the authenticated walking actor and authoritative reach.
+/// This is not a network message and none of these checks accepts client reach.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Address<'a> { room: &'a str, owner: &'a str, door: &'a str, revision: &'a str }
+struct Motion<'a> {
+    address: Address<'a>,
+    angle: f32,
+    target_open: bool,
+    blocked: bool,
+}
+impl<'a> Motion<'a> {
+    fn closed(address: Address<'a>) -> Self {
+        Self { address, angle: 0.0, target_open: false, blocked: false }
+    }
+    fn request(&mut self, address: Address<'_>, desired_open: bool, authoritative_reach: bool) -> bool {
+        if address != self.address || !authoritative_reach { return false; }
+        self.target_open = desired_open;
+        true
+    }
+    /// Bound the angular change per simulation step. Caller must test the
+    /// ENTIRE swept interval, including all logical room walkers, static
+    /// solids and vehicles (excluding this leaf only). An absent/failed
+    /// clearance check must return false. Hold current pose on obstruction.
+    /// The fixture caller is the only caller in this patch.
+    fn advance(&mut self, dt: f32, mut swept_clear: impl FnMut(f32,f32)->bool) -> bool {
+        if !dt.is_finite() || dt <= 0.0 { return false; }
+        let goal = if self.target_open { OPEN_ANGLE } else { 0.0 };
+        let limit = (dt * 1.5).min(MAX_ANGLE_STEP);
+        let next = self.angle + (goal-self.angle).clamp(-limit,limit);
+        if next == self.angle { self.blocked = false; return false; }
+        if !swept_clear(self.angle,next) { self.blocked = true; return false; }
+        self.angle = next;
+        self.blocked = false;
+        true
+    }
+    fn pose(&self, hinge: &Isometry<Real>) -> Isometry<Real> {
+        *hinge * Isometry::rotation(vector![0.0,self.angle,0.0])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    const CANDIDATE: &str = "synthetic-ge02-contract-only";
+    const DOOR: &str = "synthetic-door";
+    const ORIGINAL: &[u8] = b"synthetic original unit";
+    const OLD_COLLISION: &[u8] = b"synthetic original collision";
+    const STATIC: &[u8] = b"synthetic replacement collision";
+    const STATIC_ART: &[u8] = b"synthetic static art";
+    const LEAF_ART: &[u8] = b"synthetic leaf art";
+
+    fn fixture() -> (Vec<u8>, Vec<u8>) {
+        // Generic test panel: not commercial coordinates or triangles.
+        let leaf = serde_json::to_vec(&json!({
+            "format":"avensky-private-door-collision","doorId":DOOR,"role":"walls",
+            "hingeSourcePosition":[1.0,0.0,2.0],"axis":[0.0,1.0,0.0],
+            "closedAngleRadians":0.0,"openAngleRadians":OPEN_ANGLE,
+            "vertices":[[0.0,0.1,0.0],[0.0,2.0,0.0],[0.0,2.0,-1.0],[0.0,0.1,-1.0]],
+            "indices":[[0,1,2],[0,2,3]]
+        })).unwrap();
+        (manifest(&leaf),leaf)
+    }
+    fn manifest(leaf: &[u8]) -> Vec<u8> {
+        let artifact = |name: &str, bytes: &[u8]| json!({"file":name,"bytes":bytes.len(),"sha256":digest(bytes)});
+        serde_json::to_vec(&json!({
+            "format":"avensky-private-ge02-door-preparation","version":1,
+            "doorId":DOOR,"candidateId":CANDIDATE,"registered":false,"active":false,"originalSourcePreserved":true,
+            "frame":{"hinge":[1.0,0.0,2.0],"axis":[0.0,1.0,0.0],"closedAngleRadians":0.0,"openAngleRadians":OPEN_ANGLE},
+            "sourceInputs":[{"path":"fixture/unit-ge02.v1.glb","sha256":digest(ORIGINAL)},
+                {"path":"fixture/shopping-mall-colliders.v1.bin","sha256":digest(OLD_COLLISION)}],
+            "artifacts":[artifact("Mall-Static-Without-GE02-Leaf.bin",STATIC),
+                artifact("GE02-Hinged-Leaf-Collision.json",leaf),artifact("GE02-Static.v1.glb",STATIC_ART),
+                artifact("GE02-Hinged-Leaf.v1.glb",LEAF_ART)]
+        })).unwrap()
+    }
+    fn bundle<'a>(m: &'a [u8], l: &'a [u8]) -> Bundle<'a> {
+        Bundle { manifest:m, original_unit:ORIGINAL, original_collision:OLD_COLLISION,
+            static_collision:STATIC, leaf_collision:l, static_art:STATIC_ART, leaf_art:LEAF_ART }
+    }
+    fn verified(m: &[u8], l: &[u8]) -> anyhow::Result<VerifiedLeaf> {
+        VerifiedLeaf::verify(&Expected { candidate:CANDIDATE, door:DOOR, manifest_sha:&digest(m) }, &bundle(m,l))
+    }
+    fn address() -> Address<'static> {
+        Address { room:"fixture-room", owner:"fixture-placement",door:DOOR,revision:"fixture-revision" }
+    }
+    #[test]
+    fn ge02_door_bundle_binds_every_piece_before_native_allocation() {
+        let (m,l)=fixture();
+        let expected=Expected{candidate:CANDIDATE,door:DOOR,manifest_sha:&digest(&m)};
+        assert!(VerifiedLeaf::verify(&expected,&bundle(&m,&l)).is_ok());
+        for n in 0..6 {
+            let mut b=bundle(&m,&l);
+            match n {
+                0=>b.original_unit=b"changed",
+                1=>b.original_collision=b"changed",
+                2=>b.static_collision=b"changed",
+                3=>b.leaf_collision=b"changed",
+                4=>b.static_art=b"changed",
+                _=>b.leaf_art=b"changed",
+            }
+            assert!(VerifiedLeaf::verify(&expected,&b).is_err());
+        }
+        let mut altered:serde_json::Value=serde_json::from_slice(&m).unwrap();
+        altered["active"]=json!(true);
+        let altered=serde_json::to_vec(&altered).unwrap();
+        assert!(VerifiedLeaf::verify(&expected,&bundle(&altered,&l)).is_err());
+        assert!(verified(&altered,&l).is_err());
+    }
+    #[test]
+    fn ge02_door_bad_geometry_rejected_even_with_matching_artifact_hash() {
+        let (_,l)=fixture();
+        for n in 0..4 {
+            let mut v:serde_json::Value=serde_json::from_slice(&l).unwrap();
+            match n {
+                0=>v["indices"][0][0]=json!(999),
+                1=>v["indices"][0][0]=json!(1),
+                2=>v["hingeSourcePosition"][0]=json!(50),
+                _=>v["vertices"][1]=json!([0.0,0.1,0.0]),
+            }
+            let bad=serde_json::to_vec(&v).unwrap();
+            assert!(verified(&manifest(&bad),&bad).is_err());
+        }
+    }
+    #[test]
+    fn ge02_door_desired_state_rejects_wrong_scope_and_holds_on_blockage() {
+        let a=address();
+        let mut motion=Motion::closed(a);
+        for wrong in [Address{room:"wrong",..a},Address{owner:"wrong",..a},
+            Address{door:"wrong",..a},Address{revision:"wrong",..a}] {
+            assert!(!motion.request(wrong,true,true));
+        }
+        assert!(!motion.request(a,true,false));
+        assert!(!motion.target_open);
+        assert!(motion.request(a,true,true));
+        assert!(motion.request(a,true,true));
+        assert!(!motion.advance(f32::NAN,|_,_| true));
+        assert!(!motion.advance(1.0,|_,_| false));
+        assert!(motion.blocked);
+        assert_eq!(motion.angle,0.0);
+        assert!(motion.advance(1.0,|_,_| true));
+        assert!(motion.angle.abs()<=MAX_ANGLE_STEP);
+        let before=motion.angle;
+        assert!(motion.request(a,false,true));
+        assert!(!motion.advance(0.02,|_,_| false));
+        assert_eq!(motion.angle,before);
+        assert!(motion.blocked);
+        assert!(motion.advance(1.0,|_,_| true));
+        assert_eq!(motion.angle,0.0);
+    }
+    #[test]
+    fn ge02_door_native_kinematic_panel_blocks_and_clears_both_directions() {
+        let (m,l)=fixture();
+        let leaf=verified(&m,&l).unwrap();
+        for yaw in [0.0,0.71,-1.2] {
+            let mall=Isometry::new(vector![24.0,5.0,-36.0],vector![0.0,yaw,0.0]);
+            let hinge=leaf.hinge_pose(&mall);
+            let mut bodies=RigidBodySet::new();
+            let mut colliders=ColliderSet::new();
+            let body=leaf.spawn(&mall,&mut bodies,&mut colliders,InteractionGroups::all());
+            assert_eq!(bodies.len(),1);
+            assert_eq!(colliders.len(),1);
+            let collider=bodies[body].colliders()[0];
+            let ray_hit=|set:&ColliderSet, side:f32| {
+                let ray=Ray::new(hinge*point![side,1.0,-0.5],hinge.rotation*vector![-side,0.0,0.0]);
+                let c=&set[collider];
+                c.shape().cast_ray(c.position(),&ray,2.0,true).is_some()
+            };
+            bodies.propagate_modified_body_positions_to_colliders(&mut colliders);
+            for side in [-1.0,1.0] { assert!(ray_hit(&colliders,side)); }
+            let mut motion=Motion::closed(address());
+            let mut pipeline=PhysicsPipeline::new();
+            let mut islands=IslandManager::new();
+            let mut broad=DefaultBroadPhase::new();
+            let mut narrow=NarrowPhase::new();
+            let mut joints=ImpulseJointSet::new();
+            let mut multi=MultibodyJointSet::new();
+            let mut ccd=CCDSolver::new();
+            let mut queries=QueryPipeline::new();
+            for desired in [true,false] {
+                assert!(motion.request(address(),desired,true));
+                for _ in 0..100 {
+                    motion.advance(1.0/60.0,|_,_| true); // empty synthetic fixture only
+                    bodies[body].set_next_kinematic_position(motion.pose(&hinge));
+                    pipeline.step(&vector![0.0,-9.81,0.0],&IntegrationParameters{dt:1.0/60.0,..Default::default()},
+                        &mut islands,&mut broad,&mut narrow,&mut bodies,&mut colliders,&mut joints,
+                        &mut multi,&mut ccd,Some(&mut queries),&(),&());
+                }
+                assert!((motion.angle-if desired {OPEN_ANGLE}else{0.0}).abs()<1e-5);
+                for side in [-1.0,1.0] { assert_eq!(ray_hit(&colliders,side),!desired); }
+                assert_eq!(colliders.len(),1);
+                assert_eq!(bodies.len(),1);
+            }
+        }
+    }
+}
