@@ -1,19 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-support-20261214T1026Z",
+  "runId": "mall-ge02-lighting-20261214T1226Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": "mall-ge02-lighting-20261214T1226Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-source-bound-lighting-preparation",
-    "leaseExpiresAt": "2026-12-14T13:00:00Z",
-    "worktree": "isolated /mnt/data/ge02-lighting and existing draft connector branch",
-    "pullRequest": 625,
-    "baseHead": "bad3d323c2aecf5555871e848f5f4c1d5fe17a7a",
-    "ownedPaths": [
-      "scripts/planning/prepare_ge02_lighting.py",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ]
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -34,8 +29,8 @@
     "nativeCounts": null,
     "latestFixture": {
       "pr": 626,
-      "head": "9d39cc6e8be1d6baa7105c96f6eea522e651e056",
-      "note": "Stable-ID road support fixtures are separate from mall dense-location native counts. Source mall sample remains 167 objects / 2395 authored complexity; no live count measured."
+      "head": "35ec1c6cde1fa929ba99d4567bb641bc69dfdd6d",
+      "note": "Current draft head read; no mall native acceptance. IW0 source map blob remains unchanged."
     },
     "mallFitoutAccounting": {
       "source": "inactive GE02 candidate",
@@ -49,6 +44,15 @@
       },
       "nativeMetrics": null,
       "ownerHandoff": "Issue #622 / PR626. No cap increase, no required public space removal; floor/room representation and active union need measurement."
+    },
+    "mallLightingAccounting": {
+      "candidateOnly": true,
+      "uniqueOriginalRenderComponents": 4,
+      "componentInstances": 16,
+      "lightPlacements": 4,
+      "authoredUnitsAdded": null,
+      "nativeMetrics": null,
+      "ownerHandoff": "Issue #622 / PR626: include floor-specific light resource residency and GPU cost, no legacy global cap increase. Four lights not assumed four native colliders."
     }
   },
   "assetFileCounts": {
@@ -58,17 +62,17 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Private exact-source offline fitout audit; 0/4 nominal, 4/4 proposed raised bases; 7 core negative/geometry controls passed. No current native or staging acceptance.",
-  "next": "Prepare complete fixed stationery storefront stock/materials and lighting with actual fixture support; preserve +12mm seating and 0mm walking datum. Continue actual room admission and all-actor motion, native threshold traversal, snapshots/reconnect. Keep private activation, staging capacity and world residency holds.",
+  "testStatus": "Offline exact private source lighting geometry; four mount envelopes passed; seven controls passed. No engine lighting or native acceptance.",
+  "next": "Measure actual private shelf and cabinet stock surfaces or prepare an original measured alternative without changing stable fixture IDs; finish stock and matched storefront. Integrate shared pendant render resource with measured lighting intensity and floor/room residency, test visual ceiling contact. Continue authenticated room door/actor sweep, threshold traversal, snapshots/reconnect and native fit-out; retain staging hold.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "bb4c7bec9f4701cd0530dbc133c02eb702434ae3",
+  "implementationRevision": "1f7c8e49c3a64b9920db80c6c975c86b9e2ad2e1",
   "libraryWrite": {
     "status": "authoritative repo checkpoint; existing Library progress links to PR625; current coverage v2 unchanged (one program-freeze gate only)",
     "fallback": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json"
   },
   "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "lastCompletedAction": "Inactive GE02 generator now applies measured, revision-bound +12mm fixture seating, with 19 source controls and 4/4 corrected envelope passes in exact private collision replay; new replay recipe matches locally tested blob. No acceptance or installed-world changes.",
+  "lastCompletedAction": "Prepared shared original pendant fixture recipe for four GE02 placements. Exact private collision confirms complete ceiling contact at 4.0 m, 3.1 m emitter bottoms, zero possible structural AABB overlaps below the ceiling contact band, and minimum furniture clearance 0.404232 m. Six rejection controls and determinism passed; published recipe Git blob matches tested local bytes. No light runtime, private activation or acceptance.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -440,6 +444,58 @@
       "deployedRevision": null,
       "nativeAccepted": false,
       "activation": false
+    },
+    "lightingCandidate": {
+      "kind": "offline source collision envelope audit",
+      "sourcePath": "scripts/planning/prepare_ge02_lighting.py",
+      "sourceGitBlob": "34c4b6ea430598c8f4b03a80259d6c58445a3abb",
+      "sourceSha256": "a4b4e3184d1767932deed25859194a6701ff2b10515e05b3b8e0b0ac9436458e",
+      "localReceiptSha256": "5efe1e1de017fc7ea42f005eb1f04128e139284fe3be3f09eb652e9593eada1d",
+      "remoteSourceMatchesLocal": true,
+      "sourceCommit": "1f7c8e49c3a64b9920db80c6c975c86b9e2ad2e1",
+      "planRevision": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
+      "planBlob": "6547e1274defe6990f1e300e8dd26156b2a34063",
+      "planTargetsComparedManually": true,
+      "worldId": "binational_practice",
+      "mapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+      "mapGitBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "mapBlobMatchesCurrentMainRead": true,
+      "originalAssetId": "shopping-mall-galleria",
+      "sourceUnitSha256": "c4eb114474d5a47c7e28e75adb3040824954fa27ec071f47291fe64bddb71437",
+      "manifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
+      "archiveSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+      "command": "python scripts/planning/prepare_ge02_lighting.py EXTRACTED_GE02_PACKAGE",
+      "mountsPassed": 4,
+      "mountY": 4,
+      "emitterBottomY": 3.1,
+      "unsupportedMountAreaM2": 0,
+      "possibleStructureHits": 0,
+      "minFixtureGapMetres": 0.404232,
+      "controlsPassed": 7,
+      "controlNames": [
+        "duplicate location",
+        "outside shop",
+        "unsupported ceiling",
+        "incorrect datum",
+        "nonfinite coordinate",
+        "inserted obstacle",
+        "determinism"
+      ],
+      "resourceId": "retail-pendant-linear-v1",
+      "sharedRenderComponents": 4,
+      "renderComponentInstances": 16,
+      "lightPlacementCount": 4,
+      "designChoices": {
+        "colorTemperatureK": 3500,
+        "shadowCasting": false,
+        "intensity": "unmeasured; calibrate in engine"
+      },
+      "limits": "Conservative broad-phase envelope audit excludes intended upper 1 mm contact band. Frozen plan dimensions transcribed from exact public blob, not re-read by CLI. No private visual ceiling contact, photometry, actual resource registration, renderer integration, GPU cost, runtime light admission or native gameplay measured.",
+      "nativeRevision": null,
+      "deployedRevision": null,
+      "active": false
     }
   },
   "coverage": {
@@ -451,7 +507,9 @@
     "libraryVersion": 2,
     "programFreezePr": 630,
     "programHead": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
-    "note": "Latest saved coverage v2 has only Plaza Bonita program freeze passed. No acceptance gate changed by this run."
+    "note": "Latest saved coverage v2 has only Plaza Bonita program freeze passed. No acceptance gate changed by this run.",
+    "acceptedCenters": 0,
+    "totalGates": 253
   },
   "completedSourceClaim": {
     "runId": "mall-ge02-stations-20261214T0727Z",
@@ -527,5 +585,21 @@
     "status": "completed-inactive-v2-source-and-offline-envelope-replay",
     "released": true,
     "implementationRevision": "bb4c7bec9f4701cd0530dbc133c02eb702434ae3"
+  },
+  "completedLightingClaim": {
+    "runId": "mall-ge02-lighting-20261214T1226Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-source-bound-lighting-preparation",
+    "leaseExpiresAt": "2026-12-14T13:00:00Z",
+    "worktree": "isolated /mnt/data/ge02-lighting and existing draft connector branch",
+    "pullRequest": 625,
+    "baseHead": "bad3d323c2aecf5555871e848f5f4c1d5fe17a7a",
+    "ownedPaths": [
+      "scripts/planning/prepare_ge02_lighting.py",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "released": true,
+    "status": "completed-inactive-offline-lighting-candidate",
+    "implementationRevision": "1f7c8e49c3a64b9920db80c6c975c86b9e2ad2e1"
   }
 }
