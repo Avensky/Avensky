@@ -128,6 +128,9 @@ function routeReceipt(members, spec, cityRoadPaint) {
   if (generated.white.triangles || generated.yellow.triangles) roleSet.add("markings");
   const roles = [...roleSet].sort();
   const missingRoles = spec.requiredRoles.filter(required => !roles.includes(required));
+  // Each safety barrier needs its own enabled shape even when adjacent barriers are solid.
+  const unsupportedBarrierIds = selected.filter(o => role(o) === "barrier" &&
+    !(o.solid === true && (o.terrain || o.parts?.some(p => p.solid !== false)))).map(o => o.id);
   const footprints = selected.map(bounds);
   const extent = mergeBounds(footprints);
   const visualRevisionSha256 = digest(["avensky-installed-transport-visual-v1",spec.id,selected.map(visualDefinition),generated]);
@@ -139,7 +142,7 @@ function routeReceipt(members, spec, cityRoadPaint) {
   const colors = [...new Set(selected.map(o=>o.color).filter(Boolean))].slice(0,4);
   return {
     id:spec.id, label:spec.label, kind:spec.kind,
-    placementIds:selected.map(o=>o.id), roles, requiredRoles:spec.requiredRoles, missingRoles,
+    placementIds:selected.map(o=>o.id), roles, requiredRoles:spec.requiredRoles, missingRoles, unsupportedBarrierIds,
     visualRevisionSha256, colliderRevisionSha256, revisionPairSha256,
     paint: { explicitPlacementIds: selected.filter(o => o.piece === "road-markings").map(o => o.id), generated },
     authored:{ placements:selected.length, solidPlacements:solid.length,
@@ -181,7 +184,10 @@ export function transportDependencyReceipt(world, cityRoadPaint, specs = install
     }
     routes.push(receipt);
   }
-  const unresolvedDependencies = routes.flatMap(route => route.missingRoles.map(role => ({routeId:route.id,role})));
+  const unresolvedDependencies = routes.flatMap(route => [
+    ...route.missingRoles.map(role => ({routeId:route.id,role})),
+    ...route.unsupportedBarrierIds.map(placementId => ({routeId:route.id,role:"barrier-collision",placementId})),
+  ]);
   return { schema:"avensky-installed-transport-dependencies-v1", mapId:world.map_id, routes,
     complete:missingAssemblies.length === 0 && unresolvedDependencies.length === 0, missingAssemblies, unresolvedDependencies,
     measured:{ authoredPlacements:routes.reduce((n,r)=>n+r.authored.placements,0),
@@ -211,6 +217,7 @@ export function compareTransportDependencyReceipts(control, candidate) {
     if (!before || !after) return { id, status:before ? "removed" : "added", changed:["assembly"] };
     const fields = {
       placements:before.placementIds,
+      unsupportedBarrierIds:before.unsupportedBarrierIds ?? [],
       roles:[before.roles,before.requiredRoles,before.missingRoles],
       visual:before.visualRevisionSha256,
       collider:before.colliderRevisionSha256,
@@ -222,6 +229,7 @@ export function compareTransportDependencyReceipts(control, candidate) {
     };
     const next = {
       placements:after.placementIds,
+      unsupportedBarrierIds:after.unsupportedBarrierIds ?? [],
       roles:[after.roles,after.requiredRoles,after.missingRoles],
       visual:after.visualRevisionSha256,
       collider:after.colliderRevisionSha256,

@@ -80,6 +80,28 @@ test("a route absent at an older revision has no fabricated card or dependency p
   assert.deepEqual(report.routes, []);
 });
 
+test("each barrier requires enabled collision even beside a supported parapet", () => {
+  const source = world();
+  const box = {shape:"box",position:[0,.5,0],size:[1,1,1]};
+  const barrier = base("test-barrier-box",{terrain:undefined,parts:[box]});
+  source.authored_layout.objects.push(barrier);
+  const audit = () => transportDependencyReceipt(source,noPaint,[spec]);
+  const control = audit();
+  assert.equal(control.complete,true);
+  assert.deepEqual(control.routes[0].unsupportedBarrierIds,[]);
+  for (const [solid,parts] of [[false,[box]], [true,[]], [true,[{...box,solid:false}]]]) {
+    Object.assign(barrier,{solid,parts});
+    const candidate = audit();
+    assert.equal(candidate.complete,false);
+    assert.deepEqual(candidate.unresolvedDependencies,[
+      {routeId:spec.id,role:"barrier-collision",placementId:barrier.id},
+    ]);
+    const change = compareTransportDependencyReceipts(control,candidate);
+    assert.equal(change.compatible,false);
+    assert.ok(change.routes[0].changed.includes("unsupportedBarrierIds"));
+  }
+});
+
 test("the comparator ignores unrelated map revisions when every transport dependency stays stable", () => {
   const receipt = transportDependencyReceipt(world(), noPaint, [spec]);
   const control = {...receipt,revision:"1".repeat(40),mapSha256:"a".repeat(64)};

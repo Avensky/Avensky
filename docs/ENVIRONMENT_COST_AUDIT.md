@@ -1066,3 +1066,25 @@ current-main-based candidate, then retain the exact visual/collider pair and
 static-card receipt for Independent Validation. Native contacts, texture
 decoding, draw calls and physical-device cold/warm frame pacing remain separate
 open evidence.
+
+#### Per-placement barrier collision audit
+
+Assets branch parent `7093c21e32295a7a7ad1f40c8d7086c209cbcad5`.
+The transport audit now reports the ID of each named barrier lacking an
+enabled terrain or box collision definition. One solid parapet could
+previously satisfy the assembly role while its neighbor was pass-through.
+The regression exercises an entirely decorative barrier, an empty shape
+list and an all-disabled part list alongside an intact parapet.
+
+```sh
+node --test scripts/assets/test_installed_transport_dependencies.mjs
+node scripts/assets/installed_transport_dependencies.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
+```
+
+All eight focused tests passed on Node 24.24.0. The main source receipt
+`0293cba65b6c440f723d7d09c24cc36433b14aeda99a45d5a425df33abb119ec`
+found enabled collision definitions for four Coronado, two Matadero and four
+Internacional barriers. El Soler's audited assembly contained zero named
+barriers. This check measures authored shape presence. Native contact along
+each segment and the cold/warm block capture still require runtime evidence.
+Assets owns the same check against the next pinned road candidate.
