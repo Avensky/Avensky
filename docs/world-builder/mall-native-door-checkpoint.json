@@ -3,14 +3,14 @@
   "runId": "mall-ge02-fitout-20261214T0826Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": "mall-ge02-support-20261214T0926Z",
+    "runId": "mall-ge02-support-20261214T1026Z",
     "centerId": "sd-plaza-bonita",
     "milestoneId": "M1-GE02-fitout-source-support",
-    "leaseExpiresAt": "2026-12-14T10:05:00Z",
-    "worktree": "isolated /mnt/data/ge02-support + existing PR625 connector branch",
+    "leaseExpiresAt": "2026-12-14T11:05:00Z",
+    "worktree": "isolated /mnt/data/ge02-support and PR625 connector branch",
     "branch": "pipeline/mall-ge02-native-door",
     "pullRequest": 625,
-    "baseHead": "d99fb2df527f7eb7d407d803ed648349d1d5dd87",
+    "baseHead": "8f1ce0f67da2f7d5f2b38712e950ddd2222d8a4c",
     "scope": "Offline fitout envelope support, source structure clearance, full hinge sweep; no activation or licensed content publication"
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
@@ -351,5 +351,16 @@
     "status": "completed-inactive-source-generator",
     "released": true,
     "implementationRevision": "4ae80b3ddca7ab2d8742119478d18aa7518d4021"
+  },
+  "priorExpiredSupportClaim": {
+    "runId": "mall-ge02-support-20261214T0926Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-fitout-source-support",
+    "leaseExpiresAt": "2026-12-14T10:05:00Z",
+    "worktree": "isolated /mnt/data/ge02-support + existing PR625 connector branch",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "d99fb2df527f7eb7d407d803ed648349d1d5dd87",
+    "scope": "Offline fitout envelope support, source structure clearance, full hinge sweep; no activation or licensed content publication"
   }
 }
