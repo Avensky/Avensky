@@ -3,12 +3,12 @@
   "runId": "ge02-single-use-step-20261214T2226Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-walker-frozen-envelope-20261214T2326Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-authoritative-frozen-hub-motion-envelope",
+    "leaseExpiresAt": "2026-12-15T00:35:00Z",
+    "worktree": "isolated PR625 branch via GitHub content API (no local Git transport)",
+    "pullRequest": 625
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -1098,6 +1098,15 @@
       "activation": false,
       "nativeRevision": null,
       "deployedRevision": null
+    },
+    "roomOneShotVerified": {
+      "head": "de5ccf3962bbd5899cd9dc8e36cc7e147100acb6",
+      "placementRun": 49408993554,
+      "job": 152078893185,
+      "focusedPassed": 11,
+      "focusedFailed": 0,
+      "isolationRun": 49408993582,
+      "kind": "synthetic native fixture; not actual private candidate or staged gameplay"
     }
   },
   "coverage": {
