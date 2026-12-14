@@ -484,12 +484,23 @@ fn regional_readiness_pending_holder_aborts_reconnect_and_replacement() {
     assert_eq!((bodies.len(), colliders.len()), (0, 0),
         "reconnect rollback removes every uncommitted native allocation");
 
+    let replacement_readers = world.regional_collision_lifecycle_readers().unwrap();
+    let replacement_driver = replacement_readers.iter()
+        .find(|reader| reader.id == "driver").unwrap();
+    assert!(replacement_driver.sector_ids.is_empty()
+        && replacement_driver.actor_sweep.is_some(),
+        "a replacement connection clears the old sector receipt but retains actor support");
     pending.prepare(&world, &residency, &mut bodies, &mut colliders,
         &mut islands, &mut joints, &mut multibody).unwrap();
-    assert_eq!((bodies.len(), colliders.len()), (6, 6));
+    let mut prepared_indices: Vec<_> = bodies.iter()
+        .map(|(_, body)| body.user_data as usize - 1).collect();
+    prepared_indices.sort_unstable();
+    assert_eq!(prepared_indices, vec![0, 1, 3, 4, 6],
+        "actor sweeps retain both roads and the shared bridge without the stale protected parcel");
+    assert_eq!((bodies.len(), colliders.len()), (5, 5));
     pending.prepare(&world, &residency, &mut bodies, &mut colliders,
         &mut islands, &mut joints, &mut multibody).unwrap();
-    assert_eq!((bodies.len(), colliders.len()), (6, 6),
+    assert_eq!((bodies.len(), colliders.len()), (5, 5),
         "refresh aborts the prior preparation before allocating its replacement");
 
     let committed = pending.commit(&world, &mut residency, &mut bodies,
@@ -497,7 +508,7 @@ fn regional_readiness_pending_holder_aborts_reconnect_and_replacement() {
         &mut queries).unwrap();
     assert!(!pending.is_pending());
     assert_eq!((committed.added.len(), committed.removed.len(),
-        committed.final_bodies, committed.final_colliders), (6, 0, 6, 6));
+        committed.final_bodies, committed.final_colliders), (5, 0, 5, 5));
     assert_eq!(residency.references(6), 2,
         "the current union still deduplicates the shared bridge after reconnect");
 }
