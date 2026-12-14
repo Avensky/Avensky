@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { apronAssetComparison, compareReceiverAssets, compareTransportDependencyReceipts, profiledLaneAssets, transportDependencyDetail, transportDependencyReceipt } from "./installed_transport_dependencies.mjs";
+import { apronAssetComparison, compareReceiverAssets, compareTransportDependencyReceipts, exitTaperAssetComparison, profiledLaneAssets, transportDependencyDetail, transportDependencyReceipt } from "./installed_transport_dependencies.mjs";
 
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const base = (id, overrides={}) => ({ id, name:id, piece:"terrain-grid", position:[510,2,-2], size:[8,2,8],
@@ -37,7 +37,31 @@ test("a disposable apron adds one placement over fitted supports and rejects mis
   assert.throws(() => apronAssetComparison(missingSupportWorld,noPaint,receipt,fit,fixture),
     /source supports/);
   const ghost = {...apron, solid:false};
-  assert.throws(()=>run({apron:ghost,apronSha256:hash(ghost)}), /firm apron collision/);
+  assert.throws(()=>run({apron:ghost,apronSha256:hash(ghost)}), /firm road study collision/);
+});
+
+test("an outer-lane taper is revision-bound to fitted visual and collider resources", () => {
+  const source = world(), original = structuredClone(source);
+  const ids = ["test-surface", "test-pier"];
+  const fitted = {...source.authored_layout.objects[0], position:[100,3,20]};
+  const fit = {replacements:[fitted]}, patch = base("exit-taper", {size:[9,1,20]});
+  const receipt = {worldRevision:"world", candidateSha256:hash(fit.replacements),
+    candidate:{placementIds:ids}};
+  const fixture = {revision:"world", sourceSupports:ids, fixtureId:patch.id, patch,
+    patchSha256:hash(patch), sourceShoulderSha256:"a".repeat(64), sourceAdjacency:[3602,4290]};
+  const run = change => exitTaperAssetComparison(source,noPaint,receipt,fit,{...fixture,...change});
+  const result = run({});
+  assert.deepEqual(source,original);
+  assert.equal(result.patchSha256,fixture.patchSha256);
+  assert.deepEqual(result.sourceAdjacency,[3602,4290]);
+  assert.equal(result.after.authored.terrainTriangles,result.before.authored.terrainTriangles + 2);
+  assert.equal(result.after.resources.measured.colliderInstances,3);
+  assert.equal(result.after.resources.measured.uniqueColliderDefinitions,3);
+  assert.throws(()=>run({patchSha256:"stale"}), /placement digest/);
+  assert.throws(()=>run({sourceShoulderSha256:"stale"}), /source shoulder digest/);
+  assert.throws(()=>run({sourceAdjacency:[3602]}), /source adjacency/);
+  const ghost = {...patch,solid:false};
+  assert.throws(()=>run({patch:ghost,patchSha256:hash(ghost)}), /firm road study collision/);
 });
 const spec = {id:"test-route",label:"Test route",kind:"bridge",match:o=>o.id.startsWith("test-"),
   requiredRoles:["surface","markings","barrier","support"]};

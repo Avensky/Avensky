@@ -519,33 +519,58 @@ export function profiledLaneAssets(receipt, fit, profile) {
     roadOwnerStatus:profile.status, supports:[...rows.values()]};
 }
 
-// Measure the added apron together with its two supporting placements in the fitted view.
-export function apronAssetComparison(world, cityRoadPaint, receipt, fit, fixture) {
-  assert.equal(fixture.revision, receipt.worldRevision, "apron world revision");
-  assert.equal(fixture.collisionOverlaySha256, receipt.candidateSha256, "apron collision overlay");
+// Measure one road-owner study together with its two supporting placements in
+// the fitted view. The geometry remains inactive; this binds its source bytes
+// to the immutable visual/collider definitions it would depend on.
+export function fittedRoadStudyAssetComparison(world, cityRoadPaint, receipt, fit, fixture) {
+  assert.equal(fixture.revision, receipt.worldRevision, "road study world revision");
   assert.equal(digest(fit.replacements), receipt.candidateSha256, "fitted support digest");
-  assert.equal(fixture.navigationOverlaySha256, receipt.profiledNavigation.navigationOverlaySha256, "apron navigation overlay");
-  const apron = fixture.apron;
-  assert.equal(digest(apron), fixture.apronSha256, "apron placement digest");
-  assert.equal(apron.id, fixture.fixtureId, "apron identity");
-  assert.ok(hasEnabledCollision(apron) && apron.terrain?.surface === "firm", "missing firm apron collision");
+  const placement = fixture.apron ?? fixture.patch;
+  const placementSha256 = fixture.apronSha256 ?? fixture.patchSha256;
+  assert.ok(placement && placementSha256, "missing road study placement");
+  assert.equal(digest(placement), placementSha256, "road study placement digest");
+  assert.equal(placement.id, fixture.fixtureId, "road study identity");
+  assert.ok(hasEnabledCollision(placement) && placement.terrain?.surface === "firm",
+    "missing firm road study collision");
   const ids = new Set(fixture.sourceSupports);
   assert.ok(ids.size === 2 && fixture.sourceSupports.length === 2 &&
     [...ids].every(id => receipt.candidate.placementIds.includes(id)), "expected two release supports");
   const objects = world.authored_layout.objects;
-  assert.ok(!objects.some(o => o.id === apron.id), "apron ID already installed");
+  assert.ok(!objects.some(o => o.id === placement.id), "road study ID already installed");
   const fitted = new Map(fit.replacements.map(o => [o.id, o]));
   const supports = objects.filter(o => ids.has(o.id)).map(o => fitted.get(o.id) ?? o);
   assert.ok(supports.length === ids.size && new Set(supports.map(o => o.id)).size === ids.size,
     "expected both source supports exactly once");
   const spec = {id:fixture.fixtureId, label:"Exit transition study", kind:"ramp", requiredRoles:[]};
   const before = routeReceipt(supports, spec, cityRoadPaint);
-  const after = routeReceipt([...supports, apron], spec, cityRoadPaint);
-  return {fixtureId:fixture.fixtureId, apronSha256:fixture.apronSha256, sourceSupports:fixture.sourceSupports,
-    evidence:"offline disposable apron with fitted supports", before, after};
+  const after = routeReceipt([...supports, placement], spec, cityRoadPaint);
+  return {fixtureId:fixture.fixtureId, placementSha256, sourceSupports:fixture.sourceSupports,
+    evidence:"offline disposable road study with fitted supports", before, after};
 }
 
-export function installedReceiverAssetComparison(revision, release, fit, profile, apron) {
+export function apronAssetComparison(world, cityRoadPaint, receipt, fit, fixture) {
+  assert.ok(fixture.apron && fixture.apronSha256, "missing apron placement");
+  assert.equal(fixture.collisionOverlaySha256, receipt.candidateSha256, "apron collision overlay");
+  assert.equal(fixture.navigationOverlaySha256, receipt.profiledNavigation.navigationOverlaySha256,
+    "apron navigation overlay");
+  const comparison = fittedRoadStudyAssetComparison(world, cityRoadPaint, receipt, fit, fixture);
+  return {...comparison, apronSha256:fixture.apronSha256,
+    evidence:"offline disposable apron with fitted supports"};
+}
+
+export function exitTaperAssetComparison(world, cityRoadPaint, receipt, fit, fixture) {
+  assert.ok(fixture.patch && fixture.patchSha256, "missing exit taper placement");
+  assert.match(fixture.sourceShoulderSha256 ?? "", /^[0-9a-f]{64}$/, "source shoulder digest");
+  assert.ok(Array.isArray(fixture.sourceAdjacency) && fixture.sourceAdjacency.length === 2 &&
+    fixture.sourceAdjacency.every(Number.isInteger), "source adjacency");
+  const comparison = fittedRoadStudyAssetComparison(world, cityRoadPaint, receipt, fit, fixture);
+  return {...comparison, patchSha256:fixture.patchSha256,
+    sourceShoulderSha256:fixture.sourceShoulderSha256,
+    sourceAdjacency:[...fixture.sourceAdjacency],
+    evidence:"offline disposable outer-lane taper with fitted supports"};
+}
+
+export function installedReceiverAssetComparison(revision, release, fit, profile, roadStudy) {
   return withInstalledTransportSource(revision, ({world, cityRoadPaint, mapSha256}) => {
     assert.equal(revision, release.sourceRevision);
     assert.equal(mapSha256, release.collisionSha256);
@@ -554,7 +579,11 @@ export function installedReceiverAssetComparison(revision, release, fit, profile
     assert.equal(sha256(nav), release.navigationSha256);
     const receipt = compareReceiverAssets(world, cityRoadPaint, release, fit);
     if (profile) receipt.profiledNavigation = profiledLaneAssets(receipt, fit, profile);
-    if (apron) receipt.transitionApron = apronAssetComparison(world, cityRoadPaint, receipt, fit, apron);
+    if (roadStudy?.apron)
+      receipt.transitionApron = apronAssetComparison(world, cityRoadPaint, receipt, fit, roadStudy);
+    else if (roadStudy?.patch)
+      receipt.exitTaper = exitTaperAssetComparison(world, cityRoadPaint, receipt, fit, roadStudy);
+    else assert.equal(roadStudy, undefined, "unknown road study fixture");
     return receipt;
   });
 }
@@ -566,7 +595,7 @@ if (import.meta.main) {
       "Usage: --detail <40-char-commit> <route-id> [placement-id]");
     console.log(JSON.stringify(await installedTransportDependencyDetail(args[1], args[2], args[3]), null, 2));
   } else if (args[0] === "--receiver") {
-    assert.ok(args.length >= 3 && args.length <= 5, "Usage: --receiver <road-release.json> <receiver-fit.json> [profiled-navigation.json [transition-apron.json]]");
+    assert.ok(args.length >= 3 && args.length <= 5, "Usage: --receiver <road-release.json> <receiver-fit.json> [profiled-navigation.json [road-study.json]]");
     const release = JSON.parse(readFileSync(args[1], "utf8"));
     const fit = JSON.parse(readFileSync(args[2], "utf8"));
     const optionalInput = path => path ? assertObject(JSON.parse(readFileSync(path, "utf8"))) : undefined;

@@ -1355,3 +1355,61 @@ the receipt and requires both source IDs exactly once. A shifted fit reproduced
 a false acceptance on the parent. The focused transport and Horton suites
 passed all 20 tests on Node 24.24.0. The capture operator owns the pending
 paired frame and texture measurements.
+
+### Full-width outer-lane taper resource handoff
+
+Assets parent `ebfdf7dffa510371e1a90d5f743b9e9ca12e598a`. Road
+Integration's `south-bay-i5-sr905-outer-lane-taper-v1` at
+`af19f107c2c29b3ee25e6b5fff50cf6b1b20e902` replaces the narrow shoulder
+study with a full 3.65 m footprint from installed lane 3602 to the west
+receiver. The asset audit accepts either the retained apron schema or this
+new patch schema without treating either disposable object as installed.
+
+The taper is bound to world `f786ff72879b2acc134aae3755ae703cfd0e4f34`,
+the fitted support digest, exactly two source support IDs, source adjacency
+3602 → 4290, shoulder digest
+`5926027d9088031c9c8ee9f4080c4f2d20fdf2b88c5ce29476ac3718702fb14c`
+and patch digest
+`31af69d625251c934f320f2ab11403d7eccfe51ef4aae26fef6eaff85e282788`.
+The combined fitted view covers 512 m cells (1, 3) through (2, 4).
+
+| Offline source measure | Fitted supports | With full-width taper |
+| --- | ---: | ---: |
+| Placement visual definitions / instances | 2 / 2 | 3 / 3 |
+| Generated paint definitions / instances | 2 / 2 | 2 / 2 |
+| Collider definitions / instances | 2 / 2 | 3 / 3 |
+| Authored solid terrain triangles | 10 | 36 |
+
+The resulting visual revision is
+`c17561b0b8be62f4a28b2c0de3052e8969df3c76e503426674d240eca6ace3f9`,
+the collider revision is
+`bfb397cbb7424bb259ba6e2795fd1cc2f2567845b6c98f7b377db8ad6051392d`
+and their pair is
+`f2f287908f41cbd01f3d0c7d086bf39eda5e9b620747f40f50350e012676112a`.
+The complete offline receipt SHA-256 is
+`a68fd8a4a079dcb132040cc39f463f47000a76e2d9f829092d21935ebdf90bd9`.
+
+```sh
+road=af19f107c2c29b3ee25e6b5fff50cf6b1b20e902
+world=f786ff72879b2acc134aae3755ae703cfd0e4f34
+review=$(mktemp -d)
+git archive "$road" -- frontend/scripts frontend/src/worldBuilder/document \
+  frontend/tests/fixtures/i5-sr905-road-release.json | tar -xf - -C "$review"
+node "$review/frontend/scripts/i5-sr905-receiver-fit.mjs" "$world" > "$review/fit.json"
+node "$review/frontend/scripts/i5-sr905-profiled-navigation.mjs" "$world" > "$review/profile.json"
+node "$review/frontend/scripts/i5-sr905-exit-taper.mjs" "$world" > "$review/taper.json"
+node scripts/assets/installed_transport_dependencies.mjs --receiver \
+  "$review/frontend/tests/fixtures/i5-sr905-road-release.json" "$review/fit.json" \
+  "$review/profile.json" "$review/taper.json" > "$review/assets.json"
+sha256sum "$review/assets.json"
+node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory}.mjs
+```
+
+Twenty-one focused tests passed on Node 24.24.0. Negative controls reject a
+changed geometry digest, stale shoulder digest, malformed adjacency and
+pass-through taper collision. The subsequent constant-radius turn at Road
+Integration `3bb2fb4789452eb46d45928f660e6d719c80bcc5` fails its heavy-truck
+offtracking bound, so this resource handoff does not activate or endorse that
+turn. Native contact, rendered quality, frame pacing, staging and physical
+devices remain open; the existing capture operator retains the cold/warm
+playable-block measurement.
