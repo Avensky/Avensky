@@ -1501,6 +1501,74 @@ mod authored_map_tests {
             assert_eq!(bodies[handle].user_data, (object_index + 1) as u128);
             assert_eq!(residency.references(object_index), 1);
         }
+
+        let first_handles = residency.handles.clone();
+        let west_reader = ("south-bay-west-driver".into(), vec![192, 193, 214]);
+        let east_reader = ("south-bay-east-driver".into(), vec![208, 209, 214]);
+        let joined = residency.prepare(layout,
+            vec![west_reader.clone(), east_reader.clone()], &mut bodies,
+            &mut colliders, &mut islands, &mut joints, &mut multibody,
+            [0.0; 3], InteractionGroups::all()).unwrap();
+        assert_eq!((joined.added.as_slice(), joined.removed.as_slice(),
+            joined.retained.as_slice(), joined.peak_bodies, joined.peak_colliders),
+            (&[] as &[usize], &[] as &[usize], release_indices.as_slice(), 5, 5));
+        let joined = residency.commit(joined, &mut bodies, &mut colliders,
+            &mut islands, &mut joints, &mut multibody).unwrap();
+        assert_eq!((joined.final_bodies, joined.final_colliders), (5, 5));
+        assert_eq!(residency.handles, first_handles,
+            "adding a second road reader reuses every admitted collision body");
+        assert_eq!(residency.references(214), 2,
+            "both directional readers share the ramp collision body");
+        for object_index in [192, 193, 208, 209] {
+            assert_eq!(residency.references(object_index), 1);
+        }
+
+        let late = residency.prepare(layout, vec![east_reader.clone()],
+            &mut bodies, &mut colliders, &mut islands, &mut joints,
+            &mut multibody, [0.0; 3], InteractionGroups::all()).unwrap();
+        assert_eq!((late.added.as_slice(), late.removed.as_slice(),
+            late.retained.as_slice(), bodies.len(), colliders.len()),
+            (&[] as &[usize], [192, 193].as_slice(), [208, 209, 214].as_slice(), 5, 5));
+        late.abort(&mut bodies, &mut colliders, &mut islands, &mut joints,
+            &mut multibody);
+        assert_eq!(residency.handles, first_handles);
+        assert_eq!((bodies.len(), colliders.len(), residency.references(214)), (5, 5, 2),
+            "aborting a late reader update leaves the admitted road support unchanged");
+
+        let separated = residency.prepare(layout, vec![east_reader.clone()],
+            &mut bodies, &mut colliders, &mut islands, &mut joints,
+            &mut multibody, [0.0; 3], InteractionGroups::all()).unwrap();
+        let separated = residency.commit(separated, &mut bodies, &mut colliders,
+            &mut islands, &mut joints, &mut multibody).unwrap();
+        assert_eq!((separated.added, separated.removed, separated.retained,
+            separated.final_bodies, separated.final_colliders),
+            (vec![], vec![192, 193], vec![208, 209, 214], 3, 3));
+        assert_eq!(residency.handle(214), first_handles.get(&214).copied(),
+            "the remaining directional reader retains the shared ramp body");
+        assert_eq!(residency.references(214), 1);
+
+        let disconnected = residency.prepare(layout, Vec::<(String, Vec<usize>)>::new(),
+            &mut bodies, &mut colliders, &mut islands, &mut joints,
+            &mut multibody, [0.0; 3], InteractionGroups::all()).unwrap();
+        let disconnected = residency.commit(disconnected, &mut bodies,
+            &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap();
+        assert_eq!((disconnected.removed, disconnected.final_bodies,
+            disconnected.final_colliders), (vec![208, 209, 214], 0, 0));
+        assert_eq!(residency.references(214), 0,
+            "the final reader releases the shared ramp support");
+
+        let returned = residency.prepare(layout, vec![west_reader], &mut bodies,
+            &mut colliders, &mut islands, &mut joints, &mut multibody,
+            [0.0; 3], InteractionGroups::all()).unwrap();
+        let returned = residency.commit(returned, &mut bodies, &mut colliders,
+            &mut islands, &mut joints, &mut multibody).unwrap();
+        assert_eq!((returned.added, returned.final_bodies, returned.final_colliders),
+            (vec![192, 193, 214], 3, 3));
+        for object_index in [192, 193, 214] {
+            let handle = residency.handle(object_index).unwrap();
+            assert_eq!(bodies[handle].user_data, (object_index + 1) as u128,
+                "return recreates the same installed source attribution");
+        }
     }
 
     #[test]
