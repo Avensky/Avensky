@@ -244,6 +244,41 @@ impl<'a> Motion<'a> {
         self.target_open = desired_open;
         true
     }
+    /// Inactive walking-reach adapter: the room layer must supply the authenticated
+    /// actor ID and resolve the address against the installed placement. The two
+    /// floor points are trusted, hinge-local interaction stations on each side;
+    /// they are not client positions or inferred commercial model dimensions.
+    /// This fixture does not establish real GE02 station clearance or room admission.
+    fn request_from_walker(
+        &mut self, address: Address<'_>, desired_open: bool,
+        hub: &crate::hub::Hub, physics: &crate::physics::PhysicsWorld,
+        actor_id: &str, hinge: &Isometry<Real>, local_stations: [[Real; 3]; 2],
+    ) -> bool {
+        if address != self.address || actor_id.is_empty()
+            || !hinge.translation.vector.iter().chain(hinge.rotation.coords.iter()).all(|v| v.is_finite()) {
+            return false;
+        }
+        let Some(feet) = hub.feet(actor_id) else { return false; };
+        if !feet.iter().all(|v| v.is_finite()) { return false; }
+        // Fixture-only limits. Real stations must be independently measured,
+        // bound to the exact content revision and admitted before use.
+        if local_stations.iter().any(|s| !s.iter().all(|v| v.is_finite())
+            || vector![s[0], s[1], s[2]].norm() > 2.5)
+            || local_stations[0] == local_stations[1] {
+            return false;
+        }
+        let targets = local_stations.map(|s| *hinge * point![s[0], s[1], s[2]]);
+        if targets.iter().any(|p| !p.coords.iter().all(|v| v.is_finite())) { return false; }
+        // Choose the nearest station rather than allowing a blocked interaction
+        // to fall back to a more distant station on the far side of the door.
+        let feet = point![feet[0], feet[1], feet[2]];
+        let d0 = (feet - targets[0]).norm_squared();
+        let d1 = (feet - targets[1]).norm_squared();
+        if !d0.is_finite() || !d1.is_finite() { return false; }
+        let target = if d0 <= d1 { targets[0] } else { targets[1] };
+        let reachable = hub.validate_reach(actor_id, [target.x, target.y, target.z], physics, 1.25).is_ok();
+        self.request(address, desired_open, reachable)
+    }
     /// Bound the angular change per simulation step. Caller must test the
     /// ENTIRE swept interval, including all logical room walkers, static
     /// solids and vehicles (excluding this leaf only). An absent/failed
@@ -509,6 +544,47 @@ mod tests {
         assert!(motion.blocked);
         assert!(motion.advance(1.0,|_,_| true));
         assert_eq!(motion.angle,0.0);
+    }
+    #[test]
+    fn ge02_door_walking_reach_uses_current_hub_and_transformed_floor_stations() {
+        for (x, y, z, yaw) in [(0.0, 0.0, 0.0, 0.0), (12.0, 3.2, -9.0, 0.7), (-20.0, 5.5, 14.0, -1.4)] {
+            let hinge = Isometry::translation(x, y, z) * Isometry::rotation(vector![0.0, yaw, 0.0]);
+            let stations = [[-0.7, 0.025, -0.5], [0.7, 0.025, -0.5]];
+            let mut physics = crate::physics::PhysicsWorld::new();
+            physics.colliders.insert(ColliderBuilder::cuboid(5.0, 0.2, 5.0)
+                .translation(vector![x, y - 0.2, z]).build());
+            physics.query_pipeline.update(&physics.colliders);
+            let mut hub = crate::hub::Hub::default();
+            let a = address();
+            let mut motion = Motion::closed(a);
+            let pos = |lx, ly, lz| {
+                let p = hinge * point![lx, ly, lz];
+                [p.x, p.y, p.z]
+            };
+            assert!(!motion.request_from_walker(a,true,&hub,&physics,"walker",&hinge,stations));
+            for side in [-1.0, 1.0] {
+                hub.place_test_walker("walker",pos(side*1.5,0.025,-0.5),true);
+                assert!(motion.request_from_walker(a,true,&hub,&physics,"walker",&hinge,stations));
+                assert!(motion.target_open);
+                assert!(motion.request_from_walker(a,false,&hub,&physics,"walker",&hinge,stations));
+                assert!(!motion.target_open);
+            }
+            for (feet, grounded) in [(pos(3.0,0.025,-0.5),true),
+                (pos(0.7,5.525,-0.5),true), (pos(0.7,0.025,-0.5),false)] {
+                hub.place_test_walker("walker",feet,grounded);
+                assert!(!motion.request_from_walker(a,true,&hub,&physics,"walker",&hinge,stations));
+                assert!(!motion.target_open);
+            }
+            hub.place_test_walker("walker",pos(-1.5,0.025,-0.5),true);
+            assert!(!motion.request_from_walker(Address{revision:"stale",..a},true,&hub,&physics,"walker",&hinge,stations));
+            assert!(!motion.request_from_walker(a,true,&hub,&physics,"walker",&hinge,[[f32::NAN,0.0,0.0],stations[1]]));
+            assert!(!motion.request_from_walker(a,true,&hub,&physics,"walker",&hinge,[stations[0];2]));
+            let wall = hinge * Isometry::translation(-1.1,1.3,-0.5);
+            physics.colliders.insert(ColliderBuilder::cuboid(0.05,1.0,0.5).position(wall).build());
+            physics.query_pipeline.update(&physics.colliders);
+            assert!(!motion.request_from_walker(a,true,&hub,&physics,"walker",&hinge,stations));
+            assert!(!motion.target_open);
+        }
     }
     #[test]
     fn ge02_door_partition_conserves_closed_faces_and_rejects_rebound_corruption() {
