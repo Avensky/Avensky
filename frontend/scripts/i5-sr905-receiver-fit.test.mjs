@@ -37,6 +37,17 @@ test('fixture round trip retains the ramp plan, downstream rows, IDs and surface
   }
 });
 
+test('navigation replacements change only fitted support heights at the receiver mouth', () => {
+  assert.equal(candidate.navigationReplacements.length,10);
+  const navigation = JSON.parse(execFileSync('git',['show',revision+':avenlab-server/src/assets/navigation/binational_practice.json'],{maxBuffer:32*1024*1024}));
+  for (const {laneIndex,lane} of candidate.navigationReplacements) {
+    const prior = navigation.lanes[laneIndex];
+    assert.deepEqual({...lane,start:{...lane.start,y:prior.start.y},end:{...lane.end,y:prior.end.y}},prior);
+    assert.equal(lane.start.x,prior.start.x); assert.equal(lane.start.z,prior.start.z);
+    assert.equal(lane.end.x,prior.end.x); assert.equal(lane.end.z,prior.end.z);
+  }
+});
+
 test('reject a revision containing the old draft map', () => {
   assert.throws(()=>receiverFit('d9003cfc659ab5a15d43e076b547c76a5a5e51a6'), {code:'ERR_ASSERTION'});
 });

@@ -40,6 +40,13 @@ function height(face, point) {
   return barycentric(face,point).reduce((y,w,i) => y+w*face.corners[i][1],0);
 }
 
+function objectHeight(object, point) {
+  const face = faces(object).find(candidate =>
+    barycentric(candidate, point).every(weight => weight >= -1e-8 && weight <= 1 + 1e-8));
+  assert.ok(face, `navigation point outside fitted support: ${object.id}`);
+  return height(face, point);
+}
+
 // The difference between two triangle planes is affine. Its extrema on a
 // clipped convex polygon occur at vertices, including interior diagonal cuts.
 function compare(a,b) {
@@ -88,6 +95,9 @@ export function receiverFit(revision) {
   assert.match(revision,/^[0-9a-f]{40}$/);
   const bytes = execFileSync('git',['show',revision+':avenlab-server/src/assets/blocks/binational_practice_colliders.json'],{maxBuffer:32*1024*1024});
   assert.equal(hash(bytes),release.collisionSha256);
+  const navigationBytes = execFileSync('git',['show',revision+':avenlab-server/src/assets/navigation/binational_practice.json'],{maxBuffer:32*1024*1024});
+  assert.equal(hash(navigationBytes),release.navigationSha256);
+  const navigation = JSON.parse(navigationBytes);
   const objects = JSON.parse(bytes).authored_layout.objects;
   const [ramp,west,east] = ids.map(id => {
     const matches = objects.filter(o => o.id===id);
@@ -105,11 +115,20 @@ export function receiverFit(revision) {
   }));
   const measure = (r,e) => ({rampWest:compare(r,west),rampEast:compare(r,e),westEast:compare(west,e),
     outsideReceiversM2:outsideReceivers(r,west,e)});
+  const fittedSupport = new Map([[rampFit.id,rampFit],[west.id,west],[eastFit.id,eastFit]]);
+  const navigationReplacements = navigation.lanes.map((lane,laneIndex) => ({lane,laneIndex}))
+    .filter(({lane}) => fittedSupport.has(lane.road) && (lane.from===1258 || lane.to===1258))
+    .map(({lane,laneIndex}) => ({laneIndex,lane:{...lane,
+      start:{...lane.start,y:objectHeight(fittedSupport.get(lane.road),[lane.start.x,lane.start.z])},
+      end:{...lane.end,y:objectHeight(fittedSupport.get(lane.road),[lane.end.x,lane.end.z])}}}));
+  assert.equal(navigationReplacements.length,10,'review fitted receiver navigation cardinality');
   return {candidateId:'south-bay-i5-sr905-receiver-fit-v1', revision,collisionSha256:hash(bytes),
+    navigationSha256:hash(navigationBytes),
     releaseId:release.releaseId, rampAreaM2:faces(ramp).reduce((sum,f)=>sum+area(f.plan),0),
     before:measure(ramp,east), after:measure(rampFit,eastFit),
     seamEndpointErrorM:Math.max(...vertices(eastFit).slice(0,2).map((p,i)=>Math.hypot(...p.map((v,k)=>v-seam[i][k])))),
-    candidateSha256:hash(JSON.stringify([rampFit,eastFit])), replacements:[rampFit,eastFit]};
+    candidateSha256:hash(JSON.stringify([rampFit,eastFit])), replacements:[rampFit,eastFit],
+    navigationCandidateSha256:hash(JSON.stringify(navigationReplacements)),navigationReplacements};
 }
 
 if (import.meta.main) console.log(JSON.stringify(receiverFit(process.argv[2]),null,2));
