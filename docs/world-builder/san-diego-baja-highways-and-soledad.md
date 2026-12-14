@@ -2971,3 +2971,39 @@ the exit taper script and test, the shared apron face/seam measurements, and
 this checkpoint. Independent Validation can reproduce the taper; Road
 Integration owns the next full-width turn fit to 4290. The authorized
 integrator's installation and native replay gates remain open.
+
+### Outer-lane turn to ramp 4290 — heavy-truck footprint fails
+
+Road Integration tested `south-bay-i5-sr905-receiver-turn-v1` against the
+taper at `af19f107c2c29b3ee25e6b5fff50cf6b1b20e902` and the same pinned
+main inputs. A 0.949741 m straight run-in lets the entire oblique mouth
+enter the receiver. The short circular turn tangent to both headings then
+joins 4290 at 17.779106 m along the directed segment. The 32-chord strip is
+3.65 m wide and covers 41.294178 m², all on the west receiver within numerical
+precision. Maximum outer chord deviation is 0.003503 m. At the join the
+west receiver is 0.058733 m above the installed ramp and 0.008459 m below
+the earlier disposable fitted ramp. These are authored game heights.
+
+The turn has a 5.091161 m center radius. Using the server's staging truck
+fixture `stage-heavy-truck-01` with a 7.0653 m wheelbase, even placing the
+inner rear wheel center on the inside boundary puts the outer front wheel
+center **1.876372 m outside** the strip during steady circular travel.
+This rejects this constant-radius lane footprint for the truck. Adjacent
+pavement may carry a wheel outside it. No vehicle was driven.
+
+On the same tangent lines the optimistic wheel-center minimum is 13.850029 m
+radius. It would start 14.212861 m upstream of this turn and join at station
+31.991967 m. Road Integration's next layout must fit the earlier curve to
+pavement, grade, through lanes and receiver support before native replay.
+Independent Validation can reproduce the directed turn and truck bound;
+the authorized integrator should keep this candidate inactive.
+
+```sh
+node frontend/scripts/i5-sr905-receiver-turn.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
+node --test frontend/scripts/i5-sr905*.test.mjs
+```
+
+Node 24.24.0 passed 26 focused offline tests with zero skips. Changes are the
+receiver-turn generator and test, the shared pavement triangle accessor and
+this checkpoint. Native stock-BRZ/truck contact, staging, multiplayer and
+physical-device evidence remain open.

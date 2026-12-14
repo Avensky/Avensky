@@ -38,7 +38,7 @@ export function intersection(subject, triangle) {
 
 export const intersectionArea = (subject, triangle) => area(intersection(subject, triangle));
 
-function triangles(object) {
+export function triangles(object) {
   assert.equal(object.yaw, 0, 'review rotated support before applying this control');
   const points = object.terrain.points.map(([x,,z]) =>
     [object.position[0]+x*object.size[0], object.position[2]+z*object.size[2]]);
