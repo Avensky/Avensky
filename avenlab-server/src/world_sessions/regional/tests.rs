@@ -442,6 +442,7 @@ fn regional_readiness_prewarms_and_commits_an_opt_in_native_union() {
 
 #[test]
 fn regional_readiness_pending_holder_aborts_reconnect_and_replacement() {
+    use std::{io::Write, time::Instant};
     let mut world = world();
     let (driver, mut driver_rx) = socket();
     let (peer, mut peer_rx) = socket();
@@ -461,8 +462,10 @@ fn regional_readiness_pending_holder_aborts_reconnect_and_replacement() {
     let mut multibody = MultibodyJointSet::new();
     let mut queries = QueryPipeline::new();
 
+    let start = Instant::now();
     pending.prepare(&world, &residency, &mut bodies, &mut colliders,
         &mut islands, &mut joints, &mut multibody).unwrap();
+    let prepare = (start.elapsed().as_nanos(), bodies.len(), colliders.len());
     assert!(pending.is_pending());
     assert_eq!((bodies.len(), colliders.len()), (6, 6),
         "late delivery keeps exactly one complete prepared union");
@@ -477,9 +480,11 @@ fn regional_readiness_pending_holder_aborts_reconnect_and_replacement() {
     // `join`, `detach`, and resume all issue a fresh readiness epoch. Model
     // that connection replacement directly without changing the leased body.
     world.regional.connect("driver");
+    let start = Instant::now();
     assert!(pending.abort_if_stale(&world, &mut bodies, &mut colliders,
         &mut islands, &mut joints, &mut multibody).unwrap(),
         "connection replacement invalidates the old epoch-bound preparation");
+    let abort = (start.elapsed().as_nanos(), bodies.len(), colliders.len());
     assert!(!pending.is_pending());
     assert_eq!((bodies.len(), colliders.len()), (0, 0),
         "reconnect rollback removes every uncommitted native allocation");
@@ -503,12 +508,22 @@ fn regional_readiness_pending_holder_aborts_reconnect_and_replacement() {
     assert_eq!((bodies.len(), colliders.len()), (5, 5),
         "refresh aborts the prior preparation before allocating its replacement");
 
+    let start = Instant::now();
     let committed = pending.commit(&world, &mut residency, &mut bodies,
         &mut colliders, &mut islands, &mut joints, &mut multibody,
         &mut queries).unwrap();
+    let commit = (start.elapsed().as_nanos(), bodies.len(), colliders.len());
     assert!(!pending.is_pending());
     assert_eq!((committed.added.len(), committed.removed.len(),
         committed.final_bodies, committed.final_colliders), (5, 0, 5, 5));
     assert_eq!(residency.references(6), 1,
         "the east reader retains the shared bridge after the west sector receipt is cleared");
+    // Write one receipt to the runner log even with libtest output capture enabled.
+    let phase = |(ns, bodies, colliders): (u128, usize, usize)| serde_json::json!({
+        "elapsedNs": u64::try_from(ns).unwrap(), "liveBodies": bodies, "liveColliders": colliders
+    });
+    writeln!(std::io::stderr().lock(), "IW1_U4_RECONNECT {}", serde_json::json!({
+        "prepare": phase(prepare), "abort": phase(abort), "commit": phase(commit),
+        "bridgeSourceIndex": 6, "committedBridgeReaders": residency.references(6)
+    })).unwrap();
 }

@@ -197,16 +197,15 @@
   "scope": "Initial IW0-IW4 program covers existing single-world route and one mall/parking/interior pilot. The separate mall register still requires 23 accepted centers plus its fresh integrated audit.",
   "implementationTreeSha": "b4cc63ad66b14c4dd510f250f82bcc1b1db07743",
   "iw1DraftCheckpoint": {
-    "runId": "iw1-pending-holder-reconnect-20261214T1426Z",
-    "claimedAt": "2026-12-14T13:51:00Z",
+    "runId": "iw1-u4-reconnect-cost-20261214T1452Z",
+    "claimedAt": "2026-12-14T14:52:00Z",
     "claimExpiresAt": "2026-12-14T16:00:00Z",
-    "status": "native-ci-expectation-repaired-pending-rerun",
+    "status": "reconnect-verified-cost-receipt-awaiting-native-run",
     "branch": "pipeline/world-core-streaming-iw1",
     "pullRequest": 626,
-    "parentRevision": "35ec1c6cde1fa929ba99d4567bb641bc69dfdd6d",
+    "parentRevision": "c6f12d90792c83c17e8a669ac4240adf458b5943",
     "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
     "changedArtifacts": [
-      "avenlab-server/src/world_sessions/regional.rs",
       "avenlab-server/src/world_sessions/regional/tests.rs",
       "docs/world-builder/infinite-world-streaming-checkpoint.json"
     ],
@@ -227,11 +226,11 @@
       "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_readiness_ -- --nocapture",
       "localToolchain": "cargo and rustc unavailable in this workspace",
       "requiredRunner": "existing three-cities-server CI runner",
-      "priorExactHead": "35ec1c6cde1fa929ba99d4567bb641bc69dfdd6d passed all four required PR workflows, including both native Rust jobs",
+      "priorExactHead": "c6f12d90792c83c17e8a669ac4240adf458b5943 passed reconnect on both native jobs. Job 151725422821: 56 passed, 2 ignored. Job 151725438486: 741 passed, 25 ignored.",
       "sourceChecks": "git diff --check passed",
-      "status": "first exact-head rerun confirmed the five-object replacement union, then found one stale shared-reference expectation: the west actor bounds do not vertically intersect the upper bridge after its sector receipt clears, so only the east reader retains bridge index 6; repaired rerun pending"
+      "status": "The fixture emits IW1_U4_RECONNECT after the shared bridge reader assertion passes. Each phase reports one wall-clock duration and end-of-phase live body and collider counts. Heap memory, steady simulation tick time and installed-road support require separate measurements."
     },
     "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
-    "nextSmallestAction": "Run the exact-head native regional suite. If it passes, add separate measured prepare/commit/abort timing and native allocation receipts for the opt-in U4 transition without activating installed-world eviction."
+    "nextSmallestAction": "Collect the native reconnect receipt from the three-cities-server job. Use its pinned U4 fixture for the next steady-state physics step measurement."
   }
 }
