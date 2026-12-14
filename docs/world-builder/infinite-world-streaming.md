@@ -247,3 +247,14 @@ the same committed objects. That floor includes the set shells and live Rust
 body/collider values. It excludes arena spare capacity, shared shapes and all
 other transitive heap allocations, so it cannot be reported as process RSS or
 the complete residency cost.
+
+At exact head `29f401aba75149d705e676139c68c841c6cae595`, three-cities-server
+job 151928786845 passed 56 regional tests with two ignored. Its receipt
+reported a 3,048-byte inline floor: 168 set-shell bytes, 2,000 live-body bytes
+and 880 live-collider bytes. The allocation-backed successor wraps the system
+allocator only in test builds and counts requested heap bytes on the fixture
+thread while one five-body, five-collider U4 union is prepared and committed.
+The receipt separately reports total allocations, releases, retained requested
+bytes and peak requested bytes. It excludes allocator metadata and size-class
+slack, the process/thread baseline, inline Rust values, GPU memory and client
+memory. Production allocation and all-spawn behavior are unchanged.

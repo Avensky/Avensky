@@ -1,4 +1,99 @@
 use super::*;
+use std::{alloc::{GlobalAlloc, Layout, System}, cell::Cell};
+
+struct TestAllocationCounter;
+
+#[global_allocator]
+static TEST_ALLOCATOR: TestAllocationCounter = TestAllocationCounter;
+
+thread_local! {
+    static TRACK_ALLOCATIONS: Cell<bool> = const { Cell::new(false) };
+    static ALLOCATED_BYTES: Cell<usize> = const { Cell::new(0) };
+    static DEALLOCATED_BYTES: Cell<usize> = const { Cell::new(0) };
+    static PEAK_LIVE_BYTES: Cell<usize> = const { Cell::new(0) };
+    static ALLOCATION_CALLS: Cell<usize> = const { Cell::new(0) };
+}
+
+fn account_allocation(bytes: usize) {
+    if !TRACK_ALLOCATIONS.try_with(Cell::get).unwrap_or(false) { return; }
+    ALLOCATED_BYTES.with(|allocated| allocated.set(allocated.get() + bytes));
+    ALLOCATION_CALLS.with(|calls| calls.set(calls.get() + 1));
+    let live = ALLOCATED_BYTES.with(Cell::get)
+        .saturating_sub(DEALLOCATED_BYTES.with(Cell::get));
+    PEAK_LIVE_BYTES.with(|peak| peak.set(peak.get().max(live)));
+}
+
+fn account_deallocation(bytes: usize) {
+    if !TRACK_ALLOCATIONS.try_with(Cell::get).unwrap_or(false) { return; }
+    DEALLOCATED_BYTES.with(|deallocated| deallocated.set(deallocated.get() + bytes));
+}
+
+unsafe impl GlobalAlloc for TestAllocationCounter {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        let pointer = unsafe { System.alloc(layout) };
+        if !pointer.is_null() { account_allocation(layout.size()); }
+        pointer
+    }
+
+    unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {
+        account_deallocation(layout.size());
+        unsafe { System.dealloc(pointer, layout); }
+    }
+
+    unsafe fn realloc(&self, pointer: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        let replacement = unsafe { System.realloc(pointer, layout, new_size) };
+        if !replacement.is_null() {
+            account_deallocation(layout.size());
+            account_allocation(new_size);
+        }
+        replacement
+    }
+}
+
+#[derive(Debug, PartialEq)]
+struct AllocationReceipt {
+    allocated_bytes: usize,
+    deallocated_bytes: usize,
+    live_bytes: usize,
+    peak_live_bytes: usize,
+    allocation_calls: usize,
+}
+
+fn start_allocation_receipt() {
+    TRACK_ALLOCATIONS.with(|tracking| assert!(!tracking.replace(true)));
+    ALLOCATED_BYTES.with(|value| value.set(0));
+    DEALLOCATED_BYTES.with(|value| value.set(0));
+    PEAK_LIVE_BYTES.with(|value| value.set(0));
+    ALLOCATION_CALLS.with(|value| value.set(0));
+}
+
+fn finish_allocation_receipt() -> AllocationReceipt {
+    TRACK_ALLOCATIONS.with(|tracking| assert!(tracking.replace(false)));
+    let allocated_bytes = ALLOCATED_BYTES.with(Cell::get);
+    let deallocated_bytes = DEALLOCATED_BYTES.with(Cell::get);
+    AllocationReceipt {
+        allocated_bytes,
+        deallocated_bytes,
+        live_bytes: allocated_bytes.saturating_sub(deallocated_bytes),
+        peak_live_bytes: PEAK_LIVE_BYTES.with(Cell::get),
+        allocation_calls: ALLOCATION_CALLS.with(Cell::get),
+    }
+}
+
+#[test]
+fn regional_readiness_allocation_receipt_balances_thread_local_requests() {
+    start_allocation_receipt();
+    let tracked = Vec::<u8>::with_capacity(257);
+    std::hint::black_box(&tracked);
+    drop(tracked);
+    assert_eq!(finish_allocation_receipt(), AllocationReceipt {
+        allocated_bytes: 257,
+        deallocated_bytes: 257,
+        live_bytes: 0,
+        peak_live_bytes: 257,
+        allocation_calls: 1,
+    });
+}
 use crate::{outbox, server::Connection, spawn::Team, state::SharedGameState,
     world::block_colliders::AuthoredCollisionIndex};
 use std::sync::Arc;
@@ -438,6 +533,65 @@ fn regional_readiness_prewarms_and_commits_an_opt_in_native_union() {
     assert_eq!(residency.references(6), 2);
     assert_eq!(installed_counts, (world.physics.bodies.len(), world.physics.colliders.len()),
         "the complete installed collision world remains the production authority");
+}
+
+#[test]
+fn regional_readiness_reports_allocation_backed_u4_union() {
+    use std::io::Write;
+    let mut world = world();
+    let (driver, mut driver_rx) = socket();
+    let (peer, mut peer_rx) = socket();
+    join(&mut world, "driver", &driver, Team::Red);
+    join(&mut world, "peer", &peer, Team::Blue);
+    place(&mut world, "driver", -8.0, -2.0, 90.0);
+    place(&mut world, "peer", 8.0, 2.0, -90.0);
+    assert_eq!(ready(&mut world, "driver", &mut driver_rx, 1, &["u4-west"])["ok"], true);
+    assert_eq!(ready(&mut world, "peer", &mut peer_rx, 1, &["u4-east"])["ok"], true);
+    world.regional.connect("driver");
+
+    start_allocation_receipt();
+    let mut residency = AuthoredObjectResidency::default();
+    let mut pending = RegionalCollisionPending::default();
+    let mut bodies = RigidBodySet::new();
+    let mut colliders = ColliderSet::new();
+    let mut islands = IslandManager::new();
+    let mut joints = ImpulseJointSet::new();
+    let mut multibody = MultibodyJointSet::new();
+    let mut queries = QueryPipeline::new();
+    pending.prepare(&world, &residency, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap();
+    let committed = pending.commit(&world, &mut residency, &mut bodies,
+        &mut colliders, &mut islands, &mut joints, &mut multibody,
+        &mut queries).unwrap();
+    assert_eq!((committed.final_bodies, committed.final_colliders), (5, 5));
+    drop(committed);
+    let receipt = finish_allocation_receipt();
+
+    let mut source_indices: Vec<_> = bodies.iter()
+        .map(|(_, body)| body.user_data as usize - 1).collect();
+    source_indices.sort_unstable();
+    assert_eq!(source_indices, vec![0, 1, 3, 4, 6]);
+    assert_eq!(residency.references(6), 1);
+    assert_eq!((bodies.len(), colliders.len()), (5, 5));
+    assert!(receipt.allocated_bytes >= receipt.deallocated_bytes,
+        "measurement scope released memory allocated before tracking");
+    assert!(receipt.live_bytes > 3_048,
+        "allocation-backed receipt must extend the verified inline storage floor");
+    assert!(receipt.peak_live_bytes >= receipt.live_bytes);
+    writeln!(std::io::stderr().lock(), "IW1_U4_ALLOCATIONS {}", serde_json::json!({
+        "measurement": "thread-local requested system allocation bytes",
+        "allocatedBytes": receipt.allocated_bytes,
+        "deallocatedBytes": receipt.deallocated_bytes,
+        "liveBytes": receipt.live_bytes,
+        "peakLiveBytes": receipt.peak_live_bytes,
+        "allocationCalls": receipt.allocation_calls,
+        "liveBodies": bodies.len(), "liveColliders": colliders.len(),
+        "sourceIndices": source_indices, "bridgeReaders": residency.references(6),
+        "includes": ["native set arenas", "shared collision shapes", "query pipeline",
+            "residency references"],
+        "excludes": ["inline Rust values", "allocator metadata and size-class slack",
+            "process and thread baseline", "GPU and client memory"]
+    })).unwrap();
 }
 
 #[test]
