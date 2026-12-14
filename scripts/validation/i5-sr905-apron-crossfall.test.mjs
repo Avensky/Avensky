@@ -23,14 +23,18 @@ function grade(a,b,c,axis) {
   return 100*(ab[1]*cross(axis,plan(ac))+ac[1]*cross(plan(ab),axis))/det;
 }
 
-test('independent longitudinal and transverse grades across the physical apron diagonal', t => {
+function readApron(t, revision, ...options) {
   const input=mkdtempSync(join(tmpdir(),'i5-apron-crossfall-'));
   t.after(()=>rmSync(input,{recursive:true,force:true}));
   const files=['transition-apron','transition-envelope','profiled-navigation','receiver-fit','support-footprint']
     .map(name=>'frontend/scripts/i5-sr905-'+name+'.mjs');
-  execFileSync('tar',['-xf','-','-C',input],{input:git('archive',road,'--',...files,
+  execFileSync('tar',['-xf','-','-C',input],{input:git('archive',revision,'--',...files,
     'frontend/src/worldBuilder/document','frontend/tests/fixtures/i5-sr905-road-release.json')});
-  const {apron}=JSON.parse(execFileSync(process.execPath,[join(input,files[0]),world]));
+  return JSON.parse(execFileSync(process.execPath,[join(input,files[0]),world,...options])).apron;
+}
+
+test('independent longitudinal and transverse grades across the physical apron diagonal', t => {
+  const apron = readApron(t,road);
   assert.equal(digest(JSON.stringify(apron)),'376058c00e14686d178a3aa2999367928f7dd3c334e8db9da4809d1ba6b6c4bc');
   const nav=git('show',world+':avenlab-server/src/assets/navigation/binational_practice.json');
   assert.equal(digest(nav),'361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f');
@@ -60,4 +64,38 @@ test('independent longitudinal and transverse grades across the physical apron d
   assert.ok(Math.abs(faces[0].longitudinal-11.842377)<1e-6);
   assert.ok(Math.abs(faces[1].longitudinal+0.789433)<1e-6);
   assert.ok(Math.abs(crossfallChange-2.251189)<1e-6);
+});
+
+test('outer shoulder separation from the directed I-5 exit approach', t => {
+  const revision = 'd875f4120e3ff4b09f2ec7bcdcb266a190087437';
+  const apron = readApron(t, revision, '--outer-shoulder');
+  assert.equal(digest(JSON.stringify(apron)), '5926027d9088031c9c8ee9f4080c4f2d20fdf2b88c5ce29476ac3718702fb14c');
+  const nav = git('show', world + ':avenlab-server/src/assets/navigation/binational_practice.json');
+  assert.equal(digest(nav), '361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f');
+  const {lanes} = JSON.parse(nav);
+  assert.ok(lanes[3600].next.includes(4290));
+  assert.deepEqual([apron.yaw, apron.terrain.columns, apron.terrain.points.length], [0, 2, 4]);
+  const vertices = apron.terrain.points.map(p => p.map((v,i) => apron.position[i] + v * apron.size[i]));
+  // An affine projection attains its extrema at the triangle vertices.
+  // A positive signed minimum separates the entire patch from the lane line.
+  const margins = [];
+  for (let index = 3600; index <= 3605; index++) {
+    const {road:laneRoad,start,end} = lanes[index];
+    assert.equal(laneRoad, lanes[3600].road);
+    const run = [end.x-start.x,end.z-start.z];
+    const signed = vertices.map(([x,,z]) => cross(run,[x-start.x,z-start.z])/Math.hypot(...run));
+    const gap = Math.max(Math.min(...signed), -Math.max(...signed));
+    assert.ok(gap > 0, 'shoulder overlaps the lateral range of lane ' + index);
+    margins.push(gap);
+  }
+  const run = minus([lanes[3600].end.x,lanes[3600].end.z],[lanes[3600].start.x,lanes[3600].start.z]);
+  const forward = run.map(v => v/Math.hypot(...run));
+  const faces = [[0,2,1],[1,2,3]].map(indices => {
+    const points = indices.map(i => vertices[i]);
+    return [grade(...points,forward), grade(...points,[-forward[1],forward[0]])];
+  });
+  t.diagnostic(JSON.stringify({revision,world,laneCenterMarginsM:margins,faceGradesPct:faces}));
+  const rounded = values => values.map(v => Number(v.toFixed(6)));
+  assert.deepEqual(rounded(margins), [9.125,5.475,1.825,14.375,18.025,21.675]);
+  assert.deepEqual(faces.map(rounded), [[11.842377,0.012151],[7.698062,6.670396]]);
 });
