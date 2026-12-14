@@ -200,7 +200,7 @@ impl Hub {
         let mut result: Vec<_> = self.walkers.iter().map(|(id, actor)| {
             (id.as_str(), [actor.feet.x, actor.feet.y + CENTER, actor.feet.z], HALF_SEGMENT, RADIUS)
         }).collect();
-        result.sort_unstable_by(|a, b| a.0.cmp(b.0));
+        result.sort_unstable_by(|a, b| a.0.cmp(&b.0));
         result
     }
 
