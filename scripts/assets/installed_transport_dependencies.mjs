@@ -1,0 +1,228 @@
+// Source-only inventory for installed bridge, tunnel and barrier assemblies.
+// Reads committed layout JSON through git; never loads model or texture bytes.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const mapPath = "avenlab-server/src/assets/blocks/binational_practice_colliders.json";
+const sha256 = value => createHash("sha256").update(value).digest("hex");
+const digest = value => sha256(JSON.stringify(value));
+
+export const installedTransportRoutes = [
+  { id:"coronado-bridge-landing", label:"Coronado Bridge deck and village landing", kind:"bridge",
+    match:o => o.id.startsWith("bay-bridge-") || o.id === "coronado-village-apron",
+    requiredRoles:["surface","markings","barrier","landing"] },
+  { id:"matadero-bridge", label:"Viaducto Matadero", kind:"bridge",
+    match:o => /^bi-matadero-bridge(?:-|$)/.test(o.id),
+    requiredRoles:["surface","markings","barrier","support"] },
+  { id:"el-soler-tunnel", label:"Túnel El Soler", kind:"tunnel",
+    match:o => /^bi-soler-/.test(o.id),
+    requiredRoles:["surface","markings","lining","portal","terrain"] },
+  { id:"internacional-deck", label:"Internacional elevated deck", kind:"bridge",
+    match:o => /^bi-internacional-(?:approach|deck)(?:-|$)/.test(o.id),
+    requiredRoles:["surface","markings","barrier","support"] },
+];
+
+function role(o) {
+  if (o.id === "coronado-village-apron") return "landing";
+  if (o.piece === "road-markings") return "markings";
+  if (/parapet|barrier|guardrail|rail/.test(o.id)) return "barrier";
+  if (/portal|face/.test(o.id) && o.piece === "tunnel-lining") return "portal";
+  if (o.piece === "tunnel-lining") return "lining";
+  if (o.piece === "viaduct-pier" || /(?:bent|pier)/.test(o.id)) return "support";
+  if (/hill|terrain/.test(o.id) && o.piece === "terrain-grid") return "terrain";
+  return o.terrain?.traffic ? "surface" : "unclassified";
+}
+
+function bounds(o) {
+  assert.ok(Array.isArray(o.position) && Array.isArray(o.size) && o.position.length === 3 && o.size.length === 3);
+  assert.ok([...o.position,...o.size,o.yaw].every(Number.isFinite));
+  assert.ok(o.size.every(n => n > 0), "transport placement has a non-positive size: " + o.id);
+  const a = o.yaw * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  assert.ok(!o.road && !o.model, "catalog-backed placement requires catalog bounds: " + o.id);
+  const corners = [];
+  function include([u, h, v]) {
+    const x = u * o.size[0], z = v * o.size[2];
+    const point = [o.position[0] + c*x + s*z, o.position[1] + h*o.size[1], o.position[2] - s*x + c*z];
+    assert.ok(point.every(Number.isFinite), "invalid placement coordinates: " + o.id);
+    corners.push(point);
+  }
+  // Include the nominal envelope, terrain vertices and authored box extents.
+  for (const x of [-.5,.5]) for (const z of [-.5,.5]) {
+    include([x, 0, z]);
+    include([x, 1, z]);
+  }
+  for (const point of o.terrain?.points ?? []) include(point);
+  for (const part of o.parts ?? []) {
+    assert.equal(part.shape, "box", "review bounds for part shape: " + part.shape);
+    for (const u of [-.5,.5]) for (const h of [-.5,.5]) for (const v of [-.5,.5]) {
+      include([part.position[0] + u*part.size[0],
+        part.position[1] + h*part.size[1] + u*(part.rise ?? 0), part.position[2] + v*part.size[2]]);
+    }
+  }
+  return {
+    min: [0,1,2].map(axis => Math.min(...corners.map(point => point[axis]))),
+    max: [0,1,2].map(axis => Math.max(...corners.map(point => point[axis]))),
+  };
+}
+
+function mergeBounds(rows) {
+  return {
+    min:[0,1,2].map(i=>Math.min(...rows.map(r=>r.min[i]))),
+    max:[0,1,2].map(i=>Math.max(...rows.map(r=>r.max[i]))),
+  };
+}
+
+function terrainTriangles(o) {
+  const t = o.terrain;
+  if (!t) return 0;
+  assert.ok(Number.isInteger(t.columns) && t.columns >= 2 && t.points.length >= 2*t.columns && t.points.length % t.columns === 0,
+    "invalid terrain grid: " + o.id);
+  return Math.max(0, (t.points.length / t.columns - 1) * (t.columns - 1) * 2);
+}
+
+function visualDefinition(o) {
+  return { id:o.id, name:o.name, piece:o.piece, position:o.position, size:o.size, yaw:o.yaw,
+    color:o.color, terrain:o.terrain, parts:o.parts, road:o.road, model:o.model };
+}
+
+function collisionDefinition(o) {
+  return { id:o.id, piece:o.piece, position:o.position, size:o.size, yaw:o.yaw, solid:true,
+    terrain:o.terrain, road:o.road,
+    parts:(o.parts ?? []).filter(part => part.solid !== false).map(({color:_,...part})=>part),
+    model:o.model ? {asset:o.model.asset,source_sha256:o.model.source_sha256,
+      visible:o.model.visible,collision:o.model.collision} : undefined };
+}
+
+// A plan thumbnail of placement envelopes. No filenames, labels or arbitrary SVG attributes are embedded.
+function footprintThumbnail(objects, footprints, extent) {
+  const width = extent.max[0] - extent.min[0], depth = extent.max[2] - extent.min[2];
+  const scale = Math.min(92 / width, 52 / depth);
+  const fixed = n => n.toFixed(2);
+  const boxes = footprints.map(({min, max}, i) => {
+    const color = /^#[0-9a-f]{6}$/i.test(objects[i].color) ? objects[i].color : "#747b7d";
+    const x = (96 - width*scale)/2 + (min[0] - extent.min[0])*scale;
+    const y = (56 - depth*scale)/2 + (min[2] - extent.min[2])*scale;
+    return `<rect x="${fixed(x)}" y="${fixed(y)}" width="${fixed((max[0]-min[0])*scale)}" height="${fixed((max[2]-min[2])*scale)}" fill="${color}"/>`;
+  });
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 56">' + boxes.join("") + "</svg>";
+}
+
+function routeReceipt(members, spec, cityRoadPaint) {
+  const selected = [...members].sort((a,b)=>a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  // The real batching function consumes document order. Keep sorting confined to identity reporting.
+  const paint = cityRoadPaint(members);
+  const generated = {};
+  for (const color of ["white", "yellow"]) {
+    const coordinates = paint[color];
+    assert.ok(Array.isArray(coordinates) && coordinates.length % 9 === 0 && coordinates.every(Number.isFinite),
+      "invalid generated paint triangles: " + color);
+    generated[color] = { triangles: coordinates.length / 9, coordinatesSha256: digest(coordinates) };
+  }
+  const roleSet = new Set(selected.map(role));
+  if (generated.white.triangles || generated.yellow.triangles) roleSet.add("markings");
+  const roles = [...roleSet].sort();
+  const missingRoles = spec.requiredRoles.filter(required => !roles.includes(required));
+  const footprints = selected.map(bounds);
+  const extent = mergeBounds(footprints);
+  const visualRevisionSha256 = digest(["avensky-installed-transport-visual-v1",spec.id,selected.map(visualDefinition),generated]);
+  const colliderRevisionSha256 = digest(["avensky-installed-transport-collision-v1",spec.id,selected.filter(o => o.solid !== false).map(collisionDefinition)]);
+  const revisionPairSha256 = digest(["avensky-installed-transport-pair-v1",spec.id,visualRevisionSha256,colliderRevisionSha256]);
+  const solid = selected.filter(o=>o.solid !== false);
+  const solidPartBoxes = solid.reduce((n,o)=>n+(o.parts ?? []).filter(p=>p.solid !== false).length,0);
+  const authoredTerrainTriangles = solid.reduce((n,o)=>n+terrainTriangles(o),0);
+  const colors = [...new Set(selected.map(o=>o.color).filter(Boolean))].slice(0,4);
+  return {
+    id:spec.id, label:spec.label, kind:spec.kind,
+    placementIds:selected.map(o=>o.id), roles, requiredRoles:spec.requiredRoles, missingRoles,
+    visualRevisionSha256, colliderRevisionSha256, revisionPairSha256,
+    paint: { explicitPlacementIds: selected.filter(o => o.piece === "road-markings").map(o => o.id), generated },
+    authored:{ placements:selected.length, solidPlacements:solid.length,
+      visualOnlyPlacements:selected.length-solid.length, solidPartBoxes, terrainTriangles:authoredTerrainTriangles },
+    bounds:extent,
+    coverage:{ cellSizeM:512, minCell:[Math.floor(extent.min[0]/512),Math.floor(extent.min[2]/512)],
+      maxCell:[Math.floor(extent.max[0]/512),Math.floor(extent.max[2]/512)] },
+    discoveryCard:{ schema:"avensky-static-asset-card-v1", source:"committed-metadata-only",
+      label:spec.label, kind:spec.kind, colors,
+      dimensionsM:extent.max.map((v,i)=>Number((v-extent.min[i]).toFixed(3))),
+      thumbnailSvg: footprintThumbnail(selected, footprints, extent),
+      roles, detailTargetId:selected.find(o=>role(o)==="surface")?.id ?? selected[0].id },
+  };
+}
+
+export function transportDependencyReceipt(world, cityRoadPaint, specs = installedTransportRoutes) {
+  assert.equal(world?.map_id,"binational_practice");
+  assert.equal(world?.authored_layout?.map_id,"binational_practice");
+  const objects = world.authored_layout.objects;
+  assert.ok(Array.isArray(objects));
+  const ids = new Set();
+  for (const o of objects) {
+    assert.ok(typeof o.id === "string" && o.id && !ids.has(o.id), "duplicate or invalid placement identity");
+    ids.add(o.id);
+  }
+  const claims = new Set();
+  const missingAssemblies = [];
+  const routes = [];
+  for (const spec of specs) {
+    const members = objects.filter(spec.match);
+    if (!members.length) {
+      missingAssemblies.push(spec.id);
+      continue;
+    }
+    const receipt = routeReceipt(members,spec,cityRoadPaint);
+    for (const id of receipt.placementIds) {
+      assert.ok(!claims.has(id), "transport placement belongs to more than one receipt: " + id);
+      claims.add(id);
+    }
+    routes.push(receipt);
+  }
+  const unresolvedDependencies = routes.flatMap(route => route.missingRoles.map(role => ({routeId:route.id,role})));
+  return { schema:"avensky-installed-transport-dependencies-v1", mapId:world.map_id, routes,
+    complete:missingAssemblies.length === 0 && unresolvedDependencies.length === 0, missingAssemblies, unresolvedDependencies,
+    measured:{ authoredPlacements:routes.reduce((n,r)=>n+r.authored.placements,0),
+      solidPlacements:routes.reduce((n,r)=>n+r.authored.solidPlacements,0),
+      solidPartBoxes:routes.reduce((n,r)=>n+r.authored.solidPartBoxes,0),
+      terrainTriangles:routes.reduce((n,r)=>n+r.authored.terrainTriangles,0) },
+    nativeRuntime:{ bodies:null, colliders:null, collisionTriangles:null, memoryBytes:null, tickMs:null },
+    limitations:[
+      "Authored terrain triangles and boxes are source accounting, not native Rapier body or collider counts.",
+      "Static discovery cards contain metadata only; they do not load or render detailed model bytes.",
+      "No browser, native driving, multiplayer, visual-quality or physical-device evidence is produced.",
+    ] };
+}
+
+// Materialize only the trusted first-party generator source at the same commit as the map.
+// Each invocation gets a separate module URL, including its transitive TS and JSON imports.
+export async function installedTransportDependencyReceipt(revision) {
+  assert.match(revision, /^[0-9a-f]{40}$/);
+  const git = (...args) => execFileSync("git", args, { cwd: root, maxBuffer: 64 * 1024 * 1024 });
+  assert.equal(git("cat-file", "-t", revision).toString().trim(), "commit");
+  const source = git("show", revision + ":" + mapPath);
+  const builder = "frontend/src/worldBuilder";
+  const generatorPath = builder + "/scene/cityRoadPaint.ts";
+  const scratch = mkdtempSync(join(tmpdir(), "avensky-road-paint-"));
+  try {
+    const archive = git("archive", revision, "--", builder);
+    execFileSync("tar", ["-xf", "-", "-C", scratch], {input: archive});
+    const {cityRoadPaint} = await import(pathToFileURL(join(scratch, generatorPath)).href);
+    const receipt = transportDependencyReceipt(JSON.parse(source), cityRoadPaint);
+    return { evidence:"offline installed assembly metadata and isolated paint generation",
+      revision, generatorPath, mapPath, mapSha256:sha256(source), receiptSha256:digest(receipt), ...receipt };
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+if (import.meta.main) {
+  const args = process.argv.slice(2);
+  if (args.length !== 1)
+    throw Error("Usage: node scripts/assets/installed_transport_dependencies.mjs <40-char-commit>");
+  const report = await installedTransportDependencyReceipt(...args);
+  console.log(JSON.stringify(report, null, 2));
+  if (!report.complete) process.exitCode = 1;
+}

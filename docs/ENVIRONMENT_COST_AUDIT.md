@@ -1006,3 +1006,28 @@ All ten focused tests passed on Node 24.24.0. The lifetime test requires one loa
 Draft PR #627 initially exposed the older atlas test to the private-publisher workflow without installing its declared Pillow dependency. The workflow now installs the same pinned Pillow 13.0.0 used by the local atlas evidence before running the complete Python asset suite; the atlas test remains active.
 
 Next Assets test: prepare a source-only U4 dependency candidate receipt for one representative Horton definition without registering or activating it, including exact declared bytes and catalog projection when authorized source metadata is available. The separate cold/warm museum capture still belongs to the capture operator.
+
+### Installed bridge, landing and tunnel resource receipts
+
+Assets checkpoint on `pipeline/asset-lod-tools`, parent `cc3f264c2ae92f4b91d3d3a6b8ddf4bc50c49cbd`. The new `scripts/assets/installed_transport_dependencies.mjs` pairs each assembly's authored collision definition with its visual definition and generated stripe geometry. It retains placement IDs, conservative bounds and 512 m cell ranges. Each discovery card contains a static SVG of placement envelopes and one detail target ID. A consumer can inspect the card without fetching a model. Each pair describes the selected source placements. Native collision handles, detailed-model delivery, rendered appearance and frame timings still require separate evidence.
+
+At main `f786ff72879b2acc134aae3755ae703cfd0e4f34`, the installed map SHA-256 was `afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`. Each isolated assembly ran through that same commit's production `cityRoadPaint` function. The returned vertex arrays gave these triangle counts.
+
+| Assembly | Placements | Explicit paint placements | Generated white triangles | Generated yellow triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Coronado Bridge deck, parapets and village landing | 7 | 0 | 0 | 248 |
+| Matadero bridge | 5 | 0 | 116 | 68 |
+| El Soler tunnel and cut | 6 | 0 | 136 | 80 |
+| Internacional approach and deck | 13 | 0 | 400 | 216 |
+
+The 31 solid source placements contain 24 solid box parts and 1,036 authored terrain triangles. The older branch parent instead has 13 explicit paint placements across the three border assemblies and lacks the named Coronado assembly. The comparator exits 1 for that missing assembly. Drawing an entire resident scene can change paint at nearby crossings. These counts establish assembly-level source dependencies only.
+
+From a checkout containing the two commits, use Node 24, Git and tar.
+
+```sh
+node --test scripts/assets/test_installed_transport_dependencies.mjs scripts/assets/test_horton_model_inventory.mjs
+node scripts/assets/installed_transport_dependencies.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
+node scripts/assets/installed_transport_dependencies.mjs cc3f264c2ae92f4b91d3d3a6b8ddf4bc50c49cbd
+```
+
+Node 24.24.0 passed all eight focused tests. Main's receipt digest was `b3417bdb2c2bfa4e703b1e3215c92252f94ac929193f1386d91b5cb2b1174b74`. Next, Assets can apply the same receipt to Road Integration's named candidate and compare the per-assembly pairs. The capture operator still owns the paired cold/warm museum run with separate texture and frame-pacing evidence.

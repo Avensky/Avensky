@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { transportDependencyReceipt } from "./installed_transport_dependencies.mjs";
+
+const base = (id, overrides={}) => ({ id, name:id, piece:"terrain-grid", position:[510,2,-2], size:[8,2,8],
+  yaw:0, color:"#445566", locked:false, solid:true, parts:[],
+  terrain:{traffic:"two-way",surface:"firm",columns:2,points:[[-.5,0,-.5],[-.5,0,.5],[.5,0,-.5],[.5,0,.5]]}, ...overrides });
+const noPaint = () => ({white:[], yellow:[]});
+const spec = {id:"test-route",label:"Test route",kind:"bridge",match:o=>o.id.startsWith("test-"),
+  requiredRoles:["surface","markings","barrier","support"]};
+const world = () => ({map_id:"binational_practice",authored_layout:{map_id:"binational_practice",objects:[
+  base("test-surface"),
+  base("test-mark",{piece:"road-markings",solid:false,parts:[{shape:"box",position:[0,.5,0],size:[1,.1,.1]}]}),
+  base("test-parapet"),
+  base("test-pier",{piece:"viaduct-pier",parts:[{shape:"box",position:[0,.5,0],size:[1,1,1]}]}),
+]}});
+
+test("metadata-only route receipts separate visual and collision revisions", () => {
+  const source = world(), original = structuredClone(source);
+  const a = transportDependencyReceipt(source,noPaint,[spec]).routes[0];
+  const visual = structuredClone(source);
+  visual.authored_layout.objects[1].color = "#ffffff";
+  const b = transportDependencyReceipt(visual,noPaint,[spec]).routes[0];
+  assert.notEqual(a.visualRevisionSha256,b.visualRevisionSha256);
+  assert.equal(a.colliderRevisionSha256,b.colliderRevisionSha256);
+  const collision = structuredClone(source);
+  collision.authored_layout.objects[2].solid = false;
+  const c = transportDependencyReceipt(collision,noPaint,[{...spec,requiredRoles:["surface","markings","support"]}]).routes[0];
+  assert.equal(a.visualRevisionSha256,c.visualRevisionSha256);
+  assert.notEqual(a.colliderRevisionSha256,c.colliderRevisionSha256);
+  assert.deepEqual(source,original);
+  assert.deepEqual(a.coverage,{cellSizeM:512,minCell:[0,-1],maxCell:[1,0]});
+  assert.equal(a.authored.terrainTriangles,6);
+  assert.deepEqual(a.missingRoles,[]);
+  assert.equal(JSON.stringify(a.discoveryCard).includes(".glb"),false);
+});
+
+test("invalid identity and overlapping receipts fail closed while missing roles remain actionable", () => {
+  const duplicate = world();
+  duplicate.authored_layout.objects.push(structuredClone(duplicate.authored_layout.objects[0]));
+  assert.throws(()=>transportDependencyReceipt(duplicate,noPaint,[spec]),/duplicate or invalid/);
+  const incomplete = transportDependencyReceipt(world(),noPaint,[{...spec,requiredRoles:["portal"]}]);
+  assert.equal(incomplete.complete,false);
+  assert.deepEqual(incomplete.unresolvedDependencies,[{routeId:"test-route",role:"portal"}]);
+  assert.throws(()=>transportDependencyReceipt(world(),noPaint,[spec,{...spec,id:"overlap"}]),/more than one receipt/);
+});
+
+
+test("generated stripes count as visual dependencies and leave the collision revision stable", () => {
+  const source = world();
+  source.authored_layout.objects = source.authored_layout.objects.filter(o => o.piece !== "road-markings");
+  const baseline = transportDependencyReceipt(source, noPaint, [spec]).routes[0];
+  const painted = transportDependencyReceipt(source, () => ({white:[0,0,0, 1,0,0, 1,0,1], yellow:[]}), [spec]).routes[0];
+  assert.deepEqual(baseline.missingRoles, ["markings"]);
+  assert.deepEqual(painted.missingRoles, []);
+  assert.deepEqual(painted.paint.explicitPlacementIds, []);
+  assert.equal(painted.paint.generated.white.triangles, 1);
+  assert.notEqual(painted.visualRevisionSha256, baseline.visualRevisionSha256);
+  assert.equal(painted.colliderRevisionSha256, baseline.colliderRevisionSha256);
+  assert.throws(() => transportDependencyReceipt(source, () => ({white:[1],yellow:[]}), [spec]), /triangles/);
+});
+
+test("the card uses bounded static markup and includes parts outside the nominal cell", () => {
+  const source = world();
+  const pier = source.authored_layout.objects.at(-1);
+  pier.color = '"><script>';
+  pier.parts[0].position = [66, .5, 0];
+  const route = transportDependencyReceipt(source, noPaint, [spec]).routes[0];
+  assert.equal(route.coverage.maxCell[0], 2);
+  assert.match(route.discoveryCard.thumbnailSvg, /^<svg /);
+  assert.doesNotMatch(route.discoveryCard.thumbnailSvg, /script|href|image/i);
+});
+
+test("a route absent at an older revision has no fabricated card or dependency pair", () => {
+  const empty = world();
+  empty.authored_layout.objects = [];
+  const report = transportDependencyReceipt(empty, noPaint, [spec]);
+  assert.equal(report.complete, false);
+  assert.deepEqual(report.missingAssemblies, ["test-route"]);
+  assert.deepEqual(report.routes, []);
+});
