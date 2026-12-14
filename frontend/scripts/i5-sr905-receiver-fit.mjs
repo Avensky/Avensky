@@ -47,6 +47,30 @@ function objectHeight(object, point) {
   return height(face, point);
 }
 
+// Split a GPS chord wherever it crosses a fitted triangle edge. The pavement
+// height is affine between consecutive crossings on this single road ribbon.
+export function supportedChord(object, lane) {
+  const dx = lane.end.x-lane.start.x, dz = lane.end.z-lane.start.z;
+  const planAt = t => [lane.start.x+t*dx, lane.start.z+t*dz];
+  const breaks = [0,1];
+  const triangles = faces(object);
+  for (const triangle of triangles) {
+    const start = barycentric(triangle,planAt(0)), end = barycentric(triangle,planAt(1));
+    for (let i=0;i<3;i++) {
+      if (start[i]*end[i]>=0) continue;
+      const t = start[i]/(start[i]-end[i]);
+      if (barycentric(triangle,planAt(t)).every(w=>w>=-1e-9)) breaks.push(t);
+    }
+  }
+  breaks.sort((a,b)=>a-b);
+  const stations = breaks.filter((t,i)=>!i || t-breaks[i-1]>1e-10);
+  return stations.map((t,i)=>{
+    if (i) objectHeight(object,planAt((stations[i-1]+t)/2)); // reject an uncovered span
+    const [x,z]=planAt(t);
+    return {x,y:objectHeight(object,[x,z]),z};
+  });
+}
+
 // The difference between two triangle planes is affine. Its extrema on a
 // clipped convex polygon occur at vertices, including interior diagonal cuts.
 function compare(a,b) {

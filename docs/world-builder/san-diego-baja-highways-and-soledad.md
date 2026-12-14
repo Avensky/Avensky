@@ -2727,3 +2727,46 @@ surface that restores the current GPS envelope. Independent Validation should
 continue using the accepted current-main control fixture until a replacement
 passes this gate. No installed geometry, navigation, save, staging room or live
 physics state changed.
+
+### Profiled GPS overlay for the fitted SR-905 receiver
+
+Road Integration checkpoint on draft #542, parent
+`82d10a7486f7d68ab8e28fb2cb4b9675c7c43eff`. Candidate
+`south-bay-i5-sr905-profiled-navigation-v2` uses world
+`f786ff72879b2acc134aae3755ae703cfd0e4f34` and the two collision replacements
+from receiver-fit v1. The v1 generator remains available as the failing control.
+The new fixture consumes its geometry and follows the pavement triangle edges
+with six split lane chains, twelve directed segments and six appended junctions.
+Each original lane index remains its chain entrance; its last segment leads to
+its original successors. Other lanes and junction indices keep their identities.
+The stable road release ID and collision replacement digest remain in the receipt.
+Navigation overlay SHA-256:
+`bfdf291f13e739fc34660d3c0f8d4f81560fac94b408ee4b7bb1d32c4ca167e0`.
+
+The new test checks that both ends of each full segment lie in a common
+assigned pavement triangle. The largest endpoint height difference was
+1.78e-15 m. Linearity bounds the interior of each segment by the same error.
+Lane 4158 follows its original entry index, then appended lane 10811, then its
+original successor 4162. Independent Validation can compare this chain against
+its v1 source witness of 33.047 mm.
+
+**The candidate remains inactive.** Of 32 existing directed handoffs touching
+these six lanes, movement 3600 → 4290 increases its absolute endpoint height
+difference from 0.170242 m to 0.272144 m across 2.875509 m in plan. This
+measures GPS elevations at distinct stations. It does not establish a wheel
+step, a collision gap or a legal turn. Road Integration owns the next check:
+sample the intervening path against both named supports and measure its
+longitudinal grade before changing the connector or considering native replay.
+Independent Validation owns a separate repeat; the integrator retains the
+release hold.
+
+Run from the source checkout on Node 24 with the pinned revisions present:
+
+```sh
+node frontend/scripts/i5-sr905-profiled-navigation.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
+node --test frontend/scripts/i5-sr905-{profiled-navigation,mouth-alignment,mouth-profile,receiver-fit,support-footprint,road-release}.test.mjs
+```
+
+Fourteen offline tests passed without skips. The changes are the chord helper
+in the receiver-fit script, the profiled-navigation generator and test, and
+this checkpoint. Survey datum, native driving, staging and device review remain open.
