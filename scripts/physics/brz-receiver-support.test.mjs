@@ -1,13 +1,27 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createRequire} from 'node:module';
-import {apronApproach,chassisProbe,droopMarginM,feederApproach,incomingRampChord,recoveryOccupancy,stripMidline,substituteCandidate,supported,withTransitionApron} from './brz-receiver-support.mjs';
+import {apronApproach,chassisProbe,droopMarginM,feederApproach,incomingRampChord,recoveryOccupancy,stripMidline,substituteCandidate,supported,withExitTaper,withTransitionApron} from './brz-receiver-support.mjs';
 
 test('oblique shoulder ends retain their individual world-space axle-path midpoints',()=>{
   const strip={yaw:0,position:[10,4,50],size:[4,2,20],terrain:{columns:2,
     points:[[-.5,0,-.5],[.5,0,-.5],[-.5,.5,.3],[.5,.75,.5]]}};
   assert.deepEqual(stripMidline(strip),[{x:10,y:4,z:40},{x:10,y:5.25,z:58}]);
   assert.throws(()=>stripMidline({...strip,yaw:90}),{code:'ERR_ASSERTION'});
+});
+
+test('a taper keeps intermediate offsets in its path, and rejects an incomplete row',()=>{
+  const strip={yaw:0,position:[0,0,0],size:[10,2,20],terrain:{columns:2,
+    points:[[-.5,0,-.5],[.1,0,-.5],[-.3,.25,0],[.3,.75,0],[-.1,1,.5],[.5,1,.5]]}};
+  assert.deepEqual(stripMidline(strip),[{x:-2,y:0,z:-10},{x:0,y:1,z:0},{x:2,y:2,z:10}]);
+  strip.terrain.points.pop();
+  assert.throws(()=>stripMidline(strip),{code:'ERR_ASSERTION'});
+});
+
+test('the exit taper identity and lane adjacency cannot substitute for its geometry digest',()=>{
+  assert.throws(()=>withExitTaper([],{revision:'f786ff72879b2acc134aae3755ae703cfd0e4f34',
+    fixtureId:'south-bay-i5-sr905-outer-lane-taper-v1',sourceAdjacency:[3602,4290],
+    patch:{id:'south-bay-i5-sr905-outer-lane-taper-v1'}}),/unexpected exit taper/);
 });
 
 test('full BRZ approach crosses the finite upstream edge before the wheel sweep',()=>{

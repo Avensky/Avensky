@@ -268,3 +268,43 @@ the candidate support screen. Changed files are the probe, its focused test,
 and this checkpoint. Road Integration owns the connected taper and clearance
 review. Repeat these matched stock-BRZ queries on that geometry before an
 authoritative controlled drive. Physical DR-01 capture remains open.
+
+### Stock BRZ on the full-width lane 3602 taper
+
+Vehicle parent `07015009f169efdda40afb563f490afa2db39515`; Road Integration
+`3bb2fb4789452eb46d45928f660e6d719c80bcc5`; main world
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`. The support probe now follows
+all 13 segments between serialized taper row centers. It uses identical
+positions and orientations on the fitted receiver with and without the pinned
+taper. Each segment includes both endpoints with its own heading.
+
+| Upright Rapier query | Fitted receiver | With taper |
+| --- | ---: | ---: |
+| Four recovery ray hits, each orientation | 1,060 / 1,060 | 1,060 / 1,060 |
+| Beyond nominal full droop, forward / reverse-facing | 0 / 0 | 89 / 89 |
+| Minimum wheel margin, forward / reverse-facing | +62.66 / +62.90 mm | −43.50 / −48.92 mm |
+| Minimum chassis cast distance, either orientation | 0 m | 0 m |
+
+All 89 misses occurred among the 100 poses on the final climb to the receiver.
+Both worst cases were at game X/Z (1080.018457, 2088.396982). The taper
+supported the center and both limiting wheel rays (rear +X facing forward,
+front −X facing backward). On each retained 225-station freeway approach,
+the counts remained 17 forward and 18 reverse-facing with either placement set.
+
+Use the source, dependencies, and prior four input receipts described above.
+With ROAD_TOOLS at the Road Integration SHA, including the pinned main commit
+in its Git history, reproduce from a clean vehicle checkout:
+
+```sh
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-exit-taper.mjs \
+  f786ff72879b2acc134aae3755ae703cfd0e4f34) > taper.json
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs "$REPLAY_SOURCE" receiver-fit.json \
+  profiled-navigation.json exit-grade.json transition-apron.json taper.json
+```
+
+Twelve focused tests passed. The geometry comparison printed its receipt and
+exited 1 as expected on the candidate. Changes are the support probe, its
+tests and this checkpoint. The upright reach result isolates the final climb
+for the road owner. A settled, pitched, moving chassis requires a native
+replay on eligible geometry. Physical-control and two-player tow gates remain open.

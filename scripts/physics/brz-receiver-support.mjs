@@ -230,17 +230,32 @@ export function apronApproach(lane, apron) {
   return {x:lane.start.x+t*dx, y:lane.start.y+t*(lane.end.y-lane.start.y), z:lane.start.z+t*dz};
 }
 
-// A synthetic chord through the middle of the two serialized strip ends.
+// Preserve the center of every authored cross-section, including oblique ends.
 // Its endpoints do not imply a GPS connection or a safe turn onto the strip.
 export function stripMidline(strip) {
   assert.equal(strip.yaw,0);
   assert.equal(strip.terrain.columns,2);
-  assert.equal(strip.terrain.points.length,4);
-  return [0,2].map(row=>Object.fromEntries(['x','y','z'].map((key,i)=>[key,
+  const count = strip.terrain.points.length;
+  assert.ok(count >= 4 && count % 2 === 0);
+  return Array.from({length:count/2},(_,i)=>2*i).map(row=>Object.fromEntries(['x','y','z'].map((key,i)=>[key,
     strip.position[i]+strip.size[i]*(strip.terrain.points[row][i]+strip.terrain.points[row+1][i])/2])));
 }
 
-export async function compareSupport(sourceRoot, receipt, profile, grade, apron, shoulder) {
+const taperId = 'south-bay-i5-sr905-outer-lane-taper-v1';
+const taperDigest = '31af69d625251c934f320f2ab11403d7eccfe51ef4aae26fef6eaff85e282788';
+
+export function withExitTaper(fitted, report) {
+  assert.equal(report.revision,sourceRevision);
+  assert.equal(report.fixtureId,taperId);
+  assert.deepEqual(report.sourceAdjacency,[3602,4290]);
+  assert.equal(hash(JSON.stringify(report.patch)),taperDigest,'unexpected exit taper');
+  assert.ok(!fitted.some(o=>o.id===report.patch.id),'duplicate exit taper');
+  return [...fitted,report.patch];
+}
+
+export async function compareSupport(sourceRoot, receipt, profile, grade, apron, strip) {
+  const taper = strip?.fixtureId === taperId ? strip : undefined;
+  const shoulder = taper ? undefined : strip;
   const git = (...args)=>execFileSync('git',['-C',sourceRoot,...args],{encoding:'utf8'}).trim();
   assert.equal(git('rev-parse','HEAD'),sourceRevision);
   assert.equal(git('diff','--name-only','HEAD','--','frontend','avenlab-server/src/assets/models'),'');
@@ -271,9 +286,9 @@ export async function compareSupport(sourceRoot, receipt, profile, grade, apron,
   const fitted = substituteCandidate(objects,receipt);
   if (apron) assert.ok(grade, 'use the paired feeder approach for the apron comparison');
   const baseline = apron ? fitted : objects;
-  if (shoulder) assert.ok(apron, 'shoulder comparison needs the original approach reference');
+  if (strip) assert.ok(apron, 'strip comparison needs the original approach reference');
   const fullWidth = apron ? withTransitionApron(fitted, apron) : fitted;
-  const candidate = shoulder ? withTransitionApron(fitted, shoulder, true) : fullWidth;
+  const candidate = taper ? withExitTaper(fitted,taper) : shoulder ? withTransitionApron(fitted, shoulder, true) : fullWidth;
   for (const [name,placements] of [['control',baseline],['candidate',candidate]]) {
     const world=makeWorld({objects:placements});
     try {
@@ -287,6 +302,12 @@ export async function compareSupport(sourceRoot, receipt, profile, grade, apron,
           return {laneIndex, forward:probe(world,R,entry,lane.end),
             reverseFacing:probe(world,R,lane.end,entry)};
         });
+      }
+      if (taper) {
+        const centers = stripMidline(taper.patch);
+        results[name].taperSegments = centers.slice(1).map((end,i) => ({
+          segment:i, forward:probe(world,R,centers[i],end), reverseFacing:probe(world,R,end,centers[i]),
+        }));
       }
       if (shoulder) {
         const [entry,exit] = stripMidline(shoulder.apron);
@@ -304,13 +325,13 @@ export async function compareSupport(sourceRoot, receipt, profile, grade, apron,
     } finally {world.free();}
   }
   return {sourceRevision,candidateDigest,profileDigest:profile ? profileDigest : undefined,
-    ...(apron && {comparison:shoulder ? 'fitted-receiver-vs-outer-shoulder' : 'fitted-receiver-vs-fitted-receiver-plus-apron',apronDigest}),
-    ...(shoulder && {shoulderDigest}),
+    ...(apron && {comparison:taper ? 'fitted-receiver-vs-exit-taper' : shoulder ? 'fitted-receiver-vs-outer-shoulder' : 'fitted-receiver-vs-fitted-receiver-plus-apron',apronDigest}),
+    ...(shoulder && {shoulderDigest}), ...(taper && {taperDigest}),
     gradeDigest:grade ? gradeDigest : undefined,lanes:chord.lanes,...results};
 }
 
 if (import.meta.main) {
-  assert.ok([4,5,6,7,8].includes(process.argv.length),'expected main checkout, fit JSON, optional profile, exit-grade, apron and shoulder JSON in order');
+  assert.ok([4,5,6,7,8].includes(process.argv.length),'expected main checkout, fit JSON, optional profile, exit-grade, apron and shoulder or taper JSON in order');
   const report=await compareSupport(resolve(process.argv[2]),JSON.parse(readFileSync(process.argv[3])),
     process.argv[4] ? JSON.parse(readFileSync(process.argv[4])) : undefined,
     process.argv[5] ? JSON.parse(readFileSync(process.argv[5])) : undefined,
@@ -319,7 +340,7 @@ if (import.meta.main) {
   console.log(JSON.stringify(report,null,2));
   // An intentionally failing baseline is part of the paired apron experiment.
   for (const variant of report.apronDigest ? [report.candidate] : [report.control,report.candidate]) {
-    const paths = [variant, ...(variant.fullApproaches ?? []), ...(variant.shoulderMidline ? [variant.shoulderMidline] : [])];
+    const paths = [variant, ...(variant.fullApproaches ?? []), ...(variant.taperSegments ?? []), ...(variant.shoulderMidline ? [variant.shoulderMidline] : [])];
     for (const pose of paths.flatMap(path => [path.forward,path.reverseFacing])) {
       if (process.argv[4] && pose.posesBeyondDroop > 0) process.exitCode=1;
       if (pose.supportedPoses !== pose.poses || pose.chassisSamples !== pose.poses ||
