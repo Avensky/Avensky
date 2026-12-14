@@ -1,4 +1,4 @@
-import { streetAccessKits } from "../generation/streetAccess";
+import { streetAccessConnections, streetAccessKits, type StreetAccessConnection } from "../generation/streetAccess";
 import { districtKits } from "../generation/districtKits";
 import { resourceSites } from "../industry/resources";
 import { industrialModel } from "../industry/catalog";
@@ -20,7 +20,7 @@ import { activeWorldProjectId, useWorldProjectStore } from "../state/worldProjec
 import "./excavationTools.css";
 
 type PlacementContext = { selectionRevision: number; parentId: string | null; base: WorldLayout };
-type Review = PlacementContext & { doc: WorldLayout; groupId: string; addedPieces: LayoutObject[]; origin: V3; yaw: number };
+type Review = PlacementContext & { doc: WorldLayout; groupId: string; addedPieces: LayoutObject[]; driveway?: StreetAccessConnection; origin: V3; yaw: number };
 
 // Selection can change before the replacement layout arrives or React renders.
 function isCurrentPlacement(base: WorldLayout, selectionRevision: number) {
@@ -124,8 +124,12 @@ export function SceneKitPlacement({ base, parentId, enter, streetsOnly = false }
       }
       const placement = placeSceneKit(base, currentKit, parentId, [x, y, z], yaw, magnet ? magnetRadius : 0);
       const { layout, groupId, origin, yaw: placedYaw } = placement;
+      const addedPieces = layout.objects.slice(base.objects.length);
+      const driveway = streetAccessKits.some(entry => entry.id === currentKit)
+        ? streetAccessConnections(addedPieces).find(connection => connection.kind === "driveway")
+        : undefined;
       useLayoutStore.setState({ placing: null, selected: null, view: "plan" });
-      setReview({ selectionRevision, parentId, base, doc: layout, groupId, origin, yaw: placedYaw, addedPieces: layout.objects.slice(base.objects.length) });
+      setReview({ selectionRevision, parentId, base, doc: layout, groupId, origin, yaw: placedYaw, addedPieces, driveway });
       setError("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to place this scene.");
@@ -168,6 +172,10 @@ export function SceneKitPlacement({ base, parentId, enter, streetsOnly = false }
     {detailedArtMissing && <p className="ww-route-note">Some models use simplified shapes in this build. The saved scene retains their detailed asset IDs.</p>}
     {review ? <>
       <div className="ww-route-summary"><span>X {+review.origin[0].toFixed(2)} · Y {+review.origin[1].toFixed(2)} · Z {+review.origin[2].toFixed(2)} · {+review.yaw.toFixed(1)}°</span></div>
+      {review.driveway && <div className="ww-route-summary" data-connection-id={review.driveway.id}>
+        <strong>Driveway mouth · {review.driveway.width} m wide</strong>
+        <span>X {+review.driveway.position[0].toFixed(2)} · Y {+review.driveway.position[1].toFixed(2)} · Z {+review.driveway.position[2].toFixed(2)} · outward {+review.driveway.yaw.toFixed(1)}°</span>
+      </div>}
       <div className="ww-route-actions" ref={cancelRef}>
         <WorldButton onPress={adjust}>Adjust placement</WorldButton>
         <WorldButton className="ww-primary" onPress={apply}>{kit.sourceId ? "Place copy" : currentBuilding ? "Add to building" : "Place scene"}</WorldButton>

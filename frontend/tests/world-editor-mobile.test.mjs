@@ -151,12 +151,23 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       await click("Preview on plan");
       assert.ok(named("Place scene"), document.querySelector(".ww-route-error")?.textContent);
       assert.equal(layout.getState().doc, before);
+      const frontage = document.querySelector("[data-connection-id]");
+      const drivewayId = frontage.dataset.connectionId;
+      assert.match(frontage.textContent, /Driveway mouth · 6.4 m wide/);
+      assert.match(frontage.textContent, /outward 90°/);
+      await click("Adjust placement");
+      assert.equal(document.querySelector("[data-connection-id]"), null);
+      assert.equal(layout.getState().past.length, 0);
+      await click("Preview on plan");
       await click("Place scene");
       const placed = layout.getState().doc;
       assert.equal(layout.getState().past.length, 1);
       const { parseLayoutText } = await load("worldBuilder/document/layoutDocument.ts");
       assert.deepEqual(parseLayoutText(layoutJSON(placed)), placed);
-      assert.ok(placed.groups.at(-1).objectIds.length > 1);
+      const reopened = parseLayoutText(layoutJSON(placed));
+      const savedStreet = reopened.objects.find(item => item.piece === "section-street-2" &&
+        reopened.groups.at(-1).objectIds.includes(item.id));
+      assert.equal(drivewayId, savedStreet.id + ":driveway");
       await act(async () => layout.getState().undo());
       assert.deepEqual(layout.getState().doc, before);
     });

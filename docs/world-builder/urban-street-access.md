@@ -747,3 +747,27 @@ The next smallest urban step is to consume these IDs in one bounded saved-copy
 parcel or garage-frontage preview, preserving the existing placement group and
 one-step undo transaction. Browser, controller, physical-device and installed
 world verification remain open.
+
+### Connect preview for a driveway entrance
+
+On draft #547, starting at `ca5539bc100620dda282d86cbde7fee42729a570`,
+Connect → Street Kits → Local street → Preview on plan shows the driveway
+mouth width, world X/Y/Z and outward heading. SceneKitPlacement reads the
+connection from the prepared street members after placement and snapping.
+Adjust discards the preview. Confirm uses the same placement and undo entry.
+
+From `frontend` on Node 24, run:
+
+```sh
+node --test --test-concurrency=1 tests/{world-editor-mobile,street-access-connections,geo-street-access,geo-roundabouts}.test.mjs
+npm run typecheck
+npx eslint src/worldBuilder/panels/SceneKitPlacement.tsx tests/world-editor-mobile.test.mjs
+```
+
+All 89 offline geometry and DOM test records passed. The editor test linked
+the preview to the saved street member by its driveway connection ID, reopened
+the layout and undid placement in one step. Urban Tools owns the next check:
+compare the displayed driveway position with the lowered curb on a rotated,
+snapped block in the canvas. Staged room, physical controls and native
+vehicle clearance remain open. Review → Inspect Items still depends on the
+immersive editor integration.
