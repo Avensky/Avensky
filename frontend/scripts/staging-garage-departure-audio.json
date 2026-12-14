@@ -1,0 +1,30 @@
+{
+  "/models/garage-departure/belt.bin": {
+    "sha256": "74d4fa854d44fefb1fe881fa0b0300d2fdacc3618799217501674659d16d4d25",
+    "size": 5965
+  },
+  "/models/garage-departure/door.bin": {
+    "sha256": "e46ea532da10902646bb65a537f10d9fa4f5990b79df4bab3d69a8a4974aad97",
+    "size": 8990
+  },
+  "/models/garage-departure/engine-idle.bin": {
+    "sha256": "b10b27c0817c63ee894dbec7e5cdc458ecd452ea1504d0ed74fd47c913442759",
+    "size": 51990
+  },
+  "/models/garage-departure/engine-pull.bin": {
+    "sha256": "faee5d8673616613102b1593c5ba9390b83df56393b504759ed1f08fa6f47c8a",
+    "size": 101624
+  },
+  "/models/garage-departure/harbor.bin": {
+    "sha256": "9a112d8bb957c6e37144c08e417e70e199ccd7c156e96bc6f0c730e01d8b885a",
+    "size": 458841
+  },
+  "/models/garage-departure/step-left.bin": {
+    "sha256": "14f3d1b95cd2e30d5e767372856cb4c64d065b9e13ca9601f6b4ebf2a733927e",
+    "size": 5131
+  },
+  "/models/garage-departure/step-right.bin": {
+    "sha256": "6c42d4fd5f400dd75e4bccce6ac1a140d77bc3db0e1a7ce2e43eb618052ea247",
+    "size": 4766
+  }
+}

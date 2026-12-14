@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "requestId": "rook-dorian-v1-owner-upload-20261203-organize",
+  "asset": "/models/characters/male/rook/rook-dorian.v1.glb",
+  "bucket": "caring-vegan",
+  "region": "us-west-2",
+  "sha256": "7d861d0898b603142fcb61c706d65895e1226aaff623f2e1bf9c658b414241ed",
+  "size": 18382468,
+  "sourceKey": "staging/objects/Avensky_Rook_Storage_Upload_v1/objects/7d861d0898b603142fcb61c706d65895e1226aaff623f2e1bf9c658b414241ed",
+  "destinationKeys": [
+    "staging/objects/7d861d0898b603142fcb61c706d65895e1226aaff623f2e1bf9c658b414241ed",
+    "staging/objects/characters/rook/rook-dorian--7d861d0898b6.glb"
+  ]
+}

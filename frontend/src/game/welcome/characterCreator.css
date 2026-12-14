@@ -1,0 +1,293 @@
+.welcome-screen .welcome-layout[data-step="create"] {
+  display: block; padding: 0; height: 100%; min-height: 0;
+}
+.welcome-creator {
+  --creator-edge: clamp(12px, 3vw, 50px);
+  --creator-right: max(var(--creator-edge), env(safe-area-inset-right));
+  --creator-left: max(var(--creator-edge), env(safe-area-inset-left));
+  --creator-top: calc(env(safe-area-inset-top, 0px) + var(--menu-angled-header-height));
+  --creator-bottom: max(5px, env(safe-area-inset-bottom));
+  --creator-footer-height: 50px;
+  --creator-inspector-width: min(41%, 32rem);
+  --creator-inspector-min-width: min(260px, 43vw);
+  position: absolute; inset: 0;
+  display: grid; align-items: center; justify-items: end;
+  padding: calc(var(--creator-top) + 8px) var(--creator-right) calc(var(--creator-bottom) + var(--creator-footer-height)) var(--creator-left);
+  box-sizing: border-box; color: var(--garage-menu-ink);
+  pointer-events: none; user-select: none; -webkit-user-select: none;
+}
+.creator-controls { display: contents; }
+.welcome-creator header.creator-header.angled-tab-header {
+  position: absolute; top: env(safe-area-inset-top, 0px); inset-inline: 0 env(safe-area-inset-right, 0px);
+  align-items: start; z-index: 3;
+}
+.creator-header .creator-back:focus + .tabbed-angled-scroll .angled-header-tab[aria-selected="true"] {
+  color: var(--app-text); --angled-tab-fill: var(--angled-tab-surface);
+}
+.creator-footer .creator-continue {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; box-sizing: border-box; border: 0; background: transparent;
+  outline: none; color: var(--garage-menu-ink); font: inherit;
+  white-space: nowrap; text-shadow: 0 1px 4px #000;
+}
+.creator-continue:focus-visible::after {
+  content: ""; position: absolute; inset: auto 4px 5px; height: 2px; background: var(--garage-menu-accent);
+}
+.creator-panel {
+  width: var(--creator-inspector-width, min(41%, 32rem)); min-width: var(--creator-inspector-min-width, min(260px, 43vw)); max-height: 100%; min-height: 0;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  display: grid; gap: clamp(7px,1.5vh,14px); align-content: start;
+  text-shadow: 0 1px 4px #000; pointer-events: none;
+}
+.creator-controls .creator-panel-title {
+  display: flex; align-items: center; min-height: 44px; margin: 0;
+  color: var(--garage-menu-accent, var(--app-accent));
+  font-size: calc(1rem * var(--menu-text-scale, 1)); font-style: italic; font-weight: 700; line-height: 1.15;
+}
+.creator-options {
+  display: flex; align-items: stretch; flex-wrap: nowrap; gap: clamp(4px,.55vw,8px);
+  max-width: 100%; min-width: 0; overflow-x: auto; overscroll-behavior-inline: contain;
+  scrollbar-width: none; touch-action: pan-x pan-y; pointer-events: auto;
+}
+.creator-panel .creator-option {
+  --frame-line-color: var(--garage-menu-line);
+  --frame-top-cut: 8px; --frame-bottom-cut: 8px;
+  position: relative; box-sizing: border-box; flex: 0 0 auto;
+  display: grid; place-items: center; min-height: 44px; padding: 0;
+  border: 0; border-radius: 0; background: var(--garage-menu-row); color: var(--garage-menu-ink);
+  line-height: 1.15; text-transform: none; outline: none; touch-action: pan-x pan-y;
+}
+.creator-option:is([aria-pressed="true"],:focus-visible) {
+  --frame-line-width: 2px; --frame-line-color: var(--garage-menu-accent);
+}
+.creator-option:focus-visible { background: color-mix(in srgb, var(--garage-menu-row) 82%, var(--garage-menu-accent)); }
+@media (hover:hover) {
+  .creator-option:hover { --frame-line-color: var(--garage-menu-accent); }
+  .creator-continue:hover { color: var(--garage-menu-accent); }
+}
+.creator-check {
+  position: absolute; top: 5px; right: 6px; z-index: 1;
+  color: var(--garage-menu-accent); font: bold 1.05rem/1 system-ui, sans-serif;
+  text-shadow: 0 1px 3px #000, 0 0 5px #000;
+}
+.creator-portraits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow: visible;
+}
+[data-creator-step="gender"] .creator-portraits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.creator-portraits .creator-option {
+  min-width: 0; width: 100%; grid-template-rows: minmax(0, 1fr) auto;
+  aspect-ratio: .88; align-items: stretch; justify-items: stretch;
+}
+.creator-portrait-label {
+  min-height: 1.4em;
+  padding: .4rem .5rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+  font-size: calc(.88rem * var(--menu-text-scale, 1));
+  font-weight: 650;
+}
+.creator-portraits .profile-portrait-frame {
+  display: grid; place-items: center; min-height: 0; width: 100%; height: 100%;
+  background: transparent; border: none; border-radius: 0;
+}
+.creator-portraits .profile-portrait-frame > img {
+  width: 100%; height: 100%; min-height: 0; object-fit: contain;
+}
+.creator-preview-field { display: grid; gap: 6px; min-width: 0; }
+.creator-preview-caption { font-size: .88rem; color: var(--garage-menu-muted); }
+.creator-panel .creator-swatches .creator-option {
+  flex-basis: clamp(44px,5vw,68px); aspect-ratio: .86; overflow: hidden;
+}
+.creator-option .color-swatch { width: 100%; height: 100%; }
+.creator-swatches .creator-check {
+  inset: 50% auto auto 50%; transform: translate(-50%,-50%);
+  color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; font-size: 1.25rem;
+}
+.creator-no-color { color: var(--garage-menu-muted); font-size: 1.3rem; }
+.creator-personalities {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
+  overflow: visible; touch-action: pan-y;
+}
+.creator-personalities .creator-option {
+  grid-template-columns: auto minmax(0,auto); gap: 4px; align-items: center; justify-content: center;
+  padding: 5px; font-size: clamp(.78rem,1.1vw,1rem);
+}
+.creator-personalities .creator-check { display: none; }
+.creator-personalities [aria-pressed="true"] { background: var(--garage-menu-selected, var(--app-raised)); }
+.creator-personalities .menu-icon { width: 1rem; height: 1rem; }
+.creator-panel .creator-name {
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: center; pointer-events: auto; font-weight: 650;
+}
+.creator-name-input-wrap {
+  flex: 1 1 10rem; min-width: 0; display: flex; align-items: stretch; gap: 4px;
+}
+.creator-name-exit {
+  --frame-line-color: var(--garage-menu-line);
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; flex: none;
+  min-width: 44px; min-height: 44px; padding-inline: 10px; white-space: nowrap;
+  border: 0; color: var(--garage-menu-ink); background: var(--garage-menu-row); font: inherit;
+}
+.creator-name-exit:focus-visible { --frame-line-color: var(--garage-menu-accent); --frame-line-width: 2px; }
+@media (hover:hover) {
+  .creator-name-exit:hover { --frame-line-color: var(--garage-menu-accent); }
+}
+.creator-name-field {
+  --frame-line-color: var(--garage-menu-line); --frame-top-cut: 8px; --frame-bottom-cut: 8px;
+  position: relative; display: flex; align-items: center; flex: 1 1 auto; min-width: 0;
+  background: var(--garage-menu-row);
+}
+.creator-name-field:focus-within { --frame-line-color: var(--garage-menu-accent); --frame-line-width: 2px; }
+.welcome-creator .creator-name-field input {
+  width: 100%; min-width: 0; min-height: 44px; padding: 5px 12px; box-sizing: border-box;
+  border: 0; border-radius: 0; outline: none; color: var(--garage-menu-ink); background: transparent;
+  font: inherit; font-size: max(16px,1rem); user-select: text; -webkit-user-select: text;
+}
+.creator-footer {
+  position: absolute; right: var(--creator-right); bottom: var(--creator-bottom); z-index: 2;
+  pointer-events: auto;
+}
+/* The hairstyle caption shares the inspector width and reserves its own space
+   above Continue, even when the name wraps or the choices scroll. */
+.welcome-creator:has(.creator-footer--hairstyle) {
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: clamp(4px, .7vh, 8px) 0;
+  padding-bottom: var(--creator-bottom);
+}
+.welcome-creator .creator-panel[data-appearance-field="hairstyle"] {
+  align-self: end;
+  gap: clamp(3px, .65vh, 7px);
+}
+.creator-panel[data-appearance-field="hairstyle"]:has(.creator-hairstyle-browser) {
+  display: flex;
+  flex-direction: column;
+  height: min(66dvh, 44rem);
+  overflow: hidden;
+}
+.creator-panel[data-appearance-field="hairstyle"]:has(.creator-hairstyle-browser) > .creator-preview-field {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.creator-panel[data-appearance-field="hairstyle"] .creator-hairstyle-browser { flex: 1; }
+.creator-panel[data-creator-step="voice"] {
+  height: min(75dvh, 44rem);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  pointer-events: auto;
+}
+.creator-footer--hairstyle {
+  position: static;
+  width: var(--creator-inspector-width);
+  min-width: var(--creator-inspector-min-width);
+  display: grid;
+  justify-items: end;
+  gap: 0;
+}
+.creator-hairstyle-caption {
+  justify-self: stretch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 4px #000;
+  pointer-events: none;
+}
+.creator-hairstyle-caption > .creator-panel-title { min-height: 0; }
+.creator-footer .creator-continue { gap: 7px; padding-inline: 8px; font-weight: 680; font-size: clamp(.95rem,1.55vw,1.3rem); }
+.creator-continue .keyboard-key { font-style: normal; }
+.welcome-layout[data-step="create"] .welcome-notices {
+  position: absolute; z-index: 2; bottom: max(5px, env(safe-area-inset-bottom)); left: max(12px,env(safe-area-inset-left));
+  max-width: min(52%, 32rem); pointer-events: none;
+}
+.welcome-layout[data-step="create"] .welcome-notices:empty { display: none; }
+@media (orientation:portrait) {
+  .welcome-screen .welcome-layout[data-step="create"] { padding: 0; }
+  .welcome-creator { --creator-inspector-width: 100%; --creator-inspector-min-width: 0px; align-items: end; justify-items: stretch; }
+  .creator-panel { max-height: calc(100% - 44px); }
+  .creator-panel[data-appearance-field="hairstyle"] { max-height: 100%; }
+  .creator-panel[data-appearance-field="hairstyle"]:has(.creator-hairstyle-browser) { height: min(45dvh, 100%); }
+  .creator-panel[data-creator-step="voice"] { height: min(52dvh, 32rem); }
+  .creator-name:focus-within { position: relative; z-index: 2; }
+}
+@media (orientation:landscape) and (max-height:480px) {
+  .welcome-creator { --creator-footer-height: 45px; --creator-edge: 12px; --creator-inspector-width: 43%; }
+  .creator-panel { gap: 4px; }
+  .creator-panel[data-creator-step="personality"] { width: min(54%, 32rem); }
+  .creator-personalities { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+@media (forced-colors:active) {
+  .welcome-creator { --garage-menu-line: ButtonText; --garage-menu-accent: Highlight; }
+  .creator-option .color-swatch { forced-color-adjust: none; }
+}
+
+/* The final creator step keeps the character's existing left-side camera
+   framing. Only the right inspector is sized; never put a modal over the actor.
+   Primary header and Create/Continue footer remain shared with earlier steps. */
+.welcome-creator:has(.creator-panel[data-creator-step="personality"]) {
+  grid-template-rows: minmax(0, 1fr);
+}
+.creator-panel[data-creator-step="personality"] {
+  width: min(49%, 47rem);
+  min-width: 0;
+  height: 100%;
+  max-height: 38rem;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  align-content: stretch;
+  gap: 6px;
+  overflow: auto;
+  pointer-events: auto;
+}
+.creator-panel[data-creator-step="personality"] .creator-personalities {
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.creator-panel[data-creator-step="personality"] .creator-name {
+  align-self: end;
+  min-width: 0;
+  gap: 5px;
+}
+.creator-panel[data-creator-step="personality"] .creator-name > label {
+  font-size: calc(.8rem * var(--menu-text-scale, 1));
+}
+.creator-panel[data-creator-step="personality"] .creator-name-input-wrap {
+  flex-basis: 8rem;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .creator-panel[data-creator-step="personality"] {
+    width: min(54%, 36rem);
+    max-height: 100%;
+    gap: 4px;
+  }
+  .creator-panel[data-creator-step="personality"] .personality-build-tab {
+    padding-inline: 5px;
+  }
+}
+/* At very short heights or browser zoom, preserve every control by scrolling
+   the inspector instead of collapsing the list or hiding the name input. */
+@media (orientation: landscape) and (max-height: 360px) {
+  .creator-panel[data-creator-step="personality"] {
+    grid-template-rows: auto auto auto;
+    align-content: start;
+    overscroll-behavior-y: contain;
+  }
+  .creator-panel[data-creator-step="personality"] .personality-point-rows {
+    max-height: 138px;
+  }
+}
+@media (orientation: portrait) {
+  .creator-panel[data-creator-step="personality"] {
+    width: 100%;
+    height: min(62%, 32rem);
+    max-height: calc(100% - 44px);
+  }
+}
+
+
+.creator-appearance-sections .creator-appearance-picture { aspect-ratio: 2.25; }
+.creator-eye-detail-options .creator-option { min-height: 48px; padding: .4rem .75rem; }

@@ -1,0 +1,4704 @@
+{
+  "schema_version": 2,
+  "map_id": "times_square",
+  "coordinate_system": {
+    "units": "meters",
+    "up_axis": "y",
+    "forward_axis": "+z"
+  },
+  "metadata": {
+    "name": "Times Square",
+    "description": "Drive the two boulevards and their connecting cross streets between the Times Square towers.",
+    "attribution": {
+      "author": "abhayexe",
+      "source": "https://sketchfab.com/3d-models/city-time-square-a684cd575bf1495ebb4175ba564a655f",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "changes": "Scaled to metres and fitted with street surfaces and building collision."
+    }
+  },
+  "layout": {
+    "kind": "fixed_grid",
+    "origin": [
+      0,
+      0
+    ],
+    "size": [
+      1,
+      1
+    ]
+  },
+  "cell": [
+    353.98877936677775,
+    510.3380415679599
+  ],
+  "surface": {
+    "road_y": 0
+  },
+  "visuals": [],
+  "roads": [],
+  "buildings": [],
+  "authored_layout": {
+    "format": "avenlab-world-layout",
+    "version": 1,
+    "map_id": "times_square",
+    "title": "Times Square",
+    "base": "replace",
+    "ground": false,
+    "repeat": false,
+    "objects": [
+      {
+        "id": "times-square-art",
+        "name": "Times Square streetscape",
+        "piece": "stage-times-square",
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          321.98877936677775,
+          99.03980251125449,
+          478.3380415679599
+        ],
+        "yaw": 0,
+        "color": "#788899",
+        "locked": true,
+        "solid": false,
+        "parts": [
+          {
+            "shape": "box",
+            "solid": false,
+            "position": [
+              0,
+              0.4873899056342996,
+              0.36734795213864474
+            ],
+            "size": [
+              0.023373485295980222,
+              0.9683581506445514,
+              0.07113170403187742
+            ]
+          },
+          {
+            "shape": "box",
+            "solid": false,
+            "position": [
+              0,
+              0.4862338047829577,
+              0.00007630586913044937
+            ],
+            "size": [
+              0.29088591280787934,
+              0.9659651733365335,
+              0.1575559404661996
+            ]
+          },
+          {
+            "shape": "box",
+            "solid": false,
+            "position": [
+              0,
+              0.4862338047829577,
+              -0.1876100000448115
+            ],
+            "size": [
+              0.3087561007421166,
+              0.9659651733365335,
+              0.13532689097403347
+            ]
+          },
+          {
+            "shape": "box",
+            "solid": false,
+            "position": [
+              0,
+              0.48585516913295484,
+              -0.41273008383957044
+            ],
+            "size": [
+              0.4277043450732411,
+              0.9667224446365392,
+              0.17434323167489837
+            ]
+          },
+          {
+            "shape": "box",
+            "solid": false,
+            "position": [
+              0,
+              0.3246220124110864,
+              0.20045656349156787
+            ],
+            "size": [
+              0.22308851923742376,
+              0.6425396495794561,
+              0.15478175174466247
+            ]
+          },
+          {
+            "shape": "box",
+            "solid": false,
+            "position": [
+              0.12938804911752327,
+              0.500990498182401,
+              0.4144704848272717
+            ],
+            "size": [
+              0.14448640133203403,
+              0.9980229917034393,
+              0.17105894344465358
+            ]
+          },
+          {
+            "shape": "box",
+            "solid": false,
+            "position": [
+              0.4379422794710884,
+              0.4862338047829577,
+              0.42176239911568286
+            ],
+            "size": [
+              0.11395117578990306,
+              0.9659651733365335,
+              0.15637894856700937
+            ]
+          },
+          {
+            "shape": "box",
+            "solid": false,
+            "position": [
+              0.4315771508351448,
+              0.4862085624062908,
+              0.20322970692722656
+            ],
+            "size": [
+              0.12668143306179025,
+              0.9659954641885338,
+              0.12091239870952812
+            ]
+          },
+          {
+            "shape": "box",
+            "solid": false,
+            "position": [
+              0.44322507225456736,
+              0.4862338047829577,
+              0.004296124960632129
+            ],
+            "size": [
+              0.10365268027549034,
+              0.9659651733365335,
+              0.1351303772288756
+            ]
+          },
+          {
+            "shape": "box",
+            "solid": false,
+            "position": [
+              0.4512284567360636,
+              0.4862388532582911,
+              -0.18932113302791484
+            ],
+            "size": [
+              0.08808692046902565,
+              0.9659752702872003,
+              0.10951878263388573
+            ]
+          },
+          {
+            "shape": "box",
+            "solid": false,
+            "position": [
+              0.36955635607554804,
+              0.48559769689095295,
+              -0.4174338702928173
+            ],
+            "size": [
+              0.12202288563367833,
+              0.9672373891205431,
+              0.16513217251356255
+            ]
+          },
+          {
+            "shape": "box",
+            "solid": false,
+            "position": [
+              0.4776020465757479,
+              0.4873899056342996,
+              -0.35807522111047746
+            ],
+            "size": [
+              0.034687544149721326,
+              0.9682773750392174,
+              0.07184458900101391
+            ]
+          },
+          {
+            "shape": "box",
+            "solid": false,
+            "position": [
+              -0.12938804911752327,
+              0.500990498182401,
+              0.4144704848272717
+            ],
+            "size": [
+              0.14448640133203403,
+              0.9980229917034393,
+              0.17105894344465358
+            ]
+          },
+          {
+            "shape": "box",
+            "solid": false,
+            "position": [
+              -0.4379422794710884,
+              0.4862338047829577,
+              0.42176239911568286
+            ],
+            "size": [
+              0.11395117578990306,
+              0.9659651733365335,
+              0.15637894856700937
+            ]
+          },
+          {
+            "shape": "box",
+            "solid": false,
+            "position": [
+              -0.4315771508351448,
+              0.4862085624062908,
+              0.20322970692722656
+            ],
+            "size": [
+              0.12668143306179025,
+              0.9659954641885338,
+              0.12091239870952812
+            ]
+          },
+          {
+            "shape": "box",
+            "solid": false,
+            "position": [
+              -0.44322507225456736,
+              0.4862338047829577,
+              0.004296124960632129
+            ],
+            "size": [
+              0.10365268027549034,
+              0.9659651733365335,
+              0.1351303772288756
+            ]
+          },
+          {
+            "shape": "box",
+            "solid": false,
+            "position": [
+              -0.4512284567360636,
+              0.4862388532582911,
+              -0.18932113302791484
+            ],
+            "size": [
+              0.08808692046902565,
+              0.9659752702872003,
+              0.10951878263388573
+            ]
+          },
+          {
+            "shape": "box",
+            "solid": false,
+            "position": [
+              -0.36955635607554804,
+              0.48559769689095295,
+              -0.4174338702928173
+            ],
+            "size": [
+              0.12202288563367833,
+              0.9672373891205431,
+              0.16513217251356255
+            ]
+          },
+          {
+            "shape": "box",
+            "solid": false,
+            "position": [
+              -0.4776020465757479,
+              0.4873899056342996,
+              -0.35807522111047746
+            ],
+            "size": [
+              0.034687544149721326,
+              0.9682773750392174,
+              0.07184458900101391
+            ]
+          }
+        ]
+      },
+      {
+        "id": "times-square-surface-asphalt",
+        "name": "Times Square asphalt",
+        "piece": "prefab-times-square-surface-asphalt",
+        "position": [
+          0,
+          0,
+          0.083
+        ],
+        "size": [
+          318.716,
+          0.02,
+          478.125
+        ],
+        "yaw": 0,
+        "color": "#53575c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-surface-asphalt",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-surface-sidewalks",
+        "name": "Times Square sidewalks and curbs",
+        "piece": "prefab-times-square-surface-sidewalks",
+        "position": [
+          0,
+          0,
+          0.083
+        ],
+        "size": [
+          318.733,
+          0.38,
+          478.126
+        ],
+        "yaw": 0,
+        "color": "#53575c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-surface-sidewalks",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-central-03-island",
+        "name": "Central building 03 island",
+        "piece": "prefab-times-square-central-03-island",
+        "position": [
+          0,
+          0.318,
+          175.717
+        ],
+        "size": [
+          7.526,
+          95.907,
+          34.025
+        ],
+        "yaw": 0,
+        "color": "#83878c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-central-03-island",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-central-05",
+        "name": "Central building 05",
+        "piece": "prefab-times-square-central-05",
+        "position": [
+          0,
+          0.322,
+          0.037
+        ],
+        "size": [
+          93.661,
+          95.669,
+          75.365
+        ],
+        "yaw": 0,
+        "color": "#83878c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-central-05",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-central-06",
+        "name": "Central building 06",
+        "piece": "prefab-times-square-central-06",
+        "position": [
+          0,
+          0.322,
+          -89.741
+        ],
+        "size": [
+          99.417,
+          95.669,
+          64.731
+        ],
+        "yaw": 0,
+        "color": "#83878c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-central-06",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-central-08",
+        "name": "Central building 08",
+        "piece": "prefab-times-square-central-08",
+        "position": [
+          0,
+          0.247,
+          -197.425
+        ],
+        "size": [
+          137.716,
+          95.744,
+          83.395
+        ],
+        "yaw": 0,
+        "color": "#83878c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-central-08",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-central-09-annex",
+        "name": "Central building 09 annex",
+        "piece": "prefab-times-square-central-09-annex",
+        "position": [
+          0,
+          0.332,
+          95.886
+        ],
+        "size": [
+          71.832,
+          63.636,
+          74.038
+        ],
+        "yaw": 0,
+        "color": "#83878c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-central-09-annex",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-east-01",
+        "name": "East building 01",
+        "piece": "prefab-times-square-east-01",
+        "position": [
+          41.661,
+          0.196,
+          198.257
+        ],
+        "size": [
+          46.523,
+          98.844,
+          81.824
+        ],
+        "yaw": 0,
+        "color": "#83878c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-east-01",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-east-02",
+        "name": "East building 02",
+        "piece": "prefab-times-square-east-02",
+        "position": [
+          141.013,
+          0.322,
+          201.745
+        ],
+        "size": [
+          36.691,
+          95.669,
+          74.802
+        ],
+        "yaw": 0,
+        "color": "#83878c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-east-02",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-east-03",
+        "name": "East building 03",
+        "piece": "prefab-times-square-east-03",
+        "position": [
+          138.963,
+          0.318,
+          97.213
+        ],
+        "size": [
+          40.79,
+          95.673,
+          57.836
+        ],
+        "yaw": 0,
+        "color": "#83878c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-east-03",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-east-04",
+        "name": "East building 04",
+        "piece": "prefab-times-square-east-04",
+        "position": [
+          142.714,
+          0.322,
+          2.055
+        ],
+        "size": [
+          33.375,
+          95.669,
+          64.638
+        ],
+        "yaw": 0,
+        "color": "#83878c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-east-04",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-east-07",
+        "name": "East building 07",
+        "piece": "prefab-times-square-east-07",
+        "position": [
+          145.291,
+          0.322,
+          -90.56
+        ],
+        "size": [
+          28.363,
+          95.671,
+          52.387
+        ],
+        "yaw": 0,
+        "color": "#83878c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-east-07",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-east-09",
+        "name": "East building 09",
+        "piece": "prefab-times-square-east-09",
+        "position": [
+          118.993,
+          0.196,
+          -199.675
+        ],
+        "size": [
+          39.29,
+          95.795,
+          78.989
+        ],
+        "yaw": 0,
+        "color": "#83878c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-east-09",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-east-10",
+        "name": "East building 10",
+        "piece": "prefab-times-square-east-10",
+        "position": [
+          153.782,
+          0.322,
+          -171.281
+        ],
+        "size": [
+          11.169,
+          95.899,
+          34.366
+        ],
+        "yaw": 0,
+        "color": "#83878c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-east-10",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-west-01",
+        "name": "West building 01",
+        "piece": "prefab-times-square-west-01",
+        "position": [
+          -41.661,
+          0.196,
+          198.257
+        ],
+        "size": [
+          46.523,
+          98.844,
+          81.824
+        ],
+        "yaw": 0,
+        "color": "#83878c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-west-01",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-west-02",
+        "name": "West building 02",
+        "piece": "prefab-times-square-west-02",
+        "position": [
+          -141.013,
+          0.322,
+          201.745
+        ],
+        "size": [
+          36.691,
+          95.669,
+          74.802
+        ],
+        "yaw": 0,
+        "color": "#83878c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-west-02",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-west-03",
+        "name": "West building 03",
+        "piece": "prefab-times-square-west-03",
+        "position": [
+          -138.963,
+          0.318,
+          97.213
+        ],
+        "size": [
+          40.79,
+          95.673,
+          57.836
+        ],
+        "yaw": 0,
+        "color": "#83878c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-west-03",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-west-04",
+        "name": "West building 04",
+        "piece": "prefab-times-square-west-04",
+        "position": [
+          -142.713,
+          0.322,
+          2.055
+        ],
+        "size": [
+          33.375,
+          95.669,
+          64.638
+        ],
+        "yaw": 0,
+        "color": "#83878c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-west-04",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-west-07",
+        "name": "West building 07",
+        "piece": "prefab-times-square-west-07",
+        "position": [
+          -145.291,
+          0.322,
+          -90.56
+        ],
+        "size": [
+          28.363,
+          95.671,
+          52.387
+        ],
+        "yaw": 0,
+        "color": "#83878c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-west-07",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-west-09",
+        "name": "West building 09",
+        "piece": "prefab-times-square-west-09",
+        "position": [
+          -118.993,
+          0.196,
+          -199.675
+        ],
+        "size": [
+          39.29,
+          95.795,
+          78.989
+        ],
+        "yaw": 0,
+        "color": "#83878c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-west-09",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-west-10",
+        "name": "West building 10",
+        "piece": "prefab-times-square-west-10",
+        "position": [
+          -153.782,
+          0.322,
+          -171.281
+        ],
+        "size": [
+          11.169,
+          95.899,
+          34.366
+        ],
+        "yaw": 0,
+        "color": "#83878c",
+        "locked": true,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "times-square-west-10",
+          "source_sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "times-square-end-north-1",
+        "name": "Road closed · north 1",
+        "piece": "barrier",
+        "position": [
+          -148.66500000000002,
+          0,
+          -237.8
+        ],
+        "size": [
+          21.390000000000015,
+          1.25,
+          0.6
+        ],
+        "yaw": 0,
+        "color": "#d9aa61",
+        "locked": true,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.4166666666666667,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02666666666666667,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.25,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02666666666666667,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.08333333333333331,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02666666666666667,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.08333333333333337,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02666666666666667,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.25,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02666666666666667,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.41666666666666663,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02666666666666667,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "times-square-end-north-2",
+        "name": "Road closed · north 2",
+        "piece": "barrier",
+        "position": [
+          -84.16499999999999,
+          0,
+          -237.8
+        ],
+        "size": [
+          30.61,
+          1.25,
+          0.6
+        ],
+        "yaw": 0,
+        "color": "#d9aa61",
+        "locked": true,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.4375,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.3125,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.1875,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.0625,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.0625,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.1875,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.3125,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.4375,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "times-square-end-north-3",
+        "name": "Road closed · north 3",
+        "piece": "barrier",
+        "position": [
+          84.16499999999999,
+          0,
+          -237.8
+        ],
+        "size": [
+          30.61,
+          1.25,
+          0.6
+        ],
+        "yaw": 0,
+        "color": "#d9aa61",
+        "locked": true,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.4375,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.3125,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.1875,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.0625,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.0625,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.1875,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.3125,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.4375,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "times-square-end-north-4",
+        "name": "Road closed · north 4",
+        "piece": "barrier",
+        "position": [
+          148.66500000000002,
+          0,
+          -237.8
+        ],
+        "size": [
+          21.390000000000015,
+          1.25,
+          0.6
+        ],
+        "yaw": 0,
+        "color": "#d9aa61",
+        "locked": true,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.4166666666666667,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02666666666666667,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.25,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02666666666666667,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.08333333333333331,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02666666666666667,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.08333333333333337,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02666666666666667,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.25,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02666666666666667,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.41666666666666663,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.02666666666666667,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "times-square-end-south-1",
+        "name": "Road closed · south 1",
+        "piece": "barrier",
+        "position": [
+          -93.795,
+          0,
+          237.8
+        ],
+        "size": [
+          57.75,
+          1.25,
+          0.6
+        ],
+        "yaw": -180,
+        "color": "#d9aa61",
+        "locked": true,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.4666666666666667,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.4,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.33333333333333337,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.26666666666666666,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.2,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.13333333333333336,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.06666666666666665,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.06666666666666665,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.1333333333333333,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.19999999999999996,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.2666666666666667,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.33333333333333337,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.4,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.4666666666666667,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "times-square-end-south-2",
+        "name": "Road closed · south 2",
+        "piece": "barrier",
+        "position": [
+          0,
+          0,
+          237.8
+        ],
+        "size": [
+          36.8,
+          1.25,
+          0.6
+        ],
+        "yaw": -180,
+        "color": "#d9aa61",
+        "locked": true,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.45,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.35,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.25,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.15000000000000002,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.04999999999999999,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.050000000000000044,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.15000000000000002,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.25,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.35,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.44999999999999996,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "times-square-end-south-3",
+        "name": "Road closed · south 3",
+        "piece": "barrier",
+        "position": [
+          93.795,
+          0,
+          237.8
+        ],
+        "size": [
+          57.75,
+          1.25,
+          0.6
+        ],
+        "yaw": -180,
+        "color": "#d9aa61",
+        "locked": true,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.4666666666666667,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.4,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.33333333333333337,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.26666666666666666,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.2,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.13333333333333336,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.06666666666666665,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.06666666666666665,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.1333333333333333,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.19999999999999996,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.2666666666666667,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.33333333333333337,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.4,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.4666666666666667,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.010666666666666666,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "times-square-end-west-1",
+        "name": "Road closed · west 1",
+        "piece": "barrier",
+        "position": [
+          -158,
+          0,
+          -213.72
+        ],
+        "size": [
+          50.51999999999998,
+          1.25,
+          0.6
+        ],
+        "yaw": 90,
+        "color": "#d9aa61",
+        "locked": true,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.46153846153846156,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.3846153846153846,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.3076923076923077,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.23076923076923078,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.15384615384615385,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.07692307692307693,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.07692307692307687,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.15384615384615385,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.23076923076923073,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.3076923076923077,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.3846153846153846,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.46153846153846156,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "times-square-end-west-2",
+        "name": "Road closed · west 2",
+        "piece": "barrier",
+        "position": [
+          -158,
+          0,
+          -135.425
+        ],
+        "size": [
+          37.349999999999994,
+          1.25,
+          0.6
+        ],
+        "yaw": 90,
+        "color": "#d9aa61",
+        "locked": true,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.45,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.35,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.25,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.15000000000000002,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.04999999999999999,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.050000000000000044,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.15000000000000002,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.25,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.35,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.44999999999999996,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "times-square-end-west-3",
+        "name": "Road closed · west 3",
+        "piece": "barrier",
+        "position": [
+          -158,
+          0,
+          -47.315000000000005
+        ],
+        "size": [
+          34.11,
+          1.25,
+          0.6
+        ],
+        "yaw": 90,
+        "color": "#d9aa61",
+        "locked": true,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.4444444444444444,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.33333333333333337,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.2222222222222222,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.1111111111111111,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.11111111111111116,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.2222222222222222,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.33333333333333337,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.4444444444444444,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "times-square-end-west-4",
+        "name": "Road closed · west 4",
+        "piece": "barrier",
+        "position": [
+          -158,
+          0,
+          51.33
+        ],
+        "size": [
+          33.92000000000001,
+          1.25,
+          0.6
+        ],
+        "yaw": 90,
+        "color": "#d9aa61",
+        "locked": true,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.4444444444444444,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.33333333333333337,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.2222222222222222,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.1111111111111111,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.11111111111111116,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.2222222222222222,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.33333333333333337,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.4444444444444444,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "times-square-end-west-5",
+        "name": "Road closed · west 5",
+        "piece": "barrier",
+        "position": [
+          -158,
+          0,
+          145.235
+        ],
+        "size": [
+          38.21000000000001,
+          1.25,
+          0.6
+        ],
+        "yaw": 90,
+        "color": "#d9aa61",
+        "locked": true,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.45,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.35,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.25,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.15000000000000002,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.04999999999999999,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.050000000000000044,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.15000000000000002,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.25,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.35,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.44999999999999996,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "times-square-end-east-1",
+        "name": "Road closed · east 1",
+        "piece": "barrier",
+        "position": [
+          158,
+          0,
+          -213.72
+        ],
+        "size": [
+          50.51999999999998,
+          1.25,
+          0.6
+        ],
+        "yaw": -90,
+        "color": "#d9aa61",
+        "locked": true,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.46153846153846156,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.3846153846153846,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.3076923076923077,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.23076923076923078,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.15384615384615385,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.07692307692307693,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.07692307692307687,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.15384615384615385,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.23076923076923073,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.3076923076923077,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.3846153846153846,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.46153846153846156,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.012307692307692308,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "times-square-end-east-2",
+        "name": "Road closed · east 2",
+        "piece": "barrier",
+        "position": [
+          158,
+          0,
+          -135.425
+        ],
+        "size": [
+          37.349999999999994,
+          1.25,
+          0.6
+        ],
+        "yaw": -90,
+        "color": "#d9aa61",
+        "locked": true,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.45,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.35,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.25,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.15000000000000002,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.04999999999999999,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.050000000000000044,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.15000000000000002,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.25,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.35,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.44999999999999996,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "times-square-end-east-3",
+        "name": "Road closed · east 3",
+        "piece": "barrier",
+        "position": [
+          158,
+          0,
+          -47.315000000000005
+        ],
+        "size": [
+          34.11,
+          1.25,
+          0.6
+        ],
+        "yaw": -90,
+        "color": "#d9aa61",
+        "locked": true,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.4444444444444444,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.33333333333333337,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.2222222222222222,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.1111111111111111,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.11111111111111116,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.2222222222222222,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.33333333333333337,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.4444444444444444,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "times-square-end-east-4",
+        "name": "Road closed · east 4",
+        "piece": "barrier",
+        "position": [
+          158,
+          0,
+          51.33
+        ],
+        "size": [
+          33.92000000000001,
+          1.25,
+          0.6
+        ],
+        "yaw": -90,
+        "color": "#d9aa61",
+        "locked": true,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.4444444444444444,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.33333333333333337,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.2222222222222222,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.1111111111111111,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.11111111111111116,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.2222222222222222,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.33333333333333337,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.4444444444444444,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.017777777777777778,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "times-square-end-east-5",
+        "name": "Road closed · east 5",
+        "piece": "barrier",
+        "position": [
+          158,
+          0,
+          145.235
+        ],
+        "size": [
+          38.21000000000001,
+          1.25,
+          0.6
+        ],
+        "yaw": -90,
+        "color": "#d9aa61",
+        "locked": true,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.45,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.35,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.25,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.15000000000000002,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.04999999999999999,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.050000000000000044,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.15000000000000002,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.25,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.35,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.44999999999999996,
+              0.5,
+              0.503
+            ],
+            "size": [
+              0.016,
+              0.7,
+              0.01
+            ],
+            "color": "#4c554f",
+            "solid": false
+          }
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "id": "times-square-district",
+        "name": "Times Square",
+        "kind": "district",
+        "parentId": null,
+        "objectIds": [
+          "times-square-art",
+          "times-square-surface-asphalt",
+          "times-square-surface-sidewalks",
+          "times-square-end-north-1",
+          "times-square-end-north-2",
+          "times-square-end-north-3",
+          "times-square-end-north-4",
+          "times-square-end-south-1",
+          "times-square-end-south-2",
+          "times-square-end-south-3",
+          "times-square-end-west-1",
+          "times-square-end-west-2",
+          "times-square-end-west-3",
+          "times-square-end-west-4",
+          "times-square-end-west-5",
+          "times-square-end-east-1",
+          "times-square-end-east-2",
+          "times-square-end-east-3",
+          "times-square-end-east-4",
+          "times-square-end-east-5"
+        ]
+      },
+      {
+        "id": "times-square-block-central",
+        "name": "Central buildings",
+        "kind": "block",
+        "parentId": "times-square-district",
+        "objectIds": []
+      },
+      {
+        "id": "group-times-square-central-03-island",
+        "name": "Central building 03 island",
+        "kind": "building",
+        "parentId": "times-square-block-central",
+        "objectIds": [
+          "times-square-central-03-island"
+        ],
+        "bounds": {
+          "min": [
+            -3.763,
+            0.318,
+            158.704
+          ],
+          "max": [
+            3.763,
+            96.224,
+            192.729
+          ]
+        }
+      },
+      {
+        "id": "group-times-square-central-05",
+        "name": "Central building 05",
+        "kind": "building",
+        "parentId": "times-square-block-central",
+        "objectIds": [
+          "times-square-central-05"
+        ],
+        "bounds": {
+          "min": [
+            -46.831,
+            0.322,
+            -37.646
+          ],
+          "max": [
+            46.831,
+            95.991,
+            37.719
+          ]
+        }
+      },
+      {
+        "id": "group-times-square-central-06",
+        "name": "Central building 06",
+        "kind": "building",
+        "parentId": "times-square-block-central",
+        "objectIds": [
+          "times-square-central-06"
+        ],
+        "bounds": {
+          "min": [
+            -49.708,
+            0.322,
+            -122.107
+          ],
+          "max": [
+            49.708,
+            95.991,
+            -57.375
+          ]
+        }
+      },
+      {
+        "id": "group-times-square-central-08",
+        "name": "Central building 08",
+        "kind": "building",
+        "parentId": "times-square-block-central",
+        "objectIds": [
+          "times-square-central-08"
+        ],
+        "bounds": {
+          "min": [
+            -68.858,
+            0.247,
+            -239.122
+          ],
+          "max": [
+            68.858,
+            95.991,
+            -155.727
+          ]
+        }
+      },
+      {
+        "id": "group-times-square-central-09-annex",
+        "name": "Central building 09 annex",
+        "kind": "building",
+        "parentId": "times-square-block-central",
+        "objectIds": [
+          "times-square-central-09-annex"
+        ],
+        "bounds": {
+          "min": [
+            -35.916,
+            0.332,
+            58.867
+          ],
+          "max": [
+            35.916,
+            63.969,
+            132.905
+          ]
+        }
+      },
+      {
+        "id": "times-square-block-east",
+        "name": "East buildings",
+        "kind": "block",
+        "parentId": "times-square-district",
+        "objectIds": []
+      },
+      {
+        "id": "group-times-square-east-01",
+        "name": "East building 01",
+        "kind": "building",
+        "parentId": "times-square-block-east",
+        "objectIds": [
+          "times-square-east-01"
+        ],
+        "bounds": {
+          "min": [
+            18.4,
+            0.196,
+            157.345
+          ],
+          "max": [
+            64.923,
+            99.04,
+            239.169
+          ]
+        }
+      },
+      {
+        "id": "group-times-square-east-02",
+        "name": "East building 02",
+        "kind": "building",
+        "parentId": "times-square-block-east",
+        "objectIds": [
+          "times-square-east-02"
+        ],
+        "bounds": {
+          "min": [
+            122.667,
+            0.322,
+            164.344
+          ],
+          "max": [
+            159.358,
+            95.991,
+            239.146
+          ]
+        }
+      },
+      {
+        "id": "group-times-square-east-03",
+        "name": "East building 03",
+        "kind": "building",
+        "parentId": "times-square-block-east",
+        "objectIds": [
+          "times-square-east-03"
+        ],
+        "bounds": {
+          "min": [
+            118.568,
+            0.318,
+            68.294
+          ],
+          "max": [
+            159.358,
+            95.99,
+            126.131
+          ]
+        }
+      },
+      {
+        "id": "group-times-square-east-04",
+        "name": "East building 04",
+        "kind": "building",
+        "parentId": "times-square-block-east",
+        "objectIds": [
+          "times-square-east-04"
+        ],
+        "bounds": {
+          "min": [
+            126.026,
+            0.322,
+            -30.264
+          ],
+          "max": [
+            159.401,
+            95.991,
+            34.374
+          ]
+        }
+      },
+      {
+        "id": "group-times-square-east-07",
+        "name": "East building 07",
+        "kind": "building",
+        "parentId": "times-square-block-east",
+        "objectIds": [
+          "times-square-east-07"
+        ],
+        "bounds": {
+          "min": [
+            131.109,
+            0.322,
+            -116.753
+          ],
+          "max": [
+            159.472,
+            95.992,
+            -64.366
+          ]
+        }
+      },
+      {
+        "id": "group-times-square-east-09",
+        "name": "East building 09",
+        "kind": "building",
+        "parentId": "times-square-block-east",
+        "objectIds": [
+          "times-square-east-09"
+        ],
+        "bounds": {
+          "min": [
+            99.348,
+            0.196,
+            -239.169
+          ],
+          "max": [
+            138.638,
+            95.991,
+            -160.18
+          ]
+        }
+      },
+      {
+        "id": "group-times-square-east-10",
+        "name": "East building 10",
+        "kind": "building",
+        "parentId": "times-square-block-east",
+        "objectIds": [
+          "times-square-east-10"
+        ],
+        "bounds": {
+          "min": [
+            148.198,
+            0.322,
+            -188.464
+          ],
+          "max": [
+            159.367,
+            96.22,
+            -154.098
+          ]
+        }
+      },
+      {
+        "id": "times-square-block-west",
+        "name": "West buildings",
+        "kind": "block",
+        "parentId": "times-square-district",
+        "objectIds": []
+      },
+      {
+        "id": "group-times-square-west-01",
+        "name": "West building 01",
+        "kind": "building",
+        "parentId": "times-square-block-west",
+        "objectIds": [
+          "times-square-west-01"
+        ],
+        "bounds": {
+          "min": [
+            -64.923,
+            0.196,
+            157.345
+          ],
+          "max": [
+            -18.4,
+            99.04,
+            239.169
+          ]
+        }
+      },
+      {
+        "id": "group-times-square-west-02",
+        "name": "West building 02",
+        "kind": "building",
+        "parentId": "times-square-block-west",
+        "objectIds": [
+          "times-square-west-02"
+        ],
+        "bounds": {
+          "min": [
+            -159.358,
+            0.322,
+            164.344
+          ],
+          "max": [
+            -122.667,
+            95.991,
+            239.146
+          ]
+        }
+      },
+      {
+        "id": "group-times-square-west-03",
+        "name": "West building 03",
+        "kind": "building",
+        "parentId": "times-square-block-west",
+        "objectIds": [
+          "times-square-west-03"
+        ],
+        "bounds": {
+          "min": [
+            -159.358,
+            0.318,
+            68.294
+          ],
+          "max": [
+            -118.568,
+            95.99,
+            126.131
+          ]
+        }
+      },
+      {
+        "id": "group-times-square-west-04",
+        "name": "West building 04",
+        "kind": "building",
+        "parentId": "times-square-block-west",
+        "objectIds": [
+          "times-square-west-04"
+        ],
+        "bounds": {
+          "min": [
+            -159.401,
+            0.322,
+            -30.264
+          ],
+          "max": [
+            -126.026,
+            95.991,
+            34.374
+          ]
+        }
+      },
+      {
+        "id": "group-times-square-west-07",
+        "name": "West building 07",
+        "kind": "building",
+        "parentId": "times-square-block-west",
+        "objectIds": [
+          "times-square-west-07"
+        ],
+        "bounds": {
+          "min": [
+            -159.472,
+            0.322,
+            -116.753
+          ],
+          "max": [
+            -131.109,
+            95.992,
+            -64.366
+          ]
+        }
+      },
+      {
+        "id": "group-times-square-west-09",
+        "name": "West building 09",
+        "kind": "building",
+        "parentId": "times-square-block-west",
+        "objectIds": [
+          "times-square-west-09"
+        ],
+        "bounds": {
+          "min": [
+            -138.638,
+            0.196,
+            -239.169
+          ],
+          "max": [
+            -99.348,
+            95.991,
+            -160.18
+          ]
+        }
+      },
+      {
+        "id": "group-times-square-west-10",
+        "name": "West building 10",
+        "kind": "building",
+        "parentId": "times-square-block-west",
+        "objectIds": [
+          "times-square-west-10"
+        ],
+        "bounds": {
+          "min": [
+            -159.367,
+            0.322,
+            -188.464
+          ],
+          "max": [
+            -148.198,
+            96.22,
+            -154.098
+          ]
+        }
+      }
+    ],
+    "spawns": [
+      {
+        "id": "spawn-red-1",
+        "team": "red",
+        "position": [
+          -85,
+          0,
+          120
+        ],
+        "yaw": 180
+      },
+      {
+        "id": "spawn-blue-1",
+        "team": "blue",
+        "position": [
+          85,
+          0,
+          -120
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "team_spawns": {
+    "red": [
+      {
+        "chunk": [
+          0,
+          0
+        ],
+        "local": [
+          -85,
+          120
+        ],
+        "yaw": 3.141592653589793,
+        "surface_y": 0
+      }
+    ],
+    "blue": [
+      {
+        "chunk": [
+          0,
+          0
+        ],
+        "local": [
+          85,
+          -120
+        ],
+        "yaw": 0,
+        "surface_y": 0
+      }
+    ]
+  }
+}

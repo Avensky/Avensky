@@ -1,0 +1,1026 @@
+{
+  "head": "e04207322ddfd4366df2130dca39fd404b4b4eec",
+  "node": "v24.22.3",
+  "browser": "158.0.8127.0",
+  "harnessSha256": "03fdf9b60709f296d038da199ffaa02faed28fe69c573b691c088e5a0de08141",
+  "sourceSha256": {
+    "src/game/heroes/HeroWorkshop.tsx": "9e4de0f2bd83cb5c909d1e8ac4675882fa589bb85e5c29dd6d3a6ac53ee22c5b",
+    "src/game/heroes/VehicleStudio.tsx": "d36b6c5b3a2744949b76b41db2ad35b75046fc4a22cb3ec5a01ef8bbfef226ab",
+    "src/game/heroes/heroWorkshop.css": "ce5b429f617e0abcbc3261fd5d01e96d0bc8ecb1ba2c636c412e35ad736cb551",
+    "src/game/characters/characterTabs.ts": "9ebc4e08ce188012755b1102f8af457f6f72282cebf4db62d9feaaba1b911585",
+    "src/game/preview/vehicleBrowsePreviewStore.ts": "7ed039abf40c817c53b4e46a16f1ed644efd76d3689257ca47d6eb4e6fa31871"
+  },
+  "fixture": "Real HeroWorkshop UI and styles; shared 3D garage omitted. Character module is deliberately rejected once and replaced only for Retry hit testing. No device/GPU timing claims.",
+  "views": [
+    {
+      "name": "desktop",
+      "model": "brz",
+      "stage": {
+        "x": 0,
+        "y": 44,
+        "width": 946,
+        "height": 810,
+        "right": 946,
+        "bottom": 854
+      },
+      "image": {
+        "x": 233,
+        "y": 262.703125,
+        "width": 480,
+        "height": 320,
+        "right": 713,
+        "bottom": 582.703125
+      },
+      "caption": {
+        "x": 292.140625,
+        "y": 590.703125,
+        "width": 361.71875,
+        "height": 44.578125,
+        "right": 653.859375,
+        "bottom": 635.28125
+      },
+      "roster": {
+        "x": 966,
+        "y": 51.546875,
+        "width": 468,
+        "height": 794.890625,
+        "right": 1434,
+        "bottom": 846.4375
+      },
+      "footer": {
+        "x": 0,
+        "y": 854,
+        "width": 1440,
+        "height": 46,
+        "right": 1440,
+        "bottom": 900
+      },
+      "customize": {
+        "x": 1186.28125,
+        "y": 855,
+        "width": 118.265625,
+        "height": 44,
+        "right": 1304.546875,
+        "bottom": 899
+      },
+      "hide": {
+        "x": 908,
+        "y": 818,
+        "width": 32,
+        "height": 30,
+        "right": 940,
+        "bottom": 848
+      },
+      "scrollWidth": 1440,
+      "viewportWidth": 1440,
+      "viewportHeight": 900
+    },
+    {
+      "name": "desktop",
+      "model": "brz",
+      "inspection": {
+        "stage": {
+          "x": 10,
+          "y": 48,
+          "width": 935,
+          "height": 817,
+          "right": 945,
+          "bottom": 865
+        },
+        "image": {
+          "x": 237.5,
+          "y": 270.203125,
+          "width": 480,
+          "height": 320,
+          "right": 717.5,
+          "bottom": 590.203125
+        },
+        "caption": {
+          "x": 311.75,
+          "y": 598.203125,
+          "width": 331.5,
+          "height": 44.578125,
+          "right": 643.25,
+          "bottom": 642.78125
+        },
+        "inspector": {
+          "x": 950,
+          "y": 48,
+          "width": 480,
+          "height": 817,
+          "right": 1430,
+          "bottom": 865
+        },
+        "footer": {
+          "x": 0,
+          "y": 871,
+          "width": 1440,
+          "height": 29,
+          "right": 1440,
+          "bottom": 900
+        }
+      }
+    },
+    {
+      "name": "desktop",
+      "model": "louisiana",
+      "stage": {
+        "x": 0,
+        "y": 44,
+        "width": 946,
+        "height": 810,
+        "right": 946,
+        "bottom": 854
+      },
+      "image": {
+        "x": 233,
+        "y": 262.703125,
+        "width": 480,
+        "height": 320,
+        "right": 713,
+        "bottom": 582.703125
+      },
+      "caption": {
+        "x": 294.53125,
+        "y": 590.703125,
+        "width": 356.9375,
+        "height": 44.578125,
+        "right": 651.46875,
+        "bottom": 635.28125
+      },
+      "roster": {
+        "x": 966,
+        "y": 51.546875,
+        "width": 468,
+        "height": 794.890625,
+        "right": 1434,
+        "bottom": 846.4375
+      },
+      "footer": {
+        "x": 0,
+        "y": 854,
+        "width": 1440,
+        "height": 46,
+        "right": 1440,
+        "bottom": 900
+      },
+      "customize": {
+        "x": 1186.28125,
+        "y": 855,
+        "width": 118.265625,
+        "height": 44,
+        "right": 1304.546875,
+        "bottom": 899
+      },
+      "hide": {
+        "x": 908,
+        "y": 818,
+        "width": 32,
+        "height": 30,
+        "right": 940,
+        "bottom": 848
+      },
+      "scrollWidth": 1440,
+      "viewportWidth": 1440,
+      "viewportHeight": 900
+    },
+    {
+      "name": "desktop",
+      "model": "louisiana",
+      "inspection": {
+        "stage": {
+          "x": 10,
+          "y": 48,
+          "width": 935,
+          "height": 817,
+          "right": 945,
+          "bottom": 865
+        },
+        "image": {
+          "x": 237.5,
+          "y": 270.203125,
+          "width": 480,
+          "height": 320,
+          "right": 717.5,
+          "bottom": 590.203125
+        },
+        "caption": {
+          "x": 311.75,
+          "y": 598.203125,
+          "width": 331.5,
+          "height": 44.578125,
+          "right": 643.25,
+          "bottom": 642.78125
+        },
+        "inspector": {
+          "x": 950,
+          "y": 106.390625,
+          "width": 480,
+          "height": 700.21875,
+          "right": 1430,
+          "bottom": 806.609375
+        },
+        "footer": {
+          "x": 0,
+          "y": 871,
+          "width": 1440,
+          "height": 29,
+          "right": 1440,
+          "bottom": 900
+        }
+      }
+    },
+    {
+      "name": "desktop",
+      "model": "hawaii-rescue",
+      "stage": {
+        "x": 0,
+        "y": 44,
+        "width": 946,
+        "height": 810,
+        "right": 946,
+        "bottom": 854
+      },
+      "image": {
+        "x": 233,
+        "y": 262.703125,
+        "width": 480,
+        "height": 320,
+        "right": 713,
+        "bottom": 582.703125
+      },
+      "caption": {
+        "x": 294.53125,
+        "y": 590.703125,
+        "width": 356.9375,
+        "height": 44.578125,
+        "right": 651.46875,
+        "bottom": 635.28125
+      },
+      "roster": {
+        "x": 966,
+        "y": 51.546875,
+        "width": 468,
+        "height": 794.890625,
+        "right": 1434,
+        "bottom": 846.4375
+      },
+      "footer": {
+        "x": 0,
+        "y": 854,
+        "width": 1440,
+        "height": 46,
+        "right": 1440,
+        "bottom": 900
+      },
+      "customize": {
+        "x": 1186.28125,
+        "y": 855,
+        "width": 118.265625,
+        "height": 44,
+        "right": 1304.546875,
+        "bottom": 899
+      },
+      "hide": {
+        "x": 908,
+        "y": 818,
+        "width": 32,
+        "height": 30,
+        "right": 940,
+        "bottom": 848
+      },
+      "scrollWidth": 1440,
+      "viewportWidth": 1440,
+      "viewportHeight": 900
+    },
+    {
+      "name": "desktop",
+      "model": "hawaii-rescue",
+      "inspection": {
+        "stage": {
+          "x": 10,
+          "y": 48,
+          "width": 935,
+          "height": 817,
+          "right": 945,
+          "bottom": 865
+        },
+        "image": {
+          "x": 237.5,
+          "y": 270.203125,
+          "width": 480,
+          "height": 320,
+          "right": 717.5,
+          "bottom": 590.203125
+        },
+        "caption": {
+          "x": 311.75,
+          "y": 598.203125,
+          "width": 331.5,
+          "height": 44.578125,
+          "right": 643.25,
+          "bottom": 642.78125
+        },
+        "inspector": {
+          "x": 950,
+          "y": 106.390625,
+          "width": 480,
+          "height": 700.21875,
+          "right": 1430,
+          "bottom": 806.609375
+        },
+        "footer": {
+          "x": 0,
+          "y": 871,
+          "width": 1440,
+          "height": 29,
+          "right": 1440,
+          "bottom": 900
+        }
+      }
+    },
+    {
+      "name": "desktop",
+      "retry": {
+        "width": 212.65625,
+        "height": 44,
+        "pointerEvents": "auto",
+        "hit": true
+      }
+    },
+    {
+      "name": "phone",
+      "model": "brz",
+      "stage": {
+        "x": 0,
+        "y": 76,
+        "width": 390,
+        "height": 351.09375,
+        "right": 390,
+        "bottom": 427.09375
+      },
+      "image": {
+        "x": 8,
+        "y": 84,
+        "width": 374,
+        "height": 265.125,
+        "right": 382,
+        "bottom": 349.125
+      },
+      "caption": {
+        "x": 48,
+        "y": 357.125,
+        "width": 294,
+        "height": 61.96875,
+        "right": 342,
+        "bottom": 419.09375
+      },
+      "roster": {
+        "x": 11.6875,
+        "y": 431.09375,
+        "width": 366.625,
+        "height": 362.90625,
+        "right": 378.3125,
+        "bottom": 794
+      },
+      "footer": {
+        "x": 0,
+        "y": 798,
+        "width": 390,
+        "height": 46,
+        "right": 390,
+        "bottom": 844
+      },
+      "customize": {
+        "x": 186.515625,
+        "y": 799,
+        "width": 105.34375,
+        "height": 44,
+        "right": 291.859375,
+        "bottom": 843
+      },
+      "hide": {
+        "x": 352,
+        "y": 391.09375,
+        "width": 32,
+        "height": 30,
+        "right": 384,
+        "bottom": 421.09375
+      },
+      "scrollWidth": 390,
+      "viewportWidth": 390,
+      "viewportHeight": 844
+    },
+    {
+      "name": "phone",
+      "model": "brz",
+      "inspection": {
+        "stage": {
+          "x": 10,
+          "y": 48,
+          "width": 370,
+          "height": 393.09375,
+          "right": 380,
+          "bottom": 441.09375
+        },
+        "image": {
+          "x": 18,
+          "y": 56,
+          "width": 354,
+          "height": 307.125,
+          "right": 372,
+          "bottom": 363.125
+        },
+        "caption": {
+          "x": 58,
+          "y": 371.125,
+          "width": 274,
+          "height": 61.96875,
+          "right": 332,
+          "bottom": 433.09375
+        },
+        "inspector": {
+          "x": 10,
+          "y": 446.09375,
+          "width": 370,
+          "height": 362.90625,
+          "right": 380,
+          "bottom": 809
+        },
+        "footer": {
+          "x": 0,
+          "y": 815,
+          "width": 390,
+          "height": 29,
+          "right": 390,
+          "bottom": 844
+        }
+      }
+    },
+    {
+      "name": "phone",
+      "model": "louisiana",
+      "stage": {
+        "x": 0,
+        "y": 76,
+        "width": 390,
+        "height": 351.09375,
+        "right": 390,
+        "bottom": 427.09375
+      },
+      "image": {
+        "x": 8,
+        "y": 84,
+        "width": 374,
+        "height": 265.125,
+        "right": 382,
+        "bottom": 349.125
+      },
+      "caption": {
+        "x": 48,
+        "y": 357.125,
+        "width": 294,
+        "height": 61.96875,
+        "right": 342,
+        "bottom": 419.09375
+      },
+      "roster": {
+        "x": 11.6875,
+        "y": 431.09375,
+        "width": 366.625,
+        "height": 362.90625,
+        "right": 378.3125,
+        "bottom": 794
+      },
+      "footer": {
+        "x": 0,
+        "y": 798,
+        "width": 390,
+        "height": 46,
+        "right": 390,
+        "bottom": 844
+      },
+      "customize": {
+        "x": 186.515625,
+        "y": 799,
+        "width": 105.34375,
+        "height": 44,
+        "right": 291.859375,
+        "bottom": 843
+      },
+      "hide": {
+        "x": 352,
+        "y": 391.09375,
+        "width": 32,
+        "height": 30,
+        "right": 384,
+        "bottom": 421.09375
+      },
+      "scrollWidth": 390,
+      "viewportWidth": 390,
+      "viewportHeight": 844
+    },
+    {
+      "name": "phone",
+      "model": "louisiana",
+      "inspection": {
+        "stage": {
+          "x": 10,
+          "y": 48,
+          "width": 370,
+          "height": 393.09375,
+          "right": 380,
+          "bottom": 441.09375
+        },
+        "image": {
+          "x": 18,
+          "y": 56,
+          "width": 354,
+          "height": 307.125,
+          "right": 372,
+          "bottom": 363.125
+        },
+        "caption": {
+          "x": 58,
+          "y": 371.125,
+          "width": 274,
+          "height": 61.96875,
+          "right": 332,
+          "bottom": 433.09375
+        },
+        "inspector": {
+          "x": 10,
+          "y": 446.09375,
+          "width": 370,
+          "height": 362.90625,
+          "right": 380,
+          "bottom": 809
+        },
+        "footer": {
+          "x": 0,
+          "y": 815,
+          "width": 390,
+          "height": 29,
+          "right": 390,
+          "bottom": 844
+        }
+      }
+    },
+    {
+      "name": "phone",
+      "model": "hawaii-rescue",
+      "stage": {
+        "x": 0,
+        "y": 76,
+        "width": 390,
+        "height": 351.09375,
+        "right": 390,
+        "bottom": 427.09375
+      },
+      "image": {
+        "x": 8,
+        "y": 84,
+        "width": 374,
+        "height": 265.125,
+        "right": 382,
+        "bottom": 349.125
+      },
+      "caption": {
+        "x": 48,
+        "y": 357.125,
+        "width": 294,
+        "height": 61.96875,
+        "right": 342,
+        "bottom": 419.09375
+      },
+      "roster": {
+        "x": 11.6875,
+        "y": 431.09375,
+        "width": 366.625,
+        "height": 362.90625,
+        "right": 378.3125,
+        "bottom": 794
+      },
+      "footer": {
+        "x": 0,
+        "y": 798,
+        "width": 390,
+        "height": 46,
+        "right": 390,
+        "bottom": 844
+      },
+      "customize": {
+        "x": 186.515625,
+        "y": 799,
+        "width": 105.34375,
+        "height": 44,
+        "right": 291.859375,
+        "bottom": 843
+      },
+      "hide": {
+        "x": 352,
+        "y": 391.09375,
+        "width": 32,
+        "height": 30,
+        "right": 384,
+        "bottom": 421.09375
+      },
+      "scrollWidth": 390,
+      "viewportWidth": 390,
+      "viewportHeight": 844
+    },
+    {
+      "name": "phone",
+      "model": "hawaii-rescue",
+      "inspection": {
+        "stage": {
+          "x": 10,
+          "y": 48,
+          "width": 370,
+          "height": 393.09375,
+          "right": 380,
+          "bottom": 441.09375
+        },
+        "image": {
+          "x": 18,
+          "y": 56,
+          "width": 354,
+          "height": 307.125,
+          "right": 372,
+          "bottom": 363.125
+        },
+        "caption": {
+          "x": 58,
+          "y": 371.125,
+          "width": 274,
+          "height": 61.96875,
+          "right": 332,
+          "bottom": 433.09375
+        },
+        "inspector": {
+          "x": 10,
+          "y": 446.09375,
+          "width": 370,
+          "height": 362.90625,
+          "right": 380,
+          "bottom": 809
+        },
+        "footer": {
+          "x": 0,
+          "y": 815,
+          "width": 390,
+          "height": 29,
+          "right": 390,
+          "bottom": 844
+        }
+      }
+    },
+    {
+      "name": "phone",
+      "retry": {
+        "width": 212.65625,
+        "height": 44,
+        "pointerEvents": "auto",
+        "hit": true
+      }
+    },
+    {
+      "name": "landscape",
+      "model": "brz",
+      "stage": {
+        "x": 0,
+        "y": 44,
+        "width": 489.53125,
+        "height": 300,
+        "right": 489.53125,
+        "bottom": 344
+      },
+      "image": {
+        "x": 8,
+        "y": 79.953125,
+        "width": 473.53125,
+        "height": 175.5,
+        "right": 481.53125,
+        "bottom": 255.453125
+      },
+      "caption": {
+        "x": 63.90625,
+        "y": 263.453125,
+        "width": 361.71875,
+        "height": 44.578125,
+        "right": 425.625,
+        "bottom": 308.03125
+      },
+      "roster": {
+        "x": 503.96875,
+        "y": 50,
+        "width": 334.03125,
+        "height": 288,
+        "right": 838,
+        "bottom": 338
+      },
+      "footer": {
+        "x": 0,
+        "y": 344,
+        "width": 844,
+        "height": 46,
+        "right": 844,
+        "bottom": 390
+      },
+      "customize": {
+        "x": 618.46875,
+        "y": 345,
+        "width": 118.265625,
+        "height": 44,
+        "right": 736.734375,
+        "bottom": 389
+      },
+      "hide": {
+        "x": 451.53125,
+        "y": 308,
+        "width": 32,
+        "height": 30,
+        "right": 483.53125,
+        "bottom": 338
+      },
+      "scrollWidth": 844,
+      "viewportWidth": 844,
+      "viewportHeight": 390
+    },
+    {
+      "name": "landscape",
+      "model": "brz",
+      "inspection": {
+        "stage": {
+          "x": 10,
+          "y": 47,
+          "width": 481.171875,
+          "height": 311,
+          "right": 491.171875,
+          "bottom": 358
+        },
+        "image": {
+          "x": 18,
+          "y": 88.453125,
+          "width": 465.171875,
+          "height": 175.5,
+          "right": 483.171875,
+          "bottom": 263.953125
+        },
+        "caption": {
+          "x": 84.828125,
+          "y": 271.953125,
+          "width": 331.5,
+          "height": 44.578125,
+          "right": 416.328125,
+          "bottom": 316.53125
+        },
+        "inspector": {
+          "x": 496.171875,
+          "y": 47,
+          "width": 337.828125,
+          "height": 311,
+          "right": 834,
+          "bottom": 358
+        },
+        "footer": {
+          "x": 0,
+          "y": 361,
+          "width": 844,
+          "height": 29,
+          "right": 844,
+          "bottom": 390
+        }
+      }
+    },
+    {
+      "name": "landscape",
+      "model": "louisiana",
+      "stage": {
+        "x": 0,
+        "y": 44,
+        "width": 489.53125,
+        "height": 300,
+        "right": 489.53125,
+        "bottom": 344
+      },
+      "image": {
+        "x": 8,
+        "y": 79.953125,
+        "width": 473.53125,
+        "height": 175.5,
+        "right": 481.53125,
+        "bottom": 255.453125
+      },
+      "caption": {
+        "x": 66.296875,
+        "y": 263.453125,
+        "width": 356.9375,
+        "height": 44.578125,
+        "right": 423.234375,
+        "bottom": 308.03125
+      },
+      "roster": {
+        "x": 503.96875,
+        "y": 50,
+        "width": 334.03125,
+        "height": 288,
+        "right": 838,
+        "bottom": 338
+      },
+      "footer": {
+        "x": 0,
+        "y": 344,
+        "width": 844,
+        "height": 46,
+        "right": 844,
+        "bottom": 390
+      },
+      "customize": {
+        "x": 618.46875,
+        "y": 345,
+        "width": 118.265625,
+        "height": 44,
+        "right": 736.734375,
+        "bottom": 389
+      },
+      "hide": {
+        "x": 451.53125,
+        "y": 308,
+        "width": 32,
+        "height": 30,
+        "right": 483.53125,
+        "bottom": 338
+      },
+      "scrollWidth": 844,
+      "viewportWidth": 844,
+      "viewportHeight": 390
+    },
+    {
+      "name": "landscape",
+      "model": "louisiana",
+      "inspection": {
+        "stage": {
+          "x": 10,
+          "y": 47,
+          "width": 481.171875,
+          "height": 311,
+          "right": 491.171875,
+          "bottom": 358
+        },
+        "image": {
+          "x": 18,
+          "y": 88.453125,
+          "width": 465.171875,
+          "height": 175.5,
+          "right": 483.171875,
+          "bottom": 263.953125
+        },
+        "caption": {
+          "x": 84.828125,
+          "y": 271.953125,
+          "width": 331.5,
+          "height": 44.578125,
+          "right": 416.328125,
+          "bottom": 316.53125
+        },
+        "inspector": {
+          "x": 496.171875,
+          "y": 47,
+          "width": 337.828125,
+          "height": 311,
+          "right": 834,
+          "bottom": 358
+        },
+        "footer": {
+          "x": 0,
+          "y": 361,
+          "width": 844,
+          "height": 29,
+          "right": 844,
+          "bottom": 390
+        }
+      }
+    },
+    {
+      "name": "landscape",
+      "model": "hawaii-rescue",
+      "stage": {
+        "x": 0,
+        "y": 44,
+        "width": 489.53125,
+        "height": 300,
+        "right": 489.53125,
+        "bottom": 344
+      },
+      "image": {
+        "x": 8,
+        "y": 79.953125,
+        "width": 473.53125,
+        "height": 175.5,
+        "right": 481.53125,
+        "bottom": 255.453125
+      },
+      "caption": {
+        "x": 66.296875,
+        "y": 263.453125,
+        "width": 356.9375,
+        "height": 44.578125,
+        "right": 423.234375,
+        "bottom": 308.03125
+      },
+      "roster": {
+        "x": 503.96875,
+        "y": 50,
+        "width": 334.03125,
+        "height": 288,
+        "right": 838,
+        "bottom": 338
+      },
+      "footer": {
+        "x": 0,
+        "y": 344,
+        "width": 844,
+        "height": 46,
+        "right": 844,
+        "bottom": 390
+      },
+      "customize": {
+        "x": 618.46875,
+        "y": 345,
+        "width": 118.265625,
+        "height": 44,
+        "right": 736.734375,
+        "bottom": 389
+      },
+      "hide": {
+        "x": 451.53125,
+        "y": 308,
+        "width": 32,
+        "height": 30,
+        "right": 483.53125,
+        "bottom": 338
+      },
+      "scrollWidth": 844,
+      "viewportWidth": 844,
+      "viewportHeight": 390
+    },
+    {
+      "name": "landscape",
+      "model": "hawaii-rescue",
+      "inspection": {
+        "stage": {
+          "x": 10,
+          "y": 47,
+          "width": 481.171875,
+          "height": 311,
+          "right": 491.171875,
+          "bottom": 358
+        },
+        "image": {
+          "x": 18,
+          "y": 88.453125,
+          "width": 465.171875,
+          "height": 175.5,
+          "right": 483.171875,
+          "bottom": 263.953125
+        },
+        "caption": {
+          "x": 84.828125,
+          "y": 271.953125,
+          "width": 331.5,
+          "height": 44.578125,
+          "right": 416.328125,
+          "bottom": 316.53125
+        },
+        "inspector": {
+          "x": 496.171875,
+          "y": 47,
+          "width": 337.828125,
+          "height": 311,
+          "right": 834,
+          "bottom": 358
+        },
+        "footer": {
+          "x": 0,
+          "y": 361,
+          "width": 844,
+          "height": 29,
+          "right": 844,
+          "bottom": 390
+        }
+      }
+    },
+    {
+      "name": "landscape",
+      "retry": {
+        "width": 212.65625,
+        "height": 44,
+        "pointerEvents": "auto",
+        "hit": true
+      }
+    }
+  ],
+  "failures": [],
+  "modelRequests": []
+}

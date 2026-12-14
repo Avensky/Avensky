@@ -1,0 +1,74 @@
+{
+  "revision": "543382d8d6a0ad8156c5732021e0757a59ca705f",
+  "worktree": "See validation record for the tested uncommitted implementation and final commit.",
+  "node": "v24.22.3",
+  "browser": "158.0.8127.0",
+  "results": [
+    {
+      "viewport": {
+        "width": 1366,
+        "height": 768
+      },
+      "tab": "Emotes",
+      "hero": "rook",
+      "canvasCount": 1,
+      "heroCount": 1,
+      "sceneMode": "live-garage",
+      "fixtureErrors": [],
+      "pageOverflow": 0,
+      "inspector": {
+        "x": 930,
+        "y": 54.75,
+        "width": 420,
+        "height": 713.25
+      },
+      "stage": {
+        "x": 16,
+        "y": 54.75,
+        "width": 901.71875,
+        "height": 711.25
+      },
+      "cards": 8,
+      "visibleImages": 8,
+      "clippedCards": [],
+      "smallTargets": []
+    },
+    {
+      "viewport": {
+        "width": 1366,
+        "height": 768
+      },
+      "tab": "Poses",
+      "hero": "rook",
+      "canvasCount": 1,
+      "heroCount": 1,
+      "sceneMode": "live-garage",
+      "fixtureErrors": [],
+      "pageOverflow": 0,
+      "inspector": {
+        "x": 930,
+        "y": 54.75,
+        "width": 420,
+        "height": 713.25
+      },
+      "stage": {
+        "x": 16,
+        "y": 54.75,
+        "width": 901.71875,
+        "height": 711.25
+      },
+      "cards": 124,
+      "visibleImages": 12,
+      "clippedCards": [],
+      "smallTargets": []
+    }
+  ],
+  "pageErrors": [],
+  "failedRequests": [],
+  "limits": [
+    "Local fixture with actual Wardrobe controls; no account or server persistence is exercised.",
+    "Software-rendered Chromium viewport checks are not physical-phone FPS, thumb reach or hardware-controller evidence.",
+    "Drawn card coverage does not certify animation quality or all clothing/prop contacts.",
+    "Only the named viewports and default menu text scale are automated in this command."
+  ]
+}

@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Renderer counter audit</title>
+<canvas></canvas>
+<pre id="result">Checking render statistics…</pre>
+<script type="module">
+import { BoxGeometry, Mesh, MeshBasicMaterial, PerspectiveCamera, REVISION, Scene, WebGLRenderer } from 'three';
+
+try {
+  const renderer = new WebGLRenderer({ canvas: document.querySelector('canvas'), antialias: false });
+  renderer.setSize(320, 180);
+  const camera = new PerspectiveCamera(60, 320 / 180, .1, 100);
+  camera.position.z = 8;
+  camera.updateMatrixWorld();
+  const geometry = new BoxGeometry(), material = new MeshBasicMaterial({ color: '#d8ba75' });
+  const first = new Scene(), second = new Scene();
+  for (const x of [-1, 1]) {
+    const mesh = new Mesh(geometry, material);
+    mesh.position.x = x;
+    first.add(mesh);
+  }
+  second.add(new Mesh(geometry, material));
+  const sample = () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles });
+  const defaultAutoReset = renderer.info.autoReset;
+  renderer.render(first, camera);
+  const firstPass = sample();
+  renderer.render(second, camera);
+  const sampledAfterTwoPasses = sample();
+  renderer.info.autoReset = false;
+  renderer.info.reset();
+  renderer.render(first, camera);
+  renderer.render(second, camera);
+  const accumulatedTwoPasses = sample();
+  const gl = renderer.getContext(), debug = gl.getExtension('WEBGL_debug_renderer_info');
+  const result = {
+    threeRevision: REVISION,
+    renderer: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+    defaultAutoReset, firstPass, sampledAfterTwoPasses, accumulatedTwoPasses,
+    expectedWholeFrame: { calls: 3, triangles: 36 },
+    scope: 'Two explicit render calls with 2 then 1 opaque boxes. Real WebGL statistics, no game scene, assets, reflections, shadow passes, timing or FPS measurement.',
+  };
+  geometry.dispose(); material.dispose(); renderer.dispose(); renderer.forceContextLoss();
+  window.renderCounterAudit = result;
+  document.querySelector('#result').textContent = JSON.stringify(result, null, 2);
+} catch (error) {
+  window.renderCounterAuditError = String(error);
+  document.querySelector('#result').textContent = String(error);
+}
+</script>

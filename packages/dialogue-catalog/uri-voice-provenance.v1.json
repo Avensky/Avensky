@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "voiceProfile": "uri-workshop-v1",
+  "speaker": "Uri",
+  "kind": "synthetic_male_stock_voice_blend",
+  "identityReference": null,
+  "sourceText": "uri-prologue.v1.json",
+  "textSha256": "9de066d034c07c27ade699d8fb0eb0cae4270376facbc8f7daf3451395e5abc0",
+  "model": {
+    "name": "Kokoro 82M v1.0 int8",
+    "license": "Apache-2.0",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "sha256": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb"
+  },
+  "voices": {
+    "source": "https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0",
+    "sha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+    "blend": {
+      "am_michael": 0.65,
+      "am_onyx": 0.35
+    }
+  },
+  "runtime": {
+    "kokoro-onnx": "0.4.9",
+    "onnxruntime": "1.32.0",
+    "soundfile": "0.14.0"
+  },
+  "generation": {
+    "language": "en-us",
+    "speed": 0.96,
+    "sampleRate": 24000,
+    "mastering": "ffmpeg loudnorm I=-19, TP=-2, LRA=11; mono 64kbps MP3"
+  },
+  "takes": [
+    {
+      "lineId": "uri.offer.001",
+      "file": "uri-workshop-v1-uri.offer.001.mp3",
+      "sha256": "e0e8d3765fb5a06391813e9f8994d9f17d76e697609e4e2a05fa72e3242bf54c",
+      "bytes": 59948,
+      "durationSeconds": 7.403
+    },
+    {
+      "lineId": "uri.loan.001",
+      "file": "uri-workshop-v1-uri.loan.001.mp3",
+      "sha256": "3a3872e200e02a186a2c3f46247a2832fbceaf92a310dddbcc96743bf83c472b",
+      "bytes": 55148,
+      "durationSeconds": 6.805
+    },
+    {
+      "lineId": "uri.reminder.001",
+      "file": "uri-workshop-v1-uri.reminder.001.mp3",
+      "sha256": "d361b2a636bc74c721d9908d2ee59128efb96c01deee8386c2cc11df67a69317",
+      "bytes": 53804,
+      "durationSeconds": 6.635
+    },
+    {
+      "lineId": "uri.finished.001",
+      "file": "uri-workshop-v1-uri.finished.001.mp3",
+      "sha256": "04e5820aae5a08374dab2095ac68e8aa55eed76df1440b4ef0dddb2f968dd85c",
+      "bytes": 54380,
+      "durationSeconds": 6.72
+    },
+    {
+      "lineId": "uri.legacy.001",
+      "file": "uri-workshop-v1-uri.legacy.001.mp3",
+      "sha256": "ca054b1518ede933b89cb3b77fa1bf45501a50c526cc46ae93bea07e91f24f54",
+      "bytes": 52076,
+      "durationSeconds": 6.421
+    }
+  ]
+}

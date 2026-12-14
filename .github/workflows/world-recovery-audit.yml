@@ -1,0 +1,473 @@
+name: World recovery cold-frame audit
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/world-recovery-audit.yml'
+      - 'frontend/scripts/audit-world-entry.mjs'
+      - 'frontend/previews/world-entry-audit.html'
+      - 'frontend/previews/world-entry-audit.tsx'
+      - 'frontend/previews/world-entry-gl-probe.js'
+      - 'frontend/previews/world-entry-cadence-probe.js'
+      - 'frontend/previews/world-entry-touch-probe.js'
+      - 'frontend/scripts/touch-orbit.mjs'
+      - 'frontend/scripts/orbit-presentation.mjs'
+      - 'frontend/scripts/input-latency-*.mjs'
+      - 'frontend/scripts/input-workload.mjs'
+      - 'frontend/scripts/changed-frame-pipeline.mjs'
+      - 'frontend/scripts/changed-frame-webgl-queue.mjs'
+      - 'frontend/scripts/compare-changed-frames.mjs'
+      - 'frontend/previews/world-entry-frame-gpu.js'
+      - 'frontend/scripts/chromium-input-route.sh'
+      - 'frontend/scripts/summarize-input-delivery.mjs'
+      - 'frontend/src/components/camera/RecoveryCameraControls.tsx'
+      - 'frontend/src/components/camera/recoveryCamera.ts'
+      - 'frontend/scripts/recovery-frame-cadence.mjs'
+      - 'frontend/scripts/recovery-draw-control.mjs'
+      - 'frontend/scripts/recovery-native-trace.mjs'
+      - 'frontend/scripts/compare-recovery-cadence.mjs'
+      - 'frontend/tests/world-entry-*.test.mjs'
+      - 'frontend/tests/road-streaming-fallback.test.mjs'
+      - 'frontend/src/assets/embeddedTextureImages.ts'
+      - 'frontend/src/assets/roadTextureSources.ts'
+      - 'frontend/tests/road-texture-sources.test.mjs'
+      - 'frontend/src/worldBuilder/roads/RoadMeshes.tsx'
+      - 'frontend/src/world/props/HarborStructures.tsx'
+      - 'frontend/src/game/modes/tools/FirstFrameReady.ts'
+      - 'frontend/src/game/modes/tools/prepareDriverShaders.ts'
+      - 'frontend/src/game/modes/tools/useDriverShaderPreparation.ts'
+      - 'frontend/src/world/WorldRain.tsx'
+      - 'frontend/src/world/rainCover.ts'
+      - 'frontend/tests/weather-shelter.test.mjs'
+      - 'frontend/src/world/StormLightning.tsx'
+      - 'frontend/src/vehicles/cockpit/rearViewMirror.ts'
+      - 'frontend/src/vehicles/cockpit/rearCameraBatches.ts'
+      - 'frontend/tests/rear-view-mirror.test.mjs'
+      - 'frontend/tests/side-mirrors.test.mjs'
+      - 'frontend/tests/brz-center-stack.test.mjs'
+      - 'frontend/tests/brz-doors.test.mjs'
+      - 'frontend/tests/brz-gauge-clearance.test.mjs'
+      - 'frontend/tests/driver-cockpit.test.mjs'
+      - 'frontend/tests/brz-pedal-geometry.test.mjs'
+      - 'frontend/tests/driver-shift.test.mjs'
+      - 'frontend/tests/brz-lever-hardware.test.mjs'
+      - 'frontend/src/vehicles/cockpit/sideCameraBatches.ts'
+      - 'frontend/src/vehicles/cockpit/sideMirrors.ts'
+      - 'frontend/src/vehicles/cockpit/sidePreparation.ts'
+      - 'frontend/src/game/characters/cockpitWardrobe.ts'
+      - 'frontend/src/game/characters/seatedDriverBounds.ts'
+      - 'frontend/src/vehicles/cockpit/BrzDriverCockpit.tsx'
+      - 'frontend/tests/rear-camera-driver.test.mjs'
+      - 'frontend/src/game/preview/GarageWorldReveal.tsx'
+      - 'frontend/tests/driver-head-preparation.test.mjs'
+      - 'frontend/src/vehicles/drivers/driverEye.ts'
+      - 'frontend/src/vehicles/drivers/localHeroSeat.ts'
+      - 'frontend/src/game/preview/garagePedalRig.ts'
+      - 'frontend/src/vehicles/cockpit/brzPedalGeometry.ts'
+      - 'frontend/src/vehicles/cockpit/brzPedalSource.ts'
+      - 'frontend/src/vehicles/drivers/driverPedals.ts'
+      - 'frontend/scripts/summarize-world-recovery-audit.mjs'
+      - 'frontend/scripts/summarize-weather-first-use.mjs'
+      - 'frontend/tests/weather-first-use-audit.test.mjs'
+  workflow_dispatch:
+    inputs:
+      production_ref:
+        description: 'Optional full commit SHA for production-input comparison; defaults to the requested head'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: world-recovery-audit-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cold-recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 145
+    env:
+      # Each capture uses its exact requested head. Historical comparisons may
+      # supply an immutable production reference; both are recorded in the report.
+      AUDIT_BASELINE_SHA: ${{ inputs.production_ref || github.event.pull_request.head.sha || github.sha }}
+      AUDIT_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      AUDIT_PLAYWRIGHT_VERSION: 1.62.1
+      GIT_LFS_SKIP_SMUDGE: '1'
+      RAYON_NUM_THREADS: '2'
+    steps:
+      - name: Limit LFS retrieval to the driver, vehicle and Harbor street models
+        run: |
+          fixtures=(
+            frontend/public/models/vehicles/land/sports-cars/brz/{model,lod-near,lod-medium}.glb
+            frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb
+            frontend/public/models/roads/Road_Narrow_Oneway/Road_Narrow_Oneway_LOD{0,1,2}.glb
+            frontend/public/models/roads/Road_Wide_Twoway/Road_Wide_Twoway_LOD{0,1,2}.glb
+          )
+          (IFS=,; git config --global lfs.fetchinclude "${fixtures[*]}")
+          git config --global lfs.fetchexclude ''
+          {
+            echo "AUDIT_OUTPUT=$RUNNER_TEMP/world-recovery-audit"
+            echo "AUDIT_RAIN_OUTPUT=$RUNNER_TEMP/world-recovery-audit-rain"
+            echo "AUDIT_ORBIT_OUTPUT=$RUNNER_TEMP/world-recovery-audit-orbit"
+            echo "AUDIT_TOOLS=$RUNNER_TEMP/world-recovery-playwright"
+            echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/world-recovery-browsers"
+          } >> "$GITHUB_ENV"
+
+      - name: Check out the exact requested head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 2
+          lfs: true
+          persist-credentials: false
+
+      - name: Select the dedicated browser comparisons
+        id: cadence
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+            echo 'touch=true' >> "$GITHUB_OUTPUT"
+            echo 'input=true' >> "$GITHUB_OUTPUT"
+            echo 'frame=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git cat-file -e "$PR_BASE^{commit}"; then
+            git fetch --no-tags --depth=1 origin "$PR_BASE"
+          fi
+          if git diff --quiet "$PR_BASE" "$AUDIT_HEAD_SHA" -- \
+            .github/workflows/world-recovery-audit.yml \
+            frontend/previews/world-entry-cadence-probe.js \
+            frontend/scripts/recovery-frame-cadence.mjs \
+            frontend/scripts/recovery-draw-control.mjs \
+            frontend/scripts/recovery-native-trace.mjs \
+            frontend/scripts/compare-recovery-cadence.mjs \
+            'frontend/tests/world-entry-*cadence*.test.mjs' \
+            frontend/tests/world-entry-native-trace.test.mjs; then
+            echo 'run=false' >> "$GITHUB_OUTPUT"
+          else
+            result=$?
+            if [[ "$result" != 1 ]]; then exit "$result"; fi
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+          fi
+
+          if git diff --quiet "$PR_BASE" "$AUDIT_HEAD_SHA" -- \
+            .github/workflows/world-recovery-audit.yml \
+            frontend/previews/world-entry-touch-probe.js frontend/scripts/touch-orbit.mjs \
+            frontend/scripts/orbit-presentation.mjs 'frontend/tests/world-entry-*orbit*.test.mjs' \
+            'frontend/tests/world-entry-touch*.test.mjs' frontend/src/components/camera/RecoveryCameraControls.tsx \
+            frontend/src/components/camera/recoveryCamera.ts; then
+            echo 'touch=false' >> "$GITHUB_OUTPUT"
+          else
+            result=$?
+            if [[ "$result" != 1 ]]; then exit "$result"; fi
+            echo 'touch=true' >> "$GITHUB_OUTPUT"
+          fi
+
+          if git diff --quiet "$PR_BASE" "$AUDIT_HEAD_SHA" -- \
+            .github/workflows/world-recovery-audit.yml frontend/scripts/audit-world-entry.mjs \
+            frontend/previews/world-entry-touch-probe.js frontend/scripts/touch-orbit.mjs \
+            frontend/scripts/orbit-presentation.mjs 'frontend/scripts/input-latency-*.mjs' \
+            frontend/scripts/input-workload.mjs frontend/scripts/chromium-input-route.sh \
+            frontend/scripts/summarize-input-delivery.mjs 'frontend/tests/world-entry-input*.test.mjs'; then
+            echo 'input=false' >> "$GITHUB_OUTPUT"
+          else
+            result=$?
+            if [[ "$result" != 1 ]]; then exit "$result"; fi
+            echo 'input=true' >> "$GITHUB_OUTPUT"
+          fi
+
+          if git diff --quiet "$PR_BASE" "$AUDIT_HEAD_SHA" -- \
+            .github/workflows/world-recovery-audit.yml frontend/scripts/audit-world-entry.mjs \
+            frontend/previews/world-entry-frame-gpu.js frontend/previews/world-entry-touch-probe.js \
+            frontend/scripts/orbit-presentation.mjs frontend/scripts/touch-orbit.mjs \
+            frontend/scripts/changed-frame-pipeline.mjs frontend/scripts/compare-changed-frames.mjs \
+            frontend/scripts/changed-frame-webgl-queue.mjs \
+            'frontend/tests/world-entry-*frame*test.mjs' frontend/tests/world-entry-touch-orbit.test.mjs; then
+            echo 'frame=false' >> "$GITHUB_OUTPUT"
+          else
+            result=$?
+            if [[ "$result" != 1 ]]; then exit "$result"; fi
+            echo 'frame=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify source revision and materialize the selected fixtures
+        run: |
+          test "$(git rev-parse HEAD)" = "$AUDIT_HEAD_SHA"
+          [[ "$AUDIT_BASELINE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          if ! git cat-file -e "$AUDIT_BASELINE_SHA^{commit}"; then
+            git fetch --no-tags --depth=1 origin "$AUDIT_BASELINE_SHA"
+          fi
+          IFS=, read -ra fixtures <<< "$(git config --global --get lfs.fetchinclude)"
+          git lfs checkout "${fixtures[@]}"
+          # The runner verifies each road LOD against the road collision catalog.
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+
+          fixtures = {
+              'frontend/public/models/vehicles/land/sports-cars/brz/model.glb':
+                  (18193436, '3f6b5f2ebd6c5bbf7f1badfcc6d4d04e4b97d229dcbfe578516a1df0ece06f9d'),
+              'frontend/public/models/vehicles/land/sports-cars/brz/lod-near.glb':
+                  (586208, '0142f5f6b8950f4d28da8bcbc31abf25840c29268f0f994524eee55d7de7b15e'),
+              'frontend/public/models/vehicles/land/sports-cars/brz/lod-medium.glb':
+                  (143452, '59064dd2841f39ab6df10953d08617d124617c483f1616c72049f7d0b5671e32'),
+              'frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb':
+                  (5499572, '488bb531fcd3529e15dfabdf5e44beb1c7d327da18c5b7932a807fb291dbf592'),
+          }
+          for path, (length, expected) in fixtures.items():
+              content = Path(path).read_bytes()
+              assert content[:4] == b'glTF', f'{path} is not a complete GLB'
+              assert len(content) == length, f'{path} has an unexpected length'
+              assert hashlib.sha256(content).hexdigest() == expected, f'{path} does not match the retained baseline'
+              print(f'Verified {path}: {length} bytes, SHA-256 {expected}')
+          PY
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install locked frontend dependencies
+        timeout-minutes: 8
+        run: npm --prefix frontend ci --no-audit --no-fund
+
+      - name: Verify preparation ownership, rear visibility and the diagnostic observer
+        working-directory: frontend
+        env:
+          AVENSKY_BRZ_GLB: public/models/vehicles/land/sports-cars/brz/model.glb
+          AVENSKY_HERO_GLB: public/models/characters/villagers/villager-female/villager-female.portrait.glb
+        run: >-
+          node --test --test-concurrency=1
+          tests/world-entry-gl-probe.test.mjs
+          tests/rear-view-mirror.test.mjs
+          tests/rear-camera-driver.test.mjs
+          tests/side-mirrors.test.mjs
+          tests/brz-center-stack.test.mjs
+          tests/brz-doors.test.mjs
+          tests/brz-gauge-clearance.test.mjs
+          tests/driver-cockpit.test.mjs
+          tests/brz-pedal-geometry.test.mjs
+          tests/driver-shift.test.mjs
+          tests/brz-lever-hardware.test.mjs
+          tests/world-entry-orbit-presentation.test.mjs
+          tests/world-entry-touch*.test.mjs
+          tests/world-entry-input*.test.mjs
+          tests/road-streaming-fallback.test.mjs
+          tests/road-texture-sources.test.mjs
+          tests/world-entry-*cadence*.test.mjs
+          tests/world-entry-native-trace.test.mjs
+          tests/world-entry-changed-frame*.test.mjs
+          tests/world-entry-frame-gpu.test.mjs
+          tests/weather-first-use-audit.test.mjs
+          tests/weather-shelter.test.mjs
+          tests/driver-head-preparation.test.mjs
+          tests/world-entry-driver-shaders.test.mjs
+          tests/local-hero-seat.test.mjs
+          tests/world-entry-readiness.test.mjs
+          tests/garage-world-reveal.test.mjs
+
+      - name: Install the pinned Playwright browser outside the checkout
+        timeout-minutes: 8
+        run: |
+          npm install --prefix "$AUDIT_TOOLS" --no-save --package-lock=false \
+            --ignore-scripts --no-audit --no-fund "playwright@$AUDIT_PLAYWRIGHT_VERSION"
+          node "$AUDIT_TOOLS/node_modules/playwright/cli.js" install --with-deps chromium
+          node --input-type=module <<'JS'
+          import { appendFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          import { pathToFileURL } from 'node:url';
+          const modulePath = join(process.env.AUDIT_TOOLS, 'node_modules/playwright/index.mjs');
+          const { chromium } = await import(pathToFileURL(modulePath).href);
+          appendFileSync(process.env.GITHUB_ENV,
+            `AUDIT_PLAYWRIGHT_MODULE=${modulePath}\nAUDIT_CHROMIUM=${chromium.executablePath()}\n`);
+          JS
+
+      - name: Build the exact head and verify production inputs
+        timeout-minutes: 10
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: |
+          node frontend/scripts/audit-world-entry.mjs --road-models \
+            --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+            --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
+            --output "$AUDIT_OUTPUT" --build-only \
+            --verify-production-ref "$AUDIT_BASELINE_SHA"
+
+      - name: Attribute the first cold recovery frame
+        timeout-minutes: 10
+        env:
+          NODE_OPTIONS: --max-old-space-size=768
+        run: |
+          node frontend/scripts/audit-world-entry.mjs --road-models \
+            --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+            --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
+            --playwright-module "$AUDIT_PLAYWRIGHT_MODULE" --chromium "$AUDIT_CHROMIUM" \
+            --output "$AUDIT_OUTPUT" --reuse-build \
+            --verify-production-ref "$AUDIT_BASELINE_SHA" \
+            --death-audit --cold-recovery-only --gl-attribution \
+            --sync-gpu --dpr 0.5 --asset-delay 1800 --no-screenshots
+
+      - name: Capture rain from the cockpit and the recovery orbit
+        timeout-minutes: 20
+        env:
+          NODE_OPTIONS: --max-old-space-size=768
+        run: |
+          for scenario in --rain-before-impact --weather-first-use; do
+            if [[ "$scenario" == --rain-before-impact ]]; then
+              output="$AUDIT_RAIN_OUTPUT"
+            else
+              output="$AUDIT_ORBIT_OUTPUT"
+            fi
+            test ! -e "$output"
+            mkdir -p "$output"
+            cp -a "$AUDIT_OUTPUT/web" "$output/web"
+            cp "$AUDIT_OUTPUT/build-sources.json" "$AUDIT_OUTPUT/build-output.json" \
+              "$AUDIT_OUTPUT/build-provenance.json" "$AUDIT_OUTPUT/source-verification.json" "$output/"
+            node frontend/scripts/audit-world-entry.mjs --road-models \
+              --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+              --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
+              --playwright-module "$AUDIT_PLAYWRIGHT_MODULE" --chromium "$AUDIT_CHROMIUM" \
+              --output "$output" --reuse-build --verify-production-ref "$AUDIT_BASELINE_SHA" \
+              --death-audit --cold-recovery-only --gl-attribution "$scenario" --verify-prepared-weather \
+              --sync-gpu --dpr 0.5 --asset-delay 1800 --no-screenshots
+          done
+
+      - name: Measure trusted touch and trace Chromium input delivery
+        if: steps.cadence.outputs.touch == 'true' || steps.cadence.outputs.input == 'true' || steps.cadence.outputs.frame == 'true'
+        timeout-minutes: 90
+        env:
+          NODE_OPTIONS: --max-old-space-size=1536
+          BASIC_TOUCH: ${{ steps.cadence.outputs.touch }}
+          INPUT_TRACE: ${{ steps.cadence.outputs.input }}
+          FRAME_TRACE: ${{ steps.cadence.outputs.frame }}
+        run: |
+          arms=()
+          if [[ "$BASIC_TOUCH" == true ]]; then arms+=(impact-1 exterior-1 exterior-2 impact-2); fi
+          if [[ "$INPUT_TRACE" == true ]]; then arms+=(input-single-1); fi
+          if [[ "$INPUT_TRACE" == true || "$FRAME_TRACE" == true ]]; then arms+=(input-multi-1); fi
+          if [[ "$FRAME_TRACE" == true ]]; then arms+=(frame-observed-1 frame-drain-1); fi
+          if [[ "$INPUT_TRACE" == true ]]; then arms+=(input-synthetic-1 input-synthetic-2); fi
+          if [[ "$FRAME_TRACE" == true ]]; then arms+=(frame-drain-2 frame-observed-2); fi
+          if [[ "$INPUT_TRACE" == true || "$FRAME_TRACE" == true ]]; then arms+=(input-multi-2); fi
+          if [[ "$INPUT_TRACE" == true ]]; then arms+=(input-single-2); fi
+          export AUDIT_CHROMIUM_REAL="$AUDIT_CHROMIUM"
+          for arm in "${arms[@]}"; do
+            binary="$AUDIT_CHROMIUM"
+            flags=()
+            if [[ "$arm" == exterior-* ]]; then flags+=(--touch-on-first-exterior); fi
+            if [[ "$arm" == input-* ]]; then flags+=(--input-latency); fi
+            if [[ "$arm" == input-multi-* || "$arm" == input-synthetic-* ]]; then flags+=(--touch-multiprocess); fi
+            if [[ "$arm" == input-multi-* && "$FRAME_TRACE" == true ]]; then flags+=(--frame-pipeline-only); fi
+            if [[ "$arm" == frame-* ]]; then flags+=(--input-latency --touch-multiprocess --frame-delivery); fi
+            if [[ "$arm" == frame-drain-* ]]; then flags+=(--frame-backlog-drain); fi
+            if [[ "$arm" == input-synthetic-* ]]; then
+              binary="$GITHUB_WORKSPACE/frontend/scripts/chromium-input-route.sh"
+              flags+=(--input-route-challenge)
+            fi
+            output="$RUNNER_TEMP/world-recovery-touch-$arm"
+            mkdir -p "$output"
+            cp -a "$AUDIT_OUTPUT/web" "$output/web"
+            cp "$AUDIT_OUTPUT/build-sources.json" "$AUDIT_OUTPUT/build-output.json" \
+              "$AUDIT_OUTPUT/build-provenance.json" "$output/"
+            node frontend/scripts/audit-world-entry.mjs --road-models \
+              --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+              --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
+              --playwright-module "$AUDIT_PLAYWRIGHT_MODULE" --chromium "$binary" \
+              --output "$output" --reuse-build --verify-production-ref "$AUDIT_BASELINE_SHA" \
+              --death-audit --cold-recovery-only --touch-orbit --dpr 0.5 --asset-delay 1800 --no-screenshots "${flags[@]}"
+          done
+
+      - name: Compare changed-frame delivery, WebGL observation and the pre-render drain
+        if: steps.cadence.outputs.frame == 'true'
+        run: |
+          node frontend/scripts/compare-changed-frames.mjs \
+            "$RUNNER_TEMP"/world-recovery-touch-{input-multi-1,frame-observed-1,frame-drain-1,frame-drain-2,frame-observed-2,input-multi-2}/touch-orbit.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Summarize native touch delivery
+        if: steps.cadence.outputs.input == 'true'
+        run: |
+          node frontend/scripts/summarize-input-delivery.mjs \
+            "$RUNNER_TEMP"/world-recovery-touch-input-*/touch-orbit.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Compare frame cadence in four fresh browser processes
+        if: steps.cadence.outputs.run == 'true'
+        timeout-minutes: 40
+        env:
+          NODE_OPTIONS: --max-old-space-size=1536
+        run: |
+          for arm in plain finish observed native; do
+            flags=()
+            if [[ "$arm" != plain ]]; then flags+=(--sync-gpu); fi
+            if [[ "$arm" == observed ]]; then flags+=(--gl-attribution); fi
+            if [[ "$arm" == native ]]; then flags+=(--native-cadence-trace); fi
+            output="$RUNNER_TEMP/world-recovery-cadence-$arm"
+            mkdir -p "$output"
+            cp -a "$AUDIT_OUTPUT/web" "$output/web"
+            cp "$AUDIT_OUTPUT/build-sources.json" "$AUDIT_OUTPUT/build-output.json" \
+              "$AUDIT_OUTPUT/build-provenance.json" "$output/"
+            node frontend/scripts/audit-world-entry.mjs --road-models \
+              --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+              --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
+              --playwright-module "$AUDIT_PLAYWRIGHT_MODULE" --chromium "$AUDIT_CHROMIUM" \
+              --output "$output" --reuse-build --verify-production-ref "$AUDIT_BASELINE_SHA" \
+              --death-audit --cold-recovery-only --frame-cadence --dpr 0.5 --asset-delay 1800 \
+              --no-screenshots "${flags[@]}"
+          done
+          node frontend/scripts/compare-recovery-cadence.mjs \
+            "$RUNNER_TEMP"/world-recovery-cadence-{plain,finish,observed}/cadence.json \
+            "$RUNNER_TEMP/world-recovery-cadence-comparison.json" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Summarize recovery and weather first use
+        if: always()
+        run: |
+          for output in "$AUDIT_OUTPUT" "$AUDIT_RAIN_OUTPUT" "$AUDIT_ORBIT_OUTPUT"; do
+            if [[ -f "$output/report.json" ]]; then
+              node frontend/scripts/summarize-world-recovery-audit.mjs \
+                "$output/report.json" "$output/summary.json" --label "$(basename "$output")"
+              node frontend/scripts/summarize-weather-first-use.mjs \
+                "$output/report.json" "$output/weather-first-use.json"
+            fi
+          done
+
+      # Deliberate file allowlist: never upload the web/ bundle, models, images,
+      # browser profile, dependency installation, or arbitrary output directory.
+      - name: Preserve nonsecret measurements and source receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-recovery-audit-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
+          retention-days: 30
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/world-recovery-audit/report.json
+            ${{ runner.temp }}/world-recovery-audit/summary.json
+            ${{ runner.temp }}/world-recovery-audit/build-sources.json
+            ${{ runner.temp }}/world-recovery-audit/build-output.json
+            ${{ runner.temp }}/world-recovery-audit/build-provenance.json
+            ${{ runner.temp }}/world-recovery-audit/source-verification.json
+            ${{ runner.temp }}/world-recovery-audit-rain/report.json
+            ${{ runner.temp }}/world-recovery-audit-rain/summary.json
+            ${{ runner.temp }}/world-recovery-audit-rain/build-sources.json
+            ${{ runner.temp }}/world-recovery-audit-rain/build-output.json
+            ${{ runner.temp }}/world-recovery-audit-rain/build-provenance.json
+            ${{ runner.temp }}/world-recovery-audit-rain/source-verification.json
+            ${{ runner.temp }}/world-recovery-audit/weather-first-use.json
+            ${{ runner.temp }}/world-recovery-audit-rain/weather-first-use.json
+            ${{ runner.temp }}/world-recovery-audit-orbit/report.json
+            ${{ runner.temp }}/world-recovery-audit-orbit/summary.json
+            ${{ runner.temp }}/world-recovery-audit-orbit/weather-first-use.json
+            ${{ runner.temp }}/world-recovery-audit-orbit/build-sources.json
+            ${{ runner.temp }}/world-recovery-audit-orbit/build-output.json
+            ${{ runner.temp }}/world-recovery-audit-orbit/build-provenance.json
+            ${{ runner.temp }}/world-recovery-audit-orbit/source-verification.json
+            ${{ runner.temp }}/world-recovery-cadence-*/cadence.json
+            ${{ runner.temp }}/world-recovery-cadence-*/report.json
+            ${{ runner.temp }}/world-recovery-cadence-comparison.json
+            ${{ runner.temp }}/world-recovery-touch-*/touch-orbit.json
+            ${{ runner.temp }}/world-recovery-touch-*/touch-orbit-partial.json
+            ${{ runner.temp }}/world-recovery-touch-*/report.json

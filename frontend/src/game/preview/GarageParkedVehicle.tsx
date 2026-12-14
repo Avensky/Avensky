@@ -1,0 +1,66 @@
+import { useCallback, useLayoutEffect, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { Group } from "three";
+import { useAssetGLTF } from "../../assets/useAssetGLTF";
+import { vehicleModelUrl } from "../../vehicles/assetCatalog";
+import { FACTORY_APPEARANCE, useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
+import { useGarageParkingVehicle } from "./garageParkingVehicle";
+import { PreviewContactShadow } from "./PreviewContactShadow";
+import { prepareGarageParkedVehicle } from "./prepareGarageParkedVehicle";
+import { useCommittedResource } from "../characters/useCommittedResource";
+
+import { boardingCar, boardingDoor, parkedDriverStation } from "./garageBoarding";
+import { installFleetDoor } from "./garageFleetDoor";
+import { useGarageParking } from "./garageParkingStore";
+
+export type GarageCarFootprint = { width: number; length: number; height: number };
+
+/** Wait for the same full model used in the world before displaying the parked
+ * car. The bay stays empty while decoding; no seed is frozen into departure. */
+export function GarageParkedVehicle({ onFootprint }: { onFootprint?: (size: GarageCarFootprint) => void }) {
+  const { model } = useGarageParkingVehicle();
+  const departure = useGarageParking(s => s.departurePhase);
+  const boarding = departure === "boarding";
+  const door = useRef<{ set(open: number): void; dispose(): void } | null>(null);
+  const appearance = useHeroLoadouts(state => state.loadouts[model]) ?? FACTORY_APPEARANCE;
+  const { scene } = useAssetGLTF(vehicleModelUrl(model), "/draco/");
+  const prepare = useCallback(() => prepareGarageParkedVehicle(scene, model), [scene, model]);
+  const vehicle = useCommittedResource(prepare);
+  const invalidate = useThree(state => state.invalidate);
+  const host = useRef<Group>(null);
+
+  useLayoutEffect(() => {
+    vehicle?.paint(appearance);
+    invalidate();
+  }, [vehicle, appearance, invalidate]);
+
+  useLayoutEffect(() => {
+    const exterior = host.current?.children[0], car = host.current?.parent;
+    if (!boarding || !vehicle || !exterior || !(car instanceof Group)) return;
+    const station = parkedDriverStation(model, vehicle.footprint);
+    const hinge = vehicle.driverDoor(Math.sign(station.seat[0]) as 1 | -1);
+    const rig = hinge ? {
+      set(open: number) { hinge.pivot.rotation[hinge.axis] = hinge.closed + (hinge.open - hinge.closed) * open; },
+      dispose() { hinge.pivot.rotation[hinge.axis] = hinge.closed; },
+    } : installFleetDoor(car, exterior, station.seat, vehicle.footprint, model === "timecar");
+    door.current = rig;
+    rig.set(boardingDoor.opening);
+    invalidate();
+    return () => { rig.dispose(); door.current = null; invalidate(); };
+  }, [vehicle, model, boarding, invalidate]);
+
+  useFrame(() => { door.current?.set(boardingDoor.opening); }, -.7);
+
+  useLayoutEffect(() => {
+    if (vehicle) {
+      Object.assign(boardingCar, vehicle.footprint);
+      onFootprint?.(vehicle.footprint);
+    }
+  }, [onFootprint, vehicle]);
+
+  if (!vehicle) return null;
+  return <group name="garage-parked-vehicle" userData={{ model, tier: "full" }}>
+    <group ref={host} position={vehicle.offset}><primitive object={vehicle.root} dispose={null} /></group>
+    <PreviewContactShadow footprint={[vehicle.footprint.width, vehicle.footprint.length]} />
+  </group>;
+}

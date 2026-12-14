@@ -1,0 +1,35 @@
+import type { HubActor } from "./hubStore";
+
+export type HubMotionPresentation = { feet: readonly [number, number, number]; yaw: number };
+export type HubMotionActor = Pick<HubActor, "speed" | "grounded"> & {
+  feet?: readonly [number, number, number]; yaw?: number; presentation?: HubMotionPresentation;
+};
+
+/** Animation follows the frame the player sees. Network snapshots still own
+ * the actor; this sampler neither extrapolates nor writes their position.
+ */
+export function createHubMotionPresentation() {
+  let hasPrevious = false, x = 0, z = 0;
+  const feet: [number, number, number] = [0, 0, 0];
+  const frame: HubMotionActor = { speed: 0, grounded: true, feet, yaw: 0 };
+  return {
+    reset() { hasPrevious = false; },
+    sample(delta: number, actor: HubMotionActor): HubMotionActor {
+      const shown = actor.presentation;
+      if (!shown || !shown.feet.every(Number.isFinite) || !Number.isFinite(shown.yaw)) {
+        hasPrevious = false;
+        return actor;
+      }
+      const dt = Math.max(0, Number.isFinite(delta) ? delta : 0);
+      const distance = Math.hypot(shown.feet[0] - x, shown.feet[2] - z);
+      // A first frame, pause or discontinuous relocation establishes a new
+      // origin. It is not a sprint across the displacement in a single frame.
+      frame.speed = hasPrevious && dt > 0 && dt < .5 && distance <= Math.max(.25, dt * 12)
+        ? Math.min(8, distance / dt) : 0;
+      x = shown.feet[0]; z = shown.feet[2]; hasPrevious = true;
+      feet[0] = x; feet[1] = shown.feet[1]; feet[2] = z;
+      frame.yaw = shown.yaw; frame.grounded = actor.grounded;
+      return frame;
+    },
+  };
+}

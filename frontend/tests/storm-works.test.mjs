@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {decodeCompactSnapshot} from '../src/net/compactSnapshot.ts';
+import {workPhase,workNotice} from '../src/world/stormWorks.ts';
+import {buildWorkZone} from '../src/world/workZone.ts';
+
+const site={center:[-244,0,-262.6],yaw:0,started:1052,paved:true};
+test('a late arrival can see active repairs alongside bridge motion, then reopen on a fresh packet',()=>{
+  const {compact}=JSON.parse(readFileSync(new URL('./fixtures/compact-snapshot.json',import.meta.url),'utf8'));
+  const packet=structuredClone(compact);
+  packet.data[1]=1102;
+  const drawbridge={start_tick:12,target_angle:1,start_angle:0};
+  Object.assign(packet.data[6],{storm_works:site,drawbridge});
+  const {data}=decodeCompactSnapshot(packet);
+  assert.deepEqual(data.storm_works,site);
+  assert.deepEqual(data.drawbridge,drawbridge);
+  assert.deepEqual(data.server_timing,compact.data[6]);
+  assert.equal(workPhase(data.simulation_time_s-data.storm_works.started),'patch');
+  assert.equal(decodeCompactSnapshot(compact).data.storm_works,undefined);
+});
+test('warnings respect nearby road level, advance notice and the available bypass',()=>{
+  assert.match(workNotice({...site,started:null},site.center),/Keep clear/);
+  assert.match(workNotice(site,site.center),/inland/);
+  assert.match(workNotice({...site,paved:false},site.center),/open side/);
+  assert.equal(workNotice(site,[-244,8,-262]),null);
+  assert.equal(workNotice(site,[0,0,0]),null);
+});
+test('bounded crew rendering clears debris, patches asphalt only and respects reduced motion',()=>{
+  const zone=buildWorkZone();
+  const meshes=zone.root.children;
+  assert.ok(meshes.length<=10);
+  zone.update(1,false,true);
+  const visible=()=>meshes.filter(m=>m.visible).length;
+  const initial=visible();
+  zone.update(32,false,true);
+  assert.equal(visible(),initial-1);
+  zone.update(80,true,true);
+  const paved=visible();
+  zone.update(81,true,false);
+  assert.equal(visible(),paved-1);
+  const pose=()=>meshes.map(m=>Array.from(m.instanceMatrix.array));
+  const still=pose();
+  zone.update(89,true,false);
+  assert.deepEqual(pose(),still);
+  zone.update(10,false,false);
+  assert.notDeepEqual(pose(),still);
+  for(const m of meshes)assert.ok(m.count<=m.instanceMatrix.count);
+  zone.dispose();
+});

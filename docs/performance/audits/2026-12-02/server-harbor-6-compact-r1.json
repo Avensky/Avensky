@@ -1,0 +1,312 @@
+{
+  "combat": false,
+  "compact_snapshots": true,
+  "cpu_max_ms": 150.71996200000012,
+  "cpu_p95_ms": 80.60524599999917,
+  "map": "harbor_gate",
+  "max_ms": 150.718817,
+  "mean_encoded_bytes_per_world_tick": 2385.83,
+  "over_budget_ticks": 300,
+  "p50_ms": 68.48545,
+  "p95_ms": 80.599422,
+  "p95_under_12ms": false,
+  "p99_ms": 115.447248,
+  "players_per_world": [
+    6
+  ],
+  "scope": "Physics and snapshot serialization wall time includes host scheduling delays. No socket traffic, client rendering, or capacity guarantee.",
+  "slow_ticks": [
+    {
+      "cpu_ms": 31.43003300000055,
+      "sample_tick": 0,
+      "wall_ms": 31.403387,
+      "worlds": [
+        {
+          "bodies": 1131,
+          "colliders": 1180,
+          "id": 1,
+          "simulation_tick": 121,
+          "timing": {
+            "lock_ms": 0.0,
+            "physics_ms": 31.201786,
+            "work_ms": 31.399742
+          }
+        }
+      ]
+    },
+    {
+      "cpu_ms": 29.99827499999992,
+      "sample_tick": 1,
+      "wall_ms": 29.999977,
+      "worlds": [
+        {
+          "bodies": 1131,
+          "colliders": 1180,
+          "id": 1,
+          "simulation_tick": 122,
+          "timing": {
+            "lock_ms": 0.0,
+            "physics_ms": 29.094967,
+            "work_ms": 29.17144
+          }
+        }
+      ]
+    },
+    {
+      "cpu_ms": 28.776090999999724,
+      "sample_tick": 2,
+      "wall_ms": 28.798506000000003,
+      "worlds": [
+        {
+          "bodies": 1131,
+          "colliders": 1180,
+          "id": 1,
+          "simulation_tick": 123,
+          "timing": {
+            "lock_ms": 0.0,
+            "physics_ms": 28.723277,
+            "work_ms": 28.794705
+          }
+        }
+      ]
+    },
+    {
+      "cpu_ms": 29.8683630000005,
+      "sample_tick": 3,
+      "wall_ms": 29.864867999999998,
+      "worlds": [
+        {
+          "bodies": 1131,
+          "colliders": 1180,
+          "id": 1,
+          "simulation_tick": 124,
+          "timing": {
+            "lock_ms": 0.0,
+            "physics_ms": 27.625294,
+            "work_ms": 27.694561999999998
+          }
+        }
+      ]
+    },
+    {
+      "cpu_ms": 27.488933999999972,
+      "sample_tick": 4,
+      "wall_ms": 27.485281999999998,
+      "worlds": [
+        {
+          "bodies": 1131,
+          "colliders": 1180,
+          "id": 1,
+          "simulation_tick": 125,
+          "timing": {
+            "lock_ms": 0.0,
+            "physics_ms": 27.410843,
+            "work_ms": 27.481898
+          }
+        }
+      ]
+    },
+    {
+      "cpu_ms": 71.85701299999982,
+      "sample_tick": 5,
+      "wall_ms": 71.928021,
+      "worlds": [
+        {
+          "bodies": 1131,
+          "colliders": 1180,
+          "id": 1,
+          "simulation_tick": 126,
+          "timing": {
+            "lock_ms": 0.0,
+            "physics_ms": 57.636472,
+            "work_ms": 57.70238
+          }
+        }
+      ]
+    },
+    {
+      "cpu_ms": 48.57018499999958,
+      "sample_tick": 6,
+      "wall_ms": 48.565315,
+      "worlds": [
+        {
+          "bodies": 1131,
+          "colliders": 1180,
+          "id": 1,
+          "simulation_tick": 127,
+          "timing": {
+            "lock_ms": 0.0,
+            "physics_ms": 48.476555999999995,
+            "work_ms": 48.561766999999996
+          }
+        }
+      ]
+    },
+    {
+      "cpu_ms": 30.719348999999966,
+      "sample_tick": 7,
+      "wall_ms": 30.715798999999997,
+      "worlds": [
+        {
+          "bodies": 1131,
+          "colliders": 1180,
+          "id": 1,
+          "simulation_tick": 128,
+          "timing": {
+            "lock_ms": 0.0,
+            "physics_ms": 28.447221000000003,
+            "work_ms": 28.513285
+          }
+        }
+      ]
+    },
+    {
+      "cpu_ms": 27.622511000000486,
+      "sample_tick": 8,
+      "wall_ms": 27.624994,
+      "worlds": [
+        {
+          "bodies": 1131,
+          "colliders": 1180,
+          "id": 1,
+          "simulation_tick": 129,
+          "timing": {
+            "lock_ms": 0.0,
+            "physics_ms": 27.550626,
+            "work_ms": 27.621555999999998
+          }
+        }
+      ]
+    },
+    {
+      "cpu_ms": 29.8076889999993,
+      "sample_tick": 9,
+      "wall_ms": 29.809862,
+      "worlds": [
+        {
+          "bodies": 1131,
+          "colliders": 1180,
+          "id": 1,
+          "simulation_tick": 130,
+          "timing": {
+            "lock_ms": 0.0,
+            "physics_ms": 27.547480999999998,
+            "work_ms": 27.613049
+          }
+        }
+      ]
+    },
+    {
+      "cpu_ms": 28.292080999999598,
+      "sample_tick": 10,
+      "wall_ms": 28.28803,
+      "worlds": [
+        {
+          "bodies": 1131,
+          "colliders": 1180,
+          "id": 1,
+          "simulation_tick": 131,
+          "timing": {
+            "lock_ms": 0.0,
+            "physics_ms": 28.21479,
+            "work_ms": 28.284446000000003
+          }
+        }
+      ]
+    },
+    {
+      "cpu_ms": 29.98852700000043,
+      "sample_tick": 11,
+      "wall_ms": 29.984954000000002,
+      "worlds": [
+        {
+          "bodies": 1131,
+          "colliders": 1180,
+          "id": 1,
+          "simulation_tick": 132,
+          "timing": {
+            "lock_ms": 0.0,
+            "physics_ms": 27.713321,
+            "work_ms": 27.779394
+          }
+        }
+      ]
+    },
+    {
+      "cpu_ms": 27.594395999999506,
+      "sample_tick": 12,
+      "wall_ms": 27.590744,
+      "worlds": [
+        {
+          "bodies": 1131,
+          "colliders": 1180,
+          "id": 1,
+          "simulation_tick": 133,
+          "timing": {
+            "lock_ms": 0.0,
+            "physics_ms": 27.518309000000002,
+            "work_ms": 27.587377
+          }
+        }
+      ]
+    },
+    {
+      "cpu_ms": 34.859375,
+      "sample_tick": 13,
+      "wall_ms": 39.13022,
+      "worlds": [
+        {
+          "bodies": 1131,
+          "colliders": 1180,
+          "id": 1,
+          "simulation_tick": 134,
+          "timing": {
+            "lock_ms": 0.0,
+            "physics_ms": 34.483349000000004,
+            "work_ms": 34.551076
+          }
+        }
+      ]
+    },
+    {
+      "cpu_ms": 58.35364400000071,
+      "sample_tick": 14,
+      "wall_ms": 58.580465,
+      "worlds": [
+        {
+          "bodies": 1131,
+          "colliders": 1180,
+          "id": 1,
+          "simulation_tick": 135,
+          "timing": {
+            "lock_ms": 0.0,
+            "physics_ms": 58.167973999999994,
+            "work_ms": 58.479102
+          }
+        }
+      ]
+    },
+    {
+      "cpu_ms": 40.867301000000225,
+      "sample_tick": 15,
+      "wall_ms": 41.392005000000005,
+      "worlds": [
+        {
+          "bodies": 1131,
+          "colliders": 1180,
+          "id": 1,
+          "simulation_tick": 136,
+          "timing": {
+            "lock_ms": 0.0,
+            "physics_ms": 36.187491,
+            "work_ms": 37.964758
+          }
+        }
+      ]
+    }
+  ],
+  "tick_budget_ms": 16.666666666666668,
+  "ticks": 300,
+  "total_players": 6,
+  "worlds": 1
+}

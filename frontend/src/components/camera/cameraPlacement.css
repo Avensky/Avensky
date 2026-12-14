@@ -1,0 +1,15 @@
+.camera-placement-controls{min-width:0;display:grid;gap:.45rem;color:var(--menu-text,#eee)}
+.camera-placement-sections{display:flex;gap:.25rem}
+.camera-placement-sections button{flex:1;min-width:0;min-height:44px;padding:.3rem;border:1px solid var(--menu-border,#8e7b57);background:transparent;color:inherit;font:inherit}
+.camera-placement-sections button[aria-pressed=true]{background:var(--menu-accent-soft,#4d4129);border-color:var(--menu-accent,#e2bd72);color:var(--menu-accent,#e2bd72)}
+.camera-placement-fields{display:grid;gap:.55rem}
+.camera-placement-field{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.15rem .4rem;align-items:center}
+.camera-placement-field label{font-size:.82rem;font-weight:600}
+.camera-placement-field output{font-variant-numeric:tabular-nums;font-size:.88rem;color:var(--menu-accent,#e2bd72)}
+.camera-placement-field output small{margin-left:.15rem;font-size:.7rem;opacity:.8}
+.camera-placement-stepper{grid-column:1/-1;display:grid;grid-template-columns:44px minmax(70px,1fr) 44px;gap:.3rem;align-items:center}
+.camera-placement-stepper button{min-width:44px;min-height:44px;border:1px solid var(--menu-border,#8e7b57);background:transparent;color:inherit;font-size:1.25rem}
+.camera-placement-stepper input{min-width:0;width:100%;height:44px;margin:0;accent-color:var(--menu-accent,#e2bd72);touch-action:pan-y}
+.camera-placement-controls button:disabled,.camera-placement-controls input:disabled{opacity:.4}
+.camera-placement-controls button:focus-visible,.camera-placement-controls input:focus-visible{outline:2px solid var(--menu-accent,#e2bd72);outline-offset:2px}
+.camera-placement-help{font-size:.75rem;line-height:1.35;margin:.1rem 0;opacity:.8}

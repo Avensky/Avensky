@@ -1,0 +1,1154 @@
+{
+  "schema": "avensky.world-recovery-first-frame-audit.v1",
+  "documentation": "docs/WORLD_RECOVERY_FIRST_FRAME_AUDIT.md",
+  "baseline": {
+    "label": "isolated-pr334-cold-baseline",
+    "repository": "Avensky/Avensky",
+    "actions": {
+      "runId": 47274673656,
+      "jobId": 144845429430,
+      "artifactId": 15812093794,
+      "runUrl": "https://github.com/Avensky/Avensky/actions/runs/47274673656",
+      "artifactUrl": "https://github.com/Avensky/Avensky/actions/runs/47274673656/artifacts/15812093794"
+    },
+    "productionCommit": "8b8ebe798020af173867b2fd9db4ae5731944dac",
+    "buildCommit": "b585b938b1f4c94c5bb864402b2e1702c326e9b3",
+    "buildCreatedAtUtc": "2026-12-04T05:35:00.661Z",
+    "buildMethod": "Fresh isolated CI build at the audit head; 1,386 compiled production inputs plus the unchanged fixture match PR334 Git blobs. Distinct from the earlier reused local bundle; not a measurement of later main.",
+    "compiledInputs": {
+      "total": 1387,
+      "verifiedProduction": 1386,
+      "unchangedFixture": 1
+    },
+    "emittedOutputReceiptEntries": 186,
+    "artifact": {
+      "bytes": 257916,
+      "sha256": "490fbfdebc1435faf4f996c39f42f588ea3bc584b52bbb2b4e5eda09dae4da7b",
+      "githubDigest": "sha256:490fbfdebc1435faf4f996c39f42f588ea3bc584b52bbb2b4e5eda09dae4da7b"
+    },
+    "retainedFiles": {
+      "build-output.json": {
+        "bytes": 18352,
+        "sha256": "a771ef9dbe9ab37c8908b9f09949b88ca84368d47f086f9425733e8da7e9c577"
+      },
+      "build-provenance.json": {
+        "bytes": 616,
+        "sha256": "f6ce0385c9c81bbb335323e3c3caf74444f8a2b382b813a261b4dcb691c1493f"
+      },
+      "build-sources.json": {
+        "bytes": 165936,
+        "sha256": "04eb026493aeb12961744c60093f076fbee37f17c0878a22aeaa0dee56b30134"
+      },
+      "report.json": {
+        "bytes": 2905834,
+        "sha256": "67547ddc9450a9090abe7529e79f5a99d550db994bb4cefa37712a22e8657caf"
+      },
+      "source-verification.json": {
+        "bytes": 3114,
+        "sha256": "ff190bb98c5e3c566785e09041cc995128259934bed6aa07fff12bb8bcc70986"
+      }
+    },
+    "buildReceiptSha256ReportedByRunner": "b0b51fdfb4619b7d446840b6fa57068dfabe783f46e083888c0861d66cb2c9ec",
+    "frontendLockSha256": "46270c192d70b0b2cc56d59ae11d1377cb13604ef646d87aea216d6e7fd6ef23",
+    "diagnosticSources": {
+      "runner": {
+        "path": "frontend/scripts/audit-world-entry.mjs",
+        "sha256": "0a7a564fa773e167573490189a0e3313fc41768245ec12f99842ee3ef844c85a"
+      },
+      "baselineRunnerSha256": "f44ce9c6e6c9a894d7067e06d2b7bc3fe3747a11eb4e48da2ac29d8c1e06076b",
+      "observer": {
+        "path": "frontend/previews/world-entry-gl-probe.js",
+        "bytes": 12374,
+        "sha256": "96d5fad8bc187ba420392179e4711a7e9310727fe0f69b303781ed9f6246f34c"
+      },
+      "servedHtml": {
+        "bytes": 429,
+        "sha256": "0702b2e935ca4fd525881c1dd805804fc34344add6f844c61e3108d611945be7"
+      },
+      "fixture": {
+        "path": "frontend/previews/world-entry-audit.tsx",
+        "sha256": "3585f5609cc5c53fac7d6bcf3a13c785dd76ccb88551393b882ce934648fd4ca",
+        "identicalToProductionReference": true
+      },
+      "derivedSummary": {
+        "file": "summary-rain-option.json",
+        "sha256": "3e1f238d641fe3b05035c61a056e04e464a229a0888ea96203ba20d3e9d722e5",
+        "label": "baseline-pr334",
+        "script": "frontend/scripts/summarize-world-recovery-audit.mjs",
+        "scriptSha256": "fe61900ce0f870bed409a104177f20c4ab4b05d45179c7bb7d8c315bae83d463"
+      }
+    },
+    "assets": {
+      "map": {
+        "bytes": 803405,
+        "sha256": "6c9e91c2457af4d225a026bf9de21b398f5c0d20a7a64570ca053255abb02c3a"
+      },
+      "brz": {
+        "bytes": 18193436,
+        "sha256": "3f6b5f2ebd6c5bbf7f1badfcc6d4d04e4b97d229dcbfe578516a1df0ece06f9d"
+      },
+      "hero": {
+        "bytes": 5499572,
+        "sha256": "488bb531fcd3529e15dfabdf5e44beb1c7d327da18c5b7932a807fb291dbf592"
+      },
+      "brz-near": {
+        "bytes": 586208,
+        "sha256": "0142f5f6b8950f4d28da8bcbc31abf25840c29268f0f994524eee55d7de7b15e"
+      },
+      "brz-medium": {
+        "bytes": 143452,
+        "sha256": "59064dd2841f39ab6df10953d08617d124617c483f1616c72049f7d0b5671e32"
+      }
+    },
+    "environment": {
+      "runner": "GitHub Actions isolated runner",
+      "node": "v24.22.3",
+      "playwright": "1.62.1",
+      "chromium": "151.0.7922.34",
+      "threeAtBuild": "0.181.2",
+      "renderer": "Chromium ANGLE SwiftShader",
+      "viewport": [
+        844,
+        390
+      ],
+      "dpr": 0.5,
+      "shadowsEnabled": false,
+      "synchronousGpuFinish": true,
+      "assetDelayMs": 1800,
+      "freshChromiumProcess": true,
+      "freshPage": true,
+      "diskCachesPurged": false,
+      "screenshots": false,
+      "priorExteriorViews": false,
+      "priorRainTurnOrCameraWarmups": false,
+      "unavailableOptionalAssets": 14,
+      "chromiumFlags": "--single-process --no-zygote --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --no-sandbox --disable-dev-shm-usage"
+    },
+    "scenario": {
+      "controlledTransportAndMotion": true,
+      "coldRecoveryVerified": true,
+      "priorRenderedModes": [
+        "FIRST_PERSON"
+      ],
+      "priorFrames": 22,
+      "checkpoints": [
+        "entry-first-frames",
+        "entry-ready",
+        "full-speed-first-person",
+        "fatal-impact-first-person",
+        "defeat-mouse-orbit",
+        "defeat-touch-orbit",
+        "impact-waiting-for-safe-spawn",
+        "impact-recovered-first-person"
+      ],
+      "explicitRainBeforeImpactRequested": false,
+      "weatherByCheckpoint": {
+        "full-speed-first-person": {
+          "rain": 0,
+          "visible": false
+        },
+        "fatal-impact-first-person": {
+          "rain": 0,
+          "visible": false
+        },
+        "defeat-touch-orbit": {
+          "rain": 0.5738739782805298,
+          "visible": true
+        },
+        "impact-recovered-first-person": {
+          "rain": 0.58,
+          "visible": true
+        }
+      },
+      "weatherComparisonLimit": "Dry at full speed and impact; rain began during touch orbit. The older local cold-after run had rain 0.58 at impact and is not weather matched."
+    },
+    "firstExteriorFrame": {
+      "phase": "fatal-impact-destruction",
+      "passId": 25,
+      "render": 23,
+      "mode": "DEFAULT",
+      "mainCanvas": true,
+      "rendererId": "r1",
+      "contextId": "r2",
+      "rawWallTimesMs": {
+        "observerRendererWrapper": 2270.3000000000466,
+        "originalSceneCallbackWindow": 2269.3000000000466,
+        "programInfoLogCalls": 1147.8000000000466,
+        "shaderInfoLogCalls": 1069.0000000001164,
+        "combinedInfoLogCalls": 2216.800000000163,
+        "hairDrawIncludingFirstUse": 1994.7999999999302,
+        "impactMarkToFirstSceneCallback": 658.7999999999302,
+        "impactMarkToCompletedSceneCallback": 2928.0999999999767,
+        "existingFinishCall": 0,
+        "approximateProbeBookkeeping": 10
+      },
+      "infoLogFractions": {
+        "ofObserverRendererWrapper": 0.976434832401056,
+        "ofOriginalSceneCallbackWindow": 0.9768651125898372,
+        "numerator": "combinedInfoLogCalls",
+        "wrapperDenominator": "Observer pass.endedAt - pass.at, including observer overhead: 2270.3 ms rounded.",
+        "originalCallbackDenominator": "Existing scene onBeforeRender through onAfterRender completion, including existing finish: 2269.3 ms rounded. Also instrumented."
+      },
+      "timingInterpretation": "Raw performance.now differences do not imply timer accuracy. Info-log waits include possible driver synchronization, not isolated compiler CPU or GPU time. Zero finish is below timer resolution.",
+      "programInfoLogCallCount": 6,
+      "shaderInfoLogCallCount": 12,
+      "newPrograms": 6,
+      "newHeadMaterials": 5,
+      "allNewProgramsOwnedByPreviouslyOffscreenHeadDraws": true,
+      "programOwners": [
+        {
+          "mesh": "HAIR_HAIR20",
+          "material": "MAT_Hair",
+          "materialUuid": "15dd4e55-4078-413a-8d11-ed6e29b5f814",
+          "newCanvasProgramIds": [
+            "r2741"
+          ],
+          "priorOffscreenProgramIds": [
+            "r1274"
+          ],
+          "observedObjectsUsingMaterial": 1
+        },
+        {
+          "mesh": "HEAD_FACE4_GEO",
+          "material": "MAT_SkinFace",
+          "materialUuid": "3a53edb0-69c6-4d68-9db2-960c26bfa458",
+          "newCanvasProgramIds": [
+            "r2744"
+          ],
+          "priorOffscreenProgramIds": [
+            "r1281"
+          ],
+          "observedObjectsUsingMaterial": 1
+        },
+        {
+          "mesh": "HEAD_FACE4_GEO_2",
+          "material": "MAT_LashBrow",
+          "materialUuid": "2bfdcf8e-4aa0-46c8-b031-6ed392e5581c",
+          "newCanvasProgramIds": [
+            "r2747"
+          ],
+          "priorOffscreenProgramIds": [
+            "r1286"
+          ],
+          "observedObjectsUsingMaterial": 1
+        },
+        {
+          "mesh": "HEAD_FACE4_GEO_3",
+          "material": "MAT_Details",
+          "materialUuid": "bac273d1-5c17-447e-a689-ad4af81bcf99",
+          "newCanvasProgramIds": [
+            "r2750"
+          ],
+          "priorOffscreenProgramIds": [
+            "r1293"
+          ],
+          "observedObjectsUsingMaterial": 1
+        },
+        {
+          "mesh": "HEAD_FACE4_GEO_4",
+          "material": "MAT_Cornea",
+          "materialUuid": "206512a4-8802-4615-bfae-68be40525fe5",
+          "newCanvasProgramIds": [
+            "r2775",
+            "r2778"
+          ],
+          "priorOffscreenProgramIds": [
+            "r1366",
+            "r1367"
+          ],
+          "observedObjectsUsingMaterial": 1
+        }
+      ],
+      "newDrawKeys": {
+        "vehicle": 54,
+        "world": 4,
+        "actor": 0,
+        "other": 0
+      },
+      "rendererCountsBefore": {
+        "geometries": 192,
+        "textures": 49,
+        "programs": 49
+      },
+      "rendererCountsAfter": {
+        "geometries": 249,
+        "textures": 51,
+        "programs": 55
+      },
+      "bufferData": {
+        "calls": 623,
+        "suppliedBytes": 985684,
+        "wallMs": 1.6999999999534339
+      },
+      "bufferSubData": {
+        "calls": 3,
+        "suppliedBytes": 14080,
+        "wallMs": 0
+      },
+      "nestedRenderPasses": 0,
+      "ownershipEvidence": "The hashed report and derived summary retain exact object, geometry, material, camera and target IDs for every row. All six new canvas variants had prior offscreen use by the same draw; none of the five materials was shared with another observed object.",
+      "retainedSlowInfoLogOwnersExcludeDebris": true,
+      "newWorldDrawNames": {
+        "unnamed": 3,
+        "road-collision-surface": 1
+      },
+      "newWorldDrawInterpretation": "The registry names do not identify every world draw as debris; no retained slow info-log owner belongs to these draws."
+    },
+    "sameWorldRecovery": {
+      "framesChecked": 65,
+      "identityParity": {
+        "scene": true,
+        "camera": true,
+        "roster": true,
+        "drivers": true,
+        "avatar": true
+      },
+      "coveredFrames": 0,
+      "modeLoadingFrames": 0,
+      "disconnectedFrames": 0,
+      "returnedMode": "FIRST_PERSON",
+      "orbitGestures": [
+        {
+          "kind": "mouse",
+          "orbitDistance": 4.7515279908620345,
+          "lookDistance": 0.8452571575498461,
+          "motion": 9.099899999999593
+        },
+        {
+          "kind": "touch",
+          "orbitDistance": 7.268270863821914,
+          "lookDistance": 1.2006448108213796,
+          "motion": 8.292199999999667
+        }
+      ],
+      "scenery": {
+        "beforeMeshes": 7,
+        "afterMeshes": 7,
+        "beforeSlots": 5702,
+        "afterSlots": 5702,
+        "retainedMeshes": 7,
+        "geometryAndSlotParity": true,
+        "authoredWrites": {
+          "matrices": 34,
+          "colors": 0
+        }
+      },
+      "resourceRequests": {
+        "afterImpact": 1,
+        "duringFatalPhase": 0,
+        "codeOrModelAfterImpact": 0,
+        "faviconsAfterImpact": 1
+      },
+      "resourceRequestNote": "The sole later request was a favicon during touch orbit; fatal-phase requests and post-impact code/model requests were zero.",
+      "fatalPhaseCadence": {
+        "frames": 12,
+        "frameGapMs": {
+          "count": 11,
+          "p50": 594.1,
+          "p95": 2276.1,
+          "max": 2276.1
+        },
+        "heartbeatGapMs": {
+          "count": 11,
+          "p50": 600,
+          "p95": 2266.6,
+          "max": 2266.6
+        },
+        "note": "Median gaps near 600 ms remain despite much shorter later renders; no end-to-end responsiveness or phone-FPS claim."
+      }
+    },
+    "result": {
+      "complete": true,
+      "strictDeviations": [],
+      "uncaughtJavascriptErrors": 0,
+      "contextLossEvents": 0,
+      "pageCrashed": false,
+      "unexpectedBrowserExit": false,
+      "browserExit": {
+        "code": 0,
+        "signal": null,
+        "intentional": true
+      },
+      "peakRssKiB": 1117188
+    }
+  },
+  "methodAndLimits": [
+    "Controlled transport, motion, health and destruction replay; not an authenticated server collision, live multiplayer or physical-phone performance test.",
+    "Opt-in observer precedes modules through Playwright/Three renderer observation. Separate runner, observer, served HTML and production hashes identify instrumentation.",
+    "Native calls are preserved; the observer adds no GL query, fence or finish. The fixture already requests finish. Observer bookkeeping adds overhead.",
+    "Cold means a fresh browser/process and first exterior view. Browser/OS/driver disk caches were not purged. This is one accepted baseline; compare actual weather/settings.",
+    "Inclusive pass/draw durations overlap native-call aggregates. Top 16 slow calls/draws and last 256 uploads per pass are retained; owner totals may be lower bounds.",
+    "Some GL/extension calls are unwrapped; VAO changes limit buffer attribution and texture view sizes are not transfer/allocation measurements.",
+    "Fourteen unavailable optional assets use existing fallbacks. Material-sharing evidence covers observed objects, not hidden/unrendered objects.",
+    "Earlier local SIGKILL attempts ended before entry-ready/impact and provide no death-transition data. They are excluded from this CI baseline.",
+    "This compact file contains only nonsecret evidence and hashes, with no model bytes, bundles, captures, credentials or signed download URLs."
+  ],
+  "candidate": {
+    "status": "completed",
+    "revision": {
+      "head": "b183a92e0d9d57306570863e8e4c11f58550623e",
+      "tree": "47b10bf92d8acf3199cddb600a433cd166079d22",
+      "integratedMain": "0b9c7831835b8f9fc113c96a2ddc0ac76990870b",
+      "runId": 47279463291,
+      "jobId": 144861209615,
+      "artifactId": 15815625672,
+      "artifactZipBytes": 532907,
+      "artifactZipSha256": "98b8951e380148c2ba47809a3be09a6bd7eb22d0fcdffb100f97380f8593d1f4",
+      "artifactDigestVerified": true,
+      "members": [
+        {
+          "path": "world-recovery-audit/report.json",
+          "bytes": 2919792,
+          "sha256": "63a53f4019a6b203dc2185d1aa3f77800bf190e09e8e4ae0d368cf4cbdc6cc7e"
+        },
+        {
+          "path": "world-recovery-audit/build-sources.json",
+          "bytes": 166754,
+          "sha256": "08d22bf0457585347976abb4995387257f2c2ee6be75de359f9f556938201a39"
+        },
+        {
+          "path": "world-recovery-audit/summary.json",
+          "bytes": 22308,
+          "sha256": "bd74061a7f67c93d5b21eaf809aba76965f71f57f07992f0dd686e1ca1c5bce0"
+        },
+        {
+          "path": "world-recovery-audit/build-output.json",
+          "bytes": 18346,
+          "sha256": "dcfb2b3df2191b5bb556aa3f0568570bbc3f34b77a4e1d5bff89ebccf2d9e4f7"
+        },
+        {
+          "path": "world-recovery-audit/build-provenance.json",
+          "bytes": 616,
+          "sha256": "ca39766112149da3f6a61fcf0a9f9a04de5e1934f5c39f9568aedcbb7d9b95aa"
+        },
+        {
+          "path": "world-recovery-audit-rain/report.json",
+          "bytes": 2930228,
+          "sha256": "f57848a7e0297034c86ea4d790afcdc0112dcb570d54ae63ca50b8f1217124db"
+        },
+        {
+          "path": "world-recovery-audit/source-verification.json",
+          "bytes": 3114,
+          "sha256": "8d0c12aa0449c25d43935adeb1a2215039eb53f71ca990aaf2d7b9380eeac331"
+        },
+        {
+          "path": "world-recovery-audit-rain/summary.json",
+          "bytes": 24184,
+          "sha256": "4de4bf9e6a9dd91b77c9f861552794b4638c623c7713ef80d547aef76563c191"
+        },
+        {
+          "path": "world-recovery-audit-rain/build-sources.json",
+          "bytes": 166754,
+          "sha256": "08d22bf0457585347976abb4995387257f2c2ee6be75de359f9f556938201a39"
+        },
+        {
+          "path": "world-recovery-audit-rain/build-output.json",
+          "bytes": 18346,
+          "sha256": "dcfb2b3df2191b5bb556aa3f0568570bbc3f34b77a4e1d5bff89ebccf2d9e4f7"
+        },
+        {
+          "path": "world-recovery-audit-rain/build-provenance.json",
+          "bytes": 616,
+          "sha256": "ca39766112149da3f6a61fcf0a9f9a04de5e1934f5c39f9568aedcbb7d9b95aa"
+        },
+        {
+          "path": "world-recovery-audit-rain/source-verification.json",
+          "bytes": 3114,
+          "sha256": "8d0c12aa0449c25d43935adeb1a2215039eb53f71ca990aaf2d7b9380eeac331"
+        }
+      ],
+      "parents": [
+        "b585b938b1f4c94c5bb864402b2e1702c326e9b3",
+        "0b9c7831835b8f9fc113c96a2ddc0ac76990870b"
+      ]
+    },
+    "measurement": "One completed fresh Chromium process per candidate condition; one earlier CI baseline process.",
+    "sharedProvenance": {
+      "checkoutHead": "b183a92e0d9d57306570863e8e4c11f58550623e",
+      "buildHead": "b183a92e0d9d57306570863e8e4c11f58550623e",
+      "productionBase": "b183a92e0d9d57306570863e8e4c11f58550623e",
+      "buildKind": "current-checkout",
+      "verifiedProductionInputs": 1393,
+      "node": "v24.22.3",
+      "playwright": "1.62.1",
+      "chromium": "151.0.7922.34",
+      "threeInstalled": "0.181.2",
+      "threeAtBuild": "0.181.2",
+      "frontendLockSha256": "46270c192d70b0b2cc56d59ae11d1377cb13604ef646d87aea216d6e7fd6ef23",
+      "sourceReceiptSha256": "08d22bf0457585347976abb4995387257f2c2ee6be75de359f9f556938201a39",
+      "bundleReceiptSha256": "dcfb2b3df2191b5bb556aa3f0568570bbc3f34b77a4e1d5bff89ebccf2d9e4f7",
+      "runnerSha256": "71491413a1c3cf765a4e22ec8727a990ee8a0cbd38b5996d752b7c21efa2e20d",
+      "observerSha256": "96d5fad8bc187ba420392179e4711a7e9310727fe0f69b303781ed9f6246f34c",
+      "servedHtmlSha256": "0702b2e935ca4fd525881c1dd805804fc34344add6f844c61e3108d611945be7",
+      "harness": [
+        {
+          "path": "frontend/previews/world-entry-audit.tsx",
+          "compiledSha256": "3585f5609cc5c53fac7d6bcf3a13c785dd76ccb88551393b882ce934648fd4ca",
+          "referenceSha256": "3585f5609cc5c53fac7d6bcf3a13c785dd76ccb88551393b882ce934648fd4ca",
+          "identicalToReference": true
+        }
+      ],
+      "assets": {
+        "map": {
+          "bytes": 803405,
+          "sha256": "6c9e91c2457af4d225a026bf9de21b398f5c0d20a7a64570ca053255abb02c3a"
+        },
+        "brz": {
+          "bytes": 18193436,
+          "sha256": "3f6b5f2ebd6c5bbf7f1badfcc6d4d04e4b97d229dcbfe578516a1df0ece06f9d"
+        },
+        "hero": {
+          "bytes": 5499572,
+          "sha256": "488bb531fcd3529e15dfabdf5e44beb1c7d327da18c5b7932a807fb291dbf592"
+        },
+        "brz-near": {
+          "bytes": 586208,
+          "sha256": "0142f5f6b8950f4d28da8bcbc31abf25840c29268f0f994524eee55d7de7b15e"
+        },
+        "brz-medium": {
+          "bytes": 143452,
+          "sha256": "59064dd2841f39ab6df10953d08617d124617c483f1616c72049f7d0b5671e32"
+        }
+      }
+    },
+    "settings": {
+      "dpr": 0.5,
+      "synchronousGpu": true,
+      "assetDelayMs": 1800,
+      "screenshots": false,
+      "cameraAdjustmentCases": false,
+      "postAuditCaptures": false,
+      "coldFirstRecoveryOnly": true,
+      "glAttribution": true
+    },
+    "sameCompiledReceiptsBetweenConditions": [
+      "build-sources.json",
+      "build-output.json",
+      "build-provenance.json",
+      "source-verification.json"
+    ],
+    "independentlyVerifiedCompiledInputsAgainstHead": 1394,
+    "unchangedFromBaseline": [
+      "map hash",
+      "BRZ main/near/medium hashes",
+      "hero hash",
+      "frontend lock hash",
+      "Node/Playwright/Chromium/Three versions",
+      "observer hash",
+      "served HTML hash",
+      "preview fixture hash"
+    ],
+    "compiledInputDifferencesFromBaseline": {
+      "changed": [
+        "frontend/src/game/preview/GarageWorldReveal.tsx",
+        "frontend/src/world/TireSpray.tsx",
+        "frontend/src/world/props/WetPavement.tsx",
+        "frontend/src/game/GameUI.tsx",
+        "frontend/src/game/modes/tools/FirstFrameReady.ts",
+        "frontend/src/world/tireSprayPool.ts",
+        "frontend/src/vehicles/drivers/localHeroSeat.ts",
+        "frontend/src/vehicles/cockpit/brzInstruments.ts",
+        "frontend/src/store/radio/stations.json",
+        "frontend/src/worldBuilder/generation/harborOverlook.ts",
+        "frontend/src/hooks/usePhysicsInterpolator.ts",
+        "frontend/src/game/dialogue/RadioDjCaptions.tsx",
+        "frontend/src/ui/Dashboard/InstrumentLights.tsx",
+        "frontend/src/vehicles/effects/TireEffects.tsx",
+        "frontend/src/game/social/ContactsPage.tsx",
+        "frontend/src/store/telemetry/clusterMasks.ts",
+        "frontend/src/store/radio/djProgram.ts",
+        "frontend/src/vehicles/drivers/driverEye.ts",
+        "frontend/src/world/props/ExcavatedWaterfall.tsx"
+      ],
+      "added": [
+        "frontend/src/game/modes/tools/useDriverShaderPreparation.ts",
+        "frontend/src/store/radio/sponsors.json",
+        "frontend/src/world/roadWater.ts",
+        "frontend/src/store/radio/harborShows.json",
+        "frontend/src/game/dialogue/talkRadio.ts",
+        "frontend/src/game/modes/tools/prepareDriverShaders.ts",
+        "frontend/src/game/social/harborLives.ts"
+      ],
+      "removed": []
+    },
+    "baseline": {
+      "head": "b585b938b1f4c94c5bb864402b2e1702c326e9b3",
+      "productionBase": "8b8ebe798020af173867b2fd9db4ae5731944dac",
+      "runId": 47274673656,
+      "jobId": 144845429430,
+      "artifactId": 15812093794,
+      "artifactZipBytes": 257916,
+      "artifactZipSha256": "490fbfdebc1435faf4f996c39f42f588ea3bc584b52bbb2b4e5eda09dae4da7b",
+      "reportSha256": "67547ddc9450a9090abe7529e79f5a99d550db994bb4cefa37712a22e8657caf",
+      "firstFatalMs": 2270.3,
+      "firstFatalInfoLogMs": 2216.8,
+      "firstFatalNewHeadPrograms": 6,
+      "fullSpeedAndFatalWeather": {
+        "rain": 0,
+        "visible": false
+      },
+      "entry": {
+        "loadingMarkAt": 394.8,
+        "firstUncoveredFrame": {
+          "render": 9,
+          "at": 10778.8,
+          "finishedAt": 10789.5
+        },
+        "entryReadyObservedFrame": {
+          "render": 9,
+          "at": 10778.8,
+          "finishedAt": 10789.5
+        },
+        "firstUncoveredDelayMs": 10384.0,
+        "firstUncoveredCompletedDelayMs": 10394.7,
+        "coveredFramesBeforeReveal": 8,
+        "allPriorFramesCovered": true,
+        "allPriorFramesConnected": true,
+        "preRevealLongTasks": {
+          "count": 6,
+          "totalMs": 3799,
+          "maxMs": 2397
+        }
+      }
+    },
+    "conditions": {
+      "default": {
+        "reportSha256": "63a53f4019a6b203dc2185d1aa3f77800bf190e09e8e4ae0d368cf4cbdc6cc7e",
+        "summarySha256": "bd74061a7f67c93d5b21eaf809aba76965f71f57f07992f0dd686e1ca1c5bce0",
+        "rainBeforeImpact": false,
+        "completed": true,
+        "caseCount": 8,
+        "errors": [],
+        "console": [],
+        "deviations": [],
+        "crashed": false,
+        "contextLossEvents": 0,
+        "browserExit": {
+          "code": 0,
+          "signal": null,
+          "intentional": true
+        },
+        "browserPeakRssKiB": 1093868,
+        "weather": {
+          "entry-ready": {
+            "rain": 0,
+            "visible": false
+          },
+          "full-speed-first-person": {
+            "rain": 0,
+            "visible": false
+          },
+          "fatal-impact-first-person": {
+            "rain": 0,
+            "visible": false
+          }
+        },
+        "rainPreparation": null,
+        "entry": {
+          "loadingMarkAt": 409.6,
+          "firstUncoveredFrame": {
+            "render": 16,
+            "at": 11314.6,
+            "finishedAt": 11323.8
+          },
+          "entryReadyObservedFrame": {
+            "render": 16,
+            "at": 11314.6,
+            "finishedAt": 11323.8
+          },
+          "firstUncoveredDelayMs": 10905.0,
+          "firstUncoveredCompletedDelayMs": 10914.2,
+          "coveredFramesBeforeReveal": 15,
+          "allPriorFramesCovered": true,
+          "allPriorFramesConnected": true,
+          "preRevealLongTasks": {
+            "count": 8,
+            "totalMs": 5902,
+            "maxMs": 2634
+          }
+        },
+        "headPreparation": {
+          "count": 6,
+          "allCreatedInWorldLoadingForCanvasBeforeReveal": true,
+          "creationAndUseRecords": [
+            {
+              "program": "r321",
+              "mesh": "HAIR_HAIR20",
+              "material": "MAT_Hair",
+              "createdAt": 6445,
+              "firstCanvasUseAt": 31570.3,
+              "firstCanvasUsePhase": "fatal-impact-destruction"
+            },
+            {
+              "program": "r322",
+              "mesh": "HEAD_FACE4_GEO",
+              "material": "MAT_SkinFace",
+              "createdAt": 6446.6,
+              "firstCanvasUseAt": 31570.4,
+              "firstCanvasUsePhase": "fatal-impact-destruction"
+            },
+            {
+              "program": "r324",
+              "mesh": "HEAD_FACE4_GEO_2",
+              "material": "MAT_LashBrow",
+              "createdAt": 6452.9,
+              "firstCanvasUseAt": 31570.6,
+              "firstCanvasUsePhase": "fatal-impact-destruction"
+            },
+            {
+              "program": "r325",
+              "mesh": "HEAD_FACE4_GEO_3",
+              "material": "MAT_Details",
+              "createdAt": 6457.1,
+              "firstCanvasUseAt": 31570.6,
+              "firstCanvasUsePhase": "fatal-impact-destruction"
+            },
+            {
+              "program": "r326",
+              "mesh": "HEAD_FACE4_GEO_4",
+              "material": "MAT_Cornea",
+              "createdAt": 6458.6,
+              "firstCanvasUseAt": 31584.9,
+              "firstCanvasUsePhase": "fatal-impact-destruction"
+            },
+            {
+              "program": "r327",
+              "mesh": "HEAD_FACE4_GEO_4",
+              "material": "MAT_Cornea",
+              "createdAt": 6462.5,
+              "firstCanvasUseAt": 31585.1,
+              "firstCanvasUsePhase": "fatal-impact-destruction"
+            }
+          ],
+          "nativePreparationDurationMeasured": false
+        },
+        "firstFatalPass": {
+          "id": 25,
+          "render": 30,
+          "fullDurationMs": 44,
+          "submissionMs": 43.9,
+          "finishCallMs": 0.1,
+          "sceneCallbackDurationMs": 41.6,
+          "markToFirstRenderMs": 631.3,
+          "markToFinishedCallbackMs": 672.9,
+          "infoLogMs": 0,
+          "newProgramCount": 0,
+          "newActorProgramCount": 0,
+          "newMaterialCount": 0,
+          "before": {
+            "geometries": 193,
+            "textures": 49,
+            "programs": 56
+          },
+          "after": {
+            "geometries": 250,
+            "textures": 51,
+            "programs": 56
+          },
+          "newDrawGroups": {
+            "actor": 0,
+            "vehicle": 54,
+            "world": 4,
+            "other": 0
+          }
+        },
+        "firstFatalUploads": {
+          "bufferData": {
+            "calls": 623,
+            "ms": 2.2,
+            "maxMs": 0.6,
+            "bytes": 985684
+          },
+          "bufferSubData": {
+            "calls": 3,
+            "ms": 0,
+            "maxMs": 0,
+            "bytes": 14080
+          },
+          "texSubImage2D": {
+            "calls": 3,
+            "ms": 8.6,
+            "maxMs": 7.3,
+            "bytes": 0,
+            "sourceViewBytes": 6400
+          }
+        },
+        "continuity": {
+          "priorFrames": 29,
+          "recoveryFrames": 65,
+          "priorRenderedModes": [
+            "FIRST_PERSON"
+          ],
+          "returnedMode": "FIRST_PERSON",
+          "sameSceneCameraRosterDriversAvatar": true,
+          "allRecoveryFramesConnectedUncoveredNotLoading": true,
+          "realGestures": [
+            {
+              "kind": "mouse",
+              "orbitDistance": 4.861814718546639,
+              "lookDistance": 0.8649782819042197,
+              "motion": 8.568899999999502
+            },
+            {
+              "kind": "touch",
+              "orbitDistance": 7.148807128718792,
+              "lookDistance": 1.1804355697967497,
+              "motion": 9.21039999999951
+            }
+          ]
+        },
+        "scenery": {
+          "beforeMeshes": 7,
+          "afterMeshes": 7,
+          "beforeSlots": 5702,
+          "afterSlots": 5702,
+          "retainedMeshes": 7,
+          "geometryAndSlotParity": true,
+          "authoredWrites": {
+            "matrices": 34,
+            "colors": 0
+          }
+        },
+        "resources": {
+          "afterImpact": 1,
+          "duringFatalPhase": 0,
+          "codeOrModelAfterImpact": 0,
+          "faviconsAfterImpact": 1
+        },
+        "fatalPhaseCadence": {
+          "frames": 12,
+          "frameGapMs": {
+            "count": 11,
+            "p50": 595.1,
+            "p95": 1121.6,
+            "max": 1121.6
+          },
+          "heartbeatGapMs": {
+            "count": 11,
+            "p50": 600,
+            "p95": 1116.6,
+            "max": 1116.6
+          },
+          "longTasks": {
+            "count": 1,
+            "totalMs": 56,
+            "maxMs": 56
+          }
+        }
+      },
+      "forcedRain": {
+        "reportSha256": "f57848a7e0297034c86ea4d790afcdc0112dcb570d54ae63ca50b8f1217124db",
+        "summarySha256": "4de4bf9e6a9dd91b77c9f861552794b4638c623c7713ef80d547aef76563c191",
+        "rainBeforeImpact": true,
+        "completed": true,
+        "caseCount": 8,
+        "errors": [],
+        "console": [],
+        "deviations": [],
+        "crashed": false,
+        "contextLossEvents": 0,
+        "browserExit": {
+          "code": 0,
+          "signal": null,
+          "intentional": true
+        },
+        "browserPeakRssKiB": 1071744,
+        "weather": {
+          "entry-ready": {
+            "rain": 0,
+            "visible": false
+          },
+          "full-speed-first-person": {
+            "rain": 1,
+            "visible": true
+          },
+          "fatal-impact-first-person": {
+            "rain": 1,
+            "visible": true
+          }
+        },
+        "rainPreparation": {
+          "render": 22,
+          "mode": "FIRST_PERSON",
+          "weather": {
+            "rain": 1,
+            "visible": true
+          }
+        },
+        "entry": {
+          "loadingMarkAt": 391.6,
+          "firstUncoveredFrame": {
+            "render": 17,
+            "at": 10916.5,
+            "finishedAt": 10928.9
+          },
+          "entryReadyObservedFrame": {
+            "render": 18,
+            "at": 10933.6,
+            "finishedAt": 10945.4
+          },
+          "firstUncoveredDelayMs": 10524.9,
+          "firstUncoveredCompletedDelayMs": 10537.3,
+          "coveredFramesBeforeReveal": 16,
+          "allPriorFramesCovered": true,
+          "allPriorFramesConnected": true,
+          "preRevealLongTasks": {
+            "count": 7,
+            "totalMs": 5941,
+            "maxMs": 2397
+          }
+        },
+        "headPreparation": {
+          "count": 6,
+          "allCreatedInWorldLoadingForCanvasBeforeReveal": true,
+          "creationAndUseRecords": [
+            {
+              "program": "r321",
+              "mesh": "HAIR_HAIR20",
+              "material": "MAT_Hair",
+              "createdAt": 6029.5,
+              "firstCanvasUseAt": 34777.5,
+              "firstCanvasUsePhase": "fatal-impact-destruction"
+            },
+            {
+              "program": "r322",
+              "mesh": "HEAD_FACE4_GEO",
+              "material": "MAT_SkinFace",
+              "createdAt": 6031.3,
+              "firstCanvasUseAt": 34777.5,
+              "firstCanvasUsePhase": "fatal-impact-destruction"
+            },
+            {
+              "program": "r324",
+              "mesh": "HEAD_FACE4_GEO_2",
+              "material": "MAT_LashBrow",
+              "createdAt": 6034.3,
+              "firstCanvasUseAt": 34777.7,
+              "firstCanvasUsePhase": "fatal-impact-destruction"
+            },
+            {
+              "program": "r325",
+              "mesh": "HEAD_FACE4_GEO_3",
+              "material": "MAT_Details",
+              "createdAt": 6035.7,
+              "firstCanvasUseAt": 34777.7,
+              "firstCanvasUsePhase": "fatal-impact-destruction"
+            },
+            {
+              "program": "r326",
+              "mesh": "HEAD_FACE4_GEO_4",
+              "material": "MAT_Cornea",
+              "createdAt": 6041.9,
+              "firstCanvasUseAt": 34794.5,
+              "firstCanvasUsePhase": "fatal-impact-destruction"
+            },
+            {
+              "program": "r327",
+              "mesh": "HEAD_FACE4_GEO_4",
+              "material": "MAT_Cornea",
+              "createdAt": 6043.3,
+              "firstCanvasUseAt": 34794.6,
+              "firstCanvasUsePhase": "fatal-impact-destruction"
+            }
+          ],
+          "nativePreparationDurationMeasured": false
+        },
+        "firstFatalPass": {
+          "id": 24,
+          "render": 35,
+          "fullDurationMs": 40,
+          "submissionMs": 40,
+          "finishCallMs": 0,
+          "sceneCallbackDurationMs": 38.6,
+          "markToFirstRenderMs": 575.1,
+          "markToFinishedCallbackMs": 613.7,
+          "infoLogMs": 0,
+          "newProgramCount": 0,
+          "newActorProgramCount": 0,
+          "newMaterialCount": 0,
+          "before": {
+            "geometries": 195,
+            "textures": 50,
+            "programs": 59
+          },
+          "after": {
+            "geometries": 252,
+            "textures": 52,
+            "programs": 59
+          },
+          "newDrawGroups": {
+            "actor": 0,
+            "vehicle": 54,
+            "world": 4,
+            "other": 0
+          }
+        },
+        "firstFatalUploads": {
+          "bufferData": {
+            "calls": 623,
+            "ms": 1.7,
+            "maxMs": 0.1,
+            "bytes": 985684
+          },
+          "bufferSubData": {
+            "calls": 3,
+            "ms": 0,
+            "maxMs": 0,
+            "bytes": 14080
+          },
+          "texSubImage2D": {
+            "calls": 4,
+            "ms": 6.6,
+            "maxMs": 5.3,
+            "bytes": 0,
+            "sourceViewBytes": 268544
+          }
+        },
+        "continuity": {
+          "priorFrames": 34,
+          "recoveryFrames": 64,
+          "priorRenderedModes": [
+            "FIRST_PERSON"
+          ],
+          "returnedMode": "FIRST_PERSON",
+          "sameSceneCameraRosterDriversAvatar": true,
+          "allRecoveryFramesConnectedUncoveredNotLoading": true,
+          "realGestures": [
+            {
+              "kind": "mouse",
+              "orbitDistance": 4.7515279908620345,
+              "lookDistance": 0.8452571575498461,
+              "motion": 9.199899999999673
+            },
+            {
+              "kind": "touch",
+              "orbitDistance": 7.320250555618924,
+              "lookDistance": 1.193396866767352,
+              "motion": 9.068199999999763
+            }
+          ]
+        },
+        "scenery": {
+          "beforeMeshes": 7,
+          "afterMeshes": 7,
+          "beforeSlots": 5702,
+          "afterSlots": 5702,
+          "retainedMeshes": 7,
+          "geometryAndSlotParity": true,
+          "authoredWrites": {
+            "matrices": 34,
+            "colors": 0
+          }
+        },
+        "resources": {
+          "afterImpact": 1,
+          "duringFatalPhase": 0,
+          "codeOrModelAfterImpact": 0,
+          "faviconsAfterImpact": 1
+        },
+        "fatalPhaseCadence": {
+          "frames": 12,
+          "frameGapMs": {
+            "count": 11,
+            "p50": 599,
+            "p95": 1147.8,
+            "max": 1147.8
+          },
+          "heartbeatGapMs": {
+            "count": 11,
+            "p50": 600,
+            "p95": 1149.9,
+            "max": 1149.9
+          },
+          "longTasks": {
+            "count": 1,
+            "totalMs": 52,
+            "maxMs": 52
+          }
+        }
+      }
+    },
+    "limits": [
+      "Controlled transport/health replay with real scene and input; not an authenticated Rapier wall-impact or physical-device crash test.",
+      "Chromium SwiftShader, DPR0.5, sync_gpu enabled, shadows disabled; one sample per condition and no device-FPS claim.",
+      "Entry timings and long tasks describe the whole entry. Native preparation calls occur outside captured render passes, so their duration is not measured.",
+      "Program creation before reveal plus no fatal initialization waits verifies the intended mechanism; it does not measure GPU readiness or presentation latency independently.",
+      "Fourteen optional private scenery assets are absent. Map, BRZ, hero and fixture hashes match the baseline.",
+      "Candidate incorporates upstream main changes as listed in compiled input differences; comparison is not a runtime-only one-file experiment.",
+      "Default is dry at full-speed/fatal snapshots; forced-rain is1.0 there. Weather continues to evolve, and this is not matched to the old local0.58-rain capture.",
+      "Native GL API CPU wall timing may include synchronization; observer coverage and capped owner/upload lists are not exhaustive GPU profiling.",
+      "Remaining weather and confirmed-return stalls are separate findings. First-fatal improvement does not establish that all gameplay stutter is resolved."
+    ]
+  },
+  "remainingFindings": {
+    "directlyAttributed": {
+      "condition": "forcedRain",
+      "phase": "alive-before-impact",
+      "render": 26,
+      "pass": 7,
+      "mesh": "storm-lightning",
+      "source": "frontend/src/world/StormLightning.tsx",
+      "program": "r1609",
+      "outerRendererMs": 2274.0,
+      "sceneCallbackMs": 2273.0,
+      "drawMs": 2263.8,
+      "programInfoLogMs": 1863.8,
+      "shaderInfoLogMs": 399.3,
+      "combinedInfoLogMs": 2263.1,
+      "finishMsAtRecordedResolution": 0,
+      "bufferDataBytes": 140,
+      "interpretation": "First-use canvas program initialization during an actual lightning strike; separate from the prepared head programs."
+    },
+    "registryCorrelationsWithoutNativeBreakdown": [
+      {
+        "condition": "default",
+        "phase": "defeat-mouse-orbit",
+        "render": 47,
+        "sceneCallbackMs": 1588.7,
+        "mesh": "world-rain",
+        "newCanvasProgram": "r2851",
+        "creationToRecordedUseMs": 1570.3
+      },
+      {
+        "condition": "default",
+        "phase": "confirmed-recovery-1",
+        "render": 91,
+        "sceneCallbackMs": 919.4,
+        "mesh": "world-rain",
+        "newOffscreenProgram": "r2852",
+        "creationToRecordedUseMs": 901.0
+      },
+      {
+        "condition": "forcedRain",
+        "phase": "rain-preparation",
+        "render": 20,
+        "sceneCallbackMs": 2303.3,
+        "mesh": "world-rain",
+        "newOffscreenProgram": "r1598",
+        "newCanvasProgram": "r1599",
+        "offscreenCreationToRecordedUseMs": 2277.4,
+        "canvasCreationToRecordedUseMs": 2.9
+      }
+    ],
+    "nextMeasurement": "Add bounded detailed native-call windows for rain-preparation, defeat-mouse-orbit and confirmed-recovery-1 with the same runtime, quality and recovery policy. Registry timing alone is not a measured native info-log breakdown.",
+    "cadenceLimit": "Fatal-phase median frame/RAF gaps near 600 ms remain a separate unassigned scheduling/presentation issue. No phone frame-rate or all-freezes-resolved claim."
+  },
+  "localValidation": {
+    "runtimeRevision": "b183a92e0d9d57306570863e8e4c11f58550623e",
+    "focusedTests": {
+      "workingDirectory": "frontend",
+      "command": "node --test --test-concurrency=1 tests/world-entry-gl-probe.test.mjs tests/driver-head-preparation.test.mjs tests/world-entry-driver-shaders.test.mjs tests/local-hero-seat.test.mjs tests/world-entry-readiness.test.mjs tests/garage-world-reveal.test.mjs",
+      "passed": 55,
+      "failed": 0
+    },
+    "typecheck": {
+      "command": "npm --prefix frontend run typecheck",
+      "passed": true
+    },
+    "focusedEslint": {
+      "passed": true,
+      "files": 8
+    },
+    "independentReview": "Installed Three 0.181.2 native compiler/program paths and scene/resource ownership reviewed; internal cache APIs require rechecking on renderer upgrades."
+  }
+}

@@ -1,0 +1,307 @@
+use super::*;
+
+// Kept in the saved system map only. A later startup leaves deliberate removals alone.
+const HELD_MOORINGS: &str = "staging_marina_unregistered_moorings";
+const MOORINGS_KEY: &str = "staging_marina_moorings_revision";
+
+impl World {
+    pub(super) fn regional_flight_practice(&self) -> bool {
+        self.map == "binational_practice" && self.mode == Some(crate::alpha::Mode::Sandbox)
+    }
+}
+
+pub(super) fn collection_enabled() -> Result<bool, serde_json::Error> {
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Marina {
+        collection_enabled: bool,
+    }
+    let marina: Marina = serde_json::from_str(include_str!("../assets/staging-marina-layout.json"))?;
+    Ok(marina.collection_enabled)
+}
+
+fn collection_piece(id: &str) -> bool {
+    id.starts_with("stage-marina-")
+}
+
+fn collection_mooring(row: &Value) -> bool {
+    row["piece"].as_str().is_some_and(collection_piece)
+}
+
+impl Server {
+    pub(super) fn staging_craft_available(&self, id: &str) -> bool {
+        self.marina_collection_enabled || !collection_piece(id)
+    }
+
+    /// Install the shared staging playtest as a durable saved world. Allocate
+    /// once through the normal world ID registry and keep user worlds intact.
+    pub(crate) async fn ensure_staging_marina(&self) -> Result<(), String> {
+        if !self.private_staging {
+            return Ok(());
+        }
+        let mut data = self.data.lock().await;
+        let capacity = crate::career_course::race_capacity("harbor_loop");
+        if let Some(world) = data.worlds.values().find(|world| world.is_staging_marina()) {
+            let world_id = world.id;
+            let saved = data.authored.documents.get(&world_id)
+                .ok_or("The saved Harbor Flight & Marina document is missing.")?;
+            let installed = saved[MOORINGS_KEY].as_u64().unwrap_or(0);
+            let target = if self.marina_collection_enabled { 2 } else { 1 };
+            let needs_moorings = installed < target
+                || (!self.marina_collection_enabled && (installed == 2 || saved
+                    .pointer("/authored_layout/objects").and_then(Value::as_array)
+                    .is_some_and(|rows| rows.iter().any(collection_mooring))));
+            let needs_course = crate::career_course::needs_install(saved);
+            if !needs_moorings && !needs_course && world.max_players >= capacity { return Ok(()); }
+            let previous = data.clone();
+            if needs_moorings || needs_course {
+                let mut updated = saved.clone();
+                if needs_course { crate::career_course::install(&mut updated)?; }
+                if needs_moorings {
+                    install_moorings(&mut updated, &marina_fragment()?, self.marina_collection_enabled)?;
+                } else {
+                    validate_marina(&updated)?;
+                }
+                data.authored.documents.insert(world_id, updated);
+            }
+            if let Some(world) = data.worlds.get_mut(&world_id) {
+                world.max_players = world.max_players.max(capacity);
+            }
+            drop(data);
+            return self.commit(previous).await;
+        }
+        if data.worlds.len() >= 256 {
+            return Err("No saved world slot is available for Harbor Flight & Marina.".into());
+        }
+        let previous = data.clone();
+        let document = marina_document(self.marina_collection_enabled)?;
+        let world_id = data.next_world;
+        data.next_world += 1;
+        data.worlds.insert(
+            world_id,
+            World {
+                id: world_id,
+                name: STAGING_MARINA_NAME.into(),
+                map: "harbor_loop".into(),
+                owner_id: None,
+                listed: true,
+                max_players: capacity,
+                password_hash: None,
+                invite_code: id(),
+                mode: None,
+                tire_thermals: false,
+            },
+        );
+        data.authored.documents.insert(world_id, document);
+        drop(data);
+        self.commit(previous).await?;
+        println!("Saved private staging world {STAGING_MARINA_NAME} ({world_id})");
+        Ok(())
+    }
+
+    pub(super) async fn change_kayak_seat(&self, player: &str, request: &Value, board: bool) -> Result<Value, String> {
+        if !self.private_staging || !self.marina_collection_enabled { return Err("Kayak seats are available in the staging marina.".into()); }
+        self.actor(player).await?;
+        let connection = self.connections.lock().await.get(player).cloned().ok_or("Connection closed.")?;
+        let world_id = connection.world_id.filter(|id| request["world_id"].as_u64() == Some(*id as u64))
+            .ok_or("Join Harbor Flight & Marina to change kayak seats.")?;
+        if !self.data.lock().await.worlds.get(&world_id).is_some_and(World::is_staging_marina) {
+            return Err("Kayak seats are available in Harbor Flight & Marina.".into());
+        }
+        let runtime = self.runtime(player).await?;
+        let mut room = runtime.lock().await;
+        if board {
+            let helm = request["helm"].as_str().ok_or("Choose a nearby tandem kayak.")?;
+            room.board_kayak(player, helm)?;
+        } else if !room.game.kayak_bows.values().any(|bow| bow == player) {
+            return Err("You are not in a bow seat.".into());
+        } else {
+            room.clear_kayak_seat(player);
+        }
+        connection.input_tx.send_replace(None);
+        Ok(json!({"world_id":world_id,"boarded":board}))
+    }
+
+    pub(super) async fn select_staging_craft(
+        &self,
+        player: &str,
+        request: &Value,
+    ) -> Result<Value, String> {
+        if !self.private_staging {
+            return Err("The fleet is available in private staging.".into());
+        }
+        let actor = self.actor(player).await?;
+        let connection = self
+            .connections
+            .lock()
+            .await
+            .get(player)
+            .cloned()
+            .ok_or("Your connection closed.")?;
+        let world_id = request["world_id"]
+            .as_u64()
+            .and_then(|id| usize::try_from(id).ok())
+            .filter(|id| Some(*id) == connection.world_id)
+            .ok_or("Join your fleet world before choosing a craft.")?;
+        let (regional, claim) = {
+            let data = self.data.lock().await;
+            let world = data.worlds.get(&world_id).ok_or("Fleet world closed.")?;
+            if !world.is_staging_marina() && !world.regional_flight_practice() {
+                return Err("Choose Harbor Flight & Marina or the regional practice world.".into());
+            }
+            let regional = world.regional_flight_practice();
+            let claim = if regional {
+                None
+            } else {
+                super::marina_hauling::active_claim(data.profile(&actor)?, player)
+            };
+            (regional, claim)
+        };
+        let requested = request["vehicle"].as_str().ok_or("Choose a fleet craft.")?;
+        if !self.staging_craft_available(requested) {
+            return Err("Choose an installed marina craft.".into());
+        }
+        let config = crate::vehicle_setup::staging_fleet_config(requested)
+            .ok_or("Choose an available fleet vehicle.")?;
+        let runway = if regional && requested == crate::naval::REGIONAL_RIB {
+            if request.get("runway_id").is_some() { return Err("Launch the Harbor RIB from its marina berth.".into()); }
+            None
+        } else if regional {
+            if !config.is_aircraft() { return Err("Select a regional aircraft or the Harbor RIB.".into()); }
+            Some(request["runway_id"].as_str().filter(|id| matches!(*id,
+                "regional-runway-san" | "regional-runway-myf" | "regional-runway-sdm" | "regional-runway-tij"))
+                .ok_or("Select a regional departure runway.")?)
+        } else { None };
+        let runtime = self.runtime(player).await?;
+        let driver = self.saved_driver(player).await;
+        let mut room = runtime.lock().await;
+        if room.club.team_race.as_ref().is_some_and(|heat| heat.holds_grid(player) || heat.driving(player)) {
+            return Err("Finish or leave your team race before changing vehicles.".into());
+        }
+        room.physics.check_construction_claim(player, requested)?;
+        let entity = room
+            .game
+            .entities
+            .get(player)
+            .ok_or("Join the marina before spawning.")?;
+        if runway.is_none() && entity.vehicle_id.as_deref() == Some(requested)
+            && room.physics.vehicles.contains_key(player)
+        {
+            if let Some(claim) = claim { room.physics.claim_haul(claim); }
+            return Ok(json!({"world_id":world_id,"vehicle":requested}));
+        }
+        let team = entity.team;
+        let handle = room
+            .physics
+            .launch_staging_craft(player, requested, team.as_str(), config, runway)?;
+        if let Some(claim) = claim.filter(|_| room.physics.hauling_operator(player)) {
+            room.physics.claim_haul(claim);
+        } else {
+            room.physics.release_haul(player);
+        }
+        room.clear_kayak_seat(player);
+        connection.input_tx.send_replace(None);
+        room.game.attach_body(player, handle);
+        room.game.set_vehicle_id(player, requested);
+        if let Some(entity) = room.game.entities.get_mut(player) {
+            entity.last_packet = None;
+            entity.driver = Some(driver);
+            entity.appearance = Default::default();
+        }
+        let room = &mut *room;
+        room.game
+            .broadcast_vehicle_config(player, &room.physics.vehicles[player]);
+        let _ = connection.tx.send(
+            json!({"type":"vehicle_changed","player_id":player,"vehicle":requested}).to_string(),
+        );
+        Ok(json!({"world_id":world_id,"vehicle":requested}))
+    }
+}
+
+fn marina_fragment() -> Result<Value, String> {
+    serde_json::from_str(include_str!("../assets/staging-marina-layout.json"))
+        .map_err(|error| format!("Invalid staging marina definition: {error}"))
+}
+
+fn install_moorings(map: &mut Value, fragment: &Value, collection_enabled: bool) -> Result<(), String> {
+    let installed = map[MOORINGS_KEY].as_u64().unwrap_or(0);
+    // A rollback of a previously active catalog keeps the saved placements and deliberate removals.
+    // Only authored_layout.objects creates colliders. Restore these exact rows if the catalog returns.
+    let held = map.as_object_mut().and_then(|m| m.remove(HELD_MOORINGS));
+    let objects = map.pointer_mut("/authored_layout/objects").and_then(Value::as_array_mut)
+        .ok_or("The staging marina has no authored objects.")?;
+    let target = if collection_enabled { 2 } else { 1 };
+    for (revision, source) in [
+        (1, &fragment["mooredObjects"]),
+        (2, held.as_ref().unwrap_or(&fragment["collectionMoorings"])),
+    ] {
+        if installed >= revision || revision > target {
+            continue;
+        }
+        for mooring in source.as_array().ok_or("Missing marina moorings.")? {
+            let id = mooring["id"].as_str().ok_or("Missing marina mooring ID.")?;
+            if !objects.iter().any(|object| object["id"] == id) {
+                objects.push(mooring.clone());
+            }
+        }
+    }
+    if !collection_enabled {
+        let had_collection = held.is_some() || installed >= 2 || objects.iter().any(collection_mooring);
+        let mut paused = held.and_then(|value| value.as_array().cloned()).unwrap_or_default();
+        objects.retain(|object| {
+            if collection_mooring(object) {
+                paused.retain(|stored| stored["id"] != object["id"]);
+                paused.push(object.clone());
+                return false;
+            }
+            true
+        });
+        if had_collection {
+            map[HELD_MOORINGS] = Value::Array(paused);
+        }
+    }
+    validate_marina(map)?;
+    map[MOORINGS_KEY] = json!(target);
+    Ok(())
+}
+
+fn validate_marina(map: &Value) -> Result<(), String> {
+    let definition = serde_json::from_value(map.clone()).map_err(|error| format!("Invalid staging marina: {error}"))?;
+    crate::world::block_colliders::validate_block_collider_file(definition)
+        .map(|_| ())
+        .map_err(|error| format!("Invalid staging marina: {error}"))
+}
+
+fn marina_document(collection_enabled: bool) -> Result<Value, String> {
+    let invalid =
+        |_: serde_json::Error| "The staging marina map definition is invalid.".to_string();
+    let mut map: Value =
+        serde_json::from_str(include_str!("../assets/blocks/harbor_loop_colliders.json"))
+            .map_err(invalid)?;
+    let fragment = marina_fragment()?;
+    let layout = &mut map["authored_layout"];
+    let objects = layout["objects"]
+        .as_array_mut()
+        .ok_or("Harbor Loop has no authored layout.")?;
+    if let Some(pad) = objects
+        .iter_mut()
+        .find(|object| object["id"] == "harbor-helipad")
+    {
+        pad["name"] = fragment["helipadLabel"].clone();
+    }
+    objects.extend(
+        fragment["objects"]
+            .as_array()
+            .ok_or("The marina launch objects are missing.")?
+            .iter()
+            .cloned(),
+    );
+    layout["title"] = json!(STAGING_MARINA_NAME);
+    crate::career_course::install(&mut map)?;
+    install_moorings(&mut map, &fragment, collection_enabled)?;
+    Ok(map)
+}
+
+#[cfg(test)]
+#[path = "staging_fleet_tests.rs"]
+mod fleet_tests;

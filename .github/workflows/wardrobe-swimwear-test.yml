@@ -1,0 +1,19 @@
+name: Test fitted Vesper wardrobe
+on:
+  pull_request:
+    paths:
+      - avenlab-server/src/alpha/character.rs
+      - packages/wardrobe-catalog/swimwear-exports.json
+      - .github/workflows/wardrobe-swimwear-test.yml
+permissions:
+  contents: read
+jobs:
+  saved-wardrobe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Validate saved clothing, layering and dyes
+        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml alpha::character::wardrobe_tests

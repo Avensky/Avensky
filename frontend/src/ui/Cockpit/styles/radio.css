@@ -1,0 +1,374 @@
+/* Radio artwork, shared by the driving HUD and cockpit page. */
+.cockpit-radio {
+  max-width: 540px;
+  margin: 10px auto;
+}
+.radio-display {
+  position: relative;
+  background: #091b22;
+  border: 4px solid #525b65;
+  box-shadow: 0 0 0 1px #070a10;
+  min-height: 118px;
+  padding: 16px;
+  color: #b7e0e4;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+.radio-display strong {
+  font-size: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.radio-display small,
+.radio-display span {
+  font-size: 9px;
+}
+.cockpit-radio[data-compact="true"] {
+  margin: 0;
+}
+.cockpit-radio[data-compact="true"] .radio-display {
+  padding: 2px 44px 2px 3px;
+  min-height: 26px;
+  border: 0;
+  background: #091820;
+  gap: 1px;
+}
+.cockpit-radio[data-compact="true"] .radio-display strong {
+  font-size: 8px;
+  line-height: 1.2;
+}
+.cockpit-radio[data-compact="true"] .radio-display small {
+  font-size: 6px;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.radio-transport {
+  --radio-key-size: 23px;
+  display: flex;
+  justify-content: space-between;
+  gap: 2px;
+  align-items: center;
+  padding: 2px 0;
+  min-width: 0;
+}
+:is(.drive-dock, .cockpit-panel) .cockpit-radio .radio-transport > button {
+  box-sizing: border-box;
+  flex: 0 0 var(--radio-key-size);
+  width: var(--radio-key-size);
+  min-width: var(--radio-key-size);
+  height: var(--radio-key-size);
+  min-height: var(--radio-key-size);
+  aspect-ratio: 1;
+  padding: 1px;
+  border-radius: 50%;
+  font: 11px/1 monospace;
+}
+.radio-volume-dial {
+  flex: 0 0 27px;
+  width: 27px;
+  height: 32px;
+  margin-left: 2px;
+  padding-top: 3px;
+}
+.radio-volume-dial .climate-knob {
+  width: 25px;
+  height: 25px;
+  border-width: 1px;
+}
+.radio-volume-dial .knob-title {
+  display: none;
+}
+.radio-volume-dial .knob-pointer:before {
+  height: 4px;
+}
+.cockpit-radio .radio-volume-dial .climate-knob > button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-color: transparent;
+  background: transparent;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  min-height: 0;
+  min-width: 0;
+  font-size: 8px;
+  border-radius: 50%;
+}
+.radio-volume-dial output {
+  font-size: 5px;
+  bottom: -5px;
+  left: 0;
+  right: 0;
+}
+.radio-display .radio-vehicle-status[data-alert="true"] {
+  color: #ffb76a;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* Power stays reachable while the display is off, independently of minimize.
+   Its state is an indicator;
+   only data-hud-held paints physical contact. */
+.cockpit-radio .radio-display .radio-power {
+  position: absolute;
+  right: 22px;
+  top: 2px;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  padding: 2px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.radio-display:not(:has(.component-minimize)) .radio-power {
+  right: 3px;
+}
+.cockpit-radio[data-powered="false"] .radio-display strong {
+  opacity: .55;
+}
+.radio-power svg {
+  width: 13px;
+  height: 13px;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .drive-dock .radio-display .radio-power {
+    top: 0;
+  }
+}
+
+.radio-display .component-minimize {
+  position: absolute;
+  right: 1px;
+  top: 2px;
+  width: 18px;
+  height: 20px;
+  padding: 0;
+}
+
+.radio-stations {
+  display: grid;
+  max-height: 50dvh;
+  overflow-y: auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 4px;
+  padding: 5px;
+  border: 1px solid var(--app-border, #525b65);
+  background: var(--app-panel, #091b22);
+  color: var(--app-text, #b7e0e4);
+}
+
+.radio-single-row .radio-stations {
+  position: absolute;
+  inset: auto 0 calc(100% + 4px);
+  z-index: 2;
+}
+
+.radio-stations button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.1;
+  min-height: 34px;
+  color: inherit;
+  background: var(--app-raised, #142d36);
+}
+
+.radio-stations button[aria-pressed="true"] {
+  outline: 1px solid var(--app-accent, #b7e0e4);
+  outline-offset: -2px;
+}
+
+.radio-credits {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+
+.radio-credits a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.radio-volume-dial .climate-knob { touch-action:none; user-select:none; }
+.radio-track-dial { margin:0 2px 0 0; }
+.radio-dial-label { position:absolute; inset:0; display:grid; place-items:center; font-size:11px; pointer-events:none; }
+.radio-volume-dial .climate-knob[data-turning=true] { box-shadow:0 0 0 2px #8dd6eb; }
+.song-votes { display:flex; gap:4px; }
+.cockpit-radio .song-votes button { display:flex; align-items:center; justify-content:center; gap:5px; padding:3px; min-width:32px; min-height:32px; color:#bcdbdf; border:0; background:transparent; }
+.cockpit-radio .song-votes button[aria-pressed=true] { color:#ff857f; }
+.cockpit-radio .song-votes button[aria-pressed=true] svg { color:#ffad87; fill:currentColor; }
+.cockpit-radio .song-votes button:first-child[aria-pressed=true] svg { color:#ff5075; }
+.radio-display .song-votes { position:absolute; bottom:5px; right:10px; }
+.cockpit-radio[data-compact=true] .radio-display .song-votes { inset:0 86px 0 auto; gap:0; }
+.cockpit-radio[data-compact=true] .radio-display .song-votes button { min-width:20px; width:20px; min-height:20px; padding:2px; }
+.cockpit-radio[data-compact=true] .radio-display:has(.song-votes) { padding-right:128px; }
+.radio-stations .song-votes,.radio-totals { grid-column:1/-1; }
+.radio-stations .song-votes button { flex:1; }
+.radio-totals { font-size:12px; }
+.radio-totals summary { cursor:pointer; padding:9px 3px; }
+.radio-totals > div { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:8px; padding:6px 2px; border-top:1px solid #ffffff26; }
+.radio-totals > div span:first-child { overflow-wrap:anywhere; }
+
+.radio-totals button { grid-column:1/-1; justify-self:start; }
+.cockpit-panel .radio-volume-dial .climate-knob output { font-size:9px; bottom:-10px; }
+.radio-volume-dial .knob-ring { background:repeating-conic-gradient(#b4dde9 0deg 3deg, transparent 3deg 15deg); mask:radial-gradient(closest-side, transparent 77%, black 80%); }
+
+.radio-display .radio-source-title {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.radio-volume-dial .climate-knob > button svg { width: 54%; height: 54%; pointer-events: none; }
+.radio-volume-dial .knob-pointer, .radio-volume-dial output { pointer-events: none; z-index: 1; }
+.radio-volume-dial [aria-checked="true"] { color: #a9edff; }
+.radio-volume-dial [aria-checked="false"] { color: #e9a470; }
+
+/* The full radio uses the same transport and dial handlers as the driving HUD. */
+.cockpit-radio-page .cockpit-radio {
+  --dial-size: clamp(50px, 14vw, 68px);
+  display: grid;
+  grid-template-columns: var(--dial-size) minmax(0, 1fr) var(--dial-size);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+}
+.cockpit-radio-page .radio-display {
+  min-height: 100px;
+  justify-content: center;
+  text-align: center;
+  gap: 4px;
+  border-width: 1px;
+  padding: 8px;
+  font-family: system-ui, sans-serif;
+}
+.cockpit-radio-page .radio-display strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: calc(clamp(17px, 4.7vw, 22px) * var(--menu-text-scale, 1));
+  line-height: 1.12;
+}
+.cockpit-radio-page .radio-display :is(small,span) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: calc(13px * var(--menu-text-scale, 1));
+}
+.cockpit-radio-page .radio-station {
+  color: var(--app-accent, #9de9ff);
+  font-weight: 700;
+}
+.cockpit-radio-page .radio-volume-dial {
+  width: var(--dial-size);
+  height: calc(var(--dial-size) + 20px);
+  margin: 0;
+  padding: 0;
+}
+.cockpit-radio-page .radio-volume-dial .climate-knob {
+  width: 100%;
+  height: var(--dial-size);
+  color: #dceaf1;
+}
+.cockpit-radio-page .radio-volume-dial .climate-knob > button {
+  --contact-surface: transparent;
+  --contact-border: transparent;
+  --contact-ink: #a9edff;
+}
+.cockpit-radio-page .radio-volume-dial .climate-knob > button[aria-checked=false] { --contact-ink: #ffb76a; }
+.cockpit-radio-page .radio-dial-label { font-size: 24px; }
+.cockpit-radio-page .radio-volume-dial .climate-knob output {
+  bottom: -20px;
+  left: -5px;
+  right: -5px;
+  background: transparent;
+  color: var(--app-text, #effaff);
+  font: 700 11px/1.2 ui-monospace, monospace;
+}
+.cockpit-radio-page .radio-volume-dial output::before { content: "VOL "; }
+.cockpit-radio-page .radio-track-dial output::before { content: "TRK "; }
+.cockpit-radio-page .cockpit-radio > :is(.radio-transport,.song-votes,.radio-stations) {
+  grid-column: 1 / -1;
+}
+.cockpit-radio-page .cockpit-radio .radio-transport {
+  --radio-key-size: 44px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  padding: 0;
+}
+.cockpit-radio-page .cockpit-radio .radio-transport > button {
+  width: 100%;
+  aspect-ratio: auto;
+  border-radius: 3px;
+}
+.cockpit-radio-page .radio-transport svg { display: block; margin: auto; width: 21px; height: 21px; }
+.cockpit-radio-page .radio-transport :is([aria-label="Radio play or pause"],[aria-pressed=true],[aria-expanded=true]) {
+  --contact-border: var(--app-accent, #9de9ff);
+  --contact-ink: var(--app-accent, #9de9ff);
+}
+.cockpit-radio-page .cockpit-radio > .song-votes { justify-content: center; }
+.cockpit-radio-page .cockpit-radio .song-votes button { min-width: 64px; min-height: 44px; }
+.cockpit-radio-page .cockpit-radio :is(button,[role=slider]):focus-visible {
+  outline: 2px solid var(--app-accent, #9de9ff) !important;
+  outline-offset: -2px;
+}
+
+.radio-catalog, .catalog-rows { display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; }
+.radio-catalog .catalog-filters, .radio-catalog .catalog-pager {
+  display: flex; gap: 4px; align-items: center; justify-content: space-between;
+}
+.radio-catalog .catalog-filters button { flex: 1 1 auto; }
+.radio-catalog :is(button,input) {
+  min-width: 0; min-height: 40px; line-height: 1.2; padding: 5px;
+  background: var(--app-raised,#142d36); color: var(--app-text,#dbf6ff);
+  border: 1px solid var(--app-border,#525b65); font-size: 12px;
+}
+.radio-catalog input { font-size: 16px; padding-inline: 8px; }
+.radio-catalog .catalog-pager { font-size: 12px; }
+.radio-catalog :is([aria-current=true],[aria-pressed=true]) {
+  border-color: var(--app-accent,#8cecff); background: #113b4e; color: #fff;
+}
+.radio-catalog .catalog-rows { max-height: clamp(112px,32dvh,290px); overflow-y: auto; touch-action: pan-y; }
+.radio-catalog .catalog-rows button {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 8px;
+  min-height: 48px; text-align: left; padding-inline: 9px; align-items: center;
+}
+.radio-catalog .catalog-rows :is(span,small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.radio-catalog .catalog-rows small { opacity: .8; font-size: 11px; }
+.radio-catalog .catalog-rows b { grid-area: 1 / 2 / 3 / 3; color: #8cecff; font-size: 11px; }
+.radio-catalog .catalog-stations { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 5px; }
+.radio-catalog .catalog-stations select {
+  min-width: 0; min-height: 44px; padding: 6px; font: inherit; font-size: 16px;
+  color: var(--app-text,#dbf6ff); background: var(--app-raised,#142d36);
+  border: 1px solid var(--app-border,#525b65);
+}
+.radio-catalog .catalog-schedule {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+  font-size: 12px;
+  color: #8cecff;
+}
+.radio-catalog .catalog-schedule span { color: #d3e3ee; }

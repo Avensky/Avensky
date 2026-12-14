@@ -1,0 +1,200 @@
+{
+  "scope": "Court Doubles Tennis Dress front only; Vesper matched rig; private staging",
+  "source_base_commit": "b11e13699734da10184784620f2888d022e60075",
+  "environment": "Linux container; Node 24.22.3; headless Chromium with SwiftShader. This is not physical-device performance evidence.",
+  "asset": {
+    "sha256": "55e67238bd008e92cd25972bcf4283716eb718d2d6838a1b93e51978d284b0a2",
+    "size": 12611480,
+    "prior_runtime_sha256": "ed08efc2b1648715f7f6b46ea688cf5d29a6d65c777e5929f4d1d4b8a2490ede",
+    "private_readbacks": "Digest key and dresses/tennis-dress--55e67238bd00.glb both verified by wardrobe_delivery.py send."
+  },
+  "shape": {
+    "modified_base_and_paired_seated_records": 167,
+    "maximum_inward_shift_mm": 14.061705,
+    "x_and_y_unchanged": true,
+    "fold_layer_rays_checked": 9240,
+    "overlapping_layer_pairs_checked": 120,
+    "observed_layer_order_inversions": 0,
+    "affected_triangle_flips": 0
+  },
+  "walking": {
+    "exact_samples": {
+      "takes": 73,
+      "samples": 26107,
+      "penetrations_over_1mm": 0,
+      "worst_p05_gap_mm": 7.894,
+      "worst_p95_area_ratio": 1.12
+    },
+    "intermediate_samples": {
+      "takes": 216,
+      "samples": 77324,
+      "penetrations_over_1mm": 0,
+      "worst_p05_gap_mm": 7.903,
+      "worst_p95_area_ratio": 1.117
+    },
+    "interpolation": "Quaternion slerps at 0.25, 0.5 and 0.75 across 72 adjacent sample pairs; actual runtime nearest-two selector.",
+    "clearance_method": "Posed front triangle centers and posed donor-body BVH; only nearest results within 40 mm are included. The returned distance is explicitly checked because a bounded traversal may return a leaf candidate outside its threshold.",
+    "distortion_ratios": {
+      "exact73": {
+        "foundation": {
+          "edge_p05_p50_p95_max": [
+            0.8080630196512572,
+            0.9858471730847286,
+            1.0838783481501066,
+            1.8529187486416905
+          ],
+          "area_p05_p50_p95_max": [
+            0.7242342721887424,
+            0.9683735207276876,
+            1.088197065574515,
+            1.468264335401035
+          ]
+        },
+        "draped": {
+          "edge_p05_p50_p95_max": [
+            0.8170896821832246,
+            0.9856469855723596,
+            1.0584034366374648,
+            1.2709730480711001
+          ],
+          "area_p05_p50_p95_max": [
+            0.7573630286280298,
+            0.9697590437495055,
+            1.0647188072196567,
+            1.3133420225551031
+          ]
+        }
+      },
+      "holdout216": {
+        "foundation": {
+          "edge_p05_p50_p95_max": [
+            0.8075801644809859,
+            0.9853713745685226,
+            1.0839766196492644,
+            1.8482960732498095
+          ],
+          "area_p05_p50_p95_max": [
+            0.7241613321128991,
+            0.9678076724925306,
+            1.0883607005764755,
+            1.4658462244195243
+          ]
+        },
+        "draped": {
+          "edge_p05_p50_p95_max": [
+            0.81700116048262,
+            0.9850844962933132,
+            1.0584188685062288,
+            1.2708586338388546
+          ],
+          "area_p05_p50_p95_max": [
+            0.7576005902826413,
+            0.9688576876007956,
+            1.0647292138196847,
+            1.3126978778107876
+          ]
+        }
+      }
+    },
+    "cpu_apply_exact_walk": {
+      "frames": 219,
+      "p50_ms": 0.5,
+      "p95_ms": 0.6999999992549419,
+      "max_ms": 1.199999999254942
+    },
+    "cpu_apply_intermediate_run": {
+      "frames": 219,
+      "p50_ms": 0.3999999985098839,
+      "p95_ms": 0.5,
+      "max_ms": 0.8000000007450581
+    },
+    "timing_note": "Each timing sweep applies 219 changing walk samples after warmup; normal updates included. Earlier shipped baseline measured approximately 0.2 ms median / 0.4 ms p95 in this container; final runs measure 0.4\u20130.5 ms median / 0.5\u20130.7 ms p95. No new vertices, parts or runtime solver."
+  },
+  "dyes": {
+    "originalRestored": true,
+    "blueMatchesOutfit": true,
+    "roseMatchesOutfit": true,
+    "blueDiffersFromRose": true
+  },
+  "seated": {
+    "samples": [
+      0,
+      34,
+      68,
+      77
+    ],
+    "positions_vs_restored_max_mm": 1.4093152243898561e-05,
+    "positions_vs_prior_flattened_max_mm": 14.735637919406384,
+    "sample68": {
+      "vertices": {
+        "all": {
+          "vertices": 4409,
+          "position_max_mm": 1.4093152243898561e-05,
+          "morph_contact_normal_max_deg": 24.59530467079905,
+          "world_skinned_normal_max_deg": 22.867289635695627,
+          "world_normal_over_1deg": 32
+        },
+        "front": {
+          "vertices": 780,
+          "position_max_mm": 1.4093152243898561e-05,
+          "morph_contact_normal_max_deg": 24.59530467079905,
+          "world_skinned_normal_max_deg": 22.867289635695627,
+          "world_normal_over_1deg": 32
+        },
+        "envelope": {
+          "vertices": 177,
+          "position_max_mm": 1.4093152243898561e-05,
+          "morph_contact_normal_max_deg": 24.59530467079905,
+          "world_skinned_normal_max_deg": 22.867289635695627,
+          "world_normal_over_1deg": 28
+        },
+        "upper": {
+          "vertices": 2638,
+          "position_max_mm": 0.0,
+          "morph_contact_normal_max_deg": 0.0,
+          "world_skinned_normal_max_deg": 0.0,
+          "world_normal_over_1deg": 0
+        }
+      },
+      "pixels": {
+        "0-cloth": {
+          "different_pixels": 170,
+          "over_8_levels": 5,
+          "mean_absolute_channel_error": 0.0004907161803713528
+        },
+        "0-id": {
+          "different_pixels": 0,
+          "over_8_levels": 0,
+          "mean_absolute_channel_error": 0.0
+        },
+        "60-cloth": {
+          "different_pixels": 1,
+          "over_8_levels": 0,
+          "mean_absolute_channel_error": 8.841732979664014e-07
+        },
+        "60-id": {
+          "different_pixels": 0,
+          "over_8_levels": 0,
+          "mean_absolute_channel_error": 0.0
+        }
+      }
+    },
+    "interpretation": "The envelope compensation preserves the restored ruffled seated geometry, not the old flattened geometry. Contact-normal rotation can differ before the morph. No visible new artifact was seen in these 580x650 captures; exact seated lighting parity is not claimed. Existing seated lap/leg exposure and fold edges remain outside this change."
+  },
+  "checks": {
+    "authoring_unit_tests": 14,
+    "wardrobe_delivery_unit_tests": 11,
+    "game_menu_pose_and_tennis_normal_tests": 11,
+    "focused_wardrobe_preview_tests": 4,
+    "typecheck": "pass",
+    "dye_checks": "pass",
+    "runtime_page_errors": [],
+    "staging_build": "pass",
+    "diff_check": "pass"
+  },
+  "remaining_review": [
+    "Physical phone appearance and performance",
+    "Existing low-arm crease and seated coverage",
+    "Other emotes using standing library and unrelated skirts are unchanged"
+  ]
+}

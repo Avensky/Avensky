@@ -1,0 +1,162 @@
+{
+  "head": "1212bc1c1cf588c7563450c7d26ae4777d6f2bcf",
+  "node": "v24.22.3",
+  "browser": "158.0.8127.0",
+  "fixtureSha256": "65a6461e6fa98166c60fe0f833d8dd3b6b7786c80e627ff35f44d8090770a795",
+  "result": {
+    "threeRevision": "181",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "fixture": "real-brz-authored-garage-lights",
+    "viewport": {
+      "width": 320,
+      "height": 180,
+      "dpr": 1
+    },
+    "configuredPointLights": 48,
+    "dashboardPointLights": 1,
+    "localAssetLoadAndDecodeMs": 833.5,
+    "preparation": [
+      {
+        "optimized": false,
+        "materialMs": 45.199999999953434,
+        "measureBoundsMs": 22.699999999953434,
+        "meshes": 259,
+        "triangles": 204815,
+        "pointLights": 48,
+        "spotLights": 3
+      },
+      {
+        "optimized": true,
+        "materialMs": 6.2999999998137355,
+        "measureBoundsMs": 20.9000000001397,
+        "meshes": 259,
+        "triangles": 204815,
+        "pointLights": 48,
+        "spotLights": 3
+      }
+    ],
+    "comparisons": [
+      {
+        "id": "dark-gloss",
+        "dashboardActive": false,
+        "maxChannelDifference": 0,
+        "differingChannels": 0,
+        "meanChannelDifference": 0,
+        "illuminatedPixels": 10238,
+        "subjectPixels": 14091
+      },
+      {
+        "id": "dark-gloss",
+        "dashboardActive": true,
+        "maxChannelDifference": 0,
+        "differingChannels": 0,
+        "meanChannelDifference": 0,
+        "illuminatedPixels": 10245,
+        "subjectPixels": 14091
+      },
+      {
+        "id": "pale-satin",
+        "dashboardActive": false,
+        "maxChannelDifference": 0,
+        "differingChannels": 0,
+        "meanChannelDifference": 0,
+        "illuminatedPixels": 13987,
+        "subjectPixels": 14091
+      },
+      {
+        "id": "pale-satin",
+        "dashboardActive": true,
+        "maxChannelDifference": 0,
+        "differingChannels": 0,
+        "meanChannelDifference": 0,
+        "illuminatedPixels": 13993,
+        "subjectPixels": 14091
+      },
+      {
+        "id": "red-matte",
+        "dashboardActive": false,
+        "maxChannelDifference": 0,
+        "differingChannels": 0,
+        "meanChannelDifference": 0,
+        "illuminatedPixels": 13911,
+        "subjectPixels": 14091
+      },
+      {
+        "id": "red-matte",
+        "dashboardActive": true,
+        "maxChannelDifference": 0,
+        "differingChannels": 0,
+        "meanChannelDifference": 0,
+        "illuminatedPixels": 13917,
+        "subjectPixels": 14091
+      }
+    ],
+    "sequentialFirstDrawMs": {
+      "baseline": 14235.800000000047,
+      "bounded": 2394.100000000093
+    },
+    "firstDrawScope": "Diagnostic only: baseline draws first, bounded reuses uploaded source textures and warmed shared programs. Not a cold-load before/after comparison.",
+    "preparationScope": "Repeated executions of the same unchanged material-cloning and exact-bound measurement functions; second execution benefits from JIT/source-cache warming. Not an optimization comparison.",
+    "blockingRenderMs": {
+      "baseline": {
+        "samples": 12,
+        "median": 383.60000000009313,
+        "p95": 530.1999999999534,
+        "min": 341.89999999990687,
+        "max": 530.1999999999534
+      },
+      "bounded": {
+        "samples": 12,
+        "median": 325.80000000004657,
+        "p95": 376.39999999990687,
+        "min": 266.30000000004657,
+        "max": 376.39999999990687
+      }
+    },
+    "rawBlockingRenderMs": {
+      "baseline": [
+        376.10000000009313,
+        390.80000000004657,
+        386,
+        383.60000000009313,
+        382.4000000001397,
+        358,
+        343.89999999990687,
+        348.30000000004657,
+        341.89999999990687,
+        483.5999999998603,
+        530.1999999999534,
+        407.19999999995343
+      ],
+      "bounded": [
+        376.39999999990687,
+        340.39999999990687,
+        325.80000000004657,
+        335.69999999995343,
+        305.89999999990687,
+        321.10000000009313,
+        304.5,
+        266.30000000004657,
+        322.5,
+        333,
+        356.70000000018626,
+        310.5
+      ]
+    },
+    "draws": 349,
+    "triangles": 609727,
+    "scope": "Actual BRZ GLB materials and garage fixture lights/environment. Palette comparison hides the room to verify the vehicle mask; timing renders car plus room. Static imported geometry, no hinges, batching, driver, platform, bloom or planar reflection. Render-plus-readback headless/software cost; no physical device FPS or whole-menu latency. Local asset load is not a staging download measurement."
+  },
+  "assets": [
+    {
+      "path": "public/models/vehicles/land/sports-cars/brz/model.glb",
+      "bytes": 18193436,
+      "sha256": "3f6b5f2ebd6c5bbf7f1badfcc6d4d04e4b97d229dcbfe578516a1df0ece06f9d"
+    },
+    {
+      "path": "public/models/world/garage_special.glb",
+      "bytes": 1364240,
+      "sha256": "f4686f981e5c165d03a8bca20628654bb20db50db5cb91ce67e1a5c583d086ce"
+    }
+  ]
+}

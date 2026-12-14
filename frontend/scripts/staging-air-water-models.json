@@ -1,0 +1,394 @@
+[
+  {
+    "url": "/models/staging-air-water/ah-64.glb",
+    "sha256": "72bbfe66bfa8f26ffebaff2f208eb8bc742951a0bd24d0f604e9912edb1e221e",
+    "size": 3334668,
+    "family": "Aircraft",
+    "label": "AH-64 Apache",
+    "placement": {
+      "id": "stage-ah-64",
+      "kind": "aircraft",
+      "origin": [
+        -0.081532,
+        -0.143035,
+        1.712686
+      ],
+      "rawSize": [
+        11.484188,
+        6.050678,
+        14.163162
+      ],
+      "size": [
+        14.352,
+        7.562,
+        17.7
+      ]
+    }
+  },
+  {
+    "url": "/models/staging-air-water/ah-64-detailed.glb",
+    "sha256": "449585a04f628fd0940cf83f44ec9056792219c8a9b7dd9afad69ff389637897",
+    "size": 3881508,
+    "family": "Aircraft",
+    "label": "AH-64 Apache (detailed)",
+    "placement": {
+      "id": "stage-ah-64-detailed",
+      "kind": "aircraft",
+      "origin": [
+        4e-05,
+        0.000124,
+        -1.5e-05
+      ],
+      "rawSize": [
+        0.977883,
+        0.34912,
+        0.979714
+      ],
+      "size": [
+        17.667,
+        6.307,
+        17.7
+      ]
+    }
+  },
+  {
+    "url": "/models/staging-air-water/southwest-737.glb",
+    "sha256": "6114a22e354fcf8b0d54231d13c7349e1ecd9eddd97a25eb436fd7dc4d916d37",
+    "size": 795160,
+    "family": "Aircraft",
+    "label": "Southwest Boeing 737 MAX 8",
+    "placement": {
+      "id": "stage-southwest-737",
+      "kind": "aircraft",
+      "origin": [
+        -0.067055,
+        -5.808599,
+        -3.532055
+      ],
+      "rawSize": [
+        222.927895,
+        73.618019,
+        248.072804
+      ],
+      "size": [
+        35.946,
+        11.87,
+        40.0
+      ]
+    }
+  },
+  {
+    "url": "/models/staging-air-water/rafale-m.glb",
+    "sha256": "dc940155dd9b06b59971ddfb6817be9383f7b97f84d787179f0267e2cf41b058",
+    "size": 3504360,
+    "family": "Aircraft",
+    "label": "Dassault Rafale M",
+    "placement": {
+      "id": "stage-rafale-m",
+      "kind": "aircraft",
+      "origin": [
+        28.834274,
+        -25.323276,
+        -0.0
+      ],
+      "rawSize": [
+        156.143326,
+        62.738275,
+        107.493186
+      ],
+      "size": [
+        15.3,
+        6.148,
+        10.533
+      ]
+    }
+  },
+  {
+    "url": "/models/staging-air-water/f-16.glb",
+    "sha256": "b12b71de41fcf4a57bb60869391a762ac7f0f1f2d3c64e78f3a0f255a2f16fe8",
+    "size": 3360832,
+    "family": "Aircraft",
+    "label": "F-16 Fighting Falcon",
+    "placement": {
+      "id": "stage-f-16",
+      "kind": "aircraft",
+      "origin": [
+        25.935217,
+        -18.87465,
+        4e-06
+      ],
+      "rawSize": [
+        150.919971,
+        51.805852,
+        93.935766
+      ],
+      "size": [
+        15.1,
+        5.183,
+        9.399
+      ]
+    }
+  },
+  {
+    "url": "/models/staging-air-water/iolla.glb",
+    "sha256": "01901e049f5ba174779965b0bd31ab8d98787ea521dba86920d7d28c5554baa5",
+    "size": 1925204,
+    "family": "Boats and ships",
+    "label": "Iolla sailboat",
+    "placement": {
+      "id": "stage-iolla",
+      "kind": "boat",
+      "origin": [
+        0.01,
+        -0.007488,
+        0.0
+      ],
+      "rawSize": [
+        0.225139,
+        0.219796,
+        0.063076
+      ],
+      "size": [
+        9.0,
+        8.786,
+        2.521
+      ]
+    }
+  },
+  {
+    "url": "/models/staging-air-water/fishing-boat-glb.glb",
+    "sha256": "eb79a716489c11ad350d9753b4879c941f38fd2e408f4b39376a054d86042ef7",
+    "size": 7214756,
+    "family": "Boats and ships",
+    "label": "Fishing boat (green hull)",
+    "placement": {
+      "id": "stage-fishing-boat-glb",
+      "kind": "boat",
+      "origin": [
+        -8e-06,
+        1.509156,
+        -0.573517
+      ],
+      "rawSize": [
+        15.698585,
+        11.312366,
+        12.11475
+      ],
+      "size": [
+        15.7,
+        11.313,
+        12.116
+      ]
+    }
+  },
+  {
+    "url": "/models/staging-air-water/fishing-boat-fbx.glb",
+    "sha256": "c9e1f1157e77ac749784ad4502bd14c0eba43781b0e60ccecddc481f614c80f7",
+    "size": 6157892,
+    "family": "Boats and ships",
+    "label": "Fishing boat (wood deck)",
+    "placement": {
+      "id": "stage-fishing-boat-fbx",
+      "kind": "boat",
+      "origin": [
+        -0.001733,
+        -0.013736,
+        -1.760788
+      ],
+      "rawSize": [
+        6.696558,
+        12.150225,
+        15.801632
+      ],
+      "size": [
+        6.696,
+        12.149,
+        15.8
+      ]
+    }
+  },
+  {
+    "url": "/models/staging-air-water/boa-activity-trawler.glb",
+    "sha256": "330746fe91e9394672c9d22e0fa26b9e8ba9a8638664cdb8192c57baab81d4df",
+    "size": 5152304,
+    "family": "Boats and ships",
+    "label": "Trawler Boa Activity G",
+    "placement": {
+      "id": "stage-boa-activity-trawler",
+      "kind": "boat",
+      "origin": [
+        -5e-06,
+        -3.673777,
+        -1.392557
+      ],
+      "rawSize": [
+        46.109251,
+        37.914602,
+        46.385427
+      ],
+      "size": [
+        27.833,
+        22.887,
+        28.0
+      ]
+    },
+    "credit": {
+      "author": "ZapupaNekra",
+      "source": "https://sketchfab.com/3d-models/trawler-boa-activity-g-f371d3fedf104d76bc4ffeb918a41af3",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "changes": "Optimized for staging"
+    }
+  },
+  {
+    "url": "/models/staging-air-water/yacht.glb",
+    "sha256": "0f2bc28ea2d43ac4b3d2328853626fa480b6fb0cd0ae11aa4f80d3b922d5ef80",
+    "size": 1125608,
+    "family": "Boats and ships",
+    "label": "Motor yacht",
+    "placement": {
+      "id": "stage-yacht",
+      "kind": "boat",
+      "origin": [
+        0.000122,
+        -0.102725,
+        1.246617
+      ],
+      "rawSize": [
+        8.207328,
+        15.654417,
+        40.330463
+      ],
+      "size": [
+        8.14,
+        15.526,
+        40.0
+      ]
+    }
+  },
+  {
+    "url": "/models/staging-air-water/frickies-yacht.glb",
+    "sha256": "4f7a68d9a881847ba84d8fdbe7ecbcfff004a8ce5ffffee46519cd076da36057",
+    "size": 8962576,
+    "family": "Boats and ships",
+    "label": "Frickie's Yacht",
+    "placement": {
+      "id": "stage-frickies-yacht",
+      "kind": "boat",
+      "origin": [
+        0.000186,
+        0.024337,
+        0.018456
+      ],
+      "rawSize": [
+        0.438441,
+        0.630126,
+        1.979145
+      ],
+      "size": [
+        8.418,
+        12.099,
+        38.0
+      ]
+    },
+    "credit": {
+      "author": "KurumA",
+      "source": "https://sketchfab.com/3d-models/frickies-yacht-a5b72f2a23cd4e1f9eaf49059606c7a3",
+      "license": "CC-BY-NC-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "changes": "Optimized for staging"
+    }
+  },
+  {
+    "url": "/models/staging-air-water/container-ship.glb",
+    "sha256": "364755d1e35ca3f83c0e8c64325736e7e110579edebc5dc93d56c297e0e3ae4a",
+    "size": 4351012,
+    "family": "Boats and ships",
+    "label": "Container ship",
+    "placement": {
+      "id": "stage-container-ship",
+      "kind": "boat",
+      "origin": [
+        8.495052,
+        1.979244,
+        -0.000134
+      ],
+      "rawSize": [
+        62.844113,
+        11.636698,
+        8.859811
+      ],
+      "size": [
+        160.0,
+        29.627,
+        22.557
+      ]
+    }
+  },
+  {
+    "url": "/models/staging-air-water/celebrity-cruise.glb",
+    "sha256": "d705de7adbba85a9418693ef4446bfbb024086a572dbdd2b9f9895cab94c88a5",
+    "size": 3008732,
+    "family": "Boats and ships",
+    "label": "Celebrity Cruise",
+    "placement": {
+      "id": "stage-celebrity-cruise",
+      "kind": "boat",
+      "origin": [
+        5638.726952,
+        90.377222,
+        1739.006917
+      ],
+      "rawSize": [
+        11591.967972,
+        2222.866648,
+        3522.146824
+      ],
+      "size": [
+        290.0,
+        55.61,
+        88.115
+      ]
+    },
+    "credit": {
+      "author": "Gman The Cruise Dude",
+      "source": "https://sketchfab.com/3d-models/celebrity-cruise-0a14e351a87c476b89b25cc343f924df",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "changes": "Optimized for staging"
+    }
+  },
+  {
+    "url": "/models/staging-air-water/container-pack.glb",
+    "sha256": "1b869e59e9dfe31f88fdd0250c53622a2f0151cea54983f7e180ef2a9f006c03",
+    "size": 12075924,
+    "family": "Dock props",
+    "label": "Shipping container assortment",
+    "placement": {
+      "id": "stage-container-pack",
+      "kind": "cargo",
+      "origin": [
+        -5.954477,
+        -0.03414,
+        9.741643
+      ],
+      "rawSize": [
+        29.775779,
+        8.806559,
+        43.164177
+      ],
+      "size": [
+        28.973,
+        8.569,
+        42.0
+      ]
+    },
+    "credit": {
+      "author": "drcrazzie",
+      "source": "https://sketchfab.com/3d-models/container-pack-0d416a9bcfc14978aa50e80281dfe9a5",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "changes": "Optimized for staging"
+    }
+  }
+]
