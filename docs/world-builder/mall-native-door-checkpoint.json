@@ -1,15 +1,8 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-native-contract-20261214T0127Z",
+  "runId": "mall-ge02-static-partition-20261214T0226Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "workClaim": {
-    "runId": "mall-ge02-static-partition-20261214T0226Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-static-collision-conservation",
-    "leaseExpiresAt": "2026-12-14T03:26:00Z",
-    "worktree": "isolated connector branch; no local Git checkout",
-    "pullRequest": 625
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "1999276c556ef94037a1383e82f932031f7e913ec7154e7b1052ade3432ad0a4",
   "centerAcceptanceChanged": false,
@@ -35,14 +28,65 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "At c190e1048bf1ba0a6f24d8c1d44b49976fa368cb, four ge02_door synthetic native tests passed in three-cities-server job 151330090267, run 49192297131; no live room/asset acceptance.",
-  "next": "Reuse the existing mall decoder and verify exact closed collision conservation before any candidate allocation or cache use.",
-  "releaseGate": "draft; no production call, private asset upload, staging delivery or center acceptance",
+  "testStatus": "Four previous native synthetic tests passed. New partition gate has independently verified real source offline, but new Rust regression awaits exact-head CI. No live acceptance.",
+  "next": "Inspect latest PR #625 exact-head CI and fix any failure. Then implement inactive atomic installation with revision-keyed candidate collision cooking (never original id/size cache), actual all-actor swept obstruction and walking authority; keep registered mall unchanged. Independent GE02 stationery fixture measurements remain open.",
+  "releaseGate": "Draft; no production call, private upload, activation, staging delivery or center gate change.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "d0fb7e0be61111d323b20bf80298ff11d57ee0a2",
+  "implementationRevision": "a98eeb33f7ca616194b8a38ccbb66f12d14d18f3",
   "libraryWrite": {
     "status": "failed",
     "error": "library_upload_replace_failed",
     "fallback": "PR #625 and this repository checkpoint; center acceptance unchanged."
+  },
+  "latestMain": "734b08ea2425db616b4d0e41e6132f7e1406d1a0",
+  "lastCompletedAction": "Confirmed four synthetic native hinge tests at c190e104; added inactive exact closed-state partition verification using original mall decoder and a synthetic regression; independently checked real private candidate's exact ordered closed-face partition against registered original digest.",
+  "evidence": {
+    "previousNativeFixture": {
+      "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
+      "run": 49192297131,
+      "job": 151330090267,
+      "passed": 4,
+      "failed": 0,
+      "kind": "synthetic native fixture; not room gameplay"
+    },
+    "privateOfflinePartition": {
+      "kind": "offline asset geometry",
+      "originalSha256": "508ceaed04251bd3718e7205018cfcd63c0924073d3bbb13b91a791b5c195202",
+      "replacementSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
+      "registeredDescriptorBlob": "ffb1750a078827ce479b3d03caf01aa4242e573f",
+      "sameVertexTables": true,
+      "orderedRetainedFaces": true,
+      "unchangedFloorTriangles": 14316,
+      "unchangedRoofTriangles": 79670,
+      "originalWallTriangles": 345567,
+      "staticWallTriangles": 345543,
+      "transferredTriangles": 24,
+      "closedFloat32CoordinatesExact": true
+    },
+    "newFixture": {
+      "head": "a98eeb33f7ca616194b8a38ccbb66f12d14d18f3",
+      "files": [
+        "avenlab-server/src/world/shopping_mall.rs",
+        "avenlab-server/src/world/shopping_mall_door.rs"
+      ],
+      "status": "authored; native CI not yet confirmed",
+      "run": 49198764017,
+      "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+      "mutationControls": [
+        "floor/roof face order",
+        "wall vertex",
+        "duplicate retained wall face",
+        "invalid index",
+        "role order",
+        "changed leaf geometry",
+        "wrong original descriptor digest"
+      ]
+    }
+  },
+  "coverage": {
+    "accepted": 0,
+    "required": 23,
+    "allGatesPending": true
   }
 }
