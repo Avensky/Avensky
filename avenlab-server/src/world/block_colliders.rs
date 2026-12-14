@@ -356,6 +356,65 @@ pub(crate) struct AuthoredResidencyDelta {
     pub final_colliders: usize,
 }
 
+/// A prewarmed native transition that has not changed admitted ownership yet.
+/// New collision bodies already exist in the shared Rapier world, while the
+/// previously admitted bodies and reader references remain authoritative.
+/// The caller can hold this value while delivery is late, then commit it or
+/// abort it without exposing a collision gap.
+pub(crate) struct AuthoredResidencyPrepared {
+    base_readers: HashMap<String, HashSet<usize>>,
+    base_handles: HashMap<usize, RigidBodyHandle>,
+    next_readers: HashMap<String, HashSet<usize>>,
+    prepared_handles: HashMap<usize, RigidBodyHandle>,
+    added: Vec<usize>,
+    removed: Vec<usize>,
+    retained: Vec<usize>,
+    peak_bodies: usize,
+    peak_colliders: usize,
+}
+
+impl AuthoredResidencyPrepared {
+    fn rollback(
+        &mut self,
+        bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet,
+        island_manager: &mut IslandManager,
+        joints: &mut ImpulseJointSet,
+        multibody_joints: &mut MultibodyJointSet,
+    ) {
+        for (_, handle) in self.prepared_handles.drain() {
+            bodies.remove(handle, island_manager, colliders, joints,
+                multibody_joints, true);
+        }
+    }
+
+    pub(crate) fn abort(
+        mut self,
+        bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet,
+        island_manager: &mut IslandManager,
+        joints: &mut ImpulseJointSet,
+        multibody_joints: &mut MultibodyJointSet,
+    ) {
+        self.rollback(bodies, colliders, island_manager, joints, multibody_joints);
+    }
+}
+
+fn authored_resident_body_matches(
+    object_index: usize,
+    handle: RigidBodyHandle,
+    bodies: &RigidBodySet,
+    colliders: &ColliderSet,
+) -> bool {
+    bodies.get(handle).is_some_and(|body| {
+        body.user_data == (object_index + 1) as u128
+            && !body.colliders().is_empty()
+            && body.colliders().iter().all(|&collider_handle|
+                colliders.get(collider_handle).is_some_and(|collider|
+                    collider.parent() == Some(handle)))
+    })
+}
+
 /// A validated world-space volume owned by one authoritative player or active
 /// entity. Callers include occupied and approach/swept coverage here; camera
 /// visibility is deliberately not an input to native collision residency.
@@ -466,14 +525,13 @@ impl AuthoredObjectResidency {
         self.readers.values().filter(|indices| indices.contains(&object_index)).count()
     }
 
-    /// Reconcile the union required by authoritative readers. Validate the
-    /// complete request first, spawn every addition, and only then evict an
-    /// object after its final reader has left. A selection that cannot produce
-    /// one collision body per source index is rolled back before old support is
-    /// touched.
+    /// Validate and prewarm a new authoritative union without changing the
+    /// admitted reader set. Old support stays owned while the new bodies are
+    /// created. The returned transition can remain pending across a late load,
+    /// then be committed or aborted explicitly.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn reconcile(
-        &mut self,
+    pub(crate) fn prepare(
+        &self,
         layout: &AuthoredLayout,
         readers: impl IntoIterator<Item = (String, Vec<usize>)>,
         bodies: &mut RigidBodySet,
@@ -483,7 +541,7 @@ impl AuthoredObjectResidency {
         multibody_joints: &mut MultibodyJointSet,
         origin: [f32; 3],
         groups: InteractionGroups,
-    ) -> anyhow::Result<AuthoredResidencyDelta> {
+    ) -> anyhow::Result<AuthoredResidencyPrepared> {
         let mut next_readers = HashMap::new();
         for (reader, indices) in readers {
             anyhow::ensure!(!reader.is_empty(), "Authored residency reader ID is empty");
@@ -502,8 +560,8 @@ impl AuthoredObjectResidency {
         let claimed: HashSet<_> = self.readers.values().flatten().copied().collect();
         anyhow::ensure!(current == claimed, "Authored residency ownership is inconsistent");
         for (&object_index, &handle) in &self.handles {
-            anyhow::ensure!(bodies.get(handle).is_some_and(|body|
-                body.user_data == (object_index + 1) as u128),
+            anyhow::ensure!(authored_resident_body_matches(object_index, handle,
+                bodies, colliders),
                 "Authored residency body identity is stale");
         }
 
@@ -543,18 +601,82 @@ impl AuthoredObjectResidency {
             }
         };
 
-        let peak_bodies = bodies.len();
-        let peak_colliders = colliders.len();
-        self.handles.extend(prepared);
-        for object_index in &removed {
+        Ok(AuthoredResidencyPrepared {
+            base_readers: self.readers.clone(),
+            base_handles: self.handles.clone(),
+            next_readers,
+            prepared_handles: prepared,
+            added,
+            removed,
+            retained,
+            peak_bodies: bodies.len(),
+            peak_colliders: colliders.len(),
+        })
+    }
+
+    /// Admit a fully prepared union, then evict bodies after their final
+    /// reference leaves. A stale or damaged preparation is rolled back before
+    /// any previously admitted support is touched.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn commit(
+        &mut self,
+        mut prepared: AuthoredResidencyPrepared,
+        bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet,
+        island_manager: &mut IslandManager,
+        joints: &mut ImpulseJointSet,
+        multibody_joints: &mut MultibodyJointSet,
+    ) -> anyhow::Result<AuthoredResidencyDelta> {
+        let valid = self.readers == prepared.base_readers
+            && self.handles == prepared.base_handles
+            && self.handles.iter().all(|(&object_index, &handle)|
+                authored_resident_body_matches(object_index, handle, bodies, colliders))
+            && prepared.prepared_handles.iter().all(|(&object_index, &handle)|
+                authored_resident_body_matches(object_index, handle, bodies, colliders));
+        if !valid {
+            prepared.rollback(bodies, colliders, island_manager, joints,
+                multibody_joints);
+            anyhow::bail!("Authored residency preparation is stale or damaged");
+        }
+
+        self.handles.extend(prepared.prepared_handles.drain());
+        for object_index in &prepared.removed {
             let handle = self.handles.remove(object_index).expect("validated resident handle");
             let removed_body = bodies.remove(handle, island_manager, colliders, joints,
                 multibody_joints, true);
             debug_assert!(removed_body.is_some());
         }
-        self.readers = next_readers;
-        Ok(AuthoredResidencyDelta { added, removed, retained, peak_bodies,
-            peak_colliders, final_bodies: bodies.len(), final_colliders: colliders.len() })
+        self.readers = prepared.next_readers;
+        Ok(AuthoredResidencyDelta {
+            added: prepared.added,
+            removed: prepared.removed,
+            retained: prepared.retained,
+            peak_bodies: prepared.peak_bodies,
+            peak_colliders: prepared.peak_colliders,
+            final_bodies: bodies.len(),
+            final_colliders: colliders.len(),
+        })
+    }
+
+    /// Synchronous compatibility wrapper for the existing opt-in tests. The
+    /// installed map path still uses its unchanged all-spawn lifecycle.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn reconcile(
+        &mut self,
+        layout: &AuthoredLayout,
+        readers: impl IntoIterator<Item = (String, Vec<usize>)>,
+        bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet,
+        island_manager: &mut IslandManager,
+        joints: &mut ImpulseJointSet,
+        multibody_joints: &mut MultibodyJointSet,
+        origin: [f32; 3],
+        groups: InteractionGroups,
+    ) -> anyhow::Result<AuthoredResidencyDelta> {
+        let prepared = self.prepare(layout, readers, bodies, colliders,
+            island_manager, joints, multibody_joints, origin, groups)?;
+        self.commit(prepared, bodies, colliders, island_manager, joints,
+            multibody_joints)
     }
 }
 
@@ -1009,6 +1131,85 @@ mod authored_map_tests {
         let support = fixture_support(&bodies, &colliders, -8.0, -8.0);
         assert!((support.0 - 14.0).abs() < 0.0001);
         assert_eq!(support.1, 7, "returned bridge keeps original source identity");
+    }
+
+    #[test]
+    fn regional_authored_residency_holds_old_support_during_delayed_prepare_and_abort() {
+        let file = super::super::regional_manifest::fixture();
+        let layout = file.authored_layout.as_ref().unwrap();
+        let (mut bodies, mut colliders, mut islands, mut joints, mut multibody) =
+            regional_residency_sets();
+        let mut residency = AuthoredObjectResidency::default();
+        update_fixture_residency(&mut residency, layout,
+            vec![("west-driver".into(), vec![1, 6])], &mut bodies,
+            &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap();
+        let west = residency.handle(1).unwrap();
+        let bridge = residency.handle(6).unwrap();
+        let west_support = fixture_support(&bodies, &colliders, -48.0, 0.0);
+        let bridge_support = fixture_support(&bodies, &colliders, -8.0, -8.0);
+
+        let pending = residency.prepare(layout,
+            vec![("east-driver".into(), vec![4, 6])], &mut bodies,
+            &mut colliders, &mut islands, &mut joints, &mut multibody,
+            [0.0; 3], InteractionGroups::all()).unwrap();
+        assert_eq!((pending.added.as_slice(), pending.removed.as_slice(),
+            pending.retained.as_slice(),
+            pending.peak_bodies, pending.peak_colliders),
+            ([4].as_slice(), [1].as_slice(), [6].as_slice(), 3, 3));
+        assert_eq!((bodies.len(), colliders.len()), (3, 3),
+            "new support is prewarmed beside the admitted working set");
+        assert!(bodies.iter().any(|(_, body)| body.user_data == 5),
+            "east road keeps original source identity while pending");
+        assert_eq!(residency.handle(1), Some(west));
+        assert_eq!(residency.handle(6), Some(bridge));
+        assert_eq!(residency.handle(4), None,
+            "pending collision is not admitted ownership");
+        assert_eq!(residency.references(6), 1,
+            "reader ownership changes only at commit");
+        assert_eq!(fixture_support(&bodies, &colliders, -48.0, 0.0), west_support);
+        assert_eq!(fixture_support(&bodies, &colliders, -8.0, -8.0), bridge_support);
+
+        pending.abort(&mut bodies, &mut colliders, &mut islands, &mut joints,
+            &mut multibody);
+        assert_eq!((bodies.len(), colliders.len()), (2, 2));
+        assert_eq!(residency.handle(1), Some(west));
+        assert_eq!(residency.handle(6), Some(bridge));
+        assert_eq!(fixture_support(&bodies, &colliders, -48.0, 0.0), west_support);
+        assert_eq!(fixture_support(&bodies, &colliders, -8.0, -8.0), bridge_support,
+            "abandoning a late load leaves the same bridge support admitted");
+
+        let damaged = residency.prepare(layout,
+            vec![("east-driver".into(), vec![4, 6])], &mut bodies,
+            &mut colliders, &mut islands, &mut joints, &mut multibody,
+            [0.0; 3], InteractionGroups::all()).unwrap();
+        let damaged_east = damaged.prepared_handles[&4];
+        bodies.remove(damaged_east, &mut islands, &mut colliders, &mut joints,
+            &mut multibody, true);
+        let error = residency.commit(damaged, &mut bodies, &mut colliders,
+            &mut islands, &mut joints, &mut multibody).unwrap_err();
+        assert!(error.to_string().contains("stale or damaged"));
+        assert_eq!((bodies.len(), colliders.len()), (2, 2));
+        assert_eq!(residency.handle(1), Some(west));
+        assert_eq!(residency.handle(6), Some(bridge));
+        assert_eq!(fixture_support(&bodies, &colliders, -48.0, 0.0), west_support);
+        assert_eq!(fixture_support(&bodies, &colliders, -8.0, -8.0), bridge_support,
+            "failed prewarm validation keeps the previously admitted support");
+
+        let pending = residency.prepare(layout,
+            vec![("east-driver".into(), vec![4, 6])], &mut bodies,
+            &mut colliders, &mut islands, &mut joints, &mut multibody,
+            [0.0; 3], InteractionGroups::all()).unwrap();
+        let committed = residency.commit(pending, &mut bodies, &mut colliders,
+            &mut islands, &mut joints, &mut multibody).unwrap();
+        assert_eq!((committed.added, committed.removed, committed.retained,
+            committed.peak_bodies, committed.final_bodies,
+            committed.peak_colliders, committed.final_colliders),
+            (vec![4], vec![1], vec![6], 3, 2, 3, 2));
+        assert_eq!(residency.handle(1), None);
+        assert!(residency.handle(4).is_some());
+        assert_eq!(residency.handle(6), Some(bridge),
+            "shared bridge body survives the west-to-east handoff");
+        assert_eq!(fixture_support(&bodies, &colliders, -8.0, -8.0), bridge_support);
     }
 
     #[test]
