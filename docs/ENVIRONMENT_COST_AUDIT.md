@@ -990,3 +990,17 @@ node --test scripts/assets/test_horton_model_inventory.mjs scripts/assets/test_b
 At that world revision (map SHA-256 `afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`), 24 Horton storefront placements reference eight LOD0 visual digests. Nine placement bounds touch multiple cells. Zero of the eight assets are listed in the U4 model registry. The report covers the named shops and excludes their separate pavement pads. It reads committed metadata only. Node 24 passed 29 focused tests.
 
 Next Assets test: exercise two readers of one shared storefront definition through the existing model pool using synthetic bytes, including last-reference release and return. Actual decoded texture sharing, draw calls, native collision, and playable cold/warm frame pacing still require runtime evidence.
+
+### Horton storefront shared-resource lifetime
+
+Asset lane parent `5919326c1b08db575f729ef92138685cfcdfd116`. The Horton inventory now emits a versioned digest pairing each LOD0 visual revision with its collider-definition revision and retains the placement IDs using that resource. A focused production-pool test selects the four installed `tricities-cafe` placements from world revision `1ccdf3ae2f3fa3bd66cb9b83f25bfe799a46202e`, substitutes a source-safe synthetic GLB, and gives two readers the same dependency pair.
+
+```sh
+node --test scripts/assets/test_horton_model_inventory.mjs
+(cd frontend && node --test --test-concurrency=1 tests/horton-model-lifetime.test.mjs tests/regional-model-resources.test.mjs)
+node scripts/assets/horton_model_inventory.mjs 1ccdf3ae2f3fa3bd66cb9b83f25bfe799a46202e
+```
+
+All ten focused tests passed on Node 24.24.0. The lifetime test requires one load and one parse for the concurrent readers, retains the decoded resource after the first release, disposes it after the final release, and performs a new load/parse when the resource returns. An otherwise identical visual dependency with a different collider-pair digest receives a separate pool entry. The deterministic report SHA-256 was `5b273df22b87d4e537d2aa951bc960909e17940cef6e0eeecfbd8341817ee4aa`. This is offline synthetic ownership evidence, not U4 registry admission, private-byte delivery, rendered texture sharing, native collision or playable frame pacing. The eight Horton definitions remain outside the finite U4 model registry.
+
+Next Assets test: prepare a source-only U4 dependency candidate receipt for one representative Horton definition without registering or activating it, including exact declared bytes and catalog projection when authorized source metadata is available. The separate cold/warm museum capture still belongs to the capture operator.
