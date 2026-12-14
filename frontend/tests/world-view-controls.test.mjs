@@ -24,7 +24,8 @@ test("world view controls operate the camera and preserve the authored update", 
       server: { middlewareMode: true, hmr: false, ws: false }, esbuild: { jsx: "automatic" },
       resolve: { dedupe: ["react", "react-dom"] },
     });
-    const { WorldViewControls, adjustWorldViewZoom } = await vite.ssrLoadModule("/src/worldBuilder/components/WorldViewControls.tsx");
+    const { WorldViewControls } = await vite.ssrLoadModule("/src/worldBuilder/components/WorldViewControls.tsx");
+    const { adjustWorldViewZoom } = await vite.ssrLoadModule("/src/worldBuilder/components/worldViewInput.ts");
     const { useWorldViewCamera: telemetry, worldViewSnapshot, worldZoomValue } = await vite.ssrLoadModule("/src/worldBuilder/scene/worldViewCamera.ts");
     const { useLayoutStore: layout } = await vite.ssrLoadModule("/src/worldBuilder/state/layoutStore.ts");
     const { useEditorPreferences: preferences } = await vite.ssrLoadModule("/src/worldBuilder/state/editorPreferences.ts");

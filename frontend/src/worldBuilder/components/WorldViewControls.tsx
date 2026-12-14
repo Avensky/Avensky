@@ -1,29 +1,16 @@
 import { useEffect, useRef } from "react";
-import type { MenuAction } from "../../controls/inputRouting";
 import { sendWorldCameraCommand, useWorldViewCamera } from "../scene/worldViewCamera";
 import { useEditorPreferences } from "../state/editorPreferences";
 import { useLayoutStore } from "../state/layoutStore";
 import type { DetailPreference } from "../vehicles/vehicleCatalog";
 import { Icon } from "./EditorArtwork";
 import { WorldButton } from "./WorldEditorChrome";
-
-const ZOOM_ID = "world-view-zoom";
+import { WORLD_VIEW_ZOOM_ID } from "./worldViewInput";
 
 function distanceLabel(value: number | null | undefined) {
   if (value === null || value === undefined || !Number.isFinite(value)) return "—";
   if (Math.abs(value) >= 1000) return `${(value / 1000).toFixed(Math.abs(value) < 10000 ? 1 : 0)} km`;
   return `${value.toFixed(Math.abs(value) < 10 ? 1 : 0)} m`;
-}
-
-/** Controller arrows adjust the focused range; other controls keep the shared focus routing. */
-export function adjustWorldViewZoom(action: MenuAction) {
-  if ((action !== "left" && action !== "right") || typeof document === "undefined") return false;
-  const input = document.activeElement;
-  if (!(input instanceof HTMLInputElement) || input.id !== ZOOM_ID || input.disabled || input.closest("[inert],[hidden]")) return false;
-  const next = Math.max(0, Math.min(100, Number(input.value) + (action === "right" ? 2.5 : -2.5)));
-  input.value = String(next);
-  sendWorldCameraCommand({ type: "zoom-to", zoom: next / 100 });
-  return true;
 }
 
 /** Camera telemetry stays in this small HUD, outside the document/editor render path. */
@@ -80,7 +67,7 @@ export function WorldViewControls({ planOnly = false, hidden, cameraOpen, disabl
     <div className="ww-view-zoom-line">
       <WorldButton label="Fit current area" disabled={disabled} onPress={fit}><Icon name="fit"/></WorldButton>
       <WorldButton label="Zoom camera out" disabled={disabled || !view || zoom <= 0} onPress={() => sendWorldCameraCommand("out")}>−</WorldButton>
-      <input ref={range} id={ZOOM_ID} type="range" min="0" max="100" step=".1" defaultValue={Math.round(zoom * 1000) / 10}
+      <input ref={range} id={WORLD_VIEW_ZOOM_ID} type="range" min="0" max="100" step=".1" defaultValue={Math.round(zoom * 1000) / 10}
         aria-label="World view zoom" aria-valuetext={view ? `${distanceLabel(view.value)} ${isPlan ? "plan width" : "from focus"}` : "Opening view"}
         title="Zoom continuously from overview to close view" disabled={disabled || !view}
         onPointerDown={() => { holding.current = true; }}

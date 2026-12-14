@@ -4,6 +4,7 @@ import { kitAsset } from "../mapKit/catalog";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -307,7 +308,8 @@ export function LayoutPlan() {
     );
   });
   const maximum = Math.max(2000, ...(source?.cell ?? [])) * 3;
-  const viewRef = useRef(view); viewRef.current = view;
+  const viewRef = useRef(view);
+  useLayoutEffect(() => { viewRef.current = view; }, [view]);
   const svg = useRef<SVGSVGElement>(null);
   const viewPublisher = useRef<ReturnType<typeof createWorldViewPublisher> | null>(null);
   useEffect(() => {
