@@ -2,7 +2,14 @@
   "schemaVersion": 1,
   "runId": "mall-ge02-native-contract-20261214T0127Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-ge02-static-partition-20261214T0226Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-static-collision-conservation",
+    "leaseExpiresAt": "2026-12-14T03:26:00Z",
+    "worktree": "isolated connector branch; no local Git checkout",
+    "pullRequest": 625
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "1999276c556ef94037a1383e82f932031f7e913ec7154e7b1052ade3432ad0a4",
   "centerAcceptanceChanged": false,
@@ -28,8 +35,8 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Synthetic native Rust tests authored but not executed locally. Existing cached three-cities-server workflow now explicitly triggers on new module and runs ge02_door; exact CI status must be checked at PR head.",
-  "next": "Inspect PR #625 checks for current head; fix compile/test failures if present, then atomic static semantic validation and server authority/clearance. Keep private activation gated.",
+  "testStatus": "At c190e1048bf1ba0a6f24d8c1d44b49976fa368cb, four ge02_door synthetic native tests passed in three-cities-server job 151330090267, run 49192297131; no live room/asset acceptance.",
+  "next": "Reuse the existing mall decoder and verify exact closed collision conservation before any candidate allocation or cache use.",
   "releaseGate": "draft; no production call, private asset upload, staging delivery or center acceptance",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
   "implementationRevision": "d0fb7e0be61111d323b20bf80298ff11d57ee0a2",
