@@ -3,14 +3,12 @@
   "runId": "mall-ge02-stock-20261214T1326Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": "mall-ge02-sign-20261214T1426Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-inactive-fixed-storefront-sign",
-    "leaseExpiresAt": "2026-12-14T15:05:00Z",
-    "worktree": "isolated existing PR625 connector branch and local /mnt/data/ge02-sign",
-    "pullRequest": 625,
-    "baseHead": "e5f300c5dcb325ebeb488824203712aa12392106",
-    "scope": "Original fixed-tenant sign above measured temporary door; preserve door and all geometry, inactive source recipe only."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -55,6 +53,15 @@
       "authoredUnitsAdded": null,
       "nativeMetrics": null,
       "ownerHandoff": "Issue #622 / PR626: include floor-specific light resource residency and GPU cost, no legacy global cap increase. Four lights not assumed four native colliders."
+    },
+    "mallSignAccounting": {
+      "candidateOnly": true,
+      "renderQuads": 2,
+      "renderTriangles": 4,
+      "proposedNewCollisionShapes": 0,
+      "originalSvgSourceBytes": 1129,
+      "nativeMetrics": null,
+      "ownerHandoff": "Issue #622 / PR626; measure actual texture allocation, draw calls and room/floor residency; keep legacy guard."
     }
   },
   "assetFileCounts": {
@@ -65,16 +72,16 @@
     "leafMeshes": 1
   },
   "testStatus": "Offline exact private source lighting geometry; four mount envelopes passed; seven controls passed. No engine lighting or native acceptance.",
-  "next": "Prepare a matched fixed storefront/sign finish without removing the temporary pilot leaf or changing the 0.899943 m opening; separately validate stock aisle reach, select one approved fixture variant per ID, and continue authenticated room door/admission/snapshot/reconnect and native threshold traversal. Preserve staging hold; no guard increase.",
+  "next": "Advance GE02 authenticated room admission, actual two-sided walking reach and authoritative all-actor obstruction collection; integrate selected fixtures, sign textures and lights only under inactive candidate gate; native threshold, two-client snapshots and reconnect then exact staging review. Preserve original temporary leaf and finished facade/opening target as separate gate.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "8708dc4be9fb67d04e5b10d2b247583775bd73ad",
+  "implementationRevision": "52da20fea9a62ac7e18510e7a6df0cc5ce8ca41f",
   "libraryWrite": {
     "status": "authoritative repo checkpoint; existing Library progress links to PR625; current coverage v2 unchanged (one program-freeze gate only)",
     "fallback": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json"
   },
   "latestMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-  "lastCompletedAction": "Prepared two original stocked open-fixture alternatives sized to existing GE02 fixture-02/04 envelopes; 44 supported stock instances across four immutable stock definitions, 14 original panels, stable fixture IDs and 12 mm seating retained. Tested exact remote source function bodies on frozen plan and audit, 11 controls passed. No prior private asset reference removed.",
+  "lastCompletedAction": "Generated original fixed GE02 storefront fascia/category graphics and exact private source-plane clearance audit; local full CLI, seven controls, two XML parses and deterministic repeat passed; exact source blob verified. Not registered or native accepted.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -581,6 +588,99 @@
       "deployedRevision": null,
       "nativeAccepted": false,
       "activation": false
+    },
+    "storefrontSign": {
+      "kind": "inactive original artwork and exact private source-plane audit; no engine capture or gameplay",
+      "candidateId": "shopping-mall-ge02-fixed-sign-v1",
+      "sourcePath": "scripts/planning/prepare_ge02_storefront.py",
+      "sourceCommit": "52da20fea9a62ac7e18510e7a6df0cc5ce8ca41f",
+      "sourceGitBlob": "5c39c859586212054ee6531765a250e68eedd26d",
+      "sourceSha256": "7cdff0ff78e208ae9d1d81f389e609ada8d3341279945c0d1dd3746f9b180e52",
+      "remoteSourceMatchesTestedLocal": true,
+      "receiptSha256": "b40169ac4490e2318f3d0ee20f4a55eca4b1cba743a0987e3352dec5bd625f63",
+      "artworkSha256": {
+        "fascia": "1b7bd54f910c1878ac864b60fb4b4e1ff5daf99e9655b538b1a1a54225bc9878",
+        "category": "67ca74afc93423d213ee449deb52dd056756a7c45138707787c9cde504737251"
+      },
+      "planRevision": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
+      "planBlob": "6547e1274defe6990f1e300e8dd26156b2a34063",
+      "planBindingMethod": "Exact frozen plan read through repository connector; plan blob recorded, script itself binds private candidate files not plan CLI input.",
+      "worldId": "binational_practice",
+      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "sourceMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+      "currentMainMapBlobMatches": true,
+      "sourceUnitSha256": "c4eb114474d5a47c7e28e75adb3040824954fa27ec071f47291fe64bddb71437",
+      "manifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
+      "visualStaticSha256": "a1b8fdca1a18aa5afa8d3d74ce3e276dd6fbb10d261ecd8525686bf4bc90c459",
+      "privateArchiveSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+      "savedCoverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "savedProgressSha256": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
+      "sourceGuards": {
+        "frontendBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+        "serverBlob": "17188d7801c657be703d5dad177593255164323e",
+        "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+        "maxObjects": 3584,
+        "maxUnits": 20480,
+        "maxLayoutBytes": 8388608,
+        "sourceObjects": 2468,
+        "sourceUnits": 20468,
+        "addedLegacyUnits": null
+      },
+      "metrics": {
+        "renderQuads": 2,
+        "renderTriangles": 4,
+        "proposedNewCollisionShapes": 0,
+        "sourceBackedOverlays": 2,
+        "unsupportedAreaM2": 0,
+        "possibleStructureHits": 0,
+        "openingWidthMetres": 0.8999431162738745,
+        "minimumFasciaAboveDoorM": 0.29995809907017046,
+        "artworkSourceBytes": 1129,
+        "nativeBodies": null,
+        "nativeColliders": null,
+        "nativeMemoryBytes": null,
+        "nativeFrameMs": null
+      },
+      "tests": {
+        "controlsPassed": 7,
+        "controlsFailed": 0,
+        "names": [
+          "aperture overlap",
+          "missing visual backing",
+          "missing structural backing",
+          "nonfinite",
+          "secondary overflow",
+          "inserted collision",
+          "determinism"
+        ],
+        "fullLocalPythonCLIExecuted": true,
+        "repeatAllThreeOutputFilesByteIdentical": true,
+        "svgXmlParsed": 2
+      },
+      "designChoices": {
+        "tenantName": "Paper & Ink",
+        "color": "deep green, ivory and brass",
+        "approach": "noncolliding original artwork overlays; retain original commercial material, mesh and door bytes"
+      },
+      "worldCore": {
+        "pr": 626,
+        "head": "36059e6fafd403192670547231b13d11544a376a",
+        "claimExpiresAt": "2026-12-14T16:00:00Z",
+        "note": "Separate active native residency work untouched. Two new render quads, two small SVG source artworks; not measured runtime texture, draw call or admission cost."
+      },
+      "limitations": [
+        "This is not finished permanent retail facade. Original temporary hoarding, door and graphic portions outside overlays remain unchanged. Category sign edge and old graphic visibility require engine review.",
+        "SVG needs tested raster/texture conversion, actual font, contrast, orientation, contact and z-fighting review. No native capture.",
+        "No installed room, door, save, multiplayer or staging gameplay acceptance; no private mesh or texture bytes published.",
+        "Authoring recipe does not register assets or make live commerce. New sign placement identities are proposed, not installed."
+      ],
+      "reproduce": "Restore exact private archive; python scripts/planning/prepare_ge02_storefront.py EXTRACTED_PRIVATE_PACKAGE OUTPUT_DIRECTORY; repeat and compare receipt.json and both SVGs. Do not publish private source bytes.",
+      "nativeRevision": null,
+      "deployedRevision": null,
+      "nativeAccepted": false,
+      "activation": false
     }
   },
   "coverage": {
@@ -592,7 +692,7 @@
     "libraryVersion": 2,
     "programFreezePr": 630,
     "programHead": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
-    "note": "Saved v2 coverage hash verified; only Plaza Bonita program freeze passed. No acceptance gate changed by this run.",
+    "note": "Current saved v2 ledger exact hash verified; 1/253 passed, 252 pending, 0/23 accepted; unchanged by sign candidate.",
     "acceptedCenters": 0,
     "totalGates": 253
   },
@@ -702,5 +802,18 @@
     "released": true,
     "status": "completed-inactive-original-stock-alternative",
     "implementationRevision": "8708dc4be9fb67d04e5b10d2b247583775bd73ad"
+  },
+  "completedSignClaim": {
+    "runId": "mall-ge02-sign-20261214T1426Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-inactive-fixed-storefront-sign",
+    "leaseExpiresAt": "2026-12-14T15:05:00Z",
+    "worktree": "isolated existing PR625 connector branch and local /mnt/data/ge02-sign",
+    "pullRequest": 625,
+    "baseHead": "e5f300c5dcb325ebeb488824203712aa12392106",
+    "scope": "Original fixed-tenant sign above measured temporary door; preserve door and all geometry, inactive source recipe only.",
+    "released": true,
+    "status": "completed-inactive-original-sign-source-audit",
+    "implementationRevision": "52da20fea9a62ac7e18510e7a6df0cc5ce8ca41f"
   }
 }
