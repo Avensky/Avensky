@@ -22,3 +22,42 @@ turn and overlapping e-brake capture described in [the DR-01 checkpoint](ROAD_FE
 The vehicle replay owner then needs the capture, matching controls code, and a native
 runner with the pinned route inputs to measure wheel contact, clearance and recovery.
 The effective room override still requires a separate staging check.
+
+### Stock BRZ stationary support at the eastern receiving seam
+
+Vehicle checkpoint against driving parent `55393f75c3414ad0e9e441d1ef3fe229a2f8452d`.
+`scripts/physics/brz-receiver-support.mjs` uses the collision fixture and
+asset definitions from main `f786ff72879b2acc134aae3755ae703cfd0e4f34`.
+It compares the control with the two in-memory replacements from Road
+Integration commit `9753ebfdd6f88821f88f8941001a13e50097f0e0`. It verifies
+both installed input digests and the replacement digest before comparing.
+The fixture created 2,037 fixed bodies and 2,790 colliders in each case.
+
+The synthetic path joins the end of connector lane 4290 to the start of its
+eastbound successor 4158. Along that 13.344 m chord the tool sampled 135
+upright poses per facing. At each position it queried the fixed surface below
+the center and each stock BRZ wheel using the axle and track dimensions in
+`vehicle_setup.rs`. It applies the height and normal checks from
+`vehicle_recovery_support_at` to the four wheel rays. The output includes the
+hit owner histogram at each wheel. Reverse-facing is a pose sensitivity test.
+
+| Facing | Four supported wheel rays, control / candidate | Largest left/right height difference on either axle, control / candidate |
+| --- | --- | --- |
+| Toward 4158 | 135 / 135 of 135 poses each | 18.642 / 6.267 mm |
+| Toward 4290 | 135 / 135 of 135 poses each | 19.072 / 6.267 mm |
+
+Reproduce with Node 24, a clean source checkout at the pinned main SHA with
+its frontend dependencies installed (Rapier JS/WASM 0.12.0), and the Road
+Integration checkout at the named commit with the pinned main SHA fetched.
+
+```sh
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-receiver-fit.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34) > receiver-fit.json
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs "$REPLAY_SOURCE" receiver-fit.json
+```
+
+Both focused tests and the matched fixture comparison passed. These are offline
+support-ray measurements. Chassis clearance, dynamic wheel loads, control
+response and recovery during movement remain open. The vehicle tester's next
+step is the original human steering/tap capture, then a matched authoritative
+replay on a native runner. Two-player towing remains behind that gate.
