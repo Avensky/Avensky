@@ -2929,3 +2929,45 @@ movement only. Independent Validation can repeat the width and face measurements
 Road Integration's next test is a laterally widened exit with a continuous
 taper from the outer through lane and measured clearance to roadside barriers.
 Native driving and installation remain gated on that connected geometry.
+
+### Lane 3602 exit taper and remaining turn
+
+Road Integration's disposable `south-bay-i5-sr905-outer-lane-taper-v1`
+starts centered on outer through lane 3602, shifts one lane outward, and
+ends at the diagonal west SR-905 pavement edge. Geometry SHA-256 is
+`31af69d625251c934f320f2ab11403d7eccfe51ef4aae26fef6eaff85e282788`.
+The tool and tests use main `f786ff72879b2acc134aae3755ae703cfd0e4f34`
+and the shoulder fixture at Road Integration parent
+`d875f4120e3ff4b09f2ec7bcdcb266a190087437`. The study uses a synthetic
+12-interval lane change and compares two climb starts on the same pavement.
+
+| Offline measurement | Prior shoulder station | Climb one lane width earlier |
+| --- | ---: | ---: |
+| Width perpendicular to freeway at every section | 3.650 m | 3.650 m |
+| Maximum absolute longitudinal face grade | 12.348372% | 7.205650% |
+| Additional area outside the existing freeway | 4.814288 m² | 5.788902 m² |
+| Start and receiver seam error | <0.000001 m | <0.000001 m |
+
+The earlier start meets the 12% study grade. Maximum cross slope is
+5.285613%. The closest of 40 installed plastic barrier boxes is
+`end-sr905-west-0`, 91.008619 m away in plan. All 12 named solid parapets
+are at least 261.428671 m away by enclosing bounds. This measures the named
+authored fixtures only. It supplies no proposed gore/rail layout or vehicle
+underbody clearance.
+
+**Open connection.** Lane 3602 lists 4290 as a directed successor, but the
+taper mouth center is 8.228048 m from that ramp segment and their headings
+differ by 116.711970 degrees. The mesh ends on the receiver with zero interior
+overlap. A drive through the turn needs a supported continuation.
+
+```sh
+node frontend/scripts/i5-sr905-exit-taper.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
+node frontend/scripts/i5-sr905-exit-taper.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --shoulder-station
+node --test frontend/scripts/i5-sr905*.test.mjs
+```
+
+Node 24.24.0 passed all 24 focused tests with zero skips. Changed files are
+the exit taper script and test, the shared apron face/seam measurements, and
+this checkpoint. Independent Validation can reproduce the taper; Road
+Integration owns the next full-width turn fit to 4290. The authorized
+integrator's installation and native replay gates remain open.

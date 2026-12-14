@@ -11,7 +11,7 @@ const interpolate = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const point = ([x, y, z]) => ({x, y, z});
 const vertices = obj => obj.terrain.points.map(p => p.map((v, i) => obj.position[i] + v * obj.size[i]));
 
-function endSeamError(object, [a, b]) {
+export function endSeamError(object, [a, b]) {
   const chord = supportedChord(object, {start:point(a), end:point(b)});
   const length = Math.hypot(b[0] - a[0], b[2] - a[2]);
   return Math.max(...chord.map(p => {
@@ -20,7 +20,7 @@ function endSeamError(object, [a, b]) {
   }));
 }
 
-function faceGrades(patch, direction) {
+export function faceGrades(patch, direction) {
   const xyz = vertices(patch), indices = terrainIndices(patch.terrain), result = [];
   for (let i = 0; i < indices.length; i += 3) {
     const [a, b, c] = indices.slice(i, i + 3).map(index => xyz[index]);
