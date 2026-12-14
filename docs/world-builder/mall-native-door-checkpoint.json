@@ -2,7 +2,16 @@
   "schemaVersion": 1,
   "runId": "mall-ge02-cook-install-20261214T0326Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-ge02-sweep-20261214T0427Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-continuous-obstruction-fixture",
+    "leaseExpiresAt": "2026-12-14T05:05:00Z",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "0229efb88ba90f1e41c47c40c9c267376e6ee65d",
+    "worktree": "isolated existing PR branch via GitHub connector; no local clone available"
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "1999276c556ef94037a1383e82f932031f7e913ec7154e7b1052ade3432ad0a4",
   "centerAcceptanceChanged": false,
