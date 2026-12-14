@@ -3007,3 +3007,36 @@ Node 24.24.0 passed 26 focused offline tests with zero skips. Changes are the
 receiver-turn generator and test, the shared pavement triangle accessor and
 this checkpoint. Native stock-BRZ/truck contact, staging, multiplayer and
 physical-device evidence remain open.
+
+### Earlier I-5 exit arc to ramp 4290
+
+Road Integration parent `3bb2fb4789452eb46d45928f660e6d719c80bcc5`.
+Disposable fixture `south-bay-i5-sr905-early-truck-arc-v1` uses the
+`binational_practice` collision SHA-256
+`afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`
+from main `f786ff72879b2acc134aae3755ae703cfd0e4f34`.
+The 15 m study radius shifts the arc start 16.078899 m upstream and joins
+directed ramp 4290 at station 33.858005 m. The analytic outside front
+wheel-center margin is 0.115400 m under the previous optimistic steady-turn
+placement. Maximum outer chord deviation is 0.008522 m.
+
+Of the 111.450891 m² arc footprint, 27.852727 m² is outside the union of
+the lane 3602 freeway ribbon and `bi-sr905-west-0`. The two ribbons have
+zero shared area inside this arc. At the join the west ribbon sits 0.030533 m
+above `bi-i5-905-ramp-0`. These checks cover the specified ribbon footprints
+in plan and one endpoint elevation. The upstream taper, continuous 3D
+surface, tread and chassis clearance still need a fit.
+
+Run from the road branch with Node 24 and the pinned main and historical
+control commits available locally:
+
+```sh
+node frontend/scripts/i5-sr905-receiver-turn.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --early-truck-arc
+node --test frontend/scripts/i5-sr905*.test.mjs
+```
+
+All 27 focused tests passed. The changed files are the receiver-turn
+generator, its test and this checkpoint. Independent Validation can clip
+the emitted rows against the two pinned ribbons. Road Integration owns the
+earlier taper and elevation fit over the uncovered area. The integrator
+should keep the study inactive pending continuous support and native replay.

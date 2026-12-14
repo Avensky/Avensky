@@ -6,6 +6,22 @@ const main = 'f786ff72879b2acc134aae3755ae703cfd0e4f34';
 const turn = receiverTurn(main);
 const near = (actual,expected) => assert.ok(Math.abs(actual-expected)<1e-6,`${actual} vs ${expected}`);
 
+test('earlier truck arc clears the wheel-center bound but needs additional pavement', () => {
+  const arc = receiverTurn(main,{earlierTruckArc:true});
+  assert.equal(arc.fixtureId,'south-bay-i5-sr905-early-truck-arc-v1');
+  assert.equal(arc.runInM,null);
+  assert.deepEqual(arc.sourceAdjacency,[3602,4290]);
+  near(arc.startShiftM,-16.078899);
+  near(arc.rampStationM,33.858005);
+  near(arc.wheelScreen.overshootM,-0.115400);
+  assert.ok(-arc.wheelScreen.overshootM > arc.maxOuterChordErrorM);
+  const width = Math.hypot(...arc.rows[0][0].map((x,i)=>x-arc.rows[0][1][i]));
+  const radiansPerSegment = Math.abs(arc.sweepDeg)*Math.PI/(180*arc.segments);
+  near(arc.areaM2,arc.segments*arc.radiusM*width*Math.sin(radiansPerSegment));
+  near(arc.outsideBothM2,27.852727);
+  near(arc.receiverMinusRampM,0.030533);
+});
+
 test('full-width tangent footprint reaches the interior of the directed ramp on the west receiver', () => {
   assert.deepEqual(turn.sourceAdjacency,[3602,4290]);
   assert.deepEqual(turn.supportIds,['bi-sr905-west-0','bi-i5-905-ramp-0']);

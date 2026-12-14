@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { exitTaper } from './i5-sr905-exit-taper.mjs';
-import { area, intersectionArea, triangles } from './i5-sr905-support-footprint.mjs';
+import { area, intersection, intersectionArea, triangles } from './i5-sr905-support-footprint.mjs';
 import { objectHeight, receiverFit } from './i5-sr905-receiver-fit.mjs';
 
 const dot = (a,b) => a[0]*b[0]+a[1]*b[1];
@@ -20,7 +20,7 @@ function direction(lane) {
   return vector.map(v=>v/length);
 }
 
-export function receiverTurn(revision) {
+export function receiverTurn(revision, { earlierTruckArc = false } = {}) {
   const taper = exitTaper(revision);
   const read = path => JSON.parse(execFileSync('git',['show',revision+':avenlab-server/src/assets/'+path],
     {maxBuffer:32*1024*1024}));
@@ -38,12 +38,17 @@ export function receiverTurn(revision) {
   // Carry the oblique mouth straight onto the west ribbon until the complete
   // cross section can begin turning together.
   const runInM = Math.max(...mouth.map(p=>dot(minus(p,center),u)));
-  const start = offset(center,u,runInM);
+  const mouthStart = offset(center,u,runInM);
   // A common circle center must lie on the normals of both tangent lines.
   // For start P, end Q and signed radius r, Q = P + r*(n-m).
   const delta = minus(n,m), rampStart = plan(to.start);
   const angle = Math.atan2(cross(u,v),dot(u,v));
-  const signedRadius = cross(minus(rampStart,start),v)/cross(delta,v);
+  const mouthRadius = cross(minus(rampStart,mouthStart),v)/cross(delta,v);
+  // Keep both tangent lines fixed. Moving the turn upstream requires a new
+  // taper entrance. Measure only the circular strip for this alternative.
+  const signedRadius = earlierTruckArc ? Math.sign(mouthRadius)*15 : mouthRadius;
+  const startShiftM = (mouthRadius-signedRadius)*cross(delta,v)/cross(u,v);
+  const start = offset(mouthStart,u,startShiftM);
   const radiusM = Math.abs(signedRadius), halfWidth = taper.laneWidthM/2;
   assert.ok(angle*signedRadius>0 && radiusM>halfWidth,'no forward full-width simple arc');
   const join = offset(start,delta,signedRadius);
@@ -59,8 +64,8 @@ export function receiverTurn(revision) {
     rows.push([offset(circle,axis,halfWidth-signedRadius),offset(circle,axis,-halfWidth-signedRadius)]);
   }
   const faces = [];
-  let prev = mouth;
-  for (const row of rows) {
+  let prev = earlierTruckArc ? rows[0] : mouth;
+  for (const row of earlierTruckArc ? rows.slice(1) : rows) {
     for (const face of [[prev[0],row[0],prev[1]],[prev[1],row[0],row[1]]]) {
       if (area(face)>1e-9) faces.push(face); // same corner at the oblique mouth
     }
@@ -98,9 +103,20 @@ export function receiverTurn(revision) {
     outerFrontRadiusM, availableRadiusM:radiusM+halfWidth,
     overshootM:outerFrontRadiusM-(radiusM+halfWidth)};
   const gpsY = to.start.y+(to.end.y-to.start.y)*rampStationM/rampLengthM;
-  return {fixtureId:'south-bay-i5-sr905-receiver-turn-v1', revision,
+  let footprint = {};
+  if (earlierTruckArc) {
+    const westFaces = triangles(west), freewayFaces = triangles(freeway);
+    const sharedM2 = faces.reduce((sum,face) => sum + westFaces.reduce((total,w) => {
+      const onWest = intersection(face,w);
+      return total + freewayFaces.reduce((a,f) => a+intersectionArea(onWest,f),0);
+    },0),0);
+    const outsideBothM2 = areaM2-overlap(west)-overlap(freeway)+sharedM2;
+    assert.ok(outsideBothM2 >= -1e-7);
+    footprint = {startShiftM, sharedM2, outsideBothM2:Math.max(0,outsideBothM2)};
+  }
+  return {fixtureId:earlierTruckArc ? 'south-bay-i5-sr905-early-truck-arc-v1' : 'south-bay-i5-sr905-receiver-turn-v1', revision,
     taperSha256:taper.patchSha256, sourceAdjacency:taper.sourceAdjacency, supportIds:[west.id,ramp.id],
-    runInM, start, join, rampStationM, radiusM, insideRadiusM:radiusM-halfWidth,
+    runInM:earlierTruckArc ? null : runInM, ...footprint, start, join, rampStationM, radiusM, insideRadiusM:radiusM-halfWidth,
     sweepDeg:angle*180/Math.PI, segments, rows, areaM2,
     maxOuterChordErrorM:(radiusM+halfWidth)*(1-Math.cos(angle/(2*segments))),
     outsideWestM2:Math.max(0,areaM2-overlap(west)), freewayOverlapM2:overlap(freeway),
@@ -109,4 +125,8 @@ export function receiverTurn(revision) {
     verification:'offline-tessellated-turn-footprint'};
 }
 
-if (import.meta.main) console.log(JSON.stringify(receiverTurn(process.argv[2]),null,2));
+if (import.meta.main) {
+  const [revision, option, ...extra] = process.argv.slice(2);
+  assert.ok(!extra.length && (option === undefined || option === '--early-truck-arc'));
+  console.log(JSON.stringify(receiverTurn(revision,{earlierTruckArc:!!option}),null,2));
+}
