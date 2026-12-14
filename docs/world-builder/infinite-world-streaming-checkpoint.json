@@ -228,6 +228,7 @@
       "failedHead": "ec0327525c6a02a8a356580845285332241b1b2d",
       "failure": "workflow 49259674892 compiled the adapter and ran 53 passing regional tests, then exposed that the new regression asserted presentation-sector mutation instead of native swept-body prewarm",
       "repair": "the regression now keeps presentation on u4-west, proves the 72 m/s authoritative one-tick sweep independently selects east native collision, and proves a rejected release cannot drop that selected support",
+      "compileRepair": "workflow 49260682825 then exposed a test-only immutable map borrow held across readiness mutations; the collision index and cloned manifest now leave that borrow scope before actor movement",
       "status": "repaired readiness-adapter regression pending exact-head workflow"
     },
     "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",

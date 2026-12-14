@@ -300,15 +300,17 @@ fn regional_readiness_adapts_two_vehicle_sweeps_to_native_collision_readers() {
         assert!(sweep.padding.iter().all(|value| value.is_finite() && *value >= 0.01));
     }
 
-    let map = world.physics.active_map_definition().unwrap();
-    let layout = map.authored_layout.as_ref().unwrap();
-    let manifest = map.regional_manifest.as_ref().unwrap();
-    let spawned: Vec<_> = world.physics.bodies.iter().filter_map(|(handle, body)|
-        (body.is_fixed() && body.user_data > 0
-            && body.user_data <= layout.objects.len() as u128).then_some(handle)).collect();
-    let index = AuthoredCollisionIndex::capture(layout, &spawned,
-        &world.physics.bodies, &world.physics.colliders).unwrap();
-    let selected = index.lifecycle_readers(manifest, readers).unwrap();
+    let (index, manifest) = {
+        let map = world.physics.active_map_definition().unwrap();
+        let layout = map.authored_layout.as_ref().unwrap();
+        let manifest = map.regional_manifest.as_ref().unwrap().clone();
+        let spawned: Vec<_> = world.physics.bodies.iter().filter_map(|(handle, body)|
+            (body.is_fixed() && body.user_data > 0
+                && body.user_data <= layout.objects.len() as u128).then_some(handle)).collect();
+        (AuthoredCollisionIndex::capture(layout, &spawned,
+            &world.physics.bodies, &world.physics.colliders).unwrap(), manifest)
+    };
+    let selected = index.lifecycle_readers(&manifest, readers).unwrap();
     assert!(selected[0].1.contains(&6) && selected[1].1.contains(&6),
         "both readiness readers retain the one shared bridge body");
     assert!(selected[0].1.contains(&1) && selected[1].1.contains(&4),
@@ -321,13 +323,13 @@ fn regional_readiness_adapts_two_vehicle_sweeps_to_native_collision_readers() {
     let driver_reader = approaching.iter().find(|reader| reader.id == "driver").unwrap();
     assert_eq!(driver_reader.sector_ids, vec!["u4-west"],
         "native collision prewarm must not depend on client presentation claims");
-    let approaching_selected = index.lifecycle_readers(manifest, approaching.clone()).unwrap();
+    let approaching_selected = index.lifecycle_readers(&manifest, approaching.clone()).unwrap();
     assert!(approaching_selected.iter().find(|(id, _)| id == "driver").unwrap().1.contains(&4),
         "the authoritative vehicle sweep prewarms east collision before presentation admission");
 
     let rejected = ready(&mut world, "driver", &mut driver_rx, 2, &["u4-east"]);
     assert_eq!(rejected["ok"], false);
-    let rejected_selected = index.lifecycle_readers(manifest,
+    let rejected_selected = index.lifecycle_readers(&manifest,
         world.regional_collision_lifecycle_readers().unwrap()).unwrap();
     assert_eq!(rejected_selected, approaching_selected,
         "a rejected presentation release cannot drop native lifecycle support");
