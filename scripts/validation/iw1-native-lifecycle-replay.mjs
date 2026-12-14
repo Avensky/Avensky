@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const targetRevision = 'd8de3e928ce84002875df9105ef0b1b32b03d1f6';
+export const targetRevision = '35ec1c6cde1fa929ba99d4567bb641bc69dfdd6d';
 export const authoredTestFilter = 'regional_authored_';
 export const authoredTests = [
   'regional_authored_interest_uses_native_bounds_and_preserves_vertical_levels',
@@ -20,8 +20,11 @@ export const authoredTests = [
   'regional_authored_residency_holds_old_support_during_delayed_prepare_and_abort',
   'regional_authored_residency_failed_updates_hold_existing_support',
 ];
-export const readinessTestFilter = 'regional_readiness_adapts_two_vehicle_sweeps_to_native_collision_readers';
-export const readinessTests = [readinessTestFilter];
+export const readinessTestFilter = 'regional_readiness_';
+export const readinessTests = [
+  'regional_readiness_adapts_two_vehicle_sweeps_to_native_collision_readers',
+  'regional_readiness_prewarms_and_commits_an_opt_in_native_union',
+];
 export const roadTestFilter = 'regional_selected_spawn_south_bay_release_resolves_stable_ids_and_holds_shared_ramp_support';
 export const roadTests = [roadTestFilter];
 export const expectedTests = [...authoredTests, ...roadTests, ...readinessTests];
@@ -32,8 +35,9 @@ export const sourceHashes = {
   'avenlab-server/src/world/authored_layout.rs': 'b126c0ef2657ac4b982c79f1f231de556bea95aa3716a4ca66392aa792a08bb4',
   'avenlab-server/src/world/block_colliders.rs': 'd78758f23726d4bdc929a890a5765722e9bcf66637190453232fa59a2c788e28',
   'avenlab-server/src/world/regional_manifest.rs': '39a3bea15cfbe1f0cd84c9fe10c4d8ab9835a6caf52f80e0fc88afb9f06d215f',
-  'avenlab-server/src/world_sessions/regional.rs': '1a8a440f8e25acec84a2099f9b3356c50279324685c673c3cbe5027fac8149fd',
-  'avenlab-server/src/world_sessions/regional/tests.rs': 'ef11dff81deff1ecc194000c2e18693cb73b475d7bf142d495eb81312b4b4ace',
+  'avenlab-server/src/world_sessions/regional.rs': '79cb2fcc6e79fd6ae445ef139dc7fcbb7233c8bcdc358fcbae42b9357a12d97d',
+  'avenlab-server/src/world_sessions/regional/tests.rs': '833e4ed3be3629af2323ae8a079f4af5417e2df38f1ebe1ee54026840fc926c6',
+  'docs/world-builder/infinite-world-streaming-checkpoint.json': 'cb807d35593b3a794f205e9d95595fcfaa348849afd93277034e6731e48ce7ee',
 };
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');

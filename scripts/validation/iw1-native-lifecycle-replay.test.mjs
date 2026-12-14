@@ -22,10 +22,13 @@ test('pin the exact World Core lifecycle source before native replay', t => {
   const receipt = verifyPinnedSource(repository);
   assert.equal(receipt.revision, targetRevision);
   assert.deepEqual(receipt.tests, expectedTests);
-  assert.equal(Object.keys(receipt.sourceHashes).length, 7);
+  assert.equal(Object.keys(receipt.sourceHashes).length, 8);
   assert.equal(authoredTests.length, 9);
   assert.deepEqual(roadTests, [roadTestFilter]);
-  assert.deepEqual(readinessTests, [readinessTestFilter]);
+  assert.deepEqual(readinessTests, [
+    'regional_readiness_adapts_two_vehicle_sweeps_to_native_collision_readers',
+    'regional_readiness_prewarms_and_commits_an_opt_in_native_union',
+  ]);
   t.diagnostic(JSON.stringify(receipt));
 });
 
@@ -36,6 +39,10 @@ test('parse native residency counts and lifecycle timing separately', () => {
     'test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 754 filtered out; finished in 0.04s',
   ].join('\n');
   assert.equal(parseTestSummary(output, 9), 9);
+  assert.equal(parseTestSummary(
+    'test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured;',
+    readinessTests.length,
+  ), 2);
   assert.deepEqual(parseLifecycleMetric(output), {
     bodies: 6,
     colliders: 6,

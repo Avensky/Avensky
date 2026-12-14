@@ -1,23 +1,29 @@
 # IW1 native collision lifecycle replay
 
 Independent Validation checkpoint on `pipeline/world-road-regressions`, parent
-`f0361c291d6702c5afc0ca8a06a217e1b5a0b190`. The exact World Core target is
-draft PR #626 `d8de3e928ce84002875df9105ef0b1b32b03d1f6`.
+`c6afee1ba218a8371390c1f3654866c0cd9feae6`. The exact World Core target is
+draft PR #626 `35ec1c6cde1fa929ba99d4567bb641bc69dfdd6d`.
 
 `scripts/validation/iw1-native-lifecycle-replay.mjs` pins the server manifest,
-lockfile and five residency/session source files by SHA-256 before invoking
-Rust. It runs the nine `regional_authored_*` fixtures, the exact named South
-Bay road-control fixture and the exact two-vehicle readiness adapter. The
-authored lifecycle suite's native
-receipt to report six bodies, six colliders, 32 ticks, separate prepare/commit
+lockfile, five residency/session source files and the shared checkpoint by
+SHA-256 before invoking Rust. It runs the nine `regional_authored_*` fixtures,
+the exact named South Bay road-control fixture and both readiness fixtures. The
+authored lifecycle suite requires its native receipt to report six bodies, six
+colliders, 32 ticks, separate prepare/commit
 times for join, separation and return, and zero failed/ignored/measured tests.
 The covered target fixtures include vertical deck separation, authoritative
 actor sweeps, shared bridge final-reader retention, two-reader separation and
 rejoin, delayed-load abort, failed-load retry with late completion rejection,
-damaged preparation rollback and invalid-update support retention. The adapter
-separately proves two vehicle sweeps become native readers, prewarm approaching
-collision independently of presentation claims, retain support across a
-rejected release and keep a disconnected leased vehicle until final leave.
+damaged preparation rollback and invalid-update support retention. The
+readiness suite separately proves two vehicle sweeps become native readers,
+prewarms approaching collision independently of presentation claims, retains
+support across a rejected release and keeps a disconnected leased vehicle
+until final leave. Its second fixture binds the exact accepted readiness
+epoch/sequence to a pending native union, rolls back all six prewarmed
+bodies/colliders after a newer accepted receipt, leaves a preparation valid
+after a rejected receipt, synchronizes the Rapier query pipeline before
+release, retains the shared bridge across peer leave and restores the
+six-body/six-collider union on return.
 Installed all-spawn callers remain outside this opt-in gate.
 
 The road-control filter binds the collision and navigation digests plus stable
@@ -30,7 +36,7 @@ From the validation checkout, create a clean detached checkout of the target
 revision and run:
 
 ```sh
-git worktree add --detach ../iw1-validation-target d8de3e928ce84002875df9105ef0b1b32b03d1f6
+git worktree add --detach ../iw1-validation-target 35ec1c6cde1fa929ba99d4567bb641bc69dfdd6d
 IW1_CHECKOUT=../iw1-validation-target \
   CARGO_TARGET_DIR=/path/to/writable/cache/iw1-validation \
   node scripts/validation/iw1-native-lifecycle-replay.mjs
