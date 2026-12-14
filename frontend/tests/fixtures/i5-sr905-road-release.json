@@ -1,5 +1,5 @@
 {
-  "sourceRevision": "734b08ea2425db616b4d0e41e6132f7e1406d1a0",
+  "sourceRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
   "navigationSha256": "361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f",
   "collisionSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
   "releaseId": "south-bay-i5-sr905-control-v1",
@@ -165,9 +165,111 @@
       "recordSha256": "5f6ec46c0dbc1c07cb4e9c7fdcebcf5c046c02a92a288632ef8730c8b25eaba7"
     }
   ],
+  "residency": {
+    "id": "south-bay-i5-sr905-control-v1:collision-readers",
+    "cellSizeM": 512,
+    "uniqueSupportPlacements": 5,
+    "readerReferences": 12,
+    "supportReaders": [
+      {
+        "id": "bi-i5-0-1",
+        "ownerCell": [
+          2,
+          4
+        ],
+        "readerCells": [
+          [
+            2,
+            4
+          ]
+        ]
+      },
+      {
+        "id": "bi-i5-1-0",
+        "ownerCell": [
+          1,
+          3
+        ],
+        "readerCells": [
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            4
+          ]
+        ]
+      },
+      {
+        "id": "bi-i5-905-ramp-0",
+        "ownerCell": [
+          2,
+          4
+        ],
+        "readerCells": [
+          [
+            2,
+            4
+          ]
+        ]
+      },
+      {
+        "id": "bi-sr905-west-0",
+        "ownerCell": [
+          2,
+          4
+        ],
+        "readerCells": [
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            4
+          ]
+        ]
+      },
+      {
+        "id": "bi-sr905-0",
+        "ownerCell": [
+          2,
+          4
+        ],
+        "readerCells": [
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            4
+          ]
+        ]
+      }
+    ]
+  },
   "movements": [
     {
       "direction": "i5-to-sr905",
+      "connectionId": "south-bay-i5-sr905-control-v1:i5-to-sr905",
       "id": "70ace4fabb1d69d1d785d93378081d282a8eec8e6873d9f25c64dcc8eec53c1a",
       "laneIndex": 4290,
       "fromNode": 1163,
@@ -205,6 +307,13 @@
       "horizontalM": 50.544369844406056,
       "elevationChangeM": 1.307787789286622,
       "authoredGameGradePct": 2.5874054683290506,
+      "verticalReference": {
+        "coordinateSpace": "game-local-y-metres",
+        "datum": "unreconciled",
+        "relativeLevelStatus": "unverified",
+        "fromLevel": null,
+        "toLevel": null
+      },
       "supportIds": [
         "bi-i5-0-1",
         "bi-i5-1-0",
@@ -215,6 +324,7 @@
     },
     {
       "direction": "sr905-to-i5",
+      "connectionId": "south-bay-i5-sr905-control-v1:sr905-to-i5",
       "id": "39c8ca5c0e8aad697b4bd43287166047fa991d410ac3565eeea1fa4546a84988",
       "laneIndex": 4291,
       "fromNode": 1258,
@@ -252,6 +362,13 @@
       "horizontalM": 50.544369844406056,
       "elevationChangeM": -1.307787789286623,
       "authoredGameGradePct": -2.5874054683290524,
+      "verticalReference": {
+        "coordinateSpace": "game-local-y-metres",
+        "datum": "unreconciled",
+        "relativeLevelStatus": "unverified",
+        "fromLevel": null,
+        "toLevel": null
+      },
       "supportIds": [
         "bi-i5-0-1",
         "bi-i5-1-0",
@@ -278,7 +395,8 @@
         "bi-i5-905-ramp-0",
         "bi-sr905-west-0",
         "bi-sr905-0"
-      ]
+      ],
+      "residencyContractId": "south-bay-i5-sr905-control-v1:collision-readers"
     },
     {
       "id": "south-bay-i5-sr905-control-v1:sr905-to-i5",
@@ -296,7 +414,8 @@
         "bi-i5-905-ramp-0",
         "bi-sr905-west-0",
         "bi-sr905-0"
-      ]
+      ],
+      "residencyContractId": "south-bay-i5-sr905-control-v1:collision-readers"
     }
   ],
   "acceptance": {
@@ -304,7 +423,9 @@
     "established": [
       "directed-navigation-adjacency",
       "authored-game-xyz",
-      "firm-collider-owner-identity"
+      "firm-collider-owner-identity",
+      "stable-connection-identity",
+      "crossed-sector-reader-contract"
     ],
     "open": [
       "legal-turn-permission",

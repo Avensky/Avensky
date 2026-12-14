@@ -46,6 +46,11 @@ function supportRecord(layout, id) {
     recordSha256: hash(JSON.stringify(object)) };
 }
 
+function readerRecord(support) {
+  return { id: support.id, ownerCell: support.homeCell,
+    readerCells: support.bounds.cells };
+}
+
 function laneKey(lane) {
   return [lane.mode, lane.road, xyz(lane.start), xyz(lane.end)];
 }
@@ -80,29 +85,40 @@ export function resolveI5Sr905(nav, layout) {
     const junctions = [xyz(nav.junctions[lane.from]), xyz(nav.junctions[lane.to])];
     const identity = [nav.map_id, releaseId, direction, laneKey(lane), junctions,
       incomingRoadIds, outgoingRoadIds];
-    return { direction, id: hash(JSON.stringify(identity)), laneIndex: index,
+    const connectionId = `${releaseId}:${direction}`;
+    return { direction, connectionId, id: hash(JSON.stringify(identity)), laneIndex: index,
       fromNode: lane.from, toNode: lane.to, start, end, junctions,
       incomingRoadIds, outgoingRoadIds, horizontalM,
       elevationChangeM: end[1] - start[1],
       authoredGameGradePct: (end[1] - start[1]) / horizontalM * 100,
+      verticalReference: { coordinateSpace: 'game-local-y-metres', datum: 'unreconciled',
+        relativeLevelStatus: 'unverified', fromLevel: null, toLevel: null },
       supportIds: [...supportIds] };
   }).sort((a, b) => a.direction.localeCompare(b.direction));
   assert.deepEqual(movements.map(movement => movement.direction),
     ['i5-to-sr905', 'sr905-to-i5']);
 
+  const supportReaders = supports.map(readerRecord);
+  const readerReferences = supportReaders.reduce((total, support) =>
+    total + support.readerCells.length, 0);
   return {
     releaseId,
     mapId: nav.map_id,
     evidence: 'offline-installed-source-control',
     supports,
+    residency: { id: `${releaseId}:collision-readers`, cellSizeM: 512,
+      uniqueSupportPlacements: supports.length,
+      readerReferences, supportReaders },
     movements,
-    routeSets: movements.map(movement => ({ id: `${releaseId}:${movement.direction}`,
+    routeSets: movements.map(movement => ({ id: movement.connectionId,
       movementId: movement.id, roadIds: [...movement.incomingRoadIds, connectorId,
-        ...movement.outgoingRoadIds], supportIds: movement.supportIds })),
+        ...movement.outgoingRoadIds], supportIds: movement.supportIds,
+      residencyContractId: `${releaseId}:collision-readers` })),
     acceptance: {
       status: 'blocked-pending-road-evidence',
       established: ['directed-navigation-adjacency', 'authored-game-xyz',
-        'firm-collider-owner-identity'],
+        'firm-collider-owner-identity', 'stable-connection-identity',
+        'crossed-sector-reader-contract'],
       open: ['legal-turn-permission', 'explicit-level-identity',
         'surveyed-deck-height-and-vertical-datum', 'native-wheel-and-chassis-contact',
         'staged-driving-and-multiplayer-recovery'],
