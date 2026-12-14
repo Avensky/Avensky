@@ -201,11 +201,11 @@
     "claimedAt": "2026-12-14T22:29:00Z",
     "completedAt": null,
     "claimExpiresAt": null,
-    "status": "south-bay-native-contact-attribution-pending-exact-head-ci",
+    "status": "south-bay-overlap-aware-native-contact-pending-exact-head-ci",
     "branch": "pipeline/world-core-streaming-iw1",
     "pullRequest": 626,
     "parentRevision": "eb522055edd70f9406299a4d893c222f43ccdcc7",
-    "implementationRevision": "4bfee370783828bba0403d3e1784a9a34a57f07c",
+    "implementationRevision": "e0d0e85b32f9bbdf6ddbc06550b1a6c2ef1c75c9",
     "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
     "changedArtifacts": [
       "avenlab-server/src/world/block_colliders.rs",
@@ -215,19 +215,20 @@
     "implemented": [
       "south-bay-i5-sr905-control-v1 remains bound to collision afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9 and navigation 361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f",
       "the authoritative swept reader prewarms exact source indices 192, 193, 208, 209 and 214 without mutating the complete installed collision world",
-      "each of the five stable road objects must expose an attributable terrain contact at a source triangle centroid after commit",
+      "each of the five stable road objects must expose a direct collider contact at a source triangle centroid after commit; the four non-occluded carriageway/receiver sources must also own a topmost contact",
+      "source 214 remains directly ray-queryable beneath the joined receiver surface, while the globally topmost contact at that sample is revision-bound to receiver source 208 or 209 rather than being misreported as the ramp",
       "two directional readers share one ramp body; a late east-only preparation can abort while all five admitted contacts remain unchanged",
-      "east-only commit preserves contact attribution for indices 208, 209 and shared ramp 214 while releasing west indices 192 and 193",
-      "final reader release reaches zero native road bodies and colliders; a returning west reader recreates indices 192, 193 and 214 with the same contact heights and source attribution",
+      "east-only commit preserves topmost contact attribution for indices 208 and 209 plus direct collider contact for shared ramp 214 while releasing west indices 192 and 193",
+      "final reader release reaches zero native road bodies and colliders; a returning west reader recreates indices 192, 193 and 214 with the same direct contact heights, and ramp 214 becomes topmost again after receiver readers leave",
       "production all-spawn behavior, road geometry and installed collision eviction remain unchanged"
     ],
     "verification": {
       "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_release_source_bound_sweep_prewarms_exact_native_support -- --nocapture",
       "localToolchain": "cargo and rustc unavailable in this workspace",
       "requiredRunner": "existing three-cities-server CI runner",
-      "exactHead": "pending source push and exact-head workflow",
+      "exactHead": "Parent 4a7b50557ade839ff719fae5094dd91ea26c7fae failed jobs 152082734504 and 152082734211 because source 214 is retained below the joined receiver and therefore has no globally topmost triangle-centroid contact. The overlap-aware repair e0d0e85b32f9bbdf6ddbc06550b1a6c2ef1c75c9 is pending exact-head CI.",
       "sourceChecks": "git diff --check passed",
-      "status": "The source test adds collision-shape ray attribution across separation, final release and return. Native execution remains pending because this workspace has no Rust toolchain."
+      "status": "Native CI rejected conflating retained collision with the globally topmost driving surface. The repair measures direct per-body collision separately from topmost attribution and keeps the failed parent as an explicit regression witness. Native execution remains pending because this workspace has no Rust toolchain."
     },
     "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
     "nextSmallestAction": "Run the focused South Bay test on the exact pushed head and inspect all required workflows. If native contact attribution passes, bind this stable road sweep to the existing epoch-bound pending holder so a stale or rejected road receipt cannot release support."
