@@ -446,6 +446,7 @@ impl AuthoredInterestBounds {
 pub(crate) struct AuthoredCollisionIndex {
     bounds: HashMap<usize, AuthoredInterestBounds>,
     object_indices: HashMap<String, usize>,
+    solid_objects: HashSet<usize>,
 }
 
 impl AuthoredCollisionIndex {
@@ -457,9 +458,13 @@ impl AuthoredCollisionIndex {
     ) -> anyhow::Result<Self> {
         let mut bounds = HashMap::with_capacity(spawned.len());
         let mut object_indices = HashMap::with_capacity(layout.objects.len());
+        let mut solid_objects = HashSet::new();
         for (object_index, object) in layout.objects.iter().enumerate() {
             anyhow::ensure!(object_indices.insert(object.id.clone(), object_index).is_none(),
                 "Authored collision index has duplicate object ID {}", object.id);
+            if object.solid && object.vehicle.is_none() {
+                solid_objects.insert(object_index);
+            }
         }
         for &handle in spawned {
             let body = bodies.get(handle).ok_or_else(|| anyhow::anyhow!(
@@ -494,7 +499,7 @@ impl AuthoredCollisionIndex {
             anyhow::ensure!(bounds.insert(object_index, object_bounds.unwrap()).is_none(),
                 "Authored collision index has duplicate source bodies");
         }
-        Ok(Self { bounds, object_indices })
+        Ok(Self { bounds, object_indices, solid_objects })
     }
 
     /// Resolve durable authored IDs to their original source indices. Sector
@@ -519,6 +524,49 @@ impl AuthoredCollisionIndex {
         }
         selected.sort_unstable();
         Ok(selected)
+    }
+
+    /// Resolve authoritative regional sector ownership and borrowed-feature
+    /// dependencies into one source-index set per reader. Non-solid visual
+    /// members do not enter Rapier residency. A missing solid body rejects the
+    /// entire request, preventing a partial collision index from masquerading
+    /// as a complete sector working set.
+    pub(crate) fn sector_readers(
+        &self,
+        manifest: &super::regional_manifest::RegionalManifest,
+        readers: impl IntoIterator<Item = (String, Vec<String>)>,
+    ) -> anyhow::Result<Vec<(String, Vec<usize>)>> {
+        let sectors: HashMap<_, _> = manifest.sectors.iter()
+            .map(|sector| (sector.id.as_str(), sector)).collect();
+        let mut seen_readers = HashSet::new();
+        let mut resolved = Vec::new();
+        for (reader, sector_ids) in readers {
+            anyhow::ensure!(!reader.is_empty(), "Authored sector reader ID is empty");
+            anyhow::ensure!(seen_readers.insert(reader.clone()),
+                "Duplicate authored sector reader {reader}");
+            let mut seen_sectors = HashSet::new();
+            let mut selected = HashSet::new();
+            for sector_id in sector_ids {
+                anyhow::ensure!(seen_sectors.insert(sector_id.clone()),
+                    "Duplicate authored sector {sector_id} for reader {reader}");
+                let sector = sectors.get(sector_id.as_str()).ok_or_else(||
+                    anyhow::anyhow!("Unknown authored sector {sector_id}"))?;
+                for object_id in sector.object_ids.iter().chain(&sector.dependencies) {
+                    let object_index = *self.object_indices.get(object_id).ok_or_else(||
+                        anyhow::anyhow!("Unknown authored collision object ID {object_id}"))?;
+                    if self.bounds.contains_key(&object_index) {
+                        selected.insert(object_index);
+                    } else {
+                        anyhow::ensure!(!self.solid_objects.contains(&object_index),
+                            "Authored sector {sector_id} solid object {object_id} has no indexed native collision body");
+                    }
+                }
+            }
+            let mut selected: Vec<_> = selected.into_iter().collect();
+            selected.sort_unstable();
+            resolved.push((reader, selected));
+        }
+        Ok(resolved)
     }
 
     /// Convert each authoritative player/entity volume into stable source
@@ -1204,6 +1252,91 @@ mod authored_map_tests {
         assert_eq!(bodies[residency.handle(ramp_index).unwrap()].user_data,
             (ramp_index + 1) as u128,
             "return recreates the same stable connector attribution");
+    }
+
+    #[test]
+    fn regional_sector_readers_retain_owned_and_borrowed_collision_across_rejoin() {
+        let file = super::super::regional_manifest::fixture();
+        let layout = file.authored_layout.as_ref().unwrap();
+        let manifest = file.regional_manifest.as_ref().unwrap();
+        let mut indexed_bodies = RigidBodySet::new();
+        let mut indexed_colliders = ColliderSet::new();
+        let indexed_handles = layout.spawn(&mut indexed_bodies,
+            &mut indexed_colliders, [0.0; 3], InteractionGroups::all());
+        let index = AuthoredCollisionIndex::capture(layout, &indexed_handles,
+            &indexed_bodies, &indexed_colliders).unwrap();
+
+        let both = index.sector_readers(manifest, vec![
+            ("west-player".into(), vec!["u4-west".into()]),
+            ("east-player".into(), vec!["u4-east".into()]),
+        ]).unwrap();
+        assert_eq!(both, vec![
+            ("west-player".into(), vec![0, 1, 6, 7]),
+            ("east-player".into(), vec![3, 4, 6]),
+        ], "sector ownership includes solid objects, skips water visuals and borrows the shared deck");
+
+        let (mut bodies, mut colliders, mut islands, mut joints, mut multibody) =
+            regional_residency_sets();
+        let mut residency = AuthoredObjectResidency::default();
+        let joined = update_fixture_residency(&mut residency, layout, both,
+            &mut bodies, &mut colliders, &mut islands, &mut joints,
+            &mut multibody).unwrap();
+        assert_eq!((joined.final_bodies, joined.final_colliders), (6, 6));
+        let bridge = residency.handle(6).unwrap();
+        assert_eq!(residency.references(6), 2);
+
+        let east_only = index.sector_readers(manifest, vec![
+            ("east-player".into(), vec!["u4-east".into()]),
+        ]).unwrap();
+        let separated = update_fixture_residency(&mut residency, layout, east_only,
+            &mut bodies, &mut colliders, &mut islands, &mut joints,
+            &mut multibody).unwrap();
+        assert_eq!((separated.added, separated.removed, separated.retained),
+            (vec![], vec![0, 1, 7], vec![3, 4, 6]));
+        assert_eq!(residency.handle(6), Some(bridge));
+        assert_eq!(residency.references(6), 1,
+            "the east dependency keeps the west-owned deck resident");
+
+        let rejoined = index.sector_readers(manifest, vec![
+            ("east-player".into(), vec!["u4-east".into()]),
+            ("west-player-return".into(), vec!["u4-west".into()]),
+        ]).unwrap();
+        let returned = update_fixture_residency(&mut residency, layout, rejoined,
+            &mut bodies, &mut colliders, &mut islands, &mut joints,
+            &mut multibody).unwrap();
+        assert_eq!((returned.added, returned.removed, returned.peak_bodies,
+            returned.final_bodies), (vec![0, 1, 7], vec![], 6, 6));
+        assert_eq!(residency.handle(6), Some(bridge));
+        assert_eq!(residency.references(6), 2,
+            "rejoin adds a reader reference without duplicating the shared body");
+
+        for (readers, message) in [
+            (vec![("player".into(), vec!["missing-sector".into()])], "Unknown"),
+            (vec![("player".into(), vec!["u4-west".into(), "u4-west".into()])],
+                "Duplicate authored sector"),
+            (vec![("same".into(), vec!["u4-west".into()]),
+                  ("same".into(), vec!["u4-east".into()])],
+                "Duplicate authored sector reader"),
+        ] {
+            let error = index.sector_readers(manifest, readers).unwrap_err().to_string();
+            assert!(error.contains(message), "unexpected error: {error}");
+            assert_eq!((bodies.len(), colliders.len()), (6, 6));
+            assert_eq!(residency.handle(6), Some(bridge));
+            assert_eq!(residency.references(6), 2);
+        }
+
+        let mut partial_bodies = RigidBodySet::new();
+        let mut partial_colliders = ColliderSet::new();
+        let partial_handles = layout.spawn_selected(&[1, 6], &mut partial_bodies,
+            &mut partial_colliders, [0.0; 3], InteractionGroups::all()).unwrap();
+        let partial = AuthoredCollisionIndex::capture(layout, &partial_handles,
+            &partial_bodies, &partial_colliders).unwrap();
+        let error = partial.sector_readers(manifest, vec![
+            ("west-player".into(), vec!["u4-west".into()]),
+        ]).unwrap_err().to_string();
+        assert!(error.contains("solid object u4-land-west has no indexed native collision body"),
+            "partial indices cannot claim complete sector support: {error}");
+        assert_eq!((partial_bodies.len(), partial_colliders.len()), (2, 2));
     }
 
     #[test]
