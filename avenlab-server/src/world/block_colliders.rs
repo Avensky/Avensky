@@ -1652,7 +1652,7 @@ mod authored_map_tests {
                 &mut colliders, &mut islands, &mut joints, &mut multibody))
             .unwrap();
         assert_eq!((admitted.added, admitted.final_bodies,
-            admitted.final_colliders), (vec![0, 1, 3, 6], 4, 4));
+            admitted.final_colliders), (vec![0, 1, 6, 7], 4, 4));
         let bridge = residency.handle(6).unwrap();
         let west = residency.handle(1).unwrap();
         let west_support = fixture_support(&bodies, &colliders, -48.0, 0.0);
@@ -1664,8 +1664,8 @@ mod authored_map_tests {
             .unwrap();
         assert_eq!((failed.added.as_slice(), failed.removed.as_slice(),
             failed.retained.as_slice()),
-            ([4].as_slice(), [0, 1].as_slice(), [3, 6].as_slice()));
-        assert_eq!((bodies.len(), colliders.len()), (5, 5),
+            ([3, 4].as_slice(), [0, 1, 7].as_slice(), [6].as_slice()));
+        assert_eq!((bodies.len(), colliders.len()), (6, 6),
             "a failed payload may leave its collision prewarmed until abort");
         assert_eq!(residency.handle(1), Some(west));
         assert_eq!(residency.handle(6), Some(bridge));
@@ -1684,13 +1684,13 @@ mod authored_map_tests {
             vec![reader("u4-east")], &mut bodies, &mut colliders, &mut islands,
             &mut joints, &mut multibody, [0.0; 3], InteractionGroups::all())
             .unwrap();
-        assert_eq!((bodies.len(), colliders.len()), (6, 6),
+        assert_eq!((bodies.len(), colliders.len()), (8, 8),
             "late and retried preparations remain distinct until one commits");
         let committed = residency.commit(retry, &mut bodies, &mut colliders,
             &mut islands, &mut joints, &mut multibody).unwrap();
         assert_eq!((committed.added, committed.removed, committed.retained,
             committed.final_bodies, committed.final_colliders),
-            (vec![4], vec![0, 1], vec![3, 6], 4, 4));
+            (vec![3, 4], vec![0, 1, 7], vec![6], 5, 5));
         let east = residency.handle(4).unwrap();
         assert_eq!(residency.handle(6), Some(bridge));
 
