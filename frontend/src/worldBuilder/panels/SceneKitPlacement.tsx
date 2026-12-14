@@ -29,10 +29,10 @@ function isCurrentPlacement(base: WorldLayout, selectionRevision: number) {
     selectionRevision === useWorldProjectStore.getState().selectionRevision;
 }
 
-export function SceneKitPlacement({ base, parentId, enter }: {
-  base: WorldLayout; parentId: string | null; enter: (id: string) => void;
+export function SceneKitPlacement({ base, parentId, enter, streetsOnly = false }: {
+  base: WorldLayout; parentId: string | null; enter: (id: string) => void; streetsOnly?: boolean;
 }) {
-  const [kitId, setKitId] = useState(sceneKits[0].id);
+  const [kitId, setKitId] = useState(streetsOnly ? turningStreetTemplates[0].id : sceneKits[0].id);
   const [coordinates, setCoordinates] = useState(() => {
     const { cursor, placementYaw } = useLayoutStore.getState();
     return [...cursor, placementYaw].map(String);
@@ -52,7 +52,7 @@ export function SceneKitPlacement({ base, parentId, enter }: {
   }, [picking, review, pickId]);
   const [error, setError] = useState("");
   const cancelRef = useRef<HTMLDivElement>(null);
-  const samples = useMemo(() => reusableSceneGroups(base), [base]);
+  const samples = useMemo(() => streetsOnly ? [] : reusableSceneGroups(base), [base, streetsOnly]);
   const currentKit = kitId.startsWith("group:") && !samples.some(s => "group:" + s.id === kitId) ? sceneKits[0].id : kitId;
   const kit = useMemo(() => sceneTemplate(base, currentKit), [base, currentKit]);
   const bounds = useMemo(() => selectionBounds({ ...base, objects: kit.objects }, kit.objects.map(o => o.id))!, [base, kit]);
@@ -149,12 +149,12 @@ export function SceneKitPlacement({ base, parentId, enter }: {
           <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
         <optgroup label="Street access and parking">{streetAccessKits.map(entry =>
           <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
-        <optgroup label="Freight, industry and city services">{districtKits.filter(k=>!k.id.startsWith("park-")).map(entry =>
+        {!streetsOnly && <><optgroup label="Freight, industry and city services">{districtKits.filter(k=>!k.id.startsWith("park-")).map(entry =>
           <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
         <optgroup label="Parks and lake drives">{[...districtKits.filter(k=>k.id.startsWith("park-")),...parkKits].map(entry =>
           <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
         <optgroup label="Scene kits">{sceneKits.map(entry =>
-          <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
+          <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup></>}
         {samples.length > 0 && <optgroup label="Copy from this map">{samples.map(group =>
           <option key={group.id} value={"group:" + group.id}>{group.name} · {group.objectIds.length} pieces ({group.id})</option>)}</optgroup>}
       </select>

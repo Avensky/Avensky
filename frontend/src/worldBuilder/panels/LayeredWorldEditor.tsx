@@ -519,6 +519,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
           </div></section>
         </>}
         {panel === "home" && section === "Connect" && <><div className="ww-card-grid ww-samples">
+          {doc && <WorldTile title="Street Kits" detail="Junctions, driveways and parking" onPress={() => setPanel("scene-kits")}><LandscapePicture scene="road"/></WorldTile>}
           {doc && <WorldTile title={scopeChildren(doc,null).length>1?"Connect districts":"Generate district"} detail={scopeChildren(doc,null).length>1?"Two-way link":"Need two districts"} onPress={()=>{
             if(scopeChildren(doc,null).length>1) setPanel("links");else switchSection("Generate");
           }}><LandscapePicture scene="bridge"/></WorldTile>}
@@ -637,7 +638,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
             return true;
           });
         }}/>}
-        {panel === "scene-kits" && doc && <SceneKitPlacement base={doc} parentId={validScope} enter={enter}/>}
+        {panel === "scene-kits" && doc && <SceneKitPlacement streetsOnly={section === "Connect"} base={doc} parentId={validScope} enter={enter}/>}
         {panel==="parking" && doc && <ParkingGenerator base={doc} enter={enter} create={recipe=>{
           void navigate(async()=>{
             const layout=parkingStructure(recipe);

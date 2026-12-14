@@ -121,6 +121,46 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       assert.equal(worldFocusTarget([], undefined, "down"), undefined);
     });
 
+    await t.test("Connect opens street kits inside the inspector and Back preserves the selected draft", async () => {
+      const before = await reset(false);
+      const selected = layout.getState().selected;
+      await act(async () => {
+        builder.setState({ doc: null, loadingMap: null });
+        ui.setState({ screen: "main", overlay: "world_builder", isModeLoading: false });
+        root.render(h(LayeredWorldEditor));
+      });
+      await click(document.getElementById("world-tab-connect"));
+      await click("Street Kits");
+      const picker = document.querySelector(".ww-scene-kit select");
+      assert.equal(picker.value, "roundabout");
+      assert.ok(picker.querySelector('option[value="street-access-2"]'));
+      assert.deepEqual([...picker.querySelectorAll("optgroup")].map(g => g.label),
+        ["Street junctions", "Street access and parking"]);
+      await route("back");
+      assert.ok(named("Street Kits"));
+      assert.equal(layout.getState().doc, before);
+      assert.equal(layout.getState().selected, selected);
+      assert.equal(layout.getState().past.length, 0);
+      await act(async () => layout.setState({ cursor: [100, 0, 100] }));
+      await click("Street Kits");
+      const street = document.querySelector(".ww-scene-kit select");
+      await act(async () => {
+        street.value = "street-access-2";
+        street.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+      });
+      await click("Preview on plan");
+      assert.ok(named("Place scene"), document.querySelector(".ww-route-error")?.textContent);
+      assert.equal(layout.getState().doc, before);
+      await click("Place scene");
+      const placed = layout.getState().doc;
+      assert.equal(layout.getState().past.length, 1);
+      const { parseLayoutText } = await load("worldBuilder/document/layoutDocument.ts");
+      assert.deepEqual(parseLayoutText(layoutJSON(placed)), placed);
+      assert.ok(placed.groups.at(-1).objectIds.length > 1);
+      await act(async () => layout.getState().undo());
+      assert.deepEqual(layout.getState().doc, before);
+    });
+
     await t.test("the upper-right map and camera adjustments open only when requested", async () => {
       await reset(false);
       await act(async () => {
