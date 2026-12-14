@@ -1,6 +1,6 @@
 import { accessHeadroom, overlaps, projectsPastFootprint, sidewalk, type Site } from "./urbanFootprint.ts";
 import { localBounds } from "../roads/layoutSnapping.ts";
-import { degrees, makePieceObject, partTransform, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
+import { degrees, makePieceObject, partTransform, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { clipFootprint } from "./terrainCuts.ts";
 import { terrainIndices, terrainPatch } from "../document/terrainGrid.ts";
 import { roadProfile } from "../roads/roadProfiles.ts";
@@ -15,6 +15,12 @@ export type StreetAccessConnection = {
   position: V3;
   yaw: number;
   width: number;
+};
+
+export type StreetAccessSelection = {
+  groupId: string;
+  memberIds: string[];
+  driveway: StreetAccessConnection;
 };
 
 export const streetAccessKits = [2, 4, 6].map(lanes => ({
@@ -105,6 +111,32 @@ export function streetAccessConnections(members: readonly LayoutObject[]): Stree
     { id: rear.id + ":alley:end", kind: "service-alley", position: alleyPoint(alleyEnd),
       yaw: degrees(rear.yaw), width: rear.size[0] },
   ];
+}
+
+/** Resolve the stable driveway handoff owned by a selected, saved street.
+ *
+ * Selection is intentionally derived from the saved placement group rather
+ * than proximity or object order. Reopening, sector packaging and rotated
+ * placements therefore recover the same global member and connection IDs.
+ * Incomplete, ungrouped or unrelated streets do not invent an entrance. */
+export function selectedStreetAccess(
+  layout: Pick<WorldLayout, "groups" | "objects">,
+  selectedId: string,
+): StreetAccessSelection | undefined {
+  const selected = layout.objects.find(item => item.id === selectedId);
+  if (!selected?.piece.startsWith("section-street-")) return undefined;
+  const matches: StreetAccessSelection[] = [];
+  for (const group of layout.groups ?? []) {
+    if (!group.objectIds.includes(selectedId)) continue;
+    const memberIds = new Set(group.objectIds);
+    const members = layout.objects.filter(item => memberIds.has(item.id));
+    try {
+      const driveway = streetAccessConnections(members).find(connection => connection.kind === "driveway");
+      if (driveway) matches.push({ groupId: group.id, memberIds: [...group.objectIds], driveway });
+    } catch { /* A parent or edited group is not a complete street-access placement. */ }
+  }
+  if (matches.length > 1) throw Error("Selected street belongs to multiple complete street-access groups.");
+  return matches[0];
 }
 
 // A ramp can pass above the driveway even when its low end is at street

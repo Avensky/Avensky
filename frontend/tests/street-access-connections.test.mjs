@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyLayout, layoutJSON, parseLayoutText } from "../src/worldBuilder/document/layoutDocument.ts";
 import { placeSceneKit } from "../src/worldBuilder/generation/sceneKits.ts";
-import { streetAccessConnections, streetAccessKits } from "../src/worldBuilder/generation/streetAccess.ts";
+import { selectedStreetAccess, streetAccessConnections, streetAccessKits } from "../src/worldBuilder/generation/streetAccess.ts";
 import { roadProfile } from "../src/worldBuilder/roads/roadProfiles.ts";
 
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} != ${expected}`);
@@ -66,4 +66,29 @@ test("connection discovery rejects incomplete and mixed access groups without al
     members.find(item => item.piece === "section-street-2"), foreignAlley,
   ]), /complete saved street-access group/i);
   assert.deepEqual(members, before);
+});
+
+test("a reopened rotated street selection resolves its saved driveway group without editing", () => {
+  const placed = placeSceneKit(emptyLayout("selected-access"), "street-access-2", null,
+    [49.812, 4, 509.468], 37);
+  const reopened = parseLayoutText(layoutJSON(placed.layout));
+  const group = reopened.groups.find(entry => entry.id === placed.groupId);
+  const street = reopened.objects.find(item => group.objectIds.includes(item.id) &&
+    item.piece === "section-street-2");
+  const before = layoutJSON(reopened);
+
+  const selection = selectedStreetAccess(reopened, street.id);
+  assert.equal(selection.groupId, group.id);
+  assert.deepEqual(selection.memberIds, group.objectIds);
+  assert.equal(selection.driveway.id, street.id + ":driveway");
+  assert.equal(selection.driveway.kind, "driveway");
+  close(selection.driveway.width, 6.4);
+  close(selection.driveway.yaw, 127);
+  assert.equal(layoutJSON(reopened), before, "selection discovery cannot edit the reopened project");
+
+  const alley = reopened.objects.find(item => group.objectIds.includes(item.id) &&
+    item.name === "Service alley");
+  assert.equal(selectedStreetAccess(reopened, alley.id), undefined,
+    "only the saved street owns the public driveway selection handoff");
+  assert.equal(selectedStreetAccess(reopened, "missing-object"), undefined);
 });

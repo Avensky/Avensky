@@ -815,3 +815,33 @@ Implementation and browser evidence live in `LayoutPlan.tsx`,
 identify this same entrance when selecting the saved street after reopen.
 World Core can use the IDs above for its separate native support test.
 Installed road access, staged gameplay and physical-device input remain open.
+
+### Reopened street selection handoff
+
+Starting from draft #547 head
+`b824c49a4c6e97a8223f7a411dbfa2834e1db97b`, the saved-selection resolver
+recovers the driveway connection from the selected street's placement group.
+It uses saved object and group IDs rather than proximity or array order, so a
+rotated block returns the same driveway identity and world-space handoff after
+JSON save/reopen. Incomplete, ungrouped and unrelated selections do not invent
+an entrance, and ambiguous complete group ownership is rejected.
+
+Run from `frontend` with Node 24:
+
+```sh
+node --test --test-concurrency=1 tests/street-access-connections.test.mjs \
+  tests/geo-street-access.test.mjs tests/geo-roundabouts.test.mjs
+npx eslint src/worldBuilder/generation/streetAccess.ts \
+  tests/street-access-connections.test.mjs
+npm run typecheck
+```
+
+All 79 focused geometry and saved-selection tests passed, focused ESLint
+passed and the full frontend typecheck passed on Node 24.24.0. The first local
+attempt lacked this worktree's optional Three.js and Rapier packages; rerunning
+against the existing locked dependency cache completed without source changes.
+
+This source/offline contract does not change the immersive editor shell,
+installed maps or runtime navigation. It gives the active WBE-M1 adapter one
+stable read-only value to show when Review selects the saved street. Browser,
+controller, physical-device and native clearance evidence remain open.
