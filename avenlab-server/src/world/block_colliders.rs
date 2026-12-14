@@ -1414,6 +1414,96 @@ mod authored_map_tests {
     }
 
     #[test]
+    fn regional_south_bay_release_source_bound_sweep_prewarms_exact_native_support() {
+        use sha2::{Digest, Sha256};
+
+        const COLLISION: &[u8] = include_bytes!(
+            "../assets/blocks/binational_practice_colliders.json");
+        const NAVIGATION: &[u8] = include_bytes!(
+            "../assets/navigation/binational_practice.json");
+        assert_eq!(format!("{:x}", Sha256::digest(COLLISION)),
+            "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9");
+        assert_eq!(format!("{:x}", Sha256::digest(NAVIGATION)),
+            "361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f");
+
+        let file: BlockColliderFile = serde_json::from_slice(COLLISION).unwrap();
+        let layout = file.authored_layout.as_ref().unwrap();
+        let release_ids = [
+            "bi-i5-0-1",
+            "bi-i5-1-0",
+            "bi-sr905-west-0",
+            "bi-sr905-0",
+            "bi-i5-905-ramp-0",
+        ];
+        let release_indices = [192, 193, 208, 209, 214];
+        assert_eq!(release_ids.map(|id| layout.objects.iter()
+            .position(|object| object.id == id).unwrap()), release_indices,
+            "south-bay-i5-sr905-control-v1 keeps its stable collider identity");
+
+        let mut indexed_bodies = RigidBodySet::new();
+        let mut indexed_colliders = ColliderSet::new();
+        let indexed_handles = layout.spawn_selected(&release_indices,
+            &mut indexed_bodies, &mut indexed_colliders, [0.0; 3],
+            InteractionGroups::all()).unwrap();
+        let collision_index = AuthoredCollisionIndex::capture(layout, &indexed_handles,
+            &indexed_bodies, &indexed_colliders).unwrap();
+        assert_eq!(collision_index.select_object_ids(release_ids).unwrap(), release_indices);
+
+        let union = |indices: &[usize]| {
+            let mut bounds = indices.iter().map(|index| collision_index.bounds[index]);
+            let first = bounds.next().expect("road release bounds");
+            bounds.fold(first, |union, bounds| AuthoredInterestBounds {
+                min: std::array::from_fn(|axis| union.min[axis].min(bounds.min[axis])),
+                max: std::array::from_fn(|axis| union.max[axis].max(bounds.max[axis])),
+            })
+        };
+        let sweep = AuthoredActorSweep {
+            occupied: union(&[192, 193, 214]),
+            projected: union(&[208, 209, 214]),
+            padding: [0.5, 0.25, 0.5],
+        };
+        let swept = AuthoredInterestBounds::swept(sweep.occupied,
+            sweep.projected, sweep.padding).unwrap();
+        let readers = collision_index.readers(vec![(
+            "south-bay-i5-sr905-control-v1-source-sweep".into(), swept,
+        )]).unwrap();
+        assert_eq!(readers, vec![(
+            "south-bay-i5-sr905-control-v1-source-sweep".into(),
+            release_indices.to_vec(),
+        )], "the synthetic source-bound sweep selects all five release colliders");
+
+        let (mut bodies, mut colliders, mut islands, mut joints, mut multibody) =
+            regional_residency_sets();
+        let mut residency = AuthoredObjectResidency::default();
+        let pending = residency.prepare(layout, readers, &mut bodies,
+            &mut colliders, &mut islands, &mut joints, &mut multibody,
+            [0.0; 3], InteractionGroups::all()).unwrap();
+        assert_eq!((pending.added.as_slice(), pending.removed.as_slice(),
+            pending.peak_bodies, pending.peak_colliders),
+            (release_indices.as_slice(), &[] as &[usize], 5, 5));
+        assert!(release_indices.iter().all(|index| residency.handle(*index).is_none()),
+            "prewarm cannot admit the new road union before its receipt commits");
+        let mut prewarmed_indices: Vec<_> = bodies.iter().map(|(_, body)|
+            body.user_data as usize - 1).collect();
+        prewarmed_indices.sort_unstable();
+        assert_eq!(prewarmed_indices, release_indices,
+            "prewarmed native bodies keep exact installed source attribution");
+        assert_eq!((indexed_bodies.len(), indexed_colliders.len()), (5, 5),
+            "the isolated residency preparation cannot mutate indexed source collision");
+
+        let committed = residency.commit(pending, &mut bodies, &mut colliders,
+            &mut islands, &mut joints, &mut multibody).unwrap();
+        assert_eq!((committed.added, committed.removed, committed.retained,
+            committed.final_bodies, committed.final_colliders),
+            (release_indices.to_vec(), vec![], vec![], 5, 5));
+        for object_index in release_indices {
+            let handle = residency.handle(object_index).unwrap();
+            assert_eq!(bodies[handle].user_data, (object_index + 1) as u128);
+            assert_eq!(residency.references(object_index), 1);
+        }
+    }
+
+    #[test]
     fn regional_sector_readers_retain_owned_and_borrowed_collision_across_rejoin() {
         let file = super::super::regional_manifest::fixture();
         let layout = file.authored_layout.as_ref().unwrap();
