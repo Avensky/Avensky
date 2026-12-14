@@ -3,12 +3,18 @@
   "runId": "ge02-room-sweep-20261214T1826Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-room-step-20261214T2026Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-inactive-room-step-plan-and-physics-commit",
+    "leaseExpiresAt": "2026-12-14T21:10:00Z",
+    "worktree": "isolated existing draft PR625 remote branch",
+    "pullRequest": 625,
+    "baseHead": "ad44efa1a70567f8f6a7641f36a1034e0374fbef",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Nonmutating next-pose plan from same-room obstruction adapter, followed by actual isolated native fixture step and exact collider pose verification. No production tick, private activation, or road changes."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -877,7 +883,19 @@
       "nativeRevision": null,
       "deployedRevision": null,
       "nativeAccepted": false,
-      "activation": false
+      "activation": false,
+      "nativeFixtureCI": {
+        "head": "ad44efa1a70567f8f6a7641f36a1034e0374fbef",
+        "run": 49360741817,
+        "job": 151907027761,
+        "focusedStep": "Verify inactive GE02 door binding and synthetic native hinge",
+        "conclusion": "success",
+        "passed": 11,
+        "failed": 0,
+        "requiredWorkflow": "failure",
+        "failure": "Measured model roads regional readiness: Lost tire support; 2 != 4 at [-13.8861685,6.899992,2]",
+        "coastalStep": "skipped"
+      }
     }
   },
   "coverage": {
