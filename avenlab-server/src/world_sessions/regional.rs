@@ -2,7 +2,8 @@
 //! in this one Rapier world; only a connection's verified presentation changes.
 use super::WorldRuntime;
 use crate::{physics::{PhysicsWorld, SIMULATION_DT}, vehicle_state::VehicleConfig,
-    world::regional_manifest::RegionalManifest};
+    world::{block_colliders::{AuthoredActorSweep, AuthoredInterestBounds,
+        AuthoredLifecycleReader}, regional_manifest::RegionalManifest}};
 use rapier3d::{na::UnitQuaternion, prelude::*};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -88,6 +89,33 @@ impl Readiness {
         client.held |= !allowed;
         allowed
     }
+
+    /// Adapt the current server-owned readiness union to the opt-in native
+    /// collision lifecycle. Client-reported `ready` sectors are presentation
+    /// evidence only: collision follows the authoritative required sectors and
+    /// physical actor sweep. A detached connection keeps its leased vehicle as
+    /// a bounds-only reader until resume or final leave removes that actor.
+    fn collision_lifecycle_readers(
+        &self,
+        physics: &PhysicsWorld,
+    ) -> anyhow::Result<Vec<AuthoredLifecycleReader>> {
+        let mut ids: Vec<_> = self.clients.keys().map(String::as_str).collect();
+        ids.sort_unstable();
+        let mut readers = Vec::with_capacity(ids.len());
+        for id in ids {
+            let client = &self.clients[id];
+            let actor_sweep = vehicle_collision_sweep(physics, id)?;
+            if client.required.is_empty() && actor_sweep.is_none() {
+                continue;
+            }
+            readers.push(AuthoredLifecycleReader {
+                id: id.into(),
+                sector_ids: client.required.iter().cloned().collect(),
+                actor_sweep,
+            });
+        }
+        Ok(readers)
+    }
 }
 
 #[derive(Deserialize)]
@@ -128,6 +156,79 @@ fn footprint(config: &VehicleConfig, pose: &Isometry<f32>) -> Bounds {
         }
     }
     bounds.expand(SKIN)
+}
+
+fn vehicle_interest_bounds(
+    config: &VehicleConfig,
+    pose: &Isometry<f32>,
+) -> anyhow::Result<AuthoredInterestBounds> {
+    let mut min = [f32::INFINITY; 3];
+    let mut max = [f32::NEG_INFINITY; 3];
+    let mut include = |point: Point<f32>, radius: f32| {
+        for axis in 0..3 {
+            min[axis] = min[axis].min(point[axis] - radius);
+            max[axis] = max[axis].max(point[axis] + radius);
+        }
+    };
+    let [cx, cy, cz] = config.chassis_com_offset;
+    let [hx, hy, hz] = config.chassis_half_extents;
+    for x in [-hx, hx] {
+        for y in [-hy, hy] {
+            for z in [-hz, hz] {
+                include(pose * point![cx + x, cy + y, cz + z], 0.0);
+            }
+        }
+    }
+    if config.wheels > 0 {
+        for (track, axle) in [(config.front_track_width, config.front_axle_z),
+            (config.rear_track_width, config.rear_axle_z)] {
+            for side in [-0.5, 0.5] {
+                for travel in [config.suspension_rest_length,
+                    config.suspension_rest_length + config.suspension_max_length] {
+                    include(pose * point![side * track, config.wheel_y - travel, axle],
+                        config.wheel_radius);
+                }
+            }
+        }
+    }
+    AuthoredInterestBounds::new(min, max)
+}
+
+fn vehicle_collision_sweep(
+    physics: &PhysicsWorld,
+    id: &str,
+) -> anyhow::Result<Option<AuthoredActorSweep>> {
+    let Some(vehicle) = physics.vehicles.get(id) else { return Ok(None) };
+    let Some(body) = physics.bodies.get(vehicle.body) else {
+        anyhow::bail!("Regional collision actor {id} has no native body");
+    };
+    let occupied_pose = *body.position();
+    let mut projected_pose = occupied_pose;
+    projected_pose.translation.vector += body.linvel() * SIMULATION_DT;
+    projected_pose.rotation = UnitQuaternion::from_scaled_axis(body.angvel() * SIMULATION_DT)
+        * projected_pose.rotation;
+    let occupied = vehicle_interest_bounds(&vehicle.config, &occupied_pose)?;
+    let projected = vehicle_interest_bounds(&vehicle.config, &projected_pose)?;
+
+    let mut radius = (Vector::from(vehicle.config.chassis_half_extents)
+        + Vector::from(vehicle.config.chassis_com_offset).abs()).norm();
+    if vehicle.config.wheels > 0 {
+        for (track, axle) in [(vehicle.config.front_track_width, vehicle.config.front_axle_z),
+            (vehicle.config.rear_track_width, vehicle.config.rear_axle_z)] {
+            radius = radius.max(vector![0.5 * track,
+                vehicle.config.wheel_y.abs() + vehicle.config.suspension_rest_length
+                    + vehicle.config.suspension_max_length,
+                axle].norm() + vehicle.config.wheel_radius);
+        }
+    }
+    let angular = radius * occupied_pose.rotation.angle_to(&projected_pose.rotation);
+    let uncertainty = (vehicle.config.engine_force / vehicle.config.mass.max(1.0)).abs()
+        * SIMULATION_DT * SIMULATION_DT + 0.01;
+    Ok(Some(AuthoredActorSweep {
+        occupied,
+        projected,
+        padding: [uncertainty + angular, 0.01 + angular, uncertainty + angular],
+    }))
 }
 
 fn swept(config: &VehicleConfig, from: &Isometry<f32>, to: &Isometry<f32>) -> Bounds {
@@ -172,6 +273,15 @@ fn stop_horizontal(physics: &mut PhysicsWorld, id: &str) {
 }
 
 impl WorldRuntime {
+    /// Source-only adapter for the IW1 opt-in path. Runtime callers continue
+    /// using the complete installed collision world until the native lifecycle
+    /// gate is accepted and explicitly activated.
+    pub(crate) fn regional_collision_lifecycle_readers(
+        &self,
+    ) -> anyhow::Result<Vec<AuthoredLifecycleReader>> {
+        self.regional.collision_lifecycle_readers(&self.physics)
+    }
+
     fn refresh_regional_actor(&mut self, id: &str) {
         let Some(scope) = &self.regional.scope else { return; };
         let Some(client) = self.regional.clients.get_mut(id) else { return; };

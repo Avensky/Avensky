@@ -1,5 +1,6 @@
 use super::*;
-use crate::{outbox, server::Connection, spawn::Team, state::SharedGameState};
+use crate::{outbox, server::Connection, spawn::Team, state::SharedGameState,
+    world::block_colliders::AuthoredCollisionIndex};
 use std::sync::Arc;
 use tokio::sync::watch;
 
@@ -273,4 +274,67 @@ fn regional_legacy_maps_do_not_require_readiness() {
     world.physics.bodies[handle].set_linvel(vector![10.0, 0.0, 0.0], true);
     world.tick(0.0);
     assert!((world.physics.bodies[handle].translation().x - start.x).abs() > 0.01);
+}
+
+#[test]
+fn regional_readiness_adapts_two_vehicle_sweeps_to_native_collision_readers() {
+    let mut world = world();
+    let (driver, mut driver_rx) = socket();
+    let (peer, mut peer_rx) = socket();
+    join(&mut world, "driver", &driver, Team::Red);
+    join(&mut world, "peer", &peer, Team::Blue);
+    place(&mut world, "driver", -8.0, -2.0, 90.0);
+    place(&mut world, "peer", 8.0, 2.0, -90.0);
+    assert_eq!(ready(&mut world, "driver", &mut driver_rx, 1, &["u4-west"])["ok"], true);
+    assert_eq!(ready(&mut world, "peer", &mut peer_rx, 1, &["u4-east"])["ok"], true);
+
+    let readers = world.regional_collision_lifecycle_readers().unwrap();
+    assert_eq!(readers.iter().map(|reader| reader.id.as_str()).collect::<Vec<_>>(),
+        vec!["driver", "peer"]);
+    assert_eq!(readers[0].sector_ids, vec!["u4-west"]);
+    assert_eq!(readers[1].sector_ids, vec!["u4-east"]);
+    for reader in &readers {
+        let sweep = reader.actor_sweep.expect("spawned vehicles have authoritative sweeps");
+        assert!(sweep.occupied.min[1] < sweep.occupied.max[1]);
+        assert!(sweep.projected.min[1] < sweep.projected.max[1]);
+        assert!(sweep.padding.iter().all(|value| value.is_finite() && *value >= 0.01));
+    }
+
+    let map = world.physics.active_map_definition().unwrap();
+    let layout = map.authored_layout.as_ref().unwrap();
+    let manifest = map.regional_manifest.as_ref().unwrap();
+    let spawned: Vec<_> = world.physics.bodies.iter().filter_map(|(handle, body)|
+        (body.is_fixed() && body.user_data > 0
+            && body.user_data <= layout.objects.len() as u128).then_some(handle)).collect();
+    let index = AuthoredCollisionIndex::capture(layout, &spawned,
+        &world.physics.bodies, &world.physics.colliders).unwrap();
+    let selected = index.lifecycle_readers(manifest, readers).unwrap();
+    assert!(selected[0].1.contains(&6) && selected[1].1.contains(&6),
+        "both readiness readers retain the one shared bridge body");
+    assert!(selected[0].1.contains(&1) && selected[1].1.contains(&4),
+        "each reader retains its own road support");
+
+    place(&mut world, "driver", -3.2, -2.0, 90.0);
+    let driver_body = world.physics.vehicles["driver"].body;
+    world.physics.bodies[driver_body].set_linvel(vector![36.0, 0.0, 0.0], true);
+    world.refresh_regional_actor("driver");
+    let approaching = world.regional_collision_lifecycle_readers().unwrap();
+    let driver_reader = approaching.iter().find(|reader| reader.id == "driver").unwrap();
+    assert_eq!(driver_reader.sector_ids, vec!["u4-east", "u4-west"],
+        "native prewarm follows authoritative approach coverage before client admission");
+
+    let rejected = ready(&mut world, "driver", &mut driver_rx, 2, &["u4-east"]);
+    assert_eq!(rejected["ok"], false);
+    assert_eq!(world.regional_collision_lifecycle_readers().unwrap(), approaching,
+        "a rejected presentation release cannot change native lifecycle inputs");
+
+    world.detach("peer");
+    let detached = world.regional_collision_lifecycle_readers().unwrap();
+    let peer_reader = detached.iter().find(|reader| reader.id == "peer").unwrap();
+    assert!(peer_reader.sector_ids.is_empty() && peer_reader.actor_sweep.is_some(),
+        "a disconnected leased vehicle remains a bounds-owned collision reader");
+    world.leave("peer");
+    assert!(world.regional_collision_lifecycle_readers().unwrap().iter()
+        .all(|reader| reader.id != "peer"),
+        "final leave releases the disconnected actor reader");
 }
