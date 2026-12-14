@@ -265,6 +265,99 @@ impl<'a> Motion<'a> {
     }
 }
 
+
+/// A server-supplied logical walking capsule at a fixture tick boundary.
+/// These are not client coordinates or a substitute for room admission.
+struct WalkerCapsule {
+    center: Point<Real>,
+    half_segment: Real,
+    radius: Real,
+}
+
+/// For a rigid panel rotating around Y, the distance to a stationary solid
+/// can decrease by at most radius * angular displacement. Use that bound
+/// around each interval midpoint, rather than testing only endpoint poses.
+/// Subdivide uncertain intervals; an unsupported query, near contact or
+/// exhausted refinement is a HOLD, never proof of clearance.
+const SWEEP_SKIN: Real = 0.0001;
+const SWEEP_DEPTH: u8 = 8;
+fn interval_clear(
+    shape: &dyn Shape, radius: Real, hinge: &Isometry<Real>,
+    from: Real, to: Real, other: &dyn Shape, other_pose: &Isometry<Real>,
+    depth: u8,
+) -> bool {
+    let mid = (from + to) * 0.5;
+    let travel = radius * (to - from).abs() * 0.5 + SWEEP_SKIN;
+    let pose = *hinge * Isometry::rotation(vector![0.0, mid, 0.0]);
+    let a = shape.compute_aabb(&pose);
+    let b = other.compute_aabb(other_pose);
+    if !a.mins.coords.iter().chain(a.maxs.coords.iter())
+        .chain(b.mins.coords.iter()).chain(b.maxs.coords.iter()).all(|v| v.is_finite()) {
+        return false;
+    }
+    // Cheap rejection for distant solids, including large compound fixtures.
+    if (0..3).any(|i| a.maxs[i] + travel < b.mins[i] || b.maxs[i] + travel < a.mins[i]) {
+        return true;
+    }
+    match rapier3d::parry::query::distance(&pose, shape, other_pose, other) {
+        Ok(d) if d.is_finite() && d > travel => true,
+        Ok(d) if d.is_finite() && d > SWEEP_SKIN && depth > 0 && mid != from && mid != to => {
+            interval_clear(shape, radius, hinge, from, mid, other, other_pose, depth - 1)
+                && interval_clear(shape, radius, hinge, mid, to, other, other_pose, depth - 1)
+        }
+        _ => false,
+    }
+}
+
+impl VerifiedLeaf {
+    /// Inactive fixture only: include every supplied logical walker and every
+    /// nonsensor collider except this exact moving leaf. Static frame contact
+    /// is not whitelisted. A false positive holds the door, pending a measured
+    /// frame/clearance fixture. No room code invokes this yet.
+    /// Obstacles are stationary for this interval; a production caller must
+    /// supply authoritative same-tick swept actor/vehicle coverage, not reuse
+    /// a stale snapshot while actors move.
+    fn swept_clear(
+        &self, hinge: &Isometry<Real>, from: Real, to: Real,
+        leaf_collider: ColliderHandle, colliders: &ColliderSet,
+        walkers: &[WalkerCapsule],
+    ) -> bool {
+        if !from.is_finite() || !to.is_finite()
+            || !(OPEN_ANGLE..=0.0).contains(&from) || !(OPEN_ANGLE..=0.0).contains(&to)
+            || (from-to).abs() > MAX_ANGLE_STEP + 1e-6
+            || !hinge.translation.vector.iter().chain(hinge.rotation.coords.iter()).all(|v| v.is_finite())
+            || colliders.get(leaf_collider).is_none() {
+            return false;
+        }
+        // A local AABB corner gives a conservative upper bound on every
+        // point's horizontal distance from the hinge. No licensed dimensions.
+        let bounds = self.shape.compute_aabb(&Isometry::identity());
+        let x = bounds.mins.x.abs().max(bounds.maxs.x.abs());
+        let z = bounds.mins.z.abs().max(bounds.maxs.z.abs());
+        let radius = x.hypot(z);
+        if !radius.is_finite() || radius <= 0.0 { return false; }
+        let clear = |other: &dyn Shape, pose: &Isometry<Real>| {
+            interval_clear(&*self.shape, radius, hinge, from, to, other, pose, SWEEP_DEPTH)
+        };
+        for w in walkers {
+            if !w.center.coords.iter().all(|v| v.is_finite())
+                || !w.radius.is_finite() || w.radius <= 0.0 || w.radius > 8.0
+                || !w.half_segment.is_finite() || w.half_segment < 0.0 || w.half_segment > 8.0 {
+                return false;
+            }
+            let capsule = SharedShape::capsule_y(w.half_segment, w.radius);
+            let pose = Isometry::translation(w.center.x, w.center.y, w.center.z);
+            if !clear(&*capsule, &pose) { return false; }
+        }
+        for (handle, c) in colliders.iter() {
+            if handle == leaf_collider || c.is_sensor() { continue; }
+            if !clear(c.shape(), c.position()) { return false; }
+        }
+        true
+    }
+}
+
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -523,6 +616,60 @@ mod tests {
                 assert_eq!(colliders.len(),1);
                 assert_eq!(bodies.len(),1);
             }
+        }
+    }
+
+    #[test]
+    fn ge02_door_continuous_sweep_checks_every_logical_walker_and_solid() {
+        let (m,l) = fixture();
+        let leaf = verified(&m,&l).unwrap();
+        for yaw in [0.0,0.71,-1.2] {
+            let mall = Isometry::new(vector![24.0,5.0,-36.0],vector![0.0,yaw,0.0]);
+            let hinge = leaf.hinge_pose(&mall);
+            let mut bodies = RigidBodySet::new();
+            let mut colliders = ColliderSet::new();
+            let body = leaf.spawn(&mall,&mut bodies,&mut colliders,InteractionGroups::all());
+            let handle = bodies[body].colliders()[0];
+            let far = WalkerCapsule { center: hinge * point![4.0,1.0,4.0],
+                half_segment:0.5, radius:0.2 };
+            let near = WalkerCapsule { center: hinge * point![0.0,1.0,-0.8],
+                half_segment:0.5, radius:0.2 };
+            let invalid = WalkerCapsule { center: hinge * point![4.0,1.0,4.0],
+                half_segment:0.5, radius:Real::NAN };
+            let from = 0.0;
+            let to = -MAX_ANGLE_STEP;
+            assert!(leaf.swept_clear(&hinge,from,to,handle,&colliders,&[]));
+            assert!(!leaf.swept_clear(&hinge,from,to,handle,&colliders,&[invalid]));
+            assert!(!leaf.swept_clear(&hinge,from,to,handle,&colliders,&[far,near]));
+            // A tiny solid lies in the interior of the swept interval, but
+            // neither endpoint touches it. Reject both sweep directions.
+            let middle = hinge * Isometry::rotation(vector![0.0,(from+to)*0.5,0.0]);
+            let center = middle * point![0.0,1.0,-0.9];
+            let obstacle = colliders.insert(ColliderBuilder::ball(0.001)
+                .translation(center.coords).build());
+            let c = &colliders[obstacle];
+            for angle in [from,to] {
+                let pose = hinge * Isometry::rotation(vector![0.0,angle,0.0]);
+                assert!(rapier3d::parry::query::distance(&pose,&*leaf.shape,c.position(),c.shape())
+                    .unwrap() > SWEEP_SKIN);
+            }
+            for (a,b) in [(from,to),(to,from)] {
+                assert!(!leaf.swept_clear(&hinge,a,b,handle,&colliders,&[]));
+            }
+            let mut motion = Motion::closed(address());
+            assert!(motion.request(address(),true,true));
+            assert!(!motion.advance(1.0,|a,b| leaf.swept_clear(&hinge,a,b,handle,&colliders,&[])));
+            assert!(motion.blocked);
+            assert_eq!(motion.angle,0.0);
+            // A sensor represents no solid obstruction.
+            colliders[obstacle].set_sensor(true);
+            assert!(motion.advance(1.0,|a,b| leaf.swept_clear(&hinge,a,b,handle,&colliders,&[])));
+            assert!(!motion.blocked);
+            // Vehicle-sized solid: no special bypass for a second actor.
+            let vehicle_center = hinge * point![0.25,1.0,-0.8];
+            colliders.insert(ColliderBuilder::cuboid(0.6,0.5,0.6)
+                .translation(vehicle_center.coords).build());
+            assert!(!leaf.swept_clear(&hinge,to,from,handle,&colliders,&[]));
         }
     }
 }

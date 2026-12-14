@@ -1,17 +1,8 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-cook-install-20261214T0326Z",
+  "runId": "mall-ge02-sweep-20261214T0427Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "workClaim": {
-    "runId": "mall-ge02-sweep-20261214T0427Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-continuous-obstruction-fixture",
-    "leaseExpiresAt": "2026-12-14T05:05:00Z",
-    "branch": "pipeline/mall-ge02-native-door",
-    "pullRequest": 625,
-    "baseHead": "0229efb88ba90f1e41c47c40c9c267376e6ee65d",
-    "worktree": "isolated existing PR branch via GitHub connector; no local clone available"
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "1999276c556ef94037a1383e82f932031f7e913ec7154e7b1052ade3432ad0a4",
   "centerAcceptanceChanged": false,
@@ -37,8 +28,8 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Four previous native synthetic tests passed. New partition gate has independently verified real source offline, but new Rust regression awaits exact-head CI. No live acceptance.",
-  "next": "Check exact-head focused Rust CI. If green, implement actual all-actor continuous sweep and authoritative walking reach, then room snapshots and persistence. Private activation and fit-out remain open.",
+  "testStatus": "Previous native fixture CI passed. New continuous interval sweep tests authored; Rust not installed locally, exact-head CI pending.",
+  "next": "Inspect focused ge02_door CI on the new head; fix any failure before progressing. Then implement server-authoritative walking reach and moving actor coverage, with real frame clearance and snapshots/persistence still open.",
   "releaseGate": "Draft; no production call, private upload, activation, staging delivery or center gate change.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
   "implementationRevision": "a98eeb33f7ca616194b8a38ccbb66f12d14d18f3",
@@ -47,8 +38,8 @@
     "error": "library_upload_replace_failed",
     "fallback": "PR #625 and this repository checkpoint; center acceptance unchanged."
   },
-  "latestMain": "734b08ea2425db616b4d0e41e6132f7e1406d1a0",
-  "lastCompletedAction": "Verified all five focused Rust fixture tests at previous exact head. Authored inactive paired candidate cooking/installation and transformed fixture checks; new CI pending.",
+  "latestMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+  "lastCompletedAction": "Exact previous PR head 0229efb passed the GE02 Rust step, then added a conservative continuous-interval obstruction fixture; new CI pending.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -102,6 +93,25 @@
       "tests": "Reject mismatched manifest/static digest without allocation; preserve sentinel; install fixed three-shape candidate and one kinematic leaf; verify closed/open leaf and no duplicate static leaf on three transforms.",
       "cachePolicy": "Candidate-owned cooked shapes bound to manifest and static collision revision; never reuse original asset-id/size cache.",
       "active": false
+    },
+    "previousCookInstallCI": {
+      "head": "0229efb88ba90f1e41c47c40c9c267376e6ee65d",
+      "run": 49205572917,
+      "job": 151373098817,
+      "step": "Verify inactive GE02 door binding and synthetic native hinge",
+      "conclusion": "success",
+      "kind": "native synthetic fixture"
+    },
+    "continuousSweep": {
+      "kind": "source authored; native test pending",
+      "stationaryIntervalOnly": true,
+      "algorithm": "midpoint shape-distance lower bound via maximum angular displacement, bounded subdivision, fail closed",
+      "tests": "transformed placements, second logical walker, invalid capsule, interior-of-sweep tiny solid with clear endpoints, reverse interval, sensor exclusion, vehicle-sized solid, held motion",
+      "productionRoomAdmission": false,
+      "privateActivation": false,
+      "movingActorCoverage": false,
+      "realFrameClearance": false,
+      "localLimit": "No cargo/rustc; Git host DNS unavailable; exact existing CI runner used."
     }
   },
   "coverage": {
