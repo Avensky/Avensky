@@ -139,6 +139,26 @@ impl VerifiedLeaf {
             shape: SharedShape::trimesh_with_flags(points, leaf.indices, TriMeshFlags::FIX_INTERNAL_EDGES) })
     }
 
+    /// Inactive candidate preflight: bind all original/replacement files,
+    /// reuse the production static decoder, and reject any closed-state
+    /// collision difference other than the faces transferred to this leaf.
+    /// Return uncached source geometry only; installation remains a later gate.
+    fn verify_partition(expected: &Expected<'_>, bundle: &Bundle<'_>,
+        descriptor: &[u8]) -> anyhow::Result<(Self, super::road_colliders::RoadAsset)> {
+        let verified = Self::verify(expected, bundle)?;
+        let leaf: Leaf = serde_json::from_slice(bundle.leaf_collision)?;
+        let closed_faces: Vec<[[f32; 3]; 3]> = leaf.indices.iter().map(|tri| {
+            tri.map(|i| {
+                let v = leaf.vertices[i as usize];
+                std::array::from_fn(|axis| v[axis] + verified.hinge[axis])
+            })
+        }).collect();
+        let candidate = super::shopping_mall::decode_door_partition(
+            descriptor, bundle.original_collision, bundle.static_collision,
+            &digest(bundle.static_collision), &closed_faces)?;
+        Ok((verified, candidate))
+    }
+
     /// Rigid, unit-scale placement only. A nonuniformly scaled mall needs a
     /// separate cooked leaf/hinge contract; do not silently distort the swing.
     fn hinge_pose(&self, mall: &Isometry<Real>) -> Isometry<Real> {
@@ -304,6 +324,63 @@ mod tests {
         assert!(motion.blocked);
         assert!(motion.advance(1.0,|_,_| true));
         assert_eq!(motion.angle,0.0);
+    }
+    #[test]
+    fn ge02_door_partition_conserves_closed_faces_and_rejects_rebound_corruption() {
+        let (_, leaf) = fixture();
+        let floor = |role| json!({"role":role,"vertices":[[0,0,0],[0,0,1],[1,0,0]],"indices":[[0,1,2]]});
+        let old = json!({"format":"avensky-shopping-mall-collision","version":1,"assets":[{
+            "id":"shopping-mall-galleria","size":[10,10,10],"lods":[{"sha256":"a".repeat(64)}],
+            "colliders":[floor("floor"),{"role":"walls",
+                "vertices":[[1,0.1,2],[1,2,2],[1,2,1],[1,0.1,1],[4,0,0],[4,2,0],[4,2,1]],
+                "indices":[[0,1,2],[4,5,6],[0,2,3]]},floor("roof")]}]});
+        let old_bytes = serde_json::to_vec(&old).unwrap();
+        let descriptor = serde_json::to_vec(&json!({
+            "format":"avensky-shopping-mall-catalog","version":1,"ready":false,
+            "collision":{"url":"/models/world/shopping-mall/shopping-mall-colliders.v1.bin",
+                "sha256":digest(&old_bytes),"size":old_bytes.len()},
+            "assets":[{"id":"shopping-mall-galleria","size":[10,10,10],
+                "bounds":{"min":[-5,0,-5],"max":[5,10,5]},"lods":[{"sha256":"a".repeat(64)}]}]
+        })).unwrap();
+        let mut candidate = old.clone();
+        candidate["assets"][0]["colliders"][1]["indices"] = json!([[4,5,6]]);
+        let check = |replacement: &serde_json::Value, leaf_bytes: &[u8], desc: &[u8]| {
+            let replacement = serde_json::to_vec(replacement).unwrap();
+            let mut m: serde_json::Value = serde_json::from_slice(&manifest(leaf_bytes)).unwrap();
+            // Rebind mutated bytes too, proving semantics rather than merely
+            // detecting transport corruption.
+            m["sourceInputs"][1]["sha256"] = json!(digest(&old_bytes));
+            m["artifacts"][0]["sha256"] = json!(digest(&replacement));
+            m["artifacts"][0]["bytes"] = json!(replacement.len());
+            let m = serde_json::to_vec(&m).unwrap();
+            let mut b = bundle(&m, leaf_bytes);
+            b.original_collision = &old_bytes;
+            b.static_collision = &replacement;
+            VerifiedLeaf::verify_partition(
+                &Expected{candidate:CANDIDATE,door:DOOR,manifest_sha:&digest(&m)}, &b, desc)
+        };
+        let (_, accepted) = check(&candidate, &leaf, &descriptor).unwrap();
+        assert_eq!(accepted.colliders.iter().map(|m|m.indices.len()).sum::<usize>(), 3);
+        for change in 0..6 {
+            let mut invalid = candidate.clone();
+            let meshes = invalid["assets"][0]["colliders"].as_array_mut().unwrap();
+            match change {
+                0 => meshes[0]["indices"][0] = json!([0,2,1]),
+                1 => meshes[1]["vertices"][4][0] = json!(4.1),
+                2 => meshes[1]["indices"] = json!([[4,5,6],[0,1,2]]),
+                3 => meshes[1]["indices"] = json!([[4,5,99]]),
+                4 => meshes[2]["indices"][0] = json!([0,2,1]),
+                _ => meshes.swap(0,2),
+            }
+            assert!(check(&invalid,&leaf,&descriptor).is_err(), "accepted mutation {change}");
+        }
+        let mut wrong_leaf: serde_json::Value = serde_json::from_slice(&leaf).unwrap();
+        wrong_leaf["vertices"][2][2] = json!(-0.9);
+        assert!(check(&candidate,&serde_json::to_vec(&wrong_leaf).unwrap(),&descriptor).is_err());
+        let mut wrong_desc: serde_json::Value = serde_json::from_slice(&descriptor).unwrap();
+        wrong_desc["collision"]["sha256"] = json!("b".repeat(64));
+        assert!(check(&candidate,&leaf,&serde_json::to_vec(&wrong_desc).unwrap()).is_err());
+        assert!(super::super::shopping_mall::definition("shopping-mall-galleria").is_none());
     }
     #[test]
     fn ge02_door_native_kinematic_panel_blocks_and_clears_both_directions() {
