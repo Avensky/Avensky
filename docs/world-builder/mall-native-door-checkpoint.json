@@ -3,12 +3,18 @@
   "runId": "ge02-handle-ownership-20261214T1726Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-room-sweep-20261214T1826Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-room-bound-obstruction-adapter",
+    "leaseExpiresAt": "2026-12-14T19:10:00Z",
+    "worktree": "isolated existing draft PR625 remote branch",
+    "pullRequest": 625,
+    "baseHead": "212099c5288e88fb891f575f260cd9e2a593aa16",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Test-only same-room sweep adapter combining exact installed leaf, effective map and logical walker census with explicit solid travel bounds. No live tick or activation."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
