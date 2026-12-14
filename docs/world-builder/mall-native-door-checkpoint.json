@@ -3,15 +3,12 @@
   "runId": "mall-ge02-support-20261214T1026Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": "mall-ge02-seat-20261214T1126Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-source-bound-fixture-seating",
-    "leaseExpiresAt": "2026-12-14T12:05:00Z",
-    "worktree": "isolated existing PR625 connector branch",
-    "branch": "pipeline/mall-ge02-native-door",
-    "pullRequest": 625,
-    "baseHead": "5f7fedbf7d3d524de6cb79910da063ce17ca7ac8",
-    "scope": "Correct generator fixture seating using prior measured 12mm source finish; verify source controls, no installed map, activation or release"
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -57,16 +54,16 @@
     "leafMeshes": 1
   },
   "testStatus": "Private exact-source offline fitout audit; 0/4 nominal, 4/4 proposed raised bases; 7 core negative/geometry controls passed. No current native or staging acceptance.",
-  "next": "Apply explicit source-bound 12 mm fixture seating correction to inactive generator with revision check; validate finished actual fixtures and native traversal over retained finish, then real-room admission/all-walker motion and snapshot/reconnect. Preserve staging hold and native residency gate.",
+  "next": "Prepare complete fixed stationery storefront stock/materials and lighting with actual fixture support; preserve +12mm seating and 0mm walking datum. Continue actual room admission and all-actor motion, native threshold traversal, snapshots/reconnect. Keep private activation, staging capacity and world residency holds.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "4fe840d1b847ddec9a904abe48c760f40ff14d10",
+  "implementationRevision": "bb4c7bec9f4701cd0530dbc133c02eb702434ae3",
   "libraryWrite": {
-    "status": "authoritative repo checkpoint; preserve current saved progress/coverage and PR625 native handoff pointer; no acceptance change",
+    "status": "authoritative repo checkpoint; existing Library progress links to PR625; current coverage v2 unchanged (one program-freeze gate only)",
     "fallback": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json"
   },
-  "latestMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-  "lastCompletedAction": "Compared four frozen GE02 fixture envelopes to exact private candidate. Nominal bases intersect 12 mm raised finish across all four. Proposed base +12 mm has full support and zero structural intersections, no overlap with reserved routes and full hinge clearance. Offline only; no installed geometry or fixture generator change.",
+  "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+  "lastCompletedAction": "Inactive GE02 generator now applies measured, revision-bound +12mm fixture seating, with 19 source controls and 4/4 corrected envelope passes in exact private collision replay; new replay recipe matches locally tested blob. No acceptance or installed-world changes.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -366,6 +363,78 @@
       "deployedRevision": null,
       "nativeAccepted": false,
       "activation": false
+    },
+    "fitoutSeatingV2": {
+      "kind": "inactive source generator and offline exact-private-collision envelope replay; not native gameplay",
+      "candidateId": "shopping-mall-ge02-fixed-fitout-v2",
+      "generatorCommit": "e42fa02ffc8c0e3f8671d92ab8e119aafa2040c7",
+      "generatorBlob": "c0aba8f479f8ebee9ba87402a3088366b3064055",
+      "auditCommit": "bb4c7bec9f4701cd0530dbc133c02eb702434ae3",
+      "auditPath": "docs/world-builder/mall-ge02-private-audit/verify_seating.py",
+      "auditBlob": "5b95d6adec89376715581317a7c8b2bf943198f1",
+      "auditSha256": "5a2bb44d2312811c4c8e0cf4e9cc6ddb5485111b6f276c1b744e6f961c23735c",
+      "exactLocalTestedAuditBlobVerified": true,
+      "receiptSha256": "7cbf53f1a3773c5d7cd711657fe18dfd18725968a1d2bb0d0c13155f623fe336",
+      "sourceMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "sourceMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+      "planRevision": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
+      "inputBlobs": [
+        "6547e1274defe6990f1e300e8dd26156b2a34063",
+        "6d3832794e312e785cb7eed7e5f62bfbb0580328",
+        "61ddd5c66177a9f64259bf4e42dc5c93d93a9f69"
+      ],
+      "candidateManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
+      "packageSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+      "metrics": {
+        "fixtures": 4,
+        "nominalIntersections": [
+          1,
+          1,
+          1,
+          2
+        ],
+        "correctedEnvelopePass": 4,
+        "correctedBaseYMetres": 0.012,
+        "unsupportedAreaM2": 0,
+        "raisedHits": 0,
+        "minimumFullCircleGapM": 2.9716714025519573,
+        "estimatedAuthoredUnitsAdded": 19,
+        "authoredHeadroom": 12,
+        "wholeLayoutEstimate": 20487,
+        "legacyLimit": 20480
+      },
+      "tests": {
+        "corePassed": 19,
+        "coreFailed": 0,
+        "remoteReadbackReexecuted": true,
+        "offlinePrivateEnvelopeReplayPassed": 4,
+        "nominalNegativeControlDetected": 4,
+        "environment": "connector JS core using exact Git blob identifiers; Python NumPy/Shapely with actual private archive hash verified and projected v2 fixture fields transcribed from verified remote generator output"
+      },
+      "unchanged": [
+        "world map blob",
+        "Loft catalog blob",
+        "frontend layout validator",
+        "server authored layout validator",
+        "residency report source",
+        "four stable fixture IDs, X/Z positions and local components",
+        "shop walking datum and door state"
+      ],
+      "limitations": [
+        "Node full-file CLI wrapper not executed in this environment; repository DNS inaccessible.",
+        "Private geometry replay used a compact projection of actual remote v2 fixture output, not a full candidate JSON file.",
+        "Replay tests bounding envelopes with 1mm base-contact exclusion and conservative complete-circle leaf clearance, not true fixture mesh contacts or native gameplay.",
+        "Original support recipe blob mismatch remains historical; new independently tested replay recipe exactly matches remote blob.",
+        "Actual fixtures/stock/lighting, real-room transform/admission, authoritative all-actor motion, native threshold walk, snapshots/reconnect and staging pending."
+      ],
+      "reproduce": "Generate full receipt with node scripts/planning/prepare_ge02_fitout.mjs <exact PR630 retail-layouts.json> <exact PR630 source-audit.json> <exact Loft catalog.json> > private-v2.json; extract exact private archive; python docs/world-builder/mall-ge02-private-audit/verify_seating.py <candidate root> private-v2.json. Keep all private bytes off public repo.",
+      "nativeRevision": null,
+      "deployedRevision": null,
+      "nativeAccepted": false,
+      "activation": false
     }
   },
   "coverage": {
@@ -439,5 +508,19 @@
     "status": "completed-offline-source-audit-with-conditional-correction",
     "released": true,
     "implementationRevision": "4fe840d1b847ddec9a904abe48c760f40ff14d10"
+  },
+  "completedSeatingClaim": {
+    "runId": "mall-ge02-seat-20261214T1126Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-source-bound-fixture-seating",
+    "leaseExpiresAt": "2026-12-14T12:05:00Z",
+    "worktree": "isolated existing PR625 connector branch",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "5f7fedbf7d3d524de6cb79910da063ce17ca7ac8",
+    "scope": "Correct generator fixture seating using prior measured 12mm source finish; verify source controls, no installed map, activation or release",
+    "status": "completed-inactive-v2-source-and-offline-envelope-replay",
+    "released": true,
+    "implementationRevision": "bb4c7bec9f4701cd0530dbc133c02eb702434ae3"
   }
 }
