@@ -174,6 +174,56 @@ impl VerifiedLeaf {
     }
 }
 
+/// An inactive, revision-bound prepared installation. Owns candidate shapes
+/// rather than looking them up in the legacy asset-id/size cache. The complete
+/// original/replacement partition is validated before any world mutation.
+struct PreparedInstallation {
+    manifest_sha: String,
+    static_sha: String,
+    leaf: VerifiedLeaf,
+    static_shapes: Vec<(String, SharedShape)>,
+}
+struct InstalledFixture {
+    static_body: RigidBodyHandle,
+    leaf_body: RigidBodyHandle,
+}
+impl PreparedInstallation {
+    fn prepare(expected: &Expected<'_>, bundle: &Bundle<'_>, descriptor: &[u8])
+        -> anyhow::Result<Self> {
+        let (leaf, candidate) = VerifiedLeaf::verify_partition(expected, bundle, descriptor)?;
+        // Cook only validated candidate faces. Do not populate or consult
+        // road_colliders::prepared_shapes (original id/size cache).
+        let mut static_shapes = Vec::with_capacity(candidate.colliders.len());
+        for mesh in candidate.colliders {
+            let points = mesh.vertices.iter().map(|v| point![v[0], v[1], v[2]]).collect();
+            let shape = SharedShape::trimesh_with_flags(points, mesh.indices, TriMeshFlags::FIX_INTERNAL_EDGES);
+            static_shapes.push((mesh.role, shape));
+        }
+        Ok(Self { manifest_sha: expected.manifest_sha.to_owned(),
+            static_sha: digest(bundle.static_collision), leaf, static_shapes })
+    }
+
+    /// Fresh fixture placement only. No removal of the registered original,
+    /// no live room admission, no production registry/cache mutation.
+    /// Both static and moving geometry have completed preparation before
+    /// allocation; the caller supplies server-selected identity and transform.
+    fn install(&self, manifest_sha: &str, static_sha: &str, mall: &Isometry<Real>,
+        bodies: &mut RigidBodySet, colliders: &mut ColliderSet,
+        groups: InteractionGroups) -> anyhow::Result<InstalledFixture> {
+        ensure!(manifest_sha == self.manifest_sha && static_sha == self.static_sha,
+            "prepared door installation revision mismatch");
+        ensure!(mall.translation.vector.iter().all(|v| v.is_finite())
+            && mall.rotation.coords.iter().all(|v| v.is_finite()), "invalid mall placement");
+        let static_body = bodies.insert(RigidBodyBuilder::fixed().position(*mall).build());
+        for (_, shape) in &self.static_shapes {
+            colliders.insert_with_parent(ColliderBuilder::new(shape.clone())
+                .collision_groups(groups).build(), static_body, bodies);
+        }
+        let leaf_body = self.leaf.spawn(mall, bodies, colliders, groups);
+        Ok(InstalledFixture { static_body, leaf_body })
+    }
+}
+
 /// A desired state, not a toggle. Only a room owner may call request after
 /// resolving the authenticated walking actor and authoritative reach.
 /// This is not a network message and none of these checks accepts client reach.
@@ -361,6 +411,54 @@ mod tests {
         };
         let (_, accepted) = check(&candidate, &leaf, &descriptor).unwrap();
         assert_eq!(accepted.colliders.iter().map(|m|m.indices.len()).sum::<usize>(), 3);
+        // Prepare a real native synthetic candidate, using the exact same
+        // checked source and replacement bytes as above.
+        let replacement = serde_json::to_vec(&candidate).unwrap();
+        let mut m: serde_json::Value = serde_json::from_slice(&manifest(&leaf)).unwrap();
+        m["sourceInputs"][1]["sha256"] = json!(digest(&old_bytes));
+        m["artifacts"][0]["sha256"] = json!(digest(&replacement));
+        m["artifacts"][0]["bytes"] = json!(replacement.len());
+        let m = serde_json::to_vec(&m).unwrap();
+        let manifest_sha = digest(&m);
+        let static_sha = digest(&replacement);
+        let mut b = bundle(&m,&leaf);
+        b.original_collision = &old_bytes;
+        b.static_collision = &replacement;
+        let prepared = PreparedInstallation::prepare(
+            &Expected{candidate:CANDIDATE,door:DOOR,manifest_sha:&manifest_sha}, &b, &descriptor).unwrap();
+        assert_eq!(prepared.static_shapes.len(),3);
+        for yaw in [0.0,0.71,-1.2] {
+            let mall = Isometry::new(vector![24.0,5.0,-36.0],vector![0.0,yaw,0.0]);
+            let mut bodies = RigidBodySet::new();
+            let mut colliders = ColliderSet::new();
+            let sentinel = bodies.insert(RigidBodyBuilder::fixed().build());
+            colliders.insert_with_parent(ColliderBuilder::ball(0.1).build(),sentinel,&mut bodies);
+            for (ms,ss) in [("wrong",static_sha.as_str()),(manifest_sha.as_str(),"wrong")] {
+                assert!(prepared.install(ms,ss,&mall,&mut bodies,&mut colliders,InteractionGroups::all()).is_err());
+                assert_eq!(bodies.len(),1);
+                assert_eq!(colliders.len(),1);
+            }
+            let installed = prepared.install(&manifest_sha,&static_sha,&mall,&mut bodies,&mut colliders,InteractionGroups::all()).unwrap();
+            assert_eq!(bodies.len(),3);
+            assert_eq!(colliders.len(),5);
+            assert_eq!(bodies[installed.static_body].colliders().len(),3);
+            assert_eq!(bodies[installed.leaf_body].colliders().len(),1);
+            bodies.propagate_modified_body_positions_to_colliders(&mut colliders);
+            let hinge = prepared.leaf.hinge_pose(&mall);
+            let ray = Ray::new(hinge*point![-1.0,1.0,-0.5], hinge.rotation*vector![1.0,0.0,0.0]);
+            let hits = |body: RigidBodyHandle, set: &ColliderSet, bs: &RigidBodySet| bs[body].colliders().iter()
+                .any(|h| { let c = &set[*h]; c.shape().cast_ray(c.position(),&ray,1.5,true).is_some() });
+            assert!(!hits(installed.static_body,&colliders,&bodies), "removed leaf must not survive in the static mesh");
+            assert!(hits(installed.leaf_body,&colliders,&bodies));
+            let mut motion = Motion::closed(address());
+            assert!(motion.request(address(),true,true));
+            for _ in 0..100 { motion.advance(1.0/60.0,|_,_| true); }
+            bodies[installed.leaf_body].set_position(motion.pose(&hinge),true);
+            bodies.propagate_modified_body_positions_to_colliders(&mut colliders);
+            assert!(!hits(installed.static_body,&colliders,&bodies));
+            assert!(!hits(installed.leaf_body,&colliders,&bodies));
+            assert_eq!(bodies[sentinel].colliders().len(),1);
+        }
         for change in 0..6 {
             let mut invalid = candidate.clone();
             let meshes = invalid["assets"][0]["colliders"].as_array_mut().unwrap();

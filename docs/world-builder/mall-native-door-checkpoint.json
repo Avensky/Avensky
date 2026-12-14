@@ -1,15 +1,8 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-static-partition-20261214T0226Z",
+  "runId": "mall-ge02-cook-install-20261214T0326Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "workClaim": {
-    "runId": "mall-ge02-cook-install-20261214T0326Z",
-    "milestone": "inactive candidate static/leaf cooking and fixture installation",
-    "leaseExpiresAt": "2026-12-14T04:15:00Z",
-    "worktree": "isolated GitHub branch; connector source-only",
-    "pullRequest": 625,
-    "baseHead": "2356fc5dd06b25cfbc74fe638ccbdfa2b340744a"
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "1999276c556ef94037a1383e82f932031f7e913ec7154e7b1052ade3432ad0a4",
   "centerAcceptanceChanged": false,
@@ -36,7 +29,7 @@
     "leafMeshes": 1
   },
   "testStatus": "Four previous native synthetic tests passed. New partition gate has independently verified real source offline, but new Rust regression awaits exact-head CI. No live acceptance.",
-  "next": "Inspect latest PR #625 exact-head CI and fix any failure. Then implement inactive atomic installation with revision-keyed candidate collision cooking (never original id/size cache), actual all-actor swept obstruction and walking authority; keep registered mall unchanged. Independent GE02 stationery fixture measurements remain open.",
+  "next": "Check exact-head focused Rust CI. If green, implement actual all-actor continuous sweep and authoritative walking reach, then room snapshots and persistence. Private activation and fit-out remain open.",
   "releaseGate": "Draft; no production call, private upload, activation, staging delivery or center gate change.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
   "implementationRevision": "a98eeb33f7ca616194b8a38ccbb66f12d14d18f3",
@@ -46,7 +39,7 @@
     "fallback": "PR #625 and this repository checkpoint; center acceptance unchanged."
   },
   "latestMain": "734b08ea2425db616b4d0e41e6132f7e1406d1a0",
-  "lastCompletedAction": "Confirmed four synthetic native hinge tests at c190e104; added inactive exact closed-state partition verification using original mall decoder and a synthetic regression; independently checked real private candidate's exact ordered closed-face partition against registered original digest.",
+  "lastCompletedAction": "Verified all five focused Rust fixture tests at previous exact head. Authored inactive paired candidate cooking/installation and transformed fixture checks; new CI pending.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -92,6 +85,14 @@
       "job": 151351551334,
       "passed": 5,
       "failed": 0
+    },
+    "candidateCookInstall": {
+      "kind": "synthetic native fixture authored; new CI pending",
+      "baseHead": "cd806865d18cbfee2d93999d442a464bde89abae",
+      "sourcePath": "avenlab-server/src/world/shopping_mall_door.rs",
+      "tests": "Reject mismatched manifest/static digest without allocation; preserve sentinel; install fixed three-shape candidate and one kinematic leaf; verify closed/open leaf and no duplicate static leaf on three transforms.",
+      "cachePolicy": "Candidate-owned cooked shapes bound to manifest and static collision revision; never reuse original asset-id/size cache.",
+      "active": false
     }
   },
   "coverage": {
