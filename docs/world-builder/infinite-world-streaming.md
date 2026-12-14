@@ -258,3 +258,15 @@ The receipt separately reports total allocations, releases, retained requested
 bytes and peak requested bytes. It excludes allocator metadata and size-class
 slack, the process/thread baseline, inline Rust values, GPU memory and client
 memory. Production allocation and all-spawn behavior are unchanged.
+
+At exact head `5c0bcbdb63942bb40d17c03f0259861f7a5134ab`, the
+`three-cities-server` job 151972130102 passed 58 regional tests with two
+ignored. The allocation receipt for the committed five-body/five-collider U4
+union reported 32,456 requested bytes allocated in 186 calls, 13,010 bytes
+released, 19,446 requested bytes retained and a 20,796-byte requested peak.
+Source indices `[0, 1, 3, 4, 6]` remained exact and the east reader retained
+one reference to shared bridge index 6. The same invocation measured 64 warm
+Rapier steps at 183,976 ns total, 2,874 ns mean, 2,516 ns minimum and 3,753 ns
+maximum. These are single native CI samples for the bounded U4 fixture, not
+process RSS, installed-world activation, staged multiplayer or a capacity
+target for the complete region.

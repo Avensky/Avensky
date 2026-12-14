@@ -197,19 +197,21 @@
   "scope": "Initial IW0-IW4 program covers existing single-world route and one mall/parking/interior pilot. The separate mall register still requires 23 accepted centers plus its fresh integrated audit.",
   "implementationTreeSha": "b4cc63ad66b14c4dd510f250f82bcc1b1db07743",
   "iw1DraftCheckpoint": {
-    "runId": "iw1-u4-allocation-receipt-20261214T1952Z",
+    "runId": "iw1-u4-allocation-receipt-20261214T2025Z",
     "claimedAt": "2026-12-14T19:52:00Z",
-    "claimExpiresAt": "2026-12-14T21:15:00Z",
-    "status": "reconnect-steady-tick-and-storage-floor-verified-allocation-receipt-awaiting-native-run",
+    "completedAt": "2026-12-14T20:25:00Z",
+    "claimExpiresAt": null,
+    "status": "u4-native-lifecycle-tick-storage-and-allocation-receipts-verified",
     "branch": "pipeline/world-core-streaming-iw1",
     "pullRequest": 626,
     "parentRevision": "29f401aba75149d705e676139c68c841c6cae595",
+    "implementationRevision": "5c0bcbdb63942bb40d17c03f0259861f7a5134ab",
     "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
     "changedArtifacts": [
       "avenlab-server/src/world_sessions/regional/tests.rs",
       "docs/world-builder/infinite-world-streaming-checkpoint.json"
     ],
-    "evidenceLevel": "native-steady-tick-and-storage-floor-verified-allocation-backed-receipt-pending-native-ci",
+    "evidenceLevel": "native-u4-lifecycle-steady-tick-inline-floor-and-allocation-receipt-verified-in-ci",
     "implemented": [
       "a caller-owned holder retains exactly one unresolved native collision preparation across late delivery without changing production all-spawn behavior",
       "connection epoch, authoritative reader, or accepted receipt replacement is detected before admission and rolls back every uncommitted native allocation",
@@ -226,11 +228,11 @@
       "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_readiness_ -- --nocapture",
       "localToolchain": "cargo and rustc unavailable in this workspace",
       "requiredRunner": "existing three-cities-server CI runner",
-      "priorExactHead": "29f401aba75149d705e676139c68c841c6cae595 passed three-cities-server job 151928786845: 56 regional tests passed, 2 ignored. IW1_U4_RECONNECT reported a 3048-byte inline floor for five live bodies and five live colliders: 168 set-shell bytes, 2000 live-body bytes and 880 live-collider bytes. Its steady 64-step sample measured 252316 ns total, 3942 ns mean, 3777 ns minimum and 4167 ns maximum.",
+      "exactHead": "5c0bcbdb63942bb40d17c03f0259861f7a5134ab passed three-cities-server job 151972130102: 58 regional tests passed, 2 ignored. IW1_U4_ALLOCATIONS reported 32456 requested bytes allocated in 186 calls, 13010 released, 19446 retained and a 20796-byte peak for five live bodies and five live colliders. Source indices were [0, 1, 3, 4, 6] and bridge index 6 retained one reader. IW1_U4_RECONNECT measured 64 warm steps at 183976 ns total, 2874 ns mean, 2516 ns minimum and 3753 ns maximum.",
       "sourceChecks": "git diff --check passed",
-      "status": "The prior exact head verified reconnect lifecycle, steady Rapier step timing and the deterministic inline storage floor. This successor adds a test-only thread-local system-allocation counter around one isolated five-body/five-collider prepare and commit. It reports requested allocated, released, retained and peak bytes while including arena, shared-shape, query-pipeline and residency-reference heap requests. Allocator metadata and slack, inline Rust values, process/thread baseline, GPU memory and client memory remain separate."
+      "status": "Exact-head native CI verified reconnect lifecycle, steady Rapier step timing, the deterministic inline storage floor and test-only thread-local requested allocation accounting. The allocation receipt includes arena, shared-shape, query-pipeline and residency-reference heap requests. Allocator metadata and slack, inline Rust values, process/thread baseline, GPU memory and client memory remain separate."
     },
     "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
-    "nextSmallestAction": "Collect the exact-head IW1_U4_ALLOCATIONS receipt on the established native runner, then hand the pinned lifecycle, tick and memory evidence to Independent Validation before advancing road-bound swept coverage."
+    "nextSmallestAction": "Hand exact head 5c0bcbdb63942bb40d17c03f0259861f7a5134ab, three-cities-server job 151972130102 and its IW1_U4_RECONNECT/IW1_U4_ALLOCATIONS records to Independent Validation. Then bind one accepted south-bay-i5-sr905-control-v1 authoritative swept-coverage fixture to its five stable road collider IDs without activating installed-world eviction."
   }
 }
