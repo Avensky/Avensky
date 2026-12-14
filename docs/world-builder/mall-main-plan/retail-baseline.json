@@ -1,0 +1,4734 @@
+{
+  "format": "avensky-main-mall-retail-baseline",
+  "version": 1,
+  "status": "coordinated source-bound plan baseline; implementation/native acceptance pending",
+  "createdUtc": "2026-12-14T06:34:27Z",
+  "binding": {
+    "repositoryRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "mapId": "binational_practice",
+    "mapFile": "avenlab-server/src/assets/blocks/binational_practice_colliders.json",
+    "mapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+    "objectId": "south-bay-plaza-bonita-mall",
+    "sourceAssetId": "shopping-mall-galleria",
+    "descriptorSha256": "6f674774b4e7e7eb230542002f39196af1b551af44506dc06db4f98efc9728e8",
+    "sourceShellSha256": "257e486746d10a72880b3a0d4a4609a52279161eb7c18b2bb3f0f25f9c8f7a4b",
+    "collisionSha256": "508ceaed04251bd3718e7205018cfcd63c0924073d3bbb13b91a791b5c195202",
+    "privateSourceCollisionManifestSha256": "9ccada7dbc5ec7a63601adb6f6be605ee59c257f2b649bf1d04fcd48b89835c0",
+    "nativeRevision": null,
+    "deployedRevision": null,
+    "acceptance": "source-plan-only; no current native or deployed acceptance asserted"
+  },
+  "coordinateFrame": {
+    "units": "metres",
+    "up": "Y",
+    "sourceOrigin": [
+      0,
+      0,
+      0
+    ],
+    "worldPosition": [
+      1138,
+      6.81596,
+      828
+    ],
+    "sourceToWorldScale": [
+      1.000000007142755,
+      1.0,
+      1.0
+    ],
+    "yawDegrees": 0,
+    "sourcePositiveZ": "Legacy conceptual/chunk naming calls +Z north; original source entrance names call +Z South.",
+    "regionalPositiveZ": "south in the San Diego–Baja map; no orientation migration is proposed",
+    "drawingRule": "Label +Z Garden Row (NC IDs) and −Z Park Row (SC IDs). Preserve original source/runtime identifiers as aliases; do not rotate or reinterpret saved objects."
+  },
+  "counts": {
+    "totalUnits": 46,
+    "retainedFurnishedShops": 16,
+    "retainedEquippedFoodUnits": 4,
+    "proposedInfill": 26,
+    "proposedGroundInfill": 9,
+    "proposedUpperInfill": 17,
+    "rotatingTenants": 1,
+    "targetVacantUnits": 0
+  },
+  "floors": [
+    {
+      "id": "G",
+      "sourceY": 0,
+      "worldY": 6.81596,
+      "unitCount": 21
+    },
+    {
+      "id": "U",
+      "sourceY": 5.5,
+      "worldY": 12.31596,
+      "unitCount": 25
+    }
+  ],
+  "rules": {
+    "requiredUnitIdsFrozen": [
+      "GE01",
+      "GE02",
+      "GE03",
+      "GE04",
+      "GE05",
+      "GE09",
+      "GE10",
+      "GE11",
+      "GE12",
+      "GE14",
+      "GW01",
+      "GW02",
+      "GW03",
+      "GW04",
+      "GW06",
+      "GW07",
+      "GW08",
+      "GW10",
+      "GW11",
+      "GW13",
+      "GW14",
+      "UE00",
+      "UE02",
+      "UE04",
+      "UE05",
+      "UE06",
+      "UE09",
+      "UE10",
+      "UE11",
+      "UE12",
+      "UE13",
+      "UE14",
+      "UE15",
+      "UW00",
+      "UW01",
+      "UW03",
+      "UW04",
+      "UW05",
+      "UW07",
+      "UW08",
+      "UW09",
+      "UW10",
+      "UW11",
+      "UW13",
+      "UW14",
+      "UW15"
+    ],
+    "soleRotatingOperatingShop": "GW07",
+    "groundBicycleService": "GW10",
+    "upperAlterations": "UW04",
+    "targetUnexplainedVacancies": 0,
+    "retainedShops": 16,
+    "retainedFoodUnits": 4,
+    "remainingInfill": 26,
+    "sourceGeometryChangesRequireNewAcceptance": true,
+    "mainDoorPilotOrder": [
+      "GE02",
+      "GW03",
+      "UW03"
+    ],
+    "noPublicAreaReclassifiedToAvoidAcceptance": true,
+    "infillEntriesAvoidRetainedColumns": {
+      "GE05": 20,
+      "GE14": -52,
+      "GW14": -52,
+      "UE00": 60,
+      "UW05": 20,
+      "UW11": -28
+    }
+  },
+  "method": {
+    "sourceUnits": "Original 46-unit inventory rechecked against current unchanged chunk hashes.",
+    "observedFrontage": "Offline wall-mesh triangle cross-sections at Y+0.25,1,1.8 through X strip7.8..8.4 or−8.4..−7.8. Exact segment projection gives free Z intervals. These are source geometric observations, not native route tests.",
+    "proposedInterior": "Inset inferred bay polygon for subsequent fit-out plan. Exact source partitions and fixtures still constrain installation.",
+    "doors": "All retain stable center/unit entry IDs. GE02 exact source hinge/aperture is separate from proposed retail completion."
+  },
+  "units": [
+    {
+      "unit": "GE01",
+      "floor": "ground",
+      "side": "east",
+      "walkingDatumY": 0,
+      "currentStatus": "furnished-shop",
+      "existingTenant": "Inkwell Books",
+      "existingCategory": "Bookstore",
+      "preserveExisting": true,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          8.200001,
+          0,
+          48.098584
+        ],
+        "max": [
+          19.994999,
+          4.042,
+          63.902001
+        ]
+      },
+      "visibleExtentMetres": [
+        11.794998,
+        4.042,
+        15.803417
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          48
+        ],
+        "max": [
+          20,
+          64
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          48.4
+        ],
+        "max": [
+          19.6,
+          63.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ge01",
+      "sourceFile": "models/world/shopping-mall/unit-ge01.v1.glb",
+      "sourceSha256": "20ab254bf95ebfd710c99be26c6095dae4a077226676bf7a12933fac88f04b12",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GE01",
+        "side": "east",
+        "floor": "ground",
+        "freeFrontageZIntervals": [
+          [
+            58.79905,
+            61.200005
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GE01/entry-01",
+        "status": "source-wall-cross-section-opening",
+        "localPosition": [
+          8.1,
+          0,
+          59.9995275
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          6.81596,
+          887.9995275
+        ],
+        "measuredOrProposedWidthMetres": 2.400954999999996,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Measured current wall-mesh gap at three torso/leg heights across the frontage strip. Does not establish full capsule/headroom clearance or native gameplay. Retain original occupied fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "retain-existing",
+        "category": "Bookstore",
+        "tenant": "Inkwell Books",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Existing furnished/equipped source; tenant gameplay and door animation are not established by inventory."
+      }
+    },
+    {
+      "unit": "GE02",
+      "floor": "ground",
+      "side": "east",
+      "walkingDatumY": 0,
+      "currentStatus": "hoarded-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant hoarded shell",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          8.02,
+          0,
+          40.099998
+        ],
+        "max": [
+          19.994999,
+          3.6,
+          47.900002
+        ]
+      },
+      "visibleExtentMetres": [
+        11.974999,
+        3.6,
+        7.800004
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          40
+        ],
+        "max": [
+          20,
+          48
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          40.4
+        ],
+        "max": [
+          19.6,
+          47.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ge02",
+      "sourceFile": "models/world/shopping-mall/unit-ge02.v1.glb",
+      "sourceSha256": "c4eb114474d5a47c7e28e75adb3040824954fa27ec071f47291fe64bddb71437",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GE02",
+        "side": "east",
+        "floor": "ground",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GE02/entry-01",
+        "status": "source-measured-temporary-door-pilot",
+        "localPosition": [
+          8.08002616676874,
+          0,
+          46.7099708397766
+        ],
+        "worldPosition": [
+          1146.0800262244825,
+          6.81596,
+          874.7099708397766
+        ],
+        "measuredOrProposedWidthMetres": 0.8999431162738745,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Exact frame posts/header in source-derived GE02 manifest. Temporary access aperture retained for native pilot; it is not finished retail fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell.",
+        "pilot": {
+          "manifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+          "doorId": "sd-plaza-bonita/GE02/entry-01",
+          "clearFrameOpeningYZ": {
+            "yMin": 0.0,
+            "yMax": 2.1000419009298295,
+            "zMin": 46.259999281639665,
+            "zMax": 47.15994239791354
+          },
+          "hinge": [
+            8.09000015258789,
+            0.0,
+            47.15700149536133
+          ],
+          "openAngleRadians": -1.5707963267948966,
+          "nativePr": 625,
+          "nativePrHead": "8f612d9b3c61034740b5bea01fc850d690579f7c",
+          "integrated": false,
+          "nativeAccepted": false,
+          "retailFrontageUpgrade": "A later wider retail frontage is a separate reviewed geometry/state revision; do not silently move or rename this pilot.",
+          "nativePrHeadAtInitialSourceAudit": "8f612d9b3c61034740b5bea01fc850d690579f7c",
+          "currentNativeHandoff": {
+            "pullRequest": 625,
+            "currentHead": "61b44385066229ba4fd95999705b69648d5b1273",
+            "implementationRevision": "b6453e4",
+            "sourceManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+            "history": {
+              "motionEnvelopeHead": "8f612d9b3c61034740b5bea01fc850d690579f7c",
+              "motionEnvelopeSyntheticCi": "passed"
+            },
+            "currentCi": "inactive walking-reach fixture CI pending at parent latest read",
+            "productionActivated": false,
+            "nativeGameplayAccepted": false,
+            "note": "Current native-lane handoff pointer only. It does not supersede source geometry, activate doors or accept a furnished shop."
+          }
+        }
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Stationery and art supplies",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "GE01"
+        ],
+        "registeredAssetCandidates": [
+          "loft13-bookshelf",
+          "loft13-cabinet"
+        ],
+        "additionalPropsNeeded": "Stationery, pens and art-stock packs",
+        "rationale": "Bookstore adjacency; a small fixed shop is a good first door/fit-out pilot.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "GE03",
+      "floor": "ground",
+      "side": "east",
+      "walkingDatumY": 0,
+      "currentStatus": "furnished-shop",
+      "existingTenant": "Kobble",
+      "existingCategory": "Sneaker shop",
+      "preserveExisting": true,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          8.200001,
+          0,
+          32.098584
+        ],
+        "max": [
+          19.994999,
+          4.04,
+          39.900002
+        ]
+      },
+      "visibleExtentMetres": [
+        11.794998,
+        4.04,
+        7.801418
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          32
+        ],
+        "max": [
+          20,
+          40
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          32.4
+        ],
+        "max": [
+          19.6,
+          39.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ge03",
+      "sourceFile": "models/world/shopping-mall/unit-ge03.v1.glb",
+      "sourceSha256": "b1ef2b4121134c0628f060bbb01110d57134b215107fdb7c167ebe18ca38c5fc",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GE03",
+        "side": "east",
+        "floor": "ground",
+        "freeFrontageZIntervals": [
+          [
+            34.799995,
+            37.200005
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GE03/entry-01",
+        "status": "source-wall-cross-section-opening",
+        "localPosition": [
+          8.1,
+          0,
+          36.0
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          6.81596,
+          864.0
+        ],
+        "measuredOrProposedWidthMetres": 2.4000099999999946,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Measured current wall-mesh gap at three torso/leg heights across the frontage strip. Does not establish full capsule/headroom clearance or native gameplay. Retain original occupied fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "retain-existing",
+        "category": "Sneaker shop",
+        "tenant": "Kobble",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Existing furnished/equipped source; tenant gameplay and door animation are not established by inventory."
+      }
+    },
+    {
+      "unit": "GE04",
+      "floor": "ground",
+      "side": "east",
+      "walkingDatumY": 0,
+      "currentStatus": "lightly-staged-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant shell with fit-out/promotional props",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          7.9425,
+          0,
+          24.1
+        ],
+        "max": [
+          19.997002,
+          4.65,
+          31.9
+        ]
+      },
+      "visibleExtentMetres": [
+        12.054502,
+        4.65,
+        7.8
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          24
+        ],
+        "max": [
+          20,
+          32
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          24.4
+        ],
+        "max": [
+          19.6,
+          31.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ge04",
+      "sourceFile": "models/world/shopping-mall/unit-ge04.v1.glb",
+      "sourceSha256": "d863ea0716f83cb8d8d5f292a47810146cc41c6604c9b54e999bf5d59f4f2cf0",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GE04",
+        "side": "east",
+        "floor": "ground",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 0,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GE04/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          8.1,
+          0,
+          28.0
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          6.81596,
+          856.0
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Mobile repair and accessories",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "GW08"
+        ],
+        "registeredAssetCandidates": [
+          "garage-workshop-1104",
+          "garage-workshop-1127"
+        ],
+        "additionalPropsNeeded": "Phone displays, repair-specific tools and checkout",
+        "rationale": "Use the small bay for retail plus a rear service counter.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "GE05",
+      "floor": "ground",
+      "side": "east",
+      "walkingDatumY": 0,
+      "currentStatus": "hoarded-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant hoarded shell",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          8.02,
+          0,
+          8.1
+        ],
+        "max": [
+          19.994999,
+          3.6,
+          23.9
+        ]
+      },
+      "visibleExtentMetres": [
+        11.974999,
+        3.6,
+        15.8
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          8
+        ],
+        "max": [
+          20,
+          24
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          8.4
+        ],
+        "max": [
+          19.6,
+          23.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ge05",
+      "sourceFile": "models/world/shopping-mall/unit-ge05.v1.glb",
+      "sourceSha256": "20c20256cbdec07664c18742501b34ac1df171bda99d02d2dda997dc0c6f6515",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GE05",
+        "side": "east",
+        "floor": "ground",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GE05/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          8.1,
+          0,
+          20
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          6.81596,
+          848
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell.",
+        "supersededProposedBayCenterZ": 16.0,
+        "sourceAwarePlacementReason": "Shifted to the center of a free8m half-bay: former16m-unit center coincided with retained source Columns. This remains a proposed source-bound frontage opening, not installed/native acceptance."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Everyday apparel and basics",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "GW04",
+          "UW01"
+        ],
+        "registeredAssetCandidates": [],
+        "additionalPropsNeeded": "Additional everyday clothing variants and signage",
+        "rationale": "A double bay supports a fuller clothing range while retaining the source boutiques.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "GE09",
+      "floor": "ground",
+      "side": "east",
+      "walkingDatumY": 0,
+      "currentStatus": "furnished-shop",
+      "existingTenant": "Wild Stem",
+      "existingCategory": "Florist / plants",
+      "preserveExisting": true,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          8.200001,
+          0,
+          -15.9
+        ],
+        "max": [
+          19.994999,
+          4.042,
+          -8.005722
+        ]
+      },
+      "visibleExtentMetres": [
+        11.794998,
+        4.042,
+        7.894278
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          -16
+        ],
+        "max": [
+          20,
+          -8
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          -15.6
+        ],
+        "max": [
+          19.6,
+          -8.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ge09",
+      "sourceFile": "models/world/shopping-mall/unit-ge09.v1.glb",
+      "sourceSha256": "58a4b2922d12471f56e9ebc615e82996c123a61eca6dbdf76378aa7e140d9e5d",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GE09",
+        "side": "east",
+        "floor": "ground",
+        "freeFrontageZIntervals": [
+          [
+            -13.199999,
+            -10.800001
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GE09/entry-01",
+        "status": "source-wall-cross-section-opening",
+        "localPosition": [
+          8.1,
+          0,
+          -12.0
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          6.81596,
+          816.0
+        ],
+        "measuredOrProposedWidthMetres": 2.399998,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Measured current wall-mesh gap at three torso/leg heights across the frontage strip. Does not establish full capsule/headroom clearance or native gameplay. Retain original occupied fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "retain-existing",
+        "category": "Florist / plants",
+        "tenant": "Wild Stem",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Existing furnished/equipped source; tenant gameplay and door animation are not established by inventory."
+      }
+    },
+    {
+      "unit": "GE10",
+      "floor": "ground",
+      "side": "east",
+      "walkingDatumY": 0,
+      "currentStatus": "lightly-staged-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant shell with fit-out/promotional props",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          7.9425,
+          0,
+          -23.9
+        ],
+        "max": [
+          19.997002,
+          4.65,
+          -16.1
+        ]
+      },
+      "visibleExtentMetres": [
+        12.054502,
+        4.65,
+        7.8
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          -24
+        ],
+        "max": [
+          20,
+          -16
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          -23.6
+        ],
+        "max": [
+          19.6,
+          -16.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ge10",
+      "sourceFile": "models/world/shopping-mall/unit-ge10.v1.glb",
+      "sourceSha256": "becab1c0a87e8731595bc1f08b5bae4cebbc805d52c5213925f26ad03daa18ee",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GE10",
+        "side": "east",
+        "floor": "ground",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 0,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GE10/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          8.1,
+          0,
+          -20.0
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          6.81596,
+          808.0
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Specialty tea and pantry gifts",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "GW01",
+          "GE11"
+        ],
+        "registeredAssetCandidates": [
+          "loft13-cabinet"
+        ],
+        "additionalPropsNeeded": "Tea tins, food labels and sealed pantry merchandise",
+        "rationale": "Near the existing bakery; distinct packaged-goods tenant.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "GE11",
+      "floor": "ground",
+      "side": "east",
+      "walkingDatumY": 0,
+      "currentStatus": "furnished-shop",
+      "existingTenant": "Golden Crumb",
+      "existingCategory": "Bakery",
+      "preserveExisting": true,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          8.200001,
+          0,
+          -31.939115
+        ],
+        "max": [
+          19.994999,
+          4.04,
+          -24.060885
+        ]
+      },
+      "visibleExtentMetres": [
+        11.794998,
+        4.04,
+        7.87823
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          -32
+        ],
+        "max": [
+          20,
+          -24
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          -31.6
+        ],
+        "max": [
+          19.6,
+          -24.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ge11",
+      "sourceFile": "models/world/shopping-mall/unit-ge11.v1.glb",
+      "sourceSha256": "59cab5c3c9087682fa7560e3c6da01e53122caf659b4645e757e0aba4ed62d64",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GE11",
+        "side": "east",
+        "floor": "ground",
+        "freeFrontageZIntervals": [
+          [
+            -29.200001,
+            -26.799999
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GE11/entry-01",
+        "status": "source-wall-cross-section-opening",
+        "localPosition": [
+          8.1,
+          0,
+          -28.0
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          6.81596,
+          800.0
+        ],
+        "measuredOrProposedWidthMetres": 2.4000020000000006,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Measured current wall-mesh gap at three torso/leg heights across the frontage strip. Does not establish full capsule/headroom clearance or native gameplay. Retain original occupied fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "retain-existing",
+        "category": "Bakery",
+        "tenant": "Golden Crumb",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Existing furnished/equipped source; tenant gameplay and door animation are not established by inventory."
+      }
+    },
+    {
+      "unit": "GE12",
+      "floor": "ground",
+      "side": "east",
+      "walkingDatumY": 0,
+      "currentStatus": "furnished-shop",
+      "existingTenant": "Jumble Joy",
+      "existingCategory": "Toy shop",
+      "preserveExisting": true,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          8.200001,
+          0,
+          -47.926046
+        ],
+        "max": [
+          19.994999,
+          4.04,
+          -32.099998
+        ]
+      },
+      "visibleExtentMetres": [
+        11.794998,
+        4.04,
+        15.826048
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          -48
+        ],
+        "max": [
+          20,
+          -32
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          -47.6
+        ],
+        "max": [
+          19.6,
+          -32.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ge12",
+      "sourceFile": "models/world/shopping-mall/unit-ge12.v1.glb",
+      "sourceSha256": "b95e8eeb55727fe92cd27bcb9bc415919f34ecf0ae106ba810a5a00d49d27f11",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GE12",
+        "side": "east",
+        "floor": "ground",
+        "freeFrontageZIntervals": [
+          [
+            -37.200005,
+            -34.799995
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GE12/entry-01",
+        "status": "source-wall-cross-section-opening",
+        "localPosition": [
+          8.1,
+          0,
+          -36.0
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          6.81596,
+          792.0
+        ],
+        "measuredOrProposedWidthMetres": 2.4000099999999946,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Measured current wall-mesh gap at three torso/leg heights across the frontage strip. Does not establish full capsule/headroom clearance or native gameplay. Retain original occupied fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "retain-existing",
+        "category": "Toy shop",
+        "tenant": "Jumble Joy",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Existing furnished/equipped source; tenant gameplay and door animation are not established by inventory."
+      }
+    },
+    {
+      "unit": "GE14",
+      "floor": "ground",
+      "side": "east",
+      "walkingDatumY": 0,
+      "currentStatus": "hoarded-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant hoarded shell",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          8.02,
+          0,
+          -64.1745
+        ],
+        "max": [
+          19.994999,
+          3.6,
+          -48.099998
+        ]
+      },
+      "visibleExtentMetres": [
+        11.974999,
+        3.6,
+        16.074502
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          -64
+        ],
+        "max": [
+          20,
+          -48
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          -63.6
+        ],
+        "max": [
+          19.6,
+          -48.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ge14",
+      "sourceFile": "models/world/shopping-mall/unit-ge14.v1.glb",
+      "sourceSha256": "5594e17b9a7c11cc0eeb15a35330c56169717ea414da4676f046b317124847ad",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GE14",
+        "side": "east",
+        "floor": "ground",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GE14/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          8.1,
+          0,
+          -52
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          6.81596,
+          776
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell.",
+        "supersededProposedBayCenterZ": -56.0,
+        "sourceAwarePlacementReason": "Shifted to the center of a free8m half-bay: former16m-unit center coincided with retained source Columns. This remains a proposed source-bound frontage opening, not installed/native acceptance."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Family craft shop and creative studio",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "GE12",
+          "GE01"
+        ],
+        "registeredAssetCandidates": [
+          "loft13-dining-table",
+          "loft13-dining-chair"
+        ],
+        "additionalPropsNeeded": "Craft supplies, safe activity furniture and workshop displays",
+        "rationale": "Double south-end bay; an operating family tenant, not a cinema substitute.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "GW01",
+      "floor": "ground",
+      "side": "west",
+      "walkingDatumY": 0,
+      "currentStatus": "furnished-shop",
+      "existingTenant": "Kaffa House",
+      "existingCategory": "Cafe",
+      "preserveExisting": true,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.994999,
+          0,
+          48.099998
+        ],
+        "max": [
+          -8.200001,
+          4.04,
+          63.902001
+        ]
+      },
+      "visibleExtentMetres": [
+        11.794998,
+        4.04,
+        15.802003
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          48
+        ],
+        "max": [
+          -8,
+          64
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          48.4
+        ],
+        "max": [
+          -8.4,
+          63.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-gw01",
+      "sourceFile": "models/world/shopping-mall/unit-gw01.v1.glb",
+      "sourceSha256": "feab1997085880e19a3d029f5e1725c6ad01137cde5da563b70db85c9df5f4c0",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GW01",
+        "side": "west",
+        "floor": "ground",
+        "freeFrontageZIntervals": [
+          [
+            58.799995,
+            61.202995
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GW01/entry-01",
+        "status": "source-wall-cross-section-opening",
+        "localPosition": [
+          -8.1,
+          0,
+          60.001495000000006
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          6.81596,
+          888.001495
+        ],
+        "measuredOrProposedWidthMetres": 2.4029999999999987,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Measured current wall-mesh gap at three torso/leg heights across the frontage strip. Does not establish full capsule/headroom clearance or native gameplay. Retain original occupied fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "retain-existing",
+        "category": "Cafe",
+        "tenant": "Kaffa House",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Existing furnished/equipped source; tenant gameplay and door animation are not established by inventory."
+      }
+    },
+    {
+      "unit": "GW02",
+      "floor": "ground",
+      "side": "west",
+      "walkingDatumY": 0,
+      "currentStatus": "furnished-shop",
+      "existingTenant": "Lune Optique",
+      "existingCategory": "Optical / eyewear",
+      "preserveExisting": true,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.994999,
+          0,
+          40.099998
+        ],
+        "max": [
+          -8.200001,
+          4.04,
+          47.900002
+        ]
+      },
+      "visibleExtentMetres": [
+        11.794998,
+        4.04,
+        7.800004
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          40
+        ],
+        "max": [
+          -8,
+          48
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          40.4
+        ],
+        "max": [
+          -8.4,
+          47.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-gw02",
+      "sourceFile": "models/world/shopping-mall/unit-gw02.v1.glb",
+      "sourceSha256": "d0fd274128308399e7ba0bb39b8c946012e1df75b7f2190ca51b6956f727ca2b",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GW02",
+        "side": "west",
+        "floor": "ground",
+        "freeFrontageZIntervals": [
+          [
+            42.799995,
+            45.202995
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GW02/entry-01",
+        "status": "source-wall-cross-section-opening",
+        "localPosition": [
+          -8.1,
+          0,
+          44.001495000000006
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          6.81596,
+          872.001495
+        ],
+        "measuredOrProposedWidthMetres": 2.4029999999999987,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Measured current wall-mesh gap at three torso/leg heights across the frontage strip. Does not establish full capsule/headroom clearance or native gameplay. Retain original occupied fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "retain-existing",
+        "category": "Optical / eyewear",
+        "tenant": "Lune Optique",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Existing furnished/equipped source; tenant gameplay and door animation are not established by inventory."
+      }
+    },
+    {
+      "unit": "GW03",
+      "floor": "ground",
+      "side": "west",
+      "walkingDatumY": 0,
+      "currentStatus": "hoarded-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant hoarded shell",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.994999,
+          0,
+          32.099998
+        ],
+        "max": [
+          -8.02,
+          3.6,
+          39.900002
+        ]
+      },
+      "visibleExtentMetres": [
+        11.974999,
+        3.6,
+        7.800004
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          32
+        ],
+        "max": [
+          -8,
+          40
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          32.4
+        ],
+        "max": [
+          -8.4,
+          39.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-gw03",
+      "sourceFile": "models/world/shopping-mall/unit-gw03.v1.glb",
+      "sourceSha256": "ac0037ad384484bf7890b339b1b1ede02611a0da2bd0fc235af907150df89ea9",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GW03",
+        "side": "west",
+        "floor": "ground",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GW03/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          -8.1,
+          0,
+          36.0
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          6.81596,
+          864.0
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Travel essentials and convenience",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "UE10",
+          "GW08"
+        ],
+        "registeredAssetCandidates": [
+          "loft13-cabinet"
+        ],
+        "additionalPropsNeeded": "Travel consumables and packaged convenience merchandise",
+        "rationale": "Near the north entrance; a fixed practical shop serves arriving shoppers.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "GW04",
+      "floor": "ground",
+      "side": "west",
+      "walkingDatumY": 0,
+      "currentStatus": "furnished-shop",
+      "existingTenant": "Odette Rue",
+      "existingCategory": "Fashion boutique",
+      "preserveExisting": true,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.994999,
+          0,
+          16.099998
+        ],
+        "max": [
+          -8.200001,
+          4.04,
+          31.939999
+        ]
+      },
+      "visibleExtentMetres": [
+        11.794998,
+        4.04,
+        15.840001
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          16
+        ],
+        "max": [
+          -8,
+          32
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          16.4
+        ],
+        "max": [
+          -8.4,
+          31.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-gw04",
+      "sourceFile": "models/world/shopping-mall/unit-gw04.v1.glb",
+      "sourceSha256": "b3f8af652e3ce7626538f1581bf5d928f270349d0d53cf6b3589a74a294a08f2",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GW04",
+        "side": "west",
+        "floor": "ground",
+        "freeFrontageZIntervals": [
+          [
+            26.799999,
+            29.200001
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GW04/entry-01",
+        "status": "source-wall-cross-section-opening",
+        "localPosition": [
+          -8.1,
+          0,
+          28.0
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          6.81596,
+          856.0
+        ],
+        "measuredOrProposedWidthMetres": 2.4000020000000006,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Measured current wall-mesh gap at three torso/leg heights across the frontage strip. Does not establish full capsule/headroom clearance or native gameplay. Retain original occupied fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "retain-existing",
+        "category": "Fashion boutique",
+        "tenant": "Odette Rue",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Existing furnished/equipped source; tenant gameplay and door animation are not established by inventory."
+      }
+    },
+    {
+      "unit": "GW06",
+      "floor": "ground",
+      "side": "west",
+      "walkingDatumY": 0,
+      "currentStatus": "furnished-shop",
+      "existingTenant": "Aureline",
+      "existingCategory": "Jewelry",
+      "preserveExisting": true,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.994999,
+          0,
+          8.1
+        ],
+        "max": [
+          -8.200001,
+          4.042,
+          15.9
+        ]
+      },
+      "visibleExtentMetres": [
+        11.794998,
+        4.042,
+        7.8
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          8
+        ],
+        "max": [
+          -8,
+          16
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          8.4
+        ],
+        "max": [
+          -8.4,
+          15.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-gw06",
+      "sourceFile": "models/world/shopping-mall/unit-gw06.v1.glb",
+      "sourceSha256": "e8c44f38e63156f095e7ad2d043bce0da8afb02f148a7e88b765e22809322f21",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GW06",
+        "side": "west",
+        "floor": "ground",
+        "freeFrontageZIntervals": [
+          [
+            10.800001,
+            13.199999
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GW06/entry-01",
+        "status": "source-wall-cross-section-opening",
+        "localPosition": [
+          -8.1,
+          0,
+          12.0
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          6.81596,
+          840.0
+        ],
+        "measuredOrProposedWidthMetres": 2.399998,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Measured current wall-mesh gap at three torso/leg heights across the frontage strip. Does not establish full capsule/headroom clearance or native gameplay. Retain original occupied fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "retain-existing",
+        "category": "Jewelry",
+        "tenant": "Aureline",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Existing furnished/equipped source; tenant gameplay and door animation are not established by inventory."
+      }
+    },
+    {
+      "unit": "GW07",
+      "floor": "ground",
+      "side": "west",
+      "walkingDatumY": 0,
+      "currentStatus": "lightly-staged-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant shell with fit-out/promotional props",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.997002,
+          0,
+          0.1
+        ],
+        "max": [
+          -7.9425,
+          4.65,
+          7.9
+        ]
+      },
+      "visibleExtentMetres": [
+        12.054502,
+        4.65,
+        7.8
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          0
+        ],
+        "max": [
+          -8,
+          8
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          0.4
+        ],
+        "max": [
+          -8.4,
+          7.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-gw07",
+      "sourceFile": "models/world/shopping-mall/unit-gw07.v1.glb",
+      "sourceSha256": "c76920b46c4aa314fe31f8a3cbdde9f64f4ebe89b10c051223d0b2e942c7cec3",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GW07",
+        "side": "west",
+        "floor": "ground",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 0,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GW07/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          -8.1,
+          0,
+          4.0
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          6.81596,
+          832.0
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Rotating local makers shop",
+        "rotating": true,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "GW06",
+          "GE01",
+          "UE02"
+        ],
+        "registeredAssetCandidates": [
+          "loft13-cabinet",
+          "loft13-dining-table"
+        ],
+        "additionalPropsNeeded": "Curated maker merchandise and one replaceable tenant sign set",
+        "rationale": "The only rotating tenant; keep it trading during rotation with a complete replacement fit-out, never vacant.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "GW08",
+      "floor": "ground",
+      "side": "west",
+      "walkingDatumY": 0,
+      "currentStatus": "furnished-shop",
+      "existingTenant": "Orbit Lab",
+      "existingCategory": "Electronics",
+      "preserveExisting": true,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.994999,
+          0,
+          -15.9
+        ],
+        "max": [
+          -8.200001,
+          4.04,
+          -0.1
+        ]
+      },
+      "visibleExtentMetres": [
+        11.794998,
+        4.04,
+        15.8
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          -16
+        ],
+        "max": [
+          -8,
+          0
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          -15.6
+        ],
+        "max": [
+          -8.4,
+          -0.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-gw08",
+      "sourceFile": "models/world/shopping-mall/unit-gw08.v1.glb",
+      "sourceSha256": "103d9d54fe3e36f1985cb9348a440d149e1c0e6f67ecd3c15453f5d629053334",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GW08",
+        "side": "west",
+        "floor": "ground",
+        "freeFrontageZIntervals": [
+          [
+            -5.2,
+            -2.8
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GW08/entry-01",
+        "status": "source-wall-cross-section-opening",
+        "localPosition": [
+          -8.1,
+          0,
+          -4.0
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          6.81596,
+          824.0
+        ],
+        "measuredOrProposedWidthMetres": 2.4000000000000004,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Measured current wall-mesh gap at three torso/leg heights across the frontage strip. Does not establish full capsule/headroom clearance or native gameplay. Retain original occupied fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "retain-existing",
+        "category": "Electronics",
+        "tenant": "Orbit Lab",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Existing furnished/equipped source; tenant gameplay and door animation are not established by inventory."
+      }
+    },
+    {
+      "unit": "GW10",
+      "floor": "ground",
+      "side": "west",
+      "walkingDatumY": 0,
+      "currentStatus": "construction-staged-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant fit-out shell",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.994999,
+          0,
+          -23.9
+        ],
+        "max": [
+          -8.048,
+          4.04,
+          -16.1
+        ]
+      },
+      "visibleExtentMetres": [
+        11.946999,
+        4.04,
+        7.8
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          -24
+        ],
+        "max": [
+          -8,
+          -16
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          -23.6
+        ],
+        "max": [
+          -8.4,
+          -16.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-gw10",
+      "sourceFile": "models/world/shopping-mall/unit-gw10.v1.glb",
+      "sourceSha256": "df1ca34711d56272458107d90be5b900f922fee9eaf8d5366b5e8c168b1243d7",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GW10",
+        "side": "west",
+        "floor": "ground",
+        "freeFrontageZIntervals": [
+          [
+            -23.112,
+            -22.26
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 0,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GW10/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          -8.1,
+          0,
+          -20.0
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          6.81596,
+          808.0
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Bicycle service and commuter accessories",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [],
+        "registeredAssetCandidates": [
+          "garage-workshop-1102",
+          "garage-workshop-1104",
+          "garage-workshop-1127"
+        ],
+        "additionalPropsNeeded": "Bicycle-specific stands and reviewed bicycle stock",
+        "rationale": "Use existing workshop furniture; the separately mentioned bicycle-shop source needs its own fit-out review.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "GW11",
+      "floor": "ground",
+      "side": "west",
+      "walkingDatumY": 0,
+      "currentStatus": "furnished-shop",
+      "existingTenant": "Peakform",
+      "existingCategory": "Sports / athletic wear",
+      "preserveExisting": true,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.994999,
+          0,
+          -39.900002
+        ],
+        "max": [
+          -8.200001,
+          4.042,
+          -24.099998
+        ]
+      },
+      "visibleExtentMetres": [
+        11.794998,
+        4.042,
+        15.800004
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          -40
+        ],
+        "max": [
+          -8,
+          -24
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          -39.6
+        ],
+        "max": [
+          -8.4,
+          -24.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-gw11",
+      "sourceFile": "models/world/shopping-mall/unit-gw11.v1.glb",
+      "sourceSha256": "4d2c65b4b2d742d256b18dd405b7e134fbe013b28729497db33008e432e014fa",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GW11",
+        "side": "west",
+        "floor": "ground",
+        "freeFrontageZIntervals": [
+          [
+            -29.200001,
+            -26.799999
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GW11/entry-01",
+        "status": "source-wall-cross-section-opening",
+        "localPosition": [
+          -8.1,
+          0,
+          -28.0
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          6.81596,
+          800.0
+        ],
+        "measuredOrProposedWidthMetres": 2.4000020000000006,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Measured current wall-mesh gap at three torso/leg heights across the frontage strip. Does not establish full capsule/headroom clearance or native gameplay. Retain original occupied fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "retain-existing",
+        "category": "Sports / athletic wear",
+        "tenant": "Peakform",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Existing furnished/equipped source; tenant gameplay and door animation are not established by inventory."
+      }
+    },
+    {
+      "unit": "GW13",
+      "floor": "ground",
+      "side": "west",
+      "walkingDatumY": 0,
+      "currentStatus": "furnished-shop",
+      "existingTenant": "Bloom Balm",
+      "existingCategory": "Cosmetics / beauty",
+      "preserveExisting": true,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.994999,
+          0,
+          -47.900002
+        ],
+        "max": [
+          -8.200001,
+          4.04,
+          -40.099998
+        ]
+      },
+      "visibleExtentMetres": [
+        11.794998,
+        4.04,
+        7.800004
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          -48
+        ],
+        "max": [
+          -8,
+          -40
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          -47.6
+        ],
+        "max": [
+          -8.4,
+          -40.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-gw13",
+      "sourceFile": "models/world/shopping-mall/unit-gw13.v1.glb",
+      "sourceSha256": "ed29fccdf34a734375695b53fcc621597b921c1f731fa734b72a912a0eceb48a",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GW13",
+        "side": "west",
+        "floor": "ground",
+        "freeFrontageZIntervals": [
+          [
+            -45.200005,
+            -42.799995
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GW13/entry-01",
+        "status": "source-wall-cross-section-opening",
+        "localPosition": [
+          -8.1,
+          0,
+          -44.0
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          6.81596,
+          784.0
+        ],
+        "measuredOrProposedWidthMetres": 2.4000099999999946,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Measured current wall-mesh gap at three torso/leg heights across the frontage strip. Does not establish full capsule/headroom clearance or native gameplay. Retain original occupied fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "retain-existing",
+        "category": "Cosmetics / beauty",
+        "tenant": "Bloom Balm",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Existing furnished/equipped source; tenant gameplay and door animation are not established by inventory."
+      }
+    },
+    {
+      "unit": "GW14",
+      "floor": "ground",
+      "side": "west",
+      "walkingDatumY": 0,
+      "currentStatus": "hoarded-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant hoarded shell",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.994999,
+          0,
+          -64.1745
+        ],
+        "max": [
+          -8.02,
+          3.6,
+          -48.099998
+        ]
+      },
+      "visibleExtentMetres": [
+        11.974999,
+        3.6,
+        16.074502
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          -64
+        ],
+        "max": [
+          -8,
+          -48
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          -63.6
+        ],
+        "max": [
+          -8.4,
+          -48.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-gw14",
+      "sourceFile": "models/world/shopping-mall/unit-gw14.v1.glb",
+      "sourceSha256": "f291374e9f46b0e4371e0b75085208a9a530189e55c1b44bf5f3038e2e82fd81",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "GW14",
+        "side": "west",
+        "floor": "ground",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/GW14/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          -8.1,
+          0,
+          -52
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          6.81596,
+          776
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 0,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell.",
+        "supersededProposedBayCenterZ": -56.0,
+        "sourceAwarePlacementReason": "Shifted to the center of a free8m half-bay: former16m-unit center coincided with retained source Columns. This remains a proposed source-bound frontage opening, not installed/native acceptance."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Outdoor and commuter gear",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "GW11",
+          "UE10"
+        ],
+        "registeredAssetCandidates": [
+          "garage-workshop-1102"
+        ],
+        "additionalPropsNeeded": "Helmets, backpacks and outdoor-specific merchandise",
+        "rationale": "Double bay near existing athletic retail; no bowling/arcade claim.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "UE00",
+      "floor": "upper",
+      "side": "east",
+      "walkingDatumY": 5.5,
+      "currentStatus": "hoarded-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant hoarded shell",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          8.02,
+          5.5,
+          48.099998
+        ],
+        "max": [
+          19.994999,
+          9.6,
+          64.1745
+        ]
+      },
+      "visibleExtentMetres": [
+        11.974999,
+        4.1,
+        16.074502
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          48
+        ],
+        "max": [
+          20,
+          64
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          48.4
+        ],
+        "max": [
+          19.6,
+          63.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ue00",
+      "sourceFile": "models/world/shopping-mall/unit-ue00.v1.glb",
+      "sourceSha256": "4bf8323fd66bb7794201aa9744433a494df35832e6bca15588a31159ec386f25",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UE00",
+        "side": "east",
+        "floor": "upper",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UE00/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          8.1,
+          5.5,
+          60
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          12.31596,
+          888
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell.",
+        "supersededProposedBayCenterZ": 56.0,
+        "sourceAwarePlacementReason": "Shifted to the center of a free8m half-bay: former16m-unit center coincided with retained source Columns. This remains a proposed source-bound frontage opening, not installed/native acceptance."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Home lighting and decor showroom",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "UE02"
+        ],
+        "registeredAssetCandidates": [
+          "loft13-robot-lamp",
+          "loft13-sofa",
+          "loft13-coffee-table"
+        ],
+        "additionalPropsNeeded": "Additional lighting families and product cards",
+        "rationale": "Double northern bay for a coherent furnished display.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "UE02",
+      "floor": "upper",
+      "side": "east",
+      "walkingDatumY": 5.5,
+      "currentStatus": "furnished-shop",
+      "existingTenant": "Linden House",
+      "existingCategory": "Home goods / furniture",
+      "preserveExisting": true,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          8.200001,
+          5.5,
+          32.099998
+        ],
+        "max": [
+          19.994999,
+          9.54,
+          47.900002
+        ]
+      },
+      "visibleExtentMetres": [
+        11.794998,
+        4.04,
+        15.800004
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          32
+        ],
+        "max": [
+          20,
+          48
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          32.4
+        ],
+        "max": [
+          19.6,
+          47.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ue02",
+      "sourceFile": "models/world/shopping-mall/unit-ue02.v1.glb",
+      "sourceSha256": "a01904646b30e7cf5a6430a8540121f84f41226c441a14b06130a501c8426d77",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UE02",
+        "side": "east",
+        "floor": "upper",
+        "freeFrontageZIntervals": [
+          [
+            42.799995,
+            45.202995
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UE02/entry-01",
+        "status": "source-wall-cross-section-opening",
+        "localPosition": [
+          8.1,
+          5.5,
+          44.001495000000006
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          12.31596,
+          872.001495
+        ],
+        "measuredOrProposedWidthMetres": 2.4029999999999987,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Measured current wall-mesh gap at three torso/leg heights across the frontage strip. Does not establish full capsule/headroom clearance or native gameplay. Retain original occupied fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "retain-existing",
+        "category": "Home goods / furniture",
+        "tenant": "Linden House",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Existing furnished/equipped source; tenant gameplay and door animation are not established by inventory."
+      }
+    },
+    {
+      "unit": "UE04",
+      "floor": "upper",
+      "side": "east",
+      "walkingDatumY": 5.5,
+      "currentStatus": "lightly-staged-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant shell with fit-out/promotional props",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          7.9425,
+          5.5,
+          24.1
+        ],
+        "max": [
+          19.997002,
+          10.150001,
+          31.9
+        ]
+      },
+      "visibleExtentMetres": [
+        12.054502,
+        4.650001,
+        7.8
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          24
+        ],
+        "max": [
+          20,
+          32
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          24.4
+        ],
+        "max": [
+          19.6,
+          31.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ue04",
+      "sourceFile": "models/world/shopping-mall/unit-ue04.v1.glb",
+      "sourceSha256": "9494436d0b607f812105e1b9837930f45880e3b75637f239341e609a43db5a97",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UE04",
+        "side": "east",
+        "floor": "upper",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 0,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UE04/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          8.1,
+          5.5,
+          28.0
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          12.31596,
+          856.0
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Photography and camera accessories",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "GW08"
+        ],
+        "registeredAssetCandidates": [
+          "loft13-cabinet"
+        ],
+        "additionalPropsNeeded": "Cameras, lenses, tripods and photo-service counter",
+        "rationale": "Known electronics display props provide the base; specialist stock is new work.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "UE05",
+      "floor": "upper",
+      "side": "east",
+      "walkingDatumY": 5.5,
+      "currentStatus": "hoarded-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant hoarded shell",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          8.02,
+          5.5,
+          16.1
+        ],
+        "max": [
+          19.994999,
+          9.1,
+          23.9
+        ]
+      },
+      "visibleExtentMetres": [
+        11.974999,
+        3.6,
+        7.8
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          16
+        ],
+        "max": [
+          20,
+          24
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          16.4
+        ],
+        "max": [
+          19.6,
+          23.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ue05",
+      "sourceFile": "models/world/shopping-mall/unit-ue05.v1.glb",
+      "sourceSha256": "5bde432621d9b43efba56bde9b6dd831f30c91bcdda20e05bbd26f0238fc7ddb",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UE05",
+        "side": "east",
+        "floor": "upper",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UE05/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          8.1,
+          5.5,
+          20.0
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          12.31596,
+          848.0
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Self-care and household refill shop",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "GW13"
+        ],
+        "registeredAssetCandidates": [
+          "loft13-cabinet"
+        ],
+        "additionalPropsNeeded": "Refill dispensers, new labels and appropriate product stock",
+        "rationale": "A fixed everyday-products shop; do not relabel source containers without an explicit derivative.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "UE06",
+      "floor": "upper",
+      "side": "east",
+      "walkingDatumY": 5.5,
+      "currentStatus": "construction-staged-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant fit-out shell",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          8.048,
+          5.5,
+          8.1
+        ],
+        "max": [
+          19.994999,
+          9.54,
+          15.9
+        ]
+      },
+      "visibleExtentMetres": [
+        11.946999,
+        4.04,
+        7.8
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          8
+        ],
+        "max": [
+          20,
+          16
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          8.4
+        ],
+        "max": [
+          19.6,
+          15.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ue06",
+      "sourceFile": "models/world/shopping-mall/unit-ue06.v1.glb",
+      "sourceSha256": "a4cc55c0e548089c4d1ed69c6e1eb58c891d9026bbccf96bc98e5404c1ab92d7",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UE06",
+        "side": "east",
+        "floor": "upper",
+        "freeFrontageZIntervals": [
+          [
+            14.26,
+            15.112
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 0,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UE06/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          8.1,
+          5.5,
+          12.0
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          12.31596,
+          840.0
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Art framing and print service",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "GE01"
+        ],
+        "registeredAssetCandidates": [
+          "garage-workshop-1104",
+          "loft13-dining-table"
+        ],
+        "additionalPropsNeeded": "Frames, print racks and print equipment",
+        "rationale": "Replace fit-out staging with a rear work area and clear customer frontage.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "UE09",
+      "floor": "upper",
+      "side": "east",
+      "walkingDatumY": 5.5,
+      "currentStatus": "lightly-staged-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant shell with fit-out/promotional props",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          7.9425,
+          5.5,
+          -15.9
+        ],
+        "max": [
+          19.997002,
+          10.150001,
+          -8.1
+        ]
+      },
+      "visibleExtentMetres": [
+        12.054502,
+        4.650001,
+        7.8
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          -16
+        ],
+        "max": [
+          20,
+          -8
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          -15.6
+        ],
+        "max": [
+          19.6,
+          -8.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ue09",
+      "sourceFile": "models/world/shopping-mall/unit-ue09.v1.glb",
+      "sourceSha256": "0f6192d6160c44dd4b2c26446bd778db0927150fefccf2bda65b9c0db5e2bc1f",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UE09",
+        "side": "east",
+        "floor": "upper",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 0,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UE09/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          8.1,
+          5.5,
+          -12.0
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          12.31596,
+          816.0
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Music and listening showroom",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "GW08"
+        ],
+        "registeredAssetCandidates": [
+          "loft13-armchair",
+          "loft13-tv-console"
+        ],
+        "additionalPropsNeeded": "Audio components, records and listening displays",
+        "rationale": "Reuses identified headphones/speakers; music-playback gameplay is separate.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "UE10",
+      "floor": "upper",
+      "side": "east",
+      "walkingDatumY": 5.5,
+      "currentStatus": "furnished-shop",
+      "existingTenant": "Bramwell Hyde",
+      "existingCategory": "Bags / luggage",
+      "preserveExisting": true,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          8.200001,
+          5.5,
+          -23.9
+        ],
+        "max": [
+          19.994999,
+          9.54,
+          -16.1
+        ]
+      },
+      "visibleExtentMetres": [
+        11.794998,
+        4.04,
+        7.8
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          -24
+        ],
+        "max": [
+          20,
+          -16
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          -23.6
+        ],
+        "max": [
+          19.6,
+          -16.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ue10",
+      "sourceFile": "models/world/shopping-mall/unit-ue10.v1.glb",
+      "sourceSha256": "9cba0219bb74914c6cf9adf0b800802a84b5946f8224fddad4c742c30073fced",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UE10",
+        "side": "east",
+        "floor": "upper",
+        "freeFrontageZIntervals": [
+          [
+            -21.200001,
+            -18.799999
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UE10/entry-01",
+        "status": "source-wall-cross-section-opening",
+        "localPosition": [
+          8.1,
+          5.5,
+          -20.0
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          12.31596,
+          808.0
+        ],
+        "measuredOrProposedWidthMetres": 2.4000020000000006,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Measured current wall-mesh gap at three torso/leg heights across the frontage strip. Does not establish full capsule/headroom clearance or native gameplay. Retain original occupied fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "retain-existing",
+        "category": "Bags / luggage",
+        "tenant": "Bramwell Hyde",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Existing furnished/equipped source; tenant gameplay and door animation are not established by inventory."
+      }
+    },
+    {
+      "unit": "UE11",
+      "floor": "upper",
+      "side": "east",
+      "walkingDatumY": 5.5,
+      "currentStatus": "hoarded-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant hoarded shell",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          8.02,
+          5.5,
+          -31.9
+        ],
+        "max": [
+          19.994999,
+          9.1,
+          -24.1
+        ]
+      },
+      "visibleExtentMetres": [
+        11.974999,
+        3.6,
+        7.8
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          -32
+        ],
+        "max": [
+          20,
+          -24
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          -31.6
+        ],
+        "max": [
+          19.6,
+          -24.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ue11",
+      "sourceFile": "models/world/shopping-mall/unit-ue11.v1.glb",
+      "sourceSha256": "f06c0ef33d8eb8ac9088c56a6624135fc8d886eee2ce0498ca6514e9e0c98c93",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UE11",
+        "side": "east",
+        "floor": "upper",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UE11/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          8.1,
+          5.5,
+          -28.0
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          12.31596,
+          800.0
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Collectibles and trading cards",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "UW09",
+          "GE12"
+        ],
+        "registeredAssetCandidates": [
+          "loft13-cabinet",
+          "loft13-dining-table"
+        ],
+        "additionalPropsNeeded": "Trading cards, sleeves and display cases",
+        "rationale": "Complement the existing Pixel Vault instead of replacing it.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "UE12",
+      "floor": "upper",
+      "side": "east",
+      "walkingDatumY": 5.5,
+      "currentStatus": "lightly-staged-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant shell with fit-out/promotional props",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          7.9425,
+          5.5,
+          -39.900002
+        ],
+        "max": [
+          19.997002,
+          10.150001,
+          -32.099998
+        ]
+      },
+      "visibleExtentMetres": [
+        12.054502,
+        4.650001,
+        7.800004
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          -40
+        ],
+        "max": [
+          20,
+          -32
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          -39.6
+        ],
+        "max": [
+          19.6,
+          -32.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ue12",
+      "sourceFile": "models/world/shopping-mall/unit-ue12.v1.glb",
+      "sourceSha256": "0fab422c2b646e5a2a3a455729336c26b0d739c398c5fc9545d91b9ba20819fe",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UE12",
+        "side": "east",
+        "floor": "upper",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 0,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UE12/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          8.1,
+          5.5,
+          -36.0
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          12.31596,
+          792.0
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Pet accessories",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [],
+        "registeredAssetCandidates": [
+          "loft13-cabinet",
+          "loft13-bookshelf"
+        ],
+        "additionalPropsNeeded": "Pet-specific merchandise and fitted display furniture",
+        "rationale": "Furniture can be reused; no verified pet merchandise or animal gameplay is claimed.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "UE13",
+      "floor": "upper",
+      "side": "east",
+      "walkingDatumY": 5.5,
+      "currentStatus": "hoarded-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant hoarded shell",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          8.02,
+          5.5,
+          -47.900002
+        ],
+        "max": [
+          19.994999,
+          9.1,
+          -40.099998
+        ]
+      },
+      "visibleExtentMetres": [
+        11.974999,
+        3.6,
+        7.800004
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          -48
+        ],
+        "max": [
+          20,
+          -40
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          -47.6
+        ],
+        "max": [
+          19.6,
+          -40.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ue13",
+      "sourceFile": "models/world/shopping-mall/unit-ue13.v1.glb",
+      "sourceSha256": "c091d92a7927bd81c0990ab771415a0bd4bd4c25bb61f669b8bfac87c12eb6d6",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UE13",
+        "side": "east",
+        "floor": "upper",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UE13/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          8.1,
+          5.5,
+          -44.0
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          12.31596,
+          784.0
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Chocolate and confectionery gifts",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "GE11",
+          "UE15"
+        ],
+        "registeredAssetCandidates": [
+          "loft13-cabinet"
+        ],
+        "additionalPropsNeeded": "Confectionery products, packaging and appropriate cases",
+        "rationale": "Small gift-food tenant near the existing upper food court.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "UE14",
+      "floor": "upper",
+      "side": "east",
+      "walkingDatumY": 5.5,
+      "currentStatus": "equipped-food-unit",
+      "existingTenant": null,
+      "existingCategory": "Noodles / dumplings / wok food counter",
+      "preserveExisting": true,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          8.65,
+          5.512,
+          -55.885002
+        ],
+        "max": [
+          19.950001,
+          9.495,
+          -48.144997
+        ]
+      },
+      "visibleExtentMetres": [
+        11.300001,
+        3.983,
+        7.740005
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          -56
+        ],
+        "max": [
+          20,
+          -48
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          -55.6
+        ],
+        "max": [
+          19.6,
+          -48.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ue14",
+      "sourceFile": "models/world/shopping-mall/unit-ue14.v1.glb",
+      "sourceSha256": "94343cee1212df09e080423de18ae6063962f457e831ad8895eb6ddef7747895",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UE14",
+        "side": "east",
+        "floor": "upper",
+        "freeFrontageZIntervals": [
+          [
+            -55.560001,
+            -48.439999
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 0,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UE14/entry-01",
+        "status": "source-wall-cross-section-opening",
+        "localPosition": [
+          8.1,
+          5.5,
+          -52.0
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          12.31596,
+          776.0
+        ],
+        "measuredOrProposedWidthMetres": 7.1200019999999995,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Measured current wall-mesh gap at three torso/leg heights across the frontage strip. Does not establish full capsule/headroom clearance or native gameplay. Retain original occupied fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "retain-existing",
+        "category": "Noodles / dumplings / wok food counter",
+        "tenant": null,
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Existing furnished/equipped source; tenant gameplay and door animation are not established by inventory."
+      }
+    },
+    {
+      "unit": "UE15",
+      "floor": "upper",
+      "side": "east",
+      "walkingDatumY": 5.5,
+      "currentStatus": "equipped-food-unit",
+      "existingTenant": null,
+      "existingCategory": "Gelato / desserts / coffee counter",
+      "preserveExisting": true,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          8.65,
+          5.512,
+          -63.587914
+        ],
+        "max": [
+          19.950001,
+          9.495,
+          -56.114998
+        ]
+      },
+      "visibleExtentMetres": [
+        11.300001,
+        3.983,
+        7.472916
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          8,
+          -64
+        ],
+        "max": [
+          20,
+          -56
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          8.4,
+          -63.6
+        ],
+        "max": [
+          19.6,
+          -56.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-ue15",
+      "sourceFile": "models/world/shopping-mall/unit-ue15.v1.glb",
+      "sourceSha256": "c7b8c2be96e23062001fc59c59ab103152a40da140eff229876385709fe86eba",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UE15",
+        "side": "east",
+        "floor": "upper",
+        "freeFrontageZIntervals": [
+          [
+            -63.560001,
+            -56.439999
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 0,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UE15/entry-01",
+        "status": "source-wall-cross-section-opening",
+        "localPosition": [
+          8.1,
+          5.5,
+          -60.0
+        ],
+        "worldPosition": [
+          1146.1000000578563,
+          12.31596,
+          768.0
+        ],
+        "measuredOrProposedWidthMetres": 7.1200019999999995,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Measured current wall-mesh gap at three torso/leg heights across the frontage strip. Does not establish full capsule/headroom clearance or native gameplay. Retain original occupied fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "retain-existing",
+        "category": "Gelato / desserts / coffee counter",
+        "tenant": null,
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Existing furnished/equipped source; tenant gameplay and door animation are not established by inventory."
+      }
+    },
+    {
+      "unit": "UW00",
+      "floor": "upper",
+      "side": "west",
+      "walkingDatumY": 5.5,
+      "currentStatus": "hoarded-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant hoarded shell",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.994999,
+          5.5,
+          56.099998
+        ],
+        "max": [
+          -8.02,
+          9.6,
+          64.1745
+        ]
+      },
+      "visibleExtentMetres": [
+        11.974999,
+        4.1,
+        8.074502
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          56
+        ],
+        "max": [
+          -8,
+          64
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          56.4
+        ],
+        "max": [
+          -8.4,
+          63.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-uw00",
+      "sourceFile": "models/world/shopping-mall/unit-uw00.v1.glb",
+      "sourceSha256": "f086919df3c8b49ba17632edb9a652cab8005440a2f3b9555ad28deb359f8398",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UW00",
+        "side": "west",
+        "floor": "upper",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UW00/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          -8.1,
+          5.5,
+          60.0
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          12.31596,
+          888.0
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Watch repair and accessories",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "GW06",
+          "GW08"
+        ],
+        "registeredAssetCandidates": [
+          "garage-workshop-1104"
+        ],
+        "additionalPropsNeeded": "Watch-specific repair tools and service display",
+        "rationale": "Small north-end service retail; source watch/jewelry displays are extraction candidates.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "UW01",
+      "floor": "upper",
+      "side": "west",
+      "walkingDatumY": 5.5,
+      "currentStatus": "furnished-shop",
+      "existingTenant": "Halden Co",
+      "existingCategory": "Formalwear / clothing",
+      "preserveExisting": true,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.994999,
+          5.5,
+          40.099998
+        ],
+        "max": [
+          -8.200001,
+          9.54,
+          55.940002
+        ]
+      },
+      "visibleExtentMetres": [
+        11.794998,
+        4.04,
+        15.840004
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          40
+        ],
+        "max": [
+          -8,
+          56
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          40.4
+        ],
+        "max": [
+          -8.4,
+          55.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-uw01",
+      "sourceFile": "models/world/shopping-mall/unit-uw01.v1.glb",
+      "sourceSha256": "0aa4ca86620eeb8a2185cc030cadd6d2c59ec070558de2857f102fb93f00eb46",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UW01",
+        "side": "west",
+        "floor": "upper",
+        "freeFrontageZIntervals": [
+          [
+            50.797005,
+            53.200005
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UW01/entry-01",
+        "status": "source-wall-cross-section-opening",
+        "localPosition": [
+          -8.1,
+          5.5,
+          51.998504999999994
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          12.31596,
+          879.998505
+        ],
+        "measuredOrProposedWidthMetres": 2.4029999999999987,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Measured current wall-mesh gap at three torso/leg heights across the frontage strip. Does not establish full capsule/headroom clearance or native gameplay. Retain original occupied fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "retain-existing",
+        "category": "Formalwear / clothing",
+        "tenant": "Halden Co",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Existing furnished/equipped source; tenant gameplay and door animation are not established by inventory."
+      }
+    },
+    {
+      "unit": "UW03",
+      "floor": "upper",
+      "side": "west",
+      "walkingDatumY": 5.5,
+      "currentStatus": "lightly-staged-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant shell with fit-out/promotional props",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.997002,
+          5.5,
+          32.099998
+        ],
+        "max": [
+          -7.9425,
+          10.150001,
+          39.900002
+        ]
+      },
+      "visibleExtentMetres": [
+        12.054502,
+        4.650001,
+        7.800004
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          32
+        ],
+        "max": [
+          -8,
+          40
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          32.4
+        ],
+        "max": [
+          -8.4,
+          39.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-uw03",
+      "sourceFile": "models/world/shopping-mall/unit-uw03.v1.glb",
+      "sourceSha256": "49346b77cb09a7ece59c52139013df2ef9005232dd2664ef6fe7a9d14074d7fe",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UW03",
+        "side": "west",
+        "floor": "upper",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 0,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UW03/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          -8.1,
+          5.5,
+          36.0
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          12.31596,
+          864.0
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Salon and nail studio",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "GW13",
+          "GW04"
+        ],
+        "registeredAssetCandidates": [
+          "loft13-armchair"
+        ],
+        "additionalPropsNeeded": "Salon stations, service chairs, basins and specialist fixtures",
+        "rationale": "Do not treat ordinary lounge chairs as finished salon equipment.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "UW04",
+      "floor": "upper",
+      "side": "west",
+      "walkingDatumY": 5.5,
+      "currentStatus": "construction-staged-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant fit-out shell",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.994999,
+          5.5,
+          24.1
+        ],
+        "max": [
+          -8.048,
+          9.54,
+          31.9
+        ]
+      },
+      "visibleExtentMetres": [
+        11.946999,
+        4.04,
+        7.8
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          24
+        ],
+        "max": [
+          -8,
+          32
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          24.4
+        ],
+        "max": [
+          -8.4,
+          31.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-uw04",
+      "sourceFile": "models/world/shopping-mall/unit-uw04.v1.glb",
+      "sourceSha256": "d24e72d44d80a56fcc5c0187d82a31b4915d5769344858f8cf8702bf4cf3b403",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UW04",
+        "side": "west",
+        "floor": "upper",
+        "freeFrontageZIntervals": [
+          [
+            24.888,
+            25.74
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 0,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UW04/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          -8.1,
+          5.5,
+          28.0
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          12.31596,
+          856.0
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Alterations and clothing repair",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "GW04",
+          "UW01"
+        ],
+        "registeredAssetCandidates": [
+          "garage-workshop-1104",
+          "garage-workshop-1102"
+        ],
+        "additionalPropsNeeded": "Sewing machine, garment rails and service counter",
+        "rationale": "Clear the existing construction props before furnishing a fixed service shop.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "UW05",
+      "floor": "upper",
+      "side": "west",
+      "walkingDatumY": 5.5,
+      "currentStatus": "hoarded-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant hoarded shell",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.994999,
+          5.5,
+          8.1
+        ],
+        "max": [
+          -8.02,
+          9.1,
+          23.9
+        ]
+      },
+      "visibleExtentMetres": [
+        11.974999,
+        3.6,
+        15.8
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          8
+        ],
+        "max": [
+          -8,
+          24
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          8.4
+        ],
+        "max": [
+          -8.4,
+          23.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-uw05",
+      "sourceFile": "models/world/shopping-mall/unit-uw05.v1.glb",
+      "sourceSha256": "02ffbdca8323c303cffcdd6ccc63d27221a1692eba590e1793a67a42b160aaad",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UW05",
+        "side": "west",
+        "floor": "upper",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UW05/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          -8.1,
+          5.5,
+          20
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          12.31596,
+          848
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell.",
+        "supersededProposedBayCenterZ": 16.0,
+        "sourceAwarePlacementReason": "Shifted to the center of a free8m half-bay: former16m-unit center coincided with retained source Columns. This remains a proposed source-bound frontage opening, not installed/native acceptance."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Home design and furniture studio",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "UE02"
+        ],
+        "registeredAssetCandidates": [
+          "loft13-sofa",
+          "loft13-armchair",
+          "loft13-dining-table",
+          "loft13-rug"
+        ],
+        "additionalPropsNeeded": "Finish samples and consultation desk",
+        "rationale": "Double bay for an operating furniture/design tenant; keep paths clear through the staged rooms.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "UW07",
+      "floor": "upper",
+      "side": "west",
+      "walkingDatumY": 5.5,
+      "currentStatus": "lightly-staged-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant shell with fit-out/promotional props",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.997002,
+          5.5,
+          0.1
+        ],
+        "max": [
+          -7.9425,
+          10.150001,
+          7.9
+        ]
+      },
+      "visibleExtentMetres": [
+        12.054502,
+        4.650001,
+        7.8
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          0
+        ],
+        "max": [
+          -8,
+          8
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          0.4
+        ],
+        "max": [
+          -8.4,
+          7.6
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-uw07",
+      "sourceFile": "models/world/shopping-mall/unit-uw07.v1.glb",
+      "sourceSha256": "1f7c7127e1f16063c60d5a3929c93e508def75c359db8e92692678dfa0d22333",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UW07",
+        "side": "west",
+        "floor": "upper",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 0,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UW07/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          -8.1,
+          5.5,
+          4.0
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          12.31596,
+          832.0
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Learning and language studio",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "GE01"
+        ],
+        "registeredAssetCandidates": [
+          "loft13-bookshelf",
+          "loft13-dining-table",
+          "loft13-dining-chair"
+        ],
+        "additionalPropsNeeded": "Classroom-safe furniture, boards and course displays",
+        "rationale": "A fixed occupied service tenant with small teaching rooms, not an unassigned reserve.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "UW08",
+      "floor": "upper",
+      "side": "west",
+      "walkingDatumY": 5.5,
+      "currentStatus": "hoarded-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant hoarded shell",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.994999,
+          5.5,
+          -7.9
+        ],
+        "max": [
+          -8.02,
+          9.1,
+          -0.1
+        ]
+      },
+      "visibleExtentMetres": [
+        11.974999,
+        3.6,
+        7.8
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          -8
+        ],
+        "max": [
+          -8,
+          0
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          -7.6
+        ],
+        "max": [
+          -8.4,
+          -0.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-uw08",
+      "sourceFile": "models/world/shopping-mall/unit-uw08.v1.glb",
+      "sourceSha256": "844e9a271159ec42908d1dc0b252ff92e90e27c28669a749bc3055105a8f1fa3",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UW08",
+        "side": "west",
+        "floor": "upper",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UW08/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          -8.1,
+          5.5,
+          -4.0
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          12.31596,
+          824.0
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Board-game cafe",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "GW01",
+          "UW09"
+        ],
+        "registeredAssetCandidates": [
+          "loft13-dining-table",
+          "loft13-dining-chair"
+        ],
+        "additionalPropsNeeded": "Playable board games, menu and service fixtures",
+        "rationale": "Small social tenant beside Pixel Vault; functioning game rules are separate work.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "UW09",
+      "floor": "upper",
+      "side": "west",
+      "walkingDatumY": 5.5,
+      "currentStatus": "furnished-shop",
+      "existingTenant": "Pixel Vault",
+      "existingCategory": "Games / collectibles retail",
+      "preserveExisting": true,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.994999,
+          5.5,
+          -15.9
+        ],
+        "max": [
+          -8.200001,
+          9.542,
+          -8.1
+        ]
+      },
+      "visibleExtentMetres": [
+        11.794998,
+        4.042,
+        7.8
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          -16
+        ],
+        "max": [
+          -8,
+          -8
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          -15.6
+        ],
+        "max": [
+          -8.4,
+          -8.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-uw09",
+      "sourceFile": "models/world/shopping-mall/unit-uw09.v1.glb",
+      "sourceSha256": "11179e8220bf5a3673c9b1150c10df8df76cb3470db5a31615b81f14660692b0",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UW09",
+        "side": "west",
+        "floor": "upper",
+        "freeFrontageZIntervals": [
+          [
+            -13.199999,
+            -10.800001
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UW09/entry-01",
+        "status": "source-wall-cross-section-opening",
+        "localPosition": [
+          -8.1,
+          5.5,
+          -12.0
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          12.31596,
+          816.0
+        ],
+        "measuredOrProposedWidthMetres": 2.399998,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Measured current wall-mesh gap at three torso/leg heights across the frontage strip. Does not establish full capsule/headroom clearance or native gameplay. Retain original occupied fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "retain-existing",
+        "category": "Games / collectibles retail",
+        "tenant": "Pixel Vault",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Existing furnished/equipped source; tenant gameplay and door animation are not established by inventory."
+      }
+    },
+    {
+      "unit": "UW10",
+      "floor": "upper",
+      "side": "west",
+      "walkingDatumY": 5.5,
+      "currentStatus": "lightly-staged-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant shell with fit-out/promotional props",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.997002,
+          5.5,
+          -23.9
+        ],
+        "max": [
+          -7.9425,
+          10.150001,
+          -16.1
+        ]
+      },
+      "visibleExtentMetres": [
+        12.054502,
+        4.650001,
+        7.8
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          -24
+        ],
+        "max": [
+          -8,
+          -16
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          -23.6
+        ],
+        "max": [
+          -8.4,
+          -16.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-uw10",
+      "sourceFile": "models/world/shopping-mall/unit-uw10.v1.glb",
+      "sourceSha256": "88d0a88d572756121470f5900114635e02dd7927e671057633de298efe86e97c",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UW10",
+        "side": "west",
+        "floor": "upper",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 0,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UW10/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          -8.1,
+          5.5,
+          -20.0
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          12.31596,
+          808.0
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Personalized gifts and printing",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "GE01",
+          "GW04"
+        ],
+        "registeredAssetCandidates": [
+          "garage-workshop-1104",
+          "loft13-cabinet"
+        ],
+        "additionalPropsNeeded": "Personalization equipment and sample gifts",
+        "rationale": "A fixed made-to-order retail/service shop rather than another rotating stall.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "UW11",
+      "floor": "upper",
+      "side": "west",
+      "walkingDatumY": 5.5,
+      "currentStatus": "hoarded-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant hoarded shell",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.994999,
+          5.5,
+          -39.900002
+        ],
+        "max": [
+          -8.02,
+          9.1,
+          -24.099998
+        ]
+      },
+      "visibleExtentMetres": [
+        11.974999,
+        3.6,
+        15.800004
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          -40
+        ],
+        "max": [
+          -8,
+          -24
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          -39.6
+        ],
+        "max": [
+          -8.4,
+          -24.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-uw11",
+      "sourceFile": "models/world/shopping-mall/unit-uw11.v1.glb",
+      "sourceSha256": "c1ef9c290c33e05d6ab59416a6526a4c76075910d2e00a223f934907418aa075",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UW11",
+        "side": "west",
+        "floor": "upper",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 1,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UW11/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          -8.1,
+          5.5,
+          -28
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          12.31596,
+          800
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell.",
+        "supersededProposedBayCenterZ": -32.0,
+        "sourceAwarePlacementReason": "Shifted to the center of a free8m half-bay: former16m-unit center coincided with retained source Columns. This remains a proposed source-bound frontage opening, not installed/native acceptance."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Fitness and movement studio",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "GW11"
+        ],
+        "registeredAssetCandidates": [],
+        "additionalPropsNeeded": "Studio flooring, mirrors and safe equipment layout",
+        "rationale": "Double bay supports a compact studio; source treadmill/dumbbell names do not prove equipment gameplay.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "UW13",
+      "floor": "upper",
+      "side": "west",
+      "walkingDatumY": 5.5,
+      "currentStatus": "lightly-staged-shell",
+      "existingTenant": null,
+      "existingCategory": "Vacant shell with fit-out/promotional props",
+      "preserveExisting": false,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.997002,
+          5.5,
+          -47.900002
+        ],
+        "max": [
+          -7.9425,
+          10.150001,
+          -40.099998
+        ]
+      },
+      "visibleExtentMetres": [
+        12.054502,
+        4.650001,
+        7.800004
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          -48
+        ],
+        "max": [
+          -8,
+          -40
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          -47.6
+        ],
+        "max": [
+          -8.4,
+          -40.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-uw13",
+      "sourceFile": "models/world/shopping-mall/unit-uw13.v1.glb",
+      "sourceSha256": "b5988df284eb883fce2c0a376af12083c99eff1f62df38033ca85be13a26053a",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UW13",
+        "side": "west",
+        "floor": "upper",
+        "freeFrontageZIntervals": [],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 0,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UW13/entry-01",
+        "status": "proposed-storefront-coordinate",
+        "localPosition": [
+          -8.1,
+          5.5,
+          -44.0
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          12.31596,
+          784.0
+        ],
+        "measuredOrProposedWidthMetres": 1.8,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Design target within the original public frontage. Hoarding, window film and staging must be reconciled in matched art and collision. This point is not an existing measured opening.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "proposed-infill",
+        "category": "Travel and local-experience desk",
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Proposal only; no geometry, asset registration or world change made.",
+        "existingMallPropDonorUnits": [
+          "UE10",
+          "GE01"
+        ],
+        "registeredAssetCandidates": [
+          "loft13-dining-table",
+          "loft13-dining-chair"
+        ],
+        "additionalPropsNeeded": "Maps, brochure displays and desk fit-out",
+        "rationale": "Operating fixed service tenant near food/circulation; no extra rotating booth.",
+        "preparation": "Remove/replace hoarding and relevant fit-out staging in matched art/collision; preserve the structural shell and prove the entrance."
+      }
+    },
+    {
+      "unit": "UW14",
+      "floor": "upper",
+      "side": "west",
+      "walkingDatumY": 5.5,
+      "currentStatus": "equipped-food-unit",
+      "existingTenant": null,
+      "existingCategory": "Burger / fries food counter",
+      "preserveExisting": true,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.950001,
+          5.512,
+          -55.855003
+        ],
+        "max": [
+          -8.700001,
+          9.495,
+          -48.114998
+        ]
+      },
+      "visibleExtentMetres": [
+        11.25,
+        3.983,
+        7.740005
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          -56
+        ],
+        "max": [
+          -8,
+          -48
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          -55.6
+        ],
+        "max": [
+          -8.4,
+          -48.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-uw14",
+      "sourceFile": "models/world/shopping-mall/unit-uw14.v1.glb",
+      "sourceSha256": "cb790e2b761e55ce7b83838b87ba00934834867763da7942f29492f848da3359",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UW14",
+        "side": "west",
+        "floor": "upper",
+        "freeFrontageZIntervals": [
+          [
+            -55.560001,
+            -48.439999
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 0,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UW14/entry-01",
+        "status": "source-wall-cross-section-opening",
+        "localPosition": [
+          -8.1,
+          5.5,
+          -52.0
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          12.31596,
+          776.0
+        ],
+        "measuredOrProposedWidthMetres": 7.1200019999999995,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Measured current wall-mesh gap at three torso/leg heights across the frontage strip. Does not establish full capsule/headroom clearance or native gameplay. Retain original occupied fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "retain-existing",
+        "category": "Burger / fries food counter",
+        "tenant": null,
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Existing furnished/equipped source; tenant gameplay and door animation are not established by inventory."
+      }
+    },
+    {
+      "unit": "UW15",
+      "floor": "upper",
+      "side": "west",
+      "walkingDatumY": 5.5,
+      "currentStatus": "equipped-food-unit",
+      "existingTenant": null,
+      "existingCategory": "Pizza counter",
+      "preserveExisting": true,
+      "measuredVisibleBoundsMetres": {
+        "min": [
+          -19.950001,
+          5.512,
+          -63.550003
+        ],
+        "max": [
+          -8.85,
+          9.504,
+          -56.114998
+        ]
+      },
+      "visibleExtentMetres": [
+        11.100001,
+        3.992,
+        7.435005
+      ],
+      "visibleBoundsCaveat": "Bounds include furnishings/signage and do not certify leasable area or clear floor.",
+      "conceptualBayXZ": {
+        "min": [
+          -20,
+          -64
+        ],
+        "max": [
+          -8,
+          -56
+        ],
+        "basis": "Inferred 8 m authored bay grid for conceptual drawings only; use visibleBoundsMetres for exact asset bounds, not a doorway/clearance claim."
+      },
+      "planningInteriorXZ": {
+        "min": [
+          -19.6,
+          -63.6
+        ],
+        "max": [
+          -8.4,
+          -56.4
+        ],
+        "basis": "Proposed layout envelope inset 0.4m from the inferred authored bay. It is a planning rectangle, not measured unobstructed floor. Retained original furnishings/partitions take precedence until exact layout review."
+      },
+      "sourceChunk": "unit-uw15",
+      "sourceFile": "models/world/shopping-mall/unit-uw15.v1.glb",
+      "sourceSha256": "59ec6969066888deed57400f89c8e36e83ec38b9682d7e586121ce04b3b8fc55",
+      "sourceBytesVerified": true,
+      "existingFrontageObservation": {
+        "unit": "UW15",
+        "side": "west",
+        "floor": "upper",
+        "freeFrontageZIntervals": [
+          [
+            -63.560001,
+            -56.439999
+          ]
+        ],
+        "method": "Offline current wall-mesh triangle cross-sections at walkingY+0.25,+1,+1.8, projected through frontage X strip [7.8,8.4] east / [-8.4,-7.8] west. Longitudinal free intervals are geometric observations, not capsule, headroom, articulation or native route acceptance."
+      },
+      "namedDoorNodeCount": 0,
+      "namedDoorNodeCaveat": "Named node may be a handle, temporary leaf or back-room door. No unmeasured node translation is used as the customer entrance.",
+      "entry": {
+        "id": "sd-plaza-bonita/UW15/entry-01",
+        "status": "source-wall-cross-section-opening",
+        "localPosition": [
+          -8.1,
+          5.5,
+          -60.0
+        ],
+        "worldPosition": [
+          1129.8999999421437,
+          12.31596,
+          768.0
+        ],
+        "measuredOrProposedWidthMetres": 7.1200019999999995,
+        "minimumNewStorefrontClearWidthTargetMetres": 1.8,
+        "floorY": 5.5,
+        "evidence": "Measured current wall-mesh gap at three torso/leg heights across the frontage strip. Does not establish full capsule/headroom clearance or native gameplay. Retain original occupied fit-out.",
+        "nativeAccepted": false,
+        "openBehaviorTarget": "Retain usable source-open frontage; where a door is introduced, fixed tenant entrance with authoritative shared open/close/obstruction state. Never replace an occupied shop with signage on a blocked shell."
+      },
+      "plan": {
+        "action": "retain-existing",
+        "category": "Pizza counter",
+        "tenant": null,
+        "rotating": false,
+        "targetOccupancy": "operating",
+        "implementationStatus": "Existing furnished/equipped source; tenant gameplay and door animation are not established by inventory."
+      }
+    }
+  ],
+  "metadataUpdatedUtc": "2026-12-14T07:05:50Z"
+}
