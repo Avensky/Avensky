@@ -383,7 +383,30 @@ impl PreparedInstallation {
             after.angle = motion.angle;
             after.blocked = true;
         }
-        Ok(PlannedRoomStep { before: *motion, after, tick: expected_tick })
+        Ok(PlannedRoomStep { before: *motion, after, tick: expected_tick,
+            map_id: binding.map_id.to_owned(), map_revision: binding.map_revision.to_owned(),
+            static_sha: binding.static_sha.to_owned(), static_body: installed.static_body,
+            leaf_body: installed.leaf_body, leaf_collider: installed.leaf_collider })
+    }
+
+    /// Queue a synthetic kinematic target only after refreshing the complete
+    /// obstruction census at the point of mutation. A caller cannot queue a
+    /// stale plan merely because the room tick has not advanced. Bounds still
+    /// require a trusted whole-step planner; this is not the production tick.
+    fn queue_room_fixture_step(&self, room: &mut crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, installed: &InstalledFixture, motion: &Motion<'_>,
+        plan: &PlannedRoomStep<'_>, dt: Real, walker_bounds: &[(&str, Real)],
+        solid_bounds: &[(ColliderHandle, Real)]) -> anyhow::Result<()> {
+        ensure!(plan.matches_installation(binding, installed) && *motion == plan.before,
+            "fixture queue identity changed");
+        let fresh = self.plan_room_fixture_step(room, binding, installed, motion,
+            plan.tick, dt, walker_bounds, solid_bounds)?;
+        ensure!(fresh.after == plan.after, "fixture queue clearance changed");
+        let hinge = self.resolve_placement(
+            room.physics.active_map_definition().context("missing effective map")?, binding)?;
+        let body = room.physics.bodies.get_mut(installed.leaf_body).context("missing fixture leaf")?;
+        body.set_next_kinematic_position(fresh.after.pose(&hinge));
+        Ok(())
     }
 
     /// Confirm an isolated Rapier fixture step against the actual leaf pose.
@@ -393,7 +416,8 @@ impl PreparedInstallation {
     fn confirm_room_fixture_step(&self, room: &crate::world_sessions::WorldRuntime,
         binding: &RoomBinding<'_>, installed: &InstalledFixture, motion: &mut Motion<'_>,
         plan: &PlannedRoomStep<'_>) -> anyhow::Result<()> {
-        ensure!(room.game.tick == plan.tick && room.game.room_id == binding.room_id
+        ensure!(plan.matches_installation(binding, installed)
+            && room.game.tick == plan.tick && room.game.room_id == binding.room_id
             && room.physics.active_map_id() == Some(binding.map_id)
             && room.physics.map_revision() == Some(binding.map_revision),
             "fixture commit room revision mismatch");
@@ -461,6 +485,20 @@ struct PlannedRoomStep<'a> {
     before: Motion<'a>,
     after: Motion<'a>,
     tick: u64,
+    map_id: String,
+    map_revision: String,
+    static_sha: String,
+    static_body: RigidBodyHandle,
+    leaf_body: RigidBodyHandle,
+    leaf_collider: ColliderHandle,
+}
+impl PlannedRoomStep<'_> {
+    fn matches_installation(&self, binding: &RoomBinding<'_>, installed: &InstalledFixture) -> bool {
+        self.map_id == binding.map_id && self.map_revision == binding.map_revision
+            && self.static_sha == binding.static_sha
+            && self.static_body == installed.static_body && self.leaf_body == installed.leaf_body
+            && self.leaf_collider == installed.leaf_collider
+    }
 }
 impl<'a> Motion<'a> {
     fn closed(address: Address<'a>) -> Self {
@@ -951,7 +989,22 @@ mod tests {
         let mut changed = motion;
         assert!(changed.request(a,false,true));
         assert!(prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut changed,&plan).is_err());
-        room.physics.bodies[installed.leaf_body].set_next_kinematic_position(plan.after.pose(&hinge));
+        // Room membership can change within the same tick. A plan made
+        // before a new walker arrives must not queue the old clear target.
+        room.place_test_walker("late-peer",[near.x,near.y,near.z],false);
+        assert!(prepared.queue_room_fixture_step(&mut room,&binding,&installed,&motion,&plan,
+            dt,&walkers,&solids).is_err());
+        assert!(prepared.queue_room_fixture_step(&mut room,&binding,&installed,&motion,&plan,
+            dt,&[walkers[0],("late-peer",0.0)],&solids).is_err());
+        room.hub.as_mut().unwrap().remove("late-peer");
+        assert!(prepared.queue_room_fixture_step(&mut room,&binding,&installed,&motion,&plan,
+            dt,&walkers,&[(frame_handle,0.0),(solid,20.0)]).is_err());
+        assert!(prepared.queue_room_fixture_step(&mut room,&binding,&wrong,&motion,&plan,
+            dt,&walkers,&solids).is_err());
+        assert!(prepared.queue_room_fixture_step(&mut room,&RoomBinding{map_revision:"stale",..binding},
+            &installed,&motion,&plan,dt,&walkers,&solids).is_err());
+        prepared.queue_room_fixture_step(&mut room,&binding,&installed,&motion,&plan,
+            dt,&walkers,&solids).unwrap();
         assert!(prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&plan).is_err());
         let mut pipeline=PhysicsPipeline::new();
         let mut islands=IslandManager::new();
@@ -965,6 +1018,9 @@ mod tests {
             &mut islands,&mut broad,&mut narrow,&mut room.physics.bodies,&mut room.physics.colliders,
             &mut joints,&mut multi,&mut ccd,Some(&mut queries),&(),&());
         assert_eq!(motion.angle,0.0);
+        assert!(prepared.confirm_room_fixture_step(&room,&binding,&wrong,&mut motion,&plan).is_err());
+        assert!(prepared.confirm_room_fixture_step(&room,&RoomBinding{map_revision:"stale",..binding},
+            &installed,&mut motion,&plan).is_err());
         prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&plan).unwrap();
         assert_eq!(motion.angle,plan.after.angle);
         assert!(!motion.blocked);
