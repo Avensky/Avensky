@@ -663,3 +663,49 @@ check when eligible. Follow lane 49 through 76 at the south socket
 (100, 4, 512) to lane 133 and N1. Back into 132 and return via 77 to 48.
 Moving wheel contact and chassis clearance through the east yield turn
 are the next measurements.
+
+### Infinite City · bounded sector edit transaction
+
+PR #547 remains a draft on its actual historical #520 base
+`617515eea48194bb2dff137e5fda79773518238c`; this checkpoint does not
+retarget, merge or rewrite that stack. Current main at review time was
+`734b08ea2425db616b4d0e41e6132f7e1406d1a0`. Main already contains the
+bounded Auto Trolley authoring and low-rail selection fix from #620, so this
+branch does not duplicate the trolley patch or enable passenger service.
+
+`sectorEditTransaction.ts` adds the first offline authoring transaction shaped
+against the existing U4 regional manifest fields. An editor can open one owner
+sector plus its declared borrowed objects, preview owner-only replacements,
+serialize and reopen the transaction, then apply the resulting patch to the
+same continuous-world document. The transaction retains global placement and
+group IDs, treats shared boundary features as read-only for borrowers, binds
+the manifest and owner-sector source hashes, and records deterministic,
+versioned neighbor-connection revisions. A stale source, changed neighbor
+revision or attempted ownership transfer is rejected before the source layout
+changes.
+
+The authored register may contain more objects than one preview. Existing
+2,048-object sector and active-preview guards and the 8 MiB preview-byte guard
+remain local; no whole-world limit was raised. The focused fixture keeps 4,003
+authored placements across four sectors while opening two and separately
+rejects a 2,049-object sector. It preserves the complete distant object array
+and global group membership through preview, JSON save/reopen and apply.
+
+From `frontend`, using Node 24.24.0 and the locked dependencies:
+
+```sh
+node --test tests/sector-edit-transaction.test.mjs \
+  tests/unified-sector-packaging.test.mjs \
+  tests/world-project-storage.test.mjs
+npx eslint src/worldBuilder/document/sectorEditTransaction.ts \
+  tests/sector-edit-transaction.test.mjs
+npm run typecheck
+```
+
+All 13 offline tests passed, focused ESLint passed and the full frontend
+typecheck passed. This is source/offline authoring evidence only. It does not
+change installed maps, publish a sector, activate runtime streaming, prove a
+browser render, or establish controller/phone behavior. The next World Builder
+step is to connect this pure transaction to a saved-copy editor preview and one
+undo/save/reopen operation, then add an explicit multi-sector transaction for
+changes that intentionally move ownership or revise a neighbor connection.
