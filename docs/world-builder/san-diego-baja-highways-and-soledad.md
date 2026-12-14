@@ -2626,3 +2626,27 @@ original seam and wheel-path stations. Check outer-mouth support, GPS export
 and paint after the east edge moves. Native stock-BRZ wheel IDs, chassis
 clearance and forward progression still require a replay. Integrator status
 remains source-only and held from installation.
+
+### SR-905 receiving-mouth approach grades
+
+Road Integration measured three longitudinal chords through the receiver join on
+`south-bay-i5-sr905-receiver-fit-v1`, generator `9753ebfdd6f88821f88f8941001a13e50097f0e0`,
+using the pinned main and replacement digest above. Grade is rise divided by
+horizontal run between consecutive authored cross-sections in game metres.
+
+| Cross-section station | Before-fit endpoint separation | Incoming grade | Original outgoing grade | Fitted outgoing grade |
+| --- | ---: | ---: | ---: | ---: |
+| First edge | 2.342 m | 2.363% | 3.399% | 3.601% |
+| Center | 0.001 m | 2.412% | 3.337% | 3.337% |
+| Second edge | 2.343 m | 2.462% | 3.278% | 3.110% |
+
+The fitted endpoints coincide within 1e-8 m at all three stations. The center
+grade scarcely moves while the first edge gains 0.202 percentage points.
+Endpoint separation measures the difference between corresponding authored
+stations. The original ribbons overlap in plan.
+
+From the draft checkout with the pinned main available, run
+`node --test frontend/scripts/i5-sr905-{mouth-profile,receiver-fit,support-footprint,road-release}.test.mjs`.
+Eight offline tests passed. The new fixture is `frontend/scripts/i5-sr905-mouth-profile.test.mjs`.
+Independent Validation owns the GPS and paint check at the shifted mouth.
+Native wheel contact, chassis clearance and staged driving remain open.
