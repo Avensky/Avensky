@@ -15,6 +15,8 @@ test("two independent shop placements share the visual and collision definition"
   const r = inventory([a,b],[asset],[]);
   assert.equal(r.uniqueVisualDigests,1);
   assert.equal(r.resources[0].placements,2);
+  assert.deepEqual(r.resources[0].placementIds,["a","b"]);
+  assert.match(r.resources[0].revisionPairSha256,/^[0-9a-f]{64}$/);
   assert.equal(r.resources[0].listedInU4Registry,false);
   assert.deepEqual(r.placements.map(p => [p.id,p.bounds.max[0],p.bounds.max[1],p.maxCell]),
     [["a",514,15,[1,-1]],["b",511,11,[0,-1]]]);
@@ -27,6 +29,7 @@ test("collision definition changes remain detectable with unchanged LOD0 bytes",
   const [a,b] = [asset,changed].map(row => inventory([shop("a")],[row],[]).resources[0]);
   assert.equal(a.visualSha256,b.visualSha256);
   assert.notEqual(a.collisionDefinitionSha256,b.collisionDefinitionSha256);
+  assert.notEqual(a.revisionPairSha256,b.revisionPairSha256);
 });
 
 test("mismatched visual revisions, duplicate identities and extra geometry require review", () => {
