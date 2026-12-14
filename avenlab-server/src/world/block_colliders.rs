@@ -445,6 +445,7 @@ impl AuthoredInterestBounds {
 /// retained by every reader that actually overlaps them.
 pub(crate) struct AuthoredCollisionIndex {
     bounds: HashMap<usize, AuthoredInterestBounds>,
+    object_indices: HashMap<String, usize>,
 }
 
 impl AuthoredCollisionIndex {
@@ -455,6 +456,11 @@ impl AuthoredCollisionIndex {
         colliders: &ColliderSet,
     ) -> anyhow::Result<Self> {
         let mut bounds = HashMap::with_capacity(spawned.len());
+        let mut object_indices = HashMap::with_capacity(layout.objects.len());
+        for (object_index, object) in layout.objects.iter().enumerate() {
+            anyhow::ensure!(object_indices.insert(object.id.clone(), object_index).is_none(),
+                "Authored collision index has duplicate object ID {}", object.id);
+        }
         for &handle in spawned {
             let body = bodies.get(handle).ok_or_else(|| anyhow::anyhow!(
                 "Authored collision index body is missing"))?;
@@ -488,7 +494,31 @@ impl AuthoredCollisionIndex {
             anyhow::ensure!(bounds.insert(object_index, object_bounds.unwrap()).is_none(),
                 "Authored collision index has duplicate source bodies");
         }
-        Ok(Self { bounds })
+        Ok(Self { bounds, object_indices })
+    }
+
+    /// Resolve durable authored IDs to their original source indices. Sector
+    /// manifests, road releases and saved anchors name objects by ID; the
+    /// indices remain an internal Rapier attribution detail. Every requested
+    /// ID is checked before a caller can allocate or reconcile native bodies.
+    pub(crate) fn select_object_ids<'a>(
+        &self,
+        object_ids: impl IntoIterator<Item = &'a str>,
+    ) -> anyhow::Result<Vec<usize>> {
+        let mut seen = HashSet::new();
+        let mut selected = Vec::new();
+        for object_id in object_ids {
+            anyhow::ensure!(!object_id.is_empty(), "Authored collision object ID is empty");
+            anyhow::ensure!(seen.insert(object_id),
+                "Duplicate authored collision object ID {object_id}");
+            let object_index = *self.object_indices.get(object_id).ok_or_else(||
+                anyhow::anyhow!("Unknown authored collision object ID {object_id}"))?;
+            anyhow::ensure!(self.bounds.contains_key(&object_index),
+                "Authored object {object_id} has no indexed native collision body");
+            selected.push(object_index);
+        }
+        selected.sort_unstable();
+        Ok(selected)
     }
 
     /// Convert each authoritative player/entity volume into stable source
@@ -1069,6 +1099,111 @@ mod authored_map_tests {
             assert_eq!(residency.handle(6), Some(bridge));
             assert_eq!(fixture_support(&bodies, &colliders, -8.0, -8.0), before);
         }
+    }
+
+    #[test]
+    fn south_bay_road_release_resolves_stable_ids_and_holds_shared_ramp_support() {
+        use sha2::{Digest, Sha256};
+
+        const COLLISION: &[u8] = include_bytes!(
+            "../assets/blocks/binational_practice_colliders.json");
+        const NAVIGATION: &[u8] = include_bytes!(
+            "../assets/navigation/binational_practice.json");
+        assert_eq!(format!("{:x}", Sha256::digest(COLLISION)),
+            "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9");
+        assert_eq!(format!("{:x}", Sha256::digest(NAVIGATION)),
+            "361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f");
+
+        let file: BlockColliderFile = serde_json::from_slice(COLLISION).unwrap();
+        let layout = file.authored_layout.as_ref().unwrap();
+        let release_ids = [
+            "bi-i5-0-1",
+            "bi-i5-1-0",
+            "bi-sr905-west-0",
+            "bi-sr905-0",
+            "bi-i5-905-ramp-0",
+        ];
+        let release_indices: Vec<_> = release_ids.iter().map(|id|
+            layout.objects.iter().position(|object| object.id == *id).unwrap()).collect();
+        assert_eq!(release_indices, vec![192, 193, 208, 209, 214],
+            "named south-bay-i5-sr905-control-v1 sources stay revision-bound");
+
+        let mut indexed_bodies = RigidBodySet::new();
+        let mut indexed_colliders = ColliderSet::new();
+        let indexed_handles = layout.spawn_selected(&release_indices,
+            &mut indexed_bodies, &mut indexed_colliders, [0.0; 3],
+            InteractionGroups::all()).unwrap();
+        let index = AuthoredCollisionIndex::capture(layout, &indexed_handles,
+            &indexed_bodies, &indexed_colliders).unwrap();
+        assert_eq!(index.select_object_ids(release_ids).unwrap(), release_indices);
+        for (ids, message) in [
+            (vec!["bi-i5-905-ramp-0", "bi-i5-905-ramp-0"], "Duplicate"),
+            (vec!["missing-road-release-object"], "Unknown"),
+            (vec!["bi-i5-0-0"], "no indexed native collision body"),
+        ] {
+            let error = index.select_object_ids(ids).unwrap_err().to_string();
+            assert!(error.contains(message), "unexpected error: {error}");
+            assert_eq!((indexed_bodies.len(), indexed_colliders.len()), (5, 5),
+                "stable-ID rejection cannot mutate the measured native set");
+        }
+
+        let select = |ids: &[&str]| index.select_object_ids(ids.iter().copied()).unwrap();
+        let ramp_index = select(&["bi-i5-905-ramp-0"])[0];
+        let sr905_west_index = select(&["bi-sr905-west-0"])[0];
+        let sr905_index = select(&["bi-sr905-0"])[0];
+        let i5_return_index = select(&["bi-i5-1-0"])[0];
+        let (mut bodies, mut colliders, mut islands, mut joints, mut multibody) =
+            regional_residency_sets();
+        let mut residency = AuthoredObjectResidency::default();
+
+        let joined = update_fixture_residency(&mut residency, layout, vec![
+            ("i5-driver".into(), select(&["bi-i5-0-1", "bi-i5-905-ramp-0"])),
+            ("sr905-driver".into(), select(&["bi-i5-905-ramp-0", "bi-sr905-west-0"])),
+        ], &mut bodies, &mut colliders, &mut islands, &mut joints,
+            &mut multibody).unwrap();
+        assert_eq!((joined.added, joined.removed, joined.final_bodies,
+            joined.final_colliders), (vec![192, 208, 214], vec![], 3, 3));
+        let ramp = residency.handle(ramp_index).unwrap();
+        assert_eq!(residency.references(ramp_index), 2,
+            "the directed connector is one native body shared by both readers");
+        assert_eq!(bodies[ramp].user_data, (ramp_index + 1) as u128,
+            "the shared connector retains exact authored collider identity");
+
+        let separated = update_fixture_residency(&mut residency, layout, vec![
+            ("sr905-driver".into(), select(&["bi-i5-905-ramp-0", "bi-sr905-west-0"])),
+        ], &mut bodies, &mut colliders, &mut islands, &mut joints,
+            &mut multibody).unwrap();
+        assert_eq!((separated.added, separated.removed, separated.retained),
+            (vec![], vec![192], vec![208, 214]));
+        assert_eq!(residency.handle(ramp_index), Some(ramp));
+        assert_eq!(residency.references(ramp_index), 1,
+            "disconnecting one player cannot evict another player's ramp support");
+
+        let pending = residency.prepare(layout, vec![
+            ("sr905-driver".into(), select(&["bi-sr905-west-0", "bi-sr905-0"])),
+        ], &mut bodies, &mut colliders, &mut islands, &mut joints,
+            &mut multibody, [0.0; 3], InteractionGroups::all()).unwrap();
+        assert_eq!((pending.added.as_slice(), pending.removed.as_slice(),
+            pending.retained.as_slice(), pending.peak_bodies, pending.peak_colliders),
+            ([sr905_index].as_slice(), [ramp_index].as_slice(),
+                [sr905_west_index].as_slice(), 3, 3));
+        assert_eq!(residency.handle(ramp_index), Some(ramp),
+            "old connector support remains admitted while SR-905 is prewarmed");
+        let advanced = residency.commit(pending, &mut bodies, &mut colliders,
+            &mut islands, &mut joints, &mut multibody).unwrap();
+        assert_eq!((advanced.final_bodies, advanced.final_colliders), (2, 2));
+        assert_eq!(residency.handle(ramp_index), None);
+
+        let returned = update_fixture_residency(&mut residency, layout, vec![
+            ("i5-driver-return".into(), select(&["bi-i5-905-ramp-0", "bi-i5-1-0"])),
+        ], &mut bodies, &mut colliders, &mut islands, &mut joints,
+            &mut multibody).unwrap();
+        assert_eq!((returned.added, returned.removed, returned.peak_bodies,
+            returned.final_bodies),
+            (vec![i5_return_index, ramp_index], vec![sr905_west_index, sr905_index], 4, 2));
+        assert_eq!(bodies[residency.handle(ramp_index).unwrap()].user_data,
+            (ramp_index + 1) as u128,
+            "return recreates the same stable connector attribution");
     }
 
     #[test]
