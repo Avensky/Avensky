@@ -1283,3 +1283,43 @@ decoded sharing, draw calls, memory, frame pacing and gameplay remain separate
 gates. The next Assets action is to rerun the visual/collider/resource
 comparison on Road Integration's replacement for the current profiled-height
 hold, then hand its exact receipt to Independent Validation.
+
+### Disposable I-5 exit apron resource comparison
+
+Assets parent `1a90521d1272292b55e5f3a118c47547bfc4f4cc`. The
+`--receiver` audit accepts the road owner's transition apron after the
+profile argument. It checks the apron bytes and both overlay digests, then
+compares the fitted freeway and west receiver before and after adding that
+single placement. The same source paint generator runs in both views.
+
+| Offline source measure | Fitted supports | With apron |
+| --- | ---: | ---: |
+| Authored placements / unique placement visual definitions | 2 / 2 | 3 / 3 |
+| Collider definition instances / unique definitions | 2 / 2 | 3 / 3 |
+| Generated paint definitions | 2 | 2 |
+| Authored solid terrain triangles | 10 | 12 |
+
+Reproduce from the asset branch root with Node 24 and both commits fetched:
+
+```sh
+road=504f65bcb0922b7cafa017c567211f01bffcc0a5
+world=f786ff72879b2acc134aae3755ae703cfd0e4f34
+review=$(mktemp -d)
+git archive "$road" frontend/scripts frontend/src/worldBuilder/document \
+  frontend/tests/fixtures/i5-sr905-road-release.json | tar -xf - -C "$review"
+for name in receiver-fit profiled-navigation transition-apron; do
+  node "$review/frontend/scripts/i5-sr905-$name.mjs" "$world" > "$review/$name.json" || exit 1
+done
+node scripts/assets/installed_transport_dependencies.mjs --receiver \
+  "$review/frontend/tests/fixtures/i5-sr905-road-release.json" "$review/receiver-fit.json" \
+  "$review/profiled-navigation.json" "$review/transition-apron.json" > "$review/assets.json"
+sha256sum "$review/assets.json"
+node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory}.mjs
+```
+
+20 tests passed. Receipt SHA-256:
+`9f3f65324831594761593aec3e2905c948d86fcb142b890c7f065bfec1e7350d`.
+Changed files are this checkpoint, the transport dependency script and its
+focused test. Independent Validation can compare the receipt on these inputs.
+Road Integration owns the revised exit footprint before native replay. The
+playable-block capture operator retains the cold/warm frame and texture check.

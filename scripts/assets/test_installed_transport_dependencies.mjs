@@ -1,13 +1,37 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compareReceiverAssets, compareTransportDependencyReceipts, profiledLaneAssets, transportDependencyDetail, transportDependencyReceipt } from "./installed_transport_dependencies.mjs";
+import { apronAssetComparison, compareReceiverAssets, compareTransportDependencyReceipts, profiledLaneAssets, transportDependencyDetail, transportDependencyReceipt } from "./installed_transport_dependencies.mjs";
 
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const base = (id, overrides={}) => ({ id, name:id, piece:"terrain-grid", position:[510,2,-2], size:[8,2,8],
   yaw:0, color:"#445566", locked:false, solid:true, parts:[],
   terrain:{traffic:"two-way",surface:"firm",columns:2,points:[[-.5,0,-.5],[-.5,0,.5],[.5,0,-.5],[.5,0,.5]]}, ...overrides });
 const noPaint = () => ({white:[], yellow:[]});
+
+test("a disposable apron adds one placement over fitted supports and rejects mismatched inputs", () => {
+  const source = world(), original = structuredClone(source);
+  const ids = ["test-surface","test-pier"];
+  const fitted = {...source.authored_layout.objects[0], position:[100,3,20]};
+  const fit = {replacements:[fitted]}, apron = base("study");
+  const receipt = {worldRevision:"world", candidateSha256:hash(fit.replacements),
+    candidate:{placementIds:ids}, profiledNavigation:{navigationOverlaySha256:"nav"}};
+  const fixture = {revision:"world", collisionOverlaySha256:receipt.candidateSha256,
+    navigationOverlaySha256:"nav", sourceSupports:ids, fixtureId:apron.id, apron, apronSha256:hash(apron)};
+  const run = patch => apronAssetComparison(source,noPaint,receipt,fit,{...fixture,...patch});
+  const {before,after} = run({});
+  assert.deepEqual(source,original);
+  assert.ok(before.bounds.min[0] < 100, "fitted support used in both views");
+  assert.equal(after.authored.terrainTriangles,before.authored.terrainTriangles + 2);
+  assert.equal(after.resources.measured.colliderInstances,3);
+  assert.equal(after.resources.measured.uniqueColliderDefinitions,2, "same immutable apron and surface definition");
+  assert.throws(()=>run({navigationOverlaySha256:"stale"}), /navigation overlay/);
+  assert.throws(()=>run({collisionOverlaySha256:"stale"}), /collision overlay/);
+  assert.throws(()=>run({apronSha256:"stale"}), /placement digest/);
+  assert.throws(()=>run({sourceSupports:[ids[0],ids[0]]}), /two release supports/);
+  const ghost = {...apron, solid:false};
+  assert.throws(()=>run({apron:ghost,apronSha256:hash(ghost)}), /firm apron collision/);
+});
 const spec = {id:"test-route",label:"Test route",kind:"bridge",match:o=>o.id.startsWith("test-"),
   requiredRoles:["surface","markings","barrier","support"]};
 const world = () => ({map_id:"binational_practice",authored_layout:{map_id:"binational_practice",objects:[

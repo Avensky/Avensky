@@ -519,7 +519,30 @@ export function profiledLaneAssets(receipt, fit, profile) {
     roadOwnerStatus:profile.status, supports:[...rows.values()]};
 }
 
-export function installedReceiverAssetComparison(revision, release, fit, profile) {
+// Measure the added apron together with its two supporting placements in the fitted view.
+export function apronAssetComparison(world, cityRoadPaint, receipt, fit, fixture) {
+  assert.equal(fixture.revision, receipt.worldRevision, "apron world revision");
+  assert.equal(fixture.collisionOverlaySha256, receipt.candidateSha256, "apron collision overlay");
+  assert.equal(fixture.navigationOverlaySha256, receipt.profiledNavigation.navigationOverlaySha256, "apron navigation overlay");
+  const apron = fixture.apron;
+  assert.equal(digest(apron), fixture.apronSha256, "apron placement digest");
+  assert.equal(apron.id, fixture.fixtureId, "apron identity");
+  assert.ok(hasEnabledCollision(apron) && apron.terrain?.surface === "firm", "missing firm apron collision");
+  const ids = new Set(fixture.sourceSupports);
+  assert.ok(ids.size === 2 && fixture.sourceSupports.length === 2 &&
+    [...ids].every(id => receipt.candidate.placementIds.includes(id)), "expected two release supports");
+  const objects = world.authored_layout.objects;
+  assert.ok(!objects.some(o => o.id === apron.id), "apron ID already installed");
+  const fitted = new Map(fit.replacements.map(o => [o.id, o]));
+  const supports = objects.filter(o => ids.has(o.id)).map(o => fitted.get(o.id) ?? o);
+  const spec = {id:fixture.fixtureId, label:"Exit transition study", kind:"ramp", requiredRoles:[]};
+  const before = routeReceipt(supports, spec, cityRoadPaint);
+  const after = routeReceipt([...supports, apron], spec, cityRoadPaint);
+  return {fixtureId:fixture.fixtureId, apronSha256:fixture.apronSha256, sourceSupports:fixture.sourceSupports,
+    evidence:"offline disposable apron with fitted supports", before, after};
+}
+
+export function installedReceiverAssetComparison(revision, release, fit, profile, apron) {
   return withInstalledTransportSource(revision, ({world, cityRoadPaint, mapSha256}) => {
     assert.equal(revision, release.sourceRevision);
     assert.equal(mapSha256, release.collisionSha256);
@@ -528,6 +551,7 @@ export function installedReceiverAssetComparison(revision, release, fit, profile
     assert.equal(sha256(nav), release.navigationSha256);
     const receipt = compareReceiverAssets(world, cityRoadPaint, release, fit);
     if (profile) receipt.profiledNavigation = profiledLaneAssets(receipt, fit, profile);
+    if (apron) receipt.transitionApron = apronAssetComparison(world, cityRoadPaint, receipt, fit, apron);
     return receipt;
   });
 }
@@ -539,12 +563,16 @@ if (import.meta.main) {
       "Usage: --detail <40-char-commit> <route-id> [placement-id]");
     console.log(JSON.stringify(await installedTransportDependencyDetail(args[1], args[2], args[3]), null, 2));
   } else if (args[0] === "--receiver") {
-    assert.ok(args.length === 3 || args.length === 4, "Usage: --receiver <road-release.json> <receiver-fit.json> [profiled-navigation.json]");
+    assert.ok(args.length >= 3 && args.length <= 5, "Usage: --receiver <road-release.json> <receiver-fit.json> [profiled-navigation.json [transition-apron.json]]");
     const release = JSON.parse(readFileSync(args[1], "utf8"));
     const fit = JSON.parse(readFileSync(args[2], "utf8"));
-    const profile = args.length === 4 ? JSON.parse(readFileSync(args[3], "utf8")) : undefined;
-    if (args.length === 4) assert.ok(profile, "expected navigation profile");
-    const receipt = await installedReceiverAssetComparison(release.sourceRevision, release, fit, profile);
+    const optionalInput = path => path ? assertObject(JSON.parse(readFileSync(path, "utf8"))) : undefined;
+    function assertObject(value) {
+      assert.ok(value && typeof value === "object" && !Array.isArray(value), "expected fixture object");
+      return value;
+    }
+    const receipt = await installedReceiverAssetComparison(release.sourceRevision, release, fit,
+      optionalInput(args[3]), optionalInput(args[4]));
     console.log(JSON.stringify(receipt, null, 2));
     if (!receipt.comparison.control.complete || !receipt.comparison.candidate.complete) process.exitCode = 1;
   } else {
