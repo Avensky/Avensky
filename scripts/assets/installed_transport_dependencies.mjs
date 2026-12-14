@@ -71,6 +71,12 @@ function bounds(o) {
   };
 }
 
+function sectorCoverage(extent) {
+  const cellSizeM = 512;
+  const cell = point => [Math.floor(point[0] / cellSizeM), Math.floor(point[2] / cellSizeM)];
+  return {cellSizeM, minCell:cell(extent.min), maxCell:cell(extent.max)};
+}
+
 function mergeBounds(rows) {
   return {
     min:[0,1,2].map(i=>Math.min(...rows.map(r=>r.min[i]))),
@@ -215,8 +221,7 @@ function routeReceipt(members, spec, cityRoadPaint) {
     authored:{ placements:selected.length, solidPlacements:solid.length,
       visualOnlyPlacements:selected.length-solid.length, solidPartBoxes, terrainTriangles:authoredTerrainTriangles },
     bounds:extent,
-    coverage:{ cellSizeM:512, minCell:[Math.floor(extent.min[0]/512),Math.floor(extent.min[2]/512)],
-      maxCell:[Math.floor(extent.max[0]/512),Math.floor(extent.max[2]/512)] },
+    coverage:sectorCoverage(extent),
     discoveryCard:{ schema:"avensky-static-asset-card-v1", source:"committed-metadata-only",
       label:spec.label, kind:spec.kind, colors,
       dimensionsM:extent.max.map((v,i)=>Number((v-extent.min[i]).toFixed(3))),
@@ -312,9 +317,10 @@ export function transportDependencyDetail(world, receipt, routeId, placementId) 
       colliderResourceDefinition(object)]) : null;
   assert.equal(collider.length, colliderSha256 ? 1 : 0);
   if (colliderSha256) assert.equal(collider[0].revisionSha256, colliderSha256);
+  const extent = bounds(object);
   return { schema:"avensky-transport-dependency-detail-v1", source:"committed-metadata-only",
     routeId:route.id, routeLabel:route.label, placementId:target, role:role(object),
-    bounds:bounds(object), coverage:route.coverage,
+    bounds:extent, coverage:sectorCoverage(extent),
     visual:{revisionSha256:visualSha256, sharedInstances:visual[0].instances,
       definition:visualResourceDefinition(object)},
     collider:colliderSha256 ? {revisionSha256:colliderSha256,

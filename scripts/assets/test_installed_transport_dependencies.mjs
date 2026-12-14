@@ -134,6 +134,15 @@ test("static cards resolve exactly one trusted detail definition on demand", () 
     /unknown transport route/);
 });
 
+test("selected boundary support covers its crossed cells independently of a distant pier", () => {
+  const source = world();
+  source.authored_layout.objects.at(-1).position = [2048, 0, -1024];
+  const receipt = transportDependencyReceipt(source, noPaint, [spec]);
+  const selected = transportDependencyDetail(source, receipt, spec.id, "test-surface");
+  assert.deepEqual(selected.coverage, {cellSizeM:512, minCell:[0,-1], maxCell:[1,0]});
+  assert.deepEqual(receipt.routes[0].coverage, {cellSizeM:512, minCell:[0,-3], maxCell:[4,0]});
+});
+
 test("a route absent at an older revision has no fabricated card or dependency pair", () => {
   const empty = world();
   empty.authored_layout.objects = [];
