@@ -1,6 +1,6 @@
 import { accessHeadroom, overlaps, projectsPastFootprint, sidewalk, type Site } from "./urbanFootprint.ts";
 import { localBounds } from "../roads/layoutSnapping.ts";
-import { makePieceObject, partTransform, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
+import { degrees, makePieceObject, partTransform, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
 import { clipFootprint } from "./terrainCuts.ts";
 import { terrainIndices, terrainPatch } from "../document/terrainGrid.ts";
 import { roadProfile } from "../roads/roadProfiles.ts";
@@ -8,6 +8,14 @@ import { colliderBox } from "./excavation.ts";
 import { laidLot } from "./surfaceParking.ts";
 
 const track = 1.8, walk = sidewalk.width, lotWidth = 16, lotDepth = 18, alley = 6.4;
+
+export type StreetAccessConnection = {
+  id: string;
+  kind: "street" | "driveway" | "service-alley";
+  position: V3;
+  yaw: number;
+  width: number;
+};
 
 export const streetAccessKits = [2, 4, 6].map(lanes => ({
   id: "street-access-" + lanes,
@@ -52,6 +60,51 @@ export function streetAccess(lanes: number): LayoutObject[] {
   rear.name = "Service alley";
   objects.push(rear);
   return objects;
+}
+
+/** Recover stable, world-space connection points from one saved street-access
+ * group. IDs are derived from saved member IDs, so save/reopen and sector
+ * packaging do not need a second copy of the geometry. This describes road,
+ * driveway and alley handoffs only; it does not claim that a garage building
+ * or runtime destination exists. */
+export function streetAccessConnections(members: readonly LayoutObject[]): StreetAccessConnection[] {
+  const streets = members.filter(item => item.piece.startsWith("section-street-"));
+  const alleys = members.filter(item => item.piece === "garage-apron" && item.name === "Service alley");
+  if (streets.length !== 1 || alleys.length !== 1) {
+    throw Error("Choose one complete saved street-access group.");
+  }
+  const street = streets[0], rear = alleys[0], profile = roadProfile(street.piece);
+  const groupId = (item: LayoutObject) => item.id.match(/^(.*)-\d+$/)?.[1];
+  if (!groupId(street) || groupId(street) !== groupId(rear)) {
+    throw Error("Choose one complete saved street-access group.");
+  }
+  if (!profile) throw Error("Choose one complete saved street-access group.");
+  const a = street.yaw * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  const point = (x: number, z: number, y: number): V3 =>
+    [street.position[0] + c*x + s*z, y, street.position[2] - s*x + c*z];
+  const streetY = street.position[1] + profile.pavement;
+  const roadEnd = street.size[2] / 2;
+  const edge = profile.width / 2;
+
+  const b = rear.yaw * Math.PI / 180, bc = Math.cos(b), bs = Math.sin(b);
+  const alleyPoint = (z: number): V3 => [
+    rear.position[0] + bs*z,
+    rear.position[1] + rear.size[1],
+    rear.position[2] + bc*z,
+  ];
+  const alleyEnd = rear.size[2] / 2;
+  return [
+    { id: street.id + ":road:start", kind: "street", position: point(0, -roadEnd, streetY),
+      yaw: degrees(street.yaw + 180), width: profile.width },
+    { id: street.id + ":road:end", kind: "street", position: point(0, roadEnd, streetY),
+      yaw: degrees(street.yaw), width: profile.width },
+    { id: street.id + ":driveway", kind: "driveway", position: point(edge, 0, streetY),
+      yaw: degrees(street.yaw + 90), width: alley },
+    { id: rear.id + ":alley:start", kind: "service-alley", position: alleyPoint(-alleyEnd),
+      yaw: degrees(rear.yaw + 180), width: rear.size[0] },
+    { id: rear.id + ":alley:end", kind: "service-alley", position: alleyPoint(alleyEnd),
+      yaw: degrees(rear.yaw), width: rear.size[0] },
+  ];
 }
 
 // A ramp can pass above the driveway even when its low end is at street

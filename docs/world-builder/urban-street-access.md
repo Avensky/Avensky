@@ -709,3 +709,41 @@ browser render, or establish controller/phone behavior. The next World Builder
 step is to connect this pure transaction to a saved-copy editor preview and one
 undo/save/reopen operation, then add an explicit multi-sector transaction for
 changes that intentionally move ownership or revise a neighbor connection.
+
+### Saved street access connection handoff
+
+Starting from draft #547 head `02bcc443f14bc166f9967ed1e97467d6c033dfbe`,
+the existing street-access geometry now exposes stable world-space connection
+records for both road ends, the lowered driveway mouth and both ends of the
+rear service alley. Connection IDs derive from the saved member IDs, so a
+save/reopen or sector package does not invent parallel identities. The reader
+does not mutate the project and rejects incomplete or mixed access groups,
+including a street and alley taken from different saved placement groups.
+PR #547 remains on its actual historical base
+`617515eea48194bb2dff137e5fda79773518238c`; current main at this checkpoint
+is `f786ff72879b2acc134aae3755ae703cfd0e4f34`.
+
+This is an authoring contract for later parcel and garage frontage work. It
+does not add a garage building, destination, installed-world placement or
+runtime navigation edge. Existing layouts and generated geometry are unchanged.
+
+From `frontend`, using the locked dependencies:
+
+```sh
+node --test --test-concurrency=1 tests/street-access-connections.test.mjs \
+  tests/geo-street-access.test.mjs tests/geo-roundabouts.test.mjs
+npx eslint src/worldBuilder/generation/streetAccess.ts \
+  tests/street-access-connections.test.mjs
+npm run typecheck
+```
+
+All 78 focused Node tests passed, focused ESLint passed and the full frontend
+typecheck passed on Node 24.24.0. Changed files are
+`frontend/src/worldBuilder/generation/streetAccess.ts`,
+`frontend/tests/street-access-connections.test.mjs` and this checkpoint.
+This is source/offline evidence only.
+
+The next smallest urban step is to consume these IDs in one bounded saved-copy
+parcel or garage-frontage preview, preserving the existing placement group and
+one-step undo transaction. Browser, controller, physical-device and installed
+world verification remain open.
