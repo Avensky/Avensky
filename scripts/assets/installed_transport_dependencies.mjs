@@ -184,7 +184,28 @@ function groupedResources(objects, definition, namespace) {
   }));
 }
 
-function resourceMeasures(visualDefinitions, colliderDefinitions) {
+function pairDigest(visualRevision, colliderRevision) {
+  return digest(["avensky-installed-transport-resource-pair-v1", visualRevision, colliderRevision]);
+}
+
+function placementResourcePairs(visualDefinitions, colliderDefinitions) {
+  const colliders = new Map();
+  for (const definition of colliderDefinitions) {
+    for (const id of definition.placementIds) colliders.set(id, definition.revisionSha256);
+  }
+  const pairs = [];
+  for (const visual of visualDefinitions) {
+    if (visual.kind !== "placement-definition") continue;
+    for (const {instanceId, coverage} of visual.sectorOwnership.instances) {
+      const colliderRevisionSha256 = colliders.get(instanceId) ?? null;
+      pairs.push({placementId:instanceId, coverage, visualRevisionSha256:visual.revisionSha256,
+        colliderRevisionSha256, pairRevisionSha256:pairDigest(visual.revisionSha256, colliderRevisionSha256)});
+    }
+  }
+  return pairs.sort((a,b) => a.placementId.localeCompare(b.placementId));
+}
+
+function resourceMeasures(visualDefinitions, colliderDefinitions, placementPairs) {
   const paint = visualDefinitions.filter(resource=>resource.kind === "generated-road-paint");
   const placements = visualDefinitions.filter(resource=>resource.kind === "placement-definition");
   return { uniqueVisualDefinitions:visualDefinitions.length,
@@ -194,7 +215,10 @@ function resourceMeasures(visualDefinitions, colliderDefinitions) {
     uniqueGeneratedPaintDefinitions:paint.length,
     generatedPaintInstances:paint.reduce((n,resource)=>n+resource.instances,0),
     uniqueColliderDefinitions:colliderDefinitions.length,
-    colliderInstances:colliderDefinitions.reduce((n,resource)=>n+resource.instances,0) };
+    colliderInstances:colliderDefinitions.reduce((n,resource)=>n+resource.instances,0),
+    placementPairInstances:placementPairs.length,
+    colliderPairedPlacementInstances:placementPairs.filter(pair=>pair.colliderRevisionSha256).length,
+    visualOnlyPlacementInstances:placementPairs.filter(pair=>!pair.colliderRevisionSha256).length };
 }
 
 function hasEnabledCollision(o) {
@@ -263,6 +287,7 @@ function routeReceipt(members, spec, cityRoadPaint) {
   visualDefinitions.sort((a,b)=>a.revisionSha256.localeCompare(b.revisionSha256));
   const colliderDefinitions = groupedResources(selected.filter(hasEnabledCollision),colliderResourceDefinition,
     "avensky-installed-transport-collider-resource-v1");
+  const placementPairs = placementResourcePairs(visualDefinitions,colliderDefinitions);
   return {
     id:spec.id, label:spec.label, kind:spec.kind,
     placementIds:selected.map(o=>o.id), roles, requiredRoles:spec.requiredRoles, missingRoles,
@@ -270,7 +295,7 @@ function routeReceipt(members, spec, cityRoadPaint) {
     visualRevisionSha256, colliderRevisionSha256, revisionPairSha256,
     paint: { explicitPlacementIds: selected.filter(o => o.piece === "road-markings").map(o => o.id), generated },
     resources:{ schema:"avensky-installed-transport-resources-v1", visualDefinitions, colliderDefinitions,
-      measured:resourceMeasures(visualDefinitions,colliderDefinitions) },
+      placementPairs, measured:resourceMeasures(visualDefinitions,colliderDefinitions,placementPairs) },
     authored:{ placements:selected.length, solidPlacements:solid.length,
       visualOnlyPlacements:selected.length-solid.length, solidPartBoxes, terrainTriangles:authoredTerrainTriangles },
     bounds:extent,
@@ -326,6 +351,11 @@ export function transportDependencyReceipt(world, cityRoadPaint, specs = install
   const placementVisualInstances = routes.reduce((n,route)=>n+route.resources.measured.placementVisualInstances,0);
   const generatedPaintInstances = routes.reduce((n,route)=>n+route.resources.measured.generatedPaintInstances,0);
   const colliderInstances = routes.reduce((n,route)=>n+route.resources.measured.colliderInstances,0);
+  const placementPairInstances = routes.reduce((n,route)=>n+route.resources.measured.placementPairInstances,0);
+  const colliderPairedPlacementInstances = routes.reduce((n,route)=>
+    n+route.resources.measured.colliderPairedPlacementInstances,0);
+  const visualOnlyPlacementInstances = routes.reduce((n,route)=>
+    n+route.resources.measured.visualOnlyPlacementInstances,0);
   return { schema:"avensky-installed-transport-dependencies-v1", mapId:world.map_id, routes,
     complete:missingAssemblies.length === 0 && unresolvedDependencies.length === 0, missingAssemblies, unresolvedDependencies,
     measured:{ authoredPlacements:routes.reduce((n,r)=>n+r.authored.placements,0),
@@ -337,7 +367,8 @@ export function transportDependencyReceipt(world, cityRoadPaint, specs = install
         resource.kind === "placement-definition").length, placementVisualInstances,
       uniqueGeneratedPaintDefinitions:[...visualDefinitions.values()].filter(resource=>
         resource.kind === "generated-road-paint").length, generatedPaintInstances,
-      uniqueColliderDefinitions:colliderDefinitions.size, colliderInstances },
+      uniqueColliderDefinitions:colliderDefinitions.size, colliderInstances,
+      placementPairInstances, colliderPairedPlacementInstances, visualOnlyPlacementInstances },
     nativeRuntime:{ bodies:null, colliders:null, collisionTriangles:null, memoryBytes:null, tickMs:null },
     limitations:[
       "Authored terrain triangles and boxes are source accounting, not native Rapier body or collider counts.",
@@ -371,13 +402,24 @@ export function projectTransportResourceReferences(resources, activeCells) {
   }).sort((a,b)=>a.revisionSha256.localeCompare(b.revisionSha256));
   const visualDefinitions = project(resources.visualDefinitions);
   const colliderDefinitions = project(resources.colliderDefinitions);
+  // Earlier v1 receipts already carry per-instance coverage on the resource definitions.
+  const pairs = placementResourcePairs(resources.visualDefinitions, resources.colliderDefinitions);
+  if (resources.placementPairs !== undefined) {
+    assert.deepEqual(resources.placementPairs, pairs, "placement pairs disagree with resource definitions");
+  }
+  const placementPairs = pairs.map(({coverage, ...pair}) => {
+    const readerCells = coverageCells(coverage).filter(cell => active.has(cellKey(cell)));
+    return {...pair, sectorReferences:readerCells.length, readerCells};
+  });
   const retained = definitions => definitions.filter(definition=>definition.sectorReferences > 0);
   return {schema:"avensky-transport-resource-reference-projection-v1", cellSizeM:512,
-    activeCells:cells, visualDefinitions, colliderDefinitions,
+    activeCells:cells, visualDefinitions, colliderDefinitions, placementPairs,
     measured:{activeVisualDefinitions:retained(visualDefinitions).length,
       visualSectorReferences:visualDefinitions.reduce((n,definition)=>n+definition.sectorReferences,0),
       activeColliderDefinitions:retained(colliderDefinitions).length,
-      colliderSectorReferences:colliderDefinitions.reduce((n,definition)=>n+definition.sectorReferences,0)},
+      colliderSectorReferences:colliderDefinitions.reduce((n,definition)=>n+definition.sectorReferences,0),
+      activePlacementPairs:retained(placementPairs).length,
+      placementPairSectorReferences:placementPairs.reduce((n,pair)=>n+pair.sectorReferences,0)},
     limitations:[
       "Sector references are an offline projection from committed placement bounds, not observed runtime residency.",
       "No model, texture, renderer, physics world or native collider resource was allocated or released.",
@@ -408,10 +450,18 @@ export function transportDependencyDetail(world, receipt, routeId, placementId) 
       colliderResourceDefinition(object)]) : null;
   assert.equal(collider.length, colliderSha256 ? 1 : 0);
   if (colliderSha256) assert.equal(collider[0].revisionSha256, colliderSha256);
+  const resourcePairSha256 = pairDigest(visualSha256, colliderSha256);
+  if (route.resources.placementPairs !== undefined) {
+    const pairs = route.resources.placementPairs.filter(entry => entry.placementId === target);
+    assert.equal(pairs.length, 1, "expected one visual/collider pair for detail target");
+    assert.equal(pairs[0].visualRevisionSha256, visualSha256);
+    assert.equal(pairs[0].colliderRevisionSha256, colliderSha256);
+    assert.equal(pairs[0].pairRevisionSha256, resourcePairSha256, "resource pair digest mismatch");
+  }
   const extent = bounds(object);
   return { schema:"avensky-transport-dependency-detail-v1", source:"committed-metadata-only",
     routeId:route.id, routeLabel:route.label, placementId:target, role:role(object),
-    bounds:extent, coverage:sectorCoverage(extent),
+    bounds:extent, coverage:sectorCoverage(extent), resourcePairSha256,
     visual:{revisionSha256:visualSha256, sharedInstances:visual[0].instances,
       sectorOwnership:visual[0].sectorOwnership, definition:visualResourceDefinition(object)},
     collider:colliderSha256 ? {revisionSha256:colliderSha256,

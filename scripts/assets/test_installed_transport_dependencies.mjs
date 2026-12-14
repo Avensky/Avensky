@@ -76,7 +76,7 @@ test("metadata-only route receipts separate visual and collision revisions", () 
   const source = world(), original = structuredClone(source);
   const a = transportDependencyReceipt(source,noPaint,[spec]).routes[0];
   const visual = structuredClone(source);
-  visual.authored_layout.objects[1].color = "#ffffff";
+  visual.authored_layout.objects[2].color = "#ffffff";
   const b = transportDependencyReceipt(visual,noPaint,[spec]).routes[0];
   assert.notEqual(a.visualRevisionSha256,b.visualRevisionSha256);
   assert.equal(a.colliderRevisionSha256,b.colliderRevisionSha256);
@@ -95,6 +95,17 @@ test("metadata-only route receipts separate visual and collision revisions", () 
   assert.equal(a.resources.measured.placementVisualInstances,4);
   assert.equal(a.resources.measured.generatedPaintInstances,0);
   assert.equal(a.resources.measured.colliderInstances,3);
+  assert.equal(a.resources.measured.placementPairInstances,4);
+  assert.equal(a.resources.measured.colliderPairedPlacementInstances,3);
+  assert.equal(a.resources.measured.visualOnlyPlacementInstances,1);
+  const aBarrierPair = a.resources.placementPairs.find(pair => pair.placementId === "test-parapet");
+  const bBarrierPair = b.resources.placementPairs.find(pair => pair.placementId === "test-parapet");
+  const cBarrierPair = c.resources.placementPairs.find(pair => pair.placementId === "test-parapet");
+  assert.notEqual(aBarrierPair.visualRevisionSha256,bBarrierPair.visualRevisionSha256);
+  assert.equal(aBarrierPair.colliderRevisionSha256,bBarrierPair.colliderRevisionSha256);
+  assert.notEqual(aBarrierPair.pairRevisionSha256,bBarrierPair.pairRevisionSha256);
+  assert.equal(cBarrierPair.colliderRevisionSha256,null);
+  assert.notEqual(aBarrierPair.pairRevisionSha256,cBarrierPair.pairRevisionSha256);
 });
 
 test("immutable definitions are counted separately from placement instances", () => {
@@ -178,6 +189,11 @@ test("multiple placements in one sector retain one definition reference and dist
   assert.equal(projection.measured.colliderSectorReferences,1);
   assert.deepEqual(projection.colliderDefinitions[0].instanceIds,
     ["test-surface-a","test-surface-b"]);
+  assert.equal(projection.measured.activePlacementPairs,2);
+  assert.equal(projection.measured.placementPairSectorReferences,2);
+  assert.deepEqual(projection.placementPairs.map(pair => [pair.placementId,pair.sectorReferences]),[
+    ["test-surface-a",1],["test-surface-b",1],
+  ]);
 });
 
 test("one boundary placement contributes both sector readers without duplicating its instance", () => {
@@ -196,6 +212,12 @@ test("one boundary placement contributes both sector readers without duplicating
   assert.deepEqual(projection.visualDefinitions[0].instanceIds,["test-surface"]);
   assert.equal(projection.colliderDefinitions[0].sectorReferences,4);
   assert.deepEqual(projection.colliderDefinitions[0].instanceIds,["test-surface"]);
+  assert.equal(projection.measured.activePlacementPairs,1);
+  assert.equal(projection.measured.placementPairSectorReferences,4);
+  const singleReader = projectTransportResourceReferences(route.resources, [[0,0]]);
+  assert.equal(singleReader.placementPairs[0].pairRevisionSha256, projection.placementPairs[0].pairRevisionSha256);
+  assert.equal(singleReader.placementPairs[0].sectorReferences,1);
+  assert.equal(projectTransportResourceReferences(route.resources, []).measured.activePlacementPairs,0);
 });
 
 test("invalid identity and overlapping receipts fail closed while missing roles remain actionable", () => {
@@ -262,6 +284,10 @@ test("static cards resolve exactly one trusted detail definition on demand", () 
   assert.equal(detail.collider.sharedInstances, 2);
   assert.equal(detail.visual.sectorOwnership.readerCellCount,4);
   assert.equal(detail.collider.sectorOwnership.readerCellCount,4);
+  assert.match(detail.resourcePairSha256,/^[0-9a-f]{64}$/);
+  const pair = receipt.routes[0].resources.placementPairs.find(entry =>
+    entry.placementId === detail.placementId);
+  assert.equal(detail.resourcePairSha256,pair.pairRevisionSha256);
   assert.equal(JSON.stringify(detail).includes(".glb"), false);
   assert.deepEqual(source, original);
 
@@ -269,10 +295,32 @@ test("static cards resolve exactly one trusted detail definition on demand", () 
   assert.equal(markings.role, "markings");
   assert.equal(markings.collider, null,
     "visual-only paint cannot fabricate a native collider definition");
+  const markingPair = receipt.routes[0].resources.placementPairs.find(entry =>
+    entry.placementId === markings.placementId);
+  assert.equal(markingPair.colliderRevisionSha256,null);
+  assert.equal(markings.resourcePairSha256,markingPair.pairRevisionSha256);
   assert.throws(() => transportDependencyDetail(source, receipt, spec.id, "foreign-placement"),
     /outside transport route/);
   assert.throws(() => transportDependencyDetail(source, receipt, "unknown-route"),
     /unknown transport route/);
+});
+
+test("legacy receipts project identical pairs and detail rejects a damaged pair digest", () => {
+  const source = world();
+  const receipt = transportDependencyReceipt(source, noPaint, [spec]);
+  const resources = receipt.routes[0].resources;
+  const cells = [[0,0], [1,0]];
+  const projection = projectTransportResourceReferences(resources, cells);
+  const detail = transportDependencyDetail(source, receipt, spec.id, "test-parapet");
+  const legacy = structuredClone(receipt);
+  delete legacy.routes[0].resources.placementPairs;
+  assert.deepEqual(projectTransportResourceReferences(legacy.routes[0].resources, cells), projection);
+  assert.deepEqual(transportDependencyDetail(source, legacy, spec.id, "test-parapet"), detail);
+  resources.placementPairs.find(pair => pair.placementId === "test-parapet").pairRevisionSha256 = "0".repeat(64);
+  assert.throws(() => transportDependencyDetail(source, receipt, spec.id, "test-parapet"),
+    /resource pair digest mismatch/);
+  assert.throws(() => projectTransportResourceReferences(resources, cells),
+    /placement pairs disagree with resource definitions/);
 });
 
 test("selected boundary support covers its crossed cells independently of a distant pier", () => {

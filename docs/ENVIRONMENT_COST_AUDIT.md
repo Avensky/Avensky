@@ -1465,3 +1465,33 @@ frame pacing, visual quality, gameplay or physical devices. World Core owns
 native active-reader lifecycle evidence. The capture operator still owns the
 paired cold/warm playable-block measurement. Assets next consumes Road
 Integration's next accepted revision-bound freeway dependency candidate.
+
+### Visual and collider revisions for each transport placement
+
+Assets checkpoint on draft #627, based on `bcf8e4fcc677309d905e39c5b61a57083c1e066a`.
+The installed-source audit now keys each visual/collider revision pair to its placement ID
+and crossed sectors. Equal definitions can share the same digest across separate placements.
+A visual-only placement records a null collider. Generated paint batches remain separate.
+The selected-detail command checks the pair against the source object. The sector projection
+checks recorded pairs against the definition inventory and can reconstruct them for older v1 receipts.
+
+On `binational_practice` at `f786ff72879b2acc134aae3755ae703cfd0e4f34`, the audited
+assemblies had 31 authored placements with collider definitions and seven generated paint batches.
+At the Coronado landing, cells (-1, 0) and (0, 0) together covered seven placements with ten
+sector references. The three placements crossing both cells were `bay-bridge-1`,
+`bay-bridge-parapet--1-1` and `bay-bridge-parapet-1-1`. Selecting only the western cell
+retained four pairs, selecting only the eastern cell retained six, and clearing both retained zero.
+
+Reproduce from the branch root with Node 24:
+
+```sh
+rev=f786ff72879b2acc134aae3755ae703cfd0e4f34
+node scripts/assets/installed_transport_dependencies.mjs --references "$rev" coronado-bridge-landing -1,0 0,0
+node scripts/assets/installed_transport_dependencies.mjs --detail "$rev" coronado-bridge-landing bay-bridge-1
+node --test scripts/assets/test_installed_transport_dependencies.mjs scripts/assets/test_horton_model_inventory.mjs
+```
+
+Both suites passed (25 tests). This checkpoint measures committed metadata. The capture
+operator's next test is a paired cold/warm drive on the same playable block and effective
+room revision, recording texture delivery, frame pacing and visual quality separately.
+Native retention through a player handoff remains with World Core.
