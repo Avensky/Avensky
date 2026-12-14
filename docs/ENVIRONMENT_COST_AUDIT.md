@@ -1413,3 +1413,55 @@ offtracking bound, so this resource handoff does not activate or endorse that
 turn. Native contact, rendered quality, frame pacing, staging and physical
 devices remain open; the existing capture operator retains the cold/warm
 playable-block measurement.
+
+### Sector-owned transport resource references
+
+Assets parent `87f84968e95a490d9e01135d0d09ccd752d7d4be`. Each immutable
+placement visual, generated-paint visual and collider definition now carries
+the conservative 512 m cells crossed by its authored instances. The reference
+projection accepts a deduplicated active-cell union and reports which stable
+definitions and placement IDs those cells retain. A shared definition used by
+two placements in one cell receives one sector reference while both authored
+instance IDs remain distinct. A boundary placement contributes every crossed
+cell without duplicating its instance. Releasing the first reader retains the
+definition; releasing the final reader projects zero retained definitions.
+
+The current installed source remains
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`, with map SHA-256
+`afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`.
+The complete source audit found the following conservative reference totals:
+
+| Installed assembly | Cells | Visual definitions / cell references | Collider definitions / cell references |
+| --- | --- | ---: | ---: |
+| Coronado bridge and landing | (-1, 0) to (0, 0) | 8 / 12 | 7 / 10 |
+| Matadero bridge | (1, 4) to (2, 4) | 7 / 10 | 5 / 7 |
+| El Soler tunnel | (1, 4) to (2, 4) | 8 / 13 | 6 / 9 |
+| Internacional deck | (2, 4) to (3, 4) | 15 / 19 | 13 / 15 |
+
+Reproduce the Internacional union, one-reader handoffs and final release from
+the asset branch root with Node 24:
+
+```sh
+revision=f786ff72879b2acc134aae3755ae703cfd0e4f34
+node scripts/assets/installed_transport_dependencies.mjs --references \
+  "$revision" internacional-deck 2,4 3,4
+node scripts/assets/installed_transport_dependencies.mjs --references \
+  "$revision" internacional-deck 2,4
+node scripts/assets/installed_transport_dependencies.mjs --references \
+  "$revision" internacional-deck 3,4
+node scripts/assets/installed_transport_dependencies.mjs --references \
+  "$revision" internacional-deck
+node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory}.mjs
+```
+
+The full installed-source receipt SHA-256 is
+`e8741c73fcc0c695aa9a92fc41f53ed170409be70309d2e8bcd918983bd60213`.
+The receipt file SHA-256, including formatted JSON, is
+`6d8b451afff72793e8055c17fa897914d4b11011d8d1e684efda10dfd127a91f`.
+This is an offline ownership projection from committed placement bounds. It
+does not allocate or release model, texture, renderer or native collider
+resources, and it does not measure GPU/native memory, draw calls, tick time,
+frame pacing, visual quality, gameplay or physical devices. World Core owns
+native active-reader lifecycle evidence. The capture operator still owns the
+paired cold/warm playable-block measurement. Assets next consumes Road
+Integration's next accepted revision-bound freeway dependency candidate.

@@ -77,6 +77,53 @@ function sectorCoverage(extent) {
   return {cellSizeM, minCell:cell(extent.min), maxCell:cell(extent.max)};
 }
 
+function coverageCells(coverage) {
+  assert.equal(coverage.cellSizeM, 512, "unsupported transport sector size");
+  const cells = [];
+  for (let x = coverage.minCell[0]; x <= coverage.maxCell[0]; x++) {
+    for (let z = coverage.minCell[1]; z <= coverage.maxCell[1]; z++) cells.push([x,z]);
+  }
+  return cells;
+}
+
+const compareCell = (a,b) => a[0] - b[0] || a[1] - b[1];
+const cellKey = cell => cell.join(",");
+
+function ownershipFromInstances(instances) {
+  const readers = new Map();
+  for (const instance of instances) {
+    const {instanceId, coverage} = instance;
+    for (const cell of coverageCells(coverage)) {
+      const key = cellKey(cell);
+      const reader = readers.get(key) ?? {cell, instanceIds:[]};
+      reader.instanceIds.push(instanceId);
+      readers.set(key,reader);
+    }
+  }
+  const readerCells = [...readers.values()].sort((a,b)=>compareCell(a.cell,b.cell)).map(reader => ({
+    cell:reader.cell, instanceIds:reader.instanceIds.sort(),
+  }));
+  return {schema:"avensky-resource-sector-ownership-v1", cellSizeM:512,
+    readerCellCount:readerCells.length, readerCells,
+    instances:[...instances].sort((a,b)=>a.instanceId.localeCompare(b.instanceId))};
+}
+
+function sectorOwnership(objects) {
+  return ownershipFromInstances(objects.map(object => ({
+    instanceId:object.id, kind:"authored-placement", coverage:sectorCoverage(bounds(object)),
+  })));
+}
+
+function generatedPaintOwnership(color, coordinates) {
+  assert.ok(coordinates.length >= 9 && coordinates.length % 3 === 0);
+  const points = [];
+  for (let i = 0; i < coordinates.length; i += 3) points.push(coordinates.slice(i,i+3));
+  const extent = {min:[0,1,2].map(axis=>Math.min(...points.map(point=>point[axis]))),
+    max:[0,1,2].map(axis=>Math.max(...points.map(point=>point[axis])))};
+  return ownershipFromInstances([{instanceId:"generated-paint:" + color,
+    kind:"generated-road-paint", coverage:sectorCoverage(extent)}]);
+}
+
 function mergeBounds(rows) {
   return {
     min:[0,1,2].map(i=>Math.min(...rows.map(r=>r.min[i]))),
@@ -124,14 +171,16 @@ function groupedResources(objects, definition, namespace) {
   for (const object of objects) {
     const revisionSha256 = digest([namespace, definition(object)]);
     const current = groups.get(revisionSha256) ?? { revisionSha256, kind:"placement-definition",
-      placementIds:[], roles:new Set() };
+      placementIds:[], roles:new Set(), objects:[] };
     current.placementIds.push(object.id);
     current.roles.add(role(object));
+    current.objects.push(object);
     groups.set(revisionSha256,current);
   }
   return [...groups.values()].sort((a,b)=>a.revisionSha256.localeCompare(b.revisionSha256)).map(group => ({
     revisionSha256:group.revisionSha256, kind:group.kind,
     instances:group.placementIds.length, placementIds:group.placementIds.sort(), roles:[...group.roles].sort(),
+    sectorOwnership:sectorOwnership(group.objects),
   }));
 }
 
@@ -208,7 +257,8 @@ function routeReceipt(members, spec, cityRoadPaint) {
   for (const color of ["white","yellow"]) {
     if (!generated[color].triangles) continue;
     visualDefinitions.push({ revisionSha256:digest(["avensky-installed-transport-paint-resource-v1",color,generated[color]]),
-      kind:"generated-road-paint", instances:1, placementIds:[], roles:["markings"] });
+      kind:"generated-road-paint", instances:1, placementIds:[], roles:["markings"],
+      sectorOwnership:generatedPaintOwnership(color,paint[color]) });
   }
   visualDefinitions.sort((a,b)=>a.revisionSha256.localeCompare(b.revisionSha256));
   const colliderDefinitions = groupedResources(selected.filter(hasEnabledCollision),colliderResourceDefinition,
@@ -297,6 +347,43 @@ export function transportDependencyReceipt(world, cityRoadPaint, specs = install
     ] };
 }
 
+// Project which immutable definitions would be retained by a set of active
+// 512 m readers. This is an offline ownership calculation only: it neither
+// allocates nor releases renderer, model or native collider resources.
+export function projectTransportResourceReferences(resources, activeCells) {
+  assert.equal(resources?.schema, "avensky-installed-transport-resources-v1");
+  assert.ok(Array.isArray(activeCells), "active transport cells must be an array");
+  const active = new Map();
+  for (const cell of activeCells) {
+    assert.ok(Array.isArray(cell) && cell.length === 2 && cell.every(Number.isSafeInteger),
+      "invalid active transport cell");
+    const key = cellKey(cell);
+    assert.ok(!active.has(key), "duplicate active transport cell: " + key);
+    active.set(key,[...cell]);
+  }
+  const cells = [...active.values()].sort(compareCell);
+  const project = definitions => definitions.map(definition => {
+    assert.equal(definition.sectorOwnership?.schema, "avensky-resource-sector-ownership-v1");
+    const readers = definition.sectorOwnership.readerCells.filter(reader => active.has(cellKey(reader.cell)));
+    const instanceIds = [...new Set(readers.flatMap(reader => reader.instanceIds))].sort();
+    return {revisionSha256:definition.revisionSha256, kind:definition.kind,
+      sectorReferences:readers.length, readerCells:readers.map(reader=>reader.cell), instanceIds};
+  }).sort((a,b)=>a.revisionSha256.localeCompare(b.revisionSha256));
+  const visualDefinitions = project(resources.visualDefinitions);
+  const colliderDefinitions = project(resources.colliderDefinitions);
+  const retained = definitions => definitions.filter(definition=>definition.sectorReferences > 0);
+  return {schema:"avensky-transport-resource-reference-projection-v1", cellSizeM:512,
+    activeCells:cells, visualDefinitions, colliderDefinitions,
+    measured:{activeVisualDefinitions:retained(visualDefinitions).length,
+      visualSectorReferences:visualDefinitions.reduce((n,definition)=>n+definition.sectorReferences,0),
+      activeColliderDefinitions:retained(colliderDefinitions).length,
+      colliderSectorReferences:colliderDefinitions.reduce((n,definition)=>n+definition.sectorReferences,0)},
+    limitations:[
+      "Sector references are an offline projection from committed placement bounds, not observed runtime residency.",
+      "No model, texture, renderer, physics world or native collider resource was allocated or released.",
+    ]};
+}
+
 // Resolve one trusted committed placement after a lightweight discovery-card
 // selection. This returns source metadata only; model/texture bytes and runtime
 // renderer or collider allocation remain outside the audit process.
@@ -326,9 +413,10 @@ export function transportDependencyDetail(world, receipt, routeId, placementId) 
     routeId:route.id, routeLabel:route.label, placementId:target, role:role(object),
     bounds:extent, coverage:sectorCoverage(extent),
     visual:{revisionSha256:visualSha256, sharedInstances:visual[0].instances,
-      definition:visualResourceDefinition(object)},
+      sectorOwnership:visual[0].sectorOwnership, definition:visualResourceDefinition(object)},
     collider:colliderSha256 ? {revisionSha256:colliderSha256,
-      sharedInstances:collider[0].instances, definition:colliderResourceDefinition(object)} : null,
+      sharedInstances:collider[0].instances, sectorOwnership:collider[0].sectorOwnership,
+      definition:colliderResourceDefinition(object)} : null,
     limitations:[
       "Detail contains committed source metadata only; no model or texture bytes were loaded.",
       "It does not prove rendered quality, native collision, draw calls, memory, frame time or gameplay.",
@@ -442,6 +530,17 @@ export function installedTransportDependencyDetail(revision, routeId, placementI
   return withInstalledTransportSource(revision, ({world, cityRoadPaint}) => {
     const receipt = transportDependencyReceipt(world, cityRoadPaint);
     return transportDependencyDetail(world, receipt, routeId, placementId);
+  });
+}
+
+export function installedTransportResourceReferences(revision, routeId, activeCells) {
+  return withInstalledTransportSource(revision, ({world, cityRoadPaint, mapSha256}) => {
+    const receipt = transportDependencyReceipt(world, cityRoadPaint);
+    const route = receipt.routes.find(entry => entry.id === routeId);
+    assert.ok(route, "unknown transport route: " + routeId);
+    return { evidence:"offline source-bound transport resource reference projection",
+      revision, mapPath, mapSha256, routeId, revisionPairSha256:route.revisionPairSha256,
+      projection:projectTransportResourceReferences(route.resources,activeCells) };
   });
 }
 
@@ -594,6 +693,15 @@ if (import.meta.main) {
     assert.ok(args.length === 3 || args.length === 4,
       "Usage: --detail <40-char-commit> <route-id> [placement-id]");
     console.log(JSON.stringify(await installedTransportDependencyDetail(args[1], args[2], args[3]), null, 2));
+  } else if (args[0] === "--references") {
+    assert.ok(args.length >= 3,
+      "Usage: --references <40-char-commit> <route-id> [<cell-x>,<cell-z> ...]");
+    const activeCells = args.slice(3).map(value => {
+      assert.match(value, /^-?\d+,-?\d+$/, "invalid transport cell: " + value);
+      return value.split(",").map(Number);
+    });
+    console.log(JSON.stringify(await installedTransportResourceReferences(
+      args[1], args[2], activeCells), null, 2));
   } else if (args[0] === "--receiver") {
     assert.ok(args.length >= 3 && args.length <= 5, "Usage: --receiver <road-release.json> <receiver-fit.json> [profiled-navigation.json [road-study.json]]");
     const release = JSON.parse(readFileSync(args[1], "utf8"));

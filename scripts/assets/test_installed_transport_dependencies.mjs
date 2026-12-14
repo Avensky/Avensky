@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { apronAssetComparison, compareReceiverAssets, compareTransportDependencyReceipts, exitTaperAssetComparison, profiledLaneAssets, transportDependencyDetail, transportDependencyReceipt } from "./installed_transport_dependencies.mjs";
+import { apronAssetComparison, compareReceiverAssets, compareTransportDependencyReceipts, exitTaperAssetComparison, profiledLaneAssets, projectTransportResourceReferences, transportDependencyDetail, transportDependencyReceipt } from "./installed_transport_dependencies.mjs";
 
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const base = (id, overrides={}) => ({ id, name:id, piece:"terrain-grid", position:[510,2,-2], size:[8,2,8],
@@ -122,6 +122,82 @@ test("immutable definitions are counted separately from placement instances", ()
   assert.equal(receipt.measured.uniqueColliderDefinitions,route.resources.measured.uniqueColliderDefinitions);
 });
 
+test("sector readers retain one shared definition until its final active cell leaves", () => {
+  const source = world();
+  source.authored_layout.objects = [
+    base("test-surface-a", {position:[100,2,100]}),
+    base("test-surface-b", {position:[700,2,100]}),
+  ];
+  const route = transportDependencyReceipt(source,noPaint,[{...spec,requiredRoles:[]}]).routes[0];
+  const sharedVisual = route.resources.visualDefinitions.find(resource =>
+    resource.placementIds.includes("test-surface-a"));
+  assert.deepEqual(sharedVisual.placementIds,["test-surface-a","test-surface-b"]);
+  assert.equal(sharedVisual.sectorOwnership.readerCellCount,2);
+  assert.deepEqual(sharedVisual.sectorOwnership.readerCells,[
+    {cell:[0,0],instanceIds:["test-surface-a"]},
+    {cell:[1,0],instanceIds:["test-surface-b"]},
+  ]);
+
+  const both = projectTransportResourceReferences(route.resources,[[0,0],[1,0]]);
+  const visualBoth = both.visualDefinitions.find(resource =>
+    resource.revisionSha256 === sharedVisual.revisionSha256);
+  assert.equal(visualBoth.sectorReferences,2);
+  assert.deepEqual(visualBoth.instanceIds,["test-surface-a","test-surface-b"]);
+
+  const afterFirstRelease = projectTransportResourceReferences(route.resources,[[1,0]]);
+  const visualRetained = afterFirstRelease.visualDefinitions.find(resource =>
+    resource.revisionSha256 === sharedVisual.revisionSha256);
+  assert.equal(visualRetained.sectorReferences,1,
+    "the second reader retains the shared immutable definition");
+  assert.deepEqual(visualRetained.instanceIds,["test-surface-b"]);
+
+  const afterFinalRelease = projectTransportResourceReferences(route.resources,[]);
+  assert.equal(afterFinalRelease.measured.activeVisualDefinitions,0);
+  assert.equal(afterFinalRelease.measured.activeColliderDefinitions,0);
+  assert.equal(afterFinalRelease.measured.visualSectorReferences,0);
+  assert.throws(() => projectTransportResourceReferences(route.resources,[[0,0],[0,0]]),
+    /duplicate active transport cell/);
+  assert.throws(() => projectTransportResourceReferences(route.resources,[[0,.5]]),
+    /invalid active transport cell/);
+});
+
+test("multiple placements in one sector retain one definition reference and distinct instances", () => {
+  const source = world();
+  source.authored_layout.objects = [
+    base("test-surface-a", {position:[100,2,100]}),
+    base("test-surface-b", {position:[200,2,200]}),
+  ];
+  const route = transportDependencyReceipt(source,noPaint,[{...spec,requiredRoles:[]}]).routes[0];
+  const projection = projectTransportResourceReferences(route.resources,[[0,0]]);
+  assert.equal(projection.measured.activeVisualDefinitions,1);
+  assert.equal(projection.measured.visualSectorReferences,1,
+    "one active sector retains one shared immutable definition");
+  assert.deepEqual(projection.visualDefinitions[0].instanceIds,
+    ["test-surface-a","test-surface-b"], "placements retain separate authored identity");
+  assert.equal(projection.measured.activeColliderDefinitions,1);
+  assert.equal(projection.measured.colliderSectorReferences,1);
+  assert.deepEqual(projection.colliderDefinitions[0].instanceIds,
+    ["test-surface-a","test-surface-b"]);
+});
+
+test("one boundary placement contributes both sector readers without duplicating its instance", () => {
+  const source = world();
+  source.authored_layout.objects = [base("test-surface")];
+  const route = transportDependencyReceipt(source,noPaint,[{...spec,requiredRoles:[]}]).routes[0];
+  const visual = route.resources.visualDefinitions[0];
+  assert.equal(visual.instances,1);
+  assert.equal(visual.sectorOwnership.readerCellCount,4);
+  assert.deepEqual(visual.sectorOwnership.instances,[{
+    instanceId:"test-surface", kind:"authored-placement",
+    coverage:{cellSizeM:512,minCell:[0,-1],maxCell:[1,0]},
+  }]);
+  const projection = projectTransportResourceReferences(route.resources,[[0,-1],[1,-1],[0,0],[1,0]]);
+  assert.equal(projection.visualDefinitions[0].sectorReferences,4);
+  assert.deepEqual(projection.visualDefinitions[0].instanceIds,["test-surface"]);
+  assert.equal(projection.colliderDefinitions[0].sectorReferences,4);
+  assert.deepEqual(projection.colliderDefinitions[0].instanceIds,["test-surface"]);
+});
+
 test("invalid identity and overlapping receipts fail closed while missing roles remain actionable", () => {
   const duplicate = world();
   duplicate.authored_layout.objects.push(structuredClone(duplicate.authored_layout.objects[0]));
@@ -144,6 +220,14 @@ test("generated stripes count as visual dependencies and leave the collision rev
   assert.equal(painted.paint.generated.white.triangles, 1);
   assert.equal(painted.resources.visualDefinitions.filter(resource =>
     resource.kind === "generated-road-paint").length,1);
+  const paintResource = painted.resources.visualDefinitions.find(resource =>
+    resource.kind === "generated-road-paint");
+  assert.deepEqual(paintResource.sectorOwnership.readerCells,[
+    {cell:[0,0],instanceIds:["generated-paint:white"]},
+  ]);
+  const paintProjection = projectTransportResourceReferences(painted.resources,[[0,0]]);
+  assert.equal(paintProjection.visualDefinitions.find(resource =>
+    resource.revisionSha256 === paintResource.revisionSha256).sectorReferences,1);
   assert.equal(painted.resources.measured.visualInstances,baseline.resources.measured.visualInstances+1);
   assert.equal(painted.resources.measured.generatedPaintInstances,1);
   assert.notEqual(painted.visualRevisionSha256, baseline.visualRevisionSha256);
@@ -176,6 +260,8 @@ test("static cards resolve exactly one trusted detail definition on demand", () 
   assert.equal(detail.visual.sharedInstances, 2,
     "the selected surface reuses the parapet's identical immutable definition");
   assert.equal(detail.collider.sharedInstances, 2);
+  assert.equal(detail.visual.sectorOwnership.readerCellCount,4);
+  assert.equal(detail.collider.sectorOwnership.readerCellCount,4);
   assert.equal(JSON.stringify(detail).includes(".glb"), false);
   assert.deepEqual(source, original);
 
