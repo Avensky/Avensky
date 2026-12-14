@@ -1,7 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createRequire} from 'node:module';
-import {chassisProbe,substituteCandidate,supported} from './brz-receiver-support.mjs';
+import {chassisProbe,recoveryOccupancy,substituteCandidate,supported} from './brz-receiver-support.mjs';
+
+test('recovery ignores its own chassis, detects a peer, and releases both query bodies', async () => {
+  const R = createRequire(new URL('../../frontend/package.json',import.meta.url))('@dimforge/rapier3d-compat');
+  await R.init();
+  const world = new R.World({x:0,y:-9.81,z:0});
+  try {
+    const floor = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(0,-1,0));
+    floor.userData = {id:'floor'};
+    world.createCollider(R.ColliderDesc.cuboid(20,1,20),floor);
+    world.step();
+    const result = recoveryOccupancy(world,R,{x:-2,y:0,z:-2},{x:2,y:0,z:2});
+    assert.deepEqual(result.clear,{wheels:Array(4).fill('floor'),obstruction:null,recoveryClear:true});
+    assert.deepEqual(result.occupied,{...result.clear,obstruction:'peer-brz',recoveryClear:false});
+    assert.deepEqual(result.vacated,result.clear);
+    assert.deepEqual([world.bodies.len(),world.colliders.len()],[1,1]);
+  } finally { world.free(); }
+});
 
 test('stock BRZ chassis sweep measures known floor clearance and detects a side obstruction', async () => {
   const R = createRequire(new URL('../../frontend/package.json',import.meta.url))('@dimforge/rapier3d-compat');

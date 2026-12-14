@@ -90,6 +90,63 @@ function probe(world,R,start,end) {
   return {lengthM:length,poses:intervals+1,supportedPoses,chassisSamples,minimumChassis,peakAxleHeightDifferenceM,owners};
 }
 
+// One stationary recovery query at the midpoint of the 4290 -> 4158 chord.
+// The two synthetic chassis use the stock BRZ dimensions. Keep both handles
+// alive throughout so the vacated result also exercises the query index.
+export function recoveryOccupancy(world, R, start, end) {
+  const x = (start.x + end.x) / 2, z = (start.z + end.z) / 2;
+  const yaw = Math.atan2(end.x - start.x, end.z - start.z);
+  const rotation = {x:0, y:Math.sin(yaw / 2), z:0, w:Math.cos(yaw / 2)};
+  const down = {x:0, y:-1, z:0};
+  const originY = (start.y + end.y) / 2 + 2;
+  const fixed = collider => collider.parent().isFixed();
+  const fixedRay = origin => world.castRayAndGetNormal(new R.Ray(origin, down),
+    6, true, undefined, undefined, undefined, undefined, fixed);
+  const floor = fixedRay({x, y:originY, z});
+  assert.ok(floor, 'missing midpoint road support');
+  const roadY = originY - floor.toi;
+  const pose = {x, y:roadY + .895, z};
+  const shape = new R.Cuboid(.89, .35, 2.12);
+  const chassisGroups = 0x00020003;
+  const vehicles = [];
+  function chassis(id, position) {
+    const body = world.createRigidBody(R.RigidBodyDesc.dynamic()
+      .setTranslation(position.x, position.y, position.z).setRotation(rotation));
+    vehicles.push(body);
+    body.userData = {id};
+    world.createCollider(R.ColliderDesc.cuboid(.89,.35,2.12).setCollisionGroups(chassisGroups), body);
+    return body;
+  }
+  try {
+    const recovering = chassis('recovering-brz', pose);
+    const parked = {...pose, x:x + 10};
+    const peer = chassis('peer-brz', parked);
+    function sample() {
+      world.propagateModifiedBodyPositionsToColliders();
+      world.updateSceneQueries();
+      const obstruction = world.intersectionWithShape(pose, rotation, shape,
+        undefined, chassisGroups, undefined, recovering);
+      const wheels = [[-.84,1.38],[.84,1.38],[-.89,-1.22],[.89,-1.22]].map(([side, axle]) => {
+        const origin = {x:x + axle*Math.sin(yaw) + side*Math.cos(yaw), y:pose.y + 2,
+          z:z + axle*Math.cos(yaw) - side*Math.sin(yaw)};
+        const hit = fixedRay(origin);
+        return supported(hit && {toi:hit.toi, y:origin.y-hit.toi, normalY:hit.normal.y}, roadY)
+          ? hit.collider.parent().userData.id : null;
+      });
+      return {wheels, obstruction:obstruction?.parent().userData.id ?? null,
+        recoveryClear:wheels.every(Boolean) && !obstruction};
+    }
+    const clear = sample();
+    peer.setTranslation(pose, true);
+    const occupied = sample();
+    peer.setTranslation(parked, true);
+    return {pose, clear, occupied, vacated:sample()};
+  } finally {
+    for (const body of vehicles) world.removeRigidBody(body);
+    world.updateSceneQueries();
+  }
+}
+
 export async function compareSupport(sourceRoot, receipt) {
   const git = (...args)=>execFileSync('git',['-C',sourceRoot,...args],{encoding:'utf8'}).trim();
   assert.equal(git('rev-parse','HEAD'),sourceRevision);
@@ -116,6 +173,14 @@ export async function compareSupport(sourceRoot, receipt) {
     try {
       results[name]={bodies:world.bodies.len(),colliders:world.colliders.len(),
         forward:probe(world,R,ramp.end,east.start),reverseFacing:probe(world,R,east.start,ramp.end)};
+      if (name === 'control') {
+        const occupancy = recoveryOccupancy(world,R,ramp.end,east.start);
+        assert.ok(occupancy.clear.recoveryClear && !occupancy.occupied.recoveryClear);
+        assert.equal(occupancy.occupied.obstruction,'peer-brz');
+        assert.deepEqual(occupancy.occupied.wheels,occupancy.clear.wheels);
+        assert.deepEqual(occupancy.vacated,occupancy.clear);
+        results[name].recoveryOccupancy = occupancy;
+      }
     } finally {world.free();}
   }
   return {sourceRevision,candidateDigest,lanes:[4290,4158],...results};

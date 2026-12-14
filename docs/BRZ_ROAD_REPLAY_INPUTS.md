@@ -82,3 +82,22 @@ an empty sweep and an obstruction at the chassis edge. The fixture covers
 fixed geometry and upright poses. Dynamic pitch, roll, suspension loads,
 occupied vehicles and physical control response require a native replay.
 The physical-control tester owns the next keyboard steering/tap capture.
+
+### Occupied recovery pose on the pinned control
+
+Against driving parent `0ff352553a8ed57406cd56fd0c2510ecd99bfca7`,
+the support tool checks one upright recovery pose midway between lane 4290's
+end and lane 4158's start on main `f786ff72879b2acc134aae3755ae703cfd0e4f34`.
+The four fixed wheel rays use the server recovery origin (body Y + 2 m).
+A separate cuboid intersection uses the stock chassis collision groups and
+excludes the recovering body. A second synthetic chassis moves into the pose
+and back out with the query index refreshed each time.
+
+At game XYZ (1112.371, 7.147, 2059.687), the query admitted the clear pose,
+rejected it while the peer overlapped, and admitted it after the peer moved.
+Both front rays hit `bi-sr905-0` and both rear rays hit `bi-sr905-west-0`
+in all three cases. The two Node commands above reproduce the comparison
+and four focused tests. The changed files are the support script, its test,
+and this checkpoint. Evidence covers stationary Rapier JS/WASM queries.
+The fitted-road native replay awaits Road Integration's GPS height repair.
+Physical Controls owns the outstanding human keyboard turn and tap capture.
