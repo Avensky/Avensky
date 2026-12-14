@@ -69,6 +69,7 @@ import "../worldWorkspace.css";
 
 import { useInstalledTransportPieces } from "../models/transportArt";
 import { PieceCatalogPage } from "./PieceCatalogPage";
+import { StreetDrivewayDetails } from "./StreetDrivewayDetails";
 import { propUses } from "../props/cityCuration";
 import { works } from "../industry/catalog";
 import { useIndustry } from "../industry/privateIndustry";
@@ -465,6 +466,8 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
         {update && <><span className="ww-status-announcement" role="status" aria-atomic="true">{update}</span><WorldButton className="ww-status-trigger" label="Read editor update" onPress={() => setDialog("status")}>{/unavailable|could not|cannot|invalid|failed|rejected|limit|error/i.test(update) ? "Review" : "Update"}</WorldButton></>}
       </header>
       <div className="ww-panel-scroll" inert={!!loading || !!dialog || !!preview}>
+        {panel === "home" && (section === "Connect" || section === "Review") && doc && s.selected &&
+          <StreetDrivewayDetails doc={doc} streetId={s.selected}/>}
         {panel === "places" && doc && (doc.map_id === "binational_practice" || doc.map_id === "mini_san_diego") &&
           <Suspense fallback={<p role="status">Opening places…</p>}><SanDiegoPlacesPanel doc={doc} map={doc.map_id}/></Suspense>}
         {panel === "directory" && doc && <ThreeCityDirectory doc={doc} selected={s.selected} frame={id => {

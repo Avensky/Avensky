@@ -894,3 +894,40 @@ This source/offline contract does not change the immersive editor shell,
 installed maps or runtime navigation. It gives the active WBE-M1 adapter one
 stable read-only value to show when Review selects the saved street. Browser,
 controller, physical-device and native clearance evidence remain open.
+
+### Connect and Review saved-driveway adapter
+
+Starting from draft #547 head
+`98270138322a766530250a21e02448704ddaa0fa`, the existing Connect and Review
+home inspectors now consume that saved-selection contract directly. Selecting
+a reopened street shows the same `StreetDrivewayDetails` readout in either
+mode: stable connection ID, width, outward heading and world X/Y/Z. The adapter
+adds no pointer, keyboard or controller handler. Switching modes preserves the
+selected object, saved document bytes, placement state and empty undo history.
+
+The focused fixture reopens a two-lane access kit placed at (100, 4, 200) and
+rotated 37 degrees. Both inspectors report a 6.4 m entrance at heading 127
+degrees and (103.16, 4.00, 197.62) m with connection ID
+`<street-id>:driveway`.
+
+From `frontend`, using Node 24.24.0 and the locked dependencies:
+
+```sh
+node --test --test-concurrency=1 tests/world-editor-mobile.test.mjs \
+  tests/street-driveway-details.test.mjs \
+  tests/street-access-connections.test.mjs \
+  tests/geo-street-access.test.mjs tests/geo-roundabouts.test.mjs
+npx eslint src/worldBuilder/panels/LayeredWorldEditor.tsx \
+  tests/world-editor-mobile.test.mjs
+npx tsc -p tsconfig.app.json --noEmit
+```
+
+All 93 focused records passed, along with focused ESLint, app TypeScript and
+`git diff --check`. Changed files are
+`frontend/src/worldBuilder/panels/LayeredWorldEditor.tsx`,
+`frontend/tests/world-editor-mobile.test.mjs` and this checkpoint. This is
+source/JSDOM evidence on the historical stacked draft, not browser WebGL,
+controller hardware, touch, physical-device, native driving, multiplayer or
+staging acceptance. The next canvas-editor owner can carry this read-only
+adapter onto the released immersive-view contract after its held branch is
+sequenced; no cross-branch merge or installed-world edit occurred here.

@@ -172,6 +172,37 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       assert.deepEqual(layout.getState().doc, before);
     });
 
+    await t.test("Connect and Review retain the reopened street driveway handoff", async () => {
+      const before = await reset(false);
+      const { placeSceneKit } = await load("worldBuilder/generation/sceneKits.ts");
+      const { layoutJSON, parseLayoutText } = await load("worldBuilder/document/layoutDocument.ts");
+      const placed = placeSceneKit(before, "street-access-2", null, [100, 4, 200], 37);
+      const reopened = parseLayoutText(layoutJSON(placed.layout));
+      const group = reopened.groups.find(entry => entry.id === placed.groupId);
+      const street = reopened.objects.find(item => group.objectIds.includes(item.id) &&
+        item.piece === "section-street-2");
+      const bytes = layoutJSON(reopened);
+      await act(async () => {
+        layout.setState({ doc: reopened, saved: reopened, selected: street.id,
+          placing: null, past: [], future: [] });
+        builder.setState({ doc: null, loadingMap: null });
+        ui.setState({ screen: "main", overlay: "world_builder", isModeLoading: false });
+        root.render(h(LayeredWorldEditor));
+      });
+
+      const entrance = () => document.querySelector('[aria-label="Driveway entrance"]');
+      await click(document.getElementById("world-tab-connect"));
+      assert.equal(entrance().dataset.connectionId, street.id + ":driveway");
+      assert.match(entrance().textContent, /6\.4 m wide · Heading 127\.0°/);
+      assert.match(entrance().textContent, /X 103\.16 · Y 4\.00 · Z 197\.62 m/);
+      await click(document.getElementById("world-tab-review"));
+      assert.equal(entrance().dataset.connectionId, street.id + ":driveway");
+      assert.equal(layoutJSON(layout.getState().doc), bytes);
+      assert.equal(layout.getState().selected, street.id);
+      assert.equal(layout.getState().placing, null);
+      assert.equal(layout.getState().past.length, 0);
+    });
+
     await t.test("five canvas-led modes keep World context persistent and Inspect Items read-only", async () => {
       const before = await reset(false);
       const selected = layout.getState().selected;
