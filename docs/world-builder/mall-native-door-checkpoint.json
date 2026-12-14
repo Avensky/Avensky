@@ -1,24 +1,10 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-reach-20261214T0626Z",
+  "runId": "mall-ge02-stations-20261214T0727Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "workClaim": {
-    "runId": "mall-ge02-stations-20261214T0727Z",
-    "milestoneId": "M1-GE02-measured-private-reach-stations",
-    "centerId": "sd-plaza-bonita",
-    "leaseExpiresAt": "2026-12-14T08:15:00Z",
-    "worktree": "isolated /mnt/data/ge02-private and connector branch",
-    "branch": "pipeline/mall-ge02-native-door",
-    "pullRequest": 625,
-    "baseHead": "61b44385066229ba4fd95999705b69648d5b1273",
-    "ownedPaths": [
-      "docs/world-builder/mall-native-door-checkpoint.json",
-      "private reach-station receipt"
-    ],
-    "scope": "Measure floor-side stations and static clearance from exact private candidate; no production changes; preserve independent planning claim."
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
-  "coverageSha256": "1999276c556ef94037a1383e82f932031f7e913ec7154e7b1052ade3432ad0a4",
+  "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
   "centerId": "sd-plaza-bonita",
   "nativeAccepted": false,
@@ -47,17 +33,17 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Motion envelope 8f612d9 native CI passed. New walking reach fixture source b6453e4 awaiting native CI.",
-  "next": "Verify exact-head GE02 reach CI; derive and bind measured floor stations from private candidate and implement actual server room admission and all-walker/solid motion collection. Do not publish private geometry. Fit-out and snapshot/reconnect gates remain open.",
-  "releaseGate": "Draft; no production call, private upload, activation, staging delivery or center gate change. Existing host storage failure remains.",
+  "testStatus": "Exact 61b44385 synthetic reach CI passed; exact source private station recipe 10 checks + 6 local unit tests; 20 mm lower margin diagnostic fails on 12 mm trim. New repo source-only changes are unmerged and no CI claim.",
+  "next": "Bind measured stations and private candidate digest to actual room/owner/placement transform and scale, implement authenticated admission/all-walker/solid tick motion collection, native threshold traversal both directions and snapshot/reconnect. Recheck the new frozen PR630 GE02 layout and prepare fixed stationery/art fixtures without interfering with other lanes.",
+  "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
   "implementationRevision": "b6453e4e6f0f95e8b6886304e23c742bb2f25bd0",
   "libraryWrite": {
-    "status": "deferred-concurrent-planning-claim",
-    "fallback": "This branch checkpoint is authoritative for GE02; do not replace the shared Library progress while M0-P1 claim is active."
+    "status": "private-attachment-access-denied; shared planning ledger independently updated",
+    "fallback": "This branch checkpoint remains authoritative for GE02 and includes a reproducible source-safe recipe; saved Library progress contains the PR625 pointer. Preserve latest coverage v2."
   },
   "latestMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-  "lastCompletedAction": "Exact-head motion-envelope native CI passed; added inactive two-sided server walking reach adapter and transformed test using the existing authoritative Hub reach implementation.",
+  "lastCompletedAction": "Measured both station candidates and continuous source-space floor corridor; verified open vs closed leaf, full-sweep station clearance and a narrow floor trim diagnostic. Saved exact tested recipe/test blobs and aggregate receipt on this PR; private package Library upload denied.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -158,7 +144,7 @@
       }
     },
     "inactiveWalkingReach": {
-      "kind": "source fixture; CI pending",
+      "kind": "synthetic native fixture passed",
       "head": "b6453e4e6f0f95e8b6886304e23c742bb2f25bd0",
       "blobSha": "fb1f5c2cda2dc7f21bd86b58b001a425f17efcfb",
       "policy": "Server caller must resolve authenticated room/placement/actor and bind measured hinge-local floor stations; choose nearest station without fallback and call Hub::validate_reach. Fixture-only 1.25m reach and 2.5m station envelope; not measured private GE02 geometry.",
@@ -171,29 +157,96 @@
       "localNativeTest": false,
       "productionAdmission": false,
       "realStationGeometry": false,
-      "planningClaimPreserved": "mall-plan-20261214T0615Z"
+      "planningClaimPreserved": "mall-plan-20261214T0615Z",
+      "ci": {
+        "head": "61b44385066229ba4fd95999705b69648d5b1273",
+        "placementRun": 49227433060,
+        "serverJob": 151443199494,
+        "focusedStep": "Verify inactive GE02 door binding and synthetic native hinge",
+        "conclusion": "success",
+        "contractRun": 49227433055,
+        "contractJob": 151443095444,
+        "privateNativeJob": "skipped; not real candidate acceptance"
+      }
+    },
+    "privateMeasuredReach": {
+      "kind": "offline exact-source geometry; NOT native route/state evidence",
+      "candidateManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
+      "packageSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+      "sourceHubRevision": "61b44385066229ba4fd95999705b69648d5b1273",
+      "recipeCommit": "026b9bb9375b512f2450f5b92cc3cc2b01c13f0a",
+      "testCommit": "da17992de3a608d0be64c1591ef698966efd8d83",
+      "recipePath": "docs/world-builder/mall-ge02-private-audit/measure_reach.py",
+      "recipeBlob": "c0b915b2f1d531c55cfc414b6a363ced1a37be71",
+      "testsPath": "docs/world-builder/mall-ge02-private-audit/test_measure_reach.py",
+      "testsBlob": "b759d34fc79bad0abd1fa4fa3ef8c349f5b5b04e",
+      "exactLocalTestedBlobsVerified": true,
+      "reportSha256": "8513fe21d46cb46e66543fd06f924e059064a213c1090b919288dd6a1c80cbe7",
+      "packageAuditSha256": "49e6f32586c4b2be4eaf95252ea9cd7695bec874770a361978919b38281478b7",
+      "privateReportLibraryUpload": "failed AccessDeny during attachment; regenerate locally from exact source-safe recipe and original private archive, no private bytes public",
+      "reproduce": "With NumPy and Shapely, copy both scripts into private workspace, extract exact archive into candidate/, then python measure_reach.py candidate GE02-Reach-Station-Receipt.json and python -m unittest -v test_measure_reach.py.",
+      "tests": {
+        "passed": 6,
+        "failed": 0
+      },
+      "checks": {
+        "passed": 10,
+        "failed": 0,
+        "strictLowerMarginDiagnosticFailed": true
+      },
+      "summary": {
+        "stationSeparationM": 2.7,
+        "uncoveredSupportM2": 0,
+        "supportTriangles": 5,
+        "stationStaticHits": 0,
+        "openLeafCorridorHits": 0,
+        "closedLeafCorridorHits": 6,
+        "fullSweepStationMarginM": 0.1457748,
+        "nominalFrameSideMarginM": 0.1399716,
+        "nominalFrameHeadMarginM": 0.4350419,
+        "strict20mmLowerMarginHits": 3,
+        "trimHeightM": 0.012,
+        "nominalFeetAboveTrimM": 0.013,
+        "lowerMarginUsedM": 0.01,
+        "horizontalAndTopMarginM": 0.02
+      },
+      "limitations": [
+        "Unscaled source frame only; actual placed transform and room state not measured.",
+        "Three retained low wall-role faces fail strict 20 mm bottom margin; 10 mm bottom test passes at 25 mm nominal feet. No geometry deletion or threshold acceptance. Native controller traversal is required.",
+        "Synthetic reach CI does not prove private candidate reach, installed activation, all-actor room motion, snapshots or multiplayer."
+      ],
+      "nativeAccepted": false
     }
   },
   "coverage": {
     "accepted": 0,
     "required": 23,
-    "allGatesPending": true
+    "frozenPrograms": 1,
+    "passedGates": 1,
+    "pendingGates": 252,
+    "libraryVersion": 2,
+    "programFreezePr": 630,
+    "programHead": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
+    "note": "Independent planning owner froze Plaza Bonita program; no native acceptance. Do not overwrite its new ledger."
   },
   "completedSourceClaim": {
-    "runId": "mall-ge02-reach-20261214T0626Z",
-    "milestoneId": "M1-GE02-inactive-server-walking-reach",
+    "runId": "mall-ge02-stations-20261214T0727Z",
+    "milestoneId": "M1-GE02-measured-private-reach-stations",
     "centerId": "sd-plaza-bonita",
-    "leaseExpiresAt": "2026-12-14T07:15:00Z",
-    "worktree": "isolated connector branch; local Git DNS and Rust unavailable",
+    "leaseExpiresAt": "2026-12-14T08:15:00Z",
+    "worktree": "isolated /mnt/data/ge02-private and connector branch",
     "branch": "pipeline/mall-ge02-native-door",
     "pullRequest": 625,
-    "baseHead": "8f612d9b3c61034740b5bea01fc850d690579f7c",
+    "baseHead": "61b44385066229ba4fd95999705b69648d5b1273",
     "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
+      "docs/world-builder/mall-native-door-checkpoint.json",
+      "private reach-station receipt"
     ],
-    "scope": "Reuse Hub::validate_reach in a source-only inactive transformed synthetic fixture, preserve actual room admission and measured private anchor gate. Independent of M0-P1 active planning claim.",
-    "status": "source-prepared-native-CI-pending",
-    "implementationRevision": "b6453e4e6f0f95e8b6886304e23c742bb2f25bd0"
+    "scope": "Measure floor-side stations and static clearance from exact private candidate; no production changes; preserve independent planning claim.",
+    "status": "completed-offline-source-geometry-audit",
+    "implementationRevision": "da17992de3a608d0be64c1591ef698966efd8d83",
+    "released": true
   }
 }
