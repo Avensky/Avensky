@@ -189,7 +189,43 @@ struct PreparedInstallation {
 struct InstalledFixture {
     static_body: RigidBodyHandle,
     leaf_body: RigidBodyHandle,
+    leaf_collider: ColliderHandle,
 }
+
+impl InstalledFixture {
+    /// Inactive fixture only. Resolve the exact collider allowed to be excluded
+    /// from the obstruction census. A valid-looking unrelated handle, stale
+    /// pose, detached collider, sensor, disabled body or substituted mesh
+    /// must never authorize a sweep. No live room admission is implied.
+    fn motion_collider(&self, leaf: &VerifiedLeaf, motion: &Motion<'_>,
+        hinge: &Isometry<Real>, bodies: &RigidBodySet, colliders: &ColliderSet)
+        -> anyhow::Result<ColliderHandle> {
+        ensure!(self.static_body != self.leaf_body, "aliased door bodies");
+        let frame = bodies.get(self.static_body).context("missing static fixture body")?;
+        ensure!(frame.is_fixed() && frame.is_enabled(), "invalid static fixture body");
+        let body = bodies.get(self.leaf_body).context("missing leaf body")?;
+        ensure!(body.body_type() == RigidBodyType::KinematicPositionBased && body.is_enabled()
+            && body.colliders() == &[self.leaf_collider], "invalid leaf body ownership");
+        let collider = colliders.get(self.leaf_collider).context("missing leaf collider")?;
+        ensure!(collider.parent() == Some(self.leaf_body) && collider.is_enabled()
+            && !collider.is_sensor(), "invalid leaf collider ownership");
+        // PreparedInstallation clones the immutable SharedShape. Compare the
+        // underlying concrete mesh allocation, not merely its AABB or counts.
+        let expected_mesh = leaf.shape.as_trimesh().context("missing verified leaf mesh")?;
+        let actual_mesh = collider.shape().as_trimesh().context("missing installed leaf mesh")?;
+        ensure!(std::ptr::eq(expected_mesh, actual_mesh), "substituted leaf mesh");
+        let expected_pose = motion.pose(hinge);
+        let matches_pose = |pose: &Isometry<Real>| {
+            let distance = (pose.translation.vector - expected_pose.translation.vector).norm();
+            let angle = pose.rotation.angle_to(&expected_pose.rotation);
+            distance.is_finite() && distance <= 1e-4 && angle.is_finite() && angle <= 1e-4
+        };
+        ensure!(matches_pose(body.position()) && matches_pose(collider.position()),
+            "leaf pose not synchronized");
+        Ok(self.leaf_collider)
+    }
+}
+
 impl PreparedInstallation {
     fn prepare(expected: &Expected<'_>, bundle: &Bundle<'_>, descriptor: &[u8])
         -> anyhow::Result<Self> {
@@ -226,7 +262,8 @@ impl PreparedInstallation {
                 .collision_groups(groups).build(), static_body, bodies);
         }
         let leaf_body = self.leaf.spawn(mall, bodies, colliders, groups);
-        Ok(InstalledFixture { static_body, leaf_body })
+        let leaf_collider = bodies[leaf_body].colliders()[0];
+        Ok(InstalledFixture { static_body, leaf_body, leaf_collider })
     }
 }
 
@@ -896,12 +933,25 @@ mod tests {
             assert!(!hits(installed.static_body,&colliders,&bodies), "removed leaf must not survive in the static mesh");
             assert!(hits(installed.leaf_body,&colliders,&bodies));
             let mut motion = Motion::closed(address());
+            let handle = installed.leaf_collider;
+            assert_eq!(installed.motion_collider(&prepared.leaf,&motion,&hinge,&bodies,&colliders).unwrap(),handle);
+            let wrong = InstalledFixture { static_body: installed.static_body,
+                leaf_body: installed.leaf_body, leaf_collider: bodies[sentinel].colliders()[0] };
+            assert!(wrong.motion_collider(&prepared.leaf,&motion,&hinge,&bodies,&colliders).is_err());
+            colliders[handle].set_sensor(true);
+            assert!(installed.motion_collider(&prepared.leaf,&motion,&hinge,&bodies,&colliders).is_err());
+            colliders[handle].set_sensor(false);
+            let other_leaf = verified(&fixture().0,&fixture().1).unwrap();
+            assert!(installed.motion_collider(&other_leaf,&motion,&hinge,&bodies,&colliders).is_err());
             assert!(motion.request(address(),true,true));
             for _ in 0..100 { motion.advance(1.0/60.0,|_,_| true); }
+            assert!(installed.motion_collider(&prepared.leaf,&motion,&hinge,&bodies,&colliders).is_err());
             bodies[installed.leaf_body].set_position(motion.pose(&hinge),true);
             bodies.propagate_modified_body_positions_to_colliders(&mut colliders);
             assert!(!hits(installed.static_body,&colliders,&bodies));
             assert!(!hits(installed.leaf_body,&colliders,&bodies));
+            assert_eq!(installed.motion_collider(&prepared.leaf,&motion,&hinge,&bodies,&colliders).unwrap(),handle);
+            // The exclusion identity must still be exact after a move.
             assert_eq!(bodies[sentinel].colliders().len(),1);
         }
         for change in 0..6 {
