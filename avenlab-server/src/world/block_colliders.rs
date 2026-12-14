@@ -1185,7 +1185,7 @@ mod authored_map_tests {
                     object.position[2] + local[0] * sin + local[2] * cos]
             });
             std::array::from_fn(|axis|
-                vertices.iter().map(|point| point[axis]).sum::<f32>() / 3.0);
+                vertices.iter().map(|point| point[axis]).sum::<f32>() / 3.0)
         }).collect()
     }
 
