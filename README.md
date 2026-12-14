@@ -99,6 +99,13 @@ separates the existing library from proposed sequencer and playback features.
 
 ## World, story and character direction
 
+The [Infinite City streaming program](docs/world-builder/infinite-world-streaming.md)
+records the original goal reaffirmed on December 13: one continuous San Diego–Baja
+world, reusable assets and bounded active regions. Current regional streaming
+pilots retain full server collision; the next milestones separate authored
+world size from resident physics, rendering and network budgets. This direction
+does not claim that native collision streaming is already delivered.
+
 The [world and quest roadmap](docs/WORLD_ROADMAP.md) organizes the next development milestones: a living shared Harbor, the Borrowed Keys vanilla campaign, character continuity, and later city expansions. Ordinary quests and NPC relationships belong in the shared world; selected objectives can be contested and require real respawn waits. Only scenes that need a different story state or incompatible action use a limited instance.
 
 Read [world design](docs/WORLD_DESIGN.md), [the quest-authoring pipeline](docs/QUEST_PIPELINE.md), [character creation and future models](docs/CHARACTER_CREATION_PLAN.md), and [the full story and progression plan](docs/STORY_PROGRESSION.md). These are development plans. The [staging open-world guide](docs/STAGING_OPEN_WORLD.md) distinguishes existing behavior from remaining work.

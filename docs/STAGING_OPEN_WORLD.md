@@ -321,6 +321,23 @@ These are proposed rules. Before staging duels, enforce consent, sanctuary bound
 
 Publish with the game-enabled staging workflow. It builds the Rust image on Vultr, backs up the staging data volume before replacement, and checks the staging WebSocket before activating the frontend. See [frontend releases](FRONTEND_RELEASES.md#include-the-staging-game-server) and [the scaling architecture](SCALING_ARCHITECTURE.md).
 
+## Continuous-world streaming status
+
+The owner-confirmed [Infinite City program](world-builder/infinite-world-streaming.md)
+starts from main `6030fe8220b9686df8615bfc735b6e45bc43b54f`. Its source audit
+finds fixed initial physics tiles, whole authored-layout admission, and regional
+terrain delivery that retains full server collision. The U4 pilots provide
+versioned payloads, shared resource ownership and readiness holds to extend.
+The legacy 20,480 shape budget counts authored complexity, including terrain
+triangles; it is not an observed count of live physics colliders.
+
+IW0 adds source-accounting evidence. Native collision activation/eviction,
+partitioned authoritative storage, broader shared asset/interior loading and
+the integrated two-player/device/staging gates remain open. Report each on
+its exact tested and deployed revision. Independent streaming development
+continues without marking the existing Coronado or full Bay Loop route gates
+complete.
+
 ## How the shared room scales
 
 Vehicles and walkers use the same 60 Hz room simulation and static world colliders. The Rust server limits movement speed, checks ground support and clearance at exit, and verifies that the player is grounded beside their own supported road car for entry. It stops stale movement and keeps the walker with the vehicle during a reconnect lease. Cars keep their existing packed snapshots. While a room has walkers, a separate coalesced message carries their positions at 15 Hz so the browser can animate between updates. An empty actor update clears walkers when everyone is back in a car.
