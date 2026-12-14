@@ -268,10 +268,22 @@ impl<'a> Motion<'a> {
 
 /// A server-supplied logical walking capsule at a fixture tick boundary.
 /// These are not client coordinates or a substitute for room admission.
+#[derive(Clone, Copy)]
 struct WalkerCapsule {
     center: Point<Real>,
     half_segment: Real,
     radius: Real,
+}
+
+/// Trusted server tick coverage. Each bound encloses the maximum motion of
+/// ANY point of that obstacle over the entire proposed step, including
+/// angular movement for vehicles. A walker keeps its capsule dimensions.
+/// Bounds must come from authoritative motion planning (not client input or
+/// endpoint distance alone). Actual room collection remains a later gate.
+struct TickMotion<'a> {
+    tick: u64,
+    walkers: &'a [(WalkerCapsule, Real)],
+    solids: &'a [(ColliderHandle, Real)],
 }
 
 /// For a rigid panel rotating around Y, the distance to a stationary solid
@@ -284,10 +296,13 @@ const SWEEP_DEPTH: u8 = 8;
 fn interval_clear(
     shape: &dyn Shape, radius: Real, hinge: &Isometry<Real>,
     from: Real, to: Real, other: &dyn Shape, other_pose: &Isometry<Real>,
-    depth: u8,
+    depth: u8, other_travel: Real,
 ) -> bool {
     let mid = (from + to) * 0.5;
-    let travel = radius * (to - from).abs() * 0.5 + SWEEP_SKIN;
+    // Keep the full obstacle envelope at every subdivision. It is a bound
+    // relative to its initial pose, not a velocity or a per-interval bound.
+    let travel = radius * (to - from).abs() * 0.5 + SWEEP_SKIN + other_travel;
+    if !travel.is_finite() { return false; }
     let pose = *hinge * Isometry::rotation(vector![0.0, mid, 0.0]);
     let a = shape.compute_aabb(&pose);
     let b = other.compute_aabb(other_pose);
@@ -301,9 +316,9 @@ fn interval_clear(
     }
     match rapier3d::parry::query::distance(&pose, shape, other_pose, other) {
         Ok(d) if d.is_finite() && d > travel => true,
-        Ok(d) if d.is_finite() && d > SWEEP_SKIN && depth > 0 && mid != from && mid != to => {
-            interval_clear(shape, radius, hinge, from, mid, other, other_pose, depth - 1)
-                && interval_clear(shape, radius, hinge, mid, to, other, other_pose, depth - 1)
+        Ok(d) if d.is_finite() && d > SWEEP_SKIN + other_travel && depth > 0 && mid != from && mid != to => {
+            interval_clear(shape, radius, hinge, from, mid, other, other_pose, depth - 1, other_travel)
+                && interval_clear(shape, radius, hinge, mid, to, other, other_pose, depth - 1, other_travel)
         }
         _ => false,
     }
@@ -314,14 +329,32 @@ impl VerifiedLeaf {
     /// nonsensor collider except this exact moving leaf. Static frame contact
     /// is not whitelisted. A false positive holds the door, pending a measured
     /// frame/clearance fixture. No room code invokes this yet.
-    /// Obstacles are stationary for this interval; a production caller must
-    /// supply authoritative same-tick swept actor/vehicle coverage, not reuse
-    /// a stale snapshot while actors move.
+    /// Stationary synthetic fixture convenience only. Never use this zero-
+    /// motion wrapper for a live room tick.
     fn swept_clear(
         &self, hinge: &Isometry<Real>, from: Real, to: Real,
         leaf_collider: ColliderHandle, colliders: &ColliderSet,
         walkers: &[WalkerCapsule],
     ) -> bool {
+        let walker_bounds: Vec<_> = walkers.iter().map(|w| (*w, 0.0)).collect();
+        let solid_bounds: Vec<_> = colliders.iter()
+            .filter(|(handle, c)| *handle != leaf_collider && !c.is_sensor())
+            .map(|(handle, _)| (handle, 0.0)).collect();
+        self.swept_clear_with_motion(hinge, from, to, leaf_collider, colliders, 0,
+            TickMotion { tick: 0, walkers: &walker_bounds, solids: &solid_bounds })
+    }
+
+    /// Same-step conservative obstruction fixture. Require an explicit finite
+    /// bound for every nonsensor collider except this exact leaf, including
+    /// immobile solids (zero). No implicit static fallback for missing actors.
+    /// The caller must collect all logical room walkers and provide a valid
+    /// bound for their entire movement. This is not yet a room caller.
+    fn swept_clear_with_motion(
+        &self, hinge: &Isometry<Real>, from: Real, to: Real,
+        leaf_collider: ColliderHandle, colliders: &ColliderSet,
+        expected_tick: u64, motion: TickMotion<'_>,
+    ) -> bool {
+        if motion.tick != expected_tick { return false; }
         if !from.is_finite() || !to.is_finite()
             || !(OPEN_ANGLE..=0.0).contains(&from) || !(OPEN_ANGLE..=0.0).contains(&to)
             || (from-to).abs() > MAX_ANGLE_STEP + 1e-6
@@ -336,10 +369,18 @@ impl VerifiedLeaf {
         let z = bounds.mins.z.abs().max(bounds.maxs.z.abs());
         let radius = x.hypot(z);
         if !radius.is_finite() || radius <= 0.0 { return false; }
-        let clear = |other: &dyn Shape, pose: &Isometry<Real>| {
-            interval_clear(&*self.shape, radius, hinge, from, to, other, pose, SWEEP_DEPTH)
+        let valid_bound = |travel: Real| travel.is_finite() && travel >= 0.0;
+        let mut bounds_by_handle = std::collections::HashMap::new();
+        for &(handle, travel) in motion.solids {
+            let Some(collider) = colliders.get(handle) else { return false; };
+            if handle == leaf_collider || collider.is_sensor() || !valid_bound(travel)
+                || bounds_by_handle.insert(handle, travel).is_some() { return false; }
+        }
+        let clear = |other: &dyn Shape, pose: &Isometry<Real>, travel: Real| {
+            interval_clear(&*self.shape, radius, hinge, from, to, other, pose, SWEEP_DEPTH, travel)
         };
-        for w in walkers {
+        for (w, travel) in motion.walkers {
+            if !valid_bound(*travel) { return false; }
             if !w.center.coords.iter().all(|v| v.is_finite())
                 || !w.radius.is_finite() || w.radius <= 0.0 || w.radius > 8.0
                 || !w.half_segment.is_finite() || w.half_segment < 0.0 || w.half_segment > 8.0 {
@@ -347,11 +388,12 @@ impl VerifiedLeaf {
             }
             let capsule = SharedShape::capsule_y(w.half_segment, w.radius);
             let pose = Isometry::translation(w.center.x, w.center.y, w.center.z);
-            if !clear(&*capsule, &pose) { return false; }
+            if !clear(&*capsule, &pose, *travel) { return false; }
         }
         for (handle, c) in colliders.iter() {
             if handle == leaf_collider || c.is_sensor() { continue; }
-            if !clear(c.shape(), c.position()) { return false; }
+            let Some(&travel) = bounds_by_handle.get(&handle) else { return false; };
+            if !clear(c.shape(), c.position(), travel) { return false; }
         }
         true
     }
@@ -670,6 +712,65 @@ mod tests {
             colliders.insert(ColliderBuilder::cuboid(0.6,0.5,0.6)
                 .translation(vehicle_center.coords).build());
             assert!(!leaf.swept_clear(&hinge,to,from,handle,&colliders,&[]));
+        }
+    }
+
+    #[test]
+    fn ge02_door_tick_motion_envelope_rejects_crossing_and_missing_coverage() {
+        let (m,l) = fixture();
+        let leaf = verified(&m,&l).unwrap();
+        for yaw in [0.0,0.71,-1.2] {
+            let mall = Isometry::new(vector![24.0,5.0,-36.0],vector![0.0,yaw,0.0]);
+            let hinge = leaf.hinge_pose(&mall);
+            let mut bodies = RigidBodySet::new();
+            let mut colliders = ColliderSet::new();
+            let body = leaf.spawn(&mall,&mut bodies,&mut colliders,InteractionGroups::all());
+            let handle = bodies[body].colliders()[0];
+            let before = WalkerCapsule { center: hinge * point![-0.8,1.0,-0.5],
+                half_segment:0.5, radius:0.1 };
+            let after = WalkerCapsule { center: hinge * point![0.8,1.0,-0.5],
+                ..before };
+            let far = WalkerCapsule { center: hinge * point![4.0,1.0,4.0],
+                ..before };
+            let from = 0.0;
+            let to = -MAX_ANGLE_STEP;
+            let tick = 17;
+            let vehicle_center = hinge * point![-1.4,1.0,-0.5];
+            let vehicle = colliders.insert(ColliderBuilder::cuboid(0.3,0.4,0.3)
+                .translation(vehicle_center.coords).build());
+            let far_center = hinge * point![6.0,1.0,6.0];
+            let wall = colliders.insert(ColliderBuilder::cuboid(0.3,1.0,0.3)
+                .translation(far_center.coords).build());
+            let clear = |stamp, walkers: &[(WalkerCapsule, Real)], solids: &[(ColliderHandle,Real)]| {
+                leaf.swept_clear_with_motion(&hinge,from,to,handle,&colliders,tick,
+                    TickMotion { tick:stamp, walkers, solids })
+            };
+            let stationary = [(vehicle,0.0),(wall,0.0)];
+            // Endpoints alone are clear, but a traversing walker is not.
+            assert!(clear(tick,&[(before,0.0)],&stationary));
+            assert!(clear(tick,&[(after,0.0)],&stationary));
+            assert!(!clear(tick,&[(far,0.1),(before,1.6)],&stationary));
+            // A moving solid's bound includes both translation and any rotation.
+            assert!(!clear(tick,&[],&[(vehicle,2.8),(wall,0.0)]));
+            assert!(clear(tick,&[(far,0.2)],&[(vehicle,0.1),(wall,0.0)]));
+            assert!(!clear(tick-1,&[],&stationary));
+            assert!(!clear(tick,&[],&[(wall,0.0)]));
+            assert!(!clear(tick,&[],&[(vehicle,0.0),(vehicle,0.0),(wall,0.0)]));
+            assert!(!clear(tick,&[],&[(vehicle,Real::NAN),(wall,0.0)]));
+            assert!(!clear(tick,&[],&[(vehicle,0.0),(wall,-0.1)]));
+            assert!(!clear(tick,&[],&[(vehicle,0.0),(wall,0.0),(handle,0.0)]));
+            assert!(!clear(tick,&[(before,Real::INFINITY)],&stationary));
+            let mut motion = Motion::closed(address());
+            assert!(motion.request(address(),true,true));
+            assert!(!motion.advance(1.0,|a,b| leaf.swept_clear_with_motion(
+                &hinge,a,b,handle,&colliders,tick,
+                TickMotion { tick, walkers:&[(before,1.6)], solids:&stationary })));
+            assert!(motion.blocked);
+            assert_eq!(motion.angle,0.0);
+            assert!(motion.advance(1.0,|a,b| leaf.swept_clear_with_motion(
+                &hinge,a,b,handle,&colliders,tick+1,
+                TickMotion { tick:tick+1, walkers:&[(far,0.1)], solids:&stationary })));
+            assert!(!motion.blocked);
         }
     }
 }

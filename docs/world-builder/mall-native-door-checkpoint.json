@@ -1,15 +1,8 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-sweep-20261214T0427Z",
+  "runId": "mall-ge02-motion-20261214T0526Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "workClaim": {
-    "runId": "mall-ge02-motion-20261214T0526Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-authoritative-tick-motion-envelope",
-    "leaseExpiresAt": "2026-12-14T06:10:00Z",
-    "worktree": "isolated GitHub branch transaction; no local checkout",
-    "pullRequest": 625
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "1999276c556ef94037a1383e82f932031f7e913ec7154e7b1052ade3432ad0a4",
   "centerAcceptanceChanged": false,
@@ -26,7 +19,12 @@
       "objects": 167,
       "complexity": 2395
     },
-    "nativeCounts": null
+    "nativeCounts": null,
+    "latestFixture": {
+      "pr": 626,
+      "head": "9d39cc6e8be1d6baa7105c96f6eea522e651e056",
+      "note": "Stable-ID road support fixtures are separate from mall dense-location native counts. Source mall sample remains 167 objects / 2395 authored complexity; no live count measured."
+    }
   },
   "assetFileCounts": {
     "originalTriangles": 439553,
@@ -35,9 +33,9 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Stationary continuous obstruction exact-head CI passed; next moving-obstacle envelope fixture claimed.",
-  "next": "Implement tick-bound all-solid displacement coverage, including conservative walker translation and vehicle motion; no production room admission.",
-  "releaseGate": "Draft; no production call, private upload, activation, staging delivery or center gate change.",
+  "testStatus": "Stationary interval exact-head CI passed (run 49212618172); new motion-envelope test authored and pending exact-head native CI.",
+  "next": "Check exact-head existing GE02 Rust CI; then implement authoritative room collection and walking reach (derive safe whole-step motion bounds from actual server simulation, never endpoints only). Actual frame clearance, snapshots, persistence and fit-out remain open.",
+  "releaseGate": "Draft; no production call, private upload, activation, staging delivery or center gate change. Existing host storage failure remains.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
   "implementationRevision": "a98eeb33f7ca616194b8a38ccbb66f12d14d18f3",
   "libraryWrite": {
@@ -46,7 +44,7 @@
     "fallback": "PR #625 and this repository checkpoint; center acceptance unchanged."
   },
   "latestMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-  "lastCompletedAction": "Exact previous PR head 0229efb passed the GE02 Rust step, then added a conservative continuous-interval obstruction fixture; new CI pending.",
+  "lastCompletedAction": "Exact head 1eadc3c stationary sweep passed existing CI; authored next same-tick displacement-envelope fixture with explicit complete collider bounds and held-motion regression.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -126,6 +124,18 @@
         "step": "Verify inactive GE02 door binding and synthetic native hinge",
         "conclusion": "success"
       }
+    },
+    "tickMotionEnvelope": {
+      "kind": "source fixture; exact-head CI pending",
+      "sourcePath": "avenlab-server/src/world/shopping_mall_door.rs",
+      "previousHead": "1eadc3c1ec1ac5a5c0590787712eb40c845b80d1",
+      "claimHead": "a04b28fe858573a34dafb204ba0b9d74c62c0cfb",
+      "policy": "Whole-step maximum point displacement bound remains intact at each subdivision; explicit finite nonnegative bounds required for every nonsensor collider except exact leaf; stale tick, duplicate/missing/invalid/extraneous bounds reject; no client input or production caller.",
+      "tests": "Three translated/rotated placements; endpoint-clear crossing second walker; vehicle-sized swept bound; distant motion; stale tick; missing/duplicate/NaN/negative/leaf bounds; nonfinite walker motion; hold and resume.",
+      "roomCollection": false,
+      "realFrameClearance": false,
+      "productionActive": false,
+      "localNativeTest": false
     }
   },
   "coverage": {
