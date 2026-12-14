@@ -1,17 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-fitout-20261214T0826Z",
+  "runId": "mall-ge02-support-20261214T1026Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": "mall-ge02-support-20261214T1026Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-fitout-source-support",
-    "leaseExpiresAt": "2026-12-14T11:05:00Z",
-    "worktree": "isolated /mnt/data/ge02-support and PR625 connector branch",
-    "branch": "pipeline/mall-ge02-native-door",
-    "pullRequest": 625,
-    "baseHead": "8f1ce0f67da2f7d5f2b38712e950ddd2222d8a4c",
-    "scope": "Offline fitout envelope support, source structure clearance, full hinge sweep; no activation or licensed content publication"
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -56,17 +53,17 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Exact 61b44385 synthetic reach CI passed; exact source private station recipe 10 checks + 6 local unit tests; 20 mm lower margin diagnostic fails on 12 mm trim. New repo source-only changes are unmerged and no CI claim.",
-  "next": "Convert original fixture parts to the engine's measured placement/asset contract and validate support/clearance against private candidate, implement native room/owner/placement admission and all-walker tick collection; keep native threshold, snapshot/reconnect, stocked shelves, sign, matched storefront/lighting and staging gates open. Coordinate floor residency and authored-cap migration with World Core #622.",
+  "testStatus": "Private exact-source offline fitout audit; 0/4 nominal, 4/4 proposed raised bases; 7 core negative/geometry controls passed. No current native or staging acceptance.",
+  "next": "Apply explicit source-bound 12 mm fixture seating correction to inactive generator with revision check; validate finished actual fixtures and native traversal over retained finish, then real-room admission/all-walker motion and snapshot/reconnect. Preserve staging hold and native residency gate.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "4ae80b3ddca7ab2d8742119478d18aa7518d4021",
+  "implementationRevision": "4fe840d1b847ddec9a904abe48c760f40ff14d10",
   "libraryWrite": {
     "status": "authoritative repo checkpoint; preserve current saved progress/coverage and PR625 native handoff pointer; no acceptance change",
     "fallback": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json"
   },
   "latestMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-  "lastCompletedAction": "Implemented inactive deterministic GE02 fixed-shop component generator using frozen PR630 and registered Loft metadata. Four fixture placements, 17 original render box components (6 solid), two reused registered asset refs and 13 source controls passed. Current old global authored guard would be exceeded by candidate estimated 7 units; no cap changes or activation.",
+  "lastCompletedAction": "Compared four frozen GE02 fixture envelopes to exact private candidate. Nominal bases intersect 12 mm raised finish across all four. Proposed base +12 mm has full support and zero structural intersections, no overlap with reserved routes and full hinge clearance. Offline only; no installed geometry or fixture generator change.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -303,6 +300,69 @@
       ],
       "nativeAccepted": false,
       "activation": false
+    },
+    "fitoutSupport": {
+      "kind": "Offline private exact-source geometry; not native acceptance",
+      "sourceCommit": "4fe840d1b847ddec9a904abe48c760f40ff14d10",
+      "recipePath": "docs/world-builder/mall-ge02-private-audit/measure_fitout.py",
+      "recipeBlob": "d46da9874466735d950c3cc596943740e297624d",
+      "localTestedBlob": "55ba41187f31499d7a8746421a97806a60e6f2bd",
+      "exactLocalTestedBlobVerified": false,
+      "recipeSha256": "aaae5931177165a47669662dd697176ddfe1839485b202493a185ba54650d4f9",
+      "localReceiptSha256": "66305a761bf30e2d7c1f6e1f2a97a2487862dbe844e763ad4cf5879b983fe6af",
+      "planRevision": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
+      "planBlob": "6547e1274defe6990f1e300e8dd26156b2a34063",
+      "worldMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+      "sourceManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
+      "packageSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+      "metrics": {
+        "fixtureEnvelopes": 4,
+        "nominalSupportCovered": 4,
+        "nominalStructureHitsByFixture": [
+          1,
+          1,
+          1,
+          2
+        ],
+        "uniqueRaisedFloorFinishTriangles": 2,
+        "finishHeightM": 0.012,
+        "nominalPassed": 0,
+        "raisedBaseProposalPassed": 4,
+        "raisedUnsupportedAreaM2": 0,
+        "raisedStructureHits": 0,
+        "minimumFullSweepRadialGapM": 2.9716714025519573,
+        "fixturePairOverlaps": 0,
+        "reservedRouteFixtureOverlaps": 0,
+        "reservedRouteUnsupportedAreaM2": 0
+      },
+      "tests": {
+        "localCoreControlsPassed": 7,
+        "localCoreControlsFailed": 0,
+        "environment": "Python NumPy and Shapely; direct audit with exact GE02 fields extracted from connector-verified plan blob; full-file CLI digest wrapper not run locally",
+        "controls": [
+          "wrong manifest",
+          "duplicate identity",
+          "outside shop",
+          "SAT intersect",
+          "SAT disjoint",
+          "downward face cannot support",
+          "upward face covers expected half rectangle"
+        ]
+      },
+      "limitations": [
+        "Existing wall-role horizontal finish at 12 mm intersects all nominal Y=0 furniture envelopes. Preserve original faces; proposed source base +12 mm only, not activated. Probe excludes first 1 mm above base contact.",
+        "Full-circle radial enclosure certifies source-envelope disjointness; no native sweep or real fixture mesh test.",
+        "Reserved rectangles checked for continuous nominal floor support and fixture overlap only, not wall clearance or controller traversal.",
+        "Source plan and exact candidate are not authenticated installed room; actual native and deployed revisions null.",
+        "No private geometry or source mesh published; full CLI intentionally exits nonzero for nominal plan failure even if raised proposal passes."
+      ],
+      "reproduce": "Restore exact candidate archive; obtain exact PR630 retail-layouts.json. python docs/world-builder/mall-ge02-private-audit/measure_fitout.py <extracted candidate> <retail-layouts.json>. Expect nominal failure, raised proposal passes. Re-run after actual placement recipe revision; retain 12 mm native threshold gate.",
+      "nativeRevision": null,
+      "deployedRevision": null,
+      "nativeAccepted": false,
+      "activation": false
     }
   },
   "coverage": {
@@ -362,5 +422,19 @@
     "pullRequest": 625,
     "baseHead": "d99fb2df527f7eb7d407d803ed648349d1d5dd87",
     "scope": "Offline fitout envelope support, source structure clearance, full hinge sweep; no activation or licensed content publication"
+  },
+  "completedSupportClaim": {
+    "runId": "mall-ge02-support-20261214T1026Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-fitout-source-support",
+    "leaseExpiresAt": "2026-12-14T11:05:00Z",
+    "worktree": "isolated /mnt/data/ge02-support and PR625 connector branch",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "8f1ce0f67da2f7d5f2b38712e950ddd2222d8a4c",
+    "scope": "Offline fitout envelope support, source structure clearance, full hinge sweep; no activation or licensed content publication",
+    "status": "completed-offline-source-audit-with-conditional-correction",
+    "released": true,
+    "implementationRevision": "4fe840d1b847ddec9a904abe48c760f40ff14d10"
   }
 }
