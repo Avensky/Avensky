@@ -2477,3 +2477,34 @@ Independent Validation owns the moving stock-BRZ repeat on the candidate,
 using the Windows driver's original start pose, inputs and diagnostics. Retain
 the launch command, stepwise per-wheel collider IDs, minimum chassis clearance,
 waypoints reached and reset count. The resolver provides input identity only.
+
+### Road/GPS handoff for the Coronado sector boundary
+
+From tooling parent `e3f02c3da7d48f0607fb21468b5d9f82833d9bd9`, compare the
+two installed exports in a clean checkout with both Git commits available:
+
+```sh
+candidate=e6d1551542d539bbd05ad2a8afd8a86578916ca0
+integrated=16cbe9ca503392f5c0fda531d6a8c12732e41a24
+git fetch origin "$candidate" "$integrated"
+node frontend/scripts/coronado-sector-connections.mjs "$integrated"
+node --test frontend/scripts/coronado-sector-connections.test.mjs
+```
+
+The fixture fingerprints the directed mode, authored road IDs and XYZ endpoints,
+plus the shared junction coordinates for turns. Its IDs can be compared across
+array renumbering. The receipt includes exact source hashes and each named
+support object's home cell and authored-record digest.
+
+| Directed connection | #608 lane indices | Integrated lane indices |
+| --- | --- | --- |
+| West cell → east cell, within a lane | 4577 | 4391 |
+| East cell → west cell, between connected lanes | 4574 → 4576 | 4388 → 4390 |
+| Bridge → village, within west cell | 4600 → 4602 | 4414 → 4416 |
+
+Both boundary directions reference the west-owned `bay-bridge-1`; the village
+handoff also names `bay-village-0` and `coronado-village-apron`. Two Node
+tests passed offline, including a changed elevation and a disconnected junction
+at identical coordinates. World Core can use these references for its approaching
+and returning actor fixture. Independent Validation still needs the original
+driver trace and exact #608 inputs for the stock-BRZ contact replay.
