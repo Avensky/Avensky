@@ -195,5 +195,32 @@
     "activationGate": "Keep installed-world collision eviction off until native lifecycle and compatibility evidence pass."
   },
   "scope": "Initial IW0-IW4 program covers existing single-world route and one mall/parking/interior pilot. The separate mall register still requires 23 accepted centers plus its fresh integrated audit.",
-  "implementationTreeSha": "b4cc63ad66b14c4dd510f250f82bcc1b1db07743"
+  "implementationTreeSha": "b4cc63ad66b14c4dd510f250f82bcc1b1db07743",
+  "iw1DraftCheckpoint": {
+    "runId": "iw1-actor-sweep-20261214T0556Z",
+    "status": "source-implemented-native-ci-pending",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "9d39cc6e8be1d6baa7105c96f6eea522e651e056",
+    "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "changedArtifacts": [
+      "avenlab-server/src/world/block_colliders.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "evidenceLevel": "native-Rapier-fixture-source-contract",
+    "implemented": [
+      "validated union of occupied and projected authoritative 3D actor bounds",
+      "per-axis measured uncertainty padding with finite nonnegative validation",
+      "two active readers retain independent road and upper-deck support without camera input",
+      "invalid occupied, projected and padding inputs fail before residency mutation"
+    ],
+    "verification": {
+      "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_authored_interest",
+      "localToolchain": "cargo and rustc unavailable in this workspace",
+      "requiredRunner": "existing three-cities-server CI runner",
+      "status": "pending exact-head workflow"
+    },
+    "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
+    "nextSmallestAction": "Bind the validated swept actor bounds and stable sector readers into one opt-in native lifecycle adapter, then measure prepare/commit and simulation tick cost while two players separate and rejoin."
+  }
 }

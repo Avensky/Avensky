@@ -433,6 +433,27 @@ impl AuthoredInterestBounds {
         Ok(Self { min, max })
     }
 
+    /// Join an entity's current native bounds to its authoritative projected
+    /// bounds, then add measured uncertainty per axis. Callers derive the
+    /// projected endpoint from server motion and delivery latency. This helper
+    /// deliberately accepts no camera or render distance.
+    pub(crate) fn swept(
+        occupied: Self,
+        projected: Self,
+        padding: [f32; 3],
+    ) -> anyhow::Result<Self> {
+        let occupied = Self::new(occupied.min, occupied.max)?;
+        let projected = Self::new(projected.min, projected.max)?;
+        anyhow::ensure!(padding.iter().all(|value| value.is_finite() && *value >= 0.0),
+            "Authored collision interest padding must be finite and nonnegative");
+        Self::new(
+            std::array::from_fn(|axis| occupied.min[axis]
+                .min(projected.min[axis]) - padding[axis]),
+            std::array::from_fn(|axis| occupied.max[axis]
+                .max(projected.max[axis]) + padding[axis]),
+        )
+    }
+
     fn intersects(self, other: Self) -> bool {
         (0..3).all(|axis| self.min[axis] <= other.max[axis]
             && self.max[axis] >= other.min[axis])
@@ -1109,6 +1130,54 @@ mod authored_map_tests {
             "XZ overlap cannot pull an upper deck into a lower-road reader");
         assert_eq!(stacked_high[0].1, vec![6],
             "upper-deck support comes from measured 3D collision bounds");
+    }
+
+    #[test]
+    fn regional_authored_interest_sweeps_authoritative_entity_bounds_without_camera_distance() {
+        let file = super::super::regional_manifest::fixture();
+        let layout = file.authored_layout.as_ref().unwrap();
+        let mut bodies = RigidBodySet::new();
+        let mut colliders = ColliderSet::new();
+        let handles = layout.spawn(&mut bodies, &mut colliders, [0.0; 3],
+            InteractionGroups::all());
+        let index = AuthoredCollisionIndex::capture(layout, &handles, &bodies,
+            &colliders).unwrap();
+
+        let west_occupied = interest([-14.0, 0.0, -3.0], [-10.0, 7.0, 3.0]);
+        let east_projected = interest([8.0, 2.0, -3.0], [14.0, 10.0, 3.0]);
+        let road_sweep = AuthoredInterestBounds::swept(west_occupied,
+            east_projected, [1.5, 0.5, 1.0]).unwrap();
+        assert_eq!(road_sweep, interest([-15.5, -0.5, -4.0], [15.5, 10.5, 4.0]));
+
+        let upper_occupied = interest([-10.0, 13.25, -2.0], [-6.0, 14.75, 2.0]);
+        let upper_projected = interest([-6.0, 13.25, -2.0], [-2.0, 14.75, 2.0]);
+        let upper_sweep = AuthoredInterestBounds::swept(upper_occupied,
+            upper_projected, [0.5, 0.1, 0.5]).unwrap();
+        let readers = index.readers(vec![
+            ("approaching-road-vehicle".into(), road_sweep),
+            ("occupied-upper-entity".into(), upper_sweep),
+        ]).unwrap();
+        assert_eq!(readers, vec![
+            ("approaching-road-vehicle".into(), vec![0, 1, 3, 4]),
+            ("occupied-upper-entity".into(), vec![6]),
+        ], "each authoritative entity keeps its own vertical collision support");
+    }
+
+    #[test]
+    fn regional_authored_interest_rejects_invalid_swept_inputs() {
+        let valid = interest([0.0; 3], [1.0; 3]);
+        for (occupied, projected, padding, message) in [
+            (AuthoredInterestBounds { min: [f32::NAN, 0.0, 0.0], max: [1.0; 3] },
+                valid, [0.0; 3], "must be finite"),
+            (valid, AuthoredInterestBounds { min: [2.0; 3], max: [1.0; 3] },
+                [0.0; 3], "inverted"),
+            (valid, valid, [-0.1, 0.0, 0.0], "finite and nonnegative"),
+            (valid, valid, [0.0, f32::INFINITY, 0.0], "finite and nonnegative"),
+        ] {
+            let error = AuthoredInterestBounds::swept(occupied, projected, padding)
+                .unwrap_err().to_string();
+            assert!(error.contains(message), "unexpected error: {error}");
+        }
     }
 
     #[test]
