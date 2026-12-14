@@ -398,6 +398,33 @@ struct WalkerCapsule {
     radius: Real,
 }
 
+/// Collect the actual Hub census, not a client list, and bind a complete
+/// externally proven whole-step travel envelope to each stable actor ID.
+/// Retained disconnected walkers are deliberately not filtered. A future
+/// tick planner must prove these bounds (including recovery/seat changes);
+/// this fixture checks coverage only, and never authorizes room motion.
+fn collect_room_walkers(
+    room: &crate::world_sessions::WorldRuntime, expected_tick: u64,
+    bounds: &[(&str, Real)],
+) -> anyhow::Result<Vec<(WalkerCapsule, Real)>> {
+    ensure!(room.game.tick == expected_tick, "stale walker census");
+    let hub = room.hub.as_ref().context("missing room hub")?;
+    let mut by_id = std::collections::HashMap::new();
+    for &(id, travel) in bounds {
+        ensure!(!id.is_empty() && travel.is_finite() && travel >= 0.0
+            && by_id.insert(id, travel).is_none(), "invalid walker travel bound");
+    }
+    let mut result = Vec::new();
+    for (id, center, half_segment, radius) in hub.ge02_test_walker_capsules() {
+        let travel = by_id.remove(id).context("missing logical walker travel bound")?;
+        ensure!(center.iter().all(|v| v.is_finite()), "invalid logical walker position");
+        result.push((WalkerCapsule { center: point![center[0],center[1],center[2]],
+            half_segment, radius }, travel));
+    }
+    ensure!(by_id.is_empty(), "unexpected logical walker travel bound");
+    Ok(result)
+}
+
 /// Trusted server tick coverage. Each bound encloses the maximum motion of
 /// ANY point of that obstacle over the entire proposed step, including
 /// angular movement for vehicles. A walker keeps its capsule dimensions.
@@ -641,6 +668,52 @@ mod tests {
         room.game.clients.remove("walker");
         assert!(!prepared.request_from_room_walker(&room,&binding,"walker",&mut motion,a,true));
         assert!(!motion.target_open);
+    }
+    #[test]
+    fn ge02_door_room_census_covers_retained_walkers_and_rejects_incomplete_bounds() {
+        let (m,l) = fixture();
+        let leaf = verified(&m,&l).unwrap();
+        let mut room = crate::world_sessions::WorldRuntime::new(7, "binational_practice").unwrap();
+        let tick = room.game.tick;
+        assert!(collect_room_walkers(&room,tick,&[]).is_err());
+        room.enable_hub();
+        assert!(collect_room_walkers(&room,tick,&[]).unwrap().is_empty());
+        for yaw in [0.0,0.71,-1.2] {
+            let mall = Isometry::new(vector![24.0,5.0,-36.0],vector![0.0,yaw,0.0]);
+            let hinge = leaf.hinge_pose(&mall);
+            let mut bodies = RigidBodySet::new();
+            let mut colliders = ColliderSet::new();
+            let body = leaf.spawn(&mall,&mut bodies,&mut colliders,InteractionGroups::all());
+            let handle = bodies[body].colliders()[0];
+            let far = hinge * point![4.0,0.0,4.0];
+            let near = hinge * point![0.0,0.0,-0.5];
+            let (tx,_rx) = crate::outbox::channel();
+            room.game.clients.insert("requester".into(),tx);
+            room.place_test_walker("requester",[far.x,far.y,far.z],true);
+            // Retained, unconnected and airborne: still a logical obstacle.
+            room.place_test_walker("peer",[near.x,near.y,near.z],false);
+            let bounds = [("requester",0.0),("peer",0.0)];
+            let census = collect_room_walkers(&room,tick,&bounds).unwrap();
+            assert_eq!(census.len(),2);
+            assert!((census[0].0.center.y-near.y-0.81).abs()<1e-5);
+            assert_eq!(census[0].0.radius,0.29);
+            assert_eq!(census[0].0.half_segment,0.52);
+            assert!(!leaf.swept_clear_with_motion(&hinge,0.0,-MAX_ANGLE_STEP,handle,
+                &colliders,tick,TickMotion{tick,walkers:&census,solids:&[]}));
+            assert!(collect_room_walkers(&room,tick+1,&bounds).is_err());
+            assert!(collect_room_walkers(&room,tick,&bounds[..1]).is_err());
+            assert!(collect_room_walkers(&room,tick,&[bounds[0],bounds[1],bounds[1]]).is_err());
+            assert!(collect_room_walkers(&room,tick,&[bounds[0],bounds[1],("other",0.0)]).is_err());
+            assert!(collect_room_walkers(&room,tick,&[bounds[0],("peer",Real::NAN)]).is_err());
+            assert!(collect_room_walkers(&room,tick,&[bounds[0],("peer",-0.1)]).is_err());
+            room.place_test_walker("peer",[Real::NAN,near.y,near.z],false);
+            assert!(collect_room_walkers(&room,tick,&bounds).is_err());
+            room.hub.as_mut().unwrap().remove("peer");
+            assert!(collect_room_walkers(&room,tick,&bounds).is_err());
+            let remaining = collect_room_walkers(&room,tick,&bounds[..1]).unwrap();
+            assert!(leaf.swept_clear_with_motion(&hinge,0.0,-MAX_ANGLE_STEP,handle,
+                &colliders,tick,TickMotion{tick,walkers:&remaining,solids:&[]}));
+        }
     }
     #[test]
     fn ge02_door_bundle_binds_every_piece_before_native_allocation() {
