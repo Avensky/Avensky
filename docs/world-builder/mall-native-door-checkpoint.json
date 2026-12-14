@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-stock-20261214T1326Z",
+  "runId": "mall-ge02-room-preflight-20261214T1526Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "mall-ge02-room-preflight-20261214T1526Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-effective-room-preflight",
+    "leaseExpiresAt": "2026-12-14T16:10:00Z",
+    "worktree": "isolated remote PR625 branch; local git DNS and Rust unavailable",
+    "pullRequest": 625
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
