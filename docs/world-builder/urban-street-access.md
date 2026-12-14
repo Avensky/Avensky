@@ -1,5 +1,43 @@
 # U1 street access and parking
 
+## WBE-M1 canvas mode adapter
+
+December 14, 2026. Draft #547 remained open and draft at parent
+`1cad3fbeb4bd4b731d0ec345d73687a864ef123f`. The editor now presents the
+five agreed modes—Land, Connect, Build, Furnish and Review—around the existing
+handlers while the breadcrumb keeps World as the persistent project and area
+context. Existing street kits and Auto Road remain in Connect. Review adds a
+read-only Inspect Items path that searches the current public piece metadata;
+its preview omits placement, so inspecting an item cannot create an object or
+enter undo history. Build and Furnish only regroup existing catalog actions.
+Saved world, group, placement and connection IDs are unchanged.
+
+Changed files:
+
+- `frontend/src/worldBuilder/panels/LayeredWorldEditor.tsx`
+- `frontend/src/worldBuilder/panels/PiecePreview.tsx`
+- `frontend/tests/world-editor-mobile.test.mjs`
+- `docs/world-builder/urban-street-access.md`
+
+Reproduce the source/offline acceptance from `frontend`:
+
+```sh
+node --test --test-concurrency=1 tests/world-editor-mobile.test.mjs
+node --test --test-concurrency=1 tests/street-driveway-details.test.mjs tests/street-access-connections.test.mjs tests/geo-street-access.test.mjs tests/geo-roundabouts.test.mjs
+npx eslint src/worldBuilder/panels/LayeredWorldEditor.tsx src/worldBuilder/panels/PiecePreview.tsx tests/world-editor-mobile.test.mjs
+npx tsc -p tsconfig.app.json --noEmit
+```
+
+All 12 mobile editor subtests and 80 driveway, access and roundabout checks
+passed, with focused ESLint, app TypeScript and diff checks. The editor test
+proves the exact five-mode order, persistent World context, existing Connect
+street entry, read-only Review inspection, unchanged selection/document and
+zero new undo entries. This is source/offline evidence only. Browser WebGL,
+controller, touch, physical-device, native driving, multiplayer and staging
+acceptance remain open. The next owner is the canvas editor integrator: apply
+this adapter to the released immersive-view contract when its merge/deploy
+hold is cleared, then repeat the same saved-draft and physical-input checks.
+
 In a draft, open **Kits → Street access and parking**. Choose the two-lane local street or a four- or six-lane arterial. Place the center at pavement height on level ground. With the magnet enabled, align either end to a matching street or the exposed end of a roundabout approach. Preview before applying. Rotate 180° to move the lot to the other side.
 
 Each group adds 15 editable objects over a 36 m run. Reserve 4.4 m beyond the road edge for the walk and bike track on one side, and 26.8 m on the lot side. The 6.4 m entrance crosses a lowered sidewalk and a level bike track, leads between two rows of four visitor bays and opens onto the rear service alley. Divided streets keep their raised median. Enter from the adjacent carriageway.

@@ -172,6 +172,34 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       assert.deepEqual(layout.getState().doc, before);
     });
 
+    await t.test("five canvas-led modes keep World context persistent and Inspect Items read-only", async () => {
+      const before = await reset(false);
+      const selected = layout.getState().selected;
+      await act(async () => {
+        builder.setState({ doc: null, loadingMap: null });
+        ui.setState({ screen: "main", overlay: "world_builder", isModeLoading: false });
+        root.render(h(LayeredWorldEditor));
+      });
+      assert.deepEqual([...document.querySelectorAll('[role="tab"]')].map(tab => tab.textContent),
+        ["Land", "Connect", "Build", "Furnish", "Review"]);
+      assert.equal(document.querySelector('[role="tab"][aria-selected="true"]'), null,
+        "World remains the location context instead of becoming a sixth mode");
+      assert.equal(document.querySelector(".ww-panel").getAttribute("aria-label"), "World context");
+      await click(document.getElementById("world-tab-connect"));
+      assert.ok(named("Street Kits"));
+      assert.ok(named("Auto Road"));
+      await click(document.getElementById("world-tab-review"));
+      await click("Inspect Items");
+      assert.equal(document.querySelector(".ww-panel-heading h2").textContent, "Inspect Items");
+      assert.ok(document.querySelector('input[aria-label="Search inspect items"]'));
+      assert.ok(document.querySelectorAll(".ww-card-grid .ww-tile").length > 0);
+      assert.equal(named("Place Here"), undefined, "inspection does not enter placement mode");
+      assert.equal(layout.getState().doc, before);
+      assert.equal(layout.getState().selected, selected);
+      assert.equal(layout.getState().placing, null);
+      assert.equal(layout.getState().past.length, 0);
+    });
+
     await t.test("the upper-right map and camera adjustments open only when requested", async () => {
       await reset(false);
       await act(async () => {
@@ -273,7 +301,7 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       assert.equal(layout.getState().tool, "select", "Back removes the rotate gizmo along with its controls");
       await click("Edit Object");
       await click("Object size");
-      await click(document.getElementById("world-tab-generate"));
+      await click(document.getElementById("world-tab-land"));
       assert.equal(layout.getState().tool, "select", "changing the primary section removes the size gizmo");
       await click(document.getElementById("world-tab-build"));
       await click("Structure");
@@ -299,7 +327,8 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       await act(async () => document.activeElement.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Tab", code: "Tab", bubbles: true, cancelable: true })));
       assert.equal(document.activeElement, named("Hide area map"), "Tab wraps inside the map instead of reaching covered inspector controls");
       await route("next_tab");
-      assert.equal(document.querySelector('[role="tab"][aria-selected="true"]').textContent, "World");
+      assert.equal(document.querySelector('[role="tab"][aria-selected="true"]'), null,
+        "the modal map leaves the persistent World context unchanged");
       await route("back");
       assert.equal(document.activeElement, named("Show area map"));
       assert.equal(document.querySelector(".ww-panel").hasAttribute("inert"), false);
