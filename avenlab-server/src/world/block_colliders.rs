@@ -1626,6 +1626,87 @@ mod authored_map_tests {
     }
 
     #[test]
+    fn regional_authored_lifecycle_rejects_late_transition_after_retry() {
+        let file = super::super::regional_manifest::fixture();
+        let layout = file.authored_layout.as_ref().unwrap();
+        let manifest = file.regional_manifest.as_ref().unwrap();
+        let mut indexed_bodies = RigidBodySet::new();
+        let mut indexed_colliders = ColliderSet::new();
+        let indexed_handles = layout.spawn(&mut indexed_bodies,
+            &mut indexed_colliders, [0.0; 3], InteractionGroups::all());
+        let index = AuthoredCollisionIndex::capture(layout, &indexed_handles,
+            &indexed_bodies, &indexed_colliders).unwrap();
+        let reader = |sector: &str| AuthoredLifecycleReader {
+            id: "same-player".into(),
+            sector_ids: vec![sector.into()],
+            actor_sweep: None,
+        };
+
+        let (mut bodies, mut colliders, mut islands, mut joints, mut multibody) =
+            regional_residency_sets();
+        let mut residency = AuthoredObjectResidency::default();
+        let admitted = residency.prepare_lifecycle(&index, manifest, layout,
+            vec![reader("u4-west")], &mut bodies, &mut colliders, &mut islands,
+            &mut joints, &mut multibody, [0.0; 3], InteractionGroups::all())
+            .and_then(|prepared| residency.commit(prepared, &mut bodies,
+                &mut colliders, &mut islands, &mut joints, &mut multibody))
+            .unwrap();
+        assert_eq!((admitted.added, admitted.final_bodies,
+            admitted.final_colliders), (vec![0, 1, 3, 6], 4, 4));
+        let bridge = residency.handle(6).unwrap();
+        let west = residency.handle(1).unwrap();
+        let west_support = fixture_support(&bodies, &colliders, -48.0, 0.0);
+        let bridge_support = fixture_support(&bodies, &colliders, -8.0, -8.0);
+
+        let failed = residency.prepare_lifecycle(&index, manifest, layout,
+            vec![reader("u4-east")], &mut bodies, &mut colliders, &mut islands,
+            &mut joints, &mut multibody, [0.0; 3], InteractionGroups::all())
+            .unwrap();
+        assert_eq!((failed.added.as_slice(), failed.removed.as_slice(),
+            failed.retained.as_slice()),
+            ([4].as_slice(), [0, 1].as_slice(), [3, 6].as_slice()));
+        assert_eq!((bodies.len(), colliders.len()), (5, 5),
+            "a failed payload may leave its collision prewarmed until abort");
+        assert_eq!(residency.handle(1), Some(west));
+        assert_eq!(residency.handle(6), Some(bridge));
+        failed.abort(&mut bodies, &mut colliders, &mut islands, &mut joints,
+            &mut multibody);
+        assert_eq!((bodies.len(), colliders.len()), (4, 4));
+        assert_eq!(fixture_support(&bodies, &colliders, -48.0, 0.0), west_support);
+        assert_eq!(fixture_support(&bodies, &colliders, -8.0, -8.0), bridge_support,
+            "payload failure keeps the same admitted actor support");
+
+        let late = residency.prepare_lifecycle(&index, manifest, layout,
+            vec![reader("u4-east")], &mut bodies, &mut colliders, &mut islands,
+            &mut joints, &mut multibody, [0.0; 3], InteractionGroups::all())
+            .unwrap();
+        let retry = residency.prepare_lifecycle(&index, manifest, layout,
+            vec![reader("u4-east")], &mut bodies, &mut colliders, &mut islands,
+            &mut joints, &mut multibody, [0.0; 3], InteractionGroups::all())
+            .unwrap();
+        assert_eq!((bodies.len(), colliders.len()), (6, 6),
+            "late and retried preparations remain distinct until one commits");
+        let committed = residency.commit(retry, &mut bodies, &mut colliders,
+            &mut islands, &mut joints, &mut multibody).unwrap();
+        assert_eq!((committed.added, committed.removed, committed.retained,
+            committed.final_bodies, committed.final_colliders),
+            (vec![4], vec![0, 1], vec![3, 6], 4, 4));
+        let east = residency.handle(4).unwrap();
+        assert_eq!(residency.handle(6), Some(bridge));
+
+        let error = residency.commit(late, &mut bodies, &mut colliders,
+            &mut islands, &mut joints, &mut multibody).unwrap_err().to_string();
+        assert!(error.contains("stale or damaged"), "unexpected error: {error}");
+        assert_eq!((bodies.len(), colliders.len()), (3, 3));
+        assert_eq!(residency.handle(4), Some(east),
+            "a late completion cannot replace the retried native body");
+        assert_eq!(residency.handle(6), Some(bridge));
+        assert_eq!(residency.references(6), 1);
+        assert_eq!(fixture_support(&bodies, &colliders, -8.0, -8.0), bridge_support,
+            "the shared bridge survives failure, retry and late completion");
+    }
+
+    #[test]
     fn regional_authored_residency_retains_shared_bridge_until_the_final_reader_leaves() {
         let file = super::super::regional_manifest::fixture();
         let layout = file.authored_layout.as_ref().unwrap();

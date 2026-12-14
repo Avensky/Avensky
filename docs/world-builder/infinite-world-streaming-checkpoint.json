@@ -197,11 +197,11 @@
   "scope": "Initial IW0-IW4 program covers existing single-world route and one mall/parking/interior pilot. The separate mall register still requires 23 accepted centers plus its fresh integrated audit.",
   "implementationTreeSha": "b4cc63ad66b14c4dd510f250f82bcc1b1db07743",
   "iw1DraftCheckpoint": {
-    "runId": "iw1-lifecycle-20261214T0700Z",
+    "runId": "iw1-late-retry-20261214T0055-0800",
     "status": "source-implemented-native-ci-pending",
     "branch": "pipeline/world-core-streaming-iw1",
     "pullRequest": 626,
-    "parentRevision": "8bf140661a34bd301519007b3e185e8ead2eb6ce",
+    "parentRevision": "83600a390976ff2986257abcc86c723deac5fd30",
     "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
     "changedArtifacts": [
       "avenlab-server/src/world/block_colliders.rs",
@@ -213,15 +213,18 @@
       "reader, sector and sweep validation completes before any native body allocation",
       "prepare and commit expose elapsed duration beside exact peak and final native body/collider counts",
       "two players separate and rejoin while retaining one shared bridge body and original source-index attribution",
-      "the focused native fixture samples 32 Rapier simulation ticks after the rejoin"
+      "the focused native fixture samples 32 Rapier simulation ticks after the rejoin",
+      "a failed payload abort retains the same admitted player support and shared bridge body",
+      "a retried transition can commit while an older completion is rejected and rolled back without replacing the retry's native body"
     ],
     "verification": {
       "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_authored_lifecycle -- --nocapture",
       "localToolchain": "cargo and rustc unavailable in this workspace",
       "requiredRunner": "existing three-cities-server CI runner",
-      "status": "pending exact-head workflow"
+      "priorExactHead": "83600a390976ff2986257abcc86c723deac5fd30 passed the native regional suite in workflow 49231885913, job 151457484823",
+      "status": "new late-retry regression pending exact-head workflow"
     },
     "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
-    "nextSmallestAction": "Run the exact-head native regional suite, capture the lifecycle timing receipt, then add the first opt-in failed or late-load hold around this adapter without activating installed-world eviction."
+    "nextSmallestAction": "Run the exact-head native regional suite, then bind the opt-in collision lifecycle to the existing server readiness transition without changing production all-spawn behavior."
   }
 }
