@@ -18,14 +18,21 @@ Open **http://localhost:5174**. Choose **Player profile → Continue as guest**.
 
 If you received the transfer bundle, follow its **START-HERE.md** before installing dependencies. Preparing models on first launch takes longer than subsequent launches.
 
-### Build a world or inspect an item
+### Review the world or prepare an update
 
-Open **Garage → World Editor**. **My world** shows your San Diego–Baja drafts;
-click a draft to open it. On private staging, **Inspect items** opens a searchable
-3D library, and **Inspect shopping mall** opens the mall directly. Item previews
-leave the current world unchanged. Older local maps are in **Archive**, which
-also offers **Delete old drafts** after showing the drafts to be removed.
-See the [world editor guide](frontend/src/worldBuilder/README.md#how-to-edit).
+On private staging, open **Garage → World Editor → World updates → Inspect items**
+and select an item. **Inspect shopping mall** opens the mall directly. Inspection
+does not require creating an update, placing an object or saving a world.
+For final driving and walking checks, return to the staging Garage and choose
+**Enter World**. The editor's **Test & Save** checks an authoring session; it is
+not final acceptance of the deployed shared world.
+
+**My world** contains update drafts for the same San Diego–Baja world. Older
+local maps remain recoverable in **Archive**. Follow the
+[single-world checkpoint](docs/world-builder/single-world-staging.md): freeway
+connections and elevations first, railroad expansion afterward, and a planned
+Logan home/garage once its road frontage is established. See the
+[world editor guide](frontend/src/worldBuilder/README.md#prepare-world-updates).
 
 ### Harbor dispatch
 

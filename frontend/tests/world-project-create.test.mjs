@@ -116,17 +116,20 @@ test("the standalone project picker saves drafts independently of WebGL and prev
       }
       assert.ok(predicate(), "standalone editor reached the requested view");
     };
-    const create = () => click(named("Create local draft", document.querySelector("form")));
+    const create = () => {
+      const form = document.querySelector("form");
+      return click(named("Create update draft", form) ?? named("Create local draft", form));
+    };
     const backToProjects = async () => {
       await act(async () => { assert.equal(await actions.returnToWorldProjects(), true); });
-      await waitFor(() => named("Create local draft"));
+      await waitFor(() => named("Create update draft"));
     };
     const archivedTemplate = async name => {
       await click(named("Archive"));
       if (named("Map templates").getAttribute("aria-expanded") !== "true") await click(named("Map templates"));
       await click(named(name));
     };
-    await waitFor(() => named("Create local draft"));
+    await waitFor(() => named("Create update draft"));
     let firstId;
     await t.test("Harbor creates in the ordinary namespace, and quota/security failures retain the form and older drafts", async () => {
       assert.equal(window.canvasLoaded, false, "the picker does not load the 3D canvas");
@@ -207,7 +210,7 @@ test("the standalone project picker saves drafts independently of WebGL and prev
       for (const [id,name] of entries) assert.equal(Boolean(named(name)),![
         "harbor_canal_blue", "harbor_canal_red", "harbor_canal_fleet_classic",
       ].includes(id));
-      await click(named("My world")); await click(named("Create local draft"));
+      await click(named("My world")); await click(named("Create update draft"));
       const field = document.querySelector("form select"), input=document.querySelector("form input");
       const choose = async id => { await act(async () => {field.value=id; field.dispatchEvent(new dom.window.Event("change",{bubbles:true}));}); };
       assert.equal(field.value,"binational_practice");

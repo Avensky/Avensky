@@ -201,16 +201,17 @@ export function WorldProjectsPanel() {
           <span>{worldProjectKindLabel(entry)}{archived ? " · " + (maps.find(map => map.id === entry.mapId)?.name ?? entry.mapId.replaceAll("_", " ")) : " · San Diego–Baja"}</span>
           <small>{worldProjectUpdatedLabel(entry.updatedAt)}</small>
         </span>
-        <span className="ww-project-row-action">Open draft <span aria-hidden="true">↗</span></span>
+        <span className="ww-project-row-action">{archived ? "Open draft" : "Open update"} <span aria-hidden="true">↗</span></span>
       </WorldButton>
       <WorldButton className="ww-project-manage" label={"Details for " + entry.name} onPress={() => manage(entry)}>Manage</WorldButton>
     </article>)}
   </div>;
 
-  const heading = page === "create" ? "Create local draft" : page === "manage" ? "Draft details"
+  const createLabel = template === regionalWorld ? "Create update draft" : "Create local draft";
+  const heading = page === "create" ? createLabel : page === "manage" ? "Draft details"
     : page === "delete" ? "Delete draft?" : page === "clear-archive" ? "Delete old drafts?"
     : tab === "My world" ? "My world" : tab === "Archive" ? "Archived maps" : tab === "Districts" ? "District atlas" : "Inspect items";
-  return <main ref={root} className="game-ui menu-surface world-workspace ww-projects" aria-label="World projects" onKeyDown={keydown} {...press}>
+  return <main ref={root} className="game-ui menu-surface world-workspace ww-projects" aria-label="World updates" onKeyDown={keydown} {...press}>
     <div className="ww-project-backdrop" aria-hidden="true"><img src={regionalCover} alt=""/></div>
     <WorldEditorHeader tabs={tabs} active={tab} change={changeTab} back={back}
       backLabel={page !== "list" ? "Back to " + tab : tab !== "My world" ? "Back to My world" : "Back to Garage"} actions={[]}/>
@@ -224,12 +225,12 @@ export function WorldProjectsPanel() {
         <section className="ww-project-intro" aria-label="World editor overview">
           <p className="ww-project-eyebrow">ONE CONNECTED WORLD</p>
           <h1>San Diego–Baja</h1>
-          <p>Open your world to build. Inspect an item to see how it looks before adding it.</p>
+          <p>Prepare updates to the shared San Diego–Baja world.</p>
           <div className="ww-project-start-actions">
             <WorldButton className="ww-project-cta ww-project-cta-primary" disabled={busy || refreshing || (!overview.primary && !firstTemplate)}
               onPress={() => overview.primary ? open(overview.primary.id) : newProject()}>
-              <Icon name="layers"/><span><strong>{overview.primary ? "Continue building" : "Start building"}</strong>
-                <small>{overview.primary ? overview.primary.name : "Create a San Diego–Baja draft"}</small></span>
+              <Icon name="layers"/><span><strong>{overview.primary ? "Continue update" : "Start an update"}</strong>
+                <small>{overview.primary ? overview.primary.name : "Prepare a San Diego–Baja update"}</small></span>
             </WorldButton>
             {inspectionAvailable && <>
               <WorldButton id="world-inspect-items" className="ww-project-cta" onPress={() => inspect()}>
@@ -246,13 +247,14 @@ export function WorldProjectsPanel() {
           <header className="ww-panel-heading"><small>WORLD EDITOR</small><h2>{heading}</h2></header>
           <div className="ww-project-scroll" inert={busy}>
             {page === "list" && tab === "My world" && <>
-              <div className="ww-project-section-heading"><div><h3>Your drafts</h3><p>Click a draft to open it.</p></div>
-                <WorldButton onPress={() => newProject()} disabled={refreshing || !firstTemplate}>Create local draft</WorldButton></div>
+              <div className="ww-project-section-heading"><div><h3>Update drafts</h3><p>Working copies for changes to the shared world.</p></div>
+                <WorldButton onPress={() => newProject()} disabled={refreshing || !firstTemplate}>Create update draft</WorldButton></div>
               {overview.current.length > 0 ? projectRows(overview.current) : <div className="ww-project-empty">
-                <h3>Start with San Diego–Baja</h3><p>Your drafts for this region will appear here.</p>
+                <h3>Start a San Diego–Baja update</h3><p>Your update drafts will appear here.</p>
                 {!firstTemplate && <p role="status">{catalogStatus || "Loading the regional starting map…"}</p>}
               </div>}
-              <p className="ww-project-save-note"><strong>Drafts are your working copies.</strong> They stay in this browser. In the editor, Test &amp; Save lets you test changes and save to an existing shared world.</p>
+              <p className="ww-project-save-note"><strong>Update drafts stay in this browser.</strong> Test &amp; Save checks your edits in an editor session and can save to an existing shared world.</p>
+              {import.meta.env.MODE === "staging" && <p className="ww-project-save-note">Final walking and driving tests: <strong>Garage → Enter World</strong> on staging.</p>}
               {overview.archived.length > 0 && <WorldButton onPress={() => change("Archive")} className="ww-project-archive-link">
                 View {overview.archived.length} old {overview.archived.length === 1 ? "draft" : "drafts"} in Archive
               </WorldButton>}
@@ -304,15 +306,15 @@ export function WorldProjectsPanel() {
               </select></label>
               <WorldButton expanded={showTestMaps} onPress={toggleTestMaps}>{showTestMaps ? "Hide archived templates" : "Show archived templates"}</WorldButton>
               {template === HARBOR_LOOP_ID || flightTemplate ? <img className="ww-cover" src={HARBOR_LOOP_COVER} alt="Harbor Loop concept artwork"/> : templateMap && <WorldPortraitCard map={templateMap}/>}
-              <label className="ww-field">Draft name<input maxLength={80} value={name} onChange={event => setName(event.target.value)}/></label>
+              <label className="ww-field">{template === regionalWorld ? "Update name" : "Draft name"}<input maxLength={80} value={name} onChange={event => setName(event.target.value)}/></label>
               {usesCityDetail(template) && <TriCityDetailInstall worldId={template}/>}
               {template === TIMES_SQUARE_MAP && <TimesSquareCredit/>}
               {flightTemplate && <p>{flightTemplateMap.desc}</p>}
-              <WorldButton className="ww-project-confirm" onPress={create} disabled={!name.trim() || !templateMap}>Create local draft</WorldButton>
+              <WorldButton className="ww-project-confirm" onPress={create} disabled={!name.trim() || !templateMap}>{createLabel}</WorldButton>
             </form>}
             {page === "manage" && project && <>
               <p className="ww-project-description">{worldProjectKindLabel(project)} · {worldProjectUpdatedLabel(project.updatedAt)}</p>
-              <label className="ww-field">World name<input autoFocus maxLength={80} value={name} onChange={event => setName(event.target.value)}/></label>
+              <label className="ww-field">{project.mapId === regionalWorld ? "Update name" : "Draft name"}<input autoFocus maxLength={80} value={name} onChange={event => setName(event.target.value)}/></label>
               <WorldButton onPress={() => void run(async current => { await renameWorldProject(project.id, name.trim()); if (current()) setPage("list"); }, "Saving name…")} disabled={!name.trim()}>Save Name</WorldButton>
               <WorldButton id="world-project-delete" className="ww-danger" onPress={() => setPage("delete")}>Delete Device Draft</WorldButton>
             </>}

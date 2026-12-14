@@ -606,7 +606,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
             <WorldTile title="Import Layout" onPress={() => file.current?.click()}><Icon name="duplicate"/></WorldTile></div>
           <WorldButton selected={s.wireframe} onPress={() => useLayoutStore.setState({ wireframe: !s.wireframe })}>Collision View</WorldButton>
           <WorldButton onPress={() => { if (doc && source) layoutAction(() => download(source.map_id + "_colliders.json", mapExport({ ...source, authored_layout: doc }))); }}>Export World</WorldButton>
-          <WorldButton onPress={() => { void navigate(returnToWorldProjects); }}>World Projects</WorldButton>
+          <WorldButton onPress={() => { void navigate(returnToWorldProjects); }}>World updates</WorldButton>
         </>}
         {panel === "catalog" && !s.placing && catalog === "tunnels" &&
           <TunnelCatalog pieces={library} search={search} onSearch={setSearch} family={tunnelFamily}

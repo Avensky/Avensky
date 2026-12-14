@@ -20,6 +20,18 @@ Read [AGENTS.md](../AGENTS.md) first. The newer shared-world direction in these 
 
 ## Continuous-world infrastructure priority
 
+The owner's latest [single-world and staging checkpoint](world-builder/single-world-staging.md)
+sets the immediate geography order: connect the shared world's freeways, ramps
+and elevations, then expand railroad/trolley tracks. Preserve the existing
+San Diego–Baja world containing Barrio Logan. Update drafts change that world;
+they are not additional release destinations. Review assets through staging
+Inspect items and accept routes in the same deployed shared world. The Logan
+house/garage is a planned property with a pedestrian connection into the house
+and vehicle doors toward Logan Avenue/Chicano Park; its parcel and elevation
+remain unassigned until the road frontage is verified. Older district/template
+descriptions below are reusable implementation history, not a new rollout of
+separate worlds. Current independent streaming, door and asset claims continue.
+
 The owner reaffirmed the original Infinite City goal on December 13, 2026:
 **one continuous San Diego–Baja world with bounded active regions**. Follow
 [the streaming implementation program](world-builder/infinite-world-streaming.md)

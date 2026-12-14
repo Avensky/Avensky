@@ -286,7 +286,7 @@ function InspectionLibrary({ onClose, embedded = false, initialPieceId }: Stagin
   };
   const content = <>
     <header className="ww-staging-header">
-      <div><h2 id="staging-models-title">Inspect items</h2><p>Select an item to see its model. Inspecting leaves your world unchanged.</p></div>
+      <div><h2 id="staging-models-title">Inspect items</h2><p>Click an item to inspect its model directly. Final walking and driving tests start at staging Garage → Enter World.</p></div>
       <WorldButton id="inspection-close" onPress={onClose} label={embedded ? "Back to My world" : "Close item inspector"}>{embedded ? "My world" : "Close"}</WorldButton>
     </header>
     <div className="ww-staging-content">
