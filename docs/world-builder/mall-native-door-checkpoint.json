@@ -3,12 +3,14 @@
   "runId": "mall-ge02-stock-20261214T1326Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "mall-ge02-sign-20261214T1426Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-inactive-fixed-storefront-sign",
+    "leaseExpiresAt": "2026-12-14T15:05:00Z",
+    "worktree": "isolated existing PR625 connector branch and local /mnt/data/ge02-sign",
+    "pullRequest": 625,
+    "baseHead": "e5f300c5dcb325ebeb488824203712aa12392106",
+    "scope": "Original fixed-tenant sign above measured temporary door; preserve door and all geometry, inactive source recipe only."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
