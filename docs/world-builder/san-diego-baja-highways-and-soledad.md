@@ -2583,3 +2583,46 @@ Run from the Road/GPS tools checkout with the named main revision fetched:
 node --test frontend/scripts/i5-sr905-support-footprint.test.mjs
 node frontend/scripts/i5-sr905-support-footprint.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
 ```
+
+### Disposable I-5/SR-905 receiving-seam fit
+
+Road Integration generated `south-bay-i5-sr905-receiver-fit-v1` on the map from
+main `f786ff72879b2acc134aae3755ae703cfd0e4f34`, against the named
+`south-bay-i5-sr905-control-v1` release. Replacements array SHA-256:
+`09c56630774320a0aaeaee809fdc0ecb1e0ecf05619e0a7b4fc32d20e071c7aa`.
+
+The east receiver's first cross-section now uses both endpoints of the west
+receiver's last cross-section in the disposable fixture. This moves the outer
+edges of the east mouth in plan. Subsequent east rows retain their world
+coordinates. The four ramp corners retain their horizontal coordinates and
+take height from the joined receivers. Both replacements retain their IDs and
+terrain properties. The generator emits only these two objects on stdout.
+
+| Offline measurement | Control | Candidate |
+| --- | ---: | ---: |
+| West/east receiver overlap in plan | 13.470561 m² | 0 m² |
+| Maximum ramp/west height difference on overlap | 128.991 mm | 15.141 mm |
+| Maximum ramp/east height difference on overlap | 43.460 mm | 1.043 mm |
+| Ramp area outside both receivers | 0.000005718 m² | less than 0.00000001 m² |
+
+The west and east sections meet at both endpoints at identical heights. The
+height extrema above include all vertices of the clipped terrain triangles.
+A four-corner ramp still spans a diagonal change in the western pavement.
+Retain ramp support for vehicle testing.
+
+From the road tools checkout with current main and PR history available:
+
+```sh
+node frontend/scripts/i5-sr905-receiver-fit.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 > receiver-fit.json
+node --test frontend/scripts/i5-sr905-{receiver-fit,support-footprint,road-release}.test.mjs
+```
+
+Seven Node tests passed, covering geometry, source binding and the serialized
+fixture. The changes are the receiver-fit tool and its focused test, two
+reused polygon exports in the footprint tool, and this checkpoint.
+Independent Validation can substitute the two named replacements in memory
+in its pinned fixture, retain all surrounding colliders, and compare its
+original seam and wheel-path stations. Check outer-mouth support, GPS export
+and paint after the east edge moves. Native stock-BRZ wheel IDs, chassis
+clearance and forward progression still require a replay. Integrator status
+remains source-only and held from installation.

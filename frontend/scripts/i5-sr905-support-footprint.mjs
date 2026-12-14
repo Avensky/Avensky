@@ -6,14 +6,14 @@ import { terrainIndices } from '../src/worldBuilder/document/terrainGrid.ts';
 
 // Clip in plan coordinates. Heights are measured separately by the wheel-ray probe.
 const side = ([x,z], [u,v], [p,q]) => (u-x)*(q-z) - (v-z)*(p-x);
-function area(points) {
+export function area(points) {
   let twice = 0;
   for (let i = 1; i + 1 < points.length; i++)
     twice += side(points[0], points[i], points[i+1]);
   return Math.abs(twice) / 2;
 }
 
-function intersection(subject, triangle) {
+export function intersection(subject, triangle) {
   const winding = Math.sign(side(...triangle));
   assert.ok(winding, 'degenerate pavement triangle');
   let polygon = subject;
