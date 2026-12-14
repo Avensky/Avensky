@@ -6,8 +6,9 @@ draft PR #626 `d8de3e928ce84002875df9105ef0b1b32b03d1f6`.
 
 `scripts/validation/iw1-native-lifecycle-replay.mjs` pins the server manifest,
 lockfile and five residency/session source files by SHA-256 before invoking
-Rust. It runs the nine `regional_authored_*` fixtures plus the exact two-vehicle
-readiness adapter and requires the authored lifecycle suite's native
+Rust. It runs the nine `regional_authored_*` fixtures, the exact named South
+Bay road-control fixture and the exact two-vehicle readiness adapter. The
+authored lifecycle suite's native
 receipt to report six bodies, six colliders, 32 ticks, separate prepare/commit
 times for join, separation and return, and zero failed/ignored/measured tests.
 The covered target fixtures include vertical deck separation, authoritative
@@ -18,6 +19,12 @@ separately proves two vehicle sweeps become native readers, prewarm approaching
 collision independently of presentation claims, retain support across a
 rejected release and keep a disconnected leased vehicle until final leave.
 Installed all-spawn callers remain outside this opt-in gate.
+
+The road-control filter binds the collision and navigation digests plus stable
+IDs `bi-i5-0-1`, `bi-i5-1-0`, `bi-sr905-west-0`, `bi-sr905-0` and
+`bi-i5-905-ramp-0`. It requires one native ramp body to remain shared across
+two readers, retains it after one reader leaves, creates SR-905 support before
+eviction and recreates the same authored attribution on return.
 
 From the validation checkout, create a clean detached checkout of the target
 revision and run:

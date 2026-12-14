@@ -10,6 +10,8 @@ import {
   parseTestSummary,
   readinessTestFilter,
   readinessTests,
+  roadTestFilter,
+  roadTests,
   targetRevision,
   verifyPinnedSource,
 } from './iw1-native-lifecycle-replay.mjs';
@@ -22,6 +24,7 @@ test('pin the exact World Core lifecycle source before native replay', t => {
   assert.deepEqual(receipt.tests, expectedTests);
   assert.equal(Object.keys(receipt.sourceHashes).length, 7);
   assert.equal(authoredTests.length, 9);
+  assert.deepEqual(roadTests, [roadTestFilter]);
   assert.deepEqual(readinessTests, [readinessTestFilter]);
   t.diagnostic(JSON.stringify(receipt));
 });
@@ -55,6 +58,11 @@ test('parse native residency counts and lifecycle timing separately', () => {
     'test', '--locked', '--release',
     '--manifest-path', 'avenlab-server/Cargo.toml',
     readinessTestFilter, '--', '--nocapture',
+  ]);
+  assert.deepEqual(cargoArguments(roadTestFilter), [
+    'test', '--locked', '--release',
+    '--manifest-path', 'avenlab-server/Cargo.toml',
+    roadTestFilter, '--', '--nocapture',
   ]);
 });
 

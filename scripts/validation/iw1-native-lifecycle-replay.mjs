@@ -22,7 +22,9 @@ export const authoredTests = [
 ];
 export const readinessTestFilter = 'regional_readiness_adapts_two_vehicle_sweeps_to_native_collision_readers';
 export const readinessTests = [readinessTestFilter];
-export const expectedTests = [...authoredTests, ...readinessTests];
+export const roadTestFilter = 'regional_selected_spawn_south_bay_release_resolves_stable_ids_and_holds_shared_ramp_support';
+export const roadTests = [roadTestFilter];
+export const expectedTests = [...authoredTests, ...roadTests, ...readinessTests];
 
 export const sourceHashes = {
   'avenlab-server/Cargo.toml': '143fee507388531cd5ab035374b336bb113909edd91e8a2f32a0a606e5a1cda0',
@@ -62,6 +64,9 @@ export function verifyPinnedSource(repository = '.') {
   });
   for (const name of authoredTests) {
     assert.match(authoredSource, new RegExp(`fn ${name}\\(`), `missing pinned native regression ${name}`);
+  }
+  for (const name of roadTests) {
+    assert.match(authoredSource, new RegExp(`fn ${name}\\(`), `missing pinned road residency regression ${name}`);
   }
   const readinessSource = execFileSync('git', ['-C', repository, 'show',
     `${targetRevision}:avenlab-server/src/world_sessions/regional/tests.rs`], {
@@ -133,6 +138,7 @@ export function runNativeReplay({ checkout, cargo = 'cargo', targetDir } = {}) {
   if (targetDir) environment.CARGO_TARGET_DIR = resolve(targetDir);
   const suites = [
     {name:'authored-lifecycle', filter:authoredTestFilter, expected:authoredTests.length},
+    {name:'south-bay-road-control', filter:roadTestFilter, expected:roadTests.length},
     {name:'readiness-adapter', filter:readinessTestFilter, expected:readinessTests.length},
   ].map(suite => {
     const args = cargoArguments(suite.filter);
