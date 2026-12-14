@@ -318,6 +318,52 @@ impl PreparedInstallation {
         Ok(self.leaf.hinge_pose(&pose))
     }
 
+    /// Inactive room-scoped clearance adapter. The future trusted tick planner
+    /// must supply conservative full-step travel for every walker and solid.
+    /// Read all inputs from the same borrowed room; never accept a second
+    /// caller-supplied collider set or hinge transform. No body or motion is
+    /// mutated here, and this is NOT permission to schedule a real step.
+    fn room_swept_clear(&self, room: &crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, installed: &InstalledFixture, motion: &Motion<'_>,
+        expected_tick: u64, to: Real, walker_bounds: &[(&str, Real)],
+        solid_bounds: &[(ColliderHandle, Real)]) -> anyhow::Result<bool> {
+        let room_label = binding.room_id.to_string();
+        ensure!(room.game.room_id == binding.room_id && room.game.tick == expected_tick
+            && motion.address.room == room_label.as_str()
+            && motion.address.owner == binding.owner_id && motion.address.door == binding.door_id
+            && motion.address.revision == binding.manifest_sha, "stale room sweep address");
+        ensure!(room.physics.active_map_id() == Some(binding.map_id)
+            && room.physics.map_revision() == Some(binding.map_revision),
+            "effective room sweep revision mismatch");
+        let hinge = self.resolve_placement(
+            room.physics.active_map_definition().context("missing effective map")?, binding)?;
+        let bodies = &room.physics.bodies;
+        let colliders = &room.physics.colliders;
+        let handle = installed.motion_collider(&self.leaf, motion, &hinge, bodies, colliders)?;
+        let frame = bodies.get(installed.static_body).context("missing fixture frame")?;
+        let mall = hinge * Isometry::translation(-self.leaf.hinge[0],-self.leaf.hinge[1],-self.leaf.hinge[2]);
+        let translation_error = (frame.position().translation.vector-mall.translation.vector).norm();
+        let rotation_error = frame.position().rotation.angle_to(&mall.rotation);
+        ensure!(translation_error.is_finite() && translation_error <= 1e-4
+            && rotation_error.is_finite() && rotation_error <= 1e-4
+            && frame.colliders().len() == self.static_shapes.len(), "stale fixture frame");
+        // Check the whole exact prepared frame, not just a fixed body handle.
+        for (h, (_, shape)) in frame.colliders().iter().zip(self.static_shapes.iter()) {
+            let c = colliders.get(*h).context("missing fixture frame collider")?;
+            let a = c.shape().as_trimesh().context("wrong frame collider type")?;
+            let b = shape.as_trimesh().context("wrong prepared frame type")?;
+            let distance = (c.position().translation.vector-mall.translation.vector).norm();
+            let angle = c.position().rotation.angle_to(&mall.rotation);
+            ensure!(c.parent() == Some(installed.static_body) && c.is_enabled()
+                && !c.is_sensor() && std::ptr::eq(a,b)
+                && distance.is_finite() && distance <= 1e-4
+                && angle.is_finite() && angle <= 1e-4, "invalid fixture frame collider");
+        }
+        let walkers = collect_room_walkers(room, expected_tick, walker_bounds)?;
+        Ok(self.leaf.swept_clear_with_motion(&hinge, motion.angle, to, handle, colliders,
+            expected_tick, TickMotion { tick: expected_tick, walkers: &walkers, solids: solid_bounds }))
+    }
+
     /// Test-only room preflight. The transport must already have authenticated
     /// actor_id for this connection. A stale member, taxi passenger, wrong map
     /// or replaced effective layout fails before any reach or motion mutation.
@@ -751,6 +797,75 @@ mod tests {
             assert!(leaf.swept_clear_with_motion(&hinge,0.0,-MAX_ANGLE_STEP,handle,
                 &colliders,tick,TickMotion{tick,walkers:&remaining,solids:&[]}));
         }
+    }
+
+    #[test]
+    fn ge02_door_room_sweep_binds_same_room_tick_leaf_and_all_obstacles() {
+        let (m,l) = fixture();
+        let mut room = crate::world_sessions::WorldRuntime::new(7, "binational_practice").unwrap();
+        room.enable_hub();
+        let map = room.physics.active_map_definition().unwrap().clone();
+        let owner_id = "south-bay-plaza-bonita-mall";
+        let owner = map.authored_layout.as_ref().unwrap().objects.iter()
+            .find(|o| o.id == owner_id).unwrap();
+        // Generic synthetic panel and distant triangle frame; no private asset.
+        let frame_shape = SharedShape::trimesh_with_flags(
+            vec![point![8.0,0.0,8.0],point![8.0,2.0,8.0],point![9.0,0.0,8.0]],
+            vec![[0,1,2]], TriMeshFlags::FIX_INTERNAL_EDGES);
+        let prepared = PreparedInstallation {
+            manifest_sha: digest(&m), static_sha: digest(STATIC), door_id: DOOR.into(),
+            original_model_sha: owner.model.as_ref().unwrap().source_sha256.clone(),
+            canonical_size: owner.size, leaf: verified(&m,&l).unwrap(),
+            static_shapes: vec![("walls".into(),frame_shape)],
+        };
+        let revision = room.physics.map_revision().unwrap().to_owned();
+        let binding = RoomBinding { room_id:7,map_id:&map.map_id,map_revision:&revision,
+            owner_id,door_id:DOOR,manifest_sha:&prepared.manifest_sha,static_sha:&prepared.static_sha,
+            stations:[[-0.7,0.025,-0.5],[0.7,0.025,-0.5]] };
+        let hinge = prepared.resolve_placement(&map,&binding).unwrap();
+        let mall = hinge * Isometry::translation(-prepared.leaf.hinge[0],-prepared.leaf.hinge[1],-prepared.leaf.hinge[2]);
+        // This test deliberately isolates a synthetic physics set; never tick
+        // this room or remove the original registered mall in production.
+        room.physics.bodies = RigidBodySet::new();
+        room.physics.colliders = ColliderSet::new();
+        let installed = prepared.install(&prepared.manifest_sha,&prepared.static_sha,&mall,
+            &mut room.physics.bodies,&mut room.physics.colliders,InteractionGroups::all()).unwrap();
+        room.physics.bodies.propagate_modified_body_positions_to_colliders(&mut room.physics.colliders);
+        let tick = room.game.tick;
+        let a = Address{room:"7",owner:owner_id,door:DOOR,revision:&prepared.manifest_sha};
+        let motion = Motion::closed(a);
+        let frame_handle = room.physics.bodies[installed.static_body].colliders()[0];
+        let solid = room.physics.colliders.insert(ColliderBuilder::cuboid(0.1,0.1,0.1)
+            .position(Isometry::translation(hinge.translation.x+10.0,hinge.translation.y,hinge.translation.z)).build());
+        let solids = [(frame_handle,0.0),(solid,0.0)];
+        let far = hinge * point![5.0,0.0,5.0];
+        room.place_test_walker("walker",[far.x,far.y,far.z],true);
+        let walkers = [("walker",0.0)];
+        let clear = |room: &crate::world_sessions::WorldRuntime, binding: &RoomBinding<'_>,
+            installed: &InstalledFixture, tick, walkers: &[(&str,Real)], solids: &[(ColliderHandle,Real)]| {
+            prepared.room_swept_clear(room,binding,installed,&motion,tick,-MAX_ANGLE_STEP,walkers,solids)
+        };
+        assert!(clear(&room,&binding,&installed,tick,&walkers,&solids).unwrap());
+        assert!(clear(&room,&binding,&installed,tick+1,&walkers,&solids).is_err());
+        assert!(clear(&room,&RoomBinding{room_id:8,..binding},&installed,tick,&walkers,&solids).is_err());
+        assert!(clear(&room,&RoomBinding{map_revision:"stale",..binding},&installed,tick,&walkers,&solids).is_err());
+        assert!(clear(&room,&RoomBinding{manifest_sha:"stale",..binding},&installed,tick,&walkers,&solids).is_err());
+        assert!(clear(&room,&binding,&installed,tick,&[],&solids).is_err());
+        assert!(!clear(&room,&binding,&installed,tick,&walkers,&solids[..1]).unwrap());
+        assert!(!clear(&room,&binding,&installed,tick,&walkers,&[(frame_handle,0.0),(solid,20.0)]).unwrap());
+        let near = hinge * point![0.0,0.0,-0.5];
+        room.place_test_walker("retained-peer",[near.x,near.y,near.z],false);
+        assert!(clear(&room,&binding,&installed,tick,&walkers,&solids).is_err());
+        assert!(!clear(&room,&binding,&installed,tick,&[walkers[0],("retained-peer",0.0)],&solids).unwrap());
+        room.hub.as_mut().unwrap().remove("retained-peer");
+        let wrong = InstalledFixture{static_body:installed.static_body,
+            leaf_body:installed.leaf_body,leaf_collider:solid};
+        assert!(clear(&room,&binding,&wrong,tick,&walkers,&solids).is_err());
+        room.physics.colliders[frame_handle].set_sensor(true);
+        assert!(clear(&room,&binding,&installed,tick,&walkers,&solids).is_err());
+        room.physics.colliders[frame_handle].set_sensor(false);
+        assert!(clear(&room,&binding,&installed,tick,&walkers,&solids).unwrap());
+        assert_eq!(motion.angle,0.0);
     }
     #[test]
     fn ge02_door_bundle_binds_every_piece_before_native_allocation() {
