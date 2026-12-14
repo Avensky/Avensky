@@ -41,13 +41,18 @@ export function inventory(shops, assets, registry) {
     const lod = a?.lods.find(row => row.lod === 0);
     assert.ok(lod && /^[0-9a-f]{64}$/.test(lod.sha256) && lod.sha256 === o.model.source_sha256,
       "placement and catalog LOD0 revision differ: " + o.id);
-    if (!resources.has(a.id)) resources.set(a.id, {
-      asset:a.id, lod:0, visualSha256:lod.sha256, collisionDefinitionSha256:hash(JSON.stringify(a.colliders)),
-      // Presence in this finite registry is only a prerequisite for U4 admission.
-      listedInU4Registry:registry.some(r => r.kind === "model" && r.asset === a.id && r.lod === 0 &&
-        r.url === lod.url && r.sha256 === lod.sha256), placements:0,
-    });
+    if (!resources.has(a.id)) {
+      const collisionDefinitionSha256 = hash(JSON.stringify(a.colliders));
+      resources.set(a.id, {
+        asset:a.id, lod:0, visualSha256:lod.sha256, collisionDefinitionSha256,
+        revisionPairSha256:hash(JSON.stringify(["avensky-model-collision-pair-v1", a.id, 0, lod.sha256, collisionDefinitionSha256])),
+        // Presence in this finite registry is only a prerequisite for U4 admission.
+        listedInU4Registry:registry.some(r => r.kind === "model" && r.asset === a.id && r.lod === 0 &&
+          r.url === lod.url && r.sha256 === lod.sha256), placements:0, placementIds:[],
+      });
+    }
     resources.get(a.id).placements++;
+    resources.get(a.id).placementIds.push(o.id);
     const bounds = placementBounds(o, a);
     const cell = p => [Math.floor(p[0]/512), Math.floor(p[2]/512)];
     return { id:o.id, asset:a.id, visible:o.model.visible, collision:o.model.collision, solid:o.solid,
