@@ -29,6 +29,13 @@ test("a disposable apron adds one placement over fitted supports and rejects mis
   assert.throws(()=>run({collisionOverlaySha256:"stale"}), /collision overlay/);
   assert.throws(()=>run({apronSha256:"stale"}), /placement digest/);
   assert.throws(()=>run({sourceSupports:[ids[0],ids[0]]}), /two release supports/);
+  const changedFit = {replacements:[{...fitted, position:[101,3,20]}]};
+  assert.throws(() => apronAssetComparison(source,noPaint,receipt,changedFit,fixture),
+    /fitted support digest/);
+  const missingSupportWorld = structuredClone(source);
+  missingSupportWorld.authored_layout.objects = missingSupportWorld.authored_layout.objects.filter(o => o.id !== ids[1]);
+  assert.throws(() => apronAssetComparison(missingSupportWorld,noPaint,receipt,fit,fixture),
+    /source supports/);
   const ghost = {...apron, solid:false};
   assert.throws(()=>run({apron:ghost,apronSha256:hash(ghost)}), /firm apron collision/);
 });

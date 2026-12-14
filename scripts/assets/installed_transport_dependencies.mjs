@@ -523,6 +523,7 @@ export function profiledLaneAssets(receipt, fit, profile) {
 export function apronAssetComparison(world, cityRoadPaint, receipt, fit, fixture) {
   assert.equal(fixture.revision, receipt.worldRevision, "apron world revision");
   assert.equal(fixture.collisionOverlaySha256, receipt.candidateSha256, "apron collision overlay");
+  assert.equal(digest(fit.replacements), receipt.candidateSha256, "fitted support digest");
   assert.equal(fixture.navigationOverlaySha256, receipt.profiledNavigation.navigationOverlaySha256, "apron navigation overlay");
   const apron = fixture.apron;
   assert.equal(digest(apron), fixture.apronSha256, "apron placement digest");
@@ -535,6 +536,8 @@ export function apronAssetComparison(world, cityRoadPaint, receipt, fit, fixture
   assert.ok(!objects.some(o => o.id === apron.id), "apron ID already installed");
   const fitted = new Map(fit.replacements.map(o => [o.id, o]));
   const supports = objects.filter(o => ids.has(o.id)).map(o => fitted.get(o.id) ?? o);
+  assert.ok(supports.length === ids.size && new Set(supports.map(o => o.id)).size === ids.size,
+    "expected both source supports exactly once");
   const spec = {id:fixture.fixtureId, label:"Exit transition study", kind:"ramp", requiredRoles:[]};
   const before = routeReceipt(supports, spec, cityRoadPaint);
   const after = routeReceipt([...supports, apron], spec, cityRoadPaint);

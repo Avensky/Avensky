@@ -1323,3 +1323,35 @@ Changed files are this checkpoint, the transport dependency script and its
 focused test. Independent Validation can compare the receipt on these inputs.
 Road Integration owns the revised exit footprint before native replay. The
 playable-block capture operator retains the cold/warm frame and texture check.
+
+### Outer shoulder resource handoff
+
+The disposable `south-bay-i5-sr905-outer-shoulder-v1` is a footprint study
+beside through lane 3602. Its road and movement fields reference the exit
+under study. Road Integration retains the route and native clearance gate.
+
+From Assets parent `2247355e8eb017b3f1ff90b672aec547d8bfb2e7`, use the
+preceding reproduction with road commit `d875f4120e3ff4b09f2ec7bcdcb266a190087437`
+and the same world commit. After generating the receiver and profile, run:
+
+```sh
+node "$review/frontend/scripts/i5-sr905-transition-apron.mjs" "$world" --outer-shoulder > "$review/shoulder.json"
+node scripts/assets/installed_transport_dependencies.mjs --receiver \
+  "$review/frontend/tests/fixtures/i5-sr905-road-release.json" "$review/receiver-fit.json" \
+  "$review/profiled-navigation.json" "$review/shoulder.json" > "$review/shoulder-assets.json"
+sha256sum "$review/shoulder-assets.json"
+```
+
+The two supports and shoulder yield three placement visuals, three collider
+definitions, two generated paint definitions and twelve authored terrain
+triangles. The shoulder's visual digest is
+`4cdbc75956df154fed3f65537b2942b218621d2d4ee537d56c85056f8b296365`
+and its collider digest is
+`56a2f136c5c7c00b93154c8ea44ba807d0dc364ac076d400884adec95322e646`.
+Independent Validation can reproduce the offline receipt
+`2296a7af8115aad2f9c466a1b2bb70a7a8884c6e651ff7fd1ff00134feafd37f`.
+The standalone comparator now verifies the supplied fitted geometry against
+the receipt and requires both source IDs exactly once. A shifted fit reproduced
+a false acceptance on the parent. The focused transport and Horton suites
+passed all 20 tests on Node 24.24.0. The capture operator owns the pending
+paired frame and texture measurements.
