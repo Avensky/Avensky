@@ -3,12 +3,19 @@
   "runId": "ge02-retirement-fence-20261215T1728Z",
   "baseRevision": "259e3605868940257bc5a08dbaf5889f42a45e78",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-receiver-retirement-20261215T1827Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-retired-receiver-fence",
+    "leaseExpiresAt": "2026-12-15T19:10:00Z",
+    "worktree": "isolated existing remote draft PR625; local Git DNS unavailable",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "fdb6d0b47a1b970c4aa9b958b1d1d99615e2d4fa",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Return exact successful isolated retirement receipt; terminal receiver fence and queued full/compact old-generation regression. No live wire, eviction or activation."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -2614,6 +2621,22 @@
       "The old fixture snapshot cache is invalidated, not already queued remote outbox frames. A retirement control message/acknowledged generation boundary remains open.",
       "Local cargo/rustc absent and Git DNS failed; source readback only. CI must compile and run the new fixture. No real candidate frame motion, installed traversal, dynamic vehicle sweep or staging gameplay acceptance.",
       "Current main map, both validators and report/partition source blobs checked against prior audited sources; legacy placement helper not rebenchmarked and native costs not measured. No private source uploaded, no scope or acceptance changes."
-    ]
+    ],
+    "verifiedCI": {
+      "head": "fdb6d0b47a1b970c4aa9b958b1d1d99615e2d4fa",
+      "runs": [
+        49603257870,
+        49603257577,
+        49603257578,
+        49603257572
+      ],
+      "allFourWorkflows": "success",
+      "nativeJob": 152752295222,
+      "focused": "success",
+      "nativeToThreeJs": "success",
+      "coastal": "success",
+      "regional": "success",
+      "placementJob": 152752295627
+    }
   }
 }
