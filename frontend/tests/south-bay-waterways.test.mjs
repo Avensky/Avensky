@@ -1,0 +1,215 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import {terrainIndices} from '../src/worldBuilder/document/terrainGrid.ts';
+import {excavationRun} from '../src/worldBuilder/generation/excavationProfile.ts';
+
+import {bayFleet,bayPose} from '../src/world/southBayFleet.ts';
+import fleetChart from '../../avenlab-server/src/assets/south-bay-fleet.json' with {type:'json'};
+
+const installed = new URL('../../avenlab-server/src/assets/blocks/binational_practice_colliders.json', import.meta.url);
+const objects = JSON.parse(readFileSync(process.env.AVENSKY_COLLIDER_MAP ?? installed, 'utf8')).authored_layout.objects;
+
+function world(o,p) {
+  const theta = o.yaw * Math.PI / 180, cos = Math.cos(theta), sin = Math.sin(theta);
+  const [x,y,z] = p.map((n,i) => n * o.size[i]);
+  return [o.position[0]+x*cos+z*sin, o.position[1]+y, o.position[2]-x*sin+z*cos];
+}
+
+// Sample the installed, rounded triangles, using the same diagonal as the native collider.
+function terrainSampler(members) {
+  const buckets = new Map();
+  for (const obj of members) {
+    if (!obj.terrain) continue;
+    const grid = obj.terrain, pts = grid.points.map(p=>world(obj,p)), indices = terrainIndices(grid);
+    for (let k=0; k<indices.length; k+=3) {
+      const [a,b,c] = indices.slice(k,k+3).map(i=>pts[i]);
+      const ux=b[0]-a[0], uz=b[2]-a[2], vx=c[0]-a[0], vz=c[2]-a[2], det=ux*vz-vx*uz;
+      if (Math.abs(det)<1e-9) continue;
+      const face={id:obj.id,a,b,c,ux,uz,vx,vz,det};
+      const xs=[a[0],b[0],c[0]], zs=[a[2],b[2],c[2]];
+      for(let i=Math.floor(Math.min(...xs)/64); i<=Math.floor(Math.max(...xs)/64); i++)
+        for(let j=Math.floor(Math.min(...zs)/64); j<=Math.floor(Math.max(...zs)/64); j++){
+          const key=i+','+j; if(!buckets.has(key)) buckets.set(key,[]); buckets.get(key).push(face);
+        }
+    }
+  }
+  return (x,z) => {
+    const hits=[];
+    for(const {id,a,b,c,ux,uz,vx,vz,det} of buckets.get(Math.floor(x/64)+','+Math.floor(z/64))??[]) {
+      const u=((x-a[0])*vz-(z-a[2])*vx)/det, v=(ux*(z-a[2])-uz*(x-a[0]))/det;
+      if(u>=-1e-6 && v>=-1e-6 && u+v<=1+1e-6) hits.push({id,y:a[1]+u*(b[1]-a[1])+v*(c[1]-a[1])});
+    }
+    return hits;
+  };
+}
+
+const land = terrainSampler(objects.filter(o=>o.solid && ['grass','dirt','sand'].includes(o.terrain?.surface)));
+const paved = terrainSampler(objects.filter(o=>o.solid && o.terrain?.surface==='firm'));
+const lerp=(a,b,t)=>a.map((n,i)=>n+t*(b[i]-n));
+const gap=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+
+function numberedRoad(prefix) {
+  return objects.filter(o=>o.id.startsWith(prefix) && /^\d+$/.test(o.id.slice(prefix.length)))
+    .sort((a,b)=>Number(a.id.slice(prefix.length))-Number(b.id.slice(prefix.length)))
+    .map(o=>{
+      assert.ok(o.solid, o.id+' must support vehicles');
+      const run=excavationRun(o);
+      assert.ok(run, o.id+' needs a physical floor');
+      assert.ok(run.width>=4.4, o.id+' driving width '+run.width);
+      return {...run,id:o.id};
+    });
+}
+
+function orderedRuns(segments) {
+  assert.ok(segments.length>2,'Tunnel floor segments missing');
+  // Native slabs can use either yaw convention. Use measured endpoints to orient
+  // each piece, requiring full 3-D continuity, including the over/under crossing.
+  const [first,second]=segments;
+  const nearestNext=p=>Math.min(gap(p,second.a),gap(p,second.b));
+  const chain=[nearestNext(first.a)<nearestNext(first.b)?{...first,a:first.b,b:first.a}:first];
+  for(const s of segments.slice(1)){
+    const prev=chain.at(-1).b, flip=gap(prev,s.b)<gap(prev,s.a);
+    const next=flip?{...s,a:s.b,b:s.a}:s;
+    assert.ok(gap(prev,next.a)<.08,next.id+' floor join '+gap(prev,next.a)+' m');
+    chain.push(next);
+  }
+  return chain;
+}
+
+test('the occupied road and a complete vehicle fit through both bay tunnel alignments',t=>{
+  const transit=orderedRuns(numberedRoad('south-bay-tube-road-'));
+  const race=orderedRuns(numberedRoad('south-bay-glass-run-road-'));
+  assert.ok(gap(race.at(-1).b,race[0].a)<.08,'Race course must close on the same deck');
+  const endpoints=[transit[0].a,transit.at(-1).b];
+  const neighbors=endpoints.map(([x,y,z])=>paved(x,z).filter(p=>Math.abs(p.y-y)<.15).map(p=>p.id));
+  assert.ok(neighbors.some(h=>h.some(id=>id.startsWith('bay-strand-'))),'Western portal must touch the original Strand pavement');
+  assert.ok(neighbors.some(h=>h.some(id=>id.startsWith('south-bay-street-'))),'Eastern portal must touch National City pavement');
+  assert.ok(transit.some(s=>s.b[1]<-5),'Public tunnel must pass below bay water');
+  assert.ok(race.some(s=>s.b[1]<-5)&&race.some(s=>s.b[1]>2),'Race needs submerged and elevated sections');
+  let samples=0;
+  for(const s of [...race,...transit]){
+    const dx=s.b[0]-s.a[0], dz=s.b[2]-s.a[2], length=Math.hypot(dx,dz);
+    assert.ok(Math.abs(s.b[1]-s.a[1])<=length*.18+.001, s.id+' exceeds 18% driving grade');
+    const steps=Math.max(1,Math.ceil(length/2));
+    for(let i=0;i<=steps;i++){
+      const [cx,y,cz]=lerp(s.a,s.b,i/steps);
+      for(const lateral of [-1,0,1]){
+        const x=cx+lateral*dz/length,z=cz-lateral*dx/length;
+        const conflict=land(x,z).find(p=>p.y>y+.13 && p.y<y+2.1);
+        assert.ok(!conflict, s.id+' vehicle overlaps '+JSON.stringify(conflict)+' at '+[x,y,z].map(n=>n.toFixed(2)));
+        samples++;
+      }
+    }
+  }
+  t.diagnostic(samples+' vehicle-envelope samples across both physical courses');
+});
+
+function waterPlane(o) {
+  const yaw=o.yaw*Math.PI/180,cos=Math.cos(yaw),sin=Math.sin(yaw);
+  return (x,z)=>{
+    const dx=x-o.position[0],dz=z-o.position[2];
+    const u=(dx*cos-dz*sin)/o.size[0],v=(dx*sin+dz*cos)/o.size[2];
+    return o.parts.some(p=>p.shape==='box' && p.solid===false &&
+      Math.abs(u-p.position[0])<=p.size[0]/2+.00001 &&
+      Math.abs(v-p.position[2])<=p.size[2]/2+.00001 &&
+      Math.abs(o.position[1]+(p.position[1]+p.size[1]/2)*o.size[1])<.04);
+  };
+}
+
+// Independent, in-world navigation landmarks. A 20 m fairway must stay wet
+// from the marina entrance, under both freeways and the railway, to inland water.
+const fairway=[[215,947],[266,947],[340,936],[412,913],[516,844],[638,745],[790,643],[950,551],[1120,490],[1300,467],[1500,480],[1660,449]];
+test('the river retains a continuous wetted fairway and the bed clears a small-boat keel',t=>{
+  const waters=objects.filter(o=>o.piece==='coastal-water-visual' && !o.solid).map(waterPlane);
+  let samples=0, shallowest=-Infinity;
+  for(let j=1;j<fairway.length;j++) {
+    const a=fairway[j-1], b=fairway[j];
+    const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),steps=Math.ceil(length/3);
+    for(let i=0;i<=steps;i++){
+      const [cx,cz]=lerp(a,b,i/steps);
+      for(const offset of [-10,-5,0,5,10]){
+        const x=cx-offset*dz/length,z=cz+offset*dx/length;
+        assert.ok(waters.some(wet=>wet(x,z)), 'Dry water mesh at '+[x,z].map(n=>n.toFixed(2)));
+        const terrain=land(x,z);
+        assert.ok(terrain.length,'Missing riverbed at '+[x,z]);
+        const top=Math.max(...terrain.map(p=>p.y));
+        assert.ok(top<=-2,'Emergent riverbed/blockage '+JSON.stringify(terrain)+' at '+[x,z]);
+        shallowest=Math.max(shallowest,top); samples++;
+      }
+    }
+  }
+  t.diagnostic(samples+' independent transverse samples; shallowest bed '+shallowest.toFixed(2)+' m');
+});
+
+test('salt pond dikes have a dry usable crown and meet the existing Imperial Beach road',()=>{
+  const dikes=objects.filter(o=>o.id.startsWith('south-bay-coast-salt-') && o.terrain?.columns===4);
+  assert.ok(dikes.length>=2,'Salt pond routes are missing');
+  const palm=objects.filter(o=>o.id.startsWith('bin-ib-palm-') && o.piece==='excavated-road');
+  function meetsPalm([x,y,z]) {
+    for (const o of palm) {
+      const yaw=o.yaw*Math.PI/180,dx=x-o.position[0],dz=z-o.position[2];
+      const u=(dx*Math.cos(yaw)-dz*Math.sin(yaw))/o.size[0], v=(dx*Math.sin(yaw)+dz*Math.cos(yaw))/o.size[2];
+      const floor=o.parts[0],du=u-floor.position[0];
+      if(Math.abs(du)>floor.size[0]/2 || Math.abs(v-floor.position[2])>floor.size[2]/2) continue;
+      const surface=o.position[1]+o.size[1]*(floor.position[1]+floor.size[1]/2+du*(floor.rise??0)/floor.size[0]);
+      if(Math.abs(surface-y)<.15)return true;
+    }
+    return false;
+  }
+  let roadContact=false;
+  for(const o of dikes){
+    assert.ok(o.solid && o.terrain.surface==='dirt',o.id+' requires a physical dirt surface');
+    const pts=o.terrain.points.map(p=>world(o,p));
+    for(let i=0;i<pts.length;i+=4){
+      const left=pts[i+1],right=pts[i+2];
+      assert.ok(Math.min(left[1],right[1])>.12,o.id+' submerged wheel path');
+      assert.ok(Math.hypot(right[0]-left[0],right[2]-left[2])>=4.2,o.id+' too narrow for a vehicle');
+      for(const p of [left,lerp(left,right,.5),right]){
+        roadContact ||= meetsPalm(p);
+      }
+    }
+  }
+  assert.ok(roadContact, 'Salt dikes require a physical approach to Palm Avenue at pavement elevation');
+});
+
+test('the wide Coronado headland tapers to a Strand with water on both sides',()=>{
+  const ground=(x,z)=>Math.max(...land(x,z).map(p=>p.y));
+  for(let x=-500;x<=-150;x+=25)assert.ok(ground(x,260)>.2,'Headland gap at '+x);
+  const strand=objects.find(o=>o.id==='bay-strand-0');
+  assert.ok(strand,'Silver Strand road missing');
+  const points=strand.terrain.points.map(p=>world(strand,p));
+  // The original Strand centerline anchors the width check. Pick the first
+  // middle-of-road cross-section near z=600 and sample across its actual normal.
+  const rows=[];
+  for(let i=0;i<points.length;i+=2)rows.push([points[i],points[i+1]]);
+  const [a,b]=rows.sort((l,r)=>Math.abs((l[0][2]+l[1][2])/2-600)-Math.abs((r[0][2]+r[1][2])/2-600))[0];
+  const [cx,y,cz]=lerp(a,b,.5),w=Math.hypot(b[0]-a[0],b[2]-a[2]),nx=(b[0]-a[0])/w,nz=(b[2]-a[2])/w;
+  assert.ok(ground(cx,cz)>.1 && ground(cx,cz)<=y+.03,'Strand road must stay above its shore base');
+  for(const d of [-100,100])assert.ok(ground(cx+d*nx,cz+d*nz)<-.1,'Strand is cut off from water on one side');
+});
+test('every vessel completes a lap in wet water deep enough for its installed hull',t=>{
+  const waters=objects.filter(o=>o.piece==='coastal-water-visual' && !o.solid).map(waterPlane);
+  assert.ok(bayFleet.length>=4, 'Naval, cruise, container and fishing traffic must be represented');
+  for(const vessel of bayFleet){
+    const hull=objects.find(o=>o.id===vessel.id && o.piece===vessel.piece);
+    assert.ok(hull,vessel.id+' missing from installed world');
+    const start=bayPose(vessel,0),period=fleetChart.courses[vessel.course].period;
+    let shallowest=-Infinity;
+    for(let step=0;step<360;step++){
+      const pose=bayPose(vessel,period*step/360);
+      const cx=hull.position[0]+pose.x-start.x,cz=hull.position[2]+pose.z-start.z;
+      const yaw=hull.yaw*Math.PI/180+pose.yaw-start.yaw,cos=Math.cos(yaw),sin=Math.sin(yaw);
+      for(const u of [-.5,0,.5])for(const v of [-.5,0,.5]){
+        const x=cx+u*hull.size[0]*cos+v*hull.size[2]*sin,z=cz-u*hull.size[0]*sin+v*hull.size[2]*cos;
+        assert.ok(waters.some(wet=>wet(x,z)),vessel.id+' left the water at '+[x,z]);
+        const heights=land(x,z);
+        assert.ok(heights.length, vessel.id+' sailing off the authored sea bed');
+        const bed=Math.max(...heights.map(h=>h.y));
+        assert.ok(bed<hull.position[1]-.2, vessel.id+' grounds at '+[x,z]+' bed '+bed);
+        shallowest=Math.max(shallowest,bed);
+      }
+    }
+    t.diagnostic(vessel.id+' shallowest sampled hull footprint '+shallowest.toFixed(2)+' m');
+  }
+});

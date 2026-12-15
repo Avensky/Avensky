@@ -8,7 +8,7 @@ use super::model_colliders::ModelPlacement;
 use super::background_vehicles::VehiclePlacement;
 
 pub(super) const MAX_LAYOUT_SHAPES: usize = 20_480;
-const REGIONAL_LAYOUT_SHAPES: usize = 28_672;
+const REGIONAL_LAYOUT_SHAPES: usize = 30_720;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct AuthoredLayout {

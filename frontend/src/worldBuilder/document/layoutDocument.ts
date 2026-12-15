@@ -395,7 +395,7 @@ export function layoutShapeCount(objects: LayoutObject[], fitted = railCount(obj
 /** Full regional authoring documents are streamed in sectors. Ordinary layouts keep their existing bound. */
 export function layoutShapeLimit(layout: {map_id?: unknown; base?: unknown; repeat?: unknown}): number {
   return layout.map_id === "binational_practice" && layout.base === "replace" && layout.repeat === false
-    ? 28672 : MAX_LAYOUT_PARTS;
+    ? 30720 : MAX_LAYOUT_PARTS;
 }
 export function parseLayout(value: unknown, mapId?: string): WorldLayout {
   const doc = object(value);

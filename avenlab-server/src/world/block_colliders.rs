@@ -678,6 +678,15 @@ mod authored_map_tests {
     }
 
     #[test]
+    fn larger_regional_shape_budget_requires_an_installed_source() {
+        let bytes = include_bytes!("../assets/blocks/binational_practice_colliders.json");
+        let doc: BlockColliderFile = serde_json::from_slice(bytes).unwrap();
+        let ordinary = validate_block_collider_file(doc.clone()).err().expect("direct submissions remain bounded");
+        assert!(ordinary.to_string().contains("shape budget") || ordinary.to_string().contains("20480 shapes"));
+        validate_block_collider_source(doc, true).expect("installed regional world fits its own limit");
+    }
+
+    #[test]
     fn endless_city_has_one_solid_carrier_and_no_water_floor() {
         let file:BlockColliderFile=serde_json::from_str(include_str!("../assets/blocks/streaming_endless_city_colliders.json")).unwrap();
         let file=validate_block_collider_file(file).unwrap();

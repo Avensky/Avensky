@@ -181,7 +181,74 @@ function bridgeSoffits(objects,out) {
       [box([0,.47,-.27],[.8,.94,.22]),box([0,.47,.27],[.8,.94,.22]),box([0,.97,0],[1,.06,1])]));
   }
 }
+function clearanceFaces(objects) {
+  const faces=[],record=(p,clearance)=>{
+    const xs=p.map(v=>v[0]),zs=p.map(v=>v[2]);
+    faces.push({p,clearance,x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)});
+  };
+  for(const o of objects){
+    if(o.terrain?.columns!==2||o.terrain.surface!=='firm')continue;
+    const points=o.terrain.points.map(p=>worldRow(o,p));
+    for(let i=0;i+3<points.length;i+=2){
+      record([points[i],points[i+2],points[i+1]],4.6);record([points[i+1],points[i+2],points[i+3]],4.6);
+    }
+  }
+  const rows=riverRailReservation.map(([x,y,z],i,all)=>{
+    const a=all[Math.max(0,i-1)],b=all[Math.min(all.length-1,i+1)];
+    const dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz);
+    return [-5,5].map(f=>[x+f*dz/length,y,z-f*dx/length]);
+  });
+  for(let i=1;i<rows.length;i++){
+    const [a,b]=rows[i-1],[c,d]=rows[i];record([a,c,b],6);record([b,c,d],6);
+  }
+  return faces;
+}
+// Clip a traffic triangle against the rectangular bearing footprint. Its affine
+// elevation can enter the vehicle envelope only if its clipped height range overlaps.
+function blocked(faces,o){
+  const angle=o.yaw*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+  const [cx,cy,cz]=o.position,[sx,sy,sz]=o.size;
+  const hx=(Math.abs(c)*sx+Math.abs(s)*sz)/2,hz=(Math.abs(s)*sx+Math.abs(c)*sz)/2;
+  for(const f of faces){
+    if(cx+hx<f.x0||cx-hx>f.x1||cz+hz<f.z0||cz-hz>f.z1)continue;
+    let poly=f.p.map(([x,y,z])=>[(x-cx)*c-(z-cz)*s,y,(x-cx)*s+(z-cz)*c]);
+    for(const [k,sign,half] of [[0,1,sx/2],[0,-1,sx/2],[2,1,sz/2],[2,-1,sz/2]]){
+      const next=[];
+      for(let i=0;i<poly.length;i++){
+        const p=poly[i],q=poly[(i+1)%poly.length],dp=half-sign*p[k],dq=half-sign*q[k];
+        if(dp>=0)next.push(p);
+        if((dp>=0)!==(dq>=0)){const t=dp/(dp-dq);next.push(p.map((n,j)=>n+t*(q[j]-n)));}
+      }
+      poly=next;if(!poly.length)break;
+    }
+    if(poly.length){
+      const ys=poly.map(p=>p[1]);
+      if(cy+sy>Math.min(...ys)+.035 && cy<Math.max(...ys)+f.clearance)return true;
+    }
+  }
+  return false;
+}
+function selectPortal(o,foot,top,faces){
+  const signDistance=(o.position[0]-foot.x)*foot.nx+(o.position[2]-foot.z)*foot.nz;
+  const angle=Math.atan2(-foot.nz,foot.nx)*180/Math.PI,capDepth=.75,base=-7.5;
+  const point=(d,level)=>[foot.x+foot.nx*d,level,foot.z+foot.nz*d];
+  for(const half of [15.7,19,24,28]){
+    // A centered portal gives the broadest support. At adjoining flyovers use
+    // a cantilever under the same bearing and put the column on its open side.
+    for(const legs of [[-half,half],[signDistance>=0?half:-half],[signDistance>=0?-half:half]]){
+      const left=Math.min(signDistance-1.35,...legs.map(v=>v-.9)),right=Math.max(signDistance+1.35,...legs.map(v=>v+.9));
+      const cap=piece('cap-'+o.id,'River crossing · crosshead',point((left+right)/2,top-capDepth),[right-left,capDepth,1.9],angle,'#aea99b');
+      const columns=legs.map(d=>piece('pier-'+o.id+'-'+(d<0?'a':'b'),'River crossing · reinforced column',
+        point(d,base),[1.8,top-capDepth-base,1.8],angle,'#b9af98'));
+      if(![cap,...columns].some(p=>blocked(faces,p)))return [cap,...columns];
+    }
+  }
+  // At a dense crossing the next existing bents carry this longer clear span.
+  return [];
+}
+
 function reroutePiers(objects){
+  const faces=clearanceFaces(objects);
   const result=[];
   for(const o of objects){
     if(o.piece!=='bridge-support'){result.push(o);continue;}
@@ -191,13 +258,7 @@ function reroutePiers(objects){
       const bottom=Math.min(-7.5,y);
       result.push({...o,position:[x,bottom,z],size:[o.size[0],top-bottom,o.size[2]]});continue;
     }
-    const half=15.7,capDepth=.82,angle=Math.atan2(-foot.nz,foot.nx)*180/Math.PI;
-    // Both legs sit outside the 20 m navigable opening. Keep the head at its
-    // original bearing elevation and span across the boat route transversely.
-    result.push(piece('cap-'+o.id,'River crossing · portal crosshead',[foot.x,top-capDepth,foot.z],
-      [2*half+1.9,capDepth,1.9],angle,'#aea99b'));
-    for(const sign of [-1,1])result.push(piece('pier-'+o.id+'-'+(sign<0?'a':'b'),'River crossing · reinforced column',
-      [foot.x+sign*half*foot.nx,-7.5,foot.z+sign*half*foot.nz],[1.8,top-capDepth+7.5,1.8],angle,'#b9af98'));
+    result.push(...selectPortal(o,foot,top,faces));
   }
   return result;
 }

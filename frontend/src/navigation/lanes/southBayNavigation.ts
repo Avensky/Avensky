@@ -94,6 +94,9 @@ export function southBayMovementAllowed(a: SouthBayLaneIdentity | undefined,
   if (!a || !b) {
     const own = a ?? b!;
     const external = a ? toRoad : fromRoad;
+    // The public cross-bay tunnel meets the retained Sweetwater Road row.
+    // Only that surface-street socket admits this external road in either direction.
+    if(external==="south-bay-tube-road-23" && (own.edge==="street-22:forward" || own.edge==="street-22:reverse"))return true;
     return own.externalRoadPrefixes.some(prefix => external.startsWith(prefix));
   }
   if (a.edge !== b.edge && !movements.has(a.edge + "\n" + b.edge)) return false;

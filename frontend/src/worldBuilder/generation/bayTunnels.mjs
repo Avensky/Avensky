@@ -10,16 +10,18 @@ function roadPoint(layout,id,z) {
   const o=layout.objects.find(o=>o.id===id);
   if(!o?.terrain || o.terrain.columns!==2 || o.yaw!==0) throw Error("Missing road socket "+id);
   const p=o.terrain.points, at=i=>p[i].map((v,k)=>o.position[k]+(v+p[i+1][k])*.5*o.size[k]);
-  for(let i=0;i+3<p.length;i+=2){
-    const a=at(i),b=at(i+2);
-    if((a[2]-z)*(b[2]-z)<=0 && a[2]!==b[2])return mix(a,b,(z-a[2])/(b[2]-a[2]));
+  // Regional roads only allow GPS turns at a physical row socket.
+  let best=at(2);
+  for(let i=2;i+3<p.length;i+=2){
+    const point=at(i);if(Math.abs(point[2]-z)<Math.abs(best[2]-z))best=point;
   }
-  throw Error("Road no longer reaches bay tunnel socket "+id);
+  if(Math.abs(best[2]-z)>22)throw Error("Road no longer reaches bay tunnel socket "+id);
+  return best;
 }
 
 function slab(id,name,piece,a,b,width,height,base,overlap=0) {
-  const length=distance(a,b), delta=b[1]-a[1], ySize=Math.max(height,Math.abs(delta)/3.8,.1);
-  const span=length+overlap, rise=delta*span/length/ySize;
+  const length=distance(a,b), delta=b[1]-a[1], span=length+overlap;
+  const ySize=Math.max(height,Math.abs(delta)*span/length/3.8,.1), rise=delta*span/length/ySize;
   return {id,name,piece,position:[(a[0]+b[0])/2,(a[1]+b[1])/2+base,(a[2]+b[2])/2],
     size:[span,ySize,width],yaw:-Math.atan2(b[2]-a[2],b[0]-a[0])*180/Math.PI,
     color:piece==="excavated-road"?"#4e565c":"#70838a",locked:false,solid:true,

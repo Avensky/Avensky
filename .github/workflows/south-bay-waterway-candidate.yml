@@ -23,7 +23,19 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci --prefer-offline
-      - run: node scripts/build-binational-practice.mjs
+      - name: Generate the native world with schema diagnostics
+        run: |
+          trap 'git restore -- frontend/src/worldBuilder/document/layoutDocument.ts' EXIT
+          python3 - <<'PY'
+          from pathlib import Path
+          target = Path("frontend/src/worldBuilder/document/layoutDocument.ts")
+          old = 'throw Error("Invalid piece shape");'
+          new = 'throw Error("Invalid piece shape in "+item.id+": "+JSON.stringify(part));'
+          source = target.read_text()
+          if source.count(old) != 1: raise ValueError("Cannot instrument shape diagnostics")
+          target.write_text(source.replace(old, new))
+          PY
+          node scripts/build-binational-practice.mjs
       - run: node scripts/build-driving-map.mjs binational_practice
       - name: Confirm deterministic game data
         run: |
@@ -65,7 +77,10 @@ jobs:
             frontend/tests/j-street-native.test.mjs \
             frontend/tests/south-bay-road-paint.test.mjs \
             frontend/tests/south-bay-green.test.mjs \
-            frontend/tests/south-bay-corridors.test.mjs
+            frontend/tests/south-bay-corridors.test.mjs \
+            frontend/tests/south-bay-waterways.test.mjs \
+            frontend/tests/south-bay-tunnels.test.mjs \
+            frontend/tests/sweetwater-river-crossings.test.mjs
   typecheck:
     if: github.event_name == 'push' || github.head_ref == 'work/verify-south-bay-waterway'
     runs-on: ubuntu-latest
@@ -119,7 +134,10 @@ jobs:
           node scripts/build-binational-practice.mjs
           node scripts/build-driving-map.mjs binational_practice
       - name: Compile server and validate separation of ship hulls
-        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server bay_fleet -- --nocapture
+        run: |
+          for suite in bay_fleet south_bay_sealed_bores larger_regional_shape_budget; do
+            cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server "$suite" -- --nocapture
+          done
       - name: Build native public test server
         run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml --features public-integration-server --bin avensky-public-fixture-server
       - name: Drive regenerated H, E, and J Street seams
