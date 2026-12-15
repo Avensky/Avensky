@@ -1,6 +1,6 @@
-import { makePieceObject, pieceById, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
+import { degrees, makePieceObject, pieceById, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { terrainPatch, type StreetTraffic } from "../document/terrainGrid.ts";
-import { roadProfile } from "../roads/roadProfiles.ts";
+import { profilePoint, roadProfile } from "../roads/roadProfiles.ts";
 import { meterPieces, circleYieldSigns, circleYieldOffset } from "../roads/streetControls.ts";
 
 import { sidewalk } from "./urbanFootprint.ts";
@@ -31,6 +31,75 @@ export const circleKits = [
 ] as const;
 
 type Design = {lanes:1|2|3; bearings:readonly number[]; garden:typeof circleKits[number]["garden"]};
+
+export type RoundaboutApproachConnection = {
+  id: string;
+  objectId: string;
+  kind: "street";
+  position: V3;
+  yaw: number;
+  width: number;
+};
+
+export type RoundaboutAccessSelection = {
+  groupId: string;
+  memberIds: string[];
+  approaches: RoundaboutApproachConnection[];
+};
+
+/** Recover the public road sockets from one saved roundabout placement.
+ * Connection IDs follow the saved approach IDs, so editor reopen and sector
+ * packaging do not need to infer a parallel junction identity. */
+export function roundaboutConnections(members: readonly LayoutObject[]): RoundaboutApproachConnection[] {
+  const gardens = members.filter(item => item.piece.startsWith("circle-garden-"));
+  const placementPrefix = gardens[0]?.id.match(/^(scene-circle-[a-z0-9-]+-\d+)-\d+$/)?.[1];
+  const approaches = members.filter(item => item.piece.startsWith("section-street-")).sort((a, b) => {
+    const serial = (id: string) => Number(id.slice(id.lastIndexOf("-") + 1));
+    return serial(a.id) - serial(b.id);
+  });
+  if (gardens.length !== 1 || !approaches.length) throw Error("Choose one complete saved roundabout group.");
+  if (!placementPrefix || approaches.some(item => !item.id.startsWith(placementPrefix + "-")))
+    throw Error("Choose one complete saved roundabout group.");
+  const garden = gardens[0].piece.slice("circle-garden-".length);
+  const kit = circleKits.find(candidate => candidate.garden === garden &&
+    approaches.every(item => item.piece === "section-street-" + 2 * candidate.lanes));
+  if (!kit || approaches.length !== kit.bearings.length)
+    throw Error("Choose one complete saved roundabout group.");
+  const rotation = degrees(approaches[0].yaw - 90 - kit.bearings[0]);
+  const ordered = kit.bearings.map(bearing => approaches.find(item =>
+    Math.abs(degrees(item.yaw - rotation - 90 - bearing)) < 1e-6));
+  if (ordered.some(item => !item) || new Set(ordered).size !== ordered.length)
+    throw Error("Saved roundabout approaches do not match their junction bearings.");
+  return ordered.map(item => {
+    const approach = item!;
+    const profile = roadProfile(approach.piece)!;
+    return {
+      id: approach.id + ":road",
+      objectId: approach.id,
+      kind: "street",
+      position: profilePoint(approach, profile, [0, profile.pavement, profile.piece.size[2] / 2]),
+      yaw: degrees(approach.yaw),
+      width: profile.width * approach.size[0] / profile.piece.size[0],
+    };
+  });
+}
+
+/** Resolve the roundabout placement that owns one selected saved approach. */
+export function selectedRoundaboutAccess(layout: Pick<WorldLayout, "groups" | "objects">,
+  approachId: string): RoundaboutAccessSelection | undefined {
+  const approach = layout.objects.find(item => item.id === approachId);
+  const prefix = approach?.id.match(/^(scene-circle-[a-z0-9-]+-\d+)-\d+$/)?.[1];
+  if (!approach?.piece.startsWith("section-street-") || !prefix) return undefined;
+  const group = layout.groups?.find(entry => entry.objectIds.includes(approachId));
+  if (!group) return undefined;
+  const memberIds = group.objectIds.filter(id => id.startsWith(prefix + "-"));
+  const owned = new Set(memberIds);
+  let approaches: RoundaboutApproachConnection[];
+  try { approaches = roundaboutConnections(layout.objects.filter(item => owned.has(item.id))); }
+  catch { return undefined; }
+  if (!approaches.some(connection => connection.objectId === approachId)) return undefined;
+  return { groupId: group.id, memberIds, approaches };
+}
 
 export function fourArmRoundabout(count:1|2|3) {
   return roundabout({lanes:count,bearings:cross,garden:count===1?"grove":count===2?"palms":"sails"});

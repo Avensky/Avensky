@@ -1308,6 +1308,53 @@ sector review cancels and the other entrance preserves its saved connection
 identity. World Core may consume the exact reopened project/manifest receipt
 after exact-head source checks pass.
 
+### Saved T, Y and five-road roundabout approaches
+
+Run `u1-roundabout-handoff-20261215T1315PT` resumes the exact draft head
+`66a114048bd4cb185e6f0950fe552db9629b7fa5` on
+`world/tijuana-roundabouts`. Draft PR #547 remains based on
+`plan/san-diego-baja-world-consolidation` at
+`617515eea48194bb2dff137e5fda79773518238c`; no main, immersive-editor or
+installed-world changes are included.
+
+`roundaboutConnections` now recovers one stable road socket for every saved
+approach in the T, uneven Y and five-road kits. Each connection ID is the
+saved approach object ID plus `:road`; its position, heading and width come
+from the saved world transform and shared road profile. The resolver ignores
+editable labels and saved object ordering, rejects incomplete or damaged
+junctions, and does not mutate the reopened project. Two different junctions
+inside one building group retain separate member and connection identities.
+Generated roundabout geometry, lane graphs, saves and installed maps are
+unchanged.
+
+Reproduce from `frontend` on Node 24.24.0:
+
+```sh
+node --test --test-isolation=none tests/geo-roundabouts.test.mjs
+node --test --test-concurrency=1 tests/street-access-connections.test.mjs \
+  tests/street-driveway-details.test.mjs tests/world-editor-mobile.test.mjs
+node --max-old-space-size=384 --test --test-isolation=none \
+  tests/geo-street-access.test.mjs
+./node_modules/.bin/eslint src/worldBuilder/generation/roundabouts.ts \
+  tests/geo-roundabouts.test.mjs
+./node_modules/.bin/tsc -p tsconfig.app.json --noEmit --pretty false
+```
+
+All 25 roundabout/navigation/collision records, 29 saved-selection and mobile
+editor records, and 51 street geometry/clearance records passed with zero
+failures or skips. Focused ESLint, application TypeScript and
+`git diff --check` passed. Evidence is source/offline only; browser, physical
+keyboard/controller/touch, native driving, multiplayer, staging and the
+effective installed room remain open.
+
+World Core handoff: select any reopened junction approach and call
+`selectedRoundaboutAccess(layout, approachId)`. The returned member IDs and
+`approachId + ":road"` connections are the exact authoring identities for a
+separate boundary/residency fixture. The next smallest Urban step is a
+sector-local preview/save transaction that carries these connections without
+changing them; canvas integration remains sequenced behind the current
+immersive-view branch rather than copied into this historical-base draft.
+
 ### A neighboring edit keeps the independent driveway review open
 
 Draft #547 on `world/tijuana-roundabouts` started this change at

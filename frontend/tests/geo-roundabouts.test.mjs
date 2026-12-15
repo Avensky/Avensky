@@ -2,14 +2,17 @@ import { gridDetails } from "../src/worldBuilder/scene/gridDetailGeometry.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import RAPIER from "@dimforge/rapier3d-compat";
-import { emptyLayout, layoutJSON, makePieceObject, parseLayoutText } from "../src/worldBuilder/document/layoutDocument.ts";
+import { degrees, emptyLayout, layoutJSON, makePieceObject, parseLayoutText } from "../src/worldBuilder/document/layoutDocument.ts";
 import { terrainIndices } from "../src/worldBuilder/document/terrainGrid.ts";
-import { circleKits, fourArmRoundabout, roundabout } from "../src/worldBuilder/generation/roundabouts.ts";
+import {
+  circleKits, fourArmRoundabout, roundabout, roundaboutConnections, selectedRoundaboutAccess,
+} from "../src/worldBuilder/generation/roundabouts.ts";
 import { placeSceneKit } from "../src/worldBuilder/generation/sceneKits.ts";
-import { roadProfile } from "../src/worldBuilder/roads/roadProfiles.ts";
+import { profilePoint, roadProfile } from "../src/worldBuilder/roads/roadProfiles.ts";
 import { controlledApproach, controlFaces, streetControls } from "../src/worldBuilder/roads/streetControls.ts";
 import { buildDrivingMap } from "../src/navigation/lanes/drivingLanes.ts";
 import { lanePath } from "../src/navigation/lanes/laneRoute.ts";
+import { createScope } from "../src/worldBuilder/document/layoutScopes.ts";
 import { makeWorld } from "./fixtures/threeCityCollisionWorld.mjs";
 
 await RAPIER.init();
@@ -122,6 +125,67 @@ test("T has no south arm and the fork and five-way preserve unequal angles",()=>
   }
   for(const bearings of [[15,60,185],[0,90,90],[0,90,295],[0,93,180],[0,90,Infinity]])
     assert.throws(()=>roundabout({...find("circle-t"),bearings}));
+});
+
+test("saved T, Y and five-road junctions expose stable approach connections", () => {
+  for (const id of ["circle-t", "circle-y", "circle-five"]) {
+    const kit = circleKits.find(candidate => candidate.id === id);
+    const placed = placeSceneKit(emptyLayout("saved-junction-access"), id, null, origin, 37);
+    const reopened = parseLayoutText(layoutJSON(placed.layout));
+    const group = reopened.groups.find(candidate => candidate.id === placed.groupId);
+    const members = reopened.objects.filter(item => group.objectIds.includes(item.id));
+    const before = layoutJSON(reopened);
+    const connections = roundaboutConnections(members);
+    assert.equal(connections.length, kit.bearings.length);
+    assert.deepEqual(connections.map(connection => connection.id),
+      connections.map(connection => connection.objectId + ":road"));
+    assert.deepEqual(connections.map(connection => connection.yaw),
+      kit.bearings.map(bearing => degrees(37 + 90 + bearing)));
+    for (const connection of connections) {
+      const approach = members.find(item => item.id === connection.objectId);
+      const profile = roadProfile(approach.piece);
+      assert.deepEqual(connection.position,
+        profilePoint(approach, profile, [0, profile.pavement, profile.piece.size[2] / 2]));
+      assert.equal(connection.width, profile.width);
+      const selected = selectedRoundaboutAccess(reopened, approach.id);
+      assert.equal(selected.groupId, group.id);
+      assert.deepEqual(selected.memberIds, group.objectIds);
+      assert.deepEqual(selected.approaches, connections);
+    }
+    assert.equal(layoutJSON(reopened), before, "reading junction connections cannot edit the saved project");
+
+    const renamed = structuredClone(members);
+    for (const item of renamed) item.name = "Saved junction member";
+    assert.deepEqual(roundaboutConnections(renamed), connections);
+    assert.deepEqual(roundaboutConnections(members.toReversed()), connections,
+      "saved object order cannot change junction connection identity");
+    const missing = members.filter(item => item.id !== connections[0].objectId);
+    assert.throws(() => roundaboutConnections(missing), /complete saved roundabout group/i);
+    const incomplete = structuredClone(reopened);
+    incomplete.objects = incomplete.objects.filter(item => item.id !== connections[0].objectId);
+    assert.equal(selectedRoundaboutAccess(incomplete, connections[1].objectId), undefined);
+    assert.equal(selectedRoundaboutAccess(reopened, "missing-approach"), undefined);
+    const damaged = structuredClone(members);
+    damaged.find(item => item.id === connections[0].objectId).yaw += 1;
+    assert.throws(() => roundaboutConnections(damaged), /junction bearings/i);
+  }
+});
+
+test("two saved junctions in one building scope retain independent approach identities", () => {
+  let layout = emptyLayout("shared-junction-scope"), parentId = null;
+  for (const [id, kind] of [["district", "district"], ["block", "block"], ["site", "building"]]) {
+    layout = createScope(layout, { id, name: id, kind, parentId });
+    parentId = id;
+  }
+  const canyon = placeSceneKit(layout, "circle-t", parentId, [-120, 8, 0], 15);
+  const coast = placeSceneKit(canyon.layout, "circle-y", parentId, [120, 8, 0], 37);
+  const reopened = parseLayoutText(layoutJSON(coast.layout));
+  const approaches = reopened.objects.filter(item => item.piece === "section-street-2");
+  const selected = approaches.map(item => selectedRoundaboutAccess(reopened, item.id));
+  assert.ok(selected.every(result => result?.groupId === parentId));
+  assert.deepEqual([...new Set(selected.map(result => result.memberIds[0].split("-").slice(0, -1).join("-")))],
+    ["scene-circle-t-1", "scene-circle-y-1"]);
+  assert.deepEqual(selected.map(result => result.approaches.length), [3, 3, 3, 3, 3, 3]);
 });
 
 function worldPoint(o,p) {
