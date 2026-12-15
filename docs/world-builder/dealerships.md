@@ -2,6 +2,8 @@
 
 [Open the four elevations and site plans](dealership-plans.svg) · [See the sites and inventory on the regional map](chula-vista-auto-rows.svg)
 
+For the eight compact lots placed in the draft world, [see the Mile of Cars and San Diego map](national-city-auto-row.md). The full designs on this page are editor previews.
+
 In **World Builder → World → San Diego places → Malls & cars**, pick a dealership. **Building study** switches architecture without switching lots, moving the camera to a different district or replacing that dealer’s inventory. Select a listing to put that car in the front window. Compare the same vehicle across all four buildings. **Show on map** gives an overhead view. **View in 3D** opens the full building preview.
 
 ## Four street fronts

@@ -17,7 +17,7 @@ const label = (x,y,size,s,color=ink,weight=400,anchor="start") =>
 const circle = (x,y,r,c) => '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';
 const stroke = (d,c,w) => '<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linejoin="round"/>';
 const start = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1130" width="1280" height="1130" font-family="Arial, sans-serif" role="img" aria-labelledby="title desc">'+
-  '<title id="title">Chula Vista Center and four proposed dealerships</title><desc id="desc">Game map with planned sites, a north-up mall plan and the four sample inventories. Parking and car displays are part of the site previews.</desc>'+
+  '<title id="title">Chula Vista Center and four showroom studies</title><desc id="desc">Game map with planned sites, a north-up mall plan and the four sample inventories. Parking and car displays are part of the site previews.</desc>'+
   '<defs><clipPath id="map"><rect x="44" y="164" width="556" height="876" rx="14"/></clipPath><clipPath id="lot"><rect x="636" y="222" width="406" height="442" rx="10"/></clipPath></defs>';
 const xy = ([x,,z]) => [fmt(328+x*.18),fmt(688+z*.18)];
 const uv = ([x,,z]) => [fmt(840+(x-mall.x)*2.52),fmt(449+(z-mall.z)*2.52)];
@@ -64,7 +64,7 @@ levels.forEach((_,k) => {
   svg += '<path fill="'+color+'" stroke="'+color+'" stroke-width=".6" d="'+polygons[k]+'"/>';
 });
 svg += stroke(routes,paper,5)+stroke(routes,"#6f8581",1.5)+'</g>'+
-  label(68,201,15,"GAME WORLD   /   PROPOSED SITES",ink,700)+
+  label(68,201,15,"GAME WORLD   /   EDITOR STUDIES",ink,700)+
   label(565,197,14,"N",ink,700,"middle")+stroke("M565 231v-24m-6 10 6-10 6 10",ink,2.2)+
   label(83,675,17,"PACIFIC", "#315c69",700)+label(83,697,17,"OCEAN","#315c69",700)+
   rect(162,314,39,24,ink,5)+label(181,331,15,"I-5",paper,700,"middle")+rect(518,762,58,24,ink,5)+label(547,779,14,"SR 54",paper,700,"middle")+
@@ -72,7 +72,7 @@ svg += stroke(routes,paper,5)+stroke(routes,"#6f8581",1.5)+'</g>'+
 [...dealers,mall].forEach((site,i) => {
   const [x,y] = xy([site.x,0,site.z]);
   const num = i===4 ? "M" : String(i+1).padStart(2,"0");
-  const lx = i===4 ? 226 : i===3 ? 212 : 75;
+  const lx = i===4 ? 226 : i===3 ? 187 : 75;
   svg += stroke("M"+(lx+198)+" "+y+"H"+x,ink,1.6)+rect(lx,y-28,207,56,paper,9)+
     label(lx+12,y-4,16,site.name,ink,700)+label(lx+12,y+16,14,site.area.split(" · ")[0],muted)+
     circle(x,y,21,paper)+circle(x,y,17,site.color)+label(x,y+5,15,num,"white",700,"middle");
