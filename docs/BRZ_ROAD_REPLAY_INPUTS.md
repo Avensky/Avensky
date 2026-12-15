@@ -549,3 +549,35 @@ The probe, focused test and this checkpoint changed. Road Integration owns
 the longer approach fit. Repeat both poses when the fitted boundary changes.
 Moving server contact, effective-room driving, physical inputs and two-player
 recovery remain open.
+
+### Stock BRZ on the fitted terminal approach
+
+Vehicle parent `6d79efd7e01cf21dfe90b80c1cc675a460e76fa6`. Use road revision
+`c2c6df5ac373722b85111b522109bfd6c09b43a3` and the same installed source
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`. Supplying the optional fourth
+fixture compares the partition and fitted approach at identical X/Z positions
+and headings. Each pose uses the upright, surface-relative height of its own
+world. The script binds the fitted triangle coordinates and pavement owners
+to SHA-256 `90bda09dbb4799094fa0ac6b94a65a7a5bb877caf39bfa0af50f072d58731c3f`.
+
+| Chord, sample | Chassis clearance, partition → fit | Rear +X extension margin, partition → fit |
+| --- | ---: | ---: |
+| 12, 1 | 0 → 0.396 m | +0.022 → −0.030 m |
+| 14, 6 | 0.510 → 0.386 m | −0.471 → −0.038 m |
+
+All eight fitted wheel rays hit geometry. Three wheels per pose fell within
+stock extension. At chord 12 all four rays hit the widening. At chord 14 the
+front pair hit `bi-sr905-west-0` and the rear pair hit the widening.
+Road Integration owns the west tie-in. Repeat these two stationary Rapier
+queries on its replacement before moving-server or physical-control acceptance.
+
+Generate the three terminal inputs with the preceding commands and run:
+
+```sh
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-terminal-partition.mjs "$world" --fit-approach) > "$inputs/approach.json"
+AVENSKY_TERMINAL_INPUTS="$inputs" AVENSKY_APPROACH_INPUTS="$inputs" node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs --partition-witness "$inputs"/{early-arc,graded-edge,terminal-partition,approach}.json
+```
+
+All 19 focused tests passed with both input directories supplied, including
+the altered-face rejection and the two stock suspension witnesses.

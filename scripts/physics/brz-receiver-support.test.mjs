@@ -222,3 +222,30 @@ test('stock BRZ on the pinned terminal partition and its graded control', {
   altered.faces[0].owner = 'different-owner';
   await assert.rejects(partitionWitnesses(inputs[0],inputs[1],altered),/faces or owners/);
 });
+
+test('fitted approach clears the chassis but exceeds rear wheel reach at both upright poses', {
+  skip: process.env.AVENSKY_APPROACH_INPUTS ? false : 'requires four generated approach fixtures',
+}, async () => {
+  const {readFileSync} = await import('node:fs');
+  const {join} = await import('node:path');
+  const {partitionWitnesses} = await import('./brz-receiver-support.mjs');
+  const inputs=['early-arc','graded-edge','terminal-partition','approach'].map(name=>
+    JSON.parse(readFileSync(join(process.env.AVENSKY_APPROACH_INPUTS,name+'.json'))));
+  const {control,candidate}=await partitionWitnesses(...inputs);
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<.001,`${a} versus ${b} metres`);
+  assert.equal(control[0].chassis.clearanceM,0);
+  near(control[1].wheels.rearPlusX.droopMarginM,-.470718);
+  for (const [i,pose] of candidate.entries()) {
+    assert.deepEqual([pose.chord,pose.i,pose.x,pose.z],
+      [control[i].chord,control[i].i,control[i].x,control[i].z]);
+    const frontOwner=i===0?'widening':'bi-sr905-west-0';
+    assert.deepEqual(Object.values(pose.wheels).map(w=>w.hit.id),[frontOwner,frontOwner,'widening','widening']);
+    near(pose.chassis.clearanceM,[.396463,.386399][i]);
+    near(pose.wheels.rearPlusX.droopMarginM,[-.029941,-.037507][i]);
+    assert.ok([pose.wheels.frontMinusX,pose.wheels.frontPlusX,pose.wheels.rearMinusX]
+      .every(w=>w.droopMarginM>0));
+  }
+  const altered=structuredClone(inputs[3]);
+  altered.faces[0].vertices[0][1]+=.1;
+  await assert.rejects(partitionWitnesses(...inputs.slice(0,3),altered),/unexpected fitted faces/);
+});
