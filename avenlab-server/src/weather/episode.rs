@@ -1,6 +1,6 @@
 //! A hurricane crossing is a window into the installed weather field. There is
 //! no second wind generator and no client-supplied clock or enrollment list.
-use super::CYCLE;
+use super::{CYCLE, escape::Escape};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -47,7 +47,7 @@ impl Ledger {
             world_id: self.world_id,
             map_revision: self.map_revision.clone(),
             epoch: self.epoch.clone(),
-            refuge: false,
+            refuge: false, hurricane: true, escape: None,
             offset_s: now_ms.saturating_sub(self.started_ms) as f64 / 1000.,
         }
     }
@@ -59,6 +59,8 @@ pub(crate) struct Clock {
     pub epoch: String,
     pub offset_s: f64,
     pub refuge: bool,
+    pub hurricane: bool,
+    pub escape: Option<Escape>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -76,6 +78,8 @@ pub struct Event {
     pub ends_at: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub refuge: Option<Refuge>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub escape: Option<Escape>,
 }
 
 impl Clock {
@@ -83,6 +87,11 @@ impl Clock {
         let c = &CYCLE.cyclone;
         let period = CYCLE.phase_seconds * CYCLE.phases.len() as f64 * c.cycles as f64;
         let ordinal = (seconds / period).floor();
+        if let Some(escape) = self.escape
+            && let Some(event) = escape.event(self, seconds, ordinal, period, CLEAR) {
+            return Some(event);
+        }
+        if !self.hurricane { return None; }
         let pass = ordinal * period + c.pass_seconds;
         if seconds < pass - c.before_seconds - WARNING || seconds >= pass + c.after_seconds + CLEAR {
             return None;
@@ -137,6 +146,7 @@ impl Clock {
             world_id: self.world_id, map_revision: self.map_revision.clone(),
             kind: "hurricane", route_id: ROAD, anchor: ANCHOR, phase,
             starts_at, registration_ends_at: first, phase_ends_at, ends_at,
+            escape: None,
             refuge: self.refuge.then_some(Refuge {
                 turn: TURN, bays: BAYS, radius: RADIUS, hold_seconds: HOLD, secure_by: second,
             }),

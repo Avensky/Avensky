@@ -4,7 +4,7 @@ import { useMotionView } from "../../store/session/networkViews";
 import { useSocialStore } from "../../store/social/socialStore";
 import { useWorldStore } from "../../store/world/worldStore";
 import { useNavigationStore } from "../../store/world/navigationStore";
-import { activeHurricane } from "../../world/stormEvent";
+import { activeStorm } from "../../world/stormEvent";
 import { clearStormRoute, readProgress } from "../../world/stormTrial";
 
 type Request = "storm_status" | "storm_join" | "storm_leave";
@@ -15,7 +15,7 @@ export function stormKey(id: string, player: string, profile: string, career?: s
 function current(key: string) {
   const state = useMotionView.getState();
   const view = useSocialStore.getState().view;
-  const event = activeHurricane(state, useWorldStore.getState().map);
+  const event = activeStorm(state, useWorldStore.getState().map);
   if (!event || !view || view.alpha?.active?.mode === "editor" || view.regional_world_id !== state.room_id ||
       key !== stormKey(event.event_id, state.playerId, view.profile.id, view.profile.active_character_id)) return null;
   return event;
@@ -26,10 +26,12 @@ export function endRoute(id: string) {
   if (clearStormRoute(nav.destination, id)) nav.setDestination(null);
 }
 
-export function trackTurn(session: Session) {
+export function trackTurn(session: Session, gate?: 0 | 1) {
   const event = current(session.key);
-  if (!event?.refuge || event.phase === "all_clear" || session.progress?.result) return;
-  const [x, y, z] = event.refuge.turn;
+  if (!event || event.phase === "all_clear" || session.progress?.result) return;
+  const point = gate === undefined ? event.refuge?.turn : event.escape?.gates[gate];
+  if (!point || (event.escape && (session.progress?.escaped || event.phase === "lifting"))) return;
+  const [x, y, z] = point;
   useNavigationStore.getState().setDestination({ x, y, z, stormEventId: event.event_id });
 }
 
@@ -51,14 +53,14 @@ export async function stormRequest(key: string, action: Request) {
     if (revision !== serial || !current(key)) return;
     // Registration-only servers predate private stop progress. Never supply
     // defaults to an active refuge trial, even during a rolling deployment.
-    const progress = readProgress(event.event_id, event.refuge ? response :
+    const progress = readProgress(event.event_id, (event.refuge || event.escape) ? response :
       { held_ms: 0, confirming: false, result: null, ...response });
-    if (action === "storm_leave" || progress.result) endRoute(event.event_id);
+    if (action === "storm_leave" || progress.result || progress.escaped) endRoute(event.event_id);
     useStorm.setState({ session: { key, event, progress } });
   } catch (error) {
     if (revision !== serial || !current(key)) return;
     useStorm.setState({ session: { ...previous, busy: false,
-      error: error instanceof Error ? error.message : "Refresh the hurricane bulletin." } });
+      error: error instanceof Error ? error.message : "Refresh the storm bulletin." } });
   }
 }
 
@@ -71,7 +73,7 @@ export function openStorm(key: string) {
   const refresh = async () => {
     const session = useStorm.getState().session;
     if (closed || session?.key !== key) return;
-    if (!session.progress || (session.event.refuge && session.progress.registered && !session.progress.result)) {
+    if (!session.progress || ((session.event.refuge || session.event.escape) && session.progress.registered && !session.progress.result)) {
       await stormRequest(key, "storm_status");
     }
     if (!closed) timer = window.setTimeout(refresh, 1000);

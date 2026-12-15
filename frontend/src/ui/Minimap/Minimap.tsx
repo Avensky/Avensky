@@ -13,6 +13,7 @@ import { useMotionView } from "../../store/session/networkViews";
 import {useRenderSettingsStore} from '../../store/presentation/renderSettingsStore';
 import { DispatchMarkers, DispatchReadout, YardNavigation } from "./DispatchMap";
 import { HarborChart } from "./HarborChart";
+import { TornadoMap } from "./TornadoMap";
 import { harborRoads, isHarbor } from "./harborChartGeometry";
 import {MapPlayerMarkers} from "./MapPlayerMarkers";
 import { useHudPanelsStore } from "../../store/hud/hudPanelsStore";
@@ -366,6 +367,7 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
             {activeService.stops.map(({name, position})=><circle key={name} cx={position.point.x} cy={position.point.z}
               r={range/120} fill="#ffdb93" stroke="#513820" strokeWidth={range/360}><title>{name}</title></circle>)}
           </g>}
+          {!tacticalMap && <TornadoMap range={range} />}
           {route && (
             <polyline
               points={route.points}

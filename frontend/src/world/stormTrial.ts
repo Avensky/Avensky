@@ -1,3 +1,4 @@
+import cycle from "../../../avenlab-server/src/assets/weather-cycle.json" with { type: "json" };
 import type { StormEvent } from "./stormEvent.ts";
 
 const results = {
@@ -10,6 +11,7 @@ const results = {
 export type Progress = {
   registered: boolean;
   held_ms: number;
+  escaped?: boolean;
   confirming: boolean;
   result: keyof typeof results | null;
 };
@@ -18,15 +20,26 @@ export function readProgress(id: string, response: Record<string, unknown>): Pro
   const r = response as Progress & { event_id: string };
   if (r.event_id !== id || typeof r.registered !== "boolean" ||
       !Number.isSafeInteger(r.held_ms) || r.held_ms < 0 || r.held_ms > 10000 ||
-      typeof r.confirming !== "boolean" ||
+      typeof r.confirming !== "boolean" || (r.escaped !== undefined && typeof r.escaped !== "boolean") ||
       (r.result !== null && (typeof r.result !== "string" || !Object.hasOwn(results, r.result) || !r.registered))) {
-    throw new Error("Refresh the hurricane bulletin.");
+    throw new Error("Refresh the storm bulletin.");
   }
-  return { registered: r.registered, held_ms: r.held_ms, confirming: r.confirming, result: r.result };
+  return { registered: r.registered, escaped: r.escaped, held_ms: r.held_ms, confirming: r.confirming, result: r.result };
 }
 
 export function trialLine(event: StormEvent, state: Progress | undefined, seconds: number) {
-  if (!event.refuge || !state?.registered) return "";
+  if (!state?.registered) return "";
+  if (event.escape) {
+    if (state.result === "survived") return "Tornado survived · All clear";
+    if (state.result === "missed") return "Trial ended · Exit not cleared";
+    if (state.result) return results[state.result];
+    if (state.confirming || event.phase === "all_clear") return "Confirming your result…";
+    if (state.escaped) return "Exit cleared · Stay off the strip";
+    if (event.phase === "lifting") return "Checking your exit…";
+    const remaining = Math.max(0, Math.ceil(event.registration_ends_at + cycle.tornado.crossingSeconds - seconds));
+    return "Drive through either mint gate · " + remaining + "s";
+  }
+  if (!event.refuge) return "";
   if (state.result) return results[state.result];
   if (state.confirming || event.phase === "all_clear") return "Confirming your result…";
   const remaining = Math.ceil(event.refuge.secure_by - seconds);

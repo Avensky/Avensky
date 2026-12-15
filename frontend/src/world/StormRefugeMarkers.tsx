@@ -1,9 +1,28 @@
-import { useMarkedRefuge } from "../store/missions/stormStore";
+import { useMarkedEscape, useMarkedRefuge } from "../store/missions/stormStore";
 
 // Static beacons keep their shape in rain and with reduced motion enabled.
 // The road turn is guidance only. Both scoring circles sit on the lot deck.
 export function StormRefugeMarkers() {
   const refuge = useMarkedRefuge();
+  const escape = useMarkedEscape();
+  if (escape) {
+    const [west, east] = escape.gates;
+    const yaw = Math.atan2(west[2] - east[2], east[0] - west[0]);
+    return <group name="University Avenue exits">
+      {escape.gates.map(([x, y, z], i) => <group key={x} position={[x, y + .08, z]} rotation-y={yaw + (i ? 0 : Math.PI)}>
+        {[-1, 1].map(side => <group key={side}>
+          <mesh position={[0, 1.1, side * 4.6]}>
+            <boxGeometry args={[.22, 2.2, .22]} />
+            <meshBasicMaterial color="#82ffdb" toneMapped={false} />
+          </mesh>
+          {[-2.1, 0, 2.1].map(u => <mesh key={u} position={[u, 0, side * 1.65]} rotation-y={side * 1.16}>
+            <boxGeometry args={[3.65, .035, .35]} />
+            <meshBasicMaterial color="#82ffdb" toneMapped={false} />
+          </mesh>)}
+        </group>)}
+      </group>)}
+    </group>;
+  }
   if (!refuge) return null;
   const { radius, bays, turn } = refuge;
   return <group name="MTS storm refuge">

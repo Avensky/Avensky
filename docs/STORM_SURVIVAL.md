@@ -105,6 +105,21 @@ Use the existing [cycle profile](../avenlab-server/src/assets/weather-cycle.json
 
 ## S3 · Survive the Tornado
 
+**University Avenue rehearsal** · In the regional editor open Storm Route → Preview University Avenue trial. Scrub the clock or reverse the arrow to review the route. The preview draws a [temporary sand strip and three graded shoulders](../avenlab-server/src/assets/university-tornado-trial.json) alongside the existing pavement. It does not change the draft, install a map or authorize a road release.
+
+The server requires the same candidate on the effective regional layout, the normal tornado exclusion test, support under each bank and a clear road on `bin-mid-city-4` and `bin-mid-city-5`. A blocked gate disables the optional trial. Generic weather on an independently admitted strip has no exit objective. Barrio remains available independently.
+
+| World clock | Driver objective |
+| --- | --- |
+| 16:22–16:34 | Join from a grounded road car near the center, with no trailer attached. Select an exit in Mission Log if GPS guidance is wanted. |
+| Before 17:14 | Take the center seam onto University Avenue. Drive outward through either mint gate. The server checks wheel contact, level, upright attitude and outward speed of at least 1 m/s (2.2 mph). Continue along the road. |
+| 17:14–17:22 | The funnel retracts. Re-entering the sweep cancels the pass. Dropping connection clears the transient pass. |
+| 17:22–17:30 | The server confirms each result privately. No payments or vehicle transfers occur. |
+
+The orange map band covers the 70 m sweep and 10 m wind radius. The light-car lift core is 3.4 m. A hitched truck receives ordinary horizontal wind without independent updraft. The [regional replay](../avenlab-server/src/weather/tornado_drive.rs) builds a copy in memory. Run `cargo test tornado` in the server and `node --test tests/weather-storm-episode.test.mjs` in the frontend with the repository toolchains.
+
+Still required for activation are road-owner review of the current saved layout, a staged two-client drive across the seam and both detours, and cockpit, phone and streaming review. No new district is needed.
+
 - [ ] Confirm a route with the road owner after checking the saved regional layout. The source reviewed at `f786ff72879b2acc134aae3755ae703cfd0e4f34` contains no regional tornado route. The [current validator](../avenlab-server/src/weather/route.rs) requires a single non-repeating authored tile, flat permanent sand or mud at least 60 × 20 m, a 10 m margin and starts at least 30 m from the path. Preserve all current rejection tests.
 - [ ] First prove a clear strip beside a paved escape route. Validate grade, shoulders, rail and trolley clearance, exits, stacked roads, world streaming and a detour in both directions. If the installed layout cannot pass admission, keep the route disabled. Never infer approval from the map name.
 - [ ] Rehearse the existing schedule. The warning begins at 16:22, contact runs from 16:34 to 17:14 and the funnel retracts by 17:22. Match cloud lowering, debris, wind, dust turning into mist and sound at the same server position. A late driver sees the remaining warning time.

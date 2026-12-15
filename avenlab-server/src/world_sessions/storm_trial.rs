@@ -17,18 +17,19 @@ pub(crate) struct Attempt {
     player: String,
     bay: Option<usize>,
     ticks: u32,
+    pub escaped: bool,
     pub result: Option<Outcome>,
 }
 
 impl Trial {
     pub fn attach(&mut self, event: &Event, career: &str, player: &str) {
-        if event.refuge.is_none() { return; }
+        if event.refuge.is_none() && event.escape.is_none() { return; }
         if self.event_id != event.event_id {
             self.event_id.clone_from(&event.event_id);
             self.attempts.clear();
         }
         let entry = self.attempts.entry(career.to_owned()).or_insert_with(|| Attempt {
-            player: player.to_owned(), bay: None, ticks: 0, result: None,
+            player: player.to_owned(), bay: None, ticks: 0, escaped: false, result: None,
         });
         if entry.player != player {
             entry.player = player.to_owned();
@@ -50,7 +51,7 @@ impl Trial {
 }
 
 impl Attempt {
-    fn reset(&mut self) { self.bay = None; self.ticks = 0; }
+    fn reset(&mut self) { self.bay = None; self.ticks = 0; self.escaped = false; }
     pub fn held_ms(&self) -> u32 { self.ticks * 1000 / SIMULATION_HZ as u32 }
 
     fn step(&mut self, current: Option<usize>, locked: bool, clear: bool) {
@@ -74,6 +75,11 @@ impl Attempt {
 pub(crate) fn active_vehicle(physics: &PhysicsWorld, player: &str) -> bool {
     !physics.is_defeated(player) && physics.vehicles.get(player).is_some_and(|v|
         !v.config.is_aircraft() && !v.config.is_vessel() && !v.yard_custody && v.carried_by.is_none())
+}
+
+pub(crate) fn grounded(physics: &PhysicsWorld, player: &str) -> bool {
+    physics.vehicles.get(player).and_then(|v| physics.wheels.get(&v.body))
+        .is_some_and(|wheels| wheels.len() >= 4 && wheels.iter().all(|wheel| wheel.grounded))
 }
 
 fn stopped_bay(physics: &PhysicsWorld, player: &str) -> Option<usize> {
@@ -111,15 +117,35 @@ impl super::WorldRuntime {
         if self.storm_trial.attempts.values().all(|a| a.result.is_some()) { return; }
         let Some(event) = self.game.storm_event(&self.physics) else { return };
         if event.event_id != self.storm_trial.event_id { return; }
-        let Some(refuge) = event.refuge else { return };
-        let locked = self.game.simulation_seconds() >= refuge.secure_by;
+        let locked = event.refuge.as_ref().is_some_and(|r| self.game.simulation_seconds() >= r.secure_by);
+        let deadline = matches!(event.phase, "lifting" | "all_clear");
         for attempt in self.storm_trial.attempts.values_mut() {
             if attempt.result.is_some() { continue; }
             let player = &attempt.player;
             if !self.game.clients.contains_key(player) || !self.physics.vehicles.contains_key(player) {
-                attempt.step(None, locked, false);
+                attempt.step(None, locked || (event.escape.is_some() && deadline), false);
             } else if !active_vehicle(&self.physics, player) || self.hub.as_ref().is_some_and(|hub| hub.walking(player)) {
                 attempt.result = Some(Outcome::Disabled);
+            } else if let Some(track) = event.escape {
+                let vehicle = &self.physics.vehicles[player];
+                let body = &self.physics.bodies[vehicle.body];
+                if vehicle.config.tracked || self.physics.trailers.contains_key(&vehicle.body)
+                    || self.hub.as_ref().is_some_and(|hub| hub.in_taxi(player)) {
+                    attempt.result = Some(Outcome::Disabled);
+                    continue;
+                }
+                // Pass either gate under wheel contact. Never reward parking
+                // in a live lane. Re-entering the sweep cancels that pass.
+                if track.in_sweep(body.translation()) {
+                    attempt.escaped = false;
+                } else if !deadline && track.through_gate(body) && grounded(&self.physics, player) {
+                    attempt.escaped = true;
+                }
+                if deadline && !attempt.escaped {
+                    attempt.result = Some(Outcome::Missed);
+                } else if event.phase == "all_clear" {
+                    attempt.result = Some(Outcome::Survived);
+                }
             } else {
                 let bay = stopped_bay(&self.physics, player);
                 attempt.step(bay, locked, event.phase == "all_clear");
@@ -132,7 +158,7 @@ impl super::WorldRuntime {
 mod tests {
     use super::*;
 
-    fn attempt() -> Attempt { Attempt { player: "a".into(), bay: None, ticks: 0, result: None } }
+    fn attempt() -> Attempt { Attempt { player: "a".into(), bay: None, ticks: 0, escaped: false, result: None } }
 
     #[test]
     fn barrio_refuge_rejects_other_levels_motion_and_lost_contact() {

@@ -234,3 +234,96 @@ async fn barrio_refuge_last_driver_cannot_pause_the_wall_or_lose_a_pending_resul
     assert_eq!(saved.regional_storm.as_ref().unwrap().results[career], Outcome::Left);
     cleanup(s).await;
 }
+
+#[tokio::test]
+async fn university_tornado_two_drivers_take_opposite_exits_and_only_one_stays_clear() {
+    use crate::weather::{escape::{CENTER, point}, tornado_drive::candidate};
+    use crate::physics::SIMULATION_HZ;
+    use rapier3d::prelude::*;
+    let s = server(2, 8);
+    let world = {
+        let mut data = s.data.lock().await;
+        data.ensure_regional_entry().unwrap();
+        let world = data.regional_entry().unwrap();
+        data.authored.documents.insert(world, serde_json::to_value(candidate()).unwrap());
+        world
+    };
+    let (east, _, _) = client(&s, "East exit").await;
+    let (west, _, _) = client(&s, "West exit").await;
+    for driver in [&east, &west] {
+        s.handle(driver, json!({"action":"world_join","world_id":world})).await.unwrap();
+    }
+    let runtime = s.runtime(&east).await.unwrap();
+    let drivers = [(&east, 1_f32), (&west, -1_f32)];
+    let event = {
+        let mut room = runtime.lock().await;
+        room.game.storm_clock.as_mut().unwrap().offset_s = 982.;
+        for (id, _) in drivers { room.spawn(id, "brz").unwrap(); }
+        room.game.storm_event(&room.physics).expect("admitted trial")
+    };
+    assert_eq!(event.kind, "tornado");
+    let request = |action: &str| json!({"action":action,"world_id":world,"event_id":event.event_id,
+        "map_revision":event.map_revision,"escaped":true,"result":"survived"});
+    assert!(s.handle(&east, request("storm_join")).await.is_err(), "far from strip");
+    {
+        let mut room = runtime.lock().await;
+        for (id, sign) in drivers {
+            let h = room.physics.vehicles[id].body;
+            let [x, z] = point(29. * sign, 15.8 + sign * 2.);
+            let yaw = sign * std::f32::consts::FRAC_PI_2 + 1.288214_f32.to_radians();
+            let car = &mut room.physics.bodies[h];
+            car.set_position(Isometry::new(vector![x, CENTER[1]+0.95+sign*0.19, z], vector![0.,yaw,0.]), true);
+            car.set_linvel(Vector::zeros(), true);
+            car.set_angvel(Vector::zeros(), true);
+        }
+        for _ in 0..120 {
+            for (id, _) in drivers { room.physics.vehicles.get_mut(id).unwrap().brake = 1.; }
+            room.tick(0.);
+        }
+    }
+    for (id, _) in drivers {
+        let ack = s.handle(id, request("storm_join")).await.unwrap();
+        assert_eq!(ack["escaped"], false);
+        assert!(ack["result"].is_null());
+    }
+    let status = request("storm_status");
+    {
+        let mut room = runtime.lock().await;
+        room.game.tick = (14. * SIMULATION_HZ) as u64;
+        for (id, sign) in drivers {
+            let h = room.physics.vehicles[id].body;
+            room.physics.vehicles.get_mut(id).unwrap().brake = 0.;
+            room.physics.bodies[h].set_linvel(vector![sign*9.,0.,-sign*0.2024], true);
+        }
+        for _ in 0..95 { room.tick(0.); }
+        assert_eq!(room.game.storm_event(&room.physics).unwrap().phase, "crossing");
+    }
+    for (id, _) in drivers {
+        let ack = s.handle(id, status.clone()).await.unwrap();
+        assert_eq!(ack["escaped"], true, "real outward crossing");
+        assert!(ack["result"].is_null());
+    }
+    {
+        let mut room = runtime.lock().await;
+        let h = room.physics.vehicles[&west].body;
+        let [x,y,z] = CENTER;
+        room.physics.bodies[h].set_position(Isometry::translation(x,y+0.9,z), true);
+        room.physics.bodies[h].set_linvel(Vector::zeros(), true);
+        room.tick(0.);
+        room.game.tick = (52. * SIMULATION_HZ) as u64;
+        room.tick(0.);
+    }
+    s.maintain_storms().await;
+    assert_eq!(s.handle(&west, status.clone()).await.unwrap()["result"], "missed");
+    assert!(s.handle(&east, status.clone()).await.unwrap()["result"].is_null());
+    {
+        let mut room = runtime.lock().await;
+        room.game.tick = (60. * SIMULATION_HZ) as u64;
+        room.tick(0.);
+    }
+    s.maintain_storms().await;
+    s.maintain_storms().await;
+    assert_eq!(s.handle(&east, status).await.unwrap()["result"], "survived");
+    assert_eq!(SocialData::load(&s.path).unwrap().regional_storm.unwrap().results.len(), 2);
+    cleanup(s).await;
+}
