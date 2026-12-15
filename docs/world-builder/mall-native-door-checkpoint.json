@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-walker-frozen-envelope-20261214T2326Z",
+  "runId": "mall-ge02-20261215T0044Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": "mall-ge02-20261215T0044Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "frozen-room-solid-and-walker-envelope",
-    "leaseExpiresAt": "2026-12-15T01:30:00Z",
-    "worktree": "isolated GitHub branch pipeline/mall-ge02-native-door",
-    "pullRequest": 625
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -64,7 +64,7 @@
       "ownerHandoff": "Issue #622 / PR626; measure actual texture allocation, draw calls and room/floor residency; keep legacy guard."
     },
     "currentPR": 626,
-    "currentHead": "c82136f48320b50b6294ab7e607b382406ec117b",
+    "currentHead": "621c79b72cb5aecd168659c98f297345b581d599",
     "nativeInstalledEviction": false,
     "scope": "Separate IW1 claimed work; no edits. Authored baseline 2468 objects, 20468 complexity units / 20480 guard; mall anchor 167 objects and 2395 authored units in prior offline report; not native collider capacity.",
     "censusAccounting": {
@@ -107,6 +107,15 @@
       "guardBlobsUnchanged": true,
       "controllerQueriesPerWalker": 2,
       "note": "Same installed map and validator blobs as IW0. Measure controller query CPU and memory for dense active unions; frozen-scene helper is test-only, not a live actor prediction or streaming admission."
+    },
+    "frozenSolidAccounting": {
+      "candidateOnly": true,
+      "addedAuthoredObjects": 0,
+      "addedAuthoredUnits": 0,
+      "addedColliderDefinitions": 0,
+      "nativeMetrics": null,
+      "guardBlobsUnchanged": true,
+      "note": "Same main and source world as previous run; synthetic query rebuild and full census cost unmeasured. Dynamic solid/vehicle path unresolved; keep production inactive. World Core PR626 latest head read, no changes to that lane."
     }
   },
   "assetFileCounts": {
@@ -116,14 +125,14 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Previous 11/11 focused tests passed at de5ccf3962bbd5899cd9dc8e36cc7e147100acb6. New frozen Hub test authored, not locally compiled; source-only checks and readback verified.",
-  "next": "Verify exact-head CI, then bind frozen-scene Hub evidence into fixture sweep with collision/query generation and input ordering; derive authoritative moving-solid/vehicle envelope (including angular motion and recovery); keep production disabled until actual tick ordering/cancellation, full/compact snapshots, two clients and reconnect pass.",
+  "testStatus": "Prior exact-head 12/12 GE02 synthetic tests passed. Coastal two-BRZ test failed again; placement frontend and native mall contract workflow passed. New solid envelope source verified; 528000 offline arithmetic point checks pass; Rust CI pending.",
+  "next": "Verify exact-head native CI (13 focused cases expected); diagnose or coordinate the recurring coastal driving failure without bypass. Close the dynamic vehicle envelope and actual tick-order/recovery gap: use authoritative physics input/force/impulse bounds or conservative hold with a proved narrow-phase broadphase envelope, never velocity alone; derive walker motion for actual scene, bind fresh evidence into queue/confirm and snapshot publication, then two clients and reconnect. Do not activate private candidate or deploy.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "4b2eee94690bcc9009e01c1cbd5c7d9cd2e9736b",
-  "libraryWrite": "Current Library progress and v2 coverage read; PR625 branch checkpoint remains authoritative for GE02 (saved pointer); no acceptance gate changed. Preserve independent PR630 program freeze and all 23 centers.",
+  "implementationRevision": "0d82db24ddf98cd7a2f3995e6427f1ca4a04e9ad",
+  "libraryWrite": "Current Library progress and complete v2 ledger read; authoritative PR625 checkpoint (existing saved pointer) updated; no acceptance change. PR630 retained.",
   "latestMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-  "lastCompletedAction": "Verified previous one-shot fixture (11/11 native, placement/isolation passed). Added a test-only authoritative Hub frozen-scene logical walker motion envelope that enumerates both readiness gates, walk/run/jump/expired input and possible recovery displacement. Rejects invalid state and taxi/vehicle transitions. Source readback verified; new native CI pending.",
+  "lastCompletedAction": "Derived frozen-room solid travel from current fixed/position-based kinematic collider poses and scheduled targets, including rotation around origin and center of mass, and connected to a freshly rebuilt query tree and authoritative Hub census for inactive clearance. Added rotational-offset and room moving-solid/dynamic-hold regression cases; no production calls.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -1134,10 +1143,15 @@
       "controls": "32 mode/readiness combinations, two recovery decisions, sorted multi-walker census, NaN, future input, vehicle transition",
       "localRust": false,
       "ci": {
-        "placementRun": 49419654027,
-        "isolationRun": 49419654016,
-        "collisionRun": 49419654019,
-        "status": "pending at source observation"
+        "head": "7702f97c5f88c8369bc542dcfd1b5760c5288232",
+        "placementRun": 49419773979,
+        "job": 152116988363,
+        "focusedPassed": 12,
+        "focusedFailed": 0,
+        "contractRun": 49419774091,
+        "isolationRun": 49419773915,
+        "placementConclusion": "failure: two-BRZ coastal replay lost four-wheel contact 0/1 near [-295.66696,5.9002547,-42.029827] at speed 10.43; no diagnosis or bypass",
+        "kind": "synthetic native fixture"
       },
       "limitations": [
         "Only bounds logical position changes for the exact frozen Hub and query scene; not a swept path proof across a changed physics scene or continuous live physics tick.",
@@ -1145,6 +1159,48 @@
         "Two controller queries per walker may be expensive; measure before enabling.",
         "No native acceptance, private activation, production call or installed state change."
       ]
+    },
+    "frozenSolidEnvelope": {
+      "kind": "inactive test-only source and offline interpolation arithmetic; no installed native acceptance",
+      "sourceCommit": "0d82db24ddf98cd7a2f3995e6427f1ca4a04e9ad",
+      "sourcePath": "avenlab-server/src/world/shopping_mall_door.rs",
+      "sourceBlob": "7391eb4a76cdb171dad97072f1b3ab51b3fe257d",
+      "sourceReadback": true,
+      "sourceBase": "7702f97c5f88c8369bc542dcfd1b5760c5288232",
+      "mapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+      "doorManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
+      "testsAuthored": [
+        "ge02_door_frozen_solid_rotation_covers_offset_points",
+        "extended ge02_door_room_sweep_binds_same_room_tick_leaf_and_all_obstacles"
+      ],
+      "offlineArithmetic": {
+        "seed": 625,
+        "transforms": 1000,
+        "pointChecks": 528000,
+        "violations": 0,
+        "maxActualToBound": 0.944357,
+        "environment": "Python NumPy/SciPy; 33 shortest-arc interpolation samples x 8 box corners x 2 pivots x 1000 transforms",
+        "description": "Sample origin-linear and COM-linear interpolation against max of origin/COM translation plus angular travel times world-AABB radius; not Rapier or a proof of arbitrary dynamic motion."
+      },
+      "localRust": false,
+      "localGit": "DNS failure github.com",
+      "ci": {
+        "placementRun": 49432281538,
+        "isolationRun": 49432281590,
+        "contractRun": 49432281546,
+        "contractConclusion": "success",
+        "nativeStatus": "in progress at observation"
+      },
+      "limitations": [
+        "Frozen helper refreshes query tree and derives walker bounds and scheduled position-based kinematic solid targets; separate read-only clearance fixture, not bound to queue/confirm or live tick.",
+        "Dynamic and velocity-based solids rejected, including actual freely simulated cars. Current velocity is not sufficient to prove a bound including impulses, tire forces, recovery and new input.",
+        "Frozen Hub endpoints do not prove all intermediate controller motion or prediction across a moving scene; no live movement, snapshots, two clients or reconnect acceptance.",
+        "Rebuilding query tree and scanning all colliders is unmeasured; restrict to synthetic fixture and measure active-sector cost before production."
+      ],
+      "nativeAccepted": false,
+      "activation": false
     }
   },
   "coverage": {
@@ -1156,7 +1212,7 @@
     "libraryVersion": 2,
     "programFreezePr": 630,
     "programHead": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
-    "note": "Current saved v2 ledger exact hash verified; 1/253 passed, 252 pending, 0/23 accepted; unchanged by sign candidate.",
+    "note": "Current Library schema v2 ledger read in full, 23 stable records, 1 passed program-freeze gate and 252 pending; 0 accepted centers. No gate changed.",
     "acceptedCenters": 0,
     "totalGates": 253,
     "requiredCenters": 23,
@@ -1389,5 +1445,14 @@
     "worktree": "isolated PR625 branch via GitHub content API (no local Git transport)",
     "pullRequest": 625,
     "status": "source-authored-and-readback-verified-native-ci-pending"
+  },
+  "completedFrozenSolidClaim": {
+    "runId": "mall-ge02-20261215T0044Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "frozen-room-solid-and-walker-envelope",
+    "leaseExpiresAt": "2026-12-15T01:30:00Z",
+    "worktree": "isolated GitHub branch pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "status": "source-implemented-and-readback-verified; native CI pending"
   }
 }
