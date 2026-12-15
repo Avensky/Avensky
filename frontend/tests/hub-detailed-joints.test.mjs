@@ -572,6 +572,9 @@ test("dining chair measures ankle, heel, ball and sole on both starter rigs at 6
       t.diagnostic(name + " chair " + (i ? "R" : "L") + " ankle heel ball sole [minY,maxY,travel] mm " +
         JSON.stringify(foot.map(m => [mm(m.low), mm(m.high), mm(m.slide)])));
     }
+    for (const probe of ranges.flat()) {
+      assert.ok(Math.max(-probe.low, probe.high, probe.slide) < .002, name + " slipped " + JSON.stringify(probe));
+    }
     mixer.stopAllAction();
     mixer.uncacheRoot(root);
   }

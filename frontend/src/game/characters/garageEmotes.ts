@@ -2,7 +2,7 @@ import { personalityEmoteIds, type CharacterPersonality } from "./characterPerso
 import { HANDS_BEHIND_BACK as behind, SELECTION_EMOTES } from "./selectionPoses";
 import { fittedArmTarget, fittedElbowPole, fittedHandTarget, skirtArmTarget, skirtHandTarget } from "./animationFit";
 import {
-  AnimationClip, Bone, BooleanKeyframeTrack, Euler, NumberKeyframeTrack, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack,
+  AnimationClip, Bone, BooleanKeyframeTrack, Euler, LinearInterpolant, NumberKeyframeTrack, Quaternion, QuaternionLinearInterpolant, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack,
   type Object3D,
 } from "three";
 import { easeGestureTurns } from "./gestureTiming";
@@ -87,7 +87,7 @@ type Pose = {
   prop?: { offset: XYZ; angles?: XYZ; fold?: number; show?: number; atHead?: true | "lips" | "eyes"; grip?: boolean; ripple?: number };
   thumbs?: readonly [left: number, right: number];
 };
-export type Emote = { id: string; name: string; duration: number; thumbnail?: "face"; prop?: EmoteProp; keys: readonly (readonly [time: number, pose: Pose])[] };
+export type Emote = { plantFeet?: boolean; id: string; name: string; duration: number; thumbnail?: "face"; prop?: EmoteProp; keys: readonly (readonly [time: number, pose: Pose])[] };
 
 // Arm targets are model-space directions. Positive Z is forward. The same
 // poses are retargeted to the imported skeleton and the built-in driver rigs.
@@ -691,6 +691,41 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
     // settings and hold transitions in the sequence and emote editors.
     const ownsTiming = emote.id.startsWith("hub-") || emote.id === "pose-sequence" || emote.id === "created-emote";
     if (mode === "playback" && !ownsTiming) easeGestureTurns(clip, keys);
+    // Interpolating four solved knee angles while translating the hips
+    // sends the soles through the floor. Sample the actual eased root, then
+    // bake only the six leg tracks. No solver runs during playback.
+    if (emote.plantFeet && legs.length === 2) {
+      const find = (joint: Object3D, property = "quaternion") =>
+        clip.tracks.find(track => track.name === joint.uuid + "." + property)!;
+      const position = find(root, "position"), rotation = find(root);
+      const path = new LinearInterpolant(position.times, position.values, 3);
+      const facing = new QuaternionLinearInterpolant(rotation.times, rotation.values, 4);
+      const count = Math.ceil(emote.duration * 60);
+      const clock = Float32Array.from({ length: count + 1 }, (_, i) => emote.duration * i / count);
+      const pins = legs.map(({ thigh, calf, foot, anchor, orientation, side }) => ({
+        thigh, calf, foot, orientation, goal: anchor.clone().applyMatrix4(modelMatrix),
+        pole: new Vector3(side === "l" ? .16 : -.16, 0, 1).applyQuaternion(modelRotation),
+        tracks: [thigh, calf, foot].map(joint => ({
+          joint, bind: rest[joints.indexOf(joint)], track: find(joint), values: new Float32Array(clock.length * 4),
+        })),
+      }));
+      for (let i = 0; i < clock.length; i++) {
+        root.position.fromArray(path.evaluate(clock[i]));
+        root.quaternion.fromArray(facing.evaluate(clock[i]));
+        for (const pin of pins) {
+          for (const { joint, bind } of pin.tracks) joint.quaternion.copy(bind);
+          if (i > 0) {
+            aimLimb(pin.thigh, pin.calf, pin.foot, pin.goal.clone(), pin.pole.clone());
+            pin.foot.quaternion.copy(pin.calf.getWorldQuaternion(new Quaternion()).invert().multiply(pin.orientation));
+          }
+          for (const { joint, values } of pin.tracks) joint.quaternion.toArray(values, i * 4);
+        }
+      }
+      for (const { tracks } of pins) for (const { track, values } of tracks) {
+        track.times = clock;
+        track.values = values;
+      }
+    }
     const lastClosure = keys.reduce((previous, [, pose], index) => {
       const closed = pose.lids ? pose.lids.some(weight => weight > 0) : (pose.blink ?? 0) > 0;
       return closed ? index : previous;
