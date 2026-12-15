@@ -598,13 +598,55 @@ impl PreparedInstallation {
     fn send_fixture_full_for_connection(&self, room: &crate::world_sessions::WorldRuntime,
         binding: &RoomBinding<'_>, installed: &InstalledFixture, player: &str,
         connection: &crate::server::Connection) -> anyhow::Result<()> {
-        ensure!(connection.world_id == Some(binding.room_id)
+        Self::require_fixture_connection(room, binding, player, connection)?;
+        self.send_fixture_full(room, binding, installed, player)
+    }
+
+    fn require_fixture_connection(room: &crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, player: &str, connection: &crate::server::Connection)
+        -> anyhow::Result<()> {
+        ensure!(room.game.room_id == binding.room_id
+            && connection.world_id == Some(binding.room_id)
             && connection.profile_id.as_ref().is_some_and(|id| !id.is_empty())
             && room.game.entities.contains_key(player), "fixture connection not admitted");
         let current = room.game.clients.get(player).context("fixture connection detached")?;
         ensure!(current.failure().same_channel(&connection.tx.failure()),
             "stale or unrelated fixture outbox");
-        self.send_fixture_full(room, binding, installed, player)
+        Ok(())
+    }
+
+    /// Inactive inbound gate. Only an already authenticated, server-selected
+    /// connection can be supplied by a future dispatcher. The command names
+    /// the exact confirmed installation and sequence; it supplies no actor
+    /// position, identity or reach. Reject an unconfirmed prior target rather
+    /// than let two conflicting commands overwrite each other at one sequence.
+    fn validate_fixture_command(&self, room: &crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, installed: &InstalledFixture, player: &str,
+        connection: &crate::server::Connection, motion: &Motion<'_>,
+        command: &FixtureDoorCommand) -> anyhow::Result<()> {
+        Self::require_fixture_connection(room, binding, player, connection)?;
+        let confirmed = self.confirmed_fixture_snapshot(room, binding, installed)?;
+        ensure!(command.scope == confirmed.scope && command.sequence == confirmed.state.sequence,
+            "stale fixture command baseline");
+        ensure!(motion.address.room == binding.room_id.to_string()
+            && motion.address.owner == binding.owner_id && motion.address.door == binding.door_id
+            && motion.address.revision == binding.manifest_sha
+            && motion.angle == confirmed.state.angle
+            && motion.target_open == confirmed.state.target_open
+            && motion.blocked == confirmed.state.blocked, "unconfirmed fixture motion");
+        Ok(())
+    }
+
+    fn request_from_fixture_connection(&self, room: &crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, installed: &InstalledFixture, player: &str,
+        connection: &crate::server::Connection, motion: &mut Motion<'_>,
+        command: &FixtureDoorCommand) -> bool {
+        if self.validate_fixture_command(room, binding, installed, player, connection,
+            motion, command).is_err() { return false; }
+        let room_label = binding.room_id.to_string();
+        let address = Address { room: &room_label, owner: binding.owner_id,
+            door: binding.door_id, revision: binding.manifest_sha };
+        self.request_from_room_walker(room, binding, player, motion, address, command.desired_open)
     }
 
     /// Test-only room preflight. The transport must already have authenticated
@@ -730,6 +772,15 @@ fn reserve_fixture_generation_sqlite(connection: &mut rusqlite::Connection,
         params![next, scope_key, raw])? == 1, "fixture generation CAS failed");
     tx.commit()?;
     Ok(reservation)
+}
+
+// Fixture input only: do not register this in the socket protocol.
+#[derive(Clone, Debug, serde::Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FixtureDoorCommand {
+    scope: ConfirmedDoorScope,
+    sequence: u64,
+    desired_open: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, Deserialize)]
@@ -1382,6 +1433,39 @@ mod tests {
         assert!(packets(&mut old_rx).is_empty());
         assert!(packets(&mut observer_rx).is_empty());
 
+        // Actual current connection may pass the scope fence but cannot
+        // request a door while seated in the retained vehicle. Old generation,
+        // sequence, wrong owner, wrong connection and unconfirmed target all
+        // reject before the walking reach path can mutate the motion.
+        let command = FixtureDoorCommand { scope:baseline.scope.clone(),
+            sequence:baseline.state.sequence, desired_open:true };
+        let command = serde_json::from_str::<FixtureDoorCommand>(
+            &serde_json::to_string(&command).unwrap()).unwrap();
+        let validate = |room: &crate::world_sessions::WorldRuntime,
+            player: &str, conn: &crate::server::Connection, state: &Motion<'_>,
+            cmd: &FixtureDoorCommand| {
+            prepared.validate_fixture_command(room,&binding,&installed,player,conn,state,cmd)
+        };
+        assert!(validate(&room,"old",&old,&motion,&command).is_ok());
+        assert!(validate(&room,"old",&observer,&motion,&command).is_err());
+        assert!(validate(&room,"old",&anonymous,&motion,&command).is_err());
+        assert!(validate(&room,"old",&wrong_room,&motion,&command).is_err());
+        let mut stale = command.clone();
+        stale.scope = previous_scope.clone();
+        assert!(validate(&room,"old",&old,&motion,&stale).is_err());
+        stale = command.clone();
+        stale.sequence += 1;
+        assert!(validate(&room,"old",&old,&motion,&stale).is_err());
+        stale = command.clone();
+        stale.scope.owner_id = "another-mall".into();
+        assert!(validate(&room,"old",&old,&motion,&stale).is_err());
+        let mut unconfirmed = motion;
+        unconfirmed.target_open = true;
+        assert!(validate(&room,"old",&old,&unconfirmed,&command).is_err());
+        assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,
+            "old",&old,&mut motion,&command));
+        assert!(!motion.target_open);
+
         room.detach("old");
         assert!(prepared.send_fixture_full_for_connection(&room,&binding,&installed,"old",&old).is_err());
         let (replacement,mut replacement_rx) = socket(Some("fixture-profile"),7);
@@ -1392,6 +1476,12 @@ mod tests {
         assert!(!room.game.entities.contains_key("old"));
         assert!(prepared.send_fixture_full_for_connection(&room,&binding,&installed,"replacement",&old).is_err());
         assert!(prepared.send_fixture_full_for_connection(&room,&binding,&installed,"old",&replacement).is_err());
+        assert!(validate(&room,"replacement",&old,&motion,&command).is_err());
+        assert!(validate(&room,"old",&replacement,&motion,&command).is_err());
+        assert!(validate(&room,"replacement",&replacement,&motion,&command).is_ok());
+        assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,
+            "replacement",&old,&mut motion,&command));
+        assert!(!motion.target_open);
         assert!(packets(&mut replacement_rx).is_empty());
         prepared.send_fixture_full_for_connection(&room,&binding,&installed,"replacement",&replacement).unwrap();
         prepared.send_fixture_full_for_connection(&room,&binding,&installed,"observer",&observer).unwrap();
