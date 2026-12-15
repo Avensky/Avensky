@@ -7,7 +7,7 @@ const cream = "#f9ecd2", green = "#468261", glass = "#78a7ac";
 
 // Specify dimensions in metres. Only convert to normalized coordinates at
 // the part boundary. The renderer and native layout share this shape format.
-function assembly(id: string, name: string, piece: string, position: V3, size: V3, color: string, yaw = 0) {
+export function assembly(id: string, name: string, piece: string, position: V3, size: V3, color: string, yaw = 0) {
   const parts: LayoutPart[] = [];
   const item: LayoutObject = { id, name, piece: "court-" + piece, position, size, color,
     yaw, locked: false, solid: true, parts };
@@ -48,6 +48,22 @@ function storefront(site: Court, bay: Bay) {
   }
   if (key === "C") {
     box(0, .9, -5.51, w * .72, 3.5, .24, "#9bc4d8");
+    if (site.id === "sd-chula-vista-center") {
+      // A stepped marquee and paired ticket windows frame the upper entry.
+      for (const side of [-1, 1]) {
+        box(side * 6.7, 0, 5.54, 3.2, 1.04, .68, timber);
+        for (let n = 0; n < 4; n++) {
+          box(side * (8.5 + n * .74), 3.61, 5.98, .42, 1.36 - n * .24, .04, "#ffdd8a", false);
+        }
+      }
+      // Raised lettering over the fascia, with the entrance centered below.
+      const letters = ["0111010000100001000001110", "1111100100001000010011111",
+        "1000111001101011001110001", "1111110000111101000011111"];
+      letters.forEach((glyph, col) => [...glyph].forEach((lit, k) => {
+        if (lit === "1") box((col - 1.5) * 1.5 + (k % 5 - 2) * .25,
+          4.81 - .27 * Math.floor(k / 5), 5.98, .235, .24, .04, "#ffedab", false);
+      }));
+    }
     for (const side of [-1, 1]) for (let r = 0; r < 3; r++) {
       box(side * w / 4, 0, -2 + 2 * r, w / 2 - 2.8, .47, .72, "#92394b");
       box(side * w / 4, .47, -1.72 + 2 * r, w / 2 - 2.8, .64, .16, "#692e40");
@@ -210,8 +226,41 @@ function parkingApproach(width: number, edge: number) {
   return [ramp.item, piers.item];
 }
 
+export const frontParking = (site: Court) => 2 * Math.floor((site.rows[0].length * 6 - 4) / 3);
+
 export function parkingCount(site: Court) {
-  return 2 * Math.floor((site.rows[0].length * 6 - 4) / 3);
+  return frontParking(site) + (site.id === "sd-chula-vista-center" ? 104 : 0);
+}
+
+// Two double-loaded surface aisles. Leave the 6 m central path and both
+// ends open. The side drives reach the existing front parking cross aisle.
+function cinemaParking() {
+  const lot = assembly("cinema-lot", "Cinema parking · 104 spaces", "parking",
+    [0, -.24, -35], [94, .5, 42], "#485459");
+  lot.box(0, 0, -1, 94, .24, 40, "#485459");
+  lot.box(0, 0, 20, 94, .24, 2, stone);
+  for (const z of [-18, -4, 2, 16]) {
+    for (const sign of [-1, 1]) for (let n = 0; n <= 13; n++) {
+      lot.box(sign * (3 + 3 * n), .24, z, .12, .02, 5.8, cream, false);
+    }
+  }
+  for (let n = 0; n < 32; n++) lot.box(0, .24, -20.5 + n * 1.25, 4.2, .02, .48, cream, false);
+  const drives = [-1, 1].map(side => {
+    const road = assembly(side < 0 ? "east-drive" : "west-drive", "Surface parking loop", "parking",
+      [side * 52, -.24, 14], [10, .5, 140], "#485459");
+    road.box(0, 0, 0, 10, .24, 140, "#485459");
+    for (let n = 0; n < 22; n++) {
+      const z = -66 + 6 * n;
+      if (Math.abs(z + 60) > 5 && Math.abs(z + 40) > 5 && z < 60) {
+        road.box(0, .24, z, .13, .02, 2.5, "#f6c34a", false);
+      }
+    }
+    return road.item;
+  });
+  const link = assembly("west-walk", "Pedestrian link to rear ramp", "parking",
+    [-44.5, -.24, -12], [5, .24, 4], stone);
+  link.box(0, 0, 0, 5, .24, 4, stone);
+  return [lot.item, link.item, ...drives];
 }
 
 function arrival(site: Court, width: number, edge: number) {
@@ -222,7 +271,7 @@ function arrival(site: Court, width: number, edge: number) {
     [0, -.24, edge + 9], [width + 10, .5, 18], slate);
   box(0, 0, -7, width + 10, .24, 4, stone);
   box(0, 0, 2, width + 10, .24, 14, "#485459");
-  const count = parkingCount(site) / 2;
+  const count = frontParking(site) / 2;
   for (const side of [-1, 1]) {
     for (let i = 0; i <= count; i++) {
       box(side * (3 + 3 * i), .24, -2, .12, .02, 5.8, cream, false);
@@ -240,6 +289,7 @@ export function courtTemplate(site: Court) {
     [0, -.24, (edge - 6) / 2], [width, .24, edge + 6], "#d1c7b4");
   base.box(0, 0, 0, width, .24, edge + 6, "#d1c7b4");
   const objects = [base.item, arrival(site, width, edge), ...bays.map(bay => storefront(site, bay))];
+  if (site.id === "sd-chula-vista-center") objects.push(...cinemaParking());
   const focus = site.landmark === "cascade" ? "~" : site.rows.some(line => line.includes("o")) ? "o" : ":";
   const focusRow = site.rows.findIndex(line => line.includes(focus));
   site.rows.forEach((line, row) => [...line].forEach((key, column) => {

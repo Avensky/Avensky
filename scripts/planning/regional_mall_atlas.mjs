@@ -2,7 +2,7 @@
 // bay orientations, parking count and walking grid as the editor.
 import { writeFileSync } from "node:fs";
 import { regionalCourts } from "../../frontend/src/worldBuilder/generation/regionalCourts.ts";
-import { courtTemplate, parkingCount } from "../../frontend/src/worldBuilder/generation/courtGeometry.ts";
+import { courtTemplate, parkingCount, frontParking } from "../../frontend/src/worldBuilder/generation/courtGeometry.ts";
 
 const escapeText = s => String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 const label = (x, y, size, content, color = "#19363b", weight = 400) =>
@@ -27,7 +27,16 @@ function plate(site, i) {
   zones += path(rect(0, -6, w, edge + 6) + rect(-5, edge, w + 10, 4), "#eadfcb");
   zones += path(rect(-5, edge + 4, w + 10, 14), "#4d6065");
   let stripe = "";
-  for (let n = 0; n <= parkingCount(site) / 2; n++) for (const side of [-1, 1]) {
+  const cinema = site.id === "sd-chula-vista-center";
+  if (cinema) {
+    zones += path(rect(-15, -56, 10, 140) + rect(w+5, -56, 10, 140) + rect(-5, -56, w+10, 40), "#4d6065");
+    zones += path(rect(-5, -16, w+10, 2) + rect(-5, -14, 5, 4), "#dfcfac");
+    for (const z of [-53, -39, -33, -19]) for (let n = 0; n <= 13; n++) for (const side of [-1, 1]) {
+      stripe += "M" + (w / 2 + side * (3 + 3 * n)) + " " + (z - 3) + "v6";
+    }
+    for (let k = 0; k < 21; k++) paint("door", rect(w / 2 - 2, -55 + k * 1.85, 4, .85));
+  }
+  for (let n = 0; n <= frontParking(site) / 2; n++) for (const side of [-1, 1]) {
     stripe += "M" + (w / 2 + side * (3 + 3 * n)) + " " + (edge + 4) + "v6";
   }
   zones += '<path stroke="#ebeee8" stroke-width=".38" d="' + stripe + '"/>';
@@ -44,12 +53,12 @@ function plate(site, i) {
   }));
   let upper = "";
   for (let n = 1; n < levels; n++) {
-    const z = -2 - 20 * n;
+    const z = (cinema ? -47 : -2) - 20 * n;
     upper += path(rect(0, z + 6, w, 3), "#dfcfac");
     upper += label(-10, z + 2, 5, "L" + n, muted, 700);
   }
   for (const bay of bays) {
-    const x = w / 2 + bay.x, z = bay.level ? -2 - 20 * bay.level : bay.z;
+    const x = w / 2 + bay.x, z = bay.level ? (cinema ? -47 : -2) - 20 * bay.level : bay.z;
     const key = "DF".includes(bay.key) ? "food" : "CG".includes(bay.key) ? "leisure" :
       bay.key === "L" ? "lobby" : "shops";
     paint(key, rect(x - 6 * bay.span + .3, z - 5.7, 12 * bay.span - .6, 11.4));
@@ -60,7 +69,7 @@ function plate(site, i) {
   }
   const marks = [...fills].sort(([a], [b]) => Number(a === "door") - Number(b === "door"))
     .map(([key, d]) => path(d, colors[key])).join("");
-  const top = levels === 1 ? -6 : -8 - 20 * (levels - 1);
+  const top = levels === 1 ? -6 : (cinema ? -53 : -8) - 20 * (levels - 1);
   const scale = Math.min(3.8, 440 / (w + 20), 332 / (edge + 18 - top));
   const plan = '<g transform="translate(282 271) scale(' + scale.toFixed(4) +
     ') translate(' + (-w / 2) + ' ' + (-(top + edge + 18) / 2) + ')">' + zones + marks + upper + '</g>';

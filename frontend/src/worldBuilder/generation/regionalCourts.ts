@@ -11,7 +11,7 @@ export type Court = {
 export const regionalCourts: Court[] = [
   {
     id: "sd-chula-vista-center", parkingRamp: true, name: "Chula Vista Center", title: "Twin courts",
-    description: "The cinema overlooks the fountain. A covered crossing links the food court to a quieter entrance garden.",
+    description: "An outdoor paseo leads to the fountain and upper Bayfront Cinema. Ground-level parking wraps around the shops.",
     landmark: "cascade", signature: ["C", "Bayfront Cinema"], accent: "#b95237", trim: "#efd198",
     rows: ["AABPBDD", "..o..~.", "S..B..F", "T~.+.oF", "H..M..G", "Bo...oK"],
     upper: ["BBGCCDD"],

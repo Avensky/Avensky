@@ -1,6 +1,6 @@
 # Regional mall studies
 
-Open **World Builder → Build → Scene kits → Regional malls**. Pick a center, choose a floor and select a tenant in the directory. The gold unit is the selected destination. White marks show open entrances. On the ground plan, the rear ramp starts at the left of the site. A second ramp at the right edge of six sites connects parking directly to the first gallery. The surface aisle runs across the bottom.
+Open **World Builder → Build → Scene kits → Regional malls**. Pick a center, choose a floor and select a tenant in the directory. The gold unit is the selected destination. White marks show open entrances. On the ground plan, the rear ramp starts at the left of the site. A second ramp at the right edge of six sites connects parking directly to the first gallery. The front surface aisle runs across the bottom. Chula Vista adds two rear aisles connected along both sides.
 
 These 22 designs are original game layouts for the remaining destinations in the 23-center register. Plaza Bonita keeps its existing site, registered prefab and [coordinated expansion](https://github.com/Avensky/Avensky/pull/630). The new designs have no assigned world coordinates. Every shop name is fictional.
 
@@ -10,7 +10,7 @@ These 22 designs are original game layouts for the remaining destinations in the
 
 | Center | Layout | Levels | Units | Surface bays | Featured tenant |
 | --- | --- | ---: | ---: | ---: | --- |
-| Chula Vista Center | Twin courts | 2 | 22 | 24 | Bayfront Cinema |
+| Chula Vista Center | Twin courts | 2 | 22 | 128 | Bayfront Cinema |
 | Otay Ranch Town Center | Orchard walk | 1 | 14 | 28 | Orchard Press |
 | Las Americas Premium Outlets | Outlet courtyards | 1 | 24 | 32 | Border Stitch |
 | Westfield UTC | Transit terraces | 2 | 22 | 28 | Torrey Table |

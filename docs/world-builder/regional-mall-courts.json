@@ -32,7 +32,8 @@
     "finalStatus": "Check the pull request head for current CI results.",
     "directApproaches": 6,
     "minimumUpperWalkReductionMetres": 60,
-    "upperWalkMetric": "Half-metre orthogonal grid steps measured from the central parking crossing to unit centers. Offline routes only."
+    "upperWalkMetric": "Half-metre orthogonal grid steps measured from the central parking crossing to unit centers. Offline routes only.",
+    "chulaAisles": 3
   },
   "studies": [
     {
@@ -42,9 +43,9 @@
       "levels": 2,
       "units": 22,
       "signature": "Bayfront Cinema",
-      "parking": 24,
-      "objects": 40,
-      "shapes": 810,
+      "parking": 128,
+      "objects": 44,
+      "shapes": 1056,
       "eastApproach": true,
       "furthestUpperMetres": 199,
       "previousFurthestUpperMetres": 312

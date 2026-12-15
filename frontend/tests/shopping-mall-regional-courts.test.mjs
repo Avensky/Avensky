@@ -10,7 +10,7 @@ import { emptyLayout, layoutJSON, parseLayoutText, MAX_LAYOUT_PARTS, partTransfo
 // Offline design check only. Sample the tops of authored walking surfaces at
 // half-metre intervals and reject occupied headroom with a 35 cm body margin.
 // Independent of the symbolic grid. Slopes use actual per-part rise.
-function visit(court, edge) {
+function visit(court, edge, startX = 0, startZ = edge + 12) {
   const cells = new Map();
   const stride = 512;
   const key = (x, z) => Math.floor(x * 2) + Math.floor(z * 2) * stride;
@@ -49,7 +49,7 @@ function visit(court, edge) {
     for (const p of points) if (y > p.y + .05 && y - box.h < p.y + 1.9) p.blocked = true;
   });
   const find = (x, y, z) => cells.get(key(x, z))?.find(p => Math.abs(y - p.y) < .05);
-  const start = find(0, 0, edge + 12);
+  const start = find(startX, 0, startZ);
   assert.ok(start && !start.blocked, "parking arrival");
   const queue = [start];
   start.distance = 0;
@@ -75,6 +75,18 @@ function visit(court, edge) {
   }
   return distances;
 }
+
+test("Chula Vista cinema is reachable from each surface aisle without a garage", () => {
+  const site = regionalCourts.find(s => s.id === "sd-chula-vista-center");
+  const court = courtTemplate(site);
+  assert.equal(parkingCount(site), 128);
+  const theater = court.bays.find(b => b.tenant === "Bayfront Cinema");
+  assert.equal(theater.level, 1);
+  for (const z of [-46, -26, 78]) {
+    const walk = visit(court, 66, 0, z);
+    assert.ok(walk.get(theater.id) > 0 && walk.get(theater.id) < 230);
+  }
+});
 
 test("direct parking ramps shorten gallery walks and either lower route works alone", () => {
   const sites = regionalCourts.filter(s => s.parkingRamp);

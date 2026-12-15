@@ -1,30 +1,41 @@
 import { useState } from "react";
 import type { Bay, Court } from "../generation/regionalCourts";
-import { parkingCount, storey } from "../generation/courtGeometry";
+import { frontParking, parkingCount, storey } from "../generation/courtGeometry";
 import { WorldButton } from "../components/WorldEditorChrome";
 
 export function CourtInspector({ site, bays }: { site: Court; bays: Bay[] }) {
   const [selected, select] = useState(bays[0]);
   const level = selected.level;
   const half = site.rows[0].length * 6, edge = site.rows.length * 12 - 6;
-  const count = parkingCount(site);
+  const count = frontParking(site);
+  const cinema = site.id === "sd-chula-vista-center";
   const floor = bays.filter(b => b.level === level);
-  const width = half * 2, height = level ? 28 : edge + 34;
+  const width = half * 2, height = level ? 28 : edge + (cinema ? 76 : 34);
+  const left = -half - (cinema ? 16 : 6), top = cinema && !level ? -57 : -15;
   const hasRamp = site.upper.length > 0;
   const label = (n: number) => n === 0 ? "Ground" : "L" + n;
   return <>
     <div className="ww-route-summary"><strong>{site.title}</strong>
-      <span>{bays.length} units · {count} surface bays</span></div>
+      <span>{bays.length} units · {parkingCount(site)} surface bays</span></div>
     {hasRamp && <div className="ww-route-steps">
       {[0, ...site.upper.map((_, i) => i + 1)].map(n =>
         <WorldButton key={n} selected={n === level} onPress={() => select(bays.find(b => b.level === n)!)}>
           {label(n)}
         </WorldButton>)}
     </div>}
-    <svg width="100%" style={{ flexShrink: 0 }} viewBox={[-half - 6, -15, width + 12, height].join(" ")}
+    <svg width="100%" style={{ flexShrink: 0 }} viewBox={[left, top, -left * 2, height].join(" ")}
       role="img" aria-label={site.name + " " + label(level) + " plan, highlighting " + selected.tenant}>
-      <rect x={-half - 6} y={-15} width={width + 12} height={height} fill="#172732"/>
+      <rect x={left} y={top} width={-left * 2} height={height} fill="#172732"/>
       {level === 0 ? <>
+        {cinema && <>
+          <path d="M-57 -56H57V84H47V-16H-47V84H-57Z" fill="#425564"/>
+          <path d="M-47 -16H47V-14H-42V-10H-47Z" fill="#d3c3a8"/>
+          {[-53, -39, -33, -19].map(z => <g key={z}>{[-1, 1].map(side => <g key={side}>
+            {Array.from({ length: 14 }, (_, n) => <path key={n} stroke="#b3c6c8" strokeWidth={.26}
+              d={"M" + side * (3 + n * 3) + " " + (z - 2.9) + "v5.8"}/>)}
+          </g>)}</g>)}
+          <path d="M0 -55v39" stroke="white" strokeWidth={4} strokeDasharray=".5 .75"/>
+        </>}
         <rect x={-half} y={-6} width={width} height={edge + 6} fill="#f2e8d4"/>
         {hasRamp && <rect x={-half - 5} y={-10} width={5} height={edge + 10} fill="#d3c3a8"/>}
         <rect x={-half - 5} y={edge} width={width + 10} height={4} fill="#d3c3a8"/>
