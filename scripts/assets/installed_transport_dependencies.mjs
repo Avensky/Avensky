@@ -28,6 +28,25 @@ export const installedTransportRoutes = [
     requiredRoles:["surface","markings","barrier","support"] },
 ];
 
+// The shared draft numbers southbound Exit 8's east and west connectors 3 and 4.
+// Select only their pavement panels and piers. Mainline, seams and adjacent ramps
+// have separate owners. Older four-assembly receipts keep their original scope.
+const exit8Routes = [
+  {number:3, direction:"east"},
+  {number:4, direction:"west"},
+].map(({number, direction}) => {
+  const panels = new RegExp(`^south-bay-ramp-i805-sr54-${number}-[0-9]+-[0-9]+$`);
+  const piers = new RegExp(`^south-bay-pier-ramp-i805-sr54-${number}-[0-9]+$`);
+  return {id:`i805-south-sr54-${direction}`, label:`I-805 south to SR-54 ${direction}`,
+    kind:"ramp", requiredRoles:["surface","support","markings"], match:o => panels.test(o.id) || piers.test(o.id)};
+});
+
+export function transportRouteSpec(routeId) {
+  const spec = [...installedTransportRoutes, ...exit8Routes].find(route => route.id === routeId);
+  assert.ok(spec, "unknown transport route: " + routeId);
+  return spec;
+}
+
 function role(o) {
   if (o.id === "coronado-village-apron") return "landing";
   if (o.piece === "road-markings") return "markings";
@@ -789,9 +808,10 @@ async function withInstalledTransportSource(revision, inspect) {
   }
 }
 
-export function installedTransportDependencyReceipt(revision) {
+export function installedTransportDependencyReceipt(revision, routeId) {
   return withInstalledTransportSource(revision, ({world, cityRoadPaint, generatorPath, mapSha256}) => {
-    const receipt = transportDependencyReceipt(world, cityRoadPaint);
+    const receipt = transportDependencyReceipt(world, cityRoadPaint,
+      routeId === undefined ? installedTransportRoutes : [transportRouteSpec(routeId)]);
     return { evidence:"offline installed assembly metadata and isolated paint generation",
       revision, generatorPath, mapPath, mapSha256, receiptSha256:digest(receipt), ...receipt };
   });
@@ -799,14 +819,14 @@ export function installedTransportDependencyReceipt(revision) {
 
 export function installedTransportDependencyDetail(revision, routeId, placementId) {
   return withInstalledTransportSource(revision, ({world, cityRoadPaint}) => {
-    const receipt = transportDependencyReceipt(world, cityRoadPaint);
+    const receipt = transportDependencyReceipt(world, cityRoadPaint, [transportRouteSpec(routeId)]);
     return transportDependencyDetail(world, receipt, routeId, placementId);
   });
 }
 
 export function installedTransportResourceReferences(revision, routeId, activeCells) {
   return withInstalledTransportSource(revision, ({world, cityRoadPaint, mapSha256}) => {
-    const receipt = transportDependencyReceipt(world, cityRoadPaint);
+    const receipt = transportDependencyReceipt(world, cityRoadPaint, [transportRouteSpec(routeId)]);
     const route = receipt.routes.find(entry => entry.id === routeId);
     assert.ok(route, "unknown transport route: " + routeId);
     return { evidence:"offline source-bound transport resource reference projection",
@@ -817,7 +837,7 @@ export function installedTransportResourceReferences(revision, routeId, activeCe
 
 export function installedTransportResourceTransition(revision, routeId, currentCells, nextCells) {
   return withInstalledTransportSource(revision, ({world, cityRoadPaint, mapSha256}) => {
-    const receipt = transportDependencyReceipt(world,cityRoadPaint);
+    const receipt = transportDependencyReceipt(world,cityRoadPaint, [transportRouteSpec(routeId)]);
     const route = receipt.routes.find(row => row.id === routeId);
     assert.ok(route, "unknown transport route: " + routeId);
     return {evidence:"offline source-bound transport create-before-remove plan",
@@ -971,7 +991,12 @@ export function installedReceiverAssetComparison(revision, release, fit, profile
 
 if (import.meta.main) {
   const args = process.argv.slice(2);
-  if (args[0] === "--detail") {
+  if (args[0] === "--route") {
+    assert.equal(args.length, 3, "Usage: --route <40-char-commit> <route-id>");
+    const report = await installedTransportDependencyReceipt(args[1], args[2]);
+    console.log(JSON.stringify(report, null, 2));
+    if (!report.complete) process.exitCode = 1;
+  } else if (args[0] === "--detail") {
     assert.ok(args.length === 3 || args.length === 4,
       "Usage: --detail <40-char-commit> <route-id> [placement-id]");
     console.log(JSON.stringify(await installedTransportDependencyDetail(args[1], args[2], args[3]), null, 2));
@@ -1009,12 +1034,12 @@ if (import.meta.main) {
     if (!receipt.comparison.control.complete || !receipt.comparison.candidate.complete) process.exitCode = 1;
   } else {
     const comparing = args[0] === "--compare";
-    if ((!comparing && args.length !== 1) || (comparing && args.length !== 3))
+    if ((!comparing && args.length !== 1) || (comparing && args.length !== 3 && args.length !== 4))
       throw Error("Usage: node scripts/assets/installed_transport_dependencies.mjs <40-char-commit>\n" +
-        "   or: node scripts/assets/installed_transport_dependencies.mjs --compare <control-commit> <candidate-commit>");
+        "   or: node scripts/assets/installed_transport_dependencies.mjs --compare <control-commit> <candidate-commit> [route-id]");
     const report = comparing
-      ? compareTransportDependencyReceipts(await installedTransportDependencyReceipt(args[1]),
-        await installedTransportDependencyReceipt(args[2]))
+      ? compareTransportDependencyReceipts(await installedTransportDependencyReceipt(args[1],args[3]),
+        await installedTransportDependencyReceipt(args[2],args[3]))
       : await installedTransportDependencyReceipt(args[0]);
     console.log(JSON.stringify(report, null, 2));
     if (comparing ? !report.compatible : !report.complete) process.exitCode = 1;

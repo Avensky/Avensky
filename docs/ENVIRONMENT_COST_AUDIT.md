@@ -1910,3 +1910,49 @@ node --test scripts/assets/test_{installed_transport_dependencies,horton_model_i
 
 Assets next runs the same audit on the first accepted road replacement.
 The capture operator owns the separate playable-block texture and frame measurements.
+
+### Southbound I-805 Exit 8 ramp resources · December 15
+
+Assets checkpoint on draft #627, parent `dbbe1760e77f32edff8443bff94023a7a177442f`.
+The audit can select either Exit 8 branch in the shared #638 draft. It uses the
+numbered panel and pier IDs from that draft, generates the selected panels'
+paint, and provides the existing static thumbnail, individual placement detail
+and sector handoff for each branch. The inventory covers ramp panels and piers.
+It excludes the adjacent freeway mainlines, seam connectors and traffic routing.
+
+World `binational_practice` at `426743255bf5d92aee11a289e466a6f7de2d6c39`,
+map SHA-256 `c43e89455b69690a299e218f76616e6a66553babd6a2bb89e1ccb5ff9052814c`.
+
+| Exit 8 branch | Pavement panels | Solid piers | Unique placement visuals / colliders | Generated paint batches | Visual/collider revision pair |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Outside to SR-54 east, ramp 3 | 2 | 1 | 3 / 3 | 2 | `d68a2a3d74a219c4bb063c5c4fa69a82df728563735db459066059f4a229202c` |
+| Inside to SR-54 west, ramp 4 | 2 | 4 | 6 / 6 | 2 | `310b63c8988cbdbc51bd277c091d24901e4fd8c532775bf29702fa8bed41e524` |
+
+Both branches changed placement IDs, paint, visual definitions, collider definitions
+and bounds since `ea8644b1e89148e6f3836b76b8c2ec8a696854c3`.
+The westbound projection from cell (1,1) to (0,1) retains panel
+`south-bay-ramp-i805-sr54-4-0-44`, adds three placement pairs and retires two
+after commit. The combined working set contains six placement pairs.
+Formatted handoff SHA-256: `9a1fc164a262126bbf4a775e2559bc6b8cd2d8b73b74208e90ca23b332419615`.
+
+Run from a checkout containing both world commits with Node 24:
+
+```sh
+road=426743255bf5d92aee11a289e466a6f7de2d6c39
+prior=ea8644b1e89148e6f3836b76b8c2ec8a696854c3
+audit=scripts/assets/installed_transport_dependencies.mjs
+node --test scripts/assets/test_installed_transport_dependencies.mjs scripts/assets/test_horton_model_inventory.mjs
+for branch in i805-south-sr54-east i805-south-sr54-west; do
+  node "$audit" --route "$road" "$branch"
+  node "$audit" --compare "$prior" "$road" "$branch"  # exits 1 for changed resources
+done
+node "$audit" --transition "$road" i805-south-sr54-west 1,1 --to 0,1
+node "$audit" --detail "$road" i805-south-sr54-west south-bay-ramp-i805-sr54-4-0-44
+```
+
+All 35 focused offline tests passed on Node 24.24.0. Both route receipts were
+complete, each cross-revision comparison detected changes, and the same-revision
+westbound control passed. Independent Validation can check contact on the
+retained panel against the matching room revision. Native support, the effective
+room revision, and the capture operator's cold/warm frame and texture measurements
+remain open.

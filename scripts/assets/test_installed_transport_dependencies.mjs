@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { apronAssetComparison, compareReceiverAssets, compareTransportDependencyReceipts, exitTaperAssetComparison, planTransportResourceTransition, profiledLaneAssets, projectTransportResourceReferences, transportDependencyDetail, transportDependencyReceipt } from "./installed_transport_dependencies.mjs";
+import { apronAssetComparison, compareReceiverAssets, compareTransportDependencyReceipts, exitTaperAssetComparison, planTransportResourceTransition, profiledLaneAssets, projectTransportResourceReferences, transportDependencyDetail, transportDependencyReceipt, transportRouteSpec } from "./installed_transport_dependencies.mjs";
 
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const base = (id, overrides={}) => ({ id, name:id, piece:"terrain-grid", position:[510,2,-2], size:[8,2,8],
@@ -758,4 +758,32 @@ test("disjoint road markings do not retain empty sectors between triangles", () 
     {cell:[1,0],instanceIds:["generated-paint:white"]});
   marking.sectorOwnership.readerCellCount++;
   assert.equal(reference([[1,0]]).sectorReferences, 1);
+});
+
+test("Exit 8 branches keep their own pavement and supports in scoped resource receipts", () => {
+  const source = world();
+  source.authored_layout.objects = [];
+  const objects = source.authored_layout.objects;
+  for (const n of [3,4,30]) {
+    objects.push(base(`south-bay-ramp-i805-sr54-${n}-0-44`),
+      base(`south-bay-pier-ramp-i805-sr54-${n}-75`, {piece:"bridge-support"}));
+  }
+  objects.push(base("south-bay-seam-i805-south-2-ramp-i805-sr54-4"),
+    base("south-bay-ramp-i805-sr54-4-0-44-preview"));
+  const east = transportRouteSpec("i805-south-sr54-east");
+  const west = transportRouteSpec("i805-south-sr54-west");
+  const paint = () => ({white:[0,0,0, 1,0,0, 0,0,1], yellow:[]});
+  const both = transportDependencyReceipt(source, paint, [east,west]);
+  assert.equal(both.complete,true);
+  for (const [index,route] of both.routes.entries()) {
+    assert.deepEqual(route.placementIds, [objects[index*2+1].id, objects[index*2].id]);
+    assert.equal(route.resources.measured.colliderPairedPlacementInstances,2);
+  }
+  assert.deepEqual(transportDependencyReceipt(source,noPaint).routes, []);
+  assert.deepEqual(transportDependencyReceipt(source,noPaint,[west]).routes[0].missingRoles,["markings"]);
+  objects[3].solid = false;
+  const broken = transportDependencyReceipt(source,paint,[west]);
+  assert.equal(broken.complete,false);
+  assert.deepEqual(broken.routes[0].unsupportedSupportIds,[objects[3].id]);
+  assert.equal(transportDependencyReceipt(source,paint,[east]).complete,true);
 });
