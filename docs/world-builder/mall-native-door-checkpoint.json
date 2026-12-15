@@ -3,12 +3,15 @@
   "runId": "ge02-exclusive-admission-20261215T1426Z",
   "baseRevision": "259e3605868940257bc5a08dbaf5889f42a45e78",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-exclusive-allocation-20261215T1527Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-reserved-native-allocation-ownership",
+    "leaseExpiresAt": "2026-12-15T16:10:00Z",
+    "worktree": "isolated existing remote draft PR625",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "22ab6ab5162ec38505769a471f1a533dc1baa819",
+    "scope": "Inactive fixture-only one-shot reservation-to-native allocation association; no installed-world mutation, no retirement until safe native teardown is proved."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -2394,6 +2397,21 @@
       "Single process-local registry must be shared by a future trusted server coordinator; no production call, distributed lock, installed handle lifetime, retirement, actual server restart, dynamic obstruction or authenticated socket dispatch.",
       "No local cargo/rustc; no fresh native test result claimed. Existing coastal warm-return failure and private candidate activation remain open.",
       "No changes to actual world, private meshes, required checks or acceptance gates. Current Library full ledger, progress and tenant data read; saved PR description already points at authoritative branch checkpoint. Legacy placement helper not rebenchmarked."
-    ]
+    ],
+    "verifiedCI": {
+      "head": "22ab6ab5162ec38505769a471f1a533dc1baa819",
+      "run": 49563464382,
+      "job": 152609423499,
+      "focused": "success",
+      "visual": "success",
+      "coastal": "success",
+      "regional": "success",
+      "allFourWorkflows": "success",
+      "otherRuns": [
+        49563464488,
+        49563464371,
+        49563464381
+      ]
+    }
   }
 }
