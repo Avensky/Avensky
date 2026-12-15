@@ -1,4 +1,5 @@
 import source from './southBayCorridors.json' with { type: 'json' };
+import { applyHStreetCrossing } from './southBayHStreet.mjs';
 import terrainHeights from './southBayNativeTerrain.json' with { type: 'json' };
 import type { LayoutObject, V3, WorldLayout } from '../document/layoutDocument.ts';
 import { terrainPatch } from '../document/terrainGrid.ts';
@@ -23,14 +24,17 @@ export type SouthBaySection = {
 };
 type Source = Omit<typeof source,'roads'> & {roads:SouthBayRoad[]};
 export const southBaySource = source as unknown as Source;
+export function nativeSouthBaySource() {
+  return applyHStreetCrossing(southBaySource);
+}
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
 const point=(row:SouthBayRow):V3=>[row[0],row[1],row[2]];
 
 /** Native-only reconciliation with the retained world. The sealed regional
  * study remains immutable and this same reference is used by fitting and QA. */
-export function adaptSouthBayRoads(){
-  const junctions=conformSouthBayJunctions(southBaySource.roads);
+export function adaptSouthBayRoads(geometry = nativeSouthBaySource()){
+  const junctions=conformSouthBayJunctions(geometry.roads);
   const clearanceCorrections:{roadId:string;kind:string;changedRows:number[];maximumCenterShift:number;maximumShoulderReduction:number;reason:string}[]=[];
   const roads=junctions.roads.map(road=>{
     if(road.id!=='i5-south-1')return road;
@@ -47,7 +51,7 @@ export function adaptSouthBayRoads(){
       reason:'Keep all four full-width lanes and at least 0.25 m outside shoulder while clearing the unchanged Coronado approach and its parapet.'});
     return {...road,rows,points:road.points.map((p,i)=>[rows[i+1][0],p[1],rows[i+1][2]] as V3)};
   });
-  return {roads,corrections:{junctions:junctions.corrections,clearances:clearanceCorrections}};
+  return {roads,corrections:{junctions:junctions.corrections,clearances:clearanceCorrections,hStreetProfile:geometry.hStreetProfile}};
 }
 export const southBayEdges=(row:SouthBayRow):[V3,V3]=>[
   [row[0]-row[3]*row[6],row[1],row[2]-row[4]*row[6]],
@@ -137,7 +141,7 @@ function chunks(indices:number[],rows:SouthBayRow[]) {
 }
 
 let cachedRoads:ReturnType<typeof makeRoads>|undefined;
-function makeRoads(roads:SouthBayRoad[]=southBaySource.roads){
+function makeRoads(roads:SouthBayRoad[]=southBaySource.roads, geometry:Source=southBaySource){
   const objects:LayoutObject[]=[],sectionCatalog:Record<string,SouthBaySection>={},fitting=[];
   for(const road of roads){
     const fit=fitSouthBayRoad(road);fitting.push({roadId:road.id,sourceRows:road.rows.length,retainedRows:fit.indices.length,
@@ -146,23 +150,23 @@ function makeRoads(roads:SouthBayRoad[]=southBaySource.roads){
       const start=indices[0],end=indices.at(-1)!,id=`south-bay-${road.id}-${start}-${end}`,
         item=terrainPatch(id,road.name,indices.map(i=>southBayEdges(road.rows[i])),'#515961','terrain-grid','firm');
       item.terrain!.traffic=road.oneWay?'one-way':'two-way';objects.push(item);
-      const first=start===0,last=end===road.rows.length-1,edge=southBaySource.edges.find(e=>e.id===road.id);
+      const first=start===0,last=end===road.rows.length-1,edge=geometry.edges.find(e=>e.id===road.id);
       sectionCatalog[id]={roadId:road.id,name:road.name,kind:road.kind,lanes:road.lanes,oneWay:road.oneWay,first,last,
         fromNode:road.from,toNode:road.to,startStation:road.rows[start][5],endStation:road.rows[end][5],
         sourceStartRow:start,sourceEndRow:end,retainedSourceRows:indices,
         navStart:first&&edge?edge.points[0] as V3:point(road.rows[first?1:start]),
         navEnd:last&&edge?edge.points.at(-1)! as V3:point(road.rows[last?end-1:end]),
         sourceTransform:{position:item.position,size:item.size,yaw:item.yaw},
-        allowedNextRoads:[...new Set(southBaySource.connections.filter(c=>c.from===road.id).map(c=>c.to))]};
+        allowedNextRoads:[...new Set(geometry.connections.filter(c=>c.from===road.id).map(c=>c.to))]};
     }
   }
-  for(const apron of southBaySource.aprons){
+  for(const apron of geometry.aprons){
     const rows=apron.rows as V3[][],p=rows.flat();
     if(p.length<4||Math.abs(cross([p[0][0],p[0][2]],[p[1][0],p[1][2]],[p[2][0],p[2][2]]))<1e-6)continue;
     const object=terrainPatch('south-bay-'+apron.id,'South Bay · pavement join',rows,'#515961','terrain-grid','firm');
     object.terrain!.traffic='apron';objects.push(object);
   }
-  for(const support of southBaySource.supports){
+  for(const support of geometry.supports){
     objects.push({id:'south-bay-'+support.id,name:'South Bay · road support',piece:'bridge-support',
       position:support.position as V3,size:support.size as V3,yaw:support.yaw||0,color:'#b9af98',solid:true,locked:false,
       parts:[{shape:'box',position:[0,.5,0],size:[1,1,1],solid:true}]});
@@ -343,9 +347,9 @@ function nativeLand(objects:LayoutObject[],pavement:LayoutObject[]){
 
 /** Reconcile the reviewed district into the existing native regional world. */
 export function integrateSouthBayCorridors(base:WorldLayout,network:Network){
-  const adapted=adaptSouthBayRoads(),links=transitions(network,adapted.roads),
-    roads=[...adapted.roads,...links.roads],native=makeRoads(roads),contact=conformSouthBayNativeContacts(base.objects,native.objects),
-    byRoad=new Map(roads.map(r=>[r.id,r])),sourceConnections=[...southBaySource.connections,
+  const geometry=nativeSouthBaySource(),adapted=adaptSouthBayRoads(geometry),links=transitions(network,adapted.roads),
+    roads=[...adapted.roads,...links.roads],native=makeRoads(roads,geometry),contact=conformSouthBayNativeContacts(base.objects,native.objects),
+    byRoad=new Map(roads.map(r=>[r.id,r])),sourceConnections=[...geometry.connections,
       {from:'i5-link-north-south',to:'i5-south-1',fromEdge:'i5-link-north-south',toEdge:'i5-south-1',via:byRoad.get('i5-south-1')!.from,kind:'continuation'},
       {from:'i5-north-5',to:'i5-link-north-north',fromEdge:'i5-north-5',toEdge:'i5-link-north-north',via:byRoad.get('i5-north-5')!.to,kind:'continuation'},
       {from:'i5-south-5',to:'i5-link-south-south',fromEdge:'i5-south-5',toEdge:'i5-link-south-south',via:byRoad.get('i5-south-5')!.to,kind:'continuation'},
@@ -383,11 +387,11 @@ export function integrateSouthBayCorridors(base:WorldLayout,network:Network){
     return {...spawn,position:[a[0]+a[3]*5.475,a[1]+.12,a[2]+a[4]*5.475] as V3,
       yaw:Math.atan2(b[0]-a[0],b[2]-a[2])*180/Math.PI};
   }),layout:WorldLayout={...base,objects,...(spawns&&{spawns})};
-  return {...native,objects,layout,roads,referenceRoads:roads,approaches:contact.approaches,connections:sourceConnections,landOwnerIds:land.changed,
+  return {...native,source:geometry,objects,layout,roads,referenceRoads:roads,approaches:contact.approaches,connections:sourceConnections,landOwnerIds:land.changed,
     receipt:{sourceSha256:southBaySource.source.sha256,removedObjectIds:removed,retainedBaselineObjects:retained.length,
       terrainOwners:land.changed,terrainCuts:land.cuts,terrainFit:land.recipe,retainedCanopyBanks:[...bankIds],
       fitting:native.fitting,northernSocket:links.nativeNodes['i5-link-north-south'].start,southernSocket:links.nativeNodes['i5-link-south-south'].end,
-      junctionCorrections:adapted.corrections.junctions,clearanceCorrections:adapted.corrections.clearances,nativeContactCorrections:contact.corrections,
+      hStreetProfile:adapted.corrections.hStreetProfile,junctionCorrections:adapted.corrections.junctions,clearanceCorrections:adapted.corrections.clearances,nativeContactCorrections:contact.corrections,
       sharedPhysicalSurfaces:[{roads:['i5-link-north-south','i5-link-north-north'],kind:'inner-shoulder-median-asphalt',
         maximumAcceptedMismatch:.03,navigation:'Opposing one-way guides remain separate; no cross-carriageway turn is created.'}],
       roadFit:{maximumPlanChordError:.35,maximumTrianglePlaneError:.01},nativeTerrain:'Local 125 m terrain adaptation; three northern off-road tiles retain their original detail. Reviewed canopy-bank tops remain exact, with outer fringes embedded in the native ground. Fine/coarse boundary profiles are continuous within 0.1 mm before transform quantization.',
