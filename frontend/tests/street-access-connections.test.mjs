@@ -111,3 +111,24 @@ test("resized saved street reports its actual road sockets and driveway edge", (
   assert.deepEqual(selectedStreetAccess(doc, street.id).driveway, driveway);
   assert.equal(driveway.id, street.id + ":driveway");
 });
+
+for (const kit of streetAccessKits) test(kit.id + " keeps its driveway when saved labels change", () => {
+  const placed = placeSceneKit(emptyLayout("renamed-access"), kit.id, null, [100, 4, 200], 37);
+  const {layout, groupId} = placed;
+  const street = layout.objects.find(o => o.piece.startsWith("section-street-"));
+  const rear = layout.objects.find(o => o.name === "Service alley");
+  const parking = layout.objects.find(o => o.name.includes("parking aisle"));
+  const before = streetAccessConnections(layout.objects);
+  rear.name = "Deliveries";
+  assert.deepEqual(streetAccessConnections(parseLayoutText(layoutJSON(layout)).objects), before);
+  parking.name = "Service alley";
+  const saved = parseLayoutText(layoutJSON(layout));
+  const bytes = layoutJSON(saved);
+  assert.deepEqual(streetAccessConnections(saved.objects), before);
+  const selected = selectedStreetAccess(saved, street.id);
+  assert.equal(selected.groupId, groupId);
+  assert.deepEqual(selected.driveway, before.find(connection => connection.kind === "driveway"));
+  assert.equal(layoutJSON(saved), bytes);
+  assert.throws(() => streetAccessConnections(saved.objects.filter(o => o.id !== rear.id)),
+    /complete saved street-access group/i);
+});

@@ -77,16 +77,21 @@ export function streetAccess(lanes: number): LayoutObject[] {
  * or runtime destination exists. */
 export function streetAccessConnections(members: readonly LayoutObject[]): StreetAccessConnection[] {
   const streets = members.filter(item => item.piece.startsWith("section-street-"));
-  const alleys = members.filter(item => item.piece === "garage-apron" && item.name === "Service alley");
-  if (streets.length !== 1 || alleys.length !== 1) {
+  if (streets.length !== 1) throw Error("Choose one complete saved street-access group.");
+  const street = streets[0], profile = roadProfile(street.piece);
+  const groupId = street.id.match(/^(.*)-\d+$/)?.[1];
+  if (!profile || !groupId) throw Error("Choose one complete saved street-access group.");
+
+  // Original street-access placements persist the street in slot 1 and rear
+  // alley in slot 15. User-editable labels can coincide with the parking aisle.
+  // Generic scene copies have no kit prefix and keep their prior lookup.
+  const kitStreet = /^scene-street-access-(2|4|6)-\d+-1$/.test(street.id);
+  const alleys = members.filter(item => item.piece === "garage-apron" &&
+    (kitStreet ? item.id === groupId + "-15" : item.name === "Service alley"));
+  if (alleys.length !== 1 || alleys[0].id.match(/^(.*)-\d+$/)?.[1] !== groupId) {
     throw Error("Choose one complete saved street-access group.");
   }
-  const street = streets[0], rear = alleys[0], profile = roadProfile(street.piece);
-  const groupId = (item: LayoutObject) => item.id.match(/^(.*)-\d+$/)?.[1];
-  if (!groupId(street) || groupId(street) !== groupId(rear)) {
-    throw Error("Choose one complete saved street-access group.");
-  }
-  if (!profile) throw Error("Choose one complete saved street-access group.");
+  const rear = alleys[0];
   const roadEnd = profile.piece.size[2] / 2;
   const roadWidth = profile.width * street.size[0] / profile.piece.size[0];
   const pavementPoint = (x: number, z: number) =>

@@ -965,3 +965,36 @@ Verification passed on Node 24.24.0: 81 street, roundabout and detail test
 records plus 13 mobile-editor records, focused ESLint, app TypeScript and
 `git diff --check`. The mobile suite was rerun after restoring the tracked
 angled-header stylesheet to the isolated sparse checkout.
+
+### Renaming a saved service alley
+
+On draft #547, parent `2a20b29c8ead09eb87045a79ee60d556020d7595`,
+renaming a service alley could hide the selected street's driveway. Giving the
+parking aisle the old alley label redirected both alley connections to the
+16 m parking surface (member 6) in each of the 2-, 4- and 6-lane fixtures.
+
+The connection resolver in `frontend/src/worldBuilder/generation/streetAccess.ts`
+uses the persisted rear-apron ID for original street kits. World Core can use
+`<street-id>:driveway` and `<rear-apron-id>:alley:start` / `:alley:end` after
+either label changes. Removing the rear apron invalidates that handoff. Generic
+groups without an original kit ID retain their existing lookup.
+
+Three cases in `frontend/tests/street-access-connections.test.mjs` exercise
+placement, rename, serialization, reopening and removal. They check all five
+connection records against the original placement, including both 6.4 m alley
+ends, and verify that inspection preserves the saved document byte for byte.
+Reproduce from `frontend` using Node 24.24.0 and the locked dependencies:
+
+```sh
+node --test --test-concurrency=1 tests/{street-access-connections,street-driveway-details,geo-street-access,geo-roundabouts,world-editor-mobile}.test.mjs
+./node_modules/.bin/eslint src/worldBuilder/generation/streetAccess.ts tests/street-access-connections.test.mjs
+./node_modules/.bin/tsc -p tsconfig.app.json --noEmit
+```
+
+The next integration check belongs to the canvas editor owner: reopen the same
+disposable placement on the sequenced immersive-editor revision and compare
+the selected driveway in Connect and Review. Staged and physical input
+verification remain open.
+
+Offline acceptance on this draft passed all 97 test records, focused ESLint,
+app TypeScript and the whitespace check.
