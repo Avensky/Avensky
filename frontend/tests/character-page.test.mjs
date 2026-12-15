@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
 import { act, createElement as h } from 'react';
-import { AnimationMixer, LoopOnce, Object3D, Vector3 } from 'three';
+import { AnimationMixer, LoopOnce, Object3D, SkinnedMesh, Vector3 } from 'three';
 
 function characterTestDom() {
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
@@ -1687,8 +1687,14 @@ test('all emote batches return to rest and keep planted and lifted feet distinct
     const turntable = new Object3D();
     turntable.rotation.y = 1;
     turntable.add(model.root);
+    // Facial takes can move only the eyelids, with the body completely at rest.
+    const face = new SkinnedMesh();
+    face.name = 'HEAD_FACE4';
+    face.morphTargetDictionary = {smile:0, brow:1, blink:2, blinkLeft:3, blinkRight:4};
+    face.morphTargetInfluences = [0,0,0,0,0];
+    model.root.add(face);
     const capture = () => {
-      const values = [];
+      const values = [...face.morphTargetInfluences];
       model.root.traverse(node => { if (node.isGroup) values.push(...node.position, ...node.quaternion); });
       return values;
     };
@@ -1758,6 +1764,9 @@ test('all emote batches return to rest and keep planted and lifted feet distinct
       action.stop();
       assert(capture().every((value, i) => Math.abs(value - rest[i]) < 1e-6), clip.name);
     }
+    model.root.remove(face);
+    face.geometry.dispose();
+    face.material.dispose();
     const map = createEmoteProp('map');
     model.root.add(map.root);
     const [unfold] = buildEmoteClips(model.root, [findGaragePreviewEmote('141', false)], new Map([['map', map]]));

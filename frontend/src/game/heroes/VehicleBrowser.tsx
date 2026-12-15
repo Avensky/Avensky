@@ -1,43 +1,23 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { HEROES } from "../../store/alpha/alphaStore";
 import { HeroPortrait } from "../alpha/HeroPortrait";
-import { HERO_CONCEPT_TAB, vehicleHeaderTabs } from "../alpha/heroRoleFilters";
-import { filterVehicles, vehicleDirectory, VEHICLE_FILTERS, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory";
-import { availableFleet } from "../social/stagingFleet";
-import { stagingTestVehicles } from "../../vehicles/stagingTestVehicles";
+import { useLayoutEffect, useRef } from "react";
+import { filterVehicles, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory";
+import { entries, hasFleetTrial, PAGE_SIZE } from "./workshopCatalog";
 import { FleetPortrait } from "./FleetProfile";
 
-// Installed trials come first. Reference models belong only in the garage,
-// never in the world's list of vehicles eligible for spawning.
-const installed = availableFleet();
-const trialIds = new Set(installed.map(vehicle => vehicle.id));
-export const hasFleetTrial = (id: string) => trialIds.has(id);
-const entries = vehicleDirectory(HEROES, [
-  ...installed,
-  ...stagingTestVehicles.filter(vehicle => !hasFleetTrial(vehicle.id)),
-]);
-const filters = VEHICLE_FILTERS.filter(filter => filter === "all" || entries.some(item => item.category === filter));
-export const WORKSHOP_TABS = [...vehicleHeaderTabs(filters), HERO_CONCEPT_TAB];
-export const vehicleEntry = (id?: string | null) => entries.find(item => item.id === id);
-
-const PAGE_SIZE = 6;
-export function initialCatalogPosition(selected?: string | null) {
-  return { query: "", page: Math.floor(Math.max(0, entries.findIndex(item => item.id === selected)) / PAGE_SIZE) };
-}
-
-export function VehicleBrowser({ category, selected, main, disabled, position, catalogFirst, onSwap, onChoose, onInspect }: {
+export function VehicleBrowser({ category, selected, main, disabled, position, onPosition, catalogFirst, onSwap, onChoose, onInspect }: {
   category: VehicleFilter;
   selected?: string | null;
   main?: string | null;
   disabled: boolean;
   catalogFirst: boolean;
   onSwap: () => void;
-  position: React.RefObject<{ query: string; page: number }>;
+  position: { query: string; page: number };
+  onPosition: (next: { query: string; page: number }) => void;
   onChoose: (item: VehicleEntry) => void;
   onInspect: (item: VehicleEntry) => void;
 }) {
-  // Keep keystrokes local to the list. Restore its page on return from Customize.
-  const [{ query, page }, setPosition] = useState(() => position.current);
+  // Preserve search and pagination across inspection and customization.
+  const { query, page } = position;
   const results = filterVehicles(entries, category, query);
   const pages = Math.ceil(results.length / PAGE_SIZE);
   const start = page * PAGE_SIZE;
@@ -53,8 +33,7 @@ export function VehicleBrowser({ category, selected, main, disabled, position, c
   }, [page, query]);
 
   const move = (query: string, page = 0) => {
-    position.current = { query, page };
-    setPosition(position.current);
+    onPosition({ query, page });
   };
   const clear = () => { move(""); field.current?.focus(); };
   return <aside className="hero-roster vehicle-browser" aria-label="Vehicle catalog">

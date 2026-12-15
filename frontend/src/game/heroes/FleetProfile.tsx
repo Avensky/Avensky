@@ -25,7 +25,7 @@ const profiles = {
   excavator: "M11 42 16 25H29V42H11Z M7 42H50V32H31 M31 34 64 11 76 13 95 40 90 41 69 20 41 41 M94 37 107 48 88 52 81 49 94 45Z M10 47H50Q60 52 50 56H10Q2 52 10 47Z",
 };
 
-export function fleetProfile(craft: StagingTestVehicle): keyof typeof profiles {
+function fleetProfile(craft: StagingTestVehicle): keyof typeof profiles {
   const id = craft.id;
   switch (craft.motion) {
     case "helicopter": case "drone": return craft.motion;

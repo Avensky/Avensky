@@ -35,7 +35,8 @@ import {launchGarageFleet} from "../social/launchGarageFleet";
 import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 import type { VehicleFilter, VehicleEntry } from "../alpha/vehicleDirectory";
 import { usePreviewZoom } from "../preview/previewZoomStore";
-import { VehicleBrowser, WORKSHOP_TABS, initialCatalogPosition, hasFleetTrial, vehicleEntry } from "./VehicleBrowser";
+import { VehicleBrowser } from "./VehicleBrowser";
+import { WORKSHOP_TABS, initialCatalogPosition, hasFleetTrial, vehicleEntry } from "./workshopCatalog";
 import { FleetPortrait } from "./FleetProfile";
 import {HoldMainButton} from "./HoldMainButton";
 import {SelectionFooter} from "../alpha/SelectionChrome";
@@ -177,7 +178,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const [launchError,setLaunchError]=useState("");
  const launchPending=useRef(false);
  const marinaAvailable=useSocialStore(s=>Boolean(s.view?.worlds?.some(world=>world.staging_marina)));
- const catalogPosition=useRef(initialCatalogPosition(hero));
+ const [catalogPosition,setCatalogPosition]=useState(()=>initialCatalogPosition(hero));
  const trial=page==="heroes"&&role!=="concepts"?fleetChoice:undefined;
  const referenceOnly=Boolean(trial&&!hasFleetTrial(trial.id));
  const selectedEntry=vehicleEntry(trial?.id??hero);
@@ -203,7 +204,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   useVehicleBrowsePreview.setState({inspecting:false});
   setRoleState(next);
   if(next!=="concepts"){
-   catalogPosition.current=initialCatalogPosition(next==="all"?hero:null);
+   setCatalogPosition(initialCatalogPosition(next==="all"?hero:null));
    if(next==="all")setFleetChoice(undefined);
   }
  };
@@ -295,6 +296,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  useEffect(()=>()=>queue.dispose(),[queue]);
  useEffect(()=>{if(connected)queue.resume();},[connected,queue]);
  useEffect(()=>{root.current?.focus();},[]);
+ const engineReady=studioTab==="engine"&&detailedVehicleAvailable;
  const garageSession=editing||(characterOpen&&previousCharacterPage.current==="garage");
  const headerVehicle=trial?null:definition;
  useEffect(()=>{if(!garageSession)useVehicleStudioStore.getState().closeParts();},[garageSession]);
@@ -307,7 +309,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
    studio.focusDetail("induction",true);
   }
   if(garageSession&&studioTab==="tuning")studio.focusDetail("side",true);
- },[garageSession,studioTab,studioTab==="engine"&&detailedVehicleAvailable]);
+ },[garageSession,studioTab,engineReady]);
  useLayoutEffect(()=>()=>useVehicleStudioStore.getState().setActiveTab(null),[]);
  useLayoutEffect(()=>{onCharacterViewChange?.(characterOpen?characterPreviewTab:null);},[characterOpen,characterPreviewTab,onCharacterViewChange]);
  useLayoutEffect(()=>()=>onCharacterViewChange?.(null),[onCharacterViewChange]);
@@ -597,7 +599,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
      {(trial?fleetPhase==="ready":!referencePreview)?<PreviewZoom visibilityToggle/>:
       <div className="hero-preview-zoom" data-controller-row><PreviewVisibilityToggle/></div>}
     </div>
-    {!inspecting&&<VehicleBrowser key={role} category={role} catalogFirst={catalogFirst} onSwap={()=>setCatalogFirst(value=>!value)} position={catalogPosition} selected={trial?.id??hero} main={main}
+    {!inspecting&&<VehicleBrowser key={role} category={role} catalogFirst={catalogFirst} onSwap={()=>setCatalogFirst(value=>!value)} position={catalogPosition} onPosition={setCatalogPosition} selected={trial?.id??hero} main={main}
      disabled={!owner} onChoose={chooseEntry} onInspect={item=>item.craft?inspect():openHero(item.id)}/>}
    </div>}
    {editing&&definition&&<VehicleStudio name={definition.name} role={definition.role} note={definition.note} vehicleId={definition.vehicle} speedUnit="mph" stages={vehicleModStages[definition.vehicle]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} summary={studioSummary} tab={studioTab} changeTab={setStudioTab}

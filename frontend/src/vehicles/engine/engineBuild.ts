@@ -18,8 +18,8 @@ export type Kit = keyof typeof kits;
 export const engineParts = ["turbo", "intake", "exhaust", "intercooler", "radiator", "nitrous"] as const;
 export type EnginePart = (typeof engineParts)[number];
 export type Setup = { kit: Kit; stages: Record<string, number> };
-export function installedEngine(vehicle: string): Setup {
-  const { stages, induction } = buildFor(vehicle);
+export function installedEngine(vehicle: string, build = buildFor(vehicle)): Setup {
+  const { stages, induction } = build;
   return {
     kit: !stages.turbo ? "factory" : induction === "twin" || induction === "blower" ? induction : "single",
     stages,

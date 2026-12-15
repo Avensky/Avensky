@@ -40,7 +40,7 @@ const signed = (n: number) => (n > 0 ? "+" : "") + n + "%";
 function useInstalled(vehicle: string) {
   const build = useSyncExternalStore(subscribeRide, () => buildFor(vehicle));
   useSyncExternalStore(subscribeGarageSpecs, () => garageSpec(vehicle));
-  return useMemo(() => installedEngine(vehicle), [vehicle, build]);
+  return useMemo(() => installedEngine(vehicle, build), [vehicle, build]);
 }
 export function EngineShop({
   vehicle,
