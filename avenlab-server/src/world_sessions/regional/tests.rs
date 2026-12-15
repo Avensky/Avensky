@@ -1358,15 +1358,65 @@ fn regional_candidate_landing_retains_support_when_ramp_reader_leaves() {
         hits
     };
     let before = sample(&queries, &bodies, &colliders);
+
+    // Bind the retained landing reader to an actual server-owned moving body.
+    // The sphere is deliberately simple: this gate exercises native collision
+    // lifetime while an entity moves, independently of vehicle tuning.
+    let entry = &fixture.entries[0];
+    let [start_x, start_z] = std::array::from_fn(|i|
+        entry.start[i] + (entry.end[i] - entry.start[i]) * 0.5);
+    let dx = entry.end[0] - entry.start[0];
+    let dz = entry.end[1] - entry.start[1];
+    let length = dx.hypot(dz);
+    let road_y = before[1].1;
+    let actor = bodies.insert(RigidBodyBuilder::dynamic()
+        .translation(vector![start_x, road_y + 0.28, start_z])
+        .linvel(vector![dx / length, 0.0, dz / length])
+        .ccd_enabled(true).user_data(u128::MAX).build());
+    colliders.insert_with_parent(ColliderBuilder::ball(0.25)
+        .friction(0.0).restitution(0.0).build(), actor, &mut bodies);
+    let actor_start = *bodies[actor].translation();
+
     let held = residency.reconcile(&layout, [freeway.clone()], &mut bodies, &mut colliders,
         &mut islands, &mut joints, &mut multibody, [0.0; 3], InteractionGroups::all()).unwrap();
-    assert_eq!((held.final_bodies, held.final_colliders, residency.references(192)), (1, 1, 1));
+    assert_eq!((held.final_bodies, held.final_colliders, residency.references(192)), (2, 2, 1));
     assert_eq!(residency.handle(192), Some(freeway_handle));
+    assert_eq!(bodies[actor].user_data, u128::MAX,
+        "reader release must preserve the authoritative moving body handle");
     queries.update(&colliders);
     for ((_, original_y), (source, held_y)) in before.into_iter().zip(sample(&queries, &bodies, &colliders)) {
         assert_eq!(source, 193, "freeway body carries its original source index plus one");
         assert!((held_y - original_y).abs() < 0.001, "landing moved from {original_y} to {held_y}");
     }
+
+    let mut pipeline = PhysicsPipeline::new();
+    let mut broad_phase = DefaultBroadPhase::new();
+    let mut narrow_phase = NarrowPhase::new();
+    let mut ccd = CCDSolver::new();
+    let parameters = IntegrationParameters { dt: SIMULATION_DT,
+        ..IntegrationParameters::default() };
+    let gravity = vector![0.0, -9.81, 0.0];
+    let mut support_sources = Vec::new();
+    for _ in 0..60 {
+        pipeline.step(&gravity, &parameters, &mut islands, &mut broad_phase,
+            &mut narrow_phase, &mut bodies, &mut colliders, &mut joints,
+            &mut multibody, &mut ccd, Some(&mut queries), &mut (), &());
+        let position = *bodies[actor].translation();
+        let ray = Ray::new(point![position.x, position.y + 1.0, position.z], -Vector::y());
+        let (hit, distance) = queries.cast_ray(&bodies, &colliders, &ray,
+            4.0, true, QueryFilter::only_fixed()).expect("moving actor lost landing support");
+        let support = colliders[hit].parent().unwrap();
+        support_sources.push(bodies[support].user_data);
+        assert!(distance > 0.9 && distance < 1.35,
+            "moving actor left the retained pavement envelope: {distance}");
+    }
+    let actor_end = *bodies[actor].translation();
+    let progress = (actor_end.x - actor_start.x) * dx / length
+        + (actor_end.z - actor_start.z) * dz / length;
+    assert!(progress > 0.5, "authoritative actor did not progress across the landing: {progress}");
+    assert!(support_sources.iter().all(|source| *source == 193),
+        "moving actor must retain the original freeway source attribution");
+    bodies.remove(actor, &mut islands, &mut colliders, &mut joints, &mut multibody, true);
 
     let empty = residency.reconcile(&layout, [], &mut bodies, &mut colliders, &mut islands,
         &mut joints, &mut multibody, [0.0; 3], InteractionGroups::all()).unwrap();
