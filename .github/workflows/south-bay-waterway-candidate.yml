@@ -145,7 +145,7 @@ jobs:
         env:
           AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
           AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
-        run: node --test --test-concurrency=1 deploy/staging-access/south-bay-corridors.test.mjs
+        run: node --test --test-concurrency=1 deploy/staging-access/south-bay-corridors.test.mjs deploy/staging-access/south-bay-bore-drive.test.mjs
       - name: Check that driving used the regenerated map
         if: steps.map.outcome != 'success'
         run: exit 1

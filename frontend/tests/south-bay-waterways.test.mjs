@@ -81,6 +81,17 @@ test('the occupied road and a complete vehicle fit through both bay tunnel align
   const transit=orderedRuns(numberedRoad('south-bay-tube-road-'));
   const race=orderedRuns(numberedRoad('south-bay-glass-run-road-'));
   assert.ok(gap(race.at(-1).b,race[0].a)<.08,'Race course must close on the same deck');
+  const surfaceJoin=(p,which)=>paved(p[0],p[2]).some(hit=>which(hit.id) && Math.abs(hit.y-p[1])<.15);
+  const access=objects.find(o=>o.id==='south-bay-glass-run-access' && o.solid);
+  assert.ok(access,'Race access must exist');
+  const spur=excavationRun(access), tips=[spur.a,spur.b];
+  assert.ok(tips.some(p=>surfaceJoin(p,id=>id.startsWith('bay-strand-'))),'Race access requires a level road entry');
+  assert.ok(tips.some(p=>race.some(s=>gap(p,s.a)<.08)),'Race access must meet a course floor on the same deck');
+  // Sample the actual double crossing in plan. Two track ends should be
+  // horizontally coincident here while preserving two different elevations.
+  const sideBySide=race.flatMap((s,i)=>race.slice(i+1).filter(r=>Math.hypot(s.a[0]-r.a[0],s.a[2]-r.a[2])<.12)
+    .map(r=>Math.abs(s.a[1]-r.a[1])));
+  assert.ok(sideBySide.some(h=>h>=8),'Missing vertically separated race crossing');
   const endpoints=[transit[0].a,transit.at(-1).b];
   const neighbors=endpoints.map(([x,y,z])=>paved(x,z).filter(p=>Math.abs(p.y-y)<.15).map(p=>p.id));
   assert.ok(neighbors.some(h=>h.some(id=>id.startsWith('bay-strand-'))),'Western portal must touch the original Strand pavement');
@@ -211,5 +222,22 @@ test('every vessel completes a lap in wet water deep enough for its installed hu
       }
     }
     t.diagnostic(vessel.id+' shallowest sampled hull footprint '+shallowest.toFixed(2)+' m');
+  }
+});
+
+test('both yacht clubs have dry quay access and supported wet slips',()=>{
+  const water=objects.filter(o=>o.piece==='coastal-water-visual' && !o.solid).map(waterPlane);
+  for(const club of ['marshlight','strand']){
+    const prefix='south-bay-club-'+club+'-', quay=objects.find(o=>o.id===prefix+'quay');
+    assert.ok(quay?.solid,club+' lost its quay');
+    const [qx,,qz]=quay.position;
+    assert.ok(land(qx,qz).some(p=>p.y>.1),club+' quay lost its physical bank');
+    const slips=objects.filter(o=>o.id.startsWith(prefix+'berth-'));
+    assert.ok(slips.length>=2,club+' lost its occupied marina slips');
+    for(const hull of slips){
+      const [x,y,z]=hull.position, beds=land(x,z);
+      assert.ok(beds.length && Math.max(...beds.map(p=>p.y))<y-.2 && water.some(wet=>wet(x,z)),
+        hull.id+' must have water and under-keel clearance');
+    }
   }
 });

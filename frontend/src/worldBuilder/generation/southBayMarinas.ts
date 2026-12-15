@@ -30,6 +30,26 @@ export function southBayMarinaObjects(): LayoutObject[] {
       at(-7,1,10),[6,3.6,13],"#d5c4a4");
     cabin.parts.push({shape:"box",position:[0,1.03,0],size:[1.2,.08,1.12],color:"#44636c"},
       {shape:"box",position:[site.waterSide*.504,.55,0],size:[.018,.48,.81],color:"#6e929a",solid:false});
+    if (site.id==="strand") {
+      // A piled footbridge reaches the dry verge at the Strand road. Its widened
+      // eastern landing supports the clubhouse and joins the quay at deck level.
+      const landing = box("landing","Silver Strand footbridge and club landing",
+        "pier",[38,-6,687],[84,7,24],"#af9d80");
+      landing.parts = [];
+      function timber(x: number, y: number, z: number, w: number, h: number, d: number) {
+        landing.parts.push({shape:"box",solid:true,
+          position:[(x-38)/84,(y+6)/7,(z-687)/24],size:[w/84,h/7,d/24]});
+      }
+      timber(35,.84,681,78,.32,3);
+      timber(77,.84,688.5,6,.32,20);
+      for (const x of [4,18,32,46,60,72]) {
+        timber(x,-2.66,680.05,.42,6.68,.42);
+        timber(x,-2.66,681.95,.42,6.68,.42);
+      }
+      for (const x of [75,79]) for (const z of [680,688,697]) {
+        timber(x,-2.66,z,.55,6.68,.55);
+      }
+    }
     const gap = site.id==="marshlight" ? 32 : 28;
     for (let j=0;j<2;j++) {
       const along = (j-.5)*gap;
