@@ -1,3 +1,4 @@
+import isEqual from "lodash-es/isEqual.js";
 import type { LayoutGroup, LayoutObject, WorldLayout } from "./layoutDocument.ts";
 
 const MAX_SECTOR_OBJECTS = 2_048;
@@ -68,6 +69,24 @@ export type SectorEditPatch = {
   connections: SectorNeighborConnection[];
 };
 
+export type SectorOwnershipTransfer = {
+  format: "avensky-sector-ownership-transfer";
+  version: 1;
+  world_id: string;
+  map_id: string;
+  manifest_version: SectorAuthoringManifest["version"];
+  base_source_hash: string;
+  next_source_hash: string;
+  feature_id: string;
+  current_owner_sector_id: string;
+  next_owner_sector_id: string;
+  participants: {
+    sector_id: string;
+    base_source_hash: string;
+    next_source_hash: string;
+  }[];
+};
+
 const identifier = (value: string) => /^[A-Za-z0-9_-]{1,96}$/.test(value);
 const digest = (value: string) => /^[a-f0-9]{64}$/.test(value);
 const unique = (values: readonly string[]) => new Set(values).size === values.length;
@@ -126,6 +145,92 @@ function neighborConnections(manifest: SectorAuthoringManifest, sectorId: string
       revision: `u4-v${manifest.version}:${participants.join("+")}`,
     };
   }).sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/** Prepare an explicit authoring-only transfer for one shared placement.
+ * Every participant supplies both its current and next source revision, so a
+ * boundary change cannot be committed through only one sector preview. */
+export function prepareSectorOwnershipTransfer(manifest: SectorAuthoringManifest,
+  featureId: string, nextOwnerSectorId: string, nextSourceHash: string,
+  nextSectorSourceHashes: Readonly<Record<string, string>>): SectorOwnershipTransfer {
+  if (!identifier(featureId) || !identifier(nextOwnerSectorId) || !digest(nextSourceHash) ||
+      nextSourceHash === manifest.source_hash) throw Error("Invalid sector ownership transfer revision");
+  const matches = manifest.shared_features.filter(feature => feature.object_id === featureId);
+  if (matches.length !== 1) throw Error("Shared feature ownership transfer requires one existing feature");
+  const feature = matches[0];
+  if (feature.owner_sector_id === nextOwnerSectorId || !feature.sector_ids.includes(nextOwnerSectorId))
+    throw Error("Shared feature ownership transfer requires a different participating owner");
+  manifestSector(manifest, feature.owner_sector_id);
+  const sectorIds = [...feature.sector_ids].sort();
+  if (JSON.stringify(Object.keys(nextSectorSourceHashes).sort()) !== JSON.stringify(sectorIds))
+    throw Error("Ownership transfer must revise every participating sector");
+  // Reuse the normal boundary validator before recording a transfer proposal.
+  for (const sectorId of sectorIds) neighborConnections(manifest, sectorId);
+  const sectors = new Map(manifest.sectors.map(sector => [sector.id, sector]));
+  const participants = sectorIds.map(sectorId => {
+    const sector = sectors.get(sectorId)!;
+    const next = nextSectorSourceHashes[sectorId];
+    if (!digest(next) || next === sector.source_hash)
+      throw Error("Ownership transfer requires a new source hash for every participating sector");
+    return { sector_id: sectorId, base_source_hash: sector.source_hash, next_source_hash: next };
+  });
+  return {
+    format: "avensky-sector-ownership-transfer",
+    version: 1,
+    world_id: manifest.world_id,
+    map_id: manifest.map_id,
+    manifest_version: manifest.version,
+    base_source_hash: manifest.source_hash,
+    next_source_hash: nextSourceHash,
+    feature_id: featureId,
+    current_owner_sector_id: feature.owner_sector_id,
+    next_owner_sector_id: nextOwnerSectorId,
+    participants,
+  };
+}
+
+/** Apply a complete authoring manifest revision. This changes ownership
+ * metadata only; the stable placement, saved groups and world document stay
+ * outside the operation. Runtime residency and persistence remain separate. */
+export function applySectorOwnershipTransfer(manifest: SectorAuthoringManifest,
+  transfer: SectorOwnershipTransfer): SectorAuthoringManifest {
+  if (transfer.format !== "avensky-sector-ownership-transfer" || transfer.version !== 1 ||
+      transfer.world_id !== manifest.world_id || transfer.map_id !== manifest.map_id ||
+      transfer.manifest_version !== manifest.version || transfer.base_source_hash !== manifest.source_hash) {
+    throw Error("Sector ownership transfer is stale");
+  }
+  const hashes = Object.fromEntries(transfer.participants.map(participant =>
+    [participant.sector_id, participant.next_source_hash]));
+  const expected = prepareSectorOwnershipTransfer(manifest, transfer.feature_id,
+    transfer.next_owner_sector_id, transfer.next_source_hash, hashes);
+  const participants = new Map(transfer.participants.map(row => [row.sector_id, row]));
+  if (expected.current_owner_sector_id !== transfer.current_owner_sector_id ||
+      participants.size !== transfer.participants.length ||
+      expected.participants.some(row => participants.get(row.sector_id)?.base_source_hash !== row.base_source_hash))
+    throw Error("Invalid or incomplete sector ownership transfer");
+
+  const next = clone(manifest);
+  next.source_hash = transfer.next_source_hash;
+  const feature = next.shared_features.find(candidate => candidate.object_id === transfer.feature_id)!;
+  feature.owner_sector_id = transfer.next_owner_sector_id;
+  const nextHashes = new Map(transfer.participants.map(participant =>
+    [participant.sector_id, participant.next_source_hash]));
+  for (const sector of next.sectors) {
+    const sourceHash = nextHashes.get(sector.id);
+    if (sourceHash) sector.source_hash = sourceHash;
+    if (sector.id === transfer.current_owner_sector_id) {
+      sector.object_ids = sector.object_ids.filter(id => id !== transfer.feature_id);
+      sector.dependencies = [...sector.dependencies, transfer.feature_id];
+    } else if (sector.id === transfer.next_owner_sector_id) {
+      sector.dependencies = sector.dependencies.filter(id => id !== transfer.feature_id);
+      sector.object_ids = [...sector.object_ids, transfer.feature_id];
+    }
+  }
+  for (const participant of transfer.participants) {
+    manifestSector(next, participant.sector_id);
+    neighborConnections(next, participant.sector_id);
+  }
+  return next;
 }
 
 function activeGroups(layout: WorldLayout, active: Set<string>): LayoutGroup[] {
@@ -191,6 +296,18 @@ export function beginSectorEdit(layout: WorldLayout, manifest: SectorAuthoringMa
   return transaction;
 }
 
+function validateLocalReplacement(sector: RegionalSector, connections: readonly SectorNeighborConnection[],
+  original: LayoutObject | undefined, replacement: LayoutObject): void {
+  const [x, y, z] = replacement.position;
+  if (![x, y, z, replacement.yaw, ...replacement.size].every(Number.isFinite))
+    throw Error("Invalid sector placement transform");
+  if (x >= sector.bounds[0] && x <= sector.bounds[2] && z >= sector.bounds[1] && z <= sector.bounds[3]) return;
+  // A shared street may keep its original anchor outside its new owner's bounds.
+  if (original && connections.some(c => c.feature_id === replacement.id && c.owner_sector_id === sector.id) &&
+      isEqual(original, { ...replacement, name: original.name })) return;
+  throw Error("A local edit cannot transfer placement ownership across a sector boundary");
+}
+
 export function previewSectorEdit(transaction: SectorEditTransaction,
   replacements: readonly LayoutObject[], manifest: SectorAuthoringManifest): SectorEditTransaction {
   const sector = assertCurrentManifest(transaction, manifest);
@@ -202,11 +319,8 @@ export function previewSectorEdit(transaction: SectorEditTransaction,
       throw Error("Only owner-sector placements may be edited");
     if (seen.has(replacement.id)) throw Error("Duplicate sector edit placement");
     seen.add(replacement.id);
-    const [x,, z] = replacement.position;
-    if (![x, z, replacement.yaw, ...replacement.size].every(Number.isFinite) ||
-        x < sector.bounds[0] || x > sector.bounds[2] || z < sector.bounds[1] || z > sector.bounds[3]) {
-      throw Error("A local edit cannot transfer placement ownership across a sector boundary");
-    }
+    validateLocalReplacement(sector, transaction.connections,
+      transaction.base_objects.find(object => object.id === replacement.id), replacement);
   }
   const changed = new Map(replacements.map(object => [object.id, clone(object)]));
   const next = clone(transaction);
@@ -254,7 +368,7 @@ export function saveSectorEdit(transaction: SectorEditTransaction,
 export function applySectorEdit(layout: WorldLayout, patch: SectorEditPatch,
   manifest: SectorAuthoringManifest): WorldLayout {
   const sector = assertCurrentManifest(patch, manifest);
-  if (patch.format !== "avensky-sector-edit-patch" || patch.version !== 1 ||
+  if (layout.map_id !== patch.map_id || patch.format !== "avensky-sector-edit-patch" || patch.version !== 1 ||
       !unique(patch.object_ids) || patch.object_ids.length !== patch.replacements.length ||
       patch.replacements.some((object, index) => object.id !== patch.object_ids[index] ||
         !sector.object_ids.includes(object.id))) {
@@ -266,6 +380,7 @@ export function applySectorEdit(layout: WorldLayout, patch: SectorEditPatch,
   next.objects = next.objects.map(object => {
     const replacement = replacements.get(object.id);
     if (!replacement) return object;
+    validateLocalReplacement(sector, patch.connections, object, replacement);
     found.add(object.id);
     return replacement;
   });

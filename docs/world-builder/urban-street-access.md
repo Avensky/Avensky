@@ -1138,3 +1138,43 @@ Physical controller/touch input, browser WebGL, staging, native driving and
 multiplayer acceptance remain open. The next smallest independent authoring
 step is a saved entrance transaction spanning a sector boundary, using stable
 group and neighbor-connection IDs without taking over World Core persistence.
+
+### Saved driveway across two authoring sectors
+
+Draft #547 on `world/tijuana-roundabouts`, parent
+`897ef27a1cbcc4615dcd9932bafa0350f3ebdb96`. The PR targets
+`plan/san-diego-baja-world-consolidation`. GitHub recorded base SHA
+`617515eea48194bb2dff137e5fda79773518238c`; the fetched base branch
+advertised `492d0f3a6327b0ed848f37ba6d2d097706c14ab4`. Both comparisons
+locate the roundabout generator and sector edit module on the draft.
+
+The disposable two-lane street kit straddles X = 10 m. Initially the west
+sector owns the street, walks and cycle tracks. The east sector owns the
+parking aisle, bays and service alley. Both sectors resolve the same driveway.
+The authoring transfer takes the global and participating sector revisions,
+changes the ownership and dependency lists as one manifest update, and
+preserves the global placement, group, connection and driveway IDs.
+
+The east owner can now rename the transferred street even though its anchor
+is still west of the boundary. A JSON round trip with reordered placement
+fields preserves the entrance geometry. Tests reject an edit by the former
+owner, an out-of-bounds geometry change in a reopened patch, a mismatched
+map, an incomplete transfer, and a replay against a newer manifest.
+
+Run the offline checks from `frontend` with Node 24.24.0:
+
+```sh
+node --test --test-concurrency=1 tests/geo-roundabouts.test.mjs \
+  tests/geo-street-access.test.mjs tests/street-access-connections.test.mjs \
+  tests/sector-edit-transaction.test.mjs tests/unified-sector-packaging.test.mjs \
+  tests/world-project-storage.test.mjs
+node node_modules/eslint/bin/eslint.js src/worldBuilder/document/sectorEditTransaction.ts \
+  tests/sector-edit-transaction.test.mjs
+```
+
+All 103 tests and focused ESLint passed. Changes are limited to the sector
+edit module, its focused test and this checkpoint. World Core can consume the
+saved two-sector fixture in `tests/sector-edit-transaction.test.mjs` as
+authoring evidence. The next Urban step is to exercise a disposable saved-copy
+review and undo through the existing editor transaction. Native road support,
+staging and physical input remain separate open checks.
