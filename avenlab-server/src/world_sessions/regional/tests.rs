@@ -897,4 +897,53 @@ fn regional_south_bay_versioned_holder_keeps_support_across_stale_epochs() {
         }
     }
 
+    // Scripted travel crosses the receiver's east end. Resolve collision from
+    // the occupied/projected volume, without assigning the actor any sector.
+    let actor_box = |x: f32, z: f32| AuthoredInterestBounds::new(
+        [x - 1.0, 3.0, z - 1.0], [x + 1.0, 9.0, z + 1.0]).unwrap();
+    let start = actor_box(1100.0, 2062.0);
+    let end = actor_box(1124.0, 2053.0);
+    let swept = AuthoredInterestBounds::swept(start, end, [0.0; 3]).unwrap();
+    let actor_snapshot = |bounds, seq| {
+        let mut state = snapshot(None, None);
+        let selected = index.readers([("moving-actor".to_owned(), bounds)]).unwrap();
+        let (id, indices) = selected.into_iter().next().unwrap();
+        state.readers.push(VersionedCollisionReader {
+            id, epoch: "travel-1".into(), seq,
+            object_ids: indices.into_iter().map(|i| layout.objects[i].id.clone()).collect(),
+        });
+        state
+    };
+    let moving = actor_snapshot(swept, 1);
+    let arrived = actor_snapshot(end, 2);
+    assert_eq!(arrived.readers[0].object_ids, vec![release_ids[3].to_owned()]);
+    let mut full_queries = QueryPipeline::new();
+    full_queries.update(&indexed_colliders);
+    let sample = |q: &QueryPipeline, b: &RigidBodySet, c: &ColliderSet, t: f32| {
+        let ray = Ray::new(point![1100.0 + 24.0*t, 20.0, 2062.0 - 9.0*t], -Vector::y());
+        let (hit, distance) = q.cast_ray(b, c, &ray, 40.0, true, QueryFilter::only_fixed())
+            .expect("sampled travel must retain road support");
+        (b[c[hit].parent().unwrap()].user_data, distance)
+    };
+    pending.prepare_versioned(moving.clone(), &index, layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap();
+    pending.commit_versioned(&moving, &mut residency, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody, &mut queries).unwrap();
+    let destination = residency.handle(209).unwrap();
+    assert!(residency.handle(208).is_some());
+    for station in 0..=24 {
+        let t = station as f32 / 24.0;
+        let (expected, d) = sample(&full_queries, &indexed_bodies, &indexed_colliders, t);
+        let (actual, distance) = sample(&queries, &bodies, &colliders, t);
+        assert_eq!(actual, expected, "support source at station {station}");
+        assert!((distance - d).abs() < 0.001, "support height at station {station}");
+    }
+    pending.prepare_versioned(arrived.clone(), &index, layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap();
+    assert!(residency.handle(208).is_some(), "departure is pending until commit");
+    let delta = pending.commit_versioned(&arrived, &mut residency, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody, &mut queries).unwrap();
+    assert_eq!((delta.final_bodies, delta.final_colliders), (1, 1));
+    assert_eq!(residency.handle(209), Some(destination));
+    assert_eq!(sample(&queries, &bodies, &colliders, 1.0).0, 210);
 }

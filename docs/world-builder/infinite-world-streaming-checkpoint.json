@@ -274,5 +274,23 @@
     "scope": "Stationary ray-derived support lease in the isolated five-road fixture. Moving actor, installed eviction and staging remain open.",
     "completedAt": "2026-12-15T02:04:48+00:00",
     "status": "native stationary support fixture passed; claim released"
+  },
+  "sweptRoadHandoff": {
+    "runId": "iw1-swept-road-20261215T0255Z",
+    "claimedAt": "2026-12-15T02:55:48+00:00",
+    "claimExpiresAt": "2026-12-15T03:55:48+00:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "fc5e97d98401179896ead2e22887cb57dc9b3679",
+    "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "changedArtifacts": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "status": "source ready for native CI",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_versioned_holder_keeps_support_across_stale_epochs -- --nocapture",
+    "verification": "Source diff check. Native assertions compare 25 scripted positions with the full five-road fixture and check final handle retention on source 209.",
+    "nextSmallestAction": "Verify the native fixture on this head, then exercise interrupted travel before releasing the swept reader.",
+    "scope": "Scripted support queries; moving rigid-body contact, installed activation, staging and device acceptance remain open."
   }
 }
