@@ -159,3 +159,50 @@ test("all 504 decorative ribs match the original bridge geometry, including rise
   assert.equal(createHash("sha256").update(JSON.stringify(expanded)).digest("hex"),
     "af8c59b459fa901ab4d93e8b04537d4bf04e35700a256e2ec900da871356eb4d");
 });
+
+import { authoredSurfaceHeight } from "../src/worldBuilder/generation/authoredSurfaceHeight.ts";
+test("a car can round the four Logan bends in sequence without losing pavement",()=>{
+  const surface=doc.objects.filter(o=>lapStreets.includes(o.id));
+  const crossings=[];
+  let previous;
+  function sample(x,z,heading){
+    const c=Math.cos(heading),s=Math.sin(heading);
+    const height=(u,v)=>authoredSurfaceHeight(surface,x+u*c-v*s,z+u*s+v*c);
+    for(const u of [-2.5,0,2.5])for(const v of [-1.05,0,1.05])
+      assert.ok(Number.isFinite(height(u,v)),"pavement at "+[x,z,heading,u,v]);
+    const point=[x,height(0,0)+.95,z];
+    assert.ok(onLoganCourse(point));
+    if(previous && crossesLoganGate(previous,point,crossings.length))
+      crossings.push(crossings.length%lapGates.length);
+    previous=point;
+  }
+  // Clockwise, 2.5 m inside each road centerline, 8 m corner radii.
+  const z0=lapGates[0].z+2.5,z1=82.5;
+  let x=265,z=z0;
+  function straight(x1,z2,heading){
+    const n=Math.ceil(Math.hypot(x1-x,z2-z)*5);
+    for(let k=0;k<n;k++)sample(x+(x1-x)*k/n,z+(z2-z)*k/n,heading);
+    x=x1;z=z2;
+  }
+  for(const [i,[cx,cz]] of [[400.5,z0+8],[400.5,z1-8],[235.5,z1-8],[235.5,z0+8]].entries()){
+    const start=i*Math.PI/2;
+    straight(cx+8*Math.sin(start),cz-8*Math.cos(start),start);
+    for(let k=0;k<=64;k++){
+      const a=start+k*Math.PI/128;
+      x=cx+8*Math.sin(a);z=cz-8*Math.cos(a);
+      sample(x,z,a);
+    }
+  }
+  straight(274,z0,0);
+  assert.deepEqual(crossings,[0,1,2,3,4,5,6,7,0]);
+});
+test("a closed I-5 underpass still leaves a legal route home by the park",()=>{
+  const graph=liveDrivingMap(map,"bin-city-passage",0,0);
+  assert.ok(!graph.lanes.some(l=>l.road==="bin-city-passage"));
+  const lookup=id=>districtPlaces(graph).find(p=>p.placeId==="bin-gps-"+id);
+  const court=lookup("logan-heights"),downtown=lookup("downtown-san-diego");
+  for(const [from,to] of [[court,downtown],[downtown,court]]){
+    const route=drivingDirections(graph,from,undefined,to);
+    assert.ok(route?.some(p=>p.z<-145),"route uses the Balboa promenade");
+  }
+});
