@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import {freewaySurfaceParts} from '../src/worldBuilder/generation/freewayPaint.ts';
 import {parallel,sweetwaterFreewayPlan} from '../src/worldBuilder/generation/sweetwaterFreewayPlan.mjs';
 import {sweetwaterChannel} from '../src/worldBuilder/generation/southBayCoast.mjs';
 import {drawSweetwaterPlan} from '../../scripts/draw-sweetwater-freeway.mjs';
@@ -62,8 +63,12 @@ function heightAt([a, b, c], point) {
 }
 
 function crossingClearance(upper, lower) {
+  return overlapHeight(roadFaces(upper), lower);
+}
+
+function overlapHeight(upper, lower) {
   let area = 0, minimum = Infinity;
-  for (const top of roadFaces(upper)) {
+  for (const top of upper) {
     for (const bottom of lower) {
       const polygon = sharedPolygon(top, bottom);
       let sharedArea = 0;
@@ -150,6 +155,47 @@ const approach = 'E Street northbound entrance';
 const northBranch = 'E Street to I-5 north';
 const eastBranch = 'E Street to SR-54 east';
 const exit9 = connectorName(movements[0]);
+const exit8B = 'I-5 south exit 8B to E Street';
+const returnToSouth = connectorName(movements[3]);
+
+// Check the visible concrete too. The underside of each inclined box is
+// an affine plane in world space. The girders have no wheel contact mesh.
+function girderFaces(id) {
+  const triangles = [];
+  for (const o of objects) {
+    if (!o.id.startsWith('south-bay-river-girder-' + id + '-')) continue;
+    const angle = o.yaw * Math.PI/180, c = Math.cos(angle), s = Math.sin(angle);
+    for (const p of freewaySurfaceParts(o)) {
+      const [a,b,d,e] = [[-.5,-.5],[.5,-.5],[-.5,.5],[.5,.5]].map(([u,v]) => {
+        const x = (p.position[0]+u*p.size[0])*o.size[0];
+        const y = (p.position[1]-p.size[1]/2+u*(p.rise??0))*o.size[1];
+        const z = (p.position[2]+v*p.size[2])*o.size[2];
+        return [o.position[0]+x*c+z*s, o.position[1]+y, o.position[2]-x*s+z*c];
+      });
+      triangles.push([a,b,d],[d,b,e]);
+    }
+  }
+  return triangles;
+}
+
+test('Exit 8B climbs under SR-54 east and then over the same return that tops Exit 9', t => {
+  for (const [upper, id, lower] of [
+    ['SR-54 eastbound','sr54-east-1',exit8B],
+    [exit8B,'ramp-i5-e-street',returnToSouth],
+    [returnToSouth,'ramp-i5-sr54-4',connectorName(movements[1])],
+  ]) {
+    const bottom = roadFaces(lower);
+    const decks = crossingClearance(upper,bottom);
+    const soffit = overlapHeight(girderFaces(id),bottom);
+    assert.ok(decks.area>100 && decks.minimum>6, upper+' missing or too low over '+lower);
+    assert.ok(soffit.area>100 && soffit.minimum>=5.18, id+' clearance '+soffit.minimum);
+    t.diagnostic(upper+' over '+lower+' · minimum underside '+soffit.minimum.toFixed(3)+' m');
+  }
+  const branch = roadFaces(exit8B), through = roadFaces(null,o=>o.id.startsWith('south-bay-i5-south-braid-'));
+  for (const gap of [overlapHeight(branch,through),overlapHeight(through,branch)]) {
+    assert.ok(gap.minimum>=-.03, 'Diverging shoulders rise through each other');
+  }
+});
 
 for (const [upper, under] of [
   [eStreet, 'I-5 northbound'], [eStreet, 'I-5 southbound'],
@@ -195,14 +241,19 @@ test('both local approaches to E Street reach each signed destination', () => {
   }
 });
 
+test('Both signed E Street turns can be reached from the southbound freeway', () => {
+  for (const turn of [eStreet,westApproach]) assert.ok(followsRoads(['I-5 southbound',exit8B,turn]),turn);
+});
+
 test('E Street reaches southbound I-5 through the H Street entrance', () => {
   const path = [eStreet, westApproach, 'I-5 southbound entry from H Street', 'I-5 southbound'];
   assert.ok(followsRoads(path), 'Missing surface-road access to southbound I-5: ' + path.join(' → '));
 });
 
 test('E Street and its two branches have only the intended interchange connections', () => {
-  const eRoads = new Set([eStreet, approach, northBranch, eastBranch]);
+  const eRoads = new Set([eStreet, approach, northBranch, eastBranch, exit8B]);
   const allowed = new Map([
+    ['I-5 southbound',new Set([exit8B])], [exit8B,new Set([eStreet])],
     [eStreet, new Set([approach])], [approach, new Set([northBranch, eastBranch])],
     [northBranch, new Set(['I-5 northbound'])], [eastBranch, new Set([exit9])],
   ]);

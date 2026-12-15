@@ -155,13 +155,18 @@ const worldRow=(o,p)=>{
 function bridgeSoffits(objects,out) {
   const bents=new Map();
   for(const o of objects){
-    if(!/^south-bay-(?:i5-(?:south|north)|ramp-i5-sr54|sr54-(?:west|east)|e-street-to-i5-north)-/.test(o.id)||o.terrain?.columns!==2)continue;
+    if(!/^south-bay-(?:i5-(?:south|north)|ramp-i5-sr54|ramp-i5-e-street|sr54-(?:west|east)|e-street-to-i5-north)-/.test(o.id)||o.terrain?.columns!==2)continue;
     if(Math.abs(o.position[0]-380)>o.size[0]/2+210||Math.abs(o.position[2]-930)>o.size[2]/2+160)continue;
     const pts=o.terrain.points.map(p=>worldRow(o,p)),main=/^south-bay-i5-(north|south)-/.exec(o.id);
     for(let i=0;i+3<pts.length;i+=2){
       const [a,b,c,d]=pts.slice(i,i+4),mid=(l,r)=>l.map((v,j)=>(v+r[j])/2);
       const p=mid(a,b),q=mid(c,d),m=mid(p,q),foot=channelFoot(m[0],m[2]);
-      if(foot.distance>56)continue;
+      // The return also spans the marsh, the I-5 exit and I-5 itself.
+      // Carry the rising E Street slab past its last bent on the dry side.
+      const flyover=/^south-bay-ramp-i5-sr54-[24]-/.test(o.id)&&m[1]>9;
+      const exit=o.id.startsWith('south-bay-ramp-i5-e-street-');
+      if(exit&&p[2]<984)continue;
+      if(foot.distance>56&&!flyover&&!exit)continue;
       const length=Math.hypot(q[0]-p[0],q[2]-p[2]);if(length<2.5)continue;
       const width=(Math.hypot(a[0]-b[0],a[2]-b[2])+Math.hypot(c[0]-d[0],c[2]-d[2]))/2;
       const yaw=Math.atan2(p[2]-q[2],q[0]-p[0])*180/Math.PI,h=1.65;
@@ -255,7 +260,7 @@ function reroutePiers(objects){
     const [x,y,z]=o.position,foot=channelFoot(x,z),top=y+o.size[1];
     // Moving the roads onto opposite levees also moves their support
     // stations. Span over a lower carriageway instead of planting a pier in it.
-    if(foot.distance>13.5 && /-pier-(?:sr54-|ramp-(?:i5|i805)-sr54-)/.test(o.id) && blocked(faces,o))continue;
+    if(foot.distance>13.5 && /-pier-(?:sr54-|ramp-i5-e-street-|ramp-(?:i5|i805)-sr54-)/.test(o.id) && blocked(faces,o))continue;
     if(foot.distance>43){result.push(o);continue;}
     if(foot.distance>13.5){
       const bottom=Math.min(-7.5,y);

@@ -104,6 +104,7 @@ export function southBayMovementAllowed(a: SouthBayLaneIdentity | undefined,
   // eastbound exit, and the two flyovers never connect at a crossing.
   if (a.edge !== b.edge) {
     switch (a.edge + ">" + b.edge) {
+      case "i5-south-e-approach>ramp-i5-e-street":
       case "i5-south-approach>ramp-i5-sr54-2":
       case "sr54-west-6>ramp-i5-sr54-3":
         return a.index === a.count - 2 + b.index;
@@ -119,6 +120,13 @@ export function southBayMovementAllowed(a: SouthBayLaneIdentity | undefined,
         return b.index === Math.min(a.index,b.count-1);
       case "ramp-i5-sr54-1-after-e-merge>sr54-east-3":
         return b.index === a.index+2;
+      case "ramp-i5-e-street>e-street-bridge:forward":
+        return a.index === 0;
+      case "ramp-i5-e-street>e-street-west:reverse":
+        return a.index === 1;
+      case "i5-south-2>i5-south-e-approach":
+      case "i5-south-e-approach>i5-south-braid":
+      case "i5-south-braid>i5-south-3":
       case "ramp-i5-sr54-2>sr54-east-1":
       case "i5-south-approach>i5-south-2":
         return a.index === b.index;

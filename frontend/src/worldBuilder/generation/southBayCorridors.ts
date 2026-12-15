@@ -126,6 +126,9 @@ export function fitSouthBayRoad(road:SouthBayRoad,{plan=.35,height=.005,surface=
     segment(a,split);segment(split,b);
   }
   // Retain logical junctions independently of the 1.25 m physical overlap caps.
+  // The E Street auxiliary lanes open over three steering intervals.
+  // Chord fitting alone can remove the lane-change windows on flat ground.
+  if(road.id==='i5-south-e-approach')return {indices:rows.map((_,i)=>i),maximumSurfaceError,maximumPlanError};
   segment(0,1);segment(1,rows.length-2);segment(rows.length-2,rows.length-1);
   return {indices:kept,maximumSurfaceError,maximumPlanError};
 }
@@ -224,7 +227,7 @@ function makeRoads(roads:SouthBayRoad[]=southBaySource.roads, geometry:Source=so
     const baseline=fitSouthBayRoad(road,road.id.startsWith('ramp-i805-sr54-')?{plan:.15}:{});
     // Refit South Bay freeway decks without changing their section boundaries.
     // The seventh I-805 / SR-54 connector retains its original rows at the shared junction.
-    const corridor = road.id !== 'ramp-i805-sr54-7' && (
+    const corridor = road.id !== 'ramp-i805-sr54-7' && road.id !== 'i5-south-e-approach' && (
       /^(?:i5|i805|sr54|sr125)-(?:north|south|east|west)-/.test(road.id) ||
       /^ramp-(?:i5-sr54-|i805-sr54-|sr54-sr125-|h-i5-|center-sr54-)/.test(road.id) ||
       /^e-street-/.test(road.id)
@@ -465,7 +468,8 @@ export function integrateSouthBayCorridors(base:WorldLayout,network:Network){
     section.allowedNextRoads=[...new Set(sourceConnections.filter(c=>c.from===road.id).map(c=>c.to))];
     // Logical junctions identify a movement even when a pair of traffic
     // lanes leaves the mainline several metres from its outside guide.
-    if (road.id==='i5-south-approach'||road.id==='sr54-west-taper'||road.id.startsWith('i5-north-5-')||road.id.startsWith('ramp-i5-sr54-')) {
+    if (road.id==='i5-south-approach'||road.id==='i5-south-e-approach'||road.id==='ramp-i5-e-street'||
+        road.id==='sr54-west-taper'||road.id.startsWith('i5-north-5-')||road.id.startsWith('ramp-i5-sr54-')) {
       if(section.first)section.nativeStartNode=geometry.nodes.find(n=>n.id===road.from)?.position as V3;
       if(section.last)section.nativeEndNode=geometry.nodes.find(n=>n.id===road.to)?.position as V3;
     }

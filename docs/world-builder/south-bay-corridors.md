@@ -45,10 +45,36 @@ stays on that bank.
 
 Westbound drivers can choose the outer pair up the grassy hill to I-5
 north or continue to the high southbound return. That return levels out
-at 22.6 m, has an 84 m minimum sampled radius, and descends at up to
-7.70% before a level merge. The two bridge surfaces are at least 10.55 m
+at 22.6 m, has an 86 m minimum sampled radius, and descends at up to
+7.38% before a level merge. The two bridge surfaces are at least 10.55 m
 apart at 820 overlapping sample positions. The return lands downstream
 of the eastbound exit. The former direct loop through the exit is gone.
+
+### Southbound Exit 8B to E Street
+
+Stay on I-5 south past Exit 9. Take the next two lanes on the right.
+The new exit runs under SR-54 east, climbs over the descending SR-54 west
+return and reaches the west E Street signal. Use the left lane for the
+E Street bridge or the right for the local approach. The crossing has
+no turn to the return. I-5 retains four through lanes.
+
+[Caltrans District 11 bridge log, page 11](https://dot.ca.gov/-/media/dot-media/programs/maintenance/documents/f0009158-logd11-a11y.pdf#page=11)
+identifies structure 57 0792K and lists 5.18 m below it. The [I-5 exit
+list, page 21](https://dot.ca.gov/-/media/dot-media/programs/safety-programs/documents/exit/f0017888-5.pdf#page=21)
+distinguishes E Street from the earlier SR-54 east exit.
+
+| Upper road | Lower road | Minimum game clearance below concrete |
+| --- | --- | ---: |
+| SR-54 west to I-5 south | I-5 south to SR-54 east | 9.59 m |
+| SR-54 east | Exit 8B | 5.46 m |
+| Exit 8B | SR-54 west to I-5 south | 5.50 m |
+
+The installed triangle test clips the underside of each rendered rib
+and plate against the pavement below. At the driven lane intersection
+(x 321.01, z 1054.29), pavement elevations are 14.75 and 8.12 m. In the
+two-client fixture, both BRZs passed within 0.14 m of that point on the
+same tick with 6.63 m between their chassis. The timing is diagnostic.
+Each driver must pass the correct road and height checkpoints independently.
 
 ### Priority freeway work for this draft
 
@@ -61,15 +87,16 @@ of the eastbound exit. The former direct loop through the exit is gone.
 
 The original 27 itineraries remain reachable. A two-client native BRZ
 replay used bounded copies from installed map SHA-256
-`4b35f8d74b2ee4099e2e436844a6f2351cae327e509721f4f62e68005e4ec27e`.
+`27b6d4ac7cb15127775d13c05eee1a3cd4998b8637580a63be4a3addcb5d1a49`.
 Each pair checked the deck, wheel contact, signed path and return after leaving.
-The flyover pair peaked at 0.19 m lateral guide deviation. The four pairs
+The flyover pair stayed within 0.19 m of the lateral guide. The five pairs
 below reached their destinations in the local public fixture server.
 
 | Native case | Driver routes |
 | --- | --- |
 | sweetwater-flyovers | SR-54 west to I-5 south and I-5 south to SR-54 east |
 | sweetwater-through-hill | I-5 south past both decks and SR-54 west to I-5 north |
+| sweetwater-e-street | I-5 south to E Street above the westbound return to I-5 south |
 | otay-905-fork | Southbound I-805 split to SR-905 east and west |
 | i5-sr905-landing | I-5 ramp and the crossing SR-905 lane |
 

@@ -129,14 +129,21 @@ function checkWitness(checkpoint,surface){
     `Unexpected pavement level at ${checkpoint.name}: ${surface.y} m`);
 }
 
-// Three crossings in the same interchange. Pin both decks independently of
+// Five crossings in the same interchange. Pin both decks independently of
 // the GPS route so a vehicle switching levels cannot satisfy a checkpoint.
 const westOverI5={name:'Westbound return over I-5',x:299,z:811,radius:4,road:'ramp-i5-sr54-4',height:22.6};
-const southBelowWest={name:'I-5 under westbound return',x:299,z:811,radius:4,road:'i5-south-2',height:7.30};
+const southBelowWest={name:'I-5 under westbound return',x:299,z:811,radius:4,road:'i5-south-2',height:7.20};
 const westOverExit={name:'Westbound return over eastbound exit',x:254,z:824,radius:4,road:'ramp-i5-sr54-4',height:22.6};
 const exitBelowWest={name:'Eastbound exit under westbound return',x:254,z:824,radius:3,road:'ramp-i5-sr54-2',height:11.10};
-const southBelowEast={name:'I-5 under SR-54 east',x:323,z:950,radius:4,road:'i5-south-2',height:7.22};
+const southBelowEast={name:'I-5 under SR-54 east',x:323,z:950,radius:4,road:'i5-south-braid',height:7.20};
 const eastOverI5={name:'SR-54 east over I-5',x:323,z:950,radius:4,road:'sr54-east-1',height:15.23};
+// Exit 8B goes under the eastbound flyover before climbing over the return.
+const eBelowEast={name:'E Street exit under SR-54 east',x:305.65,z:939.43,radius:3,road:'ramp-i5-e-street',height:7.40};
+const eastOverE={name:'SR-54 east over E Street exit',x:305.65,z:939.43,radius:3,road:'sr54-east-1',height:15.23};
+// Intersect the driven lane guides, which sit off the deck centerlines.
+const exit8B={x:321.01,z:1054.29,radius:4};
+const eOverWest={...exit8B,name:'E Street exit over westbound return',road:'ramp-i5-e-street',height:14.75};
+const westBelowE={...exit8B,name:'Westbound return under E Street exit',road:'ramp-i5-sr54-4',height:8.12};
 
 function northHill(){
   const road='ramp-i5-sr54-3',points=roads.get(road).points;
@@ -187,7 +194,7 @@ const cases=[
       course(sourcePose('i5-north-2',40),sourcePose('i5-north-2',200),['i5-north-2']),
     ]},
   {id:'sweetwater-flyovers',checkDeck:true,label:'the separate Sweetwater return and eastbound exit',
-    witnesses:[[westOverI5,westOverExit],[exitBelowWest,eastOverI5]],make:()=>[
+    witnesses:[[westOverI5,westOverExit,westBelowE],[exitBelowWest,eastOverE,eastOverI5]],make:()=>[
       course(sourcePose('sr54-west-8',-28,1),sourcePose('i5-south-3',25,3),
         ['sr54-west-8','sr54-west-taper','ramp-i5-sr54-4','i5-south-3'],550,650),
       course(sourcePose('i5-south-approach',-40,4),sourcePose('sr54-east-1',95,0),
@@ -196,9 +203,16 @@ const cases=[
   {id:'sweetwater-through-hill',checkDeck:true,label:'the Sweetwater I-5 through lanes and northbound hill',
     witnesses:[[southBelowWest,southBelowEast],northHill()],make:()=>[
       course(sourcePose('i5-south-approach',-40,0),sourcePose('i5-south-3',25,0),
-        ['i5-south-approach','i5-south-2','i5-south-3'],450,630),
+        ['i5-south-approach','i5-south-2','i5-south-e-approach','i5-south-braid','i5-south-3'],450,630),
       course(sourcePose('sr54-west-6',-35,3),sourcePose('i5-north-5-merge',35,5),
         ['sr54-west-6','ramp-i5-sr54-3','i5-north-5-merge']),
+    ]},
+  {id:'sweetwater-e-street',checkDeck:true,label:'Sweetwater Exit 8B over the SR-54 west return to I-5 south',
+    pairedCrossing:[eOverWest,westBelowE],witnesses:[[eBelowEast,eOverWest],[westBelowE]],make:()=>[
+      course(sourcePose('i5-south-e-approach',-35,4),sourcePose('ramp-i5-e-street',-20,0),
+        ['i5-south-e-approach','ramp-i5-e-street'],300,430),
+      course(sourcePose('ramp-i5-sr54-4',-229.5,1),sourcePose('i5-south-3',25,3),
+        ['ramp-i5-sr54-4','i5-south-3'],235,310),
     ]},
   {id:'otay-905-fork',checkDeck:true,label:'both Otay exits to SR-905',
     witnesses:[[{name:'Eastbound flyover above SR-905',x:1509,z:2043,height:42.94,radius:4,road:'otay-905-east'}],
@@ -359,6 +373,15 @@ for(const spec of cases)test(`two BRZs drive the verified routes through ${spec.
   const f=fixture(spec),surface=pavement(f.objects),result={id:spec.id,executed:true,passed:false,
     objects:f.objects.length,documentBytes:f.documentBytes,roadSequences:f.courses.map(c=>c.owners),courseLengths:f.courses.map(c=>c.length)};
   report.nativeExecuted=true;report.cases.push(result);
+  if(spec.pairedCrossing){
+    const [{x,z}]=spec.pairedCrossing;
+    const [upper,lower]=spec.pairedCrossing.map(checkpoint=>{
+      const hit=surface(x,checkpoint.height,z);
+      checkWitness(checkpoint,hit);
+      return hit.y;
+    });
+    result.crossing={x,z,upper,lower,pavementGapMetres:upper-lower,closestSnapshots:[]};
+  }
   try{
     await withDrivers(async connect=>{
       const number=cases.indexOf(spec)+1;
@@ -392,6 +415,7 @@ for(const spec of cases)test(`two BRZs drive the verified routes through ${spec.
           });
           for(const [j,observer] of drivers.entries()){
             const snapshot=observer.latest.get('snapshot');ticks[j].add(snapshot.data.tick);
+            const pair=spec.pairedCrossing?[]:null;
             for(const [i,driver] of drivers.entries()){
               const course=f.courses[assignment[i]];
               activeObservation={observer:j,observerPlayerId:observer.self(),driver:i,driverPlayerId:driver.self(),
@@ -399,6 +423,7 @@ for(const spec of cases)test(`two BRZs drive the verified routes through ${spec.
                 courseIndex:assignment[i],station:progress[i],guide:course.sample(progress[i]),
                 nextPilotControl:controls[i],lastSentInput:lastSentInputs[i]};
               const car=observedVehicle(observer,driver),[x,y,z]=car.position;
+              if(pair)pair[assignment[i]]=car.position;
               Object.assign(activeObservation,{
                 position:[...car.position],rotation:[...car.rotation],yaw:yawOf(car),speed:car.speed,
                 wheels:car.wheels.map(w=>({position:[...w.position],radius:w.radius,grounded:w.grounded}))});
@@ -431,6 +456,17 @@ for(const spec of cases)test(`two BRZs drive the verified routes through ${spec.
                 for(const id of hit.coincidentOwners)observed[j][i].add(id);
               }
               peaks[i]=Math.max(peaks[i],car.speed);
+            }
+            // Capture both chassis in the same server tick, ordered by course.
+            // The separate deck checks above do not depend on arrival timing.
+            if(pair){
+              const {x,z,closestSnapshots}=result.crossing;
+              const distance=Math.max(...pair.map(p=>Math.hypot(p[0]-x,p[2]-z)));
+              if(!closestSnapshots[j]||distance<closestSnapshots[j].maxDistanceMetres){
+                const [upper,lower]=pair;
+                closestSnapshots[j]={observer:j,tick:snapshot.data.tick,maxDistanceMetres:distance,
+                  upper:[...upper],lower:[...lower],chassisGapMetres:upper[1]-lower[1]};
+              }
             }
           }
           const finished=drivers.every((driver,i)=>f.courses[assignment[i]].length-progress[i]<4&&driver.vehicle().speed<.6);

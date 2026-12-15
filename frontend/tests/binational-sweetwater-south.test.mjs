@@ -12,7 +12,8 @@ const {authored_layout:{objects}}=JSON.parse(readFileSync(map,'utf8'));
 const roads=new Map(nativeSouthBaySource().roads.map(r=>[r.id,r]));
 const high='ramp-i5-sr54-4',low='ramp-i5-sr54-2',approach='i5-south-approach';
 const through='i5-south-2',landing='i5-south-3',east='sr54-east-1',west='sr54-west-8',taper='sr54-west-taper';
-const focus=[approach,through,landing,west,taper,high,low,east];
+const eLead='i5-south-e-approach',braid='i5-south-braid',eExit='ramp-i5-e-street';
+const focus=[approach,through,eLead,braid,eExit,landing,west,taper,high,low,east];
 const idOf=object=>southBayNavigationSection(object)?.roadId;
 const pavement=new Map();
 function deck(id){
@@ -103,7 +104,9 @@ test('Southbound I-5 has a six-lane approach and two separate two-lane bridges',
 test('Each approach lane can reach both exits and the return lands downstream of the split',()=>{
   const entry='i5-south-1',expected=new Map([
     [approach,[through,through,through,through,low,low]],
-    [through,Array(4).fill(landing)],[high,[landing,landing]],[low,[east,east]],
+    [through,Array(4).fill(eLead)],[eLead,[braid,braid,braid,braid,eExit,eExit]],
+    [braid,Array(4).fill(landing)],[eExit,['e-street-bridge','e-street-west']],
+    [high,[landing,landing]],[low,[east,east]],
     [west,Array(4).fill(taper)],[taper,Array(3).fill(high)]
   ]);
   for(const [road,targets] of expected){
@@ -122,6 +125,15 @@ test('Each approach lane can reach both exits and the return lands downstream of
     const seen=new Set([start]);
     for(const i of seen)if(ids[i]===approach)for(const j of lanes[i].next)seen.add(j);
     for(const exit of exits)assert.ok(seen.has(exit),'Unreachable auxiliary lane from '+start);
+    // Follow the legal lane graph from upstream. Testing only on the ramp
+    // would miss a branch unreachable after the straight approach is fitted.
+    const toE=new Set([start]);
+    for(const i of toE)if([approach,through,eLead,eExit].includes(ids[i])){
+      for(const j of lanes[i].next)toE.add(j);
+    }
+    for(const target of ['e-street-bridge','e-street-west']){
+      assert.ok([...toE].some(i=>ids[i]===target),'Unreachable '+target+' from '+start);
+    }
   }
 });
 
