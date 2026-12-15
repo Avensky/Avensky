@@ -3,12 +3,12 @@
   "runId": "ge02-walker-frozen-envelope-20261214T2326Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "mall-ge02-20261215T0044Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "frozen-room-solid-and-walker-envelope",
+    "leaseExpiresAt": "2026-12-15T01:30:00Z",
+    "worktree": "isolated GitHub branch pipeline/mall-ge02-native-door",
+    "pullRequest": 625
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
