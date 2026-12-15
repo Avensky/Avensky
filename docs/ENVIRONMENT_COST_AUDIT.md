@@ -1676,3 +1676,26 @@ published. World Core owns the native lifecycle; the existing capture operator
 still owns the matched cold/warm playable-block run. The next Assets action is
 to apply this transition receipt to Road Integration's first accepted
 revision-bound freeway candidate, without activating it.
+
+### Placement identity in a Coronado handoff
+
+On asset-tool parent `35655261244df5936abf5d81e02e60bf6400736c`,
+the transition listed the correct visual/collider pair digests but emitted
+empty instance lists even for active placements. Each active pair now lists
+its saved placement ID on the side of the boundary that owns it.
+
+For `binational_practice` source `f632fb98990b68de5d0e2eebb92a7871489b3742`,
+the move from (-1, 0) to (0, 0) adds deck `bay-bridge-0` and its two
+parapets, retains deck `bay-bridge-1` and its two parapets, and releases
+`coronado-village-apron`. The formatted receipt SHA-256 is
+`ac62e708aab6d1a6b4493585057b41f360b959182308b4733c351f54f393cf9f`.
+
+Run from the repository root:
+
+```sh
+node --test scripts/assets/test_installed_transport_dependencies.mjs scripts/assets/test_horton_model_inventory.mjs
+node scripts/assets/installed_transport_dependencies.mjs --transition f632fb98990b68de5d0e2eebb92a7871489b3742 coronado-bridge-landing -1,0 --to 0,0
+```
+
+All 29 offline tests passed on Node 24.24.0. The capture operator owns the
+separate cold/warm frame and texture measurements on the same playable block.

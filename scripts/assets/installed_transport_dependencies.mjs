@@ -491,8 +491,10 @@ export function planTransportResourceTransition(resources, currentCells, nextCel
     active(next.visualDefinitions), row => row.revisionSha256);
   const colliderDefinitions = transitionRows(active(current.colliderDefinitions),
     active(next.colliderDefinitions), row => row.revisionSha256);
-  const placementPairs = transitionRows(active(current.placementPairs),
-    active(next.placementPairs), row => row.placementId + ":" + row.pairRevisionSha256);
+  const activePairs = projection => active(projection.placementPairs).map(pair =>
+    ({...pair, instanceIds:[pair.placementId]}));
+  const placementPairs = transitionRows(activePairs(current), activePairs(next),
+    row => row.placementId + ":" + row.pairRevisionSha256);
   const counts = rows => ({add:rows.add.length, retain:rows.retain.length,
     release:rows.release.length});
   return {schema:"avensky-transport-resource-transition-v1", cellSizeM:512,

@@ -187,6 +187,10 @@ test("transport handoffs prepare additions before release and retain shared defi
     "one immutable definition serves both placement readers");
   assert.deepEqual(plan.measured.colliderDefinitions,{add:0,retain:1,release:0});
   assert.deepEqual(plan.measured.placementPairs,{add:1,retain:0,release:1});
+  assert.deepEqual(plan.placementPairs.add[0].nextInstanceIds, ["test-surface-east"]);
+  assert.deepEqual(plan.placementPairs.add[0].currentInstanceIds, []);
+  assert.deepEqual(plan.placementPairs.release[0].currentInstanceIds, ["test-surface-west"]);
+  assert.deepEqual(plan.placementPairs.release[0].nextInstanceIds, []);
   assert.equal(plan.measured.current.activeVisualDefinitions,1);
   assert.equal(plan.measured.handoff.activeVisualDefinitions,1);
   assert.equal(plan.measured.next.activeVisualDefinitions,1);
