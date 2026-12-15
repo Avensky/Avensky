@@ -141,3 +141,38 @@ test('the compact snapshot carries the truck bed, dirt in transit, and the compl
  construction.earthworks.haul.bedAngle = Infinity;
  assert.equal(decodeCompactSnapshot(wire), null);
 });
+
+test('drafting telemetry follows its visible car and clears across immutable keyframe deltas', () => {
+ const { keyframe } = JSON.parse(fs.readFileSync(new URL('./fixtures/compact-snapshot-v3.json', import.meta.url), 'utf8'));
+ const decoder = new SnapshotDecoder();
+ const { version, world_id, base_id } = keyframe;
+ const delta = (timing) => ({
+  type: 'snapshot_delta', version, world_id, base_id, patch: [1, 1 << 6, 0, [0, timing]],
+ });
+ const timing = keyframe.data[6];
+ const charging = { strength: .75, progress: .5, ready: false, points: 0 };
+ assert.equal(decoder.decode(keyframe).data.entities[1].drafting, undefined);
+ const active = decoder.decode(delta({ ...timing, drafting: [[1, charging]] }));
+ assert.deepEqual(active.data.server_timing, timing);
+ assert.equal(active.data.entities[0].drafting, undefined);
+ assert.equal(active.data.entities[1].vehicle_id, 'brz');
+ assert.deepEqual(active.data.entities[1].drafting, charging);
+ const awarded = { strength: 0, progress: 0, ready: false, points: 100 };
+ assert.deepEqual(decoder.decode(delta({ ...timing, drafting: [[1, awarded]] })).data.entities[1].drafting, awarded);
+ assert.equal(decoder.decode({ ...delta(timing), patch: null }).data.entities[1].drafting, undefined);
+ keyframe.data[6] = { ...timing, drafting: [[1, charging]] };
+ assert.deepEqual(decoder.decode(keyframe).data.entities[1].drafting, charging);
+ assert.equal(decoder.decode(delta(timing)).data.entities[1].drafting, undefined);
+ assert.deepEqual(decoder.decode({ ...delta(timing), patch: null }).data.entities[1].drafting, charging);
+});
+
+test('invalid or duplicate drafting rows never reach the HUD', () => {
+ const packet = structuredClone(fixture.compact);
+ const draft = { strength: 0, progress: 1, ready: true, points: 0 };
+ for (const value of [null, {}, [[-1, draft]], [[3, draft]], [[1, draft], [1, draft]],
+     [[1, { ...draft, strength: NaN }]], [[1, { ...draft, progress: 1.1 }]],
+     [[1, { ...draft, points: -100 }]], [[1, { ...draft, ready: 1 }]]]) {
+  packet.data[6].drafting = value;
+  assert.equal(decodeCompactSnapshot(packet), null);
+ }
+});

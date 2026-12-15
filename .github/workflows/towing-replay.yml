@@ -40,6 +40,10 @@ on:
       - 'avenlab-server/src/sway_tests.rs'
       - 'avenlab-server/src/parking_tire.rs'
       - 'avenlab-server/src/cockpit.rs'
+      - 'avenlab-server/src/drafting*.rs'
+      - 'frontend/src/ui/DraftingHUD.tsx'
+      - 'frontend/src/ui/draftingHud.css'
+      - 'frontend/tests/drafting-hud.test.mjs'
       - 'avenlab-server/src/vehicle_forces.rs'
       - 'avenlab-server/src/drift_*_test.rs'
       - 'avenlab-server/src/server/tests/parking.rs'
@@ -71,6 +75,8 @@ jobs:
       - name: Compile the authoritative game simulation
         id: compile
         run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml --no-run
+      - name: Verify drafting, clean passes and two-player scoring
+        run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml --bin avenlab-server -- drafting --test-threads=1 --nocapture
       - name: Compare stock grip, drift recovery, shared roads and parked reconnects
         run: >-
           cargo test --locked --release --manifest-path avenlab-server/Cargo.toml
@@ -97,6 +103,9 @@ jobs:
           npm --prefix frontend ci
           npm install --prefix "$RUNNER_TEMP/towing-tools" --no-save --package-lock=false --no-audit --no-fund --ignore-scripts playwright@1.62.1
           node "$RUNNER_TEMP/towing-tools/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Check the draft meter, awards, compact snapshots and wind audio
+        working-directory: frontend
+        run: node --test --test-concurrency=1 tests/drafting-hud.test.mjs tests/combat-notices.test.mjs tests/notice-queue.test.mjs tests/compact-snapshot.test.mjs tests/weather-audio.test.mjs
       - name: Check pedal taps and vehicle audio continuity
         working-directory: frontend
         run: node --test --test-concurrency=1 tests/driving-essentials-pedal-rev.test.mjs tests/garage-audio-continuity.test.mjs tests/vehicle-audio.test.mjs

@@ -262,6 +262,7 @@ impl WorldRuntime {
         self.clear_kayak_seat(id);
         if let Some(hub) = &mut self.hub { hub.suspend(id); }
         self.harbor_intel.forget_connection(id);
+        if let Some(v) = self.physics.vehicles.get(id) { self.physics.drafting.cancel(v.body); }
         self.game.unregister_client(id);
         // Keep a leased body guarded while peers remain in this room. No old
         // socket readiness survives detach or the later connection rebind.
@@ -430,6 +431,12 @@ impl WorldRuntime {
         self.physics.simulation_time_s = self.game.tick as f64 / crate::physics::SIMULATION_HZ;
         self.service_yard();
         self.regional_before_step();
+        self.physics.drafting.inactive.clear();
+        for (id, car) in &self.physics.vehicles {
+            if !self.game.clients.contains_key(id) || self.hub_walking(id) {
+                self.physics.drafting.inactive.insert(car.body);
+            }
+        }
         self.physics.step(SIMULATION_DT);
         if self.game.tick % 6 == 0 { self.stream_regional_land(); self.update_horton(); }
         self.regional_after_step();
