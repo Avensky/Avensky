@@ -224,6 +224,20 @@ mod tests {
             ((i % 64) as f32 - 32.) / 64., 0., ((i / 64) as f32 - 32.) / 64.
         ]).collect();
         terrain["terrain"] = json!({"surface":"grass","columns":64,"points":points});
+        // Leave room for the full grid in this test delta. Otherwise a larger
+        // installed map can hit the byte limit before native shape validation.
+        // Remove the fewest bulky objects needed, and prove the remainder
+        // is valid before adding all 7,938 faces. The base stays untouched.
+        let source = base_document()["authored_layout"]["objects"].as_array().unwrap();
+        let mut sizes: Vec<_> = source.iter().map(|o| (byte_count(o).unwrap(), &o["id"])).collect();
+        sizes.sort_by_key(|(size, _)| std::cmp::Reverse(*size));
+        let mut total = byte_count(base_document()).unwrap() + byte_count(&terrain).unwrap() + 1;
+        for (size, id) in sizes {
+            if total <= MAX_DOCUMENT_BYTES { break; }
+            shapes["installed_base"]["remove"].as_array_mut().unwrap().push(id.clone());
+            total -= size + 1;
+        }
+        validate(&shapes).expect("trimmed test layout must fit before adding the grid");
         shapes["document"]["authored_layout"]["objects"] = json!([terrain]);
         assert!(validate(&shapes).unwrap_err().to_string().contains("shape budget"));
         let mut ordinary = request();

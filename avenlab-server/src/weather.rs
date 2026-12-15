@@ -2,6 +2,7 @@
 use rapier3d::prelude::*;
 use std::sync::LazyLock;
 
+pub(crate) mod debris;
 pub(crate) mod episode;
 pub(crate) mod escape;
 #[cfg(test)]

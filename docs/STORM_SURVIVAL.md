@@ -141,7 +141,29 @@ The [fixture manifest](../avenlab-server/src/assets/barrio-fixtures.json) names 
 
 **Earlier waterfront replay.** This illustration follows one of the three service bays using positions and rotations from the [native hurricane test](https://github.com/Avensky/Avensky/actions/runs/49516284515/job/152443838099). The street and models are simplified. It samples at 15 Hz, shortens the pause between eyewalls and holds the final pose. The labels show the greatest rise of each center above its original mounted height. All twelve objects came to rest. The fastest recorded motion was 10.11 m/s (22.6 mph). To inspect the same four local tracks, run `CI=1 cargo test --locked --manifest-path avenlab-server/Cargo.toml court_damage_is_bounded` and look for `LOGAN_MOTION`. Each sample gives local X, Y and Z in millimetres followed by quaternion X, Y, Z and W scaled by 10,000.
 
-The server disables each source, simulates one tumbling body and freezes it on supported ground. Each mailbox carries one stable mail cargo identifier. Shared results survive tile reload and are journalled apart from the authored map and career registrations. A restart during flight drops the original object under gravity from its last checkpoint. After the storm, automated maintenance claims each resting piece after a delay, waits for three clear seconds and restores the original fixture. This fallback has no travelling worker, tow payout or player claim UI. No traffic lane is closed. University Avenue still follows its separate empty-strip policy.
+### Inland hurricane replay
+
+The [server](../avenlab-server/src/storm_debris.rs) disables each source, simulates one tumbling body and freezes it on supported ground. The first flight samples wind at the object's current position on every physics step. [Horizontal drag](../avenlab-server/src/weather/debris.rs) uses the air speed relative to the object, its mass and the area facing the wind as it turns. The service strip uses 9% of free-stream pressure and caps acceleration from wind at 4 m/s². Both are gameplay settings for these landing cells. The existing vertical launches, spin, 13 m/s speed limit and vehicle handling stay unchanged. Wind stops driving a piece when its lowest corner comes within 4 cm of the deck after launch.
+
+In the local 60 Hz server replay, the first service bay gave the following results. Positive Z points across the strip in the first wall's direction. The second wall pushes the other way.
+
+| Fixture | Mass | Z travel after 0.5 s | Peak rise above mount |
+| --- | ---: | ---: | ---: |
+| Bag | 2.4 kg | +44.2 cm | 3.91 m |
+| Bin | 14 kg | +18.7 cm | 2.79 m |
+| Mailbox | 18 kg | −9.5 cm | 2.12 m |
+| Parking rail | 52 kg | −13.6 cm | 1.31 m |
+
+All 12 pieces settled in their own cells within the eight seconds sampled after each release. Peak speed was 9.94 m/s (22.2 mph). The wider rail catches more wind than the mailbox. The earlier waterfront animation above predates this tuning.
+
+Each mailbox keeps one cargo ID. Results survive tile reload and are journalled separately from the map and careers. A restart during flight drops the original object under gravity from its checkpoint. A later hurricane suspends outstanding repairs from warning through all-clear, including the eye. The same piece remains in place. After the repair deadline, maintenance requires three continuous seconds of observed clearance. A clock gap, a person in the cell, an approaching vehicle or missing ground resets the timer. No travelling worker, payout, player claim or lane closure is active here. University Avenue keeps its separate empty-strip policy.
+
+To reproduce the local checks, set `CI=1` for the server run to print the tracks and half-second displacements. The 19 server tests and 30 frontend tests passed against the draft based on `dffbd35`. The saved staging layout and physical devices still need a separate drive.
+
+```sh
+cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server -- court weather::debris weather::tests server::tests::storms storm_works
+node --test --test-concurrency=1 frontend/tests/weather-storm-episode.test.mjs frontend/tests/weather-cyclone.test.mjs frontend/tests/storm-works.test.mjs frontend/tests/weather-tornado.test.mjs frontend/tests/weather-road-water.test.mjs frontend/tests/weather-shelter.test.mjs
+```
 
 Rebuild with `node scripts/build-binational-practice.mjs`. The four runway slabs retain their original identities and collision. The shared regional draft keeps all 196 original runway details. The regional tests measure the Columbia Street opening and check the rest of the original district against its baseline. The 219 repeated visual ribs on river girders now render from their fitted plates. Run `node --test frontend/tests/binational-logan.test.mjs frontend/tests/weather-storm-episode.test.mjs frontend/tests/south-bay-corridors.test.mjs` and `cargo test --locked --manifest-path avenlab-server/Cargo.toml court` before review.
 

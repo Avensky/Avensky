@@ -77,6 +77,8 @@ struct Target {
     source: usize,
     mount: &'static Mount,
     body: Option<RigidBodyHandle>,
+    // Ephemeral. A recovered checkpoint must fall without a second launch.
+    windborne: bool,
     clear_seconds: f32,
     quiet: f32,
 }
@@ -84,6 +86,7 @@ struct Target {
 #[derive(Default)]
 pub(crate) struct Yard {
     targets: Vec<Target>,
+    last_step: Option<f64>,
     pub records: Vec<Record>,
     floor: usize,
     pub dirty: bool,
@@ -135,6 +138,12 @@ fn insert(w: &mut PhysicsWorld, target: &Target, p: &Pose) -> RigidBodyHandle {
         .mass(mass).friction(0.86).restitution(0.21)
         .collision_groups(vehicle_collision_groups(false)), h, &mut w.bodies);
     h
+}
+
+fn drift(b: &mut RigidBody, kind: Kind, wind: Vector<f32>, dt: f32) {
+    let (_, size, mass, ..) = kind.profile();
+    let dv = crate::weather::debris::acceleration(wind, *b.linvel(), b.rotation(), size, mass) * dt;
+    b.set_linvel((*b.linvel() + dv).cap_magnitude(13.), true);
 }
 
 // Sweep the mount and its landing cell for chassis, trailers and walkers.
@@ -207,7 +216,7 @@ fn admit(w: &PhysicsWorld) -> Option<Yard> {
         if w.query_pipeline.intersection_with_shape(&w.bodies,&w.colliders,&sweep,
             &*SharedShape::cuboid(1.94,3.94,2.2), QueryFilter::only_fixed().exclude_sensors()
                 .predicate(&other)).is_some() { return None; }
-        yard.targets.push(Target {source,mount:m,body:None,clear_seconds:0.,quiet:0.});
+        yard.targets.push(Target {source,mount:m,body:None,windborne:false,clear_seconds:0.,quiet:0.});
     }
     Some(yard)
 }
@@ -277,6 +286,9 @@ impl PhysicsWorld {
                 }
             }
             delta.y=delta.y.clamp(bounds.maxs.y,7.);
+            // Once the lowest corner reaches the deck, leave bounces and
+            // settling to contact physics, even if the next gust is stronger.
+            if delta.y <= bounds.maxs.y + 0.04 { target.windborne = false; }
             if delta.y>=7. { speed.y=speed.y.min(0.); }
             if delta.y<=bounds.maxs.y && speed.y < -0.8 {speed.y*= -0.21;}
             b.set_translation(base + frame()*delta, false);
@@ -297,6 +309,9 @@ impl PhysicsWorld {
     pub(crate) fn drive_yard(&mut self, event: Option<&Event>, feet: &[[f32;3]], dt: f32) {
         let Some(mut yard)=self.yard.take() else { return };
         let now=self.simulation_time_s;
+        let hurricane = event.filter(|e| e.kind == "hurricane");
+        let consecutive = yard.last_step.replace(now)
+            .is_some_and(|last| (now - last - f64::from(dt)).abs() < f64::from(dt) * 0.5);
         let mut changed=false;
         for target in &mut yard.targets {
             let m = target.mount;
@@ -304,31 +319,46 @@ impl PhysicsWorld {
             if let Some(h) = target.body {
                 let i=yard.records.iter().position(|r|r.pose.id==m.id).expect("one record per body");
                 let record=&mut yard.records[i];
-                if record.pose.stage!=Stage::Airborne && now>=record.repair_after {
-                    if busy(self,target,feet) || !supported(self,yard.floor,base) {
-                        target.clear_seconds=0.;
-                        continue;
+                if record.pose.stage == Stage::Airborne {
+                    target.windborne &= consecutive && hurricane.is_some_and(|e| e.event_id == record.event);
+                    if target.windborne {
+                        let b = &mut self.bodies[h];
+                        let p = b.translation();
+                        let wind = crate::weather::wind(now, p.x, p.z);
+                        drift(b, m.kind, wind, dt);
                     }
-                    if record.pose.stage==Stage::Resting {
-                        record.pose.stage=Stage::Claimed;
-                        yard.dirty=true;
+                    continue;
+                }
+                // A previous episode's deadline may already have passed when
+                // the room resumes. Keep one object and one cargo ID through
+                // the whole new hurricane, including the lull in its eye.
+                if !consecutive || hurricane.is_some() || now < record.repair_after
+                    || busy(self,target,feet) || !supported(self,yard.floor,base) {
+                    target.clear_seconds = 0.;
+                    if record.pose.stage == Stage::Claimed {
+                        record.pose.stage = Stage::Resting;
+                        yard.dirty = true;
                     }
-                    // Only observed, unoccupied simulation steps count, even after an idle room resumes.
-                    target.clear_seconds+=dt;
-                    if target.clear_seconds>=3. && set_source(self,target,true) {
-                        remove(self,h);
-                        target.body=None;
-                        target.clear_seconds=0.;
-                        target.quiet=0.;
-                        yard.records.remove(i);
-                        yard.dirty=true;
-                        changed=true;
-                    }
+                    continue;
+                }
+                if record.pose.stage==Stage::Resting {
+                    record.pose.stage=Stage::Claimed;
+                    yard.dirty=true;
+                }
+                target.clear_seconds+=dt;
+                if target.clear_seconds>=3. && set_source(self,target,true) {
+                    remove(self,h);
+                    target.body=None;
+                    target.clear_seconds=0.;
+                    target.quiet=0.;
+                    yard.records.remove(i);
+                    yard.dirty=true;
+                    changed=true;
                 }
                 continue;
             }
 
-            let Some(e)=event.filter(|e|e.kind=="hurricane") else { continue };
+            let Some(e)=hurricane else { continue };
             let front=matches!(m.kind,Kind::Bag|Kind::Bin);
             if crate::weather::approaching_eyewall(now,base.x,base.z)!=Some(front)
                 || self.asset_health.get(&m.id).is_some_and(|hp| *hp<=0.) { continue; }
@@ -342,7 +372,9 @@ impl PhysicsWorld {
             let h=insert(self,target,&p);
             let b=&mut self.bodies[h];
             let sign=if m.u as i32%8==2 {-1.} else {1.};
-            b.set_linvel(wind.normalize()*1.85+Vector::y()*kick,true);
+            b.set_linvel(Vector::y()*kick,true);
+            drift(b, m.kind, wind, dt);
+            target.windborne = true;
             b.set_angvel(frame()*vector![sign*kick*0.72,1.4,sign*1.8],true);
             target.body=Some(h);
             yard.records.push(Record{pose:p,event:e.event_id.clone(),repair_after:e.ends_at+90.+m.u as f64*0.22});
@@ -369,6 +401,67 @@ mod tests {
     fn clock() -> Clock {
         Clock {world_id:4, map_revision:"test".into(), epoch:"test".into(), offset_s:0.,
             hurricane:true, refuge:true, escape:None}
+    }
+
+    #[test]
+    fn court_restart_drops_airborne_mail_without_relaunching_it() {
+        let mut w = world();
+        w.arm_yard(&[]);
+        w.simulation_time_s = 681.;
+        let event = clock().at(681.).unwrap();
+        w.drive_yard(Some(&event), &[], SIMULATION_DT);
+        let saved = w.yard.unwrap().records;
+        assert_eq!(saved.len(), 6);
+        let mut resumed = world();
+        resumed.arm_yard(&saved);
+        for tick in 0..3 {
+            resumed.simulation_time_s = 681. + tick as f64 / 60.;
+            resumed.drive_yard(Some(&event), &[], SIMULATION_DT);
+        }
+        let yard = resumed.yard.as_ref().unwrap();
+        assert_eq!(yard.records, saved);
+        for h in yard.targets.iter().filter_map(|target| target.body) {
+            assert_eq!(*resumed.bodies[h].linvel(), Vector::zeros());
+        }
+    }
+
+    #[test]
+    fn court_overdue_repairs_wait_out_the_next_hurricane_and_idle_gaps() {
+        let c = clock();
+        let mut w = world();
+        w.arm_yard(&[]);
+        w.simulation_time_s = 681.;
+        w.drive_yard(c.at(681.).as_ref(), &[], SIMULATION_DT);
+        let mut saved = w.yard.unwrap().records;
+        for r in &mut saved {
+            r.pose.stage = Stage::Claimed;
+        }
+        let mut w = world();
+        w.arm_yard(&saved);
+        let advance = |w: &mut PhysicsWorld, start: f64, steps: usize| {
+            for tick in 0..steps {
+                w.simulation_time_s = start + tick as f64 / 60.;
+                w.drive_yard(c.at(w.simulation_time_s).as_ref(), &[], SIMULATION_DT);
+            }
+        };
+        // A late join during warning, the quiet eye and the inland second wall.
+        // Each interval alone would be long enough for a stale repair to finish.
+        for time in [1825., 1864., 1881.] {
+            advance(&mut w, time, 215);
+            let yard = w.yard.as_ref().unwrap();
+            assert_eq!(yard.records.len(), saved.len());
+            for (r, original) in yard.records.iter().zip(&saved) {
+                assert_eq!(r.pose.stage, Stage::Resting);
+                assert_eq!(r.event, original.event);
+                assert_eq!(r.pose.cargo_id, original.pose.cargo_id);
+            }
+        }
+        advance(&mut w, 1950., 150);
+        assert!(w.yard.as_ref().unwrap().records.iter().all(|r| r.pose.stage == Stage::Claimed));
+        advance(&mut w, 1980., 120);
+        assert_eq!(w.yard.as_ref().unwrap().records.len(), saved.len());
+        advance(&mut w, 1982., 65);
+        assert!(w.debris_view(4).is_none() && w.asset_health.is_empty());
     }
 
     #[test]
@@ -468,6 +561,7 @@ mod tests {
         w.arm_yard(&[]);
         let initial=w.bodies.len();
         let mut high=[0_f32;MAX_PIECES];
+        let mut drift_z=[0_f32;MAX_PIECES];
         let mut max_speed=0_f32;
         // Record one service bay at 15 Hz for the Logan Court motion study.
         // Use relative millimetres and local quaternions scaled by 10,000.
@@ -485,6 +579,9 @@ mod tests {
                     let b=&w.bodies[h];
                     let m=t.mount;
                     let d=frame().inverse()*(*b.translation()-origin(m.u,m.v));
+                    if tick == 29 && ((time == 650.) == (i % 2 == 0)) {
+                        drift_z[i] = d.z;
+                    }
                     if i<4 && tick%4==0 && ((time==650. && i%2==0) || (time==681. && i%2==1)) {
                         let rot=frame().inverse()*b.rotation();
                         let q=rot.quaternion();
@@ -510,6 +607,12 @@ mod tests {
                 writeln!(std::io::stdout().lock(),"LOGAN_MOTION {i} {}",serde_json::to_string(&samples[..n]).unwrap()).unwrap();
             }
             writeln!(std::io::stdout().lock(),"S4 LOGAN peak_m={high:.2?} max_speed_mps={max_speed:.2}").unwrap();
+            writeln!(std::io::stdout().lock(),"S4 LOGAN half_second_drift_z_m={drift_z:.3?}").unwrap();
+        }
+        for bay in drift_z.chunks_exact(4) {
+            let [bin, mail, bag, rail] = bay else { unreachable!() };
+            assert!(*bin > 0.05 && *bag > *bin * 1.4, "first wall {bay:?}");
+            assert!(*mail < -0.01 && *rail < -0.01, "second wall {bay:?}");
         }
         assert!(high.iter().all(|h|*h>0.8) && max_speed<=13.1);
         let save=serde_json::to_vec(&w.yard.as_ref().unwrap().records).unwrap();
