@@ -1,4 +1,4 @@
-import { degrees, makePieceObject, parseLayoutText, pieceById, type LayoutObject, type LayoutScopeBounds, type V3, type WorldLayout } from "../document/layoutDocument.ts";
+import { degrees, makePieceObject, parseLayoutText, pieceById, type LayoutScopeBounds, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { createScope } from "../document/layoutScopes.ts";
 import { assembly, courtTemplate } from "./courtGeometry.ts";
 import { regionalCourts } from "./regionalCourts.ts";
@@ -18,7 +18,11 @@ export function retailCenter(doc: WorldLayout, site: RetailSite) {
 export function displayCar(car: VehicleAssetId, id: string, x: number, z: number, yaw: number) {
   const piece = pieceById("vehicle-" + car);
   if (!piece?.vehicle) throw Error("This car is unavailable.");
-  return makePieceObject(piece, id, piece.label, [x, .04, z], yaw);
+  const item = makePieceObject(piece, id, piece.label, [x, .04, z], yaw);
+  // The default lot camera sits beyond the ordinary parked-car range.
+  // Four foreground models fit the editor budget. Respect low detail.
+  item.vehicle = { ...piece.vehicle, lod: "full" };
+  return item;
 }
 
 function showroom(site: RetailSite, choice: VehicleAssetId, moving: boolean) {
@@ -28,9 +32,9 @@ function showroom(site: RetailSite, choice: VehicleAssetId, moving: boolean) {
   box(0, 0, 0, 60, .24, 48, "#3b464c");
   box(0, .24, 0, 26, .04, 15, "#e6dfcf");
   box(0, .28, -6, 25, 4.5, .4, "#244452");
-  box(0, 4.78, -2, 26, .6, 10, site.color);
+  box(0, 4.78, -3.5, 26, .6, 7, site.color);
   for (const side of [-1, 1]) {
-    box(12.5 * side, .28, 1.6, .4, 4.5, .4, "#d7cabc");
+    box(12.5 * side, .28, -.45, .4, 4.5, .4, "#d7cabc");
     box(0, .24, 17 + side * 3, 10, .04, .22, "#ffc854", false);
     box(side * 5, .24, 17, .22, .04, 6, "#ffc854", false);
   }
@@ -49,8 +53,8 @@ function showroom(site: RetailSite, choice: VehicleAssetId, moving: boolean) {
   }
   site.stock.forEach((id, i) => {
     const x = (i - 1.5) * 6;
-    if (!moving || choice !== id) objects.push(displayCar(id, "display-" + id, x, -.7, -18));
-    box(x, .28, 3.2, 4, .04, .45, id === choice ? "#f9ae30" : site.color, false);
+    if (!moving || choice !== id) objects.push(displayCar(id, "display-" + id, x, 3.6, -18));
+    box(x, .28, 6.8, 4, .04, .45, id === choice ? "#f9ae30" : site.color, false);
   });
   return objects;
 }

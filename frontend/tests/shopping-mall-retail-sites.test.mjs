@@ -25,6 +25,10 @@ test("all five plans sample mapped ground and leave the shared world untouched",
       assert.equal(site.stock.length, 4);
       const inventory = items => items.flatMap(o => o.vehicle ? [o.vehicle.asset] : []);
       assert.deepEqual(inventory(addedPieces), site.stock);
+      for (const o of addedPieces.filter(o => o.vehicle)) {
+        assert.equal(o.vehicle.lod, "full");
+        assert.ok(o.position[2] - site.z > 3, "park each display clear of the canopy");
+      }
       const driving = regionalPreview(installed, site, site.x, site.z, pick, true);
       assert.deepEqual(inventory(driving.addedPieces), site.stock.slice(1));
       assert.equal(addedPieces.filter(o => o.name === "Trial gate").length, 3);

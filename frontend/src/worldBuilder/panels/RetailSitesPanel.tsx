@@ -39,7 +39,7 @@ export function RetailSitesPanel({ doc }: { doc: WorldLayout }) {
   }, [current]);
 
   function preview(view: "plan" | "3d", x = position.x, z = position.z,
-    choice: VehicleAssetId | undefined = car, test = false) {
+    choice: VehicleAssetId | undefined = car, test = false, closeUp = false) {
     try {
       const state = useLayoutStore.getState();
       const other = useValleyPreview.getState().preview;
@@ -51,8 +51,9 @@ export function RetailSitesPanel({ doc }: { doc: WorldLayout }) {
       // No candidate objects go into the saved document, even while testing.
       const overlay = { base: doc, doc, addedPieces: review.addedPieces, retail: { driver } };
       useWorldEditorNavigation.setState({ scopeId: null, restoreCamera: false });
-      useLayoutStore.setState({ focusedPlace: { name: site.name, center: review.center,
-        radius: site.stock.length ? 34 : 92 }, focus: "place", selected: null, selectedSpawn: null,
+      const display = closeUp ? review.addedPieces.find(item => item.vehicle?.asset === choice) : undefined;
+      useLayoutStore.setState({ focusedPlace: { name: display?.name ?? site.name, center: display?.position ?? review.center,
+        radius: display ? 4 : site.stock.length ? 34 : 92 }, focus: "place", selected: null, selectedSpawn: null,
         placing: null, tool: "select", view, cameraRevision: state.cameraRevision + 1 });
       useValleyPreview.setState({ preview: overlay });
       setVisit({ site, base: doc, review, preview: overlay, drive });
@@ -102,6 +103,9 @@ export function RetailSitesPanel({ doc }: { doc: WorldLayout }) {
           </option>)}
         </select>
       </label>
+      <WorldButton onPress={() => preview("3d", position.x, position.z, car, false, true)}>
+        Inspect {vehicleAsset(car)?.label} up close
+      </WorldButton>
       <WorldButton selected={dream?.site === site && dream.car === car}
         onPress={() => setDream(dream?.site === site && dream.car === car ? undefined : { site, car })}>
         {dream?.site === site && dream.car === car ? "★ Dream car · unpin" : "☆ Pin dream car for this visit"}
