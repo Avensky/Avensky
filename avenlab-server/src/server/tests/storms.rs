@@ -327,3 +327,54 @@ async fn university_tornado_two_drivers_take_opposite_exits_and_only_one_stays_c
     assert_eq!(SocialData::load(&s.path).unwrap().regional_storm.unwrap().results.len(), 2);
     cleanup(s).await;
 }
+
+#[tokio::test]
+async fn logan_court_storm_damage_is_shared_without_signups_and_retries_a_failed_save() {
+    let s=server(2,8);
+    let world={
+        let mut data=s.data.lock().await;
+        data.ensure_regional_entry().unwrap();
+        data.regional_entry().unwrap()
+    };
+    let (a,_,_)=client(&s,"Court resident").await;
+    let (b,_,_)=client(&s,"Court visitor").await;
+    let (full,rx)=watch::channel(None);
+    let (compact,dx)=watch::channel(None);
+    {
+        let mut clients=s.connections.lock().await;
+        clients.get_mut(&a).unwrap().frame=full.into();
+        let other=clients.get_mut(&b).unwrap();
+        other.frame=compact.into();
+        other.frame.format.store(crate::snapshot_wire::VERSION,std::sync::atomic::Ordering::Relaxed);
+    }
+    for player in [&a,&b] { s.handle(player,json!({"action":"world_join","world_id":world})).await.unwrap(); }
+    let runtime=s.runtime(&a).await.unwrap();
+    {
+        let mut room=runtime.lock().await;
+        room.spawn(&a,"brz").unwrap();
+        room.spawn(&b,"frs").unwrap();
+        room.game.storm_clock.as_mut().unwrap().offset_s=640.;
+        for _ in 0..75 {room.tick(0.);}
+        let WorldRuntime{game,physics,..}=&mut *room;
+        game.publish_physics_frame(physics);
+        let full:Value=serde_json::from_str(&rx.borrow().as_ref().unwrap().snapshot).unwrap();
+        let compact:Value=serde_json::from_str(&dx.borrow().as_ref().unwrap().snapshot).unwrap();
+        let site=&full["data"]["storm_debris"];
+        assert_eq!(site,&compact["data"][6]["storm_debris"]);
+        assert_eq!(site["world_id"],world);
+        assert_eq!(site["pieces"].as_array().unwrap().len(),6);
+        for p in site["pieces"].as_array().unwrap() {
+            assert_eq!(full["data"]["asset_health"][p["id"].as_str().unwrap()].as_f64(),Some(0.));
+        }
+    }
+    std::fs::create_dir(s.path.with_extension("tmp")).unwrap();
+    s.maintain_storms().await;
+    assert!(runtime.lock().await.physics.yard.as_ref().unwrap().dirty);
+    std::fs::remove_dir(s.path.with_extension("tmp")).unwrap();
+    s.maintain_storms().await;
+    let data=SocialData::load(&s.path).unwrap();
+    let record=data.regional_storm.as_ref().unwrap();
+    assert!(record.careers.is_empty());
+    assert_eq!(record.debris.len(),6);
+    cleanup(s).await;
+}

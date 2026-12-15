@@ -438,6 +438,11 @@ impl WorldRuntime {
         self.physics.simulation_time_s = self.game.simulation_seconds();
         self.service_yard();
         self.regional_before_step();
+        if self.physics.yard.is_some() {
+            let event = self.game.storm_event(&self.physics);
+            let feet: Vec<_> = self.game.clients.keys().filter_map(|id|self.hub_feet(id)).collect();
+            self.physics.drive_yard(event.as_ref(), &feet, SIMULATION_DT);
+        }
         self.physics.step(SIMULATION_DT);
         if self.game.tick % 6 == 0 { self.stream_regional_land(); self.update_horton(); }
         self.regional_after_step();

@@ -1,3 +1,4 @@
+import {barrioLogan} from "./barrio-logan.mjs";
 import {regionalTransit} from "../frontend/src/worldBuilder/generation/regionalTransit.ts";
 import {regionalExpansion} from "../frontend/src/worldBuilder/generation/regionalExpansion.ts";
 import {readFileSync, writeFileSync} from "node:fs";
@@ -62,6 +63,7 @@ const baseline={...emptyLayout(id),title:"San Diego–Baja",base:"replace",repea
   spawns:network.spawns,objects:[...network.objects,...expansion.objects,...landmarks,...transit.objects,...regionalMarinaObjects(),...siteObjects,...regionalAirportObjects(region.project,fieldElevation),...relief.land,...relief.waters]};
 const native=integrateSouthBayCorridors(baseline,network);
 native.layout.objects.push(...southBayDestinationObjects(southBaySource.landmarks));
+native.layout.objects.push(...barrioLogan());
 const layout=parseLayout(native.layout);
 writeSouthBayNavigation(native,process.argv.includes("--check"));
 const doc=parseMapDocument(withLayoutMap({schema_version:2,map_id:id,sky:"foggy_day",

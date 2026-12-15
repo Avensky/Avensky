@@ -1,3 +1,5 @@
+import {barrioLogan} from '../../scripts/barrio-logan.mjs';
+import {runwayParts} from '../src/worldBuilder/generation/runwayPaint.ts';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import test from 'node:test';
@@ -94,7 +96,12 @@ test('the installed expansion preserves Coronado and existing start identities w
     .sort((a,b)=>a.id.localeCompare(b.id));
   assert.equal(protectedObjects.length,25);
   assert.equal(digest(protectedObjects),expected.coronado,'The bridge, parapets, piers, village, Strand and repaired landing must be unchanged');
-  const retainedWorld=layout.objects.filter(object=>!object.id.startsWith('binational-land-')
+  // Compare the full original scene, including the 196 generated runway markings.
+  const additions = new Set(barrioLogan().map(o => o.id));
+  assert.equal(layout.objects.filter(o => additions.has(o.id)).length, additions.size);
+  const retainedWorld=layout.objects.filter(object=>!additions.has(object.id))
+    .map(o=>o.piece==="runway" ? {...o,parts:runwayParts(o)} : o)
+    .filter(object=>!object.id.startsWith('binational-land-')
     &&!object.id.startsWith('bi-i5-2-')&&!object.id.startsWith('south-bay-')).sort((a,b)=>a.id.localeCompare(b.id));
   assert.equal(retainedWorld.length,1083);
   const repairedApproaches=new Set(['bin-downtown-feeder-1','bin-ib-palm-0']);

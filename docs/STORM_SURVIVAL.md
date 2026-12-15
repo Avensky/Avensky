@@ -128,6 +128,19 @@ Still required for activation are road-owner review of the current saved layout,
 
 ## S4 and S5 · From impact to an open street
 
+### Logan Court · S4 rehearsal
+
+[Open the measured site plan](world-builder/logan-court.svg) · [View the architectural concept](world-builder/logan-court-concept.png)
+
+The [generator](../scripts/barrio-logan.mjs) adds a 72 × 48 m residential parcel to the current San Diego–Baja template. In the regional editor, use **Barrio Logan · Homes and apartments** in the San Diego place directory. The drive meets the existing approach at its actual grade. Las Palmas and Jacaranda face four smaller homes across the shared lane. The buildings use catalog exteriors. Amenities are placed scenery. The image illustrates a possible finish. Ownership, furnished interiors, pool and gym activities and a personal garage remain separate work. Existing saved districts do not receive an automatic overwrite.
+
+The [fixture manifest](../avenlab-server/src/assets/barrio-fixtures.json) names three of each eligible object. The server admits them only in the shared regional room with the correct pad, mounts and overhead clearance. In a full hurricane pass, inspect the first wall at 640 s and the second at 669 s. The first can lift bins and refuse. The second can rip out mailboxes and parking rails. Wind, stage, support and occupancy determine release. The street, retaining walls, apartment shells, player homes, transit lines and spawns remain protected.
+
+The server disables each source, simulates one tumbling body and freezes it on supported ground. Each mailbox carries one stable mail cargo identifier. Shared results survive tile reload and are journalled apart from the authored map and career registrations. A restart during flight drops the original object under gravity from its last checkpoint. After the storm, automated maintenance claims each resting piece after a delay, waits for three clear seconds and restores the original fixture. This fallback has no travelling worker, tow payout or player claim UI. No traffic lane is closed. University Avenue still follows its separate empty-strip policy.
+
+Rebuild with `node scripts/build-binational-practice.mjs`. The four runway slabs retain their original identities and collision. The renderer recreates 196 non-solid markings, including the threshold lights. The pre-existing regional digest still checks the complete baseline after expanding those markings. Run `node --test frontend/tests/binational-logan.test.mjs frontend/tests/weather-storm-episode.test.mjs frontend/tests/south-bay-corridors.test.mjs` and `cargo test --locked --manifest-path avenlab-server/Cargo.toml court` before review.
+
+
 | Object | Server behavior to implement | Crew handoff |
 | --- | --- | --- |
 | Paper and small litter | Deterministic local particles with no collision or rewards | Fade with the gust. Never create thousands of work orders. |

@@ -1,0 +1,445 @@
+//! Municipal fixtures in Logan Court. Only the authenticated regional room
+//! arms a yard. Its manifest, floor and mount identities must agree before
+//! a storm can replace a fixed collider. No saved player property is eligible.
+use super::{PhysicsWorld, vehicle_collision_groups};
+use crate::weather::episode::{ANCHOR, Event};
+use rapier3d::prelude::*;
+use serde::{Deserialize, Serialize};
+use std::sync::LazyLock;
+
+const YAW: f32 = -67.859837;
+const FLOOR: &str = "logan-court-deck";
+const MAX_PIECES: usize = 12;
+
+#[derive(Clone, Copy, Deserialize, PartialEq)]
+#[serde(rename_all="lowercase")]
+enum Kind { Bin, Bag, Mail, Rail }
+
+#[derive(Deserialize)]
+struct Mount { id: String, kind: Kind, u: f32, v: f32 }
+
+static MOUNTS: LazyLock<Vec<Mount>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("assets/barrio-fixtures.json")).expect("court fixtures")
+});
+
+fn frame() -> Rotation<f32> {
+    Rotation::from_axis_angle(&Vector::y_axis(), YAW.to_radians())
+}
+
+fn origin(u: f32, v: f32) -> Vector<f32> {
+    Vector::from(ANCHOR) + frame() * vector![u, 0., v]
+}
+
+impl Kind {
+    // Measured full bounds, mass (kg), gust threshold and vertical release speed.
+    fn profile(self) -> (&'static str, [f32; 3], f32, f32, f32) {
+        match self {
+            Kind::Bag => ("harbor-bags", [0.552,0.6,0.597], 2.4, 11., 10.2),
+            Kind::Bin => ("harbor-bin", [0.801,1.05,0.807], 14., 14., 8.4),
+            Kind::Mail => ("stage-prop-220", [0.2969,1.4503,0.8627], 18., 16., 7.2),
+            Kind::Rail => ("highway-guardrail", [2.8,1.05,0.4], 52., 18., 5.5),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all="snake_case")]
+pub(crate) enum Stage { Airborne, Resting, Claimed }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Pose {
+    pub id: String,
+    pub center: [f32; 3],
+    pub rotation: [f32; 4],
+    pub stage: Stage,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub cargo_id: Option<String>,
+}
+
+// Only transitions are journalled. A restart during flight drops the original
+// object from its checkpoint under gravity instead of applying another gust.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Record {
+    pub pose: Pose,
+    event: String,
+    repair_after: f64,
+}
+
+#[derive(Serialize)]
+pub(crate) struct View<'a> {
+    world_id: usize,
+    map_revision: &'a str,
+    pieces: Vec<Pose>,
+}
+
+struct Target {
+    source: usize,
+    mount: &'static Mount,
+    body: Option<RigidBodyHandle>,
+    clear_since: Option<f64>,
+    quiet: f32,
+}
+
+#[derive(Default)]
+pub(crate) struct Yard {
+    targets: Vec<Target>,
+    pub records: Vec<Record>,
+    floor: usize,
+    pub dirty: bool,
+}
+
+fn fixed(w: &PhysicsWorld, index: usize) -> Option<RigidBodyHandle> {
+    w.bodies.iter().find(|(_, b)| b.is_fixed() && b.user_data == (index+1) as u128).map(|(h,_)|h)
+}
+
+fn set_source(w: &mut PhysicsWorld, target: &Target, enabled: bool) -> bool {
+    let Some(h) = fixed(w, target.source) else { return false };
+    for ch in w.bodies[h].colliders() { w.colliders[*ch].set_enabled(enabled); }
+    if enabled { w.asset_health.remove(&target.mount.id); }
+    else { w.asset_health.insert(target.mount.id.clone(), 0.); }
+    true
+}
+
+fn remove(w: &mut PhysicsWorld, h: RigidBodyHandle) {
+    w.bodies.remove(h, &mut w.island_manager, &mut w.colliders, &mut w.joints,
+        &mut w.multibody_joints, true);
+}
+
+fn orientation(b: &RigidBody) -> [f32; 4] {
+    let q = b.rotation().quaternion();
+    [q.i, q.j, q.k, q.w]
+}
+
+fn pose(b: &RigidBody, record: &Record) -> Pose {
+    Pose { center: (*b.translation()).into(), rotation: orientation(b), ..record.pose.clone() }
+}
+
+fn supported(w: &PhysicsWorld, floor: usize, p: Vector<f32>) -> bool {
+    let ray = Ray::new(point![p.x, ANCHOR[1]+0.12, p.z], -Vector::y());
+    w.query_pipeline.cast_ray(&w.bodies, &w.colliders, &ray, 0.24, true,
+        QueryFilter::only_fixed().exclude_sensors().predicate(&|_, c| {
+            c.parent().is_some_and(|h| w.bodies[h].user_data == (floor+1) as u128)
+        })).is_some_and(|(_, distance)| (distance - 0.12).abs() < 0.02)
+}
+
+fn insert(w: &mut PhysicsWorld, target: &Target, p: &Pose) -> RigidBodyHandle {
+    let (_, [x,y,z], mass, _, _) = target.mount.kind.profile();
+    let [i,j,k,r] = p.rotation;
+    let rotation = Rotation::new_normalize(nalgebra::Quaternion::new(r,i,j,k));
+    let builder = if p.stage == Stage::Airborne { RigidBodyBuilder::dynamic() }
+        else { RigidBodyBuilder::fixed() };
+    let h = w.bodies.insert(builder.position(Isometry::from_parts(Vector::from(p.center).into(), rotation))
+        .linear_damping(0.55).angular_damping(1.5).ccd_enabled(true));
+    w.colliders.insert_with_parent(ColliderBuilder::cuboid(x/2., y/2., z/2.)
+        .mass(mass).friction(0.86).restitution(0.21)
+        .collision_groups(vehicle_collision_groups(false)), h, &mut w.bodies);
+    h
+}
+
+// Sweep the mount and its landing cell for chassis, trailers and walkers.
+// Leave the public lane and the driveway open throughout the event.
+fn busy(w: &PhysicsWorld, target: &Target, feet: &[[f32; 3]]) -> bool {
+    let m = target.mount;
+    let local = Isometry::from_parts(origin(m.u,m.v).into(),frame()).inverse();
+    feet.iter().any(|p| {
+        let q = local * Point::from(*p);
+        q.x.abs()<2.4 && q.y.abs()<3. && q.z.abs()<2.6
+    }) || w.bodies.iter().any(|(handle,b)| {
+        if b.is_fixed() || Some(handle)==target.body { return false; }
+        let velocity = local.rotation * b.linvel() * 1.5;
+        b.colliders().iter().any(|ch| {
+            let c = &w.colliders[*ch];
+            if c.is_sensor() || !c.is_enabled() { return false; }
+            let bounds = c.shape().compute_aabb(&(local * c.position()));
+            [1.93, 2.4, 2.25].into_iter().enumerate().all(|(a, half)|
+                bounds.mins[a] + velocity[a].min(0.) < half && bounds.maxs[a] + velocity[a].max(0.) > -half)
+        })
+    })
+}
+
+fn admit(w: &PhysicsWorld) -> Option<Yard> {
+    let map = w.active_map.as_ref()?;
+    let layout = map.authored_layout.as_ref()?;
+    if map.map_id != "binational_practice" || layout.repeat || !layout.replaces_base()
+        || map.authored_anchor()!=[0,0] || MOUNTS.len() > MAX_PIECES { return None; }
+    let find = |id: &str| layout.objects.iter().enumerate().find(|(_,o)| o.id == id);
+    let (floor, pad) = find(FLOOR)?;
+    if pad.piece != "parcel-foundation" || !pad.solid || pad.size != [72.,4.0551,48.]
+        || pad.destruction.as_ref().is_some_and(|d|d.enabled)
+        || (pad.yaw-YAW).abs() > 0.001 || (Vector::from(pad.position)+Vector::y()*pad.size[1]-origin(20.,34.)).norm() > 0.01 {
+        return None;
+    }
+    let mut yard = Yard { floor, ..Default::default() };
+    for m in MOUNTS.iter() {
+        let (source, o) = find(&m.id)?;
+        let (piece, size, ..) = m.kind.profile();
+        let base = origin(m.u,m.v);
+        if !o.solid || o.piece != piece || o.size != size || (o.yaw-YAW).abs()>0.001
+            || o.vehicle.is_some() || o.model.is_some() || o.terrain.is_some() || o.road.is_some()
+            || (Vector::from(o.position)-base).norm()>0.01 || !supported(w,floor,base) { return None; }
+        let body = fixed(w,source)?;
+        if w.bodies[body].colliders().is_empty() { return None; }
+        // Reject edited obstructions and overhead decks, even on another road level.
+        let sweep = Isometry::from_parts((base + Vector::y()*4.).into(),frame());
+        let other = |_: ColliderHandle, c: &Collider| c.parent()!=Some(body);
+        if w.query_pipeline.intersection_with_shape(&w.bodies,&w.colliders,&sweep,
+            &*SharedShape::cuboid(1.94,3.94,2.2), QueryFilter::only_fixed().exclude_sensors()
+                .predicate(&other)).is_some() { return None; }
+        yard.targets.push(Target {source,mount:m,body:None,clear_since:None,quiet:0.});
+    }
+    Some(yard)
+}
+
+impl PhysicsWorld {
+    pub(crate) fn arm_yard(&mut self, saved: &[Record]) {
+        if self.yard.is_some() { return; }
+        self.synchronize_queries();
+        let Some(mut yard) = admit(self) else { return };
+        for target in &mut yard.targets {
+            let Some(r) = saved.iter().find(|r|r.pose.id==target.mount.id) else { continue };
+            let center = Vector::from(r.pose.center);
+            let delta = center - origin(target.mount.u,target.mount.v);
+            let norm = r.pose.rotation.iter().map(|n| n*n).sum::<f32>();
+            if !delta.iter().all(|n|n.is_finite()) || delta.norm()>9. || !(0.99..=1.01).contains(&norm)
+                || !r.repair_after.is_finite() || !set_source(self,target,false) { continue; }
+            target.body = Some(insert(self,target,&r.pose));
+            yard.records.push(r.clone());
+        }
+        self.yard=Some(yard);
+        self.synchronize_queries();
+    }
+
+    pub(super) fn clear_yard(&mut self) {
+        if let Some(yard)=self.yard.take() {
+            for t in yard.targets {
+                if let Some(h)=t.body {
+                    remove(self,h);
+                    self.asset_health.remove(&t.mount.id);
+                }
+            }
+        }
+    }
+
+    pub(crate) fn debris_view(&self, world_id: usize) -> Option<View<'_>> {
+        let yard = self.yard.as_ref()?;
+        if yard.records.is_empty() { return None; }
+        let pieces = yard.targets.iter().filter_map(|target| {
+            let h = target.body?;
+            let record = yard.records.iter().find(|r|r.pose.id == target.mount.id)?;
+            Some(pose(self.bodies.get(h)?,record))
+        }).collect();
+        Some(View {world_id,map_revision:self.map_revision()?,pieces})
+    }
+
+    pub(crate) fn drive_yard(&mut self, event: Option<&Event>, feet: &[[f32;3]], dt: f32) {
+        let Some(mut yard)=self.yard.take() else { return };
+        let now=self.simulation_time_s;
+        let mut changed=false;
+        for target in &mut yard.targets {
+            let m = target.mount;
+            let base=origin(m.u,m.v);
+            if let Some(h) = target.body {
+                let i=yard.records.iter().position(|r|r.pose.id==m.id).expect("one record per body");
+                let record=&mut yard.records[i];
+                if record.pose.stage==Stage::Airborne {
+                    let b=&mut self.bodies[h];
+                    // Stay inside a 4 m cell even after contact with a fast car.
+                    let mut delta=frame().inverse()*(*b.translation()-base);
+                    let mut speed=frame().inverse()*b.linvel().cap_magnitude(13.);
+                    let bounds=b.colliders().first().map(|ch| self.colliders[*ch].shape()
+                        .compute_aabb(&Isometry::from_parts(Vector::zeros().into(),frame().inverse()*b.rotation())))
+                        .expect("storm collider");
+                    for axis in [0,2] {
+                        let limit=if axis==0 {1.94} else {2.18};
+                        let room=(limit-bounds.maxs[axis]).max(0.);
+                        if delta[axis].abs()>room {
+                            delta[axis]=delta[axis].clamp(-room,room);
+                            if delta[axis]*speed[axis]>0. {speed[axis]*= -0.25;}
+                        }
+                    }
+                    delta.y=delta.y.clamp(bounds.maxs.y,7.);
+                    if delta.y>=7. { speed.y=speed.y.min(0.); }
+                    if delta.y<=bounds.maxs.y && speed.y < -0.8 {speed.y*= -0.21;}
+                    b.set_translation(base + frame()*delta, false);
+                    b.set_linvel(frame()*speed,false);
+                    b.set_angvel(b.angvel().cap_magnitude(12.),false);
+                    let slow=b.linvel().norm()<0.26 && b.angvel().norm()<0.45;
+                    target.quiet=if slow && delta.y < bounds.maxs.y+0.045 {target.quiet+dt} else {0.};
+                    if target.quiet>=0.45 && supported(self,yard.floor,base+frame()*delta) {
+                        self.bodies[h].set_body_type(RigidBodyType::Fixed,true);
+                        record.pose=pose(&self.bodies[h],record);
+                        record.pose.stage=Stage::Resting;
+                        yard.dirty=true;
+                    }
+                } else if now>=record.repair_after {
+                    if busy(self,target,feet) || !supported(self,yard.floor,base) {
+                        target.clear_since=None;
+                        continue;
+                    }
+                    if record.pose.stage==Stage::Resting {
+                        record.pose.stage=Stage::Claimed;
+                        yard.dirty=true;
+                    }
+                    if now-*target.clear_since.get_or_insert(now)>=3. && set_source(self,target,true) {
+                        remove(self,h);
+                        target.body=None;
+                        target.clear_since=None;
+                        target.quiet=0.;
+                        yard.records.remove(i);
+                        yard.dirty=true;
+                        changed=true;
+                    }
+                }
+                continue;
+            }
+
+            let Some(e)=event.filter(|e|e.kind=="hurricane") else { continue };
+            let phase=if matches!(m.kind,Kind::Bag|Kind::Bin) {"first_wall"} else {"second_wall"};
+            if e.phase!=phase || self.asset_health.contains_key(&m.id) { continue; }
+            let wind=crate::weather::wind(now,base.x,base.z);
+            let (_,size,_,threshold,kick)=m.kind.profile();
+            if wind.norm()<threshold || !supported(self,yard.floor,base) || busy(self,target,feet) { continue; }
+            if !set_source(self,target,false) { continue; }
+            let p=Pose {id:m.id.clone(), center:(base+Vector::y()*(size[1]*0.5+0.025)).into(),
+                rotation:[0.,frame().quaternion().j,0.,frame().quaternion().w], stage:Stage::Airborne,
+                cargo_id:(m.kind==Kind::Mail).then(||format!("{}/{}/mail",e.event_id,m.id))};
+            let h=insert(self,target,&p);
+            let b=&mut self.bodies[h];
+            let sign=if m.u as i32%8==2 {-1.} else {1.};
+            b.set_linvel(wind.normalize()*1.85+Vector::y()*kick,true);
+            b.set_angvel(frame()*vector![sign*kick*0.72,1.4,sign*1.8],true);
+            target.body=Some(h);
+            yard.records.push(Record{pose:p,event:e.event_id.clone(),repair_after:e.ends_at+90.+m.u as f64*0.22});
+            yard.dirty=true;
+            changed=true;
+        }
+        self.yard=Some(yard);
+        if changed { self.synchronize_queries(); }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::physics::SIMULATION_DT;
+    use crate::weather::episode::Clock;
+
+    fn world() -> PhysicsWorld {
+        PhysicsWorld::from_editor_document(serde_json::from_slice(
+            include_bytes!("assets/blocks/binational_practice_colliders.json")).unwrap()).unwrap()
+    }
+
+    fn clock() -> Clock {
+        Clock {world_id:4, map_revision:"test".into(), epoch:"test".into(), offset_s:0.,
+            hurricane:true, refuge:true, escape:None}
+    }
+
+    #[test]
+    fn court_driveway_follows_the_barrio_grade_in_both_directions() {
+        let mut w=world();
+        let h=w.spawn_vehicle_for_player("driver".into(),[0.;3],"frs","red").unwrap();
+        for sign in [1_f32,-1.] {
+            let dir = frame()*Vector::z()*sign;
+            let mut start=origin(0., if sign>0. {1.} else {16.});
+            start.y=w.vehicles["driver"].config.nominal_chassis_y(ANCHOR[1]);
+            let b=&mut w.bodies[h];
+            b.set_position(Isometry::new(start,vector![0.,dir.x.atan2(dir.z),0.]),true);
+            b.set_linvel(Vector::zeros(),true);
+            b.set_angvel(Vector::zeros(),true);
+            w.vehicles.get_mut("driver").unwrap().brake=1.;
+            for _ in 0..120 { w.step(SIMULATION_DT); }
+            w.vehicles.get_mut("driver").unwrap().brake=0.;
+            w.bodies[h].set_linvel(dir*(12.*0.44704),true);
+            for _ in 0..175 {
+                w.step(SIMULATION_DT);
+                assert!(w.wheels[&h].iter().any(|q|q.grounded));
+                assert!((w.bodies[h].rotation()*Vector::y()).y>0.94);
+            }
+            let moved=*w.bodies[h].translation()-start;
+            assert!(moved.dot(&dir)>12., "entrance {sign}, displacement {moved:?}");
+            assert!(w.wheels[&h].iter().all(|q|q.grounded));
+        }
+    }
+
+    #[test]
+    fn court_rejects_a_blocked_yard_or_modified_anchor() {
+        let mut w=world();
+        w.colliders.insert(ColliderBuilder::cuboid(0.8,0.3,0.8)
+            .translation(origin(6.,26.7)+Vector::y()*4.).build());
+        w.arm_yard(&[]);
+        assert!(w.yard.is_none());
+        let mut file = world().active_map_definition().unwrap().clone();
+        file.authored_layout.as_mut().unwrap().objects.iter_mut()
+            .find(|o|o.id=="logan-court-mail-1").unwrap().position[1]+=6.;
+        let mut w=PhysicsWorld::from_editor_document(file).unwrap();
+        w.arm_yard(&[]);
+        assert!(w.yard.is_none());
+    }
+
+    #[test]
+    fn court_damage_is_bounded_persistent_and_repaired_only_after_clearance() {
+        use std::io::Write;
+        let mut w=world();
+        w.arm_yard(&[]);
+        let initial=w.bodies.len();
+        let mut high=[0_f32;MAX_PIECES];
+        let mut max_speed=0_f32;
+        let c=clock();
+        for (time,count) in [(625.,0),(640.,6),(656.,6),(669.,12)] {
+            w.simulation_time_s=time;
+            for _ in 0..if count==0 || time==656. {1} else {480} {
+                let event=c.at(w.simulation_time_s);
+                w.drive_yard(event.as_ref(),&[],SIMULATION_DT);
+                w.step(SIMULATION_DT);
+                for (i,t) in w.yard.as_ref().expect("admitted court").targets.iter().enumerate() {
+                    let Some(h)=t.body else {continue};
+                    let b=&w.bodies[h];
+                    let m=t.mount;
+                    let d=frame().inverse()*(*b.translation()-origin(m.u,m.v));
+                    max_speed=max_speed.max(b.linvel().norm());
+                    high[i]=high[i].max(d.y-m.kind.profile().1[1]*0.5);
+                    assert!(d.x.abs()<2. && d.z.abs()<2.3 && (0.05..7.2).contains(&d.y),
+                        "escaped {} at {d:?}",m.id);
+                    assert!(w.bodies[fixed(&w,t.source).unwrap()].colliders().iter().all(|ch|!w.colliders[*ch].is_enabled()));
+                }
+            }
+            let yard=w.yard.as_ref().unwrap();
+            assert_eq!(yard.records.len(),count,"at {time}");
+            assert_eq!(w.bodies.len(),initial+count);
+            assert_eq!(w.asset_health.len(),count);
+            assert!(yard.records.iter().all(|r|r.pose.stage==Stage::Resting),"{:?}",yard.records);
+        }
+        if std::env::var_os("CI").is_some() {
+            writeln!(std::io::stdout().lock(),"S4 LOGAN peak_m={high:.2?} max_speed_mps={max_speed:.2}").unwrap();
+        }
+        assert!(high.iter().all(|h|*h>0.8) && max_speed<=13.1);
+        let save=serde_json::to_vec(&w.yard.as_ref().unwrap().records).unwrap();
+        let orders: Vec<Record>=serde_json::from_slice(&save).unwrap();
+        assert_eq!(orders.iter().filter_map(|r|r.pose.cargo_id.as_ref()).collect::<std::collections::HashSet<_>>().len(),3);
+        w.unload_block(0,0);
+        w.update_loaded_blocks_around_players();
+        for t in &w.yard.as_ref().unwrap().targets {
+            assert!(w.bodies[fixed(&w,t.source).unwrap()].colliders().iter().all(|ch|!w.colliders[*ch].is_enabled()));
+        }
+        let mut w=world();
+        w.arm_yard(&orders);
+        assert_eq!(w.bodies.len(),initial+12);
+        let p: [f32;3]=origin(6.,26.7).into();
+        for i in 0..240 {
+            w.simulation_time_s=845.+i as f64/60.;
+            w.drive_yard(None,&[p],SIMULATION_DT);
+        }
+        assert_eq!(w.asset_health.len(),1);
+        assert_eq!(w.bodies.len(),initial+1);
+        assert_eq!(w.asset_health.get("logan-court-bin-1"),Some(&0.));
+        for i in 0..185 {
+            w.simulation_time_s=850.+i as f64/60.;
+            w.drive_yard(None,&[],SIMULATION_DT);
+        }
+        assert!(w.debris_view(4).is_none() && w.asset_health.is_empty());
+        assert_eq!(w.bodies.len(),initial);
+        for t in &w.yard.as_ref().unwrap().targets {
+            assert!(w.bodies[fixed(&w,t.source).unwrap()].colliders().iter().all(|ch|w.colliders[*ch].is_enabled()));
+        }
+    }
+}

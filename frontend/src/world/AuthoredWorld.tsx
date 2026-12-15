@@ -1,5 +1,6 @@
 import { usesCityDetail } from "./cityWorlds";
 import { ThreeCityStream } from "./ThreeCityStream";
+import {StormFixtures} from "./props/StormFixtures";
 import {HarborDebris} from './props/HarborDebris';
 import { useMotionView } from "../store/session/networkViews";
 import {useMemo} from "react";
@@ -65,6 +66,8 @@ function WorldObjects({layout,tileX,tileZ,mode,cell,surface}: AuthoredWorldProps
           </mesh>
         )}
       <HarborDebris layout={layout} destroyed={destroyed}/>
+      {layout.map_id==="binational_practice" && layout.repeat===false && tileX===0 && tileZ===0 &&
+        <StormFixtures layout={layout} collisionOnly={collisionOnly}/>} 
       <LayoutInstances live limitCityScenery={usesCityDetail(layout.map_id)}
         tilePrefix={layout.repeat !== false ? `${tileX},${tileZ}/` : ""}
         objects={collisionOnly ? collisionObjects : layout.objects}

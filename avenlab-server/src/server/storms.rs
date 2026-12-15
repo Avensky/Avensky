@@ -78,14 +78,16 @@ impl Server {
         let mut data = self.data.lock().await;
         if data.regional_entry() != Some(world) { return; }
         let now = now_ms();
+        let mut debris = Vec::new();
         let mut clock = if let Some(saved) = data.regional_storm.as_ref().filter(|s|
             s.world_id == world && s.map_revision == revision && now >= s.started_ms) {
+            debris.clone_from(&saved.debris);
             saved.clock(now)
         } else {
             let previous = data.clone();
             let ledger = Ledger {
                 world_id: world, map_revision: revision.to_string(), epoch: id(), started_ms: now,
-                registration: String::new(), careers: Default::default(), results: Default::default(),
+                registration: String::new(), careers: Default::default(), results: Default::default(), debris: Vec::new(),
             };
             let clock = ledger.clock(now);
             data.regional_storm = Some(ledger);
@@ -100,6 +102,7 @@ impl Server {
         clock.escape = escape;
         clock.refuge = hurricane && refuge_supported(&room.physics);
         room.physics.simulation_time_s = clock.offset_s;
+        if hurricane { room.physics.arm_yard(&debris); }
         room.game.storm_clock = Some(clock);
     }
 
@@ -115,26 +118,37 @@ impl Server {
         }
     }
 
-    // Save only newly terminal careers. A failed write leaves the attempt in
-    // the room for a retry. Physics ticks do not perform disk I/O.
+    // Save only newly terminal careers and changed municipal work orders. Storm
+    // damage is public even when nobody signed up. No I/O on physics ticks.
     pub(super) async fn save_storm_results(&self, runtime: &Runtime) -> Result<(), String> {
-        let room = runtime.lock().await;
+        let mut room = runtime.lock().await;
         let trial = &room.storm_trial;
-        if !trial.attempts.values().any(|a| a.result.is_some()) { return Ok(()); }
+        let dirty = room.physics.yard.as_ref().is_some_and(|y|y.dirty);
+        if !dirty && !trial.attempts.values().any(|a| a.result.is_some()) { return Ok(()); }
         let mut data = self.data.lock().await;
         let Some(saved) = data.regional_storm.as_ref() else { return Ok(()) };
-        if saved.registration != trial.event_id || saved.world_id != room.game.room_id
-            || room.physics.map_revision() != Some(saved.map_revision.as_str()) { return Ok(()); }
+        if saved.world_id != room.game.room_id || room.physics.map_revision() != Some(saved.map_revision.as_str())
+            || !room.game.storm_clock.as_ref().is_some_and(|c| c.epoch == saved.epoch) { return Ok(()); }
         let changes: Vec<_> = trial.attempts.iter().filter_map(|(id, attempt)| {
-            if !saved.careers.contains(id) || saved.results.contains_key(id) { return None; }
+            if saved.registration != trial.event_id || !saved.careers.contains(id) ||
+                saved.results.contains_key(id) { return None; }
             Some((id.clone(), attempt.result?))
         }).collect();
-        if changes.is_empty() { return Ok(()); }
-        drop(room);
+        if !dirty && changes.is_empty() { return Ok(()); }
         let previous = data.clone();
-        data.regional_storm.as_mut().unwrap().results.extend(changes);
+        let target = data.regional_storm.as_mut().unwrap();
+        target.results.extend(changes);
+        if let Some(yard) = room.physics.yard.as_mut().filter(|y|y.dirty) {
+            target.debris.clone_from(&yard.records);
+            yard.dirty=false;
+        }
         drop(data);
-        self.commit(previous).await
+        drop(room);
+        let result=self.commit(previous).await;
+        if dirty && result.is_err() {
+            if let Some(yard)=runtime.lock().await.physics.yard.as_mut() { yard.dirty=true; }
+        }
+        result
     }
 
     pub async fn maintain_storms(&self) {
