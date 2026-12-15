@@ -330,6 +330,20 @@ mod tests {
         assert_eq!(empty["regional_land"]["count"], 0);
         let objects = empty["data"]["authored_layout"]["objects"].as_array_mut().unwrap();
         let globals = objects.len();
+        let mut global_groups = std::collections::BTreeMap::new();
+        for object in objects.iter() {
+            let kind = if object.get("model").is_some_and(|value| !value.is_null()) {
+                "model"
+            } else if object.get("terrain").is_some_and(|value| !value.is_null()) {
+                "terrain"
+            } else {
+                "parts"
+            };
+            let row = global_groups.entry(kind).or_insert([0_usize; 2]);
+            row[0] += 1;
+            row[1] += serde_json::to_string(object).unwrap().len();
+        }
+        assert_eq!(global_groups.values().map(|row| row[0]).sum::<usize>(), globals);
         assert_eq!(globals + stream.bounds.len(),
             physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap().objects.len());
 
@@ -363,7 +377,10 @@ mod tests {
                 "cell":center, "globals":globals, "tiles":count, "legacyPacket":legacy_bytes,
                 "emptyControl":empty_packet.len(), "globalObjectBytes":global_bytes,
                 "zeroTilePacket":far.len(), "terrainObjectBytes":terrain_bytes,
-                "countFieldGrowth":count_growth, "windowPacket":packet.len()
+                "countFieldGrowth":count_growth, "windowPacket":packet.len(),
+                "globalGroups":global_groups.iter().map(|(kind, row)| json!({
+                    "kind":kind, "objects":row[0], "sourceObjectBytes":row[1]
+                })).collect::<Vec<_>>()
             })).unwrap();
         }
     }
