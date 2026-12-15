@@ -6,7 +6,7 @@ import {entryOwnership} from './i5-sr905-entry-ownership.mjs';
 import {supportSampler} from './i5-sr905-receiver-fit.mjs';
 import {area,intersection,triangles as sourceTriangles} from './i5-sr905-support-footprint.mjs';
 
-function faceGradePct([[ax,ay,az],[bx,by,bz],[cx,cy,cz]]) {
+export function faceGradePct([[ax,ay,az],[bx,by,bz],[cx,cy,cz]]) {
   const abx=bx-ax, abz=bz-az, aby=by-ay;
   const acx=cx-ax, acz=cz-az, acy=cy-ay;
   const determinant=abx*acz-abz*acx;

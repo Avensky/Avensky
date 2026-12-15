@@ -8,12 +8,11 @@ on the 1.825 m protected edge use the installed SR-905 west height; vertices
 on the outer boundary use the installed I-5 height. It edits no installed map
 or navigation record.
 
-The fit closes both source seams to floating-point precision and has zero plan
-overlap with the existing `bi-i5-905-ramp-0` footprint. Its 36.987982 m²
+The vertices on each longitudinal side match their assigned source heights.
+The original four triangles have zero plan overlap with the existing `bi-i5-905-ramp-0` footprint. Its 36.987982 m²
 surface still fails the trial 10% grade gate: the largest face grade is
 17.714529%. Matching the two source boundaries inside this short cut therefore
-removes the 0.597948 m vertical discontinuity only by creating an excessively
-steep face. The triangle SHA-256 is
+creates an excessively steep face. Both mixed end edges also need a continuation. The triangle SHA-256 is
 `f2bd62724421874d5b9054370eaaa9135f27a3ecea3ed922b46fceed5476dd9c`.
 The candidate remains inactive.
 
@@ -31,3 +30,45 @@ upstream or reshape a longer west/I-5 boundary while preserving lane 4155,
 directed movement 3602 → 4290 and the ramp footprint. Independent Validation
 owns reproduction of this named fixture. Native stock-BRZ/heavy-truck contact,
 staging, multiplayer, effective-room and physical-device evidence remain open.
+
+## Upstream return at the mixed end
+
+Road Integration parent `546e010d5dad4fad7002a2d775f3418dfc856ef2`.
+Independent Validation measured the upstream end midpoint 0.149801 m below
+westbound SR-905 and 0.219544 m above I-5. At the opposite end the continuing
+westbound road was 0.322928 m higher.
+[Independent fixture and both coordinates](https://github.com/Avensky/Avensky/blob/a654545df6411e4a7ff73aab18bee784a27ccf75/docs/validation/i5-sr905-blend-perimeter.md)
+
+Fixture `south-bay-i5-sr905-upstream-return-v1` extends the full upstream
+edge to the line where the two pinned source ribbons have equal elevation.
+The generator clips the overlap of individual source faces outside the
+protected lane, solves for that line and chooses the gentler of the two
+diagonals. The extension and parent share the complete 3D end edge. At the
+new terminal the common line runs from X/Z (1052.245356, 2094.956189)
+to (1053.425456, 2098.111226).
+
+| Offline measurement, extension only | Result |
+| --- | ---: |
+| Maximum longitudinal extension | 19.158388 m |
+| Footprint shared by the I-5 and westbound SR-905 source ribbons | 53.988654 m² |
+| Face grades on the two upward-facing triangles | 8.885278% and 0.154907% |
+| Largest outer-edge height residual across source triangle breaks | < 0.000001 m |
+| Overlap with the existing ramp footprint | 0 m² |
+
+The triangle digest is
+`3f7136127c82eebbfd85d006696b177103196b1a3abee2c269f1744113c1619e`.
+The generator, focused test and shared face-grade function are in
+`frontend/scripts/i5-sr905-{upstream-return,upstream-return.test,protected-cut-blend}.mjs`.
+
+```sh
+git fetch origin f786ff72879b2acc134aae3755ae703cfd0e4f34
+node frontend/scripts/i5-sr905-upstream-return.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
+node --test frontend/scripts/i5-sr905-{entry-ownership,protected-cut-blend,upstream-return}.test.mjs
+```
+
+Four offline tests passed with zero skips on Node 24.24.0. Independent
+Validation can repeat the new terminal and parent-edge measurements on this
+fixture. Road Integration still owns the downstream end, the 17.714529%
+parent face and the ownership cut needed to replace competing source pavement.
+The fixture stays inactive. Native wheel and chassis evidence, effective-room
+staging, multiplayer and phone acceptance remain open.

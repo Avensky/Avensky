@@ -6,7 +6,7 @@ const world='f786ff72879b2acc134aae3755ae703cfd0e4f34';
 const near=(actual,expected,tolerance=1e-6)=>
   assert.ok(Math.abs(actual-expected)<=tolerance,`${actual} vs ${expected}`);
 
-test('lane-protected blend meets both source edges but rejects excessive grade',()=>{
+test('lane-protected blend matches assigned vertex heights but rejects excessive grade',()=>{
   const result=protectedCutBlend(world);
   assert.equal(result.fixtureId,'south-bay-i5-sr905-lane-protected-blend-v1');
   assert.equal(result.sourceFixture,'south-bay-i5-sr905-lane-protected-cut-v1');
