@@ -12,7 +12,7 @@ interiors, apartment leases and resident simulation remain future work.
 
 ## Drive the draft
 
-In a build containing this revision, use **World Editor → Central San Diego**
+In a build containing this revision, use **World Editor → San Diego places → Central San Diego**
 to frame each new site. The **Logan Heights · race start** GPS destination
 approaches Imperial Avenue from the west. In the eastbound lane just before
 the checkered line, select **Start lap**. Time starts on the first crossing.

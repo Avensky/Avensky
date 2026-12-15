@@ -502,6 +502,18 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       for (let i=0; !named("Golf courses") && i<80; i++)
         await act(async () => new Promise(resolve => setTimeout(resolve,25)));
       await click(named("Golf courses"));
+      await click(named("Central San Diego"));
+      const neighborhoods = document.querySelector('select[aria-label="Neighborhood or landmark"]');
+      assert.ok(neighborhoods);
+      await act(async () => {
+        neighborhoods.value="sd-core-balboa";
+        neighborhoods.dispatchEvent(new dom.window.Event("change",{bubbles:true}));
+      });
+      await click(named("View neighborhood"));
+      assert.equal(layout.getState().focusedPlace.name,"Balboa Park · Prado");
+      assert.equal(layout.getState().doc,before);
+      assert.equal(layout.getState().past.length,history);
+      await click(named("Golf courses"));
       const choices = document.querySelector('[aria-label="San Diego place directory"] select');
       assert.ok(choices);
       await act(async () => {
