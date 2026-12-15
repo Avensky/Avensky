@@ -1,4 +1,4 @@
-import { BoxGeometry, CanvasTexture, DoubleSide, Group, Mesh, MeshBasicMaterial,
+import { BoxGeometry, CanvasTexture, BackSide, Group, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from "three";
 import { sofaDepth } from "./sofa-motion.mjs";
 
@@ -48,11 +48,13 @@ export function createSofaProps(room) {
   block(book,[.017,.224,.022],[0,0,-.009],0x984935);
   function page(n) {
     return print(360,480,c=>{
+      // The reverse faces the reader after the paper folds over the spine.
+      if (n===2) { c.translate(360,0); c.scale(-1,1); }
       c.fillStyle = "#fff2d3";
       c.fillRect(0,0,360,480);
       c.fillStyle = "#16494b";
       c.font = "bold 26px Georgia";
-      c.fillText(["Pacific coast","The old pier","On the water"][n],28,49);
+      c.fillText(["Pacific coast","The old pier","On the water","Heading home"][n],28,49);
       if (n===1) {
         c.save();
         c.translate(36,69);
@@ -66,15 +68,18 @@ export function createSofaProps(room) {
     });
   }
   for (const side of [-1,1]) {
-    const paper = new Mesh(new PlaneGeometry(.157,.208),new MeshStandardMaterial({map:page(side+1)}));
+    const paper = new Mesh(new PlaneGeometry(.157,.208),new MeshStandardMaterial({map:page(side<0 ? 0 : 3)}));
     paper.position.set(.079*side,0,.0084);
     book.add(paper);
   }
-  const leaf = new Mesh(new PlaneGeometry(.157,.208,18,3),new MeshStandardMaterial({map:page(1),side:DoubleSide}));
+  const leaf = new Mesh(new PlaneGeometry(.157,.208,18,3),new MeshStandardMaterial({map:page(1)}));
   leaf.position.z=.0094;
   leaf.frustumCulled=false;
   leaf.castShadow=true;
   book.add(leaf);
+  const back = new Mesh(leaf.geometry,new MeshStandardMaterial({map:page(2),side:BackSide}));
+  back.frustumCulled=false;
+  leaf.add(back);
   function drawScreen(s) {
     const c = display.image.getContext("2d");
     c.fillStyle="#101f2d";
