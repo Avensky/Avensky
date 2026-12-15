@@ -1,21 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-generation-20261215T0728Z",
-  "baseRevision": "b601e35d43f55a906c36ab8fdb986cd06dde0e79",
+  "runId": "mall-ge02-durable-generation-20261215T0826Z",
+  "baseRevision": "ed1772f0a323ad49339f7b6057f3acf7a050e05f",
   "workClaim": {
-    "runId": "mall-ge02-durable-generation-20261215T0826Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-sqlite-generation-reservation-fixture",
-    "leaseExpiresAt": "2026-12-15T09:10:00Z",
-    "worktree": "isolated PR625 connector branch",
-    "branch": "pipeline/mall-ge02-native-door",
-    "pullRequest": 625,
-    "baseHead": "ed1772f0a323ad49339f7b6057f3acf7a050e05f",
-    "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Test-only transactional generation high-water persistence using existing social SQLite storage path, reopen and stale CAS; no runtime schema/activation/deployment."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -71,7 +64,7 @@
       "ownerHandoff": "Issue #622 / PR626; measure actual texture allocation, draw calls and room/floor residency; keep legacy guard."
     },
     "currentPR": 626,
-    "currentHead": "f8fbcb943f31b7562245825ab10e853fe372e25e",
+    "currentHead": "a93b5d86ca915ef1b8a40db1e8e3ebf65d8fe0af",
     "nativeInstalledEviction": false,
     "scope": "Separate IW1 claimed work; no edits. Authored baseline 2468 objects, 20468 complexity units / 20480 guard; mall anchor 167 objects and 2395 authored units in prior offline report; not native collider capacity.",
     "censusAccounting": {
@@ -176,6 +169,20 @@
       "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
       "nativeMetrics": null,
       "note": "Prior authored map blob unchanged. Added only test codec scope field, no production payload or guard edits; storage and active union costs unmeasured."
+    },
+    "durableGenerationAccounting": {
+      "candidateOnly": true,
+      "addedAuthoredObjects": 0,
+      "addedAuthoredUnits": 0,
+      "addedColliderDefinitions": 0,
+      "currentMainBlobs": [
+        "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+        "c2468934b3aaae068982b295fe3457470f50dba2",
+        "17188d7801c657be703d5dad177593255164323e",
+        "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544"
+      ],
+      "nativeMetrics": null,
+      "note": "No world/placement changes; storage transaction latency and active union costs unmeasured. No guard increase."
     }
   },
   "assetFileCounts": {
@@ -185,14 +192,14 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Prior exact head b601e35d43f55a906c36ab8fdb986cd06dde0e79 passed four CI workflows; placement job 152320004116 confirms 15 native tests including real room resume, Rust wire visual parity, regional and coastal two-player driving. New generation code and tests read back from GitHub; CI pending; local Git DNS and Rust unavailable.",
-  "next": "Verify exact-head CI, then connect an authenticated dispatcher and reserve the generation through the existing authoritative persistent room/placement storage boundary; prove durable restart and previous-generation rejection. Keep dynamic vehicle clearance and private activation/release hold open.",
+  "testStatus": "Prior exact head ed1772f0a323ad49339f7b6057f3acf7a050e05f had four successful workflows (49488457085, 49488457089, 49488457109, 49488457123). New source readback verified; SQL semantics replay locally passed using Python SQLite (not Rust/native). New Rust regression awaiting CI; cargo/rustc absent locally.",
+  "next": "Verify exact-head CI; bind storage reservation to a stable saved-world/placement identity and authorized control-plane dispatcher with actual durable restart, no automatic initialization on missing row. Keep private activation, dynamic vehicle clearance and release gates open.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "70076f08effbe7e6116dc7299e7e620cbd030c12",
+  "implementationRevision": "864ce35154fa849383e7cc2586240abe45d2e5be",
   "libraryWrite": "Reread complete current roadmap, progress, 23-center ledger and 46-unit tenant program. Confirmed 1/253 gates and sole GW07 rotation. No acceptance change. Retain existing authoritative PR625 checkpoint pointer; previous extra Library pointer denied.",
   "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "lastCompletedAction": "Added a serializable installation-generation high-water fixture, one-use generation reservation/binding, exact full/compact generation scope, stale prior-installation rejection in Rust/Three.js and generation-bound room resume regression.",
+  "lastCompletedAction": "Added test-only transaction-backed generation reservation using a connection to the existing social SQLite database. Regression explicitly creates a fixture table in a temporary database, checks stale second connection, missing/wrong scope, injected update failure, social save preservation, reopen, and old snapshot rejection.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -1368,7 +1375,7 @@
     "libraryVersion": 2,
     "programFreezePr": 630,
     "programHead": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
-    "note": "Current Library JSON restored and all 23 IDs/46 tenant units checked; 1 program-freeze gate, 252 pending. No acceptance change.",
+    "note": "Library coverage v2 header: 23 sites, 1 frozen program, 0 accepted; prior 1/253 gate unchanged. No center acceptance change.",
     "acceptedCenters": 0,
     "totalGates": 253,
     "requiredCenters": 23,
@@ -1932,5 +1939,45 @@
       "Actual WebSocket authentication and transport, dynamic vehicle obstruction, private installed threshold, native fit-out, device performance and staging acceptance remain open.",
       "No local Rust or Three.js execution; new CI not observed complete."
     ]
+  },
+  "completedDurableGenerationClaim": {
+    "runId": "mall-ge02-durable-generation-20261215T0826Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-sqlite-generation-reservation-fixture",
+    "leaseExpiresAt": "2026-12-15T09:10:00Z",
+    "worktree": "isolated PR625 connector branch",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "ed1772f0a323ad49339f7b6057f3acf7a050e05f",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Test-only transactional generation high-water persistence using existing social SQLite storage path, reopen and stale CAS; no runtime schema/activation/deployment.",
+    "released": true,
+    "status": "implemented-test-only-sqlite-CAS-awaiting-native-CI",
+    "implementationRevision": "864ce35154fa849383e7cc2586240abe45d2e5be"
+  },
+  "durableGenerationEvidence": {
+    "sourceRevision": "864ce35154fa849383e7cc2586240abe45d2e5be",
+    "rustBlob": "72ecd4832a187749ed89b7ff2407cdafae24f29c",
+    "claimRevision": "18be34ed0bfc6fe4372cdb2a94e8eeb6e2f147db",
+    "previousExactHead": "ed1772f0a323ad49339f7b6057f3acf7a050e05f",
+    "previousSuccessfulWorkflows": [
+      49488457085,
+      49488457089,
+      49488457109,
+      49488457123
+    ],
+    "testAuthored": "ge02_door_sqlite_generation_reopen_stale_and_failed_write",
+    "localSqlReplay": "Python sqlite3: reserve, stale second connection, injected trigger rollback, reopen/retry; 4 assertions passed. Not native execution.",
+    "storageSource": "avenlab-server/src/social/database.rs; existing save() creates temporary social SQLite database and preserves fixture table; explicit fixture-only schema, FULL synchronous + IMMEDIATE transaction, CAS on document, return token after commit",
+    "limitations": [
+      "Test-only code and synthetic scope; no production DB schema migration, actual crash/restart, stable room identity across map migrations or authenticated socket dispatcher.",
+      "No private geometry activation, dynamic vehicle obstruction approval, real-world route, device performance or staging acceptance.",
+      "Library coverage/progress header read; unchanged coverage acceptance not promoted. Full ledger not reread in this run."
+    ],
+    "nativeAccepted": false,
+    "activation": false
   }
 }
