@@ -36,13 +36,14 @@ function fixture(layout){
     assert.equal(water.submergedAt(p.x,p.y+1,p.z),false,'dry bore');
     assert.equal(water.submergedAt(p.x,-.6,p.z),true,'water above the bore in this fixture');
   }
-  return {map,document,water,courses,len};
+  const witnesses=spans.slice(0,-1).map(s=>({x:s.b[0],z:s.b[2]}));
+  return {map,document,water,courses,len,witnesses};
 }
 
 test('two native BRZs pass underwater across five sealed public bore seams',{
   skip:!binary&&'Set AVENSKY_TEST_GAME_BIN to the real game server',timeout:140000,
 },async t=>{
-  const {map,document,water,courses,len}=fixture(JSON.parse(await readFile(installed,'utf8')).authored_layout);
+  const {map,document,water,courses,len,witnesses}=fixture(JSON.parse(await readFile(installed,'utf8')).authored_layout);
   await withDrivers(async connect=>{
     const drivers=[await connect('StrandBoreWest','female'),await connect('StrandBoreEast','male')];
     const owner=drivers[0],{world_id}=await owner.ok('world_create',{map,name:'Bay bore crossing',listed:true});
@@ -71,8 +72,7 @@ test('two native BRZs pass underwater across five sealed public bore seams',{
             assert.ok(h!==null&&Math.abs(tyreY-h)<.12,'tyre lost tunnel pavement at '+wheel.position);
             maxError=Math.max(maxError,Math.abs(tyreY-h));
           }
-          const course=courses[assigned[i]];
-          for(let k=1;k<6;k++)if(distances(car,course.sample(course.length*k/6))<4)seams[j][i].add(k);
+          for(const [k,joint] of witnesses.entries())if(distances(car,joint)<4)seams[j][i].add(k);
         }
       }
       for(const [i,d] of drivers.entries()){
