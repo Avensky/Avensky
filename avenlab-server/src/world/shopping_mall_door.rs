@@ -569,6 +569,24 @@ impl PreparedInstallation {
         tx.send(text).map_err(|_| anyhow::anyhow!("fixture outbox unavailable"))
     }
 
+    /// Inactive adapter for a connection selected by the server, not by a
+    /// network payload. A matching room ID alone is not sufficient: the
+    /// current member must still own this exact reliable outbox. Its failure
+    /// watch channel is unique per outbox and shared by Sender clones.
+    /// A populated profile is a precondition, NOT an authentication check;
+    /// the real dispatcher must resolve the authenticated current connection.
+    fn send_fixture_full_for_connection(&self, room: &crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, installed: &InstalledFixture, player: &str,
+        connection: &crate::server::Connection) -> anyhow::Result<()> {
+        ensure!(connection.world_id == Some(binding.room_id)
+            && connection.profile_id.as_ref().is_some_and(|id| !id.is_empty())
+            && room.game.entities.contains_key(player), "fixture connection not admitted");
+        let current = room.game.clients.get(player).context("fixture connection detached")?;
+        ensure!(current.failure().same_channel(&connection.tx.failure()),
+            "stale or unrelated fixture outbox");
+        self.send_fixture_full(room, binding, installed, player)
+    }
+
     /// Test-only room preflight. The transport must already have authenticated
     /// actor_id for this connection. A stale member, taxi passenger, wrong map
     /// or replaced effective layout fails before any reach or motion mutation.
@@ -1184,6 +1202,124 @@ mod tests {
             assert!(leaf.swept_clear_with_motion(&hinge,0.0,-MAX_ANGLE_STEP,handle,
                 &colliders,tick,TickMotion{tick,walkers:&remaining,solids:&[]}));
         }
+    }
+
+    #[test]
+    fn ge02_door_real_room_resume_requires_current_connection_outbox() {
+        use tokio::sync::watch;
+        use crate::spawn::Team;
+        fn socket(profile: Option<&str>, world: usize)
+            -> (crate::server::Connection, crate::outbox::Receiver) {
+            let (tx, rx) = crate::outbox::channel();
+            let (frame, _frames) = watch::channel(None);
+            let (social, _) = watch::channel(None);
+            let (input_tx, input) = watch::channel(None);
+            (crate::server::Connection { tx, frame: frame.into(), social, input_tx, input,
+                profile_id: profile.map(str::to_owned), staging_session: None,
+                world_id: Some(world), garage_departure: None, team: Team::Blue }, rx)
+        }
+        fn admit(room: &mut crate::world_sessions::WorldRuntime, id: &str,
+            socket: &crate::server::Connection) {
+            room.join(id, socket.tx.clone(), socket.frame.clone(), socket.input.clone(), None, 10);
+        }
+        fn packets(rx: &mut crate::outbox::Receiver) -> Vec<ConfirmedDoorSnapshot> {
+            let mut result = Vec::new();
+            while let Ok(message) = rx.try_recv() {
+                let packet: serde_json::Value = serde_json::from_str(&message).unwrap();
+                if packet["type"] == "ge02_fixture_full" {
+                    result.push(serde_json::from_value(packet["snapshot"].clone()).unwrap());
+                }
+            }
+            result
+        }
+        let (m,l) = fixture();
+        let mut room = crate::world_sessions::WorldRuntime::new(7, "binational_practice").unwrap();
+        room.enable_hub();
+        let map = room.physics.active_map_definition().unwrap().clone();
+        let owner_id = "south-bay-plaza-bonita-mall";
+        let owner = map.authored_layout.as_ref().unwrap().objects.iter()
+            .find(|o| o.id == owner_id).unwrap();
+        let frame_shape = SharedShape::trimesh_with_flags(
+            vec![point![8.0,0.0,8.0],point![8.0,2.0,8.0],point![9.0,0.0,8.0]],
+            vec![[0,1,2]], TriMeshFlags::FIX_INTERNAL_EDGES);
+        let prepared = PreparedInstallation {
+            manifest_sha: digest(&m), static_sha: digest(STATIC), door_id: DOOR.into(),
+            original_model_sha: owner.model.as_ref().unwrap().source_sha256.clone(),
+            canonical_size: owner.size, leaf: verified(&m,&l).unwrap(),
+            static_shapes: vec![("walls".into(),frame_shape)],
+        };
+        let revision = room.physics.map_revision().unwrap().to_owned();
+        let binding = RoomBinding { room_id:7,map_id:&map.map_id,map_revision:&revision,
+            owner_id,door_id:DOOR,manifest_sha:&prepared.manifest_sha,static_sha:&prepared.static_sha,
+            stations:[[-0.7,0.025,-0.5],[0.7,0.025,-0.5]] };
+        let hinge = prepared.resolve_placement(&map,&binding).unwrap();
+        let mall = hinge * Isometry::translation(-prepared.leaf.hinge[0],-prepared.leaf.hinge[1],-prepared.leaf.hinge[2]);
+        // Do not reset the real room physics sets: resume needs the actual
+        // leased vehicle. The synthetic leaf stays closed for this test;
+        // no map collision is removed and no world tick is executed.
+        let installed = prepared.install(&prepared.manifest_sha,&prepared.static_sha,&mall,
+            &mut room.physics.bodies,&mut room.physics.colliders,InteractionGroups::all()).unwrap();
+        room.physics.bodies.propagate_modified_body_positions_to_colliders(&mut room.physics.colliders);
+        let tick = room.game.tick;
+        let mut motion = Motion::closed(Address{room:"7",owner:owner_id,door:DOOR,revision:&prepared.manifest_sha});
+        // Stationary baseline only, before any player/vehicle admission.
+        // Zero travel here does not certify any future dynamic motion.
+        let solids: Vec<_> = room.physics.colliders.iter()
+            .filter(|(h,c)| *h != installed.leaf_collider && !c.is_sensor())
+            .map(|(h,_)| (h,0.0)).collect();
+        let dt = 1.0/60.0;
+        let plan = prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
+            tick,dt,&[],&solids).unwrap();
+        assert_eq!(plan.after.angle,0.0);
+        prepared.queue_room_fixture_step(&mut room,&binding,&installed,&motion,&plan,
+            dt,&[],&solids).unwrap();
+        prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&plan).unwrap();
+        let baseline = prepared.confirmed_fixture_snapshot(&room,&binding,&installed).unwrap();
+        let (old,mut old_rx) = socket(Some("fixture-profile"),7);
+        let (observer,mut observer_rx) = socket(Some("fixture-observer"),7);
+        admit(&mut room,"old",&old);
+        room.spawn("old","brz").unwrap();
+        admit(&mut room,"observer",&observer);
+        let body = room.physics.vehicles["old"].body;
+        prepared.send_fixture_full_for_connection(&room,&binding,&installed,"old",&old).unwrap();
+        prepared.send_fixture_full_for_connection(&room,&binding,&installed,"observer",&observer).unwrap();
+        assert_eq!(packets(&mut old_rx),vec![baseline.clone()]);
+        assert_eq!(packets(&mut observer_rx),vec![baseline.clone()]);
+        let mut wrong_room = old.clone();
+        wrong_room.world_id = Some(8);
+        let mut anonymous = old.clone();
+        anonymous.profile_id = None;
+        assert!(prepared.send_fixture_full_for_connection(&room,&binding,&installed,"old",&wrong_room).is_err());
+        assert!(prepared.send_fixture_full_for_connection(&room,&binding,&installed,"old",&anonymous).is_err());
+        assert!(prepared.send_fixture_full_for_connection(&room,&binding,&installed,"old",&observer).is_err());
+        assert!(packets(&mut old_rx).is_empty());
+        assert!(packets(&mut observer_rx).is_empty());
+
+        room.detach("old");
+        assert!(prepared.send_fixture_full_for_connection(&room,&binding,&installed,"old",&old).is_err());
+        let (replacement,mut replacement_rx) = socket(Some("fixture-profile"),7);
+        admit(&mut room,"replacement",&replacement);
+        assert!(room.resume("old","replacement",&replacement));
+        assert!(!room.physics.vehicles.contains_key("old"));
+        assert_eq!(room.physics.vehicles["replacement"].body,body);
+        assert!(!room.game.entities.contains_key("old"));
+        assert!(prepared.send_fixture_full_for_connection(&room,&binding,&installed,"replacement",&old).is_err());
+        assert!(prepared.send_fixture_full_for_connection(&room,&binding,&installed,"old",&replacement).is_err());
+        assert!(packets(&mut replacement_rx).is_empty());
+        prepared.send_fixture_full_for_connection(&room,&binding,&installed,"replacement",&replacement).unwrap();
+        prepared.send_fixture_full_for_connection(&room,&binding,&installed,"observer",&observer).unwrap();
+        let mut replica = DoorReplica::new(baseline.scope.clone());
+        assert!(replica.apply_compact(baseline.compact().unwrap()).is_err());
+        let replacement_packets = packets(&mut replacement_rx);
+        assert_eq!(replacement_packets,vec![baseline.clone()]);
+        replica.apply_full(replacement_packets.into_iter().next().unwrap()).unwrap();
+        assert_eq!(replica.state.as_ref(),Some(&baseline.state));
+        assert_eq!(packets(&mut observer_rx),vec![baseline.clone()]);
+        assert!(packets(&mut old_rx).is_empty());
+        assert_eq!(prepared.confirmed_fixture_snapshot(&room,&binding,&installed).unwrap(),baseline);
+        room.leave("replacement");
+        assert!(prepared.send_fixture_full_for_connection(&room,&binding,&installed,"replacement",&replacement).is_err());
+        assert!(packets(&mut replacement_rx).is_empty());
     }
 
     #[test]
