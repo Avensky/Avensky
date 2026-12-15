@@ -104,7 +104,18 @@ test("the driving mixer retriggers the garage pull per gas tap without restartin
     fixture.network.connected = false; tap(); fixture.network.connected = true;
     snapshot.received_at_ms = performance.now() - 500; tap(); fresh();
     driver.vehicle_mask = 0; tap(); driver.vehicle_mask = VehicleFlags.ENGINE_ON;
-    driver.vehicle_id = "camaro"; tap(); tick();
+    driver.vehicle_id = "camaro";
+    const firstFamilySource = sources.length;
+    fresh(); tick();
+    const family = sources[firstFamilySource], pitch = family.playbackRate.value;
+    const exhaust = family.connections[0].connections[0].gain;
+    const idleGain = exhaust.value;
+    tap(); context.currentTime += .05; tick();
+    assert.ok(exhaust.value > idleGain * 1.25, "the low engine tone carries a short tap even after release");
+    assert.equal(family.playbackRate.value, pitch, "the server still controls engine pitch");
+    for (let i = 0; i < 20; ++i) { context.currentTime += .05; tick(); }
+    assert.ok(exhaust.value < idleGain * 1.01, "the accent settles back to idle");
+    assert.equal(family.starts, 1);
     assert.equal(taps().length, 5, "muted, stale, parked and other engine families never play the coupe clip");
 
     fixture.runtime = audioRuntime(fixture);
