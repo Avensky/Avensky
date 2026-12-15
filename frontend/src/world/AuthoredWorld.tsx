@@ -2,6 +2,7 @@ import { SouthBayFleet } from "./BayVesselTraffic";
 import { bayVoyage } from "./southBayFleet";
 import { usesCityDetail } from "./cityWorlds";
 import { ThreeCityStream } from "./ThreeCityStream";
+import {StormFixtures} from "./props/StormFixtures";
 import {HarborDebris} from './props/HarborDebris';
 import { useMotionView } from "../store/session/networkViews";
 import {useMemo} from "react";
@@ -74,6 +75,8 @@ function WorldObjects({layout,tileX,tileZ,mode,cell,surface,fleet}:
         )}
       {fleet.length>0 && <SouthBayFleet objects={fleet} mode={mode}/>}
       <HarborDebris layout={layout} destroyed={destroyed}/>
+      {layout.map_id==="binational_practice" && layout.repeat===false && tileX===0 && tileZ===0 &&
+        <StormFixtures layout={layout} collisionOnly={collisionOnly}/> }
       <LayoutInstances live limitCityScenery={usesCityDetail(layout.map_id)}
         tilePrefix={layout.repeat !== false ? `${tileX},${tileZ}/` : ""}
         objects={collisionOnly ? collisionObjects : objects}

@@ -1,3 +1,5 @@
+import { useStorm } from "../store/missions/stormStore";
+import { trialLine } from "../world/stormTrial";
 import { vehiclePresentationSeconds } from "../hooks/usePhysicsInterpolator";
 import { useUIStore } from "../store/menus/uiStore";
 import { snapshotEntity } from "../store/session/networkStore";
@@ -6,6 +8,7 @@ import { useWorldStore } from "../store/world/worldStore";
 import { vehicleSystems } from "../vehicles/vehicleSystems";
 import { tornadoCountdown, tornadoSite, type TornadoSite } from "../world/tornadoTrack";
 import { workNotice } from "../world/stormWorks";
+import { activeStorm, nearbyHurricane } from "../world/stormEvent";
 import "./tornadoNotice.css";
 
 // Only the integer countdown and its start/end transitions reach React.
@@ -37,8 +40,31 @@ function NearbyNotice({ site }: { site: TornadoSite }) {
   </div>;
 }
 
+function RegionalNotice() {
+  const session = useStorm(s => s.session);
+  const map = useWorldStore(s => s.map);
+  const tornado = useMotionView(s => activeStorm(s, map)?.kind === "tornado");
+  const line = useMotionView(state => {
+    const event = activeStorm(state, map);
+    if (!event) return null;
+    const driver = snapshotEntity(state.snapshot, state.playerId);
+    if (!driver?.vehicle_id || driver.health?.defeated || vehicleSystems(driver.vehicle_id) !== "road") return null;
+    const time = vehiclePresentationSeconds(state.snapshot);
+    const guidance = session?.event.event_id === event.event_id && trialLine(event, session.progress, time);
+    return guidance || nearbyHurricane(event, driver.position, time);
+  });
+  return line ? <div className="tornado-notice" role="status">
+    <span><strong>{tornado ? "University Avenue tornado" : "Barrio Logan hurricane"}</strong>{line}</span>
+  </div> : null;
+}
+
 export function TornadoNotice() {
   const site = useWorldStore(s => tornadoSite(s.map));
   const visible = useUIStore(s => s.screen === "sandbox" && !s.isModeLoading && s.overlay === null);
-  return visible && site ? <NearbyNotice site={site} /> : null;
+  const map = useWorldStore(s => s.map);
+  const trial = useMotionView(s => activeStorm(s, map)?.kind === "tornado");
+  return visible ? <>
+    {map?.map_id === "binational_practice" && <RegionalNotice />}
+    {site && !trial && <NearbyNotice site={site} />}
+  </> : null;
 }

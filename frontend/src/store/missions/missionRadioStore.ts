@@ -7,7 +7,7 @@ export type MissionRadioNotice = {
   message: string;
   kind: "briefing" | "complete" | "update";
   raceResult?: "win" | "podium" | "finish" | "dnf";
-  source?: "ctf" | "quest" | "uri" | "dispatch";
+  source?: "ctf" | "quest" | "uri" | "dispatch" | "storm";
 };
 export const useMissionRadioStore = create<{
   current: MissionRadioNotice | null;
@@ -15,7 +15,7 @@ export const useMissionRadioStore = create<{
   publish: (notice: MissionRadioNotice) => void;
   dismissCurrent: (id?: string) => void;
   clear: () => void;
-  clearSource: (source: "ctf" | "quest" | "uri" | "dispatch") => void;
+  clearSource: (source: NonNullable<MissionRadioNotice["source"]>) => void;
 }>((set) => ({
   current: null,
   history: [],
@@ -39,7 +39,8 @@ export const useMissionRadioStore = create<{
     set((state) =>
       state.history.some((item) => item.id === clean.id)
         ? state
-        : { current: clean, history: [clean, ...state.history].slice(0, 12) },
+        : { current: clean.source === "storm" && state.current && state.current.source !== "storm"
+            ? state.current : clean, history: [clean, ...state.history].slice(0, 12) },
     );
   },
   // Acknowledging a popup is presentation only. Keeping its event in history

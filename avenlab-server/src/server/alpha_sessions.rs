@@ -880,7 +880,7 @@ impl Server {
         // cloned frame/input channels, profile strings or outbox handles.
         let clients: HashMap<_, _> = self.connections.lock().await.iter()
             .map(|(id, client)| (id.clone(), client.world_id)).collect();
-        let reserved: HashSet<_> = self
+        let mut reserved: HashSet<_> = self
             .alpha
             .lock()
             .await
@@ -888,6 +888,17 @@ impl Server {
             .values()
             .map(|r| r.member.world)
             .collect();
+        // The last driver may have left during a failed persistence attempt.
+        // Keep this one room for the next maintenance retry, without holding
+        // the runtime registry while waiting on the social database.
+        let storm_room = self.data.lock().await.regional_storm.as_ref().map(|saved| saved.world_id);
+        if let Some(world) = storm_room
+            && !reserved.contains(&world) && !clients.values().any(|id| *id == Some(world)) {
+            let runtime = self.runtimes.lock().await.get(&world).cloned();
+            if let Some(runtime) = runtime && self.save_storm_results(&runtime).await.is_err() {
+                reserved.insert(world);
+            }
+        }
         let mut unloaded = Vec::new();
         self.runtimes.lock().await.retain(|id, _| {
             let keep = reserved.contains(id) || clients.values().any(|world| *world == Some(*id));

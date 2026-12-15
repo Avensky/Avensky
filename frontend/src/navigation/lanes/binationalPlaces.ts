@@ -8,6 +8,13 @@ import { southBayNavigationSection } from "./southBayNavigation.ts";
 // hides the stop until its own lane returns. The gallery's map-label pins are
 // independently approximate and do not participate in the driving graph.
 const stops = [
+  { id:"logan-heights", name:"Logan Heights · Logan Court", category:"Neighborhood", road:"bin-city-logan-west", end:false },
+  { id:"east-village", name:"East Village · Park Boulevard", category:"Neighborhood", road:"bin-city-village", end:true },
+  { id:"little-italy", name:"Little Italy · Piazza", category:"Neighborhood", road:"bin-city-italy-plaza", end:false },
+  { id:"hillcrest", name:"Hillcrest · University", category:"Neighborhood", road:"bin-city-hillcrest", end:true },
+  { id:"balboa-park", name:"Balboa Park · El Prado", category:"Park", road:"bin-city-prado", end:true },
+  { id:"animal-park", name:"San Diego Animal Park", category:"Park", road:"bin-city-zoo", end:true },
+  { id:"airport-view", name:"Lindbergh overlook", category:"Airport approach", road:"bin-city-airport-view", end:false },
   { id:"coronado-village", name:"Coronado Village", category:"Neighborhood", road:"bay-village-0", end:true },
   { id:"silver-strand", name:"Silver Strand", category:"Coast", road:"bay-strand-1", end:true },
   { id:"tecate-trail", name:"Tecate · foothill trail", category:"Off-road", road:"tecate-dirt-0", end:true },

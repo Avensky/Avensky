@@ -85,7 +85,8 @@ export function HarborDebris({layout,destroyed}:{layout:WorldLayout;destroyed:st
     if(!old||old.layout!==layout||old.id!==id){setFalls([]);return;}
     const start=performance.now();
     const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    const added=layout.objects.filter(o=>ids.has(o.id)&&!old.ids.has(o.id)&&(canFall(o)||(!reduced && canTip(o)))).map(item=>({
+    const added=layout.objects.filter(o=>ids.has(o.id)&&!old.ids.has(o.id)&&
+      !snap.storm_debris?.pieces.some(p=>p.id===o.id)&&(canFall(o)||(!reduced && canTip(o)))).map(item=>({
       item,key:++serial.current,start,angle:bridgeAngle(snap.tick,snap.drawbridge),
     }));
     setFalls(current=>[...current.filter(f=>ids.has(f.item.id)),...added].slice(-16));

@@ -118,6 +118,8 @@ struct FrameMetadata<'a>{
     #[serde(skip_serializing_if="Vec::is_empty")] sail_trims: Vec<(usize,(f32,Option<f32>))>,
     #[serde(flatten)] timing:&'a crate::state::ServerTiming,
     #[serde(skip_serializing_if="Option::is_none")] drawbridge:Option<&'a crate::harbor::BridgeMotion>,
+    #[serde(skip_serializing_if="Option::is_none")] storm_event:Option<&'a crate::weather::episode::Event>,
+    #[serde(skip_serializing_if="Option::is_none")] storm_debris:Option<&'a crate::physics::storm_debris::View<'a>>,
     #[serde(skip_serializing_if="Option::is_none")] storm_works:Option<&'a crate::physics::storm_works::Site>,
     #[serde(skip_serializing_if="Option::is_none")] construction:Option<&'a crate::physics::construction::View>,
 }
@@ -137,7 +139,7 @@ impl Compact for PhysicsSnapshot<'_> {
             entity.paddle_crew.map(|(id, phase, effort, steer)| (row, id, phase, effort, steer))
         }).collect();
         row!(s; self.tick, self.simulation_time_s, self.tick_dt_s,
-            Rows(&self.entities), self.match_state, self.asset_health, FrameMetadata{paddle_crews,trailers,trailer_owners,paddle_strokes,sail_trims,timing:self.server_timing,drawbridge:self.drawbridge,storm_works:self.storm_works,construction:self.construction.as_ref()})
+            Rows(&self.entities), self.match_state, self.asset_health, FrameMetadata{paddle_crews,trailers,trailer_owners,paddle_strokes,sail_trims,timing:self.server_timing,drawbridge:self.drawbridge,storm_event:self.storm_event.as_ref(),storm_works:self.storm_works,storm_debris:self.storm_debris.as_ref(),construction:self.construction.as_ref()})
     }
 }
 pub fn encode(world_id: usize, data: &PhysicsSnapshot<'_>) -> String {
