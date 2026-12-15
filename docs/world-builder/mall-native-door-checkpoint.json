@@ -3,12 +3,19 @@
   "runId": "ge02-isolated-retirement-20261215T1627Z",
   "baseRevision": "259e3605868940257bc5a08dbaf5889f42a45e78",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-retirement-fence-20261215T1728Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-retirement-occupancy-and-stale-token-fence",
+    "leaseExpiresAt": "2026-12-15T18:10:00Z",
+    "worktree": "isolated existing remote draft PR625; no local Rust worktree",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "e13426ab851b2ee201ee9077e2afd9875181b622",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Conservative whole-room hold on isolated fixture retirement plus irreversible retired token and stale plan/snapshot guard; no live eviction or production calls."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
