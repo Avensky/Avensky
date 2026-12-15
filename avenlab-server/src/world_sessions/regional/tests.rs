@@ -1176,3 +1176,120 @@ fn regional_south_bay_versioned_holder_keeps_support_across_stale_epochs() {
     assert_eq!(residency.handle(209), Some(destination));
     assert_eq!(sample(&queries, &bodies, &colliders, 1.0), occupied_support);
 }
+
+#[test]
+fn regional_south_bay_shared_ramp_handle_crosses_reader_load_unload_boundary() {
+    use crate::world::block_colliders::BlockColliderFile;
+
+    const COLLISION: &[u8] = include_bytes!(
+        "../../assets/blocks/binational_practice_colliders.json");
+    let file: BlockColliderFile = serde_json::from_slice(COLLISION).unwrap();
+    let layout = file.authored_layout.as_ref().unwrap();
+    let release_ids = [
+        "bi-i5-0-1",
+        "bi-i5-1-0",
+        "bi-sr905-west-0",
+        "bi-sr905-0",
+        "bi-i5-905-ramp-0",
+    ];
+    let release_indices = [192, 193, 208, 209, 214];
+    assert_eq!(release_ids.map(|id| layout.objects.iter()
+        .position(|object| object.id == id).unwrap()), release_indices);
+
+    let mut indexed_bodies = RigidBodySet::new();
+    let mut indexed_colliders = ColliderSet::new();
+    let indexed_handles = layout.spawn_selected(&release_indices,
+        &mut indexed_bodies, &mut indexed_colliders, [0.0; 3],
+        InteractionGroups::all()).unwrap();
+    let index = AuthoredCollisionIndex::capture(layout, &indexed_handles,
+        &indexed_bodies, &indexed_colliders).unwrap();
+
+    let snapshot = |west: Option<(&str, u64)>, east: Option<(&str, u64)>| {
+        let mut readers = Vec::new();
+        if let Some((epoch, seq)) = west {
+            readers.push(VersionedCollisionReader {
+                id: "south-bay-west-driver".into(), epoch: epoch.into(), seq,
+                object_ids: [release_ids[0], release_ids[1], release_ids[4]]
+                    .map(String::from).to_vec(),
+            });
+        }
+        if let Some((epoch, seq)) = east {
+            readers.push(VersionedCollisionReader {
+                id: "south-bay-east-driver".into(), epoch: epoch.into(), seq,
+                object_ids: [release_ids[2], release_ids[3], release_ids[4]]
+                    .map(String::from).to_vec(),
+            });
+        }
+        VersionedCollisionSnapshot {
+            release_id: "south-bay-i5-sr905-control-v1".into(),
+            world_revision: "f786ff72879b2acc134aae3755ae703cfd0e4f34".into(),
+            collision_revision:
+                "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9".into(),
+            navigation_revision:
+                "361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f".into(),
+            readers,
+        }
+    };
+
+    let (mut bodies, mut colliders, mut islands, mut joints, mut multibody) =
+        (RigidBodySet::new(), ColliderSet::new(), IslandManager::new(),
+            ImpulseJointSet::new(), MultibodyJointSet::new());
+    let mut queries = QueryPipeline::new();
+    let mut residency = AuthoredObjectResidency::default();
+    let mut pending = RegionalCollisionPending::default();
+    macro_rules! apply {
+        ($state:expr) => {{
+            let state = $state;
+            pending.prepare_versioned(state.clone(), &index, layout, &residency,
+                &mut bodies, &mut colliders, &mut islands, &mut joints,
+                &mut multibody).unwrap();
+            pending.commit_versioned(&state, &mut residency, &mut bodies,
+                &mut colliders, &mut islands, &mut joints, &mut multibody,
+                &mut queries).unwrap()
+        }};
+    }
+
+    let joined = apply!(snapshot(Some(("west-1", 1)), Some(("east-1", 1))));
+    assert_eq!((joined.added, joined.final_bodies, joined.final_colliders),
+        (release_indices.to_vec(), 5, 5));
+    let shared_ramp = residency.handle(214).unwrap();
+    assert_eq!(residency.references(214), 2);
+
+    let east_only = apply!(snapshot(None, Some(("east-1", 2))));
+    assert_eq!((east_only.removed, east_only.retained, east_only.final_bodies),
+        (vec![192, 193], vec![208, 209, 214], 3));
+    assert_eq!((residency.handle(214), residency.references(214)),
+        (Some(shared_ramp), 1), "east reader keeps the original shared ramp body");
+
+    let east_reconnected = apply!(snapshot(None, Some(("east-2", 1))));
+    assert_eq!((east_reconnected.added, east_reconnected.removed,
+        east_reconnected.retained), (vec![], vec![], vec![208, 209, 214]));
+    assert_eq!(residency.handle(214), Some(shared_ramp),
+        "connection replacement cannot reallocate shared support");
+
+    let rejoined = apply!(snapshot(Some(("west-2", 1)), Some(("east-2", 2))));
+    assert_eq!((rejoined.added, rejoined.retained, rejoined.peak_bodies,
+        rejoined.final_bodies), (vec![192, 193], vec![208, 209, 214], 5, 5));
+    assert_eq!((residency.handle(214), residency.references(214)),
+        (Some(shared_ramp), 2), "rejoin borrows the existing shared ramp body");
+
+    let west_only = apply!(snapshot(Some(("west-2", 2)), None));
+    assert_eq!((west_only.removed, west_only.retained, west_only.final_bodies),
+        (vec![208, 209], vec![192, 193, 214], 3));
+    assert_eq!((residency.handle(214), residency.references(214)),
+        (Some(shared_ramp), 1), "west reader keeps the shared ramp after east unload");
+
+    let empty = apply!(snapshot(None, None));
+    assert_eq!((empty.removed, empty.final_bodies, empty.final_colliders),
+        (vec![192, 193, 214], 0, 0));
+    assert!(residency.handle(214).is_none(),
+        "the shared ramp releases only after its final reader leaves");
+
+    let returned = apply!(snapshot(None, Some(("east-3", 1))));
+    assert_eq!((returned.added, returned.final_bodies, returned.final_colliders),
+        (vec![208, 209, 214], 3, 3));
+    let restored_ramp = residency.handle(214).unwrap();
+    assert_eq!(bodies[restored_ramp].user_data, 215,
+        "reload restores the original source-index attribution");
+    assert_eq!(residency.references(214), 1);
+}

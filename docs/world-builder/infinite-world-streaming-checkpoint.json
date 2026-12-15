@@ -371,7 +371,7 @@
       "avenlab-server/src/world_sessions/regional/tests.rs",
       "docs/world-builder/infinite-world-streaming-checkpoint.json"
     ],
-    "status": "failed exact-head fixture expectation repaired; native CI rerun pending",
+    "status": "native fixture passed; claim released",
     "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_readiness_moving_vehicle_reconnect_holds_native_support_until_final_leave -- --nocapture",
     "implemented": [
       "derive the native collision union from a real server-owned BRZ rigid body moving toward the U4 boundary at 72 m/s plus a separated peer reader",
@@ -387,9 +387,36 @@
       "serverJob": "https://github.com/Avensky/Avensky/actions/runs/49467939935/job/152280867595",
       "result": "Both native runners reached reconnect with six bodies and six colliders and no removals. The first repaired rerun at 172766e9fb396b341333aeae531a6b547f124c78 reached the next phase and showed that the second socket detach changes ownership: it drops presentation-only source 7 while retaining five actor/peer road supports. The repaired expectations now require 6/6 through active reconnect, source 7 removal to 5/5 on detach, west sources 0 and 1 on final actor leave, then the peer's east/shared sources on final peer leave."
     },
-    "evidenceLevel": "source repair awaiting native Rapier rerun",
+    "evidenceLevel": "native Rapier fixture on the exact-head three-cities-server runner",
+    "localToolchain": "cargo and rustc are unavailable in this isolated workspace; use the existing three-cities-server CI runner",
+    "sourceRevision": "534efd702e30761433767eac1425d99cbc7ab4e1",
+    "nativeJob": "https://github.com/Avensky/Avensky/actions/runs/49476309655/job/152308716568",
+    "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
+    "nextSmallestAction": "Advance shared object-handle ownership through the current load/unload boundary and hand the exact receipt to Independent Validation."
+  },
+  "sharedHandleLoadUnloadBoundary": {
+    "runId": "iw1-shared-handle-boundary-20261215T0630Z",
+    "claimedAt": "2026-12-15T06:30:00Z",
+    "claimExpiresAt": "2026-12-15T07:45:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "534efd702e30761433767eac1425d99cbc7ab4e1",
+    "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "changedArtifacts": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "status": "source-ready; exact-head native CI pending",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_shared_ramp_handle_crosses_reader_load_unload_boundary -- --nocapture",
+    "implemented": [
+      "bind the accepted five-road South Bay release to the existing versioned pending holder",
+      "retain one native ramp handle and stable source index 214 while west and east directional readers independently unload, reconnect and rejoin",
+      "reuse the same ramp handle when a second reader borrows the shared feature without allocating a duplicate",
+      "release the ramp only after the final reader leaves, then restore original body user_data 215 when a returning reader reloads it"
+    ],
+    "evidenceLevel": "source fixture awaiting native Rapier runner",
     "localToolchain": "cargo and rustc are unavailable in this isolated workspace; use the existing three-cities-server CI runner",
     "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
-    "nextSmallestAction": "Run the repaired named fixture on the exact-head native runner. If it passes, advance shared object-handle ownership through the current load/unload boundary and hand the exact receipt to Independent Validation."
+    "nextSmallestAction": "Run the named fixture on the exact-head native runner, then hand the exact source revision, body/collider counts and handle-retention receipt to Independent Validation."
   }
 }
