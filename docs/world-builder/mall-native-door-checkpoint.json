@@ -1,21 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-retirement-ack-20261215T2026Z",
+  "runId": "ge02-reconnect-authority-20261215T2127Z",
   "baseRevision": "d47b8c7f8f2dd7a662587c439281cc312dbc14aa",
   "workClaim": {
-    "runId": "ge02-reconnect-authority-20261215T2127Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-confirmed-reconnect-baseline",
-    "leaseExpiresAt": "2026-12-15T22:05:00Z",
-    "worktree": "isolated remote draft PR625; local Git DNS unavailable",
-    "branch": "pipeline/mall-ge02-native-door",
-    "pullRequest": 625,
-    "baseHead": "56166d4398e1bfcde0a7f8f9b391bb11d78e5366",
-    "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Fence failed outboxes from commands, derive replacement baseline from current confirmed installation; native fixture only."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -71,7 +64,7 @@
       "ownerHandoff": "Issue #622 / PR626; measure actual texture allocation, draw calls and room/floor residency; keep legacy guard."
     },
     "currentPR": 626,
-    "currentHead": "1eaae21952f5f9c2a9ba30ec7fed206bb5416ffc",
+    "currentHead": "2c5d0b9051ec3ff23bd530ba071a28c70c61b864",
     "nativeInstalledEviction": false,
     "scope": "Separate IW1 claimed work; no edits. Authored baseline 2468 objects, 20468 complexity units / 20480 guard; mall anchor 167 objects and 2395 authored units in prior offline report; not native collider capacity.",
     "censusAccounting": {
@@ -306,6 +299,19 @@
         "server": "17188d7801c657be703d5dad177593255164323e",
         "report": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544"
       }
+    },
+    "confirmedReconnectAccounting": {
+      "addedAuthoredObjects": 0,
+      "addedAuthoredComplexityUnits": 0,
+      "addedProductionColliderDefinitions": 0,
+      "nativeMetrics": null,
+      "sourceGuardBlobs": {
+        "map": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+        "frontend": "c2468934b3aaae068982b295fe3457470f50dba2",
+        "server": "17188d7801c657be703d5dad177593255164323e",
+        "report": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544"
+      },
+      "note": "Same main map, validators and report blobs; native work and legacy placement helper unmeasured."
     }
   },
   "assetFileCounts": {
@@ -315,14 +321,14 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Previous exact-head all four workflows successful (private native job skipped); new source authored/readback verified, native pending",
-  "next": "Verify exact-head native CI; bind failure/reconnect recovery to admitted snapshot source, not synthetic receipt. Keep live residency, real candidate traversal, fit-out and activation gates open.",
+  "testStatus": "Previous head 56166d4398e1bfcde0a7f8f9b391bb11d78e5366 all four CI workflows success; new native regression pending.",
+  "next": "Verify exact-head CI, then bind a per-connection admitted baseline to subsequent commands and compact delivery. Keep installed-world activation and live eviction off; progress independent measured GE02 fit-out where available.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
+  "implementationRevision": "662f1fdd1d8558091a7848afae5e5b772a30eae0",
   "libraryWrite": "Original Library ledger read and hashes verified; authoritative GE02 progress is this branch checkpoint, as linked by saved PR625 handoff. No center acceptance change.",
   "latestMain": "750cb15be6949ab64d5ac8a5c7b348f2ad17a4ef",
-  "lastCompletedAction": "Verified previous ordered retirement CI; implemented connection-bound retirement ACK and same-connection next-generation full baseline fixture; exact source readback.",
+  "lastCompletedAction": "Source-bound replacement baseline from confirmed native fixture and fail-closed connection validation; previous exact-head native CI passed.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -1703,5 +1709,67 @@
       "coastal": "success",
       "regional": "success"
     }
+  },
+  "completedConfirmedReconnectClaim": {
+    "runId": "ge02-reconnect-authority-20261215T2127Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-confirmed-reconnect-baseline",
+    "leaseExpiresAt": "2026-12-15T22:05:00Z",
+    "worktree": "isolated remote draft PR625; local Git DNS unavailable",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "56166d4398e1bfcde0a7f8f9b391bb11d78e5366",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Fence failed outboxes from commands, derive replacement baseline from current confirmed installation; native fixture only.",
+    "released": true,
+    "status": "source-implemented-readback-verified-native-CI-pending",
+    "implementationRevision": "662f1fdd1d8558091a7848afae5e5b772a30eae0"
+  },
+  "confirmedReconnectEvidence": {
+    "sourceRevision": "662f1fdd1d8558091a7848afae5e5b772a30eae0",
+    "sourceBlob": "90cc5cf1e57a19cc82046879ab25545e0c121475",
+    "claimRevision": "0c714ae4684e220c3b0388c78adc262d5cf6df8d",
+    "test": "ge02_door_real_room_resume_requires_current_connection_outbox",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+    "evidenceClass": "source-authored inactive native regression; compilation and execution pending",
+    "sourceReadback": true,
+    "assertions": [
+      "Replacement baseline derived from confirmed installation, not an ACK or caller-provided state; prior generation ACK required.",
+      "ACK of the currently installed generation cannot authorize itself as replacement.",
+      "Failed reliable transport rejects commands and baseline delivery even before room detach; replacement socket cannot reuse old connection ACK.",
+      "Normal room resume uses retained vehicle and fresh full confirmed snapshot; old scope frames reject."
+    ],
+    "priorCI": {
+      "head": "56166d4398e1bfcde0a7f8f9b391bb11d78e5366",
+      "runs": [
+        49640009851,
+        49640009805,
+        49640009831,
+        49640009910
+      ],
+      "allFourWorkflows": "success",
+      "nativeJob": 152884216067,
+      "focused": "success",
+      "nativeToThreeJs": "success",
+      "coastal": "success",
+      "regional": "success"
+    },
+    "observedMain": "750cb15be6949ab64d5ac7b348f2ad17a4ef",
+    "worldCoreHead": "2c5d0b9051ec3ff23bd530ba071a28c70c61b864",
+    "libraryHashes": {
+      "coverage": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "progress": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
+      "roadmap": "43a1a5a880c4b0e49c42822527cd4af7fb621f07b3e9488a40684197f68c83a2",
+      "tenant": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152"
+    },
+    "limitations": [
+      "Source readback only for new revision; cargo/rustc unavailable and Git DNS fails locally. CI pending.",
+      "Synthetic retirement receipt; no actual authenticated socket registration or real-world native eviction. Current fixture still uses synthetic collision, not the private candidate.",
+      "No new authored records or production colliders. Current main map, guards and report blobs match prior audit. Legacy placement helper and native memory/tick performance not remeasured.",
+      "No private activation or staging deployment; hold remains. Coverage unchanged."
+    ]
   }
 }
