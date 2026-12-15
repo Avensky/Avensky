@@ -203,11 +203,17 @@ struct FixtureTransaction {
     identity: std::sync::Arc<()>,
     serial: std::cell::Cell<u64>,
     generation: std::cell::Cell<Option<u64>>,
+    retired: std::cell::Cell<bool>,
     pending: std::cell::RefCell<Option<std::sync::Arc<()>>>,
     confirmed: std::cell::RefCell<Option<ConfirmedDoorSnapshot>>,
 }
 
 impl InstalledFixture {
+    fn require_active(&self) -> anyhow::Result<()> {
+        ensure!(!self.transaction.retired.get(), "fixture installation retired");
+        Ok(())
+    }
+
     // Legacy synthetic fixtures use generation 1. An explicitly reserved
     // generation must be bound before any transaction, and cannot be rebound.
     fn fixture_generation(&self) -> u64 {
@@ -215,6 +221,7 @@ impl InstalledFixture {
     }
     fn bind_reserved_generation(&self, binding: &RoomBinding<'_>,
         reservation: ReservedFixtureGeneration) -> anyhow::Result<()> {
+        self.require_active()?;
         let generation = reservation.0.installation_generation;
         ensure!(valid_fixture_generation(generation)
             && reservation.0 == ConfirmedDoorScope::from_binding(binding, generation)
@@ -234,6 +241,7 @@ impl InstalledFixture {
     fn motion_collider(&self, leaf: &VerifiedLeaf, motion: &Motion<'_>,
         hinge: &Isometry<Real>, bodies: &RigidBodySet, colliders: &ColliderSet)
         -> anyhow::Result<ColliderHandle> {
+        self.require_active()?;
         ensure!(self.static_body != self.leaf_body, "aliased door bodies");
         let frame = bodies.get(self.static_body).context("missing static fixture body")?;
         ensure!(frame.is_fixed() && frame.is_enabled(), "invalid static fixture body");
@@ -527,6 +535,7 @@ impl PreparedInstallation {
         binding: &RoomBinding<'_>, installed: &InstalledFixture, motion: &Motion<'a>,
         expected_tick: u64, dt: Real, walker_bounds: &[(&str, Real)],
         solid_bounds: &[(ColliderHandle, Real)]) -> anyhow::Result<PlannedRoomStep<'a>> {
+        installed.require_active()?;
         ensure!(dt.is_finite() && dt > 0.0, "invalid fixture step duration");
         ensure!(installed.transaction.pending.borrow().is_none(), "fixture step already queued");
         let mut after = *motion;
@@ -620,6 +629,7 @@ impl PreparedInstallation {
     fn confirmed_fixture_snapshot(&self, room: &crate::world_sessions::WorldRuntime,
         binding: &RoomBinding<'_>, installed: &InstalledFixture)
         -> anyhow::Result<ConfirmedDoorSnapshot> {
+        installed.require_active()?;
         ensure!(installed.transaction.pending.borrow().is_none(), "door transaction pending");
         let snapshot = installed.transaction.confirmed.borrow().as_ref()
             .context("no confirmed fixture state")?.clone();
@@ -925,6 +935,7 @@ struct OwnedFixtureAllocation {
 impl ExclusiveFixtureAdmissions {
     fn owns_fixture(&self, key: &StableFixtureDoorKey, scope: &ConfirmedDoorScope,
         installed: &InstalledFixture) -> anyhow::Result<()> {
+        installed.require_active()?;
         let key = key.storage_key()?;
         ensure!(self.owners.get(&key) == Some(scope)
             && installed.fixture_generation() == scope.installation_generation,
@@ -942,9 +953,21 @@ impl ExclusiveFixtureAdmissions {
     /// preflight checks precede removal; ownership is retained on failure.
     /// This is not permission to evict occupied live-world geometry.
     fn retire_fixture(&mut self, key: &StableFixtureDoorKey, scope: &ConfirmedDoorScope,
-        installed: &InstalledFixture, physics: &mut IsolatedFixturePhysics)
-        -> anyhow::Result<()> {
+        room: &crate::world_sessions::WorldRuntime, installed: &InstalledFixture,
+        physics: &mut IsolatedFixturePhysics) -> anyhow::Result<()> {
         self.owns_fixture(key, scope, installed)?;
+        // Conservative test-only hold: the current server room must be empty.
+        // A disconnected/leased entity or retained logical walker is still a
+        // reader, even with no socket. This does not implement spatial IW1
+        // residency; it intentionally over-retains rather than evict live support.
+        ensure!(room.game.room_id == scope.room_id
+            && room.physics.active_map_id() == Some(scope.map_id.as_str())
+            && room.physics.map_revision() == Some(scope.map_revision.as_str()),
+            "stale fixture retirement room");
+        let hub = room.hub.as_ref().context("missing retirement walker census")?;
+        ensure!(room.game.clients.is_empty() && room.game.entities.is_empty()
+            && room.physics.vehicles.is_empty() && hub.ge02_test_walker_capsules().is_empty(),
+            "fixture retirement held by room readers");
         let storage_key = key.storage_key()?;
         let allocation = self.allocations.get(&storage_key).context("fixture not allocated")?;
         ensure!(std::sync::Arc::ptr_eq(&allocation.physics_identity, &physics.identity),
@@ -975,6 +998,11 @@ impl ExclusiveFixtureAdmissions {
             && physics.colliders.get(allocation.leaf_collider).is_none()
             && allocation.static_children.iter().all(|h| physics.colliders.get(*h).is_none()),
             "fixture geometry remains after removal");
+        // Invalidate the old token before releasing ownership. Even if a
+        // different physics set contains the same handles, this installation
+        // cannot authorize a plan, motion query or new confirmed snapshot.
+        installed.transaction.retired.set(true);
+        installed.transaction.confirmed.borrow_mut().take();
         // Do not delete or rewind the SQLite high-water record. A replacement
         // needs a new reservation and advances the existing generation.
         self.allocations.remove(&storage_key);
@@ -1118,7 +1146,8 @@ struct PlannedRoomStep<'a> {
 }
 impl PlannedRoomStep<'_> {
     fn matches_installation(&self, binding: &RoomBinding<'_>, installed: &InstalledFixture) -> bool {
-        std::sync::Arc::ptr_eq(&self.installation, &installed.transaction.identity)
+        !installed.transaction.retired.get()
+            && std::sync::Arc::ptr_eq(&self.installation, &installed.transaction.identity)
             && self.map_id == binding.map_id && self.map_revision == binding.map_revision
             && self.static_sha == binding.static_sha
             && self.static_body == installed.static_body && self.leaf_body == installed.leaf_body
@@ -2465,8 +2494,9 @@ mod tests {
     #[test]
     fn ge02_door_stable_reservation_checks_effective_room_before_database_write() {
         use rusqlite::{Connection, params};
-        let room = crate::world_sessions::WorldRuntime::new(7, "binational_practice").unwrap();
-        let map = room.physics.active_map_definition().unwrap();
+        let mut room = crate::world_sessions::WorldRuntime::new(7, "binational_practice").unwrap();
+        let map = room.physics.active_map_definition().unwrap().clone();
+        let revision = room.physics.map_revision().unwrap().to_owned();
         let owner_id = "south-bay-plaza-bonita-mall";
         let owner = map.authored_layout.as_ref().unwrap().objects.iter()
             .find(|o| o.id == owner_id).unwrap();
@@ -2479,7 +2509,7 @@ mod tests {
             canonical_size: owner.size, leaf, static_shapes: vec![("fixture-wall".into(), SharedShape::cuboid(0.1,0.2,0.3))],
         };
         let binding = RoomBinding { room_id:7, map_id:&map.map_id,
-            map_revision:room.physics.map_revision().unwrap(), owner_id,
+            map_revision:&revision, owner_id,
             door_id:GE02_STABLE_DOOR_ID, manifest_sha:&prepared.manifest_sha, static_sha:&prepared.static_sha,
             stations:[[0.0;3];2] };
         let dir = std::env::temp_dir().join(format!("ge02-admission-{}", uuid::Uuid::new_v4()));
@@ -2606,25 +2636,64 @@ mod tests {
             &mut other_physics.bodies,&mut other_physics.colliders,InteractionGroups::all()).unwrap();
         assert_eq!((decoy.static_body,decoy.leaf_body,decoy.leaf_collider),
             (installed.static_body,installed.leaf_body,installed.leaf_collider));
-        assert!(admissions.retire_fixture(&stable_key,&scope,&installed,&mut other_physics).is_err());
-        assert!(admissions.retire_fixture(&stable_key,&scope,&impostor,&mut physics).is_err());
+        // No census or a different room must not release the fixture.
+        assert!(admissions.retire_fixture(&stable_key,&scope,&room,&installed,&mut physics).is_err());
+        room.enable_hub();
+        assert!(admissions.retire_fixture(&stable_key,&scope,&other_room,&installed,&mut physics).is_err());
+        let (reader_tx,_reader_rx) = crate::outbox::channel();
+        room.game.clients.insert("pending-reader".into(),reader_tx);
+        assert!(admissions.retire_fixture(&stable_key,&scope,&room,&installed,&mut physics).is_err());
+        room.game.clients.remove("pending-reader");
+        room.place_test_walker("retained-walker",[0.0,0.0,0.0],false);
+        assert!(admissions.retire_fixture(&stable_key,&scope,&room,&installed,&mut physics).is_err());
+        room.hub.as_mut().unwrap().remove("retained-walker");
+        // An actual room member can lose its socket while retaining its entity.
+        let (tx,_rx) = crate::outbox::channel();
+        let (frame,_frames) = tokio::sync::watch::channel(None);
+        let (_input_tx,input) = tokio::sync::watch::channel(None);
+        room.join("leased-actor",tx,frame,input,None,10);
+        room.detach("leased-actor");
+        assert!(room.game.clients.is_empty() && room.game.entities.contains_key("leased-actor"));
+        assert!(admissions.retire_fixture(&stable_key,&scope,&room,&installed,&mut physics).is_err());
+        room.leave("leased-actor");
+        assert!(!installed.transaction.retired.get());
+        assert_eq!((physics.bodies.len(),physics.colliders.len()),(3,3));
+        assert!(admissions.retire_fixture(&stable_key,&scope,&room,&installed,&mut other_physics).is_err());
+        assert!(admissions.retire_fixture(&stable_key,&scope,&room,&impostor,&mut physics).is_err());
         *installed.transaction.pending.borrow_mut() = Some(std::sync::Arc::new(()));
-        assert!(admissions.retire_fixture(&stable_key,&scope,&installed,&mut physics).is_err());
+        assert!(admissions.retire_fixture(&stable_key,&scope,&room,&installed,&mut physics).is_err());
         assert_eq!((physics.bodies.len(),physics.colliders.len()),(3,3));
         assert_eq!((other_physics.bodies.len(),other_physics.colliders.len()),(3,3));
         assert_eq!(admissions.owners.get(&storage_key),Some(&scope));
         *installed.transaction.pending.borrow_mut() = None;
         let extra = physics.colliders.insert_with_parent(ColliderBuilder::ball(0.2).build(),
             installed.static_body,&mut physics.bodies);
-        assert!(admissions.retire_fixture(&stable_key,&scope,&installed,&mut physics).is_err());
+        assert!(admissions.retire_fixture(&stable_key,&scope,&room,&installed,&mut physics).is_err());
         assert_eq!((physics.bodies.len(),physics.colliders.len()),(3,4));
         assert_eq!(admissions.owners.get(&storage_key),Some(&scope));
         physics.colliders.remove(extra,&mut physics.islands,&mut physics.bodies,true).unwrap();
-        admissions.retire_fixture(&stable_key,&scope,&installed,&mut physics).unwrap();
+        let motion = Motion::closed(Address { room:"7", owner:owner_id,
+            door:GE02_STABLE_DOOR_ID, revision:&prepared.manifest_sha });
+        let stale_plan = PlannedRoomStep { before:motion, after:motion, tick:room.game.tick,
+            map_id:binding.map_id.into(), map_revision:binding.map_revision.into(),
+            static_sha:binding.static_sha.into(), static_body:installed.static_body,
+            leaf_body:installed.leaf_body, leaf_collider:installed.leaf_collider,
+            installation:installed.transaction.identity.clone(), serial:installed.transaction.serial.get(),
+            receipt:std::sync::Arc::new(()) };
+        *installed.transaction.confirmed.borrow_mut() = Some(ConfirmedDoorSnapshot {
+            scope:scope.clone(), state:ConfirmedDoorState { sequence:1,tick:room.game.tick,
+                angle:0.0,target_open:false,blocked:false } });
+        assert!(stale_plan.matches_installation(&binding,&installed));
+        admissions.retire_fixture(&stable_key,&scope,&room,&installed,&mut physics).unwrap();
+        assert!(installed.transaction.retired.get());
+        assert!(installed.transaction.confirmed.borrow().is_none());
+        assert!(!stale_plan.matches_installation(&binding,&installed));
+        assert_eq!(installed.require_active().unwrap_err().to_string(),"fixture installation retired");
+        assert!(prepared.confirmed_fixture_snapshot(&room,&binding,&installed).is_err());
         assert_eq!((physics.bodies.len(),physics.colliders.len()),(1,1));
         assert_eq!(physics.bodies[sentinel].colliders().len(),1);
         assert!(admissions.owners.is_empty() && admissions.allocations.is_empty());
-        assert!(admissions.retire_fixture(&stable_key,&scope,&installed,&mut physics).is_err());
+        assert!(admissions.retire_fixture(&stable_key,&scope,&room,&installed,&mut physics).is_err());
         let persisted:String = sql.query_row("SELECT document FROM ge02_fixture_generations WHERE scope_key = ?1",
             [&storage_key], |r| r.get(0)).unwrap();
         assert_eq!(persisted,after_reserve);
@@ -2635,8 +2704,10 @@ mod tests {
         let replacement = prepared.install_reserved_fixture(&mut admissions,&other_room,&other_binding,
             &data,world,next,&mut physics,InteractionGroups::all()).unwrap();
         assert!(admissions.owns_fixture(&stable_key,&scope,&installed).is_err());
-        assert!(admissions.retire_fixture(&stable_key,&scope,&installed,&mut physics).is_err());
+        assert!(admissions.retire_fixture(&stable_key,&scope,&room,&installed,&mut physics).is_err());
         admissions.owns_fixture(&stable_key,&next_scope,&replacement).unwrap();
+        assert!(replacement.require_active().is_ok());
+        assert!(!stale_plan.matches_installation(&other_binding,&replacement));
         assert_eq!((physics.bodies.len(),physics.colliders.len()),(3,3));
         drop(replacement);
         assert!(admissions.allocations.contains_key(&storage_key));
