@@ -1334,6 +1334,149 @@ mod tests {
     }
 
     #[test]
+    fn ge02_door_connected_walkers_command_confirmed_motion_from_both_sides() {
+        use tokio::sync::watch;
+        use crate::spawn::Team;
+        fn socket(profile: Option<&str>, world: usize)
+            -> (crate::server::Connection, crate::outbox::Receiver) {
+            let (tx, rx) = crate::outbox::channel();
+            let (frame, _frames) = watch::channel(None);
+            let (social, _) = watch::channel(None);
+            let (input_tx, input) = watch::channel(None);
+            (crate::server::Connection { tx, frame: frame.into(), social, input_tx, input,
+                profile_id: profile.map(str::to_owned), staging_session: None,
+                world_id: Some(world), garage_departure: None, team: Team::Blue }, rx)
+        }
+        fn admit(room: &mut crate::world_sessions::WorldRuntime, id: &str,
+            socket: &crate::server::Connection) {
+            room.join(id, socket.tx.clone(), socket.frame.clone(), socket.input.clone(), None, 10);
+        }
+        fn packets(rx: &mut crate::outbox::Receiver) -> Vec<ConfirmedDoorSnapshot> {
+            let mut result = Vec::new();
+            while let Ok(message) = rx.try_recv() {
+                let packet: serde_json::Value = serde_json::from_str(&message).unwrap();
+                if packet["type"] == "ge02_fixture_full" {
+                    result.push(serde_json::from_value(packet["snapshot"].clone()).unwrap());
+                }
+            }
+            result
+        }
+        let (m,l) = fixture();
+        let mut room = crate::world_sessions::WorldRuntime::new(7, "binational_practice").unwrap();
+        room.enable_hub();
+        let map = room.physics.active_map_definition().unwrap().clone();
+        let owner_id = "south-bay-plaza-bonita-mall";
+        let owner = map.authored_layout.as_ref().unwrap().objects.iter()
+            .find(|o| o.id == owner_id).unwrap();
+        let frame_shape = SharedShape::trimesh_with_flags(
+            vec![point![8.0,0.0,8.0],point![8.0,2.0,8.0],point![9.0,0.0,8.0]],
+            vec![[0,1,2]], TriMeshFlags::FIX_INTERNAL_EDGES);
+        let prepared = PreparedInstallation {
+            manifest_sha: digest(&m), static_sha: digest(STATIC), door_id: DOOR.into(),
+            original_model_sha: owner.model.as_ref().unwrap().source_sha256.clone(),
+            canonical_size: owner.size, leaf: verified(&m,&l).unwrap(),
+            static_shapes: vec![("walls".into(),frame_shape)],
+        };
+        let revision = room.physics.map_revision().unwrap().to_owned();
+        let binding = RoomBinding { room_id:7,map_id:&map.map_id,map_revision:&revision,
+            owner_id,door_id:DOOR,manifest_sha:&prepared.manifest_sha,static_sha:&prepared.static_sha,
+            stations:[[-0.7,0.025,-0.5],[0.7,0.025,-0.5]] };
+        let hinge = prepared.resolve_placement(&map,&binding).unwrap();
+        let mall = hinge * Isometry::translation(-prepared.leaf.hinge[0],-prepared.leaf.hinge[1],-prepared.leaf.hinge[2]);
+        // Isolate synthetic geometry before admitting actors. Keep the effective
+        // map and source placement identity for the scope check; no real mall
+        // collision is altered outside this test and no live world tick runs.
+        room.physics.bodies = RigidBodySet::new();
+        room.physics.colliders = ColliderSet::new();
+        let installed = prepared.install(&prepared.manifest_sha,&prepared.static_sha,&mall,
+            &mut room.physics.bodies,&mut room.physics.colliders,InteractionGroups::all()).unwrap();
+        let floor = room.physics.colliders.insert(ColliderBuilder::cuboid(5.0,0.2,5.0)
+            .position(hinge * Isometry::translation(0.0,-0.2,0.0)).build());
+        room.physics.bodies.propagate_modified_body_positions_to_colliders(&mut room.physics.colliders);
+        room.physics.query_pipeline.update(&room.physics.colliders);
+        let tick = room.game.tick;
+        let mut motion = Motion::closed(Address{room:"7",owner:owner_id,door:DOOR,revision:&prepared.manifest_sha});
+        let (left,mut left_rx) = socket(Some("fixture-left"),7);
+        let (right,mut right_rx) = socket(Some("fixture-right"),7);
+        admit(&mut room,"left",&left);
+        admit(&mut room,"right",&right);
+        let feet = |side: Real, height: Real| {
+            let p = hinge * point![side*1.5,height,-0.5];
+            [p.x,p.y,p.z]
+        };
+        room.place_test_walker("left",feet(-1.0,0.025),true);
+        room.place_test_walker("right",feet(1.0,0.025),true);
+        let frame = room.physics.bodies[installed.static_body].colliders()[0];
+        let solids = [(frame,0.0),(floor,0.0)];
+        // This fixture holds walkers and all non-leaf solids fixed, so the
+        // explicit zero travel bounds are exact for the isolated step only.
+        let walkers = [("left",0.0),("right",0.0)];
+        let dt = 1.0/60.0;
+        let initial = prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
+            tick,dt,&walkers,&solids).unwrap();
+        prepared.queue_room_fixture_step(&mut room,&binding,&installed,&motion,&initial,
+            dt,&walkers,&solids).unwrap();
+        prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&initial).unwrap();
+        let baseline = prepared.confirmed_fixture_snapshot(&room,&binding,&installed).unwrap();
+        assert_eq!(baseline.state.sequence,1);
+        assert_eq!(baseline.state.angle,0.0);
+        let mut pipeline=PhysicsPipeline::new();
+        let mut islands=IslandManager::new();
+        let mut broad=DefaultBroadPhase::new();
+        let mut narrow=NarrowPhase::new();
+        let mut joints=ImpulseJointSet::new();
+        let mut multi=MultibodyJointSet::new();
+        let mut ccd=CCDSolver::new();
+        let mut previous = baseline.clone();
+        for (id, conn, desired) in [("left",&left,true),("right",&right,false)] {
+            let command = FixtureDoorCommand { scope:previous.scope.clone(),
+                sequence:previous.state.sequence, desired_open:desired };
+            // Reject the same otherwise-valid command from a different floor
+            // or airborne actor, preserving the actual confirmed target.
+            room.place_test_walker(id,feet(if desired {-1.0} else {1.0},5.025),true);
+            assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,id,conn,&mut motion,&command));
+            room.place_test_walker(id,feet(if desired {-1.0} else {1.0},0.025),false);
+            assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,id,conn,&mut motion,&command));
+            room.place_test_walker(id,feet(if desired {-1.0} else {1.0},0.025),true);
+            assert_ne!(motion.target_open,desired);
+            assert!(prepared.request_from_fixture_connection(&room,&binding,&installed,id,conn,&mut motion,&command));
+            assert_eq!(motion.target_open,desired);
+            assert_eq!(motion.angle,previous.state.angle);
+            // A conflicting second request at this sequence cannot change the
+            // unconfirmed desired state before a physical transaction.
+            let conflicting = FixtureDoorCommand {desired_open:!desired,..command.clone()};
+            let (peer,peer_conn) = if desired {("right",&right)} else {("left",&left)};
+            assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,peer,peer_conn,&mut motion,&conflicting));
+            let plan = prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
+                tick,dt,&walkers,&solids).unwrap();
+            assert!(!plan.after.blocked);
+            assert_ne!(plan.after.angle,previous.state.angle);
+            prepared.queue_room_fixture_step(&mut room,&binding,&installed,&motion,&plan,
+                dt,&walkers,&solids).unwrap();
+            assert!(prepared.confirmed_fixture_snapshot(&room,&binding,&installed).is_err());
+            assert!(prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&plan).is_err());
+            pipeline.step(&vector![0.0,-9.81,0.0],&IntegrationParameters{dt,..Default::default()},
+                &mut islands,&mut broad,&mut narrow,&mut room.physics.bodies,&mut room.physics.colliders,
+                &mut joints,&mut multi,&mut ccd,Some(&mut room.physics.query_pipeline),&(),&());
+            prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&plan).unwrap();
+            let now = prepared.confirmed_fixture_snapshot(&room,&binding,&installed).unwrap();
+            assert_eq!(now.state.sequence,previous.state.sequence+1);
+            assert_eq!(now.state.target_open,desired);
+            assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,id,conn,&mut motion,&command));
+            prepared.send_fixture_full_for_connection(&room,&binding,&installed,"left",&left).unwrap();
+            prepared.send_fixture_full_for_connection(&room,&binding,&installed,"right",&right).unwrap();
+            assert_eq!(packets(&mut left_rx),vec![now.clone()]);
+            assert_eq!(packets(&mut right_rx),vec![now.clone()]);
+            previous = now;
+        }
+        assert_eq!(motion.angle,0.0);
+        assert!(!motion.target_open);
+        assert_eq!(room.game.tick,tick);
+        assert_eq!(room.physics.bodies.len(),2);
+        assert_eq!(room.physics.colliders.len(),3);
+    }
+
+    #[test]
     fn ge02_door_real_room_resume_requires_current_connection_outbox() {
         use tokio::sync::watch;
         use crate::spawn::Team;
