@@ -16,29 +16,30 @@ export function GlasswaterTrial({visible}:{visible:boolean}){
       (m.authored_layout?.objects.some(o=>o.id===id) || m.regional_manifest?.sectors.some(sec=>sec.object_ids.includes(id)));
   });
   const run=useRef<Lap|null>(null);
+  const [active,setActive]=useState(false);
   const [view,show]=useState("");
   const [ready,canStart]=useState(false);
   useEffect(()=>{
-    if(!installed){run.current=null;canStart(false);show("");return;}
+    if(!installed){run.current=null;setActive(false);canStart(false);show("");return;}
     let lastTick:number|null=null;
     const observe=()=>{
       const s=useMotionView.getState(), me=s.getMe(), now=s.snapshot?.simulation_time_s??
         ((s.tick??0)*(s.snapshot?.tick_dt_s??1/60));
       if(s.tick===lastTick&&s.connected)return;lastTick=s.tick;
       if(!s.connected||!me||!me.vehicle_id||!me.wheels?.length){
-        run.current=null;canStart(false);show("");return;
+        run.current=null;setActive(false);canStart(false);show("");return;
       }
       const p=me.position,lap=run.current;
       canStart(near(p)&&!lap);
-      if(!lap)return;
+      if(!lap){setActive(false);return;}
       if(lap.room!==s.room_id||lap.car!==me.vehicle_id||now<lap.last||now-lap.last>3||
         Math.hypot(...p.map((v,i)=>v-lap.previous[i]))>50||!onGlasswaterCourse(p)){
-        run.current=null;show("Lap ended · return to the Strand grid");return;
+        run.current=null;setActive(false);show("Lap ended · return to the Strand grid");return;
       }
       if(crossesGlassGate(lap.previous,p,lap.next)){
         lap.next++;
         if(lap.next>glassGates.length){
-          run.current=null;show("Finished · "+time((now-lap.start)*1000));return;
+          run.current=null;setActive(false);show("Finished · "+time((now-lap.start)*1000));return;
         }
       }
       lap.previous=p;lap.last=now;
@@ -54,7 +55,7 @@ export function GlasswaterTrial({visible}:{visible:boolean}){
     {ready?<button type="button" onClick={()=>{
       const s=useMotionView.getState(),me=s.getMe();if(!me?.vehicle_id||!near(me.position)||!me.wheels?.length)return;
       const now=s.snapshot?.simulation_time_s??((s.tick??0)*(s.snapshot?.tick_dt_s??1/60));
-      run.current={start:now,next:1,previous:me.position,room:s.room_id,car:me.vehicle_id,last:now};canStart(false);show("Go · head north");
-    }}>Start lap</button>:<button type="button" onClick={()=>{run.current=null;show("");}}> {run.current?"End lap":"Dismiss"} </button>}
+      run.current={start:now,next:1,previous:me.position,room:s.room_id,car:me.vehicle_id,last:now};setActive(true);canStart(false);show("Go · head north");
+    }}>Start lap</button>:<button type="button" onClick={()=>{run.current=null;setActive(false);show("");}}> {active?"End lap":"Dismiss"} </button>}
   </aside>;
 }

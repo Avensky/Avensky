@@ -39,7 +39,7 @@ function Shark({anchor,index,geometry}:{anchor:[number,number,number,number];ind
 export function GlasswaterDetails({objects}:{objects:LayoutObject[]}){
   const slots=useMemo(()=>new Set(objects.filter(o=>o.id.startsWith("south-bay-glass-run-road-"))
     .map(o=>Number(o.id.split("-").at(-1)))),[objects]);
-  const shape=useMemo(sharkBody,[]);useEffect(()=>()=>shape.dispose(),[shape]);
+  const shape=useMemo(()=>sharkBody(),[]);useEffect(()=>()=>shape.dispose(),[shape]);
   return <>{gallerySharks.map((anchor,i)=>slots.has(19+i*3)&&<Shark key={i} index={i} anchor={anchor} geometry={shape}/>)}
     {[...slots].filter(i=>i%4===0).map(i=>{
       const p=glassCoursePoint(i),a=glassCoursePoint(i-1),b=glassCoursePoint(i+1);
