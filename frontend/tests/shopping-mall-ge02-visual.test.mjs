@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 
 const openAngle = Math.fround(-Math.PI / 2);
-const fields = ['room_id', 'map_id', 'map_revision', 'owner_id', 'door_id', 'manifest_sha', 'static_sha'];
+const fields = ['room_id', 'map_id', 'map_revision', 'owner_id', 'door_id', 'manifest_sha', 'static_sha', 'installation_generation'];
 const stateFields = ['sequence', 'tick', 'angle', 'target_open', 'blocked'];
 const count = n => Number.isSafeInteger(n) && n >= 0;
 function exactFields(value, names) {
@@ -16,7 +16,8 @@ function exactFields(value, names) {
 }
 function canonicalScope(scope) {
   if (!exactFields(scope, fields) || !count(scope.room_id) ||
-      !fields.slice(1).every(key => typeof scope[key] === 'string' && /^[\x20-\x7e]+$/.test(scope[key]))) {
+      !count(scope.installation_generation) || scope.installation_generation === 0 ||
+      !fields.slice(1, -1).every(key => typeof scope[key] === 'string' && /^[\x20-\x7e]+$/.test(scope[key]))) {
     throw new Error('invalid fixture scope');
   }
   // Same field order as Rust ConfirmedDoorScope serde declaration.
@@ -78,7 +79,7 @@ function visualReplica(expectedScope, mall, hingeSource, leafTemplate) {
   };
 }
 const scope = {room_id: 7, map_id: 'binational_practice', map_revision: 'map-v1',
-  owner_id: 'mall-a', door_id: 'GE02', manifest_sha: 'manifest-v1', static_sha: 'static-v1'};
+  owner_id: 'mall-a', door_id: 'GE02', manifest_sha: 'manifest-v1', static_sha: 'static-v1', installation_generation: 1};
 const closed = {sequence: 1, tick: 17, angle: 0, target_open: true, blocked: true};
 const opened = {sequence: 2, tick: 18, angle: -1.5707964, target_open: true, blocked: false};
 const full = (state, binding = scope) => ({scope: binding, state});
@@ -148,7 +149,7 @@ test('GE02 fixture: malformed and stale packets do not change the visual', () =>
   const replica = visualReplica(scope, new Group(), [1, 0, 2], fixture());
   replica.full(full(opened));
   for (const key of fields) {
-    const wrong = {...scope, [key]: key === 'room_id' ? 8 : 'wrong'};
+    const wrong = {...scope, [key]: key === 'room_id' ? 8 : key === 'installation_generation' ? 2 : 'wrong'};
     assert.throws(() => replica.full(full(opened, wrong)));
     assert.throws(() => replica.compact(compact(opened, wrong)));
   }
@@ -162,6 +163,22 @@ test('GE02 fixture: malformed and stale packets do not change the visual', () =>
   assert.equal(replica.pivot.rotation.y, openAngle);
   const scaled = new Group(); scaled.scale.x = 2;
   assert.throws(() => visualReplica(scope, scaled, [1, 0, 2], fixture()));
+});
+
+test('GE02 fixture: replaced generation requires a new full baseline', () => {
+  const next = {...scope, installation_generation: 2};
+  const replica = visualReplica(next, new Group(), [1, 0, 2], fixture());
+  assert.throws(() => replica.full(full(opened)));
+  assert.throws(() => replica.compact(compact(closed, next)));
+  replica.full(full(closed, next));
+  assert.throws(() => replica.compact(compact(opened)));
+  assert.throws(() => replica.full(full(opened)));
+  assert.equal(replica.pivot.rotation.y, 0);
+  replica.compact(compact(opened, next));
+  assert.equal(replica.pivot.rotation.y, openAngle);
+  for (const installation_generation of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => canonicalScope({...scope, installation_generation}));
+  }
 });
 
 // The server CI job writes this receipt from the same isolated native Rapier
@@ -179,6 +196,7 @@ test('GE02 fixture: actual Rust wire and collider witnesses agree with independe
   const binding = held.scope;
   // These are the trusted test harness identity fields, not client admission.
   assert.equal(binding.room_id, 7);
+  assert.equal(binding.installation_generation, 1);
   assert.equal(binding.map_id, 'binational_practice');
   assert.equal(binding.owner_id, 'south-bay-plaza-bonita-mall');
   assert.deepEqual(moved.scope, binding);
