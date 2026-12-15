@@ -76,10 +76,16 @@ distinguishes E Street from the earlier SR-54 east exit.
 The installed triangle test clips the underside of each rendered rib
 and plate against the pavement below. At the driven lane intersection
 (x 324.99, z 1094.66), the two pavements are 6.85 m apart. On a shared
-server tick, both clients saw the two cars within 2.57 m of that point
-and 6.85 m apart vertically. Each car must pass its own road and height
+server tick in the latest steering test, both clients saw the two cars
+within 3.11 m of that point and 6.85 m apart vertically. Each car must pass its own road and height
 checkpoints. Both merges are tested in both directions for a lip under
 5 mm. A separate test keeps the H Street ramp clear of the early exits.
+
+The automatic guide begins each outer-lane merge 36 m before the two
+westbound lane drops. The heading check follows each steering curve
+through the first straight segment of the receiving lane. The largest
+change was 10.58° on the westbound links. The revision preserved all
+14,025 connections among the 11,749 lane segments in the regional graph.
 
 ### Ground, road detail and scale
 

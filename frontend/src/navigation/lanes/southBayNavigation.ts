@@ -81,6 +81,21 @@ export function southBayDrivingCorridors(item: LayoutObject): Corridor[] | undef
         kind: section.kind, externalRoadPrefixes: section.externalRoadPrefixes}}),
     });
   }
+  // Give the last westbound lane the length of its taper to move left.
+  // Waiting for the socket alone makes a full lane change in just 5 m.
+  if (section.last && (section.forwardEdge === 'sr54-west-8' || section.forwardEdge === 'sr54-west-taper')) {
+    let remaining=0;
+    const slide=(s:number)=>{
+      const t=Math.max(0,1-s/36);
+      return t*t*(3-2*t);
+    };
+    for (let i=result.length-1;i>=0;i--) {
+      const segment=result[i], {a,b}=segment;
+      const end=slide(remaining);
+      remaining+=Math.hypot(b.x-a.x,b.z-a.z);
+      if (end>0) segment.outerMerge=[slide(remaining),end];
+    }
+  }
   // The retained I-5 uses a shared two-way junction centre. These overrides
   // connect that logical node while the lane remains on its own carriageway.
   if (result.length && section.nodeStart) result[0].nodeA = local(section.nodeStart);

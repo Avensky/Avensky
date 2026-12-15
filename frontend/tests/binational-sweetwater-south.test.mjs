@@ -173,3 +173,29 @@ test('Both wheel tracks remain on their own installed deck through every permitt
   assert.ok(samples>30000);
   t.diagnostic(JSON.stringify({samples,maxDelta}));
 });
+
+test('the westbound lane drops and southbound merge steer gradually through each socket',t=>{
+  let westPeak=0,southPeak=0,drops=0;
+  for(const [i,a] of lanes.entries()) {
+    const westward=ids[i]===west||ids[i]===taper;
+    if(!westward && ![approach,eLead,landing,runout].includes(ids[i]))continue;
+    const heading=Math.atan2(a.end.x-a.start.x,a.end.z-a.start.z);
+    for(const j of a.next){
+      if(ids[i]!==ids[j] && !(ids[i]===landing&&ids[j]===runout) && !westward)continue;
+      const b=lanes[j];
+      if(westward&&ids[i]!==ids[j])drops++;
+      let previous=a.end;
+      for(const point of [...laneTurn(a,b),b.end]){
+        const dx=point.x-previous.x,dz=point.z-previous.z;
+        previous=point;
+        if(Math.hypot(dx,dz)<1e-6)continue;
+        const angle=Math.acos(Math.cos(Math.atan2(dx,dz)-heading))*180/Math.PI;
+        if(westward)westPeak=Math.max(westPeak,angle);
+        else southPeak=Math.max(southPeak,angle);
+      }
+    }
+  }
+  t.diagnostic(JSON.stringify({westPeak,southPeak,drops}));
+  assert.equal(drops,7);
+  assert.ok(westPeak<12 && southPeak<26);
+});

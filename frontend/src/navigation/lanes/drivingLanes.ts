@@ -13,7 +13,7 @@ import { excavationRun } from "../../worldBuilder/generation/excavationProfile.t
 import type { LayoutObject, V3 } from "../../worldBuilder/document/layoutDocument.ts";
 import { roadAsset } from "../../worldBuilder/roads/roadCatalog.ts";
 import { kitAsset } from "../../worldBuilder/mapKit/catalog.ts";
-import { southBayDrivingCorridors, southBayMovementAllowed, type SouthBayLaneIdentity } from "./southBayNavigation.ts";
+import { southBayDrivingCorridors, southBayNavigationSection, southBayMovementAllowed, type SouthBayLaneIdentity } from "./southBayNavigation.ts";
 
 export type LanePoint = {
   x: number;
@@ -40,6 +40,8 @@ export type Corridor = {
   endpointsOnly?: boolean;
   nodeA?: LanePoint;
   nodeB?: LanePoint;
+  /** Fraction of the last lane's merge into its left neighbour at each end. */
+  outerMerge?: [number,number];
   southBay?: {forwardEdge: string; reverseEdge?: string; kind: string; externalRoadPrefixes: readonly string[]};
 };
 
@@ -512,10 +514,19 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
         const u=(Math.hypot(p.x-a.x,p.z-a.z)-road.endLanding)/(length-2*road.endLanding);
         y=a.y+(b.y-a.y)*Math.max(0,Math.min(1,u));
       }
+      if(road.outerMerge && road.centers && index>0 && index===road.centers.length-1){
+        const [first,last]=road.outerMerge;
+        const t=Math.hypot(p.x-a.x,p.z-a.z)/length;
+        const amount=(first+(last-first)*t)*(offset-road.centers[index-1])/length;
+        return onDeck({x:p.x+rightX+(b.z-a.z)*amount,y,z:p.z+rightZ-(b.x-a.x)*amount},road.deck);
+      }
       return onDeck({x:p.x+rightX, y, z:p.z+rightZ},road.deck);
     };
     // Reserve asphalt on either side of the junction for the steering arc.
-    const trim = Math.min(7, length * .30) / length;
+    // Keep the center of a change within 8 m of either adjacent lane
+    // for GPS acquisition. Leave short segments and local streets alone.
+    const weave=road.southBay && weaveLinks.has(road.southBay.forwardEdge);
+    const trim = weave && length>=31 ? 7.65/length : Math.min(7, length * .30) / length;
     const inset = (p: LanePoint) => apron
       ? Math.min(7 / length, distance(p, apron.center) < seam ? .76 : .12)
       : trim;
@@ -609,8 +620,16 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
   return map;
 }
 
+const weaveLinks=new Set(['i5-south-approach','i5-south-e-approach','i5-south-2',
+  'i5-south-3','i5-south-taper','sr54-east-1']);
+
 export function laneTurn(a: DrivingLane, b: DrivingLane): LanePoint[] {
-  const reach = distance(a.end, b.start) * .45;
+  // With near-parallel freeway tangents the longer corner handles
+  // concentrate an entire lane change into the middle of the turn.
+  const edge=southBayNavigationSection(a.road)?.forwardEdge;
+  const weave=edge && weaveLinks.has(edge) &&
+    (a.road===b.road || southBayNavigationSection(b.road)?.forwardEdge==='i5-south-taper');
+  const reach = distance(a.end, b.start) * (weave ? .33 : .45);
   const c = interpolate(a.end, a.start, -reach / a.length), d = interpolate(b.start, b.end, -reach / b.length);
   const steps = Math.max(2, Math.ceil(distance(a.end, b.start) / 1.4));
   return Array.from({ length: steps }, (_, i) => {
