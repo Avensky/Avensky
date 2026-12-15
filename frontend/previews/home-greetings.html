@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Avensky • Home greetings</title>
+<style>
+*{box-sizing:border-box}body{background:#101718;color:#fff8ee;margin:0;font:15px/1.5 system-ui,sans-serif}
+main{width:min(1100px,100%);margin:auto;padding:clamp(12px,3vw,34px)}
+header,nav,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header,.row{justify-content:space-between}
+small{font-size:12px;letter-spacing:2px;color:#9fd6c9;font-weight:bold}
+h1{font-size:clamp(24px,4vw,44px);letter-spacing:-.04em;margin:0 0 10px}
+button{font:inherit;color:#f6f4e9;background:#223031;border:0;min-height:43px;padding:8px 14px;border-radius:5px;cursor:pointer}
+button:hover{background:#344648}button[aria-pressed=true],#play{background:#f3bf7d;color:#13201e}
+button:disabled{opacity:.5;cursor:default}#views button{border-radius:2px}figure{position:relative;margin:16px 0 8px;overflow:hidden;border-radius:8px;background:#1e2e30}
+canvas{display:block;width:100%;height:clamp(280px,54vh,640px);touch-action:none;cursor:grab}
+figcaption{position:absolute;bottom:12px;left:12px;max-width:calc(100% - 24px);background:#111c20e8;padding:8px 15px;border-left:3px solid #f3bf7d;pointer-events:none}
+input{width:100%;accent-color:#f3bf7d;height:28px;margin:3px 0}#clock{font:15px monospace}
+#takes{margin:15px 0 5px}#takes button{flex:auto}#marks button{background:none;color:#f3bf7d}
+#assets{color:#aac0bd;font-size:13px;overflow-wrap:anywhere}#assets.error{color:#ffcb9d}
+@media(max-width:600px){button{padding:7px 11px;font-size:13px}canvas{height:clamp(270px,85vw,400px)}}
+</style>
+</head>
+<body>
+<main>
+<header><div><small id="cast">AVENSKY • HOME</small><h1 id="title">Face to face</h1></div>
+<nav id="views" aria-label="Camera"><button>Scene</button><button>Hands</button><button>Side</button><button>Overhead</button><button>Full body</button></nav></header>
+<nav id="takes" aria-label="Greeting"></nav>
+<figure><canvas id="stage" aria-label="Drag to orbit around the actors"></canvas><figcaption id="phase">Loading the actors…</figcaption></figure>
+<input type="range" min="0" max="7" step=".001" value="0" id="seek" aria-label="Position in take">
+<div class="row">
+<nav aria-label="Playback"><button id="play" disabled>Play</button><button id="again" disabled>Replay</button><button id="speed">1×</button><button id="sound" aria-pressed="false">Sound off</button></nav>
+<span id="clock">0.00 s</span>
+</div>
+<nav id="marks" aria-label="Pause on a key pose"></nav>
+<p id="assets" role="status">Checking the private wardrobe and Loft 13 sofa…</p>
+</main>
+<script type="module" src="./home-greetings/player.mjs"></script>
+</body></html>

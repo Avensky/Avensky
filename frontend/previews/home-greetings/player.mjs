@@ -1,0 +1,217 @@
+import { BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial,
+  OrthographicCamera, PCFSoftShadowMap, Scene, WebGLRenderer } from "three";
+import { loadHero, loadSofa } from "./assets.mjs";
+import { bindPartner } from "./rig.mjs";
+import { takes, crossedClasp } from "./motion.mjs";
+import { palmSlap } from "./palm-slap.mjs";
+
+const $ = id => document.getElementById(id);
+const canvas = $("stage"), room = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, .05, 30);
+const renderer = new WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = PCFSoftShadowMap;
+room.background = new Color(0xd3c5af);
+room.add(new HemisphereLight(0xfffaf1, 0xe1d0c5, 1.98));
+const sun = new DirectionalLight(0xffe5c5, 2.06);
+sun.position.set(-2.5, 4.5, 3.1);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1536, 1536);
+Object.assign(sun.shadow.camera, { left: -3, right: 3, bottom: -3, top: 3, far: 14 });
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.normalBias = .008;
+room.add(sun);
+const backdrop = new Group();
+room.add(backdrop);
+function box(size, pos, color) {
+  const mesh = new Mesh(new BoxGeometry(...size), new MeshStandardMaterial({ color, roughness: .9 }));
+  mesh.position.set(...pos);
+  mesh.receiveShadow = true;
+  (pos[2] < -2 ? backdrop : room).add(mesh);
+}
+box([14, .05, 14], [0, -.035, 0], 0x94694b);
+box([3.65, .01, 2.12], [0, -.005, .23], 0xc6b293);
+box([10, 4, .08], [0, 2, -2.26], 0x91a49d);
+box([10, .11, .04], [0, .055, -2.2], 0x374d49);
+for (let i = 0; i < 10; i++) box([.055, 4, .04], [-2.1 + i * .09, 2, -2.2], 0x845d40);
+box([1.3, .94, .045], [.5, 1.58, -2.2], 0x544232);
+box([1.24, .88, .03], [.5, 1.58, -2.164], 0xffeac6);
+for (const [y, c] of [[1.84, 0xe8aa74], [1.58, 0x4f827d], [1.32, 0x235051]])
+  box([1.11, .26, .018], [.5, y, -2.14], c);
+
+let id, actors = [], time = 0, playing = false, speed = 1, serial = 0, last = 0;
+let angle = 0, tilt = 0, view = 0, drag, dirty = true, audio, sound = false, buffer;
+const cache = new Map();
+const sofaReady = loadSofa().then(sofa => {
+  sofa.traverse(m => { if (m.isMesh) m.receiveShadow = m.castShadow = true; });
+  room.add(sofa);
+  dirty = true;
+  return "Loft 13 sofa";
+}, error => "Sofa unavailable • " + error.message);
+
+function actor(name) {
+  if (!cache.has(name)) {
+    cache.set(name, loadHero(name).then(model => {
+      const stage = new Group();
+      stage.add(model.root);
+      model.root.traverse(m => { if (m.isMesh) m.castShadow = true; });
+      return { model, stage, rig: bindPartner(stage, model.root, name === "Dorian" ? 0 : 1) };
+    }).catch(error => { cache.delete(name); throw error; }));
+  }
+  return cache.get(name);
+}
+function setView(index) {
+  view = index;
+  [angle, tilt] = [[.1, id === "showdown" ? .59 : .19], [.15, id === "showdown" ? .86 : .26],
+    [0, .04], [0, 1.56], [.22, .15]][index];
+  Array.from($("views").children).forEach((b, i) => b.setAttribute("aria-pressed", String(i === view)));
+  dirty = true;
+}
+function resize() {
+  renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+  dirty = true;
+}
+new ResizeObserver(resize).observe(canvas);
+function positionCamera() {
+  backdrop.visible = Math.cos(angle) >= 0;
+  const aspect = canvas.clientWidth / canvas.clientHeight;
+  const height = view === 1 ? (id === "five" ? 1.45 : 1.19) : view === 4 ? .95 : 1.22;
+  const size = [[1.54, id === "dap" ? 2.52 : 1.82], [1, 1.22], [1.53, 2.31],
+    [1.74, 2.35], [2.16, 2.68]][view];
+  const half = Math.max(size[0], size[1] / aspect) / 2;
+  Object.assign(camera, { top: half, bottom: -half, left: -half * aspect, right: half * aspect });
+  camera.position.set(6 * Math.sin(angle) * Math.cos(tilt), height + 6 * Math.sin(tilt), 6 * Math.cos(angle) * Math.cos(tilt));
+  camera.lookAt(0, height, 0);
+  camera.updateProjectionMatrix();
+}
+function run(on) {
+  playing = on && actors.length === 2;
+  $("play").textContent = playing ? "Pause" : "Play";
+  last = performance.now();
+  dirty = true;
+}
+function seek(to) {
+  run(false);
+  time = Math.min(takes[id].duration, Math.max(0, to));
+}
+async function select(key) {
+  const request = ++serial;
+  run(false);
+  for (const a of actors) room.remove(a.stage);
+  actors = [];
+  id = key;
+  time = 0;
+  const take = takes[id], second = id === "dap" ? "Rook" : "Vesper";
+  $("cast").textContent = "DORIAN + " + second.toUpperCase();
+  $("title").textContent = take.title;
+  $("seek").max = take.duration;
+  $("phase").textContent = "Loading the actors…";
+  $("assets").textContent = "Checking installed models…";
+  $("assets").className = "";
+  $("play").disabled = $("again").disabled = true;
+  $("marks").replaceChildren();
+  for (const [t, name] of take.cues) {
+    const b = document.createElement("button");
+    b.textContent = name + " · " + t.toFixed(2) + " s";
+    b.onclick = () => seek(t);
+    $("marks").append(b);
+  }
+  for (const b of $("takes").children) b.setAttribute("aria-pressed", String(b.dataset.id === id));
+  setView(0);
+  try {
+    const [first, partner, sofa] = await Promise.all([actor("Dorian"), actor(second), sofaReady]);
+    if (request !== serial) return;
+    actors = [first, partner];
+    for (const a of actors) room.add(a.stage);
+    $("assets").textContent = "Dorian · Original 06   /   " +
+      (id === "dap" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " + sofa;
+    if (sofa.startsWith("Sofa unavailable")) $("assets").className = "error";
+    $("play").disabled = $("again").disabled = false;
+    run(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+  } catch (error) {
+    if (request !== serial) return;
+    $("phase").textContent = "Hero asset needed";
+    $("assets").className = "error";
+    $("assets").textContent = error.message;
+  }
+}
+for (const [key, take] of Object.entries(takes)) {
+  const b = document.createElement("button");
+  b.textContent = take.title;
+  b.dataset.id = key;
+  b.onclick = () => select(key);
+  $("takes").append(b);
+}
+Array.from($("views").children).forEach((b, i) => b.onclick = () => setView(i));
+canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); drag = [e.clientX, e.clientY, angle, tilt]; };
+canvas.onpointermove = e => {
+  if (!drag) return;
+  angle = drag[2] + (drag[0] - e.clientX) * .008;
+  tilt = Math.max(.015, Math.min(1.56, drag[3] + (e.clientY - drag[1]) * .008));
+  dirty = true;
+};
+canvas.onpointerup = canvas.onpointercancel = () => { drag = null; };
+$("play").onclick = () => { if (time >= takes[id].duration) time = 0; run(!playing); };
+$("again").onclick = () => { time = 0; run(true); };
+$("seek").oninput = e => seek(+e.target.value);
+$("speed").onclick = () => {
+  speed = speed === 1 ? .5 : speed === .5 ? .25 : 1;
+  $("speed").textContent = speed + "×";
+};
+$("sound").onclick = async () => {
+  if (!audio) {
+    audio = new AudioContext({ latencyHint: "interactive" });
+    const wave = palmSlap(audio.sampleRate);
+    buffer = audio.createBuffer(1, wave.length, audio.sampleRate);
+    buffer.copyToChannel(wave, 0);
+  }
+  await audio.resume();
+  sound = !sound;
+  $("sound").textContent = sound ? "Sound on" : "Sound off";
+  $("sound").setAttribute("aria-pressed", String(sound));
+  if (sound && id === "dap" && time >= takes.dap.cues[0][0]) $("again").click();
+};
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" || !actors.length) return;
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    e.preventDefault();
+    seek(time + (e.key === "ArrowLeft" ? -1 : 1) / 60);
+  }
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden) run(false); });
+function label(t) {
+  if (id === "dap") return t < 1.45 ? "Reach" : t < 1.57 ? "Clasp" : t < 2.4 ? "Shake"
+    : t < 3.52 ? "Pull in" : t < 4.52 ? "Hug" : "Release";
+  if (id === "five") return t < 1.6 ? "Wind up" : t < 2.2 ? "First tap" : t < 2.94 ? "Recoil" : t < 3.6 ? "Second tap" : "Release";
+  return t < 2.46 ? "Count in" : t < 3.3 ? "Tie" : t < 4.79 ? "Rematch" : t < 5.62 ? "Paper wins" : "Relax";
+}
+function render(now) {
+  if (playing) {
+    const old = time;
+    time = Math.min(takes[id].duration, time + speed * Math.max(0, Math.min(.08, (now - last) / 1000)));
+    if (sound && id === "dap" && crossedClasp(old, time)) {
+      const node = audio.createBufferSource();
+      node.buffer = buffer;
+      node.connect(audio.destination);
+      node.start();
+    }
+    if (time >= takes[id].duration) run(false);
+    dirty = true;
+  }
+  last = now;
+  if (!dirty) return;
+  dirty = false;
+  for (const { model, rig } of actors) {
+    rig.seek(id, time);
+    model.detachedCorset?.updateShoulders?.();
+  }
+  if (actors.length) $("phase").textContent = label(time);
+  $("seek").value = time;
+  $("clock").textContent = time.toFixed(2) + " / " + takes[id].duration.toFixed(2) + " s";
+  positionCamera();
+  renderer.render(room, camera);
+}
+resize();
+const take = new URLSearchParams(location.search).get("take");
+select(Object.hasOwn(takes, take) ? take : "showdown");
+renderer.setAnimationLoop(render);

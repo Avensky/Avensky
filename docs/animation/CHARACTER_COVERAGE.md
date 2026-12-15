@@ -72,6 +72,20 @@ See [Scenic dates and romance](SCENIC_DATES.md) for the proposed multiplayer flo
 - **Driving** uses the existing seat, steering grip and pedal solver. Observe the mirror glance before a shoulder check, the hand returning to the rim after yielding and the right foot clearing the brake before throttle. Preview controls never change the live vehicle.
 - **Landings** use the articulated leg solver for hard impacts on rigs without custom running cycles. Confirm both feet stay near the ground and the pelvis recovers. Server damage and recovery timing remain independent.
 
+## Home greeting preview
+
+[Home greetings](../../frontend/previews/README.md#face-to-face-home-greetings)
+is a local motion review with two independently posed rigs. Dorian and
+Vesper face each other for rock, paper, scissors and two right-hand high
+fives. Dorian and Rook approach with open hands, clasp, shake and pull in
+for a one-arm hug. The shared right-hand contact persists through the hug.
+
+The public Rook and Vesper fixtures cover joint reach, forearm clearance
+against a trunk proxy, planting, contact, seeking and recovery at 60 Hz.
+Inspect Dorian, the actual clothing and finger surfaces with the licensed
+models before visual approval. These takes do not change the live greeting
+selector, saved IDs or acceptance flow.
+
 ## Paired greetings
 
 Face another player on foot, 0.70–0.90 m apart on the same level. Stop moving.

@@ -113,3 +113,23 @@ changes when previewing or exporting.
 Run `node --test tests/humanoid-motion.test.mjs` for source restoration, loop
 closure, travel removal, ground sweep and malformed input tests. These tests
 use a public rig fixture and do not require the source pack.
+
+## Face-to-face home greetings
+
+Run `npm run dev` from `frontend` and open
+[Home greetings](http://localhost:5174/previews/home-greetings.html).
+Use `?take=showdown`, `?take=five` or `?take=dap` for a specific motion.
+Enable sound for the dap. Pick a contact marker, then use the left and
+right arrows to move one frame at a time. Drag the view to check the
+wrists, elbows and shoulder clearance from the opposite side.
+
+Install the matching private models under `frontend/public/models` before
+starting Vite. The actors use the hub audit URLs, Dorian original 06,
+Vesper's Gothic 05 corset, body donor and pants-04. The dap pairs Dorian
+with Rook. The sofa uses the Loft 13 export at
+`interiors/loft13/loft13-sofa.glb`. Missing hero assets stop the affected
+take. A missing sofa is flagged and leaves the room empty behind the actors.
+No private meshes, account data or networked gestures are included.
+
+Run `node --test --test-name-pattern="face-to-face home greetings" tests/hub-detailed-joints.test.mjs`
+from `frontend` for the public skeleton and sound checks.

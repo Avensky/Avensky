@@ -511,3 +511,122 @@ test("hand contacts follow the measured surface through display smoothing and re
     });
   } finally {await vite.close();}
 });
+
+test("face-to-face home greetings keep the shared hands, shoe plants and release on the real skeletons", async t => {
+  const vite = await createServer({
+    mode: "staging", server: { middlewareMode: true, hmr: false, ws: false },
+    appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] },
+  });
+  t.after(() => vite.close());
+  for (const name of ["player", "assets"]) {
+    const module = await vite.transformRequest("/previews/home-greetings/" + name + ".mjs");
+    assert.ok(module?.code.length, "Vite loads " + name);
+  }
+  const { palmSlap } = await vite.ssrLoadModule("/previews/home-greetings/palm-slap.mjs");
+  for (const rate of [44100, 48000]) {
+    const wave = palmSlap(rate);
+    assert.equal(wave.length, Math.ceil(rate * .19));
+    assert.ok(wave.every(Number.isFinite));
+    assert.ok(Math.max(...wave.map(Math.abs)) < .8 && Math.max(...wave.slice(0, 700).map(Math.abs)) > .5);
+    assert.ok(Math.max(...wave.slice(-500).map(Math.abs)) < .002);
+  }
+  const { bindPartner } = await vite.ssrLoadModule("/previews/home-greetings/rig.mjs");
+  const { takes, partnerPose, handTarget, crossedClasp } = await vite.ssrLoadModule("/previews/home-greetings/motion.mjs");
+  const makeActor = async (gender, role) => {
+    const fixture = new URL("./fixtures/villager-" + gender + "-rig.json", import.meta.url);
+    const { scene } = await new GLTFLoader().parseAsync(await readFile(fixture, "utf8"), "");
+    scene.position.y = gender === "male" ? .022773 : .009446;
+    const stage = new Group();
+    stage.add(scene);
+    return { stage, scene, ...bindPartner(stage, scene, role) };
+  };
+  const distance = (a, b) => a.distanceTo(b);
+  const point = (actor, key) => named(actor.scene, key).getWorldPosition(new Vector3());
+  for (const [id, take] of Object.entries(takes)) {
+    const actors = [await makeActor("male", 0), await makeActor(id === "dap" ? "male" : "female", 1)];
+    const start = actors.map(a => a.seek(id, 0));
+    const samples = [];
+    let previous;
+    for (let n = 0; n <= Math.round(take.duration * 60); n++) {
+      const time = n / 60;
+      const frame = actors.map(a => a.seek(id, time));
+      samples.push(frame);
+      for (const [i, f] of frame.entries()) {
+        const pose = partnerPose(id, time, i);
+        const sign = i ? -1 : 1;
+        const waist = point(actors[i], "spine_01");
+        for (const side of ["right", "left"]) {
+          const hand = f[side];
+          assert.ok(hand.error < .002, id + " wrist unreachable at " + n + " on " + side + " " + hand.error);
+          // Test the length of the forearm, not only its endpoints. This
+          // conservative trunk volume omits outfit thickness and the shoulders.
+          for (let k = 0; k <= 10; k++) {
+            const arm = hand.elbow.clone().lerp(hand.wrist, k / 10);
+            const forward = (arm.x - waist.x) * sign - Math.max(0, arm.y - waist.y) * Math.tan(pose.bow);
+            if (arm.y > waist.y - .17 && arm.y < waist.y + .38) {
+              assert.ok(Math.hypot(forward / .17, (arm.z - waist.z) / .212) > 1, id + " forearm inside trunk " + n);
+            }
+          }
+          const middle = point(actors[i], "middle_01_" + side[0]);
+          assert.ok(middle.sub(hand.wrist).angleTo(hand.wrist.clone().sub(hand.elbow)) < 1.055, "wrist bend");
+          if (previous) {
+            assert.ok(distance(hand.wrist, previous[i][side].wrist) < .057, "abrupt wrist " + id + n);
+            assert.ok(distance(hand.elbow, previous[i][side].elbow) < .057, "abrupt elbow " + id + n);
+          }
+        }
+        for (const [j, shoe] of f.feet.entries()) {
+          const [x, y, z] = pose.feet[j];
+          const goal = start[i].feet[j].clone().add(new Vector3(sign * x, y, sign * z));
+          assert.ok(distance(shoe, goal) < .001, id + " foot drift " + n);
+        }
+      }
+      previous = frame;
+    }
+    for (const [i, a] of actors.entries()) {
+      for (const side of ["right", "left"]) {
+        assert.ok(distance(start[i][side].wrist, previous[i][side].wrist) < 1e-5, id + " release drift");
+        assert.ok(distance(start[i][side].elbow, previous[i][side].elbow) < 1e-5, id + " elbow drift");
+      }
+      const replay = a.seek(id, 1.9);
+      assert.ok(distance(replay.right.center, samples[114][i].right.center) < 1e-5);
+    }
+    if (id === "showdown") {
+      for (const [at] of take.cues) {
+        const [a, b] = samples[Math.round(at * 60)];
+        assert.ok(a.right.center.x < -.08 && b.right.center.x > .08);
+        assert.ok(Math.abs(a.right.center.z) < .095 && Math.abs(b.right.center.z) < .095);
+      }
+    } else if (id === "five") {
+      for (const [contact] of take.cues) {
+        const hit = samples[Math.round(contact * 60)], wind = samples[Math.round((contact - .36) * 60)];
+        const gap = distance(hit[0].right.center, hit[1].right.center);
+        assert.ok(gap > .032 && gap < .055);
+        assert.ok(hit[0].right.normal.dot(hit[1].right.normal) < -.94);
+        for (let i = 0; i < 2; i++) {
+          assert.ok(distance(hit[i].right.wrist, wind[i].right.wrist) > .32);
+          assert.ok(hit[i].right.normal.angleTo(wind[i].right.normal) > .65);
+          const shoulder = time => {
+            actors[i].seek(id, time);
+            return point(actors[i], "upperarm_r");
+          };
+          assert.ok(distance(shoulder(contact), shoulder(contact - .36)) < .025);
+          assert.ok(hit[i].left.wrist.y < 1.2);
+        }
+      }
+    } else {
+      assert.ok(crossedClasp(1.41, 1.46));
+      assert.ok(!crossedClasp(1.46, 1.5) && !crossedClasp(2, .1));
+      assert.ok(distance(samples[60][0].right.center, samples[60][1].right.center) > 1);
+      assert.ok(handTarget(partnerPose(id, 1.45, 0), true, 1.5, .56, .05).curl < .02);
+      assert.ok(handTarget(partnerPose(id, 1.7, 0), true, 1.5, .56, .05).curl > .36);
+      for (let n = 87; n <= 315; n++) {
+        const [a, b] = samples[n];
+        assert.ok(Math.abs(distance(a.right.center, b.right.center) - .04) < .004, "clasp at " + n);
+      }
+      assert.ok(samples[110][0].right.center.y - samples[128][0].right.center.y > .08);
+      const hug = samples[230];
+      assert.ok(hug[0].left.center.x > .29 && hug[1].left.center.x < -.29);
+      assert.ok(hug[0].left.center.z < -.12 && hug[1].left.center.z > .12);
+    }
+  }
+});

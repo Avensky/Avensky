@@ -1,0 +1,125 @@
+import { Quaternion, Vector3 } from "three";
+import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from "../../src/game/characters/garageEmotes.ts";
+import { driverFaceTargets } from "../../src/game/characters/driverFaceRig.ts";
+import { handTarget, partnerPose } from "./motion.mjs";
+
+const at = o => o.getWorldPosition(new Vector3());
+const facing = o => o.getWorldQuaternion(new Quaternion());
+const distance = (a, b) => at(a).distanceTo(at(b));
+
+// The preview owns one identity-space stage per actor. Each seek starts
+// from the prepared skeleton, even after pausing or jumping backwards.
+export function bindPartner(stage, root, role) {
+  const sign = role ? -1 : 1;
+  const world = ([x, y, z]) => new Vector3(x * sign, y, z * sign);
+  const bone = name => {
+    const joint = root.getObjectByName(name);
+    if (!joint) throw new Error("Missing joint " + name);
+    return joint;
+  };
+  const spine = bone("spine_01"), neck = bone("neck_01");
+  const smile = driverFaceTargets(root, "smile"), blink = driverFaceTargets(root, "blink");
+  const rest = new Map();
+  function remember(joint) {
+    rest.set(joint, joint.quaternion.clone());
+  }
+  remember(spine);
+  remember(neck);
+  stage.rotation.y = sign * Math.PI / 2;
+  stage.position.set(0, 0, 0);
+  stage.updateMatrixWorld(true);
+
+  const sides = ["r", "l"].map(side => {
+    const arm = driverArm(root, side), hand = driverHand(root, side);
+    if (!arm || !hand || hand.fingers.length !== 15) throw new Error("Missing hand controls on " + side);
+    const thigh = bone("thigh_" + side), calf = bone("calf_" + side), foot = bone("foot_" + side);
+    const { shoulder, elbow } = arm;
+    for (const joint of [shoulder, elbow, hand.hand, thigh, calf, foot]) remember(joint);
+    for (const digit of hand.fingers) remember(digit.joint);
+    return {
+      ...arm, ...hand, thigh, calf, foot, right: side === "r",
+      ankle: at(foot), sole: facing(foot), leg: distance(thigh, calf) + distance(calf, foot),
+      reach: distance(shoulder, elbow) + distance(elbow, arm.hand),
+      palmLength: distance(hand.hand, hand.middle) * .51,
+    };
+  });
+  function restore() {
+    for (const [joint, q] of rest) joint.quaternion.copy(q);
+  }
+  function turn(joint, angle) {
+    const axis = world([0, 0, -1]).applyQuaternion(facing(joint.parent).invert());
+    joint.quaternion.premultiply(new Quaternion().setFromAxisAngle(axis, angle));
+  }
+  function walk(p) {
+    let drop = 0;
+    const goals = sides.map((leg, i) => {
+      const [x, y, z] = p.feet[i];
+      const target = leg.ankle.clone().add(world([x - p.start, y, z]));
+      const v = at(leg.thigh).sub(target);
+      const height = Math.sqrt(Math.max(0, (leg.leg - .001) ** 2 - v.x ** 2 - v.z ** 2));
+      drop = Math.max(drop, v.y - height);
+      return target;
+    });
+    stage.position.y = -drop;
+    stage.updateMatrixWorld(true);
+    sides.forEach((leg, i) => {
+      const { thigh, calf, foot } = leg;
+      aimLimb(thigh, calf, foot, goals[i], world([1, 0, leg.right ? .16 : -.16]));
+      foot.quaternion.copy(facing(foot.parent).invert().multiply(leg.sole));
+    });
+  }
+  function armPose(s, p) {
+    const { shoulder, elbow, hand, middle, palm, fingers } = s;
+    const key = handTarget(p, s.right, at(shoulder).y, s.reach, s.palmLength);
+    const wrist = world(key.wrist).add(stage.position);
+    wrist.y = key.wrist[1];
+    const forward = world(key.along), normal = world(key.normal);
+    aimLimb(shoulder, elbow, hand, wrist.clone(), world(key.pole), new Vector3(0, 0, -1));
+
+    // Roll the forearm about its long axis before orienting the palm. This
+    // keeps both elbow and wrist centres fixed through pronation.
+    const forearm = at(hand).sub(at(elbow)).normalize();
+    const palmOnElbow = palm.clone().applyQuaternion(facing(hand)).applyQuaternion(facing(elbow).invert());
+    alignJointNormal(elbow, forearm, palmOnElbow, normal.clone());
+    const angle = forearm.angleTo(forward), cap = Math.PI / 3;
+    if (angle > cap) {
+      const turn = new Quaternion().setFromUnitVectors(forearm, forward);
+      forward.copy(forearm).applyQuaternion(new Quaternion().slerp(turn, cap / angle));
+    }
+    aimDriverJoint(hand, middle, forward.clone());
+    alignJointNormal(hand, forward, palm, normal.clone());
+    for (const { joint, axis, name, segment } of fingers) {
+      const open = name === "index" || name === "middle";
+      const curl = key.curl * (1 - key.spread) + key.spread * (open ? 0 : .97);
+      if (open && segment === 0 && key.spread > 0) {
+        const local = normal.clone().applyQuaternion(facing(joint).invert());
+        joint.rotateOnAxis(local, (name === "index" ? -.235 : .235) * key.spread);
+      }
+      const amount = name === "thumb" ? .34 : [1.09, 1.29, .83][segment];
+      joint.rotateOnAxis(axis, curl * amount);
+    }
+    return {
+      error: at(hand).distanceTo(wrist), center: at(hand).lerp(at(middle), .51),
+      normal: palm.clone().applyQuaternion(facing(hand)), wrist: at(hand), elbow: at(elbow),
+    };
+  }
+  return {
+    seek(id, time) {
+      const p = partnerPose(id, time, role);
+      restore();
+      stage.position.copy(world([-p.gap, 0, p.offset]));
+      stage.updateMatrixWorld(true);
+      if (id === "dap") walk(p);
+      turn(spine, p.bow);
+      const eyeLine = id === "dap" ? 0 : (role ? -.125 : .125) * (1 - .54 * p.active);
+      turn(neck, eyeLine + p.gaze + p.nod - p.bow);
+      const blinkTime = Math.min(Math.abs(time - .8 - .17 * role), Math.abs(time - 4.78 + .21 * role));
+      for (const { mesh, index } of blink) mesh.morphTargetInfluences[index] = Math.max(0, 1 - blinkTime / .088);
+      for (const { mesh, index } of smile) mesh.morphTargetInfluences[index] = .13 + .35 * p.active + .15 * (p.tap + p.embrace);
+      const [right, left] = sides.map(s => armPose(s, p));
+      stage.updateMatrixWorld(true);
+      return { right, left, feet: sides.map(s => at(s.foot)) };
+    },
+    restore,
+  };
+}
