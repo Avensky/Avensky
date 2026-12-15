@@ -551,3 +551,27 @@ test("profiled lanes share the fitted support resources and retain the road owne
   support.solid=false;
   assert.throws(()=>read(), /missing fitted lane support/);
 });
+
+test("generated paint keeps its own readers through a boundary handoff", () => {
+  const paint = () => ({white:[511,0,1, 513,0,1, 513,0,2], yellow:[]});
+  const {resources} = transportDependencyReceipt(world(), paint, [spec]).routes[0];
+  const marking = resources.visualDefinitions.find(row => row.kind === "generated-road-paint");
+  const retained = cells => projectTransportResourceReferences(resources, cells)
+    .visualDefinitions.find(row => row.revisionSha256 === marking.revisionSha256);
+  for (const cells of [[[0,0],[1,0]], [[1,0]], []]) {
+    assert.deepEqual(retained(cells).readerCells, cells);
+    assert.deepEqual(retained(cells).instanceIds, cells.length ? ["generated-paint:white"] : []);
+  }
+  for (const [patch, error] of [
+    [{instances:2}, /one generated paint batch/],
+    [{placementIds:["test-surface"]}, /cannot claim a placement/],
+    [{kind:"unrecognized"}, /unsupported visual resource kind/],
+  ]) {
+    const invalid = structuredClone(resources);
+    Object.assign(invalid.visualDefinitions.find(row => row.kind === marking.kind), patch);
+    assert.throws(() => projectTransportResourceReferences(invalid, [[1,0]]), error);
+  }
+  marking.sectorOwnership.readerCells.pop();
+  marking.sectorOwnership.readerCellCount--;
+  assert.throws(() => retained([[1,0]]), /sector ownership disagrees/);
+});

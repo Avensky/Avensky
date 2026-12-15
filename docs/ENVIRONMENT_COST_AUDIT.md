@@ -1533,3 +1533,32 @@ support-fit trial with unresolved grade, crossfall and overlapping-support
 height conflicts, so it is not an accepted dependency candidate. Assets next
 compares the first accepted replacement while the existing capture operator
 retains cold/warm texture delivery, frame pacing and visual-quality evidence.
+
+### Generated road paint at a sector handoff
+
+At parent `285ff1729cdc69e19b7a37d802269d1675c81121`, removing a cell from
+a generated marking's reader list made the projection silently release that
+marking while its recorded bounds still crossed into the active cell. The
+new regression reproduces this with one triangle crossing x = 512 m. The
+projection now checks generated batches against their per-instance sector
+coverage before returning a reference count. A paint batch has one owner and
+zero authored placement IDs.
+
+Offline installed-source check for `binational_practice`, Coronado Bridge and
+village landing, revision `f786ff72879b2acc134aae3755ae703cfd0e4f34`,
+map SHA-256 `afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`:
+one yellow paint batch had two sector references across (-1, 0) and (0, 0),
+one in either cell alone, and zero after both left. The two-cell JSON receipt
+had SHA-256 `d4f1d53bf4e1a9e1194c00e7ea44800ae41448b4ca4c841705ea4f03f05537fc`.
+
+```sh
+node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory}.mjs
+node scripts/assets/installed_transport_dependencies.mjs --references \
+  f786ff72879b2acc134aae3755ae703cfd0e4f34 coronado-bridge-landing -1,0 0,0
+```
+
+Both suites passed under Node 24.24.0 (27 tests). The implementation and
+regression are in `scripts/assets/installed_transport_dependencies.mjs` and
+`scripts/assets/test_installed_transport_dependencies.mjs`. The next Assets
+comparison needs Road Integration's accepted replacement. The capture operator
+owns cold/warm texture and frame pacing measurements on the same playable block.

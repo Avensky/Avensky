@@ -191,13 +191,19 @@ function pairDigest(visualRevision, colliderRevision) {
 function indexedPlacementResources(definitions, label) {
   const indexed = new Map();
   for (const definition of definitions) {
-    if (label === "visual" && definition.kind !== "placement-definition") continue;
+    const {sectorOwnership} = definition;
+    assert.deepEqual(sectorOwnership, ownershipFromInstances(sectorOwnership.instances),
+      `${label} sector ownership disagrees with placement coverage`);
+    if (label === "visual" && definition.kind === "generated-road-paint") {
+      assert.equal(definition.instances, 1, "expected one generated paint batch");
+      assert.equal(sectorOwnership.instances.length, 1, "expected one generated paint owner");
+      assert.equal(sectorOwnership.instances[0].kind, definition.kind, "invalid generated paint owner");
+      assert.deepEqual(definition.placementIds, [], "generated paint cannot claim a placement");
+      continue;
+    }
     assert.equal(definition.kind, "placement-definition", `unsupported ${label} resource kind`);
     assert.equal(definition.instances, definition.placementIds.length,
       `${label} resource instance count disagrees with placement identities`);
-    assert.deepEqual(definition.sectorOwnership,
-      ownershipFromInstances(definition.sectorOwnership.instances),
-      `${label} sector ownership disagrees with placement coverage`);
     const ownership = new Map(definition.sectorOwnership.instances.map(instance =>
       [instance.instanceId, instance.coverage]));
     assert.deepEqual([...ownership.keys()].sort(), [...definition.placementIds].sort(),
