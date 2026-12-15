@@ -6,6 +6,7 @@ import { useWorldStore } from "../store/world/worldStore";
 import { vehicleSystems } from "../vehicles/vehicleSystems";
 import { tornadoCountdown, tornadoSite, type TornadoSite } from "../world/tornadoTrack";
 import { workNotice } from "../world/stormWorks";
+import { activeHurricane, nearbyHurricane } from "../world/stormEvent";
 import "./tornadoNotice.css";
 
 // Only the integer countdown and its start/end transitions reach React.
@@ -37,8 +38,26 @@ function NearbyNotice({ site }: { site: TornadoSite }) {
   </div>;
 }
 
+function HurricaneNotice() {
+  const map = useWorldStore(s => s.map);
+  const line = useMotionView(state => {
+    const event = activeHurricane(state, map);
+    if (!event) return null;
+    const driver = snapshotEntity(state.snapshot, state.playerId);
+    if (!driver?.vehicle_id || driver.health?.defeated || vehicleSystems(driver.vehicle_id) !== "road") return null;
+    return nearbyHurricane(event, driver.position, vehiclePresentationSeconds(state.snapshot));
+  });
+  return line ? <div className="tornado-notice" role="status">
+    <span><strong>Barrio Logan hurricane</strong>{line}</span>
+  </div> : null;
+}
+
 export function TornadoNotice() {
   const site = useWorldStore(s => tornadoSite(s.map));
   const visible = useUIStore(s => s.screen === "sandbox" && !s.isModeLoading && s.overlay === null);
-  return visible && site ? <NearbyNotice site={site} /> : null;
+  const regional = useWorldStore(s => s.map?.map_id === "binational_practice");
+  return visible ? <>
+    {regional && <HurricaneNotice />}
+    {site && <NearbyNotice site={site} />}
+  </> : null;
 }

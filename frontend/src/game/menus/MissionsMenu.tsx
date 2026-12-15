@@ -10,6 +10,7 @@ import { DispatchSummary } from "../hub/DispatchSummary";
 import { useTaxiTab } from "../hub/useTaxiTab";
 import { useHubStore } from "../hub/hubStore";
 import { useNetworkStore } from "../../store/session/networkStore";
+import { useStormEntry } from "../hub/useStormEntry";
 import { useDispatchTab } from "../hub/useDispatchTab";
 import { useDispatchStore } from "../../store/missions/dispatchStore";
 import { HarborMissionLog } from "../hub/HarborMissionLog";
@@ -54,6 +55,7 @@ export function MissionsMenu() {
   const matchActive = useMotionView(state => Boolean(state.snapshot?.match_state));
   const installed = useWorldStore(s => s.map?.map_id === "harbor_loop" && !!s.map.land_tornado);
   const dispatch = inGame && installed && !matchActive;
+  const storm = useStormEntry(inGame && !matchActive);
   const dispatchTab = useDispatchTab();
   const taxiTab = useTaxiTab();
   const player = useNetworkStore(s => s.playerId);
@@ -68,6 +70,7 @@ export function MissionsMenu() {
       initialTab={inGame ? initialTab : undefined}
       tabs={[
         ...(inGame ? [{id:"log",label:"Mission Log",rows:[
+          ...storm,
           ...((harbor?.target || target) ? [{id:"track",label:harbor?.title === "A Place to Start" ? "Track Uri" : "Track objective",adjustable:false,action:() => {
             if (harbor) trackHarborObjective();
             else { const current = useNavigationStore.getState().mission?.target; if (current) useNavigationStore.getState().setDestination(current); }
