@@ -90,15 +90,21 @@ export function selectedRoundaboutAccess(layout: Pick<WorldLayout, "groups" | "o
   const approach = layout.objects.find(item => item.id === approachId);
   const prefix = approach?.id.match(/^(scene-circle-[a-z0-9-]+-\d+)-\d+$/)?.[1];
   if (!approach?.piece.startsWith("section-street-") || !prefix) return undefined;
-  const group = layout.groups?.find(entry => entry.objectIds.includes(approachId));
-  if (!group) return undefined;
-  const memberIds = group.objectIds.filter(id => id.startsWith(prefix + "-"));
-  const owned = new Set(memberIds);
-  let approaches: RoundaboutApproachConnection[];
-  try { approaches = roundaboutConnections(layout.objects.filter(item => owned.has(item.id))); }
-  catch { return undefined; }
-  if (!approaches.some(connection => connection.objectId === approachId)) return undefined;
-  return { groupId: group.id, memberIds, approaches };
+  let selection: RoundaboutAccessSelection | undefined;
+  for (const group of layout.groups ?? []) {
+    if (!group.objectIds.includes(approachId)) continue;
+    const memberIds = group.objectIds.filter(id => id.startsWith(prefix + "-"));
+    const owned = new Set(memberIds);
+    const members = layout.objects.filter(item => owned.has(item.id));
+    if (members.length !== memberIds.length || owned.size !== memberIds.length) continue;
+    let approaches: RoundaboutApproachConnection[];
+    try { approaches = roundaboutConnections(members); }
+    catch { continue; }
+    if (!approaches.some(connection => connection.objectId === approachId)) continue;
+    if (selection) return undefined;
+    selection = { groupId: group.id, memberIds, approaches };
+  }
+  return selection;
 }
 
 export function fourArmRoundabout(count:1|2|3) {

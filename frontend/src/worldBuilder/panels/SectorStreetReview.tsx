@@ -11,7 +11,7 @@ import {
   type SectorEditTransaction,
 } from "../document/sectorEditTransaction";
 import type { WorldLayout } from "../document/layoutDocument";
-import { selectedStreetAccess } from "../generation/streetAccess";
+import { selectedRoadAccess } from "../generation/selectedRoadAccess";
 import { useLayoutStore } from "../state/layoutStore";
 import { activeWorldProjectId, useWorldProjectStore } from "../state/worldProjectStore";
 import { WorldButton } from "../components/WorldEditorChrome";
@@ -22,7 +22,7 @@ type Review = {
   selectionRevision: number;
   manifest: SectorAuthoringManifest;
   streetId: string;
-  access: NonNullable<ReturnType<typeof selectedStreetAccess>>;
+  access: NonNullable<ReturnType<typeof selectedRoadAccess>>;
   transaction: SectorEditTransaction;
 };
 
@@ -37,24 +37,26 @@ export function SectorStreetReview({ doc, source, streetId }: {
   const selectionRevision = useWorldProjectStore(state => state.selectionRevision);
   const street = doc.objects.find(object => object.id === streetId);
   const access = useMemo(() => {
-    try { return selectedStreetAccess(doc, streetId); }
+    try { return selectedRoadAccess(doc, streetId); }
     catch { return undefined; }
   }, [doc, streetId]);
+  const label = access && "approaches" in access ? "approach" : "entrance";
   const manifest = useMemo(() => sectorAuthoringManifest(source.regional_manifest, doc.map_id),
     [source, doc.map_id]);
-  const owner = manifest?.sectors.find(sector => sector.object_ids.includes(streetId));
+  const owners = manifest?.sectors.filter(sector => sector.object_ids.includes(streetId));
+  const owner = owners?.length === 1 ? owners[0] : undefined;
   const [name, setName] = useState(street?.name ?? "");
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState("");
   const nameInput = useRef<HTMLInputElement>(null);
-  const returnToEntrance = useCallback(() => requestAnimationFrame(() =>
+  const returnToLabel = useCallback(() => requestAnimationFrame(() =>
     nameInput.current?.focus({ preventScroll: true })), []);
 
   useEffect(() => { setName(street?.name ?? ""); }, [street?.id, street?.name]);
   useEffect(() => {
     if (!review) return;
-    if (review.projectId === projectId && review.selectionRevision === selectionRevision &&
-        review.streetId === streetId && manifest && isEqual(access, review.access)) {
+    if (owner?.id === review.transaction.sector_id && review.projectId === projectId && review.selectionRevision === selectionRevision &&
+        review.streetId === streetId && !street?.locked && manifest && isEqual(access, review.access)) {
       if (review.base === doc && review.manifest === manifest) return;
       if (review.base === doc || !isEqual(review.manifest, manifest)) {
         try {
@@ -65,12 +67,12 @@ export function SectorStreetReview({ doc, source, streetId }: {
       }
     }
     setReview(null);
-    setError("Project or sector revision changed. Review this entrance again.");
+    setError(`Project or sector revision changed. Review this ${label} again.`);
     if (document.activeElement === document.body || nameInput.current?.closest("section")?.contains(document.activeElement))
-      returnToEntrance();
-  }, [access, doc, manifest, projectId, review, returnToEntrance, selectionRevision, streetId]);
+      returnToLabel();
+  }, [access, doc, label, manifest, owner?.id, projectId, review, returnToLabel, selectionRevision, street?.locked, streetId]);
 
-  if (!street || !access || !manifest || !owner || !projectId) return null;
+  if (!street || street.locked || !access || !manifest || !owner || !projectId) return null;
 
   const preview = () => {
     const layout = useLayoutStore.getState();
@@ -88,7 +90,7 @@ export function SectorStreetReview({ doc, source, streetId }: {
         transaction: previewSectorEdit(transaction, [{ ...selected, name }], manifest) });
       setError("");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not review this saved entrance.");
+      setError(reason instanceof Error ? reason.message : `Could not review this saved ${label}.`);
     }
   };
 
@@ -99,33 +101,34 @@ export function SectorStreetReview({ doc, source, streetId }: {
         activeWorldProjectId(doc.map_id) !== review.projectId ||
         manifest !== review.manifest || review.streetId !== streetId) {
       setReview(null);
-      setError("Project or sector revision changed. Review this entrance again.");
-      returnToEntrance();
+      setError(`Project or sector revision changed. Review this ${label} again.`);
+      returnToLabel();
       return;
     }
     try {
       layout.commit(applyReviewedSectorEdit(layout.doc, review.transaction, manifest),
-        "Reviewed saved driveway entrance. Undo restores its previous label.");
+        `Reviewed saved ${label}. Undo restores its previous label.`);
       setReview(null);
       setError("");
+      returnToLabel();
     } catch (reason) {
       setReview(null);
-      setError(reason instanceof Error ? reason.message : "Could not apply this saved entrance review.");
+      setError(reason instanceof Error ? reason.message : `Could not apply this saved ${label} review.`);
     }
   };
 
   return <section aria-label="Saved sector review" data-sector-id={owner.id}
     data-manifest-revision={manifest.source_hash}>
-    <h3>Saved entrance review</h3>
+    <h3>Saved {label} review</h3>
     <p className="ww-note">{owner.id} · {review
       ? `${review.transaction.connections.length} boundary connection(s)`
       : "source-bound manifest"}</p>
     <label className="ww-field"><span>Street label</span><input ref={nameInput} aria-label="Reviewed street name" value={name}
       disabled={!!review} onChange={event => setName(event.target.value)}/></label>
     {review ? <div className="ww-card-grid">
-      <WorldButton onPress={() => { setReview(null); setError(""); returnToEntrance(); }}>Cancel review</WorldButton>
-      <WorldButton className="ww-primary" onPress={apply}>Apply reviewed entrance</WorldButton>
-    </div> : <WorldButton onPress={preview}>Preview saved entrance</WorldButton>}
+      <WorldButton onPress={() => { setReview(null); setError(""); returnToLabel(); }}>Cancel review</WorldButton>
+      <WorldButton className="ww-primary" onPress={apply}>Apply reviewed {label}</WorldButton>
+    </div> : <WorldButton onPress={preview}>Preview saved {label}</WorldButton>}
     {error && <p role="alert" className="ww-note">{error}</p>}
   </section>;
 }

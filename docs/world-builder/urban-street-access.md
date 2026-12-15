@@ -1388,3 +1388,50 @@ failures or skips. Focused ESLint, application TypeScript and
 connection IDs at the linked commit in the PR receipt. The canvas integrator
 owns the next check of focus after a neighboring edit on the immersive
 editor. Physical controls and the effective staged room remain open.
+
+### Sector review of saved roundabout approaches
+
+Run `urban-junction-review-20261215T2304Z` started on draft #547 at
+`f59c6c49f7a9ac54febcea2052bd639ad15aebd0`. GitHub reported PR base
+`617515eea48194bb2dff137e5fda79773518238c`; the fetched
+`plan/san-diego-baja-world-consolidation` branch tip was
+`492d0f3a6327b0ed848f37ba6d2d097706c14ab4`. Both comparisons include the
+roundabout generator and sector review panel. The five-mode adapter was
+already present on this draft.
+
+Before this change the Coastal fork's saved road socket resolved, but
+Review had no control to preview its label. Connect, Review and Object
+Details now display the selected approach's socket, width, heading and
+position. Review uses the owner sector's existing transaction to preview a
+label, cancel it or apply it in one Undo step. Locked approaches remain
+inspectable. An ambiguous placement group or owning sector cannot authorize
+a label change.
+
+The disposable `binational_practice` JSDOM fixtures exercise a driveway,
+Canyon T, uneven Coastal fork and five-road Civic glorieta. They change
+the manifest during preview, cancel and apply a label, check focus, undo,
+redo, save and reopen. They compare the complete reopened socket selection,
+group and manifest, including the east sector's reference to the west-owned
+approach.
+
+**World Core handoff.** In project `review-circle-y`, the selected west
+placement is `scene-circle-y-1-39`. Its socket is
+`scene-circle-y-1-39:road`; the other two are `scene-circle-y-1-14:road`
+and `scene-circle-y-1-68:road`. These are saved-copy fixture identities.
+The next integrated check belongs to the immersive editor owner once the
+branches are sequenced: reopen that selection in Connect, apply a label in
+Review, and check focus return with a controller and on a phone.
+
+Reproduce from `frontend` using Node 24:
+
+```sh
+node --test --test-concurrency=1 tests/{world-editor-mobile,geo-roundabouts,sector-edit-transaction,street-access-connections,street-driveway-details}.test.mjs
+node --max-old-space-size=384 --test --test-isolation=none tests/geo-street-access.test.mjs
+./node_modules/.bin/eslint src/worldBuilder/{generation/{roundabouts,selectedRoadAccess}.ts,panels/{SectorStreetReview,StreetDrivewayDetails}.tsx} tests/{world-editor-mobile,geo-roundabouts}.test.mjs
+./node_modules/.bin/tsc -p tsconfig.app.json --noEmit --pretty false
+```
+
+The focused suites passed 67 and 51 test records respectively, with zero
+skips. ESLint, application TypeScript and whitespace checks passed locally.
+Staging, effective-room identity, native driving and physical input remain
+open.

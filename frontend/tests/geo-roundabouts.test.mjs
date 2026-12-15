@@ -165,6 +165,9 @@ test("saved T, Y and five-road junctions expose stable approach connections", ()
     incomplete.objects = incomplete.objects.filter(item => item.id !== connections[0].objectId);
     assert.equal(selectedRoundaboutAccess(incomplete, connections[1].objectId), undefined);
     assert.equal(selectedRoundaboutAccess(reopened, "missing-approach"), undefined);
+    const duplicateOwner = { ...group, id: group.id + "-copy" };
+    assert.equal(selectedRoundaboutAccess({ ...reopened, groups: [group, duplicateOwner] },
+      connections[0].objectId), undefined, "ambiguous ownership cannot authorize a sector edit");
     const damaged = structuredClone(members);
     damaged.find(item => item.id === connections[0].objectId).yaw += 1;
     assert.throws(() => roundaboutConnections(damaged), /junction bearings/i);
