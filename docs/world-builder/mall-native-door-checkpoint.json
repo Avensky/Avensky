@@ -1,17 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-exclusive-allocation-20261215T1527Z",
+  "runId": "ge02-isolated-retirement-20261215T1627Z",
   "baseRevision": "259e3605868940257bc5a08dbaf5889f42a45e78",
   "workClaim": {
-    "runId": "ge02-isolated-retirement-20261215T1627Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-isolated-physics-retirement",
-    "leaseExpiresAt": "2026-12-15T17:10:00Z",
-    "worktree": "isolated remote draft PR625",
-    "branch": "pipeline/mall-ge02-native-door",
-    "pullRequest": 625,
-    "baseHead": "4edee5878c94440122984b671eb82dedd8026826",
-    "scope": "Bind reserved allocation to an owned isolated physics set; retire only the exact allocation after safe removal, preserve high-water and verify reinstallation."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -278,14 +275,14 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Previous exact checkpoint head all four CI workflows passed including GE02, coastal and regional steps; new source awaiting native verification.",
-  "next": "Verify native CI, then prove safe teardown of an owned isolated allocation, including pending transaction rejection and exact native handle removal before releasing the stable reservation. Live room replacement and authenticated dispatch remain gated.",
+  "testStatus": "Previous exact-head four workflows successful; isolated retirement regression authored, native CI pending.",
+  "next": "Verify exact-head native CI for isolated retirement; then bind lifecycle to authoritative room residency, queued/outbox invalidation and authenticated dispatch. Keep installed candidate inactive until full traversal and actual actor/vehicle obstruction are verified.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "6df8992e9721eefdaf38ad6cf5a2ed9ac2eefcc9",
+  "implementationRevision": "9a1fd6abb1828b7a80d0ae691726c8710cf3f73d",
   "libraryWrite": "Reread complete Library progress, 23-center ledger and 46-unit tenant plan; all stable ids and GW07 sole rotation preserved. No center gate changes, authoritative branch checkpoint retained; older Library pointer remains. Roadmap opening owner checkpoint reread.",
   "latestMain": "750cb15be6949ab64d5ac8a5c7b348f2ad17a4ef",
-  "lastCompletedAction": "Bound exclusive stable admission to a one-shot allocation in isolated fixture physics sets; registry records exact allocation identity plus native handles; no installed room changes.",
+  "lastCompletedAction": "Bound reservation allocations to an isolated physics-set identity; added fail-closed removal of exact static/leaf bodies and colliders, then released process-local ownership without rewinding persisted generation. Regression authored for cross-set handles, pending transactions, unexpected attachments, sentinel preservation and generation-3 reallocation.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -2483,5 +2480,49 @@
       ],
       "allFourWorkflows": "success"
     }
+  },
+  "completedIsolatedRetirementClaim": {
+    "runId": "ge02-isolated-retirement-20261215T1627Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-isolated-physics-retirement",
+    "leaseExpiresAt": "2026-12-15T17:10:00Z",
+    "worktree": "isolated remote draft PR625",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "4edee5878c94440122984b671eb82dedd8026826",
+    "scope": "Bind reserved allocation to an owned isolated physics set; retire only the exact allocation after safe removal, preserve high-water and verify reinstallation.",
+    "released": true,
+    "status": "source-implemented-readback-verified-native-CI-pending",
+    "implementationRevision": "9a1fd6abb1828b7a80d0ae691726c8710cf3f73d"
+  },
+  "isolatedRetirementEvidence": {
+    "sourceRevision": "9a1fd6abb1828b7a80d0ae691726c8710cf3f73d",
+    "sourceBlob": "4a31676173a9a9ab15c405b93d70e819f7c4033c",
+    "claimRevision": "c1d1b791500f29366dc16480de291fc2814e58b7",
+    "test": "ge02_door_stable_reservation_checks_effective_room_before_database_write",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+    "sourceReadback": true,
+    "evidenceClass": "source-authored inactive native fixture; native execution pending",
+    "assertions": [
+      "Same numeric native handles in a different fixture set cannot retire an owned allocation.",
+      "Wrong allocation token, pending transaction, or added static-body collider rejects without releasing ownership or removing native bodies.",
+      "Remove only the two recorded bodies and their exact colliders; unrelated sentinel survives; database high-water unchanged; re-reserve from another room at generation 3; stale installation cannot retire replacement.",
+      "Dropping a replacement token alone does not release ownership."
+    ],
+    "priorCI": {
+      "head": "4edee5878c94440122984b671eb82dedd8026826",
+      "runs": [
+        49576557264,
+        49576557201,
+        49576557271,
+        49576557314
+      ],
+      "allFourWorkflows": "success"
+    },
+    "limitations": [
+      "No local Rust or Git DNS; source readback is not compilation. Both old and replacement geometry are synthetic isolated never-stepped fixture sets; no live query pipeline or joint allocation, active player/vehicle clearance, actual native residency, outbox retirement, crash recovery or authenticated dispatch.",
+      "World Core architecture and main checkpoint read plus current PR626 head 050f65c2aca92b62bc7b609d8429cb5aba88e4d0; no change to World Core ownership or installed world. Existing source limits 3584 authored objects, 20480 authored complexity units, 8 MiB layout JSON; native budget measurements and legacy placement helper rebenchmark not performed.",
+      "Full current Library coverage/progress/tenant data read; 23 centers, 1 program freeze, no accepted center; 46 units retained and no coverage changes. No private upload, activation, merge or deployment."
+    ]
   }
 }
